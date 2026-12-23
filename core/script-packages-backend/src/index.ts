@@ -421,7 +421,7 @@ export default createBackendPlugin({
               subtitle: "Manage the package allowlist, registry and size limits",
               iconName: "Package",
               route: resolveRoute(scriptPackagesRoutes.routes.settings),
-              requiredAccessRules: [scriptPackagesAccess.manage],
+              gate: { anyRule: [scriptPackagesAccess.manage] },
             },
             {
               id: "sandbox",
@@ -429,7 +429,7 @@ export default createBackendPlugin({
               subtitle: "Edit the global script-sandbox policy",
               iconName: "ShieldCheck",
               route: resolveRoute(scriptPackagesRoutes.routes.sandbox),
-              requiredAccessRules: [scriptSandboxAccess.manage],
+              gate: { anyRule: [scriptSandboxAccess.manage] },
             },
           ],
         });

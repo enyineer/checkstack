@@ -163,7 +163,7 @@ describe("executeHealthCheckJob - inflated config secret masking", () => {
     const queue =
       mockQueueManager.getQueue<HealthCheckJobPayload>("health-checks");
     let capturedHandler:
-      | ((job: { data: HealthCheckJobPayload }) => Promise<void>)
+      | ((job: { data: HealthCheckJobPayload; dueAt?: Date }) => Promise<void>)
       | undefined;
     Object.assign(queue, {
       consume: mock(
@@ -206,6 +206,7 @@ describe("executeHealthCheckJob - inflated config secret masking", () => {
 
     expect(capturedHandler).toBeDefined();
     await capturedHandler?.({
+      dueAt: new Date(),
       data: { configId: "config-1", systemId: "system-1", environmentId: null },
     }).catch(() => {});
 

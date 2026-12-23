@@ -103,10 +103,10 @@ At boot the host does this, in order:
 | `onUserDeleted({ handler, workerGroup? })` | `register`, `init` or `afterPluginsReady` | Clean up your data when a user is deleted. |
 | `registerService({ ref, impl })` | `register` | Offer a service to other plugins. |
 | `getService(ref)` | `init` and later | Resolve a service by ref at runtime. |
-| `registerExtensionPoint({ ref, create })` | `register` or `init` | Offer an extension point other plugins contribute to. |
+| `registerExtensionPoint({ ref, create })` | `register` | Offer an extension point other plugins contribute to. |
 | `getExtensionPoint(ref)` | `init` and later | The handle for contributing to an extension point, bound to your plugin. |
-| `registerCleanup({ name, run })` | `register` | Run on plugin deregistration (`reason: "uninstall"`) and at shutdown (`reason: "shutdown"`). `run` receives `{ reason }`; a failure is logged under `name`. |
-| `registerReadinessCheck({ name, label?, critical?, check })` | `register` | A probe on the instance's `/ready` endpoint, named `<pluginId>.<name>`. `name` is the stable id; `label` (a `Text`) says in words what the probe checks. `check` receives an abort `signal` and returns `{ ok, message? }`; the probe leaves with the plugin. |
+| `registerCleanup({ name, run })` | `register` | Run when the plugin is removed (`reason: "uninstall"`), before another version replaces it (`reason: "upgrade"`) and at shutdown (`reason: "shutdown"`). `run` receives `{ reason }`; a failure is logged under `name`. |
+| `registerReadinessCheck({ name, label, critical?, check })` | `register` | A probe on the instance's `/.checkstack/ready` endpoint, named `<pluginId>.<name>`. `name` is the stable id; `label` (a `Text`) says in words what the probe checks. `critical` defaults to `true`: a failing probe stops traffic to this pod, so set `false` for anything the pod can work without. `check` receives an abort `signal` and returns `{ ok, message? }`; the probe leaves with the plugin. |
 | `registerShutdownHook(hook)` | `register` | Flush state when the process shuts down. |
 
 Every method takes ONE typed object (single-reference lookups such as `getService(ref)` and `getExtensionPoint(ref)` take the ref itself), so adding an option later never changes a signature. `rpc.registerRouter({ router, contract, version? })`, `rpc.registerHttpHandler({ handler, path?, maxBodyBytes? })` and `rpc.registerWellKnownHandler({ handler, path })` come from `coreServices.rpc`, not from `env`.
@@ -166,7 +166,11 @@ env.registerInit({
     return { service };
   },
   afterPluginsReady: async ({ initResult: { service }, onHook }) => {
-    onHook({ hook: someHook, listener: async (payload) => service.handle(payload) });
+    onHook({
+      hook: someHook,
+      listener: async (payload) => service.handle(payload),
+      options: { mode: "work-queue", workerGroup: "handle-something", staleAfterSeconds: "never" },
+    });
   },
 });
 ```
@@ -188,6 +192,8 @@ afterPluginsReady: async ({ logger, initResult: { store } }) => {
 ```
 
 `run` must be idempotent, safe on several instances at once, and must throw when anything is left to do.
+
+The platform itself decides which data your plugin continues with, before your migrations run: after a rename (`previousPluginIds`), or when a built-in plugin has taken your id. That is repeated for up to 21 seconds and never in the background, because your migrations would then run on the wrong tables. When it keeps failing, your plugin does not start, its data stays as it was, and the next start tries again.
 
 ## Services
 
@@ -322,7 +328,7 @@ Exactly one mode per procedure, as a discriminated union on `by`:
 | `by` | Fields | Use |
 |------|--------|-----|
 | `global` | none | The endpoint is deliberately not team-scoped; only global rules count |
-| `id` | `param` | One resource named by an input id |
+| `id` | `idParam` | One resource named by an input id |
 | `listFilter` | none | List or search over the rule's own type; the handler applies the caller's read scope in SQL before limit and offset |
 | `record` | `key` | A record keyed by the rule's own resource ids |
 | `create` | `teamIdParam?`, `idField?`, `parent?`, `alsoAcceptCreatorOf?` | Create a resource; the owning-team grant is written for the new id |
@@ -483,10 +489,19 @@ Your own router omits the procedures `defineSettings` emitted. See [Plugin setti
 
 ```ts
 // jobs.ts: export the persisted half so a test can pin it
-import type { JobSpec, WorkerSpec } from "@checkstack/backend-api";
+import {
+  OUTWARD_STALE_AFTER_SECONDS,
+  type JobSpec,
+  type WorkerSpec,
+} from "@checkstack/backend-api";
 
 export const sweepJob = { id: "sweep", cron: "17 * * * *" } satisfies JobSpec;
-export const exportWorker = { id: "export", retries: 3 } satisfies WorkerSpec;
+export const exportWorker = {
+  id: "export",
+  retries: 3,
+  // Somebody waits for it: not worth much tomorrow.
+  staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
+} satisfies WorkerSpec;
 ```
 
 ```ts
@@ -511,7 +526,7 @@ init: async ({ logger }) => {
 },
 ```
 
-A schedule is `cron` or `intervalSeconds`. A worker's `payload` schema types the handler and `enqueue`, and a job that does not match it is moved to failed without retries (see [Payload schemas](/checkstack/developer-guide/backend/queue-system/#payload-schemas)). Queue names are persisted in the queue backend, so a job that predates the naming convention pins its old strings with `names`. See [Queue system](/checkstack/developer-guide/backend/queue-system/) for the naming rules and retry behavior.
+A schedule is `cron` or `intervalSeconds`. A worker's `payload` schema types the handler and `enqueue`, and a job that does not match it is moved to failed without retries (see [Payload schemas](/checkstack/developer-guide/backend/queue-system/#payload-schemas)). Queue names are persisted in the queue backend, so a job that predates the naming convention pins its old strings with `names`. See [Queue system](/checkstack/developer-guide/backend/queue-system/) for retries (a handler can see a job twice), deduplication and the naming rules.
 
 ## Hooks and events
 
@@ -528,7 +543,7 @@ export const itemCreatedHook = defineHook({
 });
 ```
 
-The id is persisted (queued deliveries, consumer groups and integration event ids derive from it). A hook also takes an optional `version` (the payload schema version, default `1`; bump it for a payload change that is not backward compatible), a one-sentence `description` (shown in event pickers and docs) and `legacyIds`. To rename a hook without stranding queued deliveries, keep the old id in `legacyIds`: the event bus keeps draining those queues into the same consumer groups.
+The id is persisted (queued deliveries and consumer groups derive from it). A hook also takes an optional `version` (the payload schema version, default `1`; bump it for a payload change that is not backward compatible), a one-sentence `description` (shown in event pickers and docs) and `legacyIds`. To rename a hook without stranding queued deliveries, keep the old id in `legacyIds`: the event bus keeps draining those queues into the same consumer groups. List old ids oldest first, and append when you rename again: the queue keeps the name of the first entry.
 
 ```ts
 export const itemDeletedHook = defineHook({
@@ -544,23 +559,29 @@ export const itemDeletedHook = defineHook({
 
 Payloads travel over a durable queue, so a payload schema must be serializable: use plain zod object, array and primitive schemas, never `z.custom` over a class or a function.
 
-Emit from a handler with `context.emitHook({ hook, payload })`, or from `afterPluginsReady` with `emitHook({ hook, payload })`. Subscribe in `afterPluginsReady` with `onHook({ hook, listener, options? })`:
+Emit from a handler with `context.emitHook({ hook, payload })`, or from `afterPluginsReady` with `emitHook({ hook, payload })`. Subscribe in `afterPluginsReady` with `onHook({ hook, listener, options })`:
 
 ```ts
 afterPluginsReady: async ({ onHook }) => {
-  // broadcast (default): every instance receives it
+  // broadcast: every instance receives it
   onHook({
     hook: itemCreatedHook,
     listener: async ({ itemId }, meta) => {
-      /* meta?.actor: who caused it */
+      /* meta?.actor: who caused it, meta?.eventId: the same on every delivery */
     },
+    options: { mode: "broadcast" },
   });
 
   // work-queue: one instance handles it, with retries
   onHook({
     hook: itemCreatedHook,
     listener: async ({ itemId }) => syncToDatabase({ itemId }),
-    options: { mode: "work-queue", workerGroup: "item-sync", maxRetries: 5 },
+    options: {
+      mode: "work-queue",
+      workerGroup: "item-sync",
+      maxRetries: 5,
+      staleAfterSeconds: "never", // a late sync is still right
+    },
   });
 
   // instance-local: in memory, not distributed
@@ -574,9 +595,14 @@ afterPluginsReady: async ({ onHook }) => {
 
 | Mode | Delivery | Use for |
 |------|----------|---------|
-| `broadcast` (default) | Every instance | UI updates, cache invalidation, config changes |
-| `work-queue` | One instance, load-balanced, retried; `workerGroup` is required and namespaced by plugin id | Database writes, external API calls |
+| `work-queue` | One instance per event, retried when the listener throws; `workerGroup` is required and namespaced by plugin id | Database writes, external API calls |
+| `broadcast` | Every running instance, not retried | State of the process: a local cache, open sockets |
 | `instance-local` | In memory on this instance | Cleanup, shutdown |
+
+The mode is required, and with `work-queue` also `staleAfterSeconds`: how old an event may be after a downtime and still be handled. A work-queue listener can see an event twice, so make it idempotent. See [Subscribe and choose a mode](/checkstack/developer-guide/backend/hooks/#subscribe-and-choose-a-mode) for the guarantees.
+
+> [!WARNING]
+> Use a different `workerGroup` for every subscription of your plugin, also across hooks. A duplicate stops the boot. The name is persisted: renaming it strands queued deliveries.
 
 ### Subscribing outside `afterPluginsReady`
 
@@ -615,7 +641,7 @@ Every emitted hook carries the actor that caused it (`user`, `application`, `ser
 | `pluginDeregistered` | `{ packageName, metadataPluginId?, hasFrontendRemote? }` | A package is fully removed. `metadataPluginId` is the `metadata.pluginId` its access rules (`<id>.*`), schema (`plugin_<id>`) and settings are keyed by, absent for a package without a backend part. `hasFrontendRemote` is read from the shared `plugins` row before teardown |
 | `platformShutdown` | `{ reason }` | The platform is shutting down |
 
-Two of these (`pluginInitialized`, `accessRulesRegistered`) are emitted inside the plugin loader during boot, with a deliberate failure policy: see [Plugin boot-time hook policy](/checkstack/developer-guide/backend/plugin-hook-policy/).
+`pluginInitialized` and `accessRulesRegistered` are emitted during boot, before `afterPluginsReady`. A subscription made there sees only plugins installed later.
 
 ### Cleaning up when a user is deleted
 
@@ -635,7 +661,7 @@ The handler runs once per cluster from the deletion work queue, in a transaction
 
 ### Readiness probes
 
-A plugin that depends on external connectivity contributes a probe to the `/ready` endpoint. `/ready` does not return 200 while a critical probe fails, which keeps orchestrators from sending traffic to a pod that is not usable.
+A plugin that depends on external connectivity contributes a probe to the `/.checkstack/ready` endpoint. `/.checkstack/ready` does not return 200 while a critical probe fails, which keeps orchestrators from sending traffic to a pod that is not usable.
 
 ```ts
 // in register(env); reported as "myfeature.upstream"
@@ -647,7 +673,7 @@ env.registerReadinessCheck({
 });
 ```
 
-The probe's name is qualified with your plugin id and it leaves `/ready` when the plugin is uninstalled. `signal` aborts when the probe exceeds its budget (five seconds). Keep a probe under a second; cache the last result for slow checks. See [Health and readiness probes](/checkstack/user-guide/reference/health-probes/).
+The probe's name is qualified with your plugin id and it leaves `/.checkstack/ready` when the plugin is uninstalled. A probe that takes longer than five seconds fails with "timed out"; its `signal` aborts then, so pass it on to stop the work. Keep a probe under a second; cache the last result for slow checks. See [Health and readiness probes](/checkstack/user-guide/reference/health-probes/).
 
 ### Cleanup on deregistration
 
@@ -656,7 +682,7 @@ register(env) {
   // Runs LIFO when the plugin is deregistered (and at shutdown, after its shutdown hooks).
   env.registerCleanup({
     name: "cancel-recurring-job",
-    // `reason` is "uninstall" or "shutdown".
+    // `reason` is "uninstall", "upgrade" (another version takes over) or "shutdown".
     run: async ({ reason }) => {
       await myQueue.cancelRecurring({ jobId: "my-job" });
     },
@@ -664,7 +690,7 @@ register(env) {
 }
 ```
 
-When a plugin is installed or deregistered at runtime in a multi-instance setup, the request is broadcast and every instance loads or unloads it locally (`pluginInstalling` and `pluginDeregistering` fire locally); one instance then does the database sync through a work-queue hook.
+When a plugin is installed, upgraded or removed at runtime, every instance loads, replaces or unloads it locally (`pluginInstalling` and `pluginDeregistering` fire locally); see [Upgrading and downgrading](/checkstack/developer-guide/architecture/plugin-distribution/#upgrading-and-downgrading).
 
 ### Package name versus plugin id
 
@@ -679,13 +705,13 @@ onHook({
     if (!metadataPluginId) return; // a package without a backend part
     await removeOwnedBy({ pluginId: metadataPluginId });
   },
-  options: { mode: "work-queue", workerGroup: "my-orphan-cleanup" },
+  options: { mode: "work-queue", workerGroup: "my-orphan-cleanup", staleAfterSeconds: "never" },
 });
 ```
 
 ### Shutdown hooks
 
-`registerCleanup` only runs on deregistration. To flush buffered state or stop timers when the process itself shuts down (SIGTERM or SIGINT, for example during a rolling deploy), register a shutdown hook from `register`, so it can close over state `init` creates and still run when `init` never completed:
+Use `registerCleanup` for what must go when the plugin leaves a running process. To flush buffered state or stop timers when the process itself shuts down (SIGTERM or SIGINT, for example during a rolling deploy), register a shutdown hook from `register`, so it can close over state `init` creates and still run when `init` never completed:
 
 ```ts
 import { runOnce } from "@checkstack/backend-api";
@@ -814,6 +840,8 @@ describe("myfeature backend", () => {
 - Use the plugin-scoped `logger` (it already carries the plugin id) and structured fields, not string prefixes.
 
 ## Troubleshooting
+
+An error with a code such as `[CSP410]` is explained on [Boot rules and errors](/checkstack/developer-guide/reference/boot-rules/). For everything else:
 
 | Symptom | Check |
 |---------|-------|

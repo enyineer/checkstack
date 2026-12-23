@@ -273,8 +273,8 @@ export default createBackendPlugin({
       },
       afterPluginsReady: async ({ logger, initResult, emitHook, onHook, pluginIntrospection }) => {
         const { store, bindTriggerEmitter } = initResult;
-        bindTriggerEmitter(({ event, payload }) =>
-          emitHook({ hook: problemHooks[event], payload }),
+        bindTriggerEmitter(({ event, payload, occurredAt }) =>
+          emitHook({ hook: problemHooks[event], payload, occurredAt }),
         );
 
         // Boot guard: every gate names rules and types that exist here.
@@ -303,7 +303,7 @@ export default createBackendPlugin({
             deleteForSystem: ({ systemId }) => store.deleteForSystem({ systemId }),
             logger,
           }),
-          options: { mode: "work-queue", workerGroup: "problems-system-deleted" },
+          options: { mode: "work-queue", workerGroup: "problems-system-deleted", staleAfterSeconds: "never" },
         });
       },
     });

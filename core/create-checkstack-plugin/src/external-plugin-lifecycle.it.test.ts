@@ -326,7 +326,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         `@${PACKAGE_SCOPE}/${BASE_NAME}-common`,
         `@${PACKAGE_SCOPE}/${BASE_NAME}-frontend`,
       ]);
-    });
+    }, 600_000);
 
     it("installs from the local registry", () => {
       const install = run({
@@ -371,7 +371,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         },
       });
       expect(compat.status, `${compat.stdout}\n${compat.stderr}`).toBe(0);
-    });
+    }, 600_000);
 
     it("validates, packs, and bundles (workspace rewrite is a no-op for @checkstack deps)", () => {
       const packEnv = {

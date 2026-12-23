@@ -9,7 +9,7 @@ Slots and extension points owned by `@checkstack/catalog-common`. This page is g
 
 ### `catalog.browse-data-boundary`
 
-Optional platform contract for eliminating the catalog browse view's per-row N+1 fetches WITHOUT coupling catalog to any data provider.
+Wrap the catalog browse page in a provider that loads your data for all its rows in one request, so what you add per row fetches nothing itself.
 
 - Export: `CatalogBrowseDataBoundarySlot` from `@checkstack/catalog-common`
 - Defined in: `core/catalog-common/src/slots.ts`
@@ -25,19 +25,21 @@ groupIds: string[];
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { CatalogBrowseDataBoundarySlot } from "@checkstack/catalog-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(CatalogBrowseDataBoundarySlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(CatalogBrowseDataBoundarySlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: CatalogBrowseDataBoundarySlotContext
 });
 ```
 
 ### `catalog.browse-health`
 
-Optional platform contract for surfacing bulk system-health data inline on the catalog browse view WITHOUT coupling catalog to any health provider.
+Report the health of all systems on the catalog browse page at once, for its status chips, group counts and health filter.
 
 - Export: `CatalogBrowseHealthSlot` from `@checkstack/catalog-common`
 - Defined in: `core/catalog-common/src/slots.ts`
@@ -55,12 +57,14 @@ onLoading?: (loading: boolean) => void;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { CatalogBrowseHealthSlot } from "@checkstack/catalog-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(CatalogBrowseHealthSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(CatalogBrowseHealthSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: CatalogBrowseHealthSlotContext
 });
 ```
@@ -85,12 +89,14 @@ visibleGroupIds: string[];
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { CatalogGroupRowSlot } from "@checkstack/catalog-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(CatalogGroupRowSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(CatalogGroupRowSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: the context type above
 });
 ```
@@ -115,12 +121,14 @@ visibleSystemIds: string[];
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { CatalogSystemActionsSlot } from "@checkstack/catalog-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(CatalogSystemActionsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(CatalogSystemActionsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: the context type above
 });
 ```
@@ -154,14 +162,16 @@ useAction: (input: { system: System; situation: SystemSituation | undefined; }) 
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { SystemActionsSlot } from "@checkstack/catalog-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(SystemActionsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(SystemActionsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: { system: System }
-  metadata: { /* SystemActionMetadata */ },
+  metadata: { /* SystemActionMetadata: fill in placement: ..., useAction: ... */ },
 });
 ```
 
@@ -183,12 +193,14 @@ onDone: () => void;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { CatalogSystemBulkActionsSlot } from "@checkstack/catalog-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(CatalogSystemBulkActionsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(CatalogSystemBulkActionsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: { systems: Array<{ id: string; name: string }>; onDone: () => void; }
 });
 ```
@@ -209,7 +221,7 @@ system: System;
 environmentId: string | null;
 /** Href of the owning tab, for the card header link. */
 tabHref: string;
-/** Report initial loading, tagged with a stable `sourceId`; the Overview reveals its cards together once every card has settled. */
+/** Optional. Report initial loading, tagged with the card's extension id (`sourceId`): the Overview reveals its cards together, so a card that says it is loading is waited for. A card that never calls this counts as settled as soon as it renders something. */
 onLoadingChange: (sourceId: string, loading: boolean) => void;
 ```
 
@@ -227,14 +239,16 @@ readGate?: Gate;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { SystemOverviewCardsSlot } from "@checkstack/catalog-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(SystemOverviewCardsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(SystemOverviewCardsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: SystemOverviewCardContext
-  metadata: { /* SystemOverviewCardMetadata */ },
+  metadata: { /* SystemOverviewCardMetadata: fill in tabId: ..., order: ..., width: ... */ },
 });
 ```
 
@@ -257,12 +271,14 @@ situation: SystemSituation | undefined;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { SystemRailSectionsSlot } from "@checkstack/catalog-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(SystemRailSectionsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(SystemRailSectionsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: { system: System; situation: SystemSituation | undefined }
   metadata: { /* SlotOrdering & { order: number; title: Text } */ },
 });
@@ -288,12 +304,14 @@ isGitOpsLocked: boolean;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { SystemSettingsSectionsSlot } from "@checkstack/catalog-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(SystemSettingsSectionsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(SystemSettingsSectionsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: SystemSettingsSectionContext
   metadata: { /* the metadata type above */ },
 });
@@ -320,12 +338,14 @@ statusShown?: boolean;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(SystemStateBadgesSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(SystemStateBadgesSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: the context type above
 });
 ```
@@ -365,14 +385,16 @@ useSectionState: (input: SystemTabStateInput) => SystemTabState;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { SystemTabSectionsSlot } from "@checkstack/catalog-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(SystemTabSectionsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(SystemTabSectionsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: SystemTabContext
-  metadata: { /* SystemTabSectionMetadata */ },
+  metadata: { /* SystemTabSectionMetadata: fill in tabId: ..., order: ..., useSectionState: ... */ },
 });
 ```
 
@@ -399,12 +421,14 @@ subPath: string | null;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { SystemTabsSlot } from "@checkstack/catalog-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(SystemTabsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(SystemTabsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: SystemTabContext
   metadata: { /* SystemTabMetadata */ },
 });

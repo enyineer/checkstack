@@ -14,8 +14,14 @@ import {
  */
 export type { Logger } from "@checkstack/common";
 
+/**
+ * Raw HTTP calls to another plugin's handlers on THIS instance, with this
+ * plugin's service token. There is deliberately no call that takes a URL: the
+ * token grants full access and must never reach another host. For an external
+ * API use `outboundNetworkRef`; for a plugin's RPC procedures use a client
+ * (`clients` of `registerInit`).
+ */
 export interface Fetch {
-  fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
   forPlugin(pluginId: string): {
     fetch(path: string, init?: RequestInit): Promise<Response>;
     get(path: string, init?: RequestInit): Promise<Response>;
@@ -71,7 +77,6 @@ export type AuthUser = RealUser | ServiceUser | ApplicationUser;
 
 export interface AuthService {
   authenticate(request: Request): Promise<AuthUser | undefined>;
-  getCredentials(): Promise<{ headers: Record<string, string> }>;
   /**
    * Get access rules assigned to the anonymous role.
    * Used by autoAuthMiddleware to check accesss for unauthenticated

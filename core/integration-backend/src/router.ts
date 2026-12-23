@@ -26,6 +26,7 @@ import type { IntegrationProviderRegistry } from "./provider-registry";
 import {
   ConnectionNotFoundError,
   type ConnectionStore,
+  mergeConnectionUpdate,
 } from "./connection-store";
 import { buildConfigValidationErrorData } from "./connection-validation-error";
 import { withTimeout } from "./with-timeout";
@@ -240,7 +241,11 @@ export function createIntegrationRouter(deps: RouterDeps) {
             // A field that still holds its stored value may exceed a limit
             // tightened since it was saved; only the edit is judged.
             provider.config.validateUpdate({
-              data: { ...existing.config, ...updates.config },
+              data: mergeConnectionUpdate({
+                schema: provider.config.schema,
+                existing: existing.config,
+                patch: updates.config,
+              }),
               stored: existing.config,
             });
           } catch (error) {

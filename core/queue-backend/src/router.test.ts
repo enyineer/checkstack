@@ -4,7 +4,6 @@ import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { call } from "@orpc/server";
 import { z } from "zod";
 import { Versioned } from "@checkstack/common";
-import { secret } from "@checkstack/backend-api";
 
 describe("Queue Router", () => {
   const mockUser = {
@@ -41,9 +40,16 @@ describe("Queue Router", () => {
     setActiveBackend: mock(() =>
       Promise.resolve({ success: true, migratedRecurringJobs: 0, warnings: [] })
     ),
+    getConfigView: mock(() =>
+      Promise.resolve({
+        config: { concurrency: 10 },
+        storedSecretFields: ["password"],
+      }),
+    ),
     getAggregatedStats: mock(() =>
       Promise.resolve({
         pending: 50,
+        delayed: 4,
         processing: 5,
         completed: 100,
         failed: 2,
@@ -51,11 +57,21 @@ describe("Queue Router", () => {
         scope: "instance" as const,
       })
     ),
+    listSkippedJobs: mock(() =>
+      Promise.resolve([
+        {
+          queue: "problems",
+          consumerGroup: "oncall.oncall-problem-opened",
+          count: 3,
+          oldestDueAt: new Date(0),
+          lastSkippedAt: new Date(1),
+        },
+      ])
+    ),
     listJobs: mock(() =>
       Promise.resolve({ items: [], total: 0, hasMore: false })
     ),
   };
-
 
   const mockSettings: any = {
     get: mock(() =>
@@ -71,20 +87,22 @@ describe("Queue Router", () => {
   it("getConfiguration returns the active backend's settings without its secrets", async () => {
     // The row belongs to the host, so reading it as this plugin found nothing
     // and the settings page showed an empty form for a configured Redis.
-    const schema = z.object({
-      host: z.string().max(3),
-      password: secret().optional(),
-    });
+    const getConfigView = mock(async () => ({
+      config: { host: "redis.internal" },
+      storedSecretFields: ["password"],
+    }));
     const context = createMockRpcContext({
       user: mockUser,
       queueManager: {
         ...mockManager,
-        getPlugin: mock(() => ({ config: new Versioned({ version: 1, schema }) })),
-        getActiveConfig: mock(() => ({ host: "redis.internal", password: "hunter2" })),
+        getConfigView,
       },
     });
     const result = await call(router.getConfiguration, undefined, { context });
-    expect(result.config).toEqual({ host: "redis.internal" });
+    expect(result).toMatchObject({
+      config: { host: "redis.internal" },
+      storedSecretFields: ["password"],
+    });
   });
 
   it("getPlugins returns list of plugins", async () => {
@@ -158,6 +176,20 @@ describe("Queue Router", () => {
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
+  it("getConfiguration returns redacted config", async () => {
+    const context = createMockRpcContext({
+      user: mockUser,
+      queueManager: mockManager,
+    });
+
+    const result = await call(router.getConfiguration, undefined, { context });
+    expect(result.pluginId).toBe("memory");
+    expect(result.config).toEqual({ concurrency: 10 });
+    expect(mockManager.getConfigView).toHaveBeenCalledWith({
+      pluginId: "memory",
+    });
+  });
+
   it("updateConfiguration updates active plugin", async () => {
     const context = createMockRpcContext({
       user: mockUser,
@@ -188,6 +220,9 @@ describe("Queue Router", () => {
       expect(result.processing).toBe(5);
       expect(result.completed).toBe(100);
       expect(result.failed).toBe(2);
+      expect(result.skipped).toMatchObject([
+        { consumerGroup: "oncall.oncall-problem-opened", count: 3 },
+      ]);
       expect(mockManager.getAggregatedStats).toHaveBeenCalled();
     });
   });
@@ -251,7 +286,7 @@ describe("Queue Router", () => {
         ),
       };
       const customRouter = createQueueRouter({
-        settings: customSettings,
+            settings: customSettings,
       });
       const pendingManager = {
         ...mockManager,

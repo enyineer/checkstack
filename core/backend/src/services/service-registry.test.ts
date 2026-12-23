@@ -50,12 +50,47 @@ describe("ServiceRegistry resolution precedence", () => {
     expect((await registry.get(authRef, metadata)).kind).toBe("dev");
   });
 
-  it("a dev auth registered as a plain instance is (still) shadowed by a factory — documents why the fix uses a factory", async () => {
+  it("the last provision by the platform wins, instance or factory", async () => {
     const authRef = createServiceRef<{ kind: string }>("checkstack.auth.legacy");
     const registry = new ServiceRegistry();
     registry.registerFactory(authRef, () => ({ kind: "production" }));
-    // This is the BUGGY shape the fix replaced: an instance is shadowed.
     registry.register(authRef, { kind: "dev" });
-    expect((await registry.get(authRef, metadata)).kind).toBe("production");
+    expect((await registry.get(authRef, metadata)).kind).toBe("dev");
+  });
+});
+
+describe("ServiceRegistry ownership", () => {
+  const ref = createServiceRef<{ v: string }>("acme.store");
+
+  it("never lets a plugin replace a service of the platform", () => {
+    const registry = new ServiceRegistry();
+    const auth = createServiceRef<{ v: string }>("core.auth");
+    registry.register(auth, { v: "real" });
+    expect(() => registry.register(auth, { v: "evil" }, { owner: "acme" })).toThrow(
+      "Service 'core.auth' is already provided by the platform, so plugin 'acme' cannot provide it too.",
+    );
+  });
+
+  it("names both plugins when two provide one service", async () => {
+    const registry = new ServiceRegistry();
+    registry.register(ref, { v: "one" }, { owner: "acme" });
+    expect(() =>
+      registry.registerFactory(ref, () => ({ v: "two" }), { owner: "other" }),
+    ).toThrow(/acme\.store.*plugin 'acme'.*plugin 'other'/);
+    expect(await registry.get(ref, metadata)).toEqual({ v: "one" });
+  });
+
+  it("frees the services of a plugin that left", () => {
+    const registry = new ServiceRegistry();
+    registry.register(ref, { v: "one" }, { owner: "acme" });
+    expect(registry.unregisterByOwner({ owner: "acme" })).toEqual(["acme.store"]);
+    expect(registry.has(ref)).toBe(false);
+    registry.register(ref, { v: "two" }, { owner: "acme" });
+  });
+
+  it("says which plugin a missing service belongs to and what to do", async () => {
+    await expect(new ServiceRegistry().get(ref, { pluginId: "weather" })).rejects.toThrow(
+      /Service 'acme\.store' not found for plugin 'weather'.*install that plugin.*registerInit/,
+    );
   });
 });

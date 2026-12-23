@@ -262,7 +262,7 @@ export const dependencyContract = {
     // The edge is authorized by its own id: the global `dependency.manage` rule
     // OR a team Editor/Owner role on EVERY system it connects (source AND
     // target). The edge inherits through both systems (configuration kind).
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .route({ method: "PATCH" })
     .input(UpdateDependencyInputSchema)
@@ -293,7 +293,7 @@ export const dependencyContract = {
     // The edge is authorized by its own id: the global `dependency.manage` rule
     // OR a team Editor/Owner role on EVERY system it connects (source AND
     // target). The edge inherits through both systems (configuration kind).
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     deletes: { resourceType: dependencyResourceTypes.dependency, idParam: "id" },
   })
     .route({ method: "DELETE" })

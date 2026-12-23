@@ -30,7 +30,7 @@ export class AiSystemScopeRegistry implements AiSystemScopeExtensionPoint {
   private readonly scopes = createOwnedRegistry<AiScopeRules & { id: string }>({
     name: "ai.systemScope",
     // A scope kind is a platform noun ("system"), not a plugin-qualified id.
-    idMode: "global",
+    idMode: "global", notNamespaced: "a scope kind is a word of the platform's vocabulary",
   });
 
   /** The extension-point handle bound to the contributing plugin. */

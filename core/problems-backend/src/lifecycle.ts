@@ -92,9 +92,7 @@ export interface ProblemRecord {
   storyAtClose: ProblemStory | null;
 }
 
-export interface LifecycleReport {
-  condition: "bad" | "clear";
-  severity: ProblemSeverity;
+interface LifecycleReportBase {
   title: string;
   summary: string | null;
   evidence: Record<string, unknown>;
@@ -117,6 +115,19 @@ export interface LifecycleReport {
    */
   alreadyOngoing?: boolean;
 }
+
+/** The trouble is present, and how bad it is. */
+export interface LifecycleBadReport extends LifecycleReportBase {
+  condition: "bad";
+  severity: ProblemSeverity;
+}
+
+/** The trouble is gone; the problem keeps the severity of its last bad report. */
+export interface LifecycleClearReport extends LifecycleReportBase {
+  condition: "clear";
+}
+
+export type LifecycleReport = LifecycleBadReport | LifecycleClearReport;
 
 export interface TimelineEvent {
   seq: number;
@@ -286,7 +297,7 @@ function createProblem({
   mutedNow,
 }: {
   latest: ProblemRecord | null;
-  report: LifecycleReport;
+  report: LifecycleBadReport;
   kind: Kind;
   mutedNow: MuteRef | null;
 }): LifecycleDecision {
@@ -355,7 +366,7 @@ function reopenAsFlapping({
   gap,
 }: {
   latest: ProblemRecord;
-  report: LifecycleReport;
+  report: LifecycleBadReport;
   kind: Kind;
   mutedNow: MuteRef | null;
   gap: number;

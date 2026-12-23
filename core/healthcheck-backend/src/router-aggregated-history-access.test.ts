@@ -8,7 +8,7 @@ import { createStubHealthCheckCache } from "./cache-test-stub";
 /**
  * `getAggregatedHistory` is scoped on its SYSTEM (`parent: catalog.system`),
  * like every other per-system status read. It used to declare
- * `{ by: "id", param: "configurationId" }` under the standalone
+ * `{ by: "id", idParam: "configurationId" }` under the standalone
  * `healthcheck.status` rule, which checked configuration ids against
  * `healthcheck.healthcheck.status` - a type no grant is ever keyed on - so a
  * team-grant holder was refused and a team-private system was never consulted.

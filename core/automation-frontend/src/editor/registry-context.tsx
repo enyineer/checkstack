@@ -1,3 +1,4 @@
+import { createRegisteredContext } from "@checkstack/frontend-api";
 import React from "react";
 import {
   mergeReads,
@@ -101,7 +102,10 @@ interface RegistryContextValue {
   exampleLoading: boolean;
 }
 
-const RegistryContext = React.createContext<RegistryContextValue | null>(null);
+const RegistryContext = createRegisteredContext<RegistryContextValue | null>(
+  "automation-frontend.RegistryContext",
+  null,
+);
 
 export const AutomationRegistryProvider: React.FC<{
   children: React.ReactNode;

@@ -483,7 +483,7 @@ export default createBackendPlugin({
               subtitle: "Add a new system to the catalog",
               iconName: "Activity",
               route: catalogConfigureHref({ create: true }),
-              requiredAccessRules: [catalogAccess.system.manage],
+              gate: { procedure: catalogContract.createSystem },
             },
             {
               id: "manage",
@@ -492,7 +492,7 @@ export default createBackendPlugin({
               iconName: "Activity",
               shortcuts: ["meta+shift+s", "ctrl+shift+s"],
               route: catalogConfigureHref({ create: false }),
-              requiredAccessRules: [catalogAccess.system.manage],
+              gate: { procedure: catalogContract.updateSystem },
             },
           ],
         });
@@ -527,6 +527,7 @@ export default createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: "catalog-team-grant-targets",
+            staleAfterSeconds: "never",
           },
         });
 

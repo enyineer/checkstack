@@ -133,7 +133,7 @@ describe("subscribeArtifactLifecycle", () => {
     });
     expect(handles).toHaveLength(1);
     expect(subscriptions.map((s) => [s.kind, s.delivery])).toEqual([
-      ["incident", { mode: "work-queue", workerGroup: lifecycleWorkerGroup("incident") }],
+      ["incident", { mode: "work-queue", workerGroup: lifecycleWorkerGroup("incident"), staleAfterSeconds: "never" }],
     ]);
   });
 });

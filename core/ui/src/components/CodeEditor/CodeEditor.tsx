@@ -30,6 +30,7 @@ import { cn, focusRing } from "../../utils";
 // fine). The wrapper expects a stable, non-suspending parent. So we resolve the
 // chunk imperatively and render the wrapper only once it's loaded - a plain,
 // synchronous mount, exactly as the pre-#236 static import behaved.
+/** @perCopy the promise of the shared editor module. */
 let editorModulePromise: Promise<typeof import("./TypefoxEditor")> | undefined;
 const loadEditorModule = (): Promise<typeof import("./TypefoxEditor")> =>
   (editorModulePromise ??= import("./TypefoxEditor"));

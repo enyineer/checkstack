@@ -44,4 +44,14 @@ describe("notification strategies honor the vendor's rate-limit hint", () => {
     expect(httpFiles).toBeGreaterThanOrEqual(8);
     expect(offenders, `HTTP strategies that never produce retryAfterMs on a 429:\n${offenders.join("\n")}`).toEqual([]);
   });
+
+  test("every file that makes an HTTP call says whether a failure is worth repeating", async () => {
+    // Without a `failure` kind the platform repeats a wrong token three times.
+    const offenders: string[] = [];
+    for (const path of await strategySourceFiles()) {
+      const source = await Bun.file(join(ROOT, path)).text();
+      if (HTTP_CALL.test(source) && !/\bfailure\b/.test(source)) offenders.push(path);
+    }
+    expect(offenders).toEqual([]);
+  });
 });

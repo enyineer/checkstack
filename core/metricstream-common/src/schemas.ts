@@ -3,7 +3,12 @@ import {
   MAX_EXEMPLARS_PER_POINT,
   MetricExemplarSchema,
 } from "@checkstack/telemetry-common";
-import { field, MAX_RESOURCE_ID_CHARS, ResourceIdSchema } from "@checkstack/common";
+import {
+  field,
+  MAX_RESOURCE_ID_CHARS,
+  ResourceIdSchema,
+  partialUpdate,
+} from "@checkstack/common";
 import { MetricStreamIdSchema } from "./ids";
 
 // =============================================================================
@@ -135,7 +140,7 @@ export const MetricStreamConfigSchema = z.object({
 export type MetricStreamConfig = z.infer<typeof MetricStreamConfigSchema>;
 
 /** Partial config for updates: any subset of {@link MetricStreamConfigSchema}. */
-export const MetricStreamConfigInputSchema = MetricStreamConfigSchema.partial();
+export const MetricStreamConfigInputSchema = partialUpdate(MetricStreamConfigSchema);
 
 /** Compile-time defaults, for callers that need the policy without parsing. */
 export const DEFAULT_METRIC_STREAM_CONFIG: MetricStreamConfig =

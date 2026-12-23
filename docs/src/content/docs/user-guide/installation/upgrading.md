@@ -99,6 +99,7 @@ That means:
 - After a restart (upgrade or otherwise), all your runtime-installed plugins come back without you doing anything.
 - A fresh replica boot reconstructs the full plugin set from the database.
 - You do not need to "reinstall" plugins after every upgrade.
+- A plugin the new release does not support is left out and shown as "Not running" on the Plugins page. Its data stays.
 
 > [!TIP]
 > Because plugin artifacts live in the database, your Postgres backup also backs up your plugin set. Restoring the database to a fresh container also restores its plugins.

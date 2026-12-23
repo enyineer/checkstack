@@ -1,3 +1,5 @@
+import { isBrandedInstance } from "@checkstack/common";
+
 /**
  * Keeping API clients written for Checkstack 0.x working.
  *
@@ -29,8 +31,24 @@ export type LegacyProcedure = (args: { input: unknown; call: LegacyCall }) => Pr
 
 export type LegacyApi = Readonly<Record<string, LegacyProcedure>>;
 
+const LEGACY_PROCEDURE_GONE_ERROR_BRAND = Symbol.for(
+  "checkstack.backend-api.LegacyProcedureGoneError",
+);
+
 /** Answered as `410 Gone` with this message. */
 export class LegacyProcedureGoneError extends Error {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [LEGACY_PROCEDURE_GONE_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: LegacyProcedureGoneError,
+      brand: LEGACY_PROCEDURE_GONE_ERROR_BRAND,
+      value,
+    });
+  }
+
   constructor({ message }: { message: string }) {
     super(message);
     this.name = "LegacyProcedureGoneError";

@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { BUILTIN_PLUGIN_IDS } from "../generated/builtin-plugin-ids";
 
 const RESERVED_NAMES = new Set(["checkstack", "core", "api", "common"]);
 
@@ -107,4 +108,9 @@ export function extractBaseName(fullName: string): string {
     }
   }
   return fullName;
+}
+
+/** Whether a plugin id belongs to the platform, so no other plugin may use it. */
+export function isReservedPluginId(pluginId: string): boolean {
+  return BUILTIN_PLUGIN_IDS.includes(pluginId);
 }

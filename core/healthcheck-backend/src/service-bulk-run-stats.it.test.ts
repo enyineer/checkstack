@@ -103,6 +103,20 @@ describe.skipIf(!isIntegrationEnabled())(
       await pool.query(`TRUNCATE health_check_runs CASCADE`);
     });
 
+    it("lists the environments each asked system has runs for, in one read", async () => {
+      const at = "2026-06-01T01:00:00Z";
+      for (const [systemId, environmentId] of [
+        ["sys-a", "prod"], ["sys-a", "prod"], ["sys-a", "dev"], ["sys-a", null],
+        ["sys-b", null], ["sys-other", "prod"],
+      ] as const) {
+        await insertRun({ systemId, environmentId, status: "healthy", at });
+      }
+      const found = await service.getEnvironmentIdsBySystem(["sys-a", "sys-b", "sys-none"]);
+      expect([...found.keys()]).toEqual(["sys-a"]);
+      expect(found.get("sys-a")?.toSorted()).toEqual(["dev", "prod"]);
+      expect((await service.getEnvironmentIdsBySystem([])).size).toBe(0);
+    });
+
     it("returns per-system stats identical to getRunStats for the same window", async () => {
       // sys-a: 3 healthy + 1 unhealthy; sys-b: 2 healthy; sys-c: no runs.
       await insertRun({ systemId: "sys-a", status: "healthy", latencyMs: 10, at: "2026-06-01T01:00:00Z" });

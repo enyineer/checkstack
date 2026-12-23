@@ -200,7 +200,7 @@ export default createBackendPlugin({
       ref: aiScriptContextExtensionPoint,
       create: ({ plugin }) => ({
         register: ({ context }) =>
-          scriptContexts.register({ context, owner: { pluginId: plugin.pluginId } }),
+          scriptContexts.register({ context, owner: plugin }),
       }),
     });
 
@@ -715,6 +715,7 @@ export default createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: "ai-system-deleted-memories",
+            staleAfterSeconds: "never",
           },
         });
         const reconcile = (): void => {

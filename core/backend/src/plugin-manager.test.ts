@@ -10,11 +10,13 @@ import {
 } from "@checkstack/backend-api";
 import {
   createMockLogger,
+  createMockEventBus,
   createMockQueueManager,
   createMockDb,
 } from "@checkstack/test-utils-backend";
 import { sortPlugins } from "./plugin-manager/dependency-sorter";
 import { apiDocsCapabilities } from "@checkstack/api-docs-common";
+import { hostServices } from "@checkstack/backend-api/host";
 import { pluginmanagerCapabilities } from "@checkstack/pluginmanager-common";
 
 // Note: ./db and ./logger are mocked via test-preload.ts (bunfig.toml preload)
@@ -122,8 +124,8 @@ describe("PluginManager", () => {
 
   describe("sortPlugins (Topological Sort)", () => {
     it("should sort plugins based on their dependencies", () => {
-      const s1 = createServiceRef<unknown>("service-1");
-      const s2 = createServiceRef<unknown>("service-2");
+      const s1 = createServiceRef<unknown>("test.service-1");
+      const s2 = createServiceRef<unknown>("test.service-2");
 
       const pendingInits = [
         {
@@ -165,8 +167,8 @@ describe("PluginManager", () => {
     });
 
     it("should throw error on circular dependency", () => {
-      const s1 = createServiceRef<unknown>("service-1");
-      const s2 = createServiceRef<unknown>("service-2");
+      const s1 = createServiceRef<unknown>("test.service-1");
+      const s2 = createServiceRef<unknown>("test.service-2");
 
       const pendingInits = [
         { metadata: testPluginMetadata({ pluginId: "p1" }), deps: { d: s2 } },
@@ -180,7 +182,9 @@ describe("PluginManager", () => {
 
       expect(() =>
         sortPlugins({ pendingInits, providedBy, logger: createMockLogger() }),
-      ).toThrow("Circular dependency detected");
+      ).toThrow(
+        "Plugins depend on each other: p1 (needs service 'test.service-2') -> p2 (needs service 'test.service-1') -> p1.",
+      );
     });
 
     describe("Queue Plugin Ordering", () => {
@@ -531,6 +535,93 @@ describe("PluginManager", () => {
       expect(initOrder).toEqual(["plugin-a", "plugin-b", "plugin-c"]);
     });
 
+    it("awaits onPluginsInitialized after the last init, before any afterPluginsReady", async () => {
+      // The cache backend serves from here on: plugins write and invalidate in
+      // `afterPluginsReady`, and both used to be dropped.
+      const order: string[] = [];
+      const makePlugin = (pluginId: string) =>
+        createBackendPlugin({
+          metadata: testPluginMetadata({ pluginId }),
+          register(env) {
+            env.registerInit({
+              deps: {},
+              init: async () => void order.push(`init ${pluginId}`),
+              afterPluginsReady: async () => void order.push(`ready ${pluginId}`),
+            });
+          },
+        });
+      const eventBus = createMockEventBus();
+      // The queue backend is down: announcing a plugin fails, the boot does not.
+      eventBus.emit = async () => {
+        throw new Error("queue is down");
+      };
+      pluginManager.registerService({ ref: coreServices.queueManager, impl: createMockQueueManager() });
+      pluginManager.registerService({ ref: coreServices.logger, impl: createMockLogger() });
+      pluginManager.registerService({ ref: coreServices.database, impl: createMockDb() as never });
+      pluginManager.registerService({ ref: hostServices.eventBus, impl: eventBus as never });
+
+      await pluginManager.loadPlugins(
+        { route: mock(), all: mock(), newResponse: mock() } as never,
+        [makePlugin("plugin-a"), makePlugin("plugin-b")],
+        {
+          skipDiscovery: true,
+          onPluginsInitialized: async () => {
+            await Promise.resolve();
+            order.push("platform");
+          },
+        },
+      );
+
+      expect(order).toEqual([
+        "init plugin-a",
+        "init plugin-b",
+        "platform",
+        "ready plugin-a",
+        "ready plugin-b",
+      ]);
+    });
+
+    it("boots when a plugin awaits the handle of a point nobody offers", async () => {
+      interface Things {
+        add(item: string): void;
+      }
+      const received: string[] = [];
+      const point = (id: string) => createExtensionPoint<Things>({ id });
+      const contributor = createBackendPlugin({
+        metadata: testPluginMetadata({ pluginId: "aa-contributor" }),
+        register(env) {
+          env.registerInit({
+            deps: {},
+            init: async () => {
+              (await env.getExtensionPoint(point("zz-absent.things"))).add("lost");
+              (await env.getExtensionPoint(point("zz-owner.things"))).add("kept");
+            },
+          });
+        },
+      });
+      const owner = createBackendPlugin({
+        metadata: testPluginMetadata({ pluginId: "zz-owner" }),
+        register(env) {
+          env.registerExtensionPoint({
+            ref: point("zz-owner.things"),
+            create: () => ({ add: (item) => void received.push(item) }),
+          });
+        },
+      });
+      pluginManager.registerService({ ref: coreServices.queueManager, impl: createMockQueueManager() });
+      pluginManager.registerService({ ref: coreServices.logger, impl: createMockLogger() });
+      pluginManager.registerService({ ref: coreServices.database, impl: createMockDb() as never });
+      const booted = pluginManager
+        .loadPlugins(
+          { route: mock(), all: mock(), newResponse: mock() } as never,
+          [contributor, owner],
+          { skipDiscovery: true },
+        )
+        .then(() => "booted");
+      expect(await Promise.race([booted, Bun.sleep(5000).then(() => "hangs")])).toBe("booted");
+      expect(received).toEqual(["kept"]);
+    });
+
     describe("one init phase", () => {
       const router = {
         route: mock(),
@@ -549,9 +640,9 @@ describe("PluginManager", () => {
       interface TestPoint {
         add(item: string): void;
       }
-      const testPoint = createExtensionPoint<TestPoint>({ id: "test.one-phase" });
+      const testPoint = createExtensionPoint<TestPoint>({ id: "zz-owner.things" });
 
-      it("buffers extension use inside init until the owner is up, in any init order", async () => {
+      it("delivers a contribution made in init whatever the init order", async () => {
         registerCoreMocks();
         const received: Array<{ item: string; plugin: string }> = [];
         const owner = createBackendPlugin({

@@ -1,5 +1,5 @@
 import { markdownMessageFormat } from "@checkstack/notification-backend-api";
-import { defineNotificationStrategy, type ErasedNotificationSendContext, type NotificationStrategyRegistry, type RegisteredNotificationStrategy, principalKey, type NotificationResourceAccessResolver } from "@checkstack/notification-backend-api";
+import { defineNotificationStrategy, type ErasedNotificationSendContext, type NotificationDeliveryResult, type NotificationStrategyRegistry, type RegisteredNotificationStrategy, principalKey, type NotificationResourceAccessResolver } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned, type SafeDatabase, type VerificationService } from "@checkstack/backend-api";
@@ -13,7 +13,6 @@ import type { StrategyService } from "./strategy-service";
 import {
   addressFingerprint,
   createTeamChannelService,
-  mergeKeptSecrets,
   scheduleColumns,
   scheduleOfRow,
   teamChannelAddressConfigId,
@@ -23,6 +22,7 @@ import {
   type TeamChannelAuthClient,
 } from "./team-channels";
 import type { NewHeldItem, HeldItem } from "./delivery-stores";
+import type { EnqueueDeliveryRetry } from "./delivery-retry";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
 import { secret } from "@checkstack/common";
 
@@ -96,10 +96,12 @@ function hookStrategy({
   sent,
   digestsSent,
   listMode = "none",
+  sendResult = () => ({ success: true, threadRoot: { externalId: "root-1" } }),
 }: {
   sent: ErasedNotificationSendContext[];
   digestsSent: string[][];
   listMode?: ListMode;
+  sendResult?: (call: number) => NotificationDeliveryResult;
 }) {
   const erased = defineNotificationStrategy({
     id: "hook",
@@ -128,7 +130,7 @@ function hookStrategy({
     },
     async send(context) {
       sent.push(context as unknown as ErasedNotificationSendContext);
-      return { success: true, threadRoot: { externalId: "root-1" } };
+      return sendResult(sent.length);
     },
     async sendDigest(context) {
       digestsSent.push(context.digest.items.map((item) => item.title));
@@ -159,7 +161,9 @@ async function setup({
   confirmResult,
   clock = new Date("2026-12-01T12:00:00Z"),
   listMode,
+  sendResult,
 }: {
+  sendResult?: (call: number) => NotificationDeliveryResult;
   listMode?: ListMode;
   clock?: Date;
   enabled?: boolean;
@@ -170,7 +174,7 @@ async function setup({
 } = {}) {
   const sent: ErasedNotificationSendContext[] = [];
   const digestsSent: string[][] = [];
-  const strategy = hookStrategy({ sent, digestsSent, listMode });
+  const strategy = hookStrategy({ sent, digestsSent, listMode, sendResult });
   const registry = {
     getStrategy: ({ qualifiedId: id }: { qualifiedId: string }) => (id === strategy.qualifiedId ? strategy : undefined),
     getStrategies: () => [strategy],
@@ -231,6 +235,7 @@ async function setup({
       ),
   };
   const db = fakeDb({ rows });
+  const retries: Parameters<EnqueueDeliveryRetry>[0][] = [];
   const held: NewHeldItem[] = [];
   const handleParams: Array<Record<string, unknown>> = [];
   const acknowledgeActions = createAcknowledgeActionRegistry();
@@ -285,11 +290,14 @@ async function setup({
       windowStart: new Date(0).toISOString(),
       windowEnd: new Date(0).toISOString(),
     }),
+    enqueueRetry: async (job) => {
+      retries.push(job);
+    },
     now: () => clock,
     lookupFn: async (host) =>
       host === "internal.example" ? [{ address: "169.254.169.254", family: 4 }] : [{ address: "93.184.216.34", family: 4 }],
   });
-  return { service, sent, issued, db, held, handleParams, digestsSent, configService };
+  return { service, retries, sent, issued, db, held, handleParams, digestsSent, configService };
 }
 
 const manager = { type: "user", id: "manager", accessRules: [], name: "Mia" } as const;
@@ -496,6 +504,39 @@ describe("team channel delivery", () => {
     expect(sent[0]?.notification.alertType).toBe("healthcheck.status");
   });
 
+  it("sends a retryable failure again, and drops it once the channel is off", async () => {
+    const rows = new Map<unknown, Row[]>([
+      [schema.notificationTeamFollows, [follow]],
+      [schema.notificationTeamChannels, [channelRow()]],
+    ]);
+    const { service, sent, retries } = await setup({
+      rows,
+      sendResult: (call) =>
+        call === 2 ? { success: true } : { success: false, failure: "retryable", error: "503" },
+    });
+    const args = {
+      alertTypeId: "healthcheck.status",
+      readRuleIds: [],
+      about: [{ targetTypeId: "catalog.system", resourceKey: "sys-a" }],
+      importance: "critical" as const,
+      environmentId: null,
+      idempotencyKey: undefined,
+      payload,
+    };
+    expect(await service.dispatch(args)).toEqual({ deliveredChannels: 0 });
+    const retry = retries.shift();
+    expect(retry?.delaySeconds).toBe(15);
+    if (retry?.data.kind !== "team-channel") throw new Error("expected a team retry");
+    expect(JSON.stringify(retry.data)).not.toContain("hooks.example");
+    await service.retryDelivery({ data: retry.data });
+    expect(sent).toHaveLength(2);
+    expect(retries).toEqual([]);
+
+    rows.set(schema.notificationTeamChannels, [channelRow({ enabled: false })]);
+    await service.retryDelivery({ data: retry.data });
+    expect(sent).toHaveLength(2);
+  });
+
   it("sends nothing when the team cannot read the system", async () => {
     const rows = new Map<unknown, Row[]>([
       [schema.notificationTeamFollows, [follow]],
@@ -634,24 +675,6 @@ describe("team channel edit (re-verification like create)", () => {
     await service.update({ user: manager, input: { id: row.id, schedule } });
     const set = db.updated.at(-1)?.set ?? {};
     expect(scheduleOfRow({ ...row, ...set } as never)).toEqual(schedule);
-  });
-
-  it("mergeKeptSecrets keeps a blank secret and takes typed fields", () => {
-    const addressSchema = z.object({ url: secret(), channelId: z.string().optional() });
-    expect(
-      mergeKeptSecrets({
-        addressSchema,
-        current: { url: "https://stored", channelId: "C1" },
-        input: { url: "", channelId: "C2" },
-      }),
-    ).toEqual({ url: "https://stored", channelId: "C2" });
-    expect(
-      mergeKeptSecrets({
-        addressSchema,
-        current: { url: "https://stored" },
-        input: { url: "https://typed" },
-      }),
-    ).toEqual({ url: "https://typed" });
   });
 });
 

@@ -55,7 +55,6 @@ const ENTRIES = [
 /** Declarations that may stay positional, keyed `<file>#<name>`. */
 const ALLOWED: Record<string, string> = {
   // Standard shapes that every TypeScript developer already knows.
-  "core/backend-api/src/types.ts#fetch": "the platform `fetch` signature",
   "core/common/src/logger.ts#info": "logger: message + optional context",
   "core/common/src/logger.ts#warn": "logger: message + optional context",
   "core/common/src/logger.ts#error": "logger: message + optional context",

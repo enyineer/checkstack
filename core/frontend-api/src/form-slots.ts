@@ -143,7 +143,7 @@ export interface FieldRendererMetadata {
 
 /**
  * Plugins contribute renderers for field kinds the built-in set cannot
- * express (and may override a built-in kind with a higher rank). Every form in
+ * express (and may override a built-in kind with a higher `precedence`). Every form in
  * the product (`SchemaForm`, `DynamicForm`) looks a field's kind up here first,
  * so a contributed kind renders the same on every page. Contribute with
  * {@link defineFieldRenderer}.

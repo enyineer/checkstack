@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import type { InheritanceKind, ResourceType } from "@checkstack/common";
 import { createOwnedRegistry } from "./owned-registry";
 
@@ -105,9 +106,7 @@ export class ResourceInheritanceRegistry {
     owner: { pluginId: string };
   }): void {
     if (edge.childType === edge.parentType) {
-      throw new Error(
-        `Inheritance edge "${edge.childType}" cannot be its own parent.`,
-      );
+      throw pluginError({ code: "CSP413", message: `Inheritance edge "${edge.childType}" cannot be its own parent.` });
     }
     this.edges.register({ owner, definition: edge });
   }

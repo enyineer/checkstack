@@ -213,8 +213,10 @@ export interface SystemOverviewCardContext {
   /** Href of the owning tab, for the card header link. */
   tabHref: string;
   /**
-   * Report initial loading, tagged with a stable `sourceId`; the Overview
-   * reveals its cards together once every card has settled.
+   * Optional. Report initial loading, tagged with the card's extension id
+   * (`sourceId`): the Overview reveals its cards together, so a card that says
+   * it is loading is waited for. A card that never calls this counts as settled
+   * as soon as it renders something.
    */
   onLoadingChange: (sourceId: string, loading: boolean) => void;
 }

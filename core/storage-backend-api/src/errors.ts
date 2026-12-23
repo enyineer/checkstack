@@ -1,3 +1,4 @@
+import { isBrandedInstance } from "@checkstack/common";
 import type { StorageSizeClass } from "@checkstack/storage-common";
 
 /** Why a storage operation failed, as a stable code a caller can branch on. */
@@ -9,8 +10,22 @@ export type StorageErrorCode =
   | "adapter-unavailable"
   | "not-found";
 
+const STORAGE_ERROR_BRAND = Symbol.for("checkstack.storage-backend-api.StorageError");
+
 /** Base class of every error the storage platform raises. */
 export class StorageError extends Error {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [STORAGE_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: StorageError,
+      brand: STORAGE_ERROR_BRAND,
+      value,
+    });
+  }
+
   readonly code: StorageErrorCode;
   constructor({
     code,
@@ -55,8 +70,22 @@ export class StorageNotConfiguredError extends StorageError {
   }
 }
 
+const STORAGE_INTEGRITY_ERROR_BRAND = Symbol.for("checkstack.storage-backend-api.StorageIntegrityError");
+
 /** The bytes written do not match the declared SHA-256 or size. Nothing was kept. */
 export class StorageIntegrityError extends StorageError {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [STORAGE_INTEGRITY_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: StorageIntegrityError,
+      brand: STORAGE_INTEGRITY_ERROR_BRAND,
+      value,
+    });
+  }
+
   constructor({ message }: { message: string }) {
     super({ code: "integrity", message });
     this.name = "StorageIntegrityError";

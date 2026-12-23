@@ -1,4 +1,4 @@
-import { describeDeliveryError, markdownMessageFormat, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
+import { describeDeliveryError, failureOfStatus, markdownMessageFormat, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
 import { z } from "zod";
 import { createBackendPlugin, Versioned, parseRetryAfter, secret } from "@checkstack/backend-api";
 import { buildWebexMarkdown, WEBEX_MAX_MARKDOWN_BYTES } from "./message";
@@ -151,6 +151,7 @@ const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
     if (!strategyConfig.botToken) {
       return {
         success: false,
+        failure: "permanent",
         error: "Webex bot token not configured",
       };
     }
@@ -158,6 +159,7 @@ const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
     if (!userConfig?.personId) {
       return {
         success: false,
+        failure: "permanent",
         error: "User has not configured their Webex Person ID",
       };
     }
@@ -183,6 +185,7 @@ const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
         const errorText = await response.text();
         return {
           success: false,
+          failure: failureOfStatus({ status: response.status }),
           error: `Webex API error (${response.status}): ${errorText.slice(
             0,
             200,

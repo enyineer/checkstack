@@ -1,14 +1,24 @@
-import { hostServices, createSettingsService } from "@checkstack/backend-api/host";
+import {
+  assertNoContractIssues,
+  assertRouterGuarded,
+  createPluginEnv,
+  createSettingsService,
+  hostServices,
+  validatePluginContract,
+} from "@checkstack/backend-api/host";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import {
   clientDefinitionOf,
   coreServices,
   implementContract,
   isOptionalClient,
+  mergeConfigSecrets,
+  redactConfigSecrets,
   resolveJobNames,
   eraseWorker,
   type ErasedWorker,
   type BackendPlugin,
-  type BackendPluginRegistry,
   type ClientsSpec,
   type ConfigService,
   type ExtensionPoint,
@@ -22,11 +32,12 @@ import {
   type ServiceRef,
   type ShutdownHook,
   type UserDeletedContext,
+  type Versioned,
   type WorkerDefinition,
   type WorkerHandle,
+  type WorkOutcome,
 } from "@checkstack/backend-api";
-import { isSecretSchema, testPluginMetadata } from "@checkstack/common";
-import { z } from "zod";
+import { testPluginMetadata } from "@checkstack/common";
 import type {
   AccessRule,
   CapabilityDefinition,
@@ -167,6 +178,13 @@ export interface TestPluginOptions {
   /** Handles for extension points the plugin contributes to. */
   extensionPoints?: ExtensionPointStub[];
   /**
+   * Whether the plugin ships with the platform. The host holds every other
+   * plugin to stricter rules (its service and extension point ids start with
+   * its plugin id), so a test must know. Defaults to what the package the test
+   * runs in says: `false` everywhere but in the Checkstack repository.
+   */
+  firstParty?: boolean;
+  /**
    * What a service the test did not provide does when used. `"throw"` (the
    * default) fails naming the service so a test never silently uses a fake it
    * did not choose; `"record"` answers with a permissive proxy.
@@ -261,58 +279,70 @@ export interface TestPlugin {
   /** Run a registered job's `run` once. */
   runJob(args: { id: string }): Promise<void>;
   /** Hand a payload to a registered worker's handler. */
-  runWorker(args: { id: string; data: unknown }): Promise<void>;
+  runWorker(args: { id: string; data: unknown;
+    /** When the job was due; an old one shows what `staleAfterSeconds` does. */
+    dueAt?: Date;
+  }): Promise<WorkOutcome>;
   /** Run the `onUserDeleted` handler the plugin registered. */
   deleteUser(args: { userId: string; tx?: UserDeletedContext["tx"] }): Promise<void>;
   /** Run every registered cleanup, last registered first. */
   cleanup(): Promise<void>;
 }
 
-/** The top-level `secret()` fields of a config schema, as production sees them. */
-function secretKeys(schema: unknown): string[] {
-  if (!(schema instanceof z.ZodObject)) return [];
-  return Object.entries(schema.shape as Record<string, z.ZodTypeAny>)
-    .filter(([, field]) => isSecretSchema(field))
-    .map(([key]) => key);
-}
-
 /**
- * An in-memory {@link ConfigService} with the production secret semantics:
- * a write whose secret is blank or absent keeps the stored one, and a
- * redacted read drops every `secret()` field. (Nothing is encrypted.)
+ * An in-memory {@link ConfigService} with the production secret semantics (the
+ * same `mergeConfigSecrets` / `redactConfigSecrets`, at any depth): a write
+ * whose secret is blank or absent keeps the stored one, and a redacted read
+ * removes every `secret()`. (Nothing is encrypted.)
  */
 export function createMemoryConfig(): ConfigService {
   const rows = new Map<string, Record<string, unknown>>();
   return {
-    set: async ({ id, config, data }) => {
-      const next: Record<string, unknown> = {
-        ...(data as Record<string, unknown>),
-      };
-      const existing = rows.get(id);
-      if (existing) {
-        for (const key of secretKeys(config.schema)) {
-          const value = next[key];
-          const provided = typeof value === "string" && value.trim() !== "";
-          if (!provided && existing[key] !== undefined) {
-            next[key] = existing[key];
-          }
-        }
-      }
-      rows.set(id, next);
+    set: async ({ id, config, data, complete = false }) => {
+      const incoming = data as Record<string, unknown>;
+      rows.set(
+        id,
+        complete
+          ? { ...incoming }
+          : mergeConfigSecrets({
+              schema: config.schema,
+              incoming: { ...incoming },
+              stored: rows.get(id),
+            }),
+      );
     },
     get: async <T>({ id }: { id: string }) => rows.get(id) as T | undefined,
-    getRedacted: async <T>({ id, config }: { id: string; config: { schema: unknown } }) => {
+    getRedacted: async <T>({
+      id,
+      config,
+    }: {
+      id: string;
+      config: Versioned<T>;
+    }) => {
       const stored = rows.get(id);
       if (stored === undefined) return;
-      const redacted = { ...stored };
-      for (const key of secretKeys(config.schema)) delete redacted[key];
-      return redacted as Partial<T>;
+      return redactConfigSecrets({
+        schema: config.schema,
+        data: stored,
+      }) as Partial<T>;
     },
     delete: async ({ id }) => {
       rows.delete(id);
     },
     list: async () => [...rows.keys()],
   };
+}
+
+/** Every access rule id a contract names, qualified by its owner. */
+function ruleIdsOf(contract: AnyContractRouter): string[] {
+  return Object.values(contract as Record<string, unknown>).flatMap(
+    (procedure) => {
+      const meta = (
+        procedure as { "~orpc"?: { meta?: { access?: AccessRule[] } } } | undefined
+      )?.["~orpc"]?.meta;
+      return (meta?.access ?? []).map((rule) => `${rule.pluginId}.${rule.id}`);
+    },
+  );
 }
 
 function unprovidedService({
@@ -336,6 +366,23 @@ function unprovidedService({
     },
     apply: fail,
   });
+}
+
+/** Whether the tests run inside the platform's own repository. */
+function runsInCheckstackRepository(): boolean {
+  let dir = process.cwd();
+  for (;;) {
+    const manifest = path.join(dir, "package.json");
+    if (existsSync(manifest)) {
+      const { name } = JSON.parse(readFileSync(manifest, "utf8")) as {
+        name?: string;
+      };
+      if (name?.startsWith("@checkstack/") || name === "checkstack-monorepo") return true;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) return false;
+    dir = parent;
+  }
 }
 
 /**
@@ -368,6 +415,7 @@ export function createTestPlugin({
   apis = [],
   absentPlugins = [],
   extensionPoints = [],
+  firstParty = runsInCheckstackRepository(),
   unprovidedServices = "throw",
 }: TestPluginOptions): TestPlugin {
   const metadata = plugin.metadata;
@@ -404,6 +452,7 @@ export function createTestPlugin({
   const rpc: RpcService = {
     implement: implementContract,
     registerRouter: ({ router, contract, version }) => {
+      assertRouterGuarded({ pluginId: metadata.pluginId, router });
       routers.push({ router, contract, version });
     },
     registerHttpHandler: () => {},
@@ -425,6 +474,7 @@ export function createTestPlugin({
         getAllAccessRules: () => accessRules,
         getAnonymousUsableAccessRuleIds: () => [],
         getResourceKinds: () => [],
+        getRenamedPlugins: () => [],
       },
     ],
     [coreServices.config.id, config],
@@ -464,13 +514,11 @@ export function createTestPlugin({
   }
 
   // ---- the registration environment ----------------------------------------
-  const env: BackendPluginRegistry = {
-    registerInit: (args) => {
-      if (raw) {
-        throw new Error(
-          `${metadata.pluginId}: registerInit was called twice. Call it exactly once from register.`,
-        );
-      }
+  // The host's own environment: what it refuses, a test refuses too.
+  const { register } = createPluginEnv({
+    metadata: { ...metadata, firstParty },
+    sink: {
+    init: (args) => {
       raw = {
         deps: args.deps,
         clients: args.clients,
@@ -512,26 +560,22 @@ export function createTestPlugin({
     onUserDeleted: ({ handler }) => {
       userDeletedHandler = handler;
     },
-    registerService: ({ ref, impl }) => {
+    service: ({ ref, impl }) => {
       providedServices.push({ ref, impl });
     },
-    registerServiceFactory: ({ ref, factory }) => {
+    serviceFactory: ({ ref, factory }) => {
       // The plugin under test is its own consumer in a unit test.
       providedServices.push({ ref, impl: factory({ consumer: metadata }) });
     },
     getService: async (ref) => resolveService(ref),
-    registerExtensionPoint: ({ ref, create }) => {
-      ownedHandles.set(ref.id, {
-        ref: ref as ExtensionPoint<unknown>,
-        create: create as (a: { plugin: PluginMetadata }) => unknown,
-      });
+    extensionPoint: ({ ref, create }) => {
+      ownedHandles.set(ref.id, { ref, create });
     },
-    getExtensionPoint: <T,>(ref: ExtensionPoint<T>): T =>
-      recordingHandle(ref as ExtensionPoint<unknown>) as T,
-    registerAccessRules: (rules) => {
+    contributionHandle: (ref) => recordingHandle(ref),
+    accessRules: (rules) => {
       accessRules.push(...rules);
     },
-    registerResource: ({ resource, ...options }) => {
+    resource: ({ resource, options }) => {
       const captured: CapturedResource = {
         resource: resource as unknown as ResourceDefinition<ResourceLevels>,
         options,
@@ -549,33 +593,31 @@ export function createTestPlugin({
         },
       };
     },
-    registerCapabilities: (list) => {
+    capabilities: (list) => {
       capabilities.push(...list);
     },
-    registerSettings: ({ definition, ...options }) => {
+    settings: ({ definition, ...options }) => {
       settings.push({
         definition: definition as unknown as CapturedSettings["definition"],
         options,
       });
     },
-    registerRouter: ({ router, contract, version }) => {
-      routers.push({ router, contract, version });
-    },
-    registerCleanup: (cleanup) => {
+    cleanup: (cleanup) => {
       cleanups.push(cleanup);
     },
-    registerReadinessCheck: (check) => {
+    readinessCheck: (check) => {
       readinessChecks.push(check);
     },
-    registerShutdownHook: (hook) => {
+    shutdownHook: (hook) => {
       shutdownHooks.push(hook);
     },
-  };
+    },
+  });
 
   // `register` may be async: the lifecycle methods below wait for it, and a
   // test that reads the captured registrations first awaits `registered`.
   // A synchronous failure (such as a second `registerInit`) throws right here.
-  const registered = Promise.resolve(plugin.register(env));
+  const registered = register(plugin);
   // A failure surfaces when the test awaits `registered` or runs a lifecycle
   // method; never as an unhandled rejection before that.
   registered.catch(() => {});
@@ -613,6 +655,23 @@ export function createTestPlugin({
       resolved.clients = clients;
     }
     return resolved;
+  }
+
+  /** The contract check the host runs after `init`, before it serves anything. */
+  function assertContract(contract: AnyContractRouter): void {
+    assertNoContractIssues({
+      pluginId: metadata.pluginId,
+      issues: validatePluginContract({
+        pluginId: metadata.pluginId,
+        contract,
+        // The host registers a contract's own rules with its router, and other
+        // plugins' rules come from plugins a unit test does not load.
+        registeredRuleIds: new Set(ruleIdsOf(contract)),
+        registeredResourceTypes: new Set(
+          resources.map(({ resource }) => resource.type),
+        ),
+      }),
+    });
   }
 
   const initDeclaration = (): InitDeclaration | undefined =>
@@ -677,6 +736,7 @@ export function createTestPlugin({
       await registered;
       const declared = requireInit();
       initResult = await declared.init(resolveInitDeps());
+      for (const { contract } of routers) assertContract(contract);
       return initResult;
     },
     afterPluginsReady: async () => {
@@ -723,18 +783,19 @@ export function createTestPlugin({
       if (!job) throw new Error(`${metadata.pluginId} registered no job ${id}.`);
       await job.run({ logger: resolveService(coreServices.logger) });
     },
-    runWorker: async ({ id, data }) => {
+    runWorker: async ({ id, data, dueAt = new Date() }) => {
       const worker = workers.find((candidate) => candidate.definition.id === id);
       if (!worker) {
         throw new Error(`${metadata.pluginId} registered no worker ${id}.`);
       }
       // The same parse-then-handle the host runs: data the worker's payload
       // schema rejects throws an UnrecoverableJobError here too.
-      await worker.worker.run({
+      return await worker.worker.run({
         job: {
           id: `job-${worker.enqueued.length}`,
           data,
-          timestamp: new Date(),
+          timestamp: dueAt,
+          dueAt,
           attempts: 0,
         },
         logger: resolveService(coreServices.logger),

@@ -337,6 +337,23 @@ describe("ConnectionStore", () => {
       expect(updated.config.apiKey).toBe("newkey");
     });
 
+    it("keeps the stored credential when the patch leaves it blank", async () => {
+      const created = await connectionStore.createConnection({
+        providerId: "test-plugin.jira",
+        name: "Keep",
+        config: { baseUrl: "https://old.atlassian.net", apiKey: "oldkey" },
+      });
+      await connectionStore.updateConnection({
+        connectionId: created.id,
+        updates: { config: { baseUrl: "https://new.atlassian.net", apiKey: "" } },
+      });
+      const stored = await connectionStore.getConnectionWithCredentials(created.id);
+      expect(stored?.config).toMatchObject({
+        baseUrl: "https://new.atlassian.net",
+        apiKey: "oldkey",
+      });
+    });
+
     it("updates updatedAt timestamp", async () => {
       const created = await connectionStore.createConnection({
         providerId: "test-plugin.jira",

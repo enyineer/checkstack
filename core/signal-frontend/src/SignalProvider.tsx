@@ -1,5 +1,5 @@
+import { createRegisteredContext } from "@checkstack/frontend-api";
 import {
-  createContext,
   useContext,
   useEffect,
   useRef,
@@ -38,7 +38,9 @@ interface SignalContextValue {
   subscribeAll(callback: SignalAllCallback): () => void;
 }
 
-const SignalContext = createContext<SignalContextValue | undefined>(undefined);
+const SignalContext = createRegisteredContext<SignalContextValue | undefined>(
+  "signal-frontend.SignalContext",
+);
 
 // =============================================================================
 // SIGNAL PROVIDER

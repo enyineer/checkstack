@@ -24,7 +24,7 @@ listLinkedStreamStatuses({ systemIds })  // -> { matches: [...] } (bulk)
 ```
 
 - `listSystemLinks` / `setSystemLinks` are scoped by the STREAM
-  (`instanceAccess: { by: "id", param: "streamId" }`, read/manage).
+  (`instanceAccess: { by: "id", idParam: "streamId" }`, read/manage).
 - The write additionally verifies the caller can READ every NEWLY ADDED
   system (the diff against the persisted set), using a USER-scoped catalog
   client (the handler re-enters the router as the caller, one `listSystems`

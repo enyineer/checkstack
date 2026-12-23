@@ -17,6 +17,7 @@ export {
 } from "./markdown";
 export * from "./rich-message";
 export * from "./rich-digest";
+export { failureOfStatus } from "./delivery-failure";
 export { postJson } from "./post-json";
 export type { PostJsonOptions, PostJsonResult } from "./post-json";
 export {

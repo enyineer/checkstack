@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import { trimTrailingSlashes } from "@checkstack/common";
 
 /**
@@ -14,7 +15,7 @@ type HttpHandler = (req: Request) => Promise<Response>;
 export function wellKnownHandlerKey({ path }: { path: string }): string {
   const relative = trimTrailingSlashes(path.replace(/^\/+/, ""));
   if (!relative || relative.split("/").some((seg) => seg === ".." || seg === ".")) {
-    throw new Error(`Invalid well-known path: "${path}"`);
+    throw pluginError({ code: "CSP506", message: `Invalid well-known path: "${path}"` });
   }
   return `${WELL_KNOWN_PREFIX}/${relative}`;
 }

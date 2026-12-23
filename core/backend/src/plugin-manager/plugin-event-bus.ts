@@ -1,5 +1,7 @@
 import type { EventBus, HookUnsubscribe } from "@checkstack/backend-api";
 import type { HostEventBus } from "@checkstack/backend-api/host";
+import type { PluginMetadata } from "@checkstack/common";
+import { assertHookEmittable } from "./hook-ownership";
 
 /**
  * The `coreServices.eventBus` a plugin receives: the host's bus bound to the
@@ -9,16 +11,23 @@ import type { HostEventBus } from "@checkstack/backend-api/host";
  */
 export function createPluginEventBus({
   bus,
-  pluginId,
+  plugin,
   track,
 }: {
   bus: Pick<HostEventBus, "subscribe" | "emit" | "emitLocal">;
-  pluginId: string;
+  plugin: Pick<PluginMetadata, "pluginId" | "firstParty">;
   track?: (unsubscribe: HookUnsubscribe) => void;
 }): EventBus {
+  const { pluginId } = plugin;
   return {
-    emit: (args) => bus.emit(args),
-    emitLocal: (args) => bus.emitLocal(args),
+    emit: async (args) => {
+      assertHookEmittable({ plugin, hookId: args.hook.id });
+      await bus.emit(args);
+    },
+    emitLocal: async (args) => {
+      assertHookEmittable({ plugin, hookId: args.hook.id });
+      await bus.emitLocal(args);
+    },
     subscribe: async ({ hook, listener, options }) => {
       const unsubscribe = await bus.subscribe({
         pluginId,

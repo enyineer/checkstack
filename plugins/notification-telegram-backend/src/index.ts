@@ -1,4 +1,4 @@
-import { describeDeliveryError, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
+import { describeDeliveryError, failureOfStatus, type NotificationFailureKind, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
 import { z } from "zod";
 import { Bot } from "grammy";
 import { createBackendPlugin, Versioned, parseRetryAfter, secret } from "@checkstack/backend-api";
@@ -189,6 +189,20 @@ export function telegramRetryAfterMs({ error }: { error: unknown }): number | un
   return parseRetryAfter({ body: { parameters: parsed.data.parameters }, nowMs: Date.now() });
 }
 
+const telegramErrorSchema = z.object({ error_code: z.number() });
+
+/**
+ * What a failed call means: 403 is a person who blocked the bot (or a group it
+ * was removed from), other refusals repeat; anything else may pass later.
+ */
+export function telegramFailure({ error }: { error: unknown }): NotificationFailureKind {
+  const parsed = telegramErrorSchema.safeParse(error);
+  if (!parsed.success) return "retryable";
+  return parsed.data.error_code === 403
+    ? "recipient-gone"
+    : failureOfStatus({ status: parsed.data.error_code });
+}
+
 /** Telegram's wording when the message to reply to was deleted. */
 const REPLY_NOT_FOUND = /repl(?:y|ied)[\w\s]*not found|message to reply not found/i;
 
@@ -340,6 +354,7 @@ function createTelegramStrategy({
       if (!strategyConfig.botToken) {
         return {
           success: false,
+          failure: "permanent",
           error: "Telegram bot token not configured",
         };
       }
@@ -347,6 +362,7 @@ function createTelegramStrategy({
       if (!userConfig?.chatId) {
         return {
           success: false,
+          failure: "permanent",
           error: "User has not configured their Telegram chat ID",
         };
       }
@@ -365,6 +381,7 @@ function createTelegramStrategy({
         return {
           success: false,
           error: `Failed to send Telegram message: ${message}`,
+          failure: telegramFailure({ error }),
           retryAfterMs: telegramRetryAfterMs({ error }),
         };
       }
@@ -375,11 +392,12 @@ function createTelegramStrategy({
     ): Promise<NotificationDeliveryResult> {
       const { userConfig, digest, strategyConfig } = context;
       if (!strategyConfig.botToken) {
-        return { success: false, error: "Telegram bot token not configured" };
+        return { success: false, failure: "permanent", error: "Telegram bot token not configured" };
       }
       if (!userConfig?.chatId) {
         return {
           success: false,
+          failure: "permanent",
           error: "User has not configured their Telegram chat ID",
         };
       }
@@ -396,6 +414,7 @@ function createTelegramStrategy({
         return {
           success: false,
           error: `Failed to send Telegram digest: ${message}`,
+          failure: telegramFailure({ error }),
           retryAfterMs: telegramRetryAfterMs({ error }),
         };
       }

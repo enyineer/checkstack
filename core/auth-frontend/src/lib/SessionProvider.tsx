@@ -1,4 +1,5 @@
-import React, { createContext, useContext } from "react";
+import { createRegisteredContext } from "@checkstack/frontend-api";
+import React, { useContext } from "react";
 import { getAuthClientLazy } from "./auth-client";
 import type { AuthSession } from "../api";
 
@@ -12,11 +13,14 @@ interface SessionContextValue {
   error: Error | undefined;
 }
 
-const SessionContext = createContext<SessionContextValue>({
+const SessionContext = createRegisteredContext<SessionContextValue>(
+  "auth-frontend.SessionContext",
+  {
   data: undefined,
   isPending: true,
   error: undefined,
-});
+},
+);
 
 // =============================================================================
 // PROVIDER

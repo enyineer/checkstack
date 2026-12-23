@@ -238,7 +238,7 @@ test("activation is blocked with no voice; one click installs the recommended en
   );
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/settings/voice/provider", { waitUntil: "domcontentloaded" });
-  const sip = page.getByRole("button", { name: /SIP trunk/ });
+  const sip = page.getByRole("radio", { name: /SIP trunk/ });
   await expect(sip).toBeVisible({ timeout: NAV });
   await sip.click();
 
@@ -291,7 +291,7 @@ test("activation is blocked with no voice; one click installs the recommended en
       await route.fulfill({ response, json: body });
     });
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: /SIP trunk/ }).click();
+    await page.getByRole("radio", { name: /SIP trunk/ }).click();
     await expect(step).toHaveAttribute("data-state", "installing", {
       timeout: NAV,
     });
@@ -302,7 +302,7 @@ test("activation is blocked with no voice; one click installs the recommended en
     await shoot({ page, name: "install-voice-installing" });
     await page.unroute(/\/getSpeechLibrary/);
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: /SIP trunk/ }).click();
+    await page.getByRole("radio", { name: /SIP trunk/ }).click();
     await expect(step).toHaveAttribute("data-state", "no_engine", {
       timeout: NAV,
     });
@@ -571,7 +571,7 @@ test("the Kokoro card and the Install a voice step recommend the natural voice (
     await route.fulfill({ response, json: body });
   });
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.getByRole("button", { name: /SIP trunk/ }).click();
+  await page.getByRole("radio", { name: /SIP trunk/ }).click();
   const step = page.getByTestId("install-voice-step");
   await expect(step).toContainText("Kokoro", { timeout: NAV });
   await expect(step).toContainText("1.2 GB RAM");

@@ -61,7 +61,7 @@ export class StrategyRegistry implements HealthCheckRegistry {
     const entry = this.registry.register({ owner, definition: strategy });
     return {
       dispose: () => {
-        this.registry.unregister({ id: entry.id });
+        this.registry.unregister({ id: entry.id, entry });
       },
     };
   }
@@ -131,7 +131,7 @@ export class StrategyTemplateStore {
       owner,
       definition: { strategyId, slot: this.nextSlot++, templates },
     });
-    return { dispose: () => void this.registry.unregister({ id: entry.id }) };
+    return { dispose: () => void this.registry.unregister({ id: entry.id, entry }) };
   }
 
   /**

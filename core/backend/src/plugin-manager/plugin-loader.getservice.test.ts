@@ -1,5 +1,4 @@
 import { testPluginMetadata } from "@checkstack/common";
-import type { CleanupHandler } from "@checkstack/backend-api";
 import { describe, it, expect } from "bun:test";
 import {
   createServiceRef,
@@ -7,12 +6,10 @@ import {
   type BackendPluginRegistry,
   type ServiceRef,
 } from "@checkstack/backend-api";
-import type { AccessRule, PluginMetadata } from "@checkstack/common";
 import { ServiceRegistry } from "../services/service-registry";
-import { createExtensionPointManager } from "./extension-points";
 import { registerPlugin, type PluginLoaderDeps } from "./plugin-loader";
+import { createTestHostState } from "./testing";
 import type { PendingInit } from "./types";
-import type { AnyContractRouter } from "@orpc/contract";
 
 /**
  * Framework-level coverage for the plugin `env.getService`, the registry-backed
@@ -27,25 +24,7 @@ import type { AnyContractRouter } from "@orpc/contract";
  */
 
 function makeDeps(registry: ServiceRegistry): PluginLoaderDeps {
-  return {
-    registry,
-    pluginRpcRouters: new Map<string, unknown>(),
-    pluginHttpHandlers: new Map<string, (req: Request) => Promise<Response>>(),
-    extensionPointManager: createExtensionPointManager(),
-    registeredAccessRules: [] as (AccessRule & { pluginId: string })[],
-    getAllAccessRules: () => [],
-    registerContractAccessRules: () => {},
-    registerReadinessCheck: () => {},
-    registeredCapabilities: [],
-    shutdownHooks: new Map(),
-    getAllCapabilities: () => [],
-    getResourceKinds: () => [],
-    getAnonymousUsableAccessRuleIds: () => [],
-    db: {} as PluginLoaderDeps["db"],
-    pluginMetadataRegistry: new Map<string, PluginMetadata>(),
-    cleanupHandlers: new Map<string, CleanupHandler[]>(),
-    pluginContractRegistry: new Map<string, AnyContractRouter>(),
-  };
+  return createTestHostState({ registry });
 }
 
 /**
@@ -127,7 +106,7 @@ describe("plugin env.getService", () => {
   it("resolves a service the SAME plugin registered via env.registerService", async () => {
     const registry = new ServiceRegistry();
     const env = await captureEnv(makeDeps(registry));
-    const ref = createServiceRef<{ n: number }>("self.service");
+    const ref = createServiceRef<{ n: number }>("consumer-plugin.self");
 
     env.registerService({ ref, impl: { n: 42 } });
     const resolved = await env.getService(ref);
@@ -157,7 +136,7 @@ describe("plugin env.getService", () => {
 describe("plugin env.registerServiceFactory", () => {
   it("gives each consuming plugin its own service, bound to that plugin", async () => {
     const registry = new ServiceRegistry();
-    const ref = createServiceRef<{ owner: string }>("bound.service");
+    const ref = createServiceRef<{ owner: string }>("provider-plugin.bound");
     const providedBy = new Map<string, string>();
     const provider = createBackendPlugin({
       metadata: testPluginMetadata({ pluginId: "provider-plugin" }),
@@ -184,7 +163,7 @@ describe("plugin env.registerServiceFactory", () => {
 
   it("is resolved for the plugin that asks through env.getService", async () => {
     const registry = new ServiceRegistry();
-    const ref = createServiceRef<{ owner: string }>("bound.self-service");
+    const ref = createServiceRef<{ owner: string }>("consumer-plugin.bound");
     const env = await captureEnv(makeDeps(registry));
     env.registerServiceFactory({ ref, factory: ({ consumer }) => ({ owner: consumer.pluginId }) });
     expect(await env.getService(ref)).toEqual({ owner: "consumer-plugin" });

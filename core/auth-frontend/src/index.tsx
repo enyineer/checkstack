@@ -258,7 +258,7 @@ export { SessionProvider } from "./lib/SessionProvider";
 // nav visibility from the granted rules in one place.
 export { useAccessRules } from "./hooks/useAccessRules";
 // The team-derived manageable-types set powers capability-aware sidebar gating.
-export { useManageableTypes } from "./hooks/useManageableTypes";
+export { useTeamGrants } from "./hooks/useTeamGrants";
 export { useGatePrincipal } from "./hooks/useGatePrincipal";
 
 // Re-export the auth API ref + its safe default so the host can register the

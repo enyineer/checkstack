@@ -2,7 +2,7 @@
  * The health-check RUN QUEUE contract - the one shape shared by
  * healthcheck-backend (which consumes the queue) and every OBSERVABILITY
  * strategy plugin whose ingest fast-path enqueues one-off runs onto it
- * (logstream, tracestream, ...). The queue is a single GLOBAL BullMQ queue
+ * (logstream, tracestream, ...). The queue is a single GLOBAL queue
  * (the QueueManager does not namespace by plugin), and a domain plugin must
  * not import healthcheck-BACKEND, so the contract lives HERE in the common
  * leaf: the owner and every enqueuer import the same constants and the shape
@@ -35,7 +35,7 @@ export const FAST_PATH_DEBOUNCE_MS = 15_000;
 /**
  * Deterministic dedupe job id for a fast-path evaluation. Every flush inside
  * the same 15s bucket produces the SAME id for a given assignment SLICE, so
- * BullMQ collapses them to one enqueued run. `environmentId` is part of the
+ * the queue merges them while the run waits. `environmentId` is part of the
  * id so per-environment jobs in the same bucket do NOT wrongly dedupe onto
  * each other; a `null` env (env-less slice) maps to the `_` marker. `prefix`
  * namespaces per enqueuing plugin (e.g. `"logstream-fast"`), keeping ids

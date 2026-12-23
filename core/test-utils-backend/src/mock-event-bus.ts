@@ -87,11 +87,11 @@ export function createMockEventBus(
     }: {
       hook: Hook<T>;
       listener: (payload: T, meta?: HookEventMeta) => Promise<void>;
-      options?: HookSubscribeOptions;
+      options: HookSubscribeOptions;
     }) => {
       const erased = listener as MockListener;
       const registry =
-        options?.mode === "instance-local" ? localSubscriptions : subscriptions;
+        options.mode === "instance-local" ? localSubscriptions : subscriptions;
       const listeners = registry.get(hook.id) || [];
       listeners.push(erased);
       registry.set(hook.id, listeners);

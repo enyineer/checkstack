@@ -103,11 +103,11 @@ describe("catalog system-scoped mutations carry the right instanceAccess", () =>
   // `{ id, data }` and deleteSystem `{ id }`, so the per-proc override must
   // key on `id` (the rule's default `systemId` would never match the input).
   test("updateSystem keys the per-system check on its `id` input field", () => {
-    expect(metaFor("updateSystem").instanceAccess).toEqual({ by: "id", param: "id" });
+    expect(metaFor("updateSystem").instanceAccess).toEqual({ by: "id", idParam: "id" });
   });
 
   test("deleteSystem keys the per-system check on its `id` input field", () => {
-    expect(metaFor("deleteSystem").instanceAccess).toEqual({ by: "id", param: "id" });
+    expect(metaFor("deleteSystem").instanceAccess).toEqual({ by: "id", idParam: "id" });
     // Input must be a named object so `idParam` has a field to read.
     expect(inputSchemaFor("deleteSystem").safeParse({ id: "s1" }).success).toBe(
       true,
@@ -128,7 +128,7 @@ describe("catalog system-scoped mutations carry the right instanceAccess", () =>
 
   for (const procName of systemIdScoped) {
     test(`${String(procName)} keys the per-system check on \`systemId\``, () => {
-      expect(metaFor(procName).instanceAccess).toEqual({ by: "id", param: "systemId" });
+      expect(metaFor(procName).instanceAccess).toEqual({ by: "id", idParam: "systemId" });
       // The input must actually carry a `systemId` field for the check to
       // fire: an input that omits it must fail validation.
       const schema = inputSchemaFor(procName);
@@ -173,7 +173,7 @@ describe("catalog system-scoped mutations carry the right instanceAccess", () =>
 
   for (const procName of systemReadScoped) {
     test(`${String(procName)} keys the per-system read on \`systemId\``, () => {
-      expect(metaFor(procName).instanceAccess).toEqual({ by: "id", param: "systemId" });
+      expect(metaFor(procName).instanceAccess).toEqual({ by: "id", idParam: "systemId" });
     });
   }
 
@@ -253,11 +253,11 @@ describe("catalog system-scoped mutations carry the right instanceAccess", () =>
 describe("catalog group & environment writes are team-scoped, reads stay public", () => {
   // Per-instance manage: update/delete key on the resource's own id.
   test("updateGroup keys the per-group manage on its `id` field", () => {
-    expect(metaFor("updateGroup").instanceAccess).toEqual({ by: "id", param: "id" });
+    expect(metaFor("updateGroup").instanceAccess).toEqual({ by: "id", idParam: "id" });
   });
 
   test("deleteGroup keys the per-group manage on `id` and takes a named { id } input", () => {
-    expect(metaFor("deleteGroup").instanceAccess).toEqual({ by: "id", param: "id" });
+    expect(metaFor("deleteGroup").instanceAccess).toEqual({ by: "id", idParam: "id" });
     expect(inputSchemaFor("deleteGroup").safeParse({ id: "g1" }).success).toBe(
       true,
     );
@@ -266,8 +266,8 @@ describe("catalog group & environment writes are team-scoped, reads stay public"
   });
 
   test("updateEnvironment / deleteEnvironment key the per-env manage on `environmentId`", () => {
-    expect(metaFor("updateEnvironment").instanceAccess).toEqual({ by: "id", param: "environmentId" });
-    expect(metaFor("deleteEnvironment").instanceAccess).toEqual({ by: "id", param: "environmentId" });
+    expect(metaFor("updateEnvironment").instanceAccess).toEqual({ by: "id", idParam: "environmentId" });
+    expect(metaFor("deleteEnvironment").instanceAccess).toEqual({ by: "id", idParam: "environmentId" });
   });
 
   // Reads stay public: the list/get facets carry `global: true` (the deliberate

@@ -2,6 +2,7 @@ import path from "node:path";
 import fs from "node:fs";
 import semver from "semver";
 import {
+  HOST_SHARED_DEPENDENCIES,
   findRemoteNameCollisions,
   hasFrontendPart,
   isFirstPartyPackage,
@@ -9,7 +10,14 @@ import {
   type InstallPackageMetadata,
 } from "@checkstack/common";
 import type { CompatibilityIssue } from "@checkstack/pluginmanager-common";
+import type { PluginErrorCode } from "@checkstack/common";
 import { rootLogger } from "../logger";
+import { findSharedRangeMismatches } from "./plugin-installers/host-packages";
+
+/** A {@link CompatibilityIssue} with the documented rule it breaks. */
+export type HostCompatibilityIssue = CompatibilityIssue & {
+  code: PluginErrorCode;
+};
 
 /**
  * Builds a snapshot of every `@checkstack/*` package the current process
@@ -74,6 +82,25 @@ export function hostReleaseCore({
 }
 
 /**
+ * Whether a platform package satisfies a declared range. A prerelease counts as
+ * the release it leads to, as in {@link hostReleaseCore}: a plugin packed for
+ * `^1.0.0` can be tried on a `1.0.0-rc.3` platform.
+ */
+function satisfiesRelease({
+  version,
+  range,
+}: {
+  version: string;
+  range: string;
+}): boolean {
+  const release = hostReleaseCore({ hostVersion: version });
+  return (
+    semver.satisfies(version, range) ||
+    (release !== undefined && semver.satisfies(release, range))
+  );
+}
+
+/**
  * Whether a package supports the host it is being installed on or loaded by,
  * judged from `checkstack.engines` against the platform release version.
  *
@@ -95,7 +122,7 @@ export function checkHostEngines({
   };
   hostVersion: string;
   requireEngines: boolean;
-}): CompatibilityIssue | undefined {
+}): HostCompatibilityIssue | undefined {
   if (isFirstPartyPackage({ name: pkg.name })) return undefined;
   // A plugin built against a NEWER plugin-API generation than this host serves
   // cannot be expected to work, whatever its `engines` range says.
@@ -104,6 +131,7 @@ export function checkHostEngines({
     return {
       pluginName: pkg.name,
       kind: "platform-version-mismatch",
+      code: "CSP708",
       dependency: "checkstack",
       declared: `apiVersion ${apiVersion}`,
       actual: `apiVersion ${PLUGIN_API_VERSION}`,
@@ -116,6 +144,7 @@ export function checkHostEngines({
       ? {
           pluginName: pkg.name,
           kind: "platform-version-mismatch",
+          code: "CSP707",
           dependency: "checkstack",
           declared: "(none)",
           actual: hostVersion,
@@ -127,6 +156,7 @@ export function checkHostEngines({
     return {
       pluginName: pkg.name,
       kind: "platform-version-mismatch",
+      code: "CSP707",
       dependency: "checkstack",
       declared,
       actual: hostVersion,
@@ -139,6 +169,7 @@ export function checkHostEngines({
     return {
       pluginName: pkg.name,
       kind: "platform-version-mismatch",
+      code: "CSP707",
       dependency: "checkstack",
       declared,
       actual: hostVersion,
@@ -161,7 +192,7 @@ export function checkRemoteNameCollisions({
 }: {
   incoming: readonly InstallPackageMetadata[];
   existing: readonly string[];
-}): CompatibilityIssue[] {
+}): HostCompatibilityIssue[] {
   const incomingFrontends = incoming
     .filter((pkg) => hasFrontendPart({ type: pkg.checkstack.type }))
     .map((pkg) => pkg.name);
@@ -178,11 +209,12 @@ export function checkRemoteNameCollisions({
     .flatMap((collision) =>
       collision.packageNames
         .filter((name) => incomingFrontends.includes(name))
-        .map((name): CompatibilityIssue => {
+        .map((name): HostCompatibilityIssue => {
           const others = collision.packageNames.filter((other) => other !== name);
           return {
             pluginName: name,
             kind: "remote-name-collision",
+            code: "CSP712",
             dependency: collision.remoteName,
             declared: name,
             actual: others.join(", "),
@@ -218,8 +250,8 @@ export function checkCompatibility({
    * checked against it (and is required, unless first-party).
    */
   hostVersion: string;
-}): CompatibilityIssue[] {
-  const issues: CompatibilityIssue[] = [];
+}): HostCompatibilityIssue[] {
+  const issues: HostCompatibilityIssue[] = [];
   for (const pkg of packages) {
     const issue = checkHostEngines({
       pkg,
@@ -244,6 +276,20 @@ export function checkCompatibility({
 
   for (const pkg of packages) {
     const deps = pkg.dependencies ?? {};
+    // The plugin runs on the platform's copy of these, whatever it asked for.
+    for (const { name, declared, actual } of findSharedRangeMismatches({
+      dependencies: deps,
+    })) {
+      issues.push({
+        pluginName: pkg.name,
+        kind: "version-mismatch",
+        code: "CSP709",
+        dependency: name,
+        declared,
+        actual,
+        message: `Plugin '${pkg.name}' requires ${name}@${declared} but plugins run on the platform's ${name} ${actual}. Set ${name} to a range that includes it (the scaffold uses "${HOST_SHARED_DEPENDENCIES[name]}"), test the plugin and pack it again.`,
+      });
+    }
     for (const [depName, declaredRange] of Object.entries(deps)) {
       if (!depName.startsWith("@checkstack/")) continue;
 
@@ -254,9 +300,10 @@ export function checkCompatibility({
         issues.push({
           pluginName: pkg.name,
           kind: "version-mismatch",
+          code: "CSP711",
           dependency: depName,
           declared: declaredRange,
-          message: `Plugin '${pkg.name}' depends on '${depName}' with unresolved 'workspace:*' range. Re-pack with '@checkstack/scripts plugin-pack' which resolves workspace ranges to concrete versions.`,
+          message: `Plugin '${pkg.name}' depends on '${depName}' with unresolved 'workspace:*' range. Pack it with \`bun run pack\` instead of \`bun pm pack\`: it writes the real versions.`,
         });
         continue;
       }
@@ -267,10 +314,11 @@ export function checkCompatibility({
           issues.push({
             pluginName: pkg.name,
             kind: "version-mismatch",
+            code: "CSP709",
             dependency: depName,
             declared: declaredRange,
             actual: bundleVersion,
-            message: `Plugin '${pkg.name}' requires ${depName}@${declaredRange} but the bundle ships ${bundleVersion}.`,
+            message: `Plugin '${pkg.name}' requires ${depName}@${declaredRange} but the bundle ships ${bundleVersion}. Pack all packages of the plugin together with \`bun run pack\`.`,
           });
         }
         continue;
@@ -281,21 +329,23 @@ export function checkCompatibility({
         issues.push({
           pluginName: pkg.name,
           kind: "missing-dependency",
+          code: "CSP710",
           dependency: depName,
           declared: declaredRange,
-          message: `Plugin '${pkg.name}' depends on '${depName}' which is not loaded by this platform and is not part of the install bundle.`,
+          message: `Plugin '${pkg.name}' depends on '${depName}' which is not part of this platform and not in the install bundle. Remove the dependency, or pack the plugin with --bundle if it is your own package.`,
         });
         continue;
       }
 
-      if (!semver.satisfies(loadedVersion, declaredRange)) {
+      if (!satisfiesRelease({ version: loadedVersion, range: declaredRange })) {
         issues.push({
           pluginName: pkg.name,
           kind: "version-mismatch",
+          code: "CSP709",
           dependency: depName,
           declared: declaredRange,
           actual: loadedVersion,
-          message: `Plugin '${pkg.name}' requires ${depName}@${declaredRange} but this platform has ${loadedVersion}.`,
+          message: `Plugin '${pkg.name}' requires ${depName}@${declaredRange} but this platform has ${loadedVersion}. Install a version of the plugin built for this platform, or update the platform.`,
         });
       }
     }

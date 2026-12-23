@@ -478,7 +478,7 @@ export function TestDrawer({
             variant="ghost"
             size="icon"
             className="h-7 w-7"
-            aria-label={maximised ? "Restore the test panel size" : "Maximise the test panel"}
+            aria-label={maximised ? "Restore the test panel size" : "Maximize the test panel"}
             aria-pressed={maximised}
             onClick={toggleMaximised}
           >

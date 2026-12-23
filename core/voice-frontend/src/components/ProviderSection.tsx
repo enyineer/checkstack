@@ -69,15 +69,10 @@ function ProviderForm({
     );
   if (view.state !== "ready") return <LoadingSpinner />;
   const schema = view.data.schema as JsonSchema;
-  const properties = (schema.properties ?? {}) as Record<
-    string,
-    { "x-secret"?: boolean }
-  >;
+  const properties = schema.properties ?? {};
   // Only a secret that is actually stored may be left empty to keep it: on a
   // fresh provider an empty secret is simply not filled in yet.
-  const secretFields = view.data.storedSecretFields.filter(
-    (name) => properties[name]?.["x-secret"] === true,
-  );
+  const secretFields = view.data.storedSecretFields;
   const current =
     value ?? (view.data.config as Record<string, unknown> | undefined) ?? {};
   const hasFields = Object.keys(properties).length > 0;

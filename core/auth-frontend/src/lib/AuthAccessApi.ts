@@ -2,6 +2,7 @@ import { AccessApi, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { useAccessRules } from "../hooks/useAccessRules";
 import { useGatePrincipal as useGatePrincipalHook } from "../hooks/useGatePrincipal";
+import { useTeamGrants } from "../hooks/useTeamGrants";
 import {
   evaluateGate,
   isAccessRuleSatisfied,
@@ -9,7 +10,8 @@ import {
   planUsableGate,
   decideProcedureAccess,
   planProcedureAccess,
-  resolveProcedureGate,
+  canAccessType,
+  NO_TEAM_GRANTS,
   type AccessRule,
   type Gate,
   type GatePrincipal,
@@ -28,6 +30,7 @@ import {
  */
 const ALWAYS_TRUE = (): boolean => true;
 const ALWAYS_FALSE = (): boolean => false;
+/** @perCopy a cache of derived functions. */
 const canAccessBySubset = new WeakMap<
   readonly string[],
   (id: string) => boolean
@@ -58,49 +61,39 @@ export class AuthAccessApi implements AccessApi {
   }
 
   /**
-   * Shared surface-gate resolver (string-typed): the caller holds the global
-   * `accessRule`, OR a team of theirs can create/manage-any object of
-   * `objectType` (or `parentType`). Backs both `useCanAccessType` and the
-   * contract-derived `useSurfaceAccess`.
+   * Shared surface-gate resolver: the caller holds enough global rules, or a
+   * team of theirs holds a grant that opens the surface. Backs both
+   * `useCanAccessType` and the contract-derived `useSurfaceAccess`.
+   *
+   * ONE `useAccessRules` serves the rule check and the signed-in check. This
+   * hook runs once per gated control - on gate-heavy pages (e.g. a per-row slot
+   * filler on the catalog manager) that is once per ROW - so a redundant
+   * session/rules observer pair per call multiplies into real allocation churn
+   * (see the ExtensionSlot memo note in frontend-api).
    */
-  private useTypeSurface(
-    accessRule: AccessRule,
-    objectType: string,
-    parentType?: string,
+  private useSurface(
+    decide: (principal: GatePrincipal) => boolean,
   ): { loading: boolean; allowed: boolean } {
-    // ONE `useAccessRules` serves both the global-RBAC check and the
-    // authenticated gate. This hook runs once per gated control - on
-    // gate-heavy pages (e.g. a per-row slot filler on the catalog manager)
-    // that is once per ROW - so a redundant session/rules observer pair per
-    // call multiplies into real allocation churn (see the ExtensionSlot memo
-    // note in frontend-api).
-    // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
-    const rulesState = useAccessRules();
-    const { accessRules, loading: rulesLoading, isAuthenticated } = rulesState;
-    // Global RBAC path grants the surface outright (empty rules never satisfy).
+    const {
+      accessRules,
+      loading: rulesLoading,
+      isAuthenticated,
+      isInAnyTeam,
+      managesAnyTeam,
+      // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
+    } = useAccessRules();
+    const caller = { isAuthenticated, accessRules, isInAnyTeam, managesAnyTeam };
     const globalAllowed =
-      !rulesLoading &&
-      accessRules.length > 0 &&
-      isAccessRuleSatisfied(accessRules, accessRule);
-
-    // Team-derived path: the set of types the caller can create/manage-any of.
-    // Only fetched when the global path hasn't already granted access. One small
-    // query serves every surface gate on the page (React Query dedupes the key).
-    // Anonymous callers never fetch: the procedure is authenticated-only.
+      !rulesLoading && decide({ ...caller, teamGrants: NO_TEAM_GRANTS });
+    // Only fetched when the global rules have not already decided; a guest
+    // never fetches (the procedure needs a session).
     // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
-    const authClient = usePluginClient(AuthApi);
-    const { data, isLoading } = authClient.myManageableTypes.useAccessFactQuery(
-      {},
-      { enabled: !rulesLoading && !globalAllowed && isAuthenticated },
-    );
-
+    const { grants, loading } = useTeamGrants({
+      enabled: !rulesLoading && !globalAllowed && isAuthenticated,
+    });
     if (globalAllowed) return { loading: false, allowed: true };
     if (rulesLoading) return { loading: true, allowed: false };
-    const types = new Set(data?.types);
-    const allowed =
-      types.has(objectType) ||
-      (parentType !== undefined && types.has(parentType));
-    return { loading: isLoading, allowed };
+    return { loading, allowed: decide({ ...caller, teamGrants: grants }) };
   }
 
   useCanAccessType({
@@ -112,34 +105,20 @@ export class AuthAccessApi implements AccessApi {
     objectType: ResourceType;
     parentType?: ResourceType;
   }): { loading: boolean; allowed: boolean } {
-    return this.useTypeSurface(accessRule, objectType, parentType);
+    return this.useSurface((principal) =>
+      canAccessType({ accessRule, objectType, parentType, principal }),
+    );
   }
 
   useSurfaceAccess(
     procedure: ProcedureWithMeta,
   ): { loading: boolean; allowed: boolean } {
-    // Derive the surface gate from a REPRESENTATIVE procedure of the page: its
-    // access rule + the resource type (and parent type) it touches, straight
-    // from the contract. No hand-passed objectType/parentType to drift. Compose
+    // The gate of a REPRESENTATIVE procedure of the page, straight from the
+    // contract: the same verdict the route guard gives `{ procedure }`. Compose
     // by OR-ing several `useSurfaceAccess` calls for a multi-type page.
-    const gate = resolveProcedureGate({ procedure });
-    if (gate.kind === "noRule") {
-      // No rule: the shared evaluator admits every caller the userType does.
-      // The branch is fixed per call site (the contract procedure is static),
-      // so the hook count stays stable.
-      // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
-      const { accessRules, loading, isAuthenticated } = useAccessRules();
-      return decideProcedureAccess({
-        plan: planProcedureAccess({
-          procedure,
-          accessRules,
-          rulesLoading: loading,
-          isAuthenticated,
-        }),
-        facts: { rulesLoading: loading, isAuthenticated },
-      });
-    }
-    return this.useTypeSurface(gate.accessRule, gate.objectType, gate.parentType);
+    return this.useSurface((principal) =>
+      evaluateGate({ gate: { procedure }, principal }),
+    );
   }
 
   useGatePrincipal(): { loading: boolean; principal: GatePrincipal } {
@@ -262,14 +241,8 @@ export class AuthAccessApi implements AccessApi {
       fetch.canCreate ?? { objectType: "" },
       { enabled: fetch.canCreate !== undefined },
     );
-    const typesQuery = authClient.myManageableTypes.useAccessFactQuery(
-      {},
-      { enabled: fetch.manageableTypes === true },
-    );
-    const accessibleTypesQuery = authClient.myAccessibleTypes.useAccessFactQuery(
-      { action: fetch.accessibleTypes?.action ?? "read", objectGrantsOnly: true },
-      { enabled: fetch.accessibleTypes !== undefined },
-    );
+    // eslint-disable-next-line react-hooks/rules-of-hooks -- Class adapter delegates to hook; consumed as API, not a component
+    const teamGrants = useTeamGrants({ enabled: fetch.teamGrants === true });
     const idQuery = authClient.listMyAccessibleResources.useAccessFactQuery(
       fetch.accessibleIds ?? { objectType: "", resourceIds: [], action: "read" },
       { enabled: fetch.accessibleIds !== undefined },
@@ -286,11 +259,7 @@ export class AuthAccessApi implements AccessApi {
         rulesLoading,
         isAuthenticated,
         canCreate: { loading: createQuery.isLoading, value: createQuery.data?.allowed },
-        manageableTypes: { loading: typesQuery.isLoading, value: typesQuery.data?.types },
-        accessibleTypes: {
-          loading: accessibleTypesQuery.isLoading,
-          value: accessibleTypesQuery.data?.types,
-        },
+        teamGrants: { loading: teamGrants.loading, value: teamGrants.grants },
         accessibleIds: { loading: idQuery.isLoading, value: idQuery.data?.accessibleIds },
         parentAccessibleIds: {
           loading: parentQuery.isLoading,

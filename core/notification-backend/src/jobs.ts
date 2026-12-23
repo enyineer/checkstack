@@ -49,7 +49,7 @@ export const identitySyncJob = {
  * discovery change, the post-upgrade check). Retried on failure, e.g. when
  * the directory is briefly unreachable.
  */
-export const identitySyncWorker = { id: "identity-sync-run", retries: 5 } satisfies WorkerSpec;
+export const identitySyncWorker = { id: "identity-sync-run", staleAfterSeconds: "never", retries: 5 } satisfies WorkerSpec;
 export const IdentitySyncPayloadSchema = z.object({ strategyId: z.string() });
 
 /** Dedupe a queued sync per channel and minute (N pods, one job). */

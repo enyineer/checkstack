@@ -95,8 +95,8 @@ Two mechanisms react faster than the schedule:
 - A **fast-path**: when a flush persists error spans, a debounced,
   deterministic job id enqueues the affected checks on the shared
   health-checks queue ahead of their interval (mirrors logstream's
-  fast-path; the debounce is pod-local bookkeeping, the job id dedupes
-  cluster-wide).
+  fast-path; the debounce is pod-local bookkeeping, the job id merges runs
+  that still wait in the queue across instances).
 - An **error-spike important event** (`error_spike`): post-commit, a
   trailing-average threshold over the op-bucket error counts records at
   most one spike per stream per 10 minutes (deduped through the shared

@@ -1,6 +1,5 @@
 import { notificationAcknowledgeActionExtensionPoint } from "@checkstack/notification-backend-api";
-import {
-  runUpgradeStep,
+import { runUpgradeStep, OUTWARD_STALE_AFTER_SECONDS,
   createBackendPlugin,
   coreServices,
   containsPattern,
@@ -91,7 +90,7 @@ import { backfillMigratedOwners } from "./ownership-backfill";
 import { PageStore } from "./page-store";
 import { PageViews } from "./page-views";
 import { chainOfResult, PagingService } from "./paging-service";
-import { onProblemOpened } from "./problem-paging";
+import { loadProblemFacts, onProblemOpened } from "./problem-paging";
 import { createOncallRouter } from "./router";
 import { ACCESS_CHECK_BATCH, chunked } from "./policy-warnings";
 import * as schema from "./schema";
@@ -328,6 +327,12 @@ export default createBackendPlugin({
           notifyUsers: async (args) => {
             const { notified } = await notification.notifyUsers(args);
             return notified;
+          },
+          problemIsOpen: async ({ problemId }) => {
+            const facts = await loadProblemFacts({
+              getProblem: () => problems.getProblem({ id: problemId }),
+            });
+            return facts !== null && !facts.closed;
           },
           setResponder: async ({ problemId, userId, onlyIfUnset }) => {
             await problems.setProblemResponder({
@@ -634,6 +639,7 @@ export default createBackendPlugin({
             delivery: {
               mode: "work-queue",
               workerGroup: `oncall-${targetKind}-cleanup`,
+              staleAfterSeconds: "never",
             },
           });
         }
@@ -664,7 +670,7 @@ export default createBackendPlugin({
               subtitle: "Who is on call, rotations and overrides",
               iconName: "PhoneCall",
               route: resolveRoute(oncallRoutes.routes.schedules),
-              requiredAccessRules: [oncallAccess.schedule.read],
+              gate: { procedure: oncallContract.listSchedules },
             },
             {
               id: "create-schedule",
@@ -672,8 +678,7 @@ export default createBackendPlugin({
               subtitle: "Build a rotation",
               iconName: "PhoneCall",
               route: resolveRoute(oncallRoutes.routes.scheduleCreate),
-              requiredAccessRules: [oncallAccess.schedule.manage],
-              manageCapability: { objectType: scheduleResource.type },
+              gate: { procedure: oncallContract.createSchedule },
             },
           ],
         });
@@ -710,13 +715,9 @@ export default createBackendPlugin({
         onHook({
           hook: problemHooks.opened,
           listener: async (payload) => {
-            const facts = await problems
-              .getProblem({ id: payload.problemId })
-              .then((p) => ({
-                muted: p.mutedBy !== null,
-                closed: p.closedAt !== null,
-              }))
-              .catch(() => null);
+            const facts = await loadProblemFacts({
+              getProblem: () => problems.getProblem({ id: payload.problemId }),
+            });
             await onProblemOpened({
               payload,
               facts,
@@ -731,7 +732,7 @@ export default createBackendPlugin({
               },
             });
           },
-          options: { mode: "work-queue", workerGroup: "oncall-problem-opened" },
+          options: { mode: "work-queue", workerGroup: "oncall-problem-opened", staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS },
         });
         // Resolving the problem resolves its pages.
         onHook({
@@ -739,7 +740,7 @@ export default createBackendPlugin({
           listener: async ({ problemId }) => {
             await paging.resolveForProblem({ problemId });
           },
-          options: { mode: "work-queue", workerGroup: "oncall-problem-closed" },
+          options: { mode: "work-queue", workerGroup: "oncall-problem-closed", staleAfterSeconds: "never" },
         });
         // An incident resolving (or being deleted) resolves the pages raised
         // for it. Domain to domain, in the allowed direction: oncall imports
@@ -756,6 +757,8 @@ export default createBackendPlugin({
             options: {
               mode: "work-queue",
               workerGroup: `oncall-incident-${event}`,
+              // Ends pages: an open page must not outlive its incident.
+              staleAfterSeconds: "never",
             },
           });
         }
@@ -765,7 +768,7 @@ export default createBackendPlugin({
           listener: async ({ systemId, userId }) => {
             await paging.acknowledgeForSystem({ systemId, userId });
           },
-          options: { mode: "work-queue", workerGroup: "oncall-triage-ack" },
+          options: { mode: "work-queue", workerGroup: "oncall-triage-ack", staleAfterSeconds: "never" },
         });
 
         // A phone call of a page notification ended on a Decline or an Escalate
@@ -780,7 +783,7 @@ export default createBackendPlugin({
               call: { notificationId, outcome },
             });
           },
-          options: { mode: "work-queue", workerGroup: "oncall-call-finished" },
+          options: { mode: "work-queue", workerGroup: "oncall-call-finished", staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS },
         });
 
         // Schedules and policies the first migration created from "on call"
@@ -814,7 +817,7 @@ export default createBackendPlugin({
               });
             }
           },
-          options: { mode: "work-queue", workerGroup: "oncall-team-cleanup" },
+          options: { mode: "work-queue", workerGroup: "oncall-team-cleanup", staleAfterSeconds: "never" },
         });
       },
     });

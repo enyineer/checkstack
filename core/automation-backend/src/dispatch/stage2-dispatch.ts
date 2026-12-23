@@ -18,7 +18,7 @@
  * Mirrors the delay / dwell consumer wiring. `consumerGroup:
  * "automation-dispatch-run"`, `maxRetries: 3`.
  */
-import type { Logger, WorkerDefinition } from "@checkstack/backend-api";
+import type { Logger, WorkOutcome, WorkerDefinition } from "@checkstack/backend-api";
 import { dispatchRunWorker } from "../jobs";
 import {
   DispatchJobSchema,
@@ -34,6 +34,7 @@ import {
   resumeTriggerWait,
   startRunsForAutomationEvent,
 } from "./trigger-subscriber";
+import { isTooLate } from "./staleness";
 import type { DispatchDeps, LoadedAutomation } from "./types";
 
 /** Durable Stage-2 queue name (reactive automation engine §13.1). */
@@ -86,7 +87,7 @@ function genericChangedPayload(
  * fails validation yields `{ ok: false, reason }`: the caller logs and skips
  * the firing instead of starting a run on an undeclared payload.
  */
-export function changedToPayload({
+export async function changedToPayload({
   changeDerivers,
   changed,
   triggerId,
@@ -95,13 +96,11 @@ export function changedToPayload({
   changed: EntityChanged;
   /** Qualified id of the trigger being fired. */
   triggerId: string;
-}): EntityTriggerPayloadResult {
-  return (
-    changeDerivers.payload({ changed, triggerId }) ?? {
-      ok: true,
-      payload: genericChangedPayload(changed),
-    }
-  );
+}): Promise<EntityTriggerPayloadResult> {
+  const built = changeDerivers.payload({ changed, triggerId });
+  return built === undefined
+    ? { ok: true, payload: genericChangedPayload(changed) }
+    : built;
 }
 
 /** The log line for a change whose trigger payload could not be built. */
@@ -141,10 +140,14 @@ export async function handleDispatchJob(args: {
   automationStore: AutomationStore;
   changeDerivers: ChangeDeriverRegistry;
   job: DispatchJob;
-}): Promise<void> {
+  /** The queue job's id: the same when the job is delivered again. */
+  deliveryId?: string;
+}): Promise<WorkOutcome> {
   const { deps, automationStore, changeDerivers, job } = args;
+  const changedAt = new Date(job.changed.occurredAt);
 
   if (job.reason === "trigger") {
+    if (isTooLate({ since: changedAt })) return "stale";
     const automation = await loadAutomation(automationStore, job.automationId);
     if (!automation) {
       deps.logger.debug(
@@ -154,7 +157,7 @@ export async function handleDispatchJob(args: {
     }
     // Only enabled automations dispatch (disabled = paused).
     if (automation.status !== "enabled") return;
-    const built = changedToPayload({
+    const built = await changedToPayload({
       changeDerivers,
       changed: job.changed,
       triggerId: job.triggerId,
@@ -178,6 +181,7 @@ export async function handleDispatchJob(args: {
       contextKey: job.changed.id,
       // Outcome triggers gate on the change itself (prev / next).
       outcomeSource: { kind: "change", changed: job.changed },
+      deliveryId: args.deliveryId,
     });
     return;
   }
@@ -186,7 +190,7 @@ export async function handleDispatchJob(args: {
   // on an entity-driven trigger event (Stage 1 routes both).
   const lock = await deps.runStore.loadWaitLock(job.waitLockId);
   if (lock?.kind === "trigger") {
-    const built = changedToPayload({
+    const built = await changedToPayload({
       changeDerivers,
       changed: job.changed,
       triggerId: lock.eventId,
@@ -209,6 +213,7 @@ export async function handleDispatchJob(args: {
       triggerPayload: built.payload,
       actor: job.changed.actor,
       contextKey: lock.contextKey,
+      occurredAt: changedAt,
     });
     return;
   }
@@ -243,6 +248,7 @@ export async function handleDispatchJob(args: {
     waitLockId: job.waitLockId,
     automation,
     changedRef: job.ref,
+    changedAt,
   });
 }
 
@@ -254,12 +260,13 @@ export function createDispatchQueueWorker(
     // The framework parses every job with this before the handler runs; a
     // malformed job is logged and moved to failed without retry.
     payload: DispatchJobSchema,
-    handler: async ({ data: job }) => {
-      await handleDispatchJob({
+    handler: async ({ data: job, job: { id: deliveryId } }) => {
+      return await handleDispatchJob({
         deps: args.deps,
         automationStore: args.automationStore,
         changeDerivers: args.changeDerivers,
         job,
+        deliveryId,
       });
     },
   };

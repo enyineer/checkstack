@@ -36,7 +36,7 @@ export function createPluginLifecycleHandlers({
     }): Promise<void> {
       console.log(`Received PLUGIN_INSTALLED signal for: ${packageName}`);
       try {
-        // The loader ignores a package this browser already loaded.
+        // The loader ignores a version this browser already runs.
         await loader.loadSinglePlugin({ packageName, version });
       } catch (error) {
         console.error(`Failed to load plugin ${packageName}:`, error);

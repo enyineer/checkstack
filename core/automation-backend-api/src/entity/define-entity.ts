@@ -64,6 +64,11 @@ export interface DefineEntityInput<
 export interface EntityMutationOpts {
   /** Defaults to the system actor when omitted. */
   actor?: Actor;
+  /**
+   * When it happened, if that was not just now (the plugin noticed late). An old
+   * change starts no automation.
+   */
+  occurredAt?: Date;
   /** Run id, when the mutation originates inside a dispatch run (masking). */
   runId?: string;
 }

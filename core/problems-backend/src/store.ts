@@ -292,6 +292,9 @@ async function persistDecision({
       seq: event.seq,
       eventType: event.type,
       message: messageBySeq.get(event.seq) ?? null,
+      // When it happened: a problem that closed while no instance ran is closed
+      // late, and its message is as old as the closing.
+      createdAt: event.at,
     }));
   if (outbox.length > 0) {
     await tx.insert(schema.problemOutbox).values(outbox).onConflictDoNothing();

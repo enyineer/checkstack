@@ -195,8 +195,8 @@ export interface CatalogBrowseHealthSlotContext {
 }
 
 /**
- * Optional platform contract for surfacing bulk system-health data inline on the
- * catalog browse view WITHOUT coupling catalog to any health provider.
+ * Report the health of all systems on the catalog browse page at once, for its
+ * status chips, group counts and health filter.
  *
  * - catalog-frontend only CONSUMES this slot: it renders the slot once (a headless
  *   data boundary) and feeds the reported statuses into its group rollups + health
@@ -256,8 +256,8 @@ export interface CatalogBrowseDataBoundarySlotContext {
 }
 
 /**
- * Optional platform contract for eliminating the catalog browse view's per-row
- * N+1 fetches WITHOUT coupling catalog to any data provider.
+ * Wrap the catalog browse page in a provider that loads your data for all its
+ * rows in one request, so what you add per row fetches nothing itself.
  *
  * Every system row and group header mounts small contributions (state badges via
  * {@link SystemStateBadgesSlot}, a notification bell, ...) that would each fetch

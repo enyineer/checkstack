@@ -14,11 +14,11 @@ export const sweepJob = { id: "sweep", intervalSeconds: 60 } satisfies JobSpec;
 export const housekeepingJob = { id: "housekeeping", cron: "23 3 * * *" } satisfies JobSpec;
 
 /** One delayed job per (problem, closeAt): closes the problem when it is due. */
-export const timerWorker = { id: "timer", retries: 3 } satisfies WorkerSpec;
+export const timerWorker = { id: "timer", staleAfterSeconds: "never", retries: 3 } satisfies WorkerSpec;
 export const TimerPayloadSchema = z.object({ problemId: z.string() });
 
 /** Kicked after a commit that wrote outbox rows; drains every due row. */
-export const dispatchWorker = { id: "dispatch", retries: 3 } satisfies WorkerSpec;
+export const dispatchWorker = { id: "dispatch", staleAfterSeconds: "never", retries: 3 } satisfies WorkerSpec;
 export const DispatchPayloadSchema = z.object({ problemId: z.string().optional() });
 
 /** Deterministic job ids, so N pods scheduling the same thing keep one job. */

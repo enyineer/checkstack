@@ -106,7 +106,7 @@ describe("parseInstallerSource", () => {
       throw new Error("expected a throw");
     } catch (error) {
       expect(error).toBeInstanceOf(PluginInstallError);
-      expect((error as PluginInstallError).code).toBe("BAD_REQUEST");
+      expect((error as PluginInstallError).kind).toBe("BAD_REQUEST");
       expect((error as Error).message).toContain("packageName");
     }
   });

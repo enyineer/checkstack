@@ -130,7 +130,7 @@ describeItInProcess("notification-discord: Discord contract (stub)", () => {
 
     it("surfaces Discord's HTTP error statuses (404 unknown webhook, 400 bad body)", async () => {
       stub.setHandler(() => json({ message: "Unknown Webhook", code: 10015 }, 404));
-      expect(await sendWebhook()).toEqual({ success: false, error: "Failed to send Discord message: 404" });
+      expect(await sendWebhook()).toEqual({ success: false, failure: "permanent", error: "Failed to send Discord message: 404" });
       stub.setHandler(() => json({ message: "Invalid Form Body", code: 50035 }, 400));
       expect((await sendWebhook()).error).toBe("Failed to send Discord message: 400");
     });
@@ -141,6 +141,7 @@ describeItInProcess("notification-discord: Discord contract (stub)", () => {
       );
       expect(await sendWebhook()).toEqual({
         success: false,
+        failure: "retryable",
         error: "Failed to send Discord message: 429",
         retryAfterMs: 1500,
       });

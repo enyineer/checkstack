@@ -110,7 +110,8 @@ export class ExternalUserMappings {
   }: {
     scope: MappingScope;
     externalId: string;
-    externalName: string | null;
+    /** `undefined` keeps the stored name (none for a new mapping). */
+    externalName?: string | null;
     userId: string | null;
   }): Promise<void> {
     const where = and(

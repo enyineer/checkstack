@@ -993,4 +993,6 @@ export default createBackendPlugin({
   },
 });
 
-export { samlConfigV4, samlStrategy };
+// The older versions are what stored rows may still hold; `scripts/stored-secret-schemas.test.ts`
+// checks their secrets like the current one.
+export { _samlConfigV1 as samlConfigV1, samlConfigV4, samlStrategy };

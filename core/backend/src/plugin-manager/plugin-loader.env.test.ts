@@ -4,15 +4,12 @@ import {
   createBackendPlugin,
   createExtensionPoint,
   createServiceRef,
-  type CleanupHandler,
   type PluginReadinessCheck,
 } from "@checkstack/backend-api";
 import { createHostServiceRef } from "@checkstack/backend-api/host";
-import type { AccessRule, PluginMetadata } from "@checkstack/common";
-import type { AnyContractRouter } from "@orpc/contract";
 import { ServiceRegistry } from "../services/service-registry";
-import { createExtensionPointManager } from "./extension-points";
-import { registerPlugin, type PluginLoaderDeps } from "./plugin-loader";
+import { registerPlugin } from "./plugin-loader";
+import { createTestHostState } from "./testing";
 import type { PendingInit } from "./types";
 
 /**
@@ -24,27 +21,12 @@ import type { PendingInit } from "./types";
 function makeDeps(registry: ServiceRegistry) {
   const readiness: Array<{ pluginId: string; check: PluginReadinessCheck }> =
     [];
-  const deps: PluginLoaderDeps = {
+  const deps = createTestHostState({
     registry,
-    pluginRpcRouters: new Map<string, unknown>(),
-    pluginHttpHandlers: new Map<string, (req: Request) => Promise<Response>>(),
-    extensionPointManager: createExtensionPointManager(),
-    registeredAccessRules: [] as (AccessRule & { pluginId: string })[],
-    getAllAccessRules: () => [],
-    registerContractAccessRules: () => {},
     registerReadinessCheck: (args) => {
       readiness.push(args);
     },
-    registeredCapabilities: [],
-    shutdownHooks: new Map(),
-    getAllCapabilities: () => [],
-    getResourceKinds: () => [],
-    getAnonymousUsableAccessRuleIds: () => [],
-    db: {} as PluginLoaderDeps["db"],
-    pluginMetadataRegistry: new Map<string, PluginMetadata>(),
-    cleanupHandlers: new Map<string, CleanupHandler[]>(),
-    pluginContractRegistry: new Map<string, AnyContractRouter>(),
-  };
+  });
   return { deps, readiness };
 }
 
@@ -52,7 +34,7 @@ describe("env API: typed object arguments", () => {
   it("registers a service from { ref, impl }", async () => {
     const registry = new ServiceRegistry();
     const { deps } = makeDeps(registry);
-    const ref = createServiceRef<{ ping: () => string }>("provided.service");
+    const ref = createServiceRef<{ ping: () => string }>("provider.service");
     const impl = { ping: () => "pong" };
     await registerPlugin({
       backendPlugin: createBackendPlugin({

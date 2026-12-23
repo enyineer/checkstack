@@ -28,7 +28,6 @@
       "linkFlowCookieHeader": "function",
       "linkPendingLocation": "function",
       "linkPendingResponse": "function",
-      "mergeStoredSecrets": "function",
       "oauthCallbackUrl": "function",
       "parseTrustedProxyHops": "function",
       "readLinkFlowToken": "function",

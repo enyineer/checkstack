@@ -65,9 +65,12 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
   const [confirmInvite, setConfirmInvite] = useState(false);
 
   // Seed the form once per loaded channel (background refetches keep edits).
-  useInitOnceForKey(admin, admin?.strategyId, (loaded) =>
+  useInitOnceForKey({
+    value: admin,
+    key: admin?.strategyId,
+    onInit: (loaded) =>
     setDraft(draftFromDiscovery({ discovery: loaded.discovery, admin: loaded })),
-  );
+  });
 
   // Back from Test sign-in: say the result (the status line below shows it too).
   useEffect(() => {

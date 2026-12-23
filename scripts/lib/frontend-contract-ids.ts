@@ -167,6 +167,8 @@ function collectCall({
       if (id !== undefined) result.slots[id] = owner.name;
       break;
     }
+    // The platform's own kinds, whose ids predate the `<pluginId>.<name>` rule.
+    case "registerFieldKind":
     case "defineFieldKind": {
       const id = idProperty({ node: node.arguments[0] });
       if (id !== undefined) result.fieldKinds[id] = owner.name;
@@ -272,7 +274,7 @@ export function scanContractIds(): ContractIds {
         continue;
       }
       if (
-        !/createSlot|defineFieldKind|defineOptionsResolver|defineMessages/.test(
+        !/createSlot|(?:define|register)FieldKind|defineOptionsResolver|defineMessages/.test(
           text,
         )
       ) {

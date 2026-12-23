@@ -877,10 +877,12 @@
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.3.5",
         "@types/node": "^26.2.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "core/command-backend-api": {
@@ -961,6 +963,7 @@
       "devDependencies": {
         "@checkstack/tsconfig": "workspace:*",
         "@playwright/test": "^1.60.0",
+        "tar": "^8.0.2",
         "typescript": "^5.0.0",
       },
     },
@@ -1394,6 +1397,7 @@
         "@types/bun": "^1.3.5",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
       "peerDependencies": {
         "@module-federation/vite": "1.16.15",
@@ -1777,6 +1781,7 @@
       "dependencies": {
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
+        "@checkstack/common": "workspace:*",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -2624,6 +2629,7 @@
       "version": "0.4.3",
       "dependencies": {
         "@checkstack/common": "workspace:*",
+        "cron-parser": "^4.9.0",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -2937,6 +2943,7 @@
         "@checkstack/frontend-api": "workspace:*",
         "@opentui/core": "0.4.2",
         "@opentui/react": "0.4.2",
+        "@orpc/contract": "^1.15.7",
         "@types/handlebars": "^4.1.0",
         "@types/inquirer": "^8.2.10",
         "@types/semver": "^7.5.0",
@@ -2952,6 +2959,8 @@
       "devDependencies": {
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
+        "drizzle-kit": "^0.31.10",
+        "drizzle-orm": "^0.45.0",
       },
     },
     "core/sdk": {
@@ -3143,6 +3152,7 @@
       "name": "@checkstack/signal-frontend",
       "version": "0.3.10",
       "dependencies": {
+        "@checkstack/frontend-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
       },
       "devDependencies": {
@@ -3530,6 +3540,7 @@
       "name": "@checkstack/template-engine",
       "version": "0.5.1",
       "dependencies": {
+        "@checkstack/common": "workspace:*",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -5616,10 +5627,12 @@
         "@checkstack/queue-api": "workspace:*",
         "@checkstack/queue-bullmq-common": "workspace:*",
         "bullmq": "^6.7.14",
+        "ioredis": "^5.3.0",
         "zod": "^4.0.0",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "latest",
       },
@@ -5644,11 +5657,11 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/queue-api": "workspace:*",
         "@checkstack/queue-memory-common": "workspace:*",
-        "cron-parser": "^4.9.0",
         "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "latest",
       },

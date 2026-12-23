@@ -16,7 +16,9 @@ export interface XmlCodec {
   builder: XMLBuilder;
 }
 
+/** @perCopy a lazily loaded module. */
 let codec: XmlCodec | undefined;
+/** @perCopy a lazily loaded module. */
 let loading: Promise<XmlCodec> | undefined;
 
 export function loadXmlCodec(): Promise<XmlCodec> {

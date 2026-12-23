@@ -168,7 +168,7 @@ export const oncallProviderProcedures = {
   listExternalPeople: proc({
     userType: "authenticated",
     access: [oncallAccess.schedule.read],
-    instanceAccess: { by: "id", param: "scheduleId" },
+    instanceAccess: { by: "id", idParam: "scheduleId" },
     docs: {
       summary:
         "The people on an external schedule in the next 30 days, and who they map to.",
@@ -209,8 +209,8 @@ export const oncallProviderProcedures = {
         scheduleId: ResourceIdSchema,
         externalId: z.string().min(1).max(200),
         userId: ResourceIdSchema.nullable(),
-        /** The provider's display name, kept with the mapping for the admin's list. */
-        externalName: z.string().max(200).nullable().default(null),
+        /** The provider's display name, kept with the mapping for the admin's list. Omitted: unchanged. */
+        externalName: z.string().max(200).nullable().optional(),
       }),
     )
     .output(z.object({ success: z.boolean() })),

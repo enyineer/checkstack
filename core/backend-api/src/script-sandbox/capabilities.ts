@@ -362,6 +362,7 @@ function computeCapabilities(): SandboxCapabilities {
   };
 }
 
+/** @perCopy a cache of a probe of the operating system. */
 let cached: SandboxCapabilities | undefined;
 
 /**

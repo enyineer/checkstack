@@ -33,12 +33,12 @@ type Gate =
   | { any: readonly Gate[] };        // OR
 ```
 
-`{ procedure }` reads the contract: the caller passes when the procedure's `userType` admits them AND they hold its access rule, or, for a team-scoped procedure, a team grant on the type it touches (or its parent, or a sibling creator type). A procedure with no rule admits every caller its `userType` admits.
+`{ procedure }` reads the contract: the caller passes when the procedure's `userType` admits them AND they hold its access rule, or, for a team-scoped procedure, their team holds a role on at least one object of the type that is strong enough for the rule's level: a Viewer passes a `read` gate, a Responder an `operate` gate, an Editor or Owner a `manage` gate. A `create` procedure also passes for a team that may create the type, that has such a role on the parent it creates for, or that may create a declared sibling type. This is the same decision the backend makes when the procedure is called. A procedure with no rule admits every caller its `userType` admits.
 
 ```ts
 import { PUBLIC_GATE, SIGNED_IN_GATE, evaluateGate } from "@checkstack/common";
 
-// A page that calls listAutomations: global read OR a team grant on the type.
+// A page that calls listAutomations: global read OR any team role on an automation.
 const gate = { procedure: AutomationApi.contract.listAutomations };
 
 // Either of two surfaces, or a plain rule.
@@ -103,8 +103,8 @@ A plugin client has no plain `useQuery`: `client.proc.useGatedQuery(input?,
 options?)` is the only read. It derives the gate from the procedure's contract
 (its `userType`, including signed-in-only, its access rule and its
 `instanceAccess` mode, with per-instance ids read from the SAME `input`), never
-fires a call the caller is not allowed to make (no guaranteed-403 fetch), and
-returns a `GatedRead<T>`:
+fires a call the caller is not allowed to make (no guaranteed-403 fetch, also not
+through `refetch()`), and returns a `GatedRead<T>`:
 
 ```tsx
 const client = usePluginClient(AnomalyApi);
@@ -213,7 +213,7 @@ dispatches to the right check automatically: `global` -> the global rule;
 `id` -> a per-instance grant on the resolved id; `create` -> create
 capability (incl. global-or-team manage on a `create.parent`); `type` ->
 global-or-any-team-grant of the type; `parent` -> the parent grant;
-`record`/`bulk` -> open (the server filters); a `listFilter` call -> the own rule held globally OR any team grant of the type (the server filters the rows, but a caller with neither gets a categorical 403, so the call gate is record-scoped: `resolveCallGate`); a `parentRecord` bulk read (e.g. incidents for many systems) -> the own rule held globally OR a team grant on at least one parent object at the own rule's team action (the `recordScoped` gate, answered by `auth.myAccessibleTypes`, a sibling of `myManageableTypes` that takes `{ action, objectGrantsOnly }`), so `useGatedQuery` returns `denied` (and never fires) for a caller the server would answer with FORBIDDEN, instead of rendering an error state. Because the
+`record`/`bulk` -> open (the server filters); a `listFilter` call -> the own rule held globally OR any team grant of the type (the server filters the rows, but a caller with neither gets a categorical 403, so the call gate is record-scoped: `resolveCallGate`); a `parentRecord` bulk read (e.g. incidents for many systems) -> the own rule held globally OR a team grant on at least one parent object at the own rule's team action (the `recordScoped` gate, answered by `auth.myTeamGrantTypes`), so `useGatedQuery` returns `denied` (and never fires) for a caller the server would answer with FORBIDDEN, instead of rendering an error state. Because the
 mode is derived, a call site can no longer gate on the wrong thing.
 
 ## Coarse surface gate: `useSurfaceAccess`
@@ -249,7 +249,7 @@ All of these OR the global rule with team-derived grants, so a user holding the
 global manage rule always sees everything.
 
 For anonymous callers the team-derived path is skipped entirely: the backing
-procedures (`canCreate`, `myManageableTypes`, `listMyAccessibleResources`) are
+procedures (`canCreate`, `myTeamGrantTypes`, `listMyAccessibleResources`) are
 authenticated-only and a guest holds no team grants, so the hooks resolve from
 the global (anonymous-role) rules alone and never fire a request that could
 only fail with 401 "Authentication required".
@@ -388,7 +388,7 @@ result - so a mismatched frontend gate can only under-offer, never grant access.
 
 ## Gate a route and its sidebar entry
 
-A route declares one required `gate`. The route guard, the sidebar entry and the command palette all evaluate it, so a team-scoped user sees the entry exactly when the page will open for them. Gate a management route on the procedure it calls and the team capability comes with it (resolved once via `myManageableTypes`).
+A route declares one required `gate`. The route guard, the sidebar entry and the command palette all evaluate it, so a team-scoped user sees the entry exactly when the page will open for them. Gate a route on the procedure it calls and the team access comes with it (resolved once via `auth.myTeamGrantTypes`). A page that LISTS things to edit names its update procedure next to its create procedure (`{ any: [{ procedure: createX }, { procedure: updateX }] }`): `createX` alone answers "may create a new one", which an Editor of one object may not.
 
 ```ts
 // incident-frontend/src/index.tsx

@@ -2,6 +2,15 @@ import type { UpgradeNotice } from "@checkstack/updates-backend-api";
 import { pluginManagerRoutes } from "@checkstack/pluginmanager-common";
 import { resolveRoute } from "@checkstack/common";
 
+/** Whether one of the plugins left out at start needs another version of itself. */
+export function hasPluginThatNeedsUpdate({
+  skipped,
+}: {
+  skipped: readonly { code?: string | undefined }[];
+}): boolean {
+  return skipped.some(({ code }) => code !== "CSP112");
+}
+
 /**
  * Plugins somebody installed for an older release. They are skipped at start
  * with their data untouched, and only a person can pick the version to install.

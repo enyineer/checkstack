@@ -1,3 +1,4 @@
+import { NO_TEAM_GRANTS } from "@checkstack/common";
 import type { AccessApi } from "@checkstack/frontend-api";
 
 /** Stories render as a signed-in admin: every gate and read is allowed. */
@@ -14,7 +15,7 @@ export const mockAccessApi: AccessApi = {
       accessRules: ["*"],
       isInAnyTeam: true,
       managesAnyTeam: true,
-      manageableTypes: new Set<string>(),
+      teamGrants: NO_TEAM_GRANTS,
     },
   }),
   useUsableAccess: () => ({ loading: false, allowed: true }),

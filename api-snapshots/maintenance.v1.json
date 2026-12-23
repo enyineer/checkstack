@@ -86,6 +86,7 @@
             "minLength": 1,
             "type": "string"
           },
+          "occurredAt": {},
           "statusChange": {
             "enum": [
               "scheduled",

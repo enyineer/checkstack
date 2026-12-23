@@ -1,7 +1,8 @@
 import { legacyApi } from "./legacy-api";
 import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
-import { configRegistryValidatorExtensionPoint, createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import { runUpgradeStep, configRegistryValidatorExtensionPoint, createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
+import { encryptClearProviderConfigs } from "./clear-secret-backfill";
 import { createGitopsNotificationAccessResolver } from "./notification-access";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
@@ -231,7 +232,7 @@ export default createBackendPlugin({
               subtitle: "Manage Git providers and sync status",
               iconName: "GitBranch",
               route: resolveRoute(gitopsRoutes.routes.home),
-              requiredAccessRules: [gitopsAccess.provider.read],
+              gate: { anyRule: [gitopsAccess.provider.read] },
             },
             {
               id: "kinds",
@@ -239,7 +240,7 @@ export default createBackendPlugin({
               subtitle: "Browse entity kind definitions and schemas",
               iconName: "Blocks",
               route: resolveRoute(gitopsRoutes.routes.kinds),
-              requiredAccessRules: [gitopsAccess.kinds.read],
+              gate: { anyRule: [gitopsAccess.kinds.read] },
             },
           ],
         });
@@ -272,7 +273,7 @@ export default createBackendPlugin({
               secretName: name,
             });
           },
-          options: { mode: "work-queue", workerGroup: "gitops-secret-resync" },
+          options: { mode: "work-queue", workerGroup: "gitops-secret-resync", staleAfterSeconds: "never" },
         });
 
         // Tell subscribers (the system hub) when a sync-history event lands.
@@ -289,6 +290,12 @@ export default createBackendPlugin({
         );
 
         const db = database as SafeDatabase<typeof schema>;
+
+        await runUpgradeStep({
+          name: "Encrypting the secrets of GitOps providers",
+          logger,
+          run: () => encryptClearProviderConfigs({ db, providerTypes, advisoryLock, logger }),
+        });
 
         // Resolve ${{ secrets.NAME }} via the central Secrets platform
         // (secretResolverRef) instead of reading the gitops secrets table

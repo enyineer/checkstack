@@ -1,4 +1,5 @@
-import { createContext, useContext } from "react";
+import { createRegisteredContext } from "@checkstack/frontend-api";
+import { useContext } from "react";
 import type { RendererRemote } from "@checkstack/status-page-common";
 
 /**
@@ -14,7 +15,10 @@ export type LoadRendererRemotes = (
   remotes: RendererRemote[],
 ) => void | Promise<void>;
 
-const RendererRemotesContext = createContext<LoadRendererRemotes>(() => {});
+const RendererRemotesContext = createRegisteredContext<LoadRendererRemotes>(
+  "status-page-frontend.RendererRemotesContext",
+  () => {},
+);
 
 export const RendererRemotesProvider = RendererRemotesContext.Provider;
 

@@ -178,6 +178,88 @@ describe("extension point manager", () => {
     expect(seen).toEqual(["alpha:a"]);
   });
 
+  it("resolves an awaited handle instead of hanging", async () => {
+    const manager = createExtensionPointManager();
+    const ref = createExtensionPoint<Handle>({ id: "test.absent" });
+    const handle = manager.getExtensionPoint({ ref, plugin: alpha });
+    const awaited = await Promise.race([
+      Promise.resolve(handle),
+      new Promise((resolve) => setTimeout(() => resolve("hung"), 200)),
+    ]);
+    expect(awaited).not.toBe("hung");
+  });
+
+  it("names the available methods when a contributor calls an unknown one", () => {
+    const manager = createExtensionPointManager();
+    const ref = createExtensionPoint<{ registr(): void }>({ id: "test.typo" });
+    class Impl {
+      register(): void {}
+    }
+    manager.registerExtensionPoint({
+      ref,
+      owner: "owner",
+      create: () => new Impl() as unknown as { registr(): void },
+    });
+    expect(() =>
+      manager.getExtensionPoint({ ref, plugin: alpha }).registr(),
+    ).toThrow(
+      "Plugin 'alpha' called 'registr' on the extension point 'test.typo', which has no such method. Available: register. [CSP206]",
+    );
+  });
+
+  it("lists a point nobody offers with its contributors, until somebody does", () => {
+    const manager = createExtensionPointManager();
+    const ref = createExtensionPoint<Handle>({ id: "test.absent" });
+    manager.getExtensionPoint({ ref, plugin: beta }).register({ id: "b" });
+    manager.getExtensionPoint({ ref, plugin: alpha }).register({ id: "a" });
+    expect(manager.listUnoffered()).toEqual([
+      { id: "test.absent", contributors: ["alpha", "beta"] },
+    ]);
+    manager.registerExtensionPoint({
+      ref,
+      owner: "owner",
+      create: () => ({ register: () => {} }),
+    });
+    expect(manager.listUnoffered()).toEqual([]);
+  });
+
+  it("explains the missing plugin when the result of an undelivered call is used", () => {
+    const manager = createExtensionPointManager();
+    const ref = createExtensionPoint<{
+      define(id: string): { report(): string };
+    }>({ id: "test.kind" });
+    const kind = manager.getExtensionPoint({ ref, plugin: alpha }).define("x");
+    expect(() => kind.report()).toThrow("no installed plugin offers 'test.kind'");
+    manager.registerExtensionPoint({
+      ref,
+      owner: "owner",
+      create: () => ({ define: (id) => ({ report: () => `reported ${id}` }) }),
+    });
+    expect(kind.report()).toBe("reported x");
+  });
+
+  it("delivers contributions again when a removable owner is reinstalled", () => {
+    const manager = createExtensionPointManager();
+    const ref = createExtensionPoint<Handle>({ id: "test.things" });
+    const seen: string[] = [];
+    const offer = (generation: number) =>
+      manager.registerExtensionPoint({
+        ref,
+        owner: "owner",
+        ownerRemovable: true,
+        create: () => ({
+          register: (definition) => {
+            seen.push(`${generation}:${definition.id}`);
+          },
+        }),
+      });
+    offer(1);
+    manager.getExtensionPoint({ ref, plugin: alpha }).register({ id: "a" });
+    manager.removePlugin({ pluginId: "owner" });
+    offer(2);
+    expect(seen).toEqual(["1:a", "2:a"]);
+  });
+
   it("drops the contributions handle of an uninstalled contributor", () => {
     const manager = createExtensionPointManager();
     const ref = createExtensionPoint<Handle>({ id: "test.things" });

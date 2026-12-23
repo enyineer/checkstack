@@ -17,7 +17,7 @@ function asEnvMapping(value: unknown): Readonly<Record<string, string>> {
 }
 
 /**
- * The `browserSteps` field renderer: the check's steps, edited as cards. It
+ * The `healthcheck-browser.steps` field renderer: the check's steps, edited as cards. It
  * reads the sibling `secretEnv` mapping and writes it together with the steps
  * (binding a secret changes both in one edit), takes the stored secret names
  * and the template completion from the form, tells the form what only the

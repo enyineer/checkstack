@@ -4,7 +4,9 @@ import { getCachedRuntimeConfig } from "@checkstack/frontend-api";
 import { prefetchAwareFetch } from "./session-prefetch";
 
 // Cache for lazy-initialized client
+/** @perCopy a stateless client; the session lives in the shared SessionContext. */
 let cachedClient: ReturnType<typeof createAuthClient> | undefined;
+/** @perCopy a stateless client; the session lives in the shared SessionContext. */
 let cachedBaseUrl: string | undefined;
 
 /**

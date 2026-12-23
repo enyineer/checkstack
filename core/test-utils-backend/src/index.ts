@@ -4,6 +4,11 @@ export {
   createWorkerRegistrar,
 } from "./mock-queue-factory";
 export {
+  describeQueueContract,
+  type QueueContractArgs,
+  type QueueContractPod,
+} from "./queue-contract";
+export {
   createMockDb,
   createMockDbModule,
   withTransactionMock,

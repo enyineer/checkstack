@@ -88,7 +88,7 @@ export const sloContract = {
     },
     userType: "public",
     access: [sloAccess.slo.read],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     accessNote: {
       summary:
         "ADDITIONALLY requires read access on the objective's system: an objective of a team-private system the caller cannot read is treated as unknown (null / empty).",
@@ -246,7 +246,7 @@ export const sloContract = {
     },
     userType: "authenticated",
     access: [sloAccess.slo.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .route({ method: "PATCH" })
     .input(UpdateSloObjectiveInputSchema)
@@ -276,7 +276,7 @@ export const sloContract = {
     },
     userType: "authenticated",
     access: [sloAccess.slo.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     deletes: { resourceType: sloResourceTypes.slo, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -302,7 +302,7 @@ export const sloContract = {
     },
     userType: "public",
     access: [sloAccess.slo.read],
-    instanceAccess: { by: "id", param: "objectiveId" },
+    instanceAccess: { by: "id", idParam: "objectiveId" },
     accessNote: {
       summary:
         "ADDITIONALLY requires read access on the objective's system: an objective of a team-private system the caller cannot read is treated as unknown (null / empty).",
@@ -337,7 +337,7 @@ export const sloContract = {
     },
     userType: "public",
     access: [sloAccess.slo.read],
-    instanceAccess: { by: "id", param: "objectiveId" },
+    instanceAccess: { by: "id", idParam: "objectiveId" },
     accessNote: {
       summary:
         "ADDITIONALLY requires read access on the objective's system: an objective of a team-private system the caller cannot read is treated as unknown (null / empty).",

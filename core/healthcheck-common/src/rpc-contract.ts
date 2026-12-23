@@ -4,6 +4,7 @@ import {
   proc,
   ResourceIdSchema,
   ResultEnvelopeSchema,
+  partialUpdate,
 } from "@checkstack/common";
 import { RunCapturesSchema } from "./run-envelope";
 import { pluginMetadata } from "./plugin-metadata";
@@ -572,7 +573,7 @@ export const healthCheckContract = {
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Update scoped by the configuration's own id.
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     // Handler-enforced (secret-reference-access.ts and
     // destination-secret-access.ts + their behavioral tests).
     accessNote: {
@@ -632,7 +633,7 @@ export const healthCheckContract = {
     access: [healthCheckAccess.configuration.manage],
     // Scoped by the configuration's own id. Input reshaped from a bare
     // `z.string()` to `{ id }` so the middleware can read `input.id`.
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     deletes: { resourceType: healthCheckResourceTypes.configuration, idParam: "id" },
   })
     .route({ method: "DELETE" })
@@ -663,7 +664,7 @@ export const healthCheckContract = {
     // OPERATE: acts on an existing check without changing its configuration.
     // A team grant at the manage level (editor/owner) also passes.
     access: [healthCheckAccess.configuration.operate],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(z.void()),
@@ -692,7 +693,7 @@ export const healthCheckContract = {
     // OPERATE: acts on an existing check without changing its configuration.
     // A team grant at the manage level (editor/owner) also passes.
     access: [healthCheckAccess.configuration.operate],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(z.void()),
@@ -1072,7 +1073,7 @@ export const healthCheckContract = {
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
     // Scoped to the health-check configuration by its own id.
-    instanceAccess: { by: "id", param: "configurationId" },
+    instanceAccess: { by: "id", idParam: "configurationId" },
   })
     .input(
       z.object({
@@ -1107,14 +1108,15 @@ export const healthCheckContract = {
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Scoped to the health-check configuration by its own id.
-    instanceAccess: { by: "id", param: "configurationId" },
+    instanceAccess: { by: "id", idParam: "configurationId" },
   })
     .route({ method: "PATCH" })
     .input(
       z.object({
         systemId: ResourceIdSchema,
         configurationId: ResourceIdSchema,
-        retentionConfig: RetentionConfigSchema.nullable(),
+        // Omitted days keep their value; null returns to the check's default.
+        retentionConfig: partialUpdate(RetentionConfigSchema).nullable(),
       }),
     )
     .output(z.void()),

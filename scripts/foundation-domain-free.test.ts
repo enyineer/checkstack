@@ -44,7 +44,7 @@ function sourceFiles(dir: string): string[] {
 
 /** Test files may reference domain packages to build fixtures; production source may not. */
 const isTestFile = (file: string): boolean =>
-  /\.(test|it\.test)\.(ts|tsx)$/.test(file);
+  /\.(test|it\.test|fixture)\.(ts|tsx)$/.test(file);
 
 describe("foundation and host source import no domain package", () => {
   it("names the foundation packages the guard protects", () => {

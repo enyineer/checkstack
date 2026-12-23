@@ -39,6 +39,21 @@ export {
   dbTransactionDurationHistogram,
 } from "./instrumentation";
 
+export { assertRouterGuarded, findUnguardedProcedures } from "./rpc";
+// The one environment and the one contract check every plugin goes through,
+// shared by the plugin manager and `createTestPlugin`.
+export {
+  createPluginEnv,
+  assertCapabilitiesOwnedBy,
+  type PluginEnv,
+  type PluginEnvSink,
+} from "./plugin-env";
+export {
+  validatePluginContract,
+  assertNoContractIssues,
+  type ContractIssue,
+} from "./contract-validation";
+
 // Settings plumbing behind `env.registerSettings`.
 export { createSettingsService } from "./settings-service";
 export { createSettingsRouter } from "./settings-router";
@@ -64,6 +79,8 @@ export {
 
 // RPC client minting and the process-wide error sink.
 export { createVersionedRpcClient } from "./user-rpc-client";
+export { createInstanceFetch } from "./instance-fetch";
+export { correlationHeaders } from "./correlation-context";
 export {
   onUnhandledError,
   notifyUnhandledError,
@@ -109,7 +126,11 @@ export {
 // Encryption at rest (the platform's master key) and the secret-resolution
 // internals the secrets plugin implements.
 export { encrypt, decrypt, isEncrypted, DecryptionError } from "./encryption";
-export { decryptConfigSecrets } from "./config-secrets";
+export {
+  decryptConfigSecrets,
+  encryptConfigSecrets,
+  hasUnencryptedSecret,
+} from "./config-secrets";
 
 // Verification service internals (limits, schemas, message rendering).
 export {

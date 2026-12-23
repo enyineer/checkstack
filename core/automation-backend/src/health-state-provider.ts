@@ -21,7 +21,7 @@ export class AutomationHealthStateRegistry {
   }>({
     name: "automation.healthState",
     // One slot, not a namespaced id.
-    idMode: "global",
+    idMode: "global", notNamespaced: "one slot",
   });
 
   /** The extension-point handle bound to the contributing plugin. */

@@ -3,6 +3,12 @@ import {
   isOptionalClient,
   type ServiceRef,
 } from "@checkstack/backend-api";
+import {
+  parseQualifiedId,
+  pluginError,
+  type PluginErrorCode,
+  type PluginRuleError,
+} from "@checkstack/common";
 import { checkHostEngines } from "../services/compatibility-checker";
 
 import type { PendingInit } from "./types";
@@ -16,13 +22,15 @@ export interface PluginRowForCompatibility {
   metadata: unknown;
 }
 
-/** A runtime plugin the host refuses to load, and why. */
-export interface IncompatiblePlugin {
+/** An installed plugin this instance runs without, and why. */
+export interface SkippedPlugin {
   /** npm package name (the `plugins` row). */
   name: string;
-  /** The plugin id the package declared at pack time, when it did. */
+  /** The plugin id, when it is known (declared at pack time, or registered). */
   pluginId?: string;
   message: string;
+  /** The boot rule it breaks, when it is one. */
+  code?: PluginErrorCode;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -64,8 +72,8 @@ export function findIncompatiblePlugins({
 }: {
   rows: readonly PluginRowForCompatibility[];
   hostVersion: string;
-}): IncompatiblePlugin[] {
-  const incompatible = new Map<string, IncompatiblePlugin>();
+}): SkippedPlugin[] {
+  const incompatible = new Map<string, SkippedPlugin>();
   for (const row of rows) {
     if (!row.isUninstallable) continue;
     const block = checkstackBlock({ metadata: row.metadata });
@@ -79,6 +87,7 @@ export function findIncompatiblePlugins({
         name: row.name,
         pluginId: block.pluginId,
         message: `${issue.message} It was not loaded and none of its migrations ran.`,
+        code: issue.code,
       });
     }
   }
@@ -97,77 +106,100 @@ export function findIncompatiblePlugins({
       name: row.name,
       pluginId: checkstackBlock({ metadata: row.metadata }).pluginId,
       message: `Plugin '${row.name}' was not loaded because its bundle sibling '${culprit}' is incompatible with this platform (${hostVersion}). None of its migrations ran.`,
+      code: incompatible.get(culprit)?.code,
     });
   }
   return [...incompatible.values()];
 }
 
-/** A registered plugin that cannot run because something it needs was skipped. */
+/** A registered plugin that cannot run because something it needs is missing. */
 export interface UnsatisfiedPlugin {
   pluginId: string;
-  message: string;
+  error: PluginRuleError;
 }
 
 /**
- * The registered plugins that depend (a service they consume, or a required
- * client) on a plugin that was skipped, directly or through another discarded
- * plugin. They are dropped from the load set too, so none of them is migrated
- * or initialized into a half-wired platform.
+ * The INSTALLED plugins that need (a service they consume, or a required
+ * client) something no loaded plugin offers: because its plugin was left out,
+ * directly or through another one, or was never installed.
  *
- * @param missingPluginIds ids of the skipped plugins (from their manifests).
- * @param isServiceAvailable whether a service no plugin registered exists
- *   (a core service); a service a plugin provides is available only while that
- *   plugin stays.
+ * Only installed plugins are considered. The plugins built into the platform
+ * never depend on an installed one, and what is missing there is a broken
+ * platform, which the sort and `init` report.
  */
 export function findUnsatisfiedPlugins({
   pendingInits,
   providedBy,
   isServiceAvailable,
-  missingPluginIds,
+  loadedPluginIds,
+  skipped,
 }: {
   pendingInits: ReadonlyArray<
-    Pick<PendingInit, "metadata" | "deps" | "clients">
+    Pick<PendingInit, "metadata" | "deps" | "clients" | "runtimeInstalled">
   >;
   providedBy: ReadonlyMap<string, string>;
+  /** Whether a service is registered right now. */
   isServiceAvailable: (ref: ServiceRef<unknown>) => boolean;
-  missingPluginIds: ReadonlySet<string>;
+  /** Every plugin id this instance serves, core routers included. */
+  loadedPluginIds: ReadonlySet<string>;
+  /** The plugins left out so far, to say WHY something is missing. */
+  skipped: readonly SkippedPlugin[];
 }): UnsatisfiedPlugin[] {
+  const skippedIds = new Set(
+    skipped.flatMap((plugin) => (plugin.pluginId ? [plugin.pluginId] : [])),
+  );
   const discarded = new Map<string, string>();
-  const unavailable = (id: string) => missingPluginIds.has(id) || discarded.has(id);
+  const isGone = (pluginId: string) =>
+    discarded.has(pluginId) || !loadedPluginIds.has(pluginId);
+  const why = (pluginId: string) =>
+    skippedIds.has(pluginId) || discarded.has(pluginId)
+      ? `plugin '${pluginId}', which was not loaded either`
+      : `plugin '${pluginId}', which is not installed`;
+
+  const missingOf = (
+    plugin: (typeof pendingInits)[number],
+  ): string | undefined => {
+    for (const ref of Object.values(plugin.deps)) {
+      const provider = providedBy.get(ref.id);
+      if (provider !== undefined) {
+        if (isGone(provider)) {
+          return `the service '${ref.id}' of ${why(provider)}`;
+        }
+        continue;
+      }
+      if (isServiceAvailable(ref)) continue;
+      // A loaded plugin may provide the service from its own `init`, which has
+      // not run yet; only the plugin the id names can tell.
+      const named = parseQualifiedId({ id: ref.id })?.pluginId;
+      if (named === undefined) return `the service '${ref.id}', which nothing provides`;
+      if (isGone(named)) return `the service '${ref.id}' of ${why(named)}`;
+    }
+    for (const [name, entry] of Object.entries(plugin.clients ?? {})) {
+      const provider = clientDefinitionOf(entry).pluginId;
+      if (!isOptionalClient(entry) && isGone(provider)) {
+        return `the client '${name}' of ${why(provider)}`;
+      }
+    }
+    return undefined;
+  };
+
   let changed = true;
   while (changed) {
     changed = false;
-    for (const p of pendingInits) {
-      const pluginId = p.metadata.pluginId;
-      if (discarded.has(pluginId)) continue;
-      let reason: string | undefined;
-      for (const ref of Object.values(p.deps)) {
-        const provider = providedBy.get(ref.id);
-        const missing = provider
-          ? unavailable(provider)
-          : !isServiceAvailable(ref);
-        if (missing) {
-          reason = `it needs the service '${ref.id}'${provider ? `, provided by the skipped plugin '${provider}'` : ", which no loaded plugin provides"}`;
-          break;
-        }
-      }
-      if (!reason) {
-        for (const [name, entry] of Object.entries(p.clients ?? {})) {
-          const provider = clientDefinitionOf(entry).pluginId;
-          if (!isOptionalClient(entry) && unavailable(provider)) {
-            reason = `it needs the client '${name}' of the skipped plugin '${provider}'`;
-            break;
-          }
-        }
-      }
-      if (reason) {
-        discarded.set(pluginId, reason);
-        changed = true;
-      }
+    for (const plugin of pendingInits) {
+      const { pluginId } = plugin.metadata;
+      if (!plugin.runtimeInstalled || discarded.has(pluginId)) continue;
+      const missing = missingOf(plugin);
+      if (missing === undefined) continue;
+      discarded.set(pluginId, missing);
+      changed = true;
     }
   }
-  return [...discarded].map(([pluginId, reason]) => ({
+  return [...discarded].map(([pluginId, missing]) => ({
     pluginId,
-    message: `Plugin '${pluginId}' was not loaded because ${reason}, and that plugin is incompatible with this platform. None of its migrations ran.`,
+    error: pluginError({
+      code: "CSP112",
+      message: `Plugin '${pluginId}' was not loaded: it needs ${missing}. Install or repair that plugin first.`,
+    }),
   }));
 }

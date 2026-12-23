@@ -3,7 +3,11 @@ import { defineResource } from "./access-utils";
 import type { InstanceAccess } from "./access-utils";
 import type { ProcedureMetadataBase } from "./types";
 import type { ProcedureWithMeta } from "./procedure-gate";
-import { evaluateGate, type GatePrincipal } from "./gate";
+import {
+  evaluateGate,
+  type GatePrincipal,
+  NO_TEAM_GRANTS,
+} from "./gate";
 import { readsGate } from "./reads-gate";
 
 const widget = defineResource({ pluginId: "demo" }, "widget", {
@@ -29,7 +33,7 @@ function principal(overrides: Partial<GatePrincipal> = {}): GatePrincipal {
     accessRules: [],
     isInAnyTeam: false,
     managesAnyTeam: false,
-    manageableTypes: new Set(),
+    teamGrants: NO_TEAM_GRANTS,
     ...overrides,
   };
 }

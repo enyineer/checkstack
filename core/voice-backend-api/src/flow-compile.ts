@@ -1,3 +1,4 @@
+import { isBrandedInstance } from "@checkstack/common";
 import {
   FALLBACK_LOCALE,
   renderTemplate,
@@ -29,8 +30,22 @@ export function builtInMessages({ locale }: { locale: string }) {
   );
 }
 
+const FLOW_COMPILE_ERROR_BRAND = Symbol.for("checkstack.voice-backend-api.FlowCompileError");
+
 /** A flow cannot be compiled: a node has a type that is not installed, or a configuration its type rejects. */
 export class FlowCompileError extends Error {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [FLOW_COMPILE_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: FlowCompileError,
+      brand: FLOW_COMPILE_ERROR_BRAND,
+      value,
+    });
+  }
+
   readonly nodeId: string;
 
   constructor({ message, nodeId }: { message: string; nodeId: string }) {

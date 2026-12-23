@@ -1,3 +1,4 @@
+import { NO_TEAM_GRANTS } from "@checkstack/common";
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { useMemo, useState, type ReactNode } from "react";
@@ -20,7 +21,7 @@ const principal: GatePrincipal = {
   accessRules: ["*"],
   isInAnyTeam: true,
   managesAnyTeam: true,
-  manageableTypes: new Set<string>(),
+  teamGrants: NO_TEAM_GRANTS,
 };
 
 function allowed() {

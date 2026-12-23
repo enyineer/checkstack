@@ -1,3 +1,5 @@
+import { sharedState } from "@checkstack/common";
+
 /**
  * "Open the assistant with a prompt". The right-hand panel is opened by the
  * shell through the `?panel=assistant` URL param and mounts lazily, so a
@@ -46,33 +48,39 @@ export function buildAssistantPrompt({
   return [prompt.trim(), ...blocks].join("\n\n");
 }
 
-let nextId = 1;
-let pending: PendingAssistantRequest | undefined;
-const listeners = new Set<() => void>();
+/** One mailbox per tab: a plugin's copy parks a request the host's panel reads. */
+const mailbox = sharedState({
+  key: "ai-frontend.assistantRequest",
+  create: (): {
+    nextId: number;
+    pending: PendingAssistantRequest | undefined;
+    listeners: Set<() => void>;
+  } => ({ nextId: 1, pending: undefined, listeners: new Set() }),
+});
 
 /** Park a request; returns it. */
 export function queueAssistantRequest(
   request: AssistantRequest,
 ): PendingAssistantRequest {
-  pending = { id: nextId++, text: buildAssistantPrompt(request) };
-  for (const listener of listeners) listener();
-  return pending;
+  mailbox.pending = { id: mailbox.nextId++, text: buildAssistantPrompt(request) };
+  for (const listener of mailbox.listeners) listener();
+  return mailbox.pending;
 }
 
 export function getPendingAssistantRequest(): PendingAssistantRequest | undefined {
-  return pending;
+  return mailbox.pending;
 }
 
 /** Mark a request handled (no-op when a newer one replaced it). */
 export function clearAssistantRequest({ id }: { id: number }): void {
-  if (pending?.id !== id) return;
-  pending = undefined;
-  for (const listener of listeners) listener();
+  if (mailbox.pending?.id !== id) return;
+  mailbox.pending = undefined;
+  for (const listener of mailbox.listeners) listener();
 }
 
 export function subscribeAssistantRequests(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  mailbox.listeners.add(listener);
+  return () => mailbox.listeners.delete(listener);
 }
 
 /** Search params that open the assistant panel (keeps every other param). */

@@ -53,6 +53,7 @@ function manager({ active }: { active: ReturnType<typeof plugin> }) {
       message: "Cannot reach Redis.",
     })),
     setActiveBackend: mock(async () => {}),
+    getConfigView: mock(async () => ({ config: {}, storedSecretFields: [] })),
     getStats,
     listEntries,
   };
@@ -92,7 +93,7 @@ describe("Cache router", () => {
     });
     const context = createMockRpcContext({
       user,
-      cacheManager: { ...m, getActiveConfig: mock(() => ({ maxEntries: 5 })) } as never,
+      cacheManager: { ...m, getConfigView: mock(async () => ({ config: { maxEntries: 5 }, storedSecretFields: [] })) } as never,
     });
     const { config } = await call(router.getConfiguration, undefined, { context });
     expect(config).toEqual({ maxEntries: 5 });

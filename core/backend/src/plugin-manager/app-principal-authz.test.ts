@@ -97,9 +97,6 @@ const realAuth: AuthService = {
     }
     return undefined;
   },
-  async getCredentials() {
-    return { headers: {} };
-  },
   async getAnonymousAccessRules() {
     return [];
   },

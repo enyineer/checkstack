@@ -17,9 +17,9 @@
  *     Redis round-trip.
  *  2. A pod-local attempted-bucket map collapses repeat flushes: once a slice
  *     has been enqueued in a given 15s debounce bucket, further flushes in the
- *     same bucket do ZERO queue work (BullMQ's jobId only dedupes the enqueued
- *     JOB, not the enqueue ATTEMPT - so without this every error flush issued a
- *     Redis add per slice).
+ *     same bucket do ZERO queue work (the job id only merges runs that still
+ *     wait, so without this every error flush cost an enqueue per slice, and a
+ *     run each time the one before it had finished).
  */
 
 import type { Logger } from "@checkstack/backend-api";
@@ -85,10 +85,10 @@ export function shouldFastPath(worstBand: SeverityBand): boolean {
  * Pod-local record of which assignment slices have already been enqueued in the
  * current debounce bucket, so repeat flushes in the same bucket enqueue nothing.
  *
- * This is deliberately POD-LOCAL bookkeeping, never a source of truth: BullMQ's
- * jobId is the CROSS-POD dedupe (two pods flushing the same bucket still collapse
- * to one job). The map only spares THIS pod redundant Redis adds; a missed entry
- * (e.g. after a restart) costs at most one extra add that BullMQ dedupes anyway.
+ * This is deliberately POD-LOCAL bookkeeping, never a source of truth. Across
+ * pods the job id merges runs that still wait in the queue; an id is free again
+ * once its run finished, so a bucket runs at most once per pod. A missed entry
+ * (e.g. after a restart) costs at most one extra run.
  * Bounded: entries older than the previous bucket are pruned, and a hard cap
  * evicts eagerly so a churn of streams can never grow it without bound.
  */
@@ -194,8 +194,8 @@ export function createFastPath({
     if (toEnqueue.length === 0) return;
 
     // Enqueue each; on failure UNMARK that slice so a later flush in the same
-    // bucket retries it (BullMQ's jobId dedupe makes a retry free when the first
-    // add actually landed). The optimistic sync mark still guards concurrency.
+    // bucket retries it (the job id merges the retry with a first add that did
+    // land and still waits). The optimistic sync mark still guards concurrency.
     await Promise.all(
       toEnqueue.map(async ({ payload, jobId, key }) => {
         try {

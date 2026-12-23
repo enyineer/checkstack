@@ -35,6 +35,7 @@
  *   stays on native `fetch` for HTTP/2 and its timing model).
  */
 
+import { isBrandedInstance } from "@checkstack/common";
 import {
   resolveAndValidateAddresses,
   DEFAULT_EGRESS_DENY_CIDRS,
@@ -52,8 +53,22 @@ export type GuardedLookupFn = (
   hostname: string,
 ) => Promise<Array<{ address: string; family: number }>>;
 
+const GUARDED_FETCH_ERROR_BRAND = Symbol.for("checkstack.backend-api.GuardedFetchError");
+
 /** Error thrown for a request the guard refuses to issue. */
 export class GuardedFetchError extends Error {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [GUARDED_FETCH_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: GuardedFetchError,
+      brand: GUARDED_FETCH_ERROR_BRAND,
+      value,
+    });
+  }
+
   constructor(message: string) {
     super(message);
     this.name = "GuardedFetchError";

@@ -62,6 +62,7 @@ export function createOAuthCallbackHandler(
   const strategyService = createStrategyService({
     db,
     configService,
+    strategyRegistry,
   });
 
   return async (req: Request): Promise<Response> => {

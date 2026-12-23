@@ -189,6 +189,15 @@ export interface CollectorInstanceNoun {
 }
 
 /**
+ * What {@link CollectorStrategy.execute} receives. Destructure only what you
+ * use: `async execute({ client }: CollectorExecuteParams<MyConfig, MyClient>)`.
+ */
+export type CollectorExecuteParams<
+  TConfig,
+  TClient extends TransportClient<unknown, unknown>,
+> = Parameters<CollectorStrategy<TClient, TConfig>["execute"]>[0];
+
+/**
  * Generic collector strategy interface.
  *
  * Collectors extend health check strategies by providing additional metrics

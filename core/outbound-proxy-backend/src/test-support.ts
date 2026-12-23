@@ -88,6 +88,7 @@ export function memoryCacheManager(): CacheManager {
     getPlugins: () => [],
     getPlugin: () => void 0,
     getActiveConfig: () => ({}),
+    getConfigView: async () => ({ config: {}, storedSecretFields: [] }),
     setActiveBackend: async () => {},
     shutdown: async () => {},
   } as unknown as CacheManager;

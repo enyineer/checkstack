@@ -89,24 +89,24 @@ describe("parseEntityChange", () => {
 });
 
 describe("entityTriggerPayload", () => {
-  it("builds the trigger's declared payload", () => {
+  it("builds the trigger's declared payload", async () => {
     expect(
-      entityTriggerPayload({ trigger: ticketClosed, changed: change() }),
+      await entityTriggerPayload({ trigger: ticketClosed, changed: change() }),
     ).toEqual({
       ok: true,
       payload: { ticketId: "t-1", title: "Disk full" },
     });
   });
 
-  it("reports state drift instead of mapping it", () => {
-    const result = entityTriggerPayload({
+  it("reports state drift instead of mapping it", async () => {
+    const result = await entityTriggerPayload({
       trigger: ticketClosed,
       changed: change({ next: { status: "closed" } }),
     });
     expect(result.ok).toBe(false);
   });
 
-  it("reports a payload that fails the trigger's payloadSchema", () => {
+  it("reports a payload that fails the trigger's payloadSchema", async () => {
     const strict = defineEntityTrigger({ category: "Test",
       entity: ticketEntity,
       id: "strict",
@@ -116,7 +116,7 @@ describe("entityTriggerPayload", () => {
       toPayload: (changed) => ({ title: changed.next?.title ?? "" }),
       when: () => true,
     });
-    const result = entityTriggerPayload({
+    const result = await entityTriggerPayload({
       trigger: strict,
       changed: change({ next: { status: "closed", title: "" } }),
     });
@@ -124,7 +124,22 @@ describe("entityTriggerPayload", () => {
     if (!result.ok) expect(result.reason).toContain("payloadSchema (title:");
   });
 
-  it("reports a throwing toPayload", () => {
+  it("awaits a payload with a looked-up field", async () => {
+    const named = defineEntityTrigger({ category: "Test",
+      entity: ticketEntity,
+      id: "named",
+      label: "Named",
+      description: "Looks something up",
+      payloadSchema: z.object({ name: z.string() }),
+      toPayload: async () => ({ name: "looked up" }),
+      when: () => true,
+    });
+    expect(
+      await entityTriggerPayload({ trigger: named, changed: change() }),
+    ).toEqual({ ok: true, payload: { name: "looked up" } });
+  });
+
+  it("reports a throwing toPayload", async () => {
     const throwing = defineEntityTrigger({ category: "Test",
       entity: ticketEntity,
       id: "throwing",
@@ -137,7 +152,7 @@ describe("entityTriggerPayload", () => {
       when: () => true,
     });
     expect(
-      entityTriggerPayload({ trigger: throwing, changed: change() }),
+      await entityTriggerPayload({ trigger: throwing, changed: change() }),
     ).toEqual({
       ok: false,
       reason: "toPayload threw: boom",

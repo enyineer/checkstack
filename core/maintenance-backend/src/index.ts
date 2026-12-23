@@ -24,7 +24,6 @@ import {
   maintenanceResource,
   maintenanceInternalRule,
   maintenanceCapabilities,
-  maintenanceAccess,
   pluginMetadata,
   maintenanceContract,
   maintenanceRoutes,
@@ -366,10 +365,7 @@ export default createBackendPlugin({
               subtitle: "Plan a maintenance window",
               iconName: "Wrench",
               route: resolveRoute(maintenanceRoutes.routes.create),
-              requiredAccessRules: [maintenanceAccess.maintenance.manage],
-              // Team-scoped: a team that may create/manage maintenances sees this
-              // even without the global rule (see command-common filterByAccessRules).
-              manageCapability: { objectType: maintenanceResource.type },
+              gate: { procedure: maintenanceContract.createMaintenance },
             },
             {
               id: "manage",
@@ -378,10 +374,7 @@ export default createBackendPlugin({
               iconName: "Wrench",
               shortcuts: ["meta+shift+m", "ctrl+shift+m"],
               route: resolveRoute(maintenanceRoutes.routes.overview),
-              requiredAccessRules: [maintenanceAccess.maintenance.manage],
-              // Team-scoped: a team that may create/manage maintenances sees this
-              // even without the global rule (see command-common filterByAccessRules).
-              manageCapability: { objectType: maintenanceResource.type },
+              gate: { procedure: maintenanceContract.updateMaintenance },
             },
           ],
         });
@@ -414,6 +407,7 @@ export default createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: "maintenance-system-cleanup",
+            staleAfterSeconds: "never",
           },
         });
 
@@ -440,16 +434,13 @@ export default createBackendPlugin({
             for (const maintenance of toStart) {
               try {
                 // Call addUpdate via RPC - this handles hooks, signals, and notifications
-                const startedUpdate = await maintenanceClient.addUpdate({
+                await maintenanceClient.addUpdate({
                   maintenanceId: maintenance.id,
                   message: "Maintenance started automatically",
                   statusChange: "in_progress",
-                });
-                // Stamp the entry with the window's start, not the (late) job time.
-                await maintenanceService.restampAutomaticUpdate({
-                  updateId: startedUpdate.id,
-                  maintenanceId: maintenance.id,
-                  at: new Date(maintenance.startAt),
+                  // The window's own time, not the (late) job's: after a long
+                  // downtime nobody is told about it any more.
+                  occurredAt: new Date(maintenance.startAt),
                 });
                 logger.info(
                   `Maintenance "${maintenance.title}" transitioned to in_progress`,
@@ -468,16 +459,13 @@ export default createBackendPlugin({
             for (const maintenance of toComplete) {
               try {
                 // Call addUpdate via RPC - this handles hooks, signals, and notifications
-                const completedUpdate = await maintenanceClient.addUpdate({
+                await maintenanceClient.addUpdate({
                   maintenanceId: maintenance.id,
                   message: "Maintenance completed automatically",
                   statusChange: "completed",
-                });
-                // Stamp the entry with the window's end, not the (late) job time.
-                await maintenanceService.restampAutomaticUpdate({
-                  updateId: completedUpdate.id,
-                  maintenanceId: maintenance.id,
-                  at: new Date(maintenance.endAt),
+                  // The window's own time, not the (late) job's: after a long
+                  // downtime nobody is told about it any more.
+                  occurredAt: new Date(maintenance.endAt),
                 });
                 logger.info(
                   `Maintenance "${maintenance.title}" transitioned to completed`,

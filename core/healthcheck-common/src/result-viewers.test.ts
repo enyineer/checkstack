@@ -12,9 +12,9 @@ import {
 describe("result viewer kinds", () => {
   it("declares the built-in viewer ids", () => {
     expect([...BUILT_IN_RESULT_VIEWER_IDS]).toEqual([
-      "tlsCertificateChain",
-      "dnsRecords",
-      "sqlResultGrid",
+      "healthcheck.tlsCertificateChain",
+      "healthcheck.dnsRecords",
+      "healthcheck.sqlResultGrid",
     ]);
   });
 
@@ -24,7 +24,7 @@ describe("result viewer kinds", () => {
       assertable: { recordCount: { label: "Record count", symptom: "had an unexpected value", kind: "number" } },
       viewer: dnsRecordsViewer,
     });
-    expect(contract.toDto().viewer).toBe("dnsRecords");
+    expect(contract.toDto().viewer).toBe("healthcheck.dnsRecords");
   });
 
   it("rejects a viewer whose fields the result lacks (compile error)", () => {
@@ -34,7 +34,7 @@ describe("result viewer kinds", () => {
       // @ts-expect-error - the result has no `rowCount`, so it cannot use the SQL grid.
       viewer: sqlResultGridViewer,
     });
-    expect(contract.toDto().viewer).toBe("sqlResultGrid");
+    expect(contract.toDto().viewer).toBe("healthcheck.sqlResultGrid");
 
     defineCollectorResult({
       schema: z.object({ subject: z.string() }),

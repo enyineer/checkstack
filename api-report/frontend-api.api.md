@@ -45,6 +45,11 @@ class ApiRegistryBuilder { build(): ApiRegistry; constructor(); register<T>(ref:
 const AppBannerSlot: SlotDefinition<undefined, SlotOrdering>
 ```
 
+### AppQueryClient
+```ts
+class AppQueryClient { #invalidateAfterFirstLoad({ query, refetchType, }: { query: Query; refetchType: InvalidateQueryFilters["refetchType"]; }): Promise<void>; #private: any; cancelQueries<TTaggedQueryKey extends QueryKey = readonly unknown[]>(filters?: QueryFilters<TTaggedQueryKey>, cancelOptions?: CancelOptions): Promise<void>; clear(): void; constructor(config: QueryClientConfig | undefined);  ...[len=6295 sha1=90164475ba57]
+```
+
 ### AppRoute
 ```ts
 interface AppRoute { id: string; path: string; fullPath: string; pluginId: string; load?: RouteLoader; element?: ReactNode; gate: Gate; chrome: "app" | "minimal" | "none"; ia?: IaPlacement; legacy?: readonly string[]; scope: { environment: boolean; time: boolean; }; kiosk: boolean; recent?: PluginRoute["recent"]; nav?: ResolvedNavEntry; }
@@ -182,7 +187,7 @@ function ExtensionComponent<TSlot extends SlotDefinition<unknown, unknown>>({ ex
 
 ### ExtensionConflictError
 ```ts
-class ExtensionConflictError { cause?: unknown; constructor(message: string); message: string; name: string; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class ExtensionConflictError { cause?: unknown; constructor(args: { code: PluginErrorCode; message: string; }); message: string; name: string; readonly [BRAND]: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "CSP206"  ...[len=1619 sha1=dc10fc176742]
 ```
 
 ### ExtensionReads
@@ -283,6 +288,11 @@ type GatedQueryResult<TOutput> = GatedRead<TOutput>;
 ### GatedRead
 ```ts
 type GatedRead<TData> = ReadControls & ReadState<TData>;
+```
+
+### GatedReadOptions
+```ts
+type GatedReadOptions<TOutput> = Omit<UseQueryOptions<TOutput, Error>, "queryKey" | "queryFn" | "enabled"> & { enabled?: boolean; };
 ```
 
 ### GlobalScope
@@ -667,7 +677,7 @@ const QueryClientProvider: ({ client, children }: QueryClientProviderProps) => R
 
 ### QueryProcedure
 ```ts
-interface QueryProcedure<TInput, TOutput> { useGatedQuery: (input?: TInput, options?: Omit<UseQueryOptions<TOutput, Error>, "queryKey" | "queryFn">) => GatedRead<TOutput>; useAccessFactQuery: (input: TInput, options: Omit<UseQueryOptions<TOutput, Error>, "queryKey" | "queryFn"> & { enabled: boolean; }) => UseQueryResult<TOutput, Error>; procedure: ProcedureWithMeta; call: (input: TInput) => Promise<TOutput>; }
+interface QueryProcedure<TInput, TOutput> { useGatedQuery: (input?: TInput, options?: GatedReadOptions<TOutput>) => GatedRead<TOutput>; useAccessFactQuery: (input: TInput, options: GatedReadOptions<TOutput> & { enabled: boolean; }) => UseQueryResult<TOutput, Error>; procedure: ProcedureWithMeta; call: (input: TInput) => Promise<TOutput>; }
 ```
 
 ### QueryProcedureInput
@@ -737,7 +747,7 @@ interface RouteConflict { kind: "duplicate-path" | "legacy-shadows-canonical" | 
 
 ### RouteConflictError
 ```ts
-class RouteConflictError { cause?: unknown; constructor(message: string); message: string; name: string; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+class RouteConflictError { cause?: unknown; constructor(__0: { message: string; }); message: string; name: string; readonly [BRAND]: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "CSP206" | "CSP207" | "CSP208" | "CSP ...[len=1591 sha1=6a9be81f7b4d]
 ```
 
 ### RouteScope
@@ -995,6 +1005,11 @@ function applyStickyScope({ params, sticky, scope, }: { params: URLSearchParams;
 function assertApisProvidable({ plugin, registered, firstParty, }: { plugin: FrontendPlugin; registered: readonly FrontendPlugin[]; firstParty: boolean; }): void
 ```
 
+### assertDisplayNameNamespaceFree
+```ts
+function assertDisplayNameNamespaceFree({ namespace, pluginId, }: { namespace: string; pluginId: string; }): void
+```
+
 ### auditIaPlacement
 ```ts
 function auditIaPlacement({ plugins, sentenceCaseAllowlist, externalRouteIds, }: { plugins: readonly FrontendPlugin[]; sentenceCaseAllowlist?: readonly string[]; externalRouteIds?: Iterable<string>; }): IaGap[]
@@ -1172,7 +1187,7 @@ function formatFailureToast({ action, error, }: { action: string; error: unknown
 
 ### gatedQueryEnabled
 ```ts
-function gatedQueryEnabled({ callerEnabled, gateAllowed, }: { callerEnabled: unknown; gateAllowed: boolean; }): boolean
+function gatedQueryEnabled({ callerEnabled, gateAllowed, }: { callerEnabled: boolean | undefined; gateAllowed: boolean; }): boolean
 ```
 
 ### getCachedRuntimeConfig

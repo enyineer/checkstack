@@ -1,3 +1,4 @@
+import { permissiveRegistries } from "./automation-writes.test-fakes";
 /**
  * Router behaviour tests.
  *
@@ -370,7 +371,7 @@ function makeRouter({
   const router = createAutomationRouter({
     db: db as never,
     automationStore,
-    writes: createAutomationWrites({ automationStore, actionRegistry, authClient, emitHook: async () => {} }),
+    writes: createAutomationWrites({ automationStore, registries: permissiveRegistries({ triggerRegistry, actionRegistry }), authClient, emitHook: async () => {} }),
     triggerRegistry,
     actionRegistry,
     artifactTypeRegistry,

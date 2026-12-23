@@ -79,12 +79,11 @@ export async function readGlobalSandboxDefault({
 /**
  * Persist the global default sandbox policy.
  *
- * The input is treated as a PARTIAL override merged over the shipped safe
- * default profile ({@link resolveDefaultSandboxProfile} via
- * {@link mergeSandboxPolicy}), so an admin loosening a single layer (e.g. just
+ * The input is a PARTIAL change merged over the policy in force (the stored one,
+ * else the shipped safe default) via {@link mergeSandboxPolicy}, so an admin loosening a single layer (e.g. just
  * `{ resources: { memoryBytes } }`) does NOT silently reset the unspecified
  * layers (filesystem → off, privilege → inherit, ...) cluster-wide. Only the
- * fields the admin actually set change; everything else keeps the safe default.
+ * fields the admin actually set change; everything else keeps its value.
  * Use `{ enabled: false }` to globally opt out.
  */
 export async function writeGlobalSandboxDefault({
@@ -95,10 +94,10 @@ export async function writeGlobalSandboxDefault({
   policy: SandboxPolicyInput;
 }): Promise<SandboxPolicy> {
   // Validate the partial first (bounds + .strict), then overlay only the
-  // provided fields onto the safe default so unspecified layers are preserved.
+  // provided fields onto the policy in force so unspecified layers are preserved.
   sandboxPolicySchema.parse(policy);
   const resolved = mergeSandboxPolicy({
-    base: resolveDefaultSandboxProfile(),
+    base: await readGlobalSandboxDefault({ settings }),
     override: policy,
   });
   await settings.set({ def: globalSandboxDefaultSettings, value: resolved });

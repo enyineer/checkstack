@@ -35,7 +35,6 @@ import * as schema from "./schema";
 import {
   healthCheckResource,
   healthcheckCapabilities,
-  healthCheckAccess,
   pluginMetadata,
   healthCheckContract,
   healthcheckRoutes,
@@ -91,7 +90,6 @@ import { registerHealthOutcomes } from "./automation-outcomes";
 import {
   healthEntity as healthEntityType,
   createHealthEntityRead,
-  healthChangeToPayload,
   type HealthEntityState,
 } from "./health-entity";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend-api";
@@ -112,7 +110,7 @@ import {
   assignmentArtifactType,
   createHealthCheckActions,
   healthCheckTriggers,
-  healthEntityTriggers,
+  namedHealthPayloads,
 } from "./automations";
 import {
   registerHealthcheckGitOpsKinds,
@@ -403,12 +401,18 @@ export default createBackendPlugin({
         // existing `healthcheck.system.degraded` / `.healthy` / `.health_changed`
         // automations firing off the computed state.
         const entityPoint = env.getExtensionPoint(entityExtensionPoint);
+        const healthPayloads = namedHealthPayloads({
+          resolveSystemName: async ({ systemId }) => {
+            const system = await catalogClient.getSystem({ systemId });
+            return system?.name;
+          },
+        });
         const healthEntity: EntityHandle<HealthEntityState> =
           entityPoint.defineEntity({
           ...healthEntityType,
           read: (ids) => createHealthEntityRead({ service })(ids),
-          triggers: healthEntityTriggers,
-          toPayload: healthChangeToPayload,
+          triggers: healthPayloads.triggers,
+          toPayload: healthPayloads.toPayload,
         });
         // Raw per-check samples + cursors are intentionally NON-reactive (§5):
         // a firehose of individual runs would melt the wake-index; the
@@ -788,12 +792,11 @@ export default createBackendPlugin({
               route:
                 resolveRoute(healthcheckRoutes.routes.config) +
                 "?action=create",
-              requiredAccessRules: [healthCheckAccess.configuration.manage],
-              // A team creator, or a system's managing team (createAndAssign
-              // is parent-gated on the system), may create a check too.
-              manageCapability: {
-                objectType: healthCheckResource.type,
-                parentType: catalogSystemResource.type,
+              gate: {
+                any: [
+                  { procedure: healthCheckContract.createConfiguration },
+                  { procedure: healthCheckContract.createAndAssign },
+                ],
               },
             },
             {
@@ -803,7 +806,7 @@ export default createBackendPlugin({
               iconName: "HeartPulse",
               shortcuts: ["meta+shift+h", "ctrl+shift+h"],
               route: resolveRoute(healthcheckRoutes.routes.config),
-              requiredAccessRules: [healthCheckAccess.configuration.manage],
+              gate: { procedure: healthCheckContract.updateConfiguration },
             },
           ],
         });
@@ -945,7 +948,7 @@ export default createBackendPlugin({
             await service.removeAllSystemAssociations(systemId);
             await cache.invalidateSystem(systemId);
           },
-          delivery: { mode: "work-queue", workerGroup: "system-cleanup" },
+          delivery: { mode: "work-queue", workerGroup: "system-cleanup", staleAfterSeconds: "never" },
         });
 
         // Push fresh assignments to connected satellites whenever they change.
@@ -954,6 +957,7 @@ export default createBackendPlugin({
           listener: async () => {
             await satelliteCheckBridge.notifyAssignmentsChanged();
           },
+          options: { mode: "broadcast" },
         });
 
         // Subscribe to satellite deletion to scrub satellite IDs from associations
@@ -972,7 +976,7 @@ export default createBackendPlugin({
             // checks; invalidate everything since we don't know which.
             await cache.invalidateAllSystems();
           },
-          options: { mode: "work-queue", workerGroup: "satellite-cleanup" },
+          options: { mode: "work-queue", workerGroup: "satellite-cleanup", staleAfterSeconds: "never" },
         });
 
         logger.debug("✅ Health Check Backend afterPluginsReady complete.");

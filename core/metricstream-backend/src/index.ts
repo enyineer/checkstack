@@ -443,6 +443,7 @@ export default createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: "metricstream-environment-cleanup",
+            staleAfterSeconds: "never",
           },
         });
         const onSystemDeleted = createSystemDeletedHandler({
@@ -461,6 +462,7 @@ export default createBackendPlugin({
           delivery: {
             mode: "work-queue",
             workerGroup: "metricstream-system-cleanup",
+            staleAfterSeconds: "never",
           },
         });
         // Phase 3: cross-plugin RPC is now routable; start the recurring

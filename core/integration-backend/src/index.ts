@@ -16,6 +16,7 @@ import {
   integrationSettingsPage,
 } from "@checkstack/integration-common";
 import { countLabel, resolveRoute } from "@checkstack/common";
+import { encryptCredentialBackups } from "./connection-credentials-migration";
 import type { IntegrationProvider } from "./provider-types";
 import { defineIntegrationProvider } from "./define-provider";
 
@@ -97,6 +98,7 @@ export default createBackendPlugin({
       schema,
       deps: {
         logger: coreServices.logger,
+        advisoryLock: coreServices.advisoryLock,
         rpc: coreServices.rpc,
         config: coreServices.config,
         secrets: coreServices.secrets,
@@ -157,7 +159,7 @@ export default createBackendPlugin({
               iconName: "Webhook",
               shortcuts: ["meta+shift+g", "ctrl+shift+g"],
               route: resolveRoute(integrationRoutes.routes.list),
-              requiredAccessRules: [integrationAccess.manage],
+              gate: { anyRule: [integrationAccess.manage] },
             },
           ],
         });
@@ -176,7 +178,22 @@ export default createBackendPlugin({
       // Consolidate legacy inline connection credentials onto the secrets
       // platform once every provider (and its connectionSchema) is
       // registered. Idempotent + parity-verified + reversible (backup).
-      afterPluginsReady: async ({ logger, initResult }) => {
+      afterPluginsReady: async ({
+        logger,
+        config,
+        advisoryLock,
+        initResult,
+      }) => {
+        await runUpgradeStep({
+          name: "Encrypting the backups of connection credentials",
+          logger,
+          run: () =>
+            encryptCredentialBackups({
+              configService: config,
+              advisoryLock,
+              logger,
+            }),
+        });
         await runUpgradeStep({
           name: "Moving connection credentials into the secret store",
           logger,

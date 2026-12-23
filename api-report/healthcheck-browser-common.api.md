@@ -12,7 +12,7 @@ const ALL_MATCHERS: readonly ["toBeVisible", "toBeHidden", "toHaveText", "toCont
 
 ### BROWSER_STEPS_KIND_ID
 ```ts
-const BROWSER_STEPS_KIND_ID: "browserSteps"
+const BROWSER_STEPS_KIND_ID: "healthcheck-browser.steps"
 ```
 
 ### BROWSER_STEPS_VERSION

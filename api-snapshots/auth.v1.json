@@ -1509,6 +1509,11 @@
             "minLength": 1,
             "type": "string"
           },
+          "resourceId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
           "userIds": {
             "items": {
               "maxLength": 255,
@@ -4857,6 +4862,46 @@
         },
         "required": [
           "types"
+        ],
+        "type": "object"
+      }
+    },
+    "myTeamGrantTypes": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "create": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "manage": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "operate": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "read": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "read",
+          "operate",
+          "manage",
+          "create"
         ],
         "type": "object"
       }

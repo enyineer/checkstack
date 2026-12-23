@@ -39,9 +39,9 @@ export type EndpointGate = z.infer<typeof EndpointGateSchema>;
 export interface CallerAccess {
   /** Global access rule ids granted to the caller (may include `*`). */
   grantedRules: readonly string[];
-  /** Types the caller can create or manage any object of via a team (`myManageableTypes`). */
-  manageableTypes: ReadonlySet<string>;
-  /** Types the caller holds a team grant on at each role level (`myAccessibleTypes`, concrete objects). */
+  /** Types the caller's teams may create (`auth.myTeamGrantTypes`). */
+  creatableTypes: ReadonlySet<string>;
+  /** Types the caller holds a team role on at each level, on a concrete object (`auth.myTeamGrantTypes`). */
   accessibleTypes: Record<TeamAction, ReadonlySet<string>>;
 }
 
@@ -138,7 +138,7 @@ export function endpointAvailability({
     }
     case "typeScoped": {
       if (ownGlobal) return globalVerdict;
-      return caller.manageableTypes.has(objectType) || teamGrant(objectType, action)
+      return caller.creatableTypes.has(objectType) || teamGrant(objectType, action)
         ? teamVerdict(`a team grant on \`${objectType}\`.`)
         : NO_ACCESS;
     }
@@ -169,14 +169,14 @@ export function endpointAvailability({
           reason: `You hold the global rule \`${gate.parentRuleId}\` on the parent, which allows creating for it.`,
         };
       }
-      if (caller.manageableTypes.has(objectType)) {
+      if (caller.creatableTypes.has(objectType)) {
         return {
           available: true,
           via: "creator-grant",
-          reason: `Through a team creator or manager grant on \`${objectType}\`.`,
+          reason: `Through a team creator grant on \`${objectType}\`.`,
         };
       }
-      if ((gate.alsoAcceptCreatorOf ?? []).some((type) => caller.manageableTypes.has(type))) {
+      if ((gate.alsoAcceptCreatorOf ?? []).some((type) => caller.creatableTypes.has(type))) {
         return {
           available: true,
           via: "creator-grant",

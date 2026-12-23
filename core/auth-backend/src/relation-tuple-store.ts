@@ -10,6 +10,7 @@ import {
   TEAM_ROLES,
   evaluateAccess,
   teamRolesSatisfying,
+  teamRoleSatisfies,
   type InheritedAccess,
   type ObjectAccessAction,
   type ObjectTuple,
@@ -765,6 +766,59 @@ export class RelationTupleStore {
       if (concreteTypes.has(edge.parentType)) types.add(edge.childType);
     }
     return [...types];
+  }
+
+  /**
+   * The types the given teams hold grants on, at every level, from ONE query:
+   * roles on concrete objects for `read` / `operate` / `manage` (a role on a
+   * parent object also reaches every type that inherits from it), the type-wide
+   * `creator` grant for `create`.
+   */
+  async grantTypesOfTeams({
+    userTeamIds,
+  }: {
+    userTeamIds: string[];
+  }): Promise<Record<TeamAccessAction | "create", string[]>> {
+    const rows =
+      userTeamIds.length === 0
+        ? []
+        : await this.db
+            .selectDistinct({
+              objectType: schema.relationTuple.objectType,
+              relation: schema.relationTuple.relation,
+              concrete: sql<boolean>`${schema.relationTuple.objectId} <> ${TYPE_OBJECT_ID}`,
+            })
+            .from(schema.relationTuple)
+            .where(
+              and(
+                eq(schema.relationTuple.subjectType, "team"),
+                inArray(schema.relationTuple.subjectId, userTeamIds),
+              ),
+            );
+    const edges = this.inheritance?.list() ?? [];
+    const typesAt = (action: TeamAccessAction): string[] => {
+      const types = new Set(
+        rows
+          .filter((row) => row.concrete && teamRoleSatisfies({ role: row.relation, action }))
+          .map((row) => row.objectType),
+      );
+      for (const edge of edges) {
+        if (types.has(edge.parentType)) types.add(edge.childType);
+      }
+      return [...types];
+    };
+    return {
+      read: typesAt("read"),
+      operate: typesAt("operate"),
+      manage: typesAt("manage"),
+      create: [
+        ...new Set(
+          rows
+            .filter((row) => !row.concrete && row.relation === "creator")
+            .map((row) => row.objectType),
+        ),
+      ],
+    };
   }
 
   /** Teams (of the caller's) that may CREATE the given type. */

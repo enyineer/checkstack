@@ -1,4 +1,4 @@
-import { describeDeliveryError, htmlMessageFormat, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
+import { describeDeliveryError, type NotificationFailureKind, htmlMessageFormat, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
 import { createBackendPlugin, Versioned, configString, configNumber, configBoolean, secret, migrationChain, resolveOutboundCaIf, withDecryptedField, withTrustCheckstackCertificates } from "@checkstack/backend-api";
 import { z } from "zod";
 import { createTransport, type Transporter } from "nodemailer";
@@ -209,6 +209,24 @@ type SmtpTransportFactory = (
   config: SmtpConfig,
 ) => SmtpTransportLike | Promise<SmtpTransportLike>;
 
+const smtpErrorSchema = z.object({
+  code: z.string().optional(),
+  responseCode: z.number().optional(),
+});
+
+/**
+ * An SMTP server answers 5xx when it will never take the message (an unknown
+ * mailbox, a refused sender or login) and 4xx when it may later (greylisting).
+ */
+export function smtpFailure({ error }: { error: unknown }): NotificationFailureKind {
+  const parsed = smtpErrorSchema.safeParse(error);
+  if (!parsed.success) return "retryable";
+  const { code, responseCode = 0 } = parsed.data;
+  return code === "EAUTH" || (responseCode >= 500 && responseCode < 600)
+    ? "permanent"
+    : "retryable";
+}
+
 /**
  * The nodemailer options for ONE delivery. The trusted CA list (system roots
  * plus the Trusted certificates) is resolved per delivery, never cached, so a
@@ -273,6 +291,7 @@ async function deliverMail({
   if (!strategyConfig.host || !strategyConfig.fromAddress) {
     return {
       success: false,
+      failure: "permanent",
       error: "Email is not set up yet. An admin needs to enter the mail server and the from address.",
     };
   }
@@ -311,6 +330,7 @@ async function deliverMail({
   } catch (error) {
     return {
       success: false,
+      failure: smtpFailure({ error }),
       error: describeDeliveryError({ error, host: strategyConfig.host }),
     };
   }

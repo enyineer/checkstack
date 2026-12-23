@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useRef, useState } from "react";
+import { createRegisteredContext } from "../../utils/registered-context";
+import React, { useContext, useRef, useState } from "react";
 import { cn } from "../../utils";
 import { Button } from "../Button";
 import { Popover, PopoverAnchor, PopoverContent } from "../Popover";
@@ -9,7 +10,9 @@ import type { ResultPick } from "./types";
 export type DescribePick = (pick: ResultPick) => string;
 
 /** Carries the host's `describePick` down to every pickable value. */
-export const PickDescribeContext = createContext<DescribePick | undefined>(undefined);
+export const PickDescribeContext = createRegisteredContext<DescribePick | undefined>(
+  "ui.PickDescribeContext",
+);
 
 export interface PickableValueProps {
   pick: ResultPick;

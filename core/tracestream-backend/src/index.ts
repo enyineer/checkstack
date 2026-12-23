@@ -332,6 +332,7 @@ export default createBackendPlugin({
           delivery: {
             mode: "work-queue",
             workerGroup: "tracestream-system-cleanup",
+            staleAfterSeconds: "never",
           },
         });
         // A deleted catalog environment must not linger on streams as a
@@ -346,6 +347,7 @@ export default createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: "tracestream-environment-cleanup",
+            staleAfterSeconds: "never",
           },
         });
       },

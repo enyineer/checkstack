@@ -20,8 +20,10 @@ import {
   IA_SETTINGS,
   IaNodes,
   iaNodeLanding,
+  NO_TEAM_GRANTS,
 } from "@checkstack/common";
 import {
+  AppQueryClient,
   ApiProvider,
   createApiResolver,
   type HostApi,
@@ -53,7 +55,7 @@ import {
   OrpcQueryProvider,
   readBootstrap,
 } from "@checkstack/frontend-api";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { ConsoleLoggerApi } from "./apis/logger-api";
 import { CoreFetchApi } from "./apis/fetch-api";
@@ -124,7 +126,7 @@ import { loadLocalPlugins, loadRemotePlugins } from "./plugin-loader";
 import { useCommands, useGlobalShortcuts } from "@checkstack/command-frontend";
 
 // Create a stable query client instance
-const queryClient = new QueryClient({
+const queryClient = new AppQueryClient({
   defaultOptions: {
     queries: {
       // Default stale time of 30 seconds for all queries
@@ -835,7 +837,7 @@ function AppWithApis() {
             accessRules: ["*"],
             isInAnyTeam: true,
             managesAnyTeam: true,
-            manageableTypes: new Set<string>(),
+            teamGrants: NO_TEAM_GRANTS,
           },
         }),
         useResourceAccess: () => ({

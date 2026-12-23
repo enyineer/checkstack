@@ -2,11 +2,10 @@ import {
   notFound,
   toJsonSchema,
   implementContract,
-  parseStoredConfig,
 } from "@checkstack/backend-api";
 import { cacheContract } from "@checkstack/cache-common";
 import { ORPCError } from "@orpc/server";
-import { extractErrorMessage, redactSchema, toRecord, toRegistryMetaDto } from "@checkstack/common";
+import { extractErrorMessage, toRegistryMetaDto } from "@checkstack/common";
 
 const os = implementContract(cacheContract);
 
@@ -34,6 +33,7 @@ export const createCacheRouter = () => {
         return {
           pluginId: activePluginId,
           config: {},
+          storedSecretFields: [],
           status: "unavailable" as const,
           unavailableReason:
             state.status === "unavailable"
@@ -42,16 +42,11 @@ export const createCacheRouter = () => {
         };
       }
 
-      // The manager holds the config it loaded for the active backend (the row
-      // belongs to the host, not to this plugin). Secrets are never returned.
-      const config = parseStoredConfig({
-        schema: redactSchema(plugin.config.schema),
-        data: context.cacheManager.getActiveConfig() ?? {},
-      });
+      const shown = await context.cacheManager.getConfigView({ pluginId: activePluginId });
 
       return {
         pluginId: activePluginId,
-        config: toRecord(config as object),
+        ...shown,
         status: state.status,
         ...(state.status === "unavailable"
           ? { unavailableReason: state.reason }
@@ -65,6 +60,8 @@ export const createCacheRouter = () => {
         try {
           await context.cacheManager.setActiveBackend({ pluginId, config });
         } catch (error) {
+          // A refusal that names the field to fix reaches the form as it is.
+          if (error instanceof ORPCError) throw error;
           throw new ORPCError("INTERNAL_SERVER_ERROR", {
             message: extractErrorMessage(error),
           });
@@ -72,9 +69,13 @@ export const createCacheRouter = () => {
         context.logger.info(
           `Cache configuration updated to plugin: ${pluginId}`,
         );
+        const plugin = context.cacheManager.getPlugin(pluginId);
+        // Never echo the submitted config: it carries the typed secrets.
         return {
           pluginId,
-          config,
+          ...(plugin
+            ? await context.cacheManager.getConfigView({ pluginId: pluginId })
+            : { config: {}, storedSecretFields: [] }),
           status: "active" as const,
         };
       },
@@ -90,6 +91,7 @@ export const createCacheRouter = () => {
           config: input.config,
         });
       } catch (error) {
+        if (error instanceof ORPCError) throw error;
         // A config that fails the backend's schema cannot be tested at all.
         throw new ORPCError("BAD_REQUEST", {
           message: extractErrorMessage(error),

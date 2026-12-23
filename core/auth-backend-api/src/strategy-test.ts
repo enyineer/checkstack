@@ -2,35 +2,10 @@ import { z } from "zod";
 import {
   extractErrorMessage,
   runConnectionTest,
-  secretFieldNames,
   type ConnectionTestResult,
 } from "@checkstack/common";
+import { mergeConfigSecrets } from "@checkstack/backend-api";
 import type { AuthStrategy } from "./strategy";
-
-/**
- * Fill the secrets a draft leaves blank from the stored configuration, the
- * same rule `ConfigService.set` applies on save (a blank or absent secret keeps
- * the stored one). Without this a test of an edited form could never use a
- * secret the browser was never sent.
- */
-export function mergeStoredSecrets({
-  schema,
-  draft,
-  stored,
-}: {
-  schema: z.ZodType;
-  draft: Record<string, unknown>;
-  stored: Record<string, unknown> | undefined;
-}): Record<string, unknown> {
-  if (!stored || !(schema instanceof z.ZodObject)) return draft;
-  const merged = { ...draft };
-  for (const key of secretFieldNames(schema)) {
-    const value = merged[key];
-    const blank = value === undefined || value === null || value === "";
-    if (blank && stored[key] !== undefined) merged[key] = stored[key];
-  }
-  return merged;
-}
 
 /** `path: message` per issue, in one sentence the admin can act on. */
 function describeIssues({ error }: { error: z.ZodError }): string {
@@ -69,7 +44,7 @@ export async function runStrategyTest({
   const elapsed = () => Math.max(0, Math.round(now() - started));
 
   const candidate = draft
-    ? mergeStoredSecrets({ schema: strategy.config.schema, draft, stored })
+    ? mergeConfigSecrets({ schema: strategy.config.schema, incoming: draft, stored })
     : stored;
   if (!candidate) {
     return {

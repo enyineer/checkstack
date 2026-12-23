@@ -1,3 +1,4 @@
+import { createRegisteredContext } from "@checkstack/frontend-api";
 import React from "react";
 import type {
   AssertableFieldDto,
@@ -89,8 +90,8 @@ export interface CollectorEditorHostValue {
   showAllIssues: boolean;
 }
 
-const CollectorEditorHostContext = React.createContext<CollectorEditorHostValue | undefined>(
-  undefined,
+const CollectorEditorHostContext = createRegisteredContext<CollectorEditorHostValue | undefined>(
+  "healthcheck-common.CollectorEditorHostContext",
 );
 
 /** Supplies the host to every field editor below. Memoize `value`. */

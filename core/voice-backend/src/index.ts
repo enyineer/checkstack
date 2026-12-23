@@ -4,8 +4,7 @@ import {
   type DirectAcknowledgeService,
 } from "@checkstack/notification-backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
-import {
-  runUpgradeStep,
+import { runUpgradeStep, isStale,
   createBackendPlugin,
   coreServices,
   DEFAULT_MAX_REQUEST_BODY_BYTES,
@@ -73,6 +72,7 @@ import { createFakeVoiceProvider } from "./fake-provider";
 import { FlowService } from "./flow-service";
 import {
   PlaceCallPayloadSchema,
+  CALL_STALE_AFTER_SECONDS,
   placeCallWorker,
   PrerenderPayloadSchema,
   prerenderWorker,
@@ -162,16 +162,15 @@ export default createBackendPlugin({
     // that is not permissively licensed must be install-on-request (never baked
     // into the image) and carry a notice the administrator acknowledges.
     // Entry ids name the installed rows, the shared files and the folder every
-    // pod extracts into (`engines/<entryId>`), so they stay global (not
-    // plugin-qualified): a data migration cannot rename a folder on every pod's
-    // disk. A duplicate throws, naming both plugins, and a plugin's entries
-    // leave on uninstall.
+    // pod extracts into (`engines/<entryId>`), and a data migration cannot
+    // rename a folder on every pod's disk. So the built-in entries keep their
+    // short ids; an entry of any other plugin is `<pluginId>.<id>`.
     const libraryEntries = createOwnedRegistry<SpeechLibraryEntry>({
       name: "voice.speechLibrary",
-      idMode: "global",
+      idMode: "legacy",
       idOf: (entry) => entry.meta.id,
     });
-    const voiceOwner = { pluginId: pluginMetadata.pluginId };
+    const voiceOwner = { pluginId: pluginMetadata.pluginId, firstParty: true };
     for (const entry of fixtureEntries()) {
       libraryEntries.register({ owner: voiceOwner, definition: entry });
     }
@@ -194,7 +193,7 @@ export default createBackendPlugin({
             );
           }
           libraryEntries.register({
-            owner: { pluginId: plugin.pluginId },
+            owner: plugin,
             definition: parsed,
           });
           entryHooks.set(parsed.meta.id, { engineProblem, testConnection });
@@ -349,6 +348,7 @@ export default createBackendPlugin({
       deps: {
         rpc: coreServices.rpc,
         logger: coreServices.logger,
+        advisoryLock: coreServices.advisoryLock,
         config: coreServices.config,
         cacheManager: coreServices.cacheManager,
         rpcClientAsUser: hostServices.rpcClientAsUser,
@@ -577,7 +577,11 @@ export default createBackendPlugin({
         const placeCall = env.registerWorker({
           ...placeCallWorker,
           payload: PlaceCallPayloadSchema,
-          handler: async ({ data: { callId, attempt } }) => {
+          handler: async ({ data: { callId, attempt }, job: { dueAt } }) => {
+            if (isStale({ since: dueAt, staleAfterSeconds: CALL_STALE_AFTER_SECONDS })) {
+              await calls.dropLateCall({ callId, dueAt });
+              return "stale";
+            }
             // Only a pod whose speech engines are ready places a call: a pod
             // still installing one defers the job so a ready pod can take it.
             const gate = await callGate({ callId, attempt: attempt ?? 0 });
@@ -741,7 +745,7 @@ export default createBackendPlugin({
           `Voice backend initialized (${providers.list().length} provider(s), ${speechEngines.size} speech engine(s)).`,
         );
       },
-      afterPluginsReady: async ({ emitHook, onHook, logger }) => {
+      afterPluginsReady: async ({ emitHook, onHook, logger, advisoryLock }) => {
         emitHookRef = emitHook;
         // Provider settings saved before ids were qualified name a provider by
         // its bare id; rename them now that every provider plugin registered.
@@ -756,6 +760,11 @@ export default createBackendPlugin({
               );
             }
           },
+        });
+        await runUpgradeStep({
+          name: "Encrypting the stored voice provider settings",
+          logger,
+          run: async () => providerConfigRef?.heal({ advisoryLock, logger }),
         });
         // Every app pod reconciles its own data volume when the library changes.
         onHook({

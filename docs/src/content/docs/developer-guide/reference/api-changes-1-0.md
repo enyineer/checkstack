@@ -190,7 +190,7 @@ Each entry says what the versioned API does now.
 
 - **Access** `secrets.secret.use.manage` is renamed `secrets.secret-reference.operate` ("Use secrets in configuration"). The legacy id is still honored until the role migration.
 - **API** `deleteSecret` takes `{ name, force? }` and rejects with `CONFLICT` a secret that is still referenced (including references the caller cannot see) unless `force: true`.
-- **API** `setSecret` and `deleteSecret` authorize against the secret's team grants (`by: "id"`, `param: "name"`); callers without the global `secrets.secret.manage` rule need a grant on that secret. `listSecrets` items gain `rotateEveryDays`, `rotatedAt`, `rotationStatus` and `nextRotationAt`.
+- **API** `setSecret` and `deleteSecret` authorize against the secret's team grants (`by: "id"`, `idParam: "name"`); callers without the global `secrets.secret.manage` rule need a grant on that secret. `listSecrets` items gain `rotateEveryDays`, `rotatedAt`, `rotationStatus` and `nextRotationAt`.
 - **API** A `${{ secrets.NAME }}` reference in a secret env mapping is limited to 256 characters.
 
 ### slo

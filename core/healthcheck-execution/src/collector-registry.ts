@@ -86,7 +86,7 @@ export class CollectorRegistryStore implements CollectorRegistry {
     });
     return {
       dispose: () => {
-        this.registry.unregister({ id: entry.id });
+        this.registry.unregister({ id: entry.id, entry });
       },
     };
   }

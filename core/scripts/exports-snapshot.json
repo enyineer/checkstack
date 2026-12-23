@@ -43,6 +43,7 @@
       "familyIdSchema": "const",
       "familyLocalName": "function",
       "getFamily": "function",
+      "isReservedPluginId": "function",
       "refreshMonorepoReferences": "function",
       "renderInitialChangeset": "function",
       "resolveTargetDir": "function",

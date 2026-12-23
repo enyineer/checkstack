@@ -37,7 +37,6 @@ export function createMockRpcContext(
     db: mock() as unknown as SafeDatabase<Record<string, unknown>>,
     logger: createMockLogger(),
     fetch: {
-      fetch: mock(),
       forPlugin: mock().mockReturnValue({
         fetch: mock(),
         get: mock(),
@@ -49,7 +48,6 @@ export function createMockRpcContext(
     },
     auth: {
       authenticate: mock(),
-      getCredentials: mock().mockResolvedValue({ headers: {} }),
       getAnonymousAccessRules: mock().mockResolvedValue([]),
       check: mock().mockResolvedValue({ hasAccess: true }),
       listAccessibleObjectIds: mock().mockImplementation(
@@ -83,8 +81,8 @@ export function createMockRpcContext(
       getPlugins: mock().mockReturnValue([]),
       getPlugin: mock(),
       getActiveConfig: mock(),
+      getConfigView: mock(),
       setActiveBackend: mock(),
-      getInFlightJobCount: mock(),
       listAllRecurringJobs: mock(),
       startPolling: mock(),
       shutdown: mock(),
@@ -95,6 +93,7 @@ export function createMockRpcContext(
       getPlugins: mock().mockReturnValue([]),
       getPlugin: mock(),
       getActiveConfig: mock(),
+      getConfigView: mock(),
       setActiveBackend: mock(),
       shutdown: mock(),
     } as unknown as CacheManager,

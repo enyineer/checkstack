@@ -131,7 +131,7 @@ describe("healthcheck configuration-scoped procs carry the right instanceAccess"
   });
 
   test("updateConfiguration keys the per-config check on its `id` input field", () => {
-    expect(metaFor("updateConfiguration").instanceAccess).toEqual({ by: "id", param: "id" });
+    expect(metaFor("updateConfiguration").instanceAccess).toEqual({ by: "id", idParam: "id" });
     // Input must carry both `id` and `body`.
     expect(
       inputSchemaFor("updateConfiguration").safeParse({
@@ -151,7 +151,7 @@ describe("healthcheck configuration-scoped procs carry the right instanceAccess"
 
   for (const procName of idObjectScoped) {
     test(`${String(procName)} keys the per-config check on \`id\` and takes \`{ id }\``, () => {
-      expect(metaFor(procName).instanceAccess).toEqual({ by: "id", param: "id" });
+      expect(metaFor(procName).instanceAccess).toEqual({ by: "id", idParam: "id" });
       const schema = inputSchemaFor(procName);
       expect(schema.safeParse({ id: "cfg-1" }).success).toBe(true);
       // Breaking input reshape: a bare string id no longer validates.

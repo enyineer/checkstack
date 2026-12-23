@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 /**
  * Top-level `/api/{segment}` HTTP handlers contributed by plugins through
  * `RpcService.registerTopLevelHttpHandler`.
@@ -18,6 +19,8 @@ export const REDACTED_PATH_SEGMENT = "[redacted]";
 
 interface Mount {
   handler: HttpHandler;
+  /** The plugin that mounted it. */
+  owner: string;
   /** How many path segments directly after the mount are secrets. */
   secretPathSegments: number;
   /** Largest request body the mount accepts; absent = the platform default. */
@@ -30,33 +33,40 @@ const mounts = new Map<string, Mount>();
 
 /** Register a mount. Throws on an invalid or already-taken segment. */
 export function declareTopLevelMount({
+  owner,
+  firstParty = true,
   segment,
   handler,
   secretPathSegments,
   maxBodyBytes,
 }: {
+  /** The plugin that mounts it. */
+  owner: string;
+  /** False for an installed plugin: its segments carry its plugin id. */
+  firstParty?: boolean;
   segment: string;
   handler: HttpHandler;
   secretPathSegments: number;
   maxBodyBytes?: number;
 }): void {
   if (!SEGMENT_PATTERN.test(segment)) {
-    throw new Error(
-      `Invalid top-level handler segment: "${segment}" (expected a single lowercase path segment)`,
-    );
+    throw pluginError({ code: "CSP506", message: `Plugin '${owner}': invalid top-level handler segment: "${segment}" (expected a single lowercase path segment)` });
   }
-  if (mounts.has(segment)) {
-    throw new Error(`Top-level handler segment "${segment}" is already registered`);
+  if (!firstParty && !segment.startsWith(`${owner}-`)) {
+    throw pluginError({ code: "CSP506", message: `Plugin '${owner}' cannot mount "/api/${segment}": a top-level segment of an installed plugin starts with "${owner}-". Rename it to "${owner}-${segment}", or serve it under "/api/${owner}/" without \`mount\`.` });
+  }
+  const taken = mounts.get(segment);
+  if (taken) {
+    throw pluginError({ code: "CSP506", message: `Top-level handler segment "${segment}" is already registered by plugin '${taken.owner}', so plugin '${owner}' cannot mount it. Choose another segment.` });
   }
   if (
     maxBodyBytes !== undefined &&
     (!Number.isSafeInteger(maxBodyBytes) || maxBodyBytes < 1)
   ) {
-    throw new Error(
-      `maxBodyBytes must be a positive integer, got ${maxBodyBytes}.`,
-    );
+    throw pluginError({ code: "CSP506", message: `Plugin '${owner}': maxBodyBytes must be a positive integer, got ${maxBodyBytes}.` });
   }
   mounts.set(segment, {
+    owner,
     handler,
     secretPathSegments,
     ...(maxBodyBytes === undefined ? {} : { maxBodyBytes }),
@@ -80,6 +90,13 @@ export function topLevelBodyLimit({
   const segment = pathname.split("/")[2] ?? "";
   if (isPluginId(segment)) return undefined;
   return mounts.get(segment)?.maxBodyBytes;
+}
+
+/** Forget the mounts of a plugin that left this process. */
+export function removeTopLevelMountsOf({ owner }: { owner: string }): void {
+  for (const [segment, mount] of mounts) {
+    if (mount.owner === owner) mounts.delete(segment);
+  }
 }
 
 /** Test seam: forget every declared mount. */

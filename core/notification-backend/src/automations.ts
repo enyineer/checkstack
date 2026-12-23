@@ -43,6 +43,10 @@ const failedPayloadSchema = z.object({
   strategyQualifiedId: z.string(),
   errorMessage: z.string(),
   failure: z.enum(["retryable", "permanent", "recipient-gone"]).optional(),
+  willRetry: z
+    .boolean()
+    .optional()
+    .describe("True while the platform will send it again; filter on it to react to the final failure only."),
   durationMs: z.number(),
   timestamp: z.string(),
 });

@@ -1,3 +1,5 @@
+import { sharedState } from "@checkstack/common";
+
 /**
  * A server-side error the RPC layer could not map to a client rejection (a
  * genuine 500). Emitted by the backend's central RPC error path so platform
@@ -16,7 +18,10 @@ type UnhandledErrorListener = (event: UnhandledErrorEvent) => void;
  * error raised in THIS process), never a source of truth, so it is correct for
  * it to be pod-local.
  */
-const listeners = new Set<UnhandledErrorListener>();
+const listeners = sharedState({
+  key: "backend-api.unhandledErrorListeners",
+  create: () => new Set<UnhandledErrorListener>(),
+});
 
 /** Subscribe to unhandled server errors. Returns an unsubscribe function. */
 export function onUnhandledError(listener: UnhandledErrorListener): () => void {

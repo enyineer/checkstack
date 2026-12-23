@@ -1,13 +1,16 @@
 import type { ComponentType, ReactNode } from "react";
 import {
+  PluginRuleError,
   fillRoutePath,
   isNodePlacement,
   isReservedMountPath,
+  pluginError,
   routeFullPath,
   type Gate,
   type IaNodeId,
   type IaPlacement,
   type LucideIconName,
+  type PluginErrorCode,
   type Text,
 } from "@checkstack/common";
 import type { FrontendPlugin, Extension, PluginRoute } from "./plugin";
@@ -17,6 +20,7 @@ import { buildRedirectRules, type RedirectRule } from "./legacy-redirects";
 import { normalizePattern } from "./route-match";
 import { registerMentionRoutes, unregisterMentionRoutes } from "./mentions";
 import {
+  assertDisplayNameNamespaceFree,
   registerDisplayNameNamespace,
   unregisterDisplayNameNamespace,
 } from "./display-names";
@@ -81,9 +85,9 @@ export interface AppRoute {
 }
 
 /** Thrown when a plugin's routes collide with already-registered ones. */
-export class RouteConflictError extends Error {
-  constructor(message: string) {
-    super(message);
+export class RouteConflictError extends PluginRuleError {
+  constructor({ message }: { message: string }) {
+    super({ code: "CSP605", message });
     this.name = "RouteConflictError";
   }
 }
@@ -206,9 +210,9 @@ export function findRouteConflicts({
 }
 
 /** Thrown when a plugin's extensions or identity collide with registered ones. */
-export class ExtensionConflictError extends Error {
-  constructor(message: string) {
-    super(message);
+export class ExtensionConflictError extends PluginRuleError {
+  constructor(args: { code: PluginErrorCode; message: string }) {
+    super(args);
     this.name = "ExtensionConflictError";
   }
 }
@@ -305,9 +309,7 @@ class PluginRegistry {
     );
     for (const { descriptor } of plugin.settings?.pages ?? []) {
       if (descriptor.pluginId !== pluginId) {
-        throw new Error(
-          `Plugin "${pluginId}" may not register the settings page "${descriptor.id}" owned by "${descriptor.pluginId}".`,
-        );
+        throw pluginError({ code: "CSP603", message: `Plugin "${pluginId}" may not register the settings page "${descriptor.id}" owned by "${descriptor.pluginId}".` });
       }
       // A settings page id is a GLOBAL url segment (`/settings/<id>`), so a
       // plugin loaded at runtime namespaces it: `<pluginId>` or `<pluginId>-*`.
@@ -318,23 +320,17 @@ class PluginRegistry {
         descriptor.id !== pluginId &&
         !descriptor.id.startsWith(`${pluginId}-`)
       ) {
-        throw new Error(
-          `Settings page id "${descriptor.id}" of plugin "${pluginId}" must be "${pluginId}" or start with "${pluginId}-": settings page ids are shared url segments.`,
-        );
+        throw pluginError({ code: "CSP603", message: `Settings page id "${descriptor.id}" of plugin "${pluginId}" must be "${pluginId}" or start with "${pluginId}-": settings page ids are shared url segments.` });
       }
       const owner = taken.get(descriptor.id);
       if (owner !== undefined) {
-        throw new Error(
-          `Settings page id "${descriptor.id}" is registered by both plugin "${owner}" and plugin "${pluginId}".`,
-        );
+        throw pluginError({ code: "CSP603", message: `Settings page id "${descriptor.id}" is registered by both plugin "${owner}" and plugin "${pluginId}".` });
       }
       taken.set(descriptor.id, pluginId);
     }
     for (const { contribution } of plugin.settings?.sections ?? []) {
       if (contribution.pluginId !== pluginId) {
-        throw new Error(
-          `Plugin "${pluginId}" may not register the settings section "${contribution.pageId}/${contribution.section.id}" contributed by "${contribution.pluginId}".`,
-        );
+        throw pluginError({ code: "CSP603", message: `Plugin "${pluginId}" may not register the settings section "${contribution.pageId}/${contribution.section.id}" contributed by "${contribution.pluginId}".` });
       }
     }
   }
@@ -353,9 +349,7 @@ class PluginRegistry {
           `❌ Route pluginId mismatch: route "${route.route.id}" has pluginId "${route.route.pluginId}" ` +
             `but plugin is "${pluginId}"`,
         );
-        throw new Error(
-          `Route pluginId "${route.route.pluginId}" doesn't match plugin "${pluginId}"`,
-        );
+        throw pluginError({ code: "CSP609", message: `Route pluginId "${route.route.pluginId}" doesn't match plugin "${pluginId}"` });
       }
       // A reserved noun (`/systems`, `/settings`, ...) belongs to the platform:
       // only a plugin bundled with the host may mount routes there.
@@ -373,9 +367,7 @@ class PluginRegistry {
         !ownSettingsPage &&
         isReservedMountPath({ path: fullPath })
       ) {
-        throw new Error(
-          `Plugin "${pluginId}" cannot register route "${route.route.id}" at "${routeFullPath(route.route)}": that URL belongs to a reserved platform noun. Plugins loaded at runtime live under "/${pluginId}".`,
-        );
+        throw pluginError({ code: "CSP605", message: `Plugin "${pluginId}" cannot register route "${route.route.id}" at "${routeFullPath(route.route)}": that URL belongs to a reserved platform noun. Plugins loaded at runtime live under "/${pluginId}".` });
       }
       incoming.push(resolveAppRoute(route));
     }
@@ -388,9 +380,7 @@ class PluginRegistry {
       console.error(
         `❌ Plugin "${pluginId}" has conflicting routes:\n  ${lines.join("\n  ")}`,
       );
-      throw new RouteConflictError(
-        `Plugin "${pluginId}" has conflicting routes: ${lines.join("; ")}`,
-      );
+      throw new RouteConflictError({ message: `Plugin "${pluginId}" has conflicting routes: ${lines.join("; ")}` });
     }
     return incoming;
   }
@@ -413,18 +403,20 @@ class PluginRegistry {
         claimed.get(key) ??
         (registeredBy ? extensionOwners.get(registeredBy) : undefined);
       if (other !== undefined) {
-        throw new ExtensionConflictError(
-          `Extension "${extension.id}" of slot "${extension.slot.id}" is claimed by both plugin "${other}" and plugin "${pluginId}".`,
-        );
+        throw new ExtensionConflictError({
+          code: "CSP602",
+          message: `Extension "${extension.id}" of slot "${extension.slot.id}" is claimed by both plugin "${other}" and plugin "${pluginId}".`,
+        });
       }
       claimed.set(key, pluginId);
       if (
         !isFirstPartyPlugin(plugin) &&
         !extension.id.startsWith(`${pluginId}.`)
       ) {
-        throw new ExtensionConflictError(
-          `Extension id "${extension.id}" (slot "${extension.slot.id}") of plugin "${pluginId}" must start with "${pluginId}.": ids of a plugin loaded at runtime are namespaced by the plugin id.`,
-        );
+        throw new ExtensionConflictError({
+          code: "CSP601",
+          message: `Extension id "${extension.id}" (slot "${extension.slot.id}") of plugin "${pluginId}" must start with "${pluginId}.": ids of a plugin loaded at runtime are namespaced by the plugin id.`,
+        });
       }
     }
   }
@@ -444,15 +436,43 @@ class PluginRegistry {
     for (const mention of plugin.mentions ?? []) {
       const owner = owners.get(mention.type);
       if (owner !== undefined) {
-        throw new ExtensionConflictError(
-          `Mention type "${mention.type}" is declared by both plugin "${owner}" and plugin "${pluginId}".`,
-        );
+        throw new ExtensionConflictError({
+          code: "CSP607",
+          message: `Mention type "${mention.type}" is declared by both plugin "${owner}" and plugin "${pluginId}".`,
+        });
       }
       owners.set(mention.type, pluginId);
       if (!isFirstPartyPlugin(plugin) && !mention.type.startsWith(`${pluginId}.`)) {
-        throw new ExtensionConflictError(
-          `Mention type "${mention.type}" of plugin "${pluginId}" must start with "${pluginId}.".`,
-        );
+        throw new ExtensionConflictError({
+          code: "CSP607",
+          message: `Mention type "${mention.type}" of plugin "${pluginId}" must start with "${pluginId}.".`,
+        });
+      }
+    }
+  }
+
+  /**
+   * A namespace of display names belongs to ONE plugin, and a plugin loaded at
+   * runtime namespaces it with its plugin id. Throws BEFORE any state is
+   * mutated.
+   */
+  private validateDisplayNames(plugin: FrontendPlugin): void {
+    const pluginId = plugin.metadata.pluginId;
+    const seen = new Set<string>();
+    for (const { namespace } of plugin.displayNames ?? []) {
+      assertDisplayNameNamespaceFree({ namespace, pluginId });
+      if (seen.has(namespace)) {
+        throw pluginError({
+          code: "CSP608",
+          message: `Plugin "${pluginId}" declares the display-name namespace "${namespace}" twice.`,
+        });
+      }
+      seen.add(namespace);
+      if (!isFirstPartyPlugin(plugin) && !namespace.startsWith(`${pluginId}.`)) {
+        throw pluginError({
+          code: "CSP608",
+          message: `Display-name namespace "${namespace}" of plugin "${pluginId}" must start with "${pluginId}.": namespaces of a plugin loaded at runtime carry its plugin id.`,
+        });
       }
     }
   }
@@ -467,15 +487,17 @@ class PluginRegistry {
       if (registered === plugin) return;
       const describe = (candidate: FrontendPlugin): string =>
         isFirstPartyPlugin(candidate) ? "a bundled plugin" : "a runtime plugin";
-      throw new ExtensionConflictError(
-        `Plugin id "${pluginId}" is already registered by ${describe(registered)}; ${describe(plugin)} cannot register under the same id.`,
-      );
+      throw new ExtensionConflictError({
+          code: "CSP606",
+          message: `Plugin id "${pluginId}" is already registered by ${describe(registered)}; ${describe(plugin)} cannot register under the same id.`,
+        });
     }
 
     this.validateSettings(plugin);
     this.validateRoutes(plugin);
     this.validateExtensions(plugin);
     this.validateMentions(plugin);
+    this.validateDisplayNames(plugin);
     assertApisProvidable({
       plugin,
       registered: this.plugins,

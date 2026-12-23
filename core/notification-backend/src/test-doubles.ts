@@ -133,12 +133,19 @@ function key(a: {
 export function createMemoryThreadStore(): ThreadStore & {
   roots: Map<string, ThreadRoot>;
   touched: string[];
+  /** Threads (`<threadKey>|<userId>`) with a message newer than any asked for. */
+  newer: Set<string>;
 } {
+  const newer = new Set<string>();
   const roots = new Map<string, ThreadRoot>();
   const touched: string[] = [];
   return {
     roots,
     touched,
+    newer,
+    async hasNewerMessage({ threadKey, userId }) {
+      return newer.has(`${threadKey}|${userId}`);
+    },
     async loadRoots({ threadKey, userIds }) {
       const result = new Map<string, Map<string, ThreadRoot>>();
       for (const [k, root] of roots) {

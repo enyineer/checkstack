@@ -1,3 +1,4 @@
+import { NO_TEAM_GRANTS } from "@checkstack/common";
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { StrictMode } from "react";
@@ -67,7 +68,7 @@ function accessApi({ placeholder }: { placeholder: boolean }): AccessApi {
         accessRules: ["*"],
         isInAnyTeam: true,
         managesAnyTeam: true,
-        manageableTypes: new Set<string>(),
+        teamGrants: NO_TEAM_GRANTS,
       },
     }),
     useResourceAccess: () => ({

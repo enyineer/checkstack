@@ -264,7 +264,7 @@ export default createBackendPlugin({
               subtitle: "View the full system-topology graph",
               iconName: "GitBranch",
               route: resolveRoute(dependencyRoutes.routes.map),
-              requiredAccessRules: [dependencyAccess.dependency.read],
+              gate: { anyRule: [dependencyAccess.dependency.read] },
             },
           ],
         });
@@ -297,7 +297,11 @@ export default createBackendPlugin({
           }>;
           timestamp: string;
         }) =>
-          emitHook({ hook: dependencyHooks.impactPropagated, payload: event });
+          emitHook({
+            hook: dependencyHooks.impactPropagated,
+            payload: event,
+            occurredAt: new Date(event.timestamp),
+          });
         const typedDb = database as SafeDatabase<typeof schema>;
         const service = new DependencyService(typedDb, {
           onLinksChanged: () => dependencyRegistration.linksChanged(),
@@ -353,6 +357,7 @@ export default createBackendPlugin({
           delivery: {
             mode: "work-queue",
             workerGroup: "dependency-system-cleanup",
+            staleAfterSeconds: "never",
           },
         });
 
@@ -379,11 +384,14 @@ export default createBackendPlugin({
               signalService,
               logger,
               emitImpactPropagated,
+              occurredAt: new Date(change.occurredAt),
             });
           },
           delivery: {
             mode: "work-queue",
             workerGroup: "dependency-notification-evaluator",
+            // Keeps the stored state right, but tells nobody when it is late.
+            staleAfterSeconds: "never",
           },
         });
 
@@ -409,11 +417,14 @@ export default createBackendPlugin({
               signalService,
               logger,
               emitImpactPropagated,
+              occurredAt: new Date(change.occurredAt),
             });
           },
           delivery: {
             mode: "work-queue",
             workerGroup: "dependency-notification-recovery",
+            // Like the evaluator above.
+            staleAfterSeconds: "never",
           },
         });
 

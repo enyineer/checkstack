@@ -9,6 +9,7 @@ import {
 
 import type { JsonSchema, JsonSchemaProperty } from "./types";
 import { fieldLabel, isFieldHiddenByCondition } from "./utils";
+import { secretAtPath, withKeptSecretsOptional } from "./storedSecrets.logic";
 import type { FieldErrorMap } from "./validation.logic";
 import { getAjv } from "./ajv-loader";
 
@@ -26,6 +27,7 @@ export interface FieldProblem {
   kind: FieldProblemKind;
 }
 
+/** @perCopy a cache of compiled schemas. */
 const compiled = new WeakMap<object, ValidateFunction | null>();
 
 function compile(schema: JsonSchema): ValidateFunction | null {
@@ -191,6 +193,9 @@ function prune(value: unknown): unknown {
   return out;
 }
 
+/** `hooks.0.token` -> `hooks.*.token` */
+const anyItem = (path: string) => path.replaceAll(/\.\d+(?=\.|$)/g, ".*");
+
 /**
  * Validate a form value against its JSON Schema (every bound, format and
  * required field), returning problems with people-readable messages. The
@@ -211,7 +216,9 @@ export function validateAgainstJsonSchema({
   stored?: Record<string, unknown>;
   keepExistingSecretFields?: readonly string[];
 }): FieldProblem[] {
-  const validate = compile(schema);
+  const validate = compile(
+    withKeptSecretsOptional({ schema, stored: keepExistingSecretFields }),
+  );
   if (!validate) return [];
   validate(prune(value));
   const problems: FieldProblem[] = [];
@@ -226,7 +233,16 @@ export function validateAgainstJsonSchema({
     }
     problems.push(problem);
   }
-  return filterProblems({ schema, value, problems, keepExistingSecretFields });
+  // A page validates against the paths it LOADED, while a list item may have
+  // moved since. Which item keeps its secret is the form's (and the server's)
+  // call, so any item of that list counts here.
+  const keep = new Set(keepExistingSecretFields.map((path) => anyItem(path)));
+  return filterProblems({
+    schema,
+    value,
+    problems,
+    isKept: (path) => keep.has(anyItem(path)),
+  });
 }
 
 /**
@@ -282,7 +298,13 @@ export function validateWithZod({
     }
  }
   }
-  return filterProblems({ schema: jsonSchema, value, problems, keepExistingSecretFields });
+  const keep = new Set(keepExistingSecretFields);
+  return filterProblems({
+    schema: jsonSchema,
+    value,
+    problems,
+    isKept: (path) => keep.has(path),
+  });
 }
 
 /** Zod's default messages start with "Too small" / "Too big"; keep an author's own. */
@@ -294,14 +316,14 @@ function filterProblems({
   schema,
   value,
   problems,
-  keepExistingSecretFields,
+  isKept,
 }: {
   schema: JsonSchema;
   value: Record<string, unknown>;
   problems: FieldProblem[];
-  keepExistingSecretFields: readonly string[];
+  /** Whether a stored secret is kept at this path, so it may stay blank. */
+  isKept: (path: string) => boolean;
 }): FieldProblem[] {
-  const keep = new Set(keepExistingSecretFields);
   const seen = new Set<string>();
   const out: FieldProblem[] = [];
   for (const problem of problems) {
@@ -311,7 +333,13 @@ function filterProblems({
     if (node?.["x-hidden"]) continue;
     const hiddenWhen = node?.["x-hidden-when"];
     if (hiddenWhen && isFieldHiddenByCondition(hiddenWhen, value)) continue;
-    if (problem.kind === "required" && node?.["x-secret"] === true && keep.has(root)) continue;
+    if (
+      problem.kind === "required" &&
+      isKept(problem.path) &&
+      secretAtPath({ schema, value, path: problem.path }) !== undefined
+    ) {
+      continue;
+    }
     seen.add(problem.path);
     out.push(problem);
   }

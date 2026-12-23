@@ -341,7 +341,7 @@ export default createBackendPlugin({
         onHook({
           hook: coreHooks.resourceDeleted,
           listener: createResourceDeletedListener({ forgetSystem, logger }),
-          options: { mode: "work-queue", workerGroup: "triage-system-cleanup" },
+          options: { mode: "work-queue", workerGroup: "triage-system-cleanup", staleAfterSeconds: "never" },
         });
 
         // A kind that references another plugin's kind nobody installed simply

@@ -49,7 +49,7 @@ const gadgetContract = {
     access: [gadgetResource.rules.manage],
     instanceAccess: { by: "create" },
   })
-    .input(z.object({ name: z.string() }))
+    .input(z.object({ name: z.string().max(100), teamId: z.string().max(36).optional() }))
     .output(z.object({ name: z.string() })),
   userOnly: proc({
     ai: { title: "Test tool", effect: "read", description: "A call for signed-in people only." },
@@ -96,7 +96,7 @@ const gadgetsPlugin = createBackendPlugin({
         });
         const worker = env.registerWorker({
           id: "assemble",
-          payload: z.object({ gadgetId: z.string() }),
+          staleAfterSeconds: "never", payload: z.object({ gadgetId: z.string() }),
           handler: async ({ data: { gadgetId } }) => {
             const theme = await settings.get(themeSettings);
             void gadgetId;

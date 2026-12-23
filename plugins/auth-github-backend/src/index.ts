@@ -119,4 +119,6 @@ export default createBackendPlugin({
   },
 });
 
-export { githubConfigV2 };
+// The older versions are what stored rows may still hold; `scripts/stored-secret-schemas.test.ts`
+// checks their secrets like the current one.
+export { _githubConfigV1 as githubConfigV1, githubConfigV2 };

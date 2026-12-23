@@ -10,12 +10,21 @@ import {
   configBoolean,
   configString,
   type ConfigService,
+  type ConfigView,
+  healStoredConfigs,
+  type Logger,
+  mergeConfigSecrets,
   migrationChain,
+  redactConfigSecrets,
   secret,
   storedSecretFieldsOf,
   Versioned,
 } from "@checkstack/backend-api";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import type {
+  AdvisoryLockService,
+  SafeDatabase,
+} from "@checkstack/backend-api";
+import type { NotificationStrategyRegistry } from "@checkstack/notification-backend-api";
 import type * as schema from "./schema";
 
 // Config ID patterns (module-level for lint compliance)
@@ -78,6 +87,37 @@ const userPreferenceConfig = new Versioned({
   migrations: USER_PREFERENCE_MIGRATIONS,
 });
 
+const strategyPreferenceConfigs = new WeakMap<
+  z.ZodTypeAny,
+  Versioned<UserPreferenceConfig>
+>();
+
+/**
+ * The preference record of ONE strategy: `userConfig` also carries the
+ * strategy's own schema, so the config store sees its secrets (a personal app
+ * token, a signing secret) and encrypts and redacts them like any other. The
+ * open record comes first in the union: the store never rejects a stored blob,
+ * which `resolveStrategyUserConfig` migrates and validates before a send.
+ */
+function preferenceConfigFor(
+  userConfigSchema: z.ZodTypeAny | undefined
+): Versioned<UserPreferenceConfig> {
+  if (!userConfigSchema) return userPreferenceConfig;
+  const known = strategyPreferenceConfigs.get(userConfigSchema);
+  if (known) return known;
+  const versioned = new Versioned<UserPreferenceConfig>({
+    version: USER_PREFERENCE_VERSION,
+    schema: UserPreferenceConfigSchema.extend({
+      userConfig: z
+        .union([z.record(z.string(), z.unknown()), userConfigSchema])
+        .optional(),
+    }) as unknown as z.ZodType<UserPreferenceConfig>,
+    migrations: USER_PREFERENCE_MIGRATIONS,
+  });
+  strategyPreferenceConfigs.set(userConfigSchema, versioned);
+  return versioned;
+}
+
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Strategy Config Schema (admin settings)
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -115,6 +155,11 @@ const strategyMetaConfig = new Versioned({
 export interface StrategyServiceDeps {
   db: SafeDatabase<typeof schema>;
   configService: ConfigService;
+  /** Knows which fields of a strategy's personal settings are secret. */
+  strategyRegistry: Pick<
+    NotificationStrategyRegistry,
+    "getStrategy" | "getStrategies"
+  >;
 }
 
 /**
@@ -198,12 +243,6 @@ export interface StrategyService {
     strategyId: string
   ): Promise<UserPreferenceConfig | undefined>;
 
-  /** Get user's preference redacted (for frontend - secrets stripped) */
-  getUserPreferenceRedacted(
-    userId: string,
-    strategyId: string
-  ): Promise<Partial<UserPreferenceConfig> | undefined>;
-
   /** Set/update user's preference for a specific strategy */
   setUserPreference(
     userId: string,
@@ -211,13 +250,25 @@ export interface StrategyService {
     preference: Partial<UserPreferenceConfig>
   ): Promise<void>;
 
-  /** Get all preferences for a user redacted (for frontend - secrets stripped) */
-  getAllUserPreferencesRedacted(userId: string): Promise<
-    Array<{
-      strategyId: string;
-      preference: Partial<UserPreferenceConfig>;
-    }>
-  >;
+  /**
+   * A user's personal settings of one strategy for the browser: without their
+   * secrets, plus the list of those that are stored. Nothing is returned for a
+   * strategy that is not installed (nobody knows which fields are secret).
+   */
+  viewUserConfig(args: {
+    strategyId: string;
+    userConfig: Record<string, unknown> | undefined;
+  }): ConfigView | undefined;
+
+  /**
+   * Boot step: read every stored strategy config and personal preference once,
+   * so a secret an older release stored in the clear is encrypted without a
+   * save (see `healStoredConfigs`).
+   */
+  healStoredConfigs(args: {
+    advisoryLock: Pick<AdvisoryLockService, "tryAcquire">;
+    logger: Pick<Logger, "debug">;
+  }): Promise<void>;
 
   /** Get all preferences for a user (includes decrypted tokens - internal use) */
   getAllUserPreferences(userId: string): Promise<
@@ -290,7 +341,11 @@ export interface StrategyService {
 export function createStrategyService(
   deps: StrategyServiceDeps
 ): StrategyService {
-  const { configService } = deps;
+  const { configService, strategyRegistry } = deps;
+  const userConfigSchemaOf = (strategyId: string) =>
+    strategyRegistry.getStrategy({ qualifiedId: strategyId })?.userConfig?.schema;
+  const preferenceConfig = (strategyId: string) =>
+    preferenceConfigFor(userConfigSchemaOf(strategyId));
 
   return {
     // ─────────────────────────────────────────────────────────────────────────
@@ -387,14 +442,10 @@ export function createStrategyService(
       userId: string,
       strategyId: string
     ): Promise<UserPreferenceConfig | undefined> {
-      return configService.get({ id: userPreferenceId(userId, strategyId), config: userPreferenceConfig });
-    },
-
-    async getUserPreferenceRedacted(
-      userId: string,
-      strategyId: string
-    ): Promise<Partial<UserPreferenceConfig> | undefined> {
-      return configService.getRedacted({ id: userPreferenceId(userId, strategyId), config: userPreferenceConfig });
+      return configService.get({
+        id: userPreferenceId(userId, strategyId),
+        config: preferenceConfig(strategyId),
+      });
     },
 
     async setUserPreference(
@@ -408,8 +459,23 @@ export function createStrategyService(
         ...existing,
         ...preference,
       };
+      const userConfigSchema = userConfigSchemaOf(strategyId);
+      if (userConfigSchema && preference.userConfig) {
+        // The browser only ever saw the redacted settings.
+        merged.userConfig = mergeConfigSecrets({
+          schema: userConfigSchema,
+          incoming: preference.userConfig,
+          stored: existing?.userConfig,
+        });
+      }
 
-      await configService.set({ id: userPreferenceId(userId, strategyId), config: userPreferenceConfig, data: merged });
+      await configService.set({
+        id: userPreferenceId(userId, strategyId),
+        config: preferenceConfig(strategyId),
+        data: merged,
+        // Complete: an access token set to `undefined` (unlink) is removed.
+        complete: true,
+      });
     },
 
     async getAllUserPreferences(userId: string): Promise<
@@ -430,7 +496,10 @@ export function createStrategyService(
 
       for (const id of userPrefIds) {
         const strategyId = id.slice(prefix.length);
-        const pref = await configService.get({ id: id, config: userPreferenceConfig });
+        const pref = await configService.get({
+          id,
+          config: preferenceConfig(strategyId),
+        });
         if (pref) {
           results.push({ strategyId, preference: pref });
         }
@@ -439,31 +508,54 @@ export function createStrategyService(
       return results;
     },
 
-    async getAllUserPreferencesRedacted(userId: string): Promise<
-      Array<{
-        strategyId: string;
-        preference: Partial<UserPreferenceConfig>;
-      }>
-    > {
-      // List all config IDs and filter for user preferences
-      const allIds = await configService.list();
-      const prefix = `user-pref.${userId}.`;
-      const userPrefIds = allIds.filter((id) => id.startsWith(prefix));
+    viewUserConfig({ strategyId, userConfig }) {
+      if (userConfig === undefined) return;
+      const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyId });
+      if (!strategy) return;
+      const schema = strategy.userConfig?.schema;
+      if (!schema) return { config: userConfig, storedSecretFields: [] };
+      return {
+        config: redactConfigSecrets({ schema, data: userConfig }),
+        storedSecretFields: storedSecretFieldsOf({ schema, data: userConfig }),
+      };
+    },
 
-      const results: Array<{
-        strategyId: string;
-        preference: Partial<UserPreferenceConfig>;
-      }> = [];
-
-      for (const id of userPrefIds) {
-        const strategyId = id.slice(prefix.length);
-        const pref = await configService.getRedacted({ id: id, config: userPreferenceConfig });
-        if (pref) {
-          results.push({ strategyId, preference: pref });
-        }
-      }
-
-      return results;
+    async healStoredConfigs({ advisoryLock, logger }) {
+      const strategies = strategyRegistry.getStrategies();
+      const personal = new Map(
+        strategies
+          .filter((strategy) => strategy.userConfig !== undefined)
+          .map((strategy) => [strategy.qualifiedId, preferenceConfig(strategy.qualifiedId)]),
+      );
+      const ids = await configService.list();
+      await healStoredConfigs({
+        owner: "notification",
+        configService,
+        advisoryLock,
+        logger,
+        configs: [
+          ...strategies.map((strategy) => ({
+            id: strategyConfigId(strategy.qualifiedId),
+            config: strategy.config,
+          })),
+          ...strategies.flatMap((strategy) =>
+            strategy.layoutConfig
+              ? [
+                  {
+                    id: strategyLayoutConfigId(strategy.qualifiedId),
+                    config: strategy.layoutConfig,
+                  },
+                ]
+              : [],
+          ),
+          // `user-pref.<userId>.<strategyId>`; a user id holds no dot.
+          ...ids.flatMap((id) => {
+            const strategyId = /^user-pref\.[^.]+\.(.+)$/.exec(id)?.[1];
+            const config = strategyId ? personal.get(strategyId) : undefined;
+            return config ? [{ id, config }] : [];
+          }),
+        ],
+      });
     },
 
     async deleteUserPreferences(userId: string): Promise<void> {
@@ -565,7 +657,10 @@ export function createStrategyService(
         if (!id.startsWith(prefix) || !id.endsWith(suffix)) continue;
         const userId = id.slice(prefix.length, id.length - suffix.length);
         if (userId.length === 0 || userId.includes(".")) continue;
-        const preference = await configService.get({ id, config: userPreferenceConfig });
+        const preference = await configService.get({
+          id,
+          config: preferenceConfig(strategyId),
+        });
         if (preference) results.push({ userId, preference });
       }
       return results;

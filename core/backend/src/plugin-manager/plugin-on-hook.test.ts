@@ -2,7 +2,11 @@ import { describe, expect, it } from "bun:test";
 import type { EventBus } from "@checkstack/backend-api";
 import { defineHook } from "@checkstack/common";
 import { z } from "zod";
-import { buildAfterPluginsReadyContext, createPluginOnHook } from "./plugin-on-hook";
+import {
+  buildAfterPluginsReadyContext,
+  createPluginOnHook,
+  settleSubscriptions,
+} from "./plugin-on-hook";
 
 const hook = defineHook({ id: "test.hook", payload: z.unknown() });
 
@@ -24,7 +28,7 @@ describe("createPluginOnHook", () => {
   it("returns an unsubscribe function, not a Promise", async () => {
     const { eventBus, calls } = fakeBus();
     const onHook = createPluginOnHook({ eventBus, pluginId: "p", onSubscribeError: () => {} });
-    const unsub = onHook({ hook, listener: async () => {} });
+    const unsub = onHook({ hook, listener: async () => {}, options: { mode: "broadcast" } });
     expect(typeof unsub).toBe("function");
     await unsub();
     expect(calls).toEqual({ subscribed: 1, unsubscribed: 1 });
@@ -33,7 +37,7 @@ describe("createPluginOnHook", () => {
   it("still works for callers that await onHook", async () => {
     const { eventBus, calls } = fakeBus();
     const onHook = createPluginOnHook({ eventBus, pluginId: "p", onSubscribeError: () => {} });
-    const unsub = await onHook({ hook, listener: async () => {} });
+    const unsub = await onHook({ hook, listener: async () => {}, options: { mode: "broadcast" } });
     await unsub();
     expect(calls.unsubscribed).toBe(1);
   });
@@ -42,7 +46,7 @@ describe("createPluginOnHook", () => {
     const { eventBus } = fakeBus({ fail: true });
     const errors: unknown[] = [];
     const onHook = createPluginOnHook({ eventBus, pluginId: "p", onSubscribeError: (e) => errors.push(e) });
-    const unsub = onHook({ hook, listener: async () => {} });
+    const unsub = onHook({ hook, listener: async () => {}, options: { mode: "broadcast" } });
     await unsub();
     expect(errors).toHaveLength(1);
   });
@@ -56,11 +60,35 @@ describe("createPluginOnHook", () => {
       onSubscribeError: () => {},
       track: (unsubscribe) => tracked.push(unsubscribe),
     });
-    onHook({ hook, listener: async () => {} });
-    onHook({ hook, listener: async () => {} });
+    onHook({ hook, listener: async () => {}, options: { mode: "broadcast" } });
+    onHook({ hook, listener: async () => {}, options: { mode: "broadcast" } });
     expect(tracked).toHaveLength(2);
     for (const unsubscribe of tracked) await unsubscribe();
     expect(calls).toEqual({ subscribed: 2, unsubscribed: 2 });
+  });
+});
+
+describe("settleSubscriptions", () => {
+  it("throws the failure of a subscription, so the loader stops", async () => {
+    const pending: Promise<unknown>[] = [];
+    const ok = createPluginOnHook({
+      eventBus: fakeBus().eventBus,
+      pluginId: "p",
+      onSubscribeError: () => {},
+      pending,
+    });
+    ok({ hook, listener: async () => {}, options: { mode: "broadcast" } });
+    await settleSubscriptions({ pending });
+    expect(pending).toHaveLength(0);
+
+    const failing = createPluginOnHook({
+      eventBus: fakeBus({ fail: true }).eventBus,
+      pluginId: "p",
+      onSubscribeError: () => {},
+      pending,
+    });
+    failing({ hook, listener: async () => {}, options: { mode: "broadcast" } });
+    await expect(settleSubscriptions({ pending })).rejects.toThrow("boom");
   });
 });
 
@@ -84,7 +112,7 @@ describe("buildAfterPluginsReadyContext", () => {
       resolvedDeps: { logger: "the-logger" },
       initResult: { startedWith: "alone" },
       eventBus,
-      pluginId: "widget",
+      plugin: { pluginId: "widget" },
       track: (unsubscribe) => tracked.push(unsubscribe),
       onSubscribeError: () => {},
     }) as {
@@ -96,7 +124,7 @@ describe("buildAfterPluginsReadyContext", () => {
 
     expect(ctx.logger).toBe("the-logger");
     expect(ctx.initResult).toEqual({ startedWith: "alone" });
-    ctx.onHook({ hook, listener: async () => {} });
+    ctx.onHook({ hook, listener: async () => {}, options: { mode: "broadcast" } });
     expect(calls.subscribed).toBe(1);
     // The subscription is tracked so a runtime uninstall can remove it.
     expect(tracked).toHaveLength(1);

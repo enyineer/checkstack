@@ -167,6 +167,7 @@
               ],
               "type": "object"
             },
+            "maxItems": 50,
             "type": "array"
           },
           "noProxy": {
@@ -199,6 +200,7 @@
               ],
               "type": "object"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },
@@ -1021,9 +1023,21 @@
             "type": "string"
           },
           "proxyUrl": {
-            "maxLength": 2048,
-            "pattern": "^https?:\\/\\/\\S+$",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "pattern": "^https?:\\/\\/\\S+$",
+                "type": "string"
+              },
+              {
+                "const": "",
+                "type": "string"
+              },
+              {
+                "const": "\u0000__checkstack_clear_secret__",
+                "type": "string"
+              }
+            ]
           },
           "trustedCertificates": {
             "items": {
@@ -1112,6 +1126,7 @@
               ],
               "type": "object"
             },
+            "maxItems": 50,
             "type": "array"
           },
           "noProxy": {
@@ -1144,6 +1159,7 @@
               ],
               "type": "object"
             },
+            "maxItems": 100,
             "type": "array"
           }
         },

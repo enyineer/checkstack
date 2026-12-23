@@ -223,6 +223,7 @@ function memoryCacheManager() {
     getPlugins: () => [],
     getPlugin: () => undefined,
     getActiveConfig: () => ({}),
+    getConfigView: async () => ({ config: {}, storedSecretFields: [] }),
     setActiveBackend: async () => {},
     shutdown: async () => {},
   } as unknown as CacheManager;

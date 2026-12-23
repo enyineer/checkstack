@@ -1,3 +1,4 @@
+import { describeIssueWithPlace } from "../editor/issue-text";
 import React from "react";
 import { useAutomationCrumbLabel } from "./automation-crumb";
 import { HelpLabel } from "../editor/HelpLabel";
@@ -392,6 +393,17 @@ const AutomationEditContent: React.FC = () => {
   const [validationErrors, setValidationErrors] = React.useState<
     Array<{ path: Array<string | number>; message: string }>
   >([]);
+  // What does not block the save but probably does not work: a payload field no
+  // trigger declares, or a problem the saved automation already has.
+  const [validationWarnings, setValidationWarnings] = React.useState<
+    Array<{ path: Array<string | number>; message: string }>
+  >([]);
+  // Problems of the SAVED definition never block editing it (a check may be
+  // newer than the automation), so the validator is told what was saved.
+  const savedDefinition =
+    editor.data?.kind === "automation"
+      ? editor.data.automation.definition
+      : undefined;
 
   // Edits outside the form value (the owning team on create, raw YAML text)
   // count as unsaved too; they are tracked as a touched flag.
@@ -435,6 +447,7 @@ const AutomationEditContent: React.FC = () => {
     toast: { fail: "Failed to validate automation" },
     onSuccess: (result) => {
       setValidationErrors(result.valid ? [] : result.errors);
+      setValidationWarnings(result.warnings ?? []);
     },
   });
 
@@ -463,16 +476,18 @@ const AutomationEditContent: React.FC = () => {
           // the (now-unmappable) semantic issues.
           if (generation === liveValidateGenerationRef.current) {
             setValidationErrors([]);
+            setValidationWarnings([]);
           }
           return;
         }
       } else {
         candidate = definition;
       }
-      void runLiveValidation({ definition: candidate, automationId: isNew ? undefined : automationId })
+      void runLiveValidation({ definition: candidate, baseline: savedDefinition })
         .then((result) => {
           if (generation !== liveValidateGenerationRef.current) return;
           setValidationErrors(result.valid ? [] : result.errors);
+          setValidationWarnings(result.warnings ?? []);
         })
         .catch(() => {
           // Transient RPC/permission error — the save path surfaces a
@@ -480,7 +495,7 @@ const AutomationEditContent: React.FC = () => {
         });
     }, 400);
     return () => clearTimeout(handle);
-  }, [tab, yamlText, definition, runLiveValidation, isNew, automationId]);
+  }, [tab, yamlText, definition, savedDefinition, runLiveValidation]);
 
   // Gate-fused create: `createMutation.allowed` is the create capability derived
   // from `createAutomation`'s own contract - you cannot get `mutate` without it.
@@ -601,7 +616,7 @@ const AutomationEditContent: React.FC = () => {
 
     const validation = await validateMutation.mutateAsync({
       definition: merged,
-      automationId: isNew ? undefined : automationId,
+      baseline: savedDefinition,
     });
     if (!validation.valid) {
       // The errors are now in `validationErrors` (the onSuccess above), so the
@@ -904,6 +919,20 @@ const AutomationEditContent: React.FC = () => {
                 />
                 {canManage && <UndoRedoButtons history={history} />}
               </div>
+              {validationWarnings.length > 0 && (
+                <Alert variant="warning" className="mb-2">
+                  <AlertTitle>
+                    You can save this, but it may not do what you expect
+                  </AlertTitle>
+                  <AlertDescription>
+                    <ul className="space-y-1">
+                      {validationWarnings.map((issue, index) => (
+                        <li key={index}>{describeIssueWithPlace(issue)}</li>
+                      ))}
+                    </ul>
+                  </AlertDescription>
+                </Alert>
+              )}
               <TabPanel id="visual" activeTab={tab}>
                 {/* A pristine new draft shows no red box: issues appear once a
                     save was attempted (the header still counts the blockers

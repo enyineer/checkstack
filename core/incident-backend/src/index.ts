@@ -14,7 +14,6 @@ import {
 } from "@checkstack/triage-backend-api";
 import {
   incidentCapabilities,
-  incidentAccess,
   incidentResource,
   incidentInternalRule,
   pluginMetadata,
@@ -364,10 +363,7 @@ export default createBackendPlugin({
               subtitle: "Report a new incident affecting systems",
               iconName: "CircleExclamationPoint",
               route: resolveRoute(incidentRoutes.routes.create),
-              requiredAccessRules: [incidentAccess.incident.operate],
-              // Team-scoped: a team that may create/manage incidents sees this
-              // even without the global rule (see command-common filterByAccessRules).
-              manageCapability: { objectType: incidentResource.type },
+              gate: { procedure: incidentContract.createIncident },
             },
             {
               id: "manage",
@@ -376,10 +372,7 @@ export default createBackendPlugin({
               iconName: "CircleExclamationPoint",
               shortcuts: ["meta+shift+i", "ctrl+shift+i"],
               route: resolveRoute(incidentRoutes.routes.overview),
-              requiredAccessRules: [incidentAccess.incident.manage],
-              // Team-scoped: a team that may create/manage incidents sees this
-              // even without the global rule (see command-common filterByAccessRules).
-              manageCapability: { objectType: incidentResource.type },
+              gate: { procedure: incidentContract.updateIncident },
             },
           ],
         });
@@ -428,6 +421,7 @@ export default createBackendPlugin({
           delivery: {
             mode: "work-queue",
             workerGroup: "incident-system-cleanup",
+            staleAfterSeconds: "never",
           },
         });
 
@@ -447,6 +441,7 @@ export default createBackendPlugin({
             options: {
               mode: "work-queue",
               workerGroup: `incident-problem-mutes-${event}`,
+              staleAfterSeconds: "never",
             },
           });
         }

@@ -193,12 +193,11 @@ export type AiProcedureExposure =
  *
  * @example
  * const contract = {
- *   getItems: baseContractBuilder
- *     .meta({
- *       userType: "user",
- *       access: [myPluginAccess.items.read]
- *     })
- *     .output(z.array(ItemSchema)),
+ *   getItems: proc({
+ *     operationType: "query",
+ *     userType: "user",
+ *     access: [myPluginAccess.items.read],
+ *   }).output(z.array(ItemSchema)),
  * };
  */
 export interface ProcedureMetadataBase {
@@ -308,7 +307,7 @@ export interface ProcedureMetadataBase {
    * ```typescript
    * deleteIncident: proc({
    *   access: [incidentAccess.incident.manage],
-   *   instanceAccess: { by: "id", param: "id" },
+   *   instanceAccess: { by: "id", idParam: "id" },
    *   deletes: { resourceType: incidentResourceTypes.incident, idParam: "id" },
    * })
    * ```

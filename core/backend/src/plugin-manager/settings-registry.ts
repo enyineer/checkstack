@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import { createSettingsRouter } from "@checkstack/backend-api/host";
 import type { z } from "zod";
 import {
@@ -22,7 +23,7 @@ const fragments = new Map<string, Map<string, Record<string, unknown>>>();
  */
 export type RegisteredSettings = Pick<
   SettingsDefinition,
-  "kind" | "id" | "version" | "updateMode"
+  "kind" | "id" | "version"
 >;
 
 const definitions = new Map<string, Map<string, RegisteredSettings>>();
@@ -51,15 +52,11 @@ export function registerPluginSettings<
   options?: RegisterSettingsOptions<T>;
 }): void {
   if (routed.has(pluginId)) {
-    throw new Error(
-      `Plugin '${pluginId}' called env.registerSettings('${definition.id}') after registering its router. ` +
-        "Register settings BEFORE rpc.registerRouter so the host can serve their procedures.",
-    );
+    throw pluginError({ code: "CSP501", message: `Plugin '${pluginId}' called env.registerSettings('${definition.id}') after registering its router. ` +
+        "Register settings BEFORE rpc.registerRouter so the host can serve their procedures." });
   }
   if (definitions.get(pluginId)?.has(definition.id)) {
-    throw new Error(
-      `Duplicate settings "${definition.id}": plugin '${pluginId}' registered it twice.`,
-    );
+    throw pluginError({ code: "CSP502", message: `Duplicate settings "${definition.id}": plugin '${pluginId}' registered it twice.` });
   }
   const fragment = createSettingsRouter({
     definition,
@@ -86,7 +83,6 @@ export function registerPluginSettings<
     kind: definition.kind,
     id: definition.id,
     version: definition.version,
-    updateMode: definition.updateMode,
   };
   defs.set(definition.id, registered);
   definitions.set(pluginId, defs);

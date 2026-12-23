@@ -15,38 +15,37 @@ describe("script context catalog", () => {
   it("serves a contributed context by id and lists them all", () => {
     const catalog = createScriptContextCatalog();
     catalog.register({
-      context: context("acme-shell"),
+      context: context("acme.shell"),
       owner: { pluginId: "acme" },
     });
-    expect(catalog.get({ id: "acme-shell" })?.id).toBe("acme-shell");
-    expect(catalog.list().map((c) => c.id)).toEqual(["acme-shell"]);
+    expect(catalog.get({ id: "acme.shell" })?.id).toBe("acme.shell");
+    expect(catalog.list().map((c) => c.id)).toEqual(["acme.shell"]);
   });
 
-  it("throws when two plugins claim one context id, naming both", () => {
+  it("keeps the built-in ids for their plugin and wants every other one qualified", () => {
     const catalog = createScriptContextCatalog();
     catalog.register({
-      context: context("shared-shell"),
-      owner: { pluginId: "first" },
+      context: context("healthcheck-script"),
+      owner: { pluginId: "healthcheck", firstParty: true },
     });
-    expect(() =>
-      catalog.register({
-        context: context("shared-shell"),
-        owner: { pluginId: "second" },
-      }),
-    ).toThrow(/'first'.*'second'/);
+    for (const id of ["healthcheck-script", "automation-action-script", "healthcheck.other"]) {
+      expect(() =>
+        catalog.register({ context: context(id), owner: { pluginId: "second" } }),
+      ).toThrow(/'second'/);
+    }
   });
 
   it("drops a plugin's contexts when it is uninstalled", () => {
     const catalog = createScriptContextCatalog();
     catalog.register({
-      context: context("gone-shell"),
+      context: context("ctx-gone.shell"),
       owner: { pluginId: "ctx-gone" },
     });
     catalog.register({
-      context: context("kept-shell"),
+      context: context("ctx-kept.shell"),
       owner: { pluginId: "ctx-kept" },
     });
     unregisterAllRegistriesByOwner({ pluginId: "ctx-gone" });
-    expect(catalog.list().map((c) => c.id)).toEqual(["kept-shell"]);
+    expect(catalog.list().map((c) => c.id)).toEqual(["ctx-kept.shell"]);
   });
 });

@@ -7,9 +7,6 @@ The Secrets platform is the central, plugin-agnostic home for secrets. Secrets a
 
 This page is the canonical contract for the platform. It covers the backend extension point, `${{ secrets.NAME }}` / `secret()` resolution, the `secretEnv` env-mapping with least-privilege injection, the masking guarantee (and its documented limit), satellite just-in-time delivery, the Vault backend, internal secrets, and the test-panel behavior.
 
-> [!NOTE]
-> Satellite-direct-Vault (a satellite reading Vault itself for core-unreachable topologies) is a deferred follow-up; core-mediated delivery is the default and already routes through whichever backend is active, including Vault.
-
 ## Packages
 
 - `@checkstack/secrets-common` - schemas (`secretNameSchema`, the `${{ secrets.NAME }}` template, the secret metadata DTO, the secret to env mapping, the backend-config DTOs), the oRPC contract, the `secrets.secret.read` / `secrets.secret.manage` / `secrets.secret-reference.operate` access rules, the pure secret-reference write authorization (`authorizeSecretReferences`), the `secrets.secret.changed` hook id, and the pure masking utilities (`maskSecrets`, `maskSecretsDeep`, `maskScriptRunOutput`).
@@ -97,12 +94,14 @@ onHook({
     if (change !== "rotated" && change !== "deleted") return; // ignore unknown kinds
     await resyncReferences({ name });
   },
+  // Writes to the database: one pod does it, and it is retried.
+  options: { mode: "work-queue", workerGroup: "my-secret-resync", staleAfterSeconds: "never" },
 });
 ```
 
 ## Lifecycle announcements
 
-Every secret write also announces `core.resource.created`, `core.resource.updated` or `core.resource.deleted` for `secretsResourceTypes.secret`. The resource id is the secret NAME (the key its team grants use); a value never travels on a hook. A first write is `created`, a rotation is `updated` with `changedFields: ["value"]`, and a delete is `deleted`. `updateSecretPolicy` and `markSecretRotated` announce `updated` with `["rotateEveryDays"]` and `["rotatedAt"]`. All value writes funnel through the admin service, so the UI, the agent and the GitOps proxy announce identically. `secrets.secret.changed` stays for subscribers that care about the `change` kind (the old id `secrets.changed` is still drained).
+Every secret write also announces `core.resource.created`, `core.resource.updated` or `core.resource.deleted` for `secretsResourceTypes.secret`. The resource id is the secret NAME (the key its team grants use); a value never travels on a hook. A first write is `created`, a rotation is `updated` with `changedFields: ["value"]`, and a delete is `deleted`. `updateSecretPolicy` and `markSecretRotated` announce `updated` with `["rotateEveryDays"]` and `["rotatedAt"]`. All value writes funnel through the admin service, so the UI, the agent and the GitOps proxy announce identically. `secrets.secret.changed` stays for subscribers that care about the `change` kind (the old id `secrets.secret.changed` is still drained).
 
 ```ts
 onHook({
@@ -112,6 +111,7 @@ onHook({
     if (!changedFields?.includes("value")) return;
     await recheckReferences({ names: ids });
   },
+  options: { mode: "work-queue", workerGroup: "my-secret-recheck", staleAfterSeconds: "never" },
 });
 ```
 
@@ -209,14 +209,16 @@ const config = z.object({
   script: z.string(),
   // { ENV_NAME: "${{ secrets.NAME }}" }. `x-secret-env` makes the editor
   // render the secret -> env mapping picker with name autocomplete.
-  secretEnv: withConfigMeta(secretEnvMappingSchema, { "x-secret-env": true })
-    .optional(),
+  secretEnv: withConfigMeta({
+    schema: secretEnvMappingSchema,
+    meta: { "x-secret-env": true },
+  }).optional(),
 });
 ```
 
 The canonical (stored and serialized) form of each mapping value is the `${{ secrets.NAME }}` template, which the UI picker shows and writes by secret name. As a forgiving input, `secretEnvMappingSchema` also accepts a **bare secret name** as a value (e.g. authored via YAML shorthand `secretEnv: { API_TOKEN: jira_token }`, or legacy data) and normalizes it to the canonical `${{ secrets.NAME }}` template on parse - so downstream resolution, placeholder building, and masking (which parse the template) keep working unchanged. Only a pure secret reference (a whole-value or inline `${{ secrets.NAME }}` template) or a pure bare secret name is accepted; a value that is neither is rejected. The bare-name display tolerance lives in the UI's `parseSecretName` too, so the picker shows the same name for both forms.
 
-At execution the action resolves ONLY the declared secrets via `secrets.resolver.resolveForRun({ secretEnv })`, which returns the concrete env map plus a run-scoped `SecretMaskingContext`. The resolved values are injected into the runner env for that run only (the ESM runner gained a per-run `env` option; the shell runner already had one) and are never persisted. The script reads them as `process.env.ENV_NAME` (TypeScript) or `$ENV_NAME` (shell). A referenced secret that cannot resolve fails the run with a clear error rather than running without it. Decision 5: there is no ambient access; only the named secrets are resolved and injected.
+At execution the action resolves ONLY the declared secrets via `secrets.resolver.resolveForRun({ secretEnv })`, which returns the concrete env map plus a run-scoped `SecretMaskingContext`. The resolved values are injected into the runner env for that run only (the ESM runner gained a per-run `env` option; the shell runner already had one) and are never persisted. The script reads them as `process.env.ENV_NAME` (TypeScript) or `$ENV_NAME` (shell). A referenced secret that cannot resolve fails the run with a clear error rather than running without it. There is no ambient access; only the named secrets are resolved and injected.
 
 The automation `run_script` / `run_shell` actions implement this on the central backend. Healthcheck collectors carry the `secretEnv` field too; they are resolved + injected both when a check runs centrally (the queue executor) and when it runs on a satellite (see below).
 
@@ -230,13 +232,13 @@ Healthcheck collectors run on satellites, which must NEVER persist a secret to d
 
 If delivery fails or a required secret can't resolve, the collector run errors clearly ("required secret not available on this satellite") rather than running without it.
 
-Source-side masking is applied on the satellite: the collector runs `maskSecrets` over its `stdout` / `stderr` / `result` / `error` using the run's delivered values BEFORE the result leaves the satellite, so a secret is redacted at the source even if the result is logged downstream. (Satellite-direct-Vault, a satellite resolving from Vault itself using its own identity for core-unreachable topologies, is deferred to a follow-up; core-mediated delivery works for Vault today since the resolver simply reads through the active backend.)
+Source-side masking is applied on the satellite: the collector runs `maskSecrets` over its `stdout` / `stderr` / `result` / `error` using the run's delivered values BEFORE the result leaves the satellite, so a secret is redacted at the source even if the result is logged downstream. A satellite never talks to Vault itself: core reads through the active backend, Vault included.
 
 ## Test panel: placeholders + overrides
 
-The in-UI test panel (`testScript` / `testCollectorScript`) NEVER resolves real secret values (decision 4). For each declared `secretEnv` entry it injects a named placeholder (`__SECRET_<NAME>__`), or a user-supplied per-secret override value when the operator wants a realistic run. Override values are user-supplied (they stay client-side until sent as an explicit test input) and are masked out of the test result, so even an override can't round-trip to the surface unmasked. The shared `buildTestSecretEnv` helper (in `@checkstack/secrets-common`) builds the test env + the override mask set.
+The in-UI test panel (`testScript` / `testCollectorScript`) NEVER resolves real secret values. For each declared `secretEnv` entry it injects a named placeholder (`__SECRET_<NAME>__`), or a user-supplied per-secret override value when the operator wants a realistic run. Override values are user-supplied (they stay client-side until sent as an explicit test input) and are masked out of the test result, so even an override can't round-trip to the surface unmasked. The shared `buildTestSecretEnv` helper (in `@checkstack/secrets-common`) builds the test env + the override mask set.
 
-The shared `ScriptTestPanel` (in `@checkstack/ui`) wires this end to end. The DynamicForm `ScriptTestRenderer` callback receives the value of the SIBLING `x-secret-env` field - located by the annotation, not by a hard-coded field name - so a testable script field forwards the action's declared mapping to the panel without any feature-specific code. The panel derives the distinct referenced secret names (`distinctSecretNames`), renders one optional override input per name, and builds the `secretOverrides` payload (`buildSecretOverrides`, dropping blank or unreferenced drafts) that the owning page sends to `testScript`. With no override, the script sees `process.env.<ENV_NAME> === "__SECRET_<NAME>__"`; with an override, it sees the typed value, masked from the output. Health-check collectors have no `x-secret-env` field in their config, so their test panel shows no override UI.
+The shared `ScriptTestPanel` (in `@checkstack/ui`) wires this end to end. The DynamicForm `ScriptTestRenderer` callback receives the value of the SIBLING `x-secret-env` field - located by the annotation, not by a hard-coded field name - so a testable script field forwards the action's declared mapping to the panel without any feature-specific code. The panel derives the distinct referenced secret names (`distinctSecretNames`), renders one optional override input per name, and builds the `secretOverrides` payload (`buildSecretOverrides`, dropping blank or unreferenced drafts) that the owning page sends to `testScript`. With no override, the script sees `process.env.<ENV_NAME> === "__SECRET_<NAME>__"`; with an override, it sees the typed value, masked from the output. The script collectors of the health checks declare the same field, so their test panel offers the same overrides.
 
 ## No value ever crosses to a browser
 
@@ -297,7 +299,7 @@ A secret rides a plugin config in exactly ONE of three ways. Picking the wrong o
 
 | Mechanism | Declared with | At rest the field holds | Resolved by | Use when |
 | --- | --- | --- | --- | --- |
-| **ConfigService encryption** | `secret()` on a `ConfigService`-stored schema | the value, AES-GCM encrypted IN PLACE | `ConfigService.get` (decrypts); `getRedacted` strips it | only the OWNING backend ever reads the config (auth providers, notification / queue / cache backends, the Vault backend's own auth credential) |
+| **ConfigService encryption** | `secret()` on a `ConfigService`-stored schema | the value, AES-GCM encrypted IN PLACE | `ConfigService.get` (decrypts); `getRedacted` strips it, at any depth | only the OWNING backend ever reads the config (auth providers, notification / queue / cache backends, the Vault backend's own auth credential) |
 | **Reference** | `secret()` holding `${{ secrets.NAME }}` | a pointer to a platform-managed named secret | `coreServices.secrets.resolver` against the ACTIVE backend (local or Vault) | the value should live in the central Secrets store / Vault and be shared and rotated independently (`secretEnv` env-mapping is this) |
 | **Extraction channel** | `secret({ id })` | an OPAQUE marker; the value moves to an internal secret keyed by `id` | the shared `ConfigSecretChannel` (`coreServices.secrets.internal`, or a reference through `coreServices.secrets.resolver`) | the config is RELAYED (to a satellite), PROJECTED (to AI tools), or DIFFED (gitops), so inline ciphertext would leak or break (health-check strategy / collector credentials, integration connection credentials, automation action config) |
 
@@ -408,7 +410,7 @@ GitOps listens to the `secretsChangedHook` and clears the `lastSyncHash` of ever
 | Procedure | `instanceAccess` |
 | --- | --- |
 | `createSecret` | `{ by: "create", teamIdParam: "teamId", idField: "name" }` - a create-capability grant (or the global manage rule) authorizes it and the owning team is granted on the new name |
-| `setSecret`, `updateSecretPolicy`, `markSecretRotated`, `deleteSecret` | `{ by: "id", param: "name" }` |
+| `setSecret`, `updateSecretPolicy`, `markSecretRotated`, `deleteSecret` | `{ by: "id", idParam: "name" }` |
 | `listSecrets`, `listSecretNames`, `getSecretUsage`, `getBackendConfig` | `{ by: "type" }` |
 | `setBackendConfig`, `testBackend` | `{ by: "global" }` (instance-wide storage, admins only) |
 
@@ -454,7 +456,6 @@ env.getExtensionPoint(secretReferenceExtensionPoint).register(
       });
     },
   },
-  pluginMetadata,
 );
 ```
 

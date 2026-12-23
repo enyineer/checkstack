@@ -18,6 +18,10 @@ import path from "node:path";
 import os from "node:os";
 import fs from "node:fs/promises";
 import { installBundleFromArtifacts, installFromArtifact } from "./install-from-tarball";
+import { isSecretSchema } from "@checkstack/common";
+import { z } from "zod";
+import { assertHostPackagesShared } from "./host-packages";
+import { needsRuntimeInstall } from "./runtime-package-dir";
 import { importBackendModule } from "../../plugin-manager/backend-module";
 
 async function shellTar(args: {
@@ -163,6 +167,63 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       } finally {
         await fs.rm(parent, { recursive: true, force: true });
       }
+    }, 60_000);
+
+    it("gives a plugin the platform's own packages, without downloading copies", async () => {
+      // The registry is unroutable in this suite, so the declared packages can
+      // only come from the platform. Ranges written by an older and by a newer
+      // 1.x release both get the running copy.
+      const tarball = await buildTarball(
+        {
+          name: "@cstest/shares",
+          version: "0.0.1",
+          description: "shares the platform's packages",
+          author: "test",
+          license: "Elastic-2.0",
+          type: "module",
+          main: "./index.js",
+          dependencies: {
+            "@checkstack/common": "^1.99.0",
+            "@checkstack/backend-api": "^0.0.1",
+            zod: "^4.0.0",
+          },
+          checkstack: { type: "backend", pluginId: "shares" },
+        },
+        `import { secret } from "@checkstack/common";
+import { z } from "zod";
+export default { schema: z.object({ token: secret({ id: "token" }) }), z };`,
+      );
+      const { path: pkgDir } = await installFromArtifact({
+        tarball,
+        pluginName: "@cstest/shares",
+        runtimeDir,
+      });
+      const imported = await importBackendModule({
+        name: "@cstest/shares",
+        path: pkgDir,
+        type: "backend",
+        runtimeInstalled: true,
+      });
+      const plugin = imported.default as unknown as {
+        schema: z.ZodObject<{ token: z.ZodString }>;
+        z: unknown;
+      };
+      expect(plugin.z).toBe(z);
+      expect(isSecretSchema(plugin.schema.shape.token)).toBe(true);
+      expect(needsRuntimeInstall({ pkgDir, version: "0.0.1" })).toBe(false);
+
+      // An install from a release that still made copies is installed again.
+      const own = path.join(await fs.realpath(pkgDir), "node_modules", "zod");
+      await fs.rm(own);
+      await fs.mkdir(own, { recursive: true });
+      await fs.writeFile(
+        path.join(own, "package.json"),
+        JSON.stringify({ name: "zod", version: "4.0.0" }),
+      );
+      expect(needsRuntimeInstall({ pkgDir, version: "0.0.1" })).toBe(true);
+      expect(() =>
+        assertHostPackagesShared({ packageName: "@cstest/shares", pkgDir }),
+      ).toThrow("its own copy of zod");
     }, 60_000);
 
     it("loads the new code of a reinstalled version in the same process", async () => {

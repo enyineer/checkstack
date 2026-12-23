@@ -128,7 +128,7 @@ describeItInProcess("notification-webhook: real HTTP receiver", () => {
   it("fails with the status on 4xx/5xx and does not retry", async () => {
     receiver.setHandler(() => new Response("bad gateway", { status: 502 }));
     const result = await send({ notification });
-    expect(result).toEqual({ success: false, error: "Failed to send Webhook message: 502" });
+    expect(result).toEqual({ success: false, failure: "retryable", error: "Failed to send Webhook message: 502" });
     expect(receiver.requests).toHaveLength(1);
   });
 
@@ -186,6 +186,6 @@ describeItInProcess("notification-webhook: real HTTP receiver", () => {
       layoutConfig: undefined,
       logger,
     });
-    expect(result).toEqual({ success: false, error: "No webhook URL configured." });
+    expect(result).toEqual({ success: false, error: "No webhook URL configured.", failure: "permanent" });
   });
 });

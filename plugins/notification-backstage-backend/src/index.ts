@@ -1,4 +1,4 @@
-import { describeDeliveryError, buildPlainTextMessage, createWebhookFetch, notificationStrategyExtensionPoint, plainTextMessageFormat, toRichNotification, type NotificationPayload, type NotificationStrategy, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
+import { describeDeliveryError, failureOfStatus, buildPlainTextMessage, createWebhookFetch, notificationStrategyExtensionPoint, plainTextMessageFormat, toRichNotification, type NotificationPayload, type NotificationStrategy, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { Versioned, createBackendPlugin } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -196,13 +196,14 @@ function createBackstageStrategy({
       if (!baseUrl || !strategyConfig.token) {
         return {
           success: false,
+          failure: "permanent",
           error: "Backstage is not configured. Please configure baseUrl and token.",
         };
       }
       // A person's proven user ref, or a team channel's group ref.
       const address = parseRecipientRef({ contact });
       if (!address) {
-        return { success: false, error: `Not a Backstage user or group ref: ${contact}` };
+        return { success: false, failure: "permanent", error: `Not a Backstage user or group ref: ${contact}` };
       }
 
       // Backstage's notifications plugin takes one description string and one
@@ -249,6 +250,7 @@ function createBackstageStrategy({
           logger?.error?.("Backstage API error", { status: response.status, error: errorText });
           return {
             success: false,
+            failure: failureOfStatus({ status: response.status }),
             error: `Backstage API error: ${response.status} - ${errorText}`,
           };
         }

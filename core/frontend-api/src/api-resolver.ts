@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import type { ApiRef } from "./api-ref";
 import type { ApiRegistry } from "./api-context";
 import type { FrontendPlugin } from "./plugin";
@@ -38,25 +39,17 @@ export function assertApisProvidable({
   for (const api of plugin.apis ?? []) {
     const id = api.ref.id;
     if (HOST_OWNED_API_REF_IDS.includes(id)) {
-      throw new Error(
-        `Plugin "${pluginId}" cannot provide api "${id}": the host owns it.`,
-      );
+      throw pluginError({ code: "CSP604", message: `Plugin "${pluginId}" cannot provide api "${id}": the host owns it.` });
     }
     if (!firstParty && id.startsWith(CORE_API_REF_NAMESPACE)) {
-      throw new Error(
-        `Plugin "${pluginId}" cannot provide api "${id}": the "${CORE_API_REF_NAMESPACE}" namespace is reserved for the platform.`,
-      );
+      throw pluginError({ code: "CSP604", message: `Plugin "${pluginId}" cannot provide api "${id}": the "${CORE_API_REF_NAMESPACE}" namespace is reserved for the platform.` });
     }
     if (!firstParty && !id.startsWith(`${pluginId}.`)) {
-      throw new Error(
-        `Api ref id "${id}" of plugin "${pluginId}" must start with "${pluginId}.": refs of a plugin loaded at runtime are namespaced by the plugin id.`,
-      );
+      throw pluginError({ code: "CSP604", message: `Api ref id "${id}" of plugin "${pluginId}" must start with "${pluginId}.": refs of a plugin loaded at runtime are namespaced by the plugin id.` });
     }
     const other = taken.get(id);
     if (other !== undefined) {
-      throw new Error(
-        `Api "${id}" is provided by both plugin "${other}" and plugin "${pluginId}".`,
-      );
+      throw pluginError({ code: "CSP604", message: `Api "${id}" is provided by both plugin "${other}" and plugin "${pluginId}".` });
     }
     taken.set(id, pluginId);
   }
@@ -117,9 +110,7 @@ export function createApiResolver(): {
         const provider = providers.get(id);
         if (!provider) return host.get(id);
         if (path.includes(id)) {
-          throw new Error(
-            `Api dependency cycle: ${[...path, id].join(" -> ")}`,
-          );
+          throw pluginError({ code: "CSP610", message: `Api dependency cycle: ${[...path, id].join(" -> ")}` });
         }
         const cached = cache.get(id);
         if (

@@ -237,7 +237,7 @@ const ScopedRegistrySchema: z.ZodObject<{ scope: z.ZodString; registryUrl: z.Zod
 
 ### ScriptPackagesApi
 ```ts
-const ScriptPackagesApi: ClientDefinition<{ listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; } ...[len=13427 sha1=e6d5fb473a3e]
+const ScriptPackagesApi: ClientDefinition<{ listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; } ...[len=13429 sha1=69fca763632c]
 ```
 
 ### ScriptPackagesChangedPayloadSchema
@@ -267,7 +267,7 @@ const SearchPackagesOutputSchema: z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ 
 
 ### SetRegistryConfigInputSchema
 ```ts
-const SetRegistryConfigInputSchema: z.ZodObject<{ registryUrl: z.ZodString; scopedRegistries: z.ZodDefault<z.ZodArray<z.ZodObject<{ scope: z.ZodString; registryUrl: z.ZodString; }, z.core.$strip>>>; ignoreScripts: z.ZodDefault<z.ZodBoolean>; authToken: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const SetRegistryConfigInputSchema: z.ZodObject<{ registryUrl: z.ZodOptional<z.ZodString>; scopedRegistries: z.ZodOptional<z.ZodArray<z.ZodObject<{ scope: z.ZodString; registryUrl: z.ZodString; }, z.core.$strip>>>; ignoreScripts: z.ZodOptional<z.ZodBoolean>; authToken: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### SizeCapConfig
@@ -392,7 +392,7 @@ const scriptPackagesChangedHook: Hook<{ lockfileHash: string; }>
 
 ### scriptPackagesContract
 ```ts
-const scriptPackagesContract: { listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$st ...[len=13414 sha1=b437b2a58f9d]
+const scriptPackagesContract: { listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$st ...[len=13416 sha1=4f39fcd33763]
 ```
 
 ### scriptPackagesRoutes

@@ -1047,9 +1047,6 @@
             "type": "array"
           }
         },
-        "required": [
-          "registryUrl"
-        ],
         "type": "object"
       },
       "operationType": "mutation",

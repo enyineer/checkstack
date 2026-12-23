@@ -262,7 +262,7 @@ export default createBackendPlugin({
                 "Where features keep their files: S3, a local folder or Postgres",
               iconName: "HardDrive",
               route: resolveRoute(storageRoutes.routes.home),
-              requiredAccessRules: [storageAccess.manage],
+              gate: { anyRule: [storageAccess.manage] },
             },
           ],
         });
@@ -270,7 +270,7 @@ export default createBackendPlugin({
         logger.debug("✅ Storage Backend initialized.");
       },
 
-      afterPluginsReady: async ({ logger }) => {
+      afterPluginsReady: async ({ logger, advisoryLock }) => {
         // Settings saved before adapter ids were qualified name an adapter by its
         // bare id; rename them now that every adapter plugin has registered. The
         // SQL migration covers this plugin's own tables, but a plugin migration
@@ -290,6 +290,11 @@ export default createBackendPlugin({
             );
           }
           },
+        });
+        await runUpgradeStep({
+          name: "Encrypting the stored storage adapter settings",
+          logger,
+          run: async () => configStore?.heal({ advisoryLock, logger }),
         });
       },
     });

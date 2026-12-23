@@ -33,6 +33,8 @@ What you built around Checkstack keeps working too: bookmarks and links in old m
 - **A team's role on a system covers what belongs to it**, and a private system hides its incidents, maintenances, checks and SLOs from everybody else. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/).
 - **A first sign-in through LDAP, SAML or GitHub is never connected to an existing person by email alone.** That person or an administrator approves it once. People who signed in that way before are not affected. See [Connect sign-in methods](/checkstack/user-guide/guides/connect-sign-in-methods/).
 - **Alerts are problems with a start and an end.** A check that goes up and down sends four messages instead of one per change. See [Problems](/checkstack/user-guide/concepts/problems/).
+- **Several instances share the work of the BullMQ queue.** Before 1.0 every instance ran all scheduled work itself after a restart. Work that is still waiting in Redis is taken over; nobody gets a message about something long past.
+- **A cron or interval trigger starts when you save the automation**, and starts only that automation.
 - **You follow things instead of subscribing to groups.** Everybody follows what they were subscribed to. Anomaly alerts reach people whose role includes "View anomalies".
 - **New health check rules are stricter about missing fields.** The rules you already have keep giving the same result until you change what they compare. See [Health checks](/checkstack/user-guide/concepts/health-checks/).
 

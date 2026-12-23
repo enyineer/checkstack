@@ -18,7 +18,7 @@ const STOPS_THE_START: Record<string, string> = {
 };
 
 const UPGRADE_CALL =
-  /(?<![\w.])(?:await |=> ?)?(?:[\w?]+\.)*((?:backfill|migrate|rekey|convert|importLegacy|ensureLegacy|rewriteReplaced)[A-Z]\w*|run[A-Z]\w*(?:Migration|Migrations|Conversion))\(/g;
+  /(?<![\w.])(?:await |=> ?)?(?:[\w?]+\.)*((?:backfill|migrate|rekey|convert|importLegacy|ensureLegacy|rewriteReplaced|moveClear|encrypt)[A-Z]\w*|heal(?:[A-Z]\w*)?|run[A-Z]\w*(?:Migration|Migrations|Conversion))\(/g;
 
 /** The calls in `source` that no `runUpgradeStep({ ... })` encloses. */
 function unprotectedCalls({ source }: { source: string }): string[] {
@@ -58,5 +58,32 @@ describe("one-time upgrades at start", () => {
       }
     }
     expect(found).toEqual([]);
+  });
+
+  /**
+   * Which data a plugin continues with is settled before its migrations. A
+   * repeat in the background would let those run on the wrong tables, so this
+   * step has its own retry, which holds the plugin back.
+   */
+  it("settle a plugin's data only where a failure holds the plugin back", () => {
+    const callers: string[] = [];
+    for (const file of new Glob("core/backend/src/**/*.ts").scanSync({ cwd: ROOT })) {
+      if (/\.test\.ts$/.test(file)) continue;
+      const source = readFileSync(path.join(ROOT, file), "utf8").replaceAll(/^\s*(\*|\/\/).*$/gm, "");
+      for (const [, name] of source.matchAll(
+        /(?<!function )\b(settlePluginData|displaceForeignData|reclaimDisplacedData|adoptPreviousPluginData)\(/g,
+      )) {
+        callers.push(`${file}: ${name}`);
+      }
+    }
+    expect(callers.toSorted()).toEqual([
+      "core/backend/src/plugin-manager/plugin-phases.ts: settlePluginData",
+      "core/backend/src/utils/settle-plugin-data.ts: adoptPreviousPluginData",
+      "core/backend/src/utils/settle-plugin-data.ts: displaceForeignData",
+      "core/backend/src/utils/settle-plugin-data.ts: reclaimDisplacedData",
+    ]);
+    const phases = readFileSync(path.join(ROOT, "core/backend/src/plugin-manager/plugin-phases.ts"), "utf8");
+    const guarded = [...phases.matchAll(/guard\(\(\) =>\s*(?:settle\(|withPluginLock\()/g)];
+    expect(guarded).toHaveLength([...phases.matchAll(/\bsettle\(\{|\bsettle\(args\)/g)].length);
   });
 });

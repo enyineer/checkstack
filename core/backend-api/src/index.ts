@@ -31,21 +31,30 @@ export * from "./request-timeout";
 export * from "./config-limits";
 export * from "./config-audit";
 export * from "./zod-config";
-export * from "./stored-secrets";
+export {
+  SecretReentryError,
+  formatSecretPath,
+  listConfigSecrets,
+  mergeConfigSecrets,
+  redactConfigSecrets,
+  storedSecretFieldsOf,
+  visitConfigSecrets,
+  type ConfigSecretLeaf,
+  type SecretPathSegment,
+} from "./config-secrets";
 export * from "./render-templatable-config";
 export * from "./config-service";
+export { healStoredConfigs } from "./heal-stored-configs";
+export { readConfigView, type ConfigView } from "./config-view";
 export { toJsonSchema, toInputJsonSchema } from "@checkstack/common";
 export * from "./config-versioning";
 // `autoAuthMiddleware` and `correlationMiddleware` are deliberately NOT
 // re-exported: routers get them through `implementContract` / `rpc.implement`.
 export {
-  os,
   isServiceAllowedByScope,
-  CORRELATION_ID_HEADER,
   readScopeOf,
   resolveCallerReadScope,
   DEFAULT_MAX_REQUEST_BODY_BYTES,
-  baseContractBuilder,
   implementContract,
   type EmitHookFn,
   type BroadcastSignalFn,
@@ -134,3 +143,4 @@ export {
   type PluginInstaller,
   type PluginInstallerExtensionPoint,
 } from "./plugin-source";
+export * from "./staleness";

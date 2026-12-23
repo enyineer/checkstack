@@ -62,6 +62,12 @@ export interface QueuePlugin<Config = unknown>
    * (the in-process one). At most one registered backend may declare it.
    */
   isDefault?: boolean;
+  /**
+   * Names the storage a config points at. When an administrator saves a new
+   * config, the platform moves the waiting jobs only if this value changes.
+   * Leave it out when every queue object has its own storage (in memory).
+   */
+  storageKey?(args: { config: Config }): string;
   createQueue<T>(args: CreateQueueArgs<Config>): Queue<T>;
 }
 
@@ -71,6 +77,8 @@ export interface QueuePlugin<Config = unknown>
 export interface SwitchResult {
   success: boolean;
   migratedRecurringJobs: number;
+  /** Waiting, delayed and retried jobs taken over by the new backend. */
+  movedJobs: number;
   warnings: string[];
 }
 
@@ -101,9 +109,32 @@ export type RecurringJobInfo = {
  * Key features:
  * - Returns stable QueueProxy instances that survive backend switches
  * - Polls config for changes to support multi-instance coordination
- * - Handles graceful migration of recurring jobs when switching backends
+ * - Hands schedules and waiting jobs over when switching backends
  */
+/** Jobs that were not run because they had become too old, per consumer. */
+export interface SkippedJobs {
+  queue: string;
+  consumerGroup: string;
+  count: number;
+  /** When the oldest of them was due. */
+  oldestDueAt: Date;
+  lastSkippedAt: Date;
+}
+
 export interface QueueManager {
+  /**
+   * Count a job its consumer did not run because it was too old. Logged and
+   * stored in batches, for the whole cluster.
+   */
+  recordSkippedJob(args: {
+    queue: string;
+    consumerGroup: string;
+    dueAt: Date;
+  }): void;
+
+  /** What was skipped in the last seven days, on every instance. */
+  listSkippedJobs(): Promise<SkippedJobs[]>;
+
   /**
    * Get or create a queue proxy.
    * Returns a stable reference that survives backend switches.
@@ -134,10 +165,24 @@ export interface QueueManager {
   getActiveConfig(): unknown;
 
   /**
-   * Switch to a different queue backend with job migration.
+   * The stored configuration of a backend for a settings form: without its
+   * secrets, plus the ones that hold a value (dotted paths). Empty when none was
+   * saved. A secret left blank in {@link setActiveBackend} or
+   * {@link testBackend} keeps the stored one.
+   */
+  getConfigView(args: { pluginId: string }): Promise<{
+    config: Record<string, unknown>;
+    storedSecretFields: string[];
+  }>;
+
+  /**
+   * Switch to a different queue backend, or save a new configuration of the
+   * active one. Running jobs finish first; schedules, waiting, delayed and
+   * retried jobs move to the new backend, and the other pods follow within
+   * seconds. What could not be moved is reported in `warnings`.
    *
    * @throws Error if connection test fails
-   * @throws Error if migration fails
+   * @throws Error if the choice cannot be saved (nothing changed then)
    */
   setActiveBackend(args: {
     pluginId: string;
@@ -159,12 +204,6 @@ export interface QueueManager {
    * backend whose code is gone.
    */
   getActiveState(): QueueActiveState;
-
-  /**
-   * Get total number of in-flight jobs across all queues.
-   * Used to warn users before switching backends.
-   */
-  getInFlightJobCount(): Promise<number>;
 
   /**
    * Get aggregated statistics across all queues.

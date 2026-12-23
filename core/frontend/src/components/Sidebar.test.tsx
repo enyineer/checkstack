@@ -8,7 +8,10 @@ import {
   PUBLIC_GATE,
   createRoutes,
   type GatePrincipal,
-  type RouteDefinition, testPluginMetadata } from "@checkstack/common";
+  type RouteDefinition,
+  testPluginMetadata,
+  NO_TEAM_GRANTS,
+} from "@checkstack/common";
 import {
   ApiProvider,
   ApiRegistryBuilder,
@@ -37,7 +40,7 @@ const principal: GatePrincipal = {
   accessRules: [],
   isInAnyTeam: false,
   managesAnyTeam: false,
-  manageableTypes: new Set<string>(),
+  teamGrants: NO_TEAM_GRANTS,
 };
 
 function accessApi(): AccessApi {

@@ -9,7 +9,7 @@
 import { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
 import { Versioned } from "@checkstack/common";
-import { storedSecretFieldsOf } from "@checkstack/backend-api";
+import { mergeConfigSecrets, storedSecretFieldsOf } from "@checkstack/backend-api";
 import type { ConfigService, Logger } from "@checkstack/backend-api";
 import type { IntegrationProviderRegistry } from "./provider-registry";
 import type {
@@ -29,6 +29,7 @@ import {
   type ConnectionCredentialDeps,
 } from "./connection-credentials";
 import {
+  credentialBackupKey,
   migrateConnectionCredentials,
   type ConnectionForMigration,
 } from "./connection-credentials-migration";
@@ -90,6 +91,26 @@ function getConnectionMetadataKey(
 function getConnectionIndexKey(providerId: string): string {
   const sanitizedProvider = providerId.replaceAll(".", "_");
   return `integration_connection_index_${sanitizedProvider}`;
+}
+
+/**
+ * The config a connection ends up with: the patch on top of the existing one,
+ * where a blank or absent secret (at any depth) keeps the stored value and the
+ * clear sentinel removes it. The router validates exactly this value.
+ */
+export function mergeConnectionUpdate({
+  schema,
+  existing,
+  patch,
+}: {
+  schema: z.ZodType | undefined;
+  existing: Record<string, unknown>;
+  patch: Record<string, unknown>;
+}): Record<string, unknown> {
+  const incoming = { ...existing, ...patch };
+  return schema
+    ? mergeConfigSecrets({ schema, incoming, stored: existing })
+    : incoming;
 }
 
 /** Thrown by the store when a connection id does not resolve. */
@@ -310,7 +331,14 @@ export function createConnectionStore(
     }
 
     const key = getConnectionConfigKey(providerId, connectionId);
-    await configService.set({ id: key, config: provider.config, data: config });
+    await configService.set({
+      id: key,
+      config: provider.config,
+      data: config,
+      // Callers pass the whole config: kept secrets are merged in before the
+      // extraction, so what is absent here was removed.
+      complete: true,
+    });
   }
 
   /**
@@ -400,6 +428,10 @@ export function createConnectionStore(
 
     const metaKey = getConnectionMetadataKey(providerId, connectionId);
     await configService.delete({ id: metaKey });
+    // The pre-migration backup holds the same credentials.
+    await configService.delete({
+      id: credentialBackupKey({ providerId, connectionId }),
+    });
   }
 
   return {
@@ -598,7 +630,11 @@ export function createConnectionStore(
       };
 
       const updatedConfig = updates.config
-        ? { ...existingConfig, ...updates.config }
+        ? mergeConnectionUpdate({
+            schema: providerRegistry.getProvider(providerId)?.config.schema,
+            existing: existingConfig,
+            patch: updates.config,
+          })
         : existingConfig;
 
       await setConnectionMetadata(providerId, connectionId, updatedMetadata);

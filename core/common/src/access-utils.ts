@@ -1,3 +1,4 @@
+import { pluginError } from "./plugin-errors";
 import type { PluginMetadata } from "./plugin-metadata";
 import { resolveOptionalText, resolveText, type Text } from "./text";
 
@@ -33,7 +34,7 @@ export type AccessLevel = (typeof ACCESS_LEVELS)[number];
  */
 export type InstanceAccess =
   | { readonly by: "global" }
-  | { readonly by: "id"; readonly param: string }
+  | { readonly by: "id"; readonly idParam: string }
   | { readonly by: "listFilter" }
   | { readonly by: "record"; readonly key: string }
   | {
@@ -316,9 +317,7 @@ function assertNoun({
   what: string;
 }): void {
   if (!NOUN_PATTERN.test(noun)) {
-    throw new Error(
-      `Invalid ${what} "${noun}" in plugin "${pluginId}": use lowercase letters, digits and hyphens, starting with a letter (no dots; the plugin id is added for you).`,
-    );
+    throw pluginError({ code: "CSP301", message: `Invalid ${what} "${noun}" in plugin "${pluginId}": use lowercase letters, digits and hyphens, starting with a letter (no dots; the plugin id is added for you).` });
   }
 }
 

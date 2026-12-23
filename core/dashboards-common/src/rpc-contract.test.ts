@@ -53,7 +53,7 @@ describe("dashboardsContract authorization wiring", () => {
 
   test("per-instance procs authorize on the dashboard id", () => {
     for (const name of ["updateDashboard", "deleteDashboard"] as const) {
-      expect(metaFor(name).instanceAccess).toEqual({ by: "id", param: "id" });
+      expect(metaFor(name).instanceAccess).toEqual({ by: "id", idParam: "id" });
     }
   });
 

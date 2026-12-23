@@ -84,20 +84,103 @@
               }
             ]
           },
+          "change": {
+            "enum": [
+              "install",
+              "upgrade",
+              "downgrade",
+              "reinstall"
+            ],
+            "type": "string"
+          },
           "installedPackages": {
             "items": {
               "type": "string"
             },
             "type": "array"
           },
+          "instances": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "error": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hostname": {
+                  "type": "string"
+                },
+                "instanceId": {
+                  "type": "string"
+                },
+                "runningVersion": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "running",
+                    "failed"
+                  ],
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "warnings": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "instanceId",
+                "hostname",
+                "status",
+                "version",
+                "runningVersion",
+                "code",
+                "error",
+                "warnings"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pendingInstances": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "previousVersion": {
+            "type": "string"
+          },
           "success": {
             "type": "boolean"
+          },
+          "version": {
+            "type": "string"
           }
         },
         "required": [
           "success",
           "bundleId",
-          "installedPackages"
+          "installedPackages",
+          "change",
+          "version",
+          "instances",
+          "pendingInstances"
         ],
         "type": "object"
       }
@@ -120,6 +203,65 @@
                 },
                 "enabled": {
                   "type": "boolean"
+                },
+                "instances": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "code": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "error": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "hostname": {
+                        "type": "string"
+                      },
+                      "instanceId": {
+                        "type": "string"
+                      },
+                      "runningVersion": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "status": {
+                        "enum": [
+                          "running",
+                          "failed"
+                        ],
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string"
+                      },
+                      "warnings": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "instanceId",
+                      "hostname",
+                      "status",
+                      "version",
+                      "runningVersion",
+                      "code",
+                      "error",
+                      "warnings"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
                 },
                 "isPrimary": {
                   "type": "boolean"
@@ -232,6 +374,7 @@
                 }
               },
               "required": [
+                "instances",
                 "name",
                 "version",
                 "type",
@@ -248,6 +391,44 @@
         },
         "required": [
           "plugins"
+        ],
+        "type": "object"
+      }
+    },
+    "listDataConflicts": {
+      "input": {},
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "conflicts": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "detectedAt": {},
+                "pluginId": {
+                  "type": "string"
+                },
+                "previousPluginId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "pluginId",
+                "title",
+                "previousPluginId",
+                "detectedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "conflicts"
         ],
         "type": "object"
       }
@@ -536,11 +717,23 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "change": {
+            "enum": [
+              "install",
+              "upgrade",
+              "downgrade",
+              "reinstall"
+            ],
+            "type": "string"
+          },
           "compatibilityIssues": {
             "items": {
               "additionalProperties": false,
               "properties": {
                 "actual": {
+                  "type": "string"
+                },
+                "code": {
                   "type": "string"
                 },
                 "declared": {
@@ -554,7 +747,8 @@
                     "missing-dependency",
                     "version-mismatch",
                     "platform-version-mismatch",
-                    "remote-name-collision"
+                    "remote-name-collision",
+                    "plugin-id-taken"
                   ],
                   "type": "string"
                 },
@@ -568,6 +762,7 @@
               "required": [
                 "pluginName",
                 "kind",
+                "code",
                 "dependency",
                 "declared",
                 "message"
@@ -578,6 +773,9 @@
           },
           "hasInstallScripts": {
             "type": "boolean"
+          },
+          "installedVersion": {
+            "type": "string"
           },
           "packages": {
             "items": {
@@ -995,6 +1193,7 @@
           }
         },
         "required": [
+          "change",
           "primary",
           "packages",
           "compatibilityIssues",
@@ -1036,6 +1235,24 @@
           "pluginName": {
             "type": "string"
           },
+          "schemasKept": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "ownedBy": {
+                  "type": "string"
+                },
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "schemasToDrop": {
             "items": {
               "type": "string"
@@ -1054,7 +1271,50 @@
           "siblings",
           "dependents",
           "schemasToDrop",
+          "schemasKept",
           "pluginConfigCount"
+        ],
+        "type": "object"
+      }
+    },
+    "resolveDataConflict": {
+      "input": {
+        "properties": {
+          "choice": {
+            "enum": [
+              "current",
+              "previous"
+            ],
+            "type": "string"
+          },
+          "pluginId": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          },
+          "previousPluginId": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "pluginId",
+          "previousPluginId",
+          "choice"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "resolved": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "resolved"
         ],
         "type": "object"
       }
@@ -1095,6 +1355,12 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "schemasKept": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "success": {
             "type": "boolean"
           },
@@ -1107,7 +1373,8 @@
         },
         "required": [
           "success",
-          "uninstalledPackages"
+          "uninstalledPackages",
+          "schemasKept"
         ],
         "type": "object"
       }

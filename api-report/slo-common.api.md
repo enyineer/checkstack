@@ -137,7 +137,7 @@ type SloAchievementUnlockedPayload = z.infer<typeof sloAchievementUnlockedPayloa
 
 ### SloApi
 ```ts
-const SloApi: ClientDefinition<{ listObjectives: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>, z.ZodObject<{ objectives: z.ZodArray<z.ZodObject<{ objective: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; healthCheckConfigurationId: z.ZodNullable<z.ZodString>; target: z.ZodNumber; windowDays: z.ZodNu ...[len=15785 sha1=694de480d0b8]
+const SloApi: ClientDefinition<{ listObjectives: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>, z.ZodObject<{ objectives: z.ZodArray<z.ZodObject<{ objective: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; healthCheckConfigurationId: z.ZodNullable<z.ZodString>; target: z.ZodNumber; windowDays: z.ZodNu ...[len=15788 sha1=b314cb1168c5]
 ```
 
 ### SloAttributionEntrySchema
@@ -262,7 +262,7 @@ type UpdateSloObjectiveInput = z.infer<typeof UpdateSloObjectiveInputSchema>;
 
 ### UpdateSloObjectiveInputSchema
 ```ts
-const UpdateSloObjectiveInputSchema: z.ZodObject<{ id: z.ZodString; target: z.ZodOptional<z.ZodNumber>; windowDays: z.ZodOptional<z.ZodNumber>; dependencyExclusion: z.ZodOptional<z.ZodEnum<{ strict: "strict"; "self-only": "self-only"; }>>; excludedDependencyIds: z.ZodOptional<z.ZodArray<z.ZodString>>; excludeMaintenanceWindows: z.ZodOptional<z.ZodBoolean>; burnRateThresholds: z.ZodOptional<z.ZodObject<{ warningPercent: z.ZodDefault<z.ZodNumber>; criticalPercent: z.ZodDefault<z.ZodNumber>; fastBurnMultiplier: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$strip>
+const UpdateSloObjectiveInputSchema: z.ZodObject<{ id: z.ZodString; target: z.ZodOptional<z.ZodNumber>; windowDays: z.ZodOptional<z.ZodNumber>; dependencyExclusion: z.ZodOptional<z.ZodEnum<{ strict: "strict"; "self-only": "self-only"; }>>; excludedDependencyIds: z.ZodOptional<z.ZodArray<z.ZodString>>; excludeMaintenanceWindows: z.ZodOptional<z.ZodBoolean>; burnRateThresholds: z.ZodOptional<PartialUpdateSchema<{ warningPercent: z.ZodDefault<z.ZodNumber>; criticalPercent: z.ZodDefault<z.ZodNumber>; fastBurnMultiplier: z.ZodDefault<z.ZodNumber>; }>>; }, z.core.$strip>
 ```
 
 ### buildSloSeriesFrame
@@ -342,7 +342,7 @@ const sloCapabilities: Record<"viewSlos" | "editSlos", CapabilityDefinition>
 
 ### sloContract
 ```ts
-const sloContract: { listObjectives: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>, z.ZodObject<{ objectives: z.ZodArray<z.ZodObject<{ objective: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; healthCheckConfigurationId: z.ZodNullable<z.ZodString>; target: z.ZodNumber; windowDays: z.ZodNumber; depend ...[len=15772 sha1=ec5c439f3ad2]
+const sloContract: { listObjectives: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>, z.ZodObject<{ objectives: z.ZodArray<z.ZodObject<{ objective: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; healthCheckConfigurationId: z.ZodNullable<z.ZodString>; target: z.ZodNumber; windowDays: z.ZodNumber; depend ...[len=15775 sha1=e75292b8e5a3]
 ```
 
 ### sloDashboardStatus

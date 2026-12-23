@@ -41,6 +41,8 @@ import {
   widgetConfigDefaults,
   deriveWidgetExampleConfig,
   widgetResourceFields,
+  applyThemeUpdate,
+  type UpdateStatusPageTheme,
 } from "@checkstack/status-page-common";
 import * as schema from "./schema";
 import { statusPages, type StatusPageRow } from "./schema";
@@ -357,20 +359,25 @@ export class StatusPageService {
     title?: string;
     slug?: string;
     visibility?: StatusPageVisibility;
-    theme?: StatusPageTheme;
+    theme?: UpdateStatusPageTheme;
     draftLayout?: StatusPageLayout;
     emailSubscriptionsEnabled?: boolean;
     emailSubscribersHourlyQuota?: number | null;
     emailVerificationRequired?: boolean;
     publishedEnvironmentIds?: string[] | null;
   }): Promise<StatusPage> {
-    await this.requireRow(input.id);
+    const current = await this.requireRow(input.id);
     if (input.slug !== undefined) await this.assertSlugFree(input.slug, input.id);
     const set: Partial<StatusPageRow> = { updatedAt: new Date() };
     if (input.title !== undefined) set.title = input.title;
     if (input.slug !== undefined) set.slug = input.slug;
     if (input.visibility !== undefined) set.visibility = input.visibility;
-    if (input.theme !== undefined) set.theme = input.theme;
+    if (input.theme !== undefined) {
+      set.theme = applyThemeUpdate({
+        current: rowTheme(current),
+        update: input.theme,
+      });
+    }
     if (input.draftLayout !== undefined) set.draftLayout = input.draftLayout;
     if (input.emailSubscriptionsEnabled !== undefined) {
       set.emailSubscriptionsEnabled = input.emailSubscriptionsEnabled;

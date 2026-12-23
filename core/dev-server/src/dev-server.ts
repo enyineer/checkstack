@@ -98,7 +98,7 @@ export async function runDevServer(rawArgs: string[]): Promise<number> {
   const backendEntry = resolveBackendEntry({ fromCwd: args.cwd });
   if (!backendEntry) {
     console.error(
-      "❌ Could not locate @checkstack/backend. Add it to your plugin's devDependencies, or install @checkstack/scripts which depends on it transitively.",
+      "❌ Could not locate @checkstack/backend. Add it to your plugin's devDependencies and run `bun install`.",
     );
     return 1;
   }

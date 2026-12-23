@@ -176,15 +176,15 @@ Strategies can have up to three configuration layers:
 
 ```typescript
 import { z } from "zod";
-import { configString, configNumber, configBoolean, Versioned, EMAIL_COLORS } from "@checkstack/backend-api";
+import { configString, configNumber, configBoolean, secret, Versioned } from "@checkstack/backend-api";
 
 // Infrastructure config (SMTP server, API keys)
 const smtpConfigSchemaV1 = z.object({
   host: configString({}).describe("SMTP server hostname"),
   port: configNumber({}).default(587).describe("SMTP server port"),
   secure: configBoolean({}).default(false).describe("Use TLS/SSL"),
-  username: configString({ "x-secret": true }).optional().describe("SMTP username"),
-  password: configString({ "x-secret": true }).optional().describe("SMTP password"),
+  username: secret().max(4096).optional().describe("SMTP username"),
+  password: secret().max(4096).optional().describe("SMTP password"),
   fromAddress: configString({}).email().describe("Sender email address"),
   fromName: configString({}).optional().describe("Sender display name"),
 });
@@ -192,13 +192,13 @@ const smtpConfigSchemaV1 = z.object({
 // Layout config (admin-customizable branding)
 const smtpLayoutConfigSchemaV1 = z.object({
   logoUrl: configString({}).url().optional().describe("Logo URL (max 200px wide)"),
-  primaryColor: configString({ "x-color": true }).default(EMAIL_COLORS.ink).describe("Button color"),
+  primaryColor: configString({ "x-color": true }).default("#1f2937").describe("Button color"),
   accentColor: configString({ "x-color": true }).optional().describe("Accent color for buttons"),
   footerText: configString({}).default("This is an automated notification.").describe("Footer text"),
 });
 ```
 
-> **💡 Tip:** Use `configString({ "x-color": true })` for hex color fields and `configString({ "x-secret": true })` for sensitive data. These render as specialized inputs in the admin UI (color picker, password field).
+> **💡 Tip:** Use `configString({ "x-color": true })` for hex color fields and `secret()` for sensitive data. These render as specialized inputs in the admin UI (color picker, password field).
 
 ### 3. Implement the Strategy Interface
 
@@ -340,7 +340,7 @@ The platform ships the generic formats: `markdownMessageFormat`, `plainTextMessa
 - `testConnection({ config, logger, signal })` (with `capabilities.connectionTest`) is a no-send check of the admin config. It returns a `ConnectionTestOutcome` (`{ ok, message, details? }`); the setup page's test button runs it before sending anything, so a channel can be verified without an address on it.
 - `onConfigChanged({ config, logger })` runs on EVERY pod after an admin saves the config (the platform broadcasts `notificationHooks.strategyConfigChanged`). Drop what you cached from the old config (an SMTP transport, a bot client).
 - `dispose()` runs when the plugin is uninstalled. Close pools and sockets there.
-- `send` returns a `NotificationDeliveryResult`. On a failure, name the kind with `failure`: `"retryable"` (the default), `"permanent"` (do not retry: bad credentials, a rejected payload) or `"recipient-gone"` (the person no longer exists on the channel). `retryAfterMs` carries a rate-limit hint.
+- `send` returns a `NotificationDeliveryResult`. On a failure, name the kind with `failure`: `"retryable"` (the default), `"permanent"` (do not retry: bad credentials, a rejected payload) or `"recipient-gone"` (the person no longer exists on the channel). A retryable failure is sent again after 15 seconds, one minute and five minutes, from the queue, so do not retry inside `send`. `retryAfterMs` makes the platform wait at least that long; a channel that asks for more than an hour is not waited for. Before each retry the person's channel is resolved again, and a message that a newer one of the same thread has overtaken is dropped. A digest follows the same kinds with its own delays.
 
 The vocabularies the platform may grow are open for the channel: `NotificationDigestReason` and `NotificationThreadEvent` can gain a value, so never write an exhaustive `switch` over them without a `default`.
 
@@ -732,7 +732,7 @@ Rich-content strategies (email) can support admin-customizable layouts:
 ```typescript
 const layoutConfigSchema = z.object({
   logoUrl: configString({}).url().optional().describe("Company logo URL"),
-  primaryColor: configString({ "x-color": true }).default(EMAIL_COLORS.ink).describe("Button color"),
+  primaryColor: configString({ "x-color": true }).default("#1f2937").describe("Button color"),
   accentColor: configString({ "x-color": true }).optional().describe("Button color"),
   footerText: configString({}).default("Sent by Checkstack").describe("Footer text"),
 });
@@ -893,7 +893,7 @@ interface StrategyOAuthConfig<TConfig = unknown> {
 
 ```typescript
 import { z } from "zod";
-import { configString, Versioned } from "@checkstack/backend-api";
+import { configString, secret, Versioned } from "@checkstack/backend-api";
 import {
   markdownMessageFormat,
   type NotificationStrategy,
@@ -903,7 +903,7 @@ import {
 const teamsConfigSchema = z.object({
   tenantId: configString({}).describe("Azure AD Tenant ID"),
   clientId: configString({}).describe("Azure AD Application (Client) ID"),
-  clientSecret: configString({ "x-secret": true }).describe("Azure AD Client Secret"),
+  clientSecret: secret().max(4096).describe("Azure AD Client Secret"),
 });
 
 type TeamsConfig = z.infer<typeof teamsConfigSchema>;
@@ -1231,14 +1231,14 @@ async send(context) {
 Use platform factory functions for specialized UI and validation:
 
 ```typescript
-import { configString, EMAIL_COLORS } from "@checkstack/backend-api";
+import { configString, secret } from "@checkstack/backend-api";
 
 const config = z.object({
   // Secrets: rendered as password inputs, encrypted at rest
-  apiKey: configString({ "x-secret": true }).describe("API key for service"),
+  apiKey: secret().max(4096).describe("API key for service"),
   
   // Colors: rendered as color picker, validated as hex
-  brandColor: configString({ "x-color": true }).default(EMAIL_COLORS.ink).describe("Button color"),
+  brandColor: configString({ "x-color": true }).default("#1f2937").describe("Button color"),
   accentColor: configString({ "x-color": true }).optional().describe("Optional accent"),
 });
 ```

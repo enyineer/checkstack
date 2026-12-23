@@ -25,14 +25,26 @@ They became **follows**. Instead of subscribing to a system or group per notific
 
 Any reachable Postgres 14+ instance works. The reference `docker-compose.yml` ships with Postgres 16. Managed services like Neon, Supabase, or RDS are fine - they connect through the standard `DATABASE_URL`.
 
+## What happens after a downtime?
+
+Work that was due while Checkstack was not running is caught up when it starts:
+
+- Checks run again at once, and cleanups, imports and syncs are done late.
+- Messages, on-call pages and automations about something more than an hour old are left out. A phone call is not placed after 15 minutes, and "it recovered" is still sent for a day.
+- A problem that is **still there** is not forgotten. When a check reports it again, its message and its page go out as usual.
+- An automation run that was waiting for a delay or an event ends as failed when its next step is more than an hour late. The run says so.
+- A maintenance window that began or ended meanwhile changes its status, without a message.
+
+**Settings > Platform > Queue and cache** shows how many jobs were left out in the last week, and for what.
+
 ## Can I run multiple replicas?
 
 **Yes, with caveats.** The platform is built for multi-instance operation: plugin installs, uninstalls, and config changes are broadcast across replicas; the queue and cache layers have multi-instance backends (BullMQ, Redis) you can swap to from **Settings > Platform > Queue and cache** (`/settings/queue-and-cache`).
 
 To run more than one replica:
 
-1. Use the BullMQ queue plugin instead of the default in-memory queue. The in-memory queue is per-process and won't coordinate work across replicas.
-2. Use a multi-instance cache plugin (e.g. Redis) for the same reason.
+1. Select the BullMQ queue (it needs a Redis server) instead of the default in-memory queue, which is per process and does not coordinate work across replicas. Waiting jobs and schedules move over when you save, and the other replicas follow within seconds. Keep Redis' `maxmemory-policy` at `noeviction` (its default), or it may drop jobs.
+2. Use a multi-instance cache plugin (e.g. Redis) for the same reason. Together the two need four Redis connections per replica: three for the queue, one for the cache. Count twice as many during a rolling update.
 3. Set `INTERNAL_URL` on each replica to a cluster-internal address so internal RPC skips the external load balancer. See [Configuration reference](/checkstack/user-guide/reference/configuration/#core).
 4. Make sure all replicas read from the same Postgres database and use the same `ENCRYPTION_MASTER_KEY` and `BETTER_AUTH_SECRET`.
 
@@ -68,12 +80,12 @@ Start the container with the same `ENCRYPTION_MASTER_KEY` and `BETTER_AUTH_SECRE
 
 By default, **nothing destructive**. The uninstall dialog shows two opt-in checkboxes:
 
-- **Drop Postgres schema(s)** - drops the plugin's Postgres schema (`plugin_<id>`) and all its tables. Off by default.
-- **Delete plugin configurations** - removes the plugin's rows from `plugin_configs`. Off by default.
+- **Delete the plugin's database tables** - drops the plugin's Postgres schema (`plugin_<id>`) and all its tables. Off by default.
+- **Delete the plugin's settings** - removes the plugin's rows from `plugin_configs`. Off by default.
 
 If you leave both off, you can re-install the same plugin later and pick up where you left off.
 
-If you tick **Drop Postgres schema(s)**, the data is gone (`DROP SCHEMA ... CASCADE`). Take a Postgres backup first.
+If you tick **Delete the plugin's database tables**, the data is gone (`DROP SCHEMA ... CASCADE`). Take a Postgres backup first.
 
 Plugins that other installed plugins depend on cannot be uninstalled in isolation. The uninstall dialog lists dependents and asks you whether to cascade the uninstall. See [Plugin troubleshooting](/checkstack/user-guide/troubleshooting/plugins/#uninstall-behaviour).
 

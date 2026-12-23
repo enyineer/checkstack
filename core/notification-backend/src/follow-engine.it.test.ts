@@ -448,6 +448,39 @@ describe.skipIf(!isIntegrationEnabled())("follow engine (real Postgres)", () => 
       expect(row?.alertTypeIds).toEqual(["other.alerts"]);
     });
 
+    it("converts many specs with the same follows at once without a deadlock", async () => {
+      // Every alert type of a start is stored at once, and each spec lists its
+      // subscribers in its own order.
+      const people = Array.from({ length: 40 }, (_, i) => ({
+        userId: `lock-u${i}`,
+        resourceKey: "sys-1",
+      }));
+      const ids = Array.from({ length: 6 }, (_, i) => `lock.spec${i}`);
+      for (const [i, specId] of ids.entries()) {
+        await seedSpec({
+          specId,
+          targetTypeId: SYSTEM,
+          subscriptions: i % 2 === 0 ? people : people.toReversed(),
+        });
+      }
+      await Promise.all(
+        ids.map((specId, i) =>
+          persistAlertType({
+            db: testDb.db,
+            record: record({
+              alertTypeId: `lock.type${i}`,
+              ownerPlugin: "lock",
+              localId: `type${i}`,
+              aboutTargetTypeIds: [SYSTEM],
+              replacesSpecLocalIds: [`spec${i}`],
+            }),
+          }),
+        ),
+      );
+      const [row] = await followsOf("lock-u7");
+      expect(row?.alertTypeIds?.toSorted()).toEqual(ids.map((_, i) => `lock.type${i}`));
+    }, 30_000);
+
     it("rejects an alert type about an unregistered target and stores nothing", async () => {
       await expect(
         persistAlertType({

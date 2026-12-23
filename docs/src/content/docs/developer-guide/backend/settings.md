@@ -34,7 +34,9 @@ export const findabilitySettings = defineSettings({
 
 - `id` is the stored config id. `version` and `migrations` are the usual [Versioned](/checkstack/developer-guide/backend/versioned-configs/) chain: bump the version and add a migration whenever the stored shape changes, so existing rows keep loading.
 - `access` is the manage rule. It guards the update procedure and the redacted read.
+- Mark a credential with `secret()`, at any depth of the schema. It is encrypted at rest and never part of a read.
 - `ai` is required when `access` is set (it becomes `meta.ai` on both procedures, so agents can find and use them).
+- The update procedure changes only the fields it receives, at every depth; the rest of the stored value stays.
 - `names` sets the procedure names. The default is `get<Id>Settings` and `update<Id>Settings`.
 - `update` is `"merge"` (the default: the patch is merged into the stored value) or `"replace"` (the input is the whole new value, for a setting that is one atomic object).
 - `readScope` is `"global"` (the default) or `"type"`. Use `"type"` when the read rule is team-scopable and a team-scoped user must be able to read the value although only a global rule may write it (see [RLAC](/checkstack/developer-guide/backend/teams/)).
@@ -73,8 +75,8 @@ register(env) {
 
 The host implements the procedures for you:
 
-- **Reads** return the stored value with secrets removed. A row that was never saved returns the `default`; fields an older row lacks fall back to the default.
-- **Updates** merge a partial patch into the current value, validate the whole result (bounds included) and store it. A blank or absent secret keeps the stored one.
+- **Reads** return the stored value with its secrets removed, at any depth. A row that was never saved returns the `default`; fields an older row lacks fall back to the default.
+- **Updates** merge a partial patch into the current value, keep the stored secret where the patch leaves one blank or out, validate the whole result (bounds included) and store it. The clear sentinel (`SECRET_CLEAR_SENTINEL`, the form's "Clear" button) removes an optional secret. An array item that holds a secret keeps it when it has an `id` field or is unchanged; otherwise the update answers `BAD_REQUEST` and the form asks for the value again.
 - `onChange` runs after a successful write with the full (unredacted) value. The host then emits the config-updated hook with the redacted value.
 
 ## Render the form from the definition
@@ -122,10 +124,12 @@ A settings section field id (`fields: [{ id, label }]`) is the schema KEY of the
 
 ### Guards
 
+In this repository, `bun run test:forms` checks this:
+
 - `scripts/settings-forms.test.ts` fails when a `defineSettings` declaration in a `*-common` package is never rendered through `SettingsForm` or `SchemaForm`. There are no exemptions: an internal store that no page edits (an active-provider pointer, a sandbox default) is declared in the backend package that owns it, where no frontend can import it.
 - The same file fails when a settings section field id names a `SettingsForm` schema key in kebab case (the deep link would not resolve).
 
-Both run in `bun run test:forms`. Keep a custom UI only around the form (a test-connection button, a derived read-only panel), never instead of it.
+In your own repository no guard checks it: keep a custom UI only around the form (a test-connection button, a derived read-only panel), never instead of it.
 
 ## Read it from a handler
 
@@ -156,10 +160,25 @@ A setting is a row in the plugin's config table, so every pod reads the same val
 
 ## Test it
 
-Test the pure pieces: the service over an in-memory `ConfigService` (default on absent row, `find`, merge, bounds, redaction, reset), the generated handlers (`settings-router.test.ts`) and old-shape rows through `ConfigService` (see `settings-service.test.ts`, `config-service-compat.test.ts` and `scripts/settings-stored-rows.test.ts` in the repository). When you migrate a hand-written get/set pair, keep the config id and version and add a case to `scripts/settings-stored-rows.test.ts` that loads a row written by the old code.
+`createTestPlugin` records what your plugin registered and gives it an in-memory settings store with the production behavior (defaults, merge, bounds, secrets):
+
+```ts
+import { coreServices } from "@checkstack/backend-api";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+
+const t = createTestPlugin({ plugin });
+await t.init();
+expect(t.settings.map((entry) => entry.definition.id)).toContain("findability-settings");
+
+const settings = t.services.get(coreServices.settings);
+await settings.update({ def: findabilitySettings, patch: { enabled: true } });
+expect(await settings.get(findabilitySettings)).toMatchObject({ enabled: true });
+```
+
+When you change the stored shape, add a real old value to the migration chain (`migrationChain<V1>({ examples: [...] })`) and parse it in a test. In this repository, `scripts/settings-stored-rows.test.ts` loads rows an older release wrote.
 
 ## Next steps
 
-- [ConfigService](/checkstack/developer-guide/backend/config-service/)
+- [Stored configs with ConfigService](/checkstack/developer-guide/backend/config-service/)
 - [Secrets](/checkstack/developer-guide/backend/secrets/)
 - [Registries and extension points](/checkstack/developer-guide/backend/registries/)

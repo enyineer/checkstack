@@ -148,9 +148,6 @@ const realAuth: AuthService = {
       accessRules: ["*"],
     } satisfies AuthUser;
   },
-  async getCredentials() {
-    return { headers: {} };
-  },
   async getAnonymousAccessRules() {
     return [];
   },

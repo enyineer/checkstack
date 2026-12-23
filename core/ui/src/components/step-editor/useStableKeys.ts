@@ -1,6 +1,7 @@
 import React from "react";
 import { assignStableKeys, type StableKeyState } from "./stable-keys.logic";
 
+/** @perCopy React keys, compared only within one list. */
 let keyCounter = 0;
 const nextKey = (prefix: string): string => {
   keyCounter += 1;

@@ -1,3 +1,4 @@
+import { isBrandedInstance } from "@checkstack/common";
 /**
  * The error a proposable tool's `dryRun` throws when the MODEL's drafted input
  * fails semantic validation (e.g. a fabricated `runAs`, an unknown
@@ -16,7 +17,21 @@ export interface ToolValidationIssue {
   message: string;
 }
 
+const TOOL_VALIDATION_ERROR_BRAND = Symbol.for("checkstack.ai-backend-api.ToolValidationError");
+
 export class ToolValidationError extends Error {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [TOOL_VALIDATION_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: ToolValidationError,
+      brand: TOOL_VALIDATION_ERROR_BRAND,
+      value,
+    });
+  }
+
   readonly issues: ToolValidationIssue[];
 
   constructor({

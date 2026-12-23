@@ -65,7 +65,7 @@ async function busWith({ store }: { store: HookOutboxStore }) {
     listener: async ({ id }) => {
       seen.push(id);
     },
-    options: { mode: "work-queue", workerGroup: "g" },
+    options: { mode: "work-queue", workerGroup: "g", staleAfterSeconds: "never" },
   });
   return { bus, relay, seen, queueManager };
 }
@@ -107,7 +107,7 @@ describe("hook outbox", () => {
       listener: async ({ id }) => {
         seen.push(id);
       },
-      options: { mode: "work-queue", workerGroup: "g" },
+      options: { mode: "work-queue", workerGroup: "g", staleAfterSeconds: "never" },
     });
 
     await bus.emit({ hook, payload: { id: "a" } }); // does not throw
@@ -146,7 +146,7 @@ describe("hook outbox", () => {
     const bus = new EventBus(queueManager, logger);
     bus.configureOutbox({ store, executor });
     const seen: string[] = [];
-    await bus.subscribe({ pluginId: "p", hook: direct, listener: async ({ id }) => { seen.push(id); }, options: { mode: "work-queue", workerGroup: "g" } });
+    await bus.subscribe({ pluginId: "p", hook: direct, listener: async ({ id }) => { seen.push(id); }, options: { mode: "work-queue", workerGroup: "g", staleAfterSeconds: "never" } });
     await bus.emit({ hook: direct, payload: { id: "x" } });
     await new Promise((r) => setTimeout(r, 30));
     expect(rows).toHaveLength(0);

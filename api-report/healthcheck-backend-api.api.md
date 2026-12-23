@@ -70,6 +70,11 @@ interface CollectorConfigIssue { path: Array<string | number>; message: string; 
 type CollectorError = string | CollectorFailure;
 ```
 
+### CollectorExecuteParams
+```ts
+type CollectorExecuteParams<TConfig, TClient extends TransportClient<unknown, unknown>> = Parameters<CollectorStrategy<TClient, TConfig>["execute"]>[0];
+```
+
 ### CollectorFailure
 ```ts
 interface CollectorFailure { message: string; kind?: CollectorFailureKind; stage?: TransportStageId; retryable?: boolean; }
@@ -137,7 +142,7 @@ interface HealthChangeClassification { systemId: string; environmentId: string |
 
 ### HealthCheckCollectorExtensionPoint
 ```ts
-interface HealthCheckCollectorExtensionPoint { register(collector: CollectorStrategy<TransportClient<unknown, unknown>>): { dispose(): void; }; }
+interface HealthCheckCollectorExtensionPoint { register<TClient extends TransportClient<unknown, unknown>, TConfig, TResult, TAggregatedFields extends AggregatedResultShape>(collector: CollectorStrategy<TClient, TConfig, TResult, TAggregatedFields>): { dispose(): void; }; }
 ```
 
 ### HealthCheckConnectParams
@@ -172,7 +177,7 @@ interface HealthCheckRunForAggregation<TResultMetadata = Record<string, unknown>
 
 ### HealthCheckStrategy
 ```ts
-interface HealthCheckStrategy<TConfig extends BaseStrategyConfig = BaseStrategyConfig, TClient extends TransportClient<never, unknown> = TransportClient<never, unknown>, TResult = unknown, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> { category: StrategyCategory; setupInstructions?: Text; storyLinks?(params: { config: Record<string, unknown>; }): HealthStoryLink[]; templates?: ReadonlyArray<StrategyTemplate>; readiness?(): StrategyReadiness | Promise<StrategyReadiness>; result?: Versioned<TResult>; createObservationClient?(observation: unknown): ConnectedClient<TClient>; expectedIntervalSeconds?(config: unknown): number | undefined; loadLastObservation?(args: { configurationId: string; systemId: string; environmentId: string | null; }): Promise<{ observation: unknown; receivedAt: Date; } | undefined>; aggregatedResult: VersionedAggregated<TAggregatedFields>; createClient(params: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>; mergeResult(params: HealthCheckMergeResultParams<Record<string, unknown>, TResult>): Record<string, unknown>; }
+interface HealthCheckStrategy<TConfig extends BaseStrategyConfig = BaseStrategyConfig, TClient extends TransportClient<never, unknown> = TransportClient<never, unknown>, TResult = unknown, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> { category: StrategyCategory; setupInstructions?: Text; storyLinks?(p ...[len=1201 sha1=9eafebb89f00]
 ```
 
 ### HealthCheckStrategyBase
@@ -187,7 +192,7 @@ type HealthCheckStrategyCapabilities = RegistryCapabilities & { satellite?: bool
 
 ### HealthCheckStrategyExtensionPoint
 ```ts
-interface HealthCheckStrategyExtensionPoint { register<S extends HealthCheckStrategy>(strategy: S): { dispose(): void; }; }
+interface HealthCheckStrategyExtensionPoint { register<TConfig extends BaseStrategyConfig, TClient extends TransportClient<never, unknown>, TResult, TAggregatedFields extends AggregatedResultShape>(strategy: HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields>): { dispose(): void; }; }
 ```
 
 ### HealthCheckTemplateExtensionPoint
@@ -282,7 +287,7 @@ interface TransportTimings { dnsMs?: number; connectMs?: number; tlsMs?: number;
 
 ### VersionedAggregated
 ```ts
-class VersionedAggregated<T> { constructor(options: VersionedAggregatedOptions<T>); create(data: Record<string, unknown>): VersionedRecord<Record<string, unknown>>; createForPlugin({ data, pluginId, }: { data: Record<string, unknown>; pluginId: string; }): VersionedPluginRecord<Record<string, unknown>>; mergeAggregatedStates({ a, b, }: { a: Record<string, unknown> | undefined; b: Record<string, un ...[len=1876 sha1=d1d30634ef1e]
+class VersionedAggregated<T> { constructor(options: VersionedAggregatedOptions<T>); create(data: Record<string, unknown>): VersionedRecord<Record<string, unknown>>; createForPlugin({ data, pluginId, }: { data: Record<string, unknown>; pluginId: string; }): VersionedPluginRecord<Record<string, unknown>>; mergeAggregatedStates({ a, b, }: { a: Record<string, unknown> | undefined; b: Record<string, un ...[len=1957 sha1=cc4349fec744]
 ```
 
 ### VersionedAggregatedOptions
@@ -357,7 +362,7 @@ const healthCheckCollectorExtensionPoint: ExtensionPoint<HealthCheckCollectorExt
 
 ### healthCheckHooks
 ```ts
-const healthCheckHooks: { readonly assignmentChanged: Hook<{ systemId: string; configurationId: string; }>; readonly checkCompleted: Hook<{ systemId: string; configurationId: string; status: "degraded" | "healthy" | "unhealthy"; timestamp: string; environmentId: string | null; latencyMs?: number | undefined; result?: Record<string, unknown> | undefined; }>; readonly checkFailed: Hook<{ systemId: string; configurationId: string; status: "degraded" | "healthy" | "unhealthy"; timestamp: string; environmentId: string | null; latencyMs?: number | undefined; result?: Record<string, unknown> | undefined; }>; }
+const healthCheckHooks: { readonly assignmentChanged: Hook<{ systemId: string; configurationId: string; }>; readonly checkCompleted: Hook<{ systemId: string; configurationId: string; status: "degraded" | "healthy" | "unhealthy"; timestamp: string; environmentId: string | null; latencyMs?: number | undefined; result?: Record<string, unknown> | undefined; systemName?: string | undefined; configurationName?: string | undefined; }>; readonly checkFailed: Hook<{ systemId: string; configurationId: string; status: "degraded" | "healthy" | "unhealthy"; timestamp: string; environmentId: string | null; latencyMs?: number | undefined; result?: Record<string, unknown> | undefined; systemName?: string | undefined; configurationName?: string | undefined; }>; }
 ```
 
 ### healthCheckStrategyExtensionPoint

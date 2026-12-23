@@ -1,3 +1,4 @@
+import { pluginError } from "./plugin-errors";
 import { z } from "zod";
 import { IaNodes, type IaNodeId } from "./ia";
 import type { LucideIconName } from "./icons";
@@ -210,9 +211,7 @@ function assertId({
   regex?: RegExp;
 }): void {
   if (!regex.test(value)) {
-    throw new Error(
-      `Invalid settings ${what} id "${value}": use lowercase kebab case (e.g. "notification-routing").`,
-    );
+    throw pluginError({ code: "CSP313", message: `Invalid settings ${what} id "${value}": use lowercase kebab case (e.g. "notification-routing").` });
   }
 }
 
@@ -236,17 +235,13 @@ function validateSection({
       regex: FIELD_ID_REGEX,
     });
     if (fieldIds.has(field.id)) {
-      throw new Error(
-        `Settings section "${where}/${section.id}" declares the field "${field.id}" twice.`,
-      );
+      throw pluginError({ code: "CSP313", message: `Settings section "${where}/${section.id}" declares the field "${field.id}" twice.` });
     }
     fieldIds.add(field.id);
   }
   for (const tool of section.aiTools ?? []) {
     if (!/^[a-z0-9-]+\.[a-zA-Z0-9_]+$/.test(tool)) {
-      throw new Error(
-        `Settings section "${where}/${section.id}" names the AI tool "${tool}": use "<pluginId>.<procedure>".`,
-      );
+      throw pluginError({ code: "CSP313", message: `Settings section "${where}/${section.id}" names the AI tool "${tool}": use "<pluginId>.<procedure>".` });
     }
   }
 }
@@ -265,25 +260,19 @@ export function defineSettingsPage<const P extends SettingsPageDescriptor>(
   for (const section of page.sections) {
     validateSection({ section, where: page.id });
     if (segments.has(section.id)) {
-      throw new Error(
-        `Settings page "${page.id}" declares the section "${section.id}" twice.`,
-      );
+      throw pluginError({ code: "CSP313", message: `Settings page "${page.id}" declares the section "${section.id}" twice.` });
     }
     segments.add(section.id);
   }
   const subKeys = new Set<string>();
   for (const sub of page.subRoutes ?? []) {
     if (sub.parent !== undefined && !subKeys.has(sub.parent)) {
-      throw new Error(
-        `Settings page "${page.id}": sub-route "${sub.path}" names the parent "${sub.parent}", which is not a sub-route declared before it.`,
-      );
+      throw pluginError({ code: "CSP313", message: `Settings page "${page.id}": sub-route "${sub.path}" names the parent "${sub.parent}", which is not a sub-route declared before it.` });
     }
     subKeys.add(sub.key);
     const head = sub.path.replace(/^\//, "").split("/")[0] ?? "";
     if (!head.startsWith(":") && segments.has(head)) {
-      throw new Error(
-        `Settings page "${page.id}": sub-route "${sub.path}" collides with the section "${head}" (sections and sub-routes share one namespace).`,
-      );
+      throw pluginError({ code: "CSP313", message: `Settings page "${page.id}": sub-route "${sub.path}" collides with the section "${head}" (sections and sub-routes share one namespace).` });
     }
   }
   return page;
@@ -408,9 +397,7 @@ export function buildSettingsRegistry({
   const pageById = new Map<string, SettingsPageDescriptor>();
   for (const page of pages) {
     if (pageById.has(page.id)) {
-      throw new Error(
-        `Settings page id "${page.id}" is declared by both "${pageById.get(page.id)?.pluginId}" and "${page.pluginId}".`,
-      );
+      throw pluginError({ code: "CSP313", message: `Settings page id "${page.id}" is declared by both "${pageById.get(page.id)?.pluginId}" and "${page.pluginId}".` });
     }
     pageById.set(page.id, page);
     byId.set(page.id, [...page.sections]);
@@ -423,9 +410,7 @@ export function buildSettingsRegistry({
       continue;
     }
     if (list.some((s) => s.id === contribution.section.id)) {
-      throw new Error(
-        `Settings section "${contribution.pageId}/${contribution.section.id}" contributed by "${contribution.pluginId}" collides with an existing section.`,
-      );
+      throw pluginError({ code: "CSP313", message: `Settings section "${contribution.pageId}/${contribution.section.id}" contributed by "${contribution.pluginId}" collides with an existing section.` });
     }
     list.push(contribution.section);
   }
@@ -475,7 +460,7 @@ function fillParams({
   return path.replaceAll(/:([^/]+)/g, (_, name: string) => {
     const value = params[name];
     if (value === undefined) {
-      throw new Error(`resolveSettingsPath: missing param ":${name}"`);
+      throw pluginError({ code: "CSP313", message: `resolveSettingsPath: missing param ":${name}"` });
     }
     return encodeURIComponent(value);
   });

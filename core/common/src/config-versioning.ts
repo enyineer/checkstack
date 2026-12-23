@@ -1,3 +1,5 @@
+import { isBrandedInstance } from "./shared-state";
+import { pluginError } from "./plugin-errors";
 import { z } from "zod";
 import { extractErrorMessage } from "./error-utils";
 import type { MigrationChain, MigrationStep } from "./migration";
@@ -87,25 +89,19 @@ export function assertMigrationChainFromV1({
     if (migration.toVersion > version) break;
 
     if (migration.fromVersion !== expectedVersion) {
-      throw new Error(
-        `Migration chain broken: expected migration from version ${expectedVersion}, ` +
-          `but found migration from version ${migration.fromVersion}`
-      );
+      throw pluginError({ code: "CSP306", message: `Migration chain broken: expected migration from version ${expectedVersion}, ` +
+          `but found migration from version ${migration.fromVersion}` });
     }
     if (migration.toVersion !== migration.fromVersion + 1) {
-      throw new Error(
-        `Migration must increment version by 1: migration from ${migration.fromVersion} ` +
-          `to ${migration.toVersion} is invalid`
-      );
+      throw pluginError({ code: "CSP306", message: `Migration must increment version by 1: migration from ${migration.fromVersion} ` +
+          `to ${migration.toVersion} is invalid` });
     }
     expectedVersion = migration.toVersion;
   }
 
   if (expectedVersion !== version) {
-    throw new Error(
-      `Migration chain incomplete: reaches version ${expectedVersion}, ` +
-        `but target version is ${version}`
-    );
+    throw pluginError({ code: "CSP306", message: `Migration chain incomplete: reaches version ${expectedVersion}, ` +
+        `but target version is ${version}` });
   }
 }
 
@@ -141,6 +137,8 @@ export interface VersionedOptions<T, TIn = unknown> {
   migrations?: MigrationChain<NoInfer<TIn>>;
 }
 
+const VERSIONED_BRAND = Symbol.for("checkstack.common.Versioned");
+
 /**
  * Unified versioned schema handler.
  * Combines type definition, validation, and migration in one API.
@@ -161,6 +159,18 @@ export interface VersionedOptions<T, TIn = unknown> {
  * ```
  */
 export class Versioned<T, TIn = unknown> {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [VERSIONED_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: Versioned,
+      brand: VERSIONED_BRAND,
+      value,
+    });
+  }
+
   readonly version: number;
   readonly schema: z.ZodType<T>;
   private readonly _migrations: readonly MigrationStep[];
@@ -528,25 +538,19 @@ export class Versioned<T, TIn = unknown> {
       if (migration.toVersion > this.version) break;
 
       if (migration.fromVersion !== expectedVersion) {
-        throw new Error(
-          `Migration chain broken: expected migration from version ${expectedVersion}, ` +
-            `but found migration from version ${migration.fromVersion}`
-        );
+        throw pluginError({ code: "CSP306", message: `Migration chain broken: expected migration from version ${expectedVersion}, ` +
+            `but found migration from version ${migration.fromVersion}` });
       }
       if (migration.toVersion !== migration.fromVersion + 1) {
-        throw new Error(
-          `Migration must increment version by 1: migration from ${migration.fromVersion} ` +
-            `to ${migration.toVersion} is invalid`
-        );
+        throw pluginError({ code: "CSP306", message: `Migration must increment version by 1: migration from ${migration.fromVersion} ` +
+            `to ${migration.toVersion} is invalid` });
       }
       expectedVersion = migration.toVersion;
     }
 
     if (expectedVersion !== this.version) {
-      throw new Error(
-        `Migration chain incomplete: reaches version ${expectedVersion}, ` +
-          `but target version is ${this.version}`
-      );
+      throw pluginError({ code: "CSP306", message: `Migration chain incomplete: reaches version ${expectedVersion}, ` +
+          `but target version is ${this.version}` });
     }
   }
 }

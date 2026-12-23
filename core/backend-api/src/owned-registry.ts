@@ -1,3 +1,4 @@
+import { pluginError } from "@checkstack/common";
 import { assertQualifiedBy, qualifyId } from "@checkstack/common";
 
 /**
@@ -9,11 +10,14 @@ import { assertQualifiedBy, qualifyId } from "@checkstack/common";
  * - `"verify"`: the contributor passes an id that is ALREADY qualified (it is
  *   referenced from the contributor's own `*-common`), and the registry checks
  *   the prefix is the contributing plugin's id (or a declared alias namespace).
- * - `"global"`: the id is stored as given. Only for registries whose ids were
- *   persisted unqualified before the qualified-id rule (`"memory"`, `"vault"`);
- *   duplicates still throw, naming both plugins. New registries MUST NOT use it.
+ * - `"legacy"`: `"verify"` for a registry whose built-in ids were persisted
+ *   without a prefix before the qualified-id rule (`"memory"`, `"bullmq"`). A
+ *   plugin that ships with the platform keeps its bare ids; every other plugin
+ *   must qualify them, so a bare id can never be taken by one.
+ * - `"global"`: the id is not a plugin's own name (a URL, a slot, a word of the
+ *   platform's vocabulary), so it is stored as given. `notNamespaced` says why.
  */
-export type OwnedRegistryIdMode = "prefix" | "verify" | "global";
+export type OwnedRegistryIdMode = "prefix" | "verify" | "legacy" | "global";
 
 /** One registered definition and who contributed it. */
 export interface OwnedRegistryEntry<TDefinition> {
@@ -36,7 +40,8 @@ export interface OwnedRegistry<TDefinition> {
    * namespace. Returns the stored entry.
    */
   register(args: {
-    owner: { pluginId: string };
+    /** `firstParty` as the host decided it; read by the `"legacy"` mode. */
+    owner: { pluginId: string; firstParty?: boolean };
     definition: TDefinition;
     /** `"verify"` only: extra namespaces the owner may use (ids that predate it). */
     allowedNamespaces?: readonly string[];
@@ -51,15 +56,33 @@ export interface OwnedRegistry<TDefinition> {
   /** The entries one plugin contributed. */
   entriesOf(args: { pluginId: string }): OwnedRegistryEntry<TDefinition>[];
   /** Remove ONE entry by its stored id; true when it existed. */
-  unregister(args: { id: string }): boolean;
+  unregister(args: {
+    id: string;
+    /**
+     * The entry `register` returned. When given, only THAT entry is removed: a
+     * handle kept from before an upgrade must not withdraw what the new version
+     * registered under the same id.
+     */
+    entry?: OwnedRegistryEntry<TDefinition>;
+  }): boolean;
   /** Remove everything a plugin contributed (uninstall); returns the removed ids. */
   unregisterByOwner(args: { pluginId: string }): string[];
   readonly size: number;
 }
 
-export interface CreateOwnedRegistryOptions<TDefinition> {
+export type CreateOwnedRegistryOptions<TDefinition> =
+  CommonRegistryOptions<TDefinition> &
+    (
+      | { idMode: "prefix" | "verify" | "legacy" }
+      | {
+          idMode: "global";
+          /** Why an id here is not the name of something a plugin owns. */
+          notNamespaced: string;
+        }
+    );
+
+interface CommonRegistryOptions<TDefinition> {
   name: string;
-  idMode: OwnedRegistryIdMode;
   /** The id of a definition. Defaults to `definition.id`. */
   idOf?: (definition: TDefinition) => string;
   /**
@@ -115,13 +138,17 @@ function roster(): Set<WeakRef<RosterMember>> {
  * leaves it. It is pod-local bookkeeping, never a source of truth: the entries
  * themselves are rebuilt from plugin code on every boot.
  */
-export function createOwnedRegistry<TDefinition>({
-  name,
-  idMode,
-  idOf = (definition) => (definition as { id: string }).id,
-  validate,
-  onRemoved,
-}: CreateOwnedRegistryOptions<TDefinition>): OwnedRegistry<TDefinition> {
+export function createOwnedRegistry<TDefinition>(
+  options: CreateOwnedRegistryOptions<TDefinition>,
+): OwnedRegistry<TDefinition> {
+  const {
+    name,
+    idMode,
+    idOf = (definition: TDefinition) => (definition as { id: string }).id,
+    validate,
+    onRemoved,
+  } = options;
+
   const store = new Map<string, OwnedRegistryEntry<TDefinition>>();
 
   const registry: OwnedRegistry<TDefinition> = {
@@ -130,9 +157,7 @@ export function createOwnedRegistry<TDefinition>({
     register({ owner, definition, allowedNamespaces }) {
       const localId = idOf(definition);
       if (typeof localId !== "string" || localId.length === 0) {
-        throw new Error(
-          `${name}: plugin '${owner.pluginId}' registered a definition without an id.`,
-        );
+        throw pluginError({ code: "CSP304", message: `${name}: plugin '${owner.pluginId}' registered a definition without an id.` });
       }
       let id: string;
       switch (idMode) {
@@ -150,6 +175,14 @@ export function createOwnedRegistry<TDefinition>({
           id = localId;
           break;
         }
+        case "legacy": {
+          // Unknown counts as third-party: the host sets the flag.
+          if (owner.firstParty !== true) {
+            assertQualifiedBy({ id: localId, pluginId: owner.pluginId, kind: name });
+          }
+          id = localId;
+          break;
+        }
         case "global": {
           id = localId;
           break;
@@ -157,12 +190,10 @@ export function createOwnedRegistry<TDefinition>({
       }
       const existing = store.get(id);
       if (existing) {
-        throw new Error(
-          existing.ownerPluginId === owner.pluginId
+        throw pluginError({ code: "CSP303", message: existing.ownerPluginId === owner.pluginId
             ? `Duplicate ${name} "${id}": plugin '${owner.pluginId}' registered it twice.`
             : `Duplicate ${name} "${id}": plugin '${existing.ownerPluginId}' already registered it, ` +
-                `so plugin '${owner.pluginId}' cannot register it too.`,
-        );
+                `so plugin '${owner.pluginId}' cannot register it too.` });
       }
       validate?.({ definition, id, owner });
       const entry: OwnedRegistryEntry<TDefinition> = {
@@ -182,9 +213,9 @@ export function createOwnedRegistry<TDefinition>({
     ids: () => [...store.keys()],
     entriesOf: ({ pluginId }) =>
       [...store.values()].filter((entry) => entry.ownerPluginId === pluginId),
-    unregister({ id }) {
+    unregister({ id, entry: expected }) {
       const entry = store.get(id);
-      if (!entry) return false;
+      if (!entry || (expected !== undefined && entry !== expected)) return false;
       store.delete(id);
       onRemoved?.(entry);
       return true;

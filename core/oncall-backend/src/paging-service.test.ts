@@ -40,7 +40,7 @@ function harness({
     onlyIfUnset: boolean;
   }> = [];
   const homeAcks: Array<{ userId: string; systemId: string }> = [];
-  const state = { chain, failNotify: false, removedUsers: new Set<string>() };
+  const state = { chain, failNotify: false, problemOpen: true, removedUsers: new Set<string>() };
 
   const resolveOnCall = async (): Promise<ResolvedOnCall> => ({
     attached: true,
@@ -95,6 +95,7 @@ function harness({
         ],
       }));
     },
+    problemIsOpen: async () => state.problemOpen,
     setResponder: async (args) => {
       responders.push(args);
     },
@@ -172,6 +173,43 @@ const open = (
     ...extra,
   });
 
+describe("a page whose timer ran out while no instance ran", () => {
+  const twoLevels = { levels: [lvl(["alice"]), lvl(["bob"])], repeatCount: 0 };
+
+  test("starts the level's timer again while the problem is open, then escalates", async () => {
+    const h = harness({ chain: twoLevels });
+    await open(h, { problemId: "p1" });
+    await h.advance({ minutes: 3 * 24 * 60 });
+    // Nobody is told anything right after the start ...
+    expect(h.notifications.map((n) => n.userIds)).toEqual([["alice"]]);
+    const page = [...h.store.pages.values()][0]!;
+    expect(page.status).toBe("open");
+    // ... but an outage that goes on is not forgotten.
+    await h.advance({ minutes: 10 });
+    expect(h.notifications.map((n) => n.userIds)).toEqual([["alice"], ["bob"]]);
+  });
+
+  test("ends quietly when the problem is over, or nobody can say", async () => {
+    for (const problemId of ["p1", null]) {
+      const h = harness({ chain: twoLevels });
+      await open(h, problemId ? { problemId } : {});
+      h.state.problemOpen = false;
+      const emitted = h.emitted.length;
+      await h.advance({ minutes: 14 * 24 * 60 });
+      expect(h.notifications).toHaveLength(1);
+      expect([...h.store.pages.values()][0]!.status).toBe("expired");
+      expect(h.emitted).toHaveLength(emitted);
+    }
+  });
+
+  test("a short downtime changes nothing", async () => {
+    const h = harness({ chain: twoLevels });
+    await open(h, { problemId: "p1" });
+    await h.advance({ minutes: 45 });
+    expect(h.notifications.map((n) => n.userIds)).toEqual([["alice"], ["bob"]]);
+  });
+});
+
 describe("opening a page", () => {
   test("pages level 1 as a critical page with acknowledge, the call flow and an idempotency key", async () => {
     const h = harness({
@@ -223,6 +261,39 @@ describe("opening a page", () => {
     expect(h.notifications).toHaveLength(1);
     // A different problem on the same system is its own page.
     expect((await open(h, { problemId: "p2" })).kind).toBe("opened");
+  });
+
+  test("a page nobody was told about is notified when its event is delivered again", async () => {
+    const h = harness({ chain: { levels: [lvl(["alice"])], repeatCount: 0 } });
+    const a = await open(h, { problemId: "p1" });
+    // The pod died after it stored the page and before the first step ran.
+    const page = [...h.store.pages.values()][0]!;
+    page.nextEscalationAt = null;
+    h.notifications.length = 0;
+    const b = await open(h, { problemId: "p1" });
+    expect(b.kind).toBe("existing");
+    await h.advance({ minutes: 1 });
+    expect(h.notifications).toHaveLength(1);
+    expect(page.nextEscalationAt).not.toBeNull();
+    // Once is enough.
+    await open(h, { problemId: "p1" });
+    expect([...h.queue.values()].filter((step) => step.kind === "notify")).toEqual([]);
+    expect(a.kind).toBe("opened");
+  });
+
+  test("a second request while the first still notifies sends nothing and moves no deadline", async () => {
+    const h = harness({ chain: { levels: [lvl(["alice"])], repeatCount: 0 } });
+    await open(h, { problemId: "p1" });
+    const page = [...h.store.pages.values()][0]!;
+    const deadline = page.nextEscalationAt!;
+    // What the second request read: the page before its first step finished.
+    page.nextEscalationAt = null;
+    await open(h, { problemId: "p1" });
+    page.nextEscalationAt = deadline;
+    expect(h.notifications).toHaveLength(1);
+    await h.advance({ minutes: 1 });
+    expect(h.notifications).toHaveLength(1);
+    expect(page.nextEscalationAt).toEqual(deadline);
   });
 
   test("a closed page does not block a new one for the same problem", async () => {

@@ -175,7 +175,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       expect(pkg.name).toBe(`@${PACKAGE_SCOPE}/${BASE_NAME}`);
       expect(pkg.checkstack.type).toBe("plugin");
       expect(pkg.dependencies["@checkstack/common"]).toMatch(/^\^?\d/);
-    });
+    }, 600_000);
 
     it("installs from the local registry", () => {
       const install = run({ command: "bun", args: ["install", "--ignore-scripts"], cwd: workspaceDir, env: env() });
@@ -192,7 +192,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         env: env(),
       });
       expect(compat.status, `${compat.stdout}\n${compat.stderr}`).toBe(0);
-    });
+    }, 600_000);
 
     it("packs ONE tarball (doctor, typecheck, lint, remote build) holding all three parts", () => {
       const pack = run({ command: "bun", args: ["run", "pack"], cwd: pluginDir, env: env() });

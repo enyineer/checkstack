@@ -203,7 +203,7 @@ describe.skipIf(!IMAGE)("browser check editor in the browser image", () => {
       await page.getByRole("dialog").getByRole("button", { name: "Import" }).click();
       const review = page.getByTestId("import-review");
       await review.getByRole("button", { name: /^Secret:/ }).click();
-      await page.getByRole("button", { name: "test_app_password", exact: true }).click();
+      await page.getByRole("option", { name: "test_app_password", exact: true }).click();
       await review.getByTestId("import-apply").click();
       const editor = page.getByTestId("browser-steps-editor");
       await editor.waitFor();
@@ -226,7 +226,7 @@ describe.skipIf(!IMAGE)("browser check editor in the browser image", () => {
       // The run viewer: the screenshots as one strip.
       await page.getByRole("button", { name: "Test", exact: true }).click();
       const panel = page.getByRole("region", { name: "Test" });
-      await page.getByRole("button", { name: "Maximise the test panel" }).click();
+      await page.getByRole("button", { name: "Maximize the test panel" }).click();
       await panel.getByRole("tab", { name: /Screenshots/ }).first().click();
       await panel.getByTestId("image-strip").waitFor();
       // The strip fills in as the captures load: wait for it, don't count once.

@@ -7,7 +7,7 @@
 
 ### CommandDefinition
 ```ts
-interface CommandDefinition { id: string; title: Text; subtitle?: Text; iconName?: LucideIconName; shortcuts?: string[]; route: string; requiredAccessRules?: AccessRule[]; manageCapability?: { objectType: string; parentType?: string; }; }
+interface CommandDefinition { id: string; title: Text; subtitle?: Text; iconName?: LucideIconName; shortcuts?: string[]; route: string; gate?: Gate; }
 ```
 
 ### FilterAccessibleIds
@@ -17,7 +17,7 @@ type FilterAccessibleIds = (params: { pluginMetadata: Pick<PluginMetadata, "plug
 
 ### ProviderSearchResult
 ```ts
-interface ProviderSearchResult { id: string; type: SearchResult["type"]; title: Text; subtitle?: Text; category: Text; score?: number; iconName?: string; route?: string; shortcuts?: string[]; requiredAccessRules?: AccessRule[]; manageCapability?: { objectType: string; parentType?: string; }; }
+interface ProviderSearchResult { id: string; type: SearchResult["type"]; title: Text; subtitle?: Text; category: Text; score?: number; iconName?: string; route?: string; shortcuts?: string[]; gate?: Gate; }
 ```
 
 ### RegisterSearchProviderOptions

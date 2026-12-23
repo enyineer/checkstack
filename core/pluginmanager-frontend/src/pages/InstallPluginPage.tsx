@@ -8,10 +8,10 @@ import {
   AlertContent,
   Badge,
   useConfirm,
+  useToast,
   formatBytes,
   CodeBlock,
   Disclosure,
-  FormError,
 } from "@checkstack/ui";
 import {
   usePluginClient,
@@ -19,7 +19,7 @@ import {
   useApi,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { PLUGIN_ERRORS_DOC_PATH, extractErrorMessage, resolveRoute } from "@checkstack/common";
 import {
   PluginManagerApi,
   pluginManagerAccess,
@@ -28,7 +28,13 @@ import {
   type InstallPreview,
 } from "@checkstack/pluginmanager-common";
 import { ShieldExclamationPoint} from "lucide-react";
+import { InstallFailure } from "../components/PluginProblems";
 import { SourceForm } from "../components/SourceForm";
+import {
+  INSTALL_VERB,
+  installOutcome,
+  installTitle,
+} from "../components/pluginDisplay.logic";
 
 const InstallPluginPageContent: React.FC = () => {
   const client = usePluginClient(PluginManagerApi);
@@ -39,14 +45,25 @@ const InstallPluginPageContent: React.FC = () => {
   );
 
   const confirm = useConfirm();
-  const [previewError, setPreviewError] = useState<string | undefined>();
+  const toast = useToast();
+  const [failure, setFailure] = useState<
+    { headline: string; message: string } | undefined
+  >();
 
   const installMutation = client.install.useMutation({
-    toast: { ok: ({ installedPackages }) => `Installed ${installedPackages.length} package${
-          installedPackages.length === 1 ? "" : "s"
-        }`, fail: "Failed to install plugin" },
-    onSuccess: () => {
+    toast: { fail: "The plugin was not installed" },
+    onSuccess: (result) => {
+      // An install that did not reach every instance is not a success.
+      const { complete, text } = installOutcome(result);
+      if (complete) toast.success(text);
+      else toast.warning(text);
       navigate(resolveRoute(pluginManagerRoutes.routes.installed));
+    },
+    onError: (error) => {
+      setFailure({
+        headline: "The plugin was not installed",
+        message: extractErrorMessage(error, "The server gave no reason."),
+      });
     },
   });
 
@@ -60,10 +77,10 @@ const InstallPluginPageContent: React.FC = () => {
   }) => {
     const blockable = preview.compatibilityIssues.length > 0;
     const confirmed = await confirm({
-      title: `Install ${preview.primary.name}@${preview.primary.version}`,
+      title: installTitle({ preview }),
       description: <InstallDescription preview={preview} />,
       confirmPhrase: preview.primary.name,
-      confirmLabel: blockable ? "Compatibility issues - fix first" : "Install",
+      confirmLabel: blockable ? "Compatibility issues - fix first" : INSTALL_VERB[preview.change],
       variant: "warning",
     });
     if (confirmed) {
@@ -73,15 +90,18 @@ const InstallPluginPageContent: React.FC = () => {
 
   const previewMutation = client.previewInstall.useMutation({
     onSuccess: (result, { source }) => {
-      setPreviewError(undefined);
       void confirmInstall({ source, preview: result });
     },
     onError: (error) => {
-      setPreviewError(extractErrorMessage(error, "Preview failed"));
+      setFailure({
+        headline: "This plugin cannot be installed",
+        message: extractErrorMessage(error, "The server gave no reason."),
+      });
     },
   });
 
   const handleSourceSubmit = (source: PluginSource) => {
+    setFailure(undefined);
     previewMutation.mutate({ source });
   };
 
@@ -115,7 +135,7 @@ const InstallPluginPageContent: React.FC = () => {
             onSubmit={handleSourceSubmit}
             isLoading={previewMutation.isPending || installMutation.isPending}
           />
-          <FormError className="mt-3">{previewError}</FormError>
+          {failure ? <InstallFailure {...failure} /> : undefined}
         </div>
       </SettingsSection>
     </SettingsPageLayout>
@@ -134,6 +154,22 @@ const InstallDescription: React.FC<{ preview: InstallPreview }> = ({
   return (
     <div className="space-y-3">
       <p>{preview.primary.description}</p>
+      {preview.change === "install" ? undefined : (
+        <p className="text-sm">
+          The running version is replaced on every instance and its data is kept.
+          If {preview.primary.version} does not start, {preview.installedVersion}{" "}
+          keeps running.
+        </p>
+      )}
+      {preview.change === "downgrade" ? (
+        <Alert variant="warning">
+          <p className="text-sm">
+            Database changes of {preview.installedVersion} are not undone. Check
+            with the plugin&apos;s author that {preview.primary.version} can work
+            with them.
+          </p>
+        </Alert>
+      ) : undefined}
       <div className="text-xs text-muted-foreground space-y-1">
         <div>
           <strong>Author:</strong> {author}
@@ -195,14 +231,24 @@ const InstallDescription: React.FC<{ preview: InstallPreview }> = ({
             <strong>Compatibility issues - install will fail:</strong>
             <ul className="list-disc pl-5 mt-1">
               {compatibilityIssues.map((iss, i) => (
-                <li key={i}>{iss.message}</li>
+                <li key={i}>
+                  {iss.message}{" "}
+                  <a
+                    className="underline"
+                    href={`${PLUGIN_ERRORS_DOC_PATH}#${iss.code.toLowerCase()}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Learn more
+                  </a>
+                </li>
               ))}
             </ul>
           </div>
         </Alert>
       ) : undefined}
       <p className="text-sm">
-        Type <code>{preview.primary.name}</code> to confirm install.
+        Type <code>{preview.primary.name}</code> to confirm.
       </p>
     </div>
   );

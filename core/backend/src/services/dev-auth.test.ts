@@ -130,7 +130,6 @@ function createProductionAuthStandIn(): AuthService {
       if (!token?.startsWith(TOKEN_USER_PREFIX)) return;
       return users[token.slice(TOKEN_USER_PREFIX.length)];
     },
-    getCredentials: async () => ({ headers: {} }),
     getAnonymousAccessRules: async () => ANONYMOUS_RULES,
     check: async ({ userId, objectId, action, hasGlobalAccess }) => ({
       hasAccess: evaluateAccess({
@@ -164,7 +163,6 @@ function devAuth({
 }) {
   return createDevAuthService({
     getAllAccessRules: allRules,
-    pluginId: "widgets",
     productionAuth: createProductionAuthStandIn(),
     persona,
   });
@@ -190,7 +188,7 @@ const contracts = {
     docs: { summary: "Update a widget" },
     operationType: "mutation",
     access: [widgetResource.rules.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .input(z.object({ id: z.string() }))
     .output(z.object({ ok: z.boolean() })),
@@ -298,7 +296,6 @@ describe("createDevAuthService identities", () => {
     const rules = [{ id: "first.rule" }];
     const svc = createDevAuthService({
       getAllAccessRules: () => rules,
-      pluginId: "dev",
       productionAuth: createProductionAuthStandIn(),
     });
     const before = await svc.authenticate(new Request("http://x"));
@@ -383,16 +380,6 @@ describe("createDevAuthService identities", () => {
       throw new Error("expected RealUser");
     }
     expect(principal.id).toBe("dev-user");
-  });
-
-  it("getCredentials mints a service token scoped to this plugin", async () => {
-    const svc = createDevAuthService({
-      getAllAccessRules: () => [],
-      pluginId: "notification",
-      productionAuth: createProductionAuthStandIn(),
-    });
-    const creds = await svc.getCredentials();
-    expect(creds.headers.Authorization).toBe("Bearer svc:notification");
   });
 });
 

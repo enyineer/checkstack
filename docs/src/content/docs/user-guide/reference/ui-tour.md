@@ -178,7 +178,7 @@ Settings collects everything you configure rather than operate, in three section
 
 ### Queue and cache
 
-**Settings > Platform > Queue and cache** (`/settings/queue-and-cache`): which queue backend (in-memory vs BullMQ) and which cache backend are active, with their live state. Admins only.
+**Settings > Platform > Queue and cache** (`/settings/queue-and-cache`): which queue backend (in-memory vs BullMQ) and which cache backend are active, with their live state: the jobs that wait, run, are delayed or failed, and which consumer they belong to. Saving another queue backend moves the waiting jobs and schedules to it. Admins only.
 
 ### Plugins
 

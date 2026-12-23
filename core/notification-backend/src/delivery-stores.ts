@@ -1,4 +1,5 @@
-import { and, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "./schema";
 import {
@@ -360,6 +361,15 @@ export interface ThreadStore {
     strategyQualifiedId: string;
     userId: string;
   }): Promise<void>;
+  /**
+   * Whether the person got another notification of the thread after this one:
+   * a retry of the older message would then arrive out of order.
+   */
+  hasNewerMessage(args: {
+    threadKey: string;
+    userId: string;
+    notificationId: string;
+  }): Promise<boolean>;
   /** Delete roots idle since before `before`. */
   prune(args: { before: Date }): Promise<number>;
 }
@@ -383,6 +393,21 @@ export function createThreadStore({ db }: { db: Db }): ThreadStore {
         result.set(row.userId, byStrategy);
       }
       return result;
+    },
+
+    async hasNewerMessage({ threadKey, userId, notificationId }) {
+      const n = schema.notifications;
+      const own = alias(n, "own");
+      const [newer] = await db
+        .select({ id: n.id })
+        .from(n)
+        .innerJoin(
+          own,
+          and(eq(own.id, notificationId), gt(n.createdAt, own.createdAt)),
+        )
+        .where(and(eq(n.userId, userId), eq(n.collapseKey, threadKey)))
+        .limit(1);
+      return newer !== undefined;
     },
 
     async saveRoot({ threadKey, strategyQualifiedId, userId, root }) {

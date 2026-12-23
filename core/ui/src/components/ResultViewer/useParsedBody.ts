@@ -11,6 +11,7 @@ export type ParsedBodyState =
   | { status: "parsing" }
   | { status: "ready"; parsed: ParsedBody };
 
+/** @perCopy ids of this copy's own worker requests. */
 let nextRequestId = 0;
 
 function canUseWorker(): boolean {

@@ -240,24 +240,9 @@ import { rootLogger } from "./logger"; // This is mocked
 
 ### createMockFetch
 
-Creates a mock Fetch service for testing HTTP requests and inter-plugin communication.
+Creates a mock of `coreServices.fetch`: raw calls to the HTTP handlers of another plugin on this instance. For RPC calls use `createMockRpcClient`; an external API client takes its own `fetch`, so pass it a fake one.
 
 **Source**: [`core/test-utils-backend/src/mock-fetch.ts`](https://github.com/enyineer/checkstack/blob/main/core/test-utils-backend/src/mock-fetch.ts)
-
-#### Basic Usage
-
-```typescript
-import { createMockFetch } from "@checkstack/test-utils-backend";
-
-test("should make HTTP request", async () => {
-  const mockFetch = createMockFetch();
-  const service = new ExternalApiService(mockFetch);
-
-  await service.fetchData();
-
-  expect(mockFetch.fetch).toHaveBeenCalled();
-});
-```
 
 #### Plugin-Scoped Requests
 
@@ -279,10 +264,6 @@ test("should call catalog plugin API", async () => {
 ```typescript
 const fetch = createMockFetch();
 
-// Generic fetch
-await fetch.fetch("https://example.com");
-
-// Plugin-scoped requests
 const catalogApi = fetch.forPlugin("catalog-backend");
 await catalogApi.get("/entities");
 await catalogApi.post("/entities", { body: data });
@@ -804,6 +785,8 @@ describe("widgets backend", () => {
 | `cleanups`, `readinessChecks`, `shutdownHooks` | The `registerCleanup`, `registerReadinessCheck` and `registerShutdownHook` calls |
 | `emittedHooks`, `fireHook`, `runJob`, `runWorker`, `deleteUser` | Drive and observe the plugin's runtime behavior |
 | `services.get(ref)` | The fake behind a core service ref |
+
+`register()` runs in the environment an instance gives it, and `init()` is followed by the contract checks of the host, so a plugin that would not start fails its test with the same coded error (see [Boot rules and errors](/checkstack/developer-guide/reference/boot-rules/)). The id rules for installed plugins apply too; pass `firstParty: true` for a plugin that ships with the platform.
 
 Every core service has a fake by default (logger, in-memory database mock, config and settings, queue, event bus, signals, fetch, auth). Replace one with `database`, `services` or `apis` (typed `mockApi(...)` clients for cross-plugin RPC). A plugin that asks for a service the test did not provide fails with a message naming it, instead of receiving `undefined`.
 

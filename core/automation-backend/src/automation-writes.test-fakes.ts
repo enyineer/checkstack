@@ -2,7 +2,13 @@
  * Test-only fakes for the shared automation write path: an in-memory
  * {@link AutomationStore} that records every write, and a write path over it.
  */
-import type { EmitHookFn, OutboxExecutor } from "@checkstack/backend-api";
+import { z } from "zod";
+import {
+  Versioned,
+  type EmitHookFn,
+  type OutboxExecutor,
+} from "@checkstack/backend-api";
+import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
 import {
   AutomationDefinitionSchema,
   type Automation,
@@ -10,6 +16,7 @@ import {
 
 import { createActionRegistry, type ActionRegistry } from "./action-registry";
 import type { AutomationStore } from "./automation-store";
+import { createTriggerRegistry, type TriggerRegistry } from "./trigger-registry";
 import { createAutomationWrites, type AutomationWrites } from "./automation-writes";
 
 export type StoreCall =
@@ -117,22 +124,90 @@ export function createRecordingAutomationStore(): AutomationStore & {
   return Object.assign(store, { rows, calls });
 }
 
+/** A trigger setup that subscribes to nothing. */
+const unsubscribe = async () => {};
+const neverFires = async () => unsubscribe;
+
+/**
+ * Registries that know EVERY trigger and action id: one nobody registered has an
+ * open payload and an open config. For tests about storing, not validating.
+ */
+export function permissiveRegistries({
+  triggerRegistry = createTriggerRegistry(),
+  actionRegistry = createActionRegistry(),
+  produces = {},
+}: {
+  triggerRegistry?: TriggerRegistry;
+  actionRegistry?: ActionRegistry;
+  /** Artifact type (`<plugin>.<name>`) an unregistered action id produces. */
+  produces?: Record<string, string>;
+} = {}): { triggerRegistry: TriggerRegistry; actionRegistry: ActionRegistry } {
+  const owner = { pluginId: "anything", title: "Anything" };
+  const open = z.record(z.string(), z.unknown());
+  const triggers = createTriggerRegistry();
+  triggers.register(
+    defineTrigger({
+      id: "trigger",
+      label: "Anything",
+      category: "Test",
+      payloadSchema: open,
+      setup: neverFires,
+    }),
+    owner,
+  );
+  const actions = createActionRegistry();
+  actions.register(
+    defineAction({
+      id: "action",
+      label: "Anything",
+      category: "Test",
+      config: new Versioned({ version: 1, schema: open }),
+      execute: async () => ({ success: true }),
+    }),
+    owner,
+  );
+  return {
+    triggerRegistry: {
+      ...triggerRegistry,
+      getTrigger: (id) =>
+        triggerRegistry.getTrigger(id) ?? triggers.getTrigger("anything.trigger"),
+    },
+    actionRegistry: {
+      ...actionRegistry,
+      getAction: (id) => {
+        const registered = actionRegistry.getAction(id);
+        if (registered) return registered;
+        const anything = actions.getAction("anything.action");
+        const artifactType = produces[id];
+        return anything && artifactType
+          ? {
+              ...anything,
+              ownerPluginId: artifactType.slice(0, artifactType.indexOf(".")),
+              produces: artifactType,
+            }
+          : anything;
+      },
+    },
+  };
+}
+
 /** A write path over `store`; `applications` are the run-as ids that exist. */
 export function createTestWrites({
   automationStore,
-  actionRegistry = createActionRegistry(),
+  registries = permissiveRegistries(),
   applications = ["app-1"],
   emitHook = async () => {},
 }: {
   automationStore: AutomationStore;
-  actionRegistry?: ActionRegistry;
+  /** Defaults to ones that accept every trigger and action id. */
+  registries?: Parameters<typeof createAutomationWrites>[0]["registries"];
   applications?: string[];
   /** Receives the `core.resource.*` announcements of every write. */
   emitHook?: EmitHookFn;
 }): AutomationWrites {
   return createAutomationWrites({
     automationStore,
-    actionRegistry,
+    registries,
     emitHook,
     authClient: {
       enrichApplicationPrincipal: async ({ applicationId }) =>

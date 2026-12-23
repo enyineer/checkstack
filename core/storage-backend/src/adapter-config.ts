@@ -1,5 +1,13 @@
 import { z } from "zod";
-import { storedSecretFieldsOf, Versioned, type ConfigService } from "@checkstack/backend-api";
+import {
+  healStoredConfigs,
+  mergeConfigSecrets,
+  storedSecretFieldsOf,
+  Versioned,
+  type AdvisoryLockService,
+  type ConfigService,
+  type Logger,
+} from "@checkstack/backend-api";
 import {
   MAX_QUALIFIED_ID_CHARS,
   parseQualifiedId,
@@ -34,11 +42,17 @@ const selectionConfig = new Versioned({ version: 1, schema: selectionSchema });
 const adapterConfigId = ({ adapterId }: { adapterId: string }) =>
   `adapter.${adapterId}`;
 
-/** Drop blank values so a blank secret keeps the stored one. */
+/**
+ * What a save stores: the stored settings with the submitted ones on top. A
+ * blank or absent secret keeps its stored value, at any depth, and the clear
+ * sentinel removes it; a blank other field keeps its stored value too.
+ */
 export function mergeAdapterInput({
+  schema,
   stored,
   input,
 }: {
+  schema: z.ZodType;
   stored: Record<string, unknown> | undefined;
   input: Record<string, unknown>;
 }): Record<string, unknown> {
@@ -47,7 +61,11 @@ export function mergeAdapterInput({
       ([, value]) => value !== "" && value !== undefined && value !== null,
     ),
   );
-  return { ...stored, ...provided };
+  return mergeConfigSecrets({
+    schema,
+    incoming: { ...stored, ...provided },
+    stored,
+  });
 }
 
 export interface AdapterConfigStore {
@@ -94,6 +112,11 @@ export interface AdapterConfigStore {
    * `adapter.<id>` settings rows. Idempotent and safe on every pod at once.
    */
   migrateLegacyIds(): Promise<MigratedLegacyIds>;
+  /** Boot step: read every saved config once (see `healStoredConfigs`). */
+  heal(args: {
+    advisoryLock: Pick<AdvisoryLockService, "tryAcquire">;
+    logger: Pick<Logger, "debug">;
+  }): Promise<void>;
 }
 
 /** What {@link AdapterConfigStore.migrateLegacyIds} rewrote. */
@@ -311,6 +334,7 @@ export function createAdapterConfigStore({
     async save({ adapterId, input }) {
       const adapter = requireAdapter({ adapterId });
       const merged = mergeAdapterInput({
+        schema: adapter.config.schema,
         stored: await load({ adapterId }),
         input,
       });
@@ -329,13 +353,18 @@ export function createAdapterConfigStore({
         id: adapterConfigId({ adapterId }),
         config: adapter.config,
         data: parsed.data,
+        complete: true,
       });
     },
 
     async candidate({ adapterId, input }) {
       const adapter = requireAdapter({ adapterId });
       const stored = await load({ adapterId });
-      const merged = mergeAdapterInput({ stored, input: input ?? {} });
+      const merged = mergeAdapterInput({
+        schema: adapter.config.schema,
+        stored,
+        input: input ?? {},
+      });
       const parsed = adapter.config.safeValidate(merged);
       if (!parsed.success) {
         throw new AdapterConfigError({
@@ -348,6 +377,20 @@ export function createAdapterConfigStore({
         });
       }
       return parsed.data;
+    },
+
+/** Boot step: read every saved config once (see `healStoredConfigs`). */
+    async heal({ advisoryLock, logger }) {
+      await healStoredConfigs({
+        owner: "storage",
+        configService: config,
+        configs: registry.list().map((adapter) => ({
+          id: adapterConfigId({ adapterId: adapter.id }),
+          config: adapter.config,
+        })),
+        advisoryLock,
+        logger,
+      });
     },
 
     async migrateLegacyIds() {

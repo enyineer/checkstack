@@ -420,6 +420,7 @@ export default createBackendPlugin({
           delivery: {
             mode: "work-queue",
             workerGroup: "logstream-system-cleanup",
+            staleAfterSeconds: "never",
           },
         });
         // A deleted catalog environment must not linger on streams as a
@@ -434,6 +435,7 @@ export default createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: "logstream-environment-cleanup",
+            staleAfterSeconds: "never",
           },
         });
         // Phase 3: every plugin's router is now registered, so the retention

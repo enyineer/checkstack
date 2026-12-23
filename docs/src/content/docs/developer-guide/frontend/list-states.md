@@ -369,7 +369,9 @@ All from `@checkstack/frontend-api`:
 
 `useGatedQuery(input, options)` takes TanStack's query options (`enabled`,
 `staleTime`, `gcTime`, `refetchInterval`, `meta`, `placeholderData`, ...)
-except `queryKey` / `queryFn`. The custom reads (`useGatedCustomQuery`,
+except `queryKey` / `queryFn`. `enabled` is a boolean, never a function: the read
+fires only when it is not `false` AND the caller may call the procedure, and
+`refetch()` sends nothing while either says no. The custom reads (`useGatedCustomQuery`,
 `useGatedQueries`) take `enabled`, `refetchInterval`, `staleTime` and
 `keepPrevious` (show the previous key's data while a new key loads; the read
 stays `ready` with `isPlaceholderData`, and an error or a denial is never

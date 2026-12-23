@@ -1,3 +1,4 @@
+import { assertDottedId } from "../qualified-id";
 /**
  * `defineCollectorResult`: one declaration per collector of what its result
  * looks like to a user. It names the fields a rule may read (labels, units,
@@ -103,6 +104,7 @@ export function defineResultViewerKind<TNeeds = unknown>({
 }: {
   id: string;
 }): ResultViewerKind<TNeeds> {
+  assertDottedId({ id, what: "defineResultViewerKind" });
   return { id };
 }
 

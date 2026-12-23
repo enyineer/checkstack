@@ -87,7 +87,7 @@ type AssociateHealthCheck = z.infer<typeof AssociateHealthCheckSchema>;
 
 ### AssociateHealthCheckSchema
 ```ts
-const AssociateHealthCheckSchema: z.ZodObject<{ configurationId: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; stateThresholds: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{ mode: z.ZodLiteral<"consecutive">; degraded: z.ZodObject<{ minFailureCount: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; unhealthy: z.ZodObject<{ minFailureCount: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; }, z. ...[len=1381 sha1=004d09726d5f]
+const AssociateHealthCheckSchema: z.ZodObject<{ configurationId: z.ZodString; enabled: z.ZodOptional<z.ZodBoolean>; stateThresholds: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{ mode: z.ZodLiteral<"consecutive">; degraded: z.ZodObject<{ minFailureCount: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; unhealthy: z.ZodObject<{ minFailureCount: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; }, z ...[len=1376 sha1=4b83d1280656]
 ```
 
 ### BUILT_IN_RESULT_VIEWER_IDS
@@ -407,7 +407,7 @@ const HEALTH_STORY_LINK_NAMESPACE: "healthcheck"
 
 ### HealthCheckApi
 ```ts
-const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { title: string; effect: "destruct ...[len=105224 sha1=2e2a9108100b]
+const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { title: string; effect: "destruct ...[len=105127 sha1=376c624d6a4d]
 ```
 
 ### HealthCheckConfigDetailsSlot
@@ -993,7 +993,7 @@ type UpdateHealthCheckConfiguration = z.infer<typeof UpdateHealthCheckConfigurat
 
 ### UpdateHealthCheckConfigurationSchema
 ```ts
-const UpdateHealthCheckConfigurationSchema: z.ZodObject<{ name: z.ZodOptional<z.ZodString>; strategyId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; intervalSeconds: z.ZodOptional<z.ZodNumber>; collectors: z.ZodOptional<z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; asse ...[len=4523 sha1=5229ceffd77a]
+const UpdateHealthCheckConfigurationSchema: PartialUpdateSchema<{ name: z.ZodString; strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; intervalSeconds: z.ZodNumber; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject< ...[len=4426 sha1=a6d391919e39]
 ```
 
 ### UptimeConfigSchema
@@ -1223,7 +1223,7 @@ const healthCheckAccess: { status: AccessRule; configuration: ResourceRules<{ re
 
 ### healthCheckContract
 ```ts
-const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { title: string; effect: "destructive"; descri ...[len=105211 sha1=2e3e29cd936a]
+const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { title: string; effect: "destructive"; descri ...[len=105114 sha1=2e9657e24b3e]
 ```
 
 ### healthCheckEditorSectionAnchor

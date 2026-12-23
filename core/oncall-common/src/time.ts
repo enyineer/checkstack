@@ -19,6 +19,7 @@ export interface ZonedParts {
 const HM_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+/** @perCopy a cache of formatters. */
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
 function formatterFor({ timeZone }: { timeZone: string }): Intl.DateTimeFormat {

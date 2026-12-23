@@ -111,7 +111,7 @@ A section's `gate` is the same `Gate` value routes use (see [Access gating](/che
 
 | Clause | Visible when |
 | --- | --- |
-| `{ procedure }` | The caller may call this contract procedure: it holds the rule, or a team grant on the type the procedure is scoped to (the preferred form) |
+| `{ procedure }` | The caller may call this contract procedure: it holds the rule, or a team role strong enough for the rule's level on an object of the type (the preferred form) |
 | `{ anyRule: [rule, ...] }` | The caller holds at least one global rule |
 | `{ signedIn: true }` | Any signed-in user (personal pages) |
 | `{ inAnyTeam: true }` | The caller is a member of at least one team (read-only: Personal pages only) |

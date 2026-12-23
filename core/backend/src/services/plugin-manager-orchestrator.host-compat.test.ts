@@ -37,7 +37,7 @@ async function install({ engines }: { engines?: string }) {
   const insert = mock(() => {
     throw new Error("the plugins row must not be written");
   });
-  const broadcastInstallation = mock(async () => {});
+  const tryRuntimePlugin = mock(async () => {});
   const record = mock(async () => {});
   const registry = new ServiceRegistry();
   registry.register(hostServices.pluginInstallerRegistry, {
@@ -48,9 +48,13 @@ async function install({ engines }: { engines?: string }) {
   } as never);
   registry.register(hostServices.pluginArtifactStore, { store } as never);
 
+  registry.register(coreServices.advisoryLock, {
+    tryAcquire: async () => ({ release: async () => {} }),
+  } as never);
+
   const result = await installOriginator({
     source: { type: "npm", packageName: "@acme/widget-backend" },
-    pluginManager: { broadcastInstallation } as never,
+    pluginManager: { tryRuntimePlugin } as never,
     db: { insert, select: () => ({ from: async () => [] }) } as never,
     registry,
     workspaceRoot: dir,
@@ -60,32 +64,32 @@ async function install({ engines }: { engines?: string }) {
     (value) => ({ value, error: undefined }),
     (error: unknown) => ({ value: undefined, error }),
   );
-  return { result, store, insert, broadcastInstallation };
+  return { result, store, insert, tryRuntimePlugin };
 }
 
 describe("install: engines is checked before anything is persisted or migrated", () => {
   it("refuses a range that excludes the host and touches nothing", async () => {
-    const { result, store, insert, broadcastInstallation } = await install({
+    const { result, store, insert, tryRuntimePlugin } = await install({
       engines: `^${major + 1}.0.0`,
     });
     expect(result.error).toBeInstanceOf(PluginInstallError);
     const error = result.error as PluginInstallError;
-    expect(error.code).toBe("COMPATIBILITY_FAILED");
+    expect(error.kind).toBe("COMPATIBILITY_FAILED");
     expect(error.message).toContain("@acme/widget-backend");
     expect(error.message).toContain(`^${major + 1}.0.0`);
     expect(error.message).toContain(RELEASE_VERSION);
     expect(store).not.toHaveBeenCalled();
     expect(insert).not.toHaveBeenCalled();
-    expect(broadcastInstallation).not.toHaveBeenCalled();
+    expect(tryRuntimePlugin).not.toHaveBeenCalled();
   });
 
   it("refuses a third-party package that declares no engines", async () => {
-    const { result, store, broadcastInstallation } = await install({});
-    expect((result.error as PluginInstallError).code).toBe("COMPATIBILITY_FAILED");
+    const { result, store, tryRuntimePlugin } = await install({});
+    expect((result.error as PluginInstallError).kind).toBe("COMPATIBILITY_FAILED");
     expect((result.error as PluginInstallError).message).toContain(
       "declares no `checkstack.engines`",
     );
     expect(store).not.toHaveBeenCalled();
-    expect(broadcastInstallation).not.toHaveBeenCalled();
+    expect(tryRuntimePlugin).not.toHaveBeenCalled();
   });
 });

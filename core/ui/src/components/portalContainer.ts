@@ -1,3 +1,4 @@
+import { createRegisteredContext } from "../utils/registered-context";
 import * as React from "react";
 
 /**
@@ -15,7 +16,8 @@ import * as React from "react";
  * `null` (the default, outside any Sheet/Dialog) means portal to `body` as
  * usual.
  */
-export const PortalContainerContext = React.createContext<HTMLElement | null>(
+export const PortalContainerContext = createRegisteredContext<HTMLElement | null>(
+  "ui.PortalContainerContext",
   null,
 );
 

@@ -23,6 +23,8 @@ import {
   buildVersionedApiPath,
   clientDefinitionVersion,
 } from "@checkstack/common";
+import { correlationHeaders } from "./correlation-context";
+import { createInstanceFetch } from "./instance-fetch";
 import type { RpcClient } from "./types";
 
 /**
@@ -30,17 +32,22 @@ import type { RpcClient } from "./types";
  * the contract the definition was built against
  * (`${baseUrl}/api/<pluginId>/v<N>`). One oRPC link per `(plugin, version)`,
  * cached. Every backend RPC client (trusted service, app-principal, user
- * scoped) is built through this so version routing lives in one place.
+ * scoped) is built through this so version routing lives in one place, and so
+ * does the rule that a credential never leaves this instance
+ * (`createInstanceFetch`).
  */
 export function createVersionedRpcClient({
   baseUrl,
-  fetch,
-  headers,
+  authHeaders,
+  send,
 }: {
   baseUrl: string;
-  fetch?: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
-  headers?: Record<string, string>;
+  /** The credential, asked for once per request (a token may be short-lived). */
+  authHeaders?: () => Promise<Record<string, string>>;
+  /** Injectable for tests. */
+  send?: (request: Request) => Promise<Response>;
 }): RpcClient {
+  const instanceFetch = createInstanceFetch({ baseUrl, authHeaders, send });
   const cache = new Map<string, unknown>();
   return {
     forPlugin(def) {
@@ -49,8 +56,8 @@ export function createVersionedRpcClient({
       if (!cache.has(key)) {
         const link = new RPCLink({
           url: `${baseUrl}${buildVersionedApiPath({ prefix: "/api", pluginId: def.pluginId, version })}`,
-          ...(fetch ? { fetch } : {}),
-          ...(headers ? { headers } : {}),
+          fetch: instanceFetch,
+          headers: () => correlationHeaders(),
         });
         cache.set(key, createORPCClient(link));
       }
@@ -91,6 +98,6 @@ export function createUserScopedRpcClient({
 }): RpcClient {
   return createVersionedRpcClient({
     baseUrl: internalUrl,
-    headers: forwardHeaders,
+    authHeaders: async () => forwardHeaders,
   });
 }

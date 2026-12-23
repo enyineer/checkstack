@@ -79,9 +79,9 @@ The default memory cache is per-process, so two instances sharing infrastructure
 
 Backend plugins receive `cacheManager` via `coreServices.cacheManager` and call `getProvider()` to obtain the active provider:
 
-```typescript
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
-import { createScopedCache } from "@checkstack/cache-api";
+```ts
+import { coreServices, createBackendPlugin } from "@checkstack/backend-api";
+import { createCachedScope } from "@checkstack/cache-utils";
 import { pluginMetadata } from "./plugin-metadata";
 
 export default createBackendPlugin({
@@ -90,26 +90,28 @@ export default createBackendPlugin({
     env.registerInit({
       deps: {
         cacheManager: coreServices.cacheManager,
-        logger: coreServices.logger,
+        rpc: coreServices.rpc,
       },
-      init: async ({ cacheManager, logger }) => {
-        const cache = createScopedCache({
+      init: async ({ cacheManager, rpc }) => {
+        // Create the scope once. Read and write through it in handlers and jobs.
+        const cache = createCachedScope({
+          cacheManager,
           pluginId: pluginMetadata.pluginId,
-          provider: cacheManager.getProvider(),
+          defaultTtlMs: 60_000,
         });
-
-        await cache.set({ key: "warm-key", value: { hello: "world" }, ttlMs: 60_000 });
-        const value = await cache.get<{ hello: string }>({ key: "warm-key" });
-        logger.info("cache demo", { value });
+        rpc.registerRouter({ router: createRouter({ cache }), contract: widgetContract });
       },
     });
   },
 });
 ```
 
+> [!NOTE]
+> No backend serves while the plugins' `init` functions run: a read misses and a written value is dropped. A `delete` is carried out as soon as the backend serves, so an invalidation is never lost. From `afterPluginsReady` on, the cache works fully. Create your scope in `init`, and fill it later.
+
 Two important properties:
 
-1. **`cacheManager.getProvider()` always returns the *currently active* provider.** When the operator switches the backend in the Infrastructure Configuration UI, `setActiveBackend` shuts down the old provider and replaces the reference atomically. Plugins should *not* cache the result of `getProvider()` long-term - re-fetch when needed, or use the value within the lifetime of the operation.
+1. **`cacheManager.getProvider()` always returns the *currently active* provider.** When the operator switches the backend in the Infrastructure Configuration UI, `setActiveBackend` shuts down the old provider and replaces the reference atomically.
 2. **`createScopedCache` is a thin wrapper, not a copy.** Calling it once per init and storing the scoped provider is fine.
 
 For real-world usage, see [core/anomaly-backend/src/plugin.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-backend/src/plugin.ts) and [core/anomaly-backend/src/jobs/baseline-analyzer.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-backend/src/jobs/baseline-analyzer.ts) - the anomaly detection plugin caches per-field baselines under keys like `baseline:${configurationId}:${systemId}:${fieldPath}`.
@@ -261,8 +263,8 @@ The cache backend exposes these RPC endpoints used by the Infrastructure Configu
 1. The cache backend registry and `CacheManagerImpl` are created in `core/backend/src/index.ts`.
 2. The registry is offered as `cacheBackendExtensionPoint` and the manager is registered as a core service (`coreServices.cacheManager`).
 3. Cache plugins (e.g., `cache-memory-backend`) register themselves during `init`.
-4. After plugins have loaded, `cacheManager.loadConfiguration()` reads the persisted backend choice and instantiates the active provider, and `cacheManager.startPolling()` follows the shared pointer: when another pod switches the backend, this pod swaps its own provider (and closes the old one) within a few seconds instead of serving the previous backend until it restarts.
-5. Plugins that depend on the cache resolve `cacheManager.getProvider()` when they need it (typically inside `init` or `afterPluginsReady`).
+4. When every `init` has run and before the first `afterPluginsReady`, `cacheManager.loadConfiguration()` reads the persisted backend choice, creates the provider and carries out the deletes made so far.
+5. `cacheManager.startPolling()` follows the shared pointer: when another pod switches the backend, this pod swaps its own provider (and closes the old one) within a few seconds instead of serving the previous backend until it restarts.
 
 ## Default In-Memory Backend
 

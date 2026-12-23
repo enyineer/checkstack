@@ -57,7 +57,7 @@ export function createTelemetrySinkRegistry(): TelemetrySinkRegistry {
   // uninstalled plugin's sink leaves with it.
   const sinks = createOwnedRegistry<RegisteredTelemetrySink>({
     name: "telemetry.sink",
-    idMode: "global",
+    idMode: "global", notNamespaced: "a sink is keyed by its signal, a word of the platform's vocabulary",
     idOf: (sink) => sink.signal,
   });
   return {

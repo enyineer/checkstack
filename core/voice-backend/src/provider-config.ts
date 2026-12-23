@@ -1,5 +1,13 @@
 import { ORPCError } from "@orpc/server";
-import { Versioned, type ConfigService } from "@checkstack/backend-api";
+import {
+  mergeConfigSecrets,
+  storedSecretFieldsOf,
+  healStoredConfigs,
+  Versioned,
+  type AdvisoryLockService,
+  type ConfigService,
+  type Logger,
+} from "@checkstack/backend-api";
 import { parseQualifiedId, resolveText } from "@checkstack/common";
 import { toJsonSchema } from "@checkstack/backend-api";
 import { z } from "zod";
@@ -16,32 +24,17 @@ const configId = ({ providerId }: { providerId: string }) =>
 const versionedOf = ({ provider }: { provider: VoiceProvider }) =>
   provider.config as Versioned<Record<string, unknown>>;
 
-/** The secret fields (marked `x-secret` in the JSON schema) that hold a non-empty stored value. */
-export function storedSecretFieldsOf({
-  schema,
-  stored,
-}: {
-  schema: Record<string, unknown>;
-  stored: Record<string, unknown> | undefined;
-}): string[] {
-  const properties = (schema.properties ?? {}) as Record<
-    string,
-    { "x-secret"?: boolean } | undefined
-  >;
-  return Object.entries(properties)
-    .filter(([name, property]) => {
-      if (property?.["x-secret"] !== true) return false;
-      const value = stored?.[name];
-      return value !== undefined && value !== null && value !== "";
-    })
-    .map(([name]) => name);
-}
-
-/** Drop blank values so a blank secret keeps the stored one. */
+/**
+ * What a save stores: the stored settings with the submitted ones on top. A
+ * blank or absent secret keeps its stored value, at any depth, and the clear
+ * sentinel removes it; a blank other field keeps its stored value too.
+ */
 export function mergeProviderInput({
+  schema,
   stored,
   input,
 }: {
+  schema: z.ZodType;
   stored: Record<string, unknown> | undefined;
   input: Record<string, unknown>;
 }): Record<string, unknown> {
@@ -50,7 +43,11 @@ export function mergeProviderInput({
       ([, value]) => value !== "" && value !== undefined && value !== null,
     ),
   );
-  return { ...stored, ...provided };
+  return mergeConfigSecrets({
+    schema,
+    incoming: { ...stored, ...provided },
+    stored,
+  });
 }
 
 /**
@@ -149,6 +146,26 @@ export function createProviderConfigService({
       return { renamed, ...(activeRewrittenTo ? { activeRewrittenTo } : {}) };
     },
 
+/** Boot step: read every saved config once (see `healStoredConfigs`). */
+    async heal({
+      advisoryLock,
+      logger,
+    }: {
+      advisoryLock: Pick<AdvisoryLockService, "tryAcquire">;
+      logger: Pick<Logger, "debug">;
+    }): Promise<void> {
+      await healStoredConfigs({
+        owner: "voice",
+        configService: config,
+        configs: registry.list().map((provider) => ({
+          id: configId({ providerId: provider.id }),
+          config: versionedOf({ provider }),
+        })),
+        advisoryLock,
+        logger,
+      });
+    },
+
     async getActiveId(): Promise<string | undefined> {
       const stored = await config.get({ id: ACTIVE_ID, config: activeConfig });
       return stored && registry.get(stored.providerId)
@@ -203,8 +220,8 @@ export function createProviderConfigService({
         schema,
         ...(redacted ? { config: redacted as Record<string, unknown> } : {}),
         storedSecretFields: storedSecretFieldsOf({
-          schema: schema as Record<string, unknown>,
-          stored: await load({ providerId }),
+          schema: provider.config.schema,
+          data: await load({ providerId }),
         }),
       };
     },
@@ -218,6 +235,7 @@ export function createProviderConfigService({
     }): Promise<void> {
       const provider = requireProvider({ providerId });
       const merged = mergeProviderInput({
+        schema: provider.config.schema,
         stored: await load({ providerId }),
         input,
       });
@@ -233,6 +251,7 @@ export function createProviderConfigService({
         id: configId({ providerId }),
         config: versionedOf({ provider }),
         data: parsed.data as Record<string, unknown>,
+        complete: true,
       });
     },
   };

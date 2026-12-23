@@ -68,7 +68,7 @@ describe("openapi authorization metadata", () => {
           pluginId: "catalog",
           userType: "authenticated",
           access: [rule("system", "read", "catalog")],
-          instanceAccess: { by: "id", param: "systemId" },
+          instanceAccess: { by: "id", idParam: "systemId" },
         },
       }),
     );

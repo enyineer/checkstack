@@ -6,6 +6,7 @@ import {
 import { extractErrorMessage } from "@checkstack/common";
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "./schema";
+import { planRetry } from "./delivery-retry";
 
 /**
  * Shape of the per-attempt row persisted to
@@ -119,6 +120,7 @@ export interface DispatchAttemptHookSink {
     strategyQualifiedId: string;
     errorMessage: string;
     failure?: NotificationFailureKind;
+    willRetry: boolean;
     durationMs: number;
     timestamp: string;
   }) => Promise<void>;
@@ -150,6 +152,7 @@ export const dispatchWithAttempt = async ({
   send,
   notificationId,
   hookSink,
+  sent,
 }: {
   database: SafeDatabase<typeof schema>;
   logger: Logger;
@@ -162,22 +165,32 @@ export const dispatchWithAttempt = async ({
    */
   notificationId: string | undefined;
   hookSink?: DispatchAttemptHookSink;
+  /**
+   * Which send of this delivery it is (1 = the first), when the caller repeats
+   * a retryable failure (`planRetry`). Absent: the outcome is final.
+   */
+  sent?: number;
 } & DispatchTarget): Promise<NotificationDeliveryResult> => {
   const startMs = performance.now();
   const timestamp = new Date().toISOString();
   const invoke = (): Promise<NotificationDeliveryResult> =>
     send ? send() : strategy.send(sendContext);
 
+  const retries = (result: NotificationDeliveryResult): boolean =>
+    sent !== undefined && planRetry({ result, sent }) !== undefined;
+
   /** Record + fire the hook for one outcome. Both are best-effort. */
   const settle = async ({
     status,
     errorMessage,
     failure,
+    willRetry = false,
     durationMs,
   }: {
     status: "success" | "failure";
     errorMessage: string | null;
     failure?: NotificationFailureKind;
+    willRetry?: boolean;
     durationMs: number;
   }): Promise<void> => {
     if (notificationId === undefined) return;
@@ -209,6 +222,7 @@ export const dispatchWithAttempt = async ({
             strategyQualifiedId: strategy.qualifiedId,
             errorMessage: failureReason(errorMessage),
             ...(failure ? { failure } : {}),
+            willRetry,
             durationMs,
             timestamp,
           }));
@@ -234,6 +248,7 @@ export const dispatchWithAttempt = async ({
             status: "failure",
             errorMessage: failureReason(result.error),
             failure: result.failure,
+            willRetry: retries(result),
             durationMs,
           },
     );
@@ -251,6 +266,7 @@ export const dispatchWithAttempt = async ({
     await settle({
       status: "failure",
       errorMessage: failureReason(sanitisedMessage),
+      willRetry: retries({ success: false }),
       durationMs,
     });
     return { success: false, error: sanitisedMessage };

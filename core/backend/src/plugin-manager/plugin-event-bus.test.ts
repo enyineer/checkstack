@@ -31,13 +31,13 @@ function fakeHostBus() {
 describe("createPluginEventBus", () => {
   it("subscribes under the bound plugin id, whatever the caller passes", async () => {
     const { bus, subscribed } = fakeHostBus();
-    const pluginBus = createPluginEventBus({ bus, pluginId: "demo" });
+    const pluginBus = createPluginEventBus({ bus, plugin: { pluginId: "demo" } });
     const listener = async () => {};
 
     await pluginBus.subscribe({
       hook: pinged,
       listener,
-      options: { mode: "work-queue", workerGroup: "g" },
+      options: { mode: "work-queue", workerGroup: "g", staleAfterSeconds: "never" },
     });
 
     expect(subscribed).toHaveLength(1);
@@ -45,7 +45,7 @@ describe("createPluginEventBus", () => {
       pluginId: "demo",
       hook: pinged,
       listener,
-      options: { mode: "work-queue", workerGroup: "g" },
+      options: { mode: "work-queue", workerGroup: "g", staleAfterSeconds: "never" },
     });
   });
 
@@ -54,17 +54,19 @@ describe("createPluginEventBus", () => {
     const tracked: HookUnsubscribe[] = [];
     const pluginBus = createPluginEventBus({
       bus,
-      pluginId: "demo",
+      plugin: { pluginId: "demo" },
       track: (unsubscribe) => tracked.push(unsubscribe),
     });
 
     const first = await pluginBus.subscribe({
       hook: pinged,
       listener: async () => {},
+      options: { mode: "broadcast" },
     });
     const second = await pluginBus.subscribe({
       hook: pinged,
       listener: async () => {},
+      options: { mode: "broadcast" },
     });
 
     expect(tracked).toEqual([first, second]);
@@ -81,19 +83,19 @@ describe("createPluginEventBus", () => {
     const tracked: HookUnsubscribe[] = [];
     const pluginBus = createPluginEventBus({
       bus,
-      pluginId: "demo",
+      plugin: { pluginId: "demo" },
       track: (unsubscribe) => tracked.push(unsubscribe),
     });
 
     await expect(
-      pluginBus.subscribe({ hook: pinged, listener: async () => {} }),
+      pluginBus.subscribe({ hook: pinged, listener: async () => {}, options: { mode: "broadcast" } }),
     ).rejects.toThrow("queue down");
     expect(tracked).toEqual([]);
   });
 
   it("forwards emit and emitLocal untouched", async () => {
     const { bus, emitted, emittedLocal } = fakeHostBus();
-    const pluginBus = createPluginEventBus({ bus, pluginId: "demo" });
+    const pluginBus = createPluginEventBus({ bus, plugin: { pluginId: "demo" } });
 
     await pluginBus.emit({ hook: pinged, payload: { n: 1 } });
     await pluginBus.emitLocal({ hook: pinged, payload: { n: 2 } });

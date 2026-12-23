@@ -70,4 +70,28 @@ describe.skipIf(!isIntegrationEnabled())("migration 0006: hook_outbox on a popul
     );
     expect(index.rows[0].indexdef).toContain("dispatched_at IS NULL");
   });
+
+  it("0008 dates the events nobody handed over yet, also on a database in another time zone", async () => {
+    await pool.query(`TRUNCATE "hook_outbox"`);
+    await pool.query(`SET TIME ZONE 'America/New_York'`);
+    for (const file of files.filter((f) => f > "0007" && f < "0008")) {
+      for (const statement of statementsOf(file)) await pool.query(statement);
+    }
+    const insert = async (id: string, extra = "") =>
+      await pool.query(
+        `INSERT INTO "hook_outbox" ("hook_id","queue_id","payload","meta"${extra ? ',"dispatched_at"' : ""}) VALUES ($1,'q','{}'::jsonb,'{"actor":{"type":"system"}}'::jsonb${extra})`,
+        [id],
+      );
+    await insert("waiting");
+    await insert("done", ", now()");
+    for (const statement of statementsOf(files.find((f) => f.startsWith("0008_"))!)) {
+      await pool.query(statement);
+    }
+    const { rows } = await pool.query(`SELECT hook_id, meta FROM "hook_outbox" ORDER BY hook_id`);
+    expect(rows[0].meta).toEqual({ actor: { type: "system" } });
+    const { actor, occurredAt } = rows[1].meta;
+    expect(actor).toEqual({ type: "system" });
+    // Not five hours off.
+    expect(Math.abs(Date.now() - new Date(occurredAt).getTime())).toBeLessThan(60_000);
+  });
 });

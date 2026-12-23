@@ -13,6 +13,15 @@
  *  3. the co-loaded CORE plugins still work (frontend nav + backend API) - i.e.
  *     installing the external plugin didn't break the platform.
  *
+ *  4. the rest of a plugin's life, each step followed by a restart on an empty
+ *     disk, as a container gets one: a secret field stays encrypted, an upgrade
+ *     with a migration keeps the data, a broken version leaves the old one
+ *     running, a taken plugin id is refused, and uninstall and reinstall keep or
+ *     delete the data as asked.
+ *
+ * The fast twin of (4), without npm and a browser, is
+ * `core/backend/src/integration/plugin-lifecycle.it.test.ts`.
+ *
  * The instance's plugin install (`bun install` under the runtime dir) is pointed
  * at the same throwaway Verdaccio that holds the freshly-published workspace, so
  * the plugin's `@checkstack/*` deps resolve to versions the instance is running.
@@ -30,9 +39,17 @@ import { fileURLToPath } from "node:url";
 // Playwright's `expect` carries the web-first locator assertions (`toBeVisible`,
 // `toHaveURL`, …) and also handles value assertions (`toBe`, `toEqual`); using
 // it throughout keeps one assertion surface under bun:test's runner.
-import { chromium, expect, type Browser } from "@playwright/test";
+import { chromium, expect, type Browser, type Page } from "@playwright/test";
+import { SQL } from "bun";
 import { scaffoldStandaloneWorkspace, localSiblingNames } from "./scaffold-standalone";
 import { createNpmViewResolver } from "./npm-view-resolver";
+import {
+  addPriorityColumn,
+  addSecretStrategy,
+  breakInit,
+  repackAs,
+  setVersion,
+} from "./test/plugin-versions";
 import {
   DEFAULT_REGISTRY_URL,
   buildVerdaccioConfig,
@@ -54,6 +71,8 @@ const PACKAGE_SCOPE = "checkstackit";
 const INSTANCE_PORT = 3199;
 const INSTANCE_URL = `http://localhost:${INSTANCE_PORT}`;
 const E2E_DB_NAME = "checkstack_e2e_extplugin";
+const PRIMARY = `@${PACKAGE_SCOPE}/${BASE_NAME}-backend`;
+const SECRET = "s3cr3t-feed-token";
 const ADMIN = {
   name: "E2E Admin",
   email: "e2e-admin@example.com",
@@ -213,7 +232,9 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
     let registryUrl: string;
     let ownedRegistry: RegistryHandle | undefined;
     let instance: ChildProcess | undefined;
-    let bundleTarball: string;
+    let runtimeDir: string;
+    let page: Page;
+    const tarballs = new Map<string, string>();
     let browser: Browser | undefined;
     let instanceLog = "";
 
@@ -227,21 +248,10 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
         );
       }
 
-      // Make the run hermetic. The instance installs runtime plugins into
-      // `<repoRoot>/runtime_plugins` (see core/backend/src/index.ts), which
-      // PERSISTS across runs. The plugin version is fixed at 0.0.1, so a prior
-      // run's install is reused and `bun install <tgz>` skips re-extracting the
-      // freshly-packed dist - serving a STALE plugin frontend. Wipe it (and any
-      // stray scope dir hoisted into the repo's node_modules) so the install
-      // always materialises the bundle we just built.
-      for (const stale of [
-        path.join(monorepoRoot, "runtime_plugins"),
-        path.join(monorepoRoot, "node_modules", `@${PACKAGE_SCOPE}`),
-      ]) {
-        fs.rmSync(stale, { recursive: true, force: true });
-      }
-
       tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ext-install-"));
+      // The instance's own disk for installed plugins, so a run never sees what
+      // an earlier one installed, and a restart can start with an empty one.
+      runtimeDir = path.join(tmpRoot, "runtime-plugins");
       cacheDir = path.join(tmpRoot, "bun-cache");
       fs.mkdirSync(cacheDir, { recursive: true });
       registryUrl = process.env.CHECKSTACK_SCAFFOLD_REGISTRY ?? DEFAULT_REGISTRY_URL;
@@ -292,6 +302,12 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       // Make the plugin actually render the shared editor (scaffold default
       // doesn't) so install exercises the shared-Monaco path end-to-end.
       injectCodeEditor({ frontendDir, pascalName: PASCAL_NAME });
+      await addSecretStrategy({
+        backendDir,
+        commonName: `@${PACKAGE_SCOPE}/${BASE_NAME}-common`,
+        resolveVersion: (packageName) =>
+          resolveVersion({ packageName, workspaceRange: "workspace:*" }),
+      });
       const installEnv = {
         NPM_CONFIG_USERCONFIG: npmrcPath,
         BUN_CONFIG_REGISTRY: registryUrl,
@@ -299,17 +315,24 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       };
       const install = run({ command: "bun", args: ["install", "--ignore-scripts"], cwd: workspaceDir, env: installEnv });
       expect(install.status, install.stderr).toBe(0);
-      const bundle = run({
-        command: "bun",
-        args: ["run", "pack", "--", "--bundle"],
-        cwd: backendDir,
-        env: installEnv,
-      });
-      expect(bundle.status, `${bundle.stdout}\n${bundle.stderr}`).toBe(0);
-      if (process.env.CHECKSTACK_E2E_KEEP) {
-        console.log("[e2e] bundle pack stdout:\n" + bundle.stdout);
-        console.log("[e2e] bundle pack stderr:\n" + bundle.stderr);
-      }
+      const inBackend = (args: string[]) => {
+        const result = run({ command: "bun", args, cwd: backendDir, env: installEnv });
+        expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(0);
+      };
+      /** Pack the workspace as it is now, as one version. */
+      const packVersion = (version: string): void => {
+        setVersion({ workspaceDir, version });
+        const distDir = path.join(backendDir, "dist");
+        fs.rmSync(distDir, { recursive: true, force: true });
+        inBackend(["run", "generate"]);
+        inBackend(["run", "pack", "--", "--bundle"]);
+        const file = fs.readdirSync(distDir).find((name) => name.endsWith("-bundle.tgz"));
+        expect(file, "expected a *-bundle.tgz").toBeDefined();
+        const kept = path.join(tmpRoot, `widget-${version}.tgz`);
+        fs.copyFileSync(path.join(distDir, file!), kept);
+        tarballs.set(version, kept);
+      };
+      packVersion("0.0.1");
       // Build-time proof of Option B: the plugin imports CodeEditor yet its
       // frontend build must NOT bundle Monaco (it shares the host's), and it
       // MUST reference the shared `@checkstack/ui/code-editor` module.
@@ -323,14 +346,37 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
         "frontend build does not reference the shared @checkstack/ui/code-editor",
       ).toBe(true);
 
-      const distDir = path.join(backendDir, "dist");
-      const tgz = fs.readdirSync(distDir).find((f) => f.endsWith("-bundle.tgz"));
-      expect(tgz, "expected a *-bundle.tgz").toBeDefined();
-      bundleTarball = path.join(distDir, tgz!);
+      // The same package without its siblings, to claim ids with.
+      inBackend(["run", "pack"]);
+      const single = fs
+        .readdirSync(path.join(backendDir, "dist"))
+        .find((name) => name.endsWith(".tgz") && !name.endsWith("-bundle.tgz"));
+      expect(single, "expected a single-package tarball").toBeDefined();
+      for (const [key, name, pluginId] of [
+        ["built-in", "@acme/healthcheck", "healthcheck"],
+        ["installed", "@other/widget-backend", PLUGIN_ID],
+      ] as const) {
+        tarballs.set(
+          key,
+          await repackAs({
+            tarball: path.join(backendDir, "dist", single!),
+            name,
+            pluginId,
+            workDir: tmpRoot,
+          }),
+        );
+      }
+      addPriorityColumn({ backendDir });
+      packVersion("0.0.2");
+      breakInit({ backendDir });
+      packVersion("0.0.3");
 
-      // 3. Boot the real instance (fresh e2e DB) with its plugin-install pointed
-      //    at Verdaccio. `--env-file` supplies the secrets; PORT / DB name /
-      //    registry are NOT in `.env`, so our overrides win.
+      await startInstance({ keepDatabase: false });
+    }, 1_800_000);
+
+    /** Boot the real instance, its plugin install pointed at Verdaccio. */
+    async function startInstance({ keepDatabase }: { keepDatabase: boolean }): Promise<void> {
+      instanceLog = "";
       instance = spawn(
         "bun",
         ["--env-file", path.join(monorepoRoot, ".env"), path.join("core", "e2e", "scripts", "start-e2e-server.ts")],
@@ -340,6 +386,8 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
             ...process.env,
             PORT: String(INSTANCE_PORT),
             CHECKSTACK_E2E_DB_NAME: E2E_DB_NAME,
+            CHECKSTACK_E2E_KEEP_DB: keepDatabase ? "1" : "",
+            CHECKSTACK_RUNTIME_PLUGINS_DIR: runtimeDir,
             BUN_CONFIG_REGISTRY: registryUrl,
             NPM_CONFIG_USERCONFIG: npmrcPath,
             // Use the SAME throwaway cache as the scaffold install. Without
@@ -356,7 +404,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       instance.stderr?.on("data", (c: Buffer) => (instanceLog += c.toString()));
 
       const ready = await poll({
-        timeoutMs: 120_000,
+        timeoutMs: 280_000,
         fn: async () => {
           if (instance?.exitCode != null) {
             throw new Error(`instance exited early (${instance.exitCode}):\n${instanceLog}`);
@@ -371,15 +419,26 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
         },
       });
       expect(ready, `instance never became ready.\n${instanceLog}`).toBe(true);
-    }, 600_000);
+    }
+
+    async function stopInstance(): Promise<void> {
+      if (!instance || instance.exitCode != null) return;
+      const exited = new Promise((resolve) => instance?.once("exit", resolve));
+      instance.kill("SIGTERM");
+      await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 20_000))]);
+      if (instance.exitCode == null) instance.kill("SIGKILL");
+    }
+
+    /** What a new container is: the same database, and none of the plugins on disk. */
+    async function restart(): Promise<void> {
+      await stopInstance();
+      fs.rmSync(runtimeDir, { recursive: true, force: true });
+      await startInstance({ keepDatabase: true });
+    }
 
     afterAll(async () => {
       await browser?.close();
-      if (instance && instance.exitCode == null) {
-        instance.kill("SIGTERM");
-        await new Promise((r) => setTimeout(r, 1000));
-        if (instance.exitCode == null) instance.kill("SIGKILL");
-      }
+      await stopInstance();
       await ownedRegistry?.stop();
       if (tmpRoot && !process.env.CHECKSTACK_E2E_KEEP) {
         fs.rmSync(tmpRoot, { recursive: true, force: true });
@@ -388,9 +447,65 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       }
     });
 
+    /** Upload a packed version in the install wizard, up to its preview. */
+    async function uploadInUi(key: string): Promise<void> {
+      await page.goto("/settings/plugins/install");
+      await expect(page.getByRole("heading", { name: "Install plugin" })).toBeVisible();
+      await page.getByRole("tab", { name: "Tarball upload" }).click();
+      await page.locator("#source-upload-file").setInputFiles(tarballs.get(key)!);
+      await page.getByRole("button", { name: /Upload and preview/i }).click();
+    }
+
+    /** Type the package name into the confirmation and press its button. */
+    async function confirmInUi(verb: string): Promise<void> {
+      const confirmInput = page.getByRole("textbox").last();
+      await expect(confirmInput).toBeVisible({ timeout: 30_000 });
+      await confirmInput.fill(PRIMARY);
+      await page.getByRole("button", { name: verb, exact: true }).click();
+    }
+
+    interface Answer<T> {
+      status: number;
+      data: T;
+      message: string;
+    }
+
+    /** Call a procedure as the signed-in admin (the browser's session). */
+    async function call<T>(procedure: string, input?: unknown): Promise<Answer<T>> {
+      const response = await page.request.post(`${INSTANCE_URL}/api/${procedure}`, {
+        data: input === undefined ? {} : { json: input },
+      });
+      const body = (await response.json().catch(() => ({}))) as { json?: T & { message?: string } };
+      return {
+        status: response.status(),
+        data: body.json as T,
+        message: body.json?.message ?? "",
+      };
+    }
+
+    const listItems = () =>
+      call<Array<{ name: string; priority?: string }>>(`${PLUGIN_ID}/listItems`, {});
+
+    async function sql<T>(query: string): Promise<T[]> {
+      const url = new URL(process.env.DATABASE_URL!);
+      url.pathname = `/${E2E_DB_NAME}`;
+      const client = new SQL(url.toString(), { max: 1 });
+      try {
+        return [...((await client.unsafe(query)) as T[])];
+      } finally {
+        await client.end();
+      }
+    }
+    const pluginSchemas = async () =>
+      (
+        await sql<{ name: string }>(
+          "SELECT schema_name AS name FROM information_schema.schemata WHERE schema_name IN ('plugin_widget', 'plugin_healthcheck') ORDER BY 1",
+        )
+      ).map((row) => row.name);
+
     it("installs the packaged plugin via the UI; frontend + backend + core plugins load", async () => {
       browser = await chromium.launch();
-      const page = await browser.newPage({ baseURL: INSTANCE_URL });
+      page = await browser.newPage({ baseURL: INSTANCE_URL });
       if (process.env.CHECKSTACK_E2E_KEEP) {
         page.on("console", (m) => {
           if (
@@ -419,29 +534,20 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       await expect(page.getByRole("button", { name: ADMIN.name })).toBeVisible({ timeout: 15_000 });
 
       // --- Install the bundle via the Plugin Manager UI ---
-      await page.goto("/settings/plugins/install");
-      await expect(page.getByRole("heading", { name: "Install plugin" })).toBeVisible();
-      await page.getByRole("tab", { name: "Tarball upload" }).click();
-      await page.locator("#source-upload-file").setInputFiles(bundleTarball);
-      await page.getByRole("button", { name: /Upload and preview/i }).click();
-
-      // Typed-confirmation modal: type the primary package name, then Install.
-      const primaryName = `@${PACKAGE_SCOPE}/${BASE_NAME}-backend`;
-      const confirmInput = page.getByRole("textbox").last();
-      await expect(confirmInput).toBeVisible({ timeout: 30_000 });
-      await confirmInput.fill(primaryName);
-      await page.getByRole("button", { name: /^Install/ }).click();
-
-      // Install lands on the installed list with a success toast.
-      await expect(page.getByText(/Installed \d+ package/)).toBeVisible({ timeout: 180_000 });
+      await uploadInUi("0.0.1");
+      await expect(page.getByText(`Install ${PRIMARY} 0.0.1`)).toBeVisible({ timeout: 30_000 });
+      await confirmInUi("Install");
+      await expect(page.getByText("Installed 0.0.1")).toBeVisible({ timeout: 180_000 });
       // On success the page navigates to the installed list, the Plugins
       // settings page (`/settings/plugins`).
       await page.waitForURL(/\/settings\/plugins\/?$/, { timeout: 30_000 });
       // The list names a plugin by its readable title (a plugin that declares
       // none gets a sentence-case name from its id: "widget" -> "Widget"); the
       // package name sits behind the row's collapsed "Details" disclosure.
-      await expect(page.getByRole("cell", { name: /^Widget/ })).toBeVisible({ timeout: 15_000 });
-      await expect(page.getByText(primaryName).first()).toBeAttached({ timeout: 15_000 });
+      const pluginRow = page.getByRole("row", { name: /^Widget/ });
+      await expect(pluginRow).toBeVisible({ timeout: 15_000 });
+      await pluginRow.getByRole("button", { name: /Details/ }).click();
+      await expect(page.getByText(PRIMARY).first()).toBeVisible({ timeout: 15_000 });
 
       // --- (backend) the plugin's API responds ---
       // `listItems` is access-gated (widgetAccess.read), so call it through the
@@ -508,5 +614,122 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       // Core nav entries are still present (the external plugin didn't break the shell).
       await expect(page.getByRole("link", { name: "Systems", exact: true })).toBeVisible();
     }, 300_000);
+
+    it("keeps a secret field of the plugin encrypted, also after a restart", async () => {
+      expect((await call(`${PLUGIN_ID}/createItem`, { name: "kept" })).status).toBe(200);
+      for (const round of ["installed", "restarted"]) {
+        if (round === "restarted") await restart();
+        const created = await call<{ id: string }>("healthcheck/createConfiguration", {
+          name: `Feed ${round}`,
+          strategyId: `${PLUGIN_ID}.feed`,
+          config: { url: "https://feeds.invalid", token: SECRET, timeout: 5000 },
+          intervalSeconds: 3600,
+        });
+        expect(created.status, created.message).toBe(200);
+        expect(JSON.stringify(created.data)).not.toContain(SECRET);
+        const read = await call("healthcheck/getConfigurations");
+        expect(read.status).toBe(200);
+        expect(JSON.stringify(read.data)).toContain("feeds.invalid");
+        expect(JSON.stringify(read.data)).not.toContain(SECRET);
+        const rows = await sql('SELECT config FROM "plugin_healthcheck"."health_check_configurations"');
+        expect(JSON.stringify(rows)).toContain("feeds.invalid");
+        expect(JSON.stringify(rows)).not.toContain(SECRET);
+      }
+    }, 900_000);
+
+    it("upgrades in place with a migration, and keeps the data", async () => {
+      await uploadInUi("0.0.2");
+      await expect(page.getByText(`Upgrade ${PRIMARY} from 0.0.1 to 0.0.2`)).toBeVisible({
+        timeout: 30_000,
+      });
+      await confirmInUi("Upgrade");
+      await expect(page.getByText(/^Upgraded to/)).toBeVisible({ timeout: 180_000 });
+      const migrated = [expect.objectContaining({ name: "kept" })];
+      expect((await listItems()).data).toEqual(migrated);
+      expect(await sql('SELECT name, priority FROM "plugin_widget"."items"')).toEqual([
+        { name: "kept", priority: "migrated" },
+      ]);
+      await restart();
+      expect((await listItems()).data).toEqual(migrated);
+    }, 900_000);
+
+    it("keeps the old version running when the new one does not start", async () => {
+      await uploadInUi("0.0.3");
+      await confirmInUi("Upgrade");
+      await expect(page.getByText(/this version is broken/).first()).toBeVisible({
+        timeout: 180_000,
+      });
+      expect((await listItems()).status).toBe(200);
+      await page.goto("/settings/plugins");
+      await expect(page.getByRole("row", { name: /^Widget/ })).toContainText(/v0\.0\.2/);
+      await restart();
+      expect((await listItems()).status).toBe(200);
+    }, 900_000);
+
+    it("refuses the id of a built-in and of an installed plugin", async () => {
+      for (const [key, owner] of [
+        ["built-in", "which belongs to a built-in plugin"],
+        ["installed", `which belongs to the installed package '${PRIMARY}'`],
+      ] as const) {
+        await uploadInUi(key);
+        await expect(page.getByText(new RegExp(owner))).toBeVisible({ timeout: 30_000 });
+        await expect(
+          page.getByRole("button", { name: "Compatibility issues - fix first" }),
+        ).toBeVisible();
+      }
+      expect((await call("healthcheck/getStrategies")).status).toBe(200);
+      expect((await listItems()).status).toBe(200);
+    }, 120_000);
+
+    /** Uninstall in the UI, deleting the database tables when asked to. */
+    async function uninstallInUi({ deleteData }: { deleteData: boolean }): Promise<void> {
+      await page.goto("/settings/plugins");
+      await page.getByRole("button", { name: "Uninstall Widget" }).first().click();
+      if (deleteData) {
+        await page.getByRole("checkbox", { name: /Delete the plugin.s database tables/ }).click();
+      }
+      await confirmInUi("Uninstall");
+      await expect(page.getByText(/^Uninstalled \d+ packages?$/)).toBeVisible({ timeout: 60_000 });
+      expect((await listItems()).status).toBe(404);
+    }
+
+    async function installWithApi(version: string): Promise<void> {
+      const upload = await page.request.post(`${INSTANCE_URL}/api/pluginmanager/upload-tarball`, {
+        multipart: {
+          file: {
+            name: "widget.tgz",
+            mimeType: "application/gzip",
+            buffer: fs.readFileSync(tarballs.get(version)!),
+          },
+        },
+      });
+      const { artifactId } = (await upload.json()) as { artifactId: string };
+      const installed = await call("pluginmanager/install", {
+        source: { type: "tarball", artifactId },
+        confirm: PRIMARY,
+      });
+      expect(installed.status, installed.message).toBe(200);
+    }
+
+    it("keeps the data over an uninstall, and finds it again after a reinstall", async () => {
+      await uninstallInUi({ deleteData: false });
+      expect(await pluginSchemas()).toEqual(["plugin_healthcheck", "plugin_widget"]);
+      await restart();
+      expect((await listItems()).status).toBe(404);
+
+      await installWithApi("0.0.2");
+      expect((await listItems()).data).toHaveLength(1);
+      await restart();
+      expect((await listItems()).data).toHaveLength(1);
+    }, 900_000);
+
+    it("deletes only the plugin's own data when asked to", async () => {
+      await uninstallInUi({ deleteData: true });
+      expect(await pluginSchemas()).toEqual(["plugin_healthcheck"]);
+      await restart();
+      expect((await call("healthcheck/getConfigurations")).status).toBe(200);
+      await installWithApi("0.0.1");
+      expect((await listItems()).data).toEqual([]);
+    }, 900_000);
   },
 );

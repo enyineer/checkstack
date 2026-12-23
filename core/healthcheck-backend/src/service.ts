@@ -35,6 +35,7 @@ import {
   readAssignmentDefaults,
   removeSatelliteFromDefaults,
   resolveAssignmentWrite,
+  mergeRetentionUpdate,
   resolveRetentionWrite,
   type PropagationRewrite,
   type StoredAssignment,
@@ -46,7 +47,7 @@ import {
 } from "./assertion-sets";
 import { gradeSatelliteResult } from "./satellite-grading";
 import { assertNoSatellitesForPush } from "./push-guards";
-import { isPushStrategy } from "@checkstack/healthcheck-backend-api";
+import { type HealthCheckStrategy, isPushStrategy } from "@checkstack/healthcheck-backend-api";
 import { resolveCheckSecretValues } from "./check-secret-values";
 import {
   liftRunCaptures,
@@ -55,7 +56,10 @@ import {
 } from "./run-capture-store";
 import { notifyLinksChanged } from "./links-changed";
 import { summarizeRuns, type StatRun } from "./run-stats.logic";
-import type { SettingsService } from "@checkstack/backend-api";
+import {
+  storedSecretFieldsOf,
+  type SettingsService,
+} from "@checkstack/backend-api";
 import type { InferClient, ReadScope } from "@checkstack/common";
 import type { CatalogApi, Environment } from "@checkstack/catalog-common";
 import {
@@ -116,7 +120,6 @@ import {
   deleteConfigurationSecrets,
   pruneOrphanedConfigurationSecrets,
   redactSecretFields,
-  listPopulatedSecretKeys,
   healthcheckConfigLockKey,
   type GetCollectorSchema,
   type HealthCheckSecretsDeps,
@@ -234,6 +237,24 @@ export interface AssignmentDefaultsPropagation {
  * object, so a successfully validated value is always object-shaped at
  * runtime; this guard keeps the type-level handling cast-free.
  */
+/** Raw data is rolled up into hourly, hourly into daily: each outlives the last. */
+function assertRetentionOrder({
+  retentionConfig: { rawRetentionDays, hourlyRetentionDays, dailyRetentionDays },
+}: {
+  retentionConfig: RetentionConfig;
+}): void {
+  if (rawRetentionDays >= hourlyRetentionDays) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: `Raw retention (${rawRetentionDays} days) must be less than hourly retention (${hourlyRetentionDays} days)`,
+    });
+  }
+  if (hourlyRetentionDays >= dailyRetentionDays) {
+    throw new ORPCError("BAD_REQUEST", {
+      message: `Hourly retention (${hourlyRetentionDays} days) must be less than daily retention (${dailyRetentionDays} days)`,
+    });
+  }
+}
+
 function isConfigRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -578,9 +599,9 @@ export class HealthCheckService {
     // show a misleading "a secret is stored" hint / Clear affordance.
     const configuredSecrets = {
       strategy: strategySchema
-        ? listPopulatedSecretKeys({
+        ? storedSecretFieldsOf({
             schema: strategySchema,
-            config: configuration.config,
+            data: configuration.config,
           })
         : [],
       collectors: Object.fromEntries(
@@ -589,7 +610,7 @@ export class HealthCheckService {
           return [
             entry.id,
             schema
-              ? listPopulatedSecretKeys({ schema, config: entry.config })
+              ? storedSecretFieldsOf({ schema, data: entry.config })
               : [],
           ];
         }),
@@ -1041,14 +1062,15 @@ export class HealthCheckService {
      */
     satelliteEnvironmentIds?: Record<string, string[] | null>;
     /**
-     * Per-assignment environment selector. `null` (or `undefined`) = all
-     * current environments; `[]` = opt out (env-less); non-empty = those
-     * ids. `null` and `[]` are stored distinctly so the run-time resolver
-     * can tell "all" from "opt out". `undefined` is normalized to `null`.
+     * Per-assignment environment selector. `null` = all current environments;
+     * `[]` = opt out (env-less); non-empty = those ids. `null` and `[]` are
+     * stored distinctly so the run-time resolver can tell "all" from "opt
+     * out". `undefined` keeps the stored value (`null` on insert).
      */
     environmentIds?: string[] | null;
     includeLocal?: boolean;
-    notificationPolicy?: NotificationPolicy;
+    /** An omitted field keeps its value. */
+    notificationPolicy?: Partial<NotificationPolicy>;
     /**
      * Recovery time in seconds. `null` = Automatic; `undefined` = keep the
      * stored value on update (Automatic on insert).
@@ -1064,16 +1086,15 @@ export class HealthCheckService {
     inherit?: InheritableAssignmentField[];
   },
     options?: WriteTransactionOptions,
-  ) {
+  ): Promise<{ enabled: boolean }> {
     const {
       systemId,
       configurationId,
-      enabled = true,
       satelliteEnvironmentIds,
       inherit,
     } = props;
 
-    await this.db.transaction(async (tx) => {
+    const enabled = await this.db.transaction(async (tx) => {
       // Lock the configuration row: a concurrent defaults change rewrites the
       // inheriting assignments under the same row lock, so this write either
       // sees the new defaults or is rewritten by that change.
@@ -1110,7 +1131,7 @@ export class HealthCheckService {
       const columns = {
         ...assignmentValueColumns(values),
         inheritedFields,
-        enabled,
+        enabled: props.enabled ?? existingRow?.enabled ?? true,
       };
 
       await tx
@@ -1133,8 +1154,10 @@ export class HealthCheckService {
           },
         });
       await options?.inTransaction?.({ tx });
+      return columns.enabled;
     });
     await notifyLinksChanged();
+    return { enabled };
   }
 
   /**
@@ -1421,27 +1444,8 @@ export class HealthCheckService {
   async updateRetentionConfig(
     systemId: string,
     configurationId: string,
-    retentionConfig: RetentionConfig | null,
+    update: Partial<RetentionConfig> | null,
   ): Promise<void> {
-    // Validate retention hierarchy: raw < hourly < daily
-    if (retentionConfig) {
-      if (
-        retentionConfig.rawRetentionDays >= retentionConfig.hourlyRetentionDays
-      ) {
-        throw new ORPCError("BAD_REQUEST", {
-          message: "Raw retention must be less than hourly retention",
-        });
-      }
-      if (
-        retentionConfig.hourlyRetentionDays >=
-        retentionConfig.dailyRetentionDays
-      ) {
-        throw new ORPCError("BAD_REQUEST", {
-          message: "Hourly retention must be less than daily retention",
-        });
-      }
-    }
-
     // A value is a per-system override; null returns the assignment to the
     // check's default retention (it inherits again).
     await this.db.transaction(async (tx) => {
@@ -1460,8 +1464,18 @@ export class HealthCheckService {
           ),
         );
       if (!row) return;
+      const existing = await readStoredAssignment(row);
+      // The hierarchy is checked on the MERGED value: an update may name one of
+      // the three periods only.
+      const retentionConfig = update
+        ? mergeRetentionUpdate({
+            current: existing.values.retentionConfig,
+            update,
+          })
+        : null;
+      if (retentionConfig) assertRetentionOrder({ retentionConfig });
       const next = resolveRetentionWrite({
-        existing: await readStoredAssignment(row),
+        existing,
         retentionConfig,
         defaults: readAssignmentDefaults(configuration?.assignmentDefaults),
       });
@@ -2289,26 +2303,34 @@ export class HealthCheckService {
   }
 
   /**
-   * Distinct environment ids a system currently has runs for (the env-less
-   * slice is excluded — it is folded into the rollup and is never a real
-   * environment id). Used by the status cache's `readMatrix` to enumerate which
-   * per-environment slices to read (each slice is then served from the same
-   * per-env cache the badge path warms), so the bulk matrix no longer fans out
-   * uncached `getSystemHealthStatus` calls of its own.
+   * The environments each system currently has runs for, one query for all of
+   * them (the env-less slice is excluded: it is folded into the rollup and is
+   * never a real environment id). A system without any is not in the map. Used
+   * by the status cache's `readMatrix` to know which per-environment slices to
+   * read; each slice then comes from the per-env cache the badge path warms.
    */
-  async getSystemEnvironmentIds(systemId: string): Promise<string[]> {
-    const envRows = await this.db
-      .selectDistinct({ environmentId: healthCheckRuns.environmentId })
+  async getEnvironmentIdsBySystem(systemIds: string[]): Promise<Map<string, string[]>> {
+    const bySystem = new Map<string, string[]>();
+    if (systemIds.length === 0) return bySystem;
+    const rows = await this.db
+      .selectDistinct({
+        systemId: healthCheckRuns.systemId,
+        environmentId: healthCheckRuns.environmentId,
+      })
       .from(healthCheckRuns)
       .where(
         and(
-          eq(healthCheckRuns.systemId, systemId),
+          inArray(healthCheckRuns.systemId, systemIds),
           isNotNull(healthCheckRuns.environmentId),
         ),
       );
-    return envRows
-      .map((r) => r.environmentId)
-      .filter((id): id is string => id !== null);
+    for (const { systemId, environmentId } of rows) {
+      if (environmentId === null) continue;
+      const known = bySystem.get(systemId);
+      if (known) known.push(environmentId);
+      else bySystem.set(systemId, [environmentId]);
+    }
+    return bySystem;
   }
 
   /**
@@ -3335,16 +3357,7 @@ export class HealthCheckService {
     }>;
     bucketIntervalMs: number;
     rangeStart: Date;
-    strategy?: {
-      mergeResult: (args: {
-        existing: Record<string, unknown> | undefined;
-        run: {
-          status: "healthy" | "unhealthy" | "degraded";
-          latencyMs?: number;
-          metadata?: unknown;
-        };
-      }) => unknown;
-    };
+    strategy?: Pick<HealthCheckStrategy, "mergeResult">;
   }): NormalizedBucket[] {
     const { runs, bucketIntervalMs, rangeStart, strategy } = params;
 
@@ -3402,12 +3415,11 @@ export class HealthCheckService {
       let aggregatedResult: Record<string, unknown> | undefined;
       if (strategy) {
         // Incrementally merge each run's result
-        let strategyResult: Record<string, unknown> | undefined;
+        let strategyResult:
+          | ReturnType<HealthCheckStrategy["mergeResult"]>
+          | undefined;
         for (const run of bucket.runs) {
-          strategyResult = strategy.mergeResult({ existing: strategyResult, run }) as Record<
-            string,
-            unknown
-          >;
+          strategyResult = strategy.mergeResult({ existing: strategyResult, run });
         }
 
         // Aggregate collector data if collector registry is available

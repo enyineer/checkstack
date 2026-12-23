@@ -30,7 +30,7 @@ describe("collectResourceKinds", () => {
     const contract = {
       get: proc({
         access: [{ pluginId: "healthcheck", resource: "configuration" }],
-        instanceAccess: { by: "id", param: "id" },
+        instanceAccess: { by: "id", idParam: "id" },
       }),
     };
     expect(collectResourceKinds([contract])).toEqual([
@@ -115,7 +115,7 @@ describe("collectResourceKinds", () => {
             resourceLabel: "Health check",
           },
         ],
-        instanceAccess: { by: "id", param: "id" },
+        instanceAccess: { by: "id", idParam: "id" },
       }),
       list: proc({
         access: [
@@ -126,7 +126,7 @@ describe("collectResourceKinds", () => {
             resourceLabelPlural: "Dependencies",
           },
         ],
-        instanceAccess: { by: "id", param: "id" },
+        instanceAccess: { by: "id", idParam: "id" },
       }),
     };
     const kinds = collectResourceKinds([contract]);
@@ -156,7 +156,7 @@ describe("collectResourceKinds", () => {
     const b = {
       get: proc({
         access: [{ pluginId: "catalog", resource: "system" }],
-        instanceAccess: { by: "id", param: "id" },
+        instanceAccess: { by: "id", idParam: "id" },
       }),
     };
     const kinds = collectResourceKinds([a, b]);
@@ -184,7 +184,7 @@ describe("collectResourceKinds", () => {
       }),
       get: proc({
         access: [{ pluginId: "healthcheck", resource: "healthcheck", resourceLabel: "Health check" }],
-        instanceAccess: { by: "id", param: "id" },
+        instanceAccess: { by: "id", idParam: "id" },
       }),
       statuses: proc({
         access: [

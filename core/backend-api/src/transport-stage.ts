@@ -8,10 +8,25 @@
  * state the stage explicitly; otherwise well-known Node/Bun error codes and
  * messages are mapped.
  */
+import { isBrandedInstance } from "@checkstack/common";
 import { extractErrorMessage, type TransportStageId } from "@checkstack/common";
+
+const TRANSPORT_STAGE_ERROR_BRAND = Symbol.for("checkstack.backend-api.TransportStageError");
 
 /** An error that knows the transport stage it happened in. */
 export class TransportStageError extends Error {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [TRANSPORT_STAGE_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: TransportStageError,
+      brand: TRANSPORT_STAGE_ERROR_BRAND,
+      value,
+    });
+  }
+
   readonly stage: TransportStageId;
   constructor({
     stage,

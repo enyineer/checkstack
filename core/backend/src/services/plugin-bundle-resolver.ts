@@ -7,6 +7,7 @@ import {
   type PluginInstallerRegistry,
   type FetchedTarball,
 } from "@checkstack/backend-api/host";
+import { PluginInstallError } from "./plugin-installers/plugin-install-error";
 
 /**
  * Given a `PluginSource`, fetch the primary tarball and recursively resolve
@@ -50,7 +51,8 @@ export async function resolveBundle({
       // Already-inline bundles are handled above; if a non-npm source
       // declared `checkstack.bundle` without inlining, refuse — the
       // expectation is the pack CLI produces a bundle tarball.
-      throw new Error(
+      throw new PluginInstallError(
+        "VALIDATION_FAILED",
         `Plugin ${primary.packageJson.name} declares 'checkstack.bundle' but the source ` +
           `(${source.type}) did not ship sibling tarballs. Use the GitHub release / tarball ` +
           `source with a --bundle-mode tarball, or remove 'checkstack.bundle'.`,
@@ -68,8 +70,9 @@ export async function resolveBundle({
       };
       const fetched = await installerRegistry.fetchTarball(siblingSource);
       if (fetched.bundle) {
-        throw new Error(
-          `Sibling '${siblingName}' itself ships a bundle — bundles cannot nest.`,
+        throw new PluginInstallError(
+        "VALIDATION_FAILED",
+          `Sibling '${siblingName}' itself ships a bundle. Bundles cannot nest: list every package in the primary package.`,
         );
       }
       packages.push(fetched);

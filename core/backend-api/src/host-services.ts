@@ -87,7 +87,7 @@ export const hostServices = {
   /** WebSocket route registry served by the host's HTTP server. */
   wsRegistry: createHostServiceRef<WebSocketRouteRegistry>("core.wsRegistry"),
   /**
-   * The host's `/ready` probe registry. A plugin contributes a probe through
+   * The host's `/.checkstack/ready` probe registry. A plugin contributes a probe through
    * `env.registerReadinessCheck`, which namespaces and unregisters it; only the
    * host composition root holds the registry itself.
    */

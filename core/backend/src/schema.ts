@@ -56,7 +56,59 @@ export const plugins = pgTable("plugins", {
    * (`common`, `frontend`) and for rows not loaded yet.
    */
   metadataPluginId: text("metadata_plugin_id"),
+  /**
+   * The Postgres schema holding this package's data when it is NOT the usual
+   * `plugin_<id>`: the platform moved it aside because a built-in plugin took
+   * over the id. NULL otherwise.
+   */
+  dataSchema: text("data_schema"),
 });
+
+// --- Running instances ---
+// Every backend process of this installation. A row is refreshed while the
+// process lives; one that stops being refreshed is a process that is gone.
+export const platformInstances = pgTable("platform_instances", {
+  id: text("id").primaryKey(),
+  /** Host name of the machine or container, to find it. */
+  hostname: text("hostname").notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+// What each instance made of each installed plugin. An install is only as good
+// as the instances that run it, and only they can say.
+export const pluginInstanceStates = pgTable(
+  "plugin_instance_states",
+  {
+    instanceId: text("instance_id")
+      .notNull()
+      .references(() => platformInstances.id, { onDelete: "cascade" }),
+    pluginName: text("plugin_name").notNull(),
+    /** "running" | "failed" */
+    status: text("status").notNull(),
+    /** The version this row is about: the one running, or the one that failed. */
+    version: text("version").notNull(),
+    /** Digest of that version's package, so a rebuilt one counts as another. */
+    digest: text("digest"),
+    /** The version still running after `version` failed to take over. */
+    runningVersion: text("running_version"),
+    /** Stable error code (`CSP...`), when the failure has one. */
+    code: text("code"),
+    error: text("error"),
+    /** Problems that do not keep the plugin from running. */
+    warnings: jsonb("warnings").$type<string[]>().default([]).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.instanceId, table.pluginName] }),
+  }),
+);
 
 // --- JWT Key Store Schema ---
 export const jwtKeys = pgTable("jwt_keys", {
@@ -80,6 +132,31 @@ export const pluginConfigs = pgTable(
   },
   (table) => ({
     pk: primaryKey({ columns: [table.pluginId, table.configId] }),
+  }),
+);
+
+// --- Renamed plugins whose old and new data both exist ---
+/**
+ * A plugin renamed through `previousPluginIds` keeps its data automatically.
+ * One case cannot be decided by the platform: BOTH the old id and the new one
+ * hold data (the plugin ran under its new id before it could adopt the old
+ * data). Both stay untouched, the plugin runs on its current data, and an admin
+ * picks one in the app. A row with `choice` null waits for that decision.
+ */
+export const pluginDataConflicts = pgTable(
+  "plugin_data_conflicts",
+  {
+    pluginId: text("plugin_id").notNull(),
+    previousPluginId: text("previous_plugin_id").notNull(),
+    detectedAt: timestamp("detected_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    /** `current` or `previous`; null while nobody decided. */
+    choice: text("choice"),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.pluginId, table.previousPluginId] }),
   }),
 );
 
@@ -257,4 +334,22 @@ export const hookOutbox = pgTable(
       .on(t.id)
       .where(sql`dispatched_at IS NULL`),
   }),
+);
+
+/**
+ * Jobs and events the platform did not run because they had waited too long
+ * (`staleAfterSeconds`), counted per consumer for the queue page. Shared by all
+ * pods; an entry is shown for a week.
+ */
+export const queueSkippedJobs = pgTable(
+  "queue_skipped_jobs",
+  {
+    queue: text("queue").notNull(),
+    consumerGroup: text("consumer_group").notNull(),
+    count: integer("count").notNull(),
+    /** When the oldest skipped job was due. */
+    oldestDueAt: timestamp("oldest_due_at", { withTimezone: true }).notNull(),
+    lastSkippedAt: timestamp("last_skipped_at", { withTimezone: true }).notNull(),
+  },
+  (t) => ({ pk: primaryKey({ columns: [t.queue, t.consumerGroup] }) }),
 );

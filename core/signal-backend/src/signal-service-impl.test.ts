@@ -268,11 +268,27 @@ describe("resilience: a signal failure never fails the caller's committed write"
         signal: TEST_USER_SIGNAL,
         userIds: ["u1"],
         payload: { notification: "n", count: 1 },
-        pluginMetadata: fixturePlugin,
         accessRule: { qualifiedId: "test.thing.read" },
       }),
     ).resolves.toBeUndefined();
     expect(warnCalls).toBe(1);
+  });
+
+  it("sendToAuthorizedUsers asks for access to the object the payload is about", async () => {
+    const filter = mock(async () => []);
+    throwingService.setAuthClient({ filterUsersByAccessRule: filter });
+    await throwingService.sendToAuthorizedUsers({
+      signal: TEST_USER_SIGNAL,
+      userIds: ["u1"],
+      payload: { notification: "n", count: 1 },
+      accessRule: { qualifiedId: "test.thing.read" },
+      resourceId: "thing-1",
+    });
+    expect(filter).toHaveBeenCalledWith({
+      userIds: ["u1"],
+      accessRule: "test.thing.read",
+      resourceId: "thing-1",
+    });
   });
 });
 

@@ -5,6 +5,7 @@ import {
   type PluginBundleManifest,
 } from "@checkstack/common";
 import { gunzipSync } from "node:zlib";
+import { PluginInstallError } from "./plugin-install-error";
 
 // Import tar lazily (only when readTarEntries is actually invoked) so the
 // module loads after Bun's test-preload mock chain has settled; in production
@@ -50,7 +51,8 @@ export function gunzipCapped(bytes: Uint8Array): Uint8Array {
       error instanceof RangeError ||
       (error as { code?: string }).code === "ERR_BUFFER_TOO_LARGE"
     ) {
-      throw new Error(
+      throw new PluginInstallError(
+        "PAYLOAD_TOO_LARGE",
         `Tarball expands beyond the maximum uncompressed size of ${MAX_UNCOMPRESSED_TARBALL_BYTES} bytes`,
       );
     }
@@ -70,7 +72,8 @@ export async function readTarEntries(
   tarball: Uint8Array,
 ): Promise<Array<{ path: string; bytes: Uint8Array }>> {
   if (tarball.byteLength > MAX_TARBALL_SIZE_BYTES) {
-    throw new Error(
+    throw new PluginInstallError(
+      "PAYLOAD_TOO_LARGE",
       `Tarball exceeds maximum size: ${tarball.byteLength} > ${MAX_TARBALL_SIZE_BYTES} bytes`,
     );
   }
@@ -103,10 +106,10 @@ export async function extractPackageJson(
   );
 
   if (!pkgEntry) {
-    throw new Error(
+    throw new PluginInstallError(
+      "VALIDATION_FAILED",
       `Tarball does not contain a 'package/package.json' entry. ` +
-        `Make sure the tarball was produced by 'bun pm pack' or the ` +
-        `@checkstack/scripts plugin-pack CLI.`,
+        "Pack the plugin with `bun run pack`.",
     );
   }
 
@@ -115,14 +118,18 @@ export async function extractPackageJson(
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    throw new Error(`Failed to parse package.json from tarball`, {
-      cause: error,
-    });
+    throw new PluginInstallError(
+      "VALIDATION_FAILED",
+      "Failed to parse package.json from tarball. Pack the plugin with `bun run pack`.",
+      undefined,
+      { cause: error },
+    );
   }
 
   const result = installPackageMetadataSchema.safeParse(parsed);
   if (!result.success) {
-    throw new Error(
+    throw new PluginInstallError(
+      "VALIDATION_FAILED",
       `Tarball package.json failed validation: ${result.error.message}`,
     );
   }
@@ -150,11 +157,17 @@ export async function tryExtractBundle(tarball: Uint8Array): Promise<
   try {
     manifestParsed = JSON.parse(manifestText);
   } catch (error) {
-    throw new Error(`Failed to parse bundle.json`, { cause: error });
+    throw new PluginInstallError(
+      "VALIDATION_FAILED",
+      "Failed to parse bundle.json. Pack the plugin with `bun run pack -- --bundle`.",
+      undefined,
+      { cause: error },
+    );
   }
   const manifestResult = pluginBundleManifestSchema.safeParse(manifestParsed);
   if (!manifestResult.success) {
-    throw new Error(
+    throw new PluginInstallError(
+      "VALIDATION_FAILED",
       `bundle.json failed validation: ${manifestResult.error.message}`,
     );
   }
@@ -168,13 +181,15 @@ export async function tryExtractBundle(tarball: Uint8Array): Promise<
   for (const pkg of manifest.packages) {
     const entry = entries.find((e) => e.path === pkg.tarball);
     if (!entry) {
-      throw new Error(
+      throw new PluginInstallError(
+      "VALIDATION_FAILED",
         `Bundle manifest references '${pkg.tarball}' but it's not present in the tarball`,
       );
     }
     const packageJson = await extractPackageJson(entry.bytes);
     if (packageJson.name !== pkg.name) {
-      throw new Error(
+      throw new PluginInstallError(
+      "VALIDATION_FAILED",
         `Bundle manifest claims '${pkg.name}' for ${pkg.tarball} but tarball contains '${packageJson.name}'`,
       );
     }

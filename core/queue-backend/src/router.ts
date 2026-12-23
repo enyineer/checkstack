@@ -3,14 +3,17 @@ import {
   toJsonSchema,
   SettingsService,
   implementContract,
-  parseStoredConfig,
 } from "@checkstack/backend-api";
 import {
   queueContract,
   queueLagThresholds,
 } from "@checkstack/queue-common";
 import { ORPCError } from "@orpc/server";
-import { extractErrorMessage, redactSchema, toRecord, toRegistryMetaDto } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  toRegistryMetaDto,
+  mergePartialUpdate,
+} from "@checkstack/common";
 
 import { calculateLagSeverity } from "./problems";
 
@@ -44,6 +47,7 @@ export const createQueueRouter = ({
         return {
           pluginId: activePluginId,
           config: {},
+          storedSecretFields: [],
           status: "unavailable" as const,
           unavailableReason:
             state.status === "unavailable"
@@ -52,16 +56,13 @@ export const createQueueRouter = ({
         };
       }
 
-      // The manager holds the config it loaded for the active backend (the row
-      // belongs to the host, not to this plugin). Secrets are never returned.
-      const config = parseStoredConfig({
-        schema: redactSchema(plugin.config.schema),
-        data: context.queueManager.getActiveConfig() ?? {},
+      const shown = await context.queueManager.getConfigView({
+        pluginId: activePluginId,
       });
 
       return {
         pluginId: activePluginId,
-        config: toRecord(config as object),
+        ...shown,
         status: state.status,
         ...(state.status === "unavailable"
           ? { unavailableReason: state.reason }
@@ -72,9 +73,15 @@ export const createQueueRouter = ({
     updateConfiguration: os.updateConfiguration.handler(
       async ({ input, context }) => {
         const { pluginId, config } = input;
+        let warnings: string[];
         try {
-          await context.queueManager.setActiveBackend({ pluginId, config });
+          ({ warnings } = await context.queueManager.setActiveBackend({
+            pluginId,
+            config,
+          }));
         } catch (error) {
+          // A refusal that names the field to fix reaches the form as it is.
+          if (error instanceof ORPCError) throw error;
           throw new ORPCError("INTERNAL_SERVER_ERROR", {
             message: extractErrorMessage(error),
           });
@@ -82,10 +89,15 @@ export const createQueueRouter = ({
         context.logger.info(
           `Queue configuration updated to plugin: ${pluginId}`
         );
+        const plugin = context.queueManager.getPlugin(pluginId);
+        // Never echo the submitted config: it carries the typed secrets.
         return {
           pluginId,
-          config,
+          ...(plugin
+            ? await context.queueManager.getConfigView({ pluginId })
+            : { config: {}, storedSecretFields: [] }),
           status: "active" as const,
+          ...(warnings.length > 0 ? { warnings } : {}),
         };
       }
     ),
@@ -100,6 +112,7 @@ export const createQueueRouter = ({
           config: input.config,
         });
       } catch (error) {
+        if (error instanceof ORPCError) throw error;
         // A config that fails the backend's schema cannot be tested at all.
         throw new ORPCError("BAD_REQUEST", {
           message: extractErrorMessage(error),
@@ -108,8 +121,11 @@ export const createQueueRouter = ({
     }),
 
     getStats: os.getStats.handler(async ({ context }) => {
-      const stats = await context.queueManager.getAggregatedStats();
-      return stats;
+      const [stats, skipped] = await Promise.all([
+        context.queueManager.getAggregatedStats(),
+        context.queueManager.listSkippedJobs(),
+      ]);
+      return { ...stats, skipped };
     }),
 
     getLagStatus: os.getLagStatus.handler(async ({ context }) => {
@@ -134,6 +150,7 @@ export const createQueueRouter = ({
         items: result.items.map((s) => ({
           id: s.id,
           name: s.name,
+          consumerGroup: s.consumerGroup,
           state: s.state,
           enqueuedAt: s.enqueuedAt,
           startedAt: s.startedAt,
@@ -150,20 +167,24 @@ export const createQueueRouter = ({
 
     updateLagThresholds: os.updateLagThresholds.handler(
       async ({ input, context }) => {
-        // Validate that warning < critical
-        if (input.warningThreshold >= input.criticalThreshold) {
+        const next = mergePartialUpdate({
+          schema: queueLagThresholds.schema,
+          current: await settings.get(queueLagThresholds),
+          update: input,
+        });
+        if (next.warningThreshold >= next.criticalThreshold) {
           throw new ORPCError("BAD_REQUEST", {
             message: "Warning threshold must be less than critical threshold",
           });
         }
 
-        await settings.set({ def: queueLagThresholds, value: input });
+        await settings.set({ def: queueLagThresholds, value: next });
 
         context.logger.info(
-          `Queue lag thresholds updated: warning=${input.warningThreshold}, critical=${input.criticalThreshold}`
+          `Queue lag thresholds updated: warning=${next.warningThreshold}, critical=${next.criticalThreshold}`
         );
 
-        return input;
+        return next;
       }
     ),
   });

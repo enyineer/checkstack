@@ -210,6 +210,12 @@ export const AddMaintenanceUpdateInputSchema = z.object({
   statusChange: MaintenanceStatusEnum.optional(),
   // Optional at the boundary; the service defaults an omitted value to "public".
   visibility: MaintenanceVisibilityEnum.optional(),
+  occurredAt: z.coerce
+    .date()
+    .optional()
+    .describe(
+      "When it happened, for an update recorded later. The timeline shows this time. Followers are not notified and no automation starts when it is more than an hour ago.",
+    ),
 });
 export type AddMaintenanceUpdateInput = z.infer<
   typeof AddMaintenanceUpdateInputSchema

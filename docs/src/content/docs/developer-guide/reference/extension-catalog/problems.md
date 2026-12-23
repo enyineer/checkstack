@@ -24,12 +24,14 @@ problem: ProblemDetail;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { ProblemActionsSlot } from "@checkstack/problems-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(ProblemActionsSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(ProblemActionsSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: ProblemActionsContext
 });
 ```
@@ -60,14 +62,16 @@ kindId: string;
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { ProblemEvidenceSlot } from "@checkstack/problems-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(ProblemEvidenceSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(ProblemEvidenceSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // props: ProblemEvidenceContext
-  metadata: { /* ProblemEvidenceMetadata */ },
+  metadata: { /* ProblemEvidenceMetadata: fill in kindId: ... */ },
 });
 ```
 
@@ -83,12 +87,14 @@ Resolvers of the links a problem story points at ("Where to look"). The plugin t
 Usage:
 
 ```tsx
-import { createSlotExtension } from "@checkstack/frontend-api";
+import { extensionScope } from "@checkstack/frontend-api";
 import { ProblemStoryLinkSlot } from "@checkstack/problems-common";
 
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
 // in createFrontendPlugin({ extensions: [...] })
-createSlotExtension(ProblemStoryLinkSlot, {
-  id: "<your-plugin>.<what-it-adds>",
+ext.slot(ProblemStoryLinkSlot, {
+  id: "<what-it-adds>",
   component: MyComponent, // renders without props
   metadata: { /* ProblemStoryLinkMetadata */ },
 });

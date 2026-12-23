@@ -438,7 +438,7 @@ export const flowStepsSchema = z
  * it through `FieldRendererSlot`; without one the form shows the JSON editor.
  */
 export const httpStepsKind = defineFieldKind({
-  id: "httpSteps",
+  id: "healthcheck-http.steps",
   valueSchema: flowStepsSchema,
   fallback: "json",
 });

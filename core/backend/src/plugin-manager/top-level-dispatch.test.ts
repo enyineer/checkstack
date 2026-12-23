@@ -38,6 +38,7 @@ afterEach(() => resetTopLevelMounts());
 describe("top-level mount dispatch", () => {
   it("serves the mount before auth, with the original request", async () => {
     declareTopLevelMount({
+      owner: "test",
       segment: "push",
       handler: async (req) => new Response(`ping ${new URL(req.url).pathname}`),
       secretPathSegments: 1,
@@ -49,6 +50,7 @@ describe("top-level mount dispatch", () => {
 
   it("never shadows a plugin that owns the same id", async () => {
     declareTopLevelMount({
+      owner: "test",
       segment: "push",
       handler: async () => new Response("mount"),
       secretPathSegments: 1,

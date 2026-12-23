@@ -125,6 +125,7 @@ export function subscribeTimeZonePreference(listener: () => void): () => void {
 
 // ---- zoned time math ------------------------------------------------------
 
+/** @perCopy a cache of formatters. */
 const PART_FORMATTERS = new Map<string, Intl.DateTimeFormat>();
 
 function partFormatter({

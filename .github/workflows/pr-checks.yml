@@ -202,6 +202,12 @@ jobs:
         if: success() || failure()
         run: bun run generate:release-version:check 2>&1 | tee -a "$OUT"
 
+      # The plugin ids no plugin from outside may use. Run
+      # `bun run generate:builtin-plugin-ids`.
+      - name: Built-in plugin id list is up to date
+        if: success() || failure()
+        run: bun run generate:builtin-plugin-ids:check 2>&1 | tee -a "$OUT"
+
       # Every published @checkstack/* package ships an exports-snapshot.json
       # (entry points and exported names) for `checkstack-scripts compat`.
       # Run `bun run generate:export-snapshots`.

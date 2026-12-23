@@ -92,7 +92,7 @@ export function subscribeArtifactLifecycle({
     unsubscribes.push(
       onEntityChanged({
         kind,
-        delivery: { mode: "work-queue", workerGroup: lifecycleWorkerGroup(kind) },
+        delivery: { mode: "work-queue", workerGroup: lifecycleWorkerGroup(kind), staleAfterSeconds: "never" },
         handler: async (change) => {
           const closed = await closeArtifactsForChange({
             change,

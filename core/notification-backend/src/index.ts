@@ -1,4 +1,5 @@
 import { legacyApi } from "./legacy-api";
+import { DeliveryRetryPayloadSchema, deliveryRetryJobId, deliveryRetryWorker, type EnqueueDeliveryRetry } from "./delivery-retry";
 import {
   createWebhookFetch,
   defineNotificationStrategy,
@@ -198,6 +199,7 @@ export default createBackendPlugin({
       schema,
       deps: {
         logger: coreServices.logger,
+        advisoryLock: coreServices.advisoryLock,
         rpc: coreServices.rpc,
         rpcClient: coreServices.rpcClient,
         config: coreServices.config,
@@ -262,6 +264,7 @@ export default createBackendPlugin({
         const strategyService = createStrategyService({
           db,
           configService: config,
+          strategyRegistry,
         });
 
         const cache = createNotificationCache({ cacheManager, logger });
@@ -370,7 +373,31 @@ export default createBackendPlugin({
         }
         );
 
+        // A retryable channel failure is sent again from the queue, on any pod.
+        const deliveryRetry = env.registerWorker({
+          ...deliveryRetryWorker,
+          payload: DeliveryRetryPayloadSchema,
+          handler: async ({ data }) => {
+            await (data.kind === "user"
+              ? externalDelivery.retryDelivery({ data })
+              : teamChannels.retryDelivery({ data }));
+          },
+        });
+        const enqueueRetry: EnqueueDeliveryRetry = async ({ data, delaySeconds }) => {
+          try {
+            await deliveryRetry.enqueue({
+              data,
+              startDelay: delaySeconds,
+              jobId: deliveryRetryJobId({ data }),
+            });
+          } catch (error) {
+            logger.error(
+              `[external-delivery] Could not queue a retry: ${extractErrorMessage(error)}`,
+            );
+          }
+        };
         const externalDelivery = createExternalDelivery({
+          enqueueRetry,
           database: db,
           logger,
           strategyRegistry,
@@ -403,6 +430,7 @@ export default createBackendPlugin({
           interactions: interactionStore,
           acknowledgeActions,
           buildDigest: (args) => externalDelivery.buildDigest(args),
+          enqueueRetry,
         });
         env
           .getExtensionPoint(aiToolExtensionPoint)
@@ -590,6 +618,7 @@ export default createBackendPlugin({
       },
       afterPluginsReady: async ({
         database,
+        advisoryLock,
         logger,
         onHook,
         emitHook,
@@ -604,6 +633,14 @@ export default createBackendPlugin({
       }) => {
         const db = database;
 
+        // Every channel is registered now. In the background: reading every
+        // person's settings must not hold up the start.
+        void runUpgradeStep({
+          name: "Encrypting the stored channel settings",
+          logger,
+          run: () => strategyService.healStoredConfigs({ advisoryLock, logger }),
+        });
+
         // A deleted team takes its channels and follows with it. One pod
         // claims each change (work-queue); auth stays ignorant of the listener.
         onHook({
@@ -615,6 +652,7 @@ export default createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: "notification-team-channel-cleanup",
+            staleAfterSeconds: "never",
           },
         });
 
@@ -642,6 +680,7 @@ export default createBackendPlugin({
               );
             }
           },
+          options: { mode: "broadcast" },
         });
 
         // Populate the late-bound dispatch hook sink. After this

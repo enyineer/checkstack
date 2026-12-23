@@ -246,6 +246,7 @@ async function sweepExpiredWaitLocks(
           runAs: automation.runAs ?? null,
         },
         waitedAtPath: lock.actionPath,
+        dueAt: lock.timeoutAt ?? undefined,
       });
       continue;
     }

@@ -25,7 +25,6 @@ export const notificationDefaultsSettings = defineSettings({
     write: healthCheckAccess.configuration.manage,
   },
   readScope: "type",
-  update: "replace",
   names: {
     get: "getPlatformNotificationDefaults",
     update: "setPlatformNotificationDefaults",

@@ -66,7 +66,7 @@ export function createGuidanceRegistry({
   // (`PLATFORM_GUIDANCE_SECTIONS`) register directly under the `ai` owner.
   const sections = createOwnedRegistry<AiGuidanceSection>({
     name: "ai.guidance",
-    idMode: "global",
+    idMode: "global", notNamespaced: "the extension point qualifies the id",
   });
 
   const getSections = (): AiGuidanceSection[] =>

@@ -322,8 +322,9 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
           const result = await runtime.store.applyReport({
             identity,
             report: {
-              condition: input.condition,
-              severity: input.severity,
+              ...(input.condition === "bad"
+                ? { condition: "bad" as const, severity: input.severity }
+                : { condition: "clear" as const }),
               title: input.title,
               summary: plainProblemSummary({ summary: input.summary }),
               evidence,

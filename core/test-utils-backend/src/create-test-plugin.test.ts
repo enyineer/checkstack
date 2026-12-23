@@ -34,17 +34,17 @@ const widgetContract = {
     ai: { title: "Test tool", effect: "read", description: "Get one widget by id." },
     userType: "user",
     access: [widgetResource.rules.read],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: z.string().max(36) }))
     .output(z.object({ id: z.string(), name: z.string() })),
   deleteWidget: proc({
     ai: { title: "Test tool", effect: "destructive", description: "Delete a widget by id." },
     userType: "user",
     access: [widgetResource.rules.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: z.string().max(36) }))
     .output(z.object({ deleted: z.boolean() })),
 };
 
@@ -94,7 +94,7 @@ const widgetsPlugin = createBackendPlugin({
       addKind: (kind) => kinds.push(kind),
     }),
     });
-    env.registerAccessRules(Object.values(widgetResource.rules));
+    env.registerResource({ resource: widgetResource });
     env.registerJob({
       id: "sweep",
       intervalSeconds: 60,
@@ -123,6 +123,7 @@ const widgetsPlugin = createBackendPlugin({
               payload: { userId: `${userId}:seen` },
             });
           },
+          options: { mode: "broadcast" },
         });
         await emitHook({
           hook: userCreated,
@@ -294,7 +295,7 @@ describe("createTestPlugin", () => {
         env.registerInit({ deps: {}, init: async () => {} });
       },
     });
-    expect(() => createTestPlugin({ plugin })).toThrow(/called twice/);
+    expect(() => createTestPlugin({ plugin })).toThrow(/called registerInit twice/);
   });
 });
 

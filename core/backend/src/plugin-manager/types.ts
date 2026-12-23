@@ -1,5 +1,6 @@
 import type {
   AfterPluginsReadyContext,
+  BackendPlugin,
   ClientsSpec,
   ExtensionPoint,
   InitResultContext,
@@ -45,6 +46,12 @@ export function eraseInit<TDeps, R>({
 
 export interface PendingInit {
   metadata: PluginMetadata;
+  /** npm package name; absent for a plugin handed over in a test. */
+  packageName?: string;
+  /** The module's plugin, to register it again after a failed upgrade. */
+  backendPlugin?: BackendPlugin;
+  /** Installed into this instance, rather than shipped with the platform. */
+  runtimeInstalled?: boolean;
   pluginPath: string;
   deps: Record<string, ServiceRef<unknown>>;
   /** The typed cross-plugin clients (`registerInit({ clients })`). */

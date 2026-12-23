@@ -1,3 +1,5 @@
+import { sharedState } from "@checkstack/common";
+
 /**
  * Registry of the child processes this backend spawned (script sandboxes,
  * package installs). A child is NOT killed automatically when its parent exits,
@@ -13,13 +15,19 @@ export interface KillableSubprocess {
   exited: Promise<unknown>;
 }
 
-const tracked = new Set<KillableSubprocess>();
-let exitHookInstalled = false;
+/** One list for every copy of this package, so shutdown kills them all. */
+const state = sharedState({
+  key: "backend-api.trackedSubprocesses",
+  create: () => ({
+    tracked: new Set<KillableSubprocess>(),
+    exitHookInstalled: false,
+  }),
+});
 
 /** Kills every tracked child that is still running. Returns how many. */
 export function killTrackedSubprocesses(): number {
-  const running = [...tracked];
-  tracked.clear();
+  const running = [...state.tracked];
+  state.tracked.clear();
   let killed = 0;
   for (const proc of running) {
     try {
@@ -34,7 +42,7 @@ export function killTrackedSubprocesses(): number {
 
 /** How many tracked children are currently running (tests and logs). */
 export function trackedSubprocessCount(): number {
-  return tracked.size;
+  return state.tracked.size;
 }
 
 /**
@@ -43,11 +51,11 @@ export function trackedSubprocessCount(): number {
  * `const proc = trackSubprocess(spawn({ ... }))`.
  */
 export function trackSubprocess<T extends KillableSubprocess>(proc: T): T {
-  tracked.add(proc);
-  const forget = () => void tracked.delete(proc);
+  state.tracked.add(proc);
+  const forget = () => void state.tracked.delete(proc);
   proc.exited.then(forget, forget);
-  if (!exitHookInstalled) {
-    exitHookInstalled = true;
+  if (!state.exitHookInstalled) {
+    state.exitHookInstalled = true;
     process.once("exit", () => {
       killTrackedSubprocesses();
     });

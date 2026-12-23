@@ -197,7 +197,7 @@ export const dashboardsContract = {
     operationType: "mutation",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
   })
     .route({ method: "PATCH" })
     .input(UpdateDashboardInputSchema)
@@ -213,7 +213,7 @@ export const dashboardsContract = {
     },
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.manage],
-    instanceAccess: { by: "id", param: "id" },
+    instanceAccess: { by: "id", idParam: "id" },
     deletes: { resourceType: dashboardsResourceTypes.dashboard, idParam: "id" },
   })
     .route({ method: "DELETE" })

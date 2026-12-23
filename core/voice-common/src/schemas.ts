@@ -72,7 +72,8 @@ export const ProviderConfigViewSchema = z.object({
   /** Stored config with every secret removed; undefined when never saved. */
   config: z.record(z.string().max(100), z.unknown()).optional(),
   /** Names of the secret fields that hold a stored value (their values are never sent). */
-  storedSecretFields: z.array(z.string().max(100)).max(100),
+  /** Dotted paths of the secrets that hold a stored value. */
+  storedSecretFields: z.array(z.string().max(500)).max(500),
 });
 
 export const CALL_STATUSES = [

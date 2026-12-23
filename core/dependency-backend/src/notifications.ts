@@ -1,3 +1,4 @@
+import { OUTWARD_STALE_AFTER_SECONDS, isStale } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/backend-api";
 import type { InferClient } from "@checkstack/common";
 import { resolveRoute } from "@checkstack/common";
@@ -169,6 +170,7 @@ export async function evaluateAndNotifyDownstream({
   signalService,
   logger,
   emitImpactPropagated,
+  occurredAt,
 }: {
   changedSystemId: string;
   db: Db;
@@ -198,6 +200,11 @@ export async function evaluateAndNotifyDownstream({
     }>;
     timestamp: string;
   }) => Promise<void>;
+  /**
+   * When the upstream changed. A change from long ago (no instance ran) brings
+   * the derived states in line, and nobody is told.
+   */
+  occurredAt: Date;
 }): Promise<void> {
   try {
     // 1. Find all downstream systems that depend on the changed system
@@ -381,7 +388,11 @@ export async function evaluateAndNotifyDownstream({
     }
 
     // 7. Send batched per-user notifications (deduplication)
-    if (systemsToNotify.length > 0) {
+    const late = isStale({
+      since: occurredAt,
+      staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
+    });
+    if (systemsToNotify.length > 0 && !late) {
       await sendBatchedNotifications({
         systemsToNotify,
         changedSystemId,
@@ -412,7 +423,7 @@ export async function evaluateAndNotifyDownstream({
         await emitImpactPropagated({
           sourceSystemId: changedSystemId,
           affectedSystems: impactPropagatedAffected,
-          timestamp: new Date().toISOString(),
+          timestamp: occurredAt.toISOString(),
         });
       } catch (error) {
         logger.error(

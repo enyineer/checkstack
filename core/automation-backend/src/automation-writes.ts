@@ -24,7 +24,6 @@ import {
   type AutomationDefinition,
 } from "@checkstack/automation-common";
 
-import type { ActionRegistry } from "./action-registry";
 import type {
   AutomationCreateRecord,
   AutomationStore,
@@ -32,12 +31,14 @@ import type {
 } from "./automation-store";
 import { ActionSecretError } from "./action-config-secrets";
 import {
-  collectActionConfigIssues,
+  collectDefinitionIssues,
   formatDefinitionIssues,
+  withoutKnownIssues,
   type DefinitionIssue,
+  type ValidateDefinitionDeps,
 } from "./validate-definition";
+import { collectReferenceIssues, type ReferenceIssues } from "./reference-validation";
 import { definitionsEqual } from "./write-access";
-import { collectTriggerEventIdAliasIssues } from "./migration/trigger-event-id-alias";
 
 type AuthClient = Pick<InferClient<typeof AuthApi>, "enrichApplicationPrincipal">;
 
@@ -59,6 +60,13 @@ export class AutomationWriteError extends Error {
   }
 }
 
+/** A stored automation, and what its author should look at. */
+export interface AutomationWritten {
+  automation: Automation;
+  /** Problems the write introduced that do not block it (see reference-validation.ts). */
+  warnings: DefinitionIssue[];
+}
+
 export interface AutomationWrites {
   /** Every problem the shared validation finds in a draft, without writing. */
   collectIssues(args: {
@@ -72,7 +80,7 @@ export interface AutomationWrites {
     input: AutomationCreateRecord;
     /** Caller-specific checks, after the shared validation, before the write. */
     authorize?: (args: { runAsApplication: RunAsApplication | undefined }) => Promise<void>;
-  }): Promise<Automation>;
+  }): Promise<AutomationWritten>;
 
   /** `undefined` when no automation has the id. */
   update(args: {
@@ -82,7 +90,7 @@ export interface AutomationWrites {
       definitionChanged: boolean;
       runAsApplication: RunAsApplication | undefined;
     }) => Promise<void>;
-  }): Promise<Automation | undefined>;
+  }): Promise<AutomationWritten | undefined>;
 
   /**
    * Delete an automation. `onlyIfManagedBy` leaves a row alone unless it still
@@ -128,13 +136,14 @@ function mapStoreError(error: unknown): unknown {
 
 export function createAutomationWrites({
   automationStore,
-  actionRegistry,
+  registries,
   authClient,
   emitHook,
 }: {
   /** The DECORATED store (secrets, latch cleanup, problem removal). */
   automationStore: AutomationStore;
-  actionRegistry: Pick<ActionRegistry, "getAction">;
+  /** What a definition is checked against (see `collectDefinitionIssues`). */
+  registries: Omit<ValidateDefinitionDeps, "connectionLookup">;
   /** Trusted service client, used to check that a run-as application exists. */
   authClient: AuthClient;
   /**
@@ -145,38 +154,56 @@ export function createAutomationWrites({
   emitHook: EmitHookFn;
 }): AutomationWrites {
 
-  // The removed `trigger.eventId` scope alias can never be stored again: an
-  // API / SDK / MCP write is rejected here, and GitOps upgrades it to
-  // `trigger.event` before it reaches this point.
-  const actionConfigIssues = async ({
+  // The SAME checks the editor and the AI dry run show (`validateDefinition`),
+  // so an API / SDK / GitOps write cannot store what the editor refuses.
+  const problemsOf = async ({
     definition,
     stored,
   }: {
     definition: AutomationDefinition;
-    stored?: AutomationDefinition;
-  }): Promise<DefinitionIssue[]> => [
-    ...collectTriggerEventIdAliasIssues(definition),
-    ...(await collectActionConfigIssues({
-      actions: definition.actions,
+    stored: AutomationDefinition | undefined;
+  }): Promise<ReferenceIssues> => ({
+    errors: await collectDefinitionIssues(definition, {
+      ...registries,
       storedActions: stored?.actions,
-      actionRegistry,
-    })),
-  ];
+    }),
+    warnings: collectReferenceIssues({ definition, ...registries }).warnings,
+  });
 
-  const assertActionConfigsValid = async ({
+  /**
+   * The problems a write introduces. What the stored definition already has is
+   * left out: an automation saved before a check existed (or whose plugin is
+   * gone) stays editable, it just cannot gain a new problem.
+   */
+  const newProblems = async ({
     definition,
     stored,
   }: {
     definition: AutomationDefinition;
-    stored?: AutomationDefinition;
-  }) => {
-    const issues = await actionConfigIssues({ definition, stored });
-    if (issues.length > 0) {
+    stored: AutomationDefinition | undefined;
+  }): Promise<ReferenceIssues> => {
+    const next = await problemsOf({ definition, stored });
+    if (!stored) return next;
+    const before = await problemsOf({ definition: stored, stored });
+    return {
+      errors: withoutKnownIssues({ issues: next.errors, known: before.errors }),
+      warnings: withoutKnownIssues({ issues: next.warnings, known: before.warnings }),
+    };
+  };
+
+  /** Throws when the write introduces an error; returns its warnings. */
+  const assertDefinitionValid = async (args: {
+    definition: AutomationDefinition;
+    stored: AutomationDefinition | undefined;
+  }): Promise<DefinitionIssue[]> => {
+    const { errors, warnings } = await newProblems(args);
+    if (errors.length > 0) {
       throw new AutomationWriteError({
-        message: `Invalid automation definition: ${formatDefinitionIssues(issues)}`,
-        issues,
+        message: `Invalid automation definition: ${formatDefinitionIssues(errors)}`,
+        issues: errors,
       });
     }
+    return warnings;
   };
 
   const findRunAs = async (runAs: string): Promise<RunAsApplication | undefined> =>
@@ -197,9 +224,10 @@ export function createAutomationWrites({
         : undefined;
       const definitionChanged =
         !existing || !definitionsEqual({ a: definition, b: existing.definition });
-      const issues = definitionChanged
-        ? await actionConfigIssues({ definition, stored: existing?.definition })
-        : [];
+      const problems = definitionChanged
+        ? await newProblems({ definition, stored: existing?.definition })
+        : undefined;
+      const issues = problems?.errors ?? [];
       if (runAs !== null && !(await findRunAs(runAs))) {
         issues.push({ path: ["runAs"], message: missingRunAsMessage(runAs) });
       }
@@ -207,14 +235,17 @@ export function createAutomationWrites({
     },
 
     async create({ input, authorize }) {
-      await assertActionConfigsValid({ definition: input.definition });
+      const warnings = await assertDefinitionValid({
+        definition: input.definition,
+        stored: undefined,
+      });
       const runAsApplication =
         input.runAs === null ? undefined : await requireRunAs(input.runAs);
       await authorize?.({ runAsApplication });
       // The lifecycle event is an outbox hook recorded THROUGH the store's
       // transaction (`onWritten`), so it commits or rolls back with the row.
       try {
-        return await automationStore.create(input, {
+        const automation = await automationStore.create(input, {
           onWritten: ({ tx, automation }) =>
             emitResourceLifecycle({
               emitHook,
@@ -224,6 +255,7 @@ export function createAutomationWrites({
               tx,
             }),
         });
+        return { automation, warnings };
       } catch (error) {
         throw mapStoreError(error);
       }
@@ -237,17 +269,18 @@ export function createAutomationWrites({
         !definitionsEqual({ a: input.definition, b: existing.definition });
       // Only a changed definition is re-checked: a stored config that went
       // stale must not block a rename or a run-as change.
-      if (input.definition !== undefined && definitionChanged) {
-        await assertActionConfigsValid({
-          definition: input.definition,
-          stored: existing.definition,
-        });
-      }
+      const warnings =
+        input.definition !== undefined && definitionChanged
+          ? await assertDefinitionValid({
+              definition: input.definition,
+              stored: existing.definition,
+            })
+          : [];
       const runAsApplication =
         typeof input.runAs === "string" ? await requireRunAs(input.runAs) : undefined;
       await authorize?.({ existing, definitionChanged, runAsApplication });
       try {
-        return await automationStore.update(input, {
+        const automation = await automationStore.update(input, {
           onWritten: ({ tx, automation }) =>
             emitResourceLifecycle({
               emitHook,
@@ -258,6 +291,7 @@ export function createAutomationWrites({
               tx,
             }),
         });
+        return automation ? { automation, warnings } : undefined;
       } catch (error) {
         throw mapStoreError(error);
       }

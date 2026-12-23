@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { onProblemOpened } from "./problem-paging";
+import { ORPCError } from "@orpc/server";
+import { loadProblemFacts, onProblemOpened } from "./problem-paging";
 import type { ResolvedOnCall } from "./paging-service";
 
 const payload = {
@@ -114,5 +115,32 @@ describe("a problem opened", () => {
       expect(await t.result).toBe("skipped-silenced");
       expect(t.opened).toEqual([]);
     }
+  });
+});
+
+describe("loadProblemFacts", () => {
+  test("reads the problem, and treats a deleted one as nothing to page for", async () => {
+    expect(
+      await loadProblemFacts({
+        getProblem: async () => ({ mutedBy: null, closedAt: new Date() }),
+      }),
+    ).toEqual({ muted: false, closed: true });
+    expect(
+      await loadProblemFacts({
+        getProblem: async () => {
+          throw new ORPCError("NOT_FOUND");
+        },
+      }),
+    ).toBeNull();
+  });
+
+  test("a failed lookup is thrown, so the event is delivered again", async () => {
+    await expect(
+      loadProblemFacts({
+        getProblem: async () => {
+          throw new Error("connection reset");
+        },
+      }),
+    ).rejects.toThrow("connection reset");
   });
 });

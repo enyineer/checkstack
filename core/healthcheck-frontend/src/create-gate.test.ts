@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { evaluateGate, type GatePrincipal } from "@checkstack/common";
+import {
+  evaluateGate,
+  type GatePrincipal,
+  NO_TEAM_GRANTS,
+  teamGrantTypes,
+} from "@checkstack/common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { healthCheckAccess, healthCheckContract, healthCheckResourceTypes } from "@checkstack/healthcheck-common";
 import { createHealthCheckGate } from "./create-gate";
@@ -9,14 +14,14 @@ const base: GatePrincipal = {
   accessRules: [],
   isInAnyTeam: true,
   managesAnyTeam: false,
-  manageableTypes: new Set(),
+  teamGrants: NO_TEAM_GRANTS,
 };
 
 describe("createHealthCheckGate", () => {
   // Regression (final UX critique H8): a team that manages a system could save
   // a new check (createAndAssign) but the list never offered "Create check".
   it("admits a team that manages a system (createAndAssign is parent-gated)", () => {
-    const teamOnSystem = { ...base, manageableTypes: new Set<string>([catalogResourceTypes.system]) };
+    const teamOnSystem = { ...base, teamGrants: teamGrantTypes({ manage: [catalogResourceTypes.system], create: [catalogResourceTypes.system] }) };
     expect(evaluateGate({ gate: createHealthCheckGate, principal: teamOnSystem })).toBe(true);
     // createConfiguration alone would have hidden it.
     expect(
@@ -28,7 +33,7 @@ describe("createHealthCheckGate", () => {
     expect(
       evaluateGate({
         gate: createHealthCheckGate,
-        principal: { ...base, manageableTypes: new Set<string>([healthCheckResourceTypes.configuration]) },
+        principal: { ...base, teamGrants: teamGrantTypes({ manage: [healthCheckResourceTypes.configuration], create: [healthCheckResourceTypes.configuration] }) },
       }),
     ).toBe(true);
     expect(

@@ -23,15 +23,16 @@ import {
   installOriginator,
   previewInstallOriginator,
   previewUninstallOriginator,
+  toInstanceState,
   uninstallOriginator,
 } from "./plugin-manager-orchestrator";
 import {
   PluginInstallError,
-  type PluginInstallErrorCode,
+  type PluginInstallErrorKind,
 } from "./plugin-installers/plugin-install-error";
 
 /**
- * Map our installer/orchestrator error codes onto the closest oRPC error
+ * Map our installer/orchestrator error kinds onto the closest oRPC error
  * codes so the UI sees a meaningful HTTP status + message instead of a
  * generic `INTERNAL_SERVER_ERROR`.
  *
@@ -40,13 +41,14 @@ import {
  * neither is a server fault — both indicate user-correctable input.
  */
 const ORPC_CODE_MAP: Record<
-  PluginInstallErrorCode,
+  PluginInstallErrorKind,
   | "BAD_REQUEST"
   | "UNAUTHORIZED"
   | "FORBIDDEN"
   | "NOT_FOUND"
   | "PAYLOAD_TOO_LARGE"
   | "BAD_GATEWAY"
+  | "CONFLICT"
   | "NOT_IMPLEMENTED"
 > = {
   NOT_FOUND: "NOT_FOUND",
@@ -56,6 +58,8 @@ const ORPC_CODE_MAP: Record<
   PAYLOAD_TOO_LARGE: "PAYLOAD_TOO_LARGE",
   BAD_GATEWAY: "BAD_GATEWAY",
   VALIDATION_FAILED: "BAD_REQUEST",
+  INTEGRITY_FAILED: "BAD_REQUEST",
+  CONFLICT: "CONFLICT",
   COMPATIBILITY_FAILED: "BAD_REQUEST",
   NOT_IMPLEMENTED: "NOT_IMPLEMENTED",
 };
@@ -71,9 +75,12 @@ async function withTranslatedErrors<T>(fn: () => Promise<T>): Promise<T> {
     return await fn();
   } catch (error) {
     if (error instanceof PluginInstallError) {
-      const data: Record<string, unknown> = { kind: error.code };
+      const data: Record<string, unknown> = {
+        kind: error.kind,
+        code: error.code,
+      };
       if (error.details) Object.assign(data, error.details);
-      throw new ORPCError(ORPC_CODE_MAP[error.code], {
+      throw new ORPCError(ORPC_CODE_MAP[error.kind], {
         message: error.message,
         data,
       });
@@ -147,6 +154,7 @@ export function createPluginManagerRouter({
         .select()
         .from(plugins)
         .orderBy(desc(plugins.id));
+      const states = (await pluginManager.getInstanceStates()?.list()) ?? [];
       const list: InstalledPlugin[] = rows.map((row) => {
         // type may legitimately not match the enum for legacy/tooling rows
         // — fall back to a safe value rather than 500-ing on parse.
@@ -166,6 +174,9 @@ export function createPluginManagerRouter({
           ? pluginSourceSchema.safeParse(row.source)
           : undefined;
         return {
+          instances: states
+            .filter((state) => state.pluginName === row.name)
+            .map((state) => toInstanceState(state)),
           name: row.name,
           version: row.version ?? "",
           type: typeParsed.success ? typeParsed.data : "backend",
@@ -185,15 +196,15 @@ export function createPluginManagerRouter({
         previewInstallOriginator({
           source: input.source,
           registry,
+          db,
           workspaceRoot,
           runtimeDir,
         }),
       ),
     ),
 
-    install: impl.install.handler(async ({ input, context }) => {
-      const userId = (context.user as { id?: string } | undefined)?.id;
-      const result = await withTranslatedErrors(() =>
+    install: impl.install.handler(({ input, context }) =>
+      withTranslatedErrors(() =>
         installOriginator({
           source: input.source,
           pluginManager,
@@ -202,15 +213,10 @@ export function createPluginManagerRouter({
           workspaceRoot,
           runtimeDir,
           eventRecorder,
-          userId,
+          userId: (context.user as { id?: string } | undefined)?.id,
         }),
-      );
-      return {
-        success: true,
-        bundleId: result.bundleId,
-        installedPackages: result.installedPackages,
-      };
-    }),
+      ),
+    ),
 
     previewUninstall: impl.previewUninstall.handler(({ input }) =>
       withTranslatedErrors(() =>
@@ -221,9 +227,25 @@ export function createPluginManagerRouter({
       ),
     ),
 
-    uninstall: impl.uninstall.handler(async ({ input, context }) => {
-      const userId = (context.user as { id?: string } | undefined)?.id;
-      const result = await withTranslatedErrors(() =>
+    listDataConflicts: impl.listDataConflicts.handler(async () => {
+      const titles = pluginManager.getPluginTitles();
+      const conflicts = await pluginManager.listDataConflicts();
+      return {
+        conflicts: conflicts.map((conflict) => ({
+          ...conflict,
+          title: titles.get(conflict.pluginId) ?? conflict.pluginId,
+        })),
+      };
+    }),
+
+    resolveDataConflict: impl.resolveDataConflict.handler(
+      async ({ input }) => ({
+        resolved: await pluginManager.resolveDataConflict(input),
+      }),
+    ),
+
+    uninstall: impl.uninstall.handler(({ input, context }) =>
+      withTranslatedErrors(() =>
         uninstallOriginator({
           pluginName: input.pluginName,
           deleteSchema: input.deleteSchema,
@@ -231,12 +253,12 @@ export function createPluginManagerRouter({
           cascade: input.cascade,
           pluginManager,
           db,
+          registry,
           eventRecorder,
-          userId,
+          userId: (context.user as { id?: string } | undefined)?.id,
         }),
-      );
-      return { success: true, uninstalledPackages: result.uninstalledPackages };
-    }),
+      ),
+    ),
 
     listEvents: impl.listEvents.handler(async ({ input }) => {
       const events = await eventRecorder.list({

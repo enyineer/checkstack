@@ -899,15 +899,16 @@ export class OncallService {
     targetId,
     scheduleId,
     policyId,
-    externalServiceSecret = null,
-    externalPriority = null,
-    externalEscalationTarget = null,
+    externalServiceSecret,
+    externalPriority,
+    externalEscalationTarget,
     onWritten,
   }: {
     targetKind: AttachmentTargetKind;
     targetId: string;
     scheduleId: string;
-    policyId: string | null;
+    /** Like the hand-off fields: `undefined` keeps the stored value, `null` clears it. */
+    policyId?: string | null;
     /** Runs in the transaction, after the upsert (record the outbox event here). */
     onWritten?: OncallWriteHook<Attachment & { replaced?: AttachmentLink }>;
     /** Name of the secret holding the external service key (hand-off). */

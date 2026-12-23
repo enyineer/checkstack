@@ -150,7 +150,7 @@ countItems: proc({
 The compiler forces every part of this block:
 
 - `access` names the rules a caller needs. They come from the `defineResource` call in `access.ts`, which derives the rule ids `widget.item.read` and `widget.item.manage` and the resource type team grants are keyed on.
-- `instanceAccess` says how the procedure is scoped. `{ by: "global" }` means the global rule alone decides. To let a team manage specific items instead, use `{ by: "id", param: "id" }` and friends; see [Frontend access gating](/checkstack/developer-guide/frontend/access-gating/) and [Teams](/checkstack/developer-guide/backend/teams/).
+- `instanceAccess` says how the procedure is scoped. `{ by: "global" }` means the global rule alone decides. To let a team manage specific items instead, use `{ by: "id", idParam: "id" }` and friends; see [Frontend access gating](/checkstack/developer-guide/frontend/access-gating/) and [Teams](/checkstack/developer-guide/backend/teams/).
 - `docs` feeds the API reference and `ai` makes the procedure discoverable to the built-in assistant and external MCP clients. `effect` is `read`, `mutate` or `destructive`. A `mutate` or `destructive` effect also generates the confirm card agents show to the user. Descriptions should use the words a person would search for.
 
 If the procedure needed a new column you would also edit `src/backend/schema.ts` and run `bun run generate` to add the next migration. Never edit an existing migration.
@@ -352,6 +352,7 @@ To install it into an instance, open **Settings > Platform > Plugins** in Checks
 ## Where to go next
 
 - [How to contribute X](/checkstack/developer-guide/reference/how-to-contribute/) lists every extension point with its package and guide.
+- [Boot rules and errors](/checkstack/developer-guide/reference/boot-rules/) explains every error code you may meet on the way.
 - [Backend plugins](/checkstack/developer-guide/backend/plugins/) and [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) cover registration in depth.
 - [Plugin system](/checkstack/developer-guide/architecture/plugin-system/) and [Packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/) explain how plugins are loaded and why they are laid out this way.
 - [Contributing](/checkstack/developer-guide/getting-started/contributing/) covers working inside the monorepo.

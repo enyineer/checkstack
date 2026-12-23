@@ -73,6 +73,6 @@ onHook({
   listener: async ({ maintenanceId, endedEarly }) => {
     // re-read the window through the maintenance API with your own access
   },
-  options: { mode: "work-queue", workerGroup: "my-plugin-window-ended" },
+  options: { mode: "work-queue", workerGroup: "my-plugin-window-ended", staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS },
 });
 ```

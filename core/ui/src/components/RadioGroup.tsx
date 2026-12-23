@@ -1,3 +1,4 @@
+import { createRegisteredContext } from "../utils/registered-context";
 import * as React from "react";
 import { cn, focusRing } from "../utils";
 import { Label } from "./Label";
@@ -9,8 +10,8 @@ interface RadioGroupContextValue {
   onValueChange: (value: string) => void;
 }
 
-const RadioGroupContext = React.createContext<RadioGroupContextValue | undefined>(
-  undefined,
+const RadioGroupContext = createRegisteredContext<RadioGroupContextValue | undefined>(
+  "ui.RadioGroupContext",
 );
 
 export interface RadioGroupProps {

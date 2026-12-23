@@ -24,14 +24,27 @@
             ],
             "type": "string"
           },
+          "storedSecretFields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "unavailableReason": {
             "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
           "pluginId",
           "config",
-          "status"
+          "status",
+          "storedSecretFields"
         ],
         "type": "object"
       }
@@ -255,6 +268,11 @@
             "minimum": 0,
             "type": "integer"
           },
+          "delayed": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
           "failed": {
             "maximum": 9007199254740991,
             "minimum": 0,
@@ -276,14 +294,45 @@
               "cluster"
             ],
             "type": "string"
+          },
+          "skipped": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "consumerGroup": {
+                  "type": "string"
+                },
+                "count": {
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "lastSkippedAt": {},
+                "oldestDueAt": {},
+                "queue": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "queue",
+                "consumerGroup",
+                "count",
+                "oldestDueAt",
+                "lastSkippedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "required": [
           "pending",
+          "delayed",
           "processing",
           "completed",
           "failed",
-          "scope"
+          "scope",
+          "skipped"
         ],
         "type": "object"
       }
@@ -333,6 +382,9 @@
                   "maximum": 9007199254740991,
                   "minimum": 0,
                   "type": "integer"
+                },
+                "consumerGroup": {
+                  "type": "string"
                 },
                 "enqueuedAt": {},
                 "failedReason": {
@@ -485,14 +537,27 @@
             ],
             "type": "string"
           },
+          "storedSecretFields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "unavailableReason": {
             "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
           "pluginId",
           "config",
-          "status"
+          "status",
+          "storedSecretFields"
         ],
         "type": "object"
       }

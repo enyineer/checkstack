@@ -1,3 +1,4 @@
+import { createRegisteredContext } from "../utils/registered-context";
 import * as React from "react";
 
 /**
@@ -5,7 +6,9 @@ import * as React from "react";
  * pass `htmlFor`. `Input` and `Textarea` adopt it when they have no `id` of
  * their own, so the row's label always names its text field.
  */
-export const FormControlIdContext = React.createContext<string | undefined>(undefined);
+export const FormControlIdContext = createRegisteredContext<string | undefined>(
+  "ui.FormControlIdContext",
+);
 
 /** The control's own id, else the id of the labelled row around it. */
 export function useFormControlId(id: string | undefined): string | undefined {

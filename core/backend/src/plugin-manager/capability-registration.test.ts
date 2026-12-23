@@ -1,16 +1,13 @@
-import type { CleanupHandler } from "@checkstack/backend-api";
 import { describe, expect, it } from "bun:test";
 import { createBackendPlugin } from "@checkstack/backend-api";
 import {
   defineCapabilities,
-  type AccessRule,
   type CapabilityDefinition,
-  type PluginMetadata, testPluginMetadata } from "@checkstack/common";
-import type { AnyContractRouter } from "@orpc/contract";
-import { ServiceRegistry } from "../services/service-registry";
-import { createExtensionPointManager } from "./extension-points";
-import { registerPlugin, type PluginLoaderDeps } from "./plugin-loader";
-import { assertCapabilitiesOwnedBy } from "./capability-registration";
+  testPluginMetadata,
+} from "@checkstack/common";
+import { registerPlugin } from "./plugin-loader";
+import { assertCapabilitiesOwnedBy } from "@checkstack/backend-api/host";
+import { createTestHostState } from "./testing";
 import type { PendingInit } from "./types";
 
 const own = defineCapabilities(
@@ -50,29 +47,7 @@ describe("env.registerCapabilities (plugin loader)", () => {
     pluginId: string;
     capabilities: CapabilityDefinition[];
   }) {
-    const registeredCapabilities: CapabilityDefinition[] = [];
-    const deps: PluginLoaderDeps = {
-      registry: new ServiceRegistry(),
-      pluginRpcRouters: new Map<string, unknown>(),
-      pluginHttpHandlers: new Map<
-        string,
-        (req: Request) => Promise<Response>
-      >(),
-      extensionPointManager: createExtensionPointManager(),
-      registeredAccessRules: [] as (AccessRule & { pluginId: string })[],
-      getAllAccessRules: () => [],
-      registerContractAccessRules: () => {},
-      registerReadinessCheck: () => {},
-      registeredCapabilities,
-      shutdownHooks: new Map(),
-      getAllCapabilities: () => [...registeredCapabilities],
-      getResourceKinds: () => [],
-      getAnonymousUsableAccessRuleIds: () => [],
-      db: {} as PluginLoaderDeps["db"],
-      pluginMetadataRegistry: new Map<string, PluginMetadata>(),
-      cleanupHandlers: new Map<string, CleanupHandler[]>(),
-      pluginContractRegistry: new Map<string, AnyContractRouter>(),
-    };
+    const deps = createTestHostState();
     const plugin = createBackendPlugin({
       metadata: testPluginMetadata({ pluginId }),
       register: (env) => {
@@ -95,7 +70,7 @@ describe("env.registerCapabilities (plugin loader)", () => {
       pluginId: "mine",
       capabilities: Object.values(own),
     });
-    expect(deps.getAllCapabilities().map((c) => c.id)).toEqual([
+    expect(deps.registeredCapabilities.map((c) => c.id)).toEqual([
       "mine.view",
     ]);
   });

@@ -7,7 +7,7 @@
  */
 
 import { z, type ZodTypeAny } from "zod";
-import type { HealthResultMeta } from "@checkstack/common";
+import { sharedState, type HealthResultMeta } from "@checkstack/common";
 import { healthResultRegistry } from "@checkstack/healthcheck-common";
 import {
   mergeAverageStates,
@@ -295,7 +295,10 @@ export type AggregatedResultShape = Record<string, AggregatedField>;
 /**
  * Registry to store field definitions for lookup during merge operations.
  */
-const fieldRegistry = new WeakMap<ZodTypeAny, AggregatedResultShape>();
+const fieldRegistry = sharedState({
+  key: "healthcheck-backend-api.aggregatedFields",
+  create: () => new WeakMap<ZodTypeAny, AggregatedResultShape>(),
+});
 
 /**
  * Build a Zod schema for aggregated results.

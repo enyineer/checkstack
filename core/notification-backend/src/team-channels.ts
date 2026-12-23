@@ -1,15 +1,14 @@
 import { resolveNotificationInstructions } from "@checkstack/notification-backend-api";
-import { buildDigestPlainPayload, type ErasedNotificationSendContext, type NotificationDigest, type NotificationPayload, type NotificationStrategyRegistry, type RegisteredNotificationStrategy, validateWebhookUrl } from "@checkstack/notification-backend-api";
+import { buildDigestPlainPayload, type ErasedNotificationSendContext, type NotificationDeliveryResult, type NotificationDigest, type NotificationPayload, type NotificationStrategyRegistry, type RegisteredNotificationStrategy, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { createHash } from "node:crypto";
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
-import { storedSecretFieldsOf, toJsonSchema, type ConfigService, type Logger, type SafeDatabase, type VerificationService } from "@checkstack/backend-api";
+import { mergeConfigSecrets, redactConfigSecrets, storedSecretFieldsOf, toJsonSchema, type ConfigService, type Logger, type SafeDatabase, type VerificationService } from "@checkstack/backend-api";
 import {
   extractErrorMessage,
   resolveOptionalText,
   resolveText,
-  secretFieldNames,
   type InferClient,
 } from "@checkstack/common";
 import type { AuthApi } from "@checkstack/auth-common";
@@ -29,6 +28,11 @@ import {
 import * as schema from "./schema";
 import type { StrategyService } from "./strategy-service";
 import { prepareAckParams } from "./ack-params";
+import {
+  planRetry,
+  type DeliveryRetry,
+  type EnqueueDeliveryRetry,
+} from "./delivery-retry";
 import { publicBaseUrl } from "./public-base-url";
 import type { NotificationResourceAccessResolver } from "@checkstack/notification-backend-api";
 import {
@@ -202,35 +206,13 @@ function throwVerdict({
 }
 
 /** The non-secret address fields the row keeps (prefills an edit). */
+/** An address as the config record the secret helpers walk. */
+const asAddress = (value: unknown): Record<string, unknown> =>
+  z.record(z.string(), z.unknown()).parse(value);
+
 function redactedAddressOf(row: TeamChannelRow): Record<string, unknown> {
   const parsed = z.record(z.string(), z.unknown()).safeParse(row.address.data);
   return parsed.success ? parsed.data : {};
-}
-
-/**
- * Keep stored secrets the editor left blank: the browser only ever sees the
- * redacted address, so an edit that does not retype a webhook URL or token
- * sends it empty. Non-secret fields are taken as typed.
- */
-export function mergeKeptSecrets({
-  addressSchema,
-  current,
-  input,
-}: {
-  addressSchema: unknown;
-  current: unknown;
-  input: Record<string, unknown>;
-}): Record<string, unknown> {
-  if (!(addressSchema instanceof z.ZodObject)) return input;
-  if (!current || typeof current !== "object") return input;
-  const stored = current as Record<string, unknown>;
-  const merged: Record<string, unknown> = { ...input };
-  for (const key of secretFieldNames(addressSchema)) {
-    const typed = input[key];
-    const blank = typed === undefined || (typeof typed === "string" && typed.trim() === "");
-    if (blank && stored[key] !== undefined) merged[key] = stored[key];
-  }
-  return merged;
 }
 
 /**
@@ -252,6 +234,7 @@ export function createTeamChannelService({
   interactions,
   acknowledgeActions,
   buildDigest,
+  enqueueRetry,
   lookupFn,
   now = () => new Date(),
 }: {
@@ -278,6 +261,8 @@ export function createTeamChannelService({
   acknowledgeActions: AcknowledgeActionRegistry;
   /** Builds one digest from held items (the person digest builder). */
   buildDigest: (args: { items: HeldItem[]; now: Date }) => NotificationDigest;
+  /** Queues another send of a retryable failure; without it a failure is final. */
+  enqueueRetry?: EnqueueDeliveryRetry;
   /** DNS lookup for the egress check (tests). */
   lookupFn?: (hostname: string) => Promise<Array<{ address: string; family: number }>>;
   now?: () => Date;
@@ -640,13 +625,20 @@ export function createTeamChannelService({
         const strategy = strategyRegistry.getStrategy({ qualifiedId: row.strategyQualifiedId });
         let destination = "(unavailable)";
         let storedAddressSecretFields: string[] = [];
+        let shownAddress = includeAddress ? redactedAddressOf(row) : {};
         if (strategy?.team) {
           try {
             const fullAddress = await addressOf({ strategy, channelId: row.id });
             if (includeAddress) {
+              // Redacted now, by the current schema: the row's own copy is as
+              // old as the last save.
+              shownAddress = redactConfigSecrets({
+                schema: strategy.team.address.schema,
+                data: asAddress(fullAddress),
+              });
               storedAddressSecretFields = storedSecretFieldsOf({
                 schema: strategy.team.address.schema,
-                data: fullAddress as Record<string, unknown>,
+                data: asAddress(fullAddress),
               });
             }
             destination = strategy.team.describe({ address: fullAddress });
@@ -672,7 +664,7 @@ export function createTeamChannelService({
           strategyAvailable: available.has(row.strategyQualifiedId),
           schedule: scheduleOfRow(row),
           pendingCount: pendingBy.get(teamChannelRecipient(row.id)) ?? 0,
-          address: includeAddress ? redactedAddressOf(row) : {},
+          address: shownAddress,
           storedAddressSecretFields,
         };
       }),
@@ -879,13 +871,13 @@ export function createTeamChannelService({
   }): Promise<Record<string, unknown>> => {
     const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyQualifiedId });
     if (!strategy?.team) return address;
-    let current: unknown;
+    let current: Record<string, unknown> | undefined;
     try {
-      current = await addressOf({ strategy, channelId });
+      current = asAddress(await addressOf({ strategy, channelId }));
     } catch {
       current = undefined;
     }
-    return mergeKeptSecrets({ addressSchema: strategy.team.address.schema, current, input: address });
+    return mergeConfigSecrets({ schema: strategy.team.address.schema, incoming: address, stored: current });
   };
 
   /**
@@ -1270,18 +1262,46 @@ export function createTeamChannelService({
           }
         : {}),
     };
-    let errorMessage: string | undefined;
-    let threadRoot: { externalId: string; meta?: Record<string, string> } | undefined;
+    return sendAndSettle({
+      row,
+      hadRoot: root !== undefined,
+      retry: {
+        kind: "team-channel",
+        channelId: row.id,
+        deliveryId: claim.id,
+        payload: sent,
+        sent: 1,
+        ...(root ? { rootUpdatedAt: root.updatedAt.toISOString() } : {}),
+        ...(thread ? { threadKey: thread.key } : {}),
+      },
+    });
+  };
+
+  /**
+   * One send of a claimed team delivery: store its outcome and thread root, and
+   * queue the next send of a retryable failure. Returns whether it arrived.
+   */
+  const sendAndSettle = async ({
+    row,
+    hadRoot,
+    retry,
+  }: {
+    row: typeof schema.notificationTeamChannels.$inferSelect;
+    hadRoot: boolean;
+    /** This send, as a retry would repeat it. */
+    retry: Extract<DeliveryRetry, { kind: "team-channel" }>;
+  }): Promise<boolean> => {
+    const { threadKey } = retry;
+    let result: NotificationDeliveryResult;
     try {
-      const result = await sendToChannel({ row, teamName: row.name, payload: sent });
-      if (result.success) {
-        threadRoot = result.threadRoot;
-      } else {
-        errorMessage = extractErrorMessage(result.error ?? "Delivery failed");
-      }
+      result = await sendToChannel({ row, teamName: row.name, payload: retry.payload });
     } catch (error) {
-      errorMessage = extractErrorMessage(error);
+      result = { success: false, error: extractErrorMessage(error) };
     }
+    const errorMessage = result.success
+      ? undefined
+      : extractErrorMessage(result.error ?? "Delivery failed");
+    const { threadRoot } = result;
     const at = now();
     await database
       .update(schema.notificationTeamDeliveries)
@@ -1290,7 +1310,7 @@ export function createTeamChannelService({
         errorMessage: errorMessage ?? null,
         attemptedAt: at,
       })
-      .where(eq(schema.notificationTeamDeliveries.id, claim.id));
+      .where(eq(schema.notificationTeamDeliveries.id, retry.deliveryId));
     await database
       .update(schema.notificationTeamChannels)
       .set(
@@ -1299,12 +1319,12 @@ export function createTeamChannelService({
           : { lastError: errorMessage.slice(0, 1000) },
       )
       .where(eq(schema.notificationTeamChannels.id, row.id));
-    if (thread && errorMessage === undefined) {
+    if (threadKey !== undefined && errorMessage === undefined) {
       if (threadRoot) {
         await database
           .insert(schema.notificationTeamThreadMessages)
           .values({
-            threadKey: thread.key,
+            threadKey,
             teamChannelId: row.id,
             externalId: threadRoot.externalId,
             externalMeta: threadRoot.meta ?? null,
@@ -1320,19 +1340,53 @@ export function createTeamChannelService({
               updatedAt: sql`now()`,
             },
           });
-      } else if (root) {
+      } else if (hadRoot) {
         await database
           .update(schema.notificationTeamThreadMessages)
           .set({ updatedAt: at })
           .where(
             and(
-              eq(schema.notificationTeamThreadMessages.threadKey, thread.key),
+              eq(schema.notificationTeamThreadMessages.threadKey, threadKey),
               eq(schema.notificationTeamThreadMessages.teamChannelId, row.id),
             ),
           );
       }
     }
+    const plan = planRetry({ result, sent: retry.sent });
+    if (plan && enqueueRetry) {
+      await enqueueRetry({
+        data: { ...retry, sent: retry.sent + 1 },
+        delaySeconds: plan.delaySeconds,
+      });
+    }
     return errorMessage === undefined;
+  };
+
+  /** Send a failed team delivery again, unless the channel or thread moved on. */
+  const retryDelivery = async ({
+    data,
+  }: {
+    data: Extract<DeliveryRetry, { kind: "team-channel" }>;
+  }): Promise<void> => {
+    const row = await loadChannel(data.channelId);
+    if (!row || !row.enabled || row.verifiedAt === null) return;
+    const [root] =
+      data.threadKey === undefined
+        ? []
+        : await database
+            .select()
+            .from(schema.notificationTeamThreadMessages)
+            .where(
+              and(
+                eq(schema.notificationTeamThreadMessages.threadKey, data.threadKey),
+                eq(schema.notificationTeamThreadMessages.teamChannelId, row.id),
+              ),
+            )
+            .limit(1);
+    // A later message of the thread arrived meanwhile: "down" must not follow
+    // "recovered".
+    if (root && root.updatedAt.toISOString() !== data.rootUpdatedAt) return;
+    await sendAndSettle({ row, hadRoot: root !== undefined, retry: data });
   };
 
   /**
@@ -1365,12 +1419,12 @@ export function createTeamChannelService({
       return { outcome: "dropped", reason: "no readable held notification" };
     }
     const layoutConfig = await strategyService.getLayoutConfig({ strategy });
-    let errorMessage: string | undefined;
+    let result: NotificationDeliveryResult;
     try {
       const address = await addressOf({ strategy, channelId: row.id });
       const { contact, userConfig } = strategy.team.toRecipient({ address });
       const user = { userId: `team:${row.teamId}`, displayName: row.name };
-      const result = strategy.sendDigest
+      result = strategy.sendDigest
         ? await strategy.sendDigest({
             user,
             contact,
@@ -1389,10 +1443,12 @@ export function createTeamChannelService({
             layoutConfig,
             logger,
           });
-      if (!result.success) errorMessage = extractErrorMessage(result.error ?? "Delivery failed");
     } catch (error) {
-      errorMessage = extractErrorMessage(error);
+      result = { success: false, error: extractErrorMessage(error) };
     }
+    const errorMessage = result.success
+      ? undefined
+      : extractErrorMessage(result.error ?? "Delivery failed");
     await database
       .update(schema.notificationTeamChannels)
       .set(
@@ -1403,7 +1459,12 @@ export function createTeamChannelService({
       .where(eq(schema.notificationTeamChannels.id, row.id));
     return errorMessage === undefined
       ? { outcome: "delivered" }
-      : { outcome: "failed", error: errorMessage };
+      : {
+          outcome: "failed",
+          error: errorMessage,
+          failure: result.failure,
+          retryAfterMs: result.retryAfterMs,
+        };
   };
 
   return {
@@ -1413,6 +1474,7 @@ export function createTeamChannelService({
     authorizeChannel,
     canManage,
     deliverDigest,
+    retryDelivery,
     withKeptSecrets,
     listStrategies,
     search,

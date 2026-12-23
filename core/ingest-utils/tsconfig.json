@@ -9,6 +9,9 @@
     },
     {
       "path": "../cache-utils"
+    },
+    {
+      "path": "../common"
     }
   ]
 }

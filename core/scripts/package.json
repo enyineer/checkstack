@@ -32,6 +32,7 @@
     "@checkstack/frontend-api": "workspace:*",
     "@opentui/core": "0.4.2",
     "@opentui/react": "0.4.2",
+    "@orpc/contract": "^1.15.7",
     "@types/handlebars": "^4.1.0",
     "@types/inquirer": "^8.2.10",
     "ansi-escapes": "^7.3.0",
@@ -46,6 +47,8 @@
   },
   "devDependencies": {
     "@checkstack/tsconfig": "workspace:*",
+    "drizzle-kit": "^0.31.10",
+    "drizzle-orm": "^0.45.0",
     "@types/react": "^19.0.0"
   }
 }

@@ -1,8 +1,12 @@
-import React, { createContext, useContext } from "react";
+import { createRegisteredContext } from "../utils/registered-context";
+import React, { useContext } from "react";
 import { Check } from "lucide-react";
 import { cn } from "../utils";
 
-export const MenuCloseContext = createContext<{ onClose?: () => void }>({});
+export const MenuCloseContext = createRegisteredContext<{ onClose?: () => void }>(
+  "ui.MenuCloseContext",
+  {},
+);
 
 export interface DropdownMenuItemProps {
   children: React.ReactNode;

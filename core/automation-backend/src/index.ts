@@ -6,12 +6,11 @@ import {
   secretReferenceExtensionPoint,
 } from "@checkstack/secrets-backend-api";
 import { createAutomationSecretReferenceContributor } from "./secret-usage-contributor";
-import {
-  runUpgradeStep, createBackendPlugin, coreServices, runOnce, type EmitHookFn, type SafeDatabase, containsPattern, namesToResources } from "@checkstack/backend-api";
+import { runUpgradeStep, OUTWARD_STALE_AFTER_SECONDS, createBackendPlugin, coreHooks, coreServices, runOnce, type EmitHookFn, type SafeDatabase, type WorkerHandle, containsPattern, namesToResources } from "@checkstack/backend-api";
 import { createAutomationNotificationAccessResolver } from "./notification-access";
 import {
-  automationAccess,
   automationResource,
+  automationResourceTypes,
   automationCapabilities,
   automationContract,
   automationRoutes,
@@ -119,6 +118,8 @@ import {
   type StalledSweeper,
 } from "./dispatch/stalled-sweeper";
 import {
+  deriveTriggerId,
+  fireForAutomation,
   setupTriggerSubscriptions,
   type TriggerSubscriptions,
 } from "./dispatch/trigger-subscriber";
@@ -144,11 +145,17 @@ import { createLatchStore } from "./dispatch/latch-store";
 import { validateTemplates } from "./validate-templates";
 import { createIntegrationConnectionDirectory } from "./template-connection-directory";
 import {
-  runBuiltinTriggerTick,
+  createTimeTriggerScheduler,
   registerBuiltinTriggers,
+  runTimeTriggerTick,
   BuiltinTriggerTickPayloadSchema,
+  type BuiltinTriggerTickPayload,
 } from "./builtin-triggers";
-import { builtinTriggerWorker, runRetentionJob } from "./jobs";
+import {
+  builtinTriggerWorker,
+  runRetentionJob,
+  timeTriggerSchedulesJob,
+} from "./jobs";
 import { runRunRetention } from "./retention";
 import {
   createChangeDeriverRegistry,
@@ -622,7 +629,12 @@ export default createBackendPlugin({
         // write through it, so validation and side effects cannot diverge.
         const automationWrites = createAutomationWrites({
           automationStore,
-          actionRegistry,
+          registries: {
+            triggerRegistry,
+            actionRegistry,
+            artifactTypes: artifactTypeRegistry,
+            outcomes: { outcomes: outcomeRegistry, targets: targetProviderRegistry },
+          },
           authClient: clients.auth,
           emitHook: async (args) => {
             await emitHookHolder.current?.(args);
@@ -658,14 +670,10 @@ export default createBackendPlugin({
         // ─── Built-in triggers + actions ──────────────────────────────
         // automation-backend ships its own triggers/actions through the
         // same registries it exposes to other plugins; the registration
-        // happens here in init() because the trigger setup needs
-        // `queueManager` and the `notify_user` action needs
-        // `rpcClient`. The shared consumer for built-in trigger ticks
-        // is started here too — by the time `setupTriggerSubscriptions`
-        // calls each trigger's `setup()` in afterPluginsReady, the
-        // consumer is already draining the queue.
+        // happens here in init() because the `notify_user` action needs
+        // `rpcClient`. The ticks of the time triggers are consumed from
+        // afterPluginsReady on, when every trigger and action is known.
         registerBuiltinTriggers({
-          queueManager,
           pluginMetadata,
           registerTrigger: (trigger, metadata) => {
             triggerRegistry.register(trigger, metadata);
@@ -685,12 +693,6 @@ export default createBackendPlugin({
           createCloseProblemAction({ handle: automationProblems, loadAutomationName }),
           pluginMetadata,
         );
-        env.registerWorker({
-          ...builtinTriggerWorker,
-          payload: BuiltinTriggerTickPayloadSchema,
-          handler: ({ data }) => runBuiltinTriggerTick({ data, logger }),
-        });
-
         // Register this plugin's AI tools (propose/update/delete) into the AI
         // registry via the extension point - owned here, not in ai-backend.
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
@@ -897,7 +899,7 @@ export default createBackendPlugin({
               iconName: "Workflow",
               shortcuts: ["meta+shift+a", "ctrl+shift+a"],
               route: resolveRoute(automationRoutes.routes.list),
-              requiredAccessRules: [automationAccess.read],
+              gate: { procedure: automationContract.listAutomations },
             },
             {
               id: "create",
@@ -905,7 +907,7 @@ export default createBackendPlugin({
               subtitle: "Build a new automation from triggers and actions",
               iconName: "Plus",
               route: resolveRoute(automationRoutes.routes.create),
-              requiredAccessRules: [automationAccess.manage],
+              gate: { procedure: automationContract.createAutomation },
             },
             {
               id: "runs",
@@ -913,7 +915,7 @@ export default createBackendPlugin({
               subtitle: "Every automation run, newest first, filterable by outcome",
               iconName: "ListChecks",
               route: resolveRoute(automationRoutes.routes.allRuns),
-              requiredAccessRules: [automationAccess.read],
+              gate: { procedure: automationContract.listRuns },
             },
             {
               id: "playground",
@@ -921,7 +923,7 @@ export default createBackendPlugin({
               subtitle: "Test automation templates against a sample payload",
               iconName: "Beaker",
               route: resolveRoute(automationRoutes.routes.playground),
-              requiredAccessRules: [automationAccess.read],
+              gate: { procedure: automationContract.listAutomations },
             },
           ],
         });
@@ -1101,6 +1103,58 @@ export default createBackendPlugin({
           logger,
         });
 
+        // Cron and interval triggers: recurring jobs that follow the enabled
+        // automations, and the worker that starts a run per tick.
+        const timeTicks: WorkerHandle<BuiltinTriggerTickPayload> = env.registerWorker({
+          ...builtinTriggerWorker,
+          payload: BuiltinTriggerTickPayloadSchema,
+          handler: ({ data: { jobId }, job }) =>
+            runTimeTriggerTick({
+              jobId,
+              pluginMetadata,
+              fire: (args) =>
+                fireForAutomation({
+                  deps,
+                  automationStore: store,
+                  deliveryId: job.id,
+                  ...args,
+                }),
+              cancel: (args) => timeTicks.queue.cancelRecurring(args),
+              logger,
+            }),
+        });
+        const timeSchedules = createTimeTriggerScheduler({
+          queue: timeTicks.queue,
+          pluginMetadata,
+          listEnabled: () => store.listEnabled(),
+          triggerIdOf: (trigger) => trigger.id ?? deriveTriggerId(trigger),
+          logger,
+        });
+        env.registerJob({
+          ...timeTriggerSchedulesJob,
+          run: () => timeSchedules.reconcileAll(),
+        });
+        for (const [event, hook] of Object.entries({
+          created: coreHooks.resourceCreated,
+          updated: coreHooks.resourceUpdated,
+          deleted: coreHooks.resourceDeleted,
+        })) {
+          onHook({
+            hook,
+            listener: async ({ resourceType, ids }) => {
+              if (resourceType !== automationResourceTypes.automation) return;
+              for (const automationId of ids) {
+                await timeSchedules.reconcile({ automationId });
+              }
+            },
+            options: {
+              mode: "work-queue",
+              workerGroup: `automation-time-schedules-${event}`,
+              staleAfterSeconds: "never",
+            },
+          });
+        }
+
         // Crash-safe delay: register the consumer that fires when a
         // scheduled queue job pops, resuming the suspended run.
         env.registerWorker(
@@ -1179,6 +1233,8 @@ export default createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: TARGET_MEMBERSHIP_WORKER_GROUP,
+            // Can fire an "all of these systems" trigger.
+            staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
           },
         });
         await membershipChanges.wire((change) =>

@@ -83,4 +83,17 @@ describe("CollectorRegistryStore", () => {
     expect(registry.getCollector("collector-a.request")).toBeUndefined();
     expect(registry.getCollector("collector-a.other")).toBeDefined();
   });
+
+  it("a handle from before an upgrade does not withdraw the new version's collector", () => {
+    const registry = new CollectorRegistryStore();
+    const args = { collector: collector("request"), owner: plugin("collector-a") };
+    const old = registry.register(args);
+    registry.unregisterByOwner({ pluginId: "collector-a" });
+    const current = registry.register(args);
+
+    old.dispose();
+    expect(registry.getCollector("collector-a.request")).toBeDefined();
+    current.dispose();
+    expect(registry.getCollector("collector-a.request")).toBeUndefined();
+  });
 });

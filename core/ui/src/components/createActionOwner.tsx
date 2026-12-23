@@ -1,3 +1,4 @@
+import { createRegisteredContext } from "../utils/registered-context";
 import React from "react";
 
 /**
@@ -6,9 +7,9 @@ import React from "react";
  * `ownsCreateAction`) claims it while mounted, and the page hides its header
  * `createAction` for that time, so "Create X" is offered ONCE.
  */
-export const CreateActionOwnerContext = React.createContext<
-  { claim: () => () => void } | undefined
->(undefined);
+export const CreateActionOwnerContext = createRegisteredContext<{ claim: () => () => void } | undefined>(
+  "ui.CreateActionOwnerContext",
+);
 
 /**
  * The state behind a create-action scope: `visible` is false while an

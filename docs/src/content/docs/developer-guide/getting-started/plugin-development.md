@@ -413,7 +413,7 @@ the auth plugin's tables (user, role, team membership and, for the editor, a
 authorized by the same code as in production: the role and capability
 resolution, the access-rule check in the RPC middleware, the relation-tuple
 engine for team grants, and the frontend gate facts (`getMyAccessRules`,
-`myManageableTypes`). `guest` is the real anonymous caller. If a procedure
+`myTeamGrantTypes`). `guest` is the real anonymous caller. If a procedure
 works for `editor` here, it works for a team-scoped user in production.
 
 The rows are seeded idempotently on every boot and only when dev auth is
@@ -507,6 +507,8 @@ the same install code path, so the pack-and-install run is a useful
 final check.
 
 ## Troubleshooting
+
+An error with a code such as `[CSP202]` is explained on [Boot rules and errors](/checkstack/developer-guide/reference/boot-rules/). The dev server applies the same rules as an instance that installs your plugin.
 
 **`Could not locate @checkstack/backend`**
 

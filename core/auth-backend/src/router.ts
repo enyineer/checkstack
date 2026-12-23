@@ -13,6 +13,7 @@ import {
 } from "./strategy-dto";
 import type { AuthStrategyRegistry } from "./strategy-registry";
 import { ORPCError } from "@orpc/server";
+import { parseRuleId, usersWithObjectAccess } from "./users-with-object-access";
 import {
   type AuthUser,
   type RealUser,
@@ -1502,8 +1503,40 @@ export const createAuthRouter = (
   };
 
   const filterUsersByAccessRule = os.filterUsersByAccessRule.handler(
-    async ({ input }) =>
-      usersHoldingRule({ userIds: input.userIds, accessRule: input.accessRule }),
+    async ({ input: { userIds, accessRule, resourceId } }) => {
+      const holders = await usersHoldingRule({ userIds, accessRule });
+      if (resourceId === undefined || userIds.length === 0) return holders;
+      const rule = parseRuleId({ ruleId: accessRule });
+      if (!rule) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: `"${accessRule}" names no resource type, so it cannot be checked for one object.`,
+        });
+      }
+      const memberships = await internalDb
+        .select({
+          userId: schema.userTeam.userId,
+          teamId: schema.userTeam.teamId,
+        })
+        .from(schema.userTeam)
+        .where(inArray(schema.userTeam.userId, userIds));
+      const teamIdsByUser = new Map<string, string[]>();
+      for (const { userId, teamId } of memberships) {
+        teamIdsByUser.set(userId, [...(teamIdsByUser.get(userId) ?? []), teamId]);
+      }
+      const { tuples, inherited } = await tupleStore.decisionFacts({
+        objectType: rule.objectType,
+        objectId: resourceId,
+        userTeamIds: [...new Set(memberships.map(({ teamId }) => teamId))],
+      });
+      return usersWithObjectAccess({
+        userIds,
+        globalHolders: new Set(holders),
+        teamIdsByUser,
+        tuples,
+        inherited,
+        action: rule.action,
+      });
+    },
   );
 
   const listUsersWithAccessRule = os.listUsersWithAccessRule.handler(
@@ -3860,6 +3893,17 @@ export const createAuthRouter = (
     },
   );
 
+  // Every level in one answer, for the gate evaluator (`GatePrincipal`).
+  const myTeamGrantTypes = os.myTeamGrantTypes.handler(async ({ context }) => {
+    const user = context.user;
+    if (!user || (user.type !== "user" && user.type !== "application")) {
+      return { read: [], operate: [], manage: [], create: [] };
+    }
+    return tupleStore.grantTypesOfTeams({
+      userTeamIds: await resolveUserTeamIds(user.id, user.type),
+    });
+  });
+
   // Sibling of `myManageableTypes` with a level and an object-grants-only switch.
   const myAccessibleTypes = os.myAccessibleTypes.handler(
     async ({ context, input }) => {
@@ -4479,6 +4523,7 @@ export const createAuthRouter = (
     listTeamCreateGrants,
     canCreate,
     myManageableTypes,
+    myTeamGrantTypes,
     myAccessibleTypes,
     listMyAccessibleResources,
     hasCreateCapability,

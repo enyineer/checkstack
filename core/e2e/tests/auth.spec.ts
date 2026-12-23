@@ -40,7 +40,7 @@ const NS = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
 const APP_NAME = `E2E Service Account-${NS}`;
 const APP_DESCRIPTION = "Created by the auth E2E spec";
 const TEAM_NAME = `Platform Team-${NS}`;
-const TEAM_DESCRIPTION = "Owns the core platform services";
+const TEAM_DESCRIPTION = `Owns the core platform services (${NS})`;
 const TEAM_NAME_EDITED = `Platform Squad-${NS}`;
 
 const NAV_TIMEOUT = 30_000;
@@ -218,10 +218,34 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     // MobileCardList duplicates the name in the DOM.
     await expect(
       page.getByRole("table").getByText(TEAM_NAME),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(
       page.getByRole("table").getByText(TEAM_DESCRIPTION),
     ).toBeVisible();
+  });
+
+  test("a team created while the list is still loading appears in it", async ({ page }) => {
+    // Hold back the first answer, which does not know the team yet.
+    const created = Promise.withResolvers<void>();
+    let held = false;
+    await page.route("**/api/auth/v1/getTeams", async (route) => {
+      if (held) return route.continue();
+      held = true;
+      const response = await route.fetch();
+      await created.promise;
+      await route.fulfill({ response });
+    });
+    await page.goto("/settings/access/teams", { timeout: NAV_TIMEOUT });
+    const name = `Early bird-${NS}`;
+    await page.getByRole("button", { name: "New team" }).click({ timeout: NAV_TIMEOUT });
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Name").fill(name);
+    await dialog.getByRole("button", { name: "Create" }).click();
+    await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
+    created.resolve();
+    await expect(page.getByRole("table").getByText(name, { exact: true })).toBeVisible({
+      timeout: NAV_TIMEOUT,
+    });
   });
 
   test("edits a team's name", async ({ page }) => {

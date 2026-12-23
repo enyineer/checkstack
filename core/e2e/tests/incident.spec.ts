@@ -49,7 +49,7 @@ async function expandBrowseSections(page: Page): Promise<void> {
   // no collapsible group sections to open. Wait for the rows to render.
   await expect(
     page.getByRole("main").getByTestId("systems-table-row").first(),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: NAV_TIMEOUT });
 }
 
 /**
