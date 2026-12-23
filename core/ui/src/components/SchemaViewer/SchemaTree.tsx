@@ -9,7 +9,7 @@ import type {
 
 function chipClass(extra?: string): string {
   return cn(
-    "inline-flex items-center rounded border border-border bg-surface-inset px-1.5 py-px font-mono text-xs leading-5",
+    "inline-flex max-w-full items-center rounded border border-border bg-surface-inset px-1.5 py-px font-mono text-xs leading-5 [overflow-wrap:anywhere]",
     extra,
   );
 }
@@ -111,7 +111,7 @@ function Toggle({
       onClick={onToggle}
       aria-expanded={open}
       aria-label={`${open ? "Collapse" : "Expand"} ${label}`}
-      className={cn("-ml-1 inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground", focusRing, touchTarget)}
+      className={cn("-ml-1 inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground", focusRing, touchTarget, "[@media(pointer:coarse)]:-mx-3")}
     >
       <ChevronRight className={cn("size-3.5", open && "rotate-90")} />
     </button>

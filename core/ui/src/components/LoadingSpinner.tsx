@@ -16,7 +16,7 @@ const sizeClasses = {
 /**
  * A centered full-block loader. Porcelain draws it with the same open-ring
  * icon as the inline `Spinner` (no filled circle); the spin is dropped when
- * `isLowPower` is true.
+ * `isLowPower` is true. Screen readers hear "Loading".
  */
 export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
   size = "md",
@@ -26,7 +26,7 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
   const { isLowPower } = usePerformance();
 
   return (
-    <div className={cn("flex justify-center py-12", className)} {...props}>
+    <div role="status" aria-label="Loading" className={cn("flex justify-center py-12", className)} {...props}>
       <Loader2
         aria-hidden
         className={cn(

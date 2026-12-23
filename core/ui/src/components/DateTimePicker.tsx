@@ -290,14 +290,14 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
   return (
     <div className={`flex items-center ${className ?? ""}`}>
       {/* Combined date and time container */}
-      <div className={`flex ${controlHeight} [@media(pointer:coarse)]:h-auto [@media(pointer:coarse)]:flex-wrap items-center overflow-hidden rounded border border-input bg-card focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background`}>
+      <div className={`flex ${controlHeight} [@media(pointer:coarse)]:h-auto [@media(pointer:coarse)]:flex-wrap max-[360px]:h-auto max-[360px]:flex-wrap items-center overflow-hidden rounded border border-input bg-card focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background`}>
         {/* Date section with calendar popup */}
         <Popover.Root open={calendarOpen} onOpenChange={setCalendarOpen}>
           <Popover.Trigger asChild>
             <Button
               variant="ghost"
               size="icon"
-              className="h-full w-8 rounded-none border-r"
+              className="h-full w-8 rounded-none border-r max-[360px]:h-8 max-[360px]:border-r-0"
               type="button"
               disabled={disabled}
               aria-label="Open calendar"
@@ -332,7 +332,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
 
           <Popover.Portal>
             <Popover.Content
-              className="z-50 rounded-md border bg-popover p-3 shadow-float"
+              className="z-50 rounded-md border bg-popover p-3 shadow-float [@media(pointer:coarse)]:px-0.5 max-[360px]:px-0.5"
               sideOffset={5}
               align="start"
             >
@@ -342,21 +342,33 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                 onSelect={handleCalendarSelect}
                 fromDate={minDate}
                 toDate={maxDate}
+                labels={{
+                  // The number as it is shown ("23"), so voice control finds the day.
+                  labelDayButton: (day, { selected, today }) =>
+                    [
+                      today && "Today",
+                      day.toLocaleDateString(undefined, { dateStyle: "full" }),
+                      selected && "selected",
+                    ]
+                      .filter(Boolean)
+                      .join(", "),
+                }}
                 classNames={{
                   root: "rdp-root",
+                  day_button: cn("rdp-day_button", touchTarget),
                   day: "rdp-day hover:bg-accent rounded-md",
                   selected: "bg-primary text-primary-foreground",
                   today: "font-bold text-primary",
                   chevron: "fill-foreground",
-                  button_previous: "hover:bg-accent rounded-md p-1",
-                  button_next: "hover:bg-accent rounded-md p-1",
+                  button_previous: cn("hover:bg-accent rounded-md p-1", touchTarget),
+                  button_next: cn("hover:bg-accent rounded-md p-1", touchTarget),
                 }}
               />
             </Popover.Content>
           </Popover.Portal>
         </Popover.Root>
 
-        {!dateOnly && <div className="h-6 w-px bg-border [@media(pointer:coarse)]:hidden" />}
+        {!dateOnly && <div className="h-6 w-px bg-border [@media(pointer:coarse)]:hidden max-[360px]:hidden" />}
 
         {/* Time section */}
         {!dateOnly && (

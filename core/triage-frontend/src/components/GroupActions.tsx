@@ -8,7 +8,7 @@ import { TriageApi } from "@checkstack/triage-common";
 import {
   Button,
   DropdownMenuItem,
-  MenuCloseContext,
+  MenuList,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -117,8 +117,7 @@ export const SnoozeMenu: React.FC<{
         <p className="px-2 py-1.5 text-xs text-muted-foreground">
           Hide from your Home for
         </p>
-        <div role="menu" aria-label={`Snooze ${systemName}`}>
-          <MenuCloseContext.Provider value={{ onClose: () => setOpen(false) }}>
+        <MenuList label={`Snooze ${systemName}`} onClose={() => setOpen(false)}>
             {SNOOZE_PRESETS.map((preset) => (
               <DropdownMenuItem
                 key={preset.id}
@@ -136,8 +135,7 @@ export const SnoozeMenu: React.FC<{
                 {preset.label}
               </DropdownMenuItem>
             ))}
-          </MenuCloseContext.Provider>
-        </div>
+        </MenuList>
       </PopoverContent>
     </Popover>
   );

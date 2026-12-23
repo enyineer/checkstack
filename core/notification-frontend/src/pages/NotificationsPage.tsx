@@ -14,7 +14,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   DropdownMenuItem,
-  MenuCloseContext,
+  MenuList,
   Markdown,
   KpiValue,
   StatusBadge,
@@ -223,13 +223,7 @@ export const NotificationsPage = () => {
                 </Button>
               </PopoverTrigger>
               <PopoverContent align="start" className="w-56 p-1">
-                <MenuCloseContext.Provider
-                  value={{
-                    onClose: () => {
-                      setFilterDropdownOpen(false);
-                    },
-                  }}
-                >
+                <MenuList label="Show notifications" onClose={() => setFilterDropdownOpen(false)}>
                   <DropdownMenuItem
                     onClick={() => {
                       setFilter("all");
@@ -246,7 +240,7 @@ export const NotificationsPage = () => {
                   >
                     Unread only
                   </DropdownMenuItem>
-                </MenuCloseContext.Provider>
+                </MenuList>
               </PopoverContent>
             </Popover>
             <Button

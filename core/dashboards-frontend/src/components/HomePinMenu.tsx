@@ -3,7 +3,7 @@ import { Pin, PinOff, Users } from "lucide-react";
 import {
   Button,
   DropdownMenuItem,
-  MenuCloseContext,
+  MenuList,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -45,7 +45,7 @@ export const HomePinMenu: React.FC<{ dashboardId: string }> = ({ dashboardId }) 
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-1">
-        <MenuCloseContext.Provider value={{ onClose: () => setOpen(false) }}>
+        <MenuList label="Pin to home" onClose={() => setOpen(false)}>
           {pinnedForMe ? (
             <DropdownMenuItem
               icon={<PinOff className="h-4 w-4" />}
@@ -109,7 +109,7 @@ export const HomePinMenu: React.FC<{ dashboardId: string }> = ({ dashboardId }) 
                 Pin for everyone
               </DropdownMenuItem>
             ))}
-        </MenuCloseContext.Provider>
+        </MenuList>
       </PopoverContent>
     </Popover>
   );
