@@ -720,6 +720,11 @@ interface FormDefinition<S extends z.ZodObject = z.ZodObject> { readonly schema:
 interface FormSection { id: string; title: string; description?: string; }
 ```
 
+### GENERIC_ERROR_TEXT
+```ts
+const GENERIC_ERROR_TEXT: "Something went wrong. Try again in a moment."
+```
+
 ### GLOSSARY
 ```ts
 const GLOSSARY: readonly [{ readonly use: "Needs attention, Logs and metrics, or Possible anomalies"; readonly not: readonly ["signal"]; }, { readonly use: "Check item"; readonly not: readonly ["collector"]; }, { readonly use: "Check type, Sign-in method or Delivery channel"; readonly not: readonly ["strategy", "strategies"]; }, { readonly use: "Result, or Things it created"; readonly not: readonl ...[len=3906 sha1=376fa11f8c95]
@@ -798,6 +803,11 @@ interface GroupOutcome { groupId: string; mode: GroupMode; label?: string; sever
 ### HOST_SHARED_DEPENDENCIES
 ```ts
 const HOST_SHARED_DEPENDENCIES: Readonly<Record<string, string>>
+```
+
+### HTTP_REASON_PHRASES
+```ts
+const HTTP_REASON_PHRASES: Readonly<Record<number, readonly string[]>>
 ```
 
 ### HealthResultMeta
@@ -1020,6 +1030,11 @@ const MAX_SUMMARY_LENGTH: 200
 const MENTION_SCHEME: "checkstack:"
 ```
 
+### MISSING_ERROR_TEXT
+```ts
+const MISSING_ERROR_TEXT: "It does not exist or was deleted."
+```
+
 ### MarkdownLink
 ```ts
 interface MarkdownLink { label: string; target: string; }
@@ -1118,6 +1133,11 @@ type NpmPluginSource = z.infer<typeof npmPluginSourceSchema>;
 ### NumericAnomalyDirection
 ```ts
 type NumericAnomalyDirection = "higher-is-better" | "lower-is-better" | "deviation";
+```
+
+### OFFLINE_ERROR_TEXT
+```ts
+const OFFLINE_ERROR_TEXT: "Checkstack cannot be reached."
 ```
 
 ### OPERATOR_LABELS
@@ -1841,6 +1861,11 @@ const RuleValueSchema: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoole
 const SECRET_CLEAR_SENTINEL: "\0__checkstack_clear_secret__"
 ```
 
+### SERVER_ERROR_TEXT
+```ts
+const SERVER_ERROR_TEXT: "Something went wrong on the server. Try again in a moment."
+```
+
 ### SETTINGS_GROUP_META
 ```ts
 const SETTINGS_GROUP_META: Readonly<Record<SettingsGroup, SettingsGroupMeta>>
@@ -2194,6 +2219,16 @@ interface UsableTeamAnswers { canCreate?: boolean; accessibleTypes?: readonly st
 ### UsableTeamQuery
 ```ts
 type UsableTeamQuery = { kind: "none"; } | { kind: "create"; objectType: string; parentType?: string; parentAction?: TeamAccessAction; alsoAcceptCreatorOf?: string[]; } | { kind: "types"; action: TeamAccessAction; objectGrantsOnly: boolean; types: string[]; };
+```
+
+### UserFacingError
+```ts
+interface UserFacingError { kind: UserFacingErrorKind; message: string; details?: string; }
+```
+
+### UserFacingErrorKind
+```ts
+type UserFacingErrorKind = "offline" | "server" | "denied" | "signedOut" | "missing" | "other";
 ```
 
 ### VALUELESS_OPERATORS
@@ -2631,6 +2666,11 @@ const devPersonaSchema: z.ZodEnum<{ admin: "admin"; viewer: "viewer"; editor: "e
 function docsPath(slug: string): string
 ```
 
+### egressErrorText
+```ts
+function egressErrorText({ error, host, }: { error: unknown; host?: string; }): string
+```
+
 ### enginesRangeSchema
 ```ts
 const enginesRangeSchema: z.ZodString
@@ -2881,6 +2921,11 @@ function hasFrontendPart({ type }: { type: string; }): boolean
 function hasPrivateMarker({ tuples }: { tuples: ObjectTuple[]; }): boolean
 ```
 
+### hasSystemErrorCode
+```ts
+function hasSystemErrorCode({ text }: { text: string; }): boolean
+```
+
 ### hasTeamRole
 ```ts
 function hasTeamRole({ tuples, teamIds, action, }: { tuples: ObjectTuple[]; teamIds: ReadonlySet<string>; action: ObjectAccessAction; }): boolean
@@ -2959,6 +3004,11 @@ function isContentHashedFileName({ fileName, }: { fileName: string; }): boolean
 ### isContributedSettingsSection
 ```ts
 function isContributedSettingsSection(value: unknown): value is ContributedSettingsSection
+```
+
+### isDefinitiveError
+```ts
+function isDefinitiveError({ error }: { error: unknown; }): boolean
 ```
 
 ### isDeprecatedEntry
@@ -3094,6 +3144,11 @@ function isTeamRole(relation: string): relation is TeamRole
 ### isTextOperator
 ```ts
 function isTextOperator(op: RuleOperator): boolean
+```
+
+### isUnreachableError
+```ts
+function isUnreachableError({ error }: { error: unknown; }): boolean
 ```
 
 ### isUnrestrictedReadScope
@@ -3602,6 +3657,11 @@ function resolveTimeRange({ range, now, }: { range: TimeRange; now: Date; }): Re
 const resourceLimitsSchema: z.ZodObject<{ cpuSeconds: z.ZodOptional<z.ZodNumber>; memoryBytes: z.ZodOptional<z.ZodNumber>; maxOpenFiles: z.ZodOptional<z.ZodNumber>; maxProcesses: z.ZodOptional<z.ZodNumber>; maxOutputBytes: z.ZodOptional<z.ZodNumber>; maxFileSizeBytes: z.ZodOptional<z.ZodNumber>; }, z.core.$strict>
 ```
 
+### resourceThing
+```ts
+function resourceThing({ resource }: { resource: string; }): string
+```
+
 ### rewriteMentions
 ```ts
 function rewriteMentions({ markdown, resolve, }: { markdown: string; resolve: (ref: MentionRef) => string | undefined; }): string
@@ -3870,6 +3930,16 @@ function trimTrailingSlashes(value: string): string
 ### unfinishedReason
 ```ts
 function unfinishedReason({ rule }: { rule: RuleShape; }): string | null
+```
+
+### userFacingError
+```ts
+function userFacingError({ error, fallback, }: { error: unknown; fallback?: string; }): UserFacingError
+```
+
+### userFacingErrorText
+```ts
+function userFacingErrorText({ error, fallback, }: { error: unknown; fallback?: string; }): string
 ```
 
 ### userTypeNeedsAuth

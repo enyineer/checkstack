@@ -97,7 +97,6 @@
       "createRuleGatedAccessResolver": "function",
       "createWebhookFetch": "function",
       "defineNotificationStrategy": "function",
-      "describeDeliveryError": "function",
       "directAcknowledgeServiceRef": "const",
       "escapeHtml": "function",
       "failureOfStatus": "function",
