@@ -1,7 +1,8 @@
 import React from "react";
 import { Link, useParams } from "react-router";
 import { resolveRoute } from "@checkstack/common";
-import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { isRefusal, readyData, usePluginClient } from "@checkstack/frontend-api";
+import { authRoutes } from "@checkstack/auth-common";
 import { NotificationApi, notificationRoutes } from "@checkstack/notification-common";
 import { NotFound, EmptyState, LoadingSpinner, PageLayout, QueryErrorState, linkClass } from "@checkstack/ui";
 import { TeamChannelSetupForm, teamPagePath } from "../../components/team/TeamChannelSetupForm";
@@ -31,6 +32,20 @@ export const TeamChannelSetupPage: React.FC = () => {
   const strategies = readyData(strategiesRead);
   const channels = readyData(channelsRead);
   const channel = channels?.find((entry) => entry.id === channelId);
+
+  // The server refuses a team the caller may not see the way it refuses one that
+  // does not exist, and so does the page.
+  const refused = [accessRead, strategiesRead, channelsRead].some(
+    (read) => read.state === "error" && isRefusal(read.error),
+  );
+  if (refused) {
+    return (
+      <NotFound
+        subject="team"
+        backTo={{ label: "teams", to: resolveRoute(authRoutes.routes.teams) }}
+      />
+    );
+  }
 
   const failed =
     accessRead.state === "error"

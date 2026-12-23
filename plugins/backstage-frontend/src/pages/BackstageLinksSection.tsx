@@ -14,7 +14,6 @@ import {
   Badge,
   Button,
   EmptyState,
-  LoadingSpinner,
   QueryBoundary,
   SegmentedControl,
   SettingsSection,
@@ -71,7 +70,7 @@ export function BackstageLinksSection(): React.ReactElement {
           />
         }
       >
-        <QueryBoundary query={review} resource="the link review" loading={<LoadingSpinner />}>
+        <QueryBoundary query={review} resource="the link review">
           {(data) => (
             <ReviewBody
               tab={tab}

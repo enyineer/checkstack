@@ -170,6 +170,22 @@ describe("Add team channel", () => {
     await waitFor(() => expect(view.queryByRole("radio", { name: /Slack/ })).toBeNull());
     expect(view.calls.some((call) => call.procedure === "createTeamChannel")).toBe(false);
   });
+
+  it("answers a refused team like one that does not exist", async () => {
+    const refuse = async (): Promise<never> => {
+      throw Object.assign(new Error("Forbidden"), { code: "FORBIDDEN", status: 403 });
+    };
+    const view = await addPage({
+      apis: [
+        mockApi(NotificationApi, {
+          getTeamChannelAccess: refuse,
+          listTeamChannelStrategies: refuse,
+        }),
+      ],
+    });
+    expect(await view.findByText("Team not found")).toBeTruthy();
+    expect(view.container.textContent).not.toContain("Access denied");
+  });
 });
 
 describe("Edit team channel", () => {

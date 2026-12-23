@@ -30,7 +30,7 @@ import { buildMatrixPrincipals } from "./lib/visibility-principals.ts";
  * the tab, nobody else does.
  */
 const MOVED_SECTIONS: Readonly<Record<string, readonly string[]>> = {
-  "about/updates": ["updates/update-check"],
+  "about/updates": ["updates/update-check", "updates/last-upgrade"],
   "about/usage-reports": [
     "usage-reporting/last-report",
     "usage-reporting/level",

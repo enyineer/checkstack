@@ -49,7 +49,7 @@ const pages = (start: string) => (
   </Routes>
 );
 
-function renderAt(start: string) {
+function renderAt(start: string, getConnection: () => Promise<typeof prodJira> = async () => prodJira) {
   return renderPlugin({
     ui: pages(start),
     as: userPersona({ rules: ALL }),
@@ -57,7 +57,7 @@ function renderAt(start: string) {
       mockApi(IntegrationApi, {
         listProviders: async () => [jira],
         listConnections: async () => [prodJira],
-        getConnection: async () => prodJira,
+        getConnection,
         createConnection: async () => ({ ...prodJira, id: "c2" }),
         updateConnection: async () => prodJira,
         testProviderConnection: async () => ({ ok: false, message: "401 Unauthorized" }),
@@ -139,6 +139,14 @@ describe("ConnectionEditorPage: create", () => {
 });
 
 describe("ConnectionEditorPage: edit", () => {
+  it("answers a refused connection like a missing one", async () => {
+    const view = await renderAt("/settings/integrations/provider/jira/c1", async () => {
+      throw Object.assign(new Error("Forbidden"), { code: "FORBIDDEN", status: 403 });
+    });
+    expect(await view.findByText("Connection not found")).toBeTruthy();
+    expect(view.container.textContent).not.toMatch(/Access denied|do not have access to the/);
+  });
+
   it("opens from the row action, seeds the connection and keeps the stored secret on save", async () => {
     const view = await renderAt("/settings/integrations/provider/jira");
     fireEvent.click((await view.findAllByLabelText("Edit Prod Jira"))[0]!);
