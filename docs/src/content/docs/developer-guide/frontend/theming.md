@@ -176,7 +176,7 @@ Every new surface follows these rules. Reviewers check them; most cannot be lint
 - **Cobalt only for links, focus and selection.** Never color a heading, icon or button cobalt for emphasis. Every interactive primitive (buttons, inputs, tabs, toggles, menu items, links, clickable rows) uses the shared `focusRing` from `@checkstack/ui`; use it for custom focusable elements too, and never re-spell the ring classes.
 - **Status is shape plus word.** Use `StatusGlyph` / `StatusBadge` (see [Status model and glyphs](/checkstack/developer-guide/frontend/status-model/)). No tinted status backgrounds, no colored left stripes, no status by hue alone.
 - **Opaque surfaces.** Every bordered box carries its own background (`bg-card`, `bg-surface`, `bg-inset`); see the opaque-surfaces code-style rule.
-- **No gradients, glow, blur, aurora or violet.** Overlay scrims are `bg-ink/40` without `backdrop-blur`.
+- **No gradients, glow, blur, aurora or violet.** Overlay scrims are `bg-ink/40` without `backdrop-blur`; a dialog on top of another one adds one lighter veil, so the upper one stands out.
 - **Flat cards.** `<Card>` and `detailCardSurface` are a 1px border on the surface color, 6px radius, no shadow.
 
 ```tsx

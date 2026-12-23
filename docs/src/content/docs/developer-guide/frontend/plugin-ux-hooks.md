@@ -35,25 +35,72 @@ if (created.ok) onClose();
 
 ## Confirmations
 
-`useConfirm()` returns `confirm(options)`, a promise that resolves `true` when the user confirms and `false` on cancel, Escape or an overlay click. One dialog is mounted once by the host app, so a page keeps no `[deleteId, setDeleteId]` state.
+`useConfirm()` returns the questions a page may ask. Each resolves `true` when the user confirms and `false` on cancel, Escape or an overlay click. One dialog is mounted once by the host app, so a page keeps no `[deleteId, setDeleteId]` state.
+
+Ask only when something is lost or other people notice. For everything else, do it and offer a way back.
+
+| You are about to | Use | Main button |
+| --- | --- | --- |
+| Delete something | `confirm.confirmDelete({ type, name, loses })` | Red, "Delete team" |
+| Do something else with a consequence | `confirm.confirmAction({ action, type?, name, effect })` | Red when something is lost, dark otherwise |
+| Leave unsaved edits | `confirm.confirmDiscard()`, or `useUnsavedChangesGuard` for an editor | "Keep editing" |
+| Ask anything else | `confirm({ title, description, ... })` | You decide |
+
+The helpers write the texts. You pass facts: the title is always "Verb name?", one sentence says what happens, and the button repeats the verb of the title.
 
 ```tsx
 import { useConfirm } from "@checkstack/ui";
 
-const confirm = useConfirm();
+const { confirmDelete, confirmAction } = useConfirm();
 
-const onDelete = async (item: Item) => {
-  const confirmed = await confirm({
-    title: "Delete check",
-    description: `Delete "${item.name}"? This cannot be undone.`,
-    confirmLabel: "Delete",
-    variant: "danger",
+const onDelete = (team: Team) =>
+  confirmDelete({
+    type: "team",
+    name: team.name,
+    loses: "Its members lose the access it gives them.",
+    run: () => remove.mutateAsync({ id: team.id }),
   });
-  if (confirmed) remove.mutate({ id: item.id });
-};
+// Delete Payments?
+// Its members lose the access it gives them. This cannot be undone.
+// [Cancel] [Delete team]
+
+const onRevoke = (token: Token) =>
+  confirmAction({
+    action: "revoke",
+    type: "token",
+    name: token.name,
+    effect: "Scripts that use it stop working at once.",
+    run: () => revoke.mutateAsync({ id: token.id }),
+  });
 ```
 
-`confirmPhrase` gates the button behind a typed phrase for high blast radius actions. Keep `<ConfirmationModal>` only when the dialog body holds live inputs. For unsaved edits use `useUnsavedChangesGuard` (below).
+- `run` does the work inside the dialog: the button shows a spinner and "Deleting...", nothing closes the dialog, and a failure is shown in place so the user can try again. Leave out the mutation's `toast.fail` then, or the error appears twice. Without `run`, do the work after the promise resolves `true`.
+- `typeToConfirm: true` makes the user type the name in the dialog, for something that takes a lot with it. Never ask for the name on the page as well.
+- `details` adds content below the sentence, such as what still uses the thing.
+- `action` is one of a fixed list (`CONFIRM_ACTIONS`): `revoke`, `remove`, `replace`, `disconnect`, `uninstall`, `cleanUp`, `stopStoring`, `signOut`, `takeOffline`, `makeAdministrator`, `alertOnCall`, `resolve`, `complete`, `install`, `update`, `apply`, `publish`, `send`, `move` and `run`. It decides the verb, the running text and the color.
+
+```ts
+interface ConfirmDeleteOptions {
+  type: string; // "team", in lower case
+  name: string;
+  loses: string; // one sentence, without "This cannot be undone."
+  details?: React.ReactNode;
+  typeToConfirm?: boolean;
+  run?: () => Promise<unknown>;
+}
+
+interface ConfirmActionOptions {
+  action: ConfirmActionName;
+  type?: string;
+  name: string;
+  effect: string;
+  details?: React.ReactNode;
+  typeToConfirm?: boolean;
+  run?: () => Promise<unknown>;
+}
+```
+
+Keep `<ConfirmationModal>` only when the dialog body holds live inputs.
 
 ## Editors
 
@@ -98,7 +145,7 @@ const close = async () => {
 };
 ```
 
-Override the copy with `prompt: { title, description, confirmLabel, cancelLabel, variant }`. The editor must render inside a `ConfirmProvider`.
+Override the copy with `prompt: { title, description, confirmLabel, cancelLabel, variant }`. Whatever the words are, "Keep editing" is the filled button with the focus and leaving is outlined in red. The editor must render inside a `ConfirmProvider`.
 
 ## Query states
 

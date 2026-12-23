@@ -1,6 +1,6 @@
 ---
 title: "Dialogs"
-description: "How to use the Dialog primitive from @checkstack/ui, including the size and anchor props and when a dialog should be pinned to the top."
+description: "How to use Dialog, Sheet, Popover and ShownOnceDialog from @checkstack/ui: size, anchor, footer, focus and values that are shown once."
 ---
 
 `Dialog` from `@checkstack/ui` is the modal primitive for forms and confirmations. `DialogContent` takes a `size` and an `anchor` prop that control its width and where it sits in the viewport.
@@ -45,3 +45,57 @@ The classes behind each value live in `core/ui/src/components/dialogAnchor.ts`. 
 
 > [!TIP]
 > Prefer reserving space without an empty gap: render validation messages out of flow (absolutely positioned inside the form's existing spacing) so they add no height when they appear.
+
+## Footer
+
+`DialogFooter` brings the line and the space above the buttons, also inside a `<form>`. Do not add a margin or top padding to it. `DialogCancel` is the Cancel of every dialog; `CancelButton` is the same outlined button where there is no dialog to close.
+
+```tsx
+<DialogFooter>
+  <DialogCancel />
+  <Button type="submit">Save changes</Button>
+</DialogFooter>
+```
+
+`<DialogContent closeDisabled>` turns the X off while the dialog must stay open, for example while it saves.
+
+## Values that are shown once
+
+A token, a secret or a link that you cannot show again goes into `ShownOnceDialog`. It brings the title "Copy your token now", the warning, the copy button and the one button "I have saved it". Closing it with X, Escape or a click outside asks first while nothing was copied.
+
+```tsx
+import { ShownOnceDialog } from "@checkstack/ui";
+
+<ShownOnceDialog
+  open={token !== undefined}
+  onClose={() => setToken(undefined)}
+  noun="token"
+  value={token ?? ""}
+  hint="Use it like a password in scripts."
+/>;
+```
+
+| Prop | Meaning |
+| --- | --- |
+| `noun` | What it is, in lower case. Used in every text. |
+| `value` | The value. Keep it in component state only and drop it in `onClose`. |
+| `hint` | One sentence on where to use it. |
+| `details` | Values that belong to it and are not secret: `{ label, value }[]`. |
+| `command` | A ready-made command that holds the value: `{ label, code }`. Copying it counts as copying the value. |
+| `children` | More content, or a function that gets `markCopied` for a snippet that holds the value. |
+
+`scripts/shown-once.test.ts` fails when a page writes its own warning instead.
+
+## Initial focus of a sheet
+
+A `Sheet` puts the focus on its first field when the sheet begins with one, and on the sheet itself otherwise. It never starts on a button, so one press of Enter cannot run "Delete". Set `autoFocus` on a field to choose it yourself.
+
+## Popovers
+
+`PopoverContent` is padded. Pass `flush` when the content lays out its own rows, such as a menu or a list with a search field. A `p-*` class replaces the default.
+
+```tsx
+<PopoverContent flush className="w-56">
+  <PeopleList />
+</PopoverContent>
+```

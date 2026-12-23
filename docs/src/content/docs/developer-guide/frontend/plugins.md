@@ -289,11 +289,10 @@ export const MyfeatureListPage = () => {
   });
 
   const onDelete = async (item: { id: string; name: string }) => {
-    const confirmed = await confirm({
-      title: "Delete item",
-      description: `Delete "${item.name}"? This cannot be undone.`,
-      confirmLabel: "Delete",
-      variant: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "item",
+      name: item.name,
+      loses: "Its history is deleted.",
     });
     if (confirmed) deleteItem.mutate({ id: item.id });
   };

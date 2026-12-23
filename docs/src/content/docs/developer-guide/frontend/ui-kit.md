@@ -128,7 +128,9 @@ A `Chip` with `onClick` and `selected` is a toggle (`aria-pressed`); with `onCli
 
 `Subheading` is the heading inside a card or sheet (`level` 2 to 4, `tone="title"` or `"label"`, `icon`, `count`, `actions`). It carries no outer margin: space it with the parent's `space-y-*`.
 
-`CodeBlock` shows read-only text; `copyLabel` adds a copy button. `CopyableValue` is for a value that is copied as the primary action and takes `truncate`, `inline` and `maxHeight`.
+`CodeBlock` shows read-only text; `copyLabel` adds a copy button. `CopyableValue` is for a value that is copied as the primary action and takes `truncate`, `inline` and `maxHeight`. Both are the same bordered box; long lines wrap on a phone, and `CodeBlock` scrolls sideways from `sm` up. `onCopied` runs after the button or a copy by hand.
+
+A value that is shown once goes into [`ShownOnceDialog`](/checkstack/developer-guide/frontend/dialogs/#values-that-are-shown-once), never on the page.
 
 ```tsx
 <CodeBlock code={body} ariaLabel="Response body" maxHeight="sm" copyLabel="Response body" />
@@ -148,14 +150,14 @@ A `Chip` with `onClick` and `selected` is a toggle (`aria-pressed`); with `onCli
 <BackLink asChild><Link to={systemsRoute}>Systems</Link></BackLink>
 ```
 
-`DangerZone` is the delete section of a settings page: a destructive-bordered section with one action behind a confirmation (a typed phrase through `confirm.confirmPhrase`).
+`DangerZone` is the delete section of a settings page: a destructive-bordered section with one action behind a confirmation. `confirm` takes the same facts as [`confirmDelete`](/checkstack/developer-guide/frontend/plugin-ux-hooks/#confirmations); a promise returned by `onConfirm` keeps the dialog open until it settles.
 
 ```tsx
 <DangerZone
   description="Deleting a stream removes its logs and tokens."
   actionLabel="Delete stream"
-  confirm={{ title: `Delete ${stream.name}`, confirmPhrase: stream.name, confirmLabel: "Delete stream" }}
-  onConfirm={() => remove.mutate({ id: stream.id })}
+  confirm={{ type: "stream", name: stream.name, loses: "Its logs and tokens are deleted.", typeToConfirm: true }}
+  onConfirm={() => remove.mutateAsync({ id: stream.id })}
   pending={remove.isPending}
 />
 ```

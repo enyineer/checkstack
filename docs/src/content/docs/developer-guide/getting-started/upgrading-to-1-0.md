@@ -426,7 +426,7 @@ export default createFrontendPlugin({
 - **`<Tip>` and `<TipBanner>` require a `gate`.** Name the procedure of what the tip suggests, or `{ open: "<why everybody may see it>" }`.
 - **Other fields** are optional and plain: `redirects` for query-aware old URLs, `mentions`, and `apis` (omit it when you provide none).
 
-In components, `usePluginClient(WidgetApi)` gives a typed client. Queries and mutations invalidate your own plugin's queries on success, and a mutation can report its outcome with `useMutation({ toast: { ok, fail } })`. A confirmation dialog is `const confirm = useConfirm()` and `if (await confirm({ title, variant: "danger" })) ...`. See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/).
+In components, `usePluginClient(WidgetApi)` gives a typed client. Queries and mutations invalidate your own plugin's queries on success, and a mutation can report its outcome with `useMutation({ toast: { ok, fail } })`. A delete confirmation is `const { confirmDelete } = useConfirm()` and `if (await confirmDelete({ type, name, loses })) ...`. See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/).
 
 ### Federation helper
 
