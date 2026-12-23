@@ -293,7 +293,7 @@
       "isSubjectTarget": "function",
       "isTemplateIdentifier": "function",
       "mergeRunSubjects": "function",
-      "normaliseRunSubject": "function",
+      "normalizeRunSubject": "function",
       "parseAutomationRunLinkId": "function",
       "placeOutcomeConditions": "function",
       "pluginMetadata": "const",

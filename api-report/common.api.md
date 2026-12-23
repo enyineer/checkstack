@@ -325,6 +325,11 @@ type BrandIconName = "Github" | "Gitlab";
 const CAPABILITY_LEVELS: readonly ["view", "operate", "edit", "admin"]
 ```
 
+### CHANGES_SAVED
+```ts
+const CHANGES_SAVED: "Changes saved."
+```
+
 ### CHECKSTACK_PACKAGE_TYPES
 ```ts
 const CHECKSTACK_PACKAGE_TYPES: readonly [...("plugin" | "backend" | "frontend" | "common" | "backend-api")[], "tooling"]
@@ -613,6 +618,11 @@ interface DevPersonaSeed { users: DevPersonaIdentity[]; userRoles: Array<{ userI
 ### DocumentableMeta
 ```ts
 type DocumentableMeta = Pick<ProcedureMetadata, "userType" | "operationType" | "access" | "docs" | "ai" | "deletes"> & Partial<Pick<ProcedureMetadata, "deprecated">>;
+```
+
+### DoneVerb
+```ts
+type DoneVerb = "added" | "completed" | "created" | "deleted" | "disconnected" | "removed" | "replaced" | "resolved" | "revoked" | "uninstalled";
 ```
 
 ### DurationFieldUi
@@ -2726,6 +2736,16 @@ function docsPath({ slug, anchor, }: { slug: AppDocSlug; anchor?: string; }): st
 function docsUrl({ slug, anchor, }: { slug: AppDocSlug; anchor?: string; }): string
 ```
 
+### doneText
+```ts
+function doneText({ thing, done }: { thing: string; done: DoneVerb; }): string
+```
+
+### editorTitle
+```ts
+function editorTitle({ kind, mode, name, }: { kind: string; mode: "create" | "edit"; name?: string | null; }): string
+```
+
 ### egressErrorText
 ```ts
 function egressErrorText({ error, host, }: { error: unknown; host?: string; }): string
@@ -4100,6 +4120,11 @@ function wholeValue<T extends z.ZodTypeAny>(schema: T): T
 ### withConfigMeta
 ```ts
 function withConfigMeta<T extends z.ZodTypeAny>({ schema, meta, }: { schema: T; meta: PlainConfigMeta; }): T
+```
+
+### withoutFullStop
+```ts
+function withoutFullStop({ text }: { text: string; }): string
 ```
 
 ### withoutSystemFilter

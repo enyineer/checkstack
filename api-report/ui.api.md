@@ -192,7 +192,7 @@ const COMBOBOX_ANCHOR_ATTR: "data-combobox-anchor"
 
 ### CONFIRM_ACTIONS
 ```ts
-const CONFIRM_ACTIONS: { readonly revoke: ActionWording; readonly remove: ActionWording; readonly replace: ActionWording; readonly disconnect: ActionWording; readonly uninstall: ActionWording; readonly cleanUp: ActionWording; readonly stopStoring: ActionWording; readonly signOut: ActionWording; readonly takeOffline: { readonly title: ({ name }: { name: string; }) => string; readonly button: () => string; readonly running: "Taking it offline..."; readonly tone: "danger"; }; readonly makeAdministrator: { readonly title: ({ name }: { name: string; }) => string; readonly button: () => string; readonly running: "Saving..."; readonly tone: "neutral"; }; readonly alertOnCall: { readonly title: ({ name }: { name: string; }) => string; readonly button: () => string; readonly running: "Alerting..."; readonly tone: "neutral"; }; readonly resolve: ActionWording; readonly complete: ActionWording; readonly install: ActionWording; readonly update: ActionWording; readonly apply: ActionWording; readonly publish: ActionWording; readonly send: ActionWording; readonly move: ActionWording; readonly run: ActionWording; }
+const CONFIRM_ACTIONS: { readonly revoke: ActionWording; readonly remove: ActionWording; readonly replace: ActionWording; readonly disconnect: ActionWording; readonly uninstall: ActionWording; readonly cleanUp: ActionWording; readonly stopStoring: ActionWording; readonly signOut: ActionWording; readonly takeOffline: { readonly title: ({ name }: { name: string; }) => string; readonly button: () =>  ...[len=2168 sha1=097430285886]
 ```
 
 ### CONNECTOR_SECTION_IDS
@@ -420,14 +420,9 @@ interface ConfirmDeleteOptions extends ConfirmSubject { type: string; loses: str
 interface ConfirmDiscardOptions { loses?: string; }
 ```
 
-### ConfirmFn
+### ConfirmHelpers
 ```ts
-interface ConfirmFn { (options: ConfirmOptions): Promise<boolean>; confirmDelete: (options: ConfirmDeleteOptions) => Promise<boolean>; confirmAction: (options: ConfirmActionOptions) => Promise<boolean>; confirmDiscard: (options?: ConfirmDiscardOptions) => Promise<boolean>; }
-```
-
-### ConfirmOptions
-```ts
-interface ConfirmOptions { title: string; description?: React.ReactNode; confirmLabel?: string; pendingLabel?: string; cancelLabel?: string; tone?: ConfirmationModalProps["tone"]; mainAction?: ConfirmationModalProps["mainAction"]; confirmPhrase?: string; confirmPhraseLabel?: React.ReactNode; confirmPhrasePlaceholder?: string; run?: () => Promise<unknown>; }
+interface ConfirmHelpers { confirmDelete: (options: ConfirmDeleteOptions) => Promise<boolean>; confirmAction: (options: ConfirmActionOptions) => Promise<boolean>; confirmDiscard: (options?: ConfirmDiscardOptions) => Promise<boolean>; }
 ```
 
 ### ConfirmProvider
@@ -442,7 +437,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps>
 
 ### ConfirmationModalProps
 ```ts
-interface ConfirmationModalProps { open: boolean; onOpenChange: (open: boolean) => void; onConfirm: () => void; title: string; description?: React.ReactNode; confirmLabel?: string; cancelLabel?: string; tone?: Extract<Tone, "danger" | "warning" | "info">; pending?: boolean; pendingLabel?: string; error?: string; mainAction?: "confirm" | "cancel"; confirmPhrase?: string; confirmPhraseLabel?: React.ReactNode; confirmPhrasePlaceholder?: string; }
+interface ConfirmationModalProps { open: boolean; onOpenChange: (open: boolean) => void; onConfirm: () => void; title: string; description?: React.ReactNode; confirmLabel?: string; cancelLabel?: string; tone?: Extract<Tone, "danger" | "warning" | "info">; pending?: boolean; pendingLabel?: string; error?: string; mainAction?: "confirm" | "cancel"; confirmPhrase?: string; }
 ```
 
 ### ConnectionTestPanel
@@ -545,11 +540,6 @@ const CreateActionOwnerContext: React.Context<{ claim: () => () => void; } | und
 interface CreateCompletionProviderArgs { fields: CompletionFieldSource; filters: CompletionFilter[]; mode: "template" | "expression"; }
 ```
 
-### DEFAULT_DISCARD_MESSAGE
-```ts
-const DEFAULT_DISCARD_MESSAGE: "You have unsaved changes. Are you sure you want to leave?"
-```
-
 ### DEFAULT_STATE_FOOTPRINT
 ```ts
 const DEFAULT_STATE_FOOTPRINT: StateFootprint
@@ -572,7 +562,7 @@ function DangerZone({ id, title, description, actionLabel, actionIcon, confirm, 
 
 ### DangerZoneProps
 ```ts
-interface DangerZoneProps { id?: string; title?: string; description: React.ReactNode; actionLabel: string; actionIcon?: React.ReactNode; confirm: Omit<ConfirmDeleteOptions, "run"> | Pick<ConfirmOptions, "title" | "description" | "confirmLabel" | "confirmPhrase" | "confirmPhraseLabel">; onConfirm: () => void | Promise<unknown>; pending?: boolean; disabled?: boolean; }
+interface DangerZoneProps { id?: string; title?: string; description: React.ReactNode; actionLabel: string; actionIcon?: React.ReactNode; confirm: Omit<ConfirmDeleteOptions, "run">; onConfirm: () => void | Promise<unknown>; pending?: boolean; disabled?: boolean; }
 ```
 
 ### DataTable
@@ -3442,12 +3432,12 @@ interface UseStepperResult { activeStep: number; isFirst: boolean; isLast: boole
 
 ### UseUnsavedChangesGuardOptions
 ```ts
-interface UseUnsavedChangesGuardOptions { dirty: boolean; prompt?: Partial<ConfirmOptions>; }
+interface UseUnsavedChangesGuardOptions { dirty: boolean; unfinished?: Pick<ConfirmActionOptions, "name" | "effect">; }
 ```
 
 ### UseUnsavedChangesOptions
 ```ts
-interface UseUnsavedChangesOptions { isDirty: boolean; message?: string; blockNavigation?: boolean; }
+interface UseUnsavedChangesOptions { isDirty: boolean; blockNavigation?: boolean; }
 ```
 
 ### UseUnsavedChangesResult
@@ -3548,6 +3538,11 @@ type WithToastResult<T> = { ok: true; value: T; } | { ok: false; error: unknown;
 ### ZonedParts
 ```ts
 interface ZonedParts { year: number; month: number; day: number; hour: number; minute: number; second: number; }
+```
+
+### actionWording
+```ts
+function actionWording({ action, type, name, effect, }: Pick<ConfirmActionOptions, "action" | "type" | "name" | "effect">): ConfirmWording
 ```
 
 ### activeNowTickerCount
@@ -4867,7 +4862,7 @@ function useBarBudget(): UseBarBudgetResult
 
 ### useConfirm
 ```ts
-const useConfirm: () => ConfirmFn
+const useConfirm: () => ConfirmHelpers
 ```
 
 ### useConnectorSetup
@@ -5087,12 +5082,12 @@ const useToast: () => ToastContextValue
 
 ### useUnsavedChanges
 ```ts
-function useUnsavedChanges({ isDirty, message, blockNavigation, }: UseUnsavedChangesOptions): UseUnsavedChangesResult
+function useUnsavedChanges({ isDirty, blockNavigation, }: UseUnsavedChangesOptions): UseUnsavedChangesResult
 ```
 
 ### useUnsavedChangesGuard
 ```ts
-function useUnsavedChangesGuard({ dirty, prompt, }: UseUnsavedChangesGuardOptions): UnsavedChangesGuard
+function useUnsavedChangesGuard({ dirty, unfinished, }: UseUnsavedChangesGuardOptions): UnsavedChangesGuard
 ```
 
 ### uses12Hour
