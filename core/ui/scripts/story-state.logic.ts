@@ -157,10 +157,7 @@ export const NARROW_WIDTH = 320;
  * Stories still too wide for a phone, by the start of their id, with the batch
  * that owns the component. The runner fails on an entry that is not needed any more.
  */
-export const NARROW_PENDING: Readonly<Record<string, string>> = {
-  // SettingsPageLayout.tsx, SettingsSection: `shrink-0` on the actions.
-  "components-inputs-segmentedcontrol--in-section-header": "W1-F",
-};
+export const NARROW_PENDING: Readonly<Record<string, string>> = {};
 
 /** Pixels a page is wider than the window, with half a pixel for rounding. */
 export function overflowPx({

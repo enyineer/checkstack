@@ -140,11 +140,13 @@ const SelectItem = React.forwardRef<
     description?: React.ReactNode;
   }
 >(({ className, children, description, ...props }, ref) => {
+  const nameId = React.useId();
   const descriptionId = React.useId();
   return (
   <SelectPrimitive.Item
     ref={ref}
-    aria-describedby={description ? descriptionId : undefined}
+    // Everything the option shows is its name, the explanation included.
+    {...(description ? { "aria-labelledby": `${nameId} ${descriptionId}` } : {})}
     className={cn(
       "relative flex w-full cursor-default select-none items-center py-1.5 pl-8 pr-2 text-sm outline-none rounded focus:bg-hover focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       touchTargetHeight,
@@ -159,10 +161,11 @@ const SelectItem = React.forwardRef<
     </span>
 
     <span className="min-w-0 break-words">
-      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+      <span id={nameId}>
+        <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
+      </span>
       {description && (
-        // Read as the option's description, so it is no part of its name.
-        <span id={descriptionId} aria-hidden="true" className="block text-xs text-muted-foreground">
+        <span id={descriptionId} className="block text-xs text-muted-foreground">
           {description}
         </span>
       )}
