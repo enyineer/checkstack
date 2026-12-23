@@ -732,7 +732,7 @@ const notificationTourContribution: TourContribution
 
 ### notificationsSettingsPage
 ```ts
-const notificationsSettingsPage: { readonly pluginId: string; readonly id: "notifications"; readonly group: "personal"; readonly label: "Notifications"; readonly description: "How you are reached (your channels) and what about (what you follow)."; readonly icon: "Bell"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; readonly legacy: readonly ["/notification/sett ...[len=2506 sha1=1b0960fe6f26]
+const notificationsSettingsPage: { readonly pluginId: string; readonly id: "notifications"; readonly group: "personal"; readonly label: "Notification settings"; readonly description: "How you are reached (your channels) and what about (what you follow)."; readonly icon: "Bell"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; readonly legacy: readonly ["/notificat ...[len=2514 sha1=7f7e562b944d]
 ```
 
 ### pluginMetadata

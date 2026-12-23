@@ -72,7 +72,7 @@ type AccountSessionKind = z.infer<typeof accountSessionKindSchema>;
 
 ### AuthApi
 ```ts
-const AuthApi: ClientDefinition<{ listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNulla ...[len=69875 sha1=c688ffa6aa0b]
+const AuthApi: ClientDefinition<{ listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNulla ...[len=69875 sha1=174c59dd2c36]
 ```
 
 ### AuthClientFlow
@@ -207,7 +207,7 @@ type ExplainAccessOutput = z.infer<typeof ExplainAccessOutputSchema>;
 
 ### ExplainAccessOutputSchema
 ```ts
-const ExplainAccessOutputSchema: z.ZodObject<{ allowed: z.ZodBoolean; summary: z.ZodString; sources: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ role: "role"; public: "public"; team: "team"; inherited: "inherited"; }>; label: z.ZodString; detail: z.ZodString; advanced: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; blockers: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ private: "private"; "missing-rule": "missing-rule"; "no-role": "no-role"; "not-all-systems": "not-all-systems"; other: "other"; }>; label: z.ZodString; detail: z.ZodString; advanced: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; missing: z.ZodOptional<z.ZodObject<{ cheapestFix: z.ZodString; options: z.ZodArray<z.ZodObject<{ label: z.ZodString; detail: z.ZodString; advanced: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
+const ExplainAccessOutputSchema: z.ZodObject<{ allowed: z.ZodBoolean; summary: z.ZodString; sources: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ public: "public"; role: "role"; team: "team"; inherited: "inherited"; }>; label: z.ZodString; detail: z.ZodString; advanced: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; blockers: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ private: "private"; "missing-rule": "missing-rule"; "no-role": "no-role"; "not-all-systems": "not-all-systems"; other: "other"; }>; label: z.ZodString; detail: z.ZodString; advanced: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; missing: z.ZodOptional<z.ZodObject<{ cheapestFix: z.ZodString; options: z.ZodArray<z.ZodObject<{ label: z.ZodString; detail: z.ZodString; advanced: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### ExplainBlocker
@@ -237,7 +237,7 @@ type ExplainSource = z.infer<typeof ExplainSourceSchema>;
 
 ### ExplainSourceSchema
 ```ts
-const ExplainSourceSchema: z.ZodObject<{ kind: z.ZodEnum<{ role: "role"; public: "public"; team: "team"; inherited: "inherited"; }>; label: z.ZodString; detail: z.ZodString; advanced: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const ExplainSourceSchema: z.ZodObject<{ kind: z.ZodEnum<{ public: "public"; role: "role"; team: "team"; inherited: "inherited"; }>; label: z.ZodString; detail: z.ZodString; advanced: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### ExplainTarget
@@ -727,7 +727,7 @@ const authClientFlowSchema: z.ZodType<AuthClientFlow<string>, unknown, z.core.$Z
 
 ### authContract
 ```ts
-const authContract: { listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNullable<z.ZodCoe ...[len=69862 sha1=05e0996627bd]
+const authContract: { listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNullable<z.ZodCoe ...[len=69862 sha1=ff08bccac4d1]
 ```
 
 ### authGrantHooks

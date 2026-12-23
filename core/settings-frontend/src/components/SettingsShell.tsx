@@ -1,18 +1,26 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo, useSyncExternalStore } from "react";
 import { Navigate, useLocation } from "react-router";
 import { resolveRoute } from "@checkstack/common";
-import { SettingsPageContext } from "@checkstack/frontend-api";
+import {
+  SettingsPageContext,
+  matchRouteId,
+  pluginRegistry,
+  resolveRedirect,
+  useFindabilityPageEvent,
+  useText,
+} from "@checkstack/frontend-api";
 import { AUTH_RETURN_TO_PARAM, authRoutes } from "@checkstack/auth-common";
 import {
   AccessDenied,
   EmptyState,
   LoadingSpinner,
+  PageNotFound,
   usePerformance,
 } from "@checkstack/ui";
 import {
-  deniedHint,
+  anchorFromHash,
   deniedOutcome,
-  fieldAnchorFromHash,
+  deniedText,
   firstSettingsPath,
   parseSettingsPath,
   resolveSettingsLocation,
@@ -74,6 +82,45 @@ function useScrollToTarget({
   }, [targetId, highlight, isLowPower]);
 }
 
+const subscribeRegistry = (onChange: () => void) =>
+  pluginRegistry.subscribe(onChange);
+const readRoutes = () => pluginRegistry.getAllRoutes();
+const readLoading = () => pluginRegistry.isLoading();
+
+/**
+ * An address whose last part is not a section of the page. Old addresses look
+ * like that (`/settings/secrets/<name>`, before a secret got its own path), and
+ * the page's section route catches them before the app's redirects can, so they
+ * are followed here. While plugins still load, one of them may bring the
+ * section. Otherwise there is no such page.
+ */
+function UnknownSection(): React.ReactElement {
+  const location = useLocation();
+  const loading = useSyncExternalStore(subscribeRegistry, readLoading);
+  const target = resolveRedirect({
+    pathname: location.pathname,
+    search: location.search,
+    hash: location.hash,
+    rules: pluginRegistry.getRedirects(),
+  });
+  if (target !== undefined) {
+    return <FollowRedirect to={target} state={location.state} />;
+  }
+  return loading ? <LoadingSpinner /> : <PageNotFound />;
+}
+
+function FollowRedirect({
+  to,
+  state,
+}: {
+  to: string;
+  state: unknown;
+}): React.ReactElement {
+  // Counted by usage reporting (opt-in), like every other old address.
+  useFindabilityPageEvent("page.legacyRedirect");
+  return <Navigate replace to={to} state={state} />;
+}
+
 /**
  * The settings area's page host. The settings nav is NOT here: under
  * `/settings` it replaces the app sidebar (`SettingsSidebar`, a sidebar
@@ -88,24 +135,32 @@ export function SettingsShell({
   children: React.ReactNode;
 }): React.ReactElement {
   const { pathname, hash } = useLocation();
+  const t = useText();
   const model = useSettingsModel();
+  const routes = useSyncExternalStore(subscribeRegistry, readRoutes);
+  const matchedRouteId = useMemo(
+    () =>
+      matchRouteId({ pathname, routes })?.routeId,
+    [pathname, routes],
+  );
   const location = resolveSettingsLocation({
     pathname,
     allPages: model.allPages,
     visiblePages: model.visiblePages,
     layouts: model.layouts,
+    matchedRouteId,
   });
   const view = location.kind === "page" ? location.view : undefined;
-  const fieldAnchor = fieldAnchorFromHash(hash);
+  const hashAnchor = anchorFromHash(hash);
   const sectionAnchor =
     view?.layout === "stack" && view.activeSectionId
       ? `section-${view.activeSectionId}`
       : undefined;
   useScrollToTarget({
-    targetId: fieldAnchor ?? sectionAnchor,
+    targetId: hashAnchor ?? sectionAnchor,
     // A deep link to a section is cued like a deep link to a field, so
     // landing on a long page shows where you were sent.
-    highlight: fieldAnchor !== undefined || sectionAnchor !== undefined,
+    highlight: hashAnchor !== undefined || sectionAnchor !== undefined,
   });
 
   let body: React.ReactNode;
@@ -140,15 +195,19 @@ export function SettingsShell({
       } else {
         body = (
           <AccessDenied
-            // Replaces the page (and its header): the screen's one h1.
-            titleAs="h1"
-            hint={deniedHint({
+            // Replaces the page (and its header), so it names the page.
+            pageTitle={t(location.page.label)}
+            {...deniedText({
               page: location.page,
               segment: parseSettingsPath(pathname).segment,
             })}
           />
         );
       }
+      break;
+    }
+    case "unknownSection": {
+      body = <UnknownSection />;
       break;
     }
     case "page": {

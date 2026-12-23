@@ -3,13 +3,13 @@ import { readyData, usePluginClient, useSettingsSectionShown } from "@checkstack
 import { ProblemsApi, problemRetentionSettings } from "@checkstack/problems-common";
 
 /**
- * Settings > Platform > Problems: how long closed problems are kept. The
+ * Settings > Platform > Problem settings: how long closed problems are kept. The
  * settings shell gates each section from `problemsSettingsPage`.
  */
 export function ProblemsSettingsPage() {
   const showRetention = useSettingsSectionShown("retention");
   return (
-    <SettingsPageLayout title="Problems">{showRetention && <RetentionSection />}</SettingsPageLayout>
+    <SettingsPageLayout title="Problem settings">{showRetention && <RetentionSection />}</SettingsPageLayout>
   );
 }
 

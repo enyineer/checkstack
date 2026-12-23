@@ -189,6 +189,7 @@ const SettingsContent: React.FC = () => {
 
   return (
     <SettingsPageLayout
+      width="table"
       title="Secrets"
       createAction={addButton}
       loading={secretsQuery.state === "loading"}

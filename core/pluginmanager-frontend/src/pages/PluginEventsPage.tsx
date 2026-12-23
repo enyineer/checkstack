@@ -55,7 +55,7 @@ const PluginEventsPageContent: React.FC = () => {
 
   if (accessLoading) {
     return (
-      <SettingsPageLayout title="Plugin events" loading allowed={allowed}>
+      <SettingsPageLayout width="table" title="Plugin events" loading allowed={allowed}>
         <div />
       </SettingsPageLayout>
     );
@@ -125,9 +125,11 @@ const PluginEventsPageContent: React.FC = () => {
 
   return (
     <SettingsPageLayout
+      width="table"
       title="Plugin events"
       description="Install, uninstall and load events of every plugin, newest first."
       allowed={allowed}
+      loading={false}
     >
       <SettingsSection
         id="events"

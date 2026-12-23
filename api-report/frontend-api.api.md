@@ -70,11 +70,6 @@ interface AppStatusSlotContext { reportStatus: (sourceId: string, status?: Statu
 const BOOTSTRAP_GLOBAL: "__CHECKSTACK_BOOTSTRAP__"
 ```
 
-### BreadcrumbActionsSlot
-```ts
-const BreadcrumbActionsSlot: SlotDefinition<undefined, SlotOrdering>
-```
-
 ### CORE_API_REF_NAMESPACE
 ```ts
 const CORE_API_REF_NAMESPACE: "core."
@@ -397,7 +392,7 @@ interface IaGap { kind: IaGapKind; pluginId: string; routeId?: string; message: 
 
 ### IaGapKind
 ```ts
-type IaGapKind = "unknown-parent-node" | "unknown-parent-route" | "parent-cycle" | "duplicate-path" | "legacy-shadows-canonical" | "duplicate-legacy" | "invalid-mount" | "orphan-config-path" | "not-sentence-case" | "empty-label" | "settings-page-not-descriptor";
+type IaGapKind = "unknown-parent-node" | "unknown-parent-route" | "parent-cycle" | "duplicate-path" | "legacy-shadows-canonical" | "duplicate-legacy" | "invalid-mount" | "orphan-config-path" | "not-sentence-case" | "empty-label" | "settings-page-not-descriptor" | "settings-section-shadowed";
 ```
 
 ### IaLandingStatContext
@@ -590,6 +585,11 @@ interface OriginHistoryState { origin?: NavigationOrigin; }
 const OrpcQueryProvider: FC<OrpcQueryProviderProps>
 ```
 
+### PageActionsSlot
+```ts
+const PageActionsSlot: SlotDefinition<undefined, SlotOrdering>
+```
+
 ### PageContextContext
 ```ts
 const PageContextContext: Context<PageContextController | undefined>
@@ -597,12 +597,12 @@ const PageContextContext: Context<PageContextController | undefined>
 
 ### PageContextController
 ```ts
-interface PageContextController { value: PageContextValue; setRouteLabel: (params: { routeId: string; label: string | undefined; }) => void; setInsertedCrumbs: (params: { ownerId: string; crumbs: PageCrumb[] | undefined; }) => void; setSubjects: (params: { ownerId: string; subjects: PageSubject[] | undefined; }) => void; }
+interface PageContextController { value: PageContextValue; setRouteLabel: (params: { routeId: string; label: string | undefined; }) => void; setInsertedCrumbs: (params: { ownerId: string; crumbs: PageCrumb[] | undefined; }) => void; setSubjects: (params: { ownerId: string; subjects: PageSubject[] | undefined; }) => void; setWithoutContent: (params: { ownerId: string; active: boolean; }) => void; }
 ```
 
 ### PageContextValue
 ```ts
-interface PageContextValue { routeId: string | undefined; path: string; params: Record<string, string>; trail: string[]; subjects: PageSubject[]; }
+interface PageContextValue { routeId: string | undefined; path: string; params: Record<string, string>; trail: string[]; subjects: PageSubject[]; hasContent: boolean; }
 ```
 
 ### PageCrumb
@@ -695,6 +695,11 @@ type QueryProcedureName<T extends ClientDefinition> = { [K in keyof PluginClient
 type QueryProcedureOutput<T extends ClientDefinition, K extends QueryProcedureName<T>> = PluginClient<T>[K] extends QueryProcedure<infer _I, infer O> ? O : never;
 ```
 
+### QueryScope
+```ts
+type QueryScope = "page" | "shell";
+```
+
 ### ReadControls
 ```ts
 interface ReadControls { refetch: () => Promise<unknown>; isFetching: boolean; allowed: boolean; accessLoading: boolean; }
@@ -775,6 +780,11 @@ const RuntimeConfigProvider: FC<RuntimeConfigProviderProps>
 const SCOPE_PARAMS: { readonly environment: "env"; readonly from: "from"; readonly to: "to"; readonly refresh: "refresh"; }
 ```
 
+### SHELL_QUERY_META
+```ts
+const SHELL_QUERY_META: { scope: QueryScope; }
+```
+
 ### ScopeUrlState
 ```ts
 interface ScopeUrlState { environment?: string; timeRange?: TimeRange; refreshSeconds?: number; }
@@ -848,6 +858,11 @@ const ShellNavigationContext: Context<ShellNavigation>
 ### ShellPanelMobilePresentation
 ```ts
 type ShellPanelMobilePresentation = "sheet" | "bottom-dock";
+```
+
+### ShellQueries
+```ts
+function ShellQueries({ children, }: { children: ReactNode; }): ReactElement
 ```
 
 ### ShellRightPanelContext
@@ -1245,9 +1260,19 @@ function isKioskActive({ routeSupportsKiosk, params, }: { routeSupportsKiosk: bo
 function isNavAnchor({ anchor }: { anchor: string; }): boolean
 ```
 
+### isObjectMissing
+```ts
+function isObjectMissing(read: ReadState<unknown>): boolean
+```
+
 ### isPlaceholderApi
 ```ts
 function isPlaceholderApi(impl: unknown): boolean
+```
+
+### isRefusal
+```ts
+function isRefusal(error: unknown): boolean
 ```
 
 ### isSentenceCase
@@ -1343,6 +1368,11 @@ function placeholderApiKey({ registry, }: { registry: ApiRegistry; }): string
 ### pluginRegistry
 ```ts
 const pluginRegistry: PluginRegistry
+```
+
+### queryScopeOf
+```ts
+function queryScopeOf(meta: Readonly<Record<string, unknown>> | undefined): QueryScope
 ```
 
 ### readBootstrap
@@ -1560,6 +1590,11 @@ function useCrossAreaLink(): (to: string) => { to: string; state: OriginHistoryS
 function useDeclarePageSubjects(subjects: PageSubject[]): void
 ```
 
+### useDeclarePageWithoutContent
+```ts
+function useDeclarePageWithoutContent(): void
+```
+
 ### useDefinitionNameLookup
 ```ts
 function useDefinitionNameLookup({ namespace, requests, }: { namespace: string; requests: DefinitionNameRequest[]; }): ResolvedDefinitionName[]
@@ -1665,6 +1700,11 @@ function usePluginClientFactory(): PluginClientFactory
 const useQueryClient: (queryClient?: QueryClient) => QueryClient
 ```
 
+### useQueryScopeMeta
+```ts
+function useQueryScopeMeta(): { scope: QueryScope; }
+```
+
 ### useRegisteredSettings
 ```ts
 function useRegisteredSettings(): RegisteredSettings
@@ -1743,6 +1783,11 @@ function useSlotExtensions<TSlot extends SlotDefinition<unknown, unknown>>(slot:
 ### useText
 ```ts
 function useText(): (text: Text | StoredText) => string
+```
+
+### withRedirectHash
+```ts
+function withRedirectHash({ target, hash, }: { target: string; hash: string; }): string
 ```
 
 ### wrapInSuspense

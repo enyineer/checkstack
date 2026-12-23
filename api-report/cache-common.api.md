@@ -7,7 +7,7 @@
 
 ### CacheApi
 ```ts
-const CacheApi: ClientDefinition<{ getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; label: z.ZodString; description: z.ZodOptional<z.ZodString>; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; category: z.ZodOption ...[len=3891 sha1=4620ad66c820]
+const CacheApi: ClientDefinition<{ getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; description: z.ZodOptional<z.ZodString>; category: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; id: z.ZodString; deprecated: z.ZodOptional<z.ZodObjec ...[len=3891 sha1=d856c8f73fd8]
 ```
 
 ### CacheBackendStatusSchema
@@ -47,7 +47,7 @@ type CachePluginDto = z.infer<typeof CachePluginDtoSchema>;
 
 ### CachePluginDtoSchema
 ```ts
-const CachePluginDtoSchema: z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; label: z.ZodString; description: z.ZodOptional<z.ZodString>; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; category: z.ZodOptional<z.ZodString>; id: z.ZodString; deprecated: z.ZodOptional<z.ZodObject<{ reason: z.ZodString; since: z.ZodOptional<z.ZodString>; replacedBy: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; since: z.ZodOptional<z.ZodString>; docsUrl: z.ZodOptional<z.ZodString>; stability: z.ZodOptional<z.ZodEnum<{ stable: "stable"; beta: "beta"; experimental: "experimental"; }>>; capabilities: z.ZodObject<{ distributed: z.ZodBoolean; persistent: z.ZodBoolean; stats: z.ZodBoolean; listEntries: z.ZodBoolean; }, z.core.$strip>; isDefault: z.ZodBoolean; configVersion: z.ZodNumber; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; }, z.core.$strip>
+const CachePluginDtoSchema: z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; description: z.ZodOptional<z.ZodString>; category: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; id: z.ZodString; deprecated: z.ZodOptional<z.ZodObject<{ reason: z.ZodString; since: z.ZodOptional<z.ZodString>; replacedBy: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; label: z.ZodString; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; since: z.ZodOptional<z.ZodString>; docsUrl: z.ZodOptional<z.ZodString>; stability: z.ZodOptional<z.ZodEnum<{ stable: "stable"; beta: "beta"; experimental: "experimental"; }>>; capabilities: z.ZodObject<{ distributed: z.ZodBoolean; persistent: z.ZodBoolean; stats: z.ZodBoolean; listEntries: z.ZodBoolean; }, z.core.$strip>; isDefault: z.ZodBoolean; configVersion: z.ZodNumber; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; }, z.core.$strip>
 ```
 
 ### CacheRuntimeStats
@@ -97,12 +97,12 @@ const cacheCapabilities: Record<"view" | "manage", CapabilityDefinition>
 
 ### cacheContract
 ```ts
-const cacheContract: { getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; label: z.ZodString; description: z.ZodOptional<z.ZodString>; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; category: z.ZodOptional<z.ZodStri ...[len=3878 sha1=3c0f4bd2c36f]
+const cacheContract: { getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; description: z.ZodOptional<z.ZodString>; category: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; id: z.ZodString; deprecated: z.ZodOptional<z.ZodObject<{ reason:  ...[len=3878 sha1=ffa1f2bfc13b]
 ```
 
 ### cacheSettingsSection
 ```ts
-const cacheSettingsSection: ContributedSettingsSection
+const cacheSettingsSection: { readonly pageId: "queue-and-cache"; readonly pluginId: string; readonly section: { readonly id: "cache"; readonly label: "Cache"; readonly description: "Hit rate and entries of the shared cache, and its provider."; readonly keywords: readonly ["redis", "memory", "hit rate", "entries", "evict"]; readonly gate: { readonly anyRule: readonly [AccessRule]; }; readonly fields: readonly [{ readonly id: "cache-provider"; readonly label: "Cache provider"; }]; readonly aiTools: readonly ["cache.getRuntimeStats", "cache.listEntries", "cache.getConfiguration", "cache.updateConfiguration"]; readonly order: 1; }; }
 ```
 
 ### pluginMetadata

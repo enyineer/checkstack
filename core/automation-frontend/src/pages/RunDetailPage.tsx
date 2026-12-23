@@ -1,3 +1,4 @@
+import { resolveRoute } from "@checkstack/common";
 import React from "react";
 import { describeRunSubject, describeStepKind, describeStepPath } from "./run-labels";
 import { useAutomationCrumbLabel } from "./automation-crumb";
@@ -9,11 +10,11 @@ import {
   CircleDot,
   XCircle,
   Clock,
-  History,
   Hourglass,
   StopCircle,
 } from "lucide-react";
 import {
+  isObjectMissing,
   usePluginClient,
   readyData,
   accessApiRef,
@@ -21,10 +22,12 @@ import {
   wrapInSuspense,
 } from "@checkstack/frontend-api";
 import {
+  automationRoutes,
   AutomationApi,
 } from "@checkstack/automation-common";
 import type { StepStatus, RunStatus } from "@checkstack/automation-common";
 import {
+  NotFound,
   PageLayout,
   Card,
   CardContent,
@@ -34,7 +37,6 @@ import {
   Button,
   LoadingSpinner,
   ResultValue,
-  EmptyState,
   Alert,
   AlertTitle,
   AlertDescription,
@@ -47,7 +49,7 @@ import {
   FormError,
   Panel,
 } from "@checkstack/ui";
-import { RunStatusPill } from "./run-status-pill";
+import { runPageStatus } from "./run-status-pill";
 import { runElapsed } from "./run-duration";
 import { RunExplanationCard } from "../components/RunExplanationCard";
 import { debugInEditorHref } from "../editor/example-data.logic";
@@ -168,21 +170,26 @@ const RunDetailContent: React.FC = () => {
     automationId ? { id: automationId } : undefined,
   );
 
+  const notFound = (
+    <NotFound
+      subject="run"
+      backTo={
+        automationId
+          ? { label: "runs", to: resolveRoute(automationRoutes.routes.runs, { automationId }) }
+          : { label: "automations", to: resolveRoute(automationRoutes.routes.list) }
+      }
+    />
+  );
   if (!automationId || !runId) {
-    return (
-      <PageLayout title="Run not found" allowed={false}>
-        <EmptyState
-          icon={<History className="h-8 w-8 text-muted-foreground" />}
-          title="Missing run id"
-          description="The URL is malformed."
-        />
-      </PageLayout>
-    );
+    return notFound;
   }
+
+  if (isObjectMissing(query)) return notFound;
 
   return (
     <PageLayout
       title={automation?.name ? `Run of ${automation.name}` : "Run"}
+      status={loaded ? runPageStatus({ status: loaded.run.status }) : undefined}
       subtitle={
         loaded
           ? describeRunHeadline({
@@ -346,7 +353,6 @@ const RunHeader: React.FC<{
           </p>
           <p className="mt-1 text-xs text-muted-foreground">duration</p>
         </div>
-        <RunStatusPill status={run.status} />
       </div>
       <div className="mt-4 flex flex-col gap-0.5 text-xs text-muted-foreground">
         <span>

@@ -207,7 +207,7 @@ type CompiledKeypressNode = CompiledFlowNode & z.infer<typeof CompiledKeypressFi
 
 ### CompiledListenFieldsSchema
 ```ts
-const CompiledListenFieldsSchema: z.ZodObject<{ prompt: z.ZodString; timeoutSeconds: z.ZodNumber; maxSeconds: z.ZodNumber; mode: z.ZodEnum<{ keywords: "keywords"; assistant: "assistant"; }>; keys: z.ZodArray<z.ZodString>; speech: z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString; phrases: z.ZodArray<z.ZodString>; }, z.core.$strip>>; maxRetries: z.ZodNumber; transcribeSeconds: z.ZodDefault<z.ZodNumber>; assistantSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
+const CompiledListenFieldsSchema: z.ZodObject<{ prompt: z.ZodString; timeoutSeconds: z.ZodNumber; maxSeconds: z.ZodNumber; mode: z.ZodEnum<{ assistant: "assistant"; keywords: "keywords"; }>; keys: z.ZodArray<z.ZodString>; speech: z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString; phrases: z.ZodArray<z.ZodString>; }, z.core.$strip>>; maxRetries: z.ZodNumber; transcribeSeconds: z.ZodDefault<z.ZodNumber>; assistantSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### CompiledListenNode
@@ -527,7 +527,7 @@ type ListenConfig = z.infer<typeof ListenConfigSchema>;
 
 ### ListenConfigSchema
 ```ts
-const ListenConfigSchema: z.ZodObject<{ prompt: z.ZodRecord<z.ZodString, z.ZodString>; timeoutSeconds: z.ZodNumber; maxSeconds: z.ZodNumber; mode: z.ZodEnum<{ keywords: "keywords"; assistant: "assistant"; }>; keys: z.ZodArray<z.ZodString>; intents: z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString; phrases: z.ZodRecord<z.ZodString, z.ZodArray<z.ZodString>>; }, z.core.$strip>>; maxRetries: z.ZodNumber; transcribeSeconds: z.ZodOptional<z.ZodNumber>; assistantSeconds: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
+const ListenConfigSchema: z.ZodObject<{ prompt: z.ZodRecord<z.ZodString, z.ZodString>; timeoutSeconds: z.ZodNumber; maxSeconds: z.ZodNumber; mode: z.ZodEnum<{ assistant: "assistant"; keywords: "keywords"; }>; keys: z.ZodArray<z.ZodString>; intents: z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString; phrases: z.ZodRecord<z.ZodString, z.ZodArray<z.ZodString>>; }, z.core.$strip>>; maxRetries: z.ZodNumber; transcribeSeconds: z.ZodOptional<z.ZodNumber>; assistantSeconds: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### LocaleSchema
@@ -1027,7 +1027,7 @@ const UpdateCallFlowInputSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodOptio
 
 ### VOICE_NODE_CONFIG_SCHEMAS
 ```ts
-const VOICE_NODE_CONFIG_SCHEMAS: { readonly say: z.ZodObject<{ source: z.ZodDefault<z.ZodEnum<{ fixed: "fixed"; assistant: "assistant"; }>>; text: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; instruction: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; maxWords: z.ZodOptional<z.ZodNumber>; fallback: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; budgetSeconds: z.ZodOptional<z. ...[len=1523 sha1=8e7a9c3abc2a]
+const VOICE_NODE_CONFIG_SCHEMAS: { readonly say: z.ZodObject<{ source: z.ZodDefault<z.ZodEnum<{ fixed: "fixed"; assistant: "assistant"; }>>; text: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; instruction: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; maxWords: z.ZodOptional<z.ZodNumber>; fallback: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; budgetSeconds: z.ZodOptional<z. ...[len=1523 sha1=3ec68b9f1000]
 ```
 
 ### VOICE_NODE_PORTS

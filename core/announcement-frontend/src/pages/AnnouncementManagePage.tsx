@@ -423,6 +423,7 @@ const AnnouncementManageContent: React.FC = () => {
 
   return (
     <SettingsPageLayout
+      width="table"
       title="Announcements"
       description="Banners and messages shown to everyone in your organization."
       loading={accessLoading}

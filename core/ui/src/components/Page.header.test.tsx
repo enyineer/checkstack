@@ -24,7 +24,7 @@ function renderHeader() {
     />,
   );
   const title = container.querySelector("h1");
-  const titleBlock = title?.parentElement?.parentElement;
+  const titleBlock = title?.parentElement?.parentElement?.parentElement;
   const row = titleBlock?.parentElement;
   const actionsBox = container.querySelector(
     "[data-testid=page-actions]",
@@ -47,7 +47,10 @@ describe("PageHeader responsive layout", () => {
     const { title, titleBlock } = renderHeader();
     expect(titleBlock.className).toContain("md:min-w-64");
     expect(titleBlock.className).toContain("md:flex-1");
-    expect(title.className).toContain("break-words");
+    // A 60-character name without spaces breaks inside the phone's width.
+    expect(title.className).toContain("[overflow-wrap:anywhere]");
+    expect(titleBlock.className).toContain("w-full");
+    expect(titleBlock.className).toContain("min-w-0");
   });
 
   it("caps the actions at the page width and wraps the page's own wrapper", () => {
@@ -89,21 +92,27 @@ describe("PageHeader heading", () => {
   });
 });
 
-describe("PageHeader breadcrumbs", () => {
-  it("renders no trail for a single crumb that only repeats the title", () => {
-    const { container } = render(
-      <PageHeader title="Systems" breadcrumbs={[{ label: "Systems" }]} />,
+describe("PageHeader top gap", () => {
+  it("adds no space above the title", () => {
+    const { container } = render(<PageHeader title="Systems" />);
+    expect((container.firstElementChild as HTMLElement).className).not.toMatch(
+      /(^|\s)(md:)?(p|pt|py|mt|my)-/,
     );
-    expect(container.querySelector("nav[aria-label=Breadcrumb]")).toBeNull();
+  });
+});
+
+describe("PageHeader status", () => {
+  it("shows a status with its own word", () => {
+    const { getByText } = render(<PageHeader title="Checkout" status="down" />);
+    expect(getByText("Down")).toBeDefined();
   });
 
-  it("renders the trail once there is somewhere to go back to", () => {
-    const { container } = render(
-      <PageHeader
-        title="checkout-api"
-        breadcrumbs={[{ label: "Systems", to: "/systems" }, { label: "checkout-api" }]}
-      />,
+  it("shows the object's word for it, right after the name", () => {
+    const { container, getByText } = render(
+      <PageHeader title="Database upgrade" status={{ kind: "maintenance", label: "In progress" }} />,
     );
-    expect(container.querySelector("nav[aria-label=Breadcrumb]")).not.toBeNull();
+    const badge = getByText("In progress");
+    const title = container.querySelector("h1");
+    expect(title?.nextElementSibling?.contains(badge)).toBe(true);
   });
 });

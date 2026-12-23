@@ -5,6 +5,7 @@ import {
   ExtensionSlot,
   IaBadgeSlot,
   markNavigationSourceFromClick,
+  ShellQueries,
   SidebarTopBandSlot,
   pluginRegistry,
   useRegisteredSettings,
@@ -518,7 +519,16 @@ export interface SidebarProps {
  * entries come from the IA; the active root lists its children; Settings sits
  * at the bottom.
  */
-export function Sidebar({
+export function Sidebar(props: SidebarProps): React.ReactElement {
+  return (
+    // Its counts and lists are not the page's data (see the freshness marker).
+    <ShellQueries>
+      <SidebarContent {...props} />
+    </ShellQueries>
+  );
+}
+
+function SidebarContent({
   mobileOpen,
   onMobileOpenChange,
   mode: preferredMode,
@@ -575,7 +585,7 @@ export function Sidebar({
                 title={`${toggleLabel} ([)`}
                 aria-label={toggleLabel}
                 className={cn(
-                  rail ? railItemClass(false) : rowClass(false),
+                  rail ? railItemClass(false) : cn(rowClass(false), "justify-start"),
                   "text-muted-foreground",
                 )}
               >

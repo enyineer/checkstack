@@ -236,7 +236,7 @@ export function channelSaveSummary({
 
 /** What the Test panel says it will do (and what it needs). */
 export function channelTestHint({ name }: { name: string }): string {
-  return `Sends a test message to your own ${name} address with the settings above, without saving them. Add your address under Settings > Notifications first if you have none.`;
+  return `Sends a test message to your own ${name} address with the settings above, without saving them. Add your address under Settings > Personal > Notification settings first if you have none.`;
 }
 
 /** Why the test cannot run yet, when it cannot. */

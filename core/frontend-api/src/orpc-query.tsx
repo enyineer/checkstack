@@ -27,6 +27,7 @@ export {
 import { useQueryClient } from "@tanstack/react-query";
 import { useApi } from "./api-context";
 import { rpcApiRef, accessApiRef } from "./core-apis";
+import { SHELL_QUERY_META, useQueryScopeMeta } from "./query-scope";
 import {
   MutationFeedbackContext,
   notifyMutationFailure,
@@ -684,7 +685,12 @@ function createProcedureHook<TInput, TOutput>(
         queryOptions: readQueryOptions({ proc, input: input as TInput }),
       }),
     useAccessFactQuery: (input, options) =>
-      useQuery({ ...readQueryOptions({ proc, input }), ...options }),
+      // Access facts decide what is shown; they are not the page's data.
+      useQuery({
+        ...readQueryOptions({ proc, input }),
+        ...options,
+        meta: SHELL_QUERY_META,
+      }),
     procedure: contractProcedure,
     call: (input) => proc.call(input),
   };
@@ -751,7 +757,8 @@ function useGatedRead<TOutput>({
     callerEnabled: options?.enabled,
     gateAllowed: gate.allowed,
   });
-  const query = useQuery({ ...queryOptions, ...options, enabled: fire });
+  const meta = useQueryScopeMeta();
+  const query = useQuery({ ...queryOptions, ...options, enabled: fire, meta });
   const state = resolveReadState({
     callerEnabled: options?.enabled ?? true,
     allowed: gate.allowed,

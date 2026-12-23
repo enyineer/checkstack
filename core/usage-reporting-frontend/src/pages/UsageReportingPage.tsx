@@ -15,10 +15,7 @@ import {
   linkClass,
   cn,
 } from "@checkstack/ui";
-import {
-  usePluginClient,
-  useSettingsSectionShown,
-} from "@checkstack/frontend-api";
+import { usePluginClient } from "@checkstack/frontend-api";
 import {
   UsageReportingApi,
   type UsageReportingLevel,
@@ -34,21 +31,15 @@ import { describeLevel, formatReportStatus } from "../logic/status-text";
 export const PUBLIC_STATS_URL = "https://usage.checkstack.dev/";
 
 /**
- * Settings > Platform > Usage reporting: the level (with who set it), what the
+ * The Usage reports tab of Settings > About this installation: the level (with who set it), what the
  * next report would contain, and the last report that was sent.
  */
 export function UsageReportingPage(): React.ReactElement {
   const client = usePluginClient(UsageReportingApi);
   const status = client.getStatus.useGatedQuery();
-  const showLevel = useSettingsSectionShown("level");
-  const showNext = useSettingsSectionShown("next-report");
-  const showLast = useSettingsSectionShown("last-report");
 
   return (
-    <SettingsPageLayout
-      title="Usage reporting"
-      description="Choose what anonymous usage data this instance shares, and see exactly what is sent."
-    >
+    <SettingsPageLayout title="About this installation">
       <QueryBoundary
         query={status}
         resource="usage reporting"
@@ -60,9 +51,9 @@ export function UsageReportingPage(): React.ReactElement {
       >
         {(data) => (
         <div className="space-y-6">
-          {showLevel && <LevelSection status={data} />}
-          {showNext && <NextReportSection status={data} />}
-          {showLast && <LastReportSection />}
+          <LevelSection status={data} />
+          <NextReportSection status={data} />
+          <LastReportSection />
           <p className="text-sm text-muted-foreground">
             The combined, anonymous numbers from every opted-in installation are
             public:{" "}

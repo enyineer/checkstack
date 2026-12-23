@@ -70,6 +70,8 @@ export const Freshness: Story = {
     <div className="flex flex-col gap-2">
       <FreshnessDemo />
       <FreshnessIndicator mode="stale" updatedAt={new Date(Date.now() - 600_000)} />
+      {/* A read of the page failed: never "Live", and a way to try it again. */}
+      <FreshnessIndicator mode="failed" onRetry={() => {}} />
     </div>
   ),
 };

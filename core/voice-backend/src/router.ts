@@ -572,7 +572,7 @@ export function createVoiceRouter(
       if (!to) {
         throw new ORPCError("PRECONDITION_FAILED", {
           message:
-            "Save your phone number first: Settings > Personal > Notifications.",
+            "Save your phone number first: Settings > Personal > Notification settings.",
         });
       }
       return calls.requestCall({

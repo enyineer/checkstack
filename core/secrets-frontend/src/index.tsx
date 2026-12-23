@@ -41,7 +41,7 @@ export default createFrontendPlugin({
             import("./pages/BackendSetupPage").then((m) => ({
               default: m.BackendSetupPage,
             })),
-          "/:name": () =>
+          "/secret/:name": () =>
             import("./pages/SecretDetailPage").then((m) => ({
               default: m.SecretDetailPage,
             })),

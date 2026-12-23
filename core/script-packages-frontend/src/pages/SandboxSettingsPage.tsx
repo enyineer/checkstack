@@ -18,7 +18,6 @@ import {
   Alert,
   AlertTitle,
   AlertDescription,
-  AccessDenied,
   LoadingSpinner,
   QueryErrorState,
   SchemaForm,
@@ -61,16 +60,16 @@ const SettingsContent: React.FC = () => {
   if (accessLoading) return <LoadingSpinner />;
   if (!allowed) {
     return (
-      <SettingsPageLayout title="Script sandbox">
-        <AccessDenied />
+      <SettingsPageLayout title="Script sandbox" allowed={false} loading={false}>
+        {null}
       </SettingsPageLayout>
     );
   }
 
   if (policyRead.state === "denied") {
     return (
-      <SettingsPageLayout title="Script sandbox">
-        <AccessDenied />
+      <SettingsPageLayout title="Script sandbox" allowed={false} loading={false}>
+        {null}
       </SettingsPageLayout>
     );
   }

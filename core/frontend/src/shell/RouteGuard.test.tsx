@@ -2,14 +2,18 @@ import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import React, { useState } from "react";
 import { act, cleanup, render } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import {
   ApiProvider,
   ApiRegistryBuilder,
   PlaceholderApiBoundary,
   accessApiRef,
+  createFrontendPlugin,
+  pluginRegistry,
   placeholderApi,
   type AccessApi,
 } from "@checkstack/frontend-api";
+import { createRoutes, IaNodes, resolveRoute, testPluginMetadata } from "@checkstack/common";
 import { RouteGuard } from "./RouteGuard";
 
 afterEach(() => cleanup());
@@ -62,10 +66,40 @@ describe("RouteGuard", () => {
     expect(view.getByText("page")).toBeTruthy();
   });
 
-  it("titles a refused page with its one h1", () => {
+  it("titles a refused page with its one h1, and says once who may open it", () => {
     // Regression: a team-only user opening /systems/map directly got an
     // Access denied card and a page with no h1 at all.
-    const view = render(<Harness api={denied} />);
-    expect(view.getByRole("heading", { level: 1, name: "Access denied" })).toBeTruthy();
+    const route = createRoutes("guard-test", {
+      map: {
+        path: "/map",
+        ia: { parent: IaNodes.explore, label: "System map", icon: "Map" },
+      },
+    }).routes.map;
+    pluginRegistry.register(
+      createFrontendPlugin({
+        metadata: testPluginMetadata({ pluginId: "guard-test" }),
+        routes: [
+          {
+            route,
+            element: <p>map</p>,
+            gate: { signedIn: true },
+          },
+        ],
+      }),
+    );
+    try {
+      const view = render(
+        <MemoryRouter initialEntries={[resolveRoute(route)]}>
+          <Harness api={denied} />
+        </MemoryRouter>,
+      );
+      expect(view.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
+        "System map",
+      ]);
+      expect(view.getAllByText("Access denied")).toHaveLength(1);
+      expect(view.getAllByText("You need to sign in to open this page. Ask an administrator.")).toHaveLength(1);
+    } finally {
+      pluginRegistry.unregister("guard-test");
+    }
   });
 });

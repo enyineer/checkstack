@@ -3094,7 +3094,6 @@
       "name": "@checkstack/settings-frontend",
       "version": "0.0.0",
       "dependencies": {
-        "@checkstack/about-common": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/command-common": "workspace:*",
@@ -4443,6 +4442,7 @@
         "@checkstack/backstage-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/gitops-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
         "react": "19.2.7",

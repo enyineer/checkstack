@@ -4,6 +4,7 @@ import { Menu, Sparkles } from "lucide-react";
 import {
   ExtensionComponent,
   ExtensionSlot,
+  ShellQueries,
   TopBarActionsSlot,
   TopBarScopeSlot,
   ShellRightPanelSlot,
@@ -97,17 +98,7 @@ function PanelToggles({
   );
 }
 
-/**
- * The top bar, identical on every app page: search, freshness, environment,
- * time range (only where the page uses it), the right-panel toggles
- * (Assistant), notifications and the account menu.
- */
-export function TopBar({
-  scope,
-  showFreshness,
-  onOpenMobileNav,
-  rightPanels,
-}: {
+export interface TopBarProps {
   scope: { environment: boolean; time: boolean };
   showFreshness: boolean;
   onOpenMobileNav: () => void;
@@ -115,7 +106,28 @@ export function TopBar({
     ReturnType<typeof useRightPanels>,
     "panels" | "openId" | "toggle"
   >;
-}): React.ReactElement {
+}
+
+/**
+ * The top bar, identical on every app page: search, freshness, environment,
+ * time range (only where the page uses it), the right-panel toggles
+ * (Assistant), notifications and the account menu.
+ */
+export function TopBar(props: TopBarProps): React.ReactElement {
+  return (
+    // Its counts and lists are not the page's data (see the freshness marker).
+    <ShellQueries>
+      <TopBarContent {...props} />
+    </ShellQueries>
+  );
+}
+
+function TopBarContent({
+  scope,
+  showFreshness,
+  onOpenMobileNav,
+  rightPanels,
+}: TopBarProps): React.ReactElement {
   return (
     // Below lg the document scrolls and this bar PINS (`sticky`) over it, at
     // `top: inset` (the shell root pads the inset once; a fixed backdrop fills

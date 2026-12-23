@@ -3,10 +3,8 @@ import { gateLeaves, type Gate } from "./gate";
 import { resolveProcedureGate } from "./procedure-gate";
 
 /**
- * The "who can change this" line shown on an access-denied settings page or
- * guarded route. It is DERIVED from the same gate the page is hidden by (the
- * manage rule's level and resource noun, plus "the team that owns it" when a
- * team capability also admits someone), never written per page.
+ * What a closed page says: which right opens it, and who can give it. DERIVED
+ * from the same gate the page is closed by, never written per page.
  */
 
 const LEVEL_VERB: Record<string, string> = {
@@ -28,31 +26,37 @@ export function describeAccessRuleAction({
   return `${LEVEL_VERB[rule.level] ?? rule.level} ${resourceNoun({ rule })}`;
 }
 
-interface ChangeRequirements {
+interface GateRequirements {
   rules: AccessRule[];
   /** A team grant (not only a global rule) admits someone. */
   teamCapability: boolean;
   managesTeam: boolean;
+  inTeam: boolean;
+  signedIn: boolean;
 }
 
-function requirementsOfGate({
-  gate,
-  into,
-}: {
-  gate: Gate;
-  into: ChangeRequirements;
-}): void {
+function requirementsOfGate({ gate }: { gate: Gate }): GateRequirements {
+  const found: GateRequirements = {
+    rules: [],
+    teamCapability: false,
+    managesTeam: false,
+    inTeam: false,
+    signedIn: false,
+  };
   for (const leaf of gateLeaves({ gate })) {
-    if ("anyRule" in leaf) into.rules.push(...leaf.anyRule);
-    if ("managesAnyTeam" in leaf) into.managesTeam = true;
+    if ("anyRule" in leaf) found.rules.push(...leaf.anyRule);
+    if ("managesAnyTeam" in leaf) found.managesTeam = true;
+    if ("inAnyTeam" in leaf) found.inTeam = true;
+    if ("signedIn" in leaf) found.signedIn = true;
     if ("procedure" in leaf) {
       const resolved = resolveProcedureGate({ procedure: leaf.procedure });
       if (resolved.kind !== "noRule") {
-        into.rules.push(resolved.accessRule);
-        if (resolved.kind !== "global") into.teamCapability = true;
+        found.rules.push(resolved.accessRule);
+        if (resolved.kind !== "global") found.teamCapability = true;
       }
     }
   }
+  return found;
 }
 
 const LEVEL_ORDER: Record<string, number> = { read: 0, operate: 1, manage: 2 };
@@ -89,38 +93,40 @@ function actionPhrases({ rules }: { rules: readonly AccessRule[] }): string[] {
   );
 }
 
-function renderRequirements({
-  rules,
-  teamCapability,
-  managesTeam,
-}: ChangeRequirements): string {
-  const phrases = actionPhrases({ rules });
-  let who: string;
-  if (phrases.length === 0 && !managesTeam) {
-    who = "Only administrators can change this.";
-  } else if (phrases.length === 0) {
-    who = "Only team managers can change this.";
-  } else {
-    const teamClause = managesTeam ? ", or who manage a team," : "";
-    who = `Only people who can ${joinOr(phrases)}${teamClause} can change this.`;
-  }
-  const ask = teamCapability || managesTeam
-    ? "Ask an admin or the team that owns it."
-    : "Ask an admin.";
-  return `${who} ${ask}`;
+/** The two sentences of a closed page. */
+export interface ClosedPageText {
+  /** "You need the right to manage secrets to open this page." */
+  reason: string;
+  /** "Ask an administrator." */
+  ask: string;
 }
 
 /**
- * The "who can change this" line for a gated surface (a settings page or
- * section, a guarded route), derived from its gate: a page is a union of its
- * sections, so pass `{ any: [...] }` for it.
+ * Why a page or section is closed and who can open it, from its gate. A page is
+ * a union of its sections, so pass `{ any: [...] }` for it. The ONE place for
+ * this text: `AccessDenied` takes both sentences.
  */
-export function describeWhoCanChange({ gate }: { gate: Gate }): string {
-  const into: ChangeRequirements = {
-    rules: [],
-    teamCapability: false,
-    managesTeam: false,
-  };
-  requirementsOfGate({ gate, into });
-  return renderRequirements(into);
+export function describeWhoCanOpen({ gate }: { gate: Gate }): ClosedPageText {
+  const { rules, teamCapability, managesTeam, inTeam, signedIn } =
+    requirementsOfGate({ gate });
+  const phrases = actionPhrases({ rules });
+  const ask =
+    teamCapability || managesTeam
+      ? "Ask an administrator or the team that owns it."
+      : "Ask an administrator.";
+  if (phrases.length > 0) {
+    const orTeam = managesTeam ? ", or manage a team," : "";
+    return {
+      reason: `You need the right to ${joinOr(phrases)}${orTeam} to open this page.`,
+      ask,
+    };
+  }
+  if (managesTeam) {
+    return { reason: "You need to manage a team to open this page.", ask };
+  }
+  if (inTeam) {
+    return { reason: "You need to be in a team to open this page.", ask };
+  }
+  if (signedIn) return { reason: "You need to sign in to open this page.", ask };
+  return { reason: "Only administrators can open this page.", ask };
 }

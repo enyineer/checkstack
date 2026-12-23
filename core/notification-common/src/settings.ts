@@ -3,14 +3,14 @@ import { pluginMetadata } from "./plugin-metadata";
 import { notificationContract } from "./rpc-contract";
 
 /**
- * Settings > Personal > Notifications (`/settings/notifications`): how the
+ * Settings > Personal > Notification settings (`/settings/notifications`): how the
  * signed-in user is reached and what about.
  */
 export const notificationsSettingsPage = defineSettingsPage({
   pluginId: pluginMetadata.pluginId,
   id: "notifications",
   group: "personal",
-  label: "Notifications",
+  label: "Notification settings",
   description: "How you are reached (your channels) and what about (what you follow).",
   icon: "Bell",
   routes: {

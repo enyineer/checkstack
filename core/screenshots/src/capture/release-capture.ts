@@ -275,7 +275,7 @@ const SHOTS: readonly ReleaseShot[] = [
   },
   {
     name: "18-backstage-links",
-    route: () => "/settings/backstage-links",
+    route: () => "/settings/backstage/links",
     ready: async (page) => {
       await waitVisible(text(page, "component:default/checkout-api"));
     },
@@ -283,7 +283,7 @@ const SHOTS: readonly ReleaseShot[] = [
   },
   {
     name: "19-backstage-setup",
-    route: () => "/settings/backstage-setup",
+    route: () => "/settings/backstage/setup",
     ready: async (page) => {
       await waitVisible(text(page, "Import preview"));
       await page.getByRole("main").getByRole("combobox").first().click();

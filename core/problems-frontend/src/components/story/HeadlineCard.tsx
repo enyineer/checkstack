@@ -31,7 +31,7 @@ export const HeadlineCard: React.FC<{
       aria-label="What is wrong"
       data-testid="problem-headline"
     >
-      <h2 className="text-base font-semibold leading-snug text-foreground sm:text-lg">
+      <h2 className="text-base font-semibold leading-snug text-foreground [overflow-wrap:anywhere] sm:text-lg">
         {t(story.headline)}
       </h2>
       {trend && diff && diff.failingThen > 0 && (
@@ -46,10 +46,10 @@ export const HeadlineCard: React.FC<{
       {facts.length > 0 && (
         <ul className="mt-3 space-y-1.5 text-sm" data-testid="problem-headline-facts">
           {facts.map(({ itemId, item, fact }) => (
-            <li key={itemId} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <li key={itemId} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 [overflow-wrap:anywhere]">
               <span className="font-medium text-foreground">{t(item.label)}</span>
               <span className="text-muted-foreground">{t(fact.field)}</span>
-              <span className="tabular-nums text-foreground" aria-label={factChangeAria({ fact })}>
+              <span className="min-w-0 tabular-nums text-foreground" aria-label={factChangeAria({ fact })}>
                 {factValueText({ fact })}
               </span>
               {fact.expected !== undefined && (

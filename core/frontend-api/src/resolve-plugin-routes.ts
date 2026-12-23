@@ -115,9 +115,7 @@ function pageRoutes({
   const pageRoute = withContributedSections({ route: set.page, contributed });
   const routes: PluginRoute[] = [
     make({ route: pageRoute, load: registration.load, gate: pageGate }),
-    ...(set.section === undefined
-      ? []
-      : [make({ route: set.section, load: registration.load, gate: pageGate })]),
+    make({ route: set.section, load: registration.load, gate: pageGate }),
   ];
   for (const section of descriptor.sections) {
     const route = set.sections[section.id];

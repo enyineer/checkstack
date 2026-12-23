@@ -154,4 +154,4 @@ export const BOTTOM_DOCK_HEIGHT_VAR = "--shell-bottom-dock";
  * the viewport. Below the sidebar drawer (z-50) and the tour ring (z-60).
  */
 export const BOTTOM_DOCK_CLASS =
-  "fixed inset-x-0 bottom-0 z-40 flex flex-col rounded-t-lg border-t border-border bg-card shadow-float pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] max-h-[45dvh]";
+  "fixed inset-x-0 bottom-0 z-40 flex flex-col rounded-t-lg border-t border-border bg-card shadow-float pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] max-h-[45dvh] [--page-gutter:0px] [--shell-top-offset:0px]";

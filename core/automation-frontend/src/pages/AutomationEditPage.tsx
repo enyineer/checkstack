@@ -17,6 +17,7 @@ import { useOpenAssistant } from "@checkstack/ai-frontend";
 import { buildAskAssistantRequest } from "../editor/ask-assistant";
 import { EventCheckDialog } from "../components/EventCheckDialog";
 import {
+  isRefusal,
   usePluginClient,
   readyData,
   mapRead,
@@ -35,6 +36,7 @@ import {
   type Trigger,
 } from "@checkstack/automation-common";
 import {
+  NotFound,
   PageLayout,
   Card,
   CardContent,
@@ -756,6 +758,15 @@ const AutomationEditContent: React.FC = () => {
       confirmLabel: "Discard changes",
     },
   });
+
+  if (!isNew && loadQuery.isError && isRefusal(loadQuery.error)) {
+    return (
+      <NotFound
+        subject="automation"
+        backTo={{ label: "automations", to: resolveRoute(automationRoutes.routes.list) }}
+      />
+    );
+  }
 
   return (
     <ValidationVisibilityProvider controller={visibility}>

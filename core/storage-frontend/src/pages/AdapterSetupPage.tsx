@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { CheckCircle2, CircleExclamationPoint } from "lucide-react";
 import { resolveRoute } from "@checkstack/common";
-import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
 import {
   StorageApi,
   storageRoutes,
@@ -11,6 +11,7 @@ import {
   type StorageSizeClass,
 } from "@checkstack/storage-common";
 import {
+  NotFound,
   Alert,
   AlertContent,
   AlertDescription,
@@ -97,18 +98,21 @@ export const AdapterSetup: React.FC<{ adapterId: string | undefined }> = ({
   adapterId,
 }) => {
   const client = usePluginClient(StorageApi);
-  const navigate = useNavigate();
   // `gcTime: 0`: the form seeds from this read once, so a cached pre-save copy
   // must never race that seed when the page is reopened.
   const overviewRead = client.getOverview.useGatedQuery({}, { gcTime: 0 });
   const overview = readyData(overviewRead);
   const adapter = overview?.adapters.find((entry) => entry.id === adapterId);
   const title = adapter ? adapter.displayName : "Adapter setup";
+  useBreadcrumbLabel({
+    routeId: storageRoutes.routes.adapter.id,
+    label: adapter?.displayName,
+  });
   const mayManage = client.saveAdapterConfig.useGatedMutation();
 
   if (overviewRead.state === "error") {
     return (
-      <PageLayout title={title} allowed={mayManage.allowed}>
+      <PageLayout title={title} allowed={mayManage.allowed} loading={mayManage.accessLoading}>
         <QueryErrorState
           error={overviewRead.error}
           resource="storage adapters"
@@ -126,16 +130,10 @@ export const AdapterSetup: React.FC<{ adapterId: string | undefined }> = ({
   }
   if (!adapter) {
     return (
-      <PageLayout title="Adapter not found" allowed={mayManage.allowed}>
-        <div className="space-y-4 py-12 text-center">
-          <p className="text-muted-foreground">
-            This storage adapter is not installed on this server.
-          </p>
-          <Button variant="secondary" onClick={() => void navigate(storageHome())}>
-            Back to the storage page
-          </Button>
-        </div>
-      </PageLayout>
+      <NotFound
+        subject="storage option"
+        backTo={{ label: "storage", to: storageHome() }}
+      />
     );
   }
   return <AdapterSetupForm adapter={adapter} allowed={mayManage.allowed} />;
@@ -307,6 +305,7 @@ const AdapterSetupForm: React.FC<{
       subtitle={adapter.description}
       maxWidth="full"
       allowed={allowed}
+      loading={false}
     >
       <EditorBody index={editor.indexProps}>
         {withForm ? (

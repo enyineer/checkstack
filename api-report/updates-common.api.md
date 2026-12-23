@@ -177,7 +177,7 @@ const updatesContract: { getUpdatesSettings: ContractProcedureBuilderWithOutput<
 
 ### updatesRoutes
 ```ts
-const updatesRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "updates"; readonly group: "platform"; readonly label: "Updates"; readonly description: "Check for Checkstack updates. The outbound proxy for calls to the public internet lives on its own page."; readonly icon: "CircleArrowUp"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly [" ...[len=1965 sha1=f7f6d2db995b]
+const updatesRoutes: PluginRoutes<{ settings: RouteDefinition<never>; }>
 ```
 
 ### updatesSettings
@@ -185,9 +185,9 @@ const updatesRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; 
 const updatesSettings: SettingsDefinition<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; releaseLine: z.ZodDefault<z.ZodEnum<{ stable: "stable"; rc: "rc"; }>>; notifyAdmins: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>, "getUpdatesSettings", "updateUpdatesSettings">
 ```
 
-### updatesSettingsPage
+### updatesSettingsSection
 ```ts
-const updatesSettingsPage: { readonly pluginId: string; readonly id: "updates"; readonly group: "platform"; readonly label: "Updates"; readonly description: "Check for Checkstack updates. The outbound proxy for calls to the public internet lives on its own page."; readonly icon: "CircleArrowUp"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly ["update", "upgrade", "rel ...[len=1939 sha1=54bb442414e2]
+const updatesSettingsSection: { readonly pageId: "about"; readonly pluginId: string; readonly section: { readonly id: "updates"; readonly label: "Updates"; readonly description: "Whether Checkstack looks for a newer release on GitHub, and which releases count."; readonly keywords: readonly ["update", "upgrade", "release", "version", "notify", "update check"]; readonly gate: { readonly procedure: C ...[len=1704 sha1=0fd7aae82db2]
 ```
 
 ### updatesTarget

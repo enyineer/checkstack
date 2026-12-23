@@ -74,7 +74,7 @@ export const BackendSetupPage: React.FC = () => {
   const title = "Storage backend";
   if (configRead.state === "error") {
     return (
-      <PageLayout title={title} allowed={gate.allowed}>
+      <PageLayout title={title} allowed={gate.allowed} loading={gate.loading}>
         <QueryErrorState
           error={configRead.error}
           resource="the storage backend"
@@ -278,6 +278,7 @@ const BackendSetupForm: React.FC<{
       title="Storage backend"
       subtitle="Where secret values are kept: the local encrypted store or an external secret store."
       allowed={allowed}
+      loading={false}
       setup={setup}
       type={{
         options: backendTypeOptions({ config }),

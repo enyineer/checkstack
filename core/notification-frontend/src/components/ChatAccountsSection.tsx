@@ -33,7 +33,7 @@ import {
 import { chatLinkResultMessage, isCompleteChatLinkCode } from "./chatLink.logic";
 
 /**
- * Settings > Personal > Notifications > Linked chat accounts: the Slack,
+ * Settings > Personal > Notification settings > Linked chat accounts: the Slack,
  * Discord and Telegram accounts whose Acknowledge button acts as you. Opening
  * the link a chat click produced (`?linkChannel=<id>`) asks for the code the
  * click reply showed.

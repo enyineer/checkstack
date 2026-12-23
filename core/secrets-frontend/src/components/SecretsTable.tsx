@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router";
 import { CalendarClock, CheckCheck, RefreshCw, Trash} from "lucide-react";
 import {
+  NoValue,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -75,7 +76,7 @@ export function SecretsTable({
   const now = new Date();
   return (
     <>
-    <div className="space-y-2 md:hidden">
+    <div className="space-y-2 lg:hidden">
       {secrets.map((secret) => {
         const entry = usageFor({ grouped, name: secret.name });
         const rotation = rotationDisplay({
@@ -120,7 +121,7 @@ export function SecretsTable({
         );
       })}
     </div>
-    <div className="hidden md:block">
+    <div className="hidden lg:block">
     <Table>
       <TableHeader>
         <TableRow>
@@ -175,8 +176,10 @@ export function SecretsTable({
               </TableCell>
               {showOwner && (
                 <TableCell>
-                  <ResourceOwnerBadge ownership={ownership(secret.name)} />
-                  <span className="hidden text-muted-foreground only:inline">-</span>
+                  <ResourceOwnerBadge
+                    ownership={ownership(secret.name)}
+                    empty={<NoValue srLabel="No owner team" />}
+                  />
                 </TableCell>
               )}
               <TableCell>

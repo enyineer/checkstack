@@ -586,7 +586,7 @@ export default createBackendPlugin({
         });
         rpc.registerHttpHandler({ handler: oauthHandler, path: "/oauth" });
 
-        // Settings > Notifications and Settings > Notification routing
+        // Settings > Personal > Notification settings and Settings > Notification routing
         // (palette results + command.findSettings, gated by the descriptors),
         // plus the "Notification settings" navigation command.
         env.getExtensionPoint(searchProviderExtensionPoint).register({

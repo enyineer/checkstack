@@ -847,7 +847,7 @@ const tracestreamRoutes: { pluginId: string; routes: { detail: RouteDefinition<"
 
 ### tracestreamSettingsSection
 ```ts
-const tracestreamSettingsSection: ContributedSettingsSection
+const tracestreamSettingsSection: { readonly pageId: "telemetry"; readonly pluginId: string; readonly section: { readonly id: "trace-streams"; readonly label: "Trace streams"; readonly description: "Trace streams you can change, with their ingest tokens and sources."; readonly keywords: readonly ["traces", "ingest", "stream", "token"]; readonly gate: { readonly any: readonly [{ readonly procedure: ...[len=5402 sha1=1c70fa59b996]
 ```
 
 ### tracestreamStreamStoryLink

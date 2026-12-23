@@ -10,7 +10,7 @@ import { STATUS_RANK, type StatusKind } from "@checkstack/common";
 
 /**
  * The index tabs. The former `configure` tab (platform notification defaults)
- * moved to Settings > Platform > Health checks; the page redirects
+ * moved to Settings > Platform > Health check settings; the page redirects
  * `?tab=configure` there (`healthChecksIndexLegacyTarget`).
  */
 export const HEALTH_CHECK_TABS = ["checks", "runs"] as const;

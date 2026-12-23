@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { IaNodes, defineMessages } from "@checkstack/common";
+import { IaNodes, defineMessages, defineSettingsPage, defineSettingsSection } from "@checkstack/common";
 import { buildIaTree } from "@checkstack/frontend-api";
-import { buildBreadcrumbs, shouldShowBreadcrumbTrail } from "./breadcrumbs.logic";
+import { buildBreadcrumbs, settingsTabRouteIds } from "./breadcrumbs.logic";
 
 const tree = buildIaTree({
   routes: [
@@ -193,18 +193,73 @@ describe("buildBreadcrumbs with message refs", () => {
   });
 });
 
-describe("shouldShowBreadcrumbTrail", () => {
-  it("hides a trail that is only the current page's own name", () => {
-    expect(shouldShowBreadcrumbTrail({ crumbs: [{ label: "Home" }] })).toBe(false);
-    expect(shouldShowBreadcrumbTrail({ crumbs: [] })).toBe(false);
+describe("tabs and views of a page are never a crumb of their own", () => {
+  const page = defineSettingsPage({
+    pluginId: "access",
+    id: "access",
+    group: "organization",
+    label: "Teams and access",
+    description: "d",
+    icon: "Users",
+    routes: { page: "home" },
+    sections: [
+      { id: "users", label: "Users", gate: { signedIn: true }, route: { key: "users" } },
+      { id: "roles", label: "Roles", gate: { signedIn: true }, route: { key: "roles" } },
+    ],
+  });
+  const contribution = defineSettingsSection({
+    pageId: "access",
+    pluginId: "extra",
+    section: { id: "extra", label: "Extra", gate: { signedIn: true }, route: { key: "extra" } },
+  });
+  const tabRouteIds = settingsTabRouteIds({
+    pages: [{ descriptor: page, load: async () => ({ default: () => null }) }],
+    sections: [{ contribution }],
+  });
+  const tabTree = buildIaTree({
+    routes: [
+      { id: "access.home", path: "/settings/access", ia: { parent: IaNodes.settingsOrganization, label: "Teams and access", icon: "Users" } },
+      { id: "access.roles", path: "/settings/access/roles", ia: { parentRoute: "access.home", label: "Roles" } },
+      { id: "access.roleEdit", path: "/settings/access/roles/:roleId", ia: { parentRoute: "access.roles", label: "Role" } },
+      { id: "signals", path: "/signals", ia: { parent: IaNodes.explore, label: "Signals", icon: "Activity" } },
+      { id: "signals.view", path: "/signals/:view", ia: { parentRoute: "signals", label: "View" } },
+    ],
+  });
+  const labelsAt = (input: Pick<Parameters<typeof buildBreadcrumbs>[0], "routeId" | "pathname" | "params"> & { labels?: Record<string, string> }) =>
+    buildBreadcrumbs({ tree: tabTree, labels: {}, ...input, tabRouteIds });
+
+  it("knows the declared and the contributed tabs", () => {
+    expect([...tabRouteIds]).toEqual(["access.users", "access.roles", "extra.extra"]);
   });
 
-  it("shows a trail with somewhere to go back to, or with siblings to pick", () => {
+  it("names the page, not the open tab", () => {
     expect(
-      shouldShowBreadcrumbTrail({ crumbs: [{ label: "Systems", to: "/systems" }, { label: "checkout-api" }] }),
-    ).toBe(true);
+      labelsAt({ routeId: "access.roles", pathname: "/settings/access/roles", params: {} }).at(-1),
+    ).toEqual({ label: "Teams and access" });
+  });
+
+  it("leads from an item back to the tab it was opened from", () => {
     expect(
-      shouldShowBreadcrumbTrail({ crumbs: [{ label: "Explore", more: [{ label: "Logs", to: "/logs" }] }] }),
-    ).toBe(true);
+      labelsAt({
+        routeId: "access.roleEdit",
+        pathname: "/settings/access/roles/r1",
+        params: { roleId: "r1" },
+        labels: { "access.roleEdit": "Responder" },
+      }).slice(-2),
+    ).toEqual([
+      { label: "Teams and access", to: "/settings/access/roles" },
+      { label: "Responder" },
+    ]);
+  });
+
+  it("says a repeated name once", () => {
+    expect(
+      labelsAt({
+        routeId: "signals.view",
+        pathname: "/signals/logs",
+        params: { view: "logs" },
+        labels: { "signals.view": "Signals" },
+      }).map((crumb) => crumb.label),
+    ).toEqual(["Explore", "Signals"]);
   });
 });

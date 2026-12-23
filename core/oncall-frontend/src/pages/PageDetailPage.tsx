@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, useParams } from "react-router";
 import {
+  isObjectMissing,
   readyData,
   useBreadcrumbLabel,
   usePluginClient,
@@ -12,8 +13,8 @@ import { incidentRoutes } from "@checkstack/incident-common";
 import { problemsRoutes } from "@checkstack/problems-common";
 import { oncallRoutes, type Page } from "@checkstack/oncall-common";
 import {
+  NotFound,
   Card,
-  EmptyState,
   FactList,
   LoadingSpinner,
   PageLayout,
@@ -26,7 +27,7 @@ import {
 } from "@checkstack/ui";
 import { OncallApi } from "../api";
 import { PageActions } from "../components/PageActions";
-import { PageStatusBadge } from "../components/PageStatus";
+import { pageStatus } from "../components/PageStatus";
 import { PageTimeline } from "../components/PageTimeline";
 import {
   acknowledgementLine,
@@ -127,15 +128,22 @@ const PageDetailPageContent: React.FC = () => {
     label: detail?.page.title,
   });
 
+  if (isObjectMissing(read)) {
+    return (
+      <NotFound
+        subject="page"
+        backTo={{ label: "pages", to: resolveRoute(oncallRoutes.routes.pages) }}
+      />
+    );
+  }
+
   return (
     <PageLayout
       title={detail?.page.title ?? "Page"}
       actions={
         detail ? <PageActions page={detail.page} size="default" /> : undefined
       }
-      meta={
-        detail ? <PageStatusBadge status={detail.page.status} /> : undefined
-      }
+      status={detail ? pageStatus({ status: detail.page.status }) : undefined}
     >
       <QueryBoundary
         query={read}
@@ -147,7 +155,7 @@ const PageDetailPageContent: React.FC = () => {
         }
       >
         {(data) =>
-          data ? (
+          data && (
             <div className="space-y-6">
               <Facts page={data.page} />
               {data.syncLinks.length > 0 && (
@@ -191,11 +199,6 @@ const PageDetailPageContent: React.FC = () => {
                 </div>
               </SectionCard>
             </div>
-          ) : (
-            <EmptyState
-              title="Page not found"
-              description="It may have been removed, or you cannot read its system."
-            />
           )
         }
       </QueryBoundary>

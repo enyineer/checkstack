@@ -189,9 +189,9 @@ export function LogStreamListPage() {
 
   return (
     <SettingsPageLayout
+      width="table"
       title="Telemetry"
-
-      actions={streams.length > 0 ? createButton : undefined}
+      createAction={createButton}
     >
       <QueryBoundary
         query={streamsRead}
@@ -214,6 +214,7 @@ export function LogStreamListPage() {
             "Add a source and point your logging tool at it.",
             "Add a Log Stream health check and assert on the metrics.",
           ]}
+          ownsCreateAction
           actions={createButton}
         />}
         isEmpty={() => streams.length === 0}

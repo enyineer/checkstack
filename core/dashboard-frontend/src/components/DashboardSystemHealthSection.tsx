@@ -15,7 +15,6 @@ import {
   SectionCardMessage,
   SectionCardSkeleton,
 } from "@checkstack/ui";
-import { Activity } from "lucide-react";
 import { FleetHealthHeader } from "./FleetHealthHeader";
 import { ProblemSystemRows } from "./ProblemSystemCard";
 import { DashboardAllClear } from "./DashboardAllClear";
@@ -100,11 +99,11 @@ export const DashboardSystemHealthSection: React.FC = () => {
   if (issuesQuery.state === "denied") return null;
 
   const title = "System health";
-  const frameProps = { title, icon: <Activity />, className: "@container" } as const;
+  const frameProps = { title, className: "@container" } as const;
 
   if (issuesQuery.state === "loading" || issuesQuery.state === "idle") {
     return (
-      <SectionCardSkeleton title={title} icon={<Activity />} rows={3} className="@container" />
+      <SectionCardSkeleton title={title} rows={3} className="@container" />
     );
   }
 

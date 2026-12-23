@@ -14,7 +14,7 @@ import {
   Trash,
 } from "lucide-react";
 import {
-  AccessDenied,
+  NotFound,
   QueryErrorState,
   SettingsPageLayout,
   SettingsSection,
@@ -83,9 +83,13 @@ export const ProviderConnectionsPage = () => {
 
   // Queries using hooks
   const providersRead = client.listProviders.useGatedQuery({});
+  const providers = readyData(providersRead) ?? [];
+  const provider = providers.find((p) => p.qualifiedId === providerId);
+  // Only for a provider that exists: the server refuses the read for an
+  // unknown one, and the page would wait for its retries.
   const connectionsRead = client.listConnections.useGatedQuery(
     { providerId: providerId ?? "" },
-    { enabled: !!providerId },
+    { enabled: provider !== undefined },
   );
   // The page renders from both reads: a failed or denied read shows an error
   // or access state below, never "Provider not found" / "No connections".
@@ -93,11 +97,9 @@ export const ProviderConnectionsPage = () => {
     reads: [providersRead, connectionsRead],
     combine: () => null,
   });
-  const providers = readyData(providersRead) ?? [];
   const connections = readyData(connectionsRead) ?? [];
 
   const loading = pageRead.state === "loading";
-  const provider = providers.find((p) => p.qualifiedId === providerId);
   // The breadcrumb names the provider (Integrations / Webex), not a generic
   // "Connections".
   useBreadcrumbLabel({
@@ -160,7 +162,7 @@ export const ProviderConnectionsPage = () => {
     edit: updateAccess.allowed,
     delete: deleteMutation.allowed,
   };
-  const canCreate = createAccess.allowed;
+  const canCreate = createAccess.allowed && provider !== undefined;
 
   const columns: DataTableColumn<ProviderConnectionRedacted>[] = [
     {
@@ -207,24 +209,26 @@ export const ProviderConnectionsPage = () => {
     },
   ];
 
-  if (!providerId) {
-    return (
-      <SettingsPageLayout title="Error">
-        Missing provider ID
-      </SettingsPageLayout>
-    );
+  const notFound = (
+    <NotFound
+      subject="provider"
+      backTo={{ label: "integrations", to: resolveRoute(integrationRoutes.routes.list) }}
+    />
+  );
+  if (!providerId || (providersRead.state === "ready" && !provider)) {
+    return notFound;
   }
 
   if (pageRead.state === "denied") {
     return (
-      <SettingsPageLayout title="Connections">
-        <AccessDenied />
+      <SettingsPageLayout width="table" title="Connections" allowed={false} loading={false}>
+        {null}
       </SettingsPageLayout>
     );
   }
   if (pageRead.state === "error") {
     return (
-      <SettingsPageLayout title="Connections">
+      <SettingsPageLayout width="table" title="Connections">
         <QueryErrorState
           error={pageRead.error}
           resource="connections"
@@ -234,21 +238,9 @@ export const ProviderConnectionsPage = () => {
     );
   }
 
-  if (!loading && !provider) {
-    return (
-      <SettingsPageLayout title="Provider not found">
-        <EmptyState
-          icon={<Settings2 className="h-12 w-12" />}
-          title="Provider not found"
-          description={"No such provider is installed."}
-        />
-      </SettingsPageLayout>
-    );
-  }
-
   if (!loading && !provider?.connectionSchema) {
     return (
-      <SettingsPageLayout title={provider?.displayName ?? "Provider"}>
+      <SettingsPageLayout width="table" title={provider?.displayName ?? "Provider"}>
         <EmptyState
           icon={<Settings2 className="h-12 w-12" />}
           title="No connection management"
@@ -260,6 +252,7 @@ export const ProviderConnectionsPage = () => {
 
   return (
     <SettingsPageLayout
+      width="table"
       title={`${provider?.displayName ?? "Provider"} connections`}
       description="Site-wide connections for this integration provider."
       loading={loading}
@@ -361,7 +354,6 @@ export const ProviderConnectionsPage = () => {
       )}
 
       </SettingsSection>
-
 
     </SettingsPageLayout>
   );

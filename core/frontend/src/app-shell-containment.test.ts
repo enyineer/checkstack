@@ -80,7 +80,7 @@ describe("app shell scrolling contract", () => {
 
   it("defines --shell-top-offset as 0 on desktop and the bar's bottom edge below lg", () => {
     const css = read("index.css");
-    expect(css).toMatch(/:root\s*{\s*--shell-top-offset:\s*0px;\s*}/);
+    expect(css).toMatch(/:root\s*{\s*--shell-top-offset:\s*0px;/);
     expect(css).toMatch(
       /@media not all and \(min-width: 1024px\)\s*{\s*:root\s*{\s*--shell-top-offset:\s*calc\(3\.5rem \+ env\(safe-area-inset-top\)\);/,
     );

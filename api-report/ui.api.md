@@ -17,7 +17,12 @@ const APP_TITLE: "Checkstack"
 
 ### AccessDenied
 ```ts
-const AccessDenied: React.FC<{ message?: string; hint?: React.ReactNode; titleAs?: CardTitleProps["as"]; actions?: React.ReactNode; className?: string; }>
+function AccessDenied({ pageTitle, reason, ask, className, }: AccessDeniedProps): React.ReactElement
+```
+
+### AccessDeniedProps
+```ts
+interface AccessDeniedProps { pageTitle?: string; reason?: string; ask?: React.ReactNode; className?: string; }
 ```
 
 ### Accordion
@@ -142,12 +147,12 @@ const Breadcrumb: React.ForwardRefExoticComponent<BreadcrumbProps & React.RefAtt
 
 ### BreadcrumbItem
 ```ts
-interface BreadcrumbItem { label: string; to?: string; }
+interface BreadcrumbItem { label: string; to?: string; more?: readonly { label: string; to: string; }[]; }
 ```
 
 ### BreadcrumbProps
 ```ts
-interface BreadcrumbProps extends Omit<React.HTMLAttributes<HTMLElement>, "onClick"> { items: BreadcrumbItem[]; onNavigate?: (to: string) => void; }
+interface BreadcrumbProps extends React.HTMLAttributes<HTMLElement> { items: readonly BreadcrumbItem[]; }
 ```
 
 ### Button
@@ -437,12 +442,12 @@ type ConnectorSetup = ReturnType<typeof useConnectorSetup>;
 
 ### ConnectorSetupLayout
 ```ts
-function ConnectorSetupLayout({ title, subtitle, allowed, setup, type, lead, form, children, test, status, formError, saveBar, }: ConnectorSetupLayoutProps): React.ReactElement
+function ConnectorSetupLayout({ title, subtitle, setup, type, lead, form, children, test, status, formError, saveBar, ...access }: ConnectorSetupLayoutProps): React.ReactElement
 ```
 
 ### ConnectorSetupLayoutProps
 ```ts
-interface ConnectorSetupLayoutProps { title: string; subtitle?: string; allowed?: boolean; setup: ConnectorSetup; type?: Pick<ConnectorTypePickerProps, "options" | "value" | "onSelect" | "ariaLabel"> & { description?: string; }; lead?: React.ReactNode; form: Omit<SchemaFormSectionsProps, "sectionProps" | "idPrefix"> & { idPrefix: string; }; children?: React.ReactNode; test?: ConnectionTestPanelProps & { description?: string; }; status?: { enabled: boolean; onEnabledChange: (enabled: boolean) => void; label?: string; description?: string; disabled?: boolean; }; formError?: string; saveBar: Omit<EditorSaveBarProps, "mode" | "issues" | "onJump">; }
+type ConnectorSetupLayoutProps = ConnectorSetupLayoutBaseProps & PageAccess;
 ```
 
 ### ConnectorTypeOption
@@ -1147,12 +1152,12 @@ const FreshnessIndicator: React.FC<FreshnessIndicatorProps>
 
 ### FreshnessIndicatorProps
 ```ts
-interface FreshnessIndicatorProps { mode: FreshnessMode; updatedAt?: Date; pausedAt?: Date; onToggle?: () => void; className?: string; }
+interface FreshnessIndicatorProps { mode: FreshnessMode; updatedAt?: Date; pausedAt?: Date; onToggle?: () => void; onRetry?: () => void; className?: string; }
 ```
 
 ### FreshnessMode
 ```ts
-type FreshnessMode = "live" | "paused" | "stale";
+type FreshnessMode = "live" | "paused" | "stale" | "failed";
 ```
 
 ### GLYPH_PARTS
@@ -1557,7 +1562,12 @@ interface NoValueProps { word?: string; srLabel?: string; className?: string; }
 
 ### NotFound
 ```ts
-const NotFound: React.FC<{ message?: string; subject?: string; className?: string; }>
+function NotFound({ subject, backTo, className, }: NotFoundProps): React.ReactElement
+```
+
+### NotFoundProps
+```ts
+interface NotFoundProps { subject: string; backTo: { label: string; to: string; }; className?: string; }
 ```
 
 ### NumberInput
@@ -1650,6 +1660,21 @@ const PRESETS: { id: DateRangePreset; label: string; shortLabel: string; }[]
 const Page: React.ForwardRefExoticComponent<PageProps & React.RefAttributes<HTMLDivElement>>
 ```
 
+### PageAccess
+```ts
+type PageAccess = { allowed: boolean; loading: boolean; } | { allowed?: undefined; loading?: boolean; };
+```
+
+### PageBleed
+```ts
+const PageBleed: React.ForwardRefExoticComponent<PageBleedProps & React.RefAttributes<HTMLDivElement>>
+```
+
+### PageBleedProps
+```ts
+interface PageBleedProps extends React.HTMLAttributes<HTMLDivElement> { phoneOnly?: boolean; }
+```
+
 ### PageContent
 ```ts
 const PageContent: React.ForwardRefExoticComponent<PageContentProps & React.RefAttributes<HTMLDivElement>>
@@ -1660,9 +1685,24 @@ const PageContent: React.ForwardRefExoticComponent<PageContentProps & React.RefA
 const PageHeader: React.ForwardRefExoticComponent<PageHeaderProps & React.RefAttributes<HTMLDivElement>>
 ```
 
+### PageHeaderStatus
+```ts
+type PageHeaderStatus = StatusOrNeutral | { kind: StatusOrNeutral; label: string; };
+```
+
 ### PageLayout
 ```ts
 const PageLayout: React.FC<PageLayoutProps>
+```
+
+### PageLayoutProps
+```ts
+type PageLayoutProps = PageLayoutBaseProps & PageAccess;
+```
+
+### PageNotFound
+```ts
+function PageNotFound({ className, }: { className?: string; }): React.ReactElement
 ```
 
 ### Pagination
@@ -2227,7 +2267,7 @@ const SectionCardMessage: React.FC<{ tone?: "empty" | "error"; children: React.R
 
 ### SectionCardProps
 ```ts
-interface SectionCardProps extends Omit<React.HTMLAttributes<HTMLElement>, "title"> { title: string; headingLevel?: 2 | 3; icon?: React.ReactNode; meta?: React.ReactNode; badge?: React.ReactNode; action?: React.ReactNode; footer?: React.ReactNode; variant?: SectionCardVariant; hideTitle?: boolean; collapsible?: boolean; collapsed?: boolean; defaultCollapsed?: boolean; onCollapsedChange?: (collapsed: boolean) => void; summary?: React.ReactNode; }
+interface SectionCardProps extends Omit<React.HTMLAttributes<HTMLElement>, "title"> { title: string; headingLevel?: 2 | 3; meta?: React.ReactNode; badge?: React.ReactNode; action?: React.ReactNode; footer?: React.ReactNode; variant?: SectionCardVariant; hideTitle?: boolean; collapsible?: boolean; collapsed?: boolean; defaultCollapsed?: boolean; onCollapsedChange?: (collapsed: boolean) => void; summary?: React.ReactNode; }
 ```
 
 ### SectionCardRow
@@ -2242,7 +2282,7 @@ interface SectionCardRowProps { title: React.ReactNode; secondary?: React.ReactN
 
 ### SectionCardSkeleton
 ```ts
-const SectionCardSkeleton: React.FC<{ title: string; icon?: React.ReactNode; rows?: number; variant?: SectionCardVariant; headingLevel?: 2 | 3; className?: string; }>
+const SectionCardSkeleton: React.FC<{ title: string; rows?: number; variant?: SectionCardVariant; headingLevel?: 2 | 3; className?: string; }>
 ```
 
 ### SectionCardSkeletonRows
@@ -2375,14 +2415,29 @@ function SettingsForm<S extends z.ZodObject>({ settings, value, onSave, saving, 
 interface SettingsFormProps<S extends z.ZodObject = z.ZodObject> { settings: Pick<SettingsStoreDefinition<S>, "schema" | "default">; value: Partial<z.input<S>> | undefined; onSave: (value: z.output<S>) => void | Promise<unknown>; saving?: boolean; saveLabel: string; autoSave?: boolean; id?: string; idPrefix?: string; saveBar?: "sticky" | "static"; storedSecretFields?: readonly string[]; }
 ```
 
+### SettingsLink
+```ts
+function SettingsLink({ page, section, children, className, }: SettingsLinkProps): React.ReactElement
+```
+
+### SettingsLinkProps
+```ts
+interface SettingsLinkProps { page: SettingsPageDescriptor; section?: string; children?: React.ReactNode; className?: string; }
+```
+
 ### SettingsPageLayout
 ```ts
-function SettingsPageLayout({ title, description, actions, createAction, loading, allowed, children, }: SettingsPageLayoutProps): React.ReactElement
+function SettingsPageLayout({ title, description, actions, createAction, moreActions, width, children, ...access }: SettingsPageLayoutProps): React.ReactElement
 ```
 
 ### SettingsPageLayoutProps
 ```ts
-interface SettingsPageLayoutProps { title?: string; description?: string; actions?: React.ReactNode; createAction?: React.ReactNode; loading?: boolean; allowed?: boolean; children: React.ReactNode; }
+type SettingsPageLayoutProps = SettingsPageLayoutBaseProps & PageAccess;
+```
+
+### SettingsPageWidth
+```ts
+type SettingsPageWidth = "form" | "table";
 ```
 
 ### SettingsSection
@@ -3880,6 +3935,11 @@ function groupStepTypeOptions<T extends StepTypeOptionBase>(options: readonly T[
 function hasActiveTableFilters(state: DataTableFilterState): boolean
 ```
 
+### hasBreadcrumbTrail
+```ts
+function hasBreadcrumbTrail({ items, }: { items: readonly BreadcrumbItem[]; }): boolean
+```
+
 ### healthcheckScriptContext
 ```ts
 function healthcheckScriptContext(input: { collectorConfigSchema?: JsonSchemaProperty; customEnv?: unknown; secretEnv?: unknown; }): ScriptEditorContext
@@ -4723,6 +4783,11 @@ function useNow({ intervalMs }: { intervalMs: number; }): Date
 ### useOpenStepHere
 ```ts
 function useOpenStepHere(): (frame: PanelFrame) => void
+```
+
+### usePageCreateAction
+```ts
+function usePageCreateAction(action: React.ReactNode): void
 ```
 
 ### usePageTitle

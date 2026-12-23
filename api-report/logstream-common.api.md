@@ -1182,7 +1182,7 @@ const logstreamRoutes: { pluginId: string; routes: { detail: RouteDefinition<"st
 
 ### logstreamSettingsSection
 ```ts
-const logstreamSettingsSection: ContributedSettingsSection
+const logstreamSettingsSection: { readonly pageId: "telemetry"; readonly pluginId: string; readonly section: { readonly id: "log-streams"; readonly label: "Log streams"; readonly description: "Log streams you can change, with their ingest tokens and sources."; readonly keywords: readonly ["logs", "ingest", "stream", "token"]; readonly gate: { readonly any: readonly [{ readonly procedure: ContractP ...[len=6694 sha1=25df1b3c4f2c]
 ```
 
 ### logstreamStreamStoryLink

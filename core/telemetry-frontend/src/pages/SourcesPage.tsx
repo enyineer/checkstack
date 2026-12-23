@@ -277,6 +277,7 @@ export function SourcesPage() {
 
   return (
     <SettingsPageLayout
+      width="table"
       title="Telemetry"
       createAction={
         sources.length === 0 && sourceTypes.length === 0

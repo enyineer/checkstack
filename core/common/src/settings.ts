@@ -28,11 +28,13 @@ import {
 
 // ─── Groups ─────────────────────────────────────────────────────────────────
 
-/** The three settings groups. A group is data, never part of the URL. */
+/** The settings groups. A group is data, never part of the URL. */
 export const SettingsGroups = {
   personal: "personal",
   organization: "organization",
   platform: "platform",
+  /** What this installation is: version, updates, usage reports. For everyone. */
+  installation: "installation",
 } as const;
 
 export type SettingsGroup = (typeof SettingsGroups)[keyof typeof SettingsGroups];
@@ -41,12 +43,13 @@ export const settingsGroupSchema = z.enum([
   SettingsGroups.personal,
   SettingsGroups.organization,
   SettingsGroups.platform,
+  SettingsGroups.installation,
 ]);
 
 export interface SettingsGroupMeta {
   label: Text;
   /** Who the group is for, shown next to its heading. */
-  audience: "you" | "managers" | "admins";
+  audience: "you" | "managers" | "admins" | "everyone";
   /** Display order (lower first). */
   order: number;
   /** The IA node the group corresponds to (sidebar, breadcrumbs, `check:ia`). */
@@ -73,6 +76,14 @@ export const SETTINGS_GROUP_META: Readonly<
     audience: "admins",
     order: 2,
     iaNode: IaNodes.settingsPlatform,
+  },
+  installation: {
+    label: "Installation",
+    audience: "everyone",
+    order: 3,
+    // Directly under Settings: a reader may open it, and Platform shows only
+    // what the caller can change.
+    iaNode: IaNodes.settings,
   },
 };
 
@@ -144,7 +155,11 @@ export interface SettingsPageRouteNames {
 
 /** A sub-page of a settings page (`/settings/<page>/<path>`), `:param` allowed. */
 export interface SettingsSubRoute {
-  /** Path below the page, e.g. `/install` or `/:name`. */
+  /**
+   * Path below the page, e.g. `/install` or `/secret/:name`.
+   * `/settings/<page>/<segment>` belongs to the sections, so the path may not
+   * start with a section id and may not be one bare parameter (`/:name`).
+   */
   path: string;
   /** Breadcrumb label. */
   label: Text;
@@ -247,6 +262,31 @@ function validateSection({
 }
 
 /**
+ * Why a sub-route and the sections of its page cannot both have an address,
+ * or undefined. `/settings/<page>/<segment>` names a section, so a sub-route
+ * may not start with a section id and may not be one bare parameter: a secret
+ * called "storage" could then never be opened, or the section never would.
+ */
+export function subRouteSectionClash({
+  path,
+  sectionIds,
+}: {
+  /** Path below the page, e.g. `/install` or `/secret/:name`. */
+  path: string;
+  sectionIds: readonly string[];
+}): string | undefined {
+  const [head = "", ...rest] = path.split("/").filter(Boolean);
+  if (head.startsWith(":")) {
+    // `/:id/edit` is one segment longer than any section, so it is free.
+    if (rest.length > 0 || sectionIds.length === 0) return undefined;
+    const names = sectionIds.map((id) => `"${id}"`).join(", ");
+    return `the sub-route "${path}" has the same address as the section${sectionIds.length === 1 ? "" : "s"} ${names}. Put a fixed word in front of it, e.g. "/item/${head}".`;
+  }
+  if (!sectionIds.includes(head)) return undefined;
+  return `the sub-route "${path}" has the same address as the section "${head}". Sections and sub-routes share one namespace: rename one of them.`;
+}
+
+/**
  * Declare a settings page. Validates ids, gates and the shared section /
  * sub-route namespace, and returns the descriptor unchanged (with its literal
  * type, so `settingsRouteMap` can type the route keys and their params).
@@ -270,18 +310,18 @@ export function defineSettingsPage<const P extends SettingsPageDescriptor>(
       throw pluginError({ code: "CSP313", message: `Settings page "${page.id}": sub-route "${sub.path}" names the parent "${sub.parent}", which is not a sub-route declared before it.` });
     }
     subKeys.add(sub.key);
-    const head = sub.path.replace(/^\//, "").split("/")[0] ?? "";
-    if (!head.startsWith(":") && segments.has(head)) {
-      throw pluginError({ code: "CSP313", message: `Settings page "${page.id}": sub-route "${sub.path}" collides with the section "${head}" (sections and sub-routes share one namespace).` });
+    const clash = subRouteSectionClash({ path: sub.path, sectionIds: [...segments] });
+    if (clash !== undefined) {
+      throw pluginError({ code: "CSP313", message: `Settings page "${page.id}": ${clash}` });
     }
   }
   return page;
 }
 
 /** Declare a section contributed to another plugin's page (by page id). */
-export function defineSettingsSection(
-  contribution: ContributedSettingsSection,
-): ContributedSettingsSection {
+export function defineSettingsSection<const C extends ContributedSettingsSection>(
+  contribution: C,
+): C {
   assertId({ value: contribution.pageId, what: "target page" });
   validateSection({
     section: contribution.section,
@@ -408,6 +448,14 @@ export function buildSettingsRegistry({
     if (!list) {
       orphans.push(contribution);
       continue;
+    }
+    for (const sub of pageById.get(contribution.pageId)?.subRoutes ?? []) {
+      const clash = subRouteSectionClash({
+        path: sub.path,
+        sectionIds: [contribution.section.id],
+      });
+      if (clash === undefined) continue;
+      throw pluginError({ code: "CSP313", message: `Settings page "${contribution.pageId}", section contributed by "${contribution.pluginId}": ${clash}` });
     }
     if (list.some((s) => s.id === contribution.section.id)) {
       throw pluginError({ code: "CSP313", message: `Settings section "${contribution.pageId}/${contribution.section.id}" contributed by "${contribution.pluginId}" collides with an existing section.` });
@@ -567,6 +615,24 @@ function tokens(value: string): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Where a page is, in words: "Settings > Organization > Secrets". The same
+ * steps as its breadcrumb: a group that hangs directly under Settings is a
+ * heading of the menu, not a step.
+ */
+export function settingsPageTrail({
+  page,
+}: {
+  page: Pick<SettingsPageDescriptor, "group" | "label">;
+}): string {
+  const { label, iaNode } = SETTINGS_GROUP_META[page.group];
+  return [
+    "Settings",
+    ...(iaNode === IaNodes.settings ? [] : [resolveText(label)]),
+    resolveText(page.label),
+  ].join(" > ");
+}
+
 /** Flatten pages, sections and fields into search entries. */
 export function buildSettingsSearchIndex({
   pages,
@@ -575,9 +641,8 @@ export function buildSettingsSearchIndex({
 }): SettingsSearchEntry[] {
   const entries: SettingsSearchEntry[] = [];
   for (const page of pages) {
-    const groupLabel = resolveText(SETTINGS_GROUP_META[page.group].label);
     const pageLabel = resolveText(page.label);
-    const pageCrumb = `Settings > ${groupLabel} > ${pageLabel}`;
+    const pageCrumb = settingsPageTrail({ page });
     const base = { pageId: page.id, pluginId: page.pluginId, group: page.group };
     const pageEntry: SettingsSearchEntry = {
       ...base,
@@ -798,7 +863,8 @@ export interface SettingsChangeGateGap {
 /**
  * PURE: audit that every Organization and Platform section is gated on the
  * ability to CHANGE something ("settings show only what you can change").
- * Personal pages are exempt. A section is a gap when its gate would reveal it
+ * Personal pages are exempt, and so is a `public` section of the Installation
+ * group (the version of this installation is for everyone). A section is a gap when its gate would reveal it
  * to a read-only caller (see `auditChangeLevelGate`: a `read`-level rule, a
  * read-only query procedure, a procedure with no rule, `inAnyTeam`,
  * `signedIn` or `public`, unless an `all` pairs it with a change-level
@@ -862,6 +928,8 @@ export function auditSettingsChangeGates({
   for (const { pluginId, pageId, id, kind, gate } of targets) {
     const group = groupByPage.get(pageId);
     if (group === undefined || group === SettingsGroups.personal) continue;
+    // The page about the installation has a tab for everyone, signed in or not.
+    if (group === SettingsGroups.installation && "public" in gate) continue;
     const where = `settings ${kind} "${pageId}/${id}"`;
     const problems = auditChangeLevelGate({ gate });
     for (const problem of problems) {

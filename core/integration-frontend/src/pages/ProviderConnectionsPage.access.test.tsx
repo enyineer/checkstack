@@ -205,3 +205,27 @@ describe("IntegrationsLandingPage", () => {
     expect(integrationCalls(view.calls)).toBe(0);
   });
 });
+
+describe("ProviderConnectionsPage: an address of no provider (DEF-6)", () => {
+  it("says so once the providers are known, without waiting for connections", async () => {
+    let connectionReads = 0;
+    const view = await renderPlugin({
+      ui: connectionsPage,
+      as: userPersona({ rules: [READ, OPERATE, MANAGE] }),
+      apis: [
+        integration({
+          listProviders: async () => [{ ...jira, qualifiedId: "webex", displayName: "Webex" }],
+          // The server refuses this read for an unknown provider.
+          listConnections: () => {
+            connectionReads += 1;
+            return new Promise<never>(() => {});
+          },
+        }),
+      ],
+    });
+    expect(await view.findByRole("heading", { name: "Provider not found", level: 1 })).toBeTruthy();
+    expect(view.getByRole("link", { name: "Back to integrations" })).toBeTruthy();
+    expect(view.queryByText("New connection")).toBeNull();
+    expect(connectionReads).toBe(0);
+  });
+});

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import {
+  isObjectMissing,
   accessApiRef,
   useApi,
   useBreadcrumbLabel,
@@ -19,6 +20,7 @@ import {
 } from "@checkstack/incident-common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
+  NotFound,
   Alert,
   AlertContent,
   AlertDescription,
@@ -105,16 +107,16 @@ function EditIncident({ incidentId }: { incidentId: string }) {
   const incident = read.state === "ready" ? read.data : undefined;
   useBreadcrumbLabel({ routeId: incidentRoutes.routes.detail.id, label: incident?.title });
 
+  const notFound = (
+    <NotFound
+      subject="incident"
+      backTo={{ label: "incidents", to: resolveRoute(incidentRoutes.routes.overview) }}
+    />
+  );
+  if (isObjectMissing(read)) return notFound;
   if (read.state === "loading" || read.state === "idle") {
     return (
       <PageLayout title="Edit incident" loading>
-        <div />
-      </PageLayout>
-    );
-  }
-  if (read.state === "denied") {
-    return (
-      <PageLayout title="Edit incident" allowed={false}>
         <div />
       </PageLayout>
     );
@@ -127,11 +129,7 @@ function EditIncident({ incidentId }: { incidentId: string }) {
     );
   }
   if (!incident) {
-    return (
-      <PageLayout title="Incident not found" subtitle="The incident could not be found.">
-        <p className="py-12 text-center text-muted-foreground">It may have been deleted.</p>
-      </PageLayout>
-    );
+    return notFound;
   }
   return (
     <IncidentEditorForm

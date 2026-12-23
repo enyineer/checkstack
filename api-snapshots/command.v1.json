@@ -8,7 +8,8 @@
             "enum": [
               "personal",
               "organization",
-              "platform"
+              "platform",
+              "installation"
             ],
             "type": "string"
           },
@@ -39,7 +40,8 @@
                   "enum": [
                     "personal",
                     "organization",
-                    "platform"
+                    "platform",
+                    "installation"
                   ],
                   "type": "string"
                 },

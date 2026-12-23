@@ -1,11 +1,8 @@
 import React from "react";
-import {
-  auditChangeLevelGate,
-  describeWhoCanChange,
-  type Gate,
-} from "@checkstack/common";
-import { accessApiRef, useApi } from "@checkstack/frontend-api";
+import { describeWhoCanOpen, type Gate } from "@checkstack/common";
+import { accessApiRef, useApi, useText } from "@checkstack/frontend-api";
 import { AccessDenied } from "@checkstack/ui";
+import { useCurrentRoute } from "./current-route";
 import { PageSkeleton } from "../components/AppSkeletons";
 
 /**
@@ -32,15 +29,21 @@ export const RouteGuard: React.FC<{
   }
 
   if (!allowed) {
-    // Say who CAN get in, derived from the same gate that just refused them.
-    // Only for change-level gates: a read gate has no "change" to describe.
-    const hint =
-      auditChangeLevelGate({ gate }).length === 0
-        ? describeWhoCanChange({ gate })
-        : undefined;
-    // The whole screen: its title is the page's one h1.
-    return <AccessDenied hint={hint} titleAs="h1" />;
+    return <ClosedPage gate={gate} />;
   }
 
   return <>{children}</>;
 };
+
+/**
+ * The page behind the guard, closed: its own name, the right that opens it
+ * (from the same gate that just refused), and who to ask. The name is the
+ * route's, never the object's.
+ */
+function ClosedPage({ gate }: { gate: Gate }): React.ReactElement {
+  const t = useText();
+  const { route } = useCurrentRoute();
+  const ia = route?.ia;
+  const label = ia !== undefined && "label" in ia ? t(ia.label) : undefined;
+  return <AccessDenied pageTitle={label ?? "Checkstack"} {...describeWhoCanOpen({ gate })} />;
+}

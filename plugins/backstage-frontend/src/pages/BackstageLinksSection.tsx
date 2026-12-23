@@ -17,7 +17,6 @@ import {
   LoadingSpinner,
   QueryBoundary,
   SegmentedControl,
-  SettingsPageLayout,
   SettingsSection,
   Table,
   TableBody,
@@ -28,7 +27,7 @@ import {
 } from "@checkstack/ui";
 
 /**
- * Settings > Organization > Backstage links: the link review. A system manager
+ * The Links tab of Settings > Organization > Backstage: the link review. A system manager
  * sees the components that claim their systems (annotation), the suggestions,
  * and the ignored list, and can reject / restore / accept a link. Scoped to the
  * systems the caller can read.
@@ -42,7 +41,7 @@ const TAB_OPTIONS = [
   { value: "ignored", label: BACKSTAGE_REJECTED_TAB_LABEL },
 ] as const;
 
-export function BackstageLinksPage(): React.ReactElement {
+export function BackstageLinksSection(): React.ReactElement {
   const client = usePluginClient(BackstageApi);
   const review = client.listLinkReview.useGatedQuery({});
   const [tab, setTab] = useState<Tab>("claims");
@@ -58,7 +57,6 @@ export function BackstageLinksPage(): React.ReactElement {
   });
 
   return (
-    <SettingsPageLayout title="Backstage links">
       <SettingsSection
         id="links"
         title="Links"
@@ -98,7 +96,6 @@ export function BackstageLinksPage(): React.ReactElement {
           )}
         </QueryBoundary>
       </SettingsSection>
-    </SettingsPageLayout>
   );
 }
 

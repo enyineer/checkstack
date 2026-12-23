@@ -1,69 +1,57 @@
 import React from "react";
-import { ShieldExclamationPoint } from "lucide-react";
-import { Link, useInRouterContext } from "react-router";
-import { Button } from "./Button";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  type CardTitleProps,
-} from "./Card";
+import { useDeclarePageWithoutContent } from "@checkstack/frontend-api";
+import { usePageTitle } from "../hooks/documentTitle";
 import { cn } from "../utils";
+import { Panel } from "./Panel";
+import { PageWayOut } from "./pageWayOut";
 
-export const AccessDenied: React.FC<{
-  message?: string;
+export interface AccessDeniedProps {
   /**
-   * A second, short line saying who can get in (e.g. "Only people who can
-   * manage secrets can change this. Ask an admin."). Derive it from the gate.
+   * The name of the closed page, drawn as its h1. Pass it when nothing else on
+   * the screen says which page this is; leave it out below a page header.
    */
-  hint?: React.ReactNode;
+  pageTitle?: string;
   /**
-   * Heading level of "Access denied". `h1` when it is the whole screen (the
-   * route guard), so the page still has its one h1; the default `h3` sits
-   * under a page header that already has it.
+   * One sentence on what opens the page. Derive it from the page's gate with
+   * `describeWhoCanOpen` from `@checkstack/common`.
    */
-  titleAs?: CardTitleProps["as"];
-  /** Extra actions next to "Back to Home" (e.g. a link to who can grant access). */
-  actions?: React.ReactNode;
+  reason?: string;
+  /** Who can give access, one short sentence. */
+  ask?: React.ReactNode;
   className?: string;
-}> = ({
-  message = "You do not have access to this page.",
-  hint,
-  titleAs,
-  actions,
+}
+
+/**
+ * A page the person may not open: which page it is, the one reason, who to ask
+ * and two ways on. For ONE object (a system, an incident) render `NotFound`
+ * instead: "Access denied" would say that the object exists.
+ */
+export function AccessDenied({
+  pageTitle,
+  reason = "You do not have access to this page.",
+  ask = "Ask an administrator.",
   className,
-}) => {
-  const inRouter = useInRouterContext();
+}: AccessDeniedProps): React.ReactElement {
+  usePageTitle(pageTitle);
+  useDeclarePageWithoutContent();
   return (
-    <div
-      className={cn(
-        "flex items-center justify-center min-h-[50dvh] p-4",
-        className
+    <div className={cn("w-full space-y-4 pb-8", className)}>
+      {pageTitle !== undefined && (
+        <h1 className="text-2xl font-bold text-foreground [overflow-wrap:anywhere]">
+          {pageTitle}
+        </h1>
       )}
-    >
-      <Card className="max-w-md w-full">
-        <CardHeader className="flex flex-row items-center gap-4 pb-2">
-          <ShieldExclamationPoint className="w-8 h-8 text-status-down-text" aria-hidden="true" />
-          <CardTitle as={titleAs} className="text-xl">
-            Access denied
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">{message}</p>
-          {hint && <p className="mt-2 text-sm text-muted-foreground">{hint}</p>}
-          {(inRouter || actions) && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {inRouter && (
-                <Button asChild variant="secondary">
-                  <Link to="/">Back to Home</Link>
-                </Button>
-              )}
-              {actions}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <Panel padding="lg" className="max-w-prose space-y-4">
+        <div className="space-y-1">
+          <h2 className="font-semibold text-foreground">Access denied</h2>
+          <p className="text-sm text-muted-foreground">
+            {reason} {ask}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 empty:hidden">
+          <PageWayOut />
+        </div>
+      </Panel>
     </div>
   );
-};
+}

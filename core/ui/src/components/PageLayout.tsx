@@ -1,5 +1,5 @@
 import React from "react";
-import type { StatusKind } from "@checkstack/common";
+import { ExtensionSlot, PageActionsSlot } from "@checkstack/frontend-api";
 import {
   Page,
   PageHeader,
@@ -7,43 +7,51 @@ import {
   LoadingSpinner,
   AccessDenied,
 } from "..";
-import type { BreadcrumbItem } from "./Breadcrumb";
 import { cn } from "../utils";
 import { SHELL_FILL_HEIGHT_ATTR } from "../shell-scroll";
 import {
   CreateActionOwnerContext,
   useCreateActionScope,
 } from "./createActionOwner";
+import {
+  PageCreateActionContext,
+  useReportedCreateAction,
+} from "./pageCreateAction";
 import { usePageTitle } from "../hooks/documentTitle";
+import type { PageHeaderStatus } from "./Page";
 
-interface PageLayoutProps {
+/**
+ * Whether the person may see the page. The verdict and its loading state come
+ * together: a verdict that is still loading reads as "no", so a page that
+ * passed only `allowed` could not tell "denied" from "not known yet".
+ */
+export type PageAccess =
+  | { allowed: boolean; loading: boolean }
+  | { allowed?: undefined; loading?: boolean };
+
+interface PageLayoutBaseProps {
+  /** The page's name: its h1 and the browser tab. On a detail page, the object's name. */
   title: string;
+  /** One sentence on what the page is for. */
   subtitle?: string;
   /** Rendered before the title (see `PageHeader`'s `leading`). */
   leading?: React.ReactNode;
-  actions?: React.ReactNode;
+  /** The object's status, right after its name. The only place for it on a detail page. */
+  status?: PageHeaderStatus;
+  /** One muted line of facts under the title: system, since when, owner. */
+  meta?: React.ReactNode;
   /**
-   * The page's "Create X" header action. It sits after `actions` and is
+   * The page's main button ("New incident", "Resolve"). It comes first. It is
    * hidden while an {@link EmptyState} with `ownsCreateAction` (the list's
-   * "No X yet" state, which carries the same call to action) is on the page,
-   * and returns the moment the list has a row. Put EVERY create action of a
-   * list page here, never in `actions`, so the two can never both show.
+   * "No X yet" state, which carries the same button) is on the page. On a page
+   * with tabs, each tab reports its own with {@link usePageCreateAction}.
    */
   createAction?: React.ReactNode;
-  /** The page object's status (see `PageHeader`'s `status`). */
-  status?: StatusKind;
-  /** Muted facts line under the title (see `PageHeader`'s `meta`). */
-  meta?: React.ReactNode;
-  loading?: boolean;
-  allowed?: boolean;
+  /** Further buttons, after the main one (Follow, Edit). */
+  actions?: React.ReactNode;
+  /** The "..." menu with everything that is rarely needed. Always last. */
+  moreActions?: React.ReactNode;
   children: React.ReactNode;
-  /**
-   * Optional breadcrumb trail rendered above the page title. Opt-in: pages
-   * without this prop are unchanged.
-   */
-  breadcrumbs?: BreadcrumbItem[];
-  /** SPA navigation handler for breadcrumb link clicks. */
-  onBreadcrumbNavigate?: (to: string) => void;
   /**
    * Make the content area fill the viewport height instead of growing with its
    * content. The page's own children then own their scrolling (e.g. a chat
@@ -72,6 +80,8 @@ interface PageLayoutProps {
     | "full";
 }
 
+export type PageLayoutProps = PageLayoutBaseProps & PageAccess;
+
 /** Static class names, so Tailwind sees every one (never built from a string). */
 const MAX_WIDTH_CLASS: Record<NonNullable<PageLayoutProps["maxWidth"]>, string | undefined> = {
   sm: "max-w-sm",
@@ -87,46 +97,41 @@ const MAX_WIDTH_CLASS: Record<NonNullable<PageLayoutProps["maxWidth"]>, string |
   full: undefined,
 };
 
+/**
+ * The frame of every page: title row, access and loading states, content. The
+ * title row has one order everywhere: name, status, facts, main button,
+ * further buttons, star, "...". For a missing object render `NotFound` instead
+ * of this layout.
+ */
 export const PageLayout: React.FC<PageLayoutProps> = ({
   title,
   subtitle,
   leading,
-  actions,
-  createAction,
   status,
   meta,
-  loading,
+  createAction,
+  actions,
+  moreActions,
+  loading = false,
   allowed,
   children,
-  breadcrumbs,
-  onBreadcrumbNavigate,
   fillHeight = false,
   maxWidth = "7xl",
 }) => {
-  // If loading is explicitly true, show loading state
-  // If loading is undefined and allowed is false, also show loading state
-  // (this prevents "Access denied" flash when access rules are still being fetched)
-  const isLoading =
-    loading === true || (loading === undefined && allowed === false);
-
   // The browser tab names the page ("Secrets · Checkstack").
   usePageTitle(title);
 
   const createScope = useCreateActionScope();
-  const showCreateAction = createAction !== undefined && createScope.visible;
-  const headerActions =
-    actions !== undefined && actions !== null && actions !== false
-      ? showCreateAction
-        ? (
-            <>
-              {actions}
-              {createAction}
-            </>
-          )
-        : actions
-      : showCreateAction
-        ? createAction
-        : undefined;
+  const reported = useReportedCreateAction();
+  const denied = !loading && allowed === false;
+  const headerActions = denied ? undefined : (
+    <>
+      {createScope.visible && (reported.action || createAction)}
+      {actions}
+      {!loading && <ExtensionSlot slot={PageActionsSlot} />}
+      {moreActions}
+    </>
+  );
 
   // One header for every state, so loading / denied / loaded pages can never
   // render it differently.
@@ -136,17 +141,16 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
       subtitle={subtitle}
       leading={leading}
       actions={headerActions}
-      status={status}
-      meta={meta}
-      breadcrumbs={breadcrumbs}
-      onBreadcrumbNavigate={onBreadcrumbNavigate}
+      // Facts about something the person may not see stay out as well.
+      status={denied ? undefined : status}
+      meta={denied ? undefined : meta}
       // The header ends where the content column ends, so its actions (a
       // scope switch, a create button) line up with the cards below.
       className={MAX_WIDTH_CLASS[maxWidth]}
     />
   );
 
-  if (isLoading) {
+  if (loading) {
     return (
       <Page>
         {header}
@@ -159,8 +163,7 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
     );
   }
 
-  // Only show access denied when loading is explicitly false and allowed is false
-  if (allowed === false) {
+  if (denied) {
     return (
       <Page>
         {header}
@@ -189,7 +192,9 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
           )}
         >
           <CreateActionOwnerContext.Provider value={createScope.value}>
-            {children}
+            <PageCreateActionContext.Provider value={reported.reporter}>
+              {children}
+            </PageCreateActionContext.Provider>
           </CreateActionOwnerContext.Provider>
         </div>
       </PageContent>

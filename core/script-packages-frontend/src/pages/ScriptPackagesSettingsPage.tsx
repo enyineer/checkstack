@@ -41,7 +41,6 @@ import {
   Alert,
   AlertTitle,
   AlertDescription,
-  AccessDenied,
   EmptyState,
   LoadingSpinner,
   QueryBoundary,
@@ -174,8 +173,8 @@ const SettingsContent: React.FC = () => {
   if (accessLoading) return <LoadingSpinner />;
   if (!allowed) {
     return (
-      <SettingsPageLayout title="Script packages">
-        <AccessDenied />
+      <SettingsPageLayout title="Script packages" allowed={false} loading={false}>
+        {null}
       </SettingsPageLayout>
     );
   }

@@ -104,3 +104,14 @@ export const Interactive: Story = {
   name: "Interactive (useStepper)",
   render: () => <InteractiveDemo />,
 };
+
+/** Four steps at 320 px: the labels wrap inside their own column. */
+export const Phone: Story = {
+  args: { steps, activeStep: 1 },
+  parameters: { viewport: { defaultViewport: "mobile1" } },
+  render: (args) => (
+    <div className="w-[320px]">
+      <Stepper {...args} />
+    </div>
+  ),
+};

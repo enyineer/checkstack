@@ -150,6 +150,41 @@ export function readyData<TData>(read: ReadState<TData>): TData | undefined {
   return read.state === "ready" ? read.data : undefined;
 }
 
+/** The codes with which the server refuses to show something, or has nothing. */
+const REFUSAL_CODES: ReadonlySet<unknown> = new Set([
+  "UNAUTHORIZED",
+  "FORBIDDEN",
+  "NOT_FOUND",
+]);
+
+/**
+ * PURE: the server ANSWERED, and the answer is "not for you" or "there is
+ * none". Anything else (a network error, a 500) is a failure worth a retry.
+ */
+export function isRefusal(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    REFUSAL_CODES.has(error.code)
+  );
+}
+
+/**
+ * PURE: ONE object cannot be shown, because it does not exist or because the
+ * caller may not see it. A page renders `NotFound` for both, before it looks at
+ * the other states: a different answer for a hidden object would tell the
+ * caller that it exists.
+ *
+ * @example
+ * if (isObjectMissing(read)) return <NotFound subject="incident" backTo={...} />;
+ */
+export function isObjectMissing(read: ReadState<unknown>): boolean {
+  if (read.state === "denied") return true;
+  if (read.state === "error") return isRefusal(read.error);
+  return read.state === "ready" && (read.data === null || read.data === undefined);
+}
+
 /**
  * PURE: a read whose ready data is `map(data)`; every other state (and the
  * controls) passes through unchanged. Call it in render (or memoize the map).

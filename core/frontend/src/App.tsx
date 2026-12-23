@@ -41,6 +41,7 @@ import {
   ExtensionComponent,
   useSlotExtensions,
   ShellHeadlessSlot,
+  ShellQueries,
   reportCaughtError,
   KioskContext,
   KIOSK_PARAM,
@@ -61,7 +62,7 @@ import { ConsoleLoggerApi } from "./apis/logger-api";
 import { CoreFetchApi } from "./apis/fetch-api";
 import { CoreRpcApi } from "./apis/rpc-api";
 import {
-  NotFound,
+  PageNotFound,
   ToastProvider,
   ConfirmProvider,
   PerformanceProvider,
@@ -429,7 +430,9 @@ function AppShellLayout() {
           <GlobalShortcuts />
           <ShellScrollRestoration />
           <WorstStatusFavicon />
-          <ExtensionSlot slot={ShellHeadlessSlot} />
+          <ShellQueries>
+            <ExtensionSlot slot={ShellHeadlessSlot} />
+          </ShellQueries>
           {kioskActive ? (
             <KioskLayout onExit={exitKiosk}>
               <Outlet />
@@ -539,7 +542,9 @@ function AppChrome({ current }: { current: CurrentRoute }) {
           className="fixed inset-x-0 top-0 z-40 h-[env(safe-area-inset-top)] bg-surface lg:hidden"
         />
         <InstanceNamespaceBanner />
-        <ExtensionSlot slot={AppBannerSlot} />
+        <ShellQueries>
+          <ExtensionSlot slot={AppBannerSlot} />
+        </ShellQueries>
         <div className="flex flex-1 lg:min-h-0">
           <Sidebar
             mobileOpen={mobileNavOpen}
@@ -578,7 +583,7 @@ function AppChrome({ current }: { current: CurrentRoute }) {
                     scrolls); a page that marks itself `data-fill-height`
                     gets a definite height here (viewport minus the sticky
                     top bar) so its inner panes scroll instead. */}
-                <div className="flex flex-1 lg:min-h-0 flex-col px-3 pt-4 md:px-8 md:pt-5 w-full max-w-7xl mx-auto max-lg:[&:has([data-fill-height])]:h-[calc(100dvh-var(--shell-top-offset))]">
+                <div className="flex flex-1 lg:min-h-0 flex-col px-[var(--page-gutter)] pt-4 md:pt-5 w-full max-w-7xl mx-auto max-lg:[&:has([data-fill-height])]:h-[calc(100dvh-var(--shell-top-offset))]">
                   <ShellBreadcrumbs />
                   {current.isSettings ? (
                     <SettingsShellHost>
@@ -638,7 +643,7 @@ function MinimalLayout() {
         </Link>
       </header>
       <main
-        className="relative flex flex-1 flex-col px-3 pt-4 max-lg:overflow-x-clip lg:min-h-0 lg:overflow-y-auto md:px-8 focus:outline-none"
+        className="relative flex flex-1 flex-col px-[var(--page-gutter)] pt-4 max-lg:overflow-x-clip lg:min-h-0 lg:overflow-y-auto focus:outline-none"
         id={MAIN_CONTENT_ID}
         tabIndex={-1}
         data-shell-scroll=""
@@ -788,7 +793,7 @@ function AppContent() {
               rather than flashing "Not found". */}
           <Route
             path="*"
-            element={pluginsInitializing ? <PageSkeleton /> : <NotFound />}
+            element={pluginsInitializing ? <PageSkeleton /> : <PageNotFound />}
           />
         </Route>
       </Routes>

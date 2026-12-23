@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { Link, useParams, useNavigate, useSearchParams } from "react-router";
 import {
+  isObjectMissing,
   usePluginClient,
   accessApiRef,
   useApi,
@@ -31,6 +32,7 @@ import {
   safeLinkHref,
 } from "@checkstack/catalog-common";
 import {
+  NotFound,
   Card,
   CardContent,
   Button,
@@ -68,9 +70,9 @@ import {
 import { IncidentUpdatesSection } from "../components/IncidentUpdatesSection";
 import { IncidentLinkedProblems } from "../components/IncidentLinkedProblems";
 import {
-  getIncidentStatusBadge,
   getIncidentSeverityBadge,
   getIncidentHealthOverrideBadge,
+  presentIncidentStatus,
 } from "../utils/badges";
 
 // Updates and descriptions may embed HTML: fetch its parser while the page's
@@ -192,6 +194,14 @@ const IncidentDetailPageContent: React.FC = () => {
     );
   }
 
+  // Missing and hidden read the same: nobody learns that an incident exists.
+  const notFound = (
+    <NotFound
+      subject="incident"
+      backTo={{ label: "incidents", to: resolveRoute(incidentRoutes.routes.overview, {}) }}
+    />
+  );
+  if (isObjectMissing(incidentRead)) return notFound;
   if (incidentRead.state === "error") {
     return (
       <div className="p-12">
@@ -204,28 +214,8 @@ const IncidentDetailPageContent: React.FC = () => {
     );
   }
 
-  if (incidentRead.state === "denied") {
-    return (
-      <div className="p-12 text-center">
-        <p className="text-muted-foreground">
-          You do not have access to this incident.
-        </p>
-      </div>
-    );
-  }
-
   if (!incident) {
-    return (
-      <div className="p-12 text-center">
-        <p className="text-muted-foreground">Incident not found</p>
-        <BackLink
-          onClick={() => navigate(resolveRoute(incidentRoutes.routes.overview, {}))}
-          className="mt-4"
-        >
-          Back to Incidents
-        </BackLink>
-      </div>
-    );
+    return notFound;
   }
 
   // `canManage` = may respond (operate): resolve, post updates, links.
@@ -254,7 +244,17 @@ const IncidentDetailPageContent: React.FC = () => {
   return (
     <PageLayout
       title={incident.title}
+      // The word only: the severity keeps the one color (see `utils/badges`).
+      status={{ kind: "neutral", label: presentIncidentStatus(incident.status).label }}
       subtitle="Incident details and status history"
+      createAction={
+        canResolve ? (
+          <Button onClick={handleResolve} disabled={resolveMutation.isPending}>
+            <CheckCircle2 className="h-4 w-4" />
+            Resolve
+          </Button>
+        ) : undefined
+      }
       loading={false}
       allowed={true}
       actions={
@@ -327,7 +327,6 @@ const IncidentDetailPageContent: React.FC = () => {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   {getIncidentSeverityBadge(incident.severity)}
-                  {getIncidentStatusBadge(incident.status)}
                 </div>
                 <p className="mt-3 text-3xl font-bold leading-none tabular-nums text-foreground">
                   {duration.text}
@@ -336,17 +335,6 @@ const IncidentDetailPageContent: React.FC = () => {
                   {duration.ended ? "Resolved after" : "Duration so far"}
                 </p>
               </div>
-              {canResolve && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleResolve}
-                  disabled={resolveMutation.isPending}
-                >
-                  <CheckCircle2 className="h-4 w-4 mr-1" />
-                  Resolve
-                </Button>
-              )}
             </div>
 
             {/* "Who can change this" — filled by auth-frontend; renders nothing

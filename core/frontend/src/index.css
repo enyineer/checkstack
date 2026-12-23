@@ -32,6 +32,14 @@
  */
 :root {
   --shell-top-offset: 0px;
+  /* The space left and right of the page column. The shell pads with it and
+     `PageBleed` takes it back, so the two can never differ. */
+  --page-gutter: 0.75rem;
+}
+@media (min-width: 768px) {
+  :root {
+    --page-gutter: 2rem;
+  }
 }
 @media not all and (min-width: 1024px) {
   :root {

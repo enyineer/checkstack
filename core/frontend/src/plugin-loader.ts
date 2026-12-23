@@ -170,8 +170,29 @@ export async function loadLocalPlugins(): Promise<void> {
 export async function loadRemotePlugins({
   enabledPlugins,
 }: {
-  enabledPlugins?: { name: string; path: string; version?: string }[];
+  enabledPlugins?: EnabledPlugin[];
 } = {}): Promise<void> {
+  // An address nobody registered may belong to one of these plugins, so the
+  // settings area waits for them before it calls an address wrong.
+  pluginRegistry.setLoading(true);
+  try {
+    await loadAndRegisterRemotes({ enabledPlugins });
+  } finally {
+    pluginRegistry.setLoading(false);
+  }
+}
+
+interface EnabledPlugin {
+  name: string;
+  path: string;
+  version?: string;
+}
+
+async function loadAndRegisterRemotes({
+  enabledPlugins,
+}: {
+  enabledPlugins?: EnabledPlugin[];
+}): Promise<void> {
   let list = enabledPlugins;
   if (!list) {
     try {
@@ -180,11 +201,7 @@ export async function loadRemotePlugins({
         console.error("Failed to fetch enabled plugins:", response.statusText);
         return;
       }
-      list = (await response.json()) as {
-        name: string;
-        path: string;
-        version?: string;
-      }[];
+      list = (await response.json()) as EnabledPlugin[];
     } catch (error) {
       console.error("Failed to fetch enabled plugins:", error);
       return;

@@ -134,7 +134,10 @@ export function isDeepEqual(a: unknown, b: unknown): boolean {
 const SINGLETON_KEY = "editor-form";
 const LOADER_OPTIONS: EditorLoaderOptions = { gcTime: 0 };
 const NO_LOADER = (): EditorLoaderResult<never> => staticRead({ state: "idle" });
-const DENIED_ERROR = new Error("You do not have access to this.");
+/** Carries the server's code, so `isRefusal` reads it like a refused call. */
+const DENIED_ERROR = Object.assign(new Error("You do not have access to this."), {
+  code: "FORBIDDEN",
+});
 
 /**
  * `useEditorForm` - the editor page's data lifecycle in one hook: a loader

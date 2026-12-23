@@ -6,7 +6,7 @@ import { AboutSectionsSlot } from "@checkstack/about-common";
 import {
   pluginMetadata,
   updatesContract,
-  updatesSettingsPage,
+  updatesSettingsSection,
 } from "@checkstack/updates-common";
 import { AboutUpdateAvailable } from "./components/AboutUpdateAvailable";
 
@@ -15,12 +15,11 @@ const ext = extensionScope(pluginMetadata);
 export const updatesPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
   settings: {
-    pages: [
+    sections: [
       {
-        // Settings > Platform > Updates. Global-only (no team grant): every
-        // section needs the manage rule itself.
-        descriptor: updatesSettingsPage,
-        sectionLayout: "stack",
+        // The Updates tab of Settings > About this installation. Global-only
+        // (no team grant): it needs the manage rule itself.
+        contribution: updatesSettingsSection,
         load: () =>
           import("./pages/UpdatesSettingsPage").then((m) => ({
             default: m.UpdatesSettingsPage,

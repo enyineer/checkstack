@@ -20,7 +20,7 @@ import {
   StatusGlyph,
   statusKindStyles,
 } from "@checkstack/ui";
-import { FileQuestion, Inbox, Mail } from "lucide-react";
+import { FileQuestion, Inbox,} from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   StatusPageApi,
@@ -229,7 +229,6 @@ const SubscribeSection: React.FC<{
     <SectionCard
       title="Subscribe to updates"
       headingLevel={3}
-      icon={<Mail />}
       className="mt-10"
     >
       <div className="p-5">

@@ -13,6 +13,7 @@ import {
   Button,
   ListboxOption,
   SegmentedControl,
+  useIsMobile,
 } from "@checkstack/ui";
 
 /**
@@ -23,12 +24,14 @@ import {
 export function TimeRangeControl(): React.ReactElement {
   const scope = useGlobalScope();
   const [open, setOpen] = useState(false);
+  const isMobile = useIsMobile();
   const preset = TIME_RANGE_PRESETS.find(
     (candidate) =>
       candidate.range.from === scope.timeRange.from &&
       candidate.range.to === scope.timeRange.to,
   );
-  const label = preset?.short ?? describeTimeRange({ range: scope.timeRange });
+  // The same words as every other time range; the short form only on a phone.
+  const label = describeTimeRange({ range: scope.timeRange });
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -36,7 +39,7 @@ export function TimeRangeControl(): React.ReactElement {
         <Button
           variant="secondary"
           size="sm"
-          aria-label={`Time range: ${describeTimeRange({ range: scope.timeRange })}`}
+          aria-label={`Time range: ${label}`}
           className="min-w-0"
         >
           <Clock
@@ -44,7 +47,8 @@ export function TimeRangeControl(): React.ReactElement {
             aria-hidden
           />
           <span className="numeric min-w-0 max-w-[6rem] truncate sm:max-w-[10rem]">
-            {label}
+            <span className="sm:hidden">{preset?.short ?? label}</span>
+            <span className="hidden sm:inline">{label}</span>
           </span>
           <ChevronDown
             className="hidden h-3.5 w-3.5 text-muted-foreground sm:block"
@@ -52,7 +56,9 @@ export function TimeRangeControl(): React.ReactElement {
           />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 p-2">
+      {/* On a phone the button sits at the left: from its left edge the menu
+          fits, from its right edge it was pushed away to the screen's edge. */}
+      <PopoverContent align={isMobile ? "start" : "end"} className="w-64 p-2">
         <div className="px-2 pb-1 pt-1 text-xs font-medium text-muted-foreground">
           Time range
         </div>

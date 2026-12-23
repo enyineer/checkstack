@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { useNavigate, useParams } from "react-router";
 import {
+  isObjectMissing,
   readyData,
   useApi,
   useBreadcrumbLabel,
@@ -34,6 +35,7 @@ import {
   NoAchievements,
 } from "../components/AchievementBadge";
 import {
+  NotFound,
   Button,
   Card,
   CardContent,
@@ -41,9 +43,6 @@ import {
   CardTitle,
   PageLayout,
   LoadingSpinner,
-  StatusBadge,
-  EmptyState,
-  ListEmptyState,
   QueryBoundary,
   QueryErrorState,
   Skeleton,
@@ -51,7 +50,6 @@ import {
   HIDDEN_SYSTEM_LABEL,
 } from "@checkstack/ui";
 import {
-  Target,
   Clock,
   Shield,
   TrendingUp,
@@ -188,6 +186,13 @@ const SloDetailPageContent: React.FC = () => {
     );
   }
 
+  const notFound = (
+    <NotFound
+      subject="SLO"
+      backTo={{ label: "SLOs", to: resolveRoute(sloRoutes.routes.overview) }}
+    />
+  );
+  if (isObjectMissing(objectiveQuery)) return notFound;
   if (objectiveQuery.state === "error") {
     return (
       <PageLayout title="SLO Detail">
@@ -200,28 +205,8 @@ const SloDetailPageContent: React.FC = () => {
     );
   }
 
-  if (objectiveQuery.state === "denied") {
-    return (
-      <PageLayout title="SLO Detail">
-        <EmptyState
-          title="No access to this SLO"
-          description="You do not have access to this SLO. Ask an admin or the team that owns its system for access."
-          icon={<Target className="h-10 w-10" />}
-        />
-      </PageLayout>
-    );
-  }
-
   if (objectiveQuery.state !== "ready" || !objectiveQuery.data) {
-    return (
-      <PageLayout title="SLO Detail">
-        <ListEmptyState
-          resource="SLO"
-          description="This SLO does not exist or has been deleted. It may have been removed by another user or via GitOps."
-          icon={<Target className="h-10 w-10" />}
-        />
-      </PageLayout>
-    );
+    return notFound;
   }
 
   const { objective, status } = objectiveQuery.data;
@@ -230,6 +215,13 @@ const SloDetailPageContent: React.FC = () => {
   return (
     <PageLayout
       title={identity ?? "SLO"}
+      status={
+        status.isBreaching
+          ? { kind: "down", label: SLO_TIER_WORD.breaching }
+          : status.hasOpenDowntime
+            ? { kind: "degraded", label: SLO_TIER_WORD.degraded }
+            : { kind: "up", label: SLO_TIER_WORD.healthy }
+      }
       subtitle={`Reliability target for ${systemName}`}
       actions={
         !manageLoading && canManageSlo(objective.id) ? (
@@ -334,15 +326,6 @@ const SloDetailPageContent: React.FC = () => {
               title="How fast the error budget is being used"
             >
               1x uses the budget up exactly at the end of the window.
-            </div>
-            <div className="text-sm text-muted-foreground mt-1">
-              {status.isBreaching ? (
-                <StatusBadge status="down" label={SLO_TIER_WORD.breaching} />
-              ) : status.hasOpenDowntime ? (
-                <StatusBadge status="degraded" label={SLO_TIER_WORD.degraded} />
-              ) : (
-                <StatusBadge status="up" label={SLO_TIER_WORD.healthy} />
-              )}
             </div>
           </CardContent>
         </Card>

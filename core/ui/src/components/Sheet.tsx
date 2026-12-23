@@ -22,7 +22,7 @@ const sheetContentVariants = cva(
   // resets the shell top-bar offset (see shell-scroll).
   // The sheet itself takes the first focus when it does not start with a field,
   // so it draws no outline around the whole panel.
-  "fixed z-50 flex flex-col outline-none bg-card shadow-float border-l border-border [--shell-top-offset:0px]",
+  "fixed z-50 flex flex-col outline-none bg-card shadow-float border-l border-border [--page-gutter:0px] [--shell-top-offset:0px]",
   {
     variants: {
       size: {

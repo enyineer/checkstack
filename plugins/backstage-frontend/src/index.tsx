@@ -1,39 +1,29 @@
 import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
-  backstageLinksSettingsPage,
-  backstageSetupSettingsPage,
+  backstageLegacyRedirects,
+  backstageSettingsPage,
   pluginMetadata,
 } from "@checkstack/backstage-common";
 
-const loadLinksPage = () =>
-  import("./pages/BackstageLinksPage").then((m) => ({
-    default: m.BackstageLinksPage,
-  }));
-
-const loadSetupPage = () =>
-  import("./pages/BackstageSetupPage").then((m) => ({
-    default: m.BackstageSetupPage,
-  }));
+const loadPage = () =>
+  import("./pages/BackstagePage").then((m) => ({ default: m.BackstagePage }));
 
 /**
- * The Backstage glue frontend: the link review (Settings > Organization >
- * Backstage links), where a system manager sees the components claiming their
- * systems, the suggestions, and the rejected list, and the admin setup page
- * (import preview, team sync, identity matching).
+ * The Backstage glue frontend: Settings > Organization > Backstage with two
+ * tabs. Setup is the admin surface (import preview, team sync, identity
+ * matching); Links is the link review, where a system manager sees the
+ * components claiming their systems, the suggestions and the rejected list.
  */
 export const backstagePlugin = createFrontendPlugin({
   metadata: pluginMetadata,
+  redirects: [...backstageLegacyRedirects],
   settings: {
     pages: [
       {
-        descriptor: backstageLinksSettingsPage,
-        sectionLayout: "stack",
-        load: loadLinksPage,
-      },
-      {
-        descriptor: backstageSetupSettingsPage,
-        sectionLayout: "stack",
-        load: loadSetupPage,
+        descriptor: backstageSettingsPage,
+        sectionLayout: "tabs",
+        load: loadPage,
+        sectionLoads: { setup: loadPage, links: loadPage },
       },
     ],
   },

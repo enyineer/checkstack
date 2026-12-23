@@ -258,6 +258,7 @@ const SatelliteListPageContent: React.FC = () => {
 
   return (
     <SettingsPageLayout
+      width="table"
       title="Satellites"
       description="Run health checks from other networks and regions."
       loading={accessLoading}
