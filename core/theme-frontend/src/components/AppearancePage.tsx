@@ -23,6 +23,7 @@ import {
 import { ThemeApi } from "@checkstack/theme-common";
 import { ThemeModeSelector } from "./ThemeModeSelector";
 import { buildTimeZoneOptions } from "./time-zone-options.logic";
+import { noteChoice } from "../hooks/early-choices";
 import { useUiPreferences } from "../hooks/useUiPreferences";
 
 const DENSITIES = [
@@ -65,6 +66,7 @@ function ThemeSection() {
     if (next === theme) return;
     const previous = theme;
     // Apply immediately; roll back if the server refuses.
+    noteChoice({ field: "theme" });
     setTheme(next);
     setSaving(true);
     const saved = await withToast(

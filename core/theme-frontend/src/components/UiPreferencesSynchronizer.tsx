@@ -14,6 +14,7 @@ import {
   planUiPreferencesSync,
   UI_PREFERENCES_IMPORTED_KEY,
 } from "../hooks/ui-preferences-sync.logic";
+import { wasChosen } from "../hooks/early-choices";
 
 /**
  * Headless component that loads a signed-in user's interface preferences
@@ -67,9 +68,13 @@ export const UiPreferencesSynchronizer = () => {
     });
     storage?.setItem(UI_PREFERENCES_IMPORTED_KEY, "true");
 
-    setDensity(plan.apply.density);
-    setReduceMotion(plan.apply.reduceMotion);
-    setTimeZonePreference({ preference: plan.apply.timeZone });
+    if (!wasChosen({ field: "density" })) setDensity(plan.apply.density);
+    if (!wasChosen({ field: "reduceMotion" })) {
+      setReduceMotion(plan.apply.reduceMotion);
+    }
+    if (!wasChosen({ field: "timeZone" })) {
+      setTimeZonePreference({ preference: plan.apply.timeZone });
+    }
     if (plan.importToServer) importToServer(plan.importToServer);
     // The ref guard applies the server values once per sign-in, so a new
     // setter identity on re-render never re-applies (and never clobbers a
