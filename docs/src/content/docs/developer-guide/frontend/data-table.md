@@ -102,7 +102,7 @@ Pass `selection`. The table draws the checkboxes, on cards too:
 ```tsx
 <DataTable
   /* ... */
-  selection={{ selected, onChange: setSelected, canSelect: (s) => canManage(s.id) }}
+  selection={{ selected, onSelectedChange: setSelected, canSelect: (s) => canManage(s.id) }}
 />
 ```
 
@@ -118,13 +118,13 @@ It always has the same order: the view switch, search, filters, "Clear filters".
 <DataTable
   /* ... */
   view={{
-    label: "Which alerts to show",
+    ariaLabel: "Which alerts to show",
     options: [
       { value: "open", label: "Open", count: open },
       { value: "all", label: "All" },
     ],
     value: view,
-    onChange: setView,
+    onValueChange: setView,
   }}
 />
 ```

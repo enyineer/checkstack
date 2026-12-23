@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import {
+  automationSpec,
   deleteAutomationEntity,
   GITOPS_MANAGED_BY,
   reconcileAutomation,
@@ -51,6 +52,29 @@ describe("reconcileAutomation", () => {
       logger,
     });
     expect(store.rows.get(result.entityId)?.name).toBe("Notify on incident");
+  });
+
+  it("needs no spec.name and ignores one that disagrees with the title", async () => {
+    const { name: _name, ...unnamed } = spec;
+    expect(automationSpec.specSchema.safeParse(unnamed).success).toBe(true);
+    const { store, writes } = harness();
+    for (const candidate of [unnamed, { ...unnamed, name: "Old name" }]) {
+      const result = await reconcileAutomation({
+        writes,
+        entity: { metadata: { name: "notify", title: "Tell the team" }, spec: candidate as never },
+        logger,
+      });
+      const row = store.rows.get(result.entityId);
+      expect(row?.name).toBe("Tell the team");
+      expect(row?.definition).toMatchObject({ name: "Tell the team" });
+    }
+  });
+
+  it("still checks the definition as a whole", () => {
+    const result = automationSpec.specSchema.safeParse({
+      triggers: [{ event: "incident.created", filter: "{{ trigger.payload.x }}" }],
+    });
+    expect(result.success).toBe(false);
   });
 
   it("updates in place when an existingEntityId is given", async () => {
