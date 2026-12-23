@@ -12,7 +12,7 @@ describe("{{pluginBaseName}} dashboard widget (backend)", () => {
     expect(contribution?.method).toBe("register");
     expect(contribution?.args[0]).toMatchObject({
       kind: "widget",
-      widgetId: {{localNameCamel}}WidgetSpec.widgetId,
+      id: {{localNameCamel}}WidgetSpec.id,
     });
   });
 });

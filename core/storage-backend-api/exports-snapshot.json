@@ -3,11 +3,8 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "AdapterCapabilities": "type",
-      "DEFAULT_STORAGE_GC_GRACE_MS": "const",
       "NamespaceState": "type",
       "RegisteredStorageAdapter": "interface",
-      "STORAGE_POSTGRES_MAX_OBJECT_BYTES": "const",
       "Sha256Accumulator": "class",
       "StorageAdapter": "interface",
       "StorageAdapterExtensionPoint": "interface",
@@ -24,7 +21,6 @@
       "StorageObjectTooLargeError": "class",
       "StorageReadResult": "interface",
       "StorageService": "interface",
-      "StorageSizeClass": "type",
       "StorageUnknownNamespaceError": "class",
       "StoredObject": "interface",
       "bytesToStream": "function",

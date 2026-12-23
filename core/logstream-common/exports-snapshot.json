@@ -101,7 +101,6 @@
       "MAX_FUTURE_SKEW_MS": "const",
       "MAX_LOG_LINE_CHARS": "const",
       "MAX_LOG_SEARCH_TEXT_CHARS": "const",
-      "MAX_OTLP_VALUE_DEPTH": "const",
       "MAX_PAST_LAG_MS": "const",
       "MAX_PATTERN_MUTE_REASON_CHARS": "const",
       "MAX_SERVICE_NAME_SUGGESTIONS": "const",

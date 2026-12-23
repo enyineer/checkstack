@@ -1,4 +1,5 @@
 import { createRoutes, IaNodes } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
 /**
  * Route definitions for the {{pluginBaseName}} plugin.
@@ -22,7 +23,7 @@ import { createRoutes, IaNodes } from "@checkstack/common";
  * https://enyineer.github.io/checkstack/developer-guide/frontend/information-architecture/
  */
 export const {{pluginNameCamel}}Routes = createRoutes({
-  plugin: { pluginId: "{{pluginBaseName}}" },
+  plugin: pluginMetadata,
   routes: {
     home: {
       path: "/",

@@ -378,6 +378,7 @@ describe("scaffoldPluginSet - the backend-api contract package", () => {
     expect(contract.checkstack.type).toBe("backend-api");
     expect(Object.keys(contract.dependencies).toSorted()).toEqual([
       "@checkstack/backend-api",
+      "@checkstack/common",
       "@checkstack/widget-common",
       "zod",
     ]);

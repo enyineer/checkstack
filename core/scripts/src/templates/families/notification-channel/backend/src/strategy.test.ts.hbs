@@ -57,7 +57,7 @@ describe("{{pluginBaseName}} notification channel", () => {
 
     const result = await strategy.send(context({ url: "https://hooks.example.com/n" }));
 
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(body).toMatchObject({ to: "ada@example.com", title: "Database down" });
   });
 
@@ -75,7 +75,7 @@ describe("{{pluginBaseName}} notification channel", () => {
 
     const result = await strategy.send(context({ url: "https://metadata.example.com/n" }));
 
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(called).toBe(false);
   });
 
@@ -89,6 +89,6 @@ describe("{{pluginBaseName}} notification channel", () => {
 
     const result = await strategy.send(context({ url: "https://hooks.example.com/n" }));
 
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
   });
 });

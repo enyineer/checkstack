@@ -41,7 +41,6 @@
       "ListOperationsSchema": "const",
       "ListServices": "type",
       "ListServicesAcrossStreamsResultSchema": "const",
-      "ListServicesAcrossStreamsSchema": "const",
       "ListServicesResult": "type",
       "ListServicesResultSchema": "const",
       "ListServicesSchema": "const",

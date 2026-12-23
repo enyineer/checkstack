@@ -342,7 +342,7 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     },
     dependencies: {
       common: { host: [] },
-      backend: { host: ["@checkstack/status-page-backend-api"] },
+      backend: { host: ["@checkstack/common", "@checkstack/status-page-backend-api"] },
       frontend: { host: ["@checkstack/status-page-common", "@checkstack/ui"] },
     },
   },

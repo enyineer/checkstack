@@ -17,6 +17,7 @@
       "AiSystemScopeExtensionPoint": "interface",
       "AiToolCalledPayloadSchema": "const",
       "AiToolCalledStatusSchema": "const",
+      "AiToolContribution": "type",
       "AiToolExtensionPoint": "interface",
       "RegisteredAiTool": "type",
       "ResolvedScriptContext": "interface",

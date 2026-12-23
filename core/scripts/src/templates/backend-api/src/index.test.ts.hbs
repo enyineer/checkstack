@@ -6,7 +6,7 @@ import {
 
 describe("{{pluginBaseName}} backend contract", () => {
   it("names its extension point and hooks after the plugin", () => {
-    expect({{pluginNameCamel}}ExtensionPoint.id).toBe("{{pluginBaseName}}.contributors");
+    expect({{pluginNameCamel}}ExtensionPoint.id).toBe("{{pluginBaseName}}.contributor");
     expect({{pluginNameCamel}}Hooks.itemCreated.id).toBe("{{pluginBaseName}}.item.created");
   });
 });

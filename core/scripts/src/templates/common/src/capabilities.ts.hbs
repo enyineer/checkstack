@@ -11,10 +11,18 @@ import { pluginMetadata } from "./plugin-metadata";
 export const {{pluginNameCamel}}Capabilities = defineCapabilities({
   plugin: pluginMetadata,
   capabilities: {
-  view: {
-    title: "View {{pluginBaseName}} items",
-    description: "See the {{pluginBaseName}} items and their details.",
-    level: "view",
-    rules: [{{pluginNameCamel}}Access.read],
+    view: {
+      title: "View {{pluginBaseName}} items",
+      description: "See the {{pluginBaseName}} items and their details.",
+      level: "view",
+      rules: [{{pluginNameCamel}}Access.read],
+    },
+    manage: {
+      title: "Manage {{pluginBaseName}} items",
+      description: "Create, change and delete {{pluginBaseName}} items.",
+      level: "edit",
+      rules: [{{pluginNameCamel}}Access.manage],
+      requires: ["view"],
+    },
   },
 });

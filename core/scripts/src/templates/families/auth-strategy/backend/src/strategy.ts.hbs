@@ -127,7 +127,7 @@ export const {{localNameCamel}}Strategy: AuthStrategy<{{localNamePascal}}Config>
       pkce: true,
     }),
   },
-  test: ({ config, signal }) => testDiscovery({ config, signal }),
+  testConnection: ({ config, signal }) => testDiscovery({ config, signal }),
   setup: ({ baseUrl }) => ({
     urls: [
       {

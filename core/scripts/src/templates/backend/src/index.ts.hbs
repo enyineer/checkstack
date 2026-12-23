@@ -34,7 +34,7 @@ export default createBackendPlugin({
     const contributors = createOwnedRegistry<{{pluginNamePascal}}Contributor>({
       name: {{pluginNameCamel}}ExtensionPoint.id,
       idMode: "verify",
-      idOf: (contributor) => contributor.sourceId,
+      idOf: (contributor) => contributor.id,
     });
     env.registerExtensionPoint({
       ref: {{pluginNameCamel}}ExtensionPoint,

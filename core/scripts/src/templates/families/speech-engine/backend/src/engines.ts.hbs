@@ -24,7 +24,7 @@ export function createTtsEngine(): TtsEngine {
     // Stored as `{{pluginBaseName}}.{{localName}}`.
     id: "{{localName}}",
     libraryEntryId: ENTRY_ID,
-    displayName: "{{localTitle}} (tones)",
+    label: "{{localTitle}} (tones)",
     description: "Turns text into a tone per character (replace it with a synthesizer)",
     locales: ["en"],
     async checkAvailable() {
@@ -82,7 +82,7 @@ export function createSttEngine({
   return {
     id: "{{localName}}",
     libraryEntryId: ENTRY_ID,
-    displayName: "{{localTitle}}",
+    label: "{{localTitle}}",
     description: "Turns a caller's spoken answer into text through your recognizer",
     async checkAvailable() {
       return recognizer

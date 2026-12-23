@@ -11,7 +11,7 @@ export default createFrontendPlugin({
     // id stored in saved dashboards, so it must match the spec the backend registers.
     ext.dashboardWidget({
       id: WIDGET_ID,
-      title: {{localNameCamel}}WidgetSpec.title,
+      title: {{localNameCamel}}WidgetSpec.label,
       description: {{localNameCamel}}WidgetSpec.description,
       defaultSize: {{localNameCamel}}WidgetSpec.defaultSize,
       component: {{localNamePascal}}Widget,
