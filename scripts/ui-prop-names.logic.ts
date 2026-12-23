@@ -137,7 +137,7 @@ class PropWalk {
     const words = wordsOf(propType);
     const optional = (symbol.flags & ts.SymbolFlags.Optional) !== 0;
 
-    if (/^aria-/.test(name)) {
+    if (name.startsWith("aria-")) {
       const camel = { "aria-labelledby": "ariaLabelledBy", "aria-describedby": "ariaDescribedBy" }[name] ?? "ariaLabel";
       this.#hit(prop, `write \`${camel}\``);
     }
@@ -158,7 +158,7 @@ class PropWalk {
       if (foreign.length > 0) this.#hit(prop, `not a size: ${foreign.join(", ")} (the normal size is \`md\`)`);
     }
 
-    if (name === "value" && siblings.has("onValueChange") && !optional && partsOf(propType).some(isUndefined)) {
+    if (name === "value" && siblings.has("onValueChange") && !optional && partsOf(propType).some((part) => isUndefined(part))) {
       this.#hit(prop, "nothing selected is `null`");
     }
     if (name !== "onChange" && name !== "onValueChange") return;
@@ -170,7 +170,7 @@ class PropWalk {
         if (!isEvent) this.#hit(prop, "`onChange` passes a DOM event; for a value write `onValueChange`");
       } else {
         if (!siblings.has("value")) this.#hit(prop, "`onValueChange` belongs to a `value`");
-        if (argument && partsOf(argument).some(isUndefined)) this.#hit(prop, "nothing selected is `null`");
+        if (argument && partsOf(argument).some((part) => isUndefined(part))) this.#hit(prop, "nothing selected is `null`");
       }
     }
   }

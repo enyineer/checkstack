@@ -223,7 +223,7 @@ function ErrorBlock({ text }: { text: string }) {
   );
 }
 
-const STATE_STYLE: Record<OutcomePresentation["tone"], string> = {
+const STATE_STYLE: Record<OutcomePresentation["state"], string> = {
   fail: "text-status-down-text",
   error: "text-status-degraded-text",
   pass: "text-status-up-text",
