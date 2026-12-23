@@ -579,11 +579,11 @@ function DependencyMapContent() {
       <EmptyState
         icon={<Network className="h-10 w-10" />}
         title="No systems to map yet"
-        description="The map shows how your systems depend on each other. Add systems first, then link them from a system's Dependencies tab."
+        description="The map shows how your systems depend on each other. Create systems first, then link them from a system's Dependencies tab."
         actions={
           <Button asChild>
             <Link to={resolveRoute(catalogRoutes.routes.createSystem)}>
-              Add system
+              New system
             </Link>
           </Button>
         }

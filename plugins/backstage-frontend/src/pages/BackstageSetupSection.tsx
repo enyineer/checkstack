@@ -142,7 +142,7 @@ export function BackstageSetupSection(): React.ReactElement {
               title="No Backstage provider yet"
               description={
                 <>
-                  Add a provider of type Backstage in{" "}
+                  Create a provider of type Backstage in{" "}
                   <SettingsLink page={gitopsSettingsPage} /> first.
                 </>
               }

@@ -159,7 +159,7 @@ export function afterConfirmCode({
     }
     case "other-user":
     case "not-found": {
-      return { kind: "restart", message: "This code is not valid any more. Send a new one." };
+      return { kind: "restart", message: "This code is not valid anymore. Send a new one." };
     }
   }
 }

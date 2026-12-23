@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { isRefusal, usePluginClient, wrapInSuspense } from "@checkstack/frontend-api";
-import { resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import {
   AnnouncementApi,
   announcementRoutes,
@@ -186,7 +186,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
     createdAt: now,
     updatedAt: now,
   };
-  const title = mode === "create" ? "New announcement" : "Edit announcement";
+  const title = editorTitle({ kind: "announcement", mode, name: saved?.title });
 
   const notFound = (
     <NotFound

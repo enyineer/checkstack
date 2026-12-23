@@ -222,7 +222,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
       {canCreateGroup && createScope.visible && (
         <Button size="sm" onClick={onAddGroup}>
           <Plus className="mr-2 h-4 w-4" />
-          Add group
+          New group
         </Button>
       )}
     </div>
@@ -351,7 +351,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
           title="No groups yet"
           description="Groups roll up the health of related systems into one status. Use one per team, product or environment."
           steps={[
-            "Click Add group and name it after the team or product.",
+            "Click New group and name it after the team or product.",
             "Add systems to it here or from the Systems page.",
             "Follow the group to hear about incidents and health changes on any of its systems.",
           ]}
@@ -359,7 +359,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
             canCreateGroup ? (
               <Button onClick={onAddGroup}>
                 <Plus className="mr-2 h-4 w-4" />
-                Add group
+                New group
               </Button>
             ) : undefined
           }

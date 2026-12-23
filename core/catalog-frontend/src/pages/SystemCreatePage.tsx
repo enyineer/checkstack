@@ -284,7 +284,7 @@ const SystemCreateForm: React.FC<{
 
         <EditorSaveBar
           mode="create"
-          createLabel="Add system"
+          createLabel="Create system"
           summary={[
             saveSummaryLine({ mode: "create", noun: "system", name: draft.name, fields: draft.fields }),
             "Next, add a health check so its status reflects reality.",

@@ -212,7 +212,7 @@ const OverviewBody: React.FC<{ overview: StorageOverview }> = ({
       <SettingsSection
         id="usage"
         title="Usage by feature"
-        description="What each feature keeps, on which adapter, and the clean-up of files nothing uses any more."
+        description="What each feature keeps, on which adapter, and the clean-up of files nothing uses anymore."
       >
         <div className="p-4">
           {overview.namespaces.length === 0 ? (

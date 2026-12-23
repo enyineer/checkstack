@@ -434,7 +434,7 @@ export function createTriageService({
         id: TRIAGE_ALL_SCOPE,
         label: "All",
         summary: "Showing all systems",
-        emptyText: "No systems yet. Add a system to start monitoring it.",
+        emptyText: "No systems yet. Create a system to start monitoring it.",
       };
     }
     let summary = resolveText(provider.summary);

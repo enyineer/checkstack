@@ -250,7 +250,7 @@ export const ProviderList = () => {
               >
                 <Button size="sm" onClick={openCreate}>
                   <Plus className="w-4 h-4 mr-2" />
-                  Add provider
+                  New provider
                 </Button>
               </Tip>
             )}
@@ -282,7 +282,7 @@ export const ProviderList = () => {
                 canManage ? (
                   <Button onClick={openCreate}>
                     <Plus className="w-4 h-4 mr-2" />
-                    Connect a Git repository
+                    New provider
                   </Button>
                 ) : undefined
               }

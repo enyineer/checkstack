@@ -242,7 +242,7 @@ export function MetricStreamListPage() {
           description="Stream metrics into Checkstack over OTLP, native JSON or Prometheus scraping. We keep windowed aggregates per series and let you assert on them, like 'error rate over 1% for 5 minutes' or 'queue depth above 1000', right alongside your other health checks."
           steps={[
             "Create a stream to get an ingest endpoint.",
-            "Add a source, then point your monitoring tool at it or let Checkstack read it.",
+            "Create a source, then point your monitoring tool at it or let Checkstack read it.",
             "Add a Metric Stream health check and assert on the metrics.",
           ]}
           ownsCreateAction

@@ -97,7 +97,7 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
           team access list change the height while the dialog is open. */}
       <DialogContent size="md" anchor="top">
         <DialogHeader>
-          <DialogTitle>{initialData ? "Edit group" : "Add group"}</DialogTitle>
+          <DialogTitle>{initialData ? "Edit group" : "New group"}</DialogTitle>
           <DialogDescription>
             {initialData
               ? "Rename the group and choose which teams can see or manage it."
@@ -157,7 +157,7 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
                 ? "Saving..."
                 : initialData
                 ? "Save changes"
-                : "Add group"}
+                : "Create group"}
             </Button>
           </DialogFooter>
         </form>

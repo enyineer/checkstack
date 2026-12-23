@@ -279,7 +279,7 @@ const SystemsBrowse: React.FC<{
               <Button asChild>
                 <Link to={catalogCreateSystemHref()}>
                   <Plus className="size-4" aria-hidden />
-                  Add system
+                  New system
                 </Link>
               </Button>
             ) : undefined
@@ -413,7 +413,7 @@ const SystemsPageContent: React.FC = () => {
     <Button asChild>
       <Link to={catalogCreateSystemHref()}>
         <Plus className="size-4" aria-hidden />
-        Add system
+        New system
       </Link>
     </Button>
   ) : undefined;

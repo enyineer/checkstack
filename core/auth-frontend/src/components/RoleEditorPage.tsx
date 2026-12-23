@@ -36,7 +36,7 @@ import {
   usePluginClient,
   type GatedRead,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, editorTitle } from "@checkstack/common";
 import {
   authAccess,
   AuthApi,
@@ -139,7 +139,7 @@ export const RoleEditorPage: React.FC = () => {
     label: roles?.find((role) => role.id === roleId)?.name,
   });
 
-  const title = isEdit ? "Edit role" : fromRoleId ? "Duplicate role" : "New role";
+  const title = !isEdit && fromRoleId ? "Duplicate role" : editorTitle({ kind: "role", mode: isEdit ? "edit" : "create" });
 
   if (failed?.state === "error") {
     return (
@@ -350,11 +350,9 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
     );
 
   const title =
-    mode === "edit"
-      ? `Edit ${role?.name ?? "role"}`
-      : mode === "clone"
-        ? `Duplicate ${role?.name ?? "role"}`
-        : "New role";
+    mode === "clone"
+      ? `Duplicate ${role?.name ?? "role"}`
+      : editorTitle({ kind: "role", mode, name: role?.name });
   const subtitle =
     mode === "clone"
       ? "A custom copy you can change freely. The original stays as it is."

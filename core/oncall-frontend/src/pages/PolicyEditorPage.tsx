@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { AlertTriangle, Plus, Trash2, X } from "lucide-react";
 import {
   isObjectMissing,
@@ -10,7 +10,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED, loadErrorText } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED, loadErrorText, editorTitle } from "@checkstack/common";
 import {
   oncallAccess,
   oncallRoutes,
@@ -93,7 +93,7 @@ const PolicyEditorPageContent: React.FC = () => {
   if (!policyId) return <PolicyEditorForm mode="create" />;
   if (read.state === "loading") {
     return (
-      <PageLayout title="Escalation policy" loading>
+      <PageLayout title={editorTitle({ kind: "escalation policy", mode: "edit" })} loading>
         <div />
       </PageLayout>
     );
@@ -107,7 +107,7 @@ const PolicyEditorPageContent: React.FC = () => {
   if (isObjectMissing(read)) return notFound;
   if (read.state === "error") {
     return (
-      <PageLayout title="Escalation policy">
+      <PageLayout title={editorTitle({ kind: "escalation policy", mode: "edit" })}>
         <QueryErrorState
           error={read.error}
           resource="the policy"
@@ -304,12 +304,8 @@ function PolicyEditorForm({
 
   return (
     <PageLayout
-      title={mode === "create" ? "New escalation policy" : "Escalation policy"}
-      subtitle={
-        mode === "create"
-          ? "Decide who is reached first, and who next when nobody answers."
-          : policy?.name
-      }
+      title={editorTitle({ kind: "escalation policy", mode, name: policy?.name })}
+      subtitle="Decide who is reached first, and who next when nobody answers."
       maxWidth="full"
       allowed={gate.allowed}
       loading={gate.accessLoading}
@@ -464,13 +460,6 @@ function PolicyEditorForm({
           onCancel={() => void cancel()}
           onJump={editor.jumpTo}
         />
-        {mode === "edit" && (
-          <p className="text-sm text-muted-foreground">
-            <Link to={listHref} className="underline underline-offset-2">
-              Back to all policies
-            </Link>
-          </p>
-        )}
       </EditorBody>
     </PageLayout>
   );

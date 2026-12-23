@@ -16,6 +16,7 @@ import {
   systemFilterHref,
   doneText,
   CHANGES_SAVED,
+  editorTitle,
 } from "@checkstack/common";
 import { sloObjectiveFormSchema, sloRoutes } from "@checkstack/slo-common";
 import { CatalogApi } from "@checkstack/catalog-common";
@@ -128,20 +129,18 @@ const SloEditorPageContent: React.FC = () => {
     ? (systemsData?.systems.find((system) => system.id === scopeSystemId)?.name ??
       HIDDEN_SYSTEM_LABEL)
     : undefined;
-  useBreadcrumbLabel({
-    routeId: sloRoutes.routes.detail.id,
-    label:
-      objective &&
-      sloIdentity({
-        systemName: systemName ?? HIDDEN_SYSTEM_LABEL,
-        measures: describeMeasures({
-          healthCheckConfigurationId: objective.healthCheckConfigurationId,
-          checkName: checkNames.get(objective.healthCheckConfigurationId ?? ""),
-        }),
-        target: objective.target,
-        windowDays: objective.windowDays,
+  const identity =
+    objective &&
+    sloIdentity({
+      systemName: systemName ?? HIDDEN_SYSTEM_LABEL,
+      measures: describeMeasures({
+        healthCheckConfigurationId: objective.healthCheckConfigurationId,
+        checkName: checkNames.get(objective.healthCheckConfigurationId ?? ""),
       }),
-  });
+      target: objective.target,
+      windowDays: objective.windowDays,
+    });
+  useBreadcrumbLabel({ routeId: sloRoutes.routes.detail.id, label: identity });
   const hasHealthCheck =
     mode === "edit"
       ? !!objective?.healthCheckConfigurationId
@@ -196,7 +195,7 @@ const SloEditorPageContent: React.FC = () => {
   };
   useSaveShortcut({ onSave: () => void save(), enabled: gate.allowed });
 
-  const title = mode === "create" ? "New SLO" : "Edit SLO";
+  const title = editorTitle({ kind: "SLO", mode, name: identity });
   const subtitle =
     mode === "create"
       ? "Set a reliability target for a system and track its error budget."

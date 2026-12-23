@@ -10,7 +10,7 @@ import {
   usePluginQueryInvalidation,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute, CHANGES_SAVED } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import {
   IncidentSeverityEnum,
   incidentAccess,
@@ -116,14 +116,14 @@ function EditIncident({ incidentId }: { incidentId: string }) {
   if (isObjectMissing(read)) return notFound;
   if (read.state === "loading" || read.state === "idle") {
     return (
-      <PageLayout title="Edit incident" loading>
+      <PageLayout title={editorTitle({ kind: "incident", mode: "edit" })} loading>
         <div />
       </PageLayout>
     );
   }
   if (read.state === "error") {
     return (
-      <PageLayout title="Edit incident">
+      <PageLayout title={editorTitle({ kind: "incident", mode: "edit" })}>
         <QueryErrorState error={read.error} onRetry={() => void read.refetch()} resource="incident" />
       </PageLayout>
     );
@@ -292,7 +292,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
 
   return (
     <PageLayout
-      title={mode === "edit" ? "Edit incident" : "Report incident"}
+      title={mode === "edit" ? editorTitle({ kind: "incident", mode, name: baseline.title }) : "Report incident"}
       subtitle={
         mode === "edit"
           ? "Change what happened, which systems it affects and how it alerts."
@@ -321,7 +321,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
         )}
         {mode === "edit" && incidentId && (
           <p className="text-sm text-muted-foreground">
-            Status updates, hotlinks and team access save as you go on the{" "}
+            Status updates, links and team access save as you go on the{" "}
             <Link
               to={detailHref(incidentId)}
               className={linkClass}

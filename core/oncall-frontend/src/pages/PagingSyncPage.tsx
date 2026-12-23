@@ -208,7 +208,7 @@ const NewTargetForm: React.FC = () => {
       )}
       <FormError>
         {create.error
-          ? extractErrorMessage(create.error, "Could not add the target.")
+          ? extractErrorMessage(create.error, "Could not create the sync target.")
           : undefined}
       </FormError>
       <div className="flex flex-wrap gap-2">
@@ -216,7 +216,7 @@ const NewTargetForm: React.FC = () => {
           type="submit"
           disabled={issues.length > 0 || create.isPending || !create.allowed}
         >
-          Add target
+          Create sync target
         </Button>
         <Button
           type="button"
@@ -323,7 +323,7 @@ const PagingSyncPageContent: React.FC = () => {
   return (
     <PageLayout
       title="Paging sync"
-      subtitle="Mirror every on-call page to an external incident tool and take its acknowledgements back."
+      subtitle="Mirror every on-call page to an external incident tool. Acknowledging it there counts here too."
     >
       <div className="space-y-6">
         <QueryBoundary

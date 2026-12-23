@@ -208,7 +208,7 @@ export function TraceStreamListPage() {
           description="Stream distributed traces into Checkstack over OTLP. We tail-sample the interesting traces (errors, slow, and a baseline), keep windowed per-operation aggregates, and let you search traces and inspect their waterfalls."
           steps={[
             "Create a stream to get an ingest endpoint.",
-            "Add a source and point your tracing tool at it.",
+            "Create a source and point your tracing tool at it.",
             "Point your OpenTelemetry exporter at the stream.",
             "Search traces and open a waterfall to inspect spans.",
           ]}

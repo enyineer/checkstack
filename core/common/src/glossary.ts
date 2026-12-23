@@ -234,3 +234,24 @@ export type DoneVerb =
 export function doneText({ thing, done }: { thing: string; done: DoneVerb }): string {
   return `${thing} ${done}.`;
 }
+
+/**
+ * The title of an editor page: the name of the thing it edits, and "New
+ * schedule" while there is none yet. The breadcrumb already says what kind of
+ * thing it is, so the title never says "Edit". Without a name (still loading,
+ * failed to load) it is the kind.
+ */
+export function editorTitle({
+  kind,
+  mode,
+  name,
+}: {
+  /** The thing in lowercase: "on-call schedule". */
+  kind: string;
+  mode: "create" | "edit";
+  /** The saved name of the thing. */
+  name?: string | null;
+}): string {
+  if (mode === "create") return `New ${kind}`;
+  return name?.trim() || kind.charAt(0).toUpperCase() + kind.slice(1);
+}

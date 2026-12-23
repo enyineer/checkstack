@@ -26,7 +26,7 @@ import {
   useBreadcrumbLabel,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import {
   TeamAccessEditor,
   TeamOwnershipPicker,
@@ -106,7 +106,7 @@ export const EnvironmentEditorPage: React.FC = () => {
     label: mode === "edit" ? source?.name : undefined,
   });
   const title =
-    mode === "edit" ? "Edit environment" : mode === "clone" ? "Clone environment" : "New environment";
+    mode === "clone" ? "Clone environment" : editorTitle({ kind: "environment", mode, name: source?.name });
 
   if (!sourceId) return <EnvironmentForm key="new" mode="create" />;
   if (isObjectMissing(sourceRead)) {
@@ -260,11 +260,7 @@ const EnvironmentForm: React.FC<{
   return (
     <PageLayout
       title={
-        editing
-          ? draft.name.trim() || source.name
-          : mode === "clone"
-            ? "Clone environment"
-            : "New environment"
+        mode === "clone" ? "Clone environment" : editorTitle({ kind: "environment", mode, name: source?.name })
       }
       subtitle={
         (editing && source.description?.trim()) ||
@@ -361,7 +357,7 @@ const EnvironmentForm: React.FC<{
 
         <EditorSaveBar
           mode={editing ? "edit" : "create"}
-          createLabel="Add environment"
+          createLabel="Create environment"
           saveLabel="Save changes"
           summary={summary}
           issues={locked ? [] : issues}

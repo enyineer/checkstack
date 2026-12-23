@@ -75,7 +75,7 @@ export function AddSecretDialog({
           while the dialog is open. */}
       <DialogContent size="md" anchor="top">
         <DialogHeader>
-          <DialogTitle>Add secret</DialogTitle>
+          <DialogTitle>New secret</DialogTitle>
           <DialogDescription>
             Pick it by name wherever a secret is needed. The value is stored
             encrypted and is never shown again.
@@ -170,7 +170,7 @@ export function AddSecretDialog({
               disabled={saving}
             >Cancel</DialogCancel>
             <Button type="submit" disabled={saving}>
-              {saving ? "Adding..." : "Add secret"}
+              {saving ? "Creating..." : "Create secret"}
             </Button>
           </DialogFooter>
         </form>

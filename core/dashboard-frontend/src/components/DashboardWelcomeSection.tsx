@@ -48,7 +48,7 @@ const HomeNotices: React.FC<{ placement: HomeNoticePlacement }> = ({
   const owns = (notice: keyof typeof HOME_NOTICE_OWNERS): boolean =>
     HOME_NOTICE_OWNERS[notice] === placement;
   const navigate = useNavigate();
-  // The welcome tip talks to someone setting Checkstack up ("add a system in
+  // The welcome tip talks to someone setting Checkstack up ("create a system in
   // the Catalog"); an anonymous visitor cannot act on it.
   const {
     isAuthenticated,
@@ -104,7 +104,7 @@ const HomeNotices: React.FC<{ placement: HomeNoticePlacement }> = ({
           <>
             This is Home. It lists only the systems that need attention right
             now - everything healthy stays out of your way. To bring it to
-            life, add a system in the <strong>Catalog</strong>,
+            life, create a system in the <strong>Catalog</strong>,
             then attach a health check to it.
           </>
         }

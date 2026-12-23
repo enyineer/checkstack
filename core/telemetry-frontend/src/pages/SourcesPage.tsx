@@ -46,7 +46,7 @@ import { RotateSecretDialog } from "../components/RotateSecretDialog";
 
 /**
  * Global Sources page: every telemetry source instance the caller may read,
- * across all streams and signals, in one table. "Add source" opens the source
+ * across all streams and signals, in one table. "New source" opens the source
  * editor page with no preset binding, so the multi-signal binding editor drives
  * routing; a row's edit action opens that source in the editor. Per-row management (enable, edit, rotate, delete) is gated on the
  * caller's manage grant for that instance.
@@ -104,7 +104,7 @@ export function SourcesPage() {
   const createButton = canCreate ? (
     <Button onClick={() => void navigate(sourceCreateHref())}>
       <Plus className="h-4 w-4" />
-      Add source
+      New source
     </Button>
   ) : undefined;
 
@@ -303,7 +303,7 @@ export function SourcesPage() {
             sourceTypes.length === 0
               ? [
                   "Install a plugin that contributes a telemetry source type.",
-                  "Add a source and point it at your system.",
+                  "Create a source and point it at your system.",
                   "Route each signal it emits into a stream you manage.",
                 ]
               : undefined

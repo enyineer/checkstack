@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { accessApiRef, readyData, useApi, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import { GitOpsApi, gitopsContract, gitopsRoutes, providerDisplayName, type ProviderTypeInfo } from "@checkstack/gitops-common";
 import {
   NotFound,
@@ -73,7 +73,7 @@ export const ProviderEditorPage: React.FC = () => {
   const createAccess = accessApi.useProcedureAccess(gitopsContract.createProvider);
   const updateAccess = accessApi.useProcedureAccess(gitopsContract.updateProvider);
   const gate = mode === "create" ? createAccess : updateAccess;
-  const title = mode === "create" ? "Add provider" : "Edit provider";
+  const title = editorTitle({ kind: "provider", mode, name: provider && providerDisplayName(provider).name });
 
   // --- Loading / error / not found --------------------------------------------------
   const failedRead =
@@ -226,7 +226,7 @@ const ProviderEditorForm: React.FC<{
     }
   };
 
-  const title = mode === "create" ? "Add provider" : (provider === undefined ? "Edit provider" : providerDisplayName(provider).name);
+  const title = editorTitle({ kind: "provider", mode, name: provider && providerDisplayName(provider).name });
   const subtitle =
     mode === "create"
       ? "Connect a repository that Checkstack syncs GitOps files from."
@@ -297,7 +297,7 @@ const ProviderEditorForm: React.FC<{
 
         <EditorSaveBar
           mode={mode}
-          createLabel="Add provider"
+          createLabel="Create provider"
           summary={[providerSaveSummary({ mode, typeLabel: activeType?.label, value: config })]}
           issues={issues}
           dirty={dirty}

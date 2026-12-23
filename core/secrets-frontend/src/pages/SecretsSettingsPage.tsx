@@ -183,7 +183,7 @@ const SettingsContent: React.FC = () => {
         }}
       >
         <Plus className="h-4 w-4" />
-        Add secret
+        New secret
       </Button>
     ) : undefined;
 

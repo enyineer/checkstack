@@ -61,7 +61,7 @@ export function CreateStreamDialog({
         onOpenChange(next);
       }}
       kind="trace"
-      description="Collects traces from your apps. After you create it, add a source to start sending traces."
+      description="Collects traces from your apps. After you create it, create a source to start sending traces."
       form={traceStreamCreateForm}
       idPrefix="tracestream-create"
       allowGlobal={allowGlobal}

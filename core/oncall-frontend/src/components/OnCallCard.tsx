@@ -159,7 +159,7 @@ const ActivePagesLine: React.FC<{ systemId: string }> = ({ systemId }) => {
     >
       <BellRing className="h-3.5 w-3.5" aria-hidden />
       {pages.length} active {pages.length === 1 ? "page" : "pages"}
-      {open > 0 ? `, ${open} waiting for acknowledgement` : ""}
+      {open > 0 ? `, ${open} not acknowledged yet` : ""}
     </Link>
   );
 };

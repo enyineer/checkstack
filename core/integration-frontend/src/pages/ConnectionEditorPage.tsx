@@ -8,6 +8,7 @@ import {
   type ConnectionTestResult,
   doneText,
   CHANGES_SAVED,
+  editorTitle,
 } from "@checkstack/common";
 import {
   accessApiRef,
@@ -102,7 +103,7 @@ export const ConnectionEditorPage: React.FC = () => {
   useBreadcrumbLabel({ routeId: "integration.connections", label: provider?.displayName });
   useBreadcrumbLabel({ routeId: "integration.connectionEdit", label: connection?.name });
 
-  const title = mode === "create" ? "New connection" : "Edit connection";
+  const title = editorTitle({ kind: "connection", mode, name: connection?.name });
   const failedRead =
     providersRead.state === "error"
       ? providersRead
@@ -312,7 +313,7 @@ const ConnectionEditorForm: React.FC<{
   const status = presentConnectionStatus({ testResult });
   return (
     <PageLayout
-      title={mode === "create" ? `New ${providerName} connection` : (connection?.name ?? "Edit connection")}
+      title={editorTitle({ kind: mode === "create" ? `${providerName} connection` : "connection", mode, name: connection?.name })}
       subtitle={
         mode === "create"
           ? `Credentials and base settings Checkstack uses to talk to ${providerName}.`

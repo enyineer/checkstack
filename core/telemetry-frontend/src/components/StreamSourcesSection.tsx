@@ -145,7 +145,7 @@ export function StreamSourcesSection({
           {canCreate && sourceTypes.length > 0 && (
             <Button onClick={openCreate}>
               <Plus className="size-4" />
-              Add source
+              New source
             </Button>
           )}
         </CardHeaderRow>
@@ -155,12 +155,12 @@ export function StreamSourcesSection({
           <EmptyState
             icon={<Antenna className="h-6 w-6" />}
             title={emptyStateTitle({ resource: "sources", scope: sourcesRead.scope })}
-            description="Add a source to push, pull, or receive telemetry into this stream."
+            description="Create a source to push, pull, or receive telemetry into this stream."
             actions={
               canCreate && sourceTypes.length > 0 ? (
                 <Button onClick={openCreate}>
                   <Plus className="size-4" />
-                  Add source
+                  New source
                 </Button>
               ) : undefined
             }

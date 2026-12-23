@@ -179,7 +179,7 @@ const SloDetailPageContent: React.FC = () => {
 
   if (objectiveQuery.state === "loading") {
     return (
-      <PageLayout title="SLO Detail">
+      <PageLayout title="SLO">
         <div className="p-12 flex justify-center">
           <LoadingSpinner />
         </div>
@@ -196,7 +196,7 @@ const SloDetailPageContent: React.FC = () => {
   if (isObjectMissing(objectiveQuery)) return notFound;
   if (objectiveQuery.state === "error") {
     return (
-      <PageLayout title="SLO Detail">
+      <PageLayout title="SLO">
         <QueryErrorState
           error={objectiveQuery.error}
           onRetry={() => void objectiveQuery.refetch()}

@@ -206,11 +206,11 @@ export function PronunciationsView({
           aria-label={
             editing
               ? `Edit the pronunciation of ${editing.word}`
-              : "Add a pronunciation"
+              : "New pronunciation"
           }
         >
           <Subheading headingLevel={4}>
-            {editing ? `Edit "${editing.word}"` : "Add a pronunciation"}
+            {editing ? `Edit "${editing.word}"` : "New pronunciation"}
           </Subheading>
           <FormGrid columns={3} className="sm:grid-cols-[1fr_9rem_2fr] lg:grid-cols-[1fr_9rem_2fr]">
             <FormRow label="Word" htmlFor="vc-pron-word">
@@ -268,7 +268,7 @@ export function PronunciationsView({
               onClick={() => void submit()}
               disabled={busy || word.trim() === "" || value.trim() === ""}
             >
-              {editing ? "Save changes" : "Add pronunciation"}
+              {editing ? "Save changes" : "Create pronunciation"}
             </Button>
             {editing && (
               <Button type="button" variant="ghost" onClick={reset}>

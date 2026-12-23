@@ -22,6 +22,7 @@ import {
   resolveRoute,
   countLabel,
   CHANGES_SAVED,
+  editorTitle,
 } from "@checkstack/common";
 import {
   maintenanceAccess,
@@ -141,14 +142,14 @@ const MaintenanceEditorPageContent: React.FC = () => {
   if (isObjectMissing(maintenanceRead)) return notFound;
   if (maintenanceRead.state === "loading") {
     return (
-      <PageLayout title="Edit maintenance" loading>
+      <PageLayout title={editorTitle({ kind: "maintenance", mode: "edit" })} loading>
         <div />
       </PageLayout>
     );
   }
   if (maintenanceRead.state === "error") {
     return (
-      <PageLayout title="Edit maintenance">
+      <PageLayout title={editorTitle({ kind: "maintenance", mode: "edit" })}>
         <QueryErrorState
           error={maintenanceRead.error}
           resource="the maintenance"
@@ -353,12 +354,8 @@ function MaintenanceEditorForm({
 
   return (
     <PageLayout
-      title={mode === "create" ? "Schedule maintenance" : "Edit maintenance"}
-      subtitle={
-        mode === "create"
-          ? "Plan a window when systems are expected to be down or degraded."
-          : maintenance?.title
-      }
+      title={mode === "create" ? "Schedule maintenance" : editorTitle({ kind: "maintenance", mode, name: maintenance?.title })}
+      subtitle="Plan a window when systems are expected to be down or degraded."
       maxWidth="full"
       allowed={gate.allowed}
       loading={gate.accessLoading}

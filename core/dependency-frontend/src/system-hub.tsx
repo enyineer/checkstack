@@ -30,7 +30,7 @@ const ext = extensionScope({ plugin: pluginMetadata });
 
 
 /**
- * "Add dependency": the call to action of the Dependencies tab's empty state.
+ * "New dependency": the call to action of the Dependencies tab's empty state.
  * Shown to who may create a dependency (the create procedure's own verdict).
  */
 function useAddDependencyAction({
@@ -45,7 +45,7 @@ function useAddDependencyAction({
   );
   return {
     visible: allowed,
-    label: "Add dependency",
+    label: "New dependency",
     href: addDependencyHref({ systemId: system.id }),
   };
 }

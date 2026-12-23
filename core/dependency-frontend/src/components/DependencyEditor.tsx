@@ -344,7 +344,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
               onClick={handleCreate}
               disabled={createMutation.isPending}
             >
-              {createMutation.isPending ? "Creating..." : "Create"}
+              {createMutation.isPending ? "Creating..." : "Create dependency"}
             </Button>
           </div>
         </Panel>

@@ -61,7 +61,7 @@ export function CreateStreamDialog({
         onOpenChange(next);
       }}
       kind="metric"
-      description="Collects metrics from your apps and servers. After you create it, add a source to start sending metrics."
+      description="Collects metrics from your apps and servers. After you create it, create a source to start sending metrics."
       form={metricStreamCreateForm}
       idPrefix="metricstream-create"
       allowGlobal={allowGlobal}

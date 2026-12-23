@@ -26,7 +26,7 @@ export function statusPresentation({
   switch (status) {
     case "open": {
       return {
-        label: "Needs acknowledgement",
+        label: "Not acknowledged yet",
         glyph: "down",
         tone: "attention",
       };

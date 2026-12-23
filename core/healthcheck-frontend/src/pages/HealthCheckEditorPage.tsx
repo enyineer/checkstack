@@ -10,7 +10,7 @@ import {
   useBreadcrumbLabel,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, formatDuration, resolveRoute, type ResultEnvelope, doneText, CHANGES_SAVED } from "@checkstack/common";
+import { extractErrorMessage, formatDuration, resolveRoute, type ResultEnvelope, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import {
   checkTypeLabel,
   describeHealthCheckDraft,
@@ -984,7 +984,7 @@ const HealthCheckEditorPageContent = () => {
   );
   if (mode === "edit" && editor.isLoading) {
     return (
-      <PageLayout title="Edit health check" loading>
+      <PageLayout title={editorTitle({ kind: "health check", mode: "edit" })} loading>
         <div />
       </PageLayout>
     );
@@ -992,7 +992,7 @@ const HealthCheckEditorPageContent = () => {
   if (mode === "edit" && editor.isError && isRefusal(editor.error)) return notFound;
   if (mode === "edit" && editor.isError) {
     return (
-      <PageLayout title="Edit health check">
+      <PageLayout title={editorTitle({ kind: "health check", mode: "edit" })}>
         <QueryErrorState error={editor.error} onRetry={editor.refetch} resource="health check" />
       </PageLayout>
     );
@@ -1220,7 +1220,7 @@ const HealthCheckEditorPageContent = () => {
 
   return (
     <PageLayout
-      title={mode === "edit" ? draft.name || "Health check" : "New health check"}
+      title={editorTitle({ kind: "health check", mode: mode === "edit" ? "edit" : "create", name: draft.name })}
       subtitle={typeLabel ?? "Choose what to check, where it runs and when it alerts."}
       maxWidth="full"
       actions={

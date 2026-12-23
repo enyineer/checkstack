@@ -9,7 +9,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED, requiredMessage } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED, requiredMessage, editorTitle } from "@checkstack/common";
 import {
   FALLBACK_LOCALE,
   ensurePositions,
@@ -109,7 +109,7 @@ const CallBuilderContent: React.FC = () => {
     routeId: voiceRoutes.routes.editFlow.id,
     label: flow?.name,
   });
-  const title = flowId ? "Edit call flow" : "New call flow";
+  const title = editorTitle({ kind: "call flow", mode: flowId ? "edit" : "create", name: flow?.name });
 
   if (typesRead.state === "error") {
     return (
@@ -147,14 +147,14 @@ const CallBuilderContent: React.FC = () => {
   if (isObjectMissing(flowRead)) return notFound;
   if (flowRead.state === "loading") {
     return (
-      <PageLayout title="Edit call flow" loading>
+      <PageLayout title={title} loading>
         <div />
       </PageLayout>
     );
   }
   if (flowRead.state === "error") {
     return (
-      <PageLayout title="Edit call flow">
+      <PageLayout title={title}>
         <QueryErrorState
           error={flowRead.error}
           resource="the call flow"
@@ -309,12 +309,8 @@ function CallBuilderForm({
 
   return (
     <PageLayout
-      title={mode === "create" ? "New call flow" : "Edit call flow"}
-      subtitle={
-        mode === "create"
-          ? "What a call says and what each key does."
-          : flow?.name
-      }
+      title={editorTitle({ kind: "call flow", mode, name: flow?.name })}
+      subtitle="What a call says and what each key does."
       maxWidth="full"
       allowed={gate.allowed}
       loading={gate.accessLoading}

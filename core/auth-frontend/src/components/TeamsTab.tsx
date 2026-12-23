@@ -424,7 +424,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
               disabled={formSaving}
             >Cancel</DialogCancel>
             <Button onClick={handleSaveTeam} disabled={formSaving}>
-              {formSaving ? "Saving..." : editingTeam ? "Update" : "Create"}
+              {formSaving ? "Saving..." : editingTeam ? "Save changes" : "Create team"}
             </Button>
           </DialogFooter>
         </DialogContent>

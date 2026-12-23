@@ -123,7 +123,7 @@ export const OverridesSection: React.FC<{
                   type="button"
                   variant="ghost"
                   size="sm"
-                  aria-label={`Remove the override for ${nameOf(override.userId)}`}
+                  aria-label={`Delete the override for ${nameOf(override.userId)}`}
                   disabled={remove.isPending}
                   onClick={async () => {
                     const ok = await confirm.confirmDelete({
@@ -196,7 +196,7 @@ export const OverridesSection: React.FC<{
           <FormError>
             {issue ??
               (add.error
-                ? extractErrorMessage(add.error, "Could not add the override.")
+                ? extractErrorMessage(add.error, "Could not create the override.")
                 : undefined)}
           </FormError>
           <Button
@@ -204,7 +204,7 @@ export const OverridesSection: React.FC<{
             disabled={add.isPending}
             onClick={() => submit({ from: start, to: end })}
           >
-            Add override
+            Create override
           </Button>
         </Panel>
       )}

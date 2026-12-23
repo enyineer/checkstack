@@ -298,7 +298,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
             {canCreateUsers && hasCredentialStrategy && (
               <Button onClick={() => setCreateUserDialogOpen(true)} size="sm">
                 <Plus className="h-4 w-4 mr-2" />
-                Add user
+                New user
               </Button>
             )}
           </CardHeaderRow>

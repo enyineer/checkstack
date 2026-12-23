@@ -61,7 +61,7 @@ export function CreateStreamDialog({
         onOpenChange(next);
       }}
       kind="log"
-      description="Collects logs from your apps and servers. After you create it, add a source to start sending logs."
+      description="Collects logs from your apps and servers. After you create it, create a source to start sending logs."
       form={logStreamCreateForm}
       idPrefix="logstream-create"
       allowGlobal={allowGlobal}

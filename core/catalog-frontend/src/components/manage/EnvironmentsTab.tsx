@@ -166,7 +166,7 @@ export function EnvironmentsTab(
       {canCreate && createScope.visible && (
         <Button size="sm" onClick={onAddEnvironment}>
           <Plus className="mr-2 h-4 w-4" />
-          Add environment
+          New environment
         </Button>
       )}
     </div>
@@ -296,7 +296,7 @@ export function EnvironmentsTab(
             canCreate ? (
               <Button onClick={onAddEnvironment}>
                 <Plus className="mr-2 h-4 w-4" />
-                Add environment
+                New environment
               </Button>
             ) : undefined
           }
