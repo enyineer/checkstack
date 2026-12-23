@@ -315,6 +315,8 @@
       "MentionQuery": "interface",
       "MentionResolver": "type",
       "MenuCloseContext": "const",
+      "MenuList": "function",
+      "MenuListProps": "interface",
       "MinWidthColumn": "interface",
       "MultiSeriesChart": "const",
       "MultiSeriesChartProps": "interface",

@@ -1565,6 +1565,16 @@ type MentionResolver = (ref: { type: string; id: string; }) => string | undefine
 const MenuCloseContext: React.Context<{ onClose?: () => void; }>
 ```
 
+### MenuList
+```ts
+function MenuList({ label, onClose, className, children }: MenuListProps): React.ReactElement
+```
+
+### MenuListProps
+```ts
+interface MenuListProps { label: string; onClose?: () => void; className?: string; children: React.ReactNode; }
+```
+
 ### MinWidthColumn
 ```ts
 interface MinWidthColumn { width?: string; truncate?: boolean; }
@@ -2232,7 +2242,7 @@ const ScriptTestPanel: React.FC<ScriptTestPanelProps>
 
 ### ScriptTestPanelProps
 ```ts
-interface ScriptTestPanelProps { onRun: (args: ScriptTestRunArgs) => Promise<ScriptTestPanelResult>; disabled?: boolean; secretEnv?: Record<string, string>; contextEditor?: React.ReactNode; note?: React.ReactNode; defaultOpen?: boolean; toEnvelope?: (result: ScriptTestPanelResult) => ResultEnvelope; outcomeNote?: React.ReactNode; onPick?: (pick: ResultPick) => void; className?: string; }
+interface ScriptTestPanelProps { onRun: (args: ScriptTestRunArgs) => Promise<ScriptTestPanelResult>; disabled?: boolean; secretEnv?: Record<string, string>; contextEditor?: React.ReactNode; note?: React.ReactNode; defaultOpen?: boolean; className?: string; }
 ```
 
 ### ScriptTestPanelResult
