@@ -104,9 +104,14 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     await expect(
       page.getByRole("heading", { name: "Registration", level: 2 }),
     ).toBeVisible();
+    // Nothing to save until something changed; then the button names the save.
+    await expect(
+      page.getByRole("button", { name: "No changes" }),
+    ).toBeDisabled();
+    await page.getByRole("tabpanel").getByRole("switch").first().click();
     await expect(
       page.getByRole("button", { name: "Save registration" }),
-    ).toBeVisible();
+    ).toBeEnabled();
   });
 
   test("creating an application shows the one-time secret then lists it", async ({

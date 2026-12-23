@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react";
 import type { FieldIssue } from "@checkstack/frontend-api";
 
 import { useDisclosure } from "../Disclosure";
-import { cn, focusRing } from "../../utils";
+import { cn, focusRing, touchTargetHeight } from "../../utils";
 import type { DynamicFormProps, FormFieldProps, JsonSchema } from "./types";
 import { fieldLabel, findSecretEnvSibling, isFieldRequired } from "./utils";
 import { fieldDomId } from "../field-element";
@@ -194,6 +194,7 @@ const MoreOptions: React.FC<{
         aria-controls={id}
         className={cn(
           focusRing,
+          touchTargetHeight,
           "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm font-medium",
         )}
       >

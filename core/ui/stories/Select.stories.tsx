@@ -73,7 +73,8 @@ export const WithDescriptions: Story = {
   render: () => (
     <div className="max-w-xs pb-72">
       <Select defaultOpen defaultValue="viewer">
-        <SelectTrigger aria-label="Role">
+        {/* The open list hides the page behind it from screen readers; this trigger never closes, so it stays out of the tab order. */}
+        <SelectTrigger aria-label="Role" tabIndex={-1}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

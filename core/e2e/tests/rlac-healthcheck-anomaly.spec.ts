@@ -183,7 +183,7 @@ test("a team member managing a check can open its editor and manage its anomaly 
         response.request().method() === "POST",
       { timeout: NAV },
     );
-    await memberPage.getByRole("button", { name: "Save", exact: true }).click();
+    await memberPage.getByRole("button", { name: "Save changes" }).click();
     const savedResponse = await saved;
     expect(savedResponse.status()).toBe(200);
   } finally {

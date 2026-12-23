@@ -1,6 +1,6 @@
 import React from "react";
 import { Braces, List } from "lucide-react";
-import { cn, focusRing, touchHitArea } from "../../utils";
+import { cn, focusRing, touchTargetHeight } from "../../utils";
 import { FormRow } from "../FormRow";
 import {
   TemplateValueInput,
@@ -59,7 +59,7 @@ export const PickOrTemplateField: React.FC<PickOrTemplateFieldProps> = (
             onClick={() => setManual(mode === "pick")}
             className={cn(
               focusRing,
-              touchHitArea,
+              touchTargetHeight,
               "inline-flex h-5 shrink-0 items-center gap-1 rounded-sm px-1.5 text-xs text-muted-foreground hover:bg-hover hover:text-foreground",
             )}
             data-testid="pick-or-template-toggle"
