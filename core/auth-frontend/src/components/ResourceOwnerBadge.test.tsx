@@ -54,9 +54,9 @@ describe("ResourceOwnerBadge", () => {
     const { container } = render(
       <ResourceOwnerBadge
         ownership={ownership({ kind: "open", teams: [] })}
-        empty="No owner team"
+        empty="No owning team"
       />,
     );
-    expect(container.textContent).toBe("No owner team");
+    expect(container.textContent).toBe("No owning team");
   });
 });

@@ -48,7 +48,7 @@ export const secretsSettingsPage = defineSettingsPage({
       id: "list",
       label: "Secrets",
       description:
-        "Every secret with where it is used, its owner team and its rotation state.",
+        "Every secret with where it is used, its owning team and its rotation state.",
       keywords: ["used by", "owner", "overdue", "due"],
       // Change-level: `secrets.read` is a default rule every signed-in user
       // holds (secret pickers still read names), so it must NOT reveal the
@@ -61,7 +61,7 @@ export const secretsSettingsPage = defineSettingsPage({
       },
       fields: [
         { id: "rotate-every-days", label: "Rotate every (days)" },
-        { id: "owner-team", label: "Owner team" },
+        { id: "owner-team", label: "Owning team" },
       ],
       aiTools: [
         "secrets.listSecrets",

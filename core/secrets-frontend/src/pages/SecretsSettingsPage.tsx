@@ -203,7 +203,7 @@ const SettingsContent: React.FC = () => {
           <SettingsSection
             id="list"
             title="All secrets"
-            description="Every secret with where it is used, its owner team and its rotation state."
+            description="Every secret with where it is used, its owning team and its rotation state."
           >
             {!writable && (
               <Alert className="mb-4">
@@ -377,7 +377,7 @@ const SettingsContent: React.FC = () => {
 };
 
 /**
- * Settings > Organization > Secrets: the secret list (used by, owner team,
+ * Settings > Organization > Secrets: the secret list (used by, owning team,
  * rotation, rotate / mark rotated / policy / delete with usage conflicts)
  * and the storage status with a link to the backend setup page. Values are write-only and never displayed.
  */

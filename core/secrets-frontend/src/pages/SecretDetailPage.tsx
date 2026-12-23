@@ -262,11 +262,11 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
                     value: secret.hasValue ? "Stored (never shown)" : "No value stored",
                   },
                   owners.canReadTeams && {
-                    label: "Owner team",
+                    label: "Owning team",
                     value: (
                       <ResourceOwnerBadge
                         ownership={owners.getOwnership(name)}
-                        empty={<NoValue word="No owner team" />}
+                        empty={<NoValue word="No owning team" />}
                       />
                     ),
                   },

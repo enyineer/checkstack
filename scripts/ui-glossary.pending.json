@@ -958,21 +958,6 @@
     "core/secrets-common/src/access.ts": {
       "resource": 1
     },
-    "core/secrets-common/src/settings.ts": {
-      "owner team": 2
-    },
-    "core/secrets-frontend/src/components/SecretCreate.tsx": {
-      "owner team": 1
-    },
-    "core/secrets-frontend/src/components/SecretDialogs.tsx": {
-      "owner team": 1
-    },
-    "core/secrets-frontend/src/pages/SecretDetailPage.tsx": {
-      "owner team": 2
-    },
-    "core/secrets-frontend/src/pages/SecretsSettingsPage.tsx": {
-      "owner team": 1
-    },
     "plugins/secrets-backend-vault/src/vault-config-form.ts": {
       "namespace": 2,
       "login": 1

@@ -178,7 +178,7 @@ export function SecretsTable({
                 <TableCell>
                   <ResourceOwnerBadge
                     ownership={ownership(secret.name)}
-                    empty={<NoValue srLabel="No owner team" />}
+                    empty={<NoValue srLabel="No owning team" />}
                   />
                 </TableCell>
               )}

@@ -321,7 +321,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
               </p>
             </div>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2">
             <TimeField
               id={ANNOUNCEMENT_FIELD_IDS.startsAt}
               label="Show from"
