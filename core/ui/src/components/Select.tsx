@@ -19,7 +19,7 @@ import type {
  * `controlHeightFor`. Never copy these classes; a second copy drifts.
  */
 export const selectTriggerClass =
-  "flex w-full min-w-0 items-center justify-between gap-2 rounded border border-input bg-card px-2.5 py-1 text-sm text-left placeholder:text-muted-foreground aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:opacity-50 [&>span]:min-w-0 [&>span]:line-clamp-1";
+  "flex w-full min-w-0 items-center justify-between gap-2 rounded border border-input bg-card px-2.5 py-1 text-sm text-left placeholder:text-muted-foreground data-[placeholder]:text-muted-foreground aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:opacity-50 [&>span]:min-w-0 [&>span]:line-clamp-1";
 
 const Select: React.FC<SelectProps> = SelectPrimitive.Root;
 
@@ -175,11 +175,14 @@ const SelectItem = React.forwardRef<
     <span className="min-w-0 break-words">
       <span id={nameId}>
         <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-      </span>{" "}
+      </span>
       {description && (
-        <span id={descriptionId} className="block text-xs text-muted-foreground">
-          {description}
-        </span>
+        <>
+          {" "}
+          <span id={descriptionId} className="block text-xs text-muted-foreground">
+            {description}
+          </span>
+        </>
       )}
     </span>
   </SelectPrimitive.Item>

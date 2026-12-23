@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { AccessDenied } from "../src/components/AccessDenied";
+import { AccessDenied, AccessDeniedPanel } from "../src/components/AccessDenied";
 
 const meta: Meta<typeof AccessDenied> = {
   title: "Components/Feedback/AccessDenied",
@@ -29,5 +29,15 @@ export const WholePagePhone: Story = {
     <div className="max-w-[320px]">
       <AccessDenied {...args} />
     </div>
+  ),
+};
+
+/** One part of a page, where the rest of the page still shows (`QueryErrorState`). */
+export const OnePart: Story = {
+  render: () => (
+    <AccessDeniedPanel
+      reason="You need the right to view health checks to see this list."
+      ask="Ask an administrator."
+    />
   ),
 };

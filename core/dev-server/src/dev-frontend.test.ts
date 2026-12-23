@@ -2,6 +2,7 @@ import { describe, it, expect } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
 import type { Logger } from "vite";
+import { DOCS_BASE_PATH } from "@checkstack/common";
 import {
   createBackendProxy,
   pickFrontendEntry,
@@ -306,7 +307,9 @@ describe("createBackendProxy", () => {
       "utf8",
     );
     const table = /const proxy = \{([\s\S]*?)\n {2}\};/.exec(config)?.[1] ?? "";
-    const appPaths = [...table.matchAll(/^ {4}"([^"]+)":/gm)].map((m) => m[1]);
+    const appPaths = [...table.matchAll(/^ {4}(?:"([^"]+)"|\[(DOCS_BASE_PATH)\]):/gm)].map(
+      (m) => m[1] ?? DOCS_BASE_PATH,
+    );
     expect(appPaths.length).toBeGreaterThan(3);
     expect(
       Object.keys(createBackendProxy({ backendUrl: "http://localhost:3000" })).toSorted(),

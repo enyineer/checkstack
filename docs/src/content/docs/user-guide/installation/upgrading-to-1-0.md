@@ -17,7 +17,7 @@ You can come from any 0.x version or release candidate. Several instances may st
 What you built around Checkstack keeps working too: bookmarks and links in old messages redirect, scripts and API keys written for 0.x get the answers they expect, satellites on the old version keep reporting, log and metric shippers keep their addresses and tokens, and manifests in your Git repositories keep syncing as they are.
 
 > [!TIP]
-> After the upgrade, administrators see a short notice with the changes that affect this instance. The list stays under **Settings > Platform > Updates**, section **What changed**. If something needs a change outside Checkstack, it says exactly what.
+> After the upgrade, administrators see a short notice with the changes that affect this instance. The list stays under **Settings > About this installation > Updates**, section **What changed**. If something needs a change outside Checkstack, it says exactly what.
 
 ## What looks different
 
