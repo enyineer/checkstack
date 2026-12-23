@@ -3206,6 +3206,11 @@ function isValuelessOperator(op: RuleOperator): boolean
 function isWholeValue(schema: z.ZodTypeAny): boolean
 ```
 
+### issueText
+```ts
+function issueText({ place, message }: { place?: string; message: string; }): string
+```
+
 ### joinRoutePath
 ```ts
 function joinRoutePath({ mount, path, }: { mount: string; path: string; }): string
@@ -3259,6 +3264,11 @@ function mergeRoutes<A extends Record<string, RouteDefinition<string>>, B extend
 ### mfRemoteName
 ```ts
 function mfRemoteName({ packageName }: { packageName: string; }): string
+```
+
+### midSentence
+```ts
+function midSentence({ text }: { text: string; }): string
 ```
 
 ### migrationChain
@@ -3524,6 +3534,11 @@ function qualifyResourceType(pluginId: string, resourceType: string): string
 ### queryJsonPath
 ```ts
 function queryJsonPath({ path, json, }: { path: string; json: unknown; }): JsonPathMatch[]
+```
+
+### rangeMessage
+```ts
+function rangeMessage({ min, max, unit, thing, }: { min?: string; max?: string; unit?: string; thing?: string; }): string | undefined
 ```
 
 ### readAssertionSet

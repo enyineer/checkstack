@@ -62,7 +62,7 @@ export const httpProbeSchema = z.object({
 Every builder takes the standard hints: `label`, `description`, `help` (`{ summary, details?, example? }`), `placeholder`, `example`, `section`, `advanced`, `order`, `hiddenWhen` and `width`.
 
 > [!IMPORTANT]
-> `field.duration` never migrates data. Set `storedAs` to the unit the field already stores (`"ms"`, `"s"`, `"min"`, `"h"`, `"d"`, or `"object"` for the single-unit `{ minutes: 5 }` shape) and the input converts on the way in and out. Bounds use readable literals (`"30s"`, `"24h"`), and their errors read "Must be at least 1 second.".
+> `field.duration` never migrates data. Set `storedAs` to the unit the field already stores (`"ms"`, `"s"`, `"min"`, `"h"`, `"d"`, or `"object"` for the single-unit `{ minutes: 5 }` shape) and the input converts on the way in and out. Bounds use readable literals (`"30s"`, `"24h"`), and their error names the limits: "Enter a time from 1 second to 24 hours."
 
 ## Group fields with `defineForm`
 
@@ -291,7 +291,7 @@ Three more shapes use the same marker:
 
 ## Durations, numbers and pipes
 
-- `field.duration({ storedAs: "d", min: "1d", max: "90d", integer: true })` keeps a whole-unit column whole (`retentionDays`, `windowMinutes`) and rejects a fraction with "Must be a whole number of days.". `ms` storage is always whole.
+- `field.duration({ storedAs: "d", min: "1d", max: "90d", integer: true })` keeps a whole-unit column whole (`retentionDays`, `windowMinutes`) and rejects a fraction with "Enter a whole number of days.". `ms` storage is always whole.
 - Do not chain `.int()`, `.min()`, `.trim()` or `.describe()` after a `field.*` builder: a clone-producing call drops the hints. Put the constraint in the builder, or wrap a constrained schema with `field.ui(schema, { ... })`.
 - To add a duration hint without narrowing a released contract bound (`field.duration` adds `.nonnegative()`), wrap the original number: `field.ui(withConfigMeta({ schema: z.number().positive(), meta: { "x-duration": { storedAs: "s" } } }), { label: "Timeout" })`.
 - There is no bytes kind. Store bytes with `field.number({ unit: "bytes" })`; when people edit in MB, convert in a view form (see `sandboxPolicyForm` in `@checkstack/script-packages-common`).

@@ -229,7 +229,7 @@ describe("field.duration", () => {
     expect(days.safeParse(30).success).toBe(true);
     const fractional = days.safeParse(1.5);
     expect(fractional.success).toBe(false);
-    expect(fractional.error?.issues[0]?.message).toBe("Must be a whole number of days.");
+    expect(fractional.error?.issues[0]?.message).toBe("Enter a whole number of days.");
     expect(props(z.object({ days })).days).toMatchObject({ type: "integer" });
     // Without it a fraction of the unit is allowed, as before.
     expect(field.duration({ storedAs: "min" }).safeParse(1.5).success).toBe(true);
