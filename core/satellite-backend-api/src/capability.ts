@@ -26,7 +26,7 @@ export interface AdvertisedCapability {
  *
  * the satellite plugin OWNS this contract; the OWNING DOMAIN plugin SUPPLIES the
  * implementation by registering against {@link satelliteCapabilityExtensionPoint}
- * in its own `register()` / `afterPluginsReady()`. This inverts the dependency
+ * in its own `init`. This inverts the dependency
  * so satellite-backend never imports a domain plugin (see dependencies.md): it
  * routes generic `telemetry_batch` / `capability_status` envelopes to the
  * handler registered for their `kind`, and pushes `capability_config` built by
@@ -150,8 +150,8 @@ export interface SatelliteCapabilityRegistry {
  * satellite forwards for one `kind` and builds the config pushed back to it.
  * The satellite plugin implements this extension point; domain plugins register
  * their handlers against it.
- * satellite-backend registers the concrete registry as its implementation in
- * `register()` (buffered), so load order does not matter.
+ * Calls are buffered until the satellite plugin offers it, so load order does
+ * not matter.
  */
 export const satelliteCapabilityExtensionPoint =
   createExtensionPoint<SatelliteCapabilityRegistry>({

@@ -16,7 +16,7 @@ A skill targets one or more surfaces. A target is an open id (the platform ships
 
 ## Contributing a builtin skill from a plugin
 
-Resolve the extension point and register during your plugin's `register()` or `init()`. Supply a local `id`; the registry qualifies it as `<pluginId>.<id>` and stamps `source: "builtin"`. A dotted id must already be in your own namespace, and a duplicate id throws naming both plugins. `label` and `description` are `Text` (translatable); `version` is optional and defaults to 1.
+Resolve the extension point and register in your plugin's `init` (`env.getExtensionPoint` throws in `register()`). Supply a local `id`; the registry qualifies it as `<pluginId>.<id>` and stamps `source: "builtin"`. A dotted id must already be in your own namespace, and a duplicate id throws naming both plugins. `label` and `description` are `Text` (translatable); `version` is optional and defaults to 1.
 
 ```ts
 import { aiSkillExtensionPoint } from "@checkstack/ai-backend-api";

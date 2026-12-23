@@ -151,7 +151,7 @@ Every method is optional: a forward-only domain implements
 `payload` is opaque to `satellite-backend` and validated by the handler, which is
 what lets `satellite-common` stay a leaf with no dependency on any domain schema.
 
-The owning plugin contributes in its `register()` by resolving the extension
+The owning plugin contributes in its `init` by resolving the extension
 point and registering its handler:
 
 ```ts

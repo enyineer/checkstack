@@ -3,11 +3,11 @@ title: "Extending the automation platform"
 description: "Register triggers, actions, artifact types, and pure filters into the automation engine from your plugin."
 ---
 
-A plugin contributes to the automation platform by registering definitions into the extension points during its `register()` phase. This page is the reference for each registration. Triggers and artifact types are usually registered in `register()`; actions that capture a service instance register in `init()` (where the service exists) via the same buffered extension point.
+A plugin contributes to the automation platform by registering definitions into its extension points from `init`. This page is the reference for each registration. Registrations are buffered, so the load order of the plugins does not matter; an action that needs one of your services captures it in `init`, where the service exists.
 
 ## The contract package
 
-Everything a plugin contributes to automation lives in `@checkstack/automation-backend-api`: the extension points (`automationTriggerExtensionPoint`, `automationActionExtensionPoint`, `automationArtifactTypeExtensionPoint`, `automationFilterExtensionPoint`, `automationTemplateExtensionPoint`, `automationOutcomeExtensionPoint`, `automationTargetProviderExtensionPoint`, `automationHealthStateExtensionPoint`, `entityExtensionPoint`), the `define*` helpers, the definition types and `automationHooks`. Depend on it instead of `@checkstack/automation-backend`, which is the plugin itself and exports only the test harness (`validateTemplateContributions`, `collectOutcomeSpecs`). `automation-backend` re-exports nothing from the contract package.
+Everything a plugin contributes to automation lives in `@checkstack/automation-backend-api`: the extension points (`automationTriggerExtensionPoint`, `automationActionExtensionPoint`, `automationArtifactTypeExtensionPoint`, `automationFilterExtensionPoint`, `automationTemplateExtensionPoint`, `automationOutcomeExtensionPoint`, `automationTargetProviderExtensionPoint`, `entityExtensionPoint`), the `define*` helpers, the definition types and `automationHooks`. Depend on it instead of `@checkstack/automation-backend`, which is the plugin itself and exports only the test harness (`validateTemplateContributions`, `collectOutcomeSpecs`). `automation-backend` re-exports nothing from the contract package.
 
 ```ts
 import {

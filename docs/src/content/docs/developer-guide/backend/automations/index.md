@@ -206,7 +206,7 @@ These guarantees keep suspended runs from being re-run or resurrected:
 
 ## Extension points
 
-Plugins register into these in their `register()` phase:
+Plugins register into these from their `init`:
 
 - `automationTriggerExtensionPoint.register(...)`
 - `automationActionExtensionPoint.register(...)`

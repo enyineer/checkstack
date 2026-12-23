@@ -1,6 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import path from "node:path";
-import { checkSnippets, developerGuide, extractSnippets, loadSnippets } from "./docs-snippets.logic";
+import {
+  checkSnippets,
+  contributionsInRegister,
+  developerGuide,
+  extractSnippets,
+  loadSnippets,
+} from "./docs-snippets.logic";
 
 /**
  * Every ```ts and ```tsx block of the developer guide compiles against the
@@ -39,6 +45,10 @@ describe("code blocks of the developer guide", () => {
     TIMEOUT_MS,
   );
 
+  it("contribute to other plugins from init, never from register", () => {
+    expect(contributionsInRegister({ snippets: guide }).map(({ page, line }) => `${page}:${line}`)).toEqual([]);
+  });
+
   it("are found at all", () => {
     expect(guide.length).toBeGreaterThan(1000);
   });
@@ -46,6 +56,21 @@ describe("code blocks of the developer guide", () => {
   it("give a reason when they are not checked", () => {
     const silent = guide.filter(({ fragment }) => fragment !== undefined && fragment.trim().length < 10);
     expect(silent.map(({ page, line }) => `${page}:${line}`)).toEqual([]);
+  });
+});
+
+describe("contributionsInRegister", () => {
+  const linesOf = (code: string) =>
+    contributionsInRegister({ snippets: [{ page: "p.md", line: 1, language: "ts", code }] }).map(({ line }) => line);
+
+  it("reports a contribution in the body of register", () => {
+    expect(linesOf("createBackendPlugin({\n  register(env) {\n    env.getExtensionPoint(point).register(mine);\n  },\n});")).toEqual([3]);
+  });
+
+  it("accepts one in init", () => {
+    expect(
+      linesOf("createBackendPlugin({ register(env) { env.registerInit({ init: async () => { env.getExtensionPoint(point).register(mine); } }); } });"),
+    ).toEqual([]);
   });
 });
 

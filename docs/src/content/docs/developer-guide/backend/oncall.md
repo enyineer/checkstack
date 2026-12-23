@@ -95,7 +95,7 @@ export interface ScheduleProvider<TConfig = unknown>
 }
 ```
 
-An external provider plugin depends on `@checkstack/oncall-backend-api` and registers in `register()`. The handle is bound to the calling plugin, so there is no `pluginMetadata` argument:
+An external provider plugin depends on `@checkstack/oncall-backend-api` and registers in its `init`. The handle is bound to the calling plugin, so there is no `pluginMetadata` argument:
 
 ```ts
 import { scheduleProviderExtensionPoint } from "@checkstack/oncall-backend-api";

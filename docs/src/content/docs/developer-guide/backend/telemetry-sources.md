@@ -70,7 +70,7 @@ const cloudwatchSource = defineTelemetrySourceType({
   },
 });
 
-// In the plugin's register():
+// In the plugin's init:
 env
   .getExtensionPoint(telemetrySourceExtensionPoint)
   .register(cloudwatchSource);
@@ -277,7 +277,7 @@ export type TelemetryDeriveDispatch = (input: {
 }) => Promise<void>;
 ```
 
-Call `register` (on `telemetryDeriveTapExtensionPoint`) in `register()` or `init()`, keep the dispatch function in a holder, and call it AFTER your flush commits. The logs plugin does exactly this:
+Call `register` (on `telemetryDeriveTapExtensionPoint`) in your plugin's `init`, keep the dispatch function in a holder, and call it AFTER your flush commits. The logs plugin does exactly this:
 
 ```ts
 const deriveTap = createLogDeriveTap();

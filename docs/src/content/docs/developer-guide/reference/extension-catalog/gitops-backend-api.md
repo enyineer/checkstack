@@ -9,7 +9,7 @@ Slots and extension points owned by `@checkstack/gitops-backend-api`. This page 
 
 ### `gitops.entityKind`
 
-Extension point for entity kinds. Plugins use it during their `register()` phase to register kinds and spec extensions for the GitOps reconciler.
+Extension point for entity kinds. Plugins use it from their `init` to register kinds and spec extensions for the GitOps reconciler.
 
 - Export: `entityKindExtensionPoint` from `@checkstack/gitops-backend-api`
 - Defined in: `core/gitops-backend-api/src/kind.ts`

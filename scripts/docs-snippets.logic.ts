@@ -681,6 +681,8 @@ export async function checkSnippets({ root, snippets }: { root: string; snippets
 
 export function loadSnippets({ directory }: { directory: string }): Snippet[] {
   return [...new Glob("**/*.{md,mdx}").scanSync(directory)]
+    // Written and tested in the repository of the Backstage plugin.
+    .filter((page) => !page.startsWith("integrations/backstage-plugin/"))
     .toSorted()
     .flatMap((page) =>
       extractSnippets({ page, source: readFileSync(path.join(directory, page), "utf8") }),
@@ -689,3 +691,34 @@ export function loadSnippets({ directory }: { directory: string }): Snippet[] {
 
 export const developerGuide = ({ root }: { root: string }): string =>
   path.join(root, "docs/src/content/docs/developer-guide");
+
+/**
+ * Calls of `getExtensionPoint` in a `register(env)` body outside
+ * `registerInit`: they compile, but the host refuses them at boot.
+ */
+export function contributionsInRegister({ snippets }: { snippets: Snippet[] }): SnippetError[] {
+  return snippets.flatMap(({ page, line, code }) => {
+    const source = ts.createSourceFile("snippet.tsx", code, ts.ScriptTarget.ESNext, true);
+    const errors: SnippetError[] = [];
+    const visit = (node: ts.Node, inRegister: boolean): void => {
+      const called =
+        ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
+          ? node.expression.name.text
+          : undefined;
+      if (called === "registerInit") return;
+      if (inRegister && called === "getExtensionPoint") {
+        errors.push({
+          page,
+          line: line + source.getLineAndCharacterOfPosition(node.getStart()).line,
+          message: "getExtensionPoint throws in register(): call it in init",
+        });
+      }
+      const isRegister =
+        ts.isMethodDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === "register" &&
+        node.parameters[0]?.name.getText() === "env";
+      ts.forEachChild(node, (child) => visit(child, inRegister || isRegister));
+    };
+    visit(source, false);
+    return errors;
+  });
+}
