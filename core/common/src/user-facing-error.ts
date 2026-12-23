@@ -90,6 +90,10 @@ const STATUS_BY_PHRASE = new Map(
   ),
 );
 
+function isReasonPhrase(raw: string): boolean {
+  return STATUS_BY_PHRASE.has(raw.trim().replace(/\.$/, "").toLowerCase());
+}
+
 /** The error codes an RPC error carries when its status got lost. */
 const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   UNAUTHORIZED: 401,
@@ -119,6 +123,17 @@ function statusOf({ error, raw }: { error: unknown; raw: string }): number | und
     return STATUS_BY_CODE[code];
   }
   return STATUS_BY_PHRASE.get(raw.trim().replace(/\.$/, "").toLowerCase());
+}
+
+/**
+ * A 502 to 504 that Checkstack itself sent with a sentence of its own: another
+ * system failed ("GoAlert rejected the API key"), Checkstack did not. A proxy in
+ * front of it sends no RPC code, or only the reason phrase.
+ */
+function reportsOtherSystem({ error, raw }: { error: unknown; raw: string }): boolean {
+  const code = field({ error, name: "code" });
+  if (typeof code !== "string" || !Object.hasOwn(STATUS_BY_CODE, code)) return false;
+  return STATUS_BY_CODE[code] >= 502 && raw !== "" && !isReasonPhrase(raw);
 }
 
 function hasNoAnswer({ error, raw }: { error: unknown; raw: string }): boolean {
@@ -159,9 +174,10 @@ export function userFacingError({
 
   if (hasNoAnswer({ error, raw })) return failure("offline", OFFLINE_ERROR_TEXT);
   const status = statusOf({ error, raw });
+  if (reportsOtherSystem({ error, raw })) return failure("other", egressErrorText({ error: raw }));
   if (status !== undefined && status >= 500) return failure("server", SERVER_ERROR_TEXT);
 
-  const bare = STATUS_BY_PHRASE.has(raw.trim().replace(/\.$/, "").toLowerCase());
+  const bare = isReasonPhrase(raw);
   if (status === 401) {
     // A refused sign-in is a 401 too, and says why ("Invalid email or password").
     return failure("signedOut", bare || raw === "" ? "You are signed out. Sign in again." : raw);
@@ -201,13 +217,15 @@ export function userFacingErrorText({
 /**
  * Whether nobody who could answer was reached: no connection, or a proxy that
  * says the server behind it is gone or busy (502, 503, 504). Such a failure
- * passes by itself, so the app asks again on its own.
+ * passes by itself, so the app asks again on its own. A 502 with a sentence of
+ * Checkstack's own is an answer: a system it talks to failed.
  */
 export function isUnreachableError({ error }: { error: unknown }): boolean {
   const raw = extractErrorMessage(error, "");
   if (hasNoAnswer({ error, raw })) return true;
   const status = statusOf({ error, raw });
-  return status === 502 || status === 503 || status === 504;
+  if (status === 502) return !reportsOtherSystem({ error, raw });
+  return status === 503 || status === 504;
 }
 
 /** Whether the server gave a final answer (4xx): asking again cannot change it. */

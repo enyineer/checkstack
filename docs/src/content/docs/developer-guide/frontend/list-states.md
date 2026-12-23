@@ -95,7 +95,7 @@ A "no results match your filters" state does NOT own the create action (its acti
 The one way to say that something could not be loaded. Give it the error and the thing that failed; never build the sentence yourself.
 
 - The title says what failed: `resource="systems"` reads "Could not load the systems." Bring your own first word when "the" is wrong: `your teams`, `this run`, `what you follow`.
-- The text is a plain sentence from `userFacingError` (`@checkstack/common`). A server fault reads "Something went wrong on the server. Try again in a moment.", a lost connection "Checkstack cannot be reached. Trying again...". A sentence the server wrote for people stays.
+- The text is a plain sentence from `userFacingError` (`@checkstack/common`). A server fault reads "Something went wrong on the server. Try again in a moment.", a lost connection "Checkstack cannot be reached. Trying again...". A sentence the server wrote for people stays, also when it reports the failure of another system with a 502 or 503.
 - The raw text is folded away under "Details", for signed-in people only. The app shell opens it with `ErrorDetailsProvider`. The default is closed, so a public page never offers it. A public page that also opens inside the app closes it again with `<ErrorDetailsProvider show={false}>`.
 - A refusal (403) is not a failure. It renders "Access denied" with the way back and without "Try again".
 - `onRetry` adds "Try again". Pass the failed read's `refetch()`.

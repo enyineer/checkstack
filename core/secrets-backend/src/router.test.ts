@@ -308,7 +308,8 @@ describe("testBackend - active backend check", () => {
     });
     const result = await call(router.testBackend, {}, { context: context() });
     expect(result.ok).toBe(false);
-    expect(result.message).toContain("ECONNREFUSED");
+    expect(result.message).toBe("Connection refused.");
+    expect(result.details).toContain("ECONNREFUSED");
     expect(saved).toMatchObject([{ backend: VAULT_ID, ok: false }]);
   });
 });

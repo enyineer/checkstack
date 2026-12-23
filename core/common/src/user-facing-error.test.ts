@@ -96,6 +96,37 @@ describe("userFacingError", () => {
   });
 });
 
+describe("a failure of a system that Checkstack talks to", () => {
+  const rpc = ({ code, message }: { code: string; message: string }) =>
+    Object.assign(new Error(message), { code, status: 502 });
+
+  it("keeps the sentence the server wrote about it", () => {
+    const error = rpc({ code: "BAD_GATEWAY", message: "GoAlert rejected the API key (HTTP 401)." });
+    expect(userFacingError({ error })).toEqual({
+      kind: "other",
+      message: "GoAlert rejected the API key (HTTP 401).",
+    });
+    expect(isUnreachableError({ error })).toBe(false);
+  });
+
+  it("words a system code in it", () => {
+    const raw = "connect ECONNREFUSED 10.0.0.1:443";
+    const { message, details } = userFacingError({ error: rpc({ code: "BAD_GATEWAY", message: raw }) });
+    expect(message).not.toContain("ECONNREFUSED");
+    expect(details).toBe(raw);
+  });
+
+  it("takes the bare phrase, or a proxy's page, as a fault of the server", () => {
+    for (const error of [
+      rpc({ code: "BAD_GATEWAY", message: "Bad Gateway" }),
+      http({ status: 502, message: "<html>nginx</html>" }),
+    ]) {
+      expect(userFacingError({ error }).kind).toBe("server");
+      expect(isUnreachableError({ error })).toBe(true);
+    }
+  });
+});
+
 describe("what to do about a failure", () => {
   it("asks again on its own only when nobody could answer", () => {
     expect([500, 502, 503, 504].map((status) => isUnreachableError({ error: http({ status }) }))).toEqual([

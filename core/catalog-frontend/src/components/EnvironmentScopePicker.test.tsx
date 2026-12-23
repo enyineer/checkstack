@@ -53,7 +53,7 @@ function open({
     apis: [
       mockApi(CatalogApi, {
         listEnvironments: async () => {
-          if (fails) throw new Error("backend down");
+          if (fails) throw Object.assign(new Error("backend down"), { status: 500 });
           return [];
         },
       }),
