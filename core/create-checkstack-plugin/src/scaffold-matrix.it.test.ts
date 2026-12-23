@@ -212,7 +212,7 @@ describe.skipIf(!process.env.CHECKSTACK_SCAFFOLD_MATRIX)(
             expect(own).not.toBe(original);
             fs.writeFileSync(config, own);
             try {
-              const run = (command: string[]) => runOrThrow({ command, cwd: directory, env });
+              const run = (command: [string, ...string[]]) => runOrThrow({ command, cwd: directory, env });
               run(["bunx", "playwright", "install", "chromium"]);
               expect(run(["bun", "run", "test:e2e"])).toMatch(/\d+ passed/);
             } finally {
