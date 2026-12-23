@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import { z } from "zod";
 import { HEARTBEAT_INTERVAL_MS } from "./constants";
 
@@ -109,7 +110,7 @@ export const OfflineThresholdMsSchema = z
   .number()
   .int()
   .min(HEARTBEAT_INTERVAL_MS, "Must be at least one heartbeat interval")
-  .max(24 * 60 * 60 * 1000, "Must be 24 hours or less");
+  .max(24 * 60 * 60 * 1000, "Enter 24 hours or less.");
 
 /**
  * Input schema for creating a new satellite.
@@ -118,19 +119,19 @@ export const OfflineThresholdMsSchema = z
 export const SatelliteTagsSchema = z
   .record(z.string().max(200), z.string().max(200))
   .refine((tags) => Object.keys(tags).length <= 50, {
-    message: "A satellite can carry at most 50 tags",
+    message: "Use at most 50 tags.",
   })
   .describe("Free-form labels (key to value), e.g. { zone: 'a' }.");
 
 export const SatelliteNameSchema = z
   .string()
-  .min(1, "Name is required")
+  .min(1, requiredMessage({ field: "name" }))
   .max(200)
   .describe("Display name of the satellite.");
 
 export const SatelliteRegionSchema = z
   .string()
-  .min(1, "Region is required")
+  .min(1, requiredMessage({ field: "region" }))
   .max(200)
   .describe("Region or location the satellite probes from, e.g. eu-west-1.");
 

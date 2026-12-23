@@ -7,6 +7,7 @@ import {
   secret,
   type Logger,
   migrationChain,
+  requiredMessage,
 } from "@checkstack/common";
 import {
   resolveOutboundCaIf,
@@ -252,7 +253,7 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
     if (data.proxyPassword && !data.proxyUsername) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Proxy username is required when a proxy password is set",
+        message: requiredMessage({ field: "the proxy username" }),
         path: ["proxyUsername"],
       });
     }
@@ -260,14 +261,14 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
       if (!data.authUsername) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Username is required for Basic authentication",
+          message: requiredMessage({ field: "username" }),
           path: ["authUsername"],
         });
       }
       if (!data.authPassword) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Password is required for Basic authentication",
+          message: requiredMessage({ field: "password" }),
           path: ["authPassword"],
         });
       }
@@ -275,7 +276,7 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
     if (data.authType === "token" && !data.authToken) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Token is required for Token authentication",
+        message: requiredMessage({ field: "token" }),
         path: ["authToken"],
       });
     }

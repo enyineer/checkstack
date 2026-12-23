@@ -160,7 +160,7 @@ export const CustomDomainSchema = z
   .max(253)
   .regex(
     /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/i,
-    "Enter a domain like status.example.com (no scheme, port or path)",
+    "Enter a domain like status.example.com (no scheme, port or path).",
   );
 
 /** Custom-domain state surfaced to the builder. */
@@ -273,7 +273,7 @@ export const SubscriberEmailSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .email("Enter a valid email address")
+  .email("Enter a valid email address.")
   .max(254);
 
 /** Admin-facing subscriber row (never exposes the raw tokens). */

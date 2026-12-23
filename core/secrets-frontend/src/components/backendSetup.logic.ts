@@ -199,7 +199,7 @@ export function switchIssues({
     {
       section: BACKEND_SWITCH_SECTION,
       anchor: BACKEND_SWITCH_ANCHOR,
-      message: "Confirm the switch",
+      message: "Confirm the switch.",
     },
   ];
 }

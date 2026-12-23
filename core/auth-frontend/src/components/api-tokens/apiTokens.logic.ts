@@ -50,7 +50,7 @@ export const EXPIRY_CHOICES: readonly number[] = [
 /** PURE: validate the create form; returns an error message or undefined. */
 export function validateTokenName(name: string): string | undefined {
   const trimmed = name.trim();
-  if (trimmed === "") return "Give the token a name, e.g. the script that uses it.";
+  if (trimmed === "") return "Enter a name, e.g. the script that uses it.";
   if (trimmed.length > 100) return "Use at most 100 characters.";
   return undefined;
 }

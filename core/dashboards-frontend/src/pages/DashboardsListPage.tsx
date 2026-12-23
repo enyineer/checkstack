@@ -83,7 +83,7 @@ export const DashboardsListPage: React.FC = () => {
   return (
     <PageLayout
       title="Dashboards"
-      subtitle="Charts for your systems from health checks, metrics, logs, traces and SLOs"
+      subtitle="Charts for your systems from health checks, metrics, logs, traces and SLOs."
       allowed={allowed}
       loading={accessLoading}
       loadingKind="cards"

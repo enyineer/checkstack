@@ -246,7 +246,7 @@ const IncidentDetailPageContent: React.FC = () => {
       title={incident.title}
       // The word only: the severity keeps the one color (see `utils/badges`).
       status={{ kind: "neutral", label: presentIncidentStatus(incident.status).label }}
-      subtitle="Incident details and status history"
+      subtitle="Incident details and status history."
       createAction={
         canResolve ? (
           <Button onClick={handleResolve} disabled={resolveMutation.isPending}>

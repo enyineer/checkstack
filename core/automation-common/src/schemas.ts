@@ -3,6 +3,7 @@ import {
   ActorSchema,
   ResourceIdSchema,
   wholeValue,
+  requiredMessage,
 } from "@checkstack/common";
 import { collectExpressionDelimiterIssues } from "./expression-validation";
 import {
@@ -661,7 +662,7 @@ export const VariablesActionSchema = z.object({
   ...ActionBase,
   variables: z.record(z.string().min(1), z.unknown()).refine(
     (record) => Object.keys(record).length > 0,
-    { message: "At least one variable required" },
+    { message: "Add at least one variable." },
   ),
 });
 
@@ -1290,7 +1291,7 @@ export const CreateAutomationInputSchema = z.object({
    */
   runAs: z
     .string()
-    .min(1, "A service account is required")
+    .min(1, requiredMessage({ field: "service account", verb: "choose" }))
     .max(200)
     .describe("Id of the application (service account) the automation runs as."),
   /**

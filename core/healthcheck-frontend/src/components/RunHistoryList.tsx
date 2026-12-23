@@ -275,7 +275,7 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
                   />
                   <div className="min-w-0 flex-1">
                     <span className="block truncate text-xs text-muted-foreground">
-                      {formatters.dateTime(bucket.bucketStart)} –{" "}
+                      {formatters.dateTime(bucket.bucketStart)} -{" "}
                       {formatters.time(bucket.bucketEnd)}
                     </span>
                   </div>

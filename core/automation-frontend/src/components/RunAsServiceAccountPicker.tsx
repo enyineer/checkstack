@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { ExternalLink, KeyRound } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
-import { resolveRoute, APP_DOC_SLUGS, docsPath } from "@checkstack/common";
+import { resolveRoute, APP_DOC_SLUGS, docsPath, requiredMessage } from "@checkstack/common";
 import {
   Select,
   SelectContent,
@@ -111,7 +111,7 @@ export const RunAsServiceAccountPicker: React.FC<
           </SelectContent>
         </Select>
         {showError && !hasNoApplications && !unavailable && (
-          <FormError className="text-xs">A service account is required.</FormError>
+          <FormError className="text-xs">{requiredMessage({ field: "service account", verb: "choose" })}</FormError>
         )}
       </div>
 

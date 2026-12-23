@@ -150,6 +150,7 @@ export function AboutPage() {
             <strong className="text-foreground">
               Elastic License 2.0 (ELv2)
             </strong>
+            .
           </CardDescription>
         </CardHeader>
         <CardContent>

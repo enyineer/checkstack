@@ -1,6 +1,6 @@
 import React from "react";
 import { Plus } from "lucide-react";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, requiredMessage } from "@checkstack/common";
 import {
   accessApiRef,
   rpcApiRef,
@@ -27,7 +27,7 @@ import {
 
 /** Why a secret name is not usable, or `undefined` when it is. */
 export function secretNameProblem({ name }: { name: string }): string | undefined {
-  if (name === "") return "Enter a name.";
+  if (name === "") return requiredMessage({ field: "name" });
   const parsed = secretNameSchema.safeParse(name);
   return parsed.success ? undefined : parsed.error.issues[0]?.message;
 }

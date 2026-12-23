@@ -30,8 +30,9 @@ import {
   EmptyState,
   DialogCancel,
   CopyableValue,
+  NoValue,
 } from "@checkstack/ui";
-import { extractErrorMessage, doneText } from "@checkstack/common";
+import { extractErrorMessage, doneText, requiredMessage } from "@checkstack/common";
 import { Plus, Trash, RotateCcw } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
@@ -107,7 +108,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
     });
 
   const appNameError =
-    createAttempted && !newAppName.trim() ? "Enter a name." : undefined;
+    createAttempted && !newAppName.trim() ? requiredMessage({ field: "name" }) : undefined;
   const createError = createApplicationMutation.error
     ? extractErrorMessage(
         createApplicationMutation.error,
@@ -326,7 +327,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
               Application secret: {newSecretDialog.applicationName}
             </DialogTitle>
             <DialogDescription className="sr-only">
-              Copy your application secret - it will only be shown once
+              Copy your application secret - it will only be shown once.
             </DialogDescription>
           </DialogHeader>
           <CopyableValue
@@ -447,7 +448,7 @@ const ApplicationLastUsed: React.FC<{
       {formatDate(lastUsedAt)}
     </span>
   ) : (
-    <span className="text-xs text-muted-foreground">Never</span>
+    <NoValue word="Never" className="text-xs" />
   );
 
 const ApplicationRoles: React.FC<{

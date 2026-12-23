@@ -39,6 +39,7 @@ import {
   QueryBoundary,
   DialogCancel,
   FormError,
+  NoValue,
 } from "@checkstack/ui";
 import {
   EXPIRY_CHOICES,
@@ -199,7 +200,7 @@ function TokenTable({
               <TableCell className="text-muted-foreground">
                 {token.lastUsedAt
                   ? formatRelativeTime(token.lastUsedAt)
-                  : "Never"}
+                  : <NoValue word="Never" />}
               </TableCell>
               <TableCell className="numeric text-muted-foreground">
                 {formatDate(token.expiresAt)}

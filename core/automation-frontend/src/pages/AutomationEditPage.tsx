@@ -71,7 +71,7 @@ import {
   SectionCard,
   Subheading,
 } from "@checkstack/ui";
-import { resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED, requiredMessage } from "@checkstack/common";
 import {
   GitOpsLockBanner,
   useProvenanceLock,
@@ -719,12 +719,12 @@ const AutomationEditContent: React.FC = () => {
   // RPC, which rejected it at its input boundary with a generic
   // "Input validation failed" toast. Validate it here so the Name field can
   // surface the error and Save can be disabled instead.
-  const nameError = name.trim().length === 0 ? "Name is required" : undefined;
+  const nameError = name.trim().length === 0 ? requiredMessage({ field: "name" }) : undefined;
   // A service account is required: the automation runs with its permissions,
   // so the backend rejects a save without one. Block save + hint inline.
   const runAsError =
     runAsApplicationId.trim().length === 0
-      ? "A service account is required"
+      ? requiredMessage({ field: "service account", verb: "choose" })
       : undefined;
   const isSaving = createMutation.isPending || updateMutation.isPending;
   // Field-level errors stay quiet until the field was touched or a save was
@@ -783,7 +783,7 @@ const AutomationEditContent: React.FC = () => {
     <ValidationVisibilityProvider controller={visibility}>
     <PageLayout
       title={isNew ? "New automation" : name || "Edit automation"}
-      subtitle={isNew ? "Wire a trigger to one or more actions" : undefined}
+      subtitle={isNew ? "Wire a trigger to one or more actions." : undefined}
       loading={accessLoading || (!isNew && loadQuery.isLoading)}
       loadingKind="form"
       allowed={canAccessSurface && (isNew ? canManage : true)}

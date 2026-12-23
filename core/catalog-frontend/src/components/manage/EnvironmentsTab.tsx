@@ -11,6 +11,7 @@ import {
   useCreateActionScope,
   RowAction,
   RowActions,
+  NoValue,
 } from "@checkstack/ui";
 import {
   useProvenanceLocks,
@@ -256,7 +257,7 @@ export function EnvironmentsTab(
       // Fields withheld by the server (caller cannot attach) are not "0".
       cell: (environment) =>
         environment.fieldsHidden ? (
-          <span title="You can view fields once you manage a system">-</span>
+          <span title="You can view fields once you manage a system"><NoValue ariaLabel="Hidden" /></span>
         ) : (
           Object.keys(environment.metadata ?? {}).length
         ),

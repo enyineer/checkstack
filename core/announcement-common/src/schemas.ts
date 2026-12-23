@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ResourceIdSchema } from "@checkstack/common";
+import { ResourceIdSchema, requiredMessage } from "@checkstack/common";
 
 /**
  * Announcement severity determines the visual styling of the announcement.
@@ -58,12 +58,12 @@ export type Announcement = z.infer<typeof AnnouncementSchema>;
 export const CreateAnnouncementInputSchema = z.object({
   title: z
     .string()
-    .min(1, "Title is required")
+    .min(1, requiredMessage({ field: "title" }))
     .max(200)
     .describe("Short headline of the announcement."),
   message: z
     .string()
-    .min(1, "Message is required")
+    .min(1, requiredMessage({ field: "message" }))
     .max(5000)
     .describe("Announcement body (Markdown)."),
   severity: AnnouncementSeverityEnum.describe("Visual urgency: info, warning or critical."),

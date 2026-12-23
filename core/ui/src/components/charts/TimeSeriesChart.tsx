@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { cn } from "../../utils";
-import { formatMetricUnitValue } from "../../formatting/metric-unit";
+import { formatMetricUnitValue, NO_VALUE } from "../../formatting/metric-unit";
 import {
   formatChartTimestamp,
   timeZoneLabel,
@@ -405,7 +405,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
     tooltipRows.push({
       id: primary.id,
       label: primary.label,
-      value: hoveredPoint.y === null ? "–" : formatValue(hoveredPoint.y),
+      value: hoveredPoint.y === null ? NO_VALUE : formatValue(hoveredPoint.y),
       ...PRIMARY_STYLE,
     });
     if (secondary && hoverIndex !== null) {
@@ -414,7 +414,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
         tooltipRows.push({
           id: secondary.id,
           label: secondary.label,
-          value: secondaryPoint.y === null ? "–" : formatValue(secondaryPoint.y),
+          value: secondaryPoint.y === null ? NO_VALUE : formatValue(secondaryPoint.y),
           ...SECONDARY_STYLE,
         });
       }

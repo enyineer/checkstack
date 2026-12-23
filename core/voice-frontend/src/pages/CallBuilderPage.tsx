@@ -9,7 +9,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED, requiredMessage } from "@checkstack/common";
 import {
   FALLBACK_LOCALE,
   ensurePositions,
@@ -304,7 +304,7 @@ function CallBuilderForm({
       : undefined;
   const nameError =
     submitAttempted && draft.name.trim() === ""
-      ? "Give the flow a name"
+      ? requiredMessage({ field: "name" })
       : undefined;
 
   return (

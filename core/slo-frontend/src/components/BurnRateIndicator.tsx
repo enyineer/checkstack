@@ -1,6 +1,6 @@
 import React from "react";
-import { TrendingUp, TrendingDown, Minus } from "lucide-react";
-import { FormError } from "@checkstack/ui";
+import { Minus, TrendingUp, TrendingDown } from "lucide-react";
+import { FormError, NoValue } from "@checkstack/ui";
 import { classifyBurnRate } from "./sloDisplay.logic";
 
 interface BurnRateIndicatorProps {
@@ -22,8 +22,7 @@ export const BurnRateIndicator: React.FC<BurnRateIndicatorProps> = ({
   if (tier === "unknown") {
     return (
       <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-        <Minus className="w-3.5 h-3.5" />
-        <span>N/A</span>
+        <NoValue />
       </span>
     );
   }

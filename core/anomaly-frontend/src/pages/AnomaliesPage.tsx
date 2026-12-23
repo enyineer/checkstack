@@ -141,7 +141,7 @@ const AnomaliesPageContent: React.FC = () => {
   return (
     <PageLayout
       title="Anomalies"
-      subtitle="Health check results that left their learned baseline"
+      subtitle="Health check results that left their learned baseline."
       actions={<FollowButton everything alertType={anomalyAlertType} />}
     >
       {systemId && (

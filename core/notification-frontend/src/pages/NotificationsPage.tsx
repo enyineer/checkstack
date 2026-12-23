@@ -24,6 +24,7 @@ import {
   useIsMobile,
   Subheading,
   linkClass,
+  NoValue,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi, notificationRoutes } from "@checkstack/notification-common";
@@ -168,7 +169,7 @@ export const NotificationsPage = () => {
           <div>
             <p className="leading-none">
               {/* No "0" for a count that could not be read. */}
-              {notificationsData ? <KpiValue value={total} /> : <span aria-hidden>-</span>}{" "}
+              {notificationsData ? <KpiValue value={total} /> : <NoValue ariaLabel="Not known" />}{" "}
               <span className="text-xs text-muted-foreground">
                 {filter === "unread"
                   ? "unread"

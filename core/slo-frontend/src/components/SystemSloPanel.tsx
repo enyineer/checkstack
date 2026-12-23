@@ -4,7 +4,7 @@ import { usePluginClient } from "@checkstack/frontend-api";
 import type { System } from "@checkstack/catalog-common";
 import { sloRoutes } from "@checkstack/slo-common";
 import { resolveRoute } from "@checkstack/common";
-import { Panel, QueryBoundary, SloScale, StatusGlyph } from "@checkstack/ui";
+import { Panel, QueryBoundary, SloScale, StatusGlyph, NoValue } from "@checkstack/ui";
 import { SloApi } from "../api";
 import { buildSloCards, type SloCardModel } from "./sloCards.logic";
 
@@ -36,7 +36,7 @@ const SloCard: React.FC<{ card: SloCardModel }> = ({ card }) => (
       </span>
     </Link>
     <div className="numeric font-mono text-2xl leading-8 text-foreground">
-      {card.value ?? "n/a"}
+      {card.value ?? <NoValue />}
       {card.value !== null && (
         <span className="text-[0.6em] text-muted-foreground">%</span>
       )}

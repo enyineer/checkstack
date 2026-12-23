@@ -33,6 +33,7 @@ import {
   StatusBadge,
   useConfirm,
   Spinner,
+  NoValue,
 } from "@checkstack/ui";
 import { GitBranch, Plus, RefreshCw, Trash, Pencil } from "lucide-react";
 import { ProviderTypeIcon } from "./ProviderTypeIcon";
@@ -58,10 +59,8 @@ const ProviderName = ({
   );
 };
 
-const formatLastSync = (date: Date | null) => {
-  if (!date) return "Never";
-  return formatDateTime(date);
-};
+const formatLastSync = (date: Date | null) =>
+  date ? formatDateTime(date) : <NoValue word="Never" />;
 
 export const ProviderList = () => {
   const client = usePluginClient(GitOpsApi);

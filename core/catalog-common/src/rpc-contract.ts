@@ -1,4 +1,4 @@
-import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
+import { createClientDefinition, proc, ResourceIdSchema, requiredMessage } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { linkUrlSchema } from "./link-url";
@@ -30,8 +30,8 @@ import {
 const NameSchema = z
   .string()
   .trim()
-  .min(1, "Name is required")
-  .max(200, "Name must be at most 200 characters");
+  .min(1, requiredMessage({ field: "name" }))
+  .max(200, "Use at most 200 characters.");
 
 /** A catalog resource id: non-empty and bounded, so no input is unbounded. */
 

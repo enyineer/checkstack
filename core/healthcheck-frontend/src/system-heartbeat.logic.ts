@@ -1,3 +1,4 @@
+import { NO_VALUE } from "@checkstack/ui";
 import type { StatusKind } from "@checkstack/common";
 import type { HeartbeatBucket } from "@checkstack/ui";
 
@@ -112,13 +113,13 @@ export function buildHeartbeatBuckets({
   });
 }
 
-/** "99.9%" for the row's right-aligned uptime; null (no runs) shows "n/a". */
+/** "99.9%" for the row's right-aligned uptime; null (no runs) shows a hyphen. */
 export function formatUptime({
   stats,
 }: {
   stats: Pick<HeartbeatStats, "total"> | undefined;
 }): string {
-  if (!stats || stats.total.runCount === 0) return "n/a";
+  if (!stats || stats.total.runCount === 0) return NO_VALUE;
   const value = stats.total.uptimePct;
   // 100 and 0 print without decimals; everything else keeps one.
   return `${value === 100 || value === 0 ? value : value.toFixed(1)}%`;

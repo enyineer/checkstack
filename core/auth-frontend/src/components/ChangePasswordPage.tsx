@@ -192,7 +192,7 @@ export const ChangePasswordPage = () => {
               />
               <FormError>{formErrors.errorOf("confirmPassword")}</FormError>
               {confirmPassword && newPassword !== confirmPassword && (
-                <FormError>Passwords do not match</FormError>
+                <FormError>The passwords do not match.</FormError>
               )}
             </div>
 

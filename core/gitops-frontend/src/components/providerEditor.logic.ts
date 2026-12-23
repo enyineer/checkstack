@@ -1,4 +1,4 @@
-import { formatDuration } from "@checkstack/common";
+import { formatDuration, requiredMessage } from "@checkstack/common";
 import {
   configSaveErrors,
   schemaSectionIssues,
@@ -96,7 +96,7 @@ export function providerEditorIssues({
 }): EditorIssue[] {
   if (!typeId) {
     return [
-      { section: PROVIDER_SOURCE_SECTION, anchor: PROVIDER_TYPE_ANCHOR, message: "Choose a provider type" },
+      { section: PROVIDER_SOURCE_SECTION, anchor: PROVIDER_TYPE_ANCHOR, message: requiredMessage({ field: "provider type", verb: "choose" }) },
     ];
   }
   return schemaSectionIssues({

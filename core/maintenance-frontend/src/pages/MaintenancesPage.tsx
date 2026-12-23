@@ -541,7 +541,7 @@ const MaintenancesPageContent: React.FC = () => {
   return (
     <PageLayout
       title="Maintenance"
-      subtitle="Planned windows when systems are expected to be down or degraded"
+      subtitle="Planned windows when systems are expected to be down or degraded."
       actions={<FollowButton everything alertType={maintenanceAlertType} />}
       createAction={
         canCreate ? (

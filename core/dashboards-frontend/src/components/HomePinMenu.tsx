@@ -64,7 +64,7 @@ export const HomePinMenu: React.FC<{ dashboardId: string }> = ({ dashboardId }) 
               description={
                 canAddPins({ ids: home.pinnedIds })
                   ? undefined
-                  : `Up to ${HOME_MAX_PINS} pins: unpin one first`
+                  : `Up to ${HOME_MAX_PINS} pins: unpin one first.`
               }
               onClick={() =>
                 run(
@@ -96,7 +96,7 @@ export const HomePinMenu: React.FC<{ dashboardId: string }> = ({ dashboardId }) 
                 description={
                   canAddPins({ ids: home.globalIds })
                     ? undefined
-                    : `Up to ${HOME_MAX_PINS} pins: unpin one first`
+                    : `Up to ${HOME_MAX_PINS} pins: unpin one first.`
                 }
                 onClick={() =>
                   run(

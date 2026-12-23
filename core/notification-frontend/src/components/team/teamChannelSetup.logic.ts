@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import {
   DEFAULT_TEAM_CHANNEL_SCHEDULE,
   type TeamChannelCodeResult,
@@ -15,7 +16,7 @@ import {
 export const TEAM_CHANNEL_PREFIX = "tc";
 /** `idPrefix` of the address form's fields. */
 export const TEAM_CHANNEL_FIELD_PREFIX = "tc-address";
-/** DOM id of the name input (the "Give the channel a name" issue jumps here). */
+/** DOM id of the name input (the "Enter a name." issue jumps here). */
 export const TEAM_CHANNEL_NAME_ANCHOR = "tc-name";
 /** DOM id of the code input. */
 export const TEAM_CHANNEL_CODE_ANCHOR = "tc-code";
@@ -192,13 +193,13 @@ export function setupIssues({
       issues.push({
         section: "destination",
         anchor: TEAM_CHANNEL_NAME_ANCHOR,
-        message: "Give the channel a name",
+        message: requiredMessage({ field: "name" }),
       });
     }
     if (action.kind === "create" || addressTouched) issues.push(...addressIssues);
   }
   if (action.kind === "confirm" && code.trim() === "") {
-    issues.push({ section: "verify", anchor: TEAM_CHANNEL_CODE_ANCHOR, message: "Enter the code" });
+    issues.push({ section: "verify", anchor: TEAM_CHANNEL_CODE_ANCHOR, message: requiredMessage({ field: "the code" }) });
   }
   const saving = action.kind === "save";
   if (saving && scheduleProblem) {

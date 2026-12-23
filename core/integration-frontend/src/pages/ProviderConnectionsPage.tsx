@@ -243,7 +243,7 @@ export const ProviderConnectionsPage = () => {
         <EmptyState
           icon={<Settings2 className="h-12 w-12" />}
           title="No connection management"
-          description="This provider does not support site-wide connections"
+          description="This provider does not support site-wide connections."
         />
       </SettingsPageLayout>
     );

@@ -621,7 +621,7 @@ const IncidentsPageContent: React.FC = () => {
   return (
     <PageLayout
       title="Incidents"
-      subtitle="Open and recent incidents affecting your systems"
+      subtitle="Open and recent incidents affecting your systems."
       actions={<FollowButton everything alertType={incidentAlertType} />}
       createAction={
         canCreate ? (

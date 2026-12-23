@@ -114,7 +114,7 @@ const PoliciesPageContent: React.FC = () => {
   return (
     <PageLayout
       title="Escalation policies"
-      subtitle="Who is reached, in which order, when nobody answers"
+      subtitle="Who is reached, in which order, when nobody answers."
       actions={
         canCreate && !listEmpty ? (
           <Button onClick={() => void navigate(createHref)}>

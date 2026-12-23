@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { field, configBoolean, configString, secret } from "@checkstack/common";
+import { field, configBoolean, configString, secret, requiredMessage } from "@checkstack/common";
 import {
   MAX_CREDENTIAL_CHARS,
   MAX_IDENTIFIER_CHARS,
@@ -206,7 +206,7 @@ export const browserStrategyConfigSchema = baseStrategyConfigSchema
     if (data.proxyPassword && !data.proxyUsername) {
       ctx.addIssue({
         code: "custom",
-        message: "Proxy username is required when a proxy password is set",
+        message: requiredMessage({ field: "the proxy username" }),
         path: ["proxyUsername"],
       });
     }

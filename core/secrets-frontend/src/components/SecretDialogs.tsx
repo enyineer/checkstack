@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import React from "react";
 import {
   Button,
@@ -202,7 +203,7 @@ export function RotateSecretDialog({
     setSubmitAttempted(false);
   });
   const valueError =
-    submitAttempted && value === "" ? "Enter the new value." : undefined;
+    submitAttempted && value === "" ? requiredMessage({ field: "the new value" }) : undefined;
 
   return (
     <Dialog

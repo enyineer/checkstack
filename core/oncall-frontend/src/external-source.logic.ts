@@ -71,12 +71,12 @@ export function externalSourceIssues({
   if (!source.connectionId) {
     issues.push({
       anchor: externalSourceAnchors.connection,
-      message: `Pick the ${label} connection to read from.`,
+      message: `Choose the ${label} connection to read from.`,
     });
   } else if (!source.externalScheduleId) {
     issues.push({
       anchor: externalSourceAnchors.schedule,
-      message: `Pick the ${label} schedule this one mirrors.`,
+      message: `Choose the ${label} schedule this one mirrors.`,
     });
   }
   return issues;

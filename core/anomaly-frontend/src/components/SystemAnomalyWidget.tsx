@@ -26,6 +26,7 @@ import {
   DateTimeText,
   Spinner,
   linkClass,
+  NO_VALUE,
 } from "@checkstack/ui";
 import {
   Activity,
@@ -86,7 +87,7 @@ function AnomalyRow({
   const isSuspicious = anomaly.state === "suspicious";
   const isDrift = anomaly.kind === "drift";
   const parsed = parseFieldPath(anomaly.fieldPath);
-  const deviationValue = anomaly.deviation?.toFixed(1) ?? "—";
+  const deviationValue = anomaly.deviation?.toFixed(1) ?? NO_VALUE;
   const isAbove = anomaly.direction === "above";
 
   const tone = anomalyToneStyles(toneForState(anomaly.state));
@@ -154,7 +155,7 @@ function AnomalyRow({
         <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
           {isDrift ? (
             <span>
-              Trending {isAbove ? "up" : "down"} from baseline {anomaly.baselineValue?.toFixed(1) ?? "—"}
+              Trending {isAbove ? "up" : "down"} from baseline {anomaly.baselineValue?.toFixed(1) ?? NO_VALUE}
             </span>
           ) : (
             <>

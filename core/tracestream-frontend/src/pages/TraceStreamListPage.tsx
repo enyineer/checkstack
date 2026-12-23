@@ -17,6 +17,7 @@ import {
   formatRelativeTime,
   type DataTableColumn,
   QueryBoundary,
+  NoValue,
 } from "@checkstack/ui";
 import { Waypoints, Plus } from "lucide-react";
 import {
@@ -89,7 +90,7 @@ export function TraceStreamListPage() {
           className="text-sm text-muted-foreground"
           title={loadErrorText({ thing: "the activity" })}
         >
-          -
+          <NoValue ariaLabel="Not known" />
         </span>
       );
     }
@@ -133,7 +134,7 @@ export function TraceStreamListPage() {
           <span className="text-sm text-muted-foreground tabular-nums">
             {summary.lastReceivedAt
               ? formatRelativeTime(summary.lastReceivedAt)
-              : "Never"}
+              : <NoValue word="Never" />}
           </span>
         )),
     },
@@ -162,7 +163,7 @@ export function TraceStreamListPage() {
               label={countLabel({ count: summary.errorTraces24h, singular: "error" })}
             />
           ) : (
-            <span className="text-sm text-muted-foreground">-</span>
+            <NoValue className="text-sm" />
           ),
         ),
     },

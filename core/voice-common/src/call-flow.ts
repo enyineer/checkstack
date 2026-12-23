@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { qualifiedIdSchema } from "@checkstack/common";
+import { qualifiedIdSchema, requiredMessage } from "@checkstack/common";
 
 /**
  * The call flow model: a graph of nodes joined by edges.
@@ -49,7 +49,7 @@ export const LocalizedSchema = z
     message: `At most ${MAX_LOCALES} locales`,
   })
   .refine((value) => (value[FALLBACK_LOCALE] ?? "").trim() !== "", {
-    message: "The English text is required",
+    message: requiredMessage({ field: "the English text" }),
   });
 export type Localized = z.infer<typeof LocalizedSchema>;
 

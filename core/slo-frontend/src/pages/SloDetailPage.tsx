@@ -48,6 +48,7 @@ import {
   Skeleton,
   formatPercent,
   HIDDEN_SYSTEM_LABEL,
+  NoValue,
 } from "@checkstack/ui";
 import {
   Clock,
@@ -222,7 +223,7 @@ const SloDetailPageContent: React.FC = () => {
             ? { kind: "degraded", label: SLO_TIER_WORD.degraded }
             : { kind: "up", label: SLO_TIER_WORD.healthy }
       }
-      subtitle={`Reliability target for ${systemName}`}
+      subtitle={`Reliability target for ${systemName}.`}
       actions={
         !manageLoading && canManageSlo(objective.id) ? (
           <Button
@@ -266,7 +267,7 @@ const SloDetailPageContent: React.FC = () => {
           <CardContent>
             <div className="text-3xl font-bold">
               {status.currentAvailability === null
-                ? "—"
+                ? <NoValue />
                 : formatPercent(status.currentAvailability, {
                     alreadyPercent: true,
                     fractionDigits: 2,

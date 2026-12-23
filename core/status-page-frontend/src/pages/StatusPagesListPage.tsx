@@ -182,7 +182,7 @@ export const StatusPagesListPage: React.FC = () => {
   return (
     <PageLayout
       title="Status pages"
-      subtitle="Public and internal pages built from health, incident and maintenance blocks"
+      subtitle="Public and internal pages built from health, incident and maintenance blocks."
       createAction={
         canCreate ? (
           <Button

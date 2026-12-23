@@ -45,6 +45,7 @@ import {
   resolveSystemLabel,
   QueryBoundary,
   linkClass,
+  NoValue,
 } from "@checkstack/ui";
 import { Edit2, Plus, Target, Trash} from "lucide-react";
 import { MilestoneFeed } from "../components/MilestoneFeed";
@@ -268,7 +269,7 @@ const SlosPageContent: React.FC = () => {
           />
           <span className="w-10 text-right font-mono text-xs numeric">
             {row.view.remainingPercent === null
-              ? "-"
+              ? <NoValue />
               : `${Math.round(row.view.remainingPercent)}%`}
           </span>
         </div>
@@ -298,7 +299,7 @@ const SlosPageContent: React.FC = () => {
   return (
     <PageLayout
       title="SLOs"
-      subtitle="Reliability targets and how much error budget each has left"
+      subtitle="Reliability targets and how much error budget each has left."
       actions={
         canFollowDigest ? (
           <FollowButton

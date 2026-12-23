@@ -27,7 +27,7 @@ export function describeIssue({
     /expected string to have >=\s*1 character/i.test(message) ||
     /received undefined/i.test(message)
   ) {
-    return field ? `${field} is required.` : "A required value is missing.";
+    return field ? `${field}: enter a value.` : "Enter the missing value.";
   }
   if (/expected array to have >=\s*1 item/i.test(message)) {
     return field ? `${field}: add at least one.` : "Add at least one item.";

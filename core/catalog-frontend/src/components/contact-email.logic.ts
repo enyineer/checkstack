@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 /**
  * The mailbox-contact form's basic email check: exactly the strings
  * `/^[^\s@]+@[^\s@]+\.[^\s@]+$/` accepts (one `@`, no whitespace, a dot inside
@@ -26,12 +27,12 @@ export function contactFormErrors({
 }): { user?: string; email?: string } {
   const trimmed = email.trim();
   let emailError: string | undefined;
-  if (trimmed === "") emailError = "Enter an e-mail address.";
+  if (trimmed === "") emailError = requiredMessage({ field: "email address" });
   else if (!isPlausibleEmail({ email: trimmed })) {
-    emailError = "Enter a valid e-mail address, like team@example.com.";
+    emailError = "Enter a valid email address, e.g. team@example.com.";
   }
   return {
-    ...(userId ? {} : { user: "Pick a user." }),
+    ...(userId ? {} : { user: requiredMessage({ field: "user", verb: "choose" }) }),
     ...(emailError ? { email: emailError } : {}),
   };
 }

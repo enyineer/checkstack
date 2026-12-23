@@ -1,4 +1,4 @@
-import { formatDuration } from "@checkstack/common";
+import { formatDuration, requiredMessage } from "@checkstack/common";
 import {
   HEARTBEAT_INTERVAL_MS,
   OfflineThresholdMsSchema,
@@ -42,7 +42,7 @@ export function deriveSatelliteFormErrors({
 }): SatelliteFormErrors {
   const errors: SatelliteFormErrors = {};
   const nameCheck = SatelliteNameSchema.safeParse(name.trim());
-  if (name.trim() === "") errors.name = "Enter a name.";
+  if (name.trim() === "") errors.name = requiredMessage({ field: "name" });
   else if (!nameCheck.success) errors.name = "Use at most 200 characters.";
   const regionCheck = SatelliteRegionSchema.safeParse(region.trim());
   if (region.trim() === "") errors.region = "Enter a region, like eu-west-1.";

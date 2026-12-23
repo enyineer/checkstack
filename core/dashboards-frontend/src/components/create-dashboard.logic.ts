@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 export interface CreateDashboardErrors {
   system?: string;
   title?: string;
@@ -33,7 +34,7 @@ export function deriveCreateDashboardErrors({
   }
   return {
     system: systemId === "" ? "Choose a system, or a global dashboard." : undefined,
-    title: effectiveTitle === "" ? "Enter a title." : undefined,
+    title: effectiveTitle === "" ? requiredMessage({ field: "title" }) : undefined,
     import: importError,
   };
 }

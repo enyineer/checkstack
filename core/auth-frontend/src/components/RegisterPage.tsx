@@ -282,10 +282,10 @@ export const RegisterPage = () => {
           title="Sign up"
           description={
             hasCredential && hasSocial
-            ? "Choose your preferred registration method"
+            ? "Choose your preferred registration method."
             : hasCredential
-            ? "Enter your details to get started"
-            : "Continue to create your account"
+            ? "Enter your details to get started."
+            : "Continue to create your account."
           }
         />
         <CardContent>

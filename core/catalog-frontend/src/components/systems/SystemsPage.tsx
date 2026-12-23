@@ -423,8 +423,8 @@ const SystemsPageContent: React.FC = () => {
       title="Systems"
       subtitle={
         configure
-          ? "Configure systems: edit, clone, delete, and assign groups and environments"
-          : "Every system, worst first"
+          ? "Configure systems: edit, clone, delete, and assign groups and environments."
+          : "Every system, worst first."
       }
       actions={actions}
       createAction={createAction}

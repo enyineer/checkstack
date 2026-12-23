@@ -224,7 +224,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
     <PageLayout
       title={maintenance.title}
       status={maintenancePageStatus(maintenance.status)}
-      subtitle="Maintenance details and status history"
+      subtitle="Maintenance details and status history."
       createAction={
         canComplete ? (
           <Button onClick={handleComplete} disabled={completeMutation.isPending}>

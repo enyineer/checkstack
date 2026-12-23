@@ -18,6 +18,7 @@ import {
   useNow,
   linkClass,
   cn,
+  NoValue,
 } from "@checkstack/ui";
 import { overviewCheckRows } from "../system-hub.logic";
 import {
@@ -210,7 +211,7 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
               <span
                 className={`numeric text-right font-mono text-sm text-foreground ${UPTIME_CELL}`}
               >
-                {strip?.uptime ?? "n/a"}
+                {strip?.uptime ?? <NoValue />}
               </span>
             </li>
           );

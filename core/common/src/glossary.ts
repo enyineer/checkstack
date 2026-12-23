@@ -180,14 +180,20 @@ export function midSentence({ text }: { text: string }): string {
 }
 
 /**
+ * A single sentence without its full stop, for a link or a line of several
+ * problems. Text of more than one sentence stays as it is.
+ */
+export function withoutFullStop({ text }: { text: string }): string {
+  return /[.!?]\s/.test(text) ? text : text.replace(/\.$/, "");
+}
+
+/**
  * A problem with the place it is in, as one line: "Step 2, URL: enter a full
  * URL". Without a place the message stands alone, unchanged.
  */
 export function issueText({ place, message }: { place?: string; message: string }): string {
   if (!place) return message;
-  const text = midSentence({ text: message });
-  const oneSentence = !/[.!?]\s/.test(text);
-  return `${place}: ${oneSentence ? text.replace(/\.$/, "") : text}`;
+  return `${place}: ${withoutFullStop({ text: midSentence({ text: message }) })}`;
 }
 
 /** A thing that starts with its own article or pronoun needs no "the". */

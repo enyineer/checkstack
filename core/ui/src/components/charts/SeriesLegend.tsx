@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { countLabel } from "@checkstack/common";
+import { NoValue } from "../NoValue";
 import { cn, focusRing, linkClass } from "../../utils";
 import { TableScroller } from "../TableScroller";
 import { Popover, PopoverContent, PopoverTrigger } from "../Popover";
@@ -179,7 +180,7 @@ const LegendTable: React.FC<
                           : "text-muted-foreground",
                       )}
                     >
-                      {item.values?.[i] ?? "–"}
+                      {item.values?.[i] ?? <NoValue />}
                     </td>
                   ))}
               </tr>

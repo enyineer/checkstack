@@ -22,6 +22,7 @@ import {
   type DataTableColumn,
   Panel,
   useNow,
+  NoValue,
 } from "@checkstack/ui";
 import { OncallApi } from "../api";
 import { PageActions } from "../components/PageActions";
@@ -109,7 +110,7 @@ const PagesPageContent: React.FC = () => {
       header: "Answered",
       cell: (p) => (
         <span className="text-sm text-muted-foreground">
-          {acknowledgementLine({ page: p }) ?? "-"}
+          {acknowledgementLine({ page: p }) ?? <NoValue word="Nobody" />}
         </span>
       ),
     },
@@ -140,7 +141,7 @@ const PagesPageContent: React.FC = () => {
   return (
     <PageLayout
       title="On-call pages"
-      subtitle="On-call alerts that must be acknowledged, and who was reached"
+      subtitle="On-call alerts that must be acknowledged, and who was reached."
     >
       <QueryBoundary
         query={read}

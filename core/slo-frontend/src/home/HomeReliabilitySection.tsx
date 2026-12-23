@@ -21,6 +21,7 @@ import {
   SectionCardMessage,
   SectionCardRow,
   cn,
+  NoValue,
 } from "@checkstack/ui";
 import { SloApi, sloRoutes } from "@checkstack/slo-common";
 import {
@@ -217,7 +218,7 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
                         />
                       </span>
                       <span className="w-9 text-right">
-                        {row.remainingPercent === null ? "-" : `${Math.round(row.remainingPercent)}%`}
+                        {row.remainingPercent === null ? <NoValue /> : `${Math.round(row.remainingPercent)}%`}
                       </span>
                       <span
                         className={cn(

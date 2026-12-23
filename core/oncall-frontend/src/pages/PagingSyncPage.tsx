@@ -323,7 +323,7 @@ const PagingSyncPageContent: React.FC = () => {
   return (
     <PageLayout
       title="Paging sync"
-      subtitle="Mirror every on-call page to an external incident tool and take its acknowledgements back"
+      subtitle="Mirror every on-call page to an external incident tool and take its acknowledgements back."
     >
       <div className="space-y-6">
         <QueryBoundary

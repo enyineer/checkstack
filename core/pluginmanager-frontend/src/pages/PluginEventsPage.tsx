@@ -14,6 +14,7 @@ import {
   IdText,
   FormError,
   Panel,
+  NoValue,
 } from "@checkstack/ui";
 import {
   usePluginClient,
@@ -75,7 +76,7 @@ const PluginEventsPageContent: React.FC = () => {
       cellClassName: "font-medium text-foreground",
       sortValue: (e) => e.pluginName ?? "",
       searchValue: (e) => e.pluginName ?? "",
-      cell: (e) => e.pluginName ?? "—",
+      cell: (e) => e.pluginName ?? <NoValue />,
     },
     {
       id: "action",
@@ -166,7 +167,7 @@ const PluginEventsPageContent: React.FC = () => {
             <div className="flex flex-col rounded-lg border border-border bg-card p-[var(--d-pad)]">
               <div className="flex items-start justify-between gap-2">
                 <span className="font-medium text-foreground truncate">
-                  {e.pluginName ?? "—"}
+                  {e.pluginName ?? <NoValue />}
                 </span>
                 <PluginEventStatus status={e.status} />
               </div>

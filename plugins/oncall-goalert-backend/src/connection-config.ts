@@ -5,6 +5,7 @@ import {
   configString,
   secret,
   Versioned,
+  requiredMessage,
 } from "@checkstack/common";
 
 /** How Checkstack signs in to GoAlert. */
@@ -111,7 +112,7 @@ export const GoAlertConnectionSchema = defineForm(
       if (data.authMode === "apiKey" && !data.apiKey) {
         ctx.addIssue({
           code: "custom",
-          message: "The API key is required",
+          message: requiredMessage({ field: "the API key" }),
           path: ["apiKey"],
         });
       }
@@ -119,14 +120,14 @@ export const GoAlertConnectionSchema = defineForm(
         if (!data.username) {
           ctx.addIssue({
             code: "custom",
-            message: "The username is required",
+            message: requiredMessage({ field: "the username" }),
             path: ["username"],
           });
         }
         if (!data.password) {
           ctx.addIssue({
             code: "custom",
-            message: "The password is required",
+            message: requiredMessage({ field: "the password" }),
             path: ["password"],
           });
         }

@@ -7,6 +7,7 @@ import {
   requiredMessage,
   storedDurationToMs,
   type FieldDurationHint,
+  withoutFullStop,
 } from "@checkstack/common";
 
 import type { JsonSchema, JsonSchemaProperty } from "./types";
@@ -473,6 +474,5 @@ export function problemSentence({
   // The message names the field itself, so the place is what is around it.
   const place = named ? places.at(-2) : places.at(-1);
   if (place) return issueText({ place, message });
-  const oneSentence = !/[.!?]\s/.test(message);
-  return oneSentence ? message.replace(/\.$/, "") : message;
+  return withoutFullStop({ text: message });
 }

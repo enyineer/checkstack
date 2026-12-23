@@ -20,6 +20,7 @@ import {
   FormGrid,
   FormRow,
   FormGridAction,
+  NoValue,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -152,7 +153,7 @@ export const DeliveryAttemptsSection = () => {
         <span title={attempt.errorMessage ?? undefined}>
           {attempt.errorMessage
             ? truncate(attempt.errorMessage, ERROR_MESSAGE_MAX)
-            : "-"}
+            : <NoValue />}
         </span>
       ),
     },

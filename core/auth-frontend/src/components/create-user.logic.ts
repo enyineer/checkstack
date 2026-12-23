@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import { z } from "zod";
 import { passwordSchema } from "@checkstack/auth-common";
 
@@ -23,18 +24,18 @@ export function deriveCreateUserErrors({
 }): CreateUserErrors {
   const trimmedEmail = email.trim();
   let emailError: string | undefined;
-  if (trimmedEmail === "") emailError = "Enter an email address.";
+  if (trimmedEmail === "") emailError = requiredMessage({ field: "email address" });
   else if (!z.email().safeParse(trimmedEmail).success) {
     emailError = "Enter a valid email address, e.g. jane@example.com.";
   }
   let passwordErrors: string[] = [];
-  if (password === "") passwordErrors = ["Enter a password."];
+  if (password === "") passwordErrors = [requiredMessage({ field: "password" })];
   else {
     const parsed = passwordSchema.safeParse(password);
     if (!parsed.success) passwordErrors = parsed.error.issues.map((issue) => issue.message);
   }
   return {
-    name: name.trim() === "" ? "Enter a name." : undefined,
+    name: name.trim() === "" ? requiredMessage({ field: "name" }) : undefined,
     email: emailError,
     password: passwordErrors,
   };

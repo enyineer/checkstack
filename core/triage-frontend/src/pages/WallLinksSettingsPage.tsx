@@ -54,6 +54,7 @@ import {
   useIsMobile,
   useLocalResourceSource,
   DialogCancel,
+  NoValue,
 } from "@checkstack/ui";
 import { useWallLinkSystemSource } from "../components/useWallLinkSystemSource";
 import {
@@ -505,10 +506,10 @@ function WallLinkTable({
                 <StatusBadge status={status.status} size="sm" label={status.label} />
               </TableCell>
               <TableCell className="text-muted-foreground">
-                {link.lastUsedAt ? formatRelativeTime(link.lastUsedAt) : "Never"}
+                {link.lastUsedAt ? formatRelativeTime(link.lastUsedAt) : <NoValue word="Never" />}
               </TableCell>
               <TableCell className="text-right text-muted-foreground">
-                {link.expiresAt ? formatDate(link.expiresAt) : "Never"}
+                {link.expiresAt ? formatDate(link.expiresAt) : <NoValue word="Never" />}
               </TableCell>
               <TableCell>
                 {link.status === "active" && (

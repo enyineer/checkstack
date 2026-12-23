@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import type { IncidentStatus } from "@checkstack/incident-common";
 
 /**
@@ -61,10 +62,10 @@ export function deriveIncidentFieldErrors({
 }): Partial<Record<IncidentFieldKey, string>> {
   const errors: Partial<Record<IncidentFieldKey, string>> = {};
   if (!title.trim()) {
-    errors.title = "Title is required";
+    errors.title = requiredMessage({ field: "title" });
   }
   if (selectedSystemCount === 0) {
-    errors.systems = "At least one system must be selected";
+    errors.systems = requiredMessage({ field: "at least one system", verb: "choose" });
   }
   return errors;
 }
@@ -79,7 +80,7 @@ export function validateIncidentUpdate({
   message: string;
 }): IncidentFormValidation {
   if (!message.trim()) {
-    return { ok: false, error: "Update message is required" };
+    return { ok: false, error: requiredMessage({ field: "message" }) };
   }
   return { ok: true };
 }

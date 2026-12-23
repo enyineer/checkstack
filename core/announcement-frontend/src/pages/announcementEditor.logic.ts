@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import type {
   Announcement,
   AnnouncementDisplayMode,
@@ -100,7 +101,7 @@ export function announcementIssues({
   const issues: EditorIssue<AnnouncementSectionId>[] = [];
   const title = draft.title.trim();
   if (title === "") {
-    issues.push({ section: "message", anchor: ANNOUNCEMENT_FIELD_IDS.title, message: "Enter a title" });
+    issues.push({ section: "message", anchor: ANNOUNCEMENT_FIELD_IDS.title, message: requiredMessage({ field: "title" }) });
   } else if (title.length > ANNOUNCEMENT_TITLE_MAX) {
     issues.push({
       section: "message",
@@ -109,7 +110,7 @@ export function announcementIssues({
     });
   }
   if (draft.message.trim() === "") {
-    issues.push({ section: "message", anchor: ANNOUNCEMENT_FIELD_IDS.message, message: "Write a message" });
+    issues.push({ section: "message", anchor: ANNOUNCEMENT_FIELD_IDS.message, message: requiredMessage({ field: "message" }) });
   } else if (draft.message.length > ANNOUNCEMENT_MESSAGE_MAX) {
     issues.push({
       section: "message",
@@ -120,16 +121,16 @@ export function announcementIssues({
   const startsAt = parseLocalTime(draft.startsAt);
   const expiresAt = parseLocalTime(draft.expiresAt);
   if (draft.startsAt.trim() !== "" && !startsAt) {
-    issues.push({ section: "schedule", anchor: ANNOUNCEMENT_FIELD_IDS.startsAt, message: "Enter a valid start time" });
+    issues.push({ section: "schedule", anchor: ANNOUNCEMENT_FIELD_IDS.startsAt, message: "Enter a valid start time." });
   }
   if (draft.expiresAt.trim() !== "" && !expiresAt) {
-    issues.push({ section: "schedule", anchor: ANNOUNCEMENT_FIELD_IDS.expiresAt, message: "Enter a valid end time" });
+    issues.push({ section: "schedule", anchor: ANNOUNCEMENT_FIELD_IDS.expiresAt, message: "Enter a valid end time." });
   }
   if (startsAt && expiresAt && expiresAt <= startsAt) {
     issues.push({
       section: "schedule",
       anchor: ANNOUNCEMENT_FIELD_IDS.expiresAt,
-      message: "End the announcement after it starts",
+      message: "End the announcement after it starts.",
     });
   }
   return issues;

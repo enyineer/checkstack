@@ -1,5 +1,5 @@
 import React from "react";
-import { STATUS_WORD, defineForm } from "@checkstack/common";
+import { STATUS_WORD, defineForm, requiredMessage } from "@checkstack/common";
 import {
   DEFAULT_STATE_THRESHOLDS,
   NotificationPolicySchema,
@@ -266,7 +266,7 @@ export function LocationsEditor({
         </ul>
       )}
       <FormError className="text-xs">
-        {!includeLocal && satelliteIds.length === 0 ? "Choose at least one location." : undefined}
+        {!includeLocal && satelliteIds.length === 0 ? requiredMessage({ field: "at least one location", verb: "choose" }) : undefined}
       </FormError>
     </div>
   );

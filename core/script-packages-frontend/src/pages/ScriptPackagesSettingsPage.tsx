@@ -57,6 +57,7 @@ import {
   FormGridAction,
   FormError,
   Spinner,
+  NO_VALUE,
 } from "@checkstack/ui";
 import { extractErrorMessage, loadErrorText } from "@checkstack/common";
 import {
@@ -338,7 +339,7 @@ const SettingsContent: React.FC = () => {
         title="Install state"
         hero={
           installState?.totalSizeBytes === undefined
-            ? "—"
+            ? NO_VALUE
             : formatBytes(installState.totalSizeBytes)
         }
         caption="installed size"
@@ -388,7 +389,7 @@ const SettingsContent: React.FC = () => {
         id="audit"
         status={audit ? auditStatus : "neutral"}
         title="Vulnerability audit"
-        hero={audit ? String(auditAdvisories.length) : "—"}
+        hero={audit ? String(auditAdvisories.length) : NO_VALUE}
         caption={
           auditQuery.state === "error"
             ? "not checked yet"

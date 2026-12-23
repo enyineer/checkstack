@@ -381,7 +381,7 @@ const HealthChecksPageContent = ({
   return (
     <PageLayout
       title="Health checks"
-      subtitle="Scheduled probes that decide whether your systems are up"
+      subtitle="Scheduled probes that decide whether your systems are up."
       loading={accessLoading}
       allowed={canRead || canManageSurface}
       actions={<FollowButton everything alertType={healthStatusAlertType} />}

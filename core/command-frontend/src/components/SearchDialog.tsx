@@ -254,7 +254,7 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
         {/* Visually hidden but accessible title and description */}
         <DialogTitle className="sr-only">Search</DialogTitle>
         <DialogDescription className="sr-only">
-          Search commands and systems using the input below
+          Search commands and systems using the input below.
         </DialogDescription>
         {open && <ExtensionSlot slot={PaletteResultsSlot} context={slotContext} />}
         {/* Search input */}

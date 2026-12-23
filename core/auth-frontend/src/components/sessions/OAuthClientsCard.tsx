@@ -15,6 +15,7 @@ import {
   type DataTableColumn,
   QueryBoundary,
   IdText,
+  NoValue,
 } from "@checkstack/ui";
 import { Plug, Trash} from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -79,7 +80,7 @@ export const OAuthClientsCard: React.FC = () => {
         <span className="text-sm text-muted-foreground">
           {c.lastActiveAt
             ? formatRelativeTime(c.lastActiveAt)
-            : "Never"}
+            : <NoValue word="Never" />}
         </span>
       ),
     },

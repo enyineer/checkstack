@@ -17,6 +17,7 @@ import {
   SectionCard,
   linkClass,
   cn,
+  NoValue,
 } from "@checkstack/ui";
 import { TeamDetailSectionsSlot } from "@checkstack/auth-common";
 import { OncallApi } from "../api";
@@ -233,7 +234,7 @@ export const GroupOnCallCell: React.FC<{
   }
   const summary = summarizeOnCall({ result, targetKind: "group" });
   if (summary.tone === "unattached") {
-    return <span className="text-sm text-muted-foreground">-</span>;
+    return <NoValue className="text-sm" />;
   }
   return (
     <span

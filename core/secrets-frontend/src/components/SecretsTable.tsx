@@ -187,7 +187,7 @@ export function SecretsTable({
                   <span>
                     {secret.rotatedAt
                       ? formatRelativeTime(secret.rotatedAt)
-                      : "Never"}
+                      : <NoValue word="Never" />}
                   </span>
                   <StatusBadge status={rotation.status} size="sm" label={rotation.label} />
                   {secret.rotateEveryDays !== null && (
@@ -281,9 +281,7 @@ export function UsedByCell({
   const hidden = hiddenUsageLabel({ hidden: entry.hidden });
   if (names.all.length === 0 && !hidden) {
     return (
-      <span className="text-xs text-muted-foreground">
-        {unused ? "Not used" : "Unknown"}
-      </span>
+      <NoValue word={unused ? "Not used" : "Unknown"} className="text-xs" />
     );
   }
   return (

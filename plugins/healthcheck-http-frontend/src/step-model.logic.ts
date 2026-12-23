@@ -3,6 +3,7 @@
  * keep `${{ steps.<id>.<variable> }}` references working, and the variables a
  * step exposes. No React here; see `step-model.logic.test.ts`.
  */
+import { requiredMessage } from "@checkstack/common";
 import {
   STEP_ID_PATTERN,
   isSensitiveByDefault,
@@ -234,7 +235,7 @@ export function validateStepIdInput({
   index: number;
   id: string;
 }): string | undefined {
-  if (id === "") return "Enter an id.";
+  if (id === "") return requiredMessage({ field: "id" });
   if (!STEP_ID_PATTERN.test(id)) {
     return "Use 1 to 32 characters: a-z, 0-9 and underscore.";
   }

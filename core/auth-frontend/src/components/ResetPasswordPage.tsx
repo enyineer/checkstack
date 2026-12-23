@@ -234,7 +234,7 @@ export const ResetPasswordPage = () => {
               />
               <FormError>{formErrors.errorOf("confirmPassword")}</FormError>
               {confirmPassword && password !== confirmPassword && (
-                <FormError>Passwords do not match</FormError>
+                <FormError>The passwords do not match.</FormError>
               )}
             </div>
 

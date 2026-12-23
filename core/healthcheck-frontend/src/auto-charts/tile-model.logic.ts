@@ -9,6 +9,7 @@ import {
   formatChartTimeSpan,
   formatMetricUnitValue,
   formatShare,
+  NO_VALUE,
 } from "@checkstack/ui";
 import type {
   CategoryCell,
@@ -217,7 +218,7 @@ function numberTile({
   return {
     latestText:
       lead === undefined
-        ? "—"
+        ? NO_VALUE
         : formatMetricValue({ value: lead, unit: field.unit ?? "" }),
     sparkValues: points.map((p) => p.y),
     series: points,
@@ -339,7 +340,7 @@ export function buildTileModels({
       unit,
       kind,
       priority: field.priority,
-      latestText: "—",
+      latestText: NO_VALUE,
       tone: "neutral",
       expandable: false,
     };
@@ -507,9 +508,9 @@ export function buildTileModels({
           });
         }
         if (cells.length === 0) break;
-        const latest = cells.at(-1)?.category ?? "—";
+        const latest = cells.at(-1)?.category ?? NO_VALUE;
         const allSame = cells.every((c) => c.category === latest);
-        base.latestText = latest || "—";
+        base.latestText = latest || NO_VALUE;
         base.tone = allSame ? "neutral" : "warning";
         base.categoryCells = cells;
         base.dominantChip = formatDominantChip({ baseline });
@@ -551,7 +552,7 @@ export interface AssertionTileModel {
   assertionKey: string;
   /** e.g. `statusCode is 200`. */
   label: string;
-  /** Window pass rate, e.g. `99.4%` — or `—` before any data. */
+  /** Window pass rate, e.g. `99.4%` — or `-` before any data. */
   latestText: string;
   tone: TileTone;
   /** Per-bucket pass rate for the collapsed sparkline. */
@@ -662,7 +663,7 @@ export function buildAssertionTileModels({
       label: labelForKey({ key: assertionKey }),
       latestText:
         passRate === null
-          ? "—"
+          ? NO_VALUE
           : `${formatMetricValue({ value: Math.round(passRate * 10) / 10 })}% pass`,
       tone,
       sparkValues,

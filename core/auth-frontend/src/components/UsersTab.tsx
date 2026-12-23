@@ -21,6 +21,7 @@ import {
   useConfirm,
   useToast,
   Label,
+  NoValue,
 } from "@checkstack/ui";
 import {
   BadgeCheck,
@@ -232,7 +233,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
             {deriveInitial(user)}
           </span>
           <div className="flex min-w-0 flex-col">
-            <span className="text-sm font-medium">{user.name || "N/A"}</span>
+            <span className="text-sm font-medium">{user.name || <NoValue ariaLabel="No name" />}</span>
             <span className="flex items-center gap-2 text-xs text-muted-foreground">
               {user.email}
               <EmailVerifiedPill
@@ -338,7 +339,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                         </span>
                         <div className="flex min-w-0 flex-col">
                           <span className="truncate text-sm font-medium">
-                            {user.name || "N/A"}
+                            {user.name || <NoValue ariaLabel="No name" />}
                           </span>
                           <span className="truncate text-xs text-muted-foreground">
                             {user.email}

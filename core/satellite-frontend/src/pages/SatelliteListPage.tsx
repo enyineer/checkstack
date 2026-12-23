@@ -35,6 +35,7 @@ import {
   SettingsSection,
   formatRelativeTime,
   QueryBoundary,
+  NoValue,
 } from "@checkstack/ui";
 import { Plus, Satellite, Trash, MapPin, KeyRound, Pencil } from "lucide-react";
 import { SatelliteStatusBadge } from "../components/SatelliteStatusBadge";
@@ -165,7 +166,7 @@ const SatelliteListPageContent: React.FC = () => {
       searchValue: (sat) => sat.version ?? "",
       cell: (sat) => (
         <span className="text-sm text-muted-foreground font-mono tabular-nums">
-          {sat.version ?? "—"}
+          {sat.version ?? <NoValue />}
         </span>
       ),
     },

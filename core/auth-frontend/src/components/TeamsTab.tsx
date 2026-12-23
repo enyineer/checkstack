@@ -32,7 +32,7 @@ import {
 import { Plus, Edit, Trash, Users2, Crown } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
-import { extractErrorMessage, doneText, CHANGES_SAVED } from "@checkstack/common";
+import { extractErrorMessage, doneText, CHANGES_SAVED, requiredMessage } from "@checkstack/common";
 import { TeamDetailView } from "./TeamDetailView";
 
 interface Team {
@@ -119,7 +119,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   }, [editDialogOpen]);
 
   const nameError =
-    saveAttempted && !formName.trim() ? "Enter a team name." : undefined;
+    saveAttempted && !formName.trim() ? requiredMessage({ field: "team name" }) : undefined;
   const failedSave = createTeamMutation.error ?? updateTeamMutation.error;
   const saveError = failedSave
     ? extractErrorMessage(failedSave, "Could not save the team.")

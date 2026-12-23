@@ -166,7 +166,7 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
                 <SheetHeader>
                   <SheetTitle>Span detail</SheetTitle>
                   <SheetDescription className="sr-only">
-                    Details for the selected span
+                    Details for the selected span.
                   </SheetDescription>
                 </SheetHeader>
                 <SheetBody>

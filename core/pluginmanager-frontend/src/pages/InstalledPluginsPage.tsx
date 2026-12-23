@@ -16,6 +16,7 @@ import {
   ConfirmationModal,
   LoadingSpinner,
   QueryBoundary,
+  NoValue,
 } from "@checkstack/ui";
 import {
   type GatedRead,
@@ -174,7 +175,7 @@ const InstalledPluginsPageContent: React.FC = () => {
       searchValue: (f) => f.version,
       cell: (f) => (
         <span className="text-xs text-muted-foreground tabular-nums">
-          {f.version ? `v${f.version}` : "-"}
+          {f.version ? `v${f.version}` : <NoValue />}
         </span>
       ),
     },

@@ -125,7 +125,7 @@ const SchedulesPageContent: React.FC = () => {
   return (
     <PageLayout
       title="On-call"
-      subtitle="Who answers for your systems, and when"
+      subtitle="Who answers for your systems, and when."
       actions={
         canCreate && !listEmpty ? (
           <Button onClick={() => void navigate(createHref)}>

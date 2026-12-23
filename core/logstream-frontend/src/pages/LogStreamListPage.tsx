@@ -17,6 +17,7 @@ import {
   cn,
   type DataTableColumn,
   QueryBoundary,
+  NoValue,
 } from "@checkstack/ui";
 import { ScrollText, Plus } from "lucide-react";
 import {
@@ -85,7 +86,7 @@ export function LogStreamListPage() {
           className="text-sm text-muted-foreground"
           title={loadErrorText({ thing: "the activity" })}
         >
-          -
+          <NoValue ariaLabel="Not known" />
         </span>
       );
     }
@@ -129,7 +130,7 @@ export function LogStreamListPage() {
           <span className="text-sm text-muted-foreground tabular-nums">
             {summary.lastReceivedAt
               ? formatRelativeTime(summary.lastReceivedAt)
-              : "Never"}
+              : <NoValue word="Never" />}
           </span>
         )),
     },

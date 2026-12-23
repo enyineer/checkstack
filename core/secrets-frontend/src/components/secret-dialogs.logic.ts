@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import { SECRET_NAME_REGEX } from "@checkstack/secrets-common";
 import { parseRotateEveryDays } from "./secrets.logic";
 
@@ -23,7 +24,7 @@ export function deriveAddSecretErrors({
 }): AddSecretErrors {
   const trimmed = name.trim();
   let nameError: string | undefined;
-  if (trimmed === "") nameError = "Enter a name.";
+  if (trimmed === "") nameError = requiredMessage({ field: "name" });
   else if (!SECRET_NAME_REGEX.test(trimmed)) {
     nameError =
       "Start with a letter and use only letters, digits, underscores and hyphens.";
@@ -31,7 +32,7 @@ export function deriveAddSecretErrors({
   const rotate = parseRotateEveryDays({ text: rotateText });
   return {
     name: nameError,
-    value: value === "" ? "Enter the secret value." : undefined,
+    value: value === "" ? requiredMessage({ field: "the secret value" }) : undefined,
     rotateEveryDays: rotate.ok ? undefined : rotate.message,
   };
 }

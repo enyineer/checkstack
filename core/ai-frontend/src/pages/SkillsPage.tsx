@@ -1,6 +1,6 @@
 import React from "react";
 import { Lightbulb, Plus, Pencil, Trash} from "lucide-react";
-import { extractErrorMessage, doneText, CHANGES_SAVED } from "@checkstack/common";
+import { extractErrorMessage, doneText, CHANGES_SAVED, requiredMessage } from "@checkstack/common";
 import {
   usePluginClient,
   accessApiRef,
@@ -177,14 +177,14 @@ const SkillsContent: React.FC = () => {
       )
     : undefined;
   const nameError =
-    submitAttempted && form && !form.name.trim() ? "Enter a name." : undefined;
+    submitAttempted && form && !form.name.trim() ? requiredMessage({ field: "name" }) : undefined;
   const descriptionError =
     submitAttempted && form && !form.description.trim()
       ? "Describe what this skill is for."
       : undefined;
   const targetsError =
     submitAttempted && form && form.targets.length === 0
-      ? "Pick at least one target."
+      ? requiredMessage({ field: "at least one target", verb: "choose" })
       : undefined;
 
   return (
