@@ -1,0 +1,9 @@
+{
+  "unmarked-link": {
+    "src/components/DynamicForm/MultiTypeEditorField.tsx": 1,
+    "src/components/charts/SeriesLegend.tsx": 1
+  },
+  "break-all": {
+    "src/components/DynamicForm/FormField.tsx": 1
+  }
+}

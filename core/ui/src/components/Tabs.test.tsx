@@ -169,3 +169,38 @@ describe("Tabs on a narrow screen (UX critic M14)", () => {
     ).toBe(0);
   });
 });
+
+describe("Tabs whose content grows later", () => {
+  it("shows the scroll arrow when a count makes the strip overflow", () => {
+    // The strip keeps its own size while its content grows, so a resize observer
+    // on the strip alone never fires. Layout is faked: the
+    // content is as wide as its text.
+    const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth");
+    const client = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+    Object.defineProperty(HTMLElement.prototype, "scrollWidth", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return (this.textContent ?? "").length * 10;
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => 80 });
+    try {
+      const tabs = (total?: number) => (
+        <Tabs
+          items={[{ id: "a", label: "Runs", count: total === undefined ? undefined : { total } }, { id: "b", label: "Info" }]}
+          activeTab="a"
+          onTabChange={() => {}}
+        />
+      );
+      const { queryByLabelText, rerender } = render(tabs());
+      expect(queryByLabelText("Scroll tabs right")).toBeNull();
+      rerender(tabs(12_800));
+      expect(queryByLabelText("Scroll tabs right")).not.toBeNull();
+    } finally {
+      if (width) Object.defineProperty(HTMLElement.prototype, "scrollWidth", width);
+      else Reflect.deleteProperty(HTMLElement.prototype, "scrollWidth");
+      if (client) Object.defineProperty(HTMLElement.prototype, "clientWidth", client);
+      else Reflect.deleteProperty(HTMLElement.prototype, "clientWidth");
+    }
+  });
+});

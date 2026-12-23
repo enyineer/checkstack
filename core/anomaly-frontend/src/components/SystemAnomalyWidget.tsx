@@ -25,6 +25,7 @@ import {
   cn,
   DateTimeText,
   Spinner,
+  linkClass,
 } from "@checkstack/ui";
 import {
   Activity,
@@ -463,7 +464,7 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
                 route: anomalyRoutes.routes.index,
                 systemId: system.id,
               })}
-              className="text-xs text-link hover:underline"
+              className={cn(linkClass, "text-xs")}
             >
               View all
             </Link>

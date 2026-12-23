@@ -42,6 +42,7 @@ import {
   type DataTableColumn,
   type DataTableFacetOption,
   RowActions,
+  RowActionMenu,
   RowAction,
   Checkbox,
   useConfirm,
@@ -408,6 +409,41 @@ const MaintenancesPageContent: React.FC = () => {
       </RowActions>
     ) : null;
 
+  // A phone card spells its one main action out and keeps the rest in the
+  // menu, Delete last: as a row of icons, Delete sat right beside Complete.
+  const cardActions = (maintenance: MaintenanceWithSystems) => {
+    if (!canAccess(maintenance.id)) return null;
+    const canManage = canManageMaintenance(maintenance.id);
+    return (
+      <div className="ml-auto flex items-center gap-1">
+        {maintenance.status === "in_progress" && (
+          <Button
+            size="sm"
+            variant="secondary"
+            aria-label={`Complete ${maintenance.title}`}
+            onClick={() => void handleComplete(maintenance.id)}
+          >
+            Complete
+          </Button>
+        )}
+        {canManage && (
+          <RowActionMenu
+            label={`More actions for ${maintenance.title}`}
+            items={[
+              { label: "Edit", icon: Edit2, onClick: () => handleEdit(maintenance) },
+              {
+                label: "Delete",
+                icon: Trash,
+                tone: "destructive",
+                onClick: () => void handleDelete(maintenance.id),
+              },
+            ]}
+          />
+        )}
+      </div>
+    );
+  };
+
   const columns: DataTableColumn<MaintenanceWithSystems>[] = [
     ...(canManageAny
       ? [
@@ -715,7 +751,7 @@ const MaintenancesPageContent: React.FC = () => {
                   )}
                   <div className="mt-3 flex items-center gap-1">
                     {followButton(maintenance)}
-                    {rowActions(maintenance)}
+                    {cardActions(maintenance)}
                   </div>
                 </Panel>
               )}

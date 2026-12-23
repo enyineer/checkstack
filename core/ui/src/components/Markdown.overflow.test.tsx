@@ -12,7 +12,7 @@ describe("MarkdownBlock overflow", () => {
     );
     const className = (view.container.firstElementChild as HTMLElement).className;
     expect(className).toContain("break-words");
-    expect(className).toContain("[&_code]:break-all");
+    expect(className).toContain("[&_code]:[overflow-wrap:anywhere]");
     expect(className).toContain("min-w-0");
   });
 

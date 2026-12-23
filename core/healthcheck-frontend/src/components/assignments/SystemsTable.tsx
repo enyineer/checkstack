@@ -12,6 +12,7 @@ import {
   TableRow,
   Toggle,
   cn,
+  touchTargetHeight,
   useIsMobile,
 } from "@checkstack/ui";
 import { Lock, Trash } from "lucide-react";
@@ -99,7 +100,7 @@ export function SystemsTable({
                 <Button
                   variant="ghost"
                   size="inline"
-                  className="flex min-w-0 flex-1 items-center justify-start gap-2 text-left font-medium hover:bg-transparent hover:underline"
+                  className={cn("flex min-w-0 flex-1 items-center justify-start gap-2 text-left font-medium hover:bg-transparent hover:underline", touchTargetHeight)}
                   onClick={() => onOpen(row.systemId)}
                 >
                   {reason !== undefined && <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label={reason} />}
@@ -196,7 +197,10 @@ export function SystemsTable({
                   <Button
                     variant="ghost"
                     size="inline"
-                    className="flex items-center justify-start gap-2 text-left font-medium hover:bg-transparent hover:underline"
+                    className={cn(
+                      "flex items-center justify-start gap-2 text-left font-medium hover:bg-transparent hover:underline",
+                      touchTargetHeight,
+                    )}
                     onClick={(event) => {
                       event.stopPropagation();
                       onOpen(row.systemId);

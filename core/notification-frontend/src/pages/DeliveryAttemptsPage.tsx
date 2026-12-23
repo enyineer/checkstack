@@ -326,7 +326,7 @@ export const DeliveryAttemptsSection = () => {
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <span
-                        className="text-sm font-medium break-all"
+                        className="text-sm font-medium [overflow-wrap:anywhere]"
                         title={channelName(attempt.strategyQualifiedId)}
                       >
                         {channelName(attempt.strategyQualifiedId)}

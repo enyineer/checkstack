@@ -41,3 +41,13 @@ export const Disabled: Story = {
     />
   ),
 };
+
+/** On is cobalt and off is gray, in both themes. Green is kept for health. */
+export const OnAndOff: Story = {
+  render: () => (
+    <div className="flex items-center gap-3">
+      <Toggle checked onCheckedChange={() => {}} aria-label="On" />
+      <Toggle checked={false} onCheckedChange={() => {}} aria-label="Off" />
+    </div>
+  ),
+};

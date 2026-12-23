@@ -3,7 +3,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ChevronRight, X } from "lucide-react";
 import { Button } from "../Button";
-import { cn } from "../../utils";
+import { cn, focusRing, touchTarget } from "../../utils";
 import { usePerformance } from "../PerformanceProvider";
 import { useMediaQuery } from "./useMediaQuery";
 import {
@@ -503,7 +503,7 @@ const StepPanelHost: React.FC<{
                         <>
                           <button
                             type="button"
-                            className="max-w-[12rem] truncate hover:text-foreground hover:underline"
+                            className={cn("max-w-[12rem] truncate rounded-sm hover:text-foreground hover:underline", focusRing, touchTarget)}
                             onClick={() => close({ depth: depth + 1 })}
                           >
                             {crumb?.title ?? "Item"}

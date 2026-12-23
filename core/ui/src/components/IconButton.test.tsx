@@ -2,7 +2,7 @@ import "@checkstack/test-dom-setup";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { X } from "lucide-react";
-import { IconButton } from "./IconButton";
+import { DeleteIconButton, IconButton } from "./IconButton";
 
 afterEach(cleanup);
 
@@ -34,5 +34,26 @@ describe("IconButton", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
     rerender(<IconButton label="Go" icon={<X />} onClick={onClick} disabled />);
     expect((getByRole("button") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("keeps the variant's own color: a destructive icon is red, not muted", () => {
+    const { getByRole, rerender } = render(<IconButton label="Delete" icon={<X />} variant="destructive" />);
+    expect(getByRole("button").className).toContain("text-status-down-text");
+    expect(getByRole("button").className).not.toContain("text-muted-foreground");
+    rerender(<IconButton label="Close" icon={<X />} />);
+    expect(getByRole("button").className).toContain("text-muted-foreground");
+  });
+});
+
+describe("DeleteIconButton", () => {
+  it("is a named, red bin in every size", () => {
+    const onClick = mock(() => {});
+    const { getByRole } = render(<DeleteIconButton label="Delete Checkout API" size="sm" onClick={onClick} />);
+    const button = getByRole("button", { name: "Delete Checkout API" });
+    expect(button.querySelector("svg.lucide-trash")).not.toBeNull();
+    expect(button.className.split(/\s+/)).toContain("text-status-down-text");
+    expect(button.className).not.toContain("text-muted-foreground");
+    fireEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,5 +1,5 @@
 import React from "react";
-import { StatusPill } from "@checkstack/ui";
+import { StatusBadge } from "@checkstack/ui";
 import { emailVerificationState } from "./sign-in-methods.logic";
 
 const LABEL = {
@@ -21,8 +21,6 @@ export const EmailVerifiedPill: React.FC<{
 }> = ({ emailVerified, emailIsPlaceholder }) => {
   const state = emailVerificationState({ emailVerified, emailIsPlaceholder });
   return (
-    <StatusPill status={STATUS[state]} size="sm">
-      {LABEL[state]}
-    </StatusPill>
+    <StatusBadge status={STATUS[state]} size="sm" label={LABEL[state]} />
   );
 };

@@ -85,7 +85,13 @@ export default [checkstack.configs.recommended];
 | `loading-paragraph` | JSX text such as `Loading teams...` |
 | `raw-subheading` | an `<h3>` or `<h4>` with a `className` |
 | `bordered-surface` | a rounded, bordered, opaque, padded `div`-like box |
+| `unmarked-link` | a class string with `text-primary` and an underline, or `text-link` that is underlined only on hover |
+| `raw-enum-text` | `.replace("_", " ")` and `.replaceAll("_", " ")`: a stored value shown as text |
+| `break-all` | `break-all`; it splits words that would fit on the next line |
+| `disclosure-without-chevron` | a `triggerProps` button in a file that draws no chevron |
 | `local-back-link` | a component named `BackLink`, or a `Link` that wraps `ArrowLeft` |
+
+`unmarked-link`, `raw-enum-text`, `break-all` and `disclosure-without-chevron` also hold for `core/ui` itself (`KIT_RULES`); the kit is otherwise free to write raw elements.
 
 Violations that predate a rule are tolerated through ratchet baselines, one file per package: `scripts/ui-kit-allowlist/<package>.json`, shaped `rule -> file -> count`. A baseline only goes down:
 
@@ -133,6 +139,7 @@ The Storybook CI job builds the static Storybook of `@checkstack/ui` and renders
 
 - A story that throws (or never finishes rendering) fails.
 - axe-core checks `#storybook-root` against WCAG 2.x A and AA. Every violation fails: there is no baseline and no per-story opt-out.
+- Every story opens once more on an emulated phone, where each control must give a finger 44 by 44 px (`touch-target`). A small control with an invisible hit area around it passes, and so does a link or button inside a sentence. Stories whose controls are still too small are listed in `TOUCH_PENDING` (`storybook-a11y.logic.ts`); an entry that is no longer needed fails.
 - A story that fails is checked once more with a longer settle time before it counts, because async content (Monaco, virtualised lists) can make single axe runs differ.
 
 Run it locally from `core/ui`:
@@ -142,6 +149,7 @@ bun run playwright:install          # once, at the repo root
 bun run storybook:build
 bun run storybook:test
 bun run storybook:test -- --filter=components-display-card --themes=light
+bun run storybook:test -- --only=touch
 ```
 
 The preview sets `parameters.a11y.test` to `"error"` for every story, which also makes the Storybook a11y panel fail on a violation. A story may not override it (`storybook-a11y.logic.test.ts` fails on `a11y: { test: "off" }` or `"todo"`). Fix the component, or the story's misuse of it: label every control, give a scrollable region a focusable, named container, and keep text at 4.5:1 without dimming it with opacity.

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { FileQuestion } from "lucide-react";
-import { EmptyState, LoadingSpinner } from "@checkstack/ui";
+import { EmptyState, LoadingSpinner, linkClass, cn } from "@checkstack/ui";
 import {
   ExtensionComponent,
   readyData,
@@ -70,7 +70,7 @@ export const PublicEventDetailHost: React.FC<
   }
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
-      <a href={context.backHref} className="text-sm text-link hover:underline">
+      <a href={context.backHref} className={cn(linkClass, "text-sm")}>
         Back
       </a>
       <EmptyState

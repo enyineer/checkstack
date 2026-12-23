@@ -23,10 +23,13 @@ const updates = [
   { id: "u2", message: "Monitoring", createdAt: "2026-07-01T02:00:00Z" },
 ];
 
+/** A caller always maps the stored value to a word; these tests are about other parts. */
+const badge = (status: string) => <span>{status}</span>;
+
 describe("StatusUpdateTimeline forwards renderDot", () => {
   it("renders the caller's dot for every update", () => {
     const { container } = render(
-      <StatusUpdateTimeline
+      <StatusUpdateTimeline renderStatusBadge={badge}
         updates={updates}
         renderDot={() => <TimelineDot className="bg-status-down" />}
       />,
@@ -41,7 +44,7 @@ describe("StatusUpdateTimeline forwards renderDot", () => {
     // still produce a plausible-looking timeline.
     const renderDot = mock(() => <TimelineDot className="bg-status-ok" />);
 
-    render(<StatusUpdateTimeline updates={updates} renderDot={renderDot} />);
+    render(<StatusUpdateTimeline renderStatusBadge={badge} updates={updates} renderDot={renderDot} />);
 
     expect(renderDot).toHaveBeenCalledTimes(2);
     const calls = renderDot.mock.calls as unknown as Array<
@@ -60,7 +63,7 @@ describe("StatusUpdateTimeline forwards renderDot", () => {
     // A per-row decision reaches the DOM per row, rather than one verdict being
     // painted down the whole rail.
     const { container } = render(
-      <StatusUpdateTimeline
+      <StatusUpdateTimeline renderStatusBadge={badge}
         updates={updates}
         renderDot={(_item, index) => (
           <TimelineDot
@@ -77,7 +80,7 @@ describe("StatusUpdateTimeline forwards renderDot", () => {
   it("still draws a default dot when no renderDot is given", () => {
     // Forwarding must not turn into "no dot at all" for the many callers that
     // pass nothing.
-    const { container } = render(<StatusUpdateTimeline updates={updates} />);
+    const { container } = render(<StatusUpdateTimeline renderStatusBadge={badge} updates={updates} />);
 
     expect(container.querySelectorAll(".bg-status-down")).toHaveLength(0);
     // The rail still renders its own markers.
@@ -87,7 +90,7 @@ describe("StatusUpdateTimeline forwards renderDot", () => {
   it("renders nothing extra for an empty update list", () => {
     const renderDot = mock(() => <TimelineDot className="bg-status-down" />);
 
-    render(<StatusUpdateTimeline updates={[]} renderDot={renderDot} />);
+    render(<StatusUpdateTimeline renderStatusBadge={badge} updates={[]} renderDot={renderDot} />);
 
     expect(renderDot).not.toHaveBeenCalled();
   });
@@ -125,7 +128,7 @@ describe("StatusUpdateTimeline passes the status in effect to renderDot", () => 
   function captureStatuses(updates: typeof history) {
     const seen = new Map<string, string | undefined>();
     render(
-      <StatusUpdateTimeline
+      <StatusUpdateTimeline renderStatusBadge={badge}
         updates={updates}
         renderDot={(item, _index, statusInEffect) => {
           seen.set(item.id, statusInEffect);

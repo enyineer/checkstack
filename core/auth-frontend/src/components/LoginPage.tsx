@@ -38,6 +38,7 @@ import {
   usePerformance,
   cn,
   Subheading,
+  linkClass,
 } from "@checkstack/ui";
 import { useToast, withToast } from "@checkstack/ui";
 import { authApiRef, EnabledAuthStrategy } from "../api";
@@ -355,7 +356,7 @@ export const LoginPage = () => {
                       <div className="text-right">
                         <Link
                           to={resolveRoute(authRoutes.routes.forgotPassword)}
-                          className="text-sm text-primary hover:underline"
+                          className={cn(linkClass, "text-sm")}
                         >
                           Forgot password?
                         </Link>
@@ -429,7 +430,7 @@ export const LoginPage = () => {
                 Don't have an account?{" "}
                 <Link
                   to={resolveRoute(authRoutes.routes.register)}
-                  className="underline text-primary hover:text-primary/90 font-medium"
+                  className={cn(linkClass, "font-medium")}
                 >
                   Sign up
                 </Link>

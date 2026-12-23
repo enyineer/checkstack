@@ -2,7 +2,7 @@ import React from "react";
 import { useText } from "@checkstack/frontend-api";
 import {
   Disclosure,
-  StatusPill,
+  StatusBadge,
   FactList,
   Panel,
 } from "@checkstack/ui";
@@ -37,9 +37,7 @@ const ItemRow: React.FC<{ item: DiffItem; closed: boolean }> = ({ item, closed }
   return (
     <li className="py-2 text-sm" data-testid="finding-item" data-state={item.state}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <StatusPill status={stateStatus({ state: item.state, closed })} size="sm">
-          {findingStateLabel({ state: item.state, closed })}
-        </StatusPill>
+        <StatusBadge status={stateStatus({ state: item.state, closed })} size="sm" label={findingStateLabel({ state: item.state, closed })} />
         <span className="min-w-0 max-w-full font-medium text-foreground [overflow-wrap:anywhere]">
           {t(item.label)}
         </span>

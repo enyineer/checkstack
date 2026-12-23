@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, linkClass, touchTarget } from "../utils";
 
 /**
  * Porcelain buttons. `primary` is the ink-filled button and there should be
@@ -9,6 +9,7 @@ import { cn, focusRing } from "../utils";
  * is a bordered `secondary` or a borderless `ghost`. `destructive` is an
  * outlined red button; the filled red `destructiveSolid` belongs only inside a
  * confirmation dialog. 4px radius, 32px default height, cobalt focus ring.
+ * Every size but `inline` is at least 44 by 44 px where the pointer is a finger.
  */
 const buttonVariants = cva(
   [
@@ -29,13 +30,13 @@ const buttonVariants = cva(
           "border border-status-down bg-card text-status-down-text hover:bg-hover",
         destructiveSolid:
           "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        link: "text-link underline-offset-2 hover:underline",
+        link: linkClass,
       },
       size: {
-        default: "h-8 px-3",
-        sm: "h-7 px-2.5 text-xs",
-        lg: "h-9 px-4",
-        icon: "size-8",
+        default: `h-8 px-3 ${touchTarget}`,
+        sm: `h-7 px-2.5 text-xs ${touchTarget}`,
+        lg: `h-9 px-4 ${touchTarget}`,
+        icon: `size-8 ${touchTarget}`,
         // No box of its own: for a link-style button INSIDE a sentence
         // ("... could not be loaded. Retry"). Inherits the font size and wraps
         // with the surrounding text instead of forcing a 32px line. With an

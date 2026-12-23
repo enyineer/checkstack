@@ -1,7 +1,7 @@
 import React from "react";
 import { GitBranch, ExternalLink } from "lucide-react";
 import type { Provenance } from "@checkstack/gitops-common";
-import { Panel } from "@checkstack/ui";
+import { Panel, linkClass, cn } from "@checkstack/ui";
 
 interface GitOpsLockBannerProps {
   provenance: Provenance;
@@ -38,7 +38,7 @@ export const GitOpsLockBanner: React.FC<GitOpsLockBannerProps> = ({
             href={provenance.sourceUrl}
             target="_blank"
             rel="noreferrer noopener"
-            className="text-xs text-primary hover:underline mt-0.5 flex items-center gap-1"
+            className={cn(linkClass, "text-xs mt-0.5 flex items-center gap-1")}
           >
             <span className="truncate">
               {location}

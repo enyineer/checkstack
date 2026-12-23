@@ -15,7 +15,7 @@ import {
   RowAction,
   RowActions,
   SegmentedControl,
-  StatusPill,
+  StatusBadge,
   useConfirm,
   DateTimeText,
   EmptyState,
@@ -172,9 +172,7 @@ export const LinkRequestsTab: React.FC = () => {
       sortValue: (r) => new Date(r.createdAt).getTime(),
       cell: (r) => (
         <div className="flex flex-col gap-1">
-          <StatusPill status={STATUS_PILL[r.status].status} size="sm">
-            {r.expired ? "Expired" : STATUS_PILL[r.status].label}
-          </StatusPill>
+          <StatusBadge status={STATUS_PILL[r.status].status} size="sm" label={r.expired ? "Expired" : STATUS_PILL[r.status].label} />
           <DateTimeText
             value={r.updatedAt}
             mode="datetime"

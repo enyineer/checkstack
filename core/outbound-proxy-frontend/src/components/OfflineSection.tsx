@@ -91,13 +91,13 @@ export function OfflineSection({
                 label="Source and checksum"
                 className="text-xs text-muted-foreground"
               >
-                <p className="mt-1 break-all font-mono">{artifact.url}</p>
+                <p className="mt-1 [overflow-wrap:anywhere] font-mono">{artifact.url}</p>
                 {artifact.effectiveUrl !== artifact.url && (
-                  <p className="break-all font-mono">
+                  <p className="[overflow-wrap:anywhere] font-mono">
                     Mirror path: {artifact.effectiveUrl}
                   </p>
                 )}
-                <p className="break-all font-mono">sha256 {artifact.sha256}</p>
+                <p className="[overflow-wrap:anywhere] font-mono">sha256 {artifact.sha256}</p>
               </Disclosure>
             </Panel>
           ))}

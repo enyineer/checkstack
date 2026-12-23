@@ -47,3 +47,11 @@ describe("EmptyState pattern", () => {
     expect(view.container.querySelector("svg")).not.toBeNull();
   });
 });
+
+describe("EmptyState icon", () => {
+  it("is drawn in the readable muted ink, not a faded one", () => {
+    const { container } = render(<EmptyState title="No teams yet" />);
+    const holder = container.querySelector("svg")?.parentElement;
+    expect(holder?.className.split(/\s+/)).toContain("text-muted-foreground");
+  });
+});

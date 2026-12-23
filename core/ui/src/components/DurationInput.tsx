@@ -6,7 +6,7 @@ import {
   type DurationStorageUnit,
 } from "@checkstack/common";
 
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTarget } from "../utils";
 import { Input } from "./Input";
 import {
   Select,
@@ -161,7 +161,7 @@ export const DurationInput: React.FC<DurationInputProps> = (props) => {
                 }}
                 className={cn(
                   focusRing,
-                  "h-8 rounded border px-3 text-sm font-medium disabled:pointer-events-none disabled:opacity-50",
+                  touchTarget, "h-8 rounded border px-3 text-sm font-medium disabled:pointer-events-none disabled:opacity-50",
                   selected
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border-strong bg-card text-foreground hover:bg-hover",

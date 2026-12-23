@@ -1,5 +1,5 @@
 import React from "react";
-import { StatusPill } from "@checkstack/ui";
+import { StatusBadge } from "@checkstack/ui";
 import type {
   IncidentStatus,
   IncidentSeverity,
@@ -36,9 +36,7 @@ export {
 export function getIncidentStatusBadge(
   status: IncidentStatus,
 ): React.ReactNode {
-  return <StatusPill status="neutral">
-      {presentIncidentStatus(status).label}
-    </StatusPill>;
+  return <StatusBadge status="neutral" size="sm" label={presentIncidentStatus(status).label} />;
 }
 
 /**
@@ -49,7 +47,7 @@ export function getIncidentSeverityBadge(
   severity: IncidentSeverity,
 ): React.ReactNode {
   const { status, label } = presentIncidentSeverity(severity);
-  return <StatusPill status={status}>{label}</StatusPill>;
+  return <StatusBadge status={status} size="sm" label={label} />;
 }
 
 /**
@@ -61,5 +59,5 @@ export function getIncidentHealthOverrideBadge(
   healthOverride: IncidentHealthOverride,
 ): React.ReactNode {
   const { status, label } = presentIncidentHealthOverride(healthOverride);
-  return <StatusPill status={status}>{label}</StatusPill>;
+  return <StatusBadge status={status} size="sm" label={label} />;
 }

@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { Calendar, ChevronDown, ChevronRight } from "lucide-react";
 import { formatDateTime } from "../formatting/date";
-import { Badge } from "./Badge";
 import { EmptyState } from "./EmptyState";
 import { MarkdownBlock, type MentionResolver } from "./Markdown";
 import { resolveEffectiveStatuses } from "./StatusUpdateTimeline.logic";
+import { visibilityLabel } from "./VisibilityBadge";
+import { focusRing, touchTarget } from "../utils";
 
 export interface TimelineItem {
   /** Unique identifier for the item */
@@ -123,7 +124,7 @@ export function Timeline<T extends TimelineItem>({
 
   const defaultDot = (index: number) => (
     <TimelineDot
-      className={index === 0 ? "bg-primary" : "bg-muted-foreground/30"}
+      className={index === 0 ? "bg-primary" : "bg-border-strong"}
     />
   );
 
@@ -204,8 +205,11 @@ export interface StatusUpdateTimelineProps<
 > {
   /** Array of status updates to display */
   updates: T[];
-  /** Render function for status badge. Receives the exact status type from T. */
-  renderStatusBadge?: (status: TStatus) => React.ReactNode;
+  /**
+   * Renders a status as a badge with a WORD. Required: the timeline only knows
+   * the stored value ("in_progress"), which must never reach the screen.
+   */
+  renderStatusBadge: (status: TStatus) => React.ReactNode;
   /**
    * Optional per-item metadata rendered in the header row (e.g. a visibility
    * lock/eye badge for internal or logged-in-only updates). Kept generic so
@@ -222,7 +226,7 @@ export interface StatusUpdateTimelineProps<
    * Optional per-item rail dot.
    *
    * The owning plugin decides WHICH dimension gets the hue - see the "at most
-   * one coloured dimension per row" rule on `StatusPill`. A domain with
+   * one colored dimension per row" rule on `StatusBadge`. A domain with
    * both an urgency and a lifecycle (incidents) colours the URGENCY here;
    * a domain with only a lifecycle (maintenance) colours that. Build the dot
    * with {@link TimelineDot} so it stays centred on the rail.
@@ -279,12 +283,6 @@ export function StatusUpdateTimeline<
   showTimeline = true,
   className = "",
 }: StatusUpdateTimelineProps<TStatus, T>): React.ReactElement {
-  const defaultRenderStatusBadge = (status: TStatus) => (
-    <Badge variant="secondary">{status}</Badge>
-  );
-
-  const renderBadge = renderStatusBadge ?? defaultRenderStatusBadge;
-
   // Map updates to timeline items (StatusUpdate uses createdAt, TimelineItem uses date)
   const timelineItems = updates.map((update) => ({
     ...update,
@@ -324,7 +322,7 @@ export function StatusUpdateTimeline<
         <StatusUpdateTimelineItem
           update={update}
           showTimeline={showTimeline}
-          renderBadge={renderBadge}
+          renderBadge={renderStatusBadge}
           renderMeta={renderMeta}
           renderActions={renderActions}
           {...(resolveMention ? { resolveMention } : {})}
@@ -419,7 +417,7 @@ function StatusUpdateTimelineItem<
                 type="button"
                 onClick={() => setHistoryOpen((o) => !o)}
                 aria-expanded={historyOpen}
-                className="inline-flex items-center gap-0.5 italic underline decoration-dotted underline-offset-2 hover:text-foreground"
+                className={`inline-flex items-center gap-0.5 rounded-sm italic underline decoration-dotted underline-offset-2 hover:text-foreground ${focusRing} ${touchTarget}`}
               >
                 {historyOpen ? (
                   <ChevronDown className="h-3 w-3" />
@@ -462,9 +460,7 @@ function StatusUpdateTimelineItem<
                 {snapshot.visibility && (
                   <>
                     <span>•</span>
-                    <span className="capitalize">
-                      {snapshot.visibility.replace("_", " ")}
-                    </span>
+                    <span>{visibilityLabel({ visibility: snapshot.visibility })}</span>
                   </>
                 )}
               </div>

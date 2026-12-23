@@ -21,7 +21,7 @@ import {
   SectionCardMessage,
   SectionCardRow,
   SectionCardSkeletonRows,
-  StatusPill,
+  StatusBadge,
   formatRelativeTime,
 } from "@checkstack/ui";
 import {
@@ -171,15 +171,14 @@ export function ProblemsList({
               // The kind is in the icon and usually the title; the meta line adds only the severity.
               secondary={problemSeverityLabel({ severity: problem.severity })}
               trailing={
-                <StatusPill
+                <StatusBadge
                   status={problemStateStatus({
                     state: problem.state,
                     severity: problem.severity,
                   })}
                   size="sm"
-                >
-                  {problemStateLabel({ state: problem.state })}
-                </StatusPill>
+                  label={problemStateLabel({ state: problem.state })}
+                />
               }
             />
           ))}
@@ -283,29 +282,27 @@ function ProblemRow({
             {problem.flapCount > 0 ? ` · flapped ${problem.flapCount}x` : ""}
           </span>
           {/* Phone: the state sits on the meta line instead of squeezing the title. */}
-          <StatusPill
+          <StatusBadge
             status={problemStateStatus({
               state: problem.state,
               severity: problem.severity,
             })}
             size="sm"
             className="sm:hidden"
-          >
-            {problemStateLabel({ state: problem.state })}
-          </StatusPill>
+            label={problemStateLabel({ state: problem.state })}
+          />
         </p>
       </div>
       {showAllEnvironments && <Badge variant="outline">All environments</Badge>}
-      <StatusPill
+      <StatusBadge
         status={problemStateStatus({
           state: problem.state,
           severity: problem.severity,
         })}
         size="sm"
         className="hidden sm:inline-flex"
-      >
-        {problemStateLabel({ state: problem.state })}
-      </StatusPill>
+        label={problemStateLabel({ state: problem.state })}
+      />
     </Link>
   );
 }

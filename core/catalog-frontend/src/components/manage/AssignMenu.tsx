@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import { Button, DropdownMenuItem, EmptyHint, Popover, PopoverTrigger, PopoverContent, cn } from "@checkstack/ui";
 
 export interface AssignMenuItem {
@@ -48,6 +49,7 @@ export function AssignMenu({
           className={cn("h-6 border-dashed px-2 py-0.5 font-normal text-muted-foreground", className)}
         >
           {trigger}
+          <ChevronDown aria-hidden className="size-3 shrink-0" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="max-h-64 w-56 overflow-y-auto p-1">

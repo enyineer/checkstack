@@ -1,3 +1,4 @@
+import { cn, linkClass } from "@checkstack/ui";
 import React from "react";
 import { Link } from "react-router";
 import type { SecretReference } from "@checkstack/secrets-common";
@@ -10,7 +11,7 @@ import { isInternalHref } from "./secrets.logic";
  */
 export function ReferenceLink({
   reference,
-  className = "truncate text-link hover:underline",
+  className = cn(linkClass, "truncate"),
 }: {
   reference: Pick<SecretReference, "href" | "objectName">;
   className?: string;

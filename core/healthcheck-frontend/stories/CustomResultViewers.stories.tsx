@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState } from "react";
+import { Checkbox } from "@checkstack/ui";
 import type { ResultViewerSlotContext } from "@checkstack/healthcheck-common";
 import {
   DnsRecordsViewer,
@@ -28,10 +29,10 @@ const Harness: React.FC<{
   const [picked, setPicked] = useState<string>();
   return (
     <div className="max-w-2xl space-y-3">
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={pick} onChange={(event) => setPick(event.target.checked)} />
-        Pick mode
-      </label>
+      <div className="flex items-center gap-2 text-sm">
+        <Checkbox id="pick-mode" checked={pick} onCheckedChange={setPick} />
+        <label htmlFor="pick-mode">Pick mode</label>
+      </div>
       <View
         {...context}
         mode={pick ? "pick" : "inspect"}

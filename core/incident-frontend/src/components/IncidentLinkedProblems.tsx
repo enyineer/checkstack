@@ -19,9 +19,11 @@ import {
   CardHeader,
   CardTitle,
   QueryErrorState,
-  StatusPill,
+  StatusBadge,
   formatRelativeTime,
   Panel,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 import { IncidentApi } from "../api";
 
@@ -98,11 +100,9 @@ function LinkedProblemRow({
 
   return (
     <Panel padding="sm" className="flex flex-wrap items-center gap-3 px-3">
-      <StatusPill status={problemStateStatus({ state: problem.state, severity: problem.severity })} size="sm">
-        {problemStateLabel({ state: problem.state })}
-      </StatusPill>
+      <StatusBadge status={problemStateStatus({ state: problem.state, severity: problem.severity })} size="sm" label={problemStateLabel({ state: problem.state })} />
       <div className="min-w-0 flex-1">
-        <Link to={problem.href} className="font-medium text-primary hover:underline">
+        <Link to={problem.href} className={cn(linkClass, "font-medium")}>
           {problem.title}
         </Link>
         <div className="text-xs text-muted-foreground">

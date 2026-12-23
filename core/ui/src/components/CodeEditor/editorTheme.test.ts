@@ -1,4 +1,6 @@
 import { describe, it, expect } from "bun:test";
+import { contrastRatio } from "../../tokens/color";
+import { porcelainTokens } from "../../tokens/porcelain";
 import {
   MONACO_A11Y_THEMES,
   MONACO_A11Y_THEME_NAME,
@@ -76,4 +78,33 @@ describe("MONACO_A11Y_THEMES", () => {
     expect(rule?.foreground).toMatch(/^[0-9A-F]{6}$/);
     expect(rule?.foreground).not.toBe("FF0000");
   });
+});
+
+describe("editor surfaces", () => {
+  for (const theme of ["light", "dark"] as const) {
+    it(`${theme}: background, gutter, cursor and selection come from the tokens`, () => {
+      const { colors } = MONACO_A11Y_THEMES[theme];
+      const palette = porcelainTokens[theme];
+      expect(colors["editor.background"]).toBe(palette.surface);
+      expect(colors["editorGutter.background"]).toBe(palette.surface);
+      expect(colors["editorCursor.foreground"]).toBe(palette.link);
+      // Monaco silently drops a color it cannot parse.
+      for (const value of Object.values(colors)) expect(value).toMatch(/^#[0-9A-F]{6}$/i);
+    });
+
+    it(`${theme}: every token color of our own is readable on it`, () => {
+      const { colors, rules } = MONACO_A11Y_THEMES[theme];
+      for (const { foreground } of rules) {
+        expect(contrastRatio({ fg: `#${foreground}`, bg: colors["editor.background"] ?? "" })).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    it(`${theme}: text, line numbers and selected text stay readable`, () => {
+      const { colors } = MONACO_A11Y_THEMES[theme];
+      const ratio = (fg: string, bg: string) => contrastRatio({ fg: colors[fg] ?? "", bg: colors[bg] ?? "" });
+      expect(ratio("editor.foreground", "editor.background")).toBeGreaterThanOrEqual(4.5);
+      expect(ratio("editorLineNumber.foreground", "editorGutter.background")).toBeGreaterThanOrEqual(4.5);
+      expect(ratio("editor.foreground", "editor.selectionBackground")).toBeGreaterThanOrEqual(4.5);
+    });
+  }
 });

@@ -14,7 +14,7 @@ const badgeVariants = cva(
     variants: {
       size: {
         md: "px-1.5 py-0.5 text-xs",
-        sm: "px-1 py-0 text-[11px] leading-4",
+        sm: "px-1 py-0 text-xs leading-4",
       },
       mono: { true: "font-mono", false: "" },
       truncate: { true: "max-w-full min-w-0 [&>*]:truncate", false: "" },
@@ -38,7 +38,7 @@ export interface BadgeProps
   extends Omit<React.HTMLAttributes<HTMLElement>, "children">,
     Omit<VariantProps<typeof badgeVariants>, "mono" | "truncate"> {
   children?: React.ReactNode;
-  /** `md` (default) is 12px; `sm` is the dense 11px chip for tables and tight rows. */
+  /** `md` (default); `sm` has the same 12px text in a tighter box, for tables and tight rows. */
   size?: "md" | "sm";
   /** Set the label in the mono face (ids, versions, hosts, methods). */
   mono?: boolean;

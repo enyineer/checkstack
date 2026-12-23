@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "./Select";
 import { FormGrid, FormRow } from "./FormRow";
+import { cn, linkClass, touchTargetHeight } from "../utils";
 
 export interface HotLink {
   id: string;
@@ -297,7 +298,7 @@ export function LinksEditor<T extends HotLink>({
                         href={href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-sm text-primary hover:underline truncate block"
+                        className={cn(linkClass, touchTargetHeight, "block truncate text-sm [@media(pointer:coarse)]:content-center")}
                       >
                         {link.label ?? link.url}
                       </a>

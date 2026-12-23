@@ -99,7 +99,7 @@ export function ProbeList({
                 </span>
               )}
             </div>
-            <p className="mt-1 break-all font-mono text-xs">{candidate.url}</p>
+            <p className="mt-1 [overflow-wrap:anywhere] font-mono text-xs">{candidate.url}</p>
             {probe && !probe.ok && (
               <div className="mt-2 flex items-start gap-2 text-sm">
                 <AlertTriangle

@@ -10,7 +10,7 @@ import {
 } from "./Sheet";
 import { MenuCloseContext, DropdownMenuLabel, DropdownMenuSeparator } from "./Menu";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTarget } from "../utils";
 import {
   DESKTOP_POPOVER_CONTENT_CLASS,
   shouldRenderProfileHeaderLink,
@@ -58,6 +58,9 @@ export const UserMenu: React.FC<UserMenuProps> = ({
         // the chevron are both dropped, so the pill's horizontal padding would
         // otherwise leave a lopsided tap target around a single 24px circle.
         "flex items-center gap-2 px-1.5 py-1.5 md:px-3 rounded-md hover:bg-accent transition-all border border-transparent hover:border-border",
+        "justify-center md:justify-start",
+        focusRing,
+        touchTarget,
         isOpen && "bg-accent border-border",
         className,
       )}

@@ -23,6 +23,8 @@ import {
   StatusGlyph,
   QueryBoundary,
   type DataTableColumn,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 import {
   DETECTED_VIEWS,
@@ -171,7 +173,7 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
               to={resolveRoute(catalogRoutes.routes.systemDetail, {
                 systemId: anomaly.systemId,
               })}
-              className="text-link hover:underline"
+              className={linkClass}
             >
               {row.systemName}
             </Link>
@@ -321,7 +323,7 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
                       to={resolveRoute(catalogRoutes.routes.systemDetail, {
                         systemId: anomaly.systemId,
                       })}
-                      className="truncate font-medium text-link hover:underline"
+                      className={cn(linkClass, "truncate font-medium")}
                     >
                       {row.systemName}
                     </Link>

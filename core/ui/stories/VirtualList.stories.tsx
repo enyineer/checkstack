@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import React, { useState } from "react";
+import { Button } from "../src/components/Button";
 import { VirtualList } from "../src/components/VirtualList";
 
 const meta: Meta<typeof VirtualList> = {
@@ -51,13 +52,12 @@ const ScrollToDemo: React.FC = () => {
   return (
     <div className="max-w-md space-y-2">
       <div className="flex items-center gap-2 text-sm">
-        <button
-          type="button"
-          className="rounded-md border px-3 py-1 hover:bg-surface-inset"
+        <Button
+          variant="secondary"
           onClick={() => setTarget(Math.floor(Math.random() * rows.length))}
         >
           Scroll to a random row
-        </button>
+        </Button>
         <span className="text-muted-foreground">target: #{target + 1}</span>
       </div>
       <VirtualList

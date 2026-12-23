@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "react-router";
+import { ChevronDown } from "lucide-react";
 import {
   ExtensionSlot,
   readyData,
@@ -13,7 +14,7 @@ import {
   type ProblemDetail,
   type ResolvedStoryLink,
 } from "@checkstack/problems-common";
-import { Button, useDisclosure } from "@checkstack/ui";
+import { Button, cn, useDisclosure, usePerformance } from "@checkstack/ui";
 
 /**
  * The next step: "Assign to me" (become the responder), the kind's primary step
@@ -33,6 +34,7 @@ export const ActionBar: React.FC<{
     toast: { ok: "You are handling this problem", fail: "Could not assign the problem to you" },
   });
   const more = useDisclosure();
+  const { isLowPower } = usePerformance();
   const canTake =
     !take.accessLoading &&
     take.allowed &&
@@ -74,6 +76,14 @@ export const ActionBar: React.FC<{
           {...more.triggerProps}
         >
           More actions
+          <ChevronDown
+            aria-hidden
+            className={cn(
+              "size-3.5",
+              !isLowPower && "transition-transform",
+              more.open && "rotate-180",
+            )}
+          />
         </Button>
       </div>
       <div {...more.panelProps}>

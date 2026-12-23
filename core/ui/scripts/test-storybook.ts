@@ -9,11 +9,15 @@
  * violation fails; there is no baseline and no per-story opt-out (see
  * storybook-a11y.logic.ts).
  *
+ * Then every story opens once more on an emulated phone, where every control
+ * must give a finger 44 by 44 px (`touch-target`).
+ *
  * Usage (from core/ui; build first with `bun run storybook:build`, Chromium from
  * `bun run playwright:install` at the repo root):
  *   bun run storybook:test
  *   bun run storybook:test -- --themes=light          # one theme only
  *   bun run storybook:test -- --filter=components-     # story ids containing a string
+ *   bun run storybook:test -- --only=touch             # the touch pass alone (or --only=axe)
  */
 
 import { existsSync } from "node:fs";
@@ -36,8 +40,14 @@ import {
   isFailure,
   selectStories,
   storybookIndexSchema,
+  smallTouchTargets,
+  stalePendingEntries,
   storyKey,
+  TOUCH_TARGET_RULE_ID,
+  TOUCH_VIEWPORT,
+  touchPendingEntry,
   type A11yTheme,
+  type MeasuredControl,
   type MeasuredFormRow,
   type StoryOutcome,
 } from "./storybook-a11y.logic.ts";
@@ -294,9 +304,161 @@ async function checkStory({
   }
 }
 
+/**
+ * Every control of the open story with its size and whether a finger beside its
+ * center still hits it. Left out: a link or button inside a sentence (WCAG 2.5.5
+ * exempts it), what is hidden or disabled, and Monaco's own widgets.
+ */
+function measureControls(): MeasuredControl[] {
+  const selector = [
+    "button",
+    "a[href]",
+    "input:not([type=hidden])",
+    "select",
+    "textarea",
+    "[role=button]",
+    "[role=switch]",
+    "[role=checkbox]",
+    "[role=radio]",
+    "[role=tab]",
+    "[role=option]",
+    "[role=menuitem]",
+    "[role=menuitemradio]",
+  ].join(",");
+  const reach = 21;
+  const controls: MeasuredControl[] = [];
+  for (const element of document.querySelectorAll<HTMLElement>(selector)) {
+    if (element.closest("[inert],[aria-hidden=true],.monaco-editor,.sb-wrapper")) continue;
+    if (element.matches(":disabled,[aria-disabled=true]")) continue;
+    const style = getComputedStyle(element);
+    if (style.display === "inline" || style.visibility === "hidden" || style.pointerEvents === "none") continue;
+    element.scrollIntoView({ block: "center", inline: "center" });
+    const box = element.getBoundingClientRect();
+    // A visually hidden native input (1px): its visible stand-in is measured.
+    if (box.width <= 1 || box.height <= 1) continue;
+    const inSentence =
+      style.display.startsWith("inline") &&
+      [...(element.parentElement?.childNodes ?? [])].some(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+      );
+    if (inSentence) continue;
+    const labels = [...((element as HTMLInputElement).labels ?? [])];
+    // Tapping a control's label works it too, so both are one target.
+    const boxes = [box, ...labels.map((label) => label.getBoundingClientRect())];
+    const width = Math.max(...boxes.map((b) => b.right)) - Math.min(...boxes.map((b) => b.left));
+    const height = Math.max(...boxes.map((b) => b.bottom)) - Math.min(...boxes.map((b) => b.top));
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const hits = (dx: number, dy: number) => {
+      const target = document.elementFromPoint(x + dx, y + dy);
+      return (
+        target !== null &&
+        (element.contains(target) || labels.some((label) => label.contains(target)))
+      );
+    };
+    controls.push({
+      name: `${element.getAttribute("role") ?? element.tagName.toLowerCase()} ${(
+        element.getAttribute("aria-label") ??
+        element.textContent ??
+        ""
+      )
+        .trim()
+        .slice(0, 40)}`.trim(),
+      width,
+      height,
+      reachable:
+        (width >= 44 || (hits(-reach, 0) && hits(reach, 0))) &&
+        (height >= 44 || (hits(0, -reach) && hits(0, reach))),
+    });
+  }
+  return controls;
+}
+
+/** The touch pass for one story: its controls that are too small for a finger. */
+async function checkTouch({
+  context,
+  baseUrl,
+  storyId,
+}: {
+  context: BrowserContext;
+  baseUrl: string;
+  storyId: string;
+}): Promise<{ small: MeasuredControl[]; error?: string }> {
+  const page = await context.newPage();
+  try {
+    await page.goto(
+      `${baseUrl}/iframe.html?id=${encodeURIComponent(storyId)}&viewMode=story&globals=theme:light`,
+      { waitUntil: "load" },
+    );
+    const render = await waitForRender({ page });
+    if (!render.ok) return { small: [], error: render.error ?? "unknown render error" };
+    await page.waitForLoadState("networkidle");
+    await waitForAnimations({ page });
+    return { small: smallTouchTargets({ controls: await page.evaluate(measureControls) }) };
+  } catch (error) {
+    return { small: [], error: String(error) };
+  } finally {
+    await page.close();
+  }
+}
+
+/** Run the touch pass over the stories; returns the report lines, empty when clean. */
+async function touchPass({
+  browser,
+  baseUrl,
+  storyIds,
+  workers,
+}: {
+  browser: Browser;
+  baseUrl: string;
+  storyIds: readonly string[];
+  workers: number;
+}): Promise<string[]> {
+  const context = await newAuditContext({ browser, touch: true });
+  const problems: string[] = [];
+  const tooSmall: string[] = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < storyIds.length) {
+      const storyId = storyIds[next++];
+      if (storyId === undefined) break;
+      let result = await checkTouch({ context, baseUrl, storyId });
+      // One retry, like the axe pass: a page can fail or shift under load.
+      if (result.error || result.small.length > 0) {
+        result = await checkTouch({ context, baseUrl, storyId });
+      }
+      if (result.error) problems.push(`✗ ${storyId}: ${result.error}`);
+      if (result.small.length === 0) continue;
+      tooSmall.push(storyId);
+      if (touchPendingEntry({ storyId }) !== undefined) continue;
+      const list = result.small.map(
+        ({ name, width, height }) => `${name} (${Math.round(width)}x${Math.round(height)})`,
+      );
+      problems.push(`✗ ${storyId}: ${TOUCH_TARGET_RULE_ID}: ${[...new Set(list)].join(", ")}`);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, workers) }, worker));
+  await context.close();
+  for (const entry of stalePendingEntries({ checked: storyIds, tooSmall })) {
+    problems.push(`✗ TOUCH_PENDING "${entry}": every control is large enough now, take the entry out.`);
+  }
+  console.log(`Touch: ${storyIds.length} stories measured, ${problems.length} problem(s).`);
+  return problems.toSorted();
+}
+
 /** A browser context with the render probe installed. */
-async function newAuditContext({ browser }: { browser: Browser }): Promise<BrowserContext> {
-  const context = await browser.newContext({ reducedMotion: "reduce" });
+async function newAuditContext({
+  browser,
+  touch = false,
+}: {
+  browser: Browser;
+  /** An emulated phone (`pointer: coarse`) instead of a desktop. */
+  touch?: boolean;
+}): Promise<BrowserContext> {
+  const context = await browser.newContext({
+    reducedMotion: "reduce",
+    ...(touch ? { hasTouch: true, isMobile: true, viewport: TOUCH_VIEWPORT } : {}),
+  });
   await context.addInitScript(installRenderProbe);
   return context;
 }
@@ -311,6 +473,7 @@ async function main(): Promise<void> {
   const themes = parseThemes();
   const filter = argValue("filter");
   const workers = Number(argValue("workers") ?? "4");
+  const only = z.enum(["axe", "touch"]).optional().parse(argValue("only"));
 
   const index = storybookIndexSchema.parse(
     await Bun.file(path.join(staticDir, "index.json")).json(),
@@ -318,7 +481,7 @@ async function main(): Promise<void> {
   const storyIds = selectStories({ index }).filter(
     (id) => filter === undefined || id.includes(filter),
   );
-  const jobs = storyIds.flatMap((storyId) =>
+  const jobs = only === "touch" ? [] : storyIds.flatMap((storyId) =>
     themes.map((theme) => ({ storyId, theme })),
   );
 
@@ -328,6 +491,7 @@ async function main(): Promise<void> {
   const context = await newAuditContext({ browser });
 
   const results: StoryResult[] = [];
+  let touchProblems: string[] = [];
   let next = 0;
   const worker = async () => {
     while (next < jobs.length) {
@@ -372,6 +536,7 @@ async function main(): Promise<void> {
   console.log(`Checking ${jobs.length} story render(s) at ${baseUrl} with ${workers} worker(s)...`);
   try {
     await Promise.all(Array.from({ length: Math.max(1, workers) }, worker));
+    if (only !== "axe") touchProblems = await touchPass({ browser, baseUrl, storyIds, workers });
   } finally {
     await browser.close();
     server.stop(true);
@@ -382,7 +547,8 @@ async function main(): Promise<void> {
   const summary = formatSummary({ outcomes: results });
   const failed = results.some((result) => isFailure(result.outcome));
   for (const line of summary) (failed ? console.error : console.log)(line);
-  if (failed) process.exit(1);
+  for (const problem of touchProblems) console.error(problem);
+  if (failed || touchProblems.length > 0) process.exit(1);
 }
 
 if (import.meta.main) {

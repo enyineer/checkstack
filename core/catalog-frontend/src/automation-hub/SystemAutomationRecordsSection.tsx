@@ -13,6 +13,8 @@ import {
   Disclosure,
   LoadingSpinner,
   QueryBoundary,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 import {
   ArtifactDataView,
@@ -59,7 +61,7 @@ const RecordGroup: React.FC<{
       </Link>
       <Link
         to={automationArtifactsHref({ automationId: group.automationId, systemId })}
-        className="ml-auto text-xs text-link hover:underline"
+        className={cn(linkClass, "ml-auto text-xs")}
       >
         View in Artifacts
       </Link>
@@ -90,7 +92,7 @@ const RecordGroup: React.FC<{
               the disclosure's own control); it sits beside the details. */}
           <Link
             to={record.runHref}
-            className="shrink-0 text-xs leading-5 text-link hover:underline"
+            className={cn(linkClass, "shrink-0 text-xs leading-5")}
           >
             Open run
           </Link>

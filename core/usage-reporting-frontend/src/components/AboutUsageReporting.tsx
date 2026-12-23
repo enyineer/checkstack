@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router";
 import { BarChart3 } from "lucide-react";
-import { Card, CardContent } from "@checkstack/ui";
+import { Card, CardContent, linkClass } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { accessApiRef, useApi } from "@checkstack/frontend-api";
 import {
@@ -44,7 +44,7 @@ export function AboutUsageReporting(): React.ReactElement | null {
         {canOpenSettings && (
           <Link
             to={resolveRoute(usageReportingRoutes.routes.settings)}
-            className="text-link hover:underline"
+            className={linkClass}
           >
             Review in settings
           </Link>

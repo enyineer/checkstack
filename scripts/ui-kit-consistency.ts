@@ -16,6 +16,7 @@ import {
   baselineFromCounts,
   compareToBaseline,
   describeFailure,
+  KIT_RULES,
   lowerBaseline,
   RULE_IDS,
   scanSource,
@@ -33,6 +34,8 @@ const GLOBS = [
   "core/*-frontend/src/**/*.{ts,tsx}",
   "core/frontend/src/**/*.{ts,tsx}",
   "plugins/*-frontend/src/**/*.{ts,tsx}",
+  // The kit itself, for KIT_RULES only.
+  "core/ui/src/**/*.tsx",
 ];
 const SKIP = /\.(test|stories|guard\.test)\.tsx?$|\.d\.ts$|\/generated\/|node_modules/;
 
@@ -54,6 +57,12 @@ export function sourceFiles(): string[] {
   return [...files].toSorted();
 }
 
+/** Which rules a file is held to; `undefined` = all of them. */
+export function rulesFor({ file }: { file: string }): readonly string[] | undefined {
+  if (file.startsWith("core/ui/")) return KIT_RULES;
+  return file.endsWith(".ts") ? TS_FILE_RULES : undefined;
+}
+
 export interface Scan {
   /** package -> rule -> file -> count */
   counts: Record<string, PackageCounts>;
@@ -68,7 +77,7 @@ export function scanTree(): Scan {
   const allowProblems: string[] = [];
   for (const file of sourceFiles()) {
     const source = readFileSync(path.join(ROOT, file), "utf8");
-    const result = scanSource({ source, onlyRules: file.endsWith(".ts") ? TS_FILE_RULES : undefined });
+    const result = scanSource({ source, onlyRules: rulesFor({ file }) });
     const { pkg, rel } = splitPath({ file });
     for (const [rule, count] of Object.entries(result.counts)) {
       ((counts[pkg] ??= {})[rule] ??= {})[rel] = count;

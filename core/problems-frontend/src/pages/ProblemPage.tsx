@@ -10,13 +10,14 @@ import {
   Disclosure,
   EmptyState,
   PageLayout,
-  StatusPill,
+  StatusBadge,
   formatDateTime,
   formatRelativeTime,
   useNow,
   FactList,
   Panel,
   Subheading,
+  linkClass,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { ProblemsApi } from "@checkstack/problems-common";
@@ -202,9 +203,7 @@ function ProblemMeta({ problem }: { problem: ProblemDetail }) {
   });
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-      <StatusPill status={problemStateStatus({ state: problem.state, severity: problem.severity })} size="sm">
-        {problemStateLabel({ state: problem.state })}
-      </StatusPill>
+      <StatusBadge status={problemStateStatus({ state: problem.state, severity: problem.severity })} size="sm" label={problemStateLabel({ state: problem.state })} />
       {facts.map((fact, index) => (
         // The separator trails its item, so a wrapped line never starts with a dot.
         <span
@@ -312,7 +311,7 @@ function LinksCard({ problem }: { problem: ProblemDetail }) {
           <li key={`${link.linkTypeId}:${link.objectId}`}>
             <span className="text-muted-foreground">{link.linkTypeLabel}: </span>
             {link.href ? (
-              <Link className="text-link hover:underline" to={link.href}>
+              <Link className={linkClass} to={link.href}>
                 {link.label ?? "Unknown item"}
               </Link>
             ) : (
@@ -332,7 +331,7 @@ function PreviousCard({ problem }: { problem: ProblemDetail }) {
         <ul className="mt-2 space-y-1 text-sm">
           {problem.previousOccurrences.map((previous) => (
             <li key={previous.id}>
-              <Link className="text-link hover:underline" to={previous.href}>
+              <Link className={linkClass} to={previous.href}>
                 {formatDateTime(previous.openedAt)}
               </Link>
               {previous.backfilled === true && (

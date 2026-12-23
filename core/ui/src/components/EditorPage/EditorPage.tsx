@@ -1,7 +1,7 @@
 import { createRegisteredContext } from "../../utils/registered-context";
 import React from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, RotateCcw, X } from "lucide-react";
-import { cn } from "../../utils";
+import { cn, focusRing, touchTarget, touchTargetHeight } from "../../utils";
 import { Badge } from "../Badge";
 import { Button } from "../Button";
 import {
@@ -180,6 +180,8 @@ export function EditorSectionIndex({
               className={cn(
                 "flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-sm",
                 "text-muted-foreground hover:bg-hover hover:text-foreground",
+                focusRing,
+                touchTargetHeight,
                 active === section.id && "bg-hover font-medium text-foreground",
               )}
             >
@@ -555,7 +557,11 @@ export function EditorSaveBar({
             <button
               key={`${issue.anchor}:${issue.message}`}
               type="button"
-              className="text-status-down-text underline underline-offset-2 hover:no-underline"
+              className={cn(
+                "rounded-sm text-status-down-text underline underline-offset-2 hover:no-underline",
+                focusRing,
+                touchTarget,
+              )}
               onClick={() => onJump(issue.anchor)}
             >
               {issue.message}
@@ -590,7 +596,11 @@ export function EditorSaveBar({
           {summary.length > 1 && !compact && (
             <button
               type="button"
-              className="text-xs text-muted-foreground underline underline-offset-2"
+              className={cn(
+                "rounded-sm text-xs text-muted-foreground underline underline-offset-2",
+                focusRing,
+                touchTarget,
+              )}
               aria-expanded={expanded}
               aria-controls={summaryId}
               onClick={() => setExpanded((value) => !value)}

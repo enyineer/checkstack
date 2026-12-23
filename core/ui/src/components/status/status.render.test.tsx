@@ -10,7 +10,6 @@ import { SystemChip } from "./SystemChip";
 import { KpiValue } from "./KpiValue";
 import { CountPill } from "./CountPill";
 import { FreshnessIndicator } from "./FreshnessIndicator";
-import { StatusPill } from "../StatusPill";
 
 
 describe("StatusGlyph", () => {
@@ -67,11 +66,9 @@ describe("StatusBadge", () => {
     expect(getByText("Investigating")).toBeDefined();
     expect(container.querySelector("svg")).toBeNull();
   });
-});
 
-describe("StatusPill", () => {
   it("renders glyph + word instead of a tinted pill with a dot", () => {
-    const { container, getByText } = render(<StatusPill status="degraded">Major</StatusPill>);
+    const { container, getByText } = render(<StatusBadge status="degraded" size="sm" label="Major" />);
     expect(getByText("Major")).toBeDefined();
     const root = container.firstElementChild;
     expect(root?.getAttribute("data-status")).toBe("degraded");
@@ -80,7 +77,7 @@ describe("StatusPill", () => {
   });
 
   it("maps info and neutral to a word only", () => {
-    const { container } = render(<StatusPill status="neutral">Scheduled</StatusPill>);
+    const { container } = render(<StatusBadge status="neutral" size="sm" label="Scheduled" />);
     expect(container.querySelector("svg")).toBeNull();
   });
 });

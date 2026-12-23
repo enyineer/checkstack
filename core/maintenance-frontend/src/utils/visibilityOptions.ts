@@ -1,3 +1,4 @@
+import { visibilityLabel } from "@checkstack/ui";
 import type { MaintenanceVisibility } from "@checkstack/maintenance-common";
 
 /**
@@ -9,7 +10,7 @@ export const MAINTENANCE_VISIBILITY_OPTIONS: {
   value: MaintenanceVisibility;
   label: string;
 }[] = [
-  { value: "public", label: "Public" },
-  { value: "logged_in", label: "Logged-in users" },
-  { value: "internal", label: "Internal (managers only)" },
+  { value: "public", label: visibilityLabel({ visibility: "public" }) },
+  { value: "logged_in", label: visibilityLabel({ visibility: "logged_in" }) },
+  { value: "internal", label: `${visibilityLabel({ visibility: "internal" })} (managers only)` },
 ];

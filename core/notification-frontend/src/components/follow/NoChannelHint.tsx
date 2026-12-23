@@ -1,3 +1,4 @@
+import { linkClass } from "@checkstack/ui";
 import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { notificationRoutes } from "@checkstack/notification-common";
@@ -23,7 +24,7 @@ export function NoChannelHint({
       You will only see this in the bell.{" "}
       <Link
         to={resolveRoute(notificationRoutes.routes.settings)}
-        className="text-link hover:underline"
+        className={linkClass}
         onClick={onNavigate}
       >
         Connect a channel

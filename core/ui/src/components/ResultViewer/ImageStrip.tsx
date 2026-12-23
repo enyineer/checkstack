@@ -48,7 +48,7 @@ export const ImageStrip: React.FC<{ images: readonly StripImage[] }> = ({ images
                 className="flex h-24 w-full flex-col items-center justify-center gap-1 overflow-hidden rounded border border-dashed border-border bg-surface-inset p-2 text-center"
               >
                 <ImageOff className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                <p className="line-clamp-3 text-[11px] leading-tight text-muted-foreground">{image.omitted}</p>
+                <p className="line-clamp-3 text-xs leading-tight text-muted-foreground">{image.omitted}</p>
               </div>
             )}
             <p className="line-clamp-2 text-xs text-foreground" title={image.label}>

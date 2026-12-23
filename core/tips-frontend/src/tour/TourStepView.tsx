@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { ArrowRight, Check, Crosshair } from "lucide-react";
-import { Button, Panel, cn } from "@checkstack/ui";
+import { Button, Panel, cn, touchTargetHeight } from "@checkstack/ui";
 import type { StepViewData } from "./view-types";
 
 /**
@@ -57,7 +57,10 @@ export function TourStepView({
             size="inline"
             onClick={onSelect}
             aria-expanded={active}
-            className="flex w-full justify-start text-left text-sm font-semibold hover:bg-transparent"
+            className={cn(
+              "flex w-full justify-start text-left text-sm font-semibold hover:bg-transparent",
+              touchTargetHeight,
+            )}
           >
             {step.title}
             {step.done && <span className="sr-only"> (done)</span>}

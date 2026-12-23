@@ -7,7 +7,7 @@ import {
 import { resolveRoute } from "@checkstack/common";
 import { SystemTabsSlot } from "@checkstack/catalog-common";
 import { AutomationApi, automationRoutes } from "@checkstack/automation-common";
-import { DateTimeText, LoadingSpinner, QueryBoundary } from "@checkstack/ui";
+import { DateTimeText, LoadingSpinner, QueryBoundary, linkClass } from "@checkstack/ui";
 import { RunStatusPill, runElapsed } from "@checkstack/automation-frontend";
 import {
   summarizeSystemRuns,
@@ -100,7 +100,7 @@ export const SystemAutomationsTab: React.FC<Props> = ({ system }) => {
                 to={resolveRoute(automationRoutes.routes.runs, {
                   automationId: group.id,
                 })}
-                className="text-link hover:underline"
+                className={linkClass}
               >
                 View run history
               </Link>

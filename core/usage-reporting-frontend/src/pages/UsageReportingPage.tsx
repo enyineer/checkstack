@@ -12,6 +12,8 @@ import {
   withToast,
   formatDateTime,
   QueryBoundary,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 import {
   usePluginClient,
@@ -68,7 +70,7 @@ export function UsageReportingPage(): React.ReactElement {
               href={PUBLIC_STATS_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-link hover:underline"
+              className={cn(linkClass, "inline-flex items-center gap-1")}
             >
               usage.checkstack.dev
               <ExternalLink className="h-3 w-3" aria-hidden />

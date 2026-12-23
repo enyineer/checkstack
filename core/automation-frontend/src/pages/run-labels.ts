@@ -3,6 +3,12 @@
  * runs list and run page read "Jira Issue Lifecycle · OPS-1 · closed" and
  * "Step 1 › branch 3 › step 1" instead of event ids and `actions[0].choose[2]`.
  */
+import { ACTION_KIND_META } from "../editor/action-helpers";
+
+/** The editor's name for a kind of step; a kind this version does not know stays as stored. */
+export function describeStepKind({ kind }: { kind: string }): string {
+  return Object.values(ACTION_KIND_META).find((meta) => meta.kind === kind)?.label ?? kind;
+}
 
 /**
  * Payload fields that name the thing a trigger is about, in priority order.

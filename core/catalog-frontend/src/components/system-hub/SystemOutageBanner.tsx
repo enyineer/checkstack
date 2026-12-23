@@ -7,7 +7,7 @@ import {
   AcknowledgeButton,
   acknowledgementText,
 } from "@checkstack/triage-frontend";
-import { Button, cn, FactList, Panel, TightText } from "@checkstack/ui";
+import { Button, cn, FactList, Panel, TightText, linkClass } from "@checkstack/ui";
 import {
   dedupeBannerLinks,
   type BannerFact,
@@ -29,7 +29,7 @@ const factValue = ({ fact }: { fact: BannerFact }): React.ReactNode => (
     )}
     {fact.lead && fact.text ? " · " : null}
     {fact.link && (
-      <Link to={fact.link.href} className="text-link hover:underline">
+      <Link to={fact.link.href} className={linkClass}>
         {fact.link.text}
       </Link>
     )}

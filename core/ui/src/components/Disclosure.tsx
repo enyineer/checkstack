@@ -1,6 +1,6 @@
 import React from "react";
 import { ChevronRight } from "lucide-react";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTarget, touchTargetHeight } from "../utils";
 
 export interface UseDisclosureOptions {
   /** Controlled open state. Omit to let the hook own it. */
@@ -152,6 +152,7 @@ export const Disclosure: React.FC<DisclosureProps> = ({
             className={cn(
               "disabled:cursor-not-allowed disabled:opacity-50 flex min-w-0 flex-1 items-center gap-1.5 px-3 py-2 text-left text-sm font-medium text-foreground focus-visible:ring-inset",
               focusRing,
+              touchTargetHeight,
             )}
           >
             {labelContent}
@@ -174,6 +175,7 @@ export const Disclosure: React.FC<DisclosureProps> = ({
         className={cn(
           "inline-flex items-center gap-1.5 rounded-sm disabled:cursor-not-allowed disabled:opacity-50 text-sm font-medium text-foreground",
           focusRing,
+          touchTarget,
         )}
       >
         {labelContent}

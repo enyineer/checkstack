@@ -8,7 +8,7 @@ import {
   ListOrdered,
   Quote,
 } from "lucide-react";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTarget } from "../utils";
 import { Textarea } from "./Textarea";
 import { MarkdownBlock } from "./Markdown";
 import { Popover, PopoverAnchor, PopoverContent } from "./Popover";
@@ -338,6 +338,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
               className={cn(
                 "rounded px-2 py-1 text-xs font-medium capitalize transition-colors",
                 focusRing,
+                touchTarget,
                 tab === mode
                   ? "bg-card text-foreground"
                   : "text-muted-foreground hover:text-foreground",
@@ -351,7 +352,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         {/* Hidden in preview: the actions operate on the textarea's selection,
             which does not exist while the textarea is unmounted. */}
         {showToolbar && tab === "write" && (
-          <div className="flex items-center gap-0.5">
+          <div className="flex flex-wrap items-center gap-0.5">
             {TOOLBAR_ACTIONS.map(({ action, label, icon: Icon }) => (
               <button
                 key={action}
@@ -364,7 +365,8 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => runAction(action)}
                 className={cn(
-                  "rounded p-1 text-muted-foreground transition-colors",
+                  "inline-flex items-center justify-center rounded p-1 text-muted-foreground transition-colors",
+                  touchTarget,
                   "hover:bg-accent hover:text-accent-foreground",
                   focusRing,
                   "disabled:pointer-events-none disabled:opacity-50",

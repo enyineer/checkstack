@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, FormError, cn, StatusPill } from "@checkstack/ui";
+import { Button, FormError, cn, StatusBadge } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AiApi } from "@checkstack/ai-common";
 import { extractErrorMessage } from "@checkstack/common";
@@ -85,7 +85,7 @@ export function ConfirmCardView({
               </p>
             </div>
           </div>
-          <StatusPill status={tone === "down" ? "down" : "degraded"}>{card.effect}</StatusPill>
+          <StatusBadge status={tone === "down" ? "down" : "degraded"} size="sm" label={card.effect} />
         </div>
 
         {/* For an update the before -> after diff (what changes); otherwise

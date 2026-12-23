@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Check } from "lucide-react";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTargetHeight } from "../utils";
 
 export interface ListboxOptionProps {
   /** DOM id: the listbox's `aria-activedescendant` points at it. */
@@ -82,6 +82,7 @@ export function ListboxOption({
         active ? "bg-hover" : "hover:bg-hover",
         disabled && "pointer-events-none cursor-not-allowed opacity-50",
         focusRing,
+        touchTargetHeight,
         className,
       )}
     >

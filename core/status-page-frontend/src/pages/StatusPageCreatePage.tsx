@@ -182,7 +182,7 @@ export const StatusPageCreatePage: React.FC = () => {
           <Panel tone="inset" className="mt-4 py-2">
             <p className="text-xs text-muted-foreground">Public address once published</p>
             <p
-              className="break-all font-mono text-sm text-foreground"
+              className="[overflow-wrap:anywhere] font-mono text-sm text-foreground"
               data-testid="status-page-public-url"
             >
               {publicUrl}

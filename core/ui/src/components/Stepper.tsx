@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from "react";
 import { Check } from "lucide-react";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTarget } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import {
   clampStepIndex,
@@ -108,6 +108,7 @@ export function Stepper({
                 indicatorBase,
                 indicatorStatusClass[status],
                 "cursor-pointer hover:bg-hover",
+                touchTarget,
                 focusRing,
                 !isLowPower && "transition-colors duration-200",
               )}

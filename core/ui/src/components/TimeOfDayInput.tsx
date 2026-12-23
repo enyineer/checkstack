@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Clock } from "lucide-react";
-import { cn, controlHeight } from "../utils";
+import { cn, controlHeight, touchTarget } from "../utils";
 
 const padZero = (value: number): string => String(value).padStart(2, "0");
 const filterNumeric = (value: string): string => value.replaceAll(/[^0-9]/g, "");
@@ -102,7 +102,7 @@ export const TimeOfDayInput: React.FC<TimeOfDayInputProps> = ({
         onBlur={() => handleBlur("hour")}
         placeholder="HH"
         aria-label="Hour"
-        className="w-7 text-center bg-transparent border-none outline-none text-sm disabled:opacity-50"
+        className={cn("w-7 text-center bg-transparent border-none outline-none text-sm disabled:opacity-50", touchTarget)}
         maxLength={2}
         disabled={disabled}
       />
@@ -115,7 +115,7 @@ export const TimeOfDayInput: React.FC<TimeOfDayInputProps> = ({
         onBlur={() => handleBlur("minute")}
         placeholder="MM"
         aria-label="Minute"
-        className="w-7 text-center bg-transparent border-none outline-none text-sm disabled:opacity-50"
+        className={cn("w-7 text-center bg-transparent border-none outline-none text-sm disabled:opacity-50", touchTarget)}
         maxLength={2}
         disabled={disabled}
       />

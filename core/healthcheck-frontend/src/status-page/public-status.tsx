@@ -61,7 +61,7 @@ export const STATUS: Record<PublicStatus, StatusMeta> = {
 
 /**
  * The PUBLIC overall-status pill (operational / degraded / outage). Distinct
- * from the shared `StatusPill`: it is keyed by the public status enum and draws
+ * from the shared `StatusBadge`: it is keyed by the public status enum and draws
  * from that enum's own visual tokens, not from the internal status table.
  */
 export const PublicStatusPill: React.FC<{ status: PublicStatus }> = ({ status }) => {

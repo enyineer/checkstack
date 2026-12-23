@@ -21,6 +21,7 @@ import {
   withToast,
   usePerformance,
   cn,
+  linkClass,
 } from "@checkstack/ui";
 import { useEnabledStrategies } from "../hooks/useEnabledStrategies";
 import { SocialProviderButton } from "./SocialProviderButton";
@@ -158,7 +159,7 @@ export const RegisterPage = () => {
                   administrator. If you already have an account, please{" "}
                   <Link
                     to={resolveRoute(authRoutes.routes.login)}
-                    className="underline text-primary hover:text-primary/90 font-medium"
+                    className={cn(linkClass, "font-medium")}
                   >
                     sign in
                   </Link>
@@ -254,7 +255,7 @@ export const RegisterPage = () => {
                   of the available authentication methods. Please proceed to the{" "}
                   <Link
                     to="/auth/login"
-                    className="underline text-primary hover:text-primary/90 font-medium"
+                    className={cn(linkClass, "font-medium")}
                   >
                     login page
                   </Link>
@@ -373,7 +374,7 @@ export const RegisterPage = () => {
             Already have an account?{" "}
             <Link
               to={resolveRoute(authRoutes.routes.login)}
-              className="underline text-primary hover:text-primary/90 font-medium"
+              className={cn(linkClass, "font-medium")}
             >
               Sign in
             </Link>

@@ -17,7 +17,7 @@ export const FeatureName: React.FC<{ feature: PluginFeature<InstalledPlugin> }> 
     <Disclosure label="Details" className="text-xs text-muted-foreground">
       <ul className="mt-1 space-y-0.5">
         {packageDetailLines(feature).map((line) => (
-          <li key={line.name} className="break-all">
+          <li key={line.name} className="[overflow-wrap:anywhere]">
             {line.kind} package {line.name}, v{line.version || "?"}
           </li>
         ))}

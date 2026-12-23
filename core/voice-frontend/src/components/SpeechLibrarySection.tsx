@@ -163,7 +163,7 @@ export function PodLine({
       data-testid={`pod-${pod.label}`}
       data-state={pod.state}
     >
-      <span className="min-w-0 break-all font-medium">
+      <span className="min-w-0 [overflow-wrap:anywhere] font-medium">
         {pod.label}
         {pod.thisServer ? " (this server)" : ""}
       </span>
@@ -800,7 +800,7 @@ export function UploadFiles({
                     <Badge variant="outline">Not uploaded</Badge>
                   )}
                 </div>
-                <p className="break-all text-muted-foreground">
+                <p className="[overflow-wrap:anywhere] text-muted-foreground">
                   {file.url} (SHA-256{" "}
                   <span title={file.sha256}>{shortSha(file.sha256)}</span>)
                 </p>

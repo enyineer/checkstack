@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { describeRunSubject, describeStepPath } from "./run-labels";
+import { describeRunSubject, describeStepKind, describeStepPath } from "./run-labels";
 
 describe("describeRunSubject", () => {
   it("names a Jira issue and its phase", () => {
@@ -30,5 +30,13 @@ describe("describeStepPath", () => {
   });
   it("keeps unknown shapes raw", () => {
     expect(describeStepPath("weird.path")).toBe("weird.path");
+  });
+});
+
+describe("describeStepKind", () => {
+  it("names a step like the editor does, never by its stored kind", () => {
+    expect(describeStepKind({ kind: "wait_for_trigger" })).toBe("Wait for trigger");
+    expect(describeStepKind({ kind: "set_subject" })).toBe("Set this run's system");
+    expect(describeStepKind({ kind: "future_kind" })).toBe("future_kind");
   });
 });

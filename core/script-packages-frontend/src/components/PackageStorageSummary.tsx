@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { StorageApi, storageRoutes } from "@checkstack/storage-common";
-import { Badge, QueryBoundary, formatBytes } from "@checkstack/ui";
+import { Badge, QueryBoundary, formatBytes, linkClass } from "@checkstack/ui";
 
 /** The Storage platform namespace of package archives (mirrors the backend). */
 const SCRIPT_PACKAGES_NAMESPACE = "script-packages";
@@ -52,7 +52,7 @@ export const PackageStorageSummary: React.FC = () => {
         Where archives live, moving them to another adapter and cleaning up
         unused ones are managed with the other platform storage.{" "}
         <Link
-          className="text-primary underline"
+          className={linkClass}
           to={resolveRoute(storageRoutes.routes.home)}
         >
           Open storage settings

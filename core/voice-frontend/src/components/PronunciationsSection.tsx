@@ -153,11 +153,11 @@ export function PronunciationsView({
               className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3"
               data-testid={`pronunciation-${entry.word.toLowerCase()}`}
             >
-              <span className="min-w-0 break-all font-medium">
+              <span className="min-w-0 [overflow-wrap:anywhere] font-medium">
                 {entry.word}
               </span>
               <Badge variant="outline">{KIND_LABEL[entry.kind]}</Badge>
-              <span className="min-w-0 flex-1 break-all text-sm text-muted-foreground">
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-sm text-muted-foreground">
                 {entry.value}
               </span>
               <div className="flex flex-wrap items-start gap-2">

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { ExternalLink, Info } from "lucide-react";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTarget, linkClass } from "../utils";
 import { Label, type LabelProps } from "./Label";
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
 import { usePerformance } from "./PerformanceProvider";
@@ -51,6 +51,7 @@ export const FieldHelp: React.FC<FieldHelpProps> = ({
           className={cn(
             focusRing,
             "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground",
+            touchTarget,
             !isLowPower && "transition-colors",
             className,
           )}
@@ -81,7 +82,7 @@ export const FieldHelp: React.FC<FieldHelpProps> = ({
             href={docsUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 text-link underline-offset-2 hover:underline"
+            className={cn(linkClass, "inline-flex items-center gap-1")}
           >
             Learn more
             <ExternalLink className="h-3 w-3" aria-hidden />

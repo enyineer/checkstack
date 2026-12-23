@@ -56,7 +56,9 @@ describe("Badge options", () => {
     const el = container.firstElementChild as HTMLElement;
     expect(el.tagName).toBe("SPAN");
     expect(el.className).toContain("font-mono");
-    expect(el.className).toContain("text-[11px]");
+    expect(el.className.split(/\s+/)).toContain("text-xs");
+    // Nothing is smaller than 12px.
+    expect(el.className).not.toMatch(/text-\[1[01]px\]/);
   });
   it("truncates and uses the text as the tooltip", () => {
     const { container } = render(<Badge truncate>a-very-long-label</Badge>);

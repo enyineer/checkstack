@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi, notificationRoutes } from "@checkstack/notification-common";
-import { EmptyState, LoadingSpinner, PageLayout, QueryErrorState } from "@checkstack/ui";
+import { EmptyState, LoadingSpinner, PageLayout, QueryErrorState, linkClass } from "@checkstack/ui";
 import { TeamChannelSetupForm, teamPagePath } from "../../components/team/TeamChannelSetupForm";
 
 /**
@@ -72,7 +72,7 @@ export const TeamChannelSetupPage: React.FC = () => {
   }
 
   const backLink = (
-    <Link to={teamPagePath({ teamId })} className="text-link hover:underline">
+    <Link to={teamPagePath({ teamId })} className={linkClass}>
       Back to the team
     </Link>
   );
@@ -94,7 +94,7 @@ export const TeamChannelSetupPage: React.FC = () => {
             <>
               An admin turned this channel type off, or it is no longer installed, so the channel
               cannot be changed. Ask a notification admin to turn it on under{" "}
-              <Link to={resolveRoute(notificationRoutes.routes.routing)} className="text-link hover:underline">
+              <Link to={resolveRoute(notificationRoutes.routes.routing)} className={linkClass}>
                 Notification routing
               </Link>
               . {backLink}
@@ -112,7 +112,7 @@ export const TeamChannelSetupPage: React.FC = () => {
           description={
             <>
               A notification admin turns channel types on under{" "}
-              <Link to={resolveRoute(notificationRoutes.routes.routing)} className="text-link hover:underline">
+              <Link to={resolveRoute(notificationRoutes.routes.routing)} className={linkClass}>
                 Notification routing
               </Link>
               . {backLink}

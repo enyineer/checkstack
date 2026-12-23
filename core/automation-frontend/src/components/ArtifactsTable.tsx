@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import {
-  StatusPill,
+  StatusBadge,
   Table,
   TableBody,
   TableCell,
@@ -13,6 +13,7 @@ import {
   DateTimeText,
   IconButton,
   Panel,
+  linkClass,
 } from "@checkstack/ui";
 import type { ArtifactKeyDisplay, ArtifactRow } from "../pages/artifacts.logic";
 import { ArtifactDataView } from "./ArtifactDataView";
@@ -24,22 +25,20 @@ const RelativeTime: React.FC<{ date: Date }> = ({ date }) => (
 const KeyCell: React.FC<{ display: ArtifactKeyDisplay }> = ({ display }) => {
   if (display.kind === "link") {
     return (
-      <Link to={display.href} className="text-link hover:underline">
+      <Link to={display.href} className={linkClass}>
         {display.label}
       </Link>
     );
   }
   if (display.kind === "text") {
-    return <span className="break-all font-mono text-xs">{display.text}</span>;
+    return <span className="[overflow-wrap:anywhere] font-mono text-xs">{display.text}</span>;
   }
   return <span className="text-muted-foreground">-</span>;
 };
 
 const StateCell: React.FC<{ row: ArtifactRow }> = ({ row }) => (
   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-    <StatusPill status="neutral">
-      {row.state === "open" ? "Open" : "Closed"}
-    </StatusPill>
+    <StatusBadge status="neutral" size="sm" label={row.state === "open" ? "Open" : "Closed"} />
     {row.closedAt && (
       <span className="text-xs text-muted-foreground">
         <RelativeTime date={row.closedAt} />
@@ -129,7 +128,7 @@ export const ArtifactsTable: React.FC<{ rows: readonly ArtifactRow[] }> = ({
                       <RelativeTime date={row.createdAt} />
                     </TableCell>
                     <TableCell>
-                      <Link to={row.runHref} className="text-xs text-link hover:underline">
+                      <Link to={row.runHref} className={cn(linkClass, "text-xs")}>
                         Open run
                       </Link>
                     </TableCell>
@@ -173,7 +172,7 @@ export const ArtifactsTable: React.FC<{ rows: readonly ArtifactRow[] }> = ({
                 <span>
                   Created <RelativeTime date={row.createdAt} />
                 </span>
-                <Link to={row.runHref} className="text-link hover:underline">
+                <Link to={row.runHref} className={linkClass}>
                   Open run
                 </Link>
               </div>

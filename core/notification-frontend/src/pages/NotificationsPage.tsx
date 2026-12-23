@@ -22,6 +22,7 @@ import {
   RowActionMenu,
   useIsMobile,
   Subheading,
+  linkClass,
 } from "@checkstack/ui";
 import { readyData, usePluginClient, useQueryClient } from "@checkstack/frontend-api";
 import { NotificationApi, notificationRoutes } from "@checkstack/notification-common";
@@ -383,7 +384,7 @@ export const NotificationsPage = () => {
                           <div className="flex gap-2 mt-2">
                             <Link
                               to={notification.action.url}
-                              className="text-sm font-medium text-link underline-offset-2 hover:underline"
+                              className={cn(linkClass, "text-sm font-medium")}
                               onClick={() => {
                                 if (group.unreadCount > 0) {
                                   handleMarkThreadAsRead(group.key);

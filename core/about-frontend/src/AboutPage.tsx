@@ -14,6 +14,8 @@ import {
   Subheading,
   Alert,
   AlertDescription,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import { ExtensionSlot } from "@checkstack/frontend-api";
@@ -196,7 +198,7 @@ export function AboutPage() {
             service?{" "}
             <a
               href="mailto:hi@enking.dev"
-              className="text-link hover:underline"
+              className={linkClass}
             >
               Contact us
             </a>
@@ -246,7 +248,7 @@ export function AboutPage() {
                         href={`${RELEASE_TAG_URL}${aboutInfo.releaseVersion}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs text-link hover:underline"
+                        className={cn(linkClass, "text-xs")}
                       >
                         Release notes and Docker tag
                       </a>

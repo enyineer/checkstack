@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { statusKindSchema, type StatusOrNeutral } from "@checkstack/common";
-import { StatusPill, statusKindStyles, cn } from "../src";
+import { StatusBadge, statusKindStyles, cn } from "../src";
 
 const meta: Meta = {
-  title: "Foundations/StatusPillMapping",
+  title: "Foundations/StatusMapping",
   tags: ["autodocs"],
 };
 
@@ -13,7 +13,7 @@ type Story = StoryObj;
 const STATUSES: StatusOrNeutral[] = [...statusKindSchema.options, "neutral"];
 
 /**
- * Each status of the one status model as a pill (glyph + word) next to its text
+ * Each status of the one status model as a badge (glyph + word) next to its text
  * token, so the glyph and hue are reviewable in both light and dark themes.
  * `neutral` is a word only: no glyph, no hue.
  */
@@ -22,7 +22,7 @@ export const AllStatuses: Story = {
     <div className="flex flex-col gap-3">
       {STATUSES.map((status) => (
         <div key={status} className="flex items-center gap-4">
-          <StatusPill status={status}>{status}</StatusPill>
+          <StatusBadge status={status} label={status} />
           <span className={cn("text-sm", statusKindStyles[status].text)}>
             {status}
           </span>
@@ -54,7 +54,7 @@ export const DomainMapping: Story = {
     <div className="flex flex-col gap-3">
       {MAPPING.map(({ label, status }) => (
         <div key={label} className="flex items-center gap-3">
-          <StatusPill status={status}>{status}</StatusPill>
+          <StatusBadge status={status} label={status} />
           <span className="text-sm text-muted-foreground">{label}</span>
         </div>
       ))}

@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router";
 import { AlertTriangle, ChevronRight } from "lucide-react";
 import type { StatusOrNeutral } from "@checkstack/common";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTarget, touchTargetHeight, linkClass } from "../utils";
 import { Button } from "./Button";
 import { Skeleton } from "./Skeleton";
 import { Subheading } from "./Subheading";
@@ -180,6 +180,7 @@ export const SectionCard: React.FC<SectionCardProps> = ({
                   className={cn(
                     "-mx-1 inline-flex items-center gap-1.5 rounded-sm px-1 py-1 text-left font-semibold",
                     focusRing,
+                    touchTargetHeight,
                   )}
                 >
                   {titleText}
@@ -339,7 +340,10 @@ export const SectionCardRow: React.FC<SectionCardRowProps> = ({
       )}
     </>
   );
-  const interactive = "hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+  const interactive = cn(
+    "hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    touchTargetHeight,
+  );
   return (
     <li className={cn("flex min-w-0 items-center", className)}>
       {to ? (
@@ -411,8 +415,9 @@ export type SectionCardActionProps = SectionCardActionBaseProps &
 
 /** The ONE action style: a link-coloured text action, never a boxed button. */
 const ACTION_CLASSES = cn(
-  "inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-sm px-1 text-sm font-medium text-link underline-offset-2 hover:underline disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-3.5",
+  linkClass, "inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-sm px-1 text-sm font-medium disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-3.5",
   focusRing,
+  touchTarget,
 );
 
 /**

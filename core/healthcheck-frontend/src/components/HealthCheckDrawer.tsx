@@ -55,6 +55,7 @@ import {
   cn,
   statusKindStyles,
   useDateFormatters,
+  linkClass,
 } from "@checkstack/ui";
 import { Link } from "react-router";
 import { HealthCheckLatencyChart } from "./HealthCheckLatencyChart";
@@ -389,7 +390,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   systemId,
                   configId: item.configurationId,
                 })}
-                className="text-sm text-primary hover:underline flex items-center gap-1 shrink-0"
+                className={cn(linkClass, "text-sm flex items-center gap-1 shrink-0")}
               >
                 <span className="hidden sm:inline">Open full detail</span>
                 <span className="sm:hidden">Details</span>
@@ -634,7 +635,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                       systemId,
                       configId: item.configurationId,
                     })}
-                    className="text-sm text-primary hover:underline"
+                    className={cn(linkClass, "text-sm")}
                   >
                     View all runs →
                   </Link>
@@ -664,7 +665,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                     configId: item.configurationId,
                     runId: detailRunId,
                   })}
-                  className="flex shrink-0 items-center gap-1 text-sm text-primary hover:underline"
+                  className={cn(linkClass, "flex shrink-0 items-center gap-1 text-sm")}
                 >
                   Open in full history
                   <ExternalLink className="h-3.5 w-3.5" />

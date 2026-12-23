@@ -8,7 +8,7 @@ import {
   defineProblemEvidenceRenderer,
   type ProblemEvidenceRendererProps,
 } from "@checkstack/problems-common";
-import { DefinitionName, FormError, StatusGlyph, StatusPill, formatRelativeTime } from "@checkstack/ui";
+import { DefinitionName, FormError, StatusGlyph, StatusBadge, formatRelativeTime } from "@checkstack/ui";
 import {
   checkStatusWord,
   statusToKind,
@@ -46,12 +46,11 @@ export function HealthCheckProblemEvidence({
               : ` · ${Math.round(evidence.latencyMs)} ms`}
           </p>
         </div>
-        <StatusPill
+        <StatusBadge
           status={statusToKind({ status: evidence.status })}
           size="sm"
-        >
-          {checkStatusWord({ status: evidence.status })}
-        </StatusPill>
+          label={checkStatusWord({ status: evidence.status })}
+        />
       </div>
       {evidence.failure && (
         <FormError role="note">{evidence.failure}</FormError>

@@ -16,6 +16,8 @@ import {
   QueryErrorState,
   StatusGlyph,
   useNow,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 import { overviewCheckRows } from "../system-hub.logic";
 import {
@@ -186,7 +188,7 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
       <Subheading
         className="mb-2"
         actions={
-          <Link to={tabHref} className="text-sm font-normal text-link hover:underline">
+          <Link to={tabHref} className={cn(linkClass, "text-sm font-normal")}>
             View all
           </Link>
         }

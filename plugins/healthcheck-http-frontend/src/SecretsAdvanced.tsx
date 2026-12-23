@@ -28,9 +28,9 @@ export const SecretsAdvanced: React.FC<{
           <ul className="space-y-1 text-xs" aria-label="Secrets of this flow">
             {rows.map((row) => (
               <li key={row.envName} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <code className="break-all font-mono">{`\${{ env.${row.envName} }}`}</code>
+                <code className="[overflow-wrap:anywhere] font-mono">{`\${{ env.${row.envName} }}`}</code>
                 <span className="text-muted-foreground">uses</span>
-                <span className="break-all font-mono">{row.secretName ?? "a custom value"}</span>
+                <span className="[overflow-wrap:anywhere] font-mono">{row.secretName ?? "a custom value"}</span>
                 {!row.used && <span className="text-muted-foreground">(no step uses it)</span>}
               </li>
             ))}

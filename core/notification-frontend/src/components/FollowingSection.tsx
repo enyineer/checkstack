@@ -6,6 +6,8 @@ import {
   QueryBoundary,
   SettingsSection,
   Subheading,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -117,7 +119,7 @@ function FollowRow({ follow, titleOf }: { follow: MyFollow; titleOf: Map<string,
     <li className="flex items-center justify-between gap-4 px-3 py-2">
       <div className="min-w-0">
         {follow.href ? (
-          <Link to={follow.href} className="block truncate text-sm font-medium text-link hover:underline">
+          <Link to={follow.href} className={cn(linkClass, "block truncate text-sm font-medium")}>
             {follow.label}
           </Link>
         ) : (

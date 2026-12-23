@@ -228,7 +228,56 @@ function isFieldError(tag: string): boolean {
   );
 }
 
+/** Every one-line string literal of a source, with its offset. */
+function stringLiterals({ source }: { source: string }): Array<{ index: number; text: string }> {
+  return [...source.matchAll(/"([^"\n]*)"|'([^'\n]*)'|`([^`\n]*)`/g)].map((match) => ({
+    index: match.index,
+    text: match[1] ?? match[2] ?? match[3] ?? "",
+  }));
+}
+
+/**
+ * A class string that makes a link nobody can see: ink ("text-primary" is the
+ * text color), or blue that is underlined only under a mouse pointer.
+ */
+function isUnmarkedLink(classes: string): boolean {
+  const tokens = classes.split(/\s+/);
+  const has = (token: string) => tokens.includes(token);
+  if (has("text-primary")) return has("underline") || has("hover:underline");
+  return has("text-link") && has("hover:underline") && !has("underline");
+}
+
 export const UI_KIT_RULES: readonly UiKitRule[] = [
+  {
+    id: "unmarked-link",
+    summary: "a link that is ink-colored, or underlined only on hover",
+    useInstead: "linkClass (blue and always underlined), or Button variant link",
+    find: ({ source }) =>
+      stringLiterals({ source })
+        .filter((literal) => isUnmarkedLink(literal.text))
+        .map((literal) => literal.index),
+  },
+  {
+    id: "raw-enum-text",
+    summary: 'a stored value made readable with .replace("_", " ")',
+    useInstead: "a label map from the value to its word (visibilityLabel is one)",
+    find: ({ source }) =>
+      regexIndices({ source, pattern: /\.replace(?:All)?\(\s*(?:"_"|'_'|\/_\/g?)\s*,\s*["'] ["']/ }),
+  },
+  {
+    id: "break-all",
+    summary: "break-all, which splits words that would fit on the next line",
+    useInstead: "[overflow-wrap:anywhere]",
+    find: ({ source }) => regexIndices({ source, pattern: /(?<![\w-])break-all(?![\w-])/ }),
+  },
+  {
+    id: "disclosure-without-chevron",
+    summary: "a button that opens a panel in place without showing it",
+    useInstead: "a turning ChevronDown in the button, or Disclosure",
+    find: ({ source }) => (/\bChevron(?:Down|Right|Up)\b/.test(source)
+      ? []
+      : regexIndices({ source, pattern: /\{\.\.\.[\w.]*triggerProps\}/ })),
+  },
   {
     id: "raw-button",
     summary: "a styled raw <button>",
@@ -480,6 +529,18 @@ export function scanSource({
  * ignores the display time zone just like one in a component.
  */
 export const TS_FILE_RULES: readonly string[] = ["date-fns-relative", "date-fns-format", "hardcoded-locale"];
+
+/**
+ * The rules that apply to `core/ui` itself. The kit may write a raw `<button>`
+ * or `<table>`, that is its job; how a link looks, how text wraps and what a
+ * stored value reads as hold there too.
+ */
+export const KIT_RULES: readonly string[] = [
+  "unmarked-link",
+  "raw-enum-text",
+  "break-all",
+  "disclosure-without-chevron",
+];
 
 /** rule -> file (relative to the package) -> allowed count. */
 export type Baseline = Record<string, Record<string, number>>;

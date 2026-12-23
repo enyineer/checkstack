@@ -48,3 +48,16 @@ export const SmallAndBordered: Story = {
     </div>
   ),
 };
+
+/**
+ * At most ONE colored dimension per row: the severity owns the color here, so
+ * the lifecycle is `neutral` and reads from its word alone.
+ */
+export const NeutralBesideAStatus: Story = {
+  render: () => (
+    <div className="flex flex-wrap items-center gap-4">
+      <StatusBadge status="down" size="sm" label="Major" />
+      <StatusBadge status="neutral" size="sm" label="Investigating" />
+    </div>
+  ),
+};

@@ -160,6 +160,39 @@ describe("ui-kit-allow", () => {
   });
 });
 
+describe("links, wrapping and stored values", () => {
+  const count = (source: string, rule: string) => scanSource({ source }).counts[rule] ?? 0;
+
+  test("unmarked-link: ink links and hover-only underlines, not linkClass-like strings", () => {
+    expect(count('<a className="text-primary hover:underline">x</a>', "unmarked-link")).toBe(1);
+    expect(count('<a className="text-sm text-primary underline underline-offset-2">x</a>', "unmarked-link")).toBe(1);
+    expect(count('<a className="text-link hover:underline">x</a>', "unmarked-link")).toBe(1);
+    expect(count('<a className="text-link underline underline-offset-2 hover:decoration-2">x</a>', "unmarked-link")).toBe(0);
+    expect(count('<a className={linkClass}>x</a>', "unmarked-link")).toBe(0);
+    expect(count('<p className="text-primary">x</p>', "unmarked-link")).toBe(0);
+    expect(count('<p className="text-primary-foreground underline">x</p>', "unmarked-link")).toBe(0);
+  });
+
+  test("raw-enum-text: an underscore swapped for a space", () => {
+    expect(count('<b>{status.replace("_", " ")}</b>', "raw-enum-text")).toBe(1);
+    expect(count('<b>{status.replaceAll("_", " ")}</b>', "raw-enum-text")).toBe(1);
+    expect(count('<b>{status.replaceAll(/_/g, " ")}</b>', "raw-enum-text")).toBe(1);
+    // A locale tag is no text for a person.
+    expect(count('const tag = code.replace("_", "-");', "raw-enum-text")).toBe(0);
+  });
+
+  test("break-all in a class string or a variant", () => {
+    expect(count('<p className="break-all font-mono">x</p>', "break-all")).toBe(1);
+    expect(count('<p className="[&_code]:break-all">x</p>', "break-all")).toBe(1);
+    expect(count('<p className="[overflow-wrap:anywhere]">x</p>', "break-all")).toBe(0);
+  });
+
+  test("disclosure-without-chevron: a trigger in a file that draws no chevron", () => {
+    expect(count("<Button {...more.triggerProps}>More</Button>", "disclosure-without-chevron")).toBe(1);
+    expect(count("<Button {...more.triggerProps}>More<ChevronDown /></Button>", "disclosure-without-chevron")).toBe(0);
+  });
+});
+
 describe("ratchet baselines", () => {
   const baseline = { "raw-pre": { "src/a.tsx": 2, "src/b.tsx": 1 } };
 

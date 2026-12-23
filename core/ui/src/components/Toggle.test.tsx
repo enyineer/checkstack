@@ -1,8 +1,12 @@
-import { describe, expect, it } from "bun:test";
+import "@checkstack/test-dom-setup";
+import { afterEach, describe, expect, it } from "bun:test";
+import { cleanup, render } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Toggle } from "./Toggle";
 
 const noop = () => {};
+
+afterEach(cleanup);
 
 // Regression (final UX critique M12): switches were announced as just
 // "switch". A Toggle without aria-label, aria-labelledby or id (for a
@@ -22,5 +26,15 @@ describe("Toggle accessible name", () => {
     expect(nameless).toBeDefined();
     const byId = <Toggle id="opt" checked onCheckedChange={noop} />;
     expect(byId).toBeDefined();
+  });
+});
+
+describe("Toggle color", () => {
+  it("means the same in both themes: on is cobalt, never green or theme-dependent", () => {
+    const { getByRole, rerender } = render(<Toggle checked onCheckedChange={() => {}} aria-label="Email" />);
+    expect(getByRole("switch").className).toContain("bg-link");
+    expect(getByRole("switch").className).not.toMatch(/dark:|success|status-up/);
+    rerender(<Toggle checked={false} onCheckedChange={() => {}} aria-label="Email" />);
+    expect(getByRole("switch").className).toContain("bg-input");
   });
 });

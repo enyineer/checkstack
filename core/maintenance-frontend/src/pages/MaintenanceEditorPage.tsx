@@ -48,6 +48,7 @@ import {
   FormGrid,
   FormRow,
   Panel,
+  linkClass,
 } from "@checkstack/ui";
 import {
   ScopedResourcePicker,
@@ -385,7 +386,7 @@ function MaintenanceEditorForm({
             Status updates, links and team access are managed on the{" "}
             <Link
               to={detailPath(maintenance.id)}
-              className="text-primary underline underline-offset-2 hover:no-underline"
+              className={linkClass}
             >
               maintenance page
             </Link>{" "}

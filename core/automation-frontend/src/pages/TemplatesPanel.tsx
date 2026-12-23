@@ -17,6 +17,7 @@ import {
   Card,
   Panel,
   Subheading,
+  linkClass,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { groupTemplatesByCategory, needsLabel } from "./templates.logic";
@@ -170,7 +171,7 @@ const TemplateCard: React.FC<{
                 {requirement.setupPath ? (
                   <Link
                     to={requirement.setupPath}
-                    className={cn("font-medium text-link hover:underline", focusRing)}
+                    className={cn(linkClass, "font-medium", focusRing)}
                   >
                     Set up {requirement.label}
                   </Link>

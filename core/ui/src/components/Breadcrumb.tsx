@@ -1,6 +1,6 @@
 import React from "react";
 import { ChevronRight } from "lucide-react";
-import { cn } from "../utils";
+import { cn, focusRing, touchTarget } from "../utils";
 
 /** A single breadcrumb entry. Omit `to` for the current (non-link) page. */
 export interface BreadcrumbItem {
@@ -58,7 +58,11 @@ export const Breadcrumb = React.forwardRef<HTMLElement, BreadcrumbProps>(
                         onNavigate(item.to);
                       }
                     }}
-                    className="transition-colors hover:text-foreground"
+                    className={cn(
+                      "inline-flex items-center rounded-sm transition-colors hover:text-foreground",
+                      focusRing,
+                      touchTarget,
+                    )}
                   >
                     {item.label}
                   </a>

@@ -1,7 +1,7 @@
 import React from "react";
 import { CheckCircle2 } from "lucide-react";
 import {
-  StatusPill,
+  StatusBadge,
   EmptyHint,
   Subheading,
 } from "@checkstack/ui";
@@ -60,17 +60,14 @@ export const IncidentsRenderer: React.FC<RendererProps<IncidentsDto>> = ({
                   <Subheading level={4}>{inc.title}</Subheading>
                 </MaybeLink>
                 {/* Severity carries the hue; the lifecycle is neutral - one
-                    coloured dimension per row (see `StatusPill`). */}
-                <StatusPill
+                    coloured dimension per row (see `StatusBadge`). */}
+                <StatusBadge
                   status={severityStatus(inc.severity)}
                   size="sm"
                   className="capitalize"
-                >
-                  {inc.severityLabel ?? inc.severity}
-                </StatusPill>
-                <StatusPill status="neutral" size="sm">
-                  {incidentStatusLabel(inc.status)}
-                </StatusPill>
+                  label={inc.severityLabel ?? inc.severity}
+                />
+                <StatusBadge status="neutral" size="sm" label={incidentStatusLabel(inc.status)} />
               </div>
               {inc.systems.length > 0 && (
                 <p className="mt-1 text-xs text-muted-foreground">

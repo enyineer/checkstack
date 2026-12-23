@@ -14,6 +14,8 @@ import {
   SettingsPageLayout,
   SettingsSection,
   formatDateTime,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 import {
   readyData,
@@ -58,7 +60,7 @@ export function UpdatesSettingsPage(): React.ReactElement {
               update check and usage reports, go through the proxy and trusted certificates configured in{" "}
               <Link
                 to={resolveRoute(outboundProxyRoutes.routes.settings)}
-                className="text-link hover:underline"
+                className={linkClass}
               >
                 Outbound network
               </Link>
@@ -135,7 +137,7 @@ function UpdateCheckSection({
               href={view.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-link hover:underline"
+              className={cn(linkClass, "inline-flex items-center gap-1")}
             >
               Release notes
               <ExternalLink className="h-3 w-3" aria-hidden />

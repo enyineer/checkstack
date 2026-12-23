@@ -12,7 +12,7 @@ import { STATUS_WORD, type StatusOrNeutral } from "@checkstack/common";
  * every plugin uses; the type import is erased at runtime, so this module stays
  * free of React.
  *
- * Status is carried by the glyph + word (`StatusPill`), never by colour alone.
+ * Status is carried by the glyph + word (`StatusBadge`), never by colour alone.
  */
 /**
  * Impact rank for incident severity: highest impact sorts first (lowest

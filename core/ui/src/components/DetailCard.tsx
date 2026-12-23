@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "../utils";
 
 /**
- * The canonical elevated surface for cards on the system detail / overview page
+ * The canonical flat surface for cards on the system detail / overview page
  * and the plugin cards contributed into its extension slots (Logs / Metrics /
  * Traces, health, dependency, SLO, incident, anomaly, maintenance).
  *

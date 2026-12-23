@@ -3,6 +3,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import {
+  smallTouchTargets,
+  stalePendingEntries,
+  touchPendingEntry,
   evaluateStory,
   FORM_ALIGNMENT_RULE_ID,
   formAlignmentViolations,
@@ -142,5 +145,33 @@ describe("formAlignmentViolations", () => {
         ],
       }),
     ).toEqual([]);
+  });
+});
+
+describe("touch pass", () => {
+  const control = { name: "button Close", width: 44, height: 44, reachable: false };
+
+  it("fails a control under 44px on either side", () => {
+    expect(smallTouchTargets({ controls: [control] })).toEqual([]);
+    expect(smallTouchTargets({ controls: [{ ...control, width: 28 }] })).toHaveLength(1);
+    expect(smallTouchTargets({ controls: [{ ...control, height: 20, width: 300 }] })).toHaveLength(1);
+  });
+
+  it("accepts a small control with a reachable area around it", () => {
+    expect(smallTouchTargets({ controls: [{ ...control, width: 36, height: 20, reachable: true }] })).toEqual([]);
+  });
+
+  it("tolerates a fraction of a pixel", () => {
+    expect(smallTouchTargets({ controls: [{ ...control, height: 43.6 }] })).toEqual([]);
+  });
+
+  it("matches a story to its pending entry by prefix, and names entries that are done", () => {
+    const pending = { "components-a": "W1-X", "components-b": "W1-Y" };
+    expect(touchPendingEntry({ storyId: "components-a--one", pending })).toBe("components-a");
+    expect(touchPendingEntry({ storyId: "components-c--one", pending })).toBeUndefined();
+    const checked = ["components-a--one", "components-b--one"];
+    expect(stalePendingEntries({ checked, tooSmall: ["components-a--one"], pending })).toEqual(["components-b"]);
+    // A filtered run that never opened the stories says nothing about them.
+    expect(stalePendingEntries({ checked: [], tooSmall: [], pending })).toEqual([]);
   });
 });

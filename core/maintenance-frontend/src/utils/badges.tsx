@@ -1,6 +1,6 @@
 import React from "react";
 import type { StatusOrNeutral } from "@checkstack/common";
-import { StatusPill } from "@checkstack/ui";
+import { StatusBadge } from "@checkstack/ui";
 import type { MaintenanceStatus } from "@checkstack/maintenance-common";
 
 /**
@@ -51,7 +51,7 @@ export function getMaintenanceStatusBadge(
   status: MaintenanceStatus
 ): React.ReactNode {
   const { status: pillStatus, label } = presentMaintenanceStatus(status);
-  return <StatusPill status={pillStatus}>{label}</StatusPill>;
+  return <StatusBadge status={pillStatus} size="sm" label={label} />;
 }
 
 /**

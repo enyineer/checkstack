@@ -440,7 +440,7 @@ being investigated. Only an entry older than every change in the published
 window (the widget caps how many updates it emits) falls back to
 `fallbackStatus`, which callers set to the event's own status: an incident's
 severity, a maintenance's status, per the "at most one colored dimension per
-row" rule on `StatusPill`.
+row" rule on `StatusBadge`.
 
 The carry-forward itself is `resolveEffectiveStatuses` in `@checkstack/ui`,
 shared with the in-app `StatusUpdateTimeline`:

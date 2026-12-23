@@ -24,7 +24,6 @@ export { appMarkSvg, appMarkDataUri } from "./components/AppMark.logic";
 export * from "./hooks/useNow";
 export * from "./hooks/useDocumentStatusIcon";
 export * from "./hooks/documentTitle";
-export * from "./components/StatusPill";
 export * from "./components/Table";
 export * from "./components/TableScroller";
 export * from "./components/DataTable";

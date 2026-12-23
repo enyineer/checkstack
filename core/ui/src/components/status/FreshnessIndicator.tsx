@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useState } from "react";
-import { cn, focusRing } from "../../utils";
+import { cn, focusRing, touchTarget } from "../../utils";
 import { useNow } from "../../hooks/useNow";
 import { StatusGlyph } from "./StatusGlyph";
 import {
@@ -69,7 +69,11 @@ export const FreshnessIndicator: React.FC<FreshnessIndicatorProps> = ({
       title={mode === "paused" ? "Resume live updates" : "Pause live updates"}
       className={cn(
         classes,
-        focusRing, "rounded px-1 py-0.5 hover:bg-hover",
+        focusRing,
+        touchTarget,
+        // The hover fill needs room, the text must not move: without the
+        // negative margin it stood 4px off the column above and below it.
+        "-mx-1 rounded px-1 py-0.5 hover:bg-hover",
       )}
     >
       {mark}

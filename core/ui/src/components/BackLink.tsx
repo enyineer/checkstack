@@ -1,7 +1,7 @@
 import React from "react";
 import { Slot, Slottable } from "@radix-ui/react-slot";
 import { ArrowLeft } from "lucide-react";
-import { cn, focusRing } from "../utils";
+import { cn, focusRing, touchTarget } from "../utils";
 
 export interface BackLinkProps {
   /** The destination to navigate to. Can be a path string or onClick handler. */
@@ -37,7 +37,7 @@ export const BackLink: React.FC<BackLinkProps> = ({
   children = "Back",
   className = "",
 }) => {
-  const classes = cn(BASE_CLASSES, focusRing, className);
+  const classes = cn(BASE_CLASSES, focusRing, touchTarget, className);
 
   if (asChild) {
     return (

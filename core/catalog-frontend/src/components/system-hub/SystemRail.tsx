@@ -25,6 +25,7 @@ import {
   formatCompactSpan,
   statusMetaText,
   formatDateTime,
+  linkClass,
 } from "@checkstack/ui";
 import { ownerLineState, railContacts } from "./systemRail.logic";
 
@@ -95,7 +96,7 @@ const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
               {person.email ? (
                 <a
                   href={`mailto:${person.email}`}
-                  className="truncate text-link hover:underline"
+                  className={cn(linkClass, "truncate")}
                 >
                   {person.name}
                 </a>
