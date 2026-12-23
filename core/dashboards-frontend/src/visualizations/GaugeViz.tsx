@@ -13,7 +13,12 @@ import {
   type Thresholds,
 } from "../lib/thresholds";
 import { GaugeOptionsSchema, parseOptions } from "../lib/viz-options";
+import { seriesDisplayNames, panelNote } from "../lib/series-names";
 import { PanelMessage } from "../components/option-fields";
+import { PANEL_NOTE_PX, PanelNote } from "../components/PanelNote";
+
+/** The most gauges one panel shows; the note under them counts the rest. */
+const MAX_GAUGES = 8;
 
 const SWEEP = 240; // degrees
 const START = 150; // degrees, measured clockwise from +x (SVG space)
@@ -118,33 +123,39 @@ export const GaugeViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
   if (series.length === 0) {
     return <PanelMessage icon={<Gauge className="h-6 w-6" />} title="No data" />;
   }
-  const shown = series.slice(0, 8);
+  const names = seriesDisplayNames({ series });
+  const shown = series.slice(0, MAX_GAUGES);
+  const note = panelNote({ frames, drawn: shown.length });
+  const room = height - (note === undefined ? 0 : PANEL_NOTE_PX);
   const perRow = Math.max(1, Math.min(shown.length, Math.floor(width / 120)));
   const rows = Math.ceil(shown.length / perRow);
   const labelSpace = shown.length > 1 ? 18 : 0;
   const size = Math.max(
     60,
-    Math.min(width / perRow - 8, ((height / rows - labelSpace) * 2) / 1.6, 320),
+    Math.min(width / perRow - 8, ((room / rows - labelSpace) * 2) / 1.6, 320),
   );
 
   return (
-    <div className="flex h-full w-full flex-wrap items-center justify-center gap-x-2">
-      {shown.map((s) => {
-        const value = reduceSeries({ points: s.points, reducer: options.reducer });
-        const unit = options.unit === "none" ? s.unit : options.unit;
-        return (
-          <SingleGauge
-            key={s.id}
-            label={shown.length > 1 ? s.name : undefined}
-            value={value}
-            text={formatValue({ value, unit, decimals: options.decimals })}
-            size={size}
-            min={options.min}
-            max={options.max}
-            thresholds={options.thresholds}
-          />
-        );
-      })}
+    <div className="flex h-full w-full flex-col">
+      <div className="flex min-h-0 w-full flex-1 flex-wrap items-center justify-center gap-x-2">
+        {shown.map((s) => {
+          const value = reduceSeries({ points: s.points, reducer: options.reducer });
+          const unit = options.unit === "none" ? s.unit : options.unit;
+          return (
+            <SingleGauge
+              key={s.id}
+              label={shown.length > 1 ? (names.get(s.id) ?? s.name) : undefined}
+              value={value}
+              text={formatValue({ value, unit, decimals: options.decimals })}
+              size={size}
+              min={options.min}
+              max={options.max}
+              thresholds={options.thresholds}
+            />
+          );
+        })}
+      </div>
+      {note !== undefined && <PanelNote>{note}</PanelNote>}
     </div>
   );
 };

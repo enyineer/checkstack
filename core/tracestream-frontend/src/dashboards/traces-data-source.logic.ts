@@ -1,3 +1,4 @@
+import { countLabel } from "@checkstack/common";
 import {
   TracesQuerySchema,
   type TracesQuery,
@@ -47,12 +48,18 @@ export const TRACE_TABLE_COLUMNS: TableFrame["columns"] = [
 /** Trace summaries -> a table frame (one row per trace). */
 export function tracesToTableFrame({
   traces,
+  hasMore,
 }: {
   traces: TraceSummary[];
+  /** Whether the time range holds older traces than these. */
+  hasMore: boolean;
 }): TableFrame {
   return {
     kind: "table",
     columns: TRACE_TABLE_COLUMNS,
+    ...(hasMore
+      ? { notice: `Newest ${countLabel({ count: traces.length, singular: "trace" })} shown, there are older ones.` }
+      : {}),
     rows: traces.map((t) => ({
       time: new Date(t.startTs).getTime(),
       service: t.rootServiceName ?? "",

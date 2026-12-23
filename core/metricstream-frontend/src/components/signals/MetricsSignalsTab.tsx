@@ -15,7 +15,11 @@ import {
 } from "@checkstack/ui";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { countLabel } from "@checkstack/common";
-import { MetricstreamApi } from "@checkstack/metricstream-common";
+import {
+  MetricstreamApi,
+  mapMetricUnit,
+  seriesLimitNotice,
+} from "@checkstack/metricstream-common";
 import {
   filterStreamsByEnvironment,
   mergeStreamOptions,
@@ -100,15 +104,24 @@ function StreamMetricChart({
               formatMetricUnitValue({ value, unit: data?.unit ?? undefined })
             }
             height={192}
+            unit={mapMetricUnit({ unit: data?.unit, metricName })}
+            renderBelow={({ left }) => (
+              <ExemplarLane
+                plotLeft={left}
+                exemplars={data?.exemplars ?? []}
+                from={range.start}
+                to={range.end}
+                // Exemplars jump to the trace in the explorer's Traces tab.
+                onSelect={(traceId) => void navigate(traceHref(traceId))}
+                isLowPower={isLowPower}
+              />
+            )}
           />
-          <ExemplarLane
-            exemplars={data?.exemplars ?? []}
-            from={range.start}
-            to={range.end}
-            // Exemplars jump to the trace in the explorer's Traces tab.
-            onSelect={(traceId) => void navigate(traceHref(traceId))}
-            isLowPower={isLowPower}
-          />
+          {data?.seriesLimit !== undefined && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {seriesLimitNotice({ seriesLimit: data.seriesLimit })}
+            </p>
+          )}
         </>
       ) : (
         <EmptyState

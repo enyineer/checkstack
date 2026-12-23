@@ -2,15 +2,6 @@ import { useMemo } from "react";
 import { formatNumber, formatRelativeTime, cn } from "@checkstack/ui";
 import type { MetricExemplar } from "@checkstack/telemetry-common";
 
-/**
- * Left gutter (px) the exemplar lane pads by so its diamonds line up with the
- * chart's plot area. Mirrors `TimeSeriesChart`'s internal `AXIS_GUTTER` (the
- * width reserved for the y-axis tick labels); kept as a local constant because
- * the chart does not expose its geometry. If that gutter ever changes, update
- * this to match so the markers stay aligned.
- */
-const CHART_AXIS_GUTTER_PX = 44;
-
 export interface ExemplarLaneProps {
   exemplars: MetricExemplar[];
   /** The chart's time domain (same `from`/`to` the buckets were read over). */
@@ -22,6 +13,8 @@ export interface ExemplarLaneProps {
   pendingTraceId?: string | null;
   /** When true, drop the hover transition (low-power / reduced-motion). */
   isLowPower: boolean;
+  /** Left edge of the chart's plot in px (`renderBelow` of `TimeSeriesChart`). */
+  plotLeft: number;
 }
 
 /**
@@ -38,6 +31,7 @@ export function ExemplarLane({
   onSelect,
   pendingTraceId,
   isLowPower,
+  plotLeft,
 }: ExemplarLaneProps) {
   const span = to.getTime() - from.getTime();
   const positioned = useMemo(() => {
@@ -60,7 +54,7 @@ export function ExemplarLane({
       </div>
       <div
         className="relative h-5"
-        style={{ paddingLeft: CHART_AXIS_GUTTER_PX }}
+        style={{ paddingLeft: plotLeft }}
         role="group"
         aria-label="Trace exemplars"
       >

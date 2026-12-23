@@ -26,6 +26,7 @@ export const metricDashboardDataSource = defineDashboardDataSource<MetricQuery>(
   useQueryData: useMetricQueryData,
   optionalReads: [
     MetricstreamApi.contract.getMetricBuckets,
+    MetricstreamApi.contract.getMetricBucketsByLabel,
     MetricstreamApi.contract.listLabelKeys,
     MetricstreamApi.contract.listLabelValues,
     MetricstreamApi.contract.listMetricNames,

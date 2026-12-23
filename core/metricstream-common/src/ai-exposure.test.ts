@@ -7,6 +7,7 @@ const EXPECTED = [
   { key: "listStreams", name: "metricstream.listStreams", core: false },
   { key: "listMetricNames", name: "metricstream.listMetricNames", core: false },
   { key: "getMetricBuckets", name: "metricstream.metricBuckets", core: false },
+  { key: "getMetricBucketsByLabel", name: "metricstream.metricBucketsByLabel", core: false },
 ] as const;
 
 function exposureOf(key: string) {

@@ -17,7 +17,11 @@ import {
   type TimeSeries,
 } from "@checkstack/ui";
 import { LineChart } from "lucide-react";
-import { MetricstreamApi } from "@checkstack/metricstream-common";
+import {
+  MetricstreamApi,
+  mapMetricUnit,
+  seriesLimitNotice,
+} from "@checkstack/metricstream-common";
 import {
   TracestreamApi,
   buildSignalsTraceHref,
@@ -181,15 +185,24 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
               // swapping between the three states never shifts the layout.
               height={192}
               maxValue={metricUnit === "%" ? 100 : undefined}
+              unit={mapMetricUnit({ unit: metricUnit, metricName })}
+              renderBelow={({ left }) => (
+                <ExemplarLane
+                  plotLeft={left}
+                  exemplars={buckets?.exemplars ?? []}
+                  from={range.startDate}
+                  to={range.endDate}
+                  onSelect={setPendingTraceId}
+                  pendingTraceId={pendingTraceId}
+                  isLowPower={isLowPower}
+                />
+              )}
             />
-            <ExemplarLane
-              exemplars={buckets?.exemplars ?? []}
-              from={range.startDate}
-              to={range.endDate}
-              onSelect={setPendingTraceId}
-              pendingTraceId={pendingTraceId}
-              isLowPower={isLowPower}
-            />
+            {buckets?.seriesLimit !== undefined && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {seriesLimitNotice({ seriesLimit: buckets.seriesLimit })}
+              </p>
+            )}
           </>
         ) : (
           <EmptyState

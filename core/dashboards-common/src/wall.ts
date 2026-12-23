@@ -53,8 +53,10 @@ const TimeSeriesFrameSchema = z.object({
       name: z.string(),
       unit: z.string().optional(),
       points: z.array(z.object({ t: z.number(), v: z.number().nullable() })),
+      otherCount: z.number().int().positive().optional(),
     }),
   ),
+  notice: z.string().optional(),
 });
 
 const TableFrameSchema = z.object({
@@ -68,6 +70,7 @@ const TableFrameSchema = z.object({
     }),
   ),
   rows: z.array(z.record(z.string(), z.union([z.string(), z.number(), z.null()]))),
+  notice: z.string().optional(),
 });
 
 const LogsFrameSchema = z.object({
@@ -79,9 +82,11 @@ const LogsFrameSchema = z.object({
       level: z.enum(["trace", "debug", "info", "warn", "error", "fatal", "unknown"]),
       message: z.string(),
       attributes: z.record(z.string(), z.string()).optional(),
+      omittedAttributes: z.number().int().positive().optional(),
       traceId: z.string().optional(),
     }),
   ),
+  notice: z.string().optional(),
 });
 
 /** The wire form of a {@link import("./data-frames").DataFrame}. */

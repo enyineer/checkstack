@@ -115,6 +115,7 @@ function stubService(
     listLabelValues: async () => ({ values: [] }),
     listMetricSeries: async () => ({ series: [] }),
     getMetricBuckets: async ({ grain }) => ({ grain: grain ?? "minute", points: [], exemplars: [] }),
+    getMetricBucketsByLabel: async ({ grain }) => ({ grain: grain ?? "minute", groups: [], other: null }),
     listImportantEvents: async () => ({ events: [], nextCursor: null }),
     getStreamOverview: notImplemented("getStreamOverview"),
     listSystemLinks: async () => ({ systemIds: [] }),

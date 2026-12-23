@@ -23,6 +23,8 @@ import {
 import { formatTimestamp, formatValue } from "../lib/format";
 import { TableOptionsSchema, parseOptions } from "../lib/viz-options";
 import { PanelMessage } from "../components/option-fields";
+import { PanelNote } from "../components/PanelNote";
+import { panelNote } from "../lib/series-names";
 import { tableDensity } from "./table-density.logic";
 
 export const StatusChip: React.FC<{ raw: TableCell }> = ({ raw }) => {
@@ -83,6 +85,8 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
     return table.rows.toSorted((a, b) => sort.dir * compareCells(a[sort.key] ?? null, b[sort.key] ?? null));
   }, [table.rows, sort]);
 
+  const note = useMemo(() => panelNote({ frames }), [frames]);
+
   const density = tableDensity({ width, columnCount: table.columns.length });
   const compact = density === "compact";
 
@@ -93,116 +97,130 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
   if (density === "stacked") {
     const [titleColumn, ...otherColumns] = table.columns;
     return (
-      <ul className="h-full w-full divide-y divide-border/60 overflow-auto text-sm">
-        {rows.map((row, i) => (
-          <li key={i} className="space-y-1 px-2 py-2">
-            {titleColumn && (
-              <p className="font-medium">
-                {renderCell({
-                  column: titleColumn,
-                  value: row[titleColumn.key] ?? null,
-                  unitOverride: options.unit,
-                  decimals: options.decimals,
+      <div className="flex h-full w-full flex-col">
+        <div
+          // The rows hold no control, so the scroller itself takes the focus.
+          tabIndex={0}
+          role="region"
+          aria-label="Rows"
+          className="min-h-0 w-full flex-1 overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ul className="divide-y divide-border/60 text-sm">
+            {rows.map((row, i) => (
+              <li key={i} className="space-y-1 px-2 py-2">
+                {titleColumn && (
+                  <p className="font-medium">
+                    {renderCell({
+                      column: titleColumn,
+                      value: row[titleColumn.key] ?? null,
+                      unitOverride: options.unit,
+                      decimals: options.decimals,
+                    })}
+                  </p>
+                )}
+                <FactList
+                  size="sm"
+                  facts={otherColumns.map((c) => ({
+                    key: c.key,
+                    label: c.label,
+                    value: (
+                      <span className="tabular-nums">
+                        {renderCell({
+                          column: c,
+                          value: row[c.key] ?? null,
+                          unitOverride: options.unit,
+                          decimals: options.decimals,
+                        })}
+                      </span>
+                    ),
+                  }))}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+        {note !== undefined && <PanelNote>{note}</PanelNote>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full w-full flex-col">
+      <div className="min-h-0 w-full flex-1 overflow-auto">
+        {/* bare: the panel body is this table's own scrollport (no second scroller). */}
+        <Table bare density={compact ? "compact" : "default"} className={compact ? "text-xs" : "text-sm"}>
+          {options.showHeader && (
+            // shell-sticky-ok: pins to the panel's own overflow-auto scrollport
+            <TableHeader className="sticky top-0 z-10 bg-card">
+              <TableRow className="hover:bg-transparent">
+                {table.columns.map((c) => {
+                  const active = sort?.key === c.key;
+                  return (
+                    <TableHead
+                      key={c.key}
+                      aria-sort={
+                        active ? (sort.dir === -1 ? "descending" : "ascending") : undefined
+                      }
+                      className={cn(
+                        "select-none",
+                        compact ? "px-1.5" : "px-2",
+                        c.type === "number" && "text-right",
+                      )}
+                    >
+                      <Button
+                        variant="ghost"
+                        size="inline"
+                        className="gap-1 text-xs text-muted-foreground hover:text-foreground"
+                        onClick={() =>
+                          setSort((prev) =>
+                            prev?.key === c.key
+                              ? prev.dir === -1
+                                ? { key: c.key, dir: 1 }
+                                : null
+                              : { key: c.key, dir: -1 },
+                          )
+                        }
+                      >
+                        {c.label}
+                        {active &&
+                          (sort.dir === -1 ? (
+                            <ArrowDown className="h-3 w-3" />
+                          ) : (
+                            <ArrowUp className="h-3 w-3" />
+                          ))}
+                      </Button>
+                    </TableHead>
+                  );
                 })}
-              </p>
-            )}
-            <FactList
-              size="sm"
-              facts={otherColumns.map((c) => ({
-                key: c.key,
-                label: c.label,
-                value: (
-                  <span className="tabular-nums">
+              </TableRow>
+            </TableHeader>
+          )}
+          <TableBody>
+            {rows.map((row, i) => (
+              <TableRow key={i}>
+                {table.columns.map((c) => (
+                  <UiTableCell
+                    key={c.key}
+                    className={cn(
+                      "truncate",
+                      compact ? "max-w-32 px-1.5" : "max-w-xs px-2",
+                      c.type === "number" && "text-right tabular-nums",
+                    )}
+                  >
                     {renderCell({
                       column: c,
                       value: row[c.key] ?? null,
                       unitOverride: options.unit,
                       decimals: options.decimals,
                     })}
-                  </span>
-                ),
-              }))}
-            />
-          </li>
-        ))}
-      </ul>
-    );
-  }
-
-  return (
-    <div className="h-full w-full overflow-auto">
-      {/* bare: the panel body is this table's own scrollport (no second scroller). */}
-      <Table bare density={compact ? "compact" : "default"} className={compact ? "text-xs" : "text-sm"}>
-        {options.showHeader && (
-          // shell-sticky-ok: pins to the panel's own overflow-auto scrollport
-          <TableHeader className="sticky top-0 z-10 bg-card">
-            <TableRow className="hover:bg-transparent">
-              {table.columns.map((c) => {
-                const active = sort?.key === c.key;
-                return (
-                  <TableHead
-                    key={c.key}
-                    aria-sort={
-                      active ? (sort.dir === -1 ? "descending" : "ascending") : undefined
-                    }
-                    className={cn(
-                      "select-none",
-                      compact ? "px-1.5" : "px-2",
-                      c.type === "number" && "text-right",
-                    )}
-                  >
-                    <Button
-                      variant="ghost"
-                      size="inline"
-                      className="gap-1 text-xs text-muted-foreground hover:text-foreground"
-                      onClick={() =>
-                        setSort((prev) =>
-                          prev?.key === c.key
-                            ? prev.dir === -1
-                              ? { key: c.key, dir: 1 }
-                              : null
-                            : { key: c.key, dir: -1 },
-                        )
-                      }
-                    >
-                      {c.label}
-                      {active &&
-                        (sort.dir === -1 ? (
-                          <ArrowDown className="h-3 w-3" />
-                        ) : (
-                          <ArrowUp className="h-3 w-3" />
-                        ))}
-                    </Button>
-                  </TableHead>
-                );
-              })}
-            </TableRow>
-          </TableHeader>
-        )}
-        <TableBody>
-          {rows.map((row, i) => (
-            <TableRow key={i}>
-              {table.columns.map((c) => (
-                <UiTableCell
-                  key={c.key}
-                  className={cn(
-                    "truncate",
-                    compact ? "max-w-32 px-1.5" : "max-w-xs px-2",
-                    c.type === "number" && "text-right tabular-nums",
-                  )}
-                >
-                  {renderCell({
-                    column: c,
-                    value: row[c.key] ?? null,
-                    unitOverride: options.unit,
-                    decimals: options.decimals,
-                  })}
-                </UiTableCell>
-              ))}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+                  </UiTableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+      {note !== undefined && <PanelNote>{note}</PanelNote>}
     </div>
   );
 };

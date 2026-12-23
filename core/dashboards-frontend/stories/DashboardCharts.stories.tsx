@@ -11,6 +11,7 @@ import type {
 } from "@checkstack/dashboards-common";
 import { BarGaugeViz } from "../src/visualizations/BarGaugeViz";
 import { GaugeViz } from "../src/visualizations/GaugeViz";
+import { LogsViz } from "../src/visualizations/LogsViz";
 import { StatViz } from "../src/visualizations/StatViz";
 import { TimeSeriesViz } from "../src/visualizations/TimeSeriesViz";
 
@@ -74,7 +75,7 @@ const Panel: React.FC<{
   children: (props: Pick<VisualizationProps, "width" | "height" | "timeRange">) => React.ReactNode;
 }> = ({ width = 620, height = 260, children }) => (
   <div
-    className="overflow-hidden rounded-lg border border-border bg-card p-2"
+    className="shrink-0 overflow-hidden rounded-lg border border-border bg-card p-2"
     style={{ width, height }}
   >
     {children({ width: width - 16, height: height - 16, timeRange })}
@@ -431,5 +432,111 @@ export const DarkThemeManySeries: Story = {
         options={{ unit: "ms", style: "line" }}
       />
     </div>
+  ),
+};
+
+const regions = ({ count, other }: { count: number; other?: number }): DataFrame[] =>
+  frame(
+    ...Array.from({ length: count }, (_, i) =>
+      series({
+        id: `r${i}`,
+        name: `region=eu-central-${i + 1}`,
+        unit: "count",
+        base: 400 - i * 30,
+        amp: 30,
+        points: 24,
+      }),
+    ),
+    ...(other === undefined
+      ? []
+      : [
+          {
+            ...series({ id: "other", name: `Other (${other})`, unit: "count", base: 260, amp: 30, points: 24 }),
+            otherCount: other,
+          },
+        ]),
+  );
+
+/**
+ * Ten series in a small panel. The legend keeps whole rows, says how many are
+ * left and opens the full list. The shared `region=` is not repeated.
+ */
+export const TimeSeriesTenSeriesSmallPanel: Story = {
+  render: () => (
+    <TimeSeriesPanel width={320} height={200} frames={regions({ count: 10 })} options={{ style: "line" }} />
+  ),
+};
+
+/** 14 values: the nine largest and the sum of the rest, so the stack is the total. */
+export const TimeSeriesStackedWithOther: Story = {
+  render: () => (
+    <TimeSeriesPanel
+      height={320}
+      frames={regions({ count: 9, other: 5 })}
+      options={{ style: "bars", stacked: true }}
+    />
+  ),
+};
+
+/** One value every five minutes is a line; a missing hour is a hole in it. */
+export const TimeSeriesFiveMinuteMetric: Story = {
+  render: () => (
+    <TimeSeriesPanel
+      frames={frame({
+        id: "temp",
+        name: "Queue depth",
+        unit: "count",
+        points: Array.from({ length: 288 }, (_, i) => ({
+          t: NOW - (288 - i) * 300_000,
+          v: 40 + Math.sin(i / 20) * 15 + wobble(i) / 4,
+        })).filter((_, i) => i < 150 || i >= 162),
+      })}
+      options={{ style: "line" }}
+    />
+  ),
+};
+
+/** More rows than fit scroll from the first one; more values than fit are counted. */
+export const PanelsWithMoreThanFits: Story = {
+  render: () => (
+    <div className="flex flex-wrap gap-4">
+      <Panel width={320} height={136}>
+        {(size) => <BarGaugeViz frames={regions({ count: 12 })} options={{}} {...size} />}
+      </Panel>
+      <Panel width={320} height={260}>
+        {(size) => <StatViz frames={regions({ count: 14 })} options={{}} {...size} />}
+      </Panel>
+      <Panel width={320} height={260}>
+        {(size) => <GaugeViz frames={regions({ count: 9, other: 5 })} options={{ max: 500 }} {...size} />}
+      </Panel>
+    </div>
+  ),
+};
+
+/** The panel says that the query has more lines than it loaded. */
+export const LogsCutAtTheLimit: Story = {
+  render: () => (
+    <Panel width={520} height={180}>
+      {(size) => (
+        <LogsViz
+          frames={[
+            {
+              kind: "logs",
+              notice: "Newest 100 lines shown, there are older ones.",
+              entries: Array.from({ length: 12 }, (_, i) => ({
+                id: String(i),
+                ts: NOW - i * 60_000,
+                level: i % 4 === 0 ? ("error" as const) : ("info" as const),
+                message: `request ${i} finished`,
+                attributes: { "http.method": "GET" },
+                omittedAttributes: 5,
+              })),
+            },
+          ]}
+          options={{}}
+          {...size}
+        />
+      )}
+    </Panel>
   ),
 };

@@ -23,6 +23,23 @@ Every source normalizes to one shape: name, type (gauge or counter - histograms 
 
 Minute buckets per series carry `count/sum/min/max/last/lastTs/deltaSum`. Counters store their cumulative value in `last`; **rates and increases are computed at read time** by differencing each series' successive buckets' cumulative values with reset detection (a decrease means the process restarted; the new value is the delta), then summing across series. Never difference a value aggregated across series: its `last` is whichever series reported last. The `getMetricBuckets` chart read returns this per-series sum as each bucket's `increase` (computed in SQL with `lag()` partitioned by series), and dashboard rate panels divide it by the bucket width. Delta-temporality OTLP sums fold into `deltaSum` instead, and the series' counter flavor picks the read branch. This keeps ingestion stateless and multi-pod safe: no per-series memory anywhere. Reads that span the minute-to-hourly rollup boundary stitch both tiers (with the distinct-series union for series counts), so long windows never silently underreport.
 
+### Splitting a metric by a label
+
+`getMetricBucketsByLabel` reads one metric split by the values of a label. It returns at most 10 series. With 10 values or fewer, each gets its own series; with more, the 9 largest do and `other` holds the rest merged, with its `valueCount`. So the series always add up to the metric. Series without the label form their own group with `value: null`.
+
+```ts
+const { groups, other, seriesLimit } = await client.getMetricBucketsByLabel({
+  streamId,
+  metricName: "http_requests_total",
+  groupBy: "region",
+  aggregation: "sum",
+  from,
+  to,
+});
+```
+
+Both bucket reads select at most 20,000 series. `seriesLimit` is set when a selection is larger, and charts then say that they do not cover everything.
+
 ## Bounds
 
 - **Cardinality**: new series past the stream's `seriesCap` are dropped at flush (best-effort per pod-flush; bounded, self-correcting cross-pod overshoot), counted on the activity row, and surfaced as a deduplicated `series_cap` important event.

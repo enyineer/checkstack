@@ -417,6 +417,15 @@ export type GetMetricBuckets = z.infer<typeof GetMetricBucketsSchema>;
  */
 export const MAX_CHART_EXEMPLARS = 12;
 
+/**
+ * The most series one bucket read covers. A selection that matches more reports
+ * it with `seriesLimit`, and every chart of it says so.
+ */
+export const MAX_SELECTED_SERIES = 20_000;
+
+/** Set to {@link MAX_SELECTED_SERIES} when the selection matches more series. */
+const SeriesLimitSchema = z.number().int().positive().optional();
+
 export const GetMetricBucketsResultSchema = z.object({
   grain: BucketGrainSchema,
   /**
@@ -432,9 +441,62 @@ export const GetMetricBucketsResultSchema = z.object({
    * click-through-to-trace markers; empty when the selection carries none.
    */
   exemplars: z.array(MetricExemplarSchema).max(MAX_CHART_EXEMPLARS),
+  seriesLimit: SeriesLimitSchema,
 });
 export type GetMetricBucketsResult = z.infer<
   typeof GetMetricBucketsResultSchema
+>;
+
+/** How a chart reads the buckets; also what the largest label values are ranked by. */
+export const METRIC_AGGREGATIONS = [
+  "avg",
+  "sum",
+  "min",
+  "max",
+  "last",
+  "count",
+  "rate",
+] as const;
+export type MetricAggregation = (typeof METRIC_AGGREGATIONS)[number];
+
+/** Most series a read split by a label returns, the "Other" one included. */
+export const MAX_GROUP_BY_VALUES = 10;
+
+export const GetMetricBucketsByLabelSchema = GetMetricBucketsSchema.extend({
+  /** The label to split by: one series per value. */
+  groupBy: z.string().min(1).max(MAX_LABEL_CHARS),
+  /** What is charted. It decides which values are the largest. */
+  aggregation: z.enum(METRIC_AGGREGATIONS).default("avg"),
+});
+export type GetMetricBucketsByLabel = z.infer<typeof GetMetricBucketsByLabelSchema>;
+
+export const GetMetricBucketsByLabelResultSchema = z.object({
+  grain: BucketGrainSchema,
+  unit: z.string().nullable().optional(),
+  /**
+   * One entry per label value, by name. All values with data in the window when
+   * there are at most {@link MAX_GROUP_BY_VALUES}, else the largest ones.
+   */
+  groups: z
+    .array(
+      z.object({
+        /** Null for the series that do not carry the label. */
+        value: z.string().nullable(),
+        points: z.array(MetricBucketPointSchema),
+      }),
+    )
+    .max(MAX_GROUP_BY_VALUES),
+  /** All remaining values together, so the series always add up to the metric. */
+  other: z
+    .object({
+      valueCount: z.number().int().positive(),
+      points: z.array(MetricBucketPointSchema),
+    })
+    .nullable(),
+  seriesLimit: SeriesLimitSchema,
+});
+export type GetMetricBucketsByLabelResult = z.infer<
+  typeof GetMetricBucketsByLabelResultSchema
 >;
 
 // =============================================================================

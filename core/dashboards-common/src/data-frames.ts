@@ -32,11 +32,23 @@ export interface TimeSeries {
   name: string;
   unit?: DashboardUnit;
   points: TimeSeriesPoint[];
+  /**
+   * Set on the "Other" series a data source adds when it has more series than a
+   * chart can show: how many series it stands for. It is always computed from
+   * all of them, so stacked totals stay right, and every visualization says how
+   * many series are drawn on their own.
+   */
+  otherCount?: number;
 }
 
 export interface TimeSeriesFrame {
   kind: "timeseries";
   series: TimeSeries[];
+  /**
+   * Set when the series do not cover all of the data: one sentence that every
+   * visualization shows under its content.
+   */
+  notice?: string;
 }
 
 export type TableColumnType = "string" | "number" | "time" | "status";
@@ -54,6 +66,11 @@ export interface TableFrame {
   kind: "table";
   columns: TableColumn[];
   rows: Array<Record<string, TableCell>>;
+  /**
+   * Set when the frame does not cover all of the data: one sentence that every
+   * visualization shows under its content.
+   */
+  notice?: string;
 }
 
 export type LogLevel =
@@ -72,12 +89,19 @@ export interface LogEntry {
   level: LogLevel;
   message: string;
   attributes?: Record<string, string>;
+  /** How many attributes were left out of `attributes`. */
+  omittedAttributes?: number;
   traceId?: string;
 }
 
 export interface LogsFrame {
   kind: "logs";
   entries: LogEntry[];
+  /**
+   * Set when the frame does not cover all of the data: one sentence that every
+   * visualization shows under its content.
+   */
+  notice?: string;
 }
 
 export type DataFrame = TimeSeriesFrame | TableFrame | LogsFrame;

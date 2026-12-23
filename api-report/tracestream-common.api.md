@@ -802,7 +802,7 @@ const tracesDataSourceSpec: DashboardDataSourceSpec<{ streamId: string; mode: "e
 
 ### tracesToWallSummaryFrame
 ```ts
-function tracesToWallSummaryFrame({ traces, limit, }: { traces: readonly TraceSummary[]; limit: number; }): TableFrame
+function tracesToWallSummaryFrame({ traces, limit, hasMore, }: { traces: readonly TraceSummary[]; limit: number; hasMore: boolean; }): TableFrame
 ```
 
 ### tracestreamAccess

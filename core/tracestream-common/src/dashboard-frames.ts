@@ -1,3 +1,4 @@
+import { countLabel } from "@checkstack/common";
 import type {
   TableFrame,
   TimeSeries,
@@ -145,14 +146,18 @@ export const TRACE_WALL_SUMMARY_LABEL =
  * PURE: the wall form of a trace list. Groups the traces by root service and
  * root operation and keeps the counts, error counts and durations only; a
  * trace id, start time or span count never leaves this function. Groups with
- * errors come first, then the busiest, capped at `limit` rows.
+ * errors come first, then the busiest, capped at `limit` rows. The notice says
+ * what is missing: older traces that were not counted, or groups without a row.
  */
 export function tracesToWallSummaryFrame({
   traces,
   limit,
+  hasMore,
 }: {
   traces: readonly TraceSummary[];
   limit: number;
+  /** Whether the time range holds older traces than these. */
+  hasMore: boolean;
 }): TableFrame {
   const groups = new Map<
     string,
@@ -201,5 +206,14 @@ export function tracesToWallSummaryFrame({
       maxDuration: group.durationMax,
       status: group.errors > 0 ? "unhealthy" : "healthy",
     }));
-  return { kind: "table", columns: TRACE_WALL_SUMMARY_COLUMNS, rows };
+  const notices = [
+    ...(hasMore ? [`Counts the newest ${countLabel({ count: traces.length, singular: "trace" })} only.`] : []),
+    ...(rows.length < groups.size ? [`${rows.length} of ${countLabel({ count: groups.size, singular: "group" })} shown.`] : []),
+  ];
+  return {
+    kind: "table",
+    columns: TRACE_WALL_SUMMARY_COLUMNS,
+    rows,
+    ...(notices.length > 0 ? { notice: notices.join(" ") } : {}),
+  };
 }

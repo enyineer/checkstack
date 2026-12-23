@@ -1983,7 +1983,7 @@ export interface CheckstackClient {
      */
     updateMaintenance: InferClient<typeof MaintenanceApi>["updateMaintenance"];
   };
-  metricstream: Omit<InferClient<typeof MetricstreamApi>, "countSeriesAcrossStreams" | "createStream" | "deleteStream" | "getMetricBuckets" | "getStream" | "getStreamOverview" | "listImportantEvents" | "listLabelKeys" | "listLabelValues" | "listLinkedStreamStatuses" | "listMetricNames" | "listMetricNamesAcrossStreams" | "listMetricSeries" | "listStreamSummaries" | "listStreams" | "listStreamsForPicker" | "listStreamsForSystem" | "listSystemLinks" | "setSystemLinks" | "updateStream"> & {
+  metricstream: Omit<InferClient<typeof MetricstreamApi>, "countSeriesAcrossStreams" | "createStream" | "deleteStream" | "getMetricBuckets" | "getMetricBucketsByLabel" | "getStream" | "getStreamOverview" | "listImportantEvents" | "listLabelKeys" | "listLabelValues" | "listLinkedStreamStatuses" | "listMetricNames" | "listMetricNamesAcrossStreams" | "listMetricSeries" | "listStreamSummaries" | "listStreams" | "listStreamsForPicker" | "listStreamsForSystem" | "listSystemLinks" | "setSystemLinks" | "updateStream"> & {
     /**
      * Count the metric series that reported over a from/to window across several metric streams in one call (the number on the Signals Metrics tab; a series is one metric name with one label set): the….
      */
@@ -2002,6 +2002,10 @@ export interface CheckstackClient {
      * Query a metric's values over a time window as compact time buckets (count, sum, min, max and last per bucket).
      */
     getMetricBuckets: InferClient<typeof MetricstreamApi>["getMetricBuckets"];
+    /**
+     * Query a metric's values over a time window split by one label (groupBy, found with metricstream.listLabelKeys), one series of time buckets per label value.
+     */
+    getMetricBucketsByLabel: InferClient<typeof MetricstreamApi>["getMetricBucketsByLabel"];
     /**
      * Get one metric stream's configuration by id.
      */

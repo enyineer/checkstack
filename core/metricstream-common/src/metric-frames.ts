@@ -1,20 +1,20 @@
 /**
  * Pure logic of the `metricstream.metric` dashboard data source: the stored
  * query schema, bucket -> series mapping (aggregation math incl. counter
- * rates), unit mapping, group-by fan-out planning and frame assembly. No React,
+ * rates), unit mapping, read planning and frame assembly. No React,
  * no IO - the hook (`useMetricQueryData`) only wires queries to these.
  */
-import {
-  MAX_GROUP_BY_VALUES,
-  type MetricQuery,
-  type MetricAggregation,
-} from "./dashboard-data-source";
+import type { MetricQuery } from "./dashboard-data-source";
 import {
   MAX_LABEL_FILTERS,
   type BucketGrain,
   type CounterKind,
   type GetMetricBuckets,
+  type GetMetricBucketsByLabel,
+  type GetMetricBucketsByLabelResult,
+  type GetMetricBucketsResult,
   type LabelFilter,
+  type MetricAggregation,
   type MetricBucketPoint,
   type MetricType,
 } from "./schemas";
@@ -65,7 +65,7 @@ export function describeMetricQuery({ query }: { query: MetricQuery }): string {
 }
 
 // =============================================================================
-// FAN-OUT PLANNING
+// READ PLANNING
 // =============================================================================
 
 /** Drop rows without a key (still being edited). */
@@ -77,25 +77,6 @@ export function completeLabelFilters({
   return filters
     .filter((f) => f.key.trim().length > 0)
     .map((f) => ({ key: f.key, value: f.value }));
-}
-
-/**
- * The group values to fan out to. A filter on the group-by key itself pins the
- * group to that one value (no label-value lookup needed); otherwise the first
- * {@link MAX_GROUP_BY_VALUES} looked-up values are used.
- */
-export function resolveGroupValues({
-  query,
-  labelValues,
-}: {
-  query: MetricQuery;
-  labelValues: ReadonlyArray<string> | undefined;
-}): string[] {
-  if (!query.groupBy) return [];
-  const pinned = pinnedGroupValue({ query });
-  if (pinned !== undefined) return [pinned];
-  if (!labelValues) return [];
-  return [...new Set(labelValues)].slice(0, MAX_GROUP_BY_VALUES);
 }
 
 /** The value a filter pins the group-by key to, if any. */
@@ -110,66 +91,101 @@ export function pinnedGroupValue({
   )?.value;
 }
 
-/** One planned bucket read and the series it becomes. */
-export interface MetricSeriesPlan {
-  /** Stable series id within the frame. */
-  id: string;
-  /** Legend name: the metric name, or `key=value` per group. */
-  name: string;
-  input: GetMetricBuckets;
-}
+/** The one bucket read a query needs. */
+export type MetricReadPlan =
+  | {
+      kind: "single";
+      /** Stable series id within the frame. */
+      id: string;
+      /** Legend name: the metric name, or `key=value` for a pinned group. */
+      name: string;
+      input: GetMetricBuckets;
+    }
+  | { kind: "byLabel"; input: GetMetricBucketsByLabel };
 
 /**
- * Plan the bucket reads: one aggregate read without a group-by, else one read
- * per group value (the base filters minus any filter on the group key, plus
- * `{ groupBy: value }`). Filters are capped to `MAX_LABEL_FILTERS` so the input
- * always passes the contract schema. Empty when the query is incomplete.
+ * Plan the bucket read: one aggregate without a group-by or when a filter pins
+ * the group to one value, else one read split by the label on the server. The
+ * server sees every value, so it can keep the largest ones and add up the rest.
+ * Undefined while the query is incomplete.
  */
-export function planMetricSeries({
+export function planMetricRead({
   query,
-  groupValues,
   from,
   to,
   grain,
 }: {
   query: MetricQuery;
-  groupValues: ReadonlyArray<string>;
   from: Date;
   to: Date;
   grain: BucketGrain;
-}): MetricSeriesPlan[] {
-  if (!query.streamId || !query.metricName) return [];
-  const base = completeLabelFilters({ filters: query.labelFilters });
-  const common = {
+}): MetricReadPlan | undefined {
+  if (!query.streamId || !query.metricName) return undefined;
+  const input: GetMetricBuckets = {
     streamId: query.streamId,
     metricName: query.metricName,
     from,
     to,
     grain,
+    labelFilters: completeLabelFilters({ filters: query.labelFilters }).slice(
+      0,
+      MAX_LABEL_FILTERS,
+    ),
   };
   if (!query.groupBy) {
-    return [
-      {
-        id: "metric",
-        name: query.metricName,
-        input: {
-          ...common,
-          labelFilters: base.slice(0, MAX_LABEL_FILTERS),
-        },
-      },
-    ];
+    return { kind: "single", id: "metric", name: query.metricName, input };
   }
-  const others = base
-    .filter((f) => f.key !== query.groupBy)
-    .slice(0, MAX_LABEL_FILTERS - 1);
-  return groupValues.map((value) => ({
-    id: `group:${value}`,
-    name: `${query.groupBy}=${value}`,
-    input: {
-      ...common,
-      labelFilters: [...others, { key: query.groupBy, value }],
-    },
-  }));
+  const pinned = pinnedGroupValue({ query });
+  if (pinned !== undefined) {
+    return {
+      kind: "single",
+      id: `group:${pinned}`,
+      name: `${query.groupBy}=${pinned}`,
+      input,
+    };
+  }
+  return {
+    kind: "byLabel",
+    input: { ...input, groupBy: query.groupBy, aggregation: query.aggregation },
+  };
+}
+
+/** The series of a read planned with {@link planMetricRead}, "Other" last. */
+export function metricReadSeries({
+  plan,
+  data,
+}:
+  | {
+      plan: Extract<MetricReadPlan, { kind: "single" }>;
+      data: GetMetricBucketsResult | undefined;
+    }
+  | {
+      plan: Extract<MetricReadPlan, { kind: "byLabel" }>;
+      data: GetMetricBucketsByLabelResult | undefined;
+    }): MetricSeriesResult[] {
+  if (data === undefined) return [];
+  if (!("groups" in data)) {
+    return plan.kind === "single" ? [{ id: plan.id, name: plan.name, data }] : [];
+  }
+  if (plan.kind === "single") return [];
+  const { grain } = data;
+  return [
+    ...data.groups.map(({ value, points }) => ({
+      id: value === null ? "no-label" : `group:${value}`,
+      name: `${plan.input.groupBy}=${value ?? "(none)"}`,
+      data: { grain, points },
+    })),
+    ...(data.other === null
+      ? []
+      : [
+          {
+            id: "other",
+            name: `Other (${data.other.valueCount})`,
+            otherCount: data.other.valueCount,
+            data: { grain, points: data.other.points },
+          },
+        ]),
+  ];
 }
 
 // =============================================================================
@@ -390,17 +406,21 @@ export function seriesUnit({
 // FRAME ASSEMBLY
 // =============================================================================
 
-/** A bucket read for one planned series (`data` undefined = not loaded). */
+/** The buckets of one series. */
 export interface MetricSeriesResult {
   id: string;
   name: string;
-  data: { grain: BucketGrain; points: MetricBucketPoint[] } | undefined;
+  /** Set on "Other": how many label values it adds up. */
+  otherCount?: number;
+  data: { grain: BucketGrain; points: MetricBucketPoint[] };
 }
 
-/**
- * Assemble one timeseries frame from the planned reads. Series whose read has
- * not resolved yet are skipped; no loaded series yields no frame.
- */
+/** What a chart of a read with a `seriesLimit` says. */
+export function seriesLimitNotice({ seriesLimit }: { seriesLimit: number }): string {
+  return `Covers ${seriesLimit.toLocaleString("en-US")} series, the metric has more. Add a label filter.`;
+}
+
+/** Assemble one timeseries frame; no series yields no frame. */
 export function buildMetricFrames({
   results,
   aggregation,
@@ -409,6 +429,7 @@ export function buildMetricFrames({
   metricName,
   from,
   to,
+  seriesLimit,
 }: {
   results: ReadonlyArray<MetricSeriesResult>;
   aggregation: MetricAggregation;
@@ -417,14 +438,15 @@ export function buildMetricFrames({
   metricName: string;
   from: Date;
   to: Date;
+  /** `seriesLimit` of the read. */
+  seriesLimit?: number;
 }): DataFrame[] {
   const resolvedUnit = seriesUnit({
     aggregation,
     baseUnit: mapMetricUnit({ unit, metricName }),
   });
   const series: TimeSeries[] = [];
-  for (const { id, name, data } of results) {
-    if (!data) continue;
+  for (const { id, name, otherCount, data } of results) {
     const values = bucketValues({
       points: data.points,
       aggregation,
@@ -435,6 +457,7 @@ export function buildMetricFrames({
       id,
       name,
       ...(resolvedUnit === undefined ? {} : { unit: resolvedUnit }),
+      ...(otherCount === undefined ? {} : { otherCount }),
       points: fillBucketAxis({
         values,
         grain: data.grain,
@@ -444,5 +467,12 @@ export function buildMetricFrames({
       }),
     });
   }
-  return series.length > 0 ? [{ kind: "timeseries", series }] : [];
+  if (series.length === 0) return [];
+  return [
+    {
+      kind: "timeseries",
+      series,
+      ...(seriesLimit === undefined ? {} : { notice: seriesLimitNotice({ seriesLimit }) }),
+    },
+  ];
 }

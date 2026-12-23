@@ -1,3 +1,4 @@
+import { countLabel } from "@checkstack/common";
 import {
   LogsQuerySchema,
   pivotBuckets,
@@ -117,8 +118,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 /**
  * Flatten (possibly nested) attributes into `dot.path -> string`, capped at
- * `max` entries. Arrays are JSON-encoded rather than exploded. Returns
- * `undefined` when there is nothing to show.
+ * `max` entries; `omitted` counts the rest. Arrays are JSON-encoded rather than
+ * exploded. Returns `undefined` when there is nothing to show.
  */
 export function flattenAttributes({
   attributes,
@@ -126,24 +127,23 @@ export function flattenAttributes({
 }: {
   attributes: Record<string, unknown> | null | undefined;
   max?: number;
-}): Record<string, string> | undefined {
+}): { shown: Record<string, string>; omitted: number } | undefined {
   if (!attributes) return undefined;
   const out: Record<string, string> = {};
   let count = 0;
   const walk = (obj: Record<string, unknown>, prefix: string): void => {
     for (const [key, value] of Object.entries(obj)) {
-      if (count >= max) return;
       const path = prefix ? `${prefix}.${key}` : key;
       if (isPlainObject(value) && Object.keys(value).length > 0) {
         walk(value, path);
       } else {
-        out[path] = attributeValueToString(value);
+        if (count < max) out[path] = attributeValueToString(value);
         count++;
       }
     }
   };
   walk(attributes, "");
-  return count > 0 ? out : undefined;
+  return count > 0 ? { shown: out, omitted: Math.max(0, count - max) } : undefined;
 }
 
 /** Map one stored log event to a dashboard log entry. */
@@ -155,15 +155,28 @@ export function logEventToEntry({ event }: { event: LogEvent }): LogEntry {
     message: stringifyBody(event.body),
   };
   const attributes = flattenAttributes({ attributes: event.attributes });
-  if (attributes) entry.attributes = attributes;
+  if (attributes) {
+    entry.attributes = attributes.shown;
+    if (attributes.omitted > 0) entry.omittedAttributes = attributes.omitted;
+  }
   if (event.traceId) entry.traceId = event.traceId;
   return entry;
 }
 
-export function eventsToLogsFrame({ events }: { events: LogEvent[] }): LogsFrame {
+export function eventsToLogsFrame({
+  events,
+  hasMore,
+}: {
+  events: LogEvent[];
+  /** Whether the time range holds older lines than these. */
+  hasMore: boolean;
+}): LogsFrame {
   return {
     kind: "logs",
     entries: events.map((event) => logEventToEntry({ event })),
+    ...(hasMore
+      ? { notice: `Newest ${countLabel({ count: events.length, singular: "line" })} shown, there are older ones.` }
+      : {}),
   };
 }
 
@@ -223,11 +236,14 @@ export function patternBucketsToFrame({
       counts,
       total: [...counts.values()].reduce((a, b) => a + b, 0),
     }))
-    .toSorted((a, b) => b.total - a.total || a.patternId.localeCompare(b.patternId))
-    .slice(0, top);
+    .toSorted((a, b) => b.total - a.total || a.patternId.localeCompare(b.patternId));
+  const shown = ranked.slice(0, top);
   return {
     kind: "timeseries",
-    series: ranked.map(({ patternId, counts }) => ({
+    ...(shown.length < ranked.length
+      ? { notice: `${shown.length} of ${countLabel({ count: ranked.length, singular: "pattern" })} shown.` }
+      : {}),
+    series: shown.map(({ patternId, counts }) => ({
       id: patternId,
       name: patternName({ patternId, pattern: patternById.get(patternId) }),
       unit: "count",

@@ -77,7 +77,12 @@ export function useTracesQueryData({
   );
   const traceFrames = useMemo(
     (): DataFrame[] =>
-      tracesData ? [tracesToTableFrame({ traces: tracesData.traces })] : [],
+      tracesData ? [
+            tracesToTableFrame({
+              traces: tracesData.traces,
+              hasMore: tracesData.nextCursor !== null,
+            }),
+          ] : [],
     [tracesData],
   );
 

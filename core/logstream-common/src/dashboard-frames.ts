@@ -1,3 +1,4 @@
+import { countLabel } from "@checkstack/common";
 import type {
   TimeSeries,
   TimeSeriesFrame,
@@ -108,11 +109,14 @@ export function patternVolumeSummaryFrame({
       counts,
       total: [...counts.values()].reduce((a, b) => a + b, 0),
     }))
-    .toSorted((a, b) => b.total - a.total || a.patternId.localeCompare(b.patternId))
-    .slice(0, top);
+    .toSorted((a, b) => b.total - a.total || a.patternId.localeCompare(b.patternId));
+  const shown = ranked.slice(0, top);
   return {
     kind: "timeseries",
-    series: ranked.map(({ counts }, index) => ({
+    ...(shown.length < ranked.length
+      ? { notice: `${shown.length} of ${countLabel({ count: ranked.length, singular: "pattern" })} shown.` }
+      : {}),
+    series: shown.map(({ counts }, index) => ({
       id: `pattern-${index + 1}`,
       name: `Pattern ${index + 1}`,
       unit: "count",

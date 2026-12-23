@@ -153,6 +153,10 @@ export function createMetricstreamRouter({
       service.getMetricBuckets(input),
     ),
 
+    getMetricBucketsByLabel: os.getMetricBucketsByLabel.handler(async ({ input }) =>
+      service.getMetricBucketsByLabel(input),
+    ),
+
     listImportantEvents: os.listImportantEvents.handler(async ({ input }) =>
       service.listImportantEvents(input),
     ),

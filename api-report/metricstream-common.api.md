@@ -65,6 +65,26 @@ const DEFAULT_SCRAPE_TIMEOUT_MS: 10000
 type GetMetricBuckets = z.infer<typeof GetMetricBucketsSchema>;
 ```
 
+### GetMetricBucketsByLabel
+```ts
+type GetMetricBucketsByLabel = z.infer<typeof GetMetricBucketsByLabelSchema>;
+```
+
+### GetMetricBucketsByLabelResult
+```ts
+type GetMetricBucketsByLabelResult = z.infer<typeof GetMetricBucketsByLabelResultSchema>;
+```
+
+### GetMetricBucketsByLabelResultSchema
+```ts
+const GetMetricBucketsByLabelResultSchema: z.ZodObject<{ grain: z.ZodEnum<{ minute: "minute"; hour: "hour"; }>; unit: z.ZodOptional<z.ZodNullable<z.ZodString>>; groups: z.ZodArray<z.ZodObject<{ value: z.ZodNullable<z.ZodString>; points: z.ZodArray<z.ZodObject<{ bucketStart: z.ZodDate; count: z.ZodNumber; sum: z.ZodNumber; min: z.ZodNullable<z.ZodNumber>; max: z.ZodNullable<z.ZodNumber>; last: z.ZodNullable<z.ZodNumber>; lastTs: z.ZodNullable<z.ZodDate>; deltaSum: z.ZodNumber; increase: z.ZodNumber; }, z.core.$strip>>; }, z.core.$strip>>; other: z.ZodNullable<z.ZodObject<{ valueCount: z.ZodNumber; points: z.ZodArray<z.ZodObject<{ bucketStart: z.ZodDate; count: z.ZodNumber; sum: z.ZodNumber; min: z.ZodNullable<z.ZodNumber>; max: z.ZodNullable<z.ZodNumber>; last: z.ZodNullable<z.ZodNumber>; lastTs: z.ZodNullable<z.ZodDate>; deltaSum: z.ZodNumber; increase: z.ZodNumber; }, z.core.$strip>>; }, z.core.$strip>>; seriesLimit: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
+```
+
+### GetMetricBucketsByLabelSchema
+```ts
+const GetMetricBucketsByLabelSchema: z.ZodObject<{ streamId: z.ZodString; metricName: z.ZodString; labelFilters: z.ZodOptional<z.ZodArray<z.ZodObject<{ key: z.ZodString; value: z.ZodString; }, z.core.$strip>>>; from: z.ZodCoercedDate<unknown>; to: z.ZodCoercedDate<unknown>; grain: z.ZodOptional<z.ZodEnum<{ minute: "minute"; hour: "hour"; }>>; groupBy: z.ZodString; aggregation: z.ZodDefault<z.ZodEnum<{ min: "min"; count: "count"; max: "max"; last: "last"; sum: "sum"; avg: "avg"; rate: "rate"; }>>; }, z.core.$strip>
+```
+
 ### GetMetricBucketsResult
 ```ts
 type GetMetricBucketsResult = z.infer<typeof GetMetricBucketsResultSchema>;
@@ -72,7 +92,7 @@ type GetMetricBucketsResult = z.infer<typeof GetMetricBucketsResultSchema>;
 
 ### GetMetricBucketsResultSchema
 ```ts
-const GetMetricBucketsResultSchema: z.ZodObject<{ grain: z.ZodEnum<{ minute: "minute"; hour: "hour"; }>; unit: z.ZodOptional<z.ZodNullable<z.ZodString>>; points: z.ZodArray<z.ZodObject<{ bucketStart: z.ZodDate; count: z.ZodNumber; sum: z.ZodNumber; min: z.ZodNullable<z.ZodNumber>; max: z.ZodNullable<z.ZodNumber>; last: z.ZodNullable<z.ZodNumber>; lastTs: z.ZodNullable<z.ZodDate>; deltaSum: z.ZodNumber; increase: z.ZodNumber; }, z.core.$strip>>; exemplars: z.ZodArray<z.ZodObject<{ traceId: z.ZodString; spanId: z.ZodOptional<z.ZodString>; value: z.ZodNumber; ts: z.ZodDate; }, z.core.$strip>>; }, z.core.$strip>
+const GetMetricBucketsResultSchema: z.ZodObject<{ grain: z.ZodEnum<{ minute: "minute"; hour: "hour"; }>; unit: z.ZodOptional<z.ZodNullable<z.ZodString>>; points: z.ZodArray<z.ZodObject<{ bucketStart: z.ZodDate; count: z.ZodNumber; sum: z.ZodNumber; min: z.ZodNullable<z.ZodNumber>; max: z.ZodNullable<z.ZodNumber>; last: z.ZodNullable<z.ZodNumber>; lastTs: z.ZodNullable<z.ZodDate>; deltaSum: z.ZodNumber; increase: z.ZodNumber; }, z.core.$strip>>; exemplars: z.ZodArray<z.ZodObject<{ traceId: z.ZodString; spanId: z.ZodOptional<z.ZodString>; value: z.ZodNumber; ts: z.ZodDate; }, z.core.$strip>>; seriesLimit: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### GetMetricBucketsSchema
@@ -265,6 +285,11 @@ const MAX_METRIC_NAME_CHARS: 1024
 const MAX_PAST_LAG_MS: number
 ```
 
+### MAX_SELECTED_SERIES
+```ts
+const MAX_SELECTED_SERIES: 20000
+```
+
 ### METRICSTREAM_ACTIVITY
 ```ts
 const METRICSTREAM_ACTIVITY: Signal<{ streamId: string; datapointsDelta: number; }>
@@ -400,6 +425,11 @@ const MetricQueryLabelFilterSchema: z.ZodObject<{ key: z.ZodDefault<z.ZodString>
 const MetricQuerySchema: z.ZodObject<{ streamId: z.ZodDefault<z.ZodString>; metricName: z.ZodDefault<z.ZodString>; labelFilters: z.ZodDefault<z.ZodArray<z.ZodObject<{ key: z.ZodDefault<z.ZodString>; value: z.ZodDefault<z.ZodString>; }, z.core.$strip>>>; aggregation: z.ZodDefault<z.ZodEnum<{ min: "min"; count: "count"; max: "max"; last: "last"; sum: "sum"; avg: "avg"; rate: "rate"; }>>; groupBy: z.ZodDefault<z.ZodString>; }, z.core.$strip>
 ```
 
+### MetricReadPlan
+```ts
+type MetricReadPlan = { kind: "single"; id: string; name: string; input: GetMetricBuckets; } | { kind: "byLabel"; input: GetMetricBucketsByLabel; };
+```
+
 ### MetricScrapeFailingEvidenceSchema
 ```ts
 const MetricScrapeFailingEvidenceSchema: z.ZodObject<{ sourceId: z.ZodString; sourceName: z.ZodString; consecutiveFailures: z.ZodNumber; lastError: z.ZodNullable<z.ZodString>; }, z.core.$strip>
@@ -415,14 +445,9 @@ type MetricSeriesInfo = z.infer<typeof MetricSeriesInfoSchema>;
 const MetricSeriesInfoSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; labels: z.ZodRecord<z.ZodString, z.ZodString>; firstSeenAt: z.ZodDate; lastSeenAt: z.ZodDate; }, z.core.$strip>
 ```
 
-### MetricSeriesPlan
-```ts
-interface MetricSeriesPlan { id: string; name: string; input: GetMetricBuckets; }
-```
-
 ### MetricSeriesResult
 ```ts
-interface MetricSeriesResult { id: string; name: string; data: { grain: BucketGrain; points: MetricBucketPoint[]; } | undefined; }
+interface MetricSeriesResult { id: string; name: string; otherCount?: number; data: { grain: BucketGrain; points: MetricBucketPoint[]; }; }
 ```
 
 ### MetricStream
@@ -507,7 +532,7 @@ const MetricWindowResultSchema: z.ZodObject<{ lastValue: z.ZodNumber; avgValue: 
 
 ### MetricstreamApi
 ```ts
-const MetricstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softData ...[len=15600 sha1=63a90f1e917b]
+const MetricstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softData ...[len=17366 sha1=f16d2f4ec363]
 ```
 
 ### MetricstreamForwardBatch
@@ -722,7 +747,7 @@ function bucketValues({ points, aggregation, grain, kind, }: { points: ReadonlyA
 
 ### buildMetricFrames
 ```ts
-function buildMetricFrames({ results, aggregation, kind, unit, metricName, from, to, }: { results: ReadonlyArray<MetricSeriesResult>; aggregation: MetricAggregation; kind: MetricKind; unit: string | null | undefined; metricName: string; from: Date; to: Date; }): DataFrame[]
+function buildMetricFrames({ results, aggregation, kind, unit, metricName, from, to, seriesLimit, }: { results: ReadonlyArray<MetricSeriesResult>; aggregation: MetricAggregation; kind: MetricKind; unit: string | null | undefined; metricName: string; from: Date; to: Date; seriesLimit?: number; }): DataFrame[]
 ```
 
 ### capScrapeSeries
@@ -815,6 +840,11 @@ const metricDataSourceSpec: DashboardDataSourceSpec<{ streamId: string; metricNa
 function metricEventToKind({ type }: { type: ImportantEventType; }): StatusOrNeutral
 ```
 
+### metricReadSeries
+```ts
+function metricReadSeries({ plan, data, }: { plan: Extract<MetricReadPlan, { kind: "single"; }>; data: GetMetricBucketsResult | undefined; } | { plan: Extract<MetricReadPlan, { kind: "byLabel"; }>; data: GetMetricBucketsByLabelResult | undefined; }): MetricSeriesResult[]
+```
+
 ### metricScrapeFailingProblem
 ```ts
 const metricScrapeFailingProblem: ProblemKind<{ streamId: string; sourceId: string; environmentId: string | null; }, { sourceId: string; sourceName: string; consecutiveFailures: number; lastError: string | null; }>
@@ -852,7 +882,7 @@ const metricstreamCapabilities: Record<"view" | "edit", CapabilityDefinition>
 
 ### metricstreamContract
 ```ts
-const metricstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softDatapointsPerMin ...[len=15587 sha1=533cb5570fe4]
+const metricstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softDatapointsPerMin ...[len=17353 sha1=6802198ef59d]
 ```
 
 ### metricstreamProblemCollapseKey
@@ -925,9 +955,9 @@ function parseSampleLine(line: string): ParsedSample | null
 function pinnedGroupValue({ query, }: { query: MetricQuery; }): string | undefined
 ```
 
-### planMetricSeries
+### planMetricRead
 ```ts
-function planMetricSeries({ query, groupValues, from, to, grain, }: { query: MetricQuery; groupValues: ReadonlyArray<string>; from: Date; to: Date; grain: BucketGrain; }): MetricSeriesPlan[]
+function planMetricRead({ query, from, to, grain, }: { query: MetricQuery; from: Date; to: Date; grain: BucketGrain; }): MetricReadPlan | undefined
 ```
 
 ### pluginMetadata
@@ -950,9 +980,9 @@ function readAggregate({ point, aggregation, }: { point: MetricBucketPoint; aggr
 function readCappedText({ response, maxBytes, makeError, }: { response: Response; maxBytes: number; makeError?: (message: string) => Error; }): Promise<string>
 ```
 
-### resolveGroupValues
+### seriesLimitNotice
 ```ts
-function resolveGroupValues({ query, labelValues, }: { query: MetricQuery; labelValues: ReadonlyArray<string> | undefined; }): string[]
+function seriesLimitNotice({ seriesLimit }: { seriesLimit: number; }): string
 ```
 
 ### seriesUnit

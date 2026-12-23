@@ -89,7 +89,7 @@ export function useLogsQueryData({
   // Frames are memoized on the loaded data so panels see a stable array.
   const eventFrames = useMemo(
     (): DataFrame[] =>
-      eventsData ? [eventsToLogsFrame({ events: eventsData.events })] : [],
+      eventsData ? [eventsToLogsFrame({ events: eventsData.events, hasMore: eventsData.nextCursor !== null })] : [],
     [eventsData],
   );
   const volumeFrames = useMemo(

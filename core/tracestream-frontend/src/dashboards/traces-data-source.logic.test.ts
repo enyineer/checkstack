@@ -136,8 +136,16 @@ describe("opBucketsToFrame", () => {
 });
 
 describe("tracesToTableFrame", () => {
+  test("says that older traces are missing", () => {
+    expect(tracesToTableFrame({ traces: [trace(), trace()], hasMore: true }).notice).toBe(
+      "Newest 2 traces shown, there are older ones.",
+    );
+    expect(tracesToTableFrame({ traces: [trace()], hasMore: false }).notice).toBeUndefined();
+  });
+
   test("one row per trace with status mapping", () => {
     const frame = tracesToTableFrame({
+      hasMore: false,
       traces: [
         trace(),
         trace({
