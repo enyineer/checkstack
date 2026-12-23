@@ -22,7 +22,7 @@ interface AccessDeniedProps { pageTitle?: string; reason?: string; ask?: React.R
 
 ### Accordion
 ```ts
-const Accordion: React.ForwardRefExoticComponent<AccordionProps & React.RefAttributes<HTMLDivElement>>
+function Accordion<TValue extends string = string>(props: AccordionProps<TValue> & React.RefAttributes<HTMLDivElement>): React.ReactElement
 ```
 
 ### AccordionContent
@@ -47,7 +47,7 @@ interface AccordionItemProps extends PrimitiveBoxProps { value: string; disabled
 
 ### AccordionProps
 ```ts
-type AccordionProps = (AccordionBaseProps & { type: "single"; value?: string; defaultValue?: string; onValueChange?(value: string): void; collapsible?: boolean; }) | (AccordionBaseProps & { type: "multiple"; value?: string[]; defaultValue?: string[]; onValueChange?: (value: string[]) => void; });
+type AccordionProps<TValue extends string = string> = (AccordionBaseProps & { mode?: "single"; value?: TValue | null; defaultValue?: TValue; onValueChange?: (value: TValue) => void; }) | (AccordionBaseProps & { mode: "optional"; value?: TValue | null; defaultValue?: TValue; onValueChange?: (value: TValue | null) => void; }) | (AccordionBaseProps & { mode: "multiple"; value?: TValue[]; defaultValue?: TValue[]; onValueChange?: (value: TValue[]) => void; });
 ```
 
 ### AccordionTrigger
@@ -102,17 +102,12 @@ const AlertIcon: React.ForwardRefExoticComponent<React.HTMLAttributes<HTMLDivEle
 
 ### AlertProps
 ```ts
-interface AlertProps extends React.HTMLAttributes<HTMLDivElement> { variant?: AlertVariant; children: React.ReactNode; }
+interface AlertProps extends React.HTMLAttributes<HTMLDivElement> { tone?: Tone; children: React.ReactNode; }
 ```
 
 ### AlertTitle
 ```ts
 const AlertTitle: React.ForwardRefExoticComponent<React.HTMLAttributes<HTMLHeadingElement> & React.RefAttributes<HTMLHeadingElement>>
-```
-
-### AlertVariant
-```ts
-type AlertVariant = "default" | "info" | "warning" | "success" | "error";
 ```
 
 ### AnimatedCounter
@@ -172,7 +167,7 @@ const Button: React.ForwardRefExoticComponent<ButtonProps & React.RefAttributes<
 
 ### ButtonLook
 ```ts
-interface ButtonLook { variant?: "primary" | "secondary" | "ghost" | "destructive" | "destructiveSolid" | "link"; size?: "default" | "sm" | "lg" | "icon" | "inline"; }
+interface ButtonLook { variant?: "primary" | "secondary" | "ghost" | "destructive" | "destructiveSolid" | "link"; size?: "sm" | "md" | "lg" | "icon" | "inline"; }
 ```
 
 ### ButtonProps
@@ -187,7 +182,7 @@ const COMBOBOX_ANCHOR_ATTR: "data-combobox-anchor"
 
 ### CONFIRM_ACTIONS
 ```ts
-const CONFIRM_ACTIONS: { readonly revoke: ActionWording; readonly remove: ActionWording; readonly replace: ActionWording; readonly disconnect: ActionWording; readonly uninstall: ActionWording; readonly cleanUp: ActionWording; readonly stopStoring: ActionWording; readonly signOut: ActionWording; readonly takeOffline: { readonly title: ({ name }: { name: string; }) => string; readonly button: () => string; readonly running: "Taking it offline..."; readonly tone: "danger"; }; readonly makeAdministrator: { readonly title: ({ name }: { name: string; }) => string; readonly button: () => string; readonly running: "Saving..."; readonly tone: "default"; }; readonly alertOnCall: { readonly title: ({ name }: { name: string; }) => string; readonly button: () => string; readonly running: "Alerting..."; readonly tone: "default"; }; readonly resolve: ActionWording; readonly complete: ActionWording; readonly install: ActionWording; readonly update: ActionWording; readonly apply: ActionWording; readonly publish: ActionWording; readonly send: ActionWording; readonly move: ActionWording; readonly run: ActionWording; }
+const CONFIRM_ACTIONS: { readonly revoke: ActionWording; readonly remove: ActionWording; readonly replace: ActionWording; readonly disconnect: ActionWording; readonly uninstall: ActionWording; readonly cleanUp: ActionWording; readonly stopStoring: ActionWording; readonly signOut: ActionWording; readonly takeOffline: { readonly title: ({ name }: { name: string; }) => string; readonly button: () => string; readonly running: "Taking it offline..."; readonly tone: "danger"; }; readonly makeAdministrator: { readonly title: ({ name }: { name: string; }) => string; readonly button: () => string; readonly running: "Saving..."; readonly tone: "neutral"; }; readonly alertOnCall: { readonly title: ({ name }: { name: string; }) => string; readonly button: () => string; readonly running: "Alerting..."; readonly tone: "neutral"; }; readonly resolve: ActionWording; readonly complete: ActionWording; readonly install: ActionWording; readonly update: ActionWording; readonly apply: ActionWording; readonly publish: ActionWording; readonly send: ActionWording; readonly move: ActionWording; readonly run: ActionWording; }
 ```
 
 ### CancelButton
@@ -237,12 +232,12 @@ const CardHeaderRow: ({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
 
 ### CardTitle
 ```ts
-const CardTitle: ({ className, as: Heading, ...props }: CardTitleProps) => React.JSX.Element
+const CardTitle: ({ className, headingLevel, ...props }: CardTitleProps) => React.JSX.Element
 ```
 
 ### CardTitleProps
 ```ts
-interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> { as?: "h1" | "h2" | "h3"; }
+interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> { headingLevel?: 1 | 2 | 3; }
 ```
 
 ### CategoryCell
@@ -272,7 +267,7 @@ interface ChartCardProps { title: string; heroValue?: string; actions?: React.Re
 
 ### ChartNoData
 ```ts
-const ChartNoData: React.FC<{ label: string; height?: number; className?: string; }>
+const ChartNoData: React.FC<{ ariaLabel: string; height?: number; className?: string; }>
 ```
 
 ### ChartTooltip
@@ -287,12 +282,7 @@ interface ChartTooltipProps { title?: string; rows: ReadonlyArray<ChartTooltipRo
 
 ### ChartTooltipRow
 ```ts
-interface ChartTooltipRow { id: string; label: string; value: string; tone?: ChartTooltipTone; color?: string; dash?: string; filled?: boolean; }
-```
-
-### ChartTooltipTone
-```ts
-type ChartTooltipTone = "ok" | "warn" | "down" | "unknown" | "primary" | "muted";
+interface ChartTooltipRow { id: string; label: string; value: string; tone?: Tone; color?: string; dash?: string; filled?: boolean; }
 ```
 
 ### Checkbox
@@ -307,12 +297,7 @@ const Chip: React.ForwardRefExoticComponent<ChipProps & React.RefAttributes<HTML
 
 ### ChipProps
 ```ts
-interface ChipProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "children" | "className" | "title" | "disabled" | "type"> { children: React.ReactNode; onRemove?: () => void; removeLabel?: string; onClick?: () => void; selected?: boolean; tone?: ChipTone; variant?: "solid" | "dashed"; icon?: React.ReactNode; trailingIcon?: React.ReactNode; disabled?: boolean; title?: string; className?: string; }
-```
-
-### ChipTone
-```ts
-type ChipTone = StatusOrNeutral | "info";
+interface ChipProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "children" | "className" | "title" | "disabled" | "type"> { children: React.ReactNode; onRemove?: () => void; removeLabel?: string; onClick?: () => void; selected?: boolean; tone?: Tone; variant?: "solid" | "dashed"; icon?: React.ReactNode; trailingIcon?: React.ReactNode; disabled?: boolean; title?: string; className?: string; }
 ```
 
 ### ClassNameValue
@@ -327,7 +312,7 @@ const ClickableCard: React.ForwardRefExoticComponent<ClickableCardProps & React.
 
 ### ClickableCardProps
 ```ts
-interface ClickableCardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "onClick" | "role"> { onActivate: () => void; label: string; }
+interface ClickableCardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "onClick" | "role"> { onActivate: () => void; ariaLabel: string; }
 ```
 
 ### ClockPreference
@@ -337,17 +322,17 @@ type ClockPreference = "12h" | "24h";
 
 ### CodeBlock
 ```ts
-function CodeBlock({ code, ariaLabel, maxHeight, wrap, copyLabel, onCopied, className, }: CodeBlockProps): React.ReactElement
+function CodeBlock({ code, ariaLabel, maxHeight, wrap, copyNoun, onCopied, className, }: CodeBlockProps): React.ReactElement
 ```
 
 ### CodeBlockProps
 ```ts
-interface CodeBlockProps { code: string; ariaLabel: string; maxHeight?: keyof typeof MAX_HEIGHT_CLASS; wrap?: boolean; copyLabel?: string; onCopied?: () => void; className?: string; }
+interface CodeBlockProps { code: string; ariaLabel: string; maxHeight?: keyof typeof MAX_HEIGHT_CLASS; wrap?: boolean; copyNoun?: string; onCopied?: () => void; className?: string; }
 ```
 
 ### CodeEditor
 ```ts
-const CodeEditor: ({ id, value, onChange, language, minHeight, readOnly, placeholder, typeDefinitions, templateProperties, shellEnvVars, markers, acquireTypes, acquireResetKey, sdkTypes, sdkTypesResetKey, importablePackages, allowPopout, title, deferInit, }: CodeEditorProps) => JSX.Element
+const CodeEditor: ({ id, value, onValueChange, language, minHeight, readOnly, placeholder, typeDefinitions, templateProperties, shellEnvVars, markers, acquireTypes, acquireResetKey, sdkTypes, sdkTypesResetKey, importablePackages, allowPopout, title, deferInit, }: CodeEditorProps) => JSX.Element
 ```
 
 ### CodeEditorLanguage
@@ -357,7 +342,7 @@ type CodeEditorLanguage = "json" | "yaml" | "xml" | "markdown" | "javascript" | 
 
 ### CodeEditorProps
 ```ts
-interface CodeEditorProps { id?: string; value: string; onChange: (value: string) => void; language?: CodeEditorLanguage; minHeight?: string; readOnly?: boolean; placeholder?: string; typeDefinitions?: string; templateProperties?: TemplateProperty[]; shellEnvVars?: ShellEnvVar[]; markers?: EditorMarker[]; acquireTypes?: AcquireTypes; acquireResetKey?: string; sdkTypes?: ReadonlyArray<AcquiredTypeFile>; sdkTypesResetKey?: string; importablePackages?: string[]; allowPopout?: boolean; title?: string; deferInit?: boolean; }
+interface CodeEditorProps { id?: string; value: string; onValueChange: (value: string) => void; language?: CodeEditorLanguage; minHeight?: string; readOnly?: boolean; placeholder?: string; typeDefinitions?: string; templateProperties?: TemplateProperty[]; shellEnvVars?: ShellEnvVar[]; markers?: EditorMarker[]; acquireTypes?: AcquireTypes; acquireResetKey?: string; sdkTypes?: ReadonlyArray<AcquiredTypeFile>; sdkTypesResetKey?: string; importablePackages?: string[]; allowPopout?: boolean; title?: string; deferInit?: boolean; }
 ```
 
 ### CollapsibleDetailCard
@@ -427,7 +412,7 @@ interface ConfirmFn { (options: ConfirmOptions): Promise<boolean>; confirmDelete
 
 ### ConfirmOptions
 ```ts
-interface ConfirmOptions { title: string; description?: React.ReactNode; confirmLabel?: string; runningLabel?: string; cancelLabel?: string; variant?: ConfirmationModalProps["variant"]; mainAction?: ConfirmationModalProps["mainAction"]; confirmPhrase?: string; confirmPhraseLabel?: React.ReactNode; confirmPhrasePlaceholder?: string; run?: () => Promise<unknown>; }
+interface ConfirmOptions { title: string; description?: React.ReactNode; confirmLabel?: string; pendingLabel?: string; cancelLabel?: string; tone?: ConfirmationModalProps["tone"]; mainAction?: ConfirmationModalProps["mainAction"]; confirmPhrase?: string; confirmPhraseLabel?: React.ReactNode; confirmPhrasePlaceholder?: string; run?: () => Promise<unknown>; }
 ```
 
 ### ConfirmProvider
@@ -442,7 +427,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps>
 
 ### ConfirmationModalProps
 ```ts
-interface ConfirmationModalProps { isOpen: boolean; onClose: () => void; onConfirm: () => void; title: string; message?: React.ReactNode; confirmText?: string; cancelText?: string; variant?: "danger" | "warning" | "info"; isLoading?: boolean; loadingText?: string; error?: string; mainAction?: "confirm" | "cancel"; confirmPhrase?: string; confirmPhraseLabel?: React.ReactNode; confirmPhrasePlaceholder?: string; }
+interface ConfirmationModalProps { open: boolean; onOpenChange: (open: boolean) => void; onConfirm: () => void; title: string; description?: React.ReactNode; confirmLabel?: string; cancelLabel?: string; tone?: Extract<Tone, "danger" | "warning" | "info">; pending?: boolean; pendingLabel?: string; error?: string; mainAction?: "confirm" | "cancel"; confirmPhrase?: string; confirmPhraseLabel?: React.ReactNode; confirmPhrasePlaceholder?: string; }
 ```
 
 ### ConnectionTestPanel
@@ -482,12 +467,12 @@ interface ConnectorTypeOption { id: string; label: string; description?: string;
 
 ### ConnectorTypePicker
 ```ts
-function ConnectorTypePicker({ options, value, onSelect, ariaLabel, id, fixed, onChange, className, }: ConnectorTypePickerProps): React.ReactElement
+function ConnectorTypePicker({ options, value, onValueChange, ariaLabel, id, fixed, onChangeClick, className, }: ConnectorTypePickerProps): React.ReactElement
 ```
 
 ### ConnectorTypePickerProps
 ```ts
-interface ConnectorTypePickerProps { options: ReadonlyArray<ConnectorTypeOption>; value: string | null; onSelect?: (id: string) => void; ariaLabel?: string; id?: string; fixed?: boolean; onChange?: () => void; className?: string; }
+interface ConnectorTypePickerProps { options: ReadonlyArray<ConnectorTypeOption>; value: string | null; onValueChange?: (id: string) => void; ariaLabel?: string; id?: string; fixed?: boolean; onChangeClick?: () => void; className?: string; }
 ```
 
 ### ContextSampleEditor
@@ -497,22 +482,22 @@ const ContextSampleEditor: React.FC<ContextSampleEditorProps>
 
 ### ContextSampleEditorProps
 ```ts
-interface ContextSampleEditorProps { value: string; onChange: (value: string) => void; label?: string; disabled?: boolean; runPicker?: React.ReactNode; }
+interface ContextSampleEditorProps { value: string; onValueChange: (value: string) => void; label?: string; disabled?: boolean; runPicker?: React.ReactNode; }
 ```
 
 ### ControlSize
 ```ts
-type ControlSize = "default" | "sm";
+type ControlSize = "sm" | "md";
 ```
 
 ### CopyButton
 ```ts
-function CopyButton({ value, label, text, variant, size, disabled, className, onCopied, }: CopyButtonProps): React.ReactElement
+function CopyButton({ value, noun, text, variant, size, disabled, className, onCopied, }: CopyButtonProps): React.ReactElement
 ```
 
 ### CopyButtonProps
 ```ts
-interface CopyButtonProps { value: string; label?: string; text?: string; variant?: ButtonProps["variant"]; size?: IconButtonSize; disabled?: boolean; className?: string; onCopied?: () => void; }
+interface CopyButtonProps { value: string; noun?: string; text?: string; variant?: ButtonProps["variant"]; size?: IconButtonSize; disabled?: boolean; className?: string; onCopied?: () => void; }
 ```
 
 ### CopyableValue
@@ -522,7 +507,7 @@ const CopyableValue: React.FC<CopyableValueProps>
 
 ### CopyableValueProps
 ```ts
-interface CopyableValueProps { value: string; label?: string; shownOnce?: boolean; warningMessage?: string; multiline?: boolean; truncate?: boolean; maxHeight?: "sm" | "md" | "lg"; inline?: boolean; selectOnMount?: boolean; onCopied?: () => void; className?: string; }
+interface CopyableValueProps { value: string; noun?: string; shownOnce?: boolean; warningMessage?: string; multiline?: boolean; truncate?: boolean; maxHeight?: "sm" | "md" | "lg"; inline?: boolean; selectOnMount?: boolean; onCopied?: () => void; className?: string; }
 ```
 
 ### CountPill
@@ -642,7 +627,7 @@ const DateRangeFilter: React.FC<DateRangeFilterProps>
 
 ### DateRangeFilterProps
 ```ts
-interface DateRangeFilterProps { value: DateRange; onChange: (range: DateRange) => void; onCustomChange?: (range: DateRange) => void; disabled?: boolean; className?: string; }
+interface DateRangeFilterProps { value: DateRange; onValueChange: (range: DateRange) => void; onCustomValueChange?: (range: DateRange) => void; disabled?: boolean; className?: string; }
 ```
 
 ### DateRangePreset
@@ -657,7 +642,7 @@ const DateTimePicker: React.FC<DateTimePickerProps>
 
 ### DateTimePickerProps
 ```ts
-interface DateTimePickerProps { value: Date | null; onChange: (date: Date | null) => void; minDate?: Date; maxDate?: Date; disabled?: boolean; dateOnly?: boolean; className?: string; }
+interface DateTimePickerProps { value: Date | null; onValueChange: (date: Date | null) => void; minDate?: Date; maxDate?: Date; disabled?: boolean; dateOnly?: boolean; className?: string; }
 ```
 
 ### DateTimeText
@@ -837,7 +822,7 @@ const DropdownMenuItem: React.FC<DropdownMenuItemProps>
 
 ### DropdownMenuItemProps
 ```ts
-interface DropdownMenuItemProps { children: React.ReactNode; onClick?: () => void; className?: string; icon?: React.ReactNode; description?: React.ReactNode; closeOnClick?: boolean; disabled?: boolean; disabledReason?: string; tone?: "default" | "destructive"; dense?: boolean; selected?: boolean; ariaLabel?: string; }
+interface DropdownMenuItemProps { children: React.ReactNode; onClick?: () => void; className?: string; icon?: React.ReactNode; description?: React.ReactNode; closeOnClick?: boolean; disabled?: boolean; disabledReason?: string; tone?: Extract<Tone, "neutral" | "danger">; dense?: boolean; selected?: boolean; ariaLabel?: string; }
 ```
 
 ### DropdownMenuLabel
@@ -862,12 +847,12 @@ type DurationInputProps = DurationObjectInputProps | DurationNumberInputProps;
 
 ### DurationNumberInputProps
 ```ts
-interface DurationNumberInputProps extends DurationInputBaseProps { storedAs: DurationStorageUnit; value: number | undefined; onChange: (next: number | undefined) => void; }
+interface DurationNumberInputProps extends DurationInputBaseProps { storedAs: DurationStorageUnit; value: number | null; onValueChange: (value: number | null) => void; }
 ```
 
 ### DurationObjectInputProps
 ```ts
-interface DurationObjectInputProps extends DurationInputBaseProps { storedAs?: "object"; value: DurationValue | undefined; onChange: (next: DurationValue | undefined) => void; defaultUnit?: DurationUnit; }
+interface DurationObjectInputProps extends DurationInputBaseProps { storedAs?: "object"; value: DurationValue | null; onValueChange: (value: DurationValue | null) => void; defaultUnit?: DurationUnit; }
 ```
 
 ### DurationUnit
@@ -887,7 +872,7 @@ const DynamicForm: React.FC<DynamicFormProps>
 
 ### DynamicFormProps
 ```ts
-interface DynamicFormProps { schema: JsonSchema; value: Record<string, unknown>; onChange: (value: Record<string, unknown>) => void; onDefaultsFilled: (fill: (value: Record<string, unknown>) => Record<string, unknown>) => void; onProblemsChange?: (problems: readonly FieldProblem[]) => void; onValidChange?: (isValid: boolean) => void; optionsResolvers?: Record<string, OptionsResolver>; resolversDependencyKey?: string; templateProperties?: TemplateProperty[]; templateCompletionProvider?: TemplateCompletionProvider; templatableFieldsOnly?: boolean; typeDefinitions?: string; shellEnvVars?: ShellEnvVar[]; starterTemplates?: EditorStarterTemplates; scriptTestRenderer?: ScriptTestRenderer; secretNames?: string[]; acquireTypes?: AcquireTypes; acquireResetKey?: string; sdkTypes?: ReadonlyArray<AcquiredTypeFile>; sdkTypesResetKey?: string; importablePackages?: string[]; templatePreviewContext?: TemplatePreviewContext; revealAllErrors?: boolean; fieldErrors?: FieldErrorMap; keepExistingSecretFields?: string[]; idPrefix?: string; part?: "essential" | "rest"; }
+interface DynamicFormProps { schema: JsonSchema; value: Record<string, unknown>; onValueChange: (value: Record<string, unknown>) => void; onDefaultsFilled: (fill: (value: Record<string, unknown>) => Record<string, unknown>) => void; onProblemsChange?: (problems: readonly FieldProblem[]) => void; onValidChange?: (isValid: boolean) => void; optionsResolvers?: Record<string, OptionsResolver>; resolversDependencyKey?: string; templateProperties?: TemplateProperty[]; templateCompletionProvider?: TemplateCompletionProvider; templatableFieldsOnly?: boolean; typeDefinitions?: string; shellEnvVars?: ShellEnvVar[]; starterTemplates?: EditorStarterTemplates; scriptTestRenderer?: ScriptTestRenderer; secretNames?: string[]; acquireTypes?: AcquireTypes; acquireResetKey?: string; sdkTypes?: ReadonlyArray<AcquiredTypeFile>; sdkTypesResetKey?: string; importablePackages?: string[]; templatePreviewContext?: TemplatePreviewContext; revealAllErrors?: boolean; fieldErrors?: FieldErrorMap; keepExistingSecretFields?: string[]; idPrefix?: string; part?: "essential" | "rest"; }
 ```
 
 ### DynamicIcon
@@ -947,12 +932,12 @@ interface EditorMarker { startLineNumber: number; startColumn: number; endLineNu
 
 ### EditorSaveBar
 ```ts
-function EditorSaveBar({ mode, summary, detail, warning, issues, dirty, saving, results, readOnlyReason, createLabel, saveLabel, requireChanges, onSave, onDiscard, onCancel, onJump, extra, publish, bottomOffset, compact, }: EditorSaveBarProps): React.ReactElement
+function EditorSaveBar({ mode, summary, detail, warning, issues, dirty, pending, results, readOnlyReason, createLabel, saveLabel, requireChanges, onSave, onDiscard, onCancel, onJump, extra, publish, bottomOffset, compact, }: EditorSaveBarProps): React.ReactElement
 ```
 
 ### EditorSaveBarProps
 ```ts
-interface EditorSaveBarProps { mode: "create" | "edit"; summary?: ReadonlyArray<string>; detail?: string; warning?: string; issues: ReadonlyArray<EditorIssue>; dirty: boolean; saving: boolean; results?: ReadonlyArray<EditorSaveResult>; readOnlyReason?: string; createLabel?: string; saveLabel?: string; requireChanges?: boolean; onSave: () => void; onDiscard?: () => void; onCancel?: () => void; onJump: (anchor: string) => void; extra?: React.ReactNode; publish?: React.ReactNode; bottomOffset?: string; compact?: boolean; }
+interface EditorSaveBarProps { mode: "create" | "edit"; summary?: ReadonlyArray<string>; detail?: string; warning?: string; issues: ReadonlyArray<EditorIssue>; dirty: boolean; pending: boolean; results?: ReadonlyArray<EditorSaveResult>; readOnlyReason?: string; createLabel?: string; saveLabel?: string; requireChanges?: boolean; onSave: () => void; onDiscard?: () => void; onCancel?: () => void; onJump: (anchor: string) => void; extra?: React.ReactNode; publish?: React.ReactNode; bottomOffset?: string; compact?: boolean; }
 ```
 
 ### EditorSaveResult
@@ -1127,7 +1112,7 @@ const FormRow: React.FC<FormRowProps>
 
 ### FormRowProps
 ```ts
-interface FormRowProps { label: string; htmlFor?: string; hint?: React.ReactNode; more?: FieldHelpContent; error?: string; labelId?: string; errorId?: string; icon?: React.ReactNode; required?: boolean; optional?: boolean; action?: React.ReactNode; group?: boolean; inline?: boolean; size?: "default" | "sm"; className?: string; children: React.ReactNode; }
+interface FormRowProps { label: string; htmlFor?: string; hint?: React.ReactNode; more?: FieldHelpContent; error?: string; labelId?: string; errorId?: string; icon?: React.ReactNode; required?: boolean; optional?: boolean; action?: React.ReactNode; group?: boolean; inline?: boolean; size?: "sm" | "md"; className?: string; children: React.ReactNode; }
 ```
 
 ### FormatBytesOptions
@@ -1242,12 +1227,12 @@ interface HotLink { id: string; label: string | null; url: string; visibility?: 
 
 ### HoverFlyout
 ```ts
-function HoverFlyout({ label, trigger, heading, menuClassName, children, }: HoverFlyoutProps): React.ReactElement
+function HoverFlyout({ ariaLabel, trigger, heading, menuClassName, children, }: HoverFlyoutProps): React.ReactElement
 ```
 
 ### HoverFlyoutProps
 ```ts
-interface HoverFlyoutProps { label: string; trigger: React.ReactNode; heading?: React.ReactNode; menuClassName?: string; children?: React.ReactNode; }
+interface HoverFlyoutProps { ariaLabel: string; trigger: React.ReactNode; heading?: React.ReactNode; menuClassName?: string; children?: React.ReactNode; }
 ```
 
 ### IconButton
@@ -1382,12 +1367,12 @@ interface LayerPositionProps { side?: "top" | "right" | "bottom" | "left"; sideO
 
 ### LinksEditor
 ```ts
-function LinksEditor<T extends HotLink>({ links, canManage, onAdd, onEdit, onRemove, busy, title, description, hideTitle, visibility, }: LinksEditorProps<T>): JSX.Element
+function LinksEditor<T extends HotLink>({ links, canManage, onAdd, onEdit, onRemove, pending, title, description, hideTitle, visibility, }: LinksEditorProps<T>): JSX.Element
 ```
 
 ### LinksEditorProps
 ```ts
-interface LinksEditorProps<T extends HotLink> { links: T[]; canManage?: boolean; onAdd: (props: { label?: string; url: string; visibility?: string; }) => Promise<void> | void; onEdit?: (props: { id: string; label?: string; url: string; visibility?: string; }) => Promise<void> | void; onRemove: (link: T) => Promise<void> | void; busy?: boolean; title?: string; description?: string; hideTitle?: boolean; visibility?: LinksEditorVisibility; }
+interface LinksEditorProps<T extends HotLink> { links: T[]; canManage?: boolean; onAdd: (props: { label?: string; url: string; visibility?: string; }) => Promise<void> | void; onEdit?: (props: { id: string; label?: string; url: string; visibility?: string; }) => Promise<void> | void; onRemove: (link: T) => Promise<void> | void; pending?: boolean; title?: string; description?: string; hideTitle?: boolean; visibility?: LinksEditorVisibility; }
 ```
 
 ### LinksEditorVisibility
@@ -1422,7 +1407,7 @@ interface ListNoun { singular: string; plural: string; }
 
 ### ListSelection
 ```ts
-interface ListSelection<TData> { selected: ReadonlySet<string>; onChange: (selected: Set<string>) => void; canSelect?: (row: TData) => boolean; }
+interface ListSelection<TData> { selected: ReadonlySet<string>; onSelectedChange: (selected: Set<string>) => void; canSelect?: (row: TData) => boolean; }
 ```
 
 ### ListStatusColumn
@@ -1432,7 +1417,7 @@ type ListStatusColumn<TData> = DataTableColumnFilter<TData> & { id?: string; hea
 
 ### ListView
 ```ts
-interface ListView<TView extends string> { label: string; options: readonly SegmentedControlOption<TView>[]; value: TView; onChange: (view: TView) => void; }
+interface ListView<TView extends string> { ariaLabel: string; options: readonly SegmentedControlOption<TView>[]; value: TView; onValueChange: (view: TView) => void; }
 ```
 
 ### ListboxOption
@@ -1467,12 +1452,12 @@ interface LocaleTabItem { code: string; label: string; incomplete?: boolean; }
 
 ### LocaleTabs
 ```ts
-function LocaleTabs({ locales, active, onChange, label, className, }: LocaleTabsProps): React.ReactElement
+function LocaleTabs({ locales, value, onValueChange, ariaLabel, className, }: LocaleTabsProps): React.ReactElement
 ```
 
 ### LocaleTabsProps
 ```ts
-interface LocaleTabsProps { locales: readonly LocaleTabItem[]; active: string; onChange: (code: string) => void; label?: string; className?: string; }
+interface LocaleTabsProps { locales: readonly LocaleTabItem[]; value: string; onValueChange: (code: string) => void; ariaLabel?: string; className?: string; }
 ```
 
 ### LucideIconName
@@ -1502,7 +1487,7 @@ const MarkdownEditor: React.FC<MarkdownEditorProps>
 
 ### MarkdownEditorProps
 ```ts
-interface MarkdownEditorProps { value: string; onChange: (value: string) => void; placeholder?: string; rows?: number; id?: string; disabled?: boolean; showToolbar?: boolean; onMentionSearch?: (props: { query: string; }) => Promise<MarkdownMentionOption[]>; className?: string; }
+interface MarkdownEditorProps { value: string; onValueChange: (value: string) => void; placeholder?: string; rows?: number; id?: string; disabled?: boolean; showToolbar?: boolean; onMentionSearch?: (props: { query: string; }) => Promise<MarkdownMentionOption[]>; className?: string; }
 ```
 
 ### MarkdownMentionOption
@@ -1512,7 +1497,7 @@ interface MarkdownMentionOption { key: string; label: string; description?: stri
 
 ### MarkdownProps
 ```ts
-interface MarkdownProps { children: string; className?: string; size?: "sm" | "base" | "lg"; resolveMention?: MentionResolver; }
+interface MarkdownProps { children: string; className?: string; size?: "sm" | "md" | "lg"; resolveMention?: MentionResolver; }
 ```
 
 ### MentionResolver
@@ -1522,12 +1507,12 @@ type MentionResolver = (ref: { type: string; id: string; }) => string | undefine
 
 ### MenuList
 ```ts
-function MenuList({ label, onClose, className, children }: MenuListProps): React.ReactElement
+function MenuList({ ariaLabel, onClose, className, children }: MenuListProps): React.ReactElement
 ```
 
 ### MenuListProps
 ```ts
-interface MenuListProps { label: string; onClose?: () => void; className?: string; children: React.ReactNode; }
+interface MenuListProps { ariaLabel: string; onClose?: () => void; className?: string; children: React.ReactNode; }
 ```
 
 ### MinWidthColumn
@@ -1572,12 +1557,12 @@ interface NoResultsStateProps { resource: string; hint?: React.ReactNode; onClea
 
 ### NoValue
 ```ts
-const NoValue: ({ word, srLabel, className }: NoValueProps) => JSX.Element
+const NoValue: ({ word, ariaLabel, className }: NoValueProps) => JSX.Element
 ```
 
 ### NoValueProps
 ```ts
-interface NoValueProps { word?: string; srLabel?: string; className?: string; }
+interface NoValueProps { word?: string; ariaLabel?: string; className?: string; }
 ```
 
 ### NotFound
@@ -1597,7 +1582,7 @@ const NumberInput: React.FC<NumberInputProps>
 
 ### NumberInputProps
 ```ts
-interface NumberInputProps { id?: string; value: number | undefined; onChange: (value: number | undefined) => void; optional?: boolean; min?: number; max?: number; integer?: boolean; unit?: string; placeholder?: string; disabled?: boolean; invalid?: boolean; size?: "default" | "sm"; className?: string; "aria-label"?: string; "aria-describedby"?: string; }
+interface NumberInputProps { id?: string; value: number | null; onValueChange: (value: number | null) => void; optional?: boolean; min?: number; max?: number; integer?: boolean; unit?: string; placeholder?: string; disabled?: boolean; invalid?: boolean; controlSize?: ControlSize; className?: string; ariaLabel?: string; ariaDescribedBy?: string; }
 ```
 
 ### OTHER_SERIES_STYLE
@@ -1622,12 +1607,12 @@ function OptionCard({ value, title, description, descriptionAs, icon, badge, dis
 
 ### OptionCardGroup
 ```ts
-function OptionCardGroup(props: OptionCardGroupProps): React.ReactElement
+function OptionCardGroup<TValue extends string = string>(props: OptionCardGroupProps<TValue>): React.ReactElement
 ```
 
 ### OptionCardGroupProps
 ```ts
-type OptionCardGroupProps = OptionCardGroupBaseProps & ({ mode: "action"; onAction: (value: string) => void; } | { mode?: "single"; value: string | null | undefined; onValueChange: (value: string) => void; } | { mode: "toggle"; values: readonly string[]; onValuesChange: (values: string[]) => void; });
+type OptionCardGroupProps<TValue extends string = string> = OptionCardGroupBaseProps & ({ mode: "action"; onAction: (value: TValue) => void; } | { mode?: "single"; value: TValue | null; onValueChange: (value: TValue) => void; } | { mode: "multiple"; value: readonly TValue[]; onValueChange: (value: TValue[]) => void; });
 ```
 
 ### OptionCardProps
@@ -1742,7 +1727,7 @@ interface PanelFrame { itemId: string; rowId: string; }
 
 ### PanelProps
 ```ts
-interface PanelProps extends React.HTMLAttributes<HTMLElement> { tone?: keyof typeof TONE_CLASS; padding?: keyof typeof PADDING_CLASS; as?: "div" | "section" | "article" | "li" | "ul" | "dl" | "aside"; }
+interface PanelProps extends React.HTMLAttributes<HTMLElement> { surface?: keyof typeof TONE_CLASS; padding?: keyof typeof PADDING_CLASS; as?: "div" | "section" | "article" | "li" | "ul" | "dl" | "aside"; }
 ```
 
 ### PerformanceProvider
@@ -1852,17 +1837,12 @@ interface PrimitiveButtonProps extends React.ComponentPropsWithoutRef<"button">,
 
 ### ProgressBar
 ```ts
-function ProgressBar({ value, max, tone, size, label, valueText, className, }: ProgressBarProps): React.ReactElement
+function ProgressBar({ value, max, tone, size, ariaLabel, valueText, className, }: ProgressBarProps): React.ReactElement
 ```
 
 ### ProgressBarProps
 ```ts
-interface ProgressBarProps { value: number; max?: number; tone?: ProgressTone; size?: "sm" | "md"; label: string; valueText?: string; className?: string; }
-```
-
-### ProgressTone
-```ts
-type ProgressTone = "default" | "ok" | "warn" | "down" | "info";
+interface ProgressBarProps { value: number; max?: number; tone?: Tone; size?: "sm" | "md"; ariaLabel: string; valueText?: string; className?: string; }
 ```
 
 ### QueryBoundary
@@ -1897,7 +1877,7 @@ const REDUCE_MOTION_STORAGE_KEY: "checkstack-low-power"
 
 ### RadioGroup
 ```ts
-function RadioGroup({ value, onValueChange, ariaLabel, orientation, disabled, className, children, }: RadioGroupProps): React.ReactElement
+function RadioGroup<TValue extends string = string>({ value, onValueChange, ariaLabel, orientation, disabled, className, children, }: RadioGroupProps<TValue>): React.ReactElement
 ```
 
 ### RadioGroupItem
@@ -1912,7 +1892,7 @@ interface RadioGroupItemProps { value: string; id?: string; label: React.ReactNo
 
 ### RadioGroupProps
 ```ts
-interface RadioGroupProps { value: string | undefined; onValueChange: (value: string) => void; ariaLabel: string; orientation?: "vertical" | "horizontal"; disabled?: boolean; className?: string; children: React.ReactNode; }
+interface RadioGroupProps<TValue extends string = string> { value: TValue | null; onValueChange: (value: TValue) => void; ariaLabel: string; orientation?: "vertical" | "horizontal"; disabled?: boolean; className?: string; children: React.ReactNode; }
 ```
 
 ### Range
@@ -1922,7 +1902,7 @@ interface Range { min: number; max: number; }
 
 ### ReferenceLineSpec
 ```ts
-interface ReferenceLineSpec { value: number; label?: string; tone?: "warn" | "down" | "muted"; }
+interface ReferenceLineSpec { value: number; label?: string; tone?: Tone; }
 ```
 
 ### ReferencedItems
@@ -1972,7 +1952,7 @@ const ResourcePicker: React.FC<ResourcePickerProps>
 
 ### ResourcePickerProps
 ```ts
-interface ResourcePickerProps { id?: string; multiple?: boolean; value: string | readonly string[] | null; onChange: (next: string | string[] | null) => void; search: (args: { query: string; offset: number; }) => Promise<ResourcePage>; resolveSelected: (ids: string[]) => Promise<SelectedResource[]>; noun?: string; placeholder?: string; disabled?: boolean; invalid?: boolean; "aria-label"?: string; "aria-describedby"?: string; onBlur?: () => void; }
+type ResourcePickerProps = ResourcePickerBaseProps & ({ mode?: "single"; value: string | null; onValueChange: (value: string | null) => void; } | { mode: "multiple"; value: readonly string[]; onValueChange: (value: string[]) => void; });
 ```
 
 ### ResultCustomViewProps
@@ -2017,7 +1997,7 @@ interface ResultVerdictLineProps { result: Pick<ResultEnvelope, "verdict" | "sum
 
 ### ResultViewer
 ```ts
-function ResultViewer({ result, mode, onPick, describePick, compareTo, compareLabel, onRunAgain, running, density, renderCustomView, stickyHeader, className, }: ResultViewerProps): React.JSX.Element
+function ResultViewer({ result, mode, onPick, describePick, compareTo, compareLabel, onRunAgain, pending, density, renderCustomView, stickyHeader, className, }: ResultViewerProps): React.JSX.Element
 ```
 
 ### ResultViewerMode
@@ -2027,7 +2007,7 @@ type ResultViewerMode = "inspect" | "pick";
 
 ### ResultViewerProps
 ```ts
-interface ResultViewerProps { result: ResultEnvelope; mode?: ResultViewerMode; onPick?: (pick: ResultPick) => void; describePick?: DescribePick; compareTo?: ResultEnvelope; compareLabel?: string; onRunAgain?: () => void; running?: boolean; density?: "comfortable" | "compact"; renderCustomView?: RenderResultCustomView; stickyHeader?: boolean; className?: string; }
+interface ResultViewerProps { result: ResultEnvelope; mode?: ResultViewerMode; onPick?: (pick: ResultPick) => void; describePick?: DescribePick; compareTo?: ResultEnvelope; compareLabel?: string; onRunAgain?: () => void; pending?: boolean; density?: "comfortable" | "compact"; renderCustomView?: RenderResultCustomView; stickyHeader?: boolean; className?: string; }
 ```
 
 ### RibbonCell
@@ -2067,12 +2047,12 @@ function RowActionMenu({ items, label, }: { items: ReadonlyArray<RowActionMenuIt
 
 ### RowActionMenuItem
 ```ts
-interface RowActionMenuItem { label: string; icon?: React.ComponentType<{ className?: string; }>; onClick: () => void; tone?: "default" | "destructive"; disabled?: boolean; disabledReason?: string; }
+interface RowActionMenuItem { label: string; icon?: React.ComponentType<{ className?: string; }>; onClick: () => void; tone?: Extract<Tone, "neutral" | "danger">; disabled?: boolean; disabledReason?: string; }
 ```
 
 ### RowActionProps
 ```ts
-interface RowActionProps { icon: React.ComponentType<{ className?: string; }>; label: string; onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void; disabled?: boolean; title?: string; tone?: "default" | "destructive" | "success"; badge?: React.ReactNode; }
+interface RowActionProps { icon: React.ComponentType<{ className?: string; }>; label: string; onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void; disabled?: boolean; title?: string; tone?: Extract<Tone, "neutral" | "danger" | "success">; badge?: React.ReactNode; }
 ```
 
 ### RowActionSet
@@ -2122,12 +2102,12 @@ const STEP_VARIABLE_NAMESPACE: "steps"
 
 ### SchemaForm
 ```ts
-function SchemaForm<S extends z.ZodObject>({ form, value: givenValue, onChange, onSubmit, initialValue, onDiscard, submitLabel, serverErrors, keepExistingSecretFields, saveBar, idPrefix, saving, formId, card, requireChanges, className, optionsResolvers, ...shared }: SchemaFormProps<S>): React.ReactElement
+function SchemaForm<S extends z.ZodObject>({ form, value: givenValue, onValueChange, onSubmit, initialValue, onDiscard, submitLabel, serverErrors, keepExistingSecretFields, saveBar, idPrefix, pending, formId, card, requireChanges, className, optionsResolvers, ...shared }: SchemaFormProps<S>): React.ReactElement
 ```
 
 ### SchemaFormProps
 ```ts
-interface SchemaFormProps<S extends z.ZodObject> extends SharedFieldProps { form: FormDefinition<S>; value: Record<string, unknown>; onChange: (value: Record<string, unknown>) => void; onSubmit: (value: z.output<S>) => void | Promise<void>; initialValue?: Record<string, unknown>; onDiscard?: () => void; submitLabel?: string; serverErrors?: FieldErrorMap; keepExistingSecretFields?: string[]; saveBar?: "sticky" | "static" | "none"; idPrefix?: string; saving?: boolean; formId?: string; card?: boolean; requireChanges?: boolean; className?: string; }
+interface SchemaFormProps<S extends z.ZodObject> extends SharedFieldProps { form: FormDefinition<S>; value: Record<string, unknown>; onValueChange: (value: Record<string, unknown>) => void; onSubmit: (value: z.output<S>) => void | Promise<void>; initialValue?: Record<string, unknown>; onDiscard?: () => void; submitLabel?: string; serverErrors?: FieldErrorMap; keepExistingSecretFields?: string[]; saveBar?: "sticky" | "static" | "none"; idPrefix?: string; pending?: boolean; formId?: string; card?: boolean; requireChanges?: boolean; className?: string; }
 ```
 
 ### SchemaFormSection
@@ -2137,12 +2117,12 @@ interface SchemaFormSection { id: string; title: string; description?: string; k
 
 ### SchemaFormSections
 ```ts
-function SchemaFormSections({ schema, value, onChange, onDefaultsFilled, errors, idPrefix, optionsResolvers, keptSecrets, summaries, sectionProps, resetKey, }: SchemaFormSectionsProps): React.ReactElement
+function SchemaFormSections({ schema, value, onValueChange, onDefaultsFilled, errors, idPrefix, optionsResolvers, keptSecrets, summaries, sectionProps, resetKey, }: SchemaFormSectionsProps): React.ReactElement
 ```
 
 ### SchemaFormSectionsProps
 ```ts
-interface SchemaFormSectionsProps { schema: JsonSchema; value: Record<string, unknown>; onChange: (value: Record<string, unknown>) => void; onDefaultsFilled: DynamicFormProps["onDefaultsFilled"]; errors?: FieldErrorMap; idPrefix: string; optionsResolvers?: Record<string, OptionsResolver>; keptSecrets?: readonly string[]; summaries?: Readonly<Record<string, string>>; sectionProps: (id: string) => Omit<EditorSectionProps, "children">; resetKey?: string | number; }
+interface SchemaFormSectionsProps { schema: JsonSchema; value: Record<string, unknown>; onValueChange: (value: Record<string, unknown>) => void; onDefaultsFilled: DynamicFormProps["onDefaultsFilled"]; errors?: FieldErrorMap; idPrefix: string; optionsResolvers?: Record<string, OptionsResolver>; keptSecrets?: readonly string[]; summaries?: Readonly<Record<string, string>>; sectionProps: (id: string) => Omit<EditorSectionProps, "children">; resetKey?: string | number; }
 ```
 
 ### SchemaTree
@@ -2152,7 +2132,7 @@ function SchemaTree({ root, openDepth, }: { root: SchemaNode; openDepth: number;
 
 ### SchemaViewer
 ```ts
-function SchemaViewer({ schema, label, emptyText, example, showExample, }: { schema: unknown; label: string; emptyText?: string; example?: unknown; showExample?: boolean; }): JSX.Element
+function SchemaViewer({ schema, ariaLabel, emptyText, example, showExample, }: { schema: unknown; ariaLabel: string; emptyText?: string; example?: unknown; showExample?: boolean; }): JSX.Element
 ```
 
 ### ScriptDiagnostic
@@ -2217,7 +2197,7 @@ const SecretEnvEditor: React.FC<SecretEnvEditorProps>
 
 ### SecretEnvEditorProps
 ```ts
-interface SecretEnvEditorProps { id: string; value: Record<string, string>; onChange: (next: Record<string, string>) => void; secretNames?: string[]; }
+interface SecretEnvEditorProps { id: string; value: Record<string, string>; onValueChange: (next: Record<string, string>) => void; secretNames?: string[]; }
 ```
 
 ### SectionCard
@@ -2252,7 +2232,7 @@ const SectionCardList: React.FC<React.HTMLAttributes<HTMLUListElement>>
 
 ### SectionCardMessage
 ```ts
-const SectionCardMessage: React.FC<{ tone?: "empty" | "error"; children: React.ReactNode; action?: React.ReactNode; className?: string; }>
+const SectionCardMessage: React.FC<{ kind?: "empty" | "error"; children: React.ReactNode; action?: React.ReactNode; className?: string; }>
 ```
 
 ### SectionCardProps
@@ -2267,7 +2247,7 @@ const SectionCardRow: React.FC<SectionCardRowProps>
 
 ### SectionCardRowProps
 ```ts
-interface SectionCardRowProps { title: React.ReactNode; secondary?: React.ReactNode; trailing?: React.ReactNode; status?: StatusOrNeutral; leading?: React.ReactNode; to?: string; onClick?: () => void; actions?: React.ReactNode; inset?: boolean; "aria-label"?: string; className?: string; }
+interface SectionCardRowProps { title: React.ReactNode; secondary?: React.ReactNode; trailing?: React.ReactNode; status?: StatusOrNeutral; leading?: React.ReactNode; to?: string; onClick?: () => void; actions?: React.ReactNode; inset?: boolean; ariaLabel?: string; className?: string; }
 ```
 
 ### SectionCardSkeleton
@@ -2277,7 +2257,7 @@ const SectionCardSkeleton: React.FC<{ title: string; rows?: number; variant?: Se
 
 ### SectionCardSkeletonRows
 ```ts
-const SectionCardSkeletonRows: React.FC<{ rows?: number; label?: string; }>
+const SectionCardSkeletonRows: React.FC<{ rows?: number; ariaLabel?: string; }>
 ```
 
 ### SectionCardSubheading
@@ -2312,12 +2292,12 @@ interface SegmentedControlOption<TValue extends string> { value: TValue; label: 
 
 ### SegmentedControlProps
 ```ts
-type SegmentedControlProps<TValue extends string> = SegmentedControlBaseProps<TValue> & ({ multiple?: false; allowDeselect?: false; value: TValue; onValueChange: (value: TValue) => void; } | { multiple?: false; allowDeselect: true; value: TValue | null; onValueChange: (value: TValue | null) => void; } | { multiple: true; allowDeselect?: false; value: readonly TValue[]; onValueChange: (value: TValue[]) => void; });
+type SegmentedControlProps<TValue extends string> = SegmentedControlBaseProps<TValue> & ({ mode?: "single"; value: TValue; onValueChange: (value: TValue) => void; } | { mode: "optional"; value: TValue | null; onValueChange: (value: TValue | null) => void; } | { mode: "multiple"; value: readonly TValue[]; onValueChange: (value: TValue[]) => void; });
 ```
 
 ### Select
 ```ts
-const Select: React.FC<SelectProps>
+function Select<TValue extends string = string>({ value, onValueChange, ...props }: SelectProps<TValue>): React.ReactElement
 ```
 
 ### SelectContent
@@ -2352,7 +2332,7 @@ const SelectLabel: React.ForwardRefExoticComponent<PrimitiveBoxProps & React.Ref
 
 ### SelectProps
 ```ts
-interface SelectProps extends OpenStateProps { value?: string; defaultValue?: string; onValueChange?(value: string): void; dir?: "ltr" | "rtl"; name?: string; autoComplete?: string; disabled?: boolean; required?: boolean; form?: string; }
+interface SelectProps<TValue extends string = string> extends OpenStateProps { value?: TValue | null; defaultValue?: TValue; onValueChange?: (value: TValue) => void; dir?: "ltr" | "rtl"; name?: string; autoComplete?: string; disabled?: boolean; required?: boolean; form?: string; }
 ```
 
 ### SelectSeparator
@@ -2417,12 +2397,12 @@ type ServerValidationData = z.infer<typeof serverValidationDataSchema>;
 
 ### SettingsForm
 ```ts
-function SettingsForm<S extends z.ZodObject>({ settings, value, onSave, saving, saveLabel, id, idPrefix, saveBar, autoSave, storedSecretFields, }: SettingsFormProps<S>): React.ReactElement
+function SettingsForm<S extends z.ZodObject>({ settings, value, onSave, pending, saveLabel, id, idPrefix, saveBar, autoSave, storedSecretFields, }: SettingsFormProps<S>): React.ReactElement
 ```
 
 ### SettingsFormProps
 ```ts
-interface SettingsFormProps<S extends z.ZodObject = z.ZodObject> { settings: Pick<SettingsStoreDefinition<S>, "schema" | "default">; value: Partial<z.input<S>> | undefined; onSave: (value: z.output<S>) => void | Promise<unknown>; saving?: boolean; saveLabel?: string; autoSave?: boolean; id?: string; idPrefix?: string; saveBar?: "sticky" | "static"; storedSecretFields?: readonly string[]; }
+interface SettingsFormProps<S extends z.ZodObject = z.ZodObject> { settings: Pick<SettingsStoreDefinition<S>, "schema" | "default">; value: Partial<z.input<S>> | undefined; onSave: (value: z.output<S>) => void | Promise<unknown>; pending?: boolean; saveLabel?: string; autoSave?: boolean; id?: string; idPrefix?: string; saveBar?: "sticky" | "static"; storedSecretFields?: readonly string[]; }
 ```
 
 ### SettingsLink
@@ -2517,12 +2497,12 @@ interface ShellScrollMetrics { scrollTop: number; scrollHeight: number; clientHe
 
 ### ShownOnceDialog
 ```ts
-function ShownOnceDialog({ open, onClose, noun, value, hint, details, command, children, }: ShownOnceDialogProps): React.ReactElement
+function ShownOnceDialog({ open, onOpenChange, noun, value, hint, details, command, children, }: ShownOnceDialogProps): React.ReactElement
 ```
 
 ### ShownOnceDialogProps
 ```ts
-interface ShownOnceDialogProps { open: boolean; onClose: () => void; noun: string; value: string; hint?: React.ReactNode; details?: ReadonlyArray<{ label: string; value: string; }>; command?: { label: string; code: string; }; children?: React.ReactNode | ((props: { markCopied: () => void; }) => React.ReactNode); }
+interface ShownOnceDialogProps { open: boolean; onOpenChange: (open: boolean) => void; noun: string; value: string; hint?: React.ReactNode; details?: ReadonlyArray<{ label: string; value: string; }>; command?: { label: string; code: string; }; children?: React.ReactNode | ((props: { markCopied: () => void; }) => React.ReactNode); }
 ```
 
 ### Skeleton
@@ -2557,12 +2537,7 @@ const Sparkline: React.FC<SparklineProps>
 
 ### SparklineProps
 ```ts
-interface SparklineProps { values: ReadonlyArray<number | null> | ReadonlyArray<SeriesPoint>; domain?: Range; tone?: SparklineTone; width?: number; height?: number; strokeWidth?: number; ariaLabel: string; className?: string; }
-```
-
-### SparklineTone
-```ts
-type SparklineTone = "primary" | "ok" | "warn" | "down" | "muted";
+interface SparklineProps { values: ReadonlyArray<number | null> | ReadonlyArray<SeriesPoint>; domain?: Range; tone?: Tone; width?: number; height?: number; strokeWidth?: number; ariaLabel: string; className?: string; }
 ```
 
 ### Spinner
@@ -2572,7 +2547,7 @@ const Spinner: React.FC<SpinnerProps>
 
 ### SpinnerProps
 ```ts
-interface SpinnerProps extends Omit<React.ComponentPropsWithoutRef<IconComponent>, "size" | "className"> { icon?: IconComponent; label?: string; size?: keyof typeof sizeClasses; className?: string; }
+interface SpinnerProps { icon?: IconComponent; label?: string; size?: keyof typeof sizeClasses; ariaLabel?: string; className?: string; }
 ```
 
 ### SplitPane
@@ -2592,7 +2567,7 @@ interface SplitPaneProps { master: React.ReactNode; detail: React.ReactNode; mas
 
 ### StackTone
 ```ts
-type StackTone = "ok" | "warn" | "down" | "unknown";
+type StackTone = Extract<Tone, "success" | "warning" | "danger" | "muted">;
 ```
 
 ### StackedBar
@@ -2627,17 +2602,12 @@ const StatTile: React.FC<StatTileProps>
 
 ### StatTileDelta
 ```ts
-interface StatTileDelta { text: string; direction: DeltaDirection; sentiment: "good" | "bad" | "neutral"; }
+interface StatTileDelta { text: string; direction: DeltaDirection; tone: DeltaTone; }
 ```
 
 ### StatTileProps
 ```ts
-interface StatTileProps { label: string; value: string; tone?: StatTileTone; delta?: StatTileDelta; sparkline?: { values: ReadonlyArray<number | null>; tone?: SparklineTone; ariaLabel: string; }; footer?: React.ReactNode; hoverTitle?: string; expanded?: boolean; onToggleExpand?: () => void; children?: React.ReactNode; className?: string; }
-```
-
-### StatTileTone
-```ts
-type StatTileTone = "ok" | "warn" | "down" | "unknown" | "default";
+interface StatTileProps { label: string; value: string; tone?: Tone; delta?: StatTileDelta; sparkline?: { values: ReadonlyArray<number | null>; tone?: Tone; ariaLabel: string; }; footer?: React.ReactNode; hoverTitle?: string; expanded?: boolean; onExpandedChange?: (expanded: boolean) => void; children?: React.ReactNode; className?: string; }
 ```
 
 ### StateFootprint
@@ -2707,7 +2677,7 @@ const StepBadge: React.FC<StepBadgeProps>
 
 ### StepBadgeDescription
 ```ts
-interface StepBadgeDescription { status: StatusOrNeutral; parts: string[]; accessibleLabel: string; }
+interface StepBadgeDescription { status: StatusOrNeutral; parts: string[]; ariaLabel: string; }
 ```
 
 ### StepBadgeProps
@@ -2752,7 +2722,7 @@ const StepPanelProvider: React.FC<{ children: React.ReactNode; }>
 
 ### StepRenderArgs
 ```ts
-interface StepRenderArgs<T> { step: T; index: number; stepKey: string; count: number; position: number; isDragging: boolean; dragHandleProps: (React.HTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement>; }) | undefined; reorder: { onMoveUp?: () => void; onMoveDown?: () => void; label?: string; } | undefined; onChange: (next: T) => void; onDelete: () => void; onDuplicate: (() => void) | undefined; }
+interface StepRenderArgs<T> { step: T; index: number; stepKey: string; count: number; position: number; isDragging: boolean; dragHandleProps: (React.HTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement>; }) | undefined; reorder: { onMoveUp?: () => void; onMoveDown?: () => void; label?: string; } | undefined; onStepChange: (next: T) => void; onDelete: () => void; onDuplicate: (() => void) | undefined; }
 ```
 
 ### StepRunStatus
@@ -2827,12 +2797,12 @@ interface StepVariablesPanelProps { groups: readonly StepVariableGroup[]; values
 
 ### Stepper
 ```ts
-function Stepper({ steps, activeStep, onStepSelect, className, }: StepperProps): React.JSX.Element
+function Stepper({ steps, activeStep, onActiveStepChange, className, }: StepperProps): React.JSX.Element
 ```
 
 ### StepperProps
 ```ts
-interface StepperProps { steps: StepperStep[]; activeStep: number; onStepSelect?: (index: number) => void; className?: string; }
+interface StepperProps { steps: StepperStep[]; activeStep: number; onActiveStepChange?: (index: number) => void; className?: string; }
 ```
 
 ### StepperStep
@@ -2847,12 +2817,12 @@ function StillLoading({ className }: { className?: string; }): React.ReactElemen
 
 ### Subheading
 ```ts
-function Subheading({ level, tone, icon, count, actions, id, tabIndex, className, children, }: SubheadingProps): React.ReactElement
+function Subheading({ headingLevel, variant, icon, count, actions, id, tabIndex, className, children, }: SubheadingProps): React.ReactElement
 ```
 
 ### SubheadingProps
 ```ts
-interface SubheadingProps { level?: 2 | 3 | 4; tone?: "title" | "label"; icon?: React.ReactNode; count?: number; actions?: React.ReactNode; id?: string; tabIndex?: -1 | 0; className?: string; children: React.ReactNode; }
+interface SubheadingProps { headingLevel?: 2 | 3 | 4; variant?: "title" | "label"; icon?: React.ReactNode; count?: number; actions?: React.ReactNode; id?: string; tabIndex?: -1 | 0; className?: string; children: React.ReactNode; }
 ```
 
 ### SuggestInput
@@ -2862,7 +2832,7 @@ const SuggestInput: React.ForwardRefExoticComponent<SuggestInputProps & React.Re
 
 ### SuggestInputProps
 ```ts
-interface SuggestInputProps extends Omit<InputProps, "value" | "onChange" | "list" | "role"> { value: string; onChange: (value: string) => void; suggestions: readonly string[]; }
+interface SuggestInputProps extends Omit<InputProps, "value" | "onChange" | "list" | "role"> { value: string; onValueChange: (value: string) => void; suggestions: readonly string[]; }
 ```
 
 ### SystemChip
@@ -2882,7 +2852,7 @@ const TABLE_QUERY_PARAM: "q"
 
 ### TabItem
 ```ts
-interface TabItem { id: string; label: string; icon?: React.ReactNode; count?: { problems?: number; total?: number; }; align?: "end"; href?: string; }
+interface TabItem<TId extends string = string> { id: TId; label: string; icon?: React.ReactNode; count?: { problems?: number; total?: number; }; align?: "end"; href?: string; }
 ```
 
 ### TabPanel
@@ -2897,7 +2867,7 @@ interface TabPanelProps { id: string; activeTab: string; children: React.ReactNo
 
 ### Table
 ```ts
-const Table: React.ForwardRefExoticComponent<React.HTMLAttributes<HTMLTableElement> & { scrollLabel?: string; density?: TableDensity; bare?: boolean; } & React.RefAttributes<HTMLTableElement>>
+const Table: React.ForwardRefExoticComponent<React.HTMLAttributes<HTMLTableElement> & { scrollAriaLabel?: string; density?: TableDensity; bare?: boolean; } & React.RefAttributes<HTMLTableElement>>
 ```
 
 ### TableBody
@@ -2942,12 +2912,12 @@ const TableRow: React.ForwardRefExoticComponent<React.HTMLAttributes<HTMLTableRo
 
 ### TableScroller
 ```ts
-function TableScroller({ label, className, children, }: TableScrollerProps): React.ReactElement
+function TableScroller({ ariaLabel, className, children, }: TableScrollerProps): React.ReactElement
 ```
 
 ### TableScrollerProps
 ```ts
-interface TableScrollerProps { label?: string; className?: string; children: React.ReactNode; }
+interface TableScrollerProps { ariaLabel?: string; className?: string; children: React.ReactNode; }
 ```
 
 ### TableSkeletonRows
@@ -2957,12 +2927,12 @@ function TableSkeletonRows({ rows }: { rows?: number; }): React.ReactElement
 
 ### Tabs
 ```ts
-const Tabs: React.FC<TabsProps>
+function Tabs<TId extends string = string>({ items, value, onValueChange, className, }: TabsProps<TId>): React.ReactElement
 ```
 
 ### TabsProps
 ```ts
-interface TabsProps { items: TabItem[]; activeTab: string; onTabChange: (tabId: string) => void; className?: string; }
+interface TabsProps<TId extends string = string> { items: readonly TabItem<TId>[]; value: TId; onValueChange: (tabId: TId) => void; className?: string; }
 ```
 
 ### TemplateCompletionItem
@@ -3002,12 +2972,12 @@ type TemplateValueInputMode = "template" | "expression";
 
 ### TemplateValueInputProps
 ```ts
-interface TemplateValueInputProps { id?: string; value: string; onChange: (value: string) => void; placeholder?: string; mode?: TemplateValueInputMode; templateProperties?: TemplateProperty[]; completionProvider?: TemplateCompletionProvider; className?: string; disabled?: boolean; autoFocus?: boolean; "aria-label"?: string; inputRef?: React.Ref<HTMLInputElement>; actionsRef?: React.Ref<TemplateValueInputActions>; invalid?: boolean; "aria-describedby"?: string; }
+interface TemplateValueInputProps { id?: string; value: string; onValueChange: (value: string) => void; placeholder?: string; mode?: TemplateValueInputMode; templateProperties?: TemplateProperty[]; completionProvider?: TemplateCompletionProvider; className?: string; disabled?: boolean; autoFocus?: boolean; ariaLabel?: string; inputRef?: React.Ref<HTMLInputElement>; actionsRef?: React.Ref<TemplateValueInputActions>; invalid?: boolean; ariaDescribedBy?: string; }
 ```
 
 ### TerminalEntry
 ```ts
-interface TerminalEntry { id: string; timestamp: Date; content: string; variant?: "success" | "warning" | "error" | "info" | "default"; suffix?: string; }
+interface TerminalEntry { id: string; timestamp: Date; content: string; tone?: Tone; suffix?: string; }
 ```
 
 ### TerminalFeed
@@ -3057,7 +3027,7 @@ const TimeOfDayInput: React.FC<TimeOfDayInputProps>
 
 ### TimeOfDayInputProps
 ```ts
-interface TimeOfDayInputProps { value: string | undefined; onChange: (next: string | undefined) => void; disabled?: boolean; id?: string; className?: string; }
+interface TimeOfDayInputProps { value: string | null; onValueChange: (value: string | null) => void; disabled?: boolean; id?: string; className?: string; }
 ```
 
 ### TimeSeries
@@ -3127,7 +3097,7 @@ type ToastApi = ReturnType<typeof useToast>;
 
 ### ToastProps
 ```ts
-interface ToastProps { variant?: "default" | "success" | "error" | "warning" | "info"; id: string; message: string; duration?: number; onDismiss: (id: string) => void; }
+interface ToastProps { tone?: Tone; id: string; message: string; duration?: number; onDismiss: (id: string) => void; }
 ```
 
 ### ToastProvider
@@ -3142,7 +3112,12 @@ const Toggle: React.FC<ToggleProps>
 
 ### ToggleProps
 ```ts
-type ToggleProps = ToggleBaseProps & ({ "aria-label": string; "aria-labelledby"?: string; id?: string; } | { "aria-labelledby": string; "aria-label"?: string; id?: string; } | { id: string; "aria-label"?: string; "aria-labelledby"?: string; });
+type ToggleProps = ToggleBaseProps & ({ ariaLabel: string; ariaLabelledBy?: string; id?: string; } | { ariaLabelledBy: string; ariaLabel?: string; id?: string; } | { id: string; ariaLabel?: string; ariaLabelledBy?: string; });
+```
+
+### Tone
+```ts
+type Tone = "neutral" | "muted" | "info" | "success" | "warning" | "danger";
 ```
 
 ### Tooltip
@@ -3182,7 +3157,7 @@ interface UseBandHoverResult { hoverIndex: number | null; containerRef: React.Re
 
 ### UseCopyToClipboardOptions
 ```ts
-interface UseCopyToClipboardOptions { label?: string; resetMs?: number; }
+interface UseCopyToClipboardOptions { noun?: string; resetMs?: number; }
 ```
 
 ### UseCopyToClipboardResult
@@ -3277,12 +3252,12 @@ interface VariablePickerProps { scope: VariableNode[]; onSelect: (templateRef: s
 
 ### VirtualList
 ```ts
-function VirtualList<T>({ items, getKey, estimateSize, renderItem, overscan, scrollToIndex, className, focusable, label, }: VirtualListProps<T>): React.JSX.Element
+function VirtualList<T>({ items, getKey, estimateSize, renderItem, overscan, scrollToIndex, className, focusable, ariaLabel, }: VirtualListProps<T>): React.JSX.Element
 ```
 
 ### VirtualListProps
 ```ts
-interface VirtualListProps<T> { items: ReadonlyArray<T>; getKey: (props: { item: T; index: number; }) => string; estimateSize: (props: { item: T; index: number; }) => number; renderItem: (props: { item: T; index: number; }) => React.ReactNode; overscan?: number; scrollToIndex?: number; className?: string; focusable?: boolean; label?: string; }
+interface VirtualListProps<T> { items: ReadonlyArray<T>; getKey: (props: { item: T; index: number; }) => string; estimateSize: (props: { item: T; index: number; }) => number; renderItem: (props: { item: T; index: number; }) => React.ReactNode; overscan?: number; scrollToIndex?: number; className?: string; focusable?: boolean; ariaLabel?: string; }
 ```
 
 ### VisibilityBadge
@@ -3390,9 +3365,9 @@ function createTemplateCompletionProvider(args: CreateCompletionProviderArgs): T
 function customShellEnvVars(env: unknown): ShellEnvVar[]
 ```
 
-### deltaSentiment
+### deltaTone
 ```ts
-function deltaSentiment({ direction, goodDirection, }: { direction: DeltaDirection; goodDirection?: "up" | "down"; }): "good" | "bad" | "neutral"
+function deltaTone({ direction, goodDirection, }: { direction: DeltaDirection; goodDirection?: "up" | "down"; }): Extract<Tone, "success" | "danger" | "neutral">
 ```
 
 ### densitySchema
@@ -3932,7 +3907,7 @@ function useConnectorSetup({ prefix, mode, schema, value, stored, keptSecrets, i
 
 ### useCopyToClipboard
 ```ts
-function useCopyToClipboard({ label, resetMs, }?: UseCopyToClipboardOptions): UseCopyToClipboardResult
+function useCopyToClipboard({ noun, resetMs, }?: UseCopyToClipboardOptions): UseCopyToClipboardResult
 ```
 
 ### useCreateActionScope
@@ -4097,7 +4072,7 @@ function useStableKeys<T>({ items, prefix, }: { items: readonly T[]; prefix: str
 
 ### useStepList
 ```ts
-function useStepList<T>({ steps, onChange, keyPrefix, noun, cloneStep, getLabel, }: { steps: readonly T[]; onChange: (next: T[]) => void; keyPrefix?: string; noun?: string; cloneStep?: (args: { step: T; index: number; }) => T; getLabel?: (args: { step: T; index: number; }) => string | undefined; }): StepListController<T>
+function useStepList<T>({ steps, onStepsChange, keyPrefix, noun, cloneStep, getLabel, }: { steps: readonly T[]; onStepsChange: (next: T[]) => void; keyPrefix?: string; noun?: string; cloneStep?: (args: { step: T; index: number; }) => T; getLabel?: (args: { step: T; index: number; }) => string | undefined; }): StepListController<T>
 ```
 
 ### useStepPanelItem
@@ -4179,7 +4154,7 @@ interface AcquiredTypeFile { path: string; content: string; }
 
 ### CodeEditor
 ```ts
-const CodeEditor: ({ id, value, onChange, language, minHeight, readOnly, placeholder, typeDefinitions, templateProperties, shellEnvVars, markers, acquireTypes, acquireResetKey, sdkTypes, sdkTypesResetKey, importablePackages, allowPopout, title, deferInit, }: CodeEditorProps) => JSX.Element
+const CodeEditor: ({ id, value, onValueChange, language, minHeight, readOnly, placeholder, typeDefinitions, templateProperties, shellEnvVars, markers, acquireTypes, acquireResetKey, sdkTypes, sdkTypesResetKey, importablePackages, allowPopout, title, deferInit, }: CodeEditorProps) => JSX.Element
 ```
 
 ### CodeEditorLanguage
@@ -4189,7 +4164,7 @@ type CodeEditorLanguage = "json" | "yaml" | "xml" | "markdown" | "javascript" | 
 
 ### CodeEditorProps
 ```ts
-interface CodeEditorProps { id?: string; value: string; onChange: (value: string) => void; language?: CodeEditorLanguage; minHeight?: string; readOnly?: boolean; placeholder?: string; typeDefinitions?: string; templateProperties?: TemplateProperty[]; shellEnvVars?: ShellEnvVar[]; markers?: EditorMarker[]; acquireTypes?: AcquireTypes; acquireResetKey?: string; sdkTypes?: ReadonlyArray<AcquiredTypeFile>; sdkTypesResetKey?: string; importablePackages?: string[]; allowPopout?: boolean; title?: string; deferInit?: boolean; }
+interface CodeEditorProps { id?: string; value: string; onValueChange: (value: string) => void; language?: CodeEditorLanguage; minHeight?: string; readOnly?: boolean; placeholder?: string; typeDefinitions?: string; templateProperties?: TemplateProperty[]; shellEnvVars?: ShellEnvVar[]; markers?: EditorMarker[]; acquireTypes?: AcquireTypes; acquireResetKey?: string; sdkTypes?: ReadonlyArray<AcquiredTypeFile>; sdkTypesResetKey?: string; importablePackages?: string[]; allowPopout?: boolean; title?: string; deferInit?: boolean; }
 ```
 
 ### EditorMarker

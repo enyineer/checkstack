@@ -238,7 +238,9 @@ Build an `OptionsEditor` from the shared `@checkstack/ui` primitives the built-i
     <NumberInput
       id="topology-columns"
       value={options.columns}
-      onChange={(columns) => onChange({ ...options, columns })}
+      onValueChange={(columns) => {
+        if (columns !== null) onChange({ ...options, columns });
+      }}
       min={1}
       max={12}
       integer

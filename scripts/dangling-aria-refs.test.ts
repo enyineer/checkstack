@@ -14,6 +14,13 @@ describe("findDanglingAriaRefs", () => {
     ]);
   });
 
+  test("reads the UI kit's own prop names too", () => {
+    const source = '<NumberInput ariaDescribedBy="missing" />';
+    expect(findDanglingAriaRefs({ source })).toEqual([
+      { line: 1, attribute: "ariaDescribedBy", reference: "missing" },
+    ]);
+  });
+
   test("accepts an id, a FormRow labelId and a FormRow errorId", () => {
     const source = [
       '<Label id={`${base}-a`} />',

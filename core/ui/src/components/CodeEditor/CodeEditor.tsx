@@ -90,7 +90,7 @@ const EditorLoadingFallback = ({ minHeightPx }: { minHeightPx: number }) => (
 export const CodeEditor = ({
   id,
   value,
-  onChange,
+  onValueChange,
   language = "typescript",
   minHeight = "100px",
   readOnly,
@@ -124,7 +124,7 @@ export const CodeEditor = ({
   // bound to the same `value` / `onChange`, keeping edits in sync.
   const sharedEditorProps: Omit<TypefoxEditorProps, "id" | "fillHeight"> = {
     value,
-    onChange,
+    onChange: onValueChange,
     language,
     minHeight: minHeightPx,
     readOnly,

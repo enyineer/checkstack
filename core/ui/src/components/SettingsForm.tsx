@@ -28,7 +28,7 @@ export interface SettingsFormProps<S extends z.ZodObject = z.ZodObject> {
    */
   onSave: (value: z.output<S>) => void | Promise<unknown>;
   /** The save mutation is in flight. */
-  saving?: boolean;
+  pending?: boolean;
   /** Label of the save button (default "Save changes"). Unused with `autoSave`. */
   saveLabel?: string;
   /**
@@ -90,7 +90,7 @@ export function SettingsForm<S extends z.ZodObject>({
   settings,
   value,
   onSave,
-  saving = false,
+  pending = false,
   saveLabel,
   id,
   idPrefix,
@@ -128,7 +128,7 @@ export function SettingsForm<S extends z.ZodObject>({
       <SchemaForm
         form={form}
         value={draft}
-        onChange={(next) => {
+        onValueChange={(next) => {
           setDraft(next);
           if (!autoSave) return;
           // Fresh form input of the current version: validate with the
@@ -142,7 +142,7 @@ export function SettingsForm<S extends z.ZodObject>({
         onSubmit={async (parsed) => {
           await onSave(parsed);
         }}
-        saving={saving}
+        pending={pending}
         submitLabel={saveLabel}
         requireChanges
         keepExistingSecretFields={secrets.length > 0 ? secrets : undefined}

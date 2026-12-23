@@ -45,7 +45,7 @@ function openingTags({ source, tag }: { source: string; tag: string }): string[]
 
 /** Texts of a form: label, hint and placeholder props, and what a label or a help line contains. */
 function formTexts(source: string): string[] {
-  const props = [...source.matchAll(/\b(?:label|hint|placeholder|description|aria-label)=\{?"([^"\n]*)"/g)];
+  const props = [...source.matchAll(/\b(?:label|hint|placeholder|description|aria-label|ariaLabel)=\{?"([^"\n]*)"/g)];
   const labels = [...source.matchAll(/<(?:Label|HelpLabel|p)\b[^<]*?>\s*([^<{]+)/g)];
   return [...props, ...labels].map((match) => (match[1] ?? "").replaceAll(/\s+/g, " ").trim());
 }

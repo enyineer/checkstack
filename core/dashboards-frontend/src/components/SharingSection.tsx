@@ -118,7 +118,7 @@ export const SharingSection: React.FC<{
       ? null
       : `${globalThis.location.origin}${resolveRoute(dashboardsRoutes.routes.publicView, { dashboardId })}`;
   return (
-    <Panel tone="inset" className="space-y-3">
+    <Panel surface="inset" className="space-y-3">
       <div>
         <p className="text-sm font-medium">Who can view</p>
         <p className="text-xs text-muted-foreground">
@@ -155,7 +155,7 @@ export const SharingSection: React.FC<{
       {visibility === "public" && publicUrl && (
         <div className="flex items-center gap-2">
           <InlineCode className="min-w-0 flex-1 truncate">{publicUrl}</InlineCode>
-          <CopyButton value={publicUrl} label="Public link" text="Copy link" />
+          <CopyButton value={publicUrl} noun="Public link" text="Copy link" />
         </div>
       )}
       <PublicAccessWarning visibility={visibility} dataSourceIds={dataSourceIds} />

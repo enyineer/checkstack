@@ -203,7 +203,7 @@ export function TracesTab({
           </div>
           <DateRangeFilter
             value={range}
-            onChange={(r) =>
+            onValueChange={(r) =>
               setFilters((f) => ({ ...f, from: r.startDate, to: r.endDate }))
             }
           />
@@ -279,8 +279,8 @@ export function TracesTab({
               id="traces-min-duration"
               storedAs="ms"
               unitAriaLabel="Minimum duration unit"
-              value={filters.minDurationMs ?? undefined}
-              onChange={(next) => setFilters((f) => ({ ...f, minDurationMs: next ?? null }))}
+              value={filters.minDurationMs}
+              onValueChange={(next) => setFilters((f) => ({ ...f, minDurationMs: next }))}
             />
           </div>
           <div className="flex items-center gap-2">
@@ -291,8 +291,8 @@ export function TracesTab({
               id="traces-max-duration"
               storedAs="ms"
               unitAriaLabel="Maximum duration unit"
-              value={filters.maxDurationMs ?? undefined}
-              onChange={(next) => setFilters((f) => ({ ...f, maxDurationMs: next ?? null }))}
+              value={filters.maxDurationMs}
+              onValueChange={(next) => setFilters((f) => ({ ...f, maxDurationMs: next }))}
             />
           </div>
 
@@ -402,7 +402,7 @@ function TraceSummaryRow({
   return (
     <ClickableCard
       onActivate={onOpen}
-      label={`Open trace ${trace.rootSpanName ?? "unknown"}`}
+      ariaLabel={`Open trace ${trace.rootSpanName ?? "unknown"}`}
       className="flex w-full items-center gap-3 border-b border-border/40 bg-card px-3 py-2 text-left hover:bg-surface-inset"
     >
       <div className="min-w-0 flex-1">

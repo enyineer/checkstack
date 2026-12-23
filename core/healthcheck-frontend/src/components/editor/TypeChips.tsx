@@ -51,7 +51,7 @@ export function TypeChips({ choices, selectedKey, onPick, disabled }: TypeChipsP
       <OptionCardGroup
         ariaLabel="Check type"
         columns={3}
-        value={selectedKey}
+        value={selectedKey ?? null}
         onValueChange={(key) => {
           const choice = chips.find((entry) => entry.key === key);
           if (choice) onPick(choice);
@@ -124,11 +124,11 @@ function MoreTypesDialog({
           )}
           {groups.map((group) => (
             <section key={group.category} className="space-y-2">
-              <Subheading tone="label">{group.label}</Subheading>
+              <Subheading variant="label">{group.label}</Subheading>
               <OptionCardGroup
                 ariaLabel={group.label}
                 columns={2}
-                value={selectedKey}
+                value={selectedKey ?? null}
                 onValueChange={(key) => {
                   const choice = group.choices.find((entry) => entry.key === key);
                   if (choice) onPick(choice);

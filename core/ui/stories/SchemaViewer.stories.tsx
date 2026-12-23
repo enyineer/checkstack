@@ -34,7 +34,7 @@ export const ObjectWithRequiredAndOptional: Story = {
   render: () => (
     <Frame>
       <SchemaViewer
-        label="Input"
+        ariaLabel="Input"
         schema={jsonSchema(
           z.object({
             title: z.string().min(1).max(120).describe("Short headline of the incident."),
@@ -53,7 +53,7 @@ export const ArraysOfObjectsAndNestedArrays: Story = {
   render: () => (
     <Frame>
       <SchemaViewer
-        label="Output"
+        ariaLabel="Output"
         schema={jsonSchema(
           z.object({
             items: z.array(z.object({ id: z.string(), tags: z.array(z.string()) })),
@@ -70,7 +70,7 @@ export const UnionsAndDiscriminatedUnions: Story = {
   render: () => (
     <Frame>
       <SchemaViewer
-        label="Input"
+        ariaLabel="Input"
         schema={jsonSchema(
           z.object({
             either: z.union([z.string(), z.number()]),
@@ -89,7 +89,7 @@ export const RecordsAndEnums: Story = {
   render: () => (
     <Frame>
       <SchemaViewer
-        label="Input"
+        ariaLabel="Input"
         schema={jsonSchema(
           z.object({
             labels: z.record(z.string(), z.string()),
@@ -105,7 +105,7 @@ export const RecordsAndEnums: Story = {
 export const RecursiveSchema: Story = {
   render: () => (
     <Frame>
-      <SchemaViewer label="Output" schema={jsonSchema(Tree)} />
+      <SchemaViewer ariaLabel="Output" schema={jsonSchema(Tree)} />
     </Frame>
   ),
 };
@@ -114,8 +114,8 @@ export const EmptyAndMissing: Story = {
   render: () => (
     <Frame>
       <div className="space-y-4">
-        <SchemaViewer label="Input" schema={null} emptyText="This endpoint takes no input." />
-        <SchemaViewer label="Output" schema={jsonSchema(z.object({}))} />
+        <SchemaViewer ariaLabel="Input" schema={null} emptyText="This endpoint takes no input." />
+        <SchemaViewer ariaLabel="Output" schema={jsonSchema(z.object({}))} />
       </div>
     </Frame>
   ),

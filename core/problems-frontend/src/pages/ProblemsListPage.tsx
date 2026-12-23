@@ -83,9 +83,9 @@ export function ProblemsListPage() {
           action="read"
           noun="system"
           placeholder="Any system"
-          aria-label="Filter by system"
+          ariaLabel="Filter by system"
           value={systemId ?? null}
-          onChange={(next) => update({ systemId: next ?? undefined })}
+          onValueChange={(next) => update({ systemId: next ?? undefined })}
         />
         <Select
           value={kindId ?? ALL_KINDS}

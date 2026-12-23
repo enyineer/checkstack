@@ -24,7 +24,7 @@ export interface ConnectorTypePickerProps {
   /** The chosen type id; `null` while nothing is chosen. */
   value: string | null;
   /** A card was picked (click, Enter / Space, arrow keys). */
-  onSelect?: (id: string) => void;
+  onValueChange?: (id: string) => void;
   /** Accessible name of the group (default "Type"). */
   ariaLabel?: string;
   /** DOM id of the group, so a save-bar issue can jump to it. */
@@ -35,23 +35,23 @@ export interface ConnectorTypePickerProps {
    */
   fixed?: boolean;
   /** Fixed mode only: shows a "Change" button that calls this. */
-  onChange?: () => void;
+  onChangeClick?: () => void;
   className?: string;
 }
 
 /**
  * The "choose a type" step of a connector setup page: an `OptionCardGroup`
  * of the types (icon, name, one-line description, optional badge). When the type is fixed
- * it is a compact read-only row, with "Change" only if `onChange` is given.
+ * it is a compact read-only row, with "Change" only if `onChangeClick` is given.
  */
 export function ConnectorTypePicker({
   options,
   value,
-  onSelect,
+  onValueChange,
   ariaLabel = "Type",
   id,
   fixed = false,
-  onChange,
+  onChangeClick,
   className,
 }: ConnectorTypePickerProps): React.ReactElement {
   const selectedOption = options.find((option) => option.id === value);
@@ -73,8 +73,8 @@ export function ConnectorTypePicker({
           </div>
         </div>
         {selectedOption?.badge && <Badge variant="secondary">{selectedOption.badge}</Badge>}
-        {onChange && (
-          <Button variant="secondary" size="sm" onClick={onChange}>
+        {onChangeClick && (
+          <Button variant="secondary" size="sm" onClick={onChangeClick}>
             Change
           </Button>
         )}
@@ -88,7 +88,7 @@ export function ConnectorTypePicker({
       ariaLabel={ariaLabel}
       columns={2}
       value={value}
-      onValueChange={(next) => onSelect?.(next)}
+      onValueChange={(next) => onValueChange?.(next)}
       className={cn("xl:grid-cols-3", className)}
     >
       {options.map((option) => (

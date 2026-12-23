@@ -45,7 +45,7 @@ export const WithHealthyBandAndSlo: Story = {
     primary: { id: "p50", label: "p50 latency", points: p50 },
     secondary: { id: "p95", label: "p95 latency", points: p95 },
     healthyBand: { from: 0, to: 180 },
-    referenceLine: { value: 250, label: "SLO 250ms", tone: "warn" },
+    referenceLine: { value: 250, label: "SLO 250ms", tone: "warning" },
     formatY: formatMs,
     height: 240,
   },
@@ -85,7 +85,7 @@ export const LightAndDark: Story = {
         primary={{ id: "p50", label: "p50 latency", points: p50 }}
         secondary={{ id: "p95", label: "p95 latency", points: p95 }}
         healthyBand={{ from: 0, to: 180 }}
-        referenceLine={{ value: 250, label: "SLO 250ms", tone: "warn" }}
+        referenceLine={{ value: 250, label: "SLO 250ms", tone: "warning" }}
         formatY={formatMs}
         height={220}
       />
@@ -204,7 +204,7 @@ export const NegativeValues: Story = {
 export const AvailabilityPercentWithTarget: Story = {
   args: {
     primary: { id: "avail", label: "Availability", points: availabilitySeries() },
-    referenceLine: { value: 99.9, label: "Target 99.9%", tone: "down" },
+    referenceLine: { value: 99.9, label: "Target 99.9%", tone: "danger" },
     zeroFloor: false,
     yTicks: 3,
     formatY: (value) => formatMetricUnitValue({ value, unit: "%" }),
@@ -328,7 +328,7 @@ export const TargetOnTheData: Story = {
         label: "Availability",
         points: p50.map((p, i) => ({ x: p.x, y: i < 30 ? 99.3 + (i % 5) / 20 : 99.93 })),
       }}
-      referenceLine={{ value: 99.9, label: "Target 99.9%", tone: "down" }}
+      referenceLine={{ value: 99.9, label: "Target 99.9%", tone: "danger" }}
       zeroFloor={false}
       maxValue={100}
       unit="%"

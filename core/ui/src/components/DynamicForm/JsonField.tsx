@@ -94,7 +94,7 @@ export const JsonField: React.FC<JsonFieldProps> = ({
       <CodeEditor
         id={id}
         value={internalValue}
-        onChange={handleChange}
+        onValueChange={handleChange}
         language="json"
         minHeight="100px"
       />

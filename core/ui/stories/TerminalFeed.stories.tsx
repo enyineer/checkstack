@@ -15,26 +15,26 @@ const entries: TerminalEntry[] = [
     id: "1",
     timestamp: new Date(),
     content: "Probe started for api.checkstack.io",
-    variant: "info",
+    tone: "info",
   },
   {
     id: "2",
     timestamp: new Date(),
     content: "200 OK in 42ms",
-    variant: "success",
+    tone: "success",
   },
   {
     id: "3",
     timestamp: new Date(),
     content: "Latency exceeds SLO threshold",
-    variant: "warning",
+    tone: "warning",
     suffix: "p99 > 300ms",
   },
   {
     id: "4",
     timestamp: new Date(),
     content: "Probe failed: connection refused",
-    variant: "error",
+    tone: "danger",
   },
 ];
 

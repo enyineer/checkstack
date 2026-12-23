@@ -68,7 +68,7 @@ export const StepBadge: React.FC<StepBadgeProps> = ({
   return (
     <span
       role="group"
-      aria-label={description.accessibleLabel}
+      aria-label={description.ariaLabel}
       data-step-badge={status}
       className={cn(base, className)}
     >

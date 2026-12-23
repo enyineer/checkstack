@@ -69,14 +69,14 @@ export const StatusPagesListPage: React.FC = () => {
       title: "Delete status page?",
       description: "This permanently deletes the page and unpublishes it.",
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };
 
   const publicHref = (page: StatusPageSummary) =>
     resolveRoute(statusPublicRoutes.routes.page, { slug: page.slug });
-  const { copy: copyAddressText } = useCopyToClipboard({ label: "Address" });
+  const { copy: copyAddressText } = useCopyToClipboard({ noun: "Address" });
   const fullAddress = (page: StatusPageSummary) =>
     statusPageAddress({
       origin: globalThis.location?.origin ?? "",
@@ -113,7 +113,7 @@ export const StatusPagesListPage: React.FC = () => {
         <RowAction
           icon={Trash}
           label={`Delete ${page.title}`}
-          tone="destructive"
+          tone="danger"
           onClick={() => void requestDelete(page.id)}
         />
       )}

@@ -73,7 +73,7 @@ export function PageLoadFailure({
   return (
     <div className="flex h-full items-center justify-center p-4 sm:p-8">
       <div className="w-full max-w-md">
-        <Alert variant="error">
+        <Alert tone="danger">
           <AlertIcon>
             <AlertTriangle className="h-4 w-4" />
           </AlertIcon>

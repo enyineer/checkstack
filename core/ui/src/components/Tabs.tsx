@@ -7,8 +7,8 @@ import { CountPill } from "./status/CountPill";
 /** How long the click-flash ring stays applied before fading back out. */
 const FLASH_MS = 250;
 
-export interface TabItem {
-  id: string;
+export interface TabItem<TId extends string = string> {
+  id: TId;
   label: string;
   icon?: React.ReactNode;
   /** Count shown after the label via `CountPill` ("1/4" in red when there are problems). */
@@ -17,7 +17,7 @@ export interface TabItem {
   align?: "end";
   /**
    * Makes the tab a real link (`<a role="tab">`) so it is deep-linkable and
-   * supports open-in-new-tab. A plain left click still calls `onTabChange`
+   * supports open-in-new-tab. A plain left click still calls `onValueChange`
    * (with the default navigation suppressed) so the host can route client-side;
    * modified clicks fall through to the browser.
    */
@@ -41,10 +41,11 @@ function isPlainLeftClick(event: {
   );
 }
 
-export interface TabsProps {
-  items: TabItem[];
-  activeTab: string;
-  onTabChange: (tabId: string) => void;
+export interface TabsProps<TId extends string = string> {
+  items: readonly TabItem<TId>[];
+  /** Id of the open tab. */
+  value: TId;
+  onValueChange: (tabId: TId) => void;
   className?: string;
 }
 
@@ -115,12 +116,12 @@ export function wheelToStripScroll({
 /** How far one press of a strip chevron moves: most of the visible width. */
 const STRIP_PAGE_FRACTION = 0.8;
 
-export const Tabs: React.FC<TabsProps> = ({
+export function Tabs<TId extends string = string>({
   items,
-  activeTab,
-  onTabChange,
+  value,
+  onValueChange,
   className = "",
-}) => {
+}: TabsProps<TId>): React.ReactElement {
   const tabRefs = useRef<Map<string, HTMLElement>>(new Map());
   const { isLowPower } = usePerformance();
 
@@ -148,7 +149,7 @@ export const Tabs: React.FC<TabsProps> = ({
     for (const [tabId, element] of tabRefs.current) {
       const panelId = `tabpanel-${tabId}`;
       const mounted =
-        tabId === activeTab &&
+        tabId === value &&
         document.querySelector(`#${CSS.escape(panelId)}`) !== null;
       if (mounted) element.setAttribute("aria-controls", panelId);
       else element.removeAttribute("aria-controls");
@@ -165,7 +166,7 @@ export const Tabs: React.FC<TabsProps> = ({
   const [overflowing, setOverflowing] = useState(false);
   useEffect(() => {
     const list = listRef.current;
-    const tab = tabRefs.current.get(activeTab);
+    const tab = tabRefs.current.get(value);
     if (!list || !tab) return;
     list.scrollLeft = scrollLeftToReveal({
       scrollLeft: list.scrollLeft,
@@ -174,7 +175,7 @@ export const Tabs: React.FC<TabsProps> = ({
       itemWidth: tab.offsetWidth,
       padding: 8,
     });
-  }, [activeTab, overflowing]);
+  }, [value, overflowing]);
 
   // Overflow: chevrons at a hidden end, and a vertical wheel scrolls the strip
   // sideways (the scrollbar is hidden, so a mouse had no way to reach the
@@ -240,13 +241,13 @@ export const Tabs: React.FC<TabsProps> = ({
     });
   };
 
-  const selectTab = (tabId: string) => {
+  const selectTab = (tabId: TId) => {
     if (!isLowPower) {
       setFlashId(tabId);
       if (flashTimer.current) clearTimeout(flashTimer.current);
       flashTimer.current = setTimeout(() => setFlashId(null), FLASH_MS);
     }
-    onTabChange(tabId);
+    onValueChange(tabId);
   };
 
   const handleKeyDown = (event: React.KeyboardEvent, currentIndex: number) => {
@@ -307,7 +308,7 @@ export const Tabs: React.FC<TabsProps> = ({
         aria-label="Tabs"
       >
         {items.map((item, index) => {
-          const isActive = activeTab === item.id;
+          const isActive = value === item.id;
           const Tag = item.href === undefined ? "button" : "a";
           return (
             <Tag

@@ -61,7 +61,7 @@ function NotificationDefaultsSection() {
           settings={notificationDefaultsSettings}
           value={fetched}
           onSave={(value) => save.mutate(value)}
-          saving={save.isPending}
+          pending={save.isPending}
           saveLabel="Save"
           autoSave
         />

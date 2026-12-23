@@ -113,7 +113,7 @@ function PushEndpoints({
       description:
         "The current URL stops working at once. Update the job with the new URL, or its calls are refused and the check turns unhealthy.",
       confirmLabel: "Rotate",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) rotate.mutate(slice(endpoint), { onSuccess: reveal(endpoint.environmentId) });
   };
@@ -124,7 +124,7 @@ function PushEndpoints({
       description:
         "The URL stops working and Checkstack stops expecting calls for this part of the system.",
       confirmLabel: "Remove",
-      variant: "danger",
+      tone: "danger",
     });
     if (!confirmed) return;
     if (revealed?.environmentId === endpoint.environmentId) setRevealed(undefined);
@@ -201,7 +201,7 @@ function EndpointCard({
   const state = describeEndpointState({ state: endpoint.state });
   const nextDeadline = describeNextDeadline({ endpoint, now });
   return (
-    <Panel as="li" tone="inset" className="space-y-3">
+    <Panel as="li" surface="inset" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <Subheading>{sliceLabel({ endpoint })}</Subheading>
@@ -275,23 +275,23 @@ function Revealed({
   return (
     <div className="space-y-3">
       <CopyableValue
-        label="Ping URL"
+        noun="Ping URL"
         value={buildPushUrl({ origin, token })}
         shownOnce
         warningMessage="Copy this URL now. It contains the secret token and is not shown again. To get a new one, rotate the URL."
       />
       <Tabs
         items={snippets.map((snippet) => ({ id: snippet.id, label: snippet.label }))}
-        activeTab={tab}
-        onTabChange={(id) => setTab(id as PushSnippetId)}
+        value={tab}
+        onValueChange={(id) => setTab(id as PushSnippetId)}
       />
       {snippets.map((snippet) => (
         <TabPanel key={snippet.id} id={snippet.id} activeTab={tab} className="space-y-2">
           <p className="text-xs text-muted-foreground">{snippet.description}</p>
-          <CopyableValue label={`${snippet.label} snippet`} value={snippet.code} multiline />
+          <CopyableValue noun={`${snippet.label} snippet`} value={snippet.code} multiline />
         </TabPanel>
       ))}
-      <Alert variant="info">
+      <Alert tone="info">
         <AlertDescription>
           Prefer a header? Send <code>Authorization: Bearer &lt;token&gt;</code> to{" "}
           <code>{trimTrailingSlashes(origin)}/api/push</code> instead of putting the token in the path.

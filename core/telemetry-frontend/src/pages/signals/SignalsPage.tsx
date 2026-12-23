@@ -300,8 +300,8 @@ export function SignalsPage(): React.ReactElement {
                 label: resolveText(tab.label),
                 count: counts[tab.entry.id],
               }))}
-            activeTab={active.kind}
-            onTabChange={(kind) => {
+            value={active.kind}
+            onValueChange={(kind) => {
               const target = buildSignalsHref({ kind });
               const search = searchParams.toString();
               void navigate(`${target}${search ? `?${search}` : ""}`);

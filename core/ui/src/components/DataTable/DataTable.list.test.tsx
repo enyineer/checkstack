@@ -36,7 +36,7 @@ const columns: ListColumns<Service> = {
   ],
   actions: (s) => ({
     primary: { label: "Edit", icon: Pencil, onClick: () => onEdit(s.id) },
-    more: [{ label: "Delete", icon: Trash2, tone: "destructive", onClick: () => onDelete(s.id) }],
+    more: [{ label: "Delete", icon: Trash2, tone: "danger", onClick: () => onDelete(s.id) }],
   }),
 };
 const noun = { singular: "service", plural: "services" };
@@ -204,10 +204,10 @@ describe("nothing to show", () => {
       emptyState: <p>No services yet</p>,
       filterExtras: <button type="button">Show resolved</button>,
       view: {
-        label: "Which services",
+        ariaLabel: "Which services",
         options: [{ value: "open", label: "Open" }, { value: "all", label: "All" }],
         value: "open",
-        onChange: () => {},
+        onValueChange: () => {},
       },
     });
     expect(view.getByText("No services yet")).toBeDefined();
@@ -246,10 +246,10 @@ describe("the filter row", () => {
     const onChange = mock((_view: string) => {});
     const view = show({
       view: {
-        label: "Which services",
+        ariaLabel: "Which services",
         options: [{ value: "open", label: "Open", count: 2 }, { value: "all", label: "All" }],
         value: "open",
-        onChange,
+        onValueChange: onChange,
       },
     });
     const group = view.getByRole("radiogroup", { name: "Which services" });
@@ -271,7 +271,7 @@ describe("selection", () => {
           columns={columns}
           noun={noun}
           getRowId={(s) => s.id}
-          selection={{ selected, onChange: setSelected, canSelect: (s) => s.id !== "2" }}
+          selection={{ selected, onSelectedChange: setSelected, canSelect: (s) => s.id !== "2" }}
         />
       </MemoryRouter>
     );

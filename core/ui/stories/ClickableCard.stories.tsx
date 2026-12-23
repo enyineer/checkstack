@@ -15,7 +15,7 @@ export const WithOwnControls: Story = {
   render: () => (
     <ClickableCard
       onActivate={() => {}}
-      label="Open Database upgrade"
+      ariaLabel="Open Database upgrade"
       className="flex max-w-md items-center justify-between gap-3 rounded-lg border border-border bg-card p-4"
     >
       <span className="text-sm font-medium">Database upgrade</span>

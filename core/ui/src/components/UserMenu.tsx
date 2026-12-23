@@ -142,7 +142,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
             <div className="flex-1 min-h-0 overflow-y-auto p-2 flex flex-col gap-1 [&>*]:shrink-0">
               {userInfo}
               <DropdownMenuSeparator />
-              <MenuList label="Account" className="flex flex-col gap-1">
+              <MenuList ariaLabel="Account" className="flex flex-col gap-1">
                 {children}
               </MenuList>
             </div>
@@ -163,7 +163,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
         >
           {userInfo}
           <DropdownMenuSeparator />
-          <MenuList label="Account">{children}</MenuList>
+          <MenuList ariaLabel="Account">{children}</MenuList>
         </PopoverContent>
       </Popover>
     </MenuCloseContext.Provider>

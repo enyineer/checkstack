@@ -124,7 +124,7 @@ export function ChannelIdentityPanel({ identity }: ChannelIdentityPanelProps) {
       )}
 
       {view === "paused" && (
-        <Alert variant="warning">
+        <Alert tone="warning">
           <AlertIcon>
             <AlertCircle className="h-4 w-4" />
           </AlertIcon>

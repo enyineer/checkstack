@@ -89,7 +89,7 @@ function RetentionSection() {
             settings={retentionSettings}
             value={value}
             onSave={(next) => save.mutate(next)}
-            saving={save.isPending}
+            pending={save.isPending}
             saveLabel="Save retention"
           />
         )}

@@ -17,7 +17,7 @@ description: "The shared @checkstack/ui components that replace hand-rolled butt
 | An icon-only `<button>` (close, remove, move up) | `IconButton` |
 | An icon-only delete button | `DeleteIconButton` |
 | A bordered toolbar or trigger `<button>` | `Button variant="secondary"` |
-| A row of toggle buttons | `SegmentedControl` (`multiple`, `allowDeselect`, `count`, `wrap`) |
+| A row of toggle buttons | `SegmentedControl` (`mode`, `count`, `wrap`) |
 | A selectable card (`role="radio"`, `aria-pressed`) | `OptionCardGroup` + `OptionCard` |
 | `<input type="radio">` | `RadioGroup` + `RadioGroupItem` |
 | A search field with a magnifier | `SearchInput` |
@@ -25,7 +25,7 @@ description: "The shared @checkstack/ui components that replace hand-rolled butt
 | A static label pill or `<code>` badge | `Badge` (`size="sm"`, `mono`, `truncate`) |
 | A combobox popover row (`role="option"`) | `ListboxOption` |
 | A list row that is one button with free-form content (opens a drawer or detail) | `RowButton` |
-| A popover menu row (`role="menuitem"`) | `DropdownMenuItem` (`disabled`, `tone`, `dense`, `selected`) inside a `MenuList` (`label`, `onClose`), which names the menu and brings the arrow keys |
+| A popover menu row (`role="menuitem"`) | `DropdownMenuItem` (`disabled`, `tone`, `dense`, `selected`) inside a `MenuList` (`ariaLabel`, `onClose`), which names the menu and brings the arrow keys |
 | `<dl>` label/value grid | `FactList` (`size`, `layout`, `columns`, `divided`, `mono`, `labelWidth`) |
 | `<table>` | `Table` (`density="compact"`, `bare`) |
 | `<details>` or a hand-written `aria-expanded` row | `Disclosure` (`variant="row"`), `useDisclosure`, `SectionCard collapsible` |
@@ -46,6 +46,45 @@ description: "The shared @checkstack/ui components that replace hand-rolled butt
 | `animate-spin` | `Spinner` (`icon` for a refresh icon) |
 | A hand-rolled back link | `BackLink asChild` around a router `Link` |
 | `hover:bg-accent` / `hover:bg-muted` | `hover:bg-hover` |
+
+## Names of props
+
+Every component uses the same word for the same thing, so what you know from one component holds for the next. `scripts/ui-prop-names.test.ts` fails on a component that does not.
+
+| You pass | Name | Notes |
+|---|---|---|
+| A name that only a screen reader reads | `ariaLabel` (also `ariaLabelledBy`, `ariaDescribedBy`) | `label` is text people see. On an icon-only button (`IconButton`, a row action) `label` is the name and the tooltip. A component that passes every DOM attribute on (`Button`, `Input`, `Panel`) keeps `aria-label`. |
+| A value and its change | `value` + `onValueChange(value)` | A second value of a component uses the same pair: `open` + `onOpenChange`, `checked` + `onCheckedChange`, `expanded` + `onExpandedChange`. `onChange` is only the DOM event of `Input`, `Textarea` and the like. |
+| Nothing selected or entered | `null` | Several values: `[]`. |
+| How many can be picked | `mode`: `"single"`, `"optional"`, `"multiple"` | `optional` is one or none. The type of `value` follows `mode`. |
+| An action runs | `pending` | `loading` means that data is still being read. |
+| Texts of a dialog | `description`, `confirmLabel`, `cancelLabel`, `pendingLabel` | |
+| A color with a meaning | `tone`, of the type `Tone` | See below. How a control looks is `variant`. |
+| A size | `size`: `xs`, `sm`, `md`, `lg` | On a control that is also a native input: `controlSize`. |
+| The level of a heading | `headingLevel` | |
+| The thing a text talks about | `noun` | "Public link" in "Public link copied". |
+
+```ts
+type Tone = "neutral" | "muted" | "info" | "success" | "warning" | "danger";
+```
+
+A component that has no use for a tone leaves it out of its type (`RowAction` takes `neutral`, `success` and `danger`), but never brings a word of its own. The health of a system is not a tone: `StatusBadge` and `StatusGlyph` take a `status`.
+
+`SegmentedControl`, `RadioGroup`, `OptionCardGroup`, `Tabs`, `Select` and `Accordion` take the type of their values from what you pass, so `onValueChange` needs no cast:
+
+```tsx
+const [range, setRange] = useState<"day" | "week">("day");
+
+<SegmentedControl
+  ariaLabel="Range"
+  options={[
+    { value: "day", label: "Day" },
+    { value: "week", label: "Week" },
+  ]}
+  value={range}
+  onValueChange={setRange}
+/>
+```
 
 ## Buttons and actions
 
@@ -70,11 +109,11 @@ description: "The shared @checkstack/ui components that replace hand-rolled butt
 <DeleteIconButton label={`Delete ${team.name}`} size="sm" onClick={onDelete} />
 ```
 
-`CopyButton` copies a value with the standard toast and a check mark for two seconds. `useCopyToClipboard({ label })` returns `{ copy, copied }` for custom UI.
+`CopyButton` copies a value with the standard toast and a check mark for two seconds. `useCopyToClipboard({ noun })` returns `{ copy, copied }` for custom UI.
 
 ```tsx
-<CopyButton value={url} label="Public link" />              {/* icon only */}
-<CopyButton value={url} label="Public link" text="Copy link" />
+<CopyButton value={url} noun="Public link" />              {/* icon only */}
+<CopyButton value={url} noun="Public link" text="Copy link" />
 ```
 
 ### Links
@@ -114,17 +153,17 @@ Links and buttons inside a sentence keep the height of the line.
 </OptionCardGroup>
 ```
 
-`OptionCardGroup` has three modes. `single` (default) is a radio group with roving focus and arrow keys; a group whose `value` matches none of its cards (one of several groups sharing a pick) keeps every card tabbable. `mode="toggle"` takes `values` and `onValuesChange` and is a set of independent toggle buttons. `mode="action"` takes `onAction(value)`: each card is a one-shot "add this" button that never holds a selection. A selected card is always the ink border plus the selection fill. `descriptionAs="description"` keeps the description out of the card's accessible name (`aria-describedby`); `"tooltip"` also hides it visually and shows it as the card's tooltip, for compact cards.
+`OptionCardGroup` has three modes. `single` (default) is a radio group with roving focus and arrow keys; a group whose `value` matches none of its cards (one of several groups sharing a pick) keeps every card tabbable. `mode="multiple"` takes a list as `value` and is a set of independent toggle buttons. `mode="action"` takes `onAction(value)`: each card is a one-shot "add this" button that never holds a selection. A selected card is always the ink border plus the selection fill. `descriptionAs="description"` keeps the description out of the card's accessible name (`aria-describedby`); `"tooltip"` also hides it visually and shows it as the card's tooltip, for compact cards.
 
-`SegmentedControl` takes one of three shapes, chosen by its props:
+`SegmentedControl` has three modes:
 
 | Props | Meaning |
 |---|---|
-| `value`, `onValueChange(value)` | exactly one is selected (a radio group: one tab stop, arrow keys move and select); falls back to a dropdown when it does not fit |
-| `allowDeselect`, `value: T \| null` | clicking the selected segment clears it (a filter that can be off) |
-| `multiple`, `value: T[]` | a toggle set (weekdays, severity bands) |
+| `mode="single"` (default), `value: T` | exactly one is selected (a radio group: one tab stop, arrow keys move and select); falls back to a dropdown when it does not fit |
+| `mode="optional"`, `value: T \| null` | clicking the selected segment clears it (a filter that can be off) |
+| `mode="multiple"`, `value: T[]` | a toggle set (weekdays, severity bands) |
 
-Options accept `count`, `icon` and `ariaLabel` (a descriptive accessible name for a short visual label, such as "Down 1" announced as "Show only down systems"). The single and deselectable shapes are radios and toggle buttons respectively. `wrap` lays the segments out as separate wrapping buttons; only the plain single-choice control can become a dropdown.
+Options accept `count`, `icon` and `ariaLabel` (a descriptive accessible name for a short visual label, such as "Down 1" announced as "Show only down systems"). The single and optional modes are radios and toggle buttons respectively. `wrap` lays the segments out as separate wrapping buttons; only the plain single-choice control can become a dropdown.
 
 ## Search, chips and lists
 
@@ -134,11 +173,11 @@ Options accept `count`, `icon` and `ariaLabel` (a descriptive accessible name fo
 <Chip onRemove={() => remove(team.id)}>{team.name}</Chip>
 <Chip selected={on} onClick={toggle}>Errors</Chip>
 <Chip variant="dashed" onClick={openPicker}>Add team</Chip>
-<Chip tone="down" selected={on} onClick={toggle} icon={<Icon />}>Error</Chip>
+<Chip tone="danger" selected={on} onClick={toggle} icon={<Icon />}>Error</Chip>
 <PopoverTrigger asChild><Chip trailingIcon={<ChevronDown />}>3 systems</Chip></PopoverTrigger>
 ```
 
-A `Chip` with `onClick` and `selected` is a toggle (`aria-pressed`); with `onClick` alone it is a plain button, so it can be a popover trigger. Give a chip that opens something a `trailingIcon` chevron: it stays visible when the label is cut off. `tone` takes a status kind and tints the icon and the selected border from the status tokens.
+A `Chip` with `onClick` and `selected` is a toggle (`aria-pressed`); with `onClick` alone it is a plain button, so it can be a popover trigger. Give a chip that opens something a `trailingIcon` chevron: it stays visible when the label is cut off. `tone` tints the icon and the selected border from the status tokens.
 
 `ListboxOption` is a row of a listbox popover: put it in an element with `role="listbox"`. It is focusable and chosen with a click or Enter / Space, and it takes a `trailing` slot. In an input-driven combobox pass `managedFocus` (focus stays in the input, the row is not a tab stop) and point `aria-activedescendant` at the active row's `id`; mouse down is default-prevented so the input never blurs before the click lands. `DropdownMenuItem` is for a menu of actions.
 
@@ -159,7 +198,7 @@ A `Chip` with `onClick` and `selected` is a toggle (`aria-pressed`); with `onCli
 <FactList layout="stacked" columns={3} facts={stats} />
 ```
 
-`Panel` is a bordered box inside a page, card or dialog, with an opaque fill by construction (`tone="raised"` or `"inset"`, `padding` of `none`, `sm`, `md` or `lg`). A top-level titled section is a `SectionCard`; a page surface is a `Card`.
+`Panel` is a bordered box inside a page, card or dialog, with an opaque fill by construction (`surface="raised"` or `"inset"`, `padding` of `none`, `sm`, `md` or `lg`). A top-level titled section is a `SectionCard`; a page surface is a `Card`.
 
 ### Which surface
 
@@ -181,17 +220,17 @@ A `Chip` with `onClick` and `selected` is a toggle (`aria-pressed`); with `onCli
 | Who can see an update or a link | `VisibilityBadge`, or `visibilityLabel({ visibility })` for the word alone |
 | A plain tag (a type, a version) | `Badge` |
 
-`Subheading` is the heading inside a card or sheet (`level` 2 to 4, `tone="title"` or `"label"`, `icon`, `count`, `actions`). It carries no outer margin: space it with the parent's `space-y-*`.
+`Subheading` is the heading inside a card or sheet (`headingLevel` 2 to 4, `variant="title"` or `"label"`, `icon`, `count`, `actions`). It carries no outer margin: space it with the parent's `space-y-*`.
 
-`CodeBlock` shows read-only text; `copyLabel` adds a copy button. `CopyableValue` is for a value that is copied as the primary action and takes `truncate`, `inline` and `maxHeight`. Both are the same bordered box; long lines wrap on a phone, and `CodeBlock` scrolls sideways from `sm` up. `onCopied` runs after the button or a copy by hand.
+`CodeBlock` shows read-only text; `copyNoun` adds a copy button and names what it copies. `CopyableValue` is for a value that is copied as the primary action and takes `truncate`, `inline` and `maxHeight`. Both are the same bordered box; long lines wrap on a phone, and `CodeBlock` scrolls sideways from `sm` up. `onCopied` runs after the button or a copy by hand.
 
 A value that is shown once goes into [`ShownOnceDialog`](/checkstack/developer-guide/frontend/dialogs/#values-that-are-shown-once), never on the page.
 
 ```tsx
-<CodeBlock code={body} ariaLabel="Response body" maxHeight="sm" copyLabel="Response body" />
+<CodeBlock code={body} ariaLabel="Response body" maxHeight="sm" copyNoun="Response body" />
 ```
 
-`ProgressBar` is a `role="progressbar"` meter; give `label` and show the value as text next to it, because tone alone is not a signal. A stacked bar is `DistributionBar`.
+`ProgressBar` is a `role="progressbar"` meter; give `ariaLabel` and show the value as text next to it, because tone alone is not a signal. A stacked bar is `DistributionBar`.
 
 `Badge` takes `size="sm"`, `mono` and `truncate`. It renders a `span`, so it can stand inside a sentence. `KpiValue` gains `size="lg"` (30px).
 

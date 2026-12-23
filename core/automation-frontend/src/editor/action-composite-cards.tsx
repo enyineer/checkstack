@@ -294,7 +294,7 @@ export const RepeatActionBody: React.FC<{
                   ? (value.repeat as { while: string }).while
                   : (value.repeat as { until: string }).until
             }
-            onChange={(next) => {
+            onValueChange={(next) => {
               const sequence = value.repeat.sequence;
               if (kind === "for_each") {
                 onChange({ ...value, repeat: { for_each: next, sequence } });

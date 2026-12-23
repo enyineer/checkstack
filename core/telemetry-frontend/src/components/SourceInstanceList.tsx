@@ -94,7 +94,7 @@ export function SourceInstanceList({
         </>
       ),
       confirmLabel: "Delete source",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) deleteMutation.mutate({ id: source.id });
   };
@@ -187,7 +187,7 @@ export function SourceInstanceList({
               <div className="flex shrink-0 items-center gap-1">
                 {manageable ? (
                   <Toggle
-                    aria-label={`Enable ${source.name}`}
+                    ariaLabel={`Enable ${source.name}`}
                     checked={source.enabled}
                     disabled={toggleMutation.isPending}
                     onCheckedChange={(checked) =>

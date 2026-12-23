@@ -24,7 +24,6 @@ import {
   TimeSeriesChart,
   cn,
   useDefinitionName,
-  type SparklineTone,
 } from "@checkstack/ui";
 import { AnomalyApi } from "@checkstack/anomaly-common";
 import type { AnomalyBaselineDto } from "@checkstack/anomaly-common";
@@ -316,9 +315,9 @@ export function TileGrid({
             key={tile.key}
             tile={tile}
             expanded={expanded}
-            onToggleExpand={
+            onExpandedChange={
               hasData
-                ? () => setExpandedKey(expanded ? undefined : tile.key)
+                ? (next) => setExpandedKey(next ? tile.key : undefined)
                 : undefined
             }
             className={cn(expanded && "sm:col-span-2")}
@@ -337,9 +336,9 @@ export function TileGrid({
                 : `${hoverTitlePrefix} · ${tile.fieldName}`
             }
             expanded={expanded}
-            onToggleExpand={
+            onExpandedChange={
               tile.expandable
-                ? () => setExpandedKey(expanded ? undefined : tile.key)
+                ? (next) => setExpandedKey(next ? tile.key : undefined)
                 : undefined
             }
             className={cn(expanded && "sm:col-span-2")}
@@ -350,24 +349,16 @@ export function TileGrid({
   );
 }
 
-const assertionSparkTone: Record<string, SparklineTone> = {
-  ok: "ok",
-  warn: "warn",
-  down: "down",
-  default: "muted",
-  unknown: "muted",
-};
-
 /** One assertion series: pass-rate summary, expandable to pass/fail bars. */
 function AssertionTile({
   tile,
   expanded,
-  onToggleExpand,
+  onExpandedChange,
   className,
 }: {
   tile: AssertionTileModel;
   expanded: boolean;
-  onToggleExpand?: () => void;
+  onExpandedChange?: (expanded: boolean) => void;
   className?: string;
 }) {
   const hasSpark = tile.sparkValues.some((v) => v !== null);
@@ -380,7 +371,7 @@ function AssertionTile({
         hasSpark
           ? {
               values: tile.sparkValues,
-              tone: assertionSparkTone[tile.tone] ?? "muted",
+              tone: tile.tone === "neutral" ? "muted" : tile.tone,
               ariaLabel: `Pass rate of ${tile.label} over the loaded window`,
             }
           : undefined
@@ -391,7 +382,7 @@ function AssertionTile({
           : tile.label
       }
       expanded={expanded}
-      onToggleExpand={onToggleExpand}
+      onExpandedChange={onExpandedChange}
       className={className}
     >
       <div className="space-y-2">
@@ -399,7 +390,7 @@ function AssertionTile({
           unit="run"
           buckets={tile.stacked}
           height={72}
-          toneLabels={{ ok: RESULT_VERDICT_WORD.passed, warn: RESULT_VERDICT_WORD.degraded, down: RESULT_VERDICT_WORD.failed }}
+          toneLabels={{ success: RESULT_VERDICT_WORD.passed, warning: RESULT_VERDICT_WORD.degraded, danger: RESULT_VERDICT_WORD.failed }}
           ariaLabel={`Pass/fail counts of ${tile.label} over the loaded window`}
         />
         {tile.configured === false && (
@@ -417,13 +408,13 @@ function AutoTile({
   tile,
   hoverTitle,
   expanded,
-  onToggleExpand,
+  onExpandedChange,
   className,
 }: {
   tile: TileModel;
   hoverTitle: string;
   expanded: boolean;
-  onToggleExpand?: () => void;
+  onExpandedChange?: (expanded: boolean) => void;
   className?: string;
 }) {
   const sparkline =
@@ -468,13 +459,13 @@ function AutoTile({
     <StatTile
       label={tile.label}
       value={tile.latestText}
-      tone={tile.tone === "default" ? "default" : tile.tone}
+      tone={tile.tone}
       delta={tile.delta}
       sparkline={footer === undefined ? sparkline : undefined}
       footer={footer}
       hoverTitle={hoverTitle}
       expanded={expanded}
-      onToggleExpand={onToggleExpand}
+      onExpandedChange={onExpandedChange}
       className={className}
     >
       <ExpandedTileBody tile={tile} />
@@ -511,7 +502,7 @@ function ExpandedTileBody({ tile }: { tile: TileModel }) {
                 : {
                     value: tile.expectedBand.to,
                     label: "Expected max",
-                    tone: "warn",
+                    tone: "warning",
                   }
             }
             height={160}
@@ -528,9 +519,9 @@ function ExpandedTileBody({ tile }: { tile: TileModel }) {
       // a long chip ("Usually successful (98%)") collides with the arc feet
       // in the caption slot, which is sized for short hero captions.
       const gaugeToneClass: Record<string, string> = {
-        ok: "text-status-up-text",
-        warn: "text-status-degraded-text",
-        down: "text-status-down-text",
+        success: "text-status-up-text",
+        warning: "text-status-degraded-text",
+        danger: "text-status-down-text",
       };
       return (
         <div className="flex flex-col gap-1.5">

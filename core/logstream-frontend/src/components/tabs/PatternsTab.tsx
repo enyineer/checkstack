@@ -149,7 +149,7 @@ export function PatternsTab({
         </>
       ),
       confirmLabel: "Delete pattern",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) {
       deleteMutation.mutate({ streamId, patternId: pattern.id });

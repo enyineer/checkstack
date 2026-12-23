@@ -263,7 +263,7 @@ function PolicyEditorForm({
         "You have unsaved changes. If you leave now, they will be lost.",
       confirmLabel: "Discard",
       cancelLabel: "Keep editing",
-      variant: "warning",
+      tone: "warning",
     },
   });
   const show = <T,>(value: T | undefined): T | undefined =>
@@ -358,7 +358,7 @@ function PolicyEditorForm({
             <NumberInput
               id="ep-repeat"
               value={draft.repeatCount}
-              onChange={(value) => update({ repeatCount: value ?? 0 })}
+              onValueChange={(value) => update({ repeatCount: value ?? 0 })}
               min={0}
               max={10}
               integer
@@ -426,7 +426,7 @@ function PolicyEditorForm({
             ))}
             <FormError>{show(errors.levels)}</FormError>
             {shownWarnings.length > 0 && (
-              <Alert variant="warning" role="status">
+              <Alert tone="warning" role="status">
                 <AlertIcon>
                   <AlertTriangle />
                 </AlertIcon>
@@ -463,7 +463,7 @@ function PolicyEditorForm({
           summary={[describeChain({ draft })]}
           issues={issues}
           dirty={dirty}
-          saving={saving}
+          pending={saving}
           onSave={save}
           onDiscard={() => {
             setDraft(baseline);
@@ -557,7 +557,7 @@ const LevelCard: React.FC<{
         <NumberInput
           id={`${prefix}-timeout`}
           value={level.timeoutMinutes}
-          onChange={(value) => onChange({ timeoutMinutes: value ?? 15 })}
+          onValueChange={(value) => onChange({ timeoutMinutes: value ?? 15 })}
           min={1}
           max={1440}
           integer

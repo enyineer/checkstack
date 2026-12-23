@@ -297,7 +297,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
           </CardHeaderRow>
         </CardHeader>
         <CardContent>
-          <Alert variant="info" className="mb-4">
+          <Alert tone="info" className="mb-4">
             <AlertDescription>
               You cannot modify roles for your own account. This security
               measure prevents accidental self-lockout from the system and
@@ -455,7 +455,7 @@ const UserRowActions: React.FC<{
         <RowAction
           icon={Trash}
           label={`Delete ${name}`}
-          tone="destructive"
+          tone="danger"
           onClick={() => onDelete(user.id)}
         />
       )}

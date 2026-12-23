@@ -83,7 +83,7 @@ export function RotateSecretDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size={revealed && push ? "lg" : "default"}>
+      <DialogContent size={revealed && push ? "lg" : "md"}>
         <DialogHeader>
           <DialogTitle>
             {revealed

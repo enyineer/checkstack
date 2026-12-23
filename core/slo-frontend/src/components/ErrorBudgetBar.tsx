@@ -1,5 +1,5 @@
 import React from "react";
-import { formatPercent, ProgressBar, type ProgressTone } from "@checkstack/ui";
+import { formatPercent, ProgressBar, type Tone } from "@checkstack/ui";
 import {
   classifyBudgetConsumption,
   consumedBarWidthPercent,
@@ -17,12 +17,12 @@ interface ErrorBudgetBarProps {
 /**
  * The consumed portion is drawn (status-triad colored) over a faint healthy
  * band, so a fresh budget reads as a calm full-green track and consumption
- * eats into it from the left as it escalates ok -> warn -> down.
+ * eats into it from the left as it escalates ok -> warning -> critical.
  */
-const consumedTone: Record<BudgetTier, ProgressTone> = {
-  ok: "ok",
-  warning: "warn",
-  critical: "down",
+const consumedTone: Record<BudgetTier, Tone> = {
+  ok: "success",
+  warning: "warning",
+  critical: "danger",
 };
 
 /**
@@ -59,7 +59,7 @@ export const ErrorBudgetBar: React.FC<ErrorBudgetBarProps> = ({
       <ProgressBar
         value={consumedBarWidthPercent({ consumedPercent })}
         tone={consumedTone[tier]}
-        label={label ?? "Error budget consumed"}
+        ariaLabel={label ?? "Error budget consumed"}
         valueText={formatPercent(consumedPercent, { alreadyPercent: true, fractionDigits: 1 })}
       />
     </div>

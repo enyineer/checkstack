@@ -64,10 +64,10 @@ function Harness({ initial, excludeIds }: { initial: string[]; excludeIds?: stri
         id="systems"
         resourceType="catalog.system"
         action="manage"
-        multiple
+        mode="multiple"
         excludeIds={excludeIds}
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
       />
       <output data-testid="value">{JSON.stringify(value)}</output>
     </TestQueryProvider>

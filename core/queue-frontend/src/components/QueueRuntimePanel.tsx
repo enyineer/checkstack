@@ -94,7 +94,7 @@ const SkippedJobsAlert = ({
 }) => {
   const total = skipped.reduce((sum, entry) => sum + entry.count, 0);
   return (
-    <Alert variant="info">
+    <Alert tone="info">
       <AlertTitle>
         {countLabel({ count: total, singular: "old job" })} not run in the last
         week

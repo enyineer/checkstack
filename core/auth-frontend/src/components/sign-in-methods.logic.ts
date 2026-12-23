@@ -101,7 +101,7 @@ export interface AuthErrorChrome {
   heading: string;
   /** Only when it adds something the alert below does not already say. */
   description?: string;
-  alertVariant: "error" | "info";
+  alertTone: "danger" | "info";
 }
 
 export function authErrorChrome({
@@ -112,12 +112,12 @@ export function authErrorChrome({
   if (view.linkPending) {
     return {
       heading: "Almost there",
-      alertVariant: "info",
+      alertTone: "info",
     };
   }
   return {
     heading: "Sign-in failed",
-    alertVariant: "error",
+    alertTone: "danger",
   };
 }
 

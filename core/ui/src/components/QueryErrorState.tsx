@@ -124,7 +124,7 @@ export const QueryErrorState: React.FC<QueryErrorStateProps> = ({
   }
 
   return (
-    <Alert variant="error" className={className}>
+    <Alert tone="danger" className={className}>
       <AlertIcon>
         {kind === "offline" ? (
           <CloudOff className="h-4 w-4" />

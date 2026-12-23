@@ -57,7 +57,7 @@ describe("the discard prompt of every editor", () => {
     const Probe = () => {
       guard = useUnsavedChangesGuard({
         dirty: true,
-        prompt: { title: "Discard this SLO?", confirmLabel: "Discard SLO", variant: "danger" },
+        prompt: { title: "Discard this SLO?", confirmLabel: "Discard SLO", tone: "danger" },
       });
       return null;
     };

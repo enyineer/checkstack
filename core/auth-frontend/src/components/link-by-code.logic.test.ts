@@ -139,7 +139,7 @@ describe("linkWaitingPage", () => {
     expect(view.linkPending).toBe(false);
     expect(view.suggestConnect).toBe(false);
     expect(chrome.heading).toBe("Sign-in declined");
-    expect(chrome.alertVariant).toBe("error");
+    expect(chrome.alertTone).toBe("danger");
   });
 
   it("keeps waiting while pending, loading or without a denial", () => {

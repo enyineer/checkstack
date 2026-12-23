@@ -114,7 +114,7 @@ export const MissingAccessNotice: React.FC<MissingAccessNoticeProps> = ({
   // the page's own sign-in prompt already provides.
   if (!isAuthenticated) return null;
   return (
-    <Alert variant="info" data-testid="missing-access-notice">
+    <Alert tone="info" data-testid="missing-access-notice">
       <AlertIcon>
         <Lock className="h-4 w-4" />
       </AlertIcon>

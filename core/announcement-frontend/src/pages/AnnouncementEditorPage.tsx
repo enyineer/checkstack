@@ -84,7 +84,7 @@ function TimeField({
       <div className="flex min-h-9 items-center gap-2">
         <DateTimePicker
           value={parseLocalTime(value) ?? null}
-          onChange={(date) => onChange(toLocalInput(date ?? undefined))}
+          onValueChange={(date) => onChange(toLocalInput(date ?? undefined))}
         />
         {value !== "" && (
           <Button variant="ghost" size="sm" onClick={() => onChange("")}>
@@ -260,7 +260,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
             <MarkdownEditor
               id={ANNOUNCEMENT_FIELD_IDS.message}
               value={draft.message}
-              onChange={(message) => patch({ message })}
+              onValueChange={(message) => patch({ message })}
               placeholder="What happens, when, and what people should do. Markdown works."
               rows={6}
             />
@@ -375,7 +375,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
           ]}
           issues={issues}
           dirty={editor.dirty}
-          saving={saving}
+          pending={saving}
           onSave={() => void save()}
           onDiscard={mode === "edit" ? editor.reset : undefined}
           onCancel={() => void navigate(listHref)}

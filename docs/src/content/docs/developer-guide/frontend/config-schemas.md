@@ -138,7 +138,7 @@ if (isSecret) {
 const isColor = propSchema["x-color"];
 if (isColor) {
   // Render color picker with swatch and text input
-  return <ColorPicker value={value} onChange={onChange} />;
+  return <ColorPicker value={value} onValueChange={onChange} />;
 }
 ```
 
@@ -482,7 +482,7 @@ import { automationScriptTestRenderer } from "./editor/ScriptTestRenderer";
 <DynamicForm
   schema={configSchema}
   value={formValue}
-  onChange={setFormValue}
+  onValueChange={setFormValue}
   onDefaultsFilled={fillDefaults}
   typeDefinitions={typeDefinitions}
   shellEnvVars={shellEnvVars}
@@ -524,7 +524,7 @@ show suggestions when typing {% raw %}`{{`{% endraw %}:
 <DynamicForm
   schema={configSchema}
   value={formValue}
-  onChange={setFormValue}
+  onValueChange={setFormValue}
   onDefaultsFilled={fillDefaults}
   templateProperties={[
     { path: "payload.incident.title", type: "string" },

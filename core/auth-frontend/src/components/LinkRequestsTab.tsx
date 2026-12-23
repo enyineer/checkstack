@@ -197,7 +197,7 @@ export const LinkRequestsTab: React.FC = () => {
             <RowAction
               icon={X}
               label={`Deny sign-in for ${r.targetUserEmail}`}
-              tone="destructive"
+              tone="danger"
               onClick={() => void decide({ ids: [r.id], decision: "deny" })}
             />
           </RowActions>
@@ -253,7 +253,7 @@ export const LinkRequestsTab: React.FC = () => {
           </CardHeaderRow>
         </CardHeader>
         <CardContent>
-          <Alert variant="info" className="mb-4">
+          <Alert tone="info" className="mb-4">
             <AlertDescription>
               Checkstack never connects a sign-in to an existing account
               because the email matches. Approve a request only when you know

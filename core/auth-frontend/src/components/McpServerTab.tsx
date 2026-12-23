@@ -109,7 +109,7 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
           </p>
 
           {saved?.enabled && saved.allowDynamicClientRegistration && (
-            <Alert variant="warning">
+            <Alert tone="warning">
               <AlertIcon>
                 <AlertTriangle className="h-4 w-4" />
               </AlertIcon>
@@ -143,7 +143,7 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
               settings={mcpOAuthSettings}
               value={saved}
               onSave={(value) => saveMutation.mutateAsync(value)}
-              saving={saveMutation.isPending}
+              pending={saveMutation.isPending}
               saveLabel="Save MCP server settings"
             />
           ) : undefined}
@@ -157,7 +157,7 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <Label>MCP endpoint</Label>
-            <CopyableValue value={endpointUrl} label="MCP endpoint URL" />
+            <CopyableValue value={endpointUrl} noun="MCP endpoint URL" />
             <p className="text-xs text-muted-foreground">
               Lists every tool. Best for clients that load tool definitions on
               demand, such as Claude Code.
@@ -170,7 +170,7 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
                 url: endpointUrl,
                 toolset: "compact",
               })}
-              label="Compact MCP endpoint URL"
+              noun="Compact MCP endpoint URL"
             />
             <p className="text-xs text-muted-foreground">
               Lists only a few core tools; the agent finds and calls the rest on

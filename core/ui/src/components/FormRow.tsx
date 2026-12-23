@@ -56,7 +56,7 @@ export interface FormRowProps {
   /** Label and control on one line (switches). */
   inline?: boolean;
   /** Smaller label for dense editors (panel options). */
-  size?: "default" | "sm";
+  size?: "sm" | "md";
   className?: string;
   children: React.ReactNode;
 }
@@ -85,7 +85,7 @@ export const FormRow: React.FC<FormRowProps> = ({
   action,
   group = false,
   inline = false,
-  size = "default",
+  size = "md",
   className,
   children,
 }) => {

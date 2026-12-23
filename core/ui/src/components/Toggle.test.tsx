@@ -13,10 +13,10 @@ afterEach(cleanup);
 // <label htmlFor>) no longer compiles.
 describe("Toggle accessible name", () => {
   it("renders the name it is given", () => {
-    const html = renderToStaticMarkup(<Toggle aria-label="Run on Shop" checked onCheckedChange={noop} />);
+    const html = renderToStaticMarkup(<Toggle ariaLabel="Run on Shop" checked onCheckedChange={noop} />);
     expect(html).toContain('role="switch"');
     expect(html).toContain('aria-label="Run on Shop"');
-    const labelled = renderToStaticMarkup(<Toggle aria-labelledby="hint" checked={false} onCheckedChange={noop} />);
+    const labelled = renderToStaticMarkup(<Toggle ariaLabelledBy="hint" checked={false} onCheckedChange={noop} />);
     expect(labelled).toContain('aria-labelledby="hint"');
   });
 
@@ -31,10 +31,10 @@ describe("Toggle accessible name", () => {
 
 describe("Toggle color", () => {
   it("means the same in both themes: on is cobalt, never green or theme-dependent", () => {
-    const { getByRole, rerender } = render(<Toggle checked onCheckedChange={() => {}} aria-label="Email" />);
+    const { getByRole, rerender } = render(<Toggle checked onCheckedChange={() => {}} ariaLabel="Email" />);
     expect(getByRole("switch").className).toContain("bg-link");
     expect(getByRole("switch").className).not.toMatch(/dark:|success|status-up/);
-    rerender(<Toggle checked={false} onCheckedChange={() => {}} aria-label="Email" />);
+    rerender(<Toggle checked={false} onCheckedChange={() => {}} ariaLabel="Email" />);
     expect(getByRole("switch").className).toContain("bg-input");
   });
 });

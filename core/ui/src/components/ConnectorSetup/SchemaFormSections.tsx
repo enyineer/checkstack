@@ -49,7 +49,7 @@ export function useSchemaFormSections({
 export interface SchemaFormSectionsProps {
   schema: JsonSchema;
   value: Record<string, unknown>;
-  onChange: (value: Record<string, unknown>) => void;
+  onValueChange: (value: Record<string, unknown>) => void;
   /**
    * Defaults a section form fills in (see `DynamicForm`): apply the function
    * to the draft AND to the value the page compares it with, so an opened page
@@ -84,7 +84,7 @@ export interface SchemaFormSectionsProps {
 export function SchemaFormSections({
   schema,
   value,
-  onChange,
+  onValueChange,
   onDefaultsFilled,
   errors,
   idPrefix,
@@ -102,7 +102,7 @@ export function SchemaFormSections({
   const change = (section: SchemaFormSection, next: Record<string, unknown>) => {
     const merged = mergeSectionValue({ previous: latest.current, next, keys: section.keys });
     latest.current = merged;
-    onChange(merged);
+    onValueChange(merged);
   };
   return (
     <>
@@ -117,7 +117,7 @@ export function SchemaFormSections({
             key={`${section.id}-${resetKey}`}
             schema={section.schema}
             value={value}
-            onChange={(next) => change(section, next)}
+            onValueChange={(next) => change(section, next)}
             onDefaultsFilled={onDefaultsFilled}
             {...(errors ? { fieldErrors: errors } : {})}
             {...(keptSecrets ? { keepExistingSecretFields: [...keptSecrets] } : {})}

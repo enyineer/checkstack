@@ -9,7 +9,7 @@ export interface NoValueProps {
    */
   word?: string;
   /** What a screen reader says instead of the hyphen. */
-  srLabel?: string;
+  ariaLabel?: string;
   className?: string;
 }
 
@@ -18,12 +18,12 @@ export interface NoValueProps {
  * One look for all of them: a word where it says something, else a muted hyphen
  * that a screen reader reads as "None".
  */
-export const NoValue = ({ word, srLabel = "None", className }: NoValueProps) => (
+export const NoValue = ({ word, ariaLabel = "None", className }: NoValueProps) => (
   <span className={cn("text-muted-foreground", className)}>
     {word ?? (
       <>
         <span aria-hidden>-</span>
-        <span className="sr-only">{srLabel}</span>
+        <span className="sr-only">{ariaLabel}</span>
       </>
     )}
   </span>

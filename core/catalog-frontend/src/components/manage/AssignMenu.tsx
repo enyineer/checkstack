@@ -56,7 +56,7 @@ export function AssignMenu({
         {items.length === 0 ? (
           <EmptyHint className="px-2 py-1.5 text-xs">{emptyLabel}</EmptyHint>
         ) : (
-          <MenuList label={triggerLabel}>
+          <MenuList ariaLabel={triggerLabel}>
             {items.map((item) => (
               <DropdownMenuItem
                 key={item.id}

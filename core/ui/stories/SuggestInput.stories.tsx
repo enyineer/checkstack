@@ -24,7 +24,7 @@ export const HeaderName: Story = {
             <SuggestInput
               id="suggest-header"
               value={value}
-              onChange={setValue}
+              onValueChange={setValue}
               placeholder="Name"
               suggestions={["Accept", "Authorization", "Content-Type", "User-Agent", "X-API-Key"]}
             />

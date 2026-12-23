@@ -37,7 +37,7 @@ export const CoverageGapsSection: React.FC<HomeSectionContext> = ({
     return (
       <SectionCard title={TITLE}>
         <SectionCardMessage
-          tone="error"
+          kind="error"
           action={
             <SectionCardAction onClick={() => void read.refetch()}>
               Retry

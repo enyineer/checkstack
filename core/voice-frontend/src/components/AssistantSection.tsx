@@ -89,7 +89,7 @@ export function AssistantView({
         </>
       )}
       {!settings.engineInstalled && (
-        <Alert variant="info">
+        <Alert tone="info">
           <AlertDescription>{settings.reason}</AlertDescription>
         </Alert>
       )}

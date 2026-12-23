@@ -18,8 +18,8 @@ const ValueList: React.FC<{ entries: ReadonlyArray<readonly [string, string]> }>
 );
 
 const Block: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
-  <Panel as="section" tone="inset" padding="sm" className="space-y-1" aria-label={title}>
-    <Subheading level={4}>{title}</Subheading>
+  <Panel as="section" surface="inset" padding="sm" className="space-y-1" aria-label={title}>
+    <Subheading headingLevel={4}>{title}</Subheading>
     {children}
   </Panel>
 );

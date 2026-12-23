@@ -18,7 +18,7 @@ export interface KeyValueEditorProps {
   /** Current key-value pairs */
   value: KeyValuePair[];
   /** Callback when pairs change */
-  onChange: (pairs: KeyValuePair[]) => void;
+  onValueChange: (pairs: KeyValuePair[]) => void;
   /** Placeholder for key input */
   keyPlaceholder?: string;
   /** Placeholder for value input */
@@ -49,7 +49,7 @@ export interface KeyValueEditorProps {
 export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
   id,
   value: externalValue,
-  onChange,
+  onValueChange,
   keyPlaceholder = "Key",
   valuePlaceholder = "Value",
   keyLabel = "Key",
@@ -86,7 +86,7 @@ export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
     isInternalChangeRef.current = true;
     setInternalPairs(pairs);
     // Notify parent - they will filter empty keys when serializing
-    onChange(pairs);
+    onValueChange(pairs);
   };
 
   const handleAdd = () => {
@@ -139,9 +139,9 @@ export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
           <span className="hidden text-muted-foreground sm:inline">=</span>
           <TemplateValueInput
             id={`${id}-value-${index}`}
-            aria-label={`${valueLabel} ${index + 1}`}
+            ariaLabel={`${valueLabel} ${index + 1}`}
             value={pair.value}
-            onChange={(newValue) => handleValueChange(index, newValue)}
+            onValueChange={(newValue) => handleValueChange(index, newValue)}
             placeholder={valuePlaceholder}
             templateProperties={templateProperties}
           />

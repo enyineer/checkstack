@@ -121,7 +121,7 @@ function OverviewTiles({ overview }: { overview: StreamOverview }) {
         <StatTile
           label="Series not stored"
           value={formatNumber(droppedSeries)}
-          tone={droppedSeries > 0 ? "warn" : "default"}
+          tone={droppedSeries > 0 ? "warning" : "neutral"}
           footer={
             droppedDatapoints > 0 ? (
               <span className="text-xs text-muted-foreground tabular-nums">
@@ -134,7 +134,7 @@ function OverviewTiles({ overview }: { overview: StreamOverview }) {
           label="Lost on the way"
           hoverTitle="Data points lost while a satellite was disconnected from Checkstack."
           value={formatNumber(droppedInTransit)}
-          tone={droppedInTransit > 0 ? "warn" : "default"}
+          tone={droppedInTransit > 0 ? "warning" : "neutral"}
         />
       </>
     </div>

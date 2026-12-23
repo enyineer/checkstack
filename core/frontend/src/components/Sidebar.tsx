@@ -462,7 +462,7 @@ function RailNavList(): React.ReactElement {
         return (
           <HoverFlyout
             key={root.id}
-            label={root.label}
+            ariaLabel={root.label}
             heading={root.label}
             trigger={
               <NavLink

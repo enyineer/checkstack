@@ -24,7 +24,7 @@ export interface CodeBlockProps {
   /** Wrap long lines at every width. Default false: they wrap on a phone and scroll sideways from `sm` up. */
   wrap?: boolean;
   /** Show a copy button; the string names the copied thing ("Install command"). */
-  copyLabel?: string;
+  copyNoun?: string;
   /** Runs when the code was copied, with the button or by hand. */
   onCopied?: () => void;
   className?: string;
@@ -32,7 +32,7 @@ export interface CodeBlockProps {
 
 /**
  * Read-only code, output or payload: an opaque inset block in the mono face.
- * Pass `copyLabel` to add the copy button (a block users will paste somewhere
+ * Pass `copyNoun` to add the copy button (a block users will paste somewhere
  * should have one). For a value that is copied as the PRIMARY action (a token,
  * a URL) use `CopyableValue`; for a diff, render your own rows.
  */
@@ -41,7 +41,7 @@ export function CodeBlock({
   ariaLabel,
   maxHeight = "md",
   wrap = false,
-  copyLabel,
+  copyNoun,
   onCopied,
   className,
 }: CodeBlockProps): React.ReactElement {
@@ -60,16 +60,16 @@ export function CodeBlock({
           "overflow-auto p-3",
           wrap ? CODE_WRAP_CLASS : CODE_LINES_CLASS,
           MAX_HEIGHT_CLASS[maxHeight],
-          copyLabel && "pr-11",
+          copyNoun && "pr-11",
           focusRing,
         )}
       >
         {code}
       </pre>
-      {copyLabel && (
+      {copyNoun && (
         <CopyButton
           value={code}
-          label={copyLabel}
+          noun={copyNoun}
           onCopied={onCopied}
           size="sm"
           variant="ghost"

@@ -31,7 +31,7 @@ export const PublicAccessWarning: React.FC<{
   if (visibility !== "public") return null;
   if (read.state === "error") {
     return (
-      <Alert variant="warning">
+      <Alert tone="warning">
         <AlertIcon>
           <AlertTriangle className="size-4" />
         </AlertIcon>
@@ -55,7 +55,7 @@ export const PublicAccessWarning: React.FC<{
   if (read.state !== "ready" || read.data.gaps.length === 0) return null;
   const data = read.data;
   return (
-    <Alert variant="warning">
+    <Alert tone="warning">
       <AlertIcon>
         <AlertTriangle className="size-4" />
       </AlertIcon>

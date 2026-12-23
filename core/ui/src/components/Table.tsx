@@ -13,12 +13,12 @@ const TableDensityContext = createRegisteredContext<TableDensity>(
 /**
  * A table. It scrolls sideways inside a {@link TableScroller} when it is wider
  * than its column (sticky scrollbar, keyboard focus, edge shadows).
- * `scrollLabel` names that scroll region, e.g. "Systems".
+ * `scrollAriaLabel` names that scroll region, e.g. "Systems".
  */
 const Table = React.forwardRef<
   HTMLTableElement,
   React.HTMLAttributes<HTMLTableElement> & {
-    scrollLabel?: string;
+    scrollAriaLabel?: string;
     /**
      * `compact`: tighter rows, header and cell padding for a dense reference
      * table (an error-code list, a result viewer) inside a card or panel.
@@ -30,7 +30,7 @@ const Table = React.forwardRef<
      */
     bare?: boolean;
   }
->(({ className, scrollLabel, density = "default", bare = false, ...props }, ref) => {
+>(({ className, scrollAriaLabel, density = "default", bare = false, ...props }, ref) => {
   const table = (
     <table
       ref={ref}
@@ -43,7 +43,7 @@ const Table = React.forwardRef<
       {bare ? (
         table
       ) : (
-        <TableScroller label={scrollLabel ?? props["aria-label"]}>{table}</TableScroller>
+        <TableScroller ariaLabel={scrollAriaLabel ?? props["aria-label"]}>{table}</TableScroller>
       )}
     </TableDensityContext.Provider>
   );

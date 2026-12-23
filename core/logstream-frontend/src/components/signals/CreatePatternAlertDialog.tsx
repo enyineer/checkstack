@@ -75,7 +75,7 @@ export function CreatePatternAlertDialog({
 }: CreatePatternAlertDialogProps) {
   return (
     <Dialog open={pattern !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent size="default">
+      <DialogContent size="md">
         {pattern && (
           <PatternAlertForm
             key={pattern.id}
@@ -106,8 +106,8 @@ function PatternAlertForm({
     () => suggestAlertDefaults({ band: pattern.band }),
     [pattern.band],
   );
-  const [threshold, setThreshold] = useState<number | undefined>(defaults.threshold);
-  const [windowMinutes, setWindowMinutes] = useState<number | undefined>(
+  const [threshold, setThreshold] = useState<number | null>(defaults.threshold);
+  const [windowMinutes, setWindowMinutes] = useState<number | null>(
     defaults.windowMinutes,
   );
   const [systemId, setSystemId] = useState("");
@@ -204,7 +204,7 @@ function PatternAlertForm({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 py-2">
-          <Panel tone="inset">
+          <Panel surface="inset">
             <PatternTemplate template={pattern.template} />
           </Panel>
           <ul className="space-y-1 text-sm" data-testid="existing-pattern-alerts">
@@ -268,7 +268,7 @@ function PatternAlertForm({
       </DialogHeader>
 
       <div className="space-y-4 py-2">
-        <Panel tone="inset">
+        <Panel surface="inset">
           <PatternTemplate template={pattern.template} />
         </Panel>
 
@@ -279,7 +279,7 @@ function PatternAlertForm({
                 <NumberInput
                   id="pattern-alert-threshold"
                   value={threshold}
-                  onChange={setThreshold}
+                  onValueChange={setThreshold}
                   optional
                   integer
                   unit="lines"
@@ -294,7 +294,7 @@ function PatternAlertForm({
                   min="1m"
                   max={`${MAX_WINDOW_MINUTES}m`}
                   value={windowMinutes}
-                  onChange={setWindowMinutes}
+                  onValueChange={setWindowMinutes}
                   invalid={errors.windowMinutes !== undefined}
                 />
               </FormRow>

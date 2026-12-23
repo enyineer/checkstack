@@ -33,7 +33,7 @@ export const VisibilitySection: React.FC<VisibilitySectionProps> = ({
         <Panel key={entry.adapterId} padding="lg" className="space-y-3">
           <p className="text-base font-bold">{name}</p>
           {summary.tone === "warning" ? (
-            <Alert variant="warning">
+            <Alert tone="warning">
               <AlertIcon>
                 <AlertTriangle />
               </AlertIcon>

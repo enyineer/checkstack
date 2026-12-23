@@ -39,7 +39,7 @@ describe("CopyButton", () => {
     stub(writeText);
     const { getByRole, findByText } = render(
       <ToastProvider>
-        <CopyButton value="https://x.test" label="Public link" />
+        <CopyButton value="https://x.test" noun="Public link" />
       </ToastProvider>,
     );
     await act(async () => {

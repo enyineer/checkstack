@@ -22,7 +22,7 @@ export interface StepperProps {
   /** Zero-based index of the current step. */
   activeStep: number;
   /** Optional: clicking an already-completed step navigates back to it. */
-  onStepSelect?: (index: number) => void;
+  onActiveStepChange?: (index: number) => void;
   className?: string;
 }
 
@@ -49,7 +49,7 @@ const titleStatusClass: Record<StepStatus, string> = {
 /**
  * Presentational horizontal stepper indicator. Completed steps show a check,
  * the active step is highlighted, and future steps are muted. Completed steps
- * become buttons when `onStepSelect` is supplied so users can navigate BACK;
+ * become buttons when `onActiveStepChange` is supplied so users can navigate BACK;
  * current/upcoming steps are never clickable.
  *
  * Respects `usePerformance().isLowPower`: all colour transitions are gated, so
@@ -58,11 +58,11 @@ const titleStatusClass: Record<StepStatus, string> = {
 export function Stepper({
   steps,
   activeStep,
-  onStepSelect,
+  onActiveStepChange,
   className,
 }: StepperProps): React.JSX.Element {
   const { isLowPower } = usePerformance();
-  const hasSelectHandler = Boolean(onStepSelect);
+  const hasSelectHandler = Boolean(onActiveStepChange);
   const lastIndex = steps.length - 1;
 
   const connectorClass = (filled: boolean, hidden: boolean) =>
@@ -102,7 +102,7 @@ export function Stepper({
           const indicator = selectable ? (
             <button
               type="button"
-              onClick={() => onStepSelect?.(index)}
+              onClick={() => onActiveStepChange?.(index)}
               aria-label={`Go to step ${index + 1}: ${step.title}`}
               className={cn(
                 indicatorBase,

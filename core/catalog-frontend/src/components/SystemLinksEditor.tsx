@@ -66,7 +66,7 @@ export const SystemLinksEditor: React.FC<Props> = ({ systemId }) => {
       hideTitle
       links={links}
       canManage={canManage}
-      busy={
+      pending={
         addMutation.isPending ||
         updateMutation.isPending ||
         removeMutation.isPending

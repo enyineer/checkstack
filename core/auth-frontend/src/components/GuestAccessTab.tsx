@@ -214,7 +214,7 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
           </ul>
 
           {state.kind === "custom" && (
-            <Alert variant="info">
+            <Alert tone="info">
               <AlertContent>
                 <AlertDescription>
                   Guests currently have a hand-picked set of capabilities that
@@ -268,7 +268,7 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
             </ul>
           )}
 
-          <Alert variant="info">
+          <Alert tone="info">
             <AlertIcon>
               <Eye className="h-4 w-4" />
             </AlertIcon>
@@ -283,7 +283,7 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
               </AlertDescription>
               <CopyableValue
                 value={homeUrl}
-                label="Home page link"
+                noun="Home page link"
                 className="mt-2"
               />
             </AlertContent>

@@ -120,7 +120,7 @@ export function RowButtons({
         <MoreHorizontal className="h-3.5 w-3.5" />
       </Button>
       <RowAction icon={Copy} label={`Duplicate ${noun}`} disabled={!canDuplicate} onClick={frame.onDuplicate} />
-      <RowAction icon={Trash} label={`Delete ${noun}`} tone="destructive" onClick={frame.onDelete} />
+      <RowAction icon={Trash} label={`Delete ${noun}`} tone="danger" onClick={frame.onDelete} />
     </span>
   );
 }
@@ -384,7 +384,7 @@ export function RuleRow({
 
       {frame.moreOpen && (
         <Panel
-          tone="inset"
+          surface="inset"
           id={`${frame.domId}-more`}
           padding="none"
           className="flex flex-wrap items-center gap-x-5 gap-y-2 px-3 py-2 text-sm"

@@ -155,7 +155,7 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
 
   const list = useStepList<BrowserStep>({
     steps,
-    onChange: (next) => onEdit({ steps: next }),
+    onStepsChange: (next) => onEdit({ steps: next }),
     keyPrefix: "browser-step",
     noun: "Step",
     cloneStep: ({ step }) => cloneStep({ step, steps }),

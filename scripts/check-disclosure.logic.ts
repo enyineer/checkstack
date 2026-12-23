@@ -6,8 +6,8 @@
  *     attribute then lies as soon as the state changes (the old collapsed row
  *     shipped a hard-coded `false`). Use `useDisclosure` / `Disclosure` /
  *     `SectionCard collapsible`, which derive it from the real state.
- *  2. `<Accordion type="single">` without `collapsible`: once a section is
- *     open it can never be closed again.
+ *  2. An `<Accordion>` in `single` mode (also without a `mode`): once a
+ *     section is open it can never be closed again. Use `mode="optional"`.
  *  3. An `<Accordion key={...}>`: a key derived from data remounts the
  *     accordion whenever the data changes, so sections the user folded pop
  *     open again on every refetch. Control it (`value` + `onValueChange`).
@@ -32,7 +32,7 @@ import ts from "typescript";
 
 export type DisclosureViolationKind =
   | "literal-aria-expanded"
-  | "single-accordion-not-collapsible"
+  | "accordion-cannot-close"
   | "accordion-key"
   | "interactive-in-summary"
   | "clickable-non-control";
@@ -213,18 +213,13 @@ export function auditDisclosure({
       (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
       node.tagName.getText(source) === "Accordion"
     ) {
-      const type = stringAttribute(
-        findAttribute({ element: node, name: "type" }),
-      );
-      if (
-        type === "single" &&
-        !findAttribute({ element: node, name: "collapsible" })
-      ) {
+      const mode = findAttribute({ element: node, name: "mode" });
+      if (!mode || stringAttribute(mode) === "single") {
         violations.push({
-          kind: "single-accordion-not-collapsible",
+          kind: "accordion-cannot-close",
           line: lineOf(node),
           message:
-            'Accordion type="single" without `collapsible`: an open section can never be closed',
+            'Accordion in single mode: an open section can never be closed; use mode="optional" (or "multiple")',
         });
       }
       if (findAttribute({ element: node, name: "key" })) {

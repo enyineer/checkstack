@@ -97,8 +97,8 @@ const AutomationsIndexContent: React.FC<{ routeTab: AutomationTab }> = ({
     >
       <Tabs
         items={visible.map((id) => ({ id, label: AUTOMATION_TAB_LABELS[id] }))}
-        activeTab={tab}
-        onTabChange={changeTab}
+        value={tab}
+        onValueChange={changeTab}
       />
       <TabPanel id="automations" activeTab={tab}>
         <AutomationsListPanel />

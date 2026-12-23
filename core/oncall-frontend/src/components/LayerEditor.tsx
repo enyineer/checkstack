@@ -147,7 +147,7 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
           <DateTimePicker
             dateOnly
             value={parseLocalDate({ text: layer.startDate }) ?? null}
-            onChange={(date) =>
+            onValueChange={(date) =>
               onChange({ startDate: date ? formatLocalDate({ date }) : "" })
             }
           />
@@ -176,7 +176,7 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
             <NumberInput
               id={`${prefix}-length`}
               value={layer.rotationLength}
-              onChange={(value) => onChange({ rotationLength: value ?? 1 })}
+              onValueChange={(value) => onChange({ rotationLength: value ?? 1 })}
               min={1}
               max={1000}
               integer
@@ -207,7 +207,7 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
             <TimeOfDayInput
               id={`${prefix}-handoff`}
               value={layer.handoffTime}
-              onChange={(handoffTime) =>
+              onValueChange={(handoffTime) =>
                 onChange({ handoffTime: handoffTime ?? layer.handoffTime })
               }
             />
@@ -325,7 +325,7 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
                 className="flex flex-wrap items-center gap-3"
               >
                 <SegmentedControl
-                  multiple
+                  mode="multiple"
                   wrap
                   size="sm"
                   ariaLabel={`Days of window ${at + 1}`}
@@ -343,14 +343,14 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
                 <div className="flex items-center gap-2 text-sm">
                   <TimeOfDayInput
                     value={restriction.start}
-                    onChange={(start) =>
+                    onValueChange={(start) =>
                       setRestriction(at, { start: start ?? restriction.start })
                     }
                   />
                   <span className="text-muted-foreground">to</span>
                   <TimeOfDayInput
                     value={restriction.end}
-                    onChange={(end) =>
+                    onValueChange={(end) =>
                       setRestriction(at, { end: end ?? restriction.end })
                     }
                   />

@@ -86,6 +86,7 @@ const DISPLAY_PROPS = new Set([
   "caption",
   "message",
   "alt",
+  "noun",
   "aria-label",
   "aria-description",
   "aria-valuetext",

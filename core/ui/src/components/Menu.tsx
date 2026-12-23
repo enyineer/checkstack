@@ -2,6 +2,7 @@ import { createRegisteredContext } from "../utils/registered-context";
 import React, { useContext } from "react";
 import { Check } from "lucide-react";
 import { cn, focusRing, touchTargetHeight } from "../utils";
+import type { Tone } from "./tone";
 
 export const MenuCloseContext = createRegisteredContext<{ onClose?: () => void }>(
   "ui.MenuCloseContext",
@@ -12,7 +13,7 @@ const MENU_ITEM = "[role=menuitem]:not(:disabled),[role=menuitemradio]:not(:disa
 
 export interface MenuListProps {
   /** What the menu is for, for screen readers: "Actions for checkout". */
-  label: string;
+  ariaLabel: string;
   /** Closes the popover after a choice. Default: the `MenuCloseContext` around it. */
   onClose?: () => void;
   className?: string;
@@ -24,7 +25,7 @@ export interface MenuListProps {
  * popover needs it: an item outside a menu is announced as nothing a person can
  * use. The arrow keys, Home and End move between the items.
  */
-export function MenuList({ label, onClose, className, children }: MenuListProps): React.ReactElement {
+export function MenuList({ ariaLabel, onClose, className, children }: MenuListProps): React.ReactElement {
   const outer = useContext(MenuCloseContext);
   const close = onClose ?? outer.onClose;
   const context = React.useMemo(() => ({ onClose: close }), [close]);
@@ -45,7 +46,7 @@ export function MenuList({ label, onClose, className, children }: MenuListProps)
   };
 
   return (
-    <div role="menu" aria-label={label} className={className} onKeyDown={handleKeyDown}>
+    <div role="menu" aria-label={ariaLabel} className={className} onKeyDown={handleKeyDown}>
       <MenuCloseContext.Provider value={context}>{children}</MenuCloseContext.Provider>
     </div>
   );
@@ -62,8 +63,8 @@ export interface DropdownMenuItemProps {
   disabled?: boolean;
   /** Why the item is disabled; shown as its tooltip. */
   disabledReason?: string;
-  /** `destructive` reads in the down colour (Delete, Remove). */
-  tone?: "default" | "destructive";
+  /** `danger` reads in the down color (Delete, Remove). */
+  tone?: Extract<Tone, "neutral" | "danger">;
   /** Tighter rows (`px-2 py-1.5`) for long lists in a popover. */
   dense?: boolean;
   /** Mark the current choice with a check (a menu that picks a value). */
@@ -81,7 +82,7 @@ export const DropdownMenuItem: React.FC<DropdownMenuItemProps> = ({
   closeOnClick = true,
   disabled = false,
   disabledReason,
-  tone = "default",
+  tone = "neutral",
   dense = false,
   selected,
   ariaLabel,
@@ -105,7 +106,7 @@ export const DropdownMenuItem: React.FC<DropdownMenuItemProps> = ({
         focusRing,
         touchTargetHeight,
         dense ? "px-2 py-1.5" : "px-4 py-2",
-        tone === "destructive"
+        tone === "danger"
           ? "text-status-down-text hover:bg-hover"
           : "text-popover-foreground hover:bg-hover hover:text-foreground",
         className,
@@ -119,7 +120,7 @@ export const DropdownMenuItem: React.FC<DropdownMenuItemProps> = ({
           <span
             className={cn(
               "mr-3 shrink-0",
-              tone === "destructive" ? "" : "text-muted-foreground",
+              tone === "danger" ? "" : "text-muted-foreground",
             )}
           >
             {icon}

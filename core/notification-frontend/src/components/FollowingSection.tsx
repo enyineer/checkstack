@@ -91,7 +91,7 @@ export const FollowingSection = () => {
               {groups.map(({ heading, follows: list }) => (
                 <div key={heading}>
                   {groups.length > 1 && (
-                    <Subheading tone="label" className="mb-2">{heading}</Subheading>
+                    <Subheading variant="label" className="mb-2">{heading}</Subheading>
                   )}
                   <ul className="divide-y divide-border rounded-md border border-border bg-card">
                     {list.map((follow) => (

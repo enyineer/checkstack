@@ -282,7 +282,7 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
       form={{
         schema: strategy.configSchema,
         value: config,
-        onChange: setConfig,
+        onValueChange: setConfig,
         onDefaultsFilled: (fill) => {
           setConfig(fill);
           setInitial((previous) => ({ ...previous, config: fill(previous.config) }));
@@ -304,7 +304,7 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
       {...(formError ? { formError } : {})}
       saveBar={{
         dirty,
-        saving: updateMutation.isPending,
+        pending: updateMutation.isPending,
         summary: [
           strategySaveSummary({
             displayName: strategy.label,
@@ -335,7 +335,7 @@ const BeforeYouStart: React.FC<{ strategy: AuthStrategy }> = ({ strategy }) => (
             label: <span className="text-sm font-medium text-foreground">{entry.label}</span>,
             value: (
               <div className="space-y-1">
-                <CopyableValue value={entry.url} label={entry.label} />
+                <CopyableValue value={entry.url} noun={entry.label} />
                 {entry.description && (
                   <p className="text-xs text-muted-foreground">{entry.description}</p>
                 )}

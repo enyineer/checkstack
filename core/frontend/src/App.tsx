@@ -856,7 +856,7 @@ function AppWithApis() {
             is not reachable. Make sure it matches the URL + port your
             container or reverse proxy exposes.
           </p>
-          <Panel tone="inset" className="space-y-1 text-left font-mono text-sm">
+          <Panel surface="inset" className="space-y-1 text-left font-mono text-sm">
             <p className="text-muted-foreground">
               # Based on the URL you opened, try:
             </p>
@@ -866,7 +866,7 @@ function AppWithApis() {
             After updating your <InlineCode>.env</InlineCode>, recreate the
             container:
           </p>
-          <Panel tone="inset" className="text-left font-mono text-sm">
+          <Panel surface="inset" className="text-left font-mono text-sm">
             <p className="text-foreground">
               docker compose up -d --force-recreate
             </p>

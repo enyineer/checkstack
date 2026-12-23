@@ -288,7 +288,7 @@ export function HealthCheckSystemOverview(props: SlotProps) {
                   a now-fanned-out check) are tucked into a collapsed group so
                   they keep their history without cluttering the live list. */}
               {oldRows.length > 0 && (
-                <Accordion type="single" collapsible>
+                <Accordion mode="optional">
                   <AccordionItem
                     value="old-checks"
                     className="border-b-0 border-t border-border/60"

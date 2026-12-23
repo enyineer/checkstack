@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { cva } from "class-variance-authority";
 import { X, CheckCircle, AlertCircle, Info, AlertTriangle } from "lucide-react";
 import { cn } from "../utils";
+import type { Tone } from "./tone";
 import { IconButton } from "./IconButton";
 import { usePerformance } from "./PerformanceProvider";
 
@@ -9,40 +10,43 @@ const toastVariants = cva(
   "relative flex items-start gap-3 w-full sm:max-w-md rounded-lg p-4 transition-all",
   {
     variants: {
-      variant: {
+      tone: {
         // Porcelain: every toast is the same floating surface; the icon
         // carries the status colour. No coloured fills, glows or stripes.
-        default: "bg-card border border-border text-card-foreground shadow-float",
+        neutral: "bg-card border border-border text-card-foreground shadow-float",
+        muted: "bg-card border border-border text-card-foreground shadow-float",
         success: "bg-card border border-border text-card-foreground shadow-float",
-        error: "bg-card border border-status-down text-card-foreground shadow-float",
+        danger: "bg-card border border-status-down text-card-foreground shadow-float",
         warning: "bg-card border border-border text-card-foreground shadow-float",
         info: "bg-card border border-border text-card-foreground shadow-float",
       },
     },
     defaultVariants: {
-      variant: "default",
+      tone: "neutral",
     },
   }
 );
 
-const iconMap = {
-  default: Info,
+const iconMap: Record<Tone, typeof Info> = {
+  neutral: Info,
+  muted: Info,
   success: CheckCircle,
-  error: AlertCircle,
+  danger: AlertCircle,
   warning: AlertTriangle,
   info: Info,
 };
 
-const iconColorMap = {
-  default: "text-muted-foreground",
+const iconColorMap: Record<Tone, string> = {
+  neutral: "text-muted-foreground",
+  muted: "text-muted-foreground",
   success: "text-status-up-text",
-  error: "text-status-down-text",
+  danger: "text-status-down-text",
   warning: "text-status-degraded-text",
   info: "text-muted-foreground",
 };
 
 export interface ToastProps {
-  variant?: "default" | "success" | "error" | "warning" | "info";
+  tone?: Tone;
   id: string;
   message: string;
   duration?: number;
@@ -52,13 +56,13 @@ export interface ToastProps {
 export const Toast: React.FC<ToastProps> = ({
   id,
   message,
-  variant = "default",
+  tone = "neutral",
   duration = 4000,
   onDismiss,
 }) => {
   const { isLowPower } = usePerformance();
-  const Icon = iconMap[variant];
-  const iconColor = iconColorMap[variant];
+  const Icon = iconMap[tone];
+  const iconColor = iconColorMap[tone];
   const [isHovered, setIsHovered] = React.useState(false);
   const [remainingTime, setRemainingTime] = React.useState(duration);
   const startTimeRef = React.useRef<number>(Date.now());
@@ -98,7 +102,7 @@ export const Toast: React.FC<ToastProps> = ({
   return (
     <div
       className={cn(
-        toastVariants({ variant }),
+        toastVariants({ tone }),
         !isLowPower && "animate-in slide-in-from-right fade-in duration-200 cursor-default"
       )}
       role="alert"

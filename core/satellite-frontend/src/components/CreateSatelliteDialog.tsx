@@ -120,19 +120,19 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
           </DialogHeader>
 
           <div className="grid gap-4">
-            <Alert variant="warning">
+            <Alert tone="warning">
               Copy and save both values now. The token cannot be retrieved
               after closing this dialog.
             </Alert>
 
             <div className="grid gap-2">
               <Label>Client ID</Label>
-              <CopyableValue value={credentials.clientId} label="client ID" />
+              <CopyableValue value={credentials.clientId} noun="client ID" />
             </div>
 
             <div className="grid gap-2">
               <Label>Token</Label>
-              <CopyableValue value={credentials.token} label="token" />
+              <CopyableValue value={credentials.token} noun="token" />
             </div>
 
             <div className="grid min-w-0 gap-2 mt-2">
@@ -168,10 +168,10 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
               <CodeBlock
                 code={deployCommand}
                 ariaLabel="Deploy command"
-                copyLabel="deploy command"
+                copyNoun="deploy command"
                 maxHeight="none"
               />
-              <Alert variant="warning">
+              <Alert tone="warning">
                   The two <code>--security-opt</code> flags are required: a
                   satellite runs script-based health checks in a fail-closed
                   sandbox and will refuse to execute them without these
@@ -202,7 +202,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       {/* Top-anchored: inline errors appear while the dialog is open. */}
-      <DialogContent size="default" anchor="top">
+      <DialogContent size="md" anchor="top">
         <DialogHeader>
           <DialogTitle>Add satellite</DialogTitle>
           <DialogDescription>

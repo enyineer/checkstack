@@ -232,8 +232,8 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
       <Panel padding="lg" className="space-y-4">
         <Tabs
           items={tabItems}
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
+          value={activeTab}
+          onValueChange={setActiveTab}
         />
 
         {canSearchUsers && (
@@ -246,13 +246,13 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
                 id="user-select"
                 noun="user"
                 value={selectedUserId || null}
-                onChange={(next) =>
+                onValueChange={(next) =>
                   setSelectedUserId(typeof next === "string" ? next : "")
                 }
                 search={searchUsers}
                 resolveSelected={resolvePickedUsers}
                 invalid={Boolean(userError)}
-                aria-describedby={userError ? "user-select-error" : undefined}
+                ariaDescribedBy={userError ? "user-select-error" : undefined}
               />
               <FormError id="user-select-error">{userError}</FormError>
             </div>

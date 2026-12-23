@@ -23,7 +23,7 @@ export function SignalsScopeNotice({
     );
   }
   return (
-    <Alert variant="warning">
+    <Alert tone="warning">
       <AlertDescription>
         {scope.truncated &&
           `Showing the first ${countLabel({ count: streamCount, singular: "stream" })} of this selection. Add a system or stream filter to narrow it. `}

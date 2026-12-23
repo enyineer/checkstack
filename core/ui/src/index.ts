@@ -285,6 +285,7 @@ export {
   ToastProvider,
   useToast,
 } from "./components/ToastProvider";
+export type { Tone } from "./components/tone";
 export { ShownOnceDialog, type ShownOnceDialogProps } from "./components/ShownOnceDialog";
 export {
   Dialog,
@@ -611,7 +612,6 @@ export {
   ChartTooltip,
   type ChartTooltipProps,
   type ChartTooltipRow,
-  type ChartTooltipTone,
   type DeltaDirection,
   DistributionBar,
   type DistributionBarProps,
@@ -637,7 +637,6 @@ export {
   SeriesSwatch,
   Sparkline,
   type SparklineProps,
-  type SparklineTone,
   type StackTone,
   type StackedBar,
   type StackedBucket,
@@ -647,7 +646,6 @@ export {
   StatTile,
   type StatTileDelta,
   type StatTileProps,
-  type StatTileTone,
   ThresholdLabel,
   ThresholdLine,
   type TimeSeries,
@@ -661,7 +659,7 @@ export {
   assignSeriesStyles,
   chartCardChromeClass,
   computeDelta,
-  deltaSentiment,
+  deltaTone,
   formatSpanDuration,
   legendHeightPx,
   nextHiddenSet,
@@ -734,7 +732,6 @@ export * from "./components/CodeBlock";
 export {
   ProgressBar,
   type ProgressBarProps,
-  type ProgressTone,
 } from "./components/ProgressBar";
 export * from "./components/Subheading";
 export * from "./components/Panel";

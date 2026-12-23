@@ -22,6 +22,7 @@ import {
   type Range,
   type SeriesPoint,
 } from "./chart-math";
+import type { Tone } from "../tone";
 import { ChartNoData } from "./ChartNoData";
 import { seriesStyle } from "./chart-palette";
 import { ChartTooltip, type ChartTooltipRow } from "./ChartTooltip";
@@ -56,8 +57,8 @@ export interface ReferenceLineSpec {
   value: number;
   /** Short label drawn at the right edge. */
   label?: string;
-  /** Token tone of the line. Defaults to `warn`. */
-  tone?: "warn" | "down" | "muted";
+  /** Token tone of the line. Default `warning`. */
+  tone?: Tone;
 }
 
 export interface TimeSeriesChartProps {
@@ -141,16 +142,22 @@ const SECONDARY_STYLE = { color: "hsl(var(--muted-ink))", dash: "2 4" };
  * SVG paint MUST be wrapped in `hsl(...)`: a bare `var(--x)` is an invalid
  * colour (no line, black label). Guarded by `chart-colors.guard.test.ts`.
  */
-export const toneVar: Record<NonNullable<ReferenceLineSpec["tone"]>, string> = {
-  warn: "hsl(var(--warning))",
-  down: "hsl(var(--destructive))",
+export const toneVar: Record<Tone, string> = {
+  neutral: "hsl(var(--foreground))",
+  info: "hsl(var(--status-info))",
+  success: "hsl(var(--status-ok))",
+  warning: "hsl(var(--warning))",
+  danger: "hsl(var(--destructive))",
   muted: "hsl(var(--muted-foreground))",
 };
 
 /** The same tones for text: at least 4.5:1, where a line needs only 3:1. */
 const toneTextVar: typeof toneVar = {
-  warn: "hsl(var(--status-degraded-text))",
-  down: "hsl(var(--status-down-text))",
+  neutral: "hsl(var(--foreground))",
+  info: "hsl(var(--status-info))",
+  success: "hsl(var(--status-up-text))",
+  warning: "hsl(var(--status-degraded-text))",
+  danger: "hsl(var(--status-down-text))",
   muted: "hsl(var(--muted-foreground))",
 };
 
@@ -380,7 +387,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
 
   if (geom === null) {
     return (
-      <ChartNoData label={description} height={height} className={className} />
+      <ChartNoData ariaLabel={description} height={height} className={className} />
     );
   }
 
@@ -533,7 +540,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
           x1={geom.box.left}
           x2={geom.box.left + geom.box.width}
           y={geom.refY}
-          color={toneVar[referenceLine.tone ?? "warn"]}
+          color={toneVar[referenceLine.tone ?? "warning"]}
         />
       )}
 
@@ -598,7 +605,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
         <ThresholdLabel
           label={referenceLine.label}
           place={geom.refPlace}
-          color={toneTextVar[referenceLine.tone ?? "warn"]}
+          color={toneTextVar[referenceLine.tone ?? "warning"]}
         />
       )}
 

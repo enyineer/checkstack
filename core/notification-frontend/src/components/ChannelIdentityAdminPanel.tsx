@@ -128,7 +128,7 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
   return (
     <Card className="space-y-5 bg-card p-4">
       <div>
-        <Subheading level={4}>How people connect to {channel}</Subheading>
+        <Subheading headingLevel={4}>How people connect to {channel}</Subheading>
         <p className="text-sm text-muted-foreground">
           Nothing is sent to anyone's {channel} inbox until they connected.
         </p>
@@ -141,7 +141,7 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
           {admin.login.checkedAt && (
             <p className="text-xs text-muted-foreground">Last tested {formatDate(admin.login.checkedAt)}</p>
           )}
-          <CopyableValue value={admin.login.redirectUri} label="Redirect URI to register" />
+          <CopyableValue value={admin.login.redirectUri} noun="Redirect URI to register" />
           <Button
             size="sm"
             variant="secondary"
@@ -269,7 +269,7 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
               </FormError>
             ))}
           {admin.coverage.conflicts.length > 0 && (
-            <Panel tone="inset" className="space-y-1 text-sm">
+            <Panel surface="inset" className="space-y-1 text-sm">
               <p className="font-medium">No suggestion because several people match one address:</p>
               <ul className="list-disc pl-5">
                 {admin.coverage.conflicts.map((conflict) => (
@@ -300,14 +300,14 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
       )}
 
       <ConfirmationModal
-        isOpen={confirmInvite}
-        onClose={() => setConfirmInvite(false)}
+        open={confirmInvite}
+        onOpenChange={() => setConfirmInvite(false)}
         onConfirm={() => invite.mutate({ strategyId })}
         title={`Invite people to ${channel}`}
-        message={`Everyone who has not connected ${channel} yet gets an in-app message with the steps (and their suggestion, if one was found). Nothing is sent to ${channel}.`}
-        confirmText="Invite"
-        variant="info"
-        isLoading={invite.isPending}
+        description={`Everyone who has not connected ${channel} yet gets an in-app message with the steps (and their suggestion, if one was found). Nothing is sent to ${channel}.`}
+        confirmLabel="Invite"
+        tone="info"
+        pending={invite.isPending}
       />
     </Card>
   );

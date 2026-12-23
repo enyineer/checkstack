@@ -16,7 +16,7 @@ const Demo = () => {
   const [value, setValue] = useState<Date | null>(new Date());
   return (
     <div className="space-y-3 max-w-md">
-      <DateTimePicker value={value} onChange={setValue} />
+      <DateTimePicker value={value} onValueChange={setValue} />
       <p className="text-xs text-muted-foreground">
         {value ? value.toISOString() : "no date"}
       </p>

@@ -4,7 +4,7 @@ import { cn, controlHeight, focusRing, touchTarget } from "../utils";
 interface ColorPickerProps {
   id?: string;
   value: string;
-  onChange: (value: string) => void;
+  onValueChange: (value: string) => void;
   placeholder?: string;
   className?: string;
 }
@@ -15,7 +15,7 @@ const DEFAULT_COLOR = "#000000";
 export const ColorPicker: React.FC<ColorPickerProps> = ({
   id,
   value,
-  onChange,
+  onValueChange,
   placeholder = DEFAULT_COLOR,
   className,
 }) => {
@@ -54,7 +54,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
         ref={colorInputRef}
         type="color"
         value={normalizedValue}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onValueChange(e.target.value)}
         className="sr-only"
         tabIndex={-1}
         aria-hidden
@@ -63,7 +63,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
         id={id}
         type="text"
         value={value || ""}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onValueChange(e.target.value)}
         placeholder={placeholder}
         className={cn(focusRing, controlHeight, "flex w-full rounded border border-input bg-card px-2.5 py-1 text-sm font-mono placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50")}
       />

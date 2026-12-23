@@ -481,7 +481,7 @@ return (
 Rules (`bun run check:disclosure` enforces the first three and the clickable-element rule below):
 
 - No literal `aria-expanded={true|false}`.
-- `<Accordion type="single">` needs `collapsible`.
+- `Accordion` takes `mode="optional"` (one section, which can be closed again) or `mode="multiple"`. The default `single` can never be closed.
 - Never give an `Accordion` a `key` derived from data: it remounts and reopens folded sections on every refetch. Control it with `value` and `onValueChange`.
 - A dropdown that opens a listbox is a combobox (`role="combobox"`, `aria-haspopup`, `aria-controls`), not a disclosure.
 - Never put a link inside `<summary>`.
@@ -491,4 +491,4 @@ Never make a plain element clickable by itself. A `div`, `span`, `tr` or `li` wi
 
 The sidebar's group toggles are disclosures too: every group with children shows a chevron, including the active group, which starts open and can be folded for the current visit (the other groups keep a persisted choice).
 
-A clickable card or table row uses `ClickableCard` (a named, focusable group that opens on Enter and Space; give it a `label` that contains the visible title) or `DataTable`'s `onRowClick`; both leave clicks on a nested link, button or field alone through `isOwnControl`, so no `stopPropagation` wrapper is needed.
+A clickable card or table row uses `ClickableCard` (a named, focusable group that opens on Enter and Space; give it an `ariaLabel` that contains the visible title) or `DataTable`'s `onRowClick`; both leave clicks on a nested link, button or field alone through `isOwnControl`, so no `stopPropagation` wrapper is needed.

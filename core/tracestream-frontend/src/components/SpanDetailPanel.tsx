@@ -26,7 +26,7 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
     <div className="space-y-4">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Subheading level={3} className="min-w-0 truncate">
+          <Subheading headingLevel={3} className="min-w-0 truncate">
             {span.name}
           </Subheading>
           <StatusBadge
@@ -54,7 +54,7 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
       />
 
       {span.statusMessage && (
-        <Alert variant="error" className="text-sm">
+        <Alert tone="danger" className="text-sm">
           {span.statusMessage}
         </Alert>
       )}
@@ -67,7 +67,7 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
 
       {span.events && span.events.length > 0 && (
         <section className="space-y-2">
-          <Subheading level={4} tone="label">
+          <Subheading headingLevel={4} variant="label">
             Events
           </Subheading>
           <ul className="space-y-2">
@@ -118,7 +118,7 @@ function AttributeTable({
     if (!title) return null;
     return (
       <section className="space-y-1">
-        <Subheading level={4} tone="label">
+        <Subheading headingLevel={4} variant="label">
           {title}
         </Subheading>
         <p className="text-sm text-muted-foreground">None</p>
@@ -128,7 +128,7 @@ function AttributeTable({
   return (
     <section className="space-y-1">
       {title && (
-        <Subheading level={4} tone="label">
+        <Subheading headingLevel={4} variant="label">
           {title}
         </Subheading>
       )}

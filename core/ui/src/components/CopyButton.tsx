@@ -11,7 +11,7 @@ export interface CopyButtonProps {
    * What is copied: names the button for assistive technology ("Copy Public
    * link") and the toast ("Public link copied"). Default "Value".
    */
-  label?: string;
+  noun?: string;
   /**
    * Visible text for a labelled button ("Copy link"). Omit for the icon-only
    * button.
@@ -33,7 +33,7 @@ export interface CopyButtonProps {
  */
 export function CopyButton({
   value,
-  label = "Value",
+  noun = "Value",
   text,
   variant = "secondary",
   size = "md",
@@ -41,7 +41,7 @@ export function CopyButton({
   className,
   onCopied,
 }: CopyButtonProps): React.ReactElement {
-  const { copy, copied } = useCopyToClipboard({ label });
+  const { copy, copied } = useCopyToClipboard({ noun });
   const copyValue = async () => {
     if (await copy(value)) onCopied?.();
   };
@@ -53,7 +53,7 @@ export function CopyButton({
   if (text === undefined) {
     return (
       <IconButton
-        label={`Copy ${label}`}
+        label={`Copy ${noun}`}
         icon={icon}
         size={size}
         variant={variant}

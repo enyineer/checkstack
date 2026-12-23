@@ -151,7 +151,7 @@ export const ProviderConnectionsPage = () => {
       title: "Delete connection",
       description: `Are you sure you want to delete "${connection.name}"? This action cannot be undone.`,
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) deleteMutation.mutate({ id: connection.id });
   };
@@ -431,7 +431,7 @@ const ConnectionActions = ({
         <RowAction
           icon={Trash}
           label={`Delete ${connection.name}`}
-          tone="destructive"
+          tone="danger"
           onClick={() => onDelete(connection)}
         />
       )}

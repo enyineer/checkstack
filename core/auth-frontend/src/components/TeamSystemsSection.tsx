@@ -93,7 +93,7 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
         title: "Lower your own team's role?",
         description: `You belong to this team. If you set ${row.name} to ${teamRoleLabel({ role })} you may no longer be able to ${roleCan({ role, action: "manage" }) ? "share it" : "change it"}, and you cannot restore the role yourself. An administrator or another Owner would have to.`,
         confirmLabel: "Lower role",
-        variant: "warning",
+        tone: "warning",
       });
       if (!confirmed) return;
     }

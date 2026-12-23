@@ -3,7 +3,7 @@ import { cn } from "../utils";
 
 export interface HoverFlyoutProps {
   /** Accessible name of the flyout menu. */
-  label: string;
+  ariaLabel: string;
   /** The always-visible entry (a rail link or button). */
   trigger: React.ReactNode;
   /** Optional heading drawn at the top of the flyout. */
@@ -25,7 +25,7 @@ export interface HoverFlyoutProps {
  * works as before. Use this instead of hand-writing the CSS pattern.
  */
 export function HoverFlyout({
-  label,
+  ariaLabel,
   trigger,
   heading,
   menuClassName,
@@ -68,7 +68,7 @@ export function HoverFlyout({
           {/* clickable-ok: delegated handler that closes the flyout after a link inside it is followed; the links are the controls */}
           <div
             role="menu"
-            aria-label={label}
+            aria-label={ariaLabel}
             onClick={(event) => {
               // Following a link closes the flyout; an inline action (a remove
               // button beside a link) keeps it open.

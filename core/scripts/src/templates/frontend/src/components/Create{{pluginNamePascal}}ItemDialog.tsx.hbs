@@ -71,11 +71,11 @@ const CreateItemFields = ({
         <SchemaForm
           form={create{{pluginNamePascal}}ItemForm}
           value={value}
-          onChange={setValue}
+          onValueChange={setValue}
           idPrefix={FORM_ID}
           saveBar="none"
           formId={FORM_ID}
-          saving={creating}
+          pending={creating}
           onSubmit={async (parsed) => {
             setError(undefined);
             try {

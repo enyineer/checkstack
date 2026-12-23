@@ -199,7 +199,7 @@ function CreateWallLinkDialog({
       {/* Top-anchored: the system list and environment picker load after the
           dialog opens, and a centred dialog would re-centre under the pointer
           mid-click (the Home/Dashboard segment click was swallowed). */}
-      <DialogContent size="default" anchor="top">
+      <DialogContent size="md" anchor="top">
         <DialogHeader>
           <DialogTitle>
             {createdUrl ? "Copy your wall link" : "New wall link"}
@@ -213,7 +213,7 @@ function CreateWallLinkDialog({
           </DialogDescription>
         </DialogHeader>
         {createdUrl ? (
-          <CopyableValue value={createdUrl} label="Wall link" shownOnce />
+          <CopyableValue value={createdUrl} noun="Wall link" shownOnce />
         ) : (
           <form noValidate
             id="create-wall-link"
@@ -312,23 +312,23 @@ function CreateWallLinkDialog({
               )}
               {TargetPicker ? undefined : kind === "systems" ? (
                 <ResourcePicker
-                  multiple
+                  mode="multiple"
                   noun="system"
                   value={systemIds}
-                  onChange={(next) => setSystemIds(toIdList(next))}
+                  onValueChange={(next) => setSystemIds(toIdList(next))}
                   search={systemSource.search}
                   resolveSelected={systemSource.resolveSelected}
-                  aria-label="Systems"
+                  ariaLabel="Systems"
                 />
               ) : (
                 <ResourcePicker
-                  multiple
+                  mode="multiple"
                   noun="team"
                   value={teamIds}
-                  onChange={(next) => setTeamIds(toIdList(next))}
+                  onValueChange={(next) => setTeamIds(toIdList(next))}
                   search={teamSource.search}
                   resolveSelected={teamSource.resolveSelected}
-                  aria-label="Teams"
+                  ariaLabel="Teams"
                 />
               )}
               <p className="text-xs text-muted-foreground">
@@ -556,7 +556,7 @@ export function WallLinksSettingsPage(): React.ReactElement {
       title: "Revoke this wall link?",
       description: `The screen using "${link.name}" stops updating within a minute. This cannot be undone.`,
       confirmLabel: "Revoke link",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) revokeMutation.mutate({ id: link.id });
   };

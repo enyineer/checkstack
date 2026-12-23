@@ -282,7 +282,7 @@ const BackendSetupForm: React.FC<{
       type={{
         options: backendTypeOptions({ config }),
         value: typeId,
-        onSelect: pickType,
+        onValueChange: pickType,
         ariaLabel: "Storage backend",
         description:
           "Pick the active backend to edit its settings, or pick another one to switch to it.",
@@ -290,7 +290,7 @@ const BackendSetupForm: React.FC<{
       form={{
         schema,
         value,
-        onChange: (next) => {
+        onValueChange: (next) => {
           setValue(next);
           setFormError(undefined);
         },
@@ -320,7 +320,7 @@ const BackendSetupForm: React.FC<{
       saveBar={{
         dirty,
         requireChanges: true,
-        saving: setMutation.isPending,
+        pending: setMutation.isPending,
         createLabel: plan.switching ? `Switch to ${plan.toLabel}` : "Save settings",
         summary: bar.summary,
         ...(bar.warning ? { warning: bar.warning } : {}),

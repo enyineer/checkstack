@@ -128,7 +128,7 @@ export const FleetHealthHeader: React.FC<FleetHealthHeaderProps> = ({
         <SegmentedControl<SystemSignalTone>
           ariaLabel="Filter problems by severity"
           size="sm"
-          allowDeselect
+          mode="optional"
           value={activeTone}
           onValueChange={onToneSelect}
           options={filters.map((f) => ({

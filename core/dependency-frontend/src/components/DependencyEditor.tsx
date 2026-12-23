@@ -297,7 +297,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
 
       {/* Add dependency form */}
       {isAdding && !sourceLocked && (
-        <Panel tone="inset" className="space-y-3">
+        <Panel surface="inset" className="space-y-3">
           <div className="space-y-2">
             <Label htmlFor="dependency-target" required>
               Depends on (upstream)
@@ -309,9 +309,9 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
               noun="system"
               excludeIds={excludedTargetIds}
               value={selectedTargetId}
-              onChange={setSelectedTargetId}
+              onValueChange={setSelectedTargetId}
               invalid={Boolean(targetError)}
-              aria-describedby={
+              ariaDescribedBy={
                 targetError ? "dependency-target-error" : undefined
               }
             />
@@ -354,8 +354,8 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
       {upstreamDeps.length > 0 && (
         <div>
           <Subheading
-            level={4}
-            tone="label"
+            headingLevel={4}
+            variant="label"
             icon={<ArrowUpRight />}
             actions={<CountPill total={upstreamDeps.length} />}
             className="mb-2"
@@ -392,8 +392,8 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
       {downstreamDeps.length > 0 && (
         <div>
           <Subheading
-            level={4}
-            tone="label"
+            headingLevel={4}
+            variant="label"
             icon={<ArrowDownRight />}
             actions={<CountPill total={downstreamDeps.length} />}
             className="mb-2"
@@ -544,7 +544,7 @@ function DependencyRow({
 
   if (isEditing && !isLocked && !isReadOnly) {
     return (
-      <Panel tone="inset" className="space-y-3">
+      <Panel surface="inset" className="space-y-3">
         <div className="flex items-center gap-2">
           {direction === "upstream" ? (
             <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
@@ -718,7 +718,7 @@ function CycleErrorDisplay({ error }: { error: Error }) {
   );
 
   return (
-    <Alert variant="error">
+    <Alert tone="danger">
       <AlertIcon>
         <AlertTriangle className="h-4 w-4" />
       </AlertIcon>

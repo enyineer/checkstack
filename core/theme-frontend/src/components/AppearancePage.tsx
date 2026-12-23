@@ -141,7 +141,7 @@ function MotionSection() {
           checked={reduceMotion || prefersReducedMotion}
           disabled={prefersReducedMotion}
           onCheckedChange={(checked) => setReduceMotion(checked)}
-          aria-label="Reduce motion"
+          ariaLabel="Reduce motion"
         />
       </Label>
     </SettingsSection>

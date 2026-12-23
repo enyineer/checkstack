@@ -14,7 +14,7 @@ const options: ConnectorTypeOption[] = [
 describe("ConnectorTypePicker", () => {
   it("is a named radiogroup with the chosen card checked", () => {
     const { getByRole } = render(
-      <ConnectorTypePicker options={options} value="email" onSelect={() => {}} ariaLabel="Channel type" />,
+      <ConnectorTypePicker options={options} value="email" onValueChange={() => {}} ariaLabel="Channel type" />,
     );
     expect(getByRole("radiogroup", { name: "Channel type" })).toBeTruthy();
     expect(getByRole("radio", { name: /Email/ }).getAttribute("aria-checked")).toBe("true");
@@ -22,30 +22,30 @@ describe("ConnectorTypePicker", () => {
   });
 
   it("shows the description and the badge", () => {
-    const { getByText } = render(<ConnectorTypePicker options={options} value={null} onSelect={() => {}} />);
+    const { getByText } = render(<ConnectorTypePicker options={options} value={null} onValueChange={() => {}} />);
     expect(getByText("Post to a channel")).toBeTruthy();
     expect(getByText("Configured")).toBeTruthy();
   });
 
   it("reports a click", () => {
     const onSelect = mock(() => {});
-    const { getByRole } = render(<ConnectorTypePicker options={options} value="slack" onSelect={onSelect} />);
+    const { getByRole } = render(<ConnectorTypePicker options={options} value="slack" onValueChange={onSelect} />);
     fireEvent.click(getByRole("radio", { name: /Email/ }));
     expect(onSelect).toHaveBeenCalledWith("email");
   });
 
   it("makes only the chosen card a tab stop, or the first when none is chosen", () => {
-    const first = render(<ConnectorTypePicker options={options} value="email" onSelect={() => {}} />);
+    const first = render(<ConnectorTypePicker options={options} value="email" onValueChange={() => {}} />);
     expect(first.getByRole("radio", { name: /Email/ }).tabIndex).toBe(0);
     expect(first.getByRole("radio", { name: /Slack/ }).tabIndex).toBe(-1);
     cleanup();
-    const second = render(<ConnectorTypePicker options={options} value={null} onSelect={() => {}} />);
+    const second = render(<ConnectorTypePicker options={options} value={null} onValueChange={() => {}} />);
     expect(second.getByRole("radio", { name: /Slack/ }).tabIndex).toBe(0);
   });
 
   it("moves and selects with the arrow keys, skipping a disabled card", () => {
     const onSelect = mock(() => {});
-    const { getByRole } = render(<ConnectorTypePicker options={options} value="slack" onSelect={onSelect} />);
+    const { getByRole } = render(<ConnectorTypePicker options={options} value="slack" onValueChange={onSelect} />);
     getByRole("radio", { name: /Slack/ }).focus();
     fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
     expect(onSelect).toHaveBeenLastCalledWith("email");
@@ -58,7 +58,7 @@ describe("ConnectorTypePicker", () => {
 
   it("does not pick a disabled card", () => {
     const onSelect = mock(() => {});
-    const { getByRole } = render(<ConnectorTypePicker options={options} value="slack" onSelect={onSelect} />);
+    const { getByRole } = render(<ConnectorTypePicker options={options} value="slack" onValueChange={onSelect} />);
     fireEvent.click(getByRole("radio", { name: /Teams/ }));
     expect(onSelect).not.toHaveBeenCalled();
   });
@@ -72,13 +72,13 @@ describe("ConnectorTypePicker", () => {
 
   it("offers Change on a fixed type only when asked", () => {
     const onChange = mock(() => {});
-    const { getByRole } = render(<ConnectorTypePicker options={options} value="slack" fixed onChange={onChange} />);
+    const { getByRole } = render(<ConnectorTypePicker options={options} value="slack" fixed onChangeClick={onChange} />);
     fireEvent.click(getByRole("button", { name: "Change" }));
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
   it("is opaque", () => {
-    const { getByRole } = render(<ConnectorTypePicker options={options} value="slack" onSelect={() => {}} />);
+    const { getByRole } = render(<ConnectorTypePicker options={options} value="slack" onValueChange={() => {}} />);
     expect(getByRole("radio", { name: /Slack/ }).className).toContain("bg-selection");
     expect(getByRole("radio", { name: /Email/ }).className).toContain("bg-card");
   });

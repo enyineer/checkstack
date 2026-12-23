@@ -145,7 +145,7 @@ The **Foundations** page in the `@checkstack/ui` Storybook shows the tokens as l
 
 ## Tabs as links
 
-A `TabItem` with an `href` renders as `<a role="tab">`, so the tab can be deep-linked and opened in a new tab. A plain left click still calls `onTabChange` (navigation is suppressed so you can route client-side); modified clicks go to the browser. Arrow keys, Home and End keep working.
+A `TabItem` with an `href` renders as `<a role="tab">`, so the tab can be deep-linked and opened in a new tab. A plain left click still calls `onValueChange` (navigation is suppressed so you can route client-side); modified clicks go to the browser. Arrow keys, Home and End keep working.
 
 ```tsx
 <Tabs
@@ -153,8 +153,8 @@ A `TabItem` with an `href` renders as `<a role="tab">`, so the tab can be deep-l
     { id: "overview", label: "Overview", href: "/systems/42" },
     { id: "checks", label: "Checks", href: "/systems/42/checks", count: { problems: 1, total: 4 } },
   ]}
-  activeTab={active}
-  onTabChange={(id) => navigate(hrefFor(id))}
+  value={active}
+  onValueChange={(id) => navigate(hrefFor(id))}
 />
 ```
 

@@ -43,7 +43,7 @@ describe("useShellBottomBar", () => {
   it("is used by a form with a sticky save bar, and not by a static one", () => {
     const form = defineForm(z.object({ name: z.string() }));
     const formWith = (saveBar: "sticky" | "static") => (
-      <SchemaForm form={form} value={{ name: "a" }} onChange={() => {}} onSubmit={() => {}} saveBar={saveBar} />
+      <SchemaForm form={form} value={{ name: "a" }} onValueChange={() => {}} onSubmit={() => {}} saveBar={saveBar} />
     );
     const bars = (view: ReturnType<typeof render>) => view.container.querySelectorAll("[data-shell-bottom-bar]").length;
     expect(bars(render(formWith("sticky")))).toBe(1);
@@ -66,7 +66,7 @@ describe("useShellBottomBar", () => {
 
   it("is used by the editor's save bar", () => {
     const view = render(
-      <EditorSaveBar mode="edit" issues={[]} dirty={false} saving={false} onSave={() => {}} onJump={() => {}} />,
+      <EditorSaveBar mode="edit" issues={[]} dirty={false} pending={false} onSave={() => {}} onJump={() => {}} />,
     );
     expect(view.container.querySelector("[data-shell-bottom-bar]")).not.toBeNull();
   });

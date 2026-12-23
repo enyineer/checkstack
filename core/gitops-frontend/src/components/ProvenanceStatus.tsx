@@ -172,7 +172,7 @@ export const ProvenanceStatus = () => {
       title: "Confirm orphan deletion",
       description: `Are you sure you want to permanently delete "${entry.entityName}"? This will remove the entity from the system.`,
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) confirmDeleteMutation.mutate({ provenanceId: entry.id });
   };
@@ -244,7 +244,7 @@ export const ProvenanceStatus = () => {
         return (
         <Panel
           key={entry.id}
-          tone="inset"
+          surface="inset"
           className="flex items-center justify-between gap-3 hover:bg-hover transition-colors"
         >
           <div className="flex items-center gap-3 min-w-0">

@@ -73,7 +73,7 @@ export function CreateStreamDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Top-anchored: inline errors and the environment picker change the
           height while the dialog is open. */}
-      <DialogContent size="default" anchor="top">
+      <DialogContent size="md" anchor="top">
         <DialogHeader>
           <DialogTitle>New {kind} stream</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -132,11 +132,11 @@ function CreateStreamFields({
         <SchemaForm
           form={form}
           value={value}
-          onChange={setValue}
+          onValueChange={setValue}
           idPrefix={idPrefix}
           saveBar="none"
           formId={formId}
-          saving={creating}
+          pending={creating}
           onSubmit={async (parsed: Record<string, unknown>) => {
             const details = settingsValueToStreamUpdate({ value: parsed, configKeys: [] });
             await onCreate({

@@ -147,7 +147,7 @@ export const HealthCheckRunsPanel: React.FC<{
       <div className="flex flex-wrap items-center gap-3">
         <DateRangeFilter
           value={dateRange}
-          onChange={(next) => {
+          onValueChange={(next) => {
             setDateRange(next);
             pagination.setPage(1);
           }}

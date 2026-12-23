@@ -7,14 +7,14 @@ import { cn } from "../../utils";
  */
 export const ChartNoData: React.FC<{
   /** What the chart would show; read out as "<label>: no data". */
-  label: string;
+  ariaLabel: string;
   /** Height in px, the same as the chart it stands in for. */
   height?: number;
   className?: string;
-}> = ({ label, height, className }) => (
+}> = ({ ariaLabel, height, className }) => (
   <div
     role="img"
-    aria-label={`${label}: no data`}
+    aria-label={`${ariaLabel}: no data`}
     className={cn(
       "flex w-full items-center justify-center rounded-lg bg-[hsl(var(--surface-inset))] text-muted-foreground",
       height !== undefined && height < 32 ? "text-xs leading-none" : "text-sm",

@@ -319,7 +319,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
             />
             {maintenance.description && (
               <div>
-                <Subheading level={4} tone="label" className="mb-1">Description</Subheading>
+                <Subheading headingLevel={4} variant="label" className="mb-1">Description</Subheading>
                 <MarkdownBlock
                   size="sm"
                   className="text-foreground"
@@ -355,14 +355,14 @@ const MaintenanceDetailPageContent: React.FC = () => {
             <div className="grid grid-cols-2 gap-4">
               {/* Label above the value, like the incident page. */}
               <div>
-                <Subheading level={4} tone="label" className="mb-1">Start time</Subheading>
+                <Subheading headingLevel={4} variant="label" className="mb-1">Start time</Subheading>
                 <div className="flex items-center gap-2 text-sm text-foreground">
                   <Calendar className="h-4 w-4 text-muted-foreground" />
                   <span>{formatDateTime(maintenance.startAt)}</span>
                 </div>
               </div>
               <div>
-                <Subheading level={4} tone="label" className="mb-1">End time</Subheading>
+                <Subheading headingLevel={4} variant="label" className="mb-1">End time</Subheading>
                 <div className="flex items-center gap-2 text-sm text-foreground">
                   <Clock className="h-4 w-4 text-muted-foreground" />
                   <span>{formatDateTime(maintenance.endAt)}</span>
@@ -371,7 +371,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
             </div>
 
             <div>
-              <Subheading level={4} tone="label" className="mb-2">Affected systems</Subheading>
+              <Subheading headingLevel={4} variant="label" className="mb-2">Affected systems</Subheading>
               <div className="flex flex-wrap gap-2">
                 {maintenance.systemIds.map((systemId) => (
                   <Link
@@ -396,7 +396,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
                 the self-persisting LinksEditor card below instead. */}
             {!canManage && maintenance.links.length > 0 && (
               <div>
-                <Subheading level={4} tone="label" className="mb-2">Links</Subheading>
+                <Subheading headingLevel={4} variant="label" className="mb-2">Links</Subheading>
                 <div className="flex flex-wrap gap-2">
                   {maintenance.links.map((link) => (
                     <a
@@ -444,7 +444,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
                   default: "public",
                   renderBadge: (v) => <VisibilityBadge visibility={v} />,
                 }}
-                busy={
+                pending={
                   addLinkMutation.isPending ||
                   updateLinkMutation.isPending ||
                   removeLinkMutation.isPending

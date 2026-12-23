@@ -21,7 +21,21 @@ import type {
 export const selectTriggerClass =
   "flex w-full min-w-0 items-center justify-between gap-2 rounded border border-input bg-card px-2.5 py-1 text-sm text-left placeholder:text-muted-foreground data-[placeholder]:text-muted-foreground aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:opacity-50 [&>span]:min-w-0 [&>span]:line-clamp-1";
 
-const Select: React.FC<SelectProps> = SelectPrimitive.Root;
+/** One choice from a list. `value={null}` shows the placeholder of `SelectValue`. */
+function Select<TValue extends string = string>({
+  value,
+  onValueChange,
+  ...props
+}: SelectProps<TValue>): React.ReactElement {
+  return (
+    <SelectPrimitive.Root
+      {...props}
+      value={value === null ? "" : value}
+      // The items know their values as plain strings; `TValue` is the list the caller renders.
+      onValueChange={onValueChange && ((next) => onValueChange(next as TValue))}
+    />
+  );
+}
 
 const SelectGroup: React.ForwardRefExoticComponent<
   PrimitiveBoxProps & React.RefAttributes<HTMLDivElement>

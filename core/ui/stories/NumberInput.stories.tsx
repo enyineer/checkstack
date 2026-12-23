@@ -21,7 +21,7 @@ const Demo = ({
   optional?: boolean;
   unit?: string;
 }) => {
-  const [value, setValue] = useState<number | undefined>(initial);
+  const [value, setValue] = useState<number | null>(initial ?? null);
   return (
     <div className="max-w-sm space-y-2">
       <FormRow
@@ -32,7 +32,7 @@ const Demo = ({
         <NumberInput
           id="story-number"
           value={value}
-          onChange={setValue}
+          onValueChange={setValue}
           optional={optional}
           min={1}
           max={1000}
@@ -57,7 +57,7 @@ export const Invalid: Story = {
   render: () => (
     <div className="max-w-sm">
       <FormRow label="Threshold" htmlFor="story-invalid" error="Enter 1 or more.">
-        <NumberInput id="story-invalid" value={0} onChange={() => {}} invalid />
+        <NumberInput id="story-invalid" value={0} onValueChange={() => {}} invalid />
       </FormRow>
     </div>
   ),

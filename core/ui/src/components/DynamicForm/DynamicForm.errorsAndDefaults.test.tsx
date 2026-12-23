@@ -32,7 +32,7 @@ const noop = () => {};
 describe("DynamicForm: errors after a save attempt (BC-42)", () => {
   it("shows nothing while the person has not tried to save", () => {
     const view = render(
-      <DynamicForm schema={schema} value={{}} onChange={noop} onDefaultsFilled={noop} />,
+      <DynamicForm schema={schema} value={{}} onValueChange={noop} onDefaultsFilled={noop} />,
     );
     expect(view.queryByText("Enter a URL.")).toBeNull();
     expect(view.container.querySelectorAll('[aria-invalid="true"]').length).toBe(0);
@@ -43,7 +43,7 @@ describe("DynamicForm: errors after a save attempt (BC-42)", () => {
       <DynamicForm
         schema={schema}
         value={{}}
-        onChange={noop}
+        onValueChange={noop}
         onDefaultsFilled={noop}
         revealAllErrors
       />,
@@ -64,7 +64,7 @@ describe("DynamicForm: errors after a save attempt (BC-42)", () => {
         schema={schema}
         value={{}}
         idPrefix="x"
-        onChange={noop}
+        onValueChange={noop}
         onDefaultsFilled={noop}
         onProblemsChange={(problems) => reported.push([...problems])}
       />,
@@ -103,7 +103,7 @@ describe("DynamicForm: opening a record (BC-43)", () => {
       <DynamicForm
         schema={schema}
         value={editor.form.config}
-        onChange={(config) => editor.patch({ config })}
+        onValueChange={(config) => editor.patch({ config })}
         onDefaultsFilled={(fill) =>
           editor.fillDefaults((form) => ({ ...form, config: fill(form.config) }))
         }
@@ -114,7 +114,7 @@ describe("DynamicForm: opening a record (BC-43)", () => {
   it("never calls onChange by itself", () => {
     const onChange = mock(noop);
     render(
-      <DynamicForm schema={schema} value={record.config} onChange={onChange} onDefaultsFilled={noop} />,
+      <DynamicForm schema={schema} value={record.config} onValueChange={onChange} onDefaultsFilled={noop} />,
     );
     expect(onChange).toHaveBeenCalledTimes(0);
   });
@@ -158,7 +158,7 @@ describe("DynamicForm: opening a record (BC-43)", () => {
     function Rebuilding() {
       const [value, setValue] = React.useState<Record<string, unknown>>({});
       last = value;
-      return <DynamicForm schema={build()} value={value} onChange={setValue} onDefaultsFilled={setValue} />;
+      return <DynamicForm schema={build()} value={value} onValueChange={setValue} onDefaultsFilled={setValue} />;
     }
     const view = render(<Rebuilding />);
     expect(last).toEqual({ size: 5 });
@@ -168,7 +168,7 @@ describe("DynamicForm: opening a record (BC-43)", () => {
 
   it("renders nothing for a schema without fields (BC-52)", () => {
     const view = render(
-      <DynamicForm schema={{ type: "object", properties: {} }} value={{}} onChange={noop} onDefaultsFilled={noop} />,
+      <DynamicForm schema={{ type: "object", properties: {} }} value={{}} onValueChange={noop} onDefaultsFilled={noop} />,
     );
     expect(view.container.textContent).toBe("");
   });

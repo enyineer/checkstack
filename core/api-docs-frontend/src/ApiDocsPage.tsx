@@ -173,7 +173,7 @@ function OpenEndpoint({
         </code>
         <CopyButton
           value={linkUrl.toString()}
-          label="link to this endpoint"
+          noun="link to this endpoint"
           text="Copy link"
           variant="ghost"
         />
@@ -199,7 +199,7 @@ function OverviewView({
           <CardTitle>Base URL</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <CopyableValue value={`${trimTrailingSlashes(baseUrl)}/rest`} label="REST base URL" />
+          <CopyableValue value={`${trimTrailingSlashes(baseUrl)}/rest`} noun="REST base URL" />
           <p className="text-sm text-muted-foreground">
             {countLabel({ count: overview.totals.endpoints, singular: "endpoint" })} in {countLabel({ count: overview.plugins.length, singular: "plugin" })};{" "}
             {overview.totals.external} accept an application key
@@ -226,7 +226,7 @@ function OverviewView({
               <div className="mt-3">
                 <CopyableValue
                   value="Authorization: Bearer ck_<application-id>_<secret>"
-                  label="Authorization header"
+                  noun="Authorization header"
                 />
               </div>
             )}
@@ -239,7 +239,7 @@ function OverviewView({
           <CardTitle>Error codes</CardTitle>
         </CardHeader>
         <CardContent>
-          <Table scrollLabel="Error codes" density="compact">
+          <Table scrollAriaLabel="Error codes" density="compact">
             <TableHeader>
               <TableRow>
                 <TableHead>Code</TableHead>
@@ -467,7 +467,7 @@ export function ApiDocsPage() {
                   <Toggle
                     checked={filters.mineOnly}
                     onCheckedChange={(mineOnly) => update({ mineOnly })}
-                    aria-label="Only what I can call"
+                    ariaLabel="Only what I can call"
                     disabled={!caller}
                   />
                   <span className="text-sm">Only what I can call</span>

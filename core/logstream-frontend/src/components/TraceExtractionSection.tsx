@@ -69,7 +69,7 @@ function FieldRuleEditor({
     onChange({ ...form, attributePaths });
 
   return (
-    <Panel tone="inset" className="space-y-3">
+    <Panel surface="inset" className="space-y-3">
       <Label>{meta.label}</Label>
       <div className="space-y-2">
         <p className="text-xs text-muted-foreground">

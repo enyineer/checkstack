@@ -22,7 +22,7 @@ export const ScriptStepEditor: React.FC<{
       <CodeEditor
         id={id}
         value={code}
-        onChange={onChange}
+        onValueChange={onChange}
         language="javascript"
         minHeight="180px"
         readOnly={disabled}

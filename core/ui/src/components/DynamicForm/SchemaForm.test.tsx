@@ -43,7 +43,7 @@ function Harness({
     <SchemaForm
       form={form}
       value={value}
-      onChange={setValue}
+      onValueChange={setValue}
       initialValue={initial}
       onDiscard={() => setValue(initial)}
       onSubmit={onSubmit}
@@ -103,7 +103,7 @@ describe("SchemaForm", () => {
   it("never reports the defaults it shows: opening a form changes nothing", () => {
     const changes: unknown[] = [];
     const utils = render(
-      <SchemaForm form={form} value={{ name: "Shop" }} onChange={(next) => changes.push(next)} onSubmit={() => {}} />,
+      <SchemaForm form={form} value={{ name: "Shop" }} onValueChange={(next) => changes.push(next)} onSubmit={() => {}} />,
     );
     expect(changes).toEqual([]);
     expect(utils.queryByText("Unsaved changes")).toBeNull();
@@ -114,7 +114,7 @@ describe("SchemaForm", () => {
       <SchemaForm
         form={form}
         value={{ name: "Shop", url: "https://shop.example" }}
-        onChange={() => {}}
+        onValueChange={() => {}}
         onSubmit={() => {}}
         requireChanges
       />,
@@ -168,7 +168,7 @@ describe("SchemaForm", () => {
           <SchemaForm
             form={form}
             value={value}
-            onChange={setValue}
+            onValueChange={setValue}
             onSubmit={(parsed) => {
               submitted.push(parsed);
             }}
@@ -197,7 +197,7 @@ describe("SchemaForm", () => {
         <SchemaForm
           form={form}
           value={{}}
-          onChange={() => {}}
+          onValueChange={() => {}}
           onSubmit={(parsed) => {
             submitted.push(parsed);
           }}

@@ -624,8 +624,8 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
                 storedAs="s"
                 presets={intervalPresets(descriptor.pull.minIntervalSeconds)}
                 min={`${descriptor.pull.minIntervalSeconds}s`}
-                value={values.intervalSeconds ?? undefined}
-                onChange={(next) => patchValues({ intervalSeconds: next ?? null })}
+                value={values.intervalSeconds}
+                onValueChange={(next) => patchValues({ intervalSeconds: next })}
                 disabled={saving}
                 invalid={fieldErrors.intervalSeconds !== undefined}
               />
@@ -661,7 +661,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
           summary={sourceSaveSummary({ mode, descriptor, values })}
           issues={showErrors ? issues : []}
           dirty={dirty}
-          saving={saving}
+          pending={saving}
           onSave={save}
           onDiscard={mode === "edit" ? () => setValues(seed) : undefined}
           onCancel={() => void cancel()}

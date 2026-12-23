@@ -51,7 +51,7 @@ export const AddMenu: React.FC<{
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-1">
-        <MenuList label="Add to the dashboard" onClose={() => setOpen(false)}>
+        <MenuList ariaLabel="Add to the dashboard" onClose={() => setOpen(false)}>
           <DropdownMenuItem
             icon={<LineChart className="h-4 w-4" />}
             onClick={run(onAddPanel)}

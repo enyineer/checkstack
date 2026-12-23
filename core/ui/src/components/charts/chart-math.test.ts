@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   bandIndexAtX,
   computeDelta,
-  deltaSentiment,
+  deltaTone,
   downsampleStacked,
   extentOf,
   layoutDistribution,
@@ -167,14 +167,14 @@ describe("downsampleStacked", () => {
   test("passes buckets through when under the cap, adding totals", () => {
     const out = downsampleStacked({
       buckets: [
-        bucket(0, 10, { ok: 3, down: 1 }),
-        bucket(10, 20, { warn: 2 }),
+        bucket(0, 10, { success: 3, danger: 1 }),
+        bucket(10, 20, { warning: 2 }),
       ],
       maxBars: 60,
     });
     expect(out).toEqual([
-      { start: 0, end: 10, counts: { ok: 3, down: 1 }, total: 4 },
-      { start: 10, end: 20, counts: { warn: 2 }, total: 2 },
+      { start: 0, end: 10, counts: { success: 3, danger: 1 }, total: 4 },
+      { start: 10, end: 20, counts: { warning: 2 }, total: 2 },
     ]);
   });
 
@@ -182,16 +182,16 @@ describe("downsampleStacked", () => {
     // 4 buckets into max 2 bars => groups of 2.
     const out = downsampleStacked({
       buckets: [
-        bucket(0, 10, { ok: 1 }),
-        bucket(10, 20, { ok: 2, down: 1 }),
-        bucket(20, 30, { warn: 4 }),
-        bucket(30, 40, { ok: 1, warn: 1 }),
+        bucket(0, 10, { success: 1 }),
+        bucket(10, 20, { success: 2, danger: 1 }),
+        bucket(20, 30, { warning: 4 }),
+        bucket(30, 40, { success: 1, warning: 1 }),
       ],
       maxBars: 2,
     });
     expect(out).toEqual([
-      { start: 0, end: 20, counts: { ok: 3, down: 1 }, total: 4 },
-      { start: 20, end: 40, counts: { ok: 1, warn: 5 }, total: 6 },
+      { start: 0, end: 20, counts: { success: 3, danger: 1 }, total: 4 },
+      { start: 20, end: 40, counts: { success: 1, warning: 5 }, total: 6 },
     ]);
   });
 
@@ -199,14 +199,14 @@ describe("downsampleStacked", () => {
     // 3 buckets into max 2 bars => group size ceil(3/2)=2, so groups of 2 + 1.
     const out = downsampleStacked({
       buckets: [
-        bucket(0, 10, { ok: 1 }),
-        bucket(10, 20, { ok: 1 }),
-        bucket(20, 30, { down: 1 }),
+        bucket(0, 10, { success: 1 }),
+        bucket(10, 20, { success: 1 }),
+        bucket(20, 30, { danger: 1 }),
       ],
       maxBars: 2,
     });
     expect(out.length).toBe(2);
-    expect(out[1]).toEqual({ start: 20, end: 30, counts: { down: 1 }, total: 1 });
+    expect(out[1]).toEqual({ start: 20, end: 30, counts: { danger: 1 }, total: 1 });
   });
 
   test("empty input yields empty output", () => {
@@ -215,10 +215,10 @@ describe("downsampleStacked", () => {
 
   test("ignores negative and non-finite counts", () => {
     const out = downsampleStacked({
-      buckets: [bucket(0, 10, { ok: -3, down: Number.NaN, warn: 2 })],
+      buckets: [bucket(0, 10, { success: -3, danger: Number.NaN, warning: 2 })],
       maxBars: 10,
     });
-    expect(out[0].counts).toEqual({ warn: 2 });
+    expect(out[0].counts).toEqual({ warning: 2 });
     expect(out[0].total).toBe(2);
   });
 });
@@ -226,27 +226,27 @@ describe("downsampleStacked", () => {
 describe("stackFractions", () => {
   test("stacks tones bottom-up in the given order as cumulative fractions", () => {
     const out = stackFractions({
-      counts: { ok: 3, warn: 1, down: 0, unknown: 0 },
+      counts: { success: 3, warning: 1, danger: 0, muted: 0 },
     });
     // ok occupies [0, 0.75), warn [0.75, 1); zero-count tones are omitted.
     expect(out).toEqual([
-      { tone: "ok", y0: 0, y1: 0.75 },
-      { tone: "warn", y0: 0.75, y1: 1 },
+      { tone: "success", y0: 0, y1: 0.75 },
+      { tone: "warning", y0: 0.75, y1: 1 },
     ]);
   });
 
   test("respects a custom order", () => {
     const out = stackFractions({
-      counts: { ok: 1, down: 1 },
-      order: ["down", "ok"],
+      counts: { success: 1, danger: 1 },
+      order: ["danger", "success"],
     });
-    expect(out[0].tone).toBe("down");
+    expect(out[0].tone).toBe("danger");
     expect(out[0].y1).toBeCloseTo(0.5, 5);
-    expect(out[1].tone).toBe("ok");
+    expect(out[1].tone).toBe("success");
   });
 
   test("all-zero counts yield no segments", () => {
-    expect(stackFractions({ counts: { ok: 0 } })).toEqual([]);
+    expect(stackFractions({ counts: { success: 0 } })).toEqual([]);
     expect(stackFractions({ counts: {} })).toEqual([]);
   });
 });
@@ -445,20 +445,20 @@ describe("computeDelta", () => {
   });
 });
 
-describe("deltaSentiment", () => {
+describe("deltaTone", () => {
   test("matches direction against goodDirection", () => {
-    expect(deltaSentiment({ direction: "up", goodDirection: "up" })).toBe("good");
-    expect(deltaSentiment({ direction: "down", goodDirection: "up" })).toBe("bad");
-    expect(deltaSentiment({ direction: "up", goodDirection: "down" })).toBe("bad");
-    expect(deltaSentiment({ direction: "down", goodDirection: "down" })).toBe(
-      "good",
+    expect(deltaTone({ direction: "up", goodDirection: "up" })).toBe("success");
+    expect(deltaTone({ direction: "down", goodDirection: "up" })).toBe("danger");
+    expect(deltaTone({ direction: "up", goodDirection: "down" })).toBe("danger");
+    expect(deltaTone({ direction: "down", goodDirection: "down" })).toBe(
+      "success",
     );
   });
 
   test("flat or unknown goodness is neutral", () => {
-    expect(deltaSentiment({ direction: "flat", goodDirection: "up" })).toBe(
+    expect(deltaTone({ direction: "flat", goodDirection: "up" })).toBe(
       "neutral",
     );
-    expect(deltaSentiment({ direction: "up" })).toBe("neutral");
+    expect(deltaTone({ direction: "up" })).toBe("neutral");
   });
 });

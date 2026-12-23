@@ -50,7 +50,7 @@ export function AggregatedDataBanner({
   const tier = getResolutionTier(bucketIntervalSeconds);
 
   return (
-    <Alert variant="info">
+    <Alert tone="info">
       {TIER_LABELS[tier]} • Data aggregated into{" "}
       {approximateBucket(bucketIntervalSeconds)} intervals
     </Alert>

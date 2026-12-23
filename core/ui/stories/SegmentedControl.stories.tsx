@@ -186,7 +186,7 @@ const SeverityFilter = () => {
   return (
     <SegmentedControl<Severity>
       ariaLabel="Status filter"
-      allowDeselect
+      mode="optional"
       value={value}
       onValueChange={setValue}
       options={[
@@ -198,7 +198,7 @@ const SeverityFilter = () => {
   );
 };
 
-/** `allowDeselect` + `count`: clicking the selected segment clears the filter. */
+/** `mode="optional"` + `count`: clicking the selected segment clears the filter. */
 export const DeselectableWithCounts: Story = { render: () => <SeverityFilter /> };
 
 type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
@@ -208,7 +208,7 @@ const Weekdays = () => {
   return (
     <SegmentedControl<Weekday>
       ariaLabel="Days of the week"
-      multiple
+      mode="multiple"
       wrap
       size="sm"
       value={days}

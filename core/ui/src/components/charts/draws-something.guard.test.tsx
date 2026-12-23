@@ -84,7 +84,7 @@ const charts: Record<string, (n: number) => React.ReactElement> = {
       buckets={Array.from({ length: n }, (_, i) => ({
         start: T0 + i * MIN,
         end: T0 + (i + 1) * MIN,
-        counts: { ok: 3, down: i === 500 ? 1 : 0 },
+        counts: { success: 3, danger: i === 500 ? 1 : 0 },
       }))}
     />
   ),

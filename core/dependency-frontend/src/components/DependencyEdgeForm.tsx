@@ -94,7 +94,7 @@ export const DependencyEdgeForm: React.FC<Props> = ({
         <Toggle
           checked={transitive}
           onCheckedChange={onTransitiveChange}
-          aria-label="Enable multi-hop propagation"
+          ariaLabel="Enable multi-hop propagation"
         />
       </Panel>
       <HealthCheckRulesEditor

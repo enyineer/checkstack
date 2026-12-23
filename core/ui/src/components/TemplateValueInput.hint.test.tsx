@@ -37,7 +37,7 @@ describe("expression delimiter error", () => {
       <TemplateValueInput
         mode="expression"
         value="{{ trigger.payload.x }} == 1"
-        onChange={onChange}
+        onValueChange={onChange}
       />,
     );
     fireEvent.click(getByRole("button", { name: "Remove them for me" }));

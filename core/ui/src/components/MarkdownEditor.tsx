@@ -52,7 +52,7 @@ export interface MarkdownMentionOption {
 
 export interface MarkdownEditorProps {
   value: string;
-  onChange: (value: string) => void;
+  onValueChange: (value: string) => void;
   placeholder?: string;
   /** Visible rows in the write pane. The preview matches this height. */
   rows?: number;
@@ -125,7 +125,7 @@ export interface MarkdownEditorProps {
  */
 export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   value,
-  onChange,
+  onValueChange,
   placeholder,
   rows = 4,
   id,
@@ -224,7 +224,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       markdown: option.markdown,
     });
 
-    onChange(next.value);
+    onValueChange(next.value);
     setMentionTrigger(null);
     setMentionOptions([]);
 
@@ -305,7 +305,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
       },
     });
 
-    onChange(next.value);
+    onValueChange(next.value);
 
     // Restore the selection AFTER React has written the new value, so the
     // author can keep typing over the placeholder the action just inserted.
@@ -397,7 +397,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                 id={textareaId}
                 value={value}
                 onChange={(event) => {
-                  onChange(event.target.value);
+                  onValueChange(event.target.value);
                   syncMentionTrigger(event.target.value);
                 }}
                 onKeyUp={() => syncMentionTrigger(value)}

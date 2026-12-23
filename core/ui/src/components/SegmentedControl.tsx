@@ -46,25 +46,22 @@ export type SegmentedControlProps<TValue extends string> =
     (
       | {
           /** Exactly one segment is always selected (default). */
-          multiple?: false;
-          allowDeselect?: false;
+          mode?: "single";
           value: TValue;
           onValueChange: (value: TValue) => void;
         }
       | {
-          multiple?: false;
           /**
            * Clicking the selected segment clears the choice (a filter that
            * can be off). `value` is `null` while nothing is selected.
            */
-          allowDeselect: true;
+          mode: "optional";
           value: TValue | null;
           onValueChange: (value: TValue | null) => void;
         }
       | {
           /** Any number of segments are selected (weekdays, severity bands). */
-          multiple: true;
-          allowDeselect?: false;
+          mode: "multiple";
           value: readonly TValue[];
           onValueChange: (value: TValue[]) => void;
         }
@@ -78,14 +75,14 @@ export function nextSegmentedSelection<TValue extends string>({
   props: SegmentedControlProps<TValue>;
   clicked: TValue;
 }): { value: TValue | TValue[] | null } | undefined {
-  if (props.multiple) {
+  if (props.mode === "multiple") {
     return {
       value: props.value.includes(clicked)
         ? props.value.filter((entry) => entry !== clicked)
         : [...props.value, clicked],
     };
   }
-  if (props.allowDeselect) {
+  if (props.mode === "optional") {
     return { value: props.value === clicked ? null : clicked };
   }
   return props.value === clicked ? undefined : { value: clicked };
@@ -98,7 +95,7 @@ function isSegmentSelected<TValue extends string>({
   props: SegmentedControlProps<TValue>;
   candidate: TValue;
 }): boolean {
-  return props.multiple
+  return props.mode === "multiple"
     ? props.value.includes(candidate)
     : props.value === candidate;
 }
@@ -171,7 +168,7 @@ const GROUP_CLASSES =
  * scope switch with two to four options; use `Tabs` for page sections and a
  * `Select` for longer lists. The plain single-choice control is a radio
  * group (`role="radiogroup"`, one tab stop, arrow keys move and select);
- * the multi-select and deselectable variants are groups of toggle buttons
+ * the `multiple` and `optional` modes are groups of toggle buttons
  * with `aria-pressed`.
  *
  * The control is never wider than its container: when the segments do not
@@ -185,14 +182,14 @@ export function SegmentedControl<TValue extends string>(
   const { options, ariaLabel, size = "md", wrap = false, className } = props;
   // Only the plain single-choice control can become a dropdown: a multi-select
   // or a deselectable filter has no `Select` equivalent.
-  const canFallBack = !props.multiple && !props.allowDeselect && !wrap;
-  const isRadio = !props.multiple && !props.allowDeselect;
+  const isRadio = props.mode === undefined || props.mode === "single";
+  const canFallBack = isRadio && !wrap;
   // A radio group is ONE tab stop: the selected segment (the first when the
   // value matches no option).
   const hasSelectedOption = options.some((option) =>
     isSegmentSelected({ props, candidate: option.value }),
   );
-  const value = props.multiple || props.value === null ? undefined : props.value;
+  const value = props.mode === "multiple" ? null : props.value;
   // Segments until a measurement says otherwise: no flash of a dropdown, and
   // environments without layout (tests, no ResizeObserver) keep segments.
   const [fits, setFits] = React.useState(true);
@@ -230,7 +227,7 @@ export function SegmentedControl<TValue extends string>(
     return () => observer.disconnect();
   }, [fits, optionsKey, size, canFallBack]);
 
-  if (!fits && canFallBack && !props.multiple && !props.allowDeselect) {
+  if (!fits && canFallBack && (props.mode === undefined || props.mode === "single")) {
     return (
       <div
         ref={rootRef}
@@ -238,7 +235,7 @@ export function SegmentedControl<TValue extends string>(
       >
         <Select
           value={value}
-          onValueChange={(next) => props.onValueChange(next as TValue)}
+          onValueChange={props.onValueChange}
         >
           <SelectTrigger
             aria-label={ariaLabel}
@@ -297,7 +294,7 @@ export function SegmentedControl<TValue extends string>(
       role={isRadio ? "radiogroup" : "group"}
       aria-label={ariaLabel}
       onKeyDown={(event) => {
-        if (!isRadio || props.multiple || props.allowDeselect) return;
+        if (!isRadio) return;
         const segments = [
           ...(rootRef.current?.querySelectorAll<HTMLButtonElement>(
             '[role="radio"]:not(:disabled)',

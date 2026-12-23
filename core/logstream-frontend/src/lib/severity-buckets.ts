@@ -12,10 +12,10 @@ const GRAIN_MS: Record<BucketGrain, number> = {
 
 /** Tone labels for the severity `StackedTimeline` (the health wording is wrong here). */
 export const SEVERITY_STACK_LABELS: Partial<Record<StackTone, string>> = {
-  down: "Error / Fatal",
-  warn: "Warn",
-  ok: "Info",
-  unknown: "Debug / Trace",
+  danger: "Error / Fatal",
+  warning: "Warn",
+  success: "Info",
+  muted: "Debug / Trace",
 };
 
 /**

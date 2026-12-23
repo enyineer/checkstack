@@ -1,3 +1,5 @@
+import type { Tone } from "../tone";
+
 /**
  * Pure geometry/scale helpers shared by the chart primitives.
  *
@@ -206,8 +208,8 @@ export interface RibbonCell {
   label?: string;
 }
 
-/** Tone of one layer in a stacked status chart. Mirrors `RibbonStatus`. */
-export type StackTone = "ok" | "warn" | "down" | "unknown";
+/** Tone of one layer in a stacked status chart; `muted` counts the unknown. */
+export type StackTone = Extract<Tone, "success" | "warning" | "danger" | "muted">;
 
 /** One time bucket of per-tone counts (e.g. healthy/degraded/unhealthy runs). */
 export interface StackedBucket {
@@ -226,10 +228,10 @@ export interface StackedBar extends StackedBucket {
 
 /** Default bottom-up stacking order: good news sits on the floor. */
 const DEFAULT_STACK_ORDER: ReadonlyArray<StackTone> = [
-  "ok",
-  "warn",
-  "down",
-  "unknown",
+  "success",
+  "warning",
+  "danger",
+  "muted",
 ];
 
 function sanitizeCount(value: number | undefined): number {
@@ -484,19 +486,19 @@ export function computeDelta({
 }
 
 /**
- * Judge whether a delta is good or bad news given which direction is an
- * improvement for this metric. Flat changes and metrics with no declared
+ * The tone of a delta, given which direction is an improvement for this
+ * metric: `success` for an improvement, `danger` for a decline. Flat changes and metrics with no declared
  * good direction are neutral.
  */
-export function deltaSentiment({
+export function deltaTone({
   direction,
   goodDirection,
 }: {
   direction: DeltaDirection;
   goodDirection?: "up" | "down";
-}): "good" | "bad" | "neutral" {
+}): Extract<Tone, "success" | "danger" | "neutral"> {
   if (direction === "flat" || goodDirection === undefined) return "neutral";
-  return direction === goodDirection ? "good" : "bad";
+  return direction === goodDirection ? "success" : "danger";
 }
 
 /** Round to 2 decimals to keep SVG path strings compact and stable. */

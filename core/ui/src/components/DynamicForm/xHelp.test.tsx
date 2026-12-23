@@ -21,7 +21,7 @@ describe("DynamicForm x-help", () => {
 
   it("shows Learn more only for fields that declare help", () => {
     const { queryByRole } = render(
-      <DynamicForm onDefaultsFilled={() => {}} schema={schema} value={{}} onChange={() => {}} />,
+      <DynamicForm onDefaultsFilled={() => {}} schema={schema} value={{}} onValueChange={() => {}} />,
     );
     expect(queryByRole("button", { name: "Learn more: Channel" })).toBeTruthy();
     expect(queryByRole("button", { name: "Learn more: Plain" })).toBeNull();
@@ -29,7 +29,7 @@ describe("DynamicForm x-help", () => {
 
   it("opens the help popover with the schema's text", () => {
     const { getByRole, getByText } = render(
-      <DynamicForm onDefaultsFilled={() => {}} schema={schema} value={{}} onChange={() => {}} />,
+      <DynamicForm onDefaultsFilled={() => {}} schema={schema} value={{}} onValueChange={() => {}} />,
     );
     fireEvent.click(getByRole("button", { name: "Learn more: Channel" }));
     expect(getByText("The Slack channel the message goes to.")).toBeTruthy();
@@ -64,7 +64,7 @@ describe("DynamicForm x-help on every field kind", () => {
           onDefaultsFilled={() => {}}
           schema={schema}
           value={{}}
-          onChange={() => {}}
+          onValueChange={() => {}}
           optionsResolvers={optionsResolvers}
         />,
       );
@@ -78,7 +78,7 @@ describe("DynamicForm x-help on every field kind", () => {
         onDefaultsFilled={() => {}}
         schema={schema}
         value={{}}
-        onChange={() => {}}
+        onValueChange={() => {}}
         optionsResolvers={optionsResolvers}
         templateCompletionProvider={() => null}
       />,
@@ -99,7 +99,7 @@ describe("DynamicForm x-help on every field kind", () => {
           },
         }}
         value={{}}
-        onChange={() => {}}
+        onValueChange={() => {}}
       />,
     );
     expect(queryByRole("button", { name: "Learn more: Body" })).toBeTruthy();

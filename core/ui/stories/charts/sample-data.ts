@@ -104,7 +104,7 @@ export function stackedStatusBuckets({
     return {
       start: BASE + i * interval,
       end: BASE + (i + 1) * interval,
-      counts: { ok: runCount - down - warn, warn, down },
+      counts: { success: runCount - down - warn, warning: warn, danger: down },
     };
   });
 }
@@ -187,7 +187,7 @@ export function dailyStatusBuckets({ days = 30 }: { days?: number } = {}): Stack
     return {
       start: BASE + i * day,
       end: BASE + (i + 1) * day,
-      counts: { ok: total - warn - down, warn, down },
+      counts: { success: total - warn - down, warning: warn, danger: down },
     };
   });
 }

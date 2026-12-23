@@ -126,7 +126,7 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
       )}
 
       {banner && (
-        <Panel tone="inset" className="space-y-1 text-sm">
+        <Panel surface="inset" className="space-y-1 text-sm">
           {banner.facts.map((fact) => (
             <p
               key={fact.id}
@@ -144,7 +144,7 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
 
       {situation && situation.failing.length > 0 && (
         <section className="space-y-1.5" aria-label="Failing">
-          <Subheading level={3}>Failing</Subheading>
+          <Subheading headingLevel={3}>Failing</Subheading>
           <ul className="space-y-1">
             {situation.failing.slice(0, 3).map((item) => (
               <li
@@ -223,7 +223,7 @@ export const SystemPreviewDrawer: React.FC<{
   onClose: () => void;
 }> = ({ system, onClose }) => (
   <Sheet open={system !== undefined} onOpenChange={(open) => !open && onClose()}>
-    <SheetContent size="default">
+    <SheetContent size="md">
       {system && (
         <>
           <SheetHeader>

@@ -28,7 +28,7 @@ describe("TemplateValueInput completion description", () => {
     const { container } = render(
       <TemplateValueInput
         value="art"
-        onChange={() => {}}
+        onValueChange={() => {}}
         mode="expression"
         completionProvider={provider}
       />,

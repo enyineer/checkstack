@@ -83,7 +83,7 @@ export function CheckStatusPanel({
       </CardHeader>
       <CardContent className="grid gap-4 lg:grid-cols-2">
         <section aria-label="Status per system" className="min-w-0">
-          <Subheading tone="label" className="mb-2">Per system</Subheading>
+          <Subheading variant="label" className="mb-2">Per system</Subheading>
           {matrixLoading ? (
             <Skeleton className="h-16" />
           ) : matrixQuery.state === "error" ? (
@@ -131,7 +131,7 @@ export function CheckStatusPanel({
         </section>
         {runsQuery.state !== "denied" && (
         <section aria-label="Latest runs" className="min-w-0">
-          <Subheading tone="label" className="mb-2">Latest runs</Subheading>
+          <Subheading variant="label" className="mb-2">Latest runs</Subheading>
           {runsQuery.state === "loading" || runsQuery.state === "idle" ? (
             <Skeleton className="h-16" />
           ) : runsQuery.state === "error" ? (

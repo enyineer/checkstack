@@ -41,17 +41,17 @@ export const WithDelta: Story = {
       <StatTile
         label="Response time"
         value="142 ms"
-        delta={{ text: "+12 ms", direction: "up", sentiment: "bad" }}
+        delta={{ text: "+12 ms", direction: "up", tone: "danger" }}
         sparkline={{ values: spark, ariaLabel: "Response time trend" }}
       />
       <StatTile
         label="Success rate"
         value="99.4%"
-        tone="ok"
-        delta={{ text: "+0.3%", direction: "up", sentiment: "good" }}
+        tone="success"
+        delta={{ text: "+0.3%", direction: "up", tone: "success" }}
         sparkline={{
           values: sparkValues({ points: 30, base: 99, jitter: 1, drift: 0 }),
-          tone: "ok",
+          tone: "success",
           ariaLabel: "Success rate trend",
         }}
       />
@@ -62,9 +62,9 @@ export const WithDelta: Story = {
 export const Tones: Story = {
   render: () => (
     <div className="grid max-w-3xl gap-3 sm:grid-cols-3">
-      <StatTile label="Certificate Validity" value="42 days" tone="ok" />
-      <StatTile label="Queue Depth" value="17" tone="warn" />
-      <StatTile label="Failing Assertions" value="2" tone="down" />
+      <StatTile label="Certificate Validity" value="42 days" tone="success" />
+      <StatTile label="Queue Depth" value="17" tone="warning" />
+      <StatTile label="Failing Assertions" value="2" tone="danger" />
     </div>
   ),
 };
@@ -79,7 +79,7 @@ const ExpandableDemo: React.FC = () => {
         hoverTitle="healthcheck.http:responseTime · instance #1"
         sparkline={{ values: spark, ariaLabel: "Response time trend" }}
         expanded={expanded}
-        onToggleExpand={() => setExpanded((e) => !e)}
+        onExpandedChange={setExpanded}
       >
         <TimeSeriesChart
           primary={{
@@ -106,21 +106,21 @@ const ExpandedTimelineDemo: React.FC = () => {
       <StatTile
         label="Assertion: statusCode equals 200"
         value="97% pass"
-        tone="warn"
+        tone="warning"
         expanded={expanded}
-        onToggleExpand={() => setExpanded((e) => !e)}
+        onExpandedChange={setExpanded}
       >
         <StackedTimeline unit="run"
           buckets={stackedStatusBuckets({ buckets: 48, incidentAt: 30 }).map(
             (b) => ({
               ...b,
               counts: {
-                ok: (b.counts.ok ?? 0) + (b.counts.warn ?? 0),
-                down: b.counts.down,
+                success: (b.counts.success ?? 0) + (b.counts.warning ?? 0),
+                danger: b.counts.danger,
               },
             }),
           )}
-          toneLabels={{ ok: "Passed", down: "Failed" }}
+          toneLabels={{ success: "Passed", danger: "Failed" }}
           height={72}
           ariaLabel="Assertion pass/fail over the last 24 hours"
         />
@@ -139,7 +139,7 @@ export const LightAndDark: Story = {
       <StatTile
         label="Response time"
         value="142 ms"
-        delta={{ text: "+12 ms", direction: "up", sentiment: "bad" }}
+        delta={{ text: "+12 ms", direction: "up", tone: "danger" }}
         sparkline={{ values: spark, ariaLabel: "Response time trend" }}
       />
     </LightAndDarkPanes>
@@ -162,7 +162,7 @@ export const LongLabelAndHugeValue: Story = {
 
 /** No data yet: the sparkline is simply absent and the value reads as a dash. */
 export const NoDataYet: Story = {
-  args: { label: "Response time", value: "–", tone: "unknown" },
+  args: { label: "Response time", value: "–", tone: "muted" },
 };
 
 /** A sparkline with a single sample draws a dot, an all-zero one a flat line. */
@@ -177,8 +177,8 @@ export const SingleSampleAndAllZero: Story = {
       <StatTile
         label="Errors (all zero)"
         value="0"
-        tone="ok"
-        sparkline={{ values: [0, 0, 0, 0, 0], tone: "ok", ariaLabel: "all zero" }}
+        tone="success"
+        sparkline={{ values: [0, 0, 0, 0, 0], tone: "success", ariaLabel: "all zero" }}
       />
     </div>
   ),

@@ -3,25 +3,27 @@ import { ChevronDown, MoveRight, TrendingDown, TrendingUp } from "lucide-react";
 import type { StatusKind } from "@checkstack/common";
 import { cn, focusRing } from "../../utils";
 import { KpiValue } from "../status/KpiValue";
+import type { Tone } from "../tone";
 import { usePerformance } from "../PerformanceProvider";
-import { Sparkline, type SparklineTone } from "./Sparkline";
+import { Sparkline } from "./Sparkline";
 import type { DeltaDirection } from "./chart-math";
 
-/** Tone of the tile's value (tints the value text, never the whole card). */
-export type StatTileTone = "ok" | "warn" | "down" | "unknown" | "default";
-
 /** Tile tone -> status kind. The value is painted by `KpiValue`, which pairs the colour with a glyph. */
-const toneStatus: Record<StatTileTone, StatusKind | undefined> = {
-  ok: "up",
-  warn: "degraded",
-  down: "down",
-  unknown: "nodata",
-  default: undefined,
+const toneStatus: Record<Tone, StatusKind | undefined> = {
+  neutral: undefined,
+  muted: "nodata",
+  info: undefined,
+  success: "up",
+  warning: "degraded",
+  danger: "down",
 };
 
-const sentimentClass: Record<"good" | "bad" | "neutral", string> = {
-  good: "text-[hsl(var(--status-ok))]",
-  bad: "text-[hsl(var(--status-down))]",
+/** News about a change: it is good, bad or neither. */
+type DeltaTone = Extract<Tone, "neutral" | "success" | "danger">;
+
+const deltaToneClass: Record<DeltaTone, string> = {
+  success: "text-[hsl(var(--status-ok))]",
+  danger: "text-[hsl(var(--status-down))]",
   neutral: "text-muted-foreground",
 };
 
@@ -36,21 +38,21 @@ export interface StatTileDelta {
   text: string;
   direction: DeltaDirection;
   /** Whether the change is good/bad news for THIS metric. */
-  sentiment: "good" | "bad" | "neutral";
+  tone: DeltaTone;
 }
 
 export interface StatTileProps {
   label: string;
   /** Preformatted current value, unit included. */
   value: string;
-  /** Tints the value text. Defaults to `default` (plain foreground). */
-  tone?: StatTileTone;
+  /** Tints the value text, never the whole card. Default `neutral` (plain foreground). */
+  tone?: Tone;
   /** Optional trend chip next to the value. */
   delta?: StatTileDelta;
   /** Optional word-sized sparkline under the value. */
   sparkline?: {
     values: ReadonlyArray<number | null>;
-    tone?: SparklineTone;
+    tone?: Tone;
     ariaLabel: string;
   };
   /**
@@ -60,9 +62,9 @@ export interface StatTileProps {
   footer?: React.ReactNode;
   /** Full title shown on hover (e.g. the qualified collector id). */
   hoverTitle?: string;
-  /** Controlled expansion; when set with `onToggleExpand`, the tile is a button. */
+  /** Controlled expansion; when set with `onExpandedChange`, the tile is a button. */
   expanded?: boolean;
-  onToggleExpand?: () => void;
+  onExpandedChange?: (expanded: boolean) => void;
   /** Expanded body (a full chart). Rendered only while `expanded`. */
   children?: React.ReactNode;
   className?: string;
@@ -70,25 +72,25 @@ export interface StatTileProps {
 
 /**
  * Compact metric tile: muted label over a `KpiValue` (mono, tabular), an
- * optional sentiment-colored trend chip (icon + text, never hue alone), and a
- * word-sized sparkline. With `onToggleExpand` the tile becomes a disclosure
+ * optional tone-colored trend chip (icon + text, never hue alone), and a
+ * word-sized sparkline. With `onExpandedChange` the tile becomes a disclosure
  * button whose expanded body renders a full chart below the summary row.
  */
 export const StatTile: React.FC<StatTileProps> = ({
   label,
   value,
-  tone = "default",
+  tone = "neutral",
   delta,
   sparkline,
   footer,
   hoverTitle,
   expanded = false,
-  onToggleExpand,
+  onExpandedChange,
   children,
   className,
 }) => {
   const { isLowPower } = usePerformance();
-  const expandable = onToggleExpand !== undefined;
+  const expandable = onExpandedChange !== undefined;
   const DeltaIcon = delta === undefined ? undefined : directionIcon[delta.direction];
 
   const summary = (
@@ -123,7 +125,7 @@ export const StatTile: React.FC<StatTileProps> = ({
           <span
             className={cn(
               "inline-flex items-center gap-0.5 text-xs font-medium tabular-nums",
-              sentimentClass[delta.sentiment],
+              deltaToneClass[delta.tone],
             )}
           >
             <DeltaIcon className="h-3 w-3" aria-hidden />
@@ -159,7 +161,7 @@ export const StatTile: React.FC<StatTileProps> = ({
       {expandable ? (
         <button
           type="button"
-          onClick={onToggleExpand}
+          onClick={() => onExpandedChange?.(!expanded)}
           aria-expanded={expanded}
           className={cn(
             "block w-full rounded-lg p-3 text-left",

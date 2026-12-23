@@ -287,7 +287,7 @@ const TriggerCard: React.FC<{
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <Toggle
-            aria-label="Dwell: fire only if the matched state still holds"
+            ariaLabel="Dwell: fire only if the matched state still holds"
             checked={value.for !== undefined}
             onCheckedChange={(checked) =>
               onChange({
@@ -312,7 +312,7 @@ const TriggerCard: React.FC<{
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <Toggle
-            aria-label="Rate: fire only after N occurrences within a window"
+            ariaLabel="Rate: fire only after N occurrences within a window"
             checked={value.window !== undefined}
             onCheckedChange={(checked) =>
               onChange({
@@ -390,7 +390,7 @@ const TriggerCard: React.FC<{
                   schema={selected.configSchema}
                   optionsResolvers={optionsResolvers}
                   value={value.config ?? {}}
-                  onChange={(next) => onChange({ ...value, config: next })}
+                  onValueChange={(next) => onChange({ ...value, config: next })}
                   onDefaultsFilled={fillStepDefaults}
                 />
               </div>
@@ -449,7 +449,7 @@ const WindowInput: React.FC<{
           {...AUTOMATION_DURATION_FIELDS.window}
           value={value.minutes}
           // A cleared value stays visible with its "at least" message.
-          onChange={(next: number | undefined) => onChange({ ...value, minutes: next ?? 0 })}
+          onValueChange={(next: number | null) => onChange({ ...value, minutes: next ?? 0 })}
           disabled={disabled}
         />
       </div>
@@ -509,7 +509,7 @@ const WindowInput: React.FC<{
         </div>
         <TemplateValueInput
           value={value.partitionBy ?? ""}
-          onChange={(next) =>
+          onValueChange={(next) =>
             // Store the RAW value (don't `.trim()` on change): trimming strips
             // the trailing space the user must type to reach the operator
             // stage, swallowing it mid-type. Only a blank / whitespace-only

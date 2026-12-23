@@ -60,8 +60,8 @@ export function SamplingPolicyField({
               storedAs="ms"
               presets={["500ms", "1s", "5s"]}
               max="1h"
-              value={policy.slowTraceThresholdMs ?? undefined}
-              onChange={(next) =>
+              value={policy.slowTraceThresholdMs}
+              onValueChange={(next) =>
                 set({ slowTraceThresholdMs: next ?? DEFAULT_SLOW_TRACE_THRESHOLD_MS })
               }
               disabled={disabled}
@@ -104,8 +104,8 @@ export function SamplingPolicyField({
           >
             <NumberInput
               id={`${id}-cap`}
-              value={policy.maxRetainedTracesPerHour ?? undefined}
-              onChange={(next) => set({ maxRetainedTracesPerHour: next ?? 1000 })}
+              value={policy.maxRetainedTracesPerHour}
+              onValueChange={(next) => set({ maxRetainedTracesPerHour: next ?? 1000 })}
               min={1}
               max={10_000_000}
               integer

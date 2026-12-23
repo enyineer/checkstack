@@ -4,6 +4,7 @@ import { cn } from "../utils";
 import { MoreVertical } from "lucide-react";
 import { Button } from "./Button";
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
+import type { Tone } from "./tone";
 import { DropdownMenuItem, MenuList } from "./Menu";
 
 /**
@@ -40,10 +41,10 @@ export interface RowActionProps {
   /**
    * Tints the icon while keeping the same quiet ghost-button shape - `RowAction`
    * is deliberately never a solid filled button, so a delete or a confirm reads
-   * the same weight as an edit across every table. `destructive` is red (delete,
+   * the same weight as an edit across every table. `danger` is red (delete,
    * remove); `success` is green (resolve, complete, approve).
    */
-  tone?: "default" | "destructive" | "success";
+  tone?: Extract<Tone, "neutral" | "danger" | "success">;
   /**
    * Optional small count/indicator shown next to the icon (e.g. a "3 assigned"
    * badge). When set the button grows from the fixed square to fit the badge;
@@ -54,11 +55,11 @@ export interface RowActionProps {
 
 /**
  * RowAction - the single, canonical style for a table row action: a subtle,
- * compact ghost icon button. `tone="destructive"` only tints it; it is never a
+ * compact ghost icon button. `tone="danger"` only tints it; it is never a
  * loud filled button. Use inside {@link RowActions}.
  */
 export const RowAction = React.forwardRef<HTMLButtonElement, RowActionProps>(
-  ({ icon: Icon, label, onClick, disabled, title, tone = "default", badge }, ref) => (
+  ({ icon: Icon, label, onClick, disabled, title, tone = "neutral", badge }, ref) => (
     <Button
       ref={ref}
       type="button"
@@ -68,7 +69,7 @@ export const RowAction = React.forwardRef<HTMLButtonElement, RowActionProps>(
         // 40px touch target on a phone, the compact 28px square from sm up.
         "h-10 p-0 sm:h-7",
         badge == null ? "w-10 sm:w-7" : "w-auto min-w-10 gap-0.5 px-1.5 sm:min-w-7",
-        tone === "destructive" &&
+        tone === "danger" &&
           "text-destructive hover:bg-destructive/10 hover:text-destructive/90",
         tone === "success" &&
           "text-success hover:bg-success/10 hover:text-success/90",
@@ -94,8 +95,8 @@ export interface RowActionMenuItem {
   label: string;
   icon?: React.ComponentType<{ className?: string }>;
   onClick: () => void;
-  /** `destructive` tints the item red (Delete). */
-  tone?: "default" | "destructive";
+  /** `danger` tints the item red (Delete). */
+  tone?: Extract<Tone, "neutral" | "danger">;
   disabled?: boolean;
   /** Why it is disabled, shown under the label ("Managed in Git"). */
   disabledReason?: string;
@@ -131,7 +132,7 @@ export function RowActionMenu({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-52 p-1">
-        <MenuList label={label} onClose={() => setOpen(false)}>
+        <MenuList ariaLabel={label} onClose={() => setOpen(false)}>
           {items.map((item) => (
             <DropdownMenuItem
               key={item.label}
@@ -157,7 +158,7 @@ interface RowActionBase {
    */
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-  tone?: "default" | "destructive" | "success";
+  tone?: Extract<Tone, "neutral" | "danger" | "success">;
   /** Set it to turn the action off; the reader sees this reason. */
   disabledReason?: string;
 }
@@ -195,9 +196,9 @@ export function hasRowActions(set: RowActionSet | undefined): set is RowActionSe
 }
 
 const LABELED_TONE = {
-  default: "secondary",
+  neutral: "secondary",
   success: "secondary",
-  destructive: "destructive",
+  danger: "destructive",
 } as const;
 
 /** The primary action: an icon in a table row, a labeled button on a card. */
@@ -210,7 +211,7 @@ function PrimaryRowAction({
   name: string;
   labeled: boolean;
 }): React.ReactElement {
-  const { icon: Icon, label, tone = "default", disabledReason } = action;
+  const { icon: Icon, label, tone = "neutral", disabledReason } = action;
   const accessibleName = `${label} ${name}`;
   const disabled = disabledReason !== undefined;
   if (!labeled && action.to === undefined) {
@@ -294,7 +295,7 @@ export function RowActionCluster({
               label,
               icon,
               onClick,
-              tone: tone === "destructive" ? tone : "default",
+              tone: tone === "danger" ? tone : "neutral",
               disabled: disabledReason !== undefined,
               disabledReason,
             }))}

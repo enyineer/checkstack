@@ -57,7 +57,7 @@ const Demo = () => {
         onDefaultsFilled={setValue}
         schema={schema}
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
         onValidChange={setValid}
       />
       <p className="text-xs text-muted-foreground">
@@ -79,7 +79,7 @@ const KvDemo = () => {
   ]);
   return (
     <div className="max-w-xl">
-      <KeyValueEditor id="headers" value={pairs} onChange={setPairs} />
+      <KeyValueEditor id="headers" value={pairs} onValueChange={setPairs} />
     </div>
   );
 };
@@ -98,7 +98,7 @@ const KvDuplicateDemo = () => {
       <KeyValueEditor
         id="custom-fields"
         value={pairs}
-        onChange={setPairs}
+        onValueChange={setPairs}
         keyLabel="Field key"
         valueLabel="Field value"
         keyPlaceholder="key"
@@ -189,7 +189,7 @@ const ArrayOfDynamicObjectsDemo = () => {
         onDefaultsFilled={setValue}
         schema={arrayOfDynamicObjectsSchema}
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
         optionsResolvers={arrayOfDynamicObjectsResolvers}
       />
       <pre className="text-xs bg-muted/50 rounded p-3 overflow-auto">
@@ -240,7 +240,7 @@ const SecretAndRowsDemo = () => {
         onDefaultsFilled={setValue}
         schema={secretAndRowsSchema}
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
         keepExistingSecretFields={["password"]}
       />
     </div>
@@ -302,7 +302,7 @@ export const AfterFailedSave: Story = {
           <DynamicForm
             schema={missingSchema}
             value={value}
-            onChange={setValue}
+            onValueChange={setValue}
             onDefaultsFilled={setValue}
             revealAllErrors
           />
@@ -331,7 +331,7 @@ export const EmptyLists: Story = {
           },
         }}
         value={{}}
-        onChange={() => {}}
+        onValueChange={() => {}}
         onDefaultsFilled={() => {}}
       />
     </div>

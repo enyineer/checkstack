@@ -43,7 +43,7 @@ import { KeyRound } from "lucide-react";
     error={retriesError}
     errorId="retries-error"
   >
-    <NumberInput id="retries" value={retries} onChange={setRetries} aria-describedby="retries-error" />
+    <NumberInput id="retries" value={retries} onValueChange={setRetries} ariaDescribedBy="retries-error" />
   </FormRow>
 </FormGrid>
 ```
@@ -110,7 +110,7 @@ import { SuggestInput } from "@checkstack/ui";
 <SuggestInput
   id="header-name"
   value={name}
-  onChange={setName}
+  onValueChange={setName}
   suggestions={["Accept", "Authorization", "Content-Type"]}
 />
 ```

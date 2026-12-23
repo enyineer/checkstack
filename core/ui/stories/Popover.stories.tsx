@@ -75,7 +75,7 @@ export const FlushMenu: Story = {
         <p className="border-b border-border px-3 py-2 text-xs font-medium text-muted-foreground">
           Add to this dashboard
         </p>
-        <MenuList label="Add" className="p-1">
+        <MenuList ariaLabel="Add" className="p-1">
           <DropdownMenuItem>Chart</DropdownMenuItem>
           <DropdownMenuItem>Text</DropdownMenuItem>
         </MenuList>

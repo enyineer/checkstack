@@ -73,7 +73,7 @@ export const WallDashboardPicker: React.FC<WallLinkTargetPickerProps> = ({
   }
   return (
     <Select
-      value={value ?? ""}
+      value={value ?? null}
       onValueChange={(id) =>
         onChange({
           id,

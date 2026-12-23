@@ -62,7 +62,7 @@ function NavigableBackDemo() {
   const [active, setActive] = useState(3);
   return (
     <div className="max-w-2xl">
-      <Stepper steps={steps} activeStep={active} onStepSelect={setActive} />
+      <Stepper steps={steps} activeStep={active} onActiveStepChange={setActive} />
       <p className="mt-6 text-sm text-muted-foreground">
         Completed steps are clickable - jump back to step {active + 1}.
       </p>
@@ -77,7 +77,7 @@ function InteractiveDemo() {
       <Stepper
         steps={steps}
         activeStep={stepper.activeStep}
-        onStepSelect={stepper.goTo}
+        onActiveStepChange={stepper.goTo}
       />
       <div className="flex justify-between gap-2">
         <Button

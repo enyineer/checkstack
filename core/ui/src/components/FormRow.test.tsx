@@ -25,7 +25,7 @@ describe("FormRow", () => {
           <Textarea defaultValue="text" />
         </FormRow>
         <FormRow label="Decimals">
-          <NumberInput value={2} onChange={() => {}} />
+          <NumberInput value={2} onValueChange={() => {}} />
         </FormRow>
       </>,
     );

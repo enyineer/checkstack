@@ -56,7 +56,7 @@ export function TeamScheduleFields({
           <FormRow label="Send the daily digest at">
             <TimeOfDayInput
               value={schedule.dailyAt}
-              onChange={(dailyAt) => {
+              onValueChange={(dailyAt) => {
                 if (dailyAt) onChange({ ...schedule, dailyAt });
               }}
             />
@@ -68,7 +68,7 @@ export function TeamScheduleFields({
         <Toggle
           checked={quietHours.enabled}
           onCheckedChange={(enabled) => setQuiet({ enabled })}
-          aria-label="Quiet hours"
+          ariaLabel="Quiet hours"
         />
       </div>
       {quietHours.enabled && (
@@ -76,7 +76,7 @@ export function TeamScheduleFields({
           <FormRow label="From">
             <TimeOfDayInput
               value={quietHours.start}
-              onChange={(start) => {
+              onValueChange={(start) => {
                 if (start) setQuiet({ start });
               }}
             />
@@ -84,7 +84,7 @@ export function TeamScheduleFields({
           <FormRow label="Until">
             <TimeOfDayInput
               value={quietHours.end}
-              onChange={(end) => {
+              onValueChange={(end) => {
                 if (end) setQuiet({ end });
               }}
             />

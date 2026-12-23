@@ -413,14 +413,14 @@ export function TeamChannelSetupForm({
       type={{
         options: strategyOptions({ strategies, locked: progress.created }),
         value: typeId ?? null,
-        onSelect: pickType,
+        onValueChange: pickType,
         ariaLabel: "Channel type",
         description: "Each type has its own destination in the next step.",
       }}
       form={{
         schema: NO_SCHEMA_SECTIONS,
         value: {},
-        onChange: () => {},
+        onValueChange: () => {},
         onDefaultsFilled: () => {},
         idPrefix: TEAM_CHANNEL_FIELD_PREFIX,
       }}
@@ -440,7 +440,7 @@ export function TeamChannelSetupForm({
       formError={formError}
       saveBar={{
         dirty: mode === "edit" ? draftDirty || action.kind !== "save" : true,
-        saving,
+        pending: saving,
         createLabel: action.label,
         saveLabel: action.label,
         summary: [saveSummary({ action, typeLabel, name })],

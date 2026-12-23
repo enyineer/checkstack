@@ -98,7 +98,7 @@ describe("DropdownMenuItem options", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
   it("marks a destructive tone and a dense row", () => {
-    const { getByRole } = render(<DropdownMenuItem tone="destructive" dense>Delete</DropdownMenuItem>);
+    const { getByRole } = render(<DropdownMenuItem tone="danger" dense>Delete</DropdownMenuItem>);
     const className = getByRole("menuitem").className;
     expect(className).toContain("text-status-down-text");
     expect(className).toContain("px-2");
@@ -218,7 +218,7 @@ describe("KpiValue lg", () => {
 describe("MenuList", () => {
   it("is a named menu whose items the arrow keys reach, past the disabled ones", () => {
     const { getByRole } = render(
-      <MenuList label="Actions for checkout">
+      <MenuList ariaLabel="Actions for checkout">
         <DropdownMenuItem>Edit</DropdownMenuItem>
         <DropdownMenuItem disabled>Pause</DropdownMenuItem>
         <DropdownMenuItem>Delete</DropdownMenuItem>
@@ -240,7 +240,7 @@ describe("MenuList", () => {
   it("closes the popover after a choice", () => {
     const onClose = mock(() => {});
     const { getByText } = render(
-      <MenuList label="Actions" onClose={onClose}>
+      <MenuList ariaLabel="Actions" onClose={onClose}>
         <DropdownMenuItem>Edit</DropdownMenuItem>
       </MenuList>,
     );

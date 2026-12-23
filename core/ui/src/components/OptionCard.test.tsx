@@ -75,9 +75,9 @@ describe("OptionCardGroup single", () => {
 
 describe("OptionCardGroup toggle", () => {
   it("is a group of pressed toggles and adds or removes values", () => {
-    const onValuesChange = mock((_values: string[]) => {});
+    const onValueChange = mock((_values: string[]) => {});
     const { getByRole } = render(
-      <OptionCardGroup ariaLabel="Channels" mode="toggle" values={["a"]} onValuesChange={onValuesChange}>
+      <OptionCardGroup ariaLabel="Channels" mode="multiple" value={["a"]} onValueChange={onValueChange}>
         <OptionCard value="a" title="Email" />
         <OptionCard value="b" title="Chat" />
       </OptionCardGroup>,
@@ -85,8 +85,8 @@ describe("OptionCardGroup toggle", () => {
     expect(getByRole("group", { name: "Channels" })).toBeTruthy();
     expect(getByRole("button", { name: /Email/ }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(getByRole("button", { name: /Chat/ }));
-    expect(onValuesChange).toHaveBeenLastCalledWith(["a", "b"]);
+    expect(onValueChange).toHaveBeenLastCalledWith(["a", "b"]);
     fireEvent.click(getByRole("button", { name: /Email/ }));
-    expect(onValuesChange).toHaveBeenLastCalledWith([]);
+    expect(onValueChange).toHaveBeenLastCalledWith([]);
   });
 });

@@ -306,7 +306,7 @@ export const UI_KIT_RULES: readonly UiKitRule[] = [
   {
     id: "raw-pre",
     summary: "a raw <pre> block",
-    useInstead: "CodeBlock (copyLabel for a copy button) or CopyableValue multiline",
+    useInstead: "CodeBlock (copyNoun for a copy button) or CopyableValue multiline",
     find: tagRule({ names: ["pre"] }),
   },
   {
@@ -405,7 +405,7 @@ export const UI_KIT_RULES: readonly UiKitRule[] = [
   {
     id: "raw-subheading",
     summary: "a hand-styled <h3>/<h4> sub-heading",
-    useInstead: "Subheading (level, tone), SectionCard title",
+    useInstead: "Subheading (headingLevel, variant), SectionCard title",
     find: tagRule({ names: ["h3", "h4"], test: hasClassName }),
   },
   {

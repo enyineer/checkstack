@@ -13,7 +13,7 @@ export interface ClickableCardProps extends Omit<
    * focusable card without a name is a stop screen readers cannot describe.
    * It must contain the card's visible title.
    */
-  label: string;
+  ariaLabel: string;
 }
 
 /**
@@ -29,13 +29,13 @@ export interface ClickableCardProps extends Omit<
 export const ClickableCard = React.forwardRef<
   HTMLDivElement,
   ClickableCardProps
->(({ onActivate, label, className, onKeyDown, children, ...rest }, ref) => (
+>(({ onActivate, ariaLabel, className, onKeyDown, children, ...rest }, ref) => (
   // clickable-ok: this IS the sanctioned clickable card: tabIndex 0, a label and Enter/Space below
   <div
     ref={ref}
     role="group"
     tabIndex={0}
-    aria-label={label}
+    aria-label={ariaLabel}
     className={cn(focusRing, "cursor-pointer", className)}
     onClick={(event) => {
       if (!isOwnControl({ event })) onActivate();

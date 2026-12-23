@@ -57,7 +57,7 @@ export const IncidentsRenderer: React.FC<RendererProps<IncidentsDto>> = ({
                   href={hrefFor(inc.id)}
                   className="font-semibold hover:text-link hover:underline"
                 >
-                  <Subheading level={4}>{inc.title}</Subheading>
+                  <Subheading headingLevel={4}>{inc.title}</Subheading>
                 </MaybeLink>
                 {/* Severity carries the hue; the lifecycle is neutral - one
                     coloured dimension per row (see `StatusBadge`). */}

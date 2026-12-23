@@ -49,8 +49,8 @@ interface DurationInputBaseProps {
   max?: string;
   /** Render the control as invalid (an error is shown elsewhere). */
   invalid?: boolean;
-  /** `aria-describedby` of the number input. */
-  "aria-describedby"?: string;
+  /** Ids of the texts that describe the number input. */
+  ariaDescribedBy?: string;
   /** Called when the input loses focus (forms validate formats on blur). */
   onBlur?: () => void;
 }
@@ -58,8 +58,9 @@ interface DurationInputBaseProps {
 /** A duration stored as the single-unit object (the default, for existing callers). */
 export interface DurationObjectInputProps extends DurationInputBaseProps {
   storedAs?: "object";
-  value: DurationValue | undefined;
-  onChange: (next: DurationValue | undefined) => void;
+  /** `null` = nothing set. */
+  value: DurationValue | null;
+  onValueChange: (value: DurationValue | null) => void;
   /** Unit shown for an empty value. Defaults to "minutes". */
   defaultUnit?: DurationUnit;
 }
@@ -67,8 +68,9 @@ export interface DurationObjectInputProps extends DurationInputBaseProps {
 /** A duration stored as a number in one unit (`timeoutMs`, `intervalSeconds`, ...). */
 export interface DurationNumberInputProps extends DurationInputBaseProps {
   storedAs: DurationStorageUnit;
-  value: number | undefined;
-  onChange: (next: number | undefined) => void;
+  /** `null` = nothing set. */
+  value: number | null;
+  onValueChange: (value: number | null) => void;
 }
 
 export type DurationInputProps = DurationObjectInputProps | DurationNumberInputProps;
@@ -101,7 +103,7 @@ export const DurationInput: React.FC<DurationInputProps> = (props) => {
     onBlur,
   } = props;
   const storedAs = props.storedAs ?? "object";
-  const ms = msFromStored({ value: props.value, storedAs });
+  const ms = msFromStored({ value: props.value ?? undefined, storedAs });
   const units = editableUnits({ storedAs, min });
 
   // The unit the person chose stays put while they type (typing 90 in seconds
@@ -127,9 +129,9 @@ export const DurationInput: React.FC<DurationInputProps> = (props) => {
     const stored = storedFromInput({ amount, unit: nextUnit, storedAs });
     lastEmitted.current = msFromStored({ value: stored, storedAs });
     if (props.storedAs === undefined || props.storedAs === "object") {
-      props.onChange(stored as DurationValue | undefined);
+      props.onValueChange((stored as DurationValue | undefined) ?? null);
     } else {
-      props.onChange(stored as number | undefined);
+      props.onValueChange((stored as number | undefined) ?? null);
     }
   };
 
@@ -188,7 +190,7 @@ export const DurationInput: React.FC<DurationInputProps> = (props) => {
           placeholder="0"
           invalid={showInvalid}
           aria-describedby={
-            [props["aria-describedby"], boundsError ? messageId : undefined]
+            [props.ariaDescribedBy, boundsError ? messageId : undefined]
               .filter(Boolean)
               .join(" ") || undefined
           }

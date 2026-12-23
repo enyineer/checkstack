@@ -12,7 +12,7 @@ export default meta;
 type Story = StoryObj<typeof RadioGroup>;
 
 const Demo = ({ orientation }: { orientation?: "vertical" | "horizontal" }) => {
-  const [value, setValue] = useState<string | undefined>("team");
+  const [value, setValue] = useState<string | null>("team");
   return (
     <RadioGroup
       value={value}

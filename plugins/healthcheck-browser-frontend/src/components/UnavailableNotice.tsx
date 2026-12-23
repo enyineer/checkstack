@@ -13,7 +13,7 @@ export const BROWSER_DOCS_URL = docsPath({ slug: APP_DOC_SLUGS.runBrowserChecks 
  * explicit and never leaves the user thinking "Test" or the schedule will work.
  */
 export const UnavailableNotice: React.FC<{ reason: string }> = ({ reason }) => (
-  <Alert variant="warning" role="alert" data-testid="browser-unavailable">
+  <Alert tone="warning" role="alert" data-testid="browser-unavailable">
     <AlertIcon>
       <MonitorOff aria-hidden />
     </AlertIcon>

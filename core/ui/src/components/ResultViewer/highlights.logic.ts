@@ -234,7 +234,7 @@ export function outcomeSentence(rule: ResultRuleOutcome): string {
 export interface OutcomePresentation {
   label: string;
   /** `neutral`: a group member whose own result does not count against the run. */
-  tone: ResultRuleOutcome["state"] | "neutral";
+  state: ResultRuleOutcome["state"] | "neutral";
   /** Draw the row as a problem (red edge). */
   flagged: boolean;
   /** One clear sentence of what was seen, or nothing. */
@@ -267,29 +267,29 @@ export function outcomePresentation({
   const missing = rule.reason === "notFound";
   if (group?.mode === "none" && !missing && (rule.state === "pass" || rule.state === "fail")) {
     return rule.state === "pass"
-      ? { label: "Matched (counts against)", tone: "neutral", flagged: false, ...(seen ? { detail: `Got ${seen}.` } : {}) }
-      : { label: "Did not match", tone: "neutral", flagged: false };
+      ? { label: "Matched (counts against)", state: "neutral", flagged: false, ...(seen ? { detail: `Got ${seen}.` } : {}) }
+      : { label: "Did not match", state: "neutral", flagged: false };
   }
   if (group?.mode === "any" && group.state === "pass" && rule.state === "fail") {
-    return { label: "Did not hold", tone: "neutral", flagged: false, ...(seen ? { detail: `Got ${seen}.` } : {}) };
+    return { label: "Did not hold", state: "neutral", flagged: false, ...(seen ? { detail: `Got ${seen}.` } : {}) };
   }
   switch (rule.state) {
     case "pass": {
-      return { label: "Passed", tone: "pass", flagged: false };
+      return { label: "Passed", state: "pass", flagged: false };
     }
     case "skipped": {
-      return { label: "Skipped", tone: "skipped", flagged: false, detail: "Field not present, so the rule was skipped." };
+      return { label: "Skipped", state: "skipped", flagged: false, detail: "Field not present, so the rule was skipped." };
     }
     case "error": {
-      return { label: "Error", tone: "error", flagged: true, detail: rule.message ?? "The rule could not be checked." };
+      return { label: "Error", state: "error", flagged: true, detail: rule.message ?? "The rule could not be checked." };
     }
     case "fail": {
-      if (missing) return { label: "Failed", tone: "fail", flagged: true, detail: "Field not present in the result." };
+      if (missing) return { label: "Failed", state: "fail", flagged: true, detail: "Field not present in the result." };
       if (seen && rule.reason === "wrongType") {
-        return { label: "Failed", tone: "fail", flagged: true, detail: `Got ${seen}, a different type than the rule compares.` };
+        return { label: "Failed", state: "fail", flagged: true, detail: `Got ${seen}, a different type than the rule compares.` };
       }
-      if (seen) return { label: "Failed", tone: "fail", flagged: true, detail: `Got ${seen}.` };
-      return { label: "Failed", tone: "fail", flagged: true, ...(rule.message ? { detail: rule.message } : {}) };
+      if (seen) return { label: "Failed", state: "fail", flagged: true, detail: `Got ${seen}.` };
+      return { label: "Failed", state: "fail", flagged: true, ...(rule.message ? { detail: rule.message } : {}) };
     }
   }
 }

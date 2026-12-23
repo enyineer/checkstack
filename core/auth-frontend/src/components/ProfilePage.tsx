@@ -186,7 +186,7 @@ export const ProfilePage = () => {
                 </span>
               </div>
               {error && (
-                <Alert variant="error">
+                <Alert tone="danger">
                   <AlertIcon>
                     <AlertCircle className="h-4 w-4" />
                   </AlertIcon>
@@ -198,7 +198,7 @@ export const ProfilePage = () => {
               )}
 
               {success && (
-                <Alert variant="success">
+                <Alert tone="success">
                   <AlertIcon>
                     <CheckCircle className="h-4 w-4" />
                   </AlertIcon>

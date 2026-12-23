@@ -12,7 +12,7 @@ import { OncallApi } from "../api";
  */
 export const PageActions: React.FC<{
   page: Pick<Page, "id" | "systemId" | "status" | "title">;
-  size?: "sm" | "default";
+  size?: "sm" | "md";
 }> = ({ page, size = "sm" }) => {
   const client = usePluginClient(OncallApi);
   const acknowledge = client.acknowledgePage.useGatedMutation({

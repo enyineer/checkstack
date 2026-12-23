@@ -155,7 +155,7 @@ const CustomDomainSection: React.FC<{
         title: "Remove custom domain?",
         description: `Remove ${customDomain.domain}? The page will stop serving on it.`,
         confirmLabel: "Remove",
-        variant: "danger",
+        tone: "danger",
       });
       if (!confirmed) return;
     }
@@ -212,7 +212,7 @@ const CustomDomainSection: React.FC<{
       {customDomain && (
         <div className="space-y-3">
           {!customDomain.verified && (
-            <Panel tone="inset" className="space-y-2 text-xs">
+            <Panel surface="inset" className="space-y-2 text-xs">
               <p className="text-muted-foreground">
                 Add this DNS <strong>TXT</strong> record, then click Verify (DNS
                 can take a few minutes to propagate):
@@ -220,12 +220,12 @@ const CustomDomainSection: React.FC<{
               <div className="space-y-1.5">
                 <div className="text-muted-foreground">Name</div>
                 <CopyableValue
-                  label="Record name"
+                  noun="Record name"
                   value={customDomain.verification.recordName}
                 />
                 <div className="text-muted-foreground">Value</div>
                 <CopyableValue
-                  label="Record value"
+                  noun="Record value"
                   value={customDomain.verification.recordValue}
                 />
               </div>
@@ -420,7 +420,7 @@ const SubscribersSection: React.FC<{
           checked={enabled}
           onCheckedChange={(v) => void onToggle(v)}
           disabled={updateMutation.isPending}
-          aria-label="Enable email subscriptions"
+          ariaLabel="Enable email subscriptions"
         />
       </div>
       {enabled && (
@@ -428,7 +428,7 @@ const SubscribersSection: React.FC<{
           <SchemaForm
             form={subscriberRateLimitForm}
             value={quotaEditor.form}
-            onChange={(value) => quotaEditor.setForm(value)}
+            onValueChange={(value) => quotaEditor.setForm(value)}
             onSubmit={onSaveQuota}
             submitLabel="Save limit"
             saveBar="static"
@@ -450,7 +450,7 @@ const SubscribersSection: React.FC<{
             checked={verificationRequired}
             onCheckedChange={(v) => void onToggleVerification(v)}
             disabled={updateMutation.isPending}
-            aria-label="Require email verification"
+            ariaLabel="Require email verification"
           />
         </div>
       )}
@@ -1015,10 +1015,10 @@ export const StatusPageBuilderPage: React.FC = () => {
             more={{ summary: "When set, the page shows status, incidents, maintenance and uptime only for systems in the selected environments (a system in several environments appears when any of them is shown)." }} className="sm:col-span-2">
                   <ResourcePicker
                     id="status-page-environments"
-                    multiple
+                    mode="multiple"
                     noun="environment"
                     value={publishedEnvironmentIds}
-                    onChange={(next) =>
+                    onValueChange={(next) =>
                       setPublishedEnvironmentIds(
                         Array.isArray(next) ? next : next ? [next] : [],
                       )
@@ -1049,7 +1049,7 @@ export const StatusPageBuilderPage: React.FC = () => {
             )}
 
             {(invalidBlockCount > 0 || serverIssues.unmapped.length > 0) && (
-              <Alert variant="error">
+              <Alert tone="danger">
                 <AlertTitle>Fix these before saving</AlertTitle>
                 <AlertDescription>
                   {invalidBlockCount > 0 && (
@@ -1321,7 +1321,7 @@ const BrandColorField: React.FC<{
       id={id}
       value={text}
       placeholder="Hex color, like 24409e"
-      onChange={(next) => {
+      onValueChange={(next) => {
         setText(next);
         if (next.trim() === "") {
           onChange("");

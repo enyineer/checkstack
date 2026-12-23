@@ -23,7 +23,7 @@ function bar({
       mode="create"
       issues={issues}
       dirty={dirty}
-      saving={false}
+      pending={false}
       onSave={onSave}
       onJump={onJump}
       publish={publish}

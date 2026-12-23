@@ -44,7 +44,7 @@ export const PlatformProblems: React.FC<{
     return (
       <SectionCard title="Platform problems">
         <SectionCardMessage
-          tone="error"
+          kind="error"
           action={
             <SectionCardAction onClick={() => void read.refetch()}>
               Retry

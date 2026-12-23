@@ -204,7 +204,7 @@ export interface MarkdownProps {
   /** Additional CSS classes for the container */
   className?: string;
   /** Size variant affecting text size */
-  size?: "sm" | "base" | "lg";
+  size?: "sm" | "md" | "lg";
   /**
    * Resolves mention links for this context. Without it, mentions render as
    * plain text - the safe default, since a renderer that cannot resolve a
@@ -230,13 +230,13 @@ export interface MarkdownProps {
 export function Markdown({
   children,
   className,
-  size = "base",
+  size = "md",
   resolveMention,
 }: MarkdownProps) {
   const { rehypePlugins, skipHtml } = useRehypePlugins(children);
   const sizeClasses = {
     sm: "text-sm",
-    base: "text-base",
+    md: "text-base",
     lg: "text-lg",
   };
 
@@ -320,14 +320,14 @@ export interface MarkdownBlockProps extends MarkdownProps {
 export function MarkdownBlock({
   children,
   className,
-  size = "base",
+  size = "md",
   prose = true,
   resolveMention,
 }: MarkdownBlockProps) {
   const { rehypePlugins, skipHtml } = useRehypePlugins(children);
   const sizeClasses = {
     sm: "text-sm",
-    base: "text-base",
+    md: "text-base",
     lg: "text-lg",
   };
 

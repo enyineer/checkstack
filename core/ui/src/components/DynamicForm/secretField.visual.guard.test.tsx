@@ -45,7 +45,7 @@ describe("stored secret placeholder", () => {
         onDefaultsFilled={() => {}}
         schema={secretSchema}
         value={{ password: "" }}
-        onChange={() => {}}
+        onValueChange={() => {}}
         keepExistingSecretFields={["password"]}
       />,
     );

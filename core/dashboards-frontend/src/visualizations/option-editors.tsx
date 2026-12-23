@@ -368,7 +368,7 @@ export const TextOptionsEditor: React.FC<VisualizationOptionsEditorProps> = (
     <FieldGroup title="Content">
       <MarkdownEditor
         value={o.markdown}
-        onChange={(markdown) => set({ markdown })}
+        onValueChange={(markdown) => set({ markdown })}
       />
     </FieldGroup>
   );

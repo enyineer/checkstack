@@ -15,9 +15,9 @@
     "./package.json": "./package.json",
     "./tailwind-preset": "./tailwind-preset.js",
     "./host/vite-monaco": "./src/vite-monaco.ts",
-    "./src/fonts.css": "./src/fonts.css",
-    "./src/themes.css": "./src/themes.css",
-    "./type-definitions": "./src/type-definitions.ts"
+    "./type-definitions": "./src/type-definitions.ts",
+    "./fonts.css": "./src/fonts.css",
+    "./themes.css": "./src/themes.css"
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",

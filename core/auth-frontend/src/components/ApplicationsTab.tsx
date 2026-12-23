@@ -239,7 +239,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
           </CardHeaderRow>
         </CardHeader>
         <CardContent>
-          <Alert variant="info" className="mb-4">
+          <Alert tone="info" className="mb-4">
             <AlertDescription>
               External applications use API keys to authenticate with the
               Checkstack API. The secret is shown only once, when you
@@ -330,7 +330,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
           <CopyableValue
             shownOnce
             value={newSecretDialog.secret}
-            label="Application secret"
+            noun="Application secret"
             warningMessage="Copy this secret now. It will never be shown again."
           />
           <DialogFooter>
@@ -357,7 +357,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         }}
       >
         {/* Top-anchored: inline errors appear while the dialog is open. */}
-        <DialogContent size="default" anchor="top">
+        <DialogContent size="md" anchor="top">
           <DialogHeader>
             <DialogTitle>New application</DialogTitle>
             <DialogDescription>
@@ -397,7 +397,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                   placeholder="What does this application do?"
                 />
               </FormRow>
-              <Alert variant="info">
+              <Alert tone="info">
                 <AlertDescription>
                   New applications get the &quot;Applications&quot; role. You
                   can change their roles after creating them.
@@ -491,7 +491,7 @@ const ApplicationActions: React.FC<{
     <RowAction
       icon={Trash}
       label={`Delete ${app.name}`}
-      tone="destructive"
+      tone="danger"
       onClick={() => onDelete(app.id)}
     />
   </RowActions>
