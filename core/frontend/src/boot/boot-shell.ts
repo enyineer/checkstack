@@ -24,6 +24,8 @@
  * `@checkstack/*` can resolve, so the palette is passed in by the caller.
  */
 
+/** The boot shell covers the whole screen until the app is ready. */
+export const BOOT_SHELL_Z_INDEX = 9999;
 /** Check-draw loop length. Both phases share it (CSS and `bootShellPhase`). */
 export const BOOT_DRAW_DURATION_MS = 2400;
 /** Placeholder-bar pulse length. */
@@ -132,7 +134,7 @@ export function bootShellCss({ tokens }: { tokens: BootShellTokens }): string {
   const draw = `${BOOT_DRAW_DURATION_MS}ms`;
   const pulse = `${BOOT_PULSE_DURATION_MS}ms`;
   return `
-.boot-shell{${paletteVars({ p: tokens.light })}position:fixed;inset:0;z-index:9999;display:flex;overflow:hidden;box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);background:var(--boot-ground);color:var(--boot-ink);font-family:"Atkinson Hyperlegible Next",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.boot-shell{${paletteVars({ p: tokens.light })}position:fixed;inset:0;z-index:${BOOT_SHELL_Z_INDEX};display:flex;overflow:hidden;box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);background:var(--boot-ground);color:var(--boot-ink);font-family:"Atkinson Hyperlegible Next",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 html.dark .boot-shell{${paletteVars({ p: tokens.dark })}}
 .boot-shell *{box-sizing:border-box}
 .boot-shell__sidebar{display:none;flex-direction:column;flex-shrink:0;width:224px;padding:14px 10px;background:var(--boot-surface);border-right:1px solid var(--boot-border)}

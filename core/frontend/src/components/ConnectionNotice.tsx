@@ -2,10 +2,17 @@ import React, { useEffect, useState } from "react";
 import { CloudOff } from "lucide-react";
 import { userFacingError } from "@checkstack/common";
 import { Button, Panel } from "@checkstack/ui";
+import { BOOT_SHELL_Z_INDEX } from "../boot/boot-shell";
 
 /** When the loading frame starts to talk, counted from the moment it appears. */
 export const STILL_LOADING_AFTER_MS = 3000;
 export const NOT_REACHED_AFTER_MS = 5000;
+
+/**
+ * Above the boot frame it speaks over, which covers everything else
+ * (`BOOT_SHELL_Z_INDEX`).
+ */
+const NOTICE_LAYER = { zIndex: BOOT_SHELL_Z_INDEX + 1 };
 
 /** Whether `ms` have passed since the component appeared. */
 function useElapsed(ms: number): boolean {
@@ -54,7 +61,8 @@ export function ConnectionNotice({
   return (
     <div
       role="status"
-      className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4"
+      style={NOTICE_LAYER}
+      className="pointer-events-none fixed inset-0 flex items-center justify-center p-4"
     >
       {failed ? (
         <Panel

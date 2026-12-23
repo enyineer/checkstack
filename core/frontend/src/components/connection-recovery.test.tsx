@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { QueryObserver } from "@tanstack/react-query";
 import { AppQueryClient } from "@checkstack/frontend-api";
+import { porcelainTokens } from "@checkstack/ui";
+import { bootShellCss } from "../boot/boot-shell";
 import { ConnectionNotice } from "./ConnectionNotice";
+import { PageLoadFailure } from "./PageLoadFailure";
 import { startConnectionRecovery } from "./connection-recovery";
 
 const flush = async () => {
@@ -84,6 +87,53 @@ describe("startConnectionRecovery", () => {
   });
 });
 
+describe("PageLoadFailure", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => void (globalThis.fetch = realFetch));
+
+  function open({ up }: { up: boolean }) {
+    const server = { up, probes: 0, reloads: 0 };
+    globalThis.fetch = Object.assign(
+      async () => {
+        server.probes += 1;
+        if (!server.up) throw new TypeError("Failed to fetch");
+        return new Response("{}");
+      },
+      { preconnect: realFetch.preconnect },
+    );
+    const view = render(
+      <PageLoadFailure
+        title="This page failed to load"
+        description="Reloading usually fixes it."
+        reload={() => (server.reloads += 1)}
+      />,
+    );
+    return { server, view };
+  }
+
+  it("says that the server is away and loads the page again once it is back", async () => {
+    const { server, view } = open({ up: false });
+    await act(flush);
+    expect(view.getByText("Checkstack cannot be reached. Trying again...")).toBeTruthy();
+    await act(() => advance(60_000));
+    // 2, 4, 8, 16, 30 seconds apart: not a stream of requests.
+    expect(server.probes).toBeLessThan(8);
+    expect(server.reloads).toBe(0);
+    server.up = true;
+    await act(() => advance(60_000));
+    expect(server.reloads).toBe(1);
+  });
+
+  it("never reloads by itself while the server answers: the page itself is broken", async () => {
+    const { server, view } = open({ up: true });
+    await act(() => advance(120_000));
+    expect(view.getByText("Reloading usually fixes it.")).toBeTruthy();
+    expect(server.reloads).toBe(0);
+    fireEvent.click(view.getByRole("button", { name: "Reload page" }));
+    expect(server.reloads).toBe(1);
+  });
+});
+
 describe("ConnectionNotice", () => {
   const error = new TypeError("Failed to fetch");
 
@@ -97,6 +147,13 @@ describe("ConnectionNotice", () => {
     expect(view.getByText("Checkstack cannot be reached. Trying again...")).toBeTruthy();
     fireEvent.click(view.getByRole("button", { name: "Try again now" }));
     expect(retries).toBe(1);
+  });
+
+  it("lies above the boot frame, which covers the whole screen", () => {
+    const view = render(<ConnectionNotice error={error} />);
+    const layer = Number(view.getByRole("status").style.zIndex);
+    const css = bootShellCss({ tokens: porcelainTokens });
+    expect(layer).toBeGreaterThan(Number(/\.boot-shell\{[^}]*z-index:(\d+)/.exec(css)?.[1]));
   });
 
   it("a slow start without a failure stays at still loading", () => {

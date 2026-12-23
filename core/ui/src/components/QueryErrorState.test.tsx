@@ -20,6 +20,16 @@ describe("QueryErrorState", () => {
     expect(view.container.textContent).not.toContain("Internal Server Error");
   });
 
+  it("does not name the product under a public page's own title", () => {
+    const error = new TypeError("Failed to fetch");
+    const inside = render(<QueryErrorState error={error} resource="systems" />);
+    expect(inside.getByText("Checkstack cannot be reached. Trying again...")).toBeTruthy();
+    cleanup();
+    const page = render(<QueryErrorState error={error} title="This page is not available." />);
+    expect(page.getByText("Trying again...")).toBeTruthy();
+    expect(page.container.textContent).not.toContain("Checkstack");
+  });
+
   it("offers the raw text to signed-in people only, folded away", () => {
     const error = http(500, 'relation "x" does not exist');
     const guest = render(<QueryErrorState error={error} />);

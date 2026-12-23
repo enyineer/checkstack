@@ -68,13 +68,7 @@ import {
   ThemeProvider,
   DensityProvider,
   TimeZoneBoundary,
-  Alert,
-  AlertContent,
-  AlertDescription,
-  AlertIcon,
-  AlertTitle,
   AppMark,
-  Button,
   Card,
   InlineCode,
   Panel,
@@ -124,6 +118,7 @@ import { HomeRoute } from "./shell/HomeRoute";
 import { usePluginLifecycle } from "./hooks/usePluginLifecycle";
 import { ConnectionNotice } from "./components/ConnectionNotice";
 import { ConnectionRecovery } from "./components/ConnectionRecovery";
+import { PageLoadFailure } from "./components/PageLoadFailure";
 import { loadLocalPlugins, loadRemotePlugins } from "./plugin-loader";
 import { useCommands, useGlobalShortcuts } from "@checkstack/command-frontend";
 
@@ -184,43 +179,8 @@ function ensurePluginsLoaded(): Promise<void> {
   return pluginLoadPromise;
 }
 
-/**
- * Friendly, actionable fallback for a hard failure (a route page that throws /
- * fails to load, or a render error in the shell itself). Mirrors the look of
- * `@checkstack/ui`'s `QueryErrorState` — an `error`-variant Alert with a clear
- * message — but the recovery action reloads the whole page rather than retrying
- * a single query, since at this level the failed module/render can't be retried
- * in place.
- */
-const ErrorFallback: React.FC<{ title: string; description: string }> = ({
-  title,
-  description,
-}) => (
-  <div className="h-full flex items-center justify-center p-8">
-    <div className="w-full max-w-md">
-      <Alert variant="error">
-        <AlertIcon>
-          <AlertTriangle className="h-4 w-4" />
-        </AlertIcon>
-        <AlertContent>
-          <AlertTitle>{title}</AlertTitle>
-          <AlertDescription>{description}</AlertDescription>
-        </AlertContent>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => globalThis.location.reload()}
-          className="shrink-0"
-        >
-          Reload page
-        </Button>
-      </Alert>
-    </div>
-  </div>
-);
-
 const ROUTE_ERROR_FALLBACK = (
-  <ErrorFallback
+  <PageLoadFailure
     title="This page failed to load"
     description="Something went wrong while loading this page. Reloading usually fixes it."
   />
@@ -259,7 +219,7 @@ class ShellErrorBoundary extends React.Component<
     if (this.state.hasError) {
       return (
         <div className="h-dvh bg-surface">
-          <ErrorFallback
+          <PageLoadFailure
             title="Something went wrong"
             description="The app hit an unexpected error. Reloading usually fixes it."
           />

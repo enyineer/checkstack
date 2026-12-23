@@ -40,6 +40,8 @@ test.describe("the server is away", () => {
         timeout: 30_000,
       });
       await expect(page.getByRole("status").getByText(/Trying again/)).toBeVisible();
+      // "Visible" ignores what lies on top; a trial click does not.
+      await page.getByRole("button", { name: "Try again now" }).click({ trial: true });
       for (const width of [320, 390]) {
         await page.setViewportSize({ width, height: 800 });
         const overflow = await page.evaluate(
@@ -68,6 +70,22 @@ test.describe("the server is away", () => {
     await page.unroute(API);
     await expect(page.getByText(NOT_REACHED)).toHaveCount(0, { timeout: RECOVERY_TIMEOUT });
     await expect(page).toHaveURL(/\/incidents/);
+  });
+
+  test("a page whose code could not be fetched loads by itself when the server is back", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 30_000 });
+    const everything = "**/*";
+    await page.route(everything, (route) => route.abort());
+    await page.getByRole("link", { name: "Incidents" }).first().click();
+    await expect(page.getByText(NOT_REACHED).first()).toBeVisible({ timeout: 30_000 });
+    await page.unroute(everything);
+    await expect(page.getByRole("heading", { level: 1, name: "Incidents" })).toBeVisible({
+      timeout: RECOVERY_TIMEOUT,
+    });
+    await expectNoErrorBoundary({ page });
   });
 
   test("an answer that nobody is signed in still leads to sign-in", async ({ page }) => {
@@ -104,5 +122,14 @@ test.describe("a public page whose data fails", () => {
     });
     await expect(page.locator("body")).not.toContainText(/relation|Internal Server Error/);
     await expect(page.getByRole("button", { name: "Details" })).toHaveCount(0);
+  });
+
+  test("does not name the product when the server is away", async ({ page }) => {
+    await page.route("**/api/statuspage/**", (route) => route.abort());
+    await page.goto("/statuspage/view/server-away");
+    await expect(page.getByText("This status page is not available right now.")).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.locator("body")).not.toContainText("Checkstack cannot be reached");
   });
 });

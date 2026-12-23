@@ -60,12 +60,15 @@ export interface QueryErrorStateProps {
 function readableText({
   failure: { kind, message },
   insider,
+  publicTitle,
 }: {
   failure: Pick<UserFacingError, "kind" | "message">;
   insider: boolean;
+  publicTitle: boolean;
 }): string {
-  // A failed read is asked again by the app itself.
-  if (kind === "offline") return `${message} Trying again...`;
+  // A failed read is asked again by the app itself. The title of a public page
+  // has said what is wrong, and its readers do not know what Checkstack is.
+  if (kind === "offline") return publicTitle ? "Trying again..." : `${message} Trying again...`;
   if (insider) return message;
   if (kind === "other") return GENERIC_ERROR_TEXT;
   if (kind === "missing") return MISSING_ERROR_TEXT;
@@ -93,7 +96,7 @@ export const QueryErrorState: React.FC<QueryErrorStateProps> = ({
   const { kind, message, details } = userFacingError({ error });
   const thing = resource === undefined ? "this" : resourceThing({ resource });
   const title = ownTitle ?? loadErrorText({ thing });
-  const text = readableText({ failure: { kind, message }, insider: showDetails });
+  const text = readableText({ failure: { kind, message }, insider: showDetails, publicTitle: ownTitle !== undefined });
 
   if (kind === "denied") {
     const denied = `You do not have access to ${thing}.`;

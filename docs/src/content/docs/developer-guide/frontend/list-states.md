@@ -99,7 +99,7 @@ The one way to say that something could not be loaded. Give it the error and the
 - The raw text is folded away under "Details", for signed-in people only. The app shell opens it with `ErrorDetailsProvider`. The default is closed, so a public page never offers it. A public page that also opens inside the app closes it again with `<ErrorDetailsProvider show={false}>`.
 - A refusal (403) is not a failure. It renders "Access denied" with the way back and without "Try again".
 - `onRetry` adds "Try again". Pass the failed read's `refetch()`.
-- `title` replaces the whole title, for a public page: "This status page is not available right now."
+- `title` replaces the whole title, for a public page: "This status page is not available right now." Under a title of your own a lost connection reads only "Trying again...", because the readers of a public page do not know what Checkstack is.
 
 ```tsx
 import { QueryErrorState } from "@checkstack/ui";

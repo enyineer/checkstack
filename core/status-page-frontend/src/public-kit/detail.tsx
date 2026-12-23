@@ -128,6 +128,7 @@ export const PublicReadError: React.FC<{
       error={error}
       onRetry={onRetry}
       title="This status page is not available right now."
+      className="max-w-md"
     />
   </ErrorDetailsProvider>
 );

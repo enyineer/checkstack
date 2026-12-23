@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { MemoryRouter } from "react-router";
 import { ErrorDetailsProvider } from "../src/components/errorDetails";
 import { QueryErrorState } from "../src/components/QueryErrorState";
 
@@ -10,11 +9,9 @@ const meta: Meta<typeof QueryErrorState> = {
   // Signed-in people may read the raw text; `PublicPage` shows the other side.
   decorators: [
     (Story, { parameters }) => (
-      <MemoryRouter>
-        <ErrorDetailsProvider show={parameters.publicPage !== true}>
-          <Story />
-        </ErrorDetailsProvider>
-      </MemoryRouter>
+      <ErrorDetailsProvider show={parameters.publicPage !== true}>
+        <Story />
+      </ErrorDetailsProvider>
     ),
   ],
 };
@@ -62,6 +59,16 @@ export const PublicPage: Story = {
   parameters: { publicPage: true },
   args: {
     error: http({ status: 500, message: "Internal Server Error" }),
+    title: "This status page is not available right now.",
+    onRetry,
+  },
+};
+
+/** No answer on a public page: it does not name the product. */
+export const PublicPageNotReachable: Story = {
+  parameters: { publicPage: true },
+  args: {
+    error: new TypeError("Failed to fetch"),
     title: "This status page is not available right now.",
     onRetry,
   },
