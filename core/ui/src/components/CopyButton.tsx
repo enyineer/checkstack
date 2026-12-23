@@ -22,6 +22,8 @@ export interface CopyButtonProps {
   size?: IconButtonSize;
   disabled?: boolean;
   className?: string;
+  /** Runs after the value reached the clipboard, not when the browser refused. */
+  onCopied?: () => void;
 }
 
 /**
@@ -37,8 +39,12 @@ export function CopyButton({
   size = "md",
   disabled,
   className,
+  onCopied,
 }: CopyButtonProps): React.ReactElement {
   const { copy, copied } = useCopyToClipboard({ label });
+  const copyValue = async () => {
+    if (await copy(value)) onCopied?.();
+  };
   const icon = copied ? (
     <Check aria-hidden className="size-3.5" />
   ) : (
@@ -53,7 +59,7 @@ export function CopyButton({
         variant={variant}
         disabled={disabled}
         className={className}
-        onClick={() => void copy(value)}
+        onClick={() => void copyValue()}
       />
     );
   }
@@ -63,7 +69,7 @@ export function CopyButton({
       size="sm"
       disabled={disabled}
       className={className}
-      onClick={() => void copy(value)}
+      onClick={() => void copyValue()}
     >
       {icon}
       {copied ? "Copied" : text}

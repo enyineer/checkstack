@@ -1,6 +1,7 @@
 import * as React from "react";
 import { cn, focusRing } from "../utils";
 import { CopyButton } from "./CopyButton";
+import { CODE_LINES_CLASS, CODE_SURFACE_CLASS, CODE_WRAP_CLASS } from "./codeSurface";
 
 /** Max heights a {@link CodeBlock} scrolls at. */
 const MAX_HEIGHT_CLASS = {
@@ -20,10 +21,12 @@ export interface CodeBlockProps {
   ariaLabel: string;
   /** Scroll vertically beyond this height. Default `md` (16rem); `none` grows. */
   maxHeight?: keyof typeof MAX_HEIGHT_CLASS;
-  /** Wrap long lines instead of scrolling sideways. Default false. */
+  /** Wrap long lines at every width. Default false: they wrap on a phone and scroll sideways from `sm` up. */
   wrap?: boolean;
   /** Show a copy button; the string names the copied thing ("Install command"). */
   copyLabel?: string;
+  /** Runs when the code was copied, with the button or by hand. */
+  onCopied?: () => void;
   className?: string;
 }
 
@@ -39,6 +42,7 @@ export function CodeBlock({
   maxHeight = "md",
   wrap = false,
   copyLabel,
+  onCopied,
   className,
 }: CodeBlockProps): React.ReactElement {
   return (
@@ -50,9 +54,11 @@ export function CodeBlock({
         tabIndex={0}
         role="region"
         aria-label={ariaLabel}
+        onCopy={onCopied}
         className={cn(
-          "overflow-auto rounded border border-border bg-surface-inset p-3 font-mono text-xs text-foreground",
-          wrap ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre",
+          CODE_SURFACE_CLASS,
+          "overflow-auto p-3",
+          wrap ? CODE_WRAP_CLASS : CODE_LINES_CLASS,
           MAX_HEIGHT_CLASS[maxHeight],
           copyLabel && "pr-11",
           focusRing,
@@ -64,6 +70,7 @@ export function CodeBlock({
         <CopyButton
           value={code}
           label={copyLabel}
+          onCopied={onCopied}
           size="sm"
           variant="ghost"
           className="absolute right-1.5 top-1.5 bg-surface-inset"

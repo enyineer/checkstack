@@ -9,14 +9,22 @@ const PopoverTrigger = PopoverPrimitive.Trigger;
 const PopoverAnchor = PopoverPrimitive.Anchor;
 const PopoverClose = PopoverPrimitive.Close;
 
-type PopoverContentProps = React.ComponentPropsWithoutRef<
-  typeof PopoverPrimitive.Content
->;
+interface PopoverContentProps
+  extends React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content> {
+  /**
+   * No padding, for a menu, a listbox or a panel that lays out its own rows
+   * and borders. Text and form content keep the default padding.
+   */
+  flush?: boolean;
+}
+
+/** Distance the content keeps from every edge of the screen, in px. */
+const COLLISION_PADDING = 12;
 
 const PopoverContent = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitive.Content>,
   PopoverContentProps
->(({ className, align = "end", sideOffset = 8, ...props }, ref) => {
+>(({ className, align = "end", sideOffset = 8, collisionPadding = COLLISION_PADDING, flush = false, ...props }, ref) => {
   const { isLowPower } = usePerformance();
   // When inside a modal Sheet/Dialog, portal into its content so the dialog's
   // scroll-lock doesn't block this popover's internal scroll. Outside a
@@ -28,8 +36,10 @@ const PopoverContent = React.forwardRef<
         ref={ref}
         align={align}
         sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
         className={cn(
           "z-50 rounded-md border border-border bg-popover text-popover-foreground shadow-float outline-none",
+          flush ? "p-0" : "p-3",
           !isLowPower &&
             "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
           className,

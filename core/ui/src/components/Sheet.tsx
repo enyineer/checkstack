@@ -3,10 +3,12 @@ import { isEscapeOwnedByOpenCombobox } from "./escape-guard";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
-import { cn, focusRing } from "../utils";
+import { cn } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { PortalContainerContext } from "./portalContainer";
 import { ModalScrim } from "./ModalScrim";
+import { IconButton } from "./IconButton";
+import { sheetInitialFocus } from "./sheetInitialFocus";
 
 const Sheet = DialogPrimitive.Root;
 const SheetTrigger = DialogPrimitive.Trigger;
@@ -18,7 +20,9 @@ const SheetOverlay = ModalScrim;
 const sheetContentVariants = cva(
   // A sheet is its own scrollport: sticky children pin to ITS top, so it
   // resets the shell top-bar offset (see shell-scroll).
-  "fixed z-50 flex flex-col bg-card shadow-float border-l border-border [--shell-top-offset:0px]",
+  // The sheet itself takes the first focus when it does not start with a field,
+  // so it draws no outline around the whole panel.
+  "fixed z-50 flex flex-col outline-none bg-card shadow-float border-l border-border [--shell-top-offset:0px]",
   {
     variants: {
       size: {
@@ -42,19 +46,6 @@ interface SheetContentProps
    * is a sheet for a phone, bounded to 88% of the visible height.
    */
   side?: "right" | "bottom";
-}
-
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/** Whether the sheet's own content (not its corner close button) has anything to focus. */
-function sheetHasFocusableBody(content: HTMLElement | null): boolean {
-  if (!content) return true;
-  for (const element of content.querySelectorAll(FOCUSABLE_SELECTOR)) {
-    if ((element as HTMLElement).dataset.sheetClose !== undefined) continue;
-    return true;
-  }
-  return false;
 }
 
 const SheetContent = React.forwardRef<
@@ -106,14 +97,12 @@ const SheetContent = React.forwardRef<
         onOpenAutoFocus={(event) => {
           onOpenAutoFocus?.(event);
           if (event.defaultPrevented) return;
-          // A sheet with nothing focusable in its body would hand initial
-          // focus to the corner close button and draw a focus ring on it the
-          // moment it opens. Focus the sheet itself instead.
+          // The first field, or the sheet itself; never a button, which could
+          // be "Delete" (see sheetInitialFocus.ts).
           const sheet = event.target instanceof HTMLElement ? event.target : content;
-          if (!sheetHasFocusableBody(sheet)) {
-            event.preventDefault();
-            sheet?.focus({ preventScroll: true });
-          }
+          if (!sheet) return;
+          event.preventDefault();
+          (sheetInitialFocus({ sheet }) ?? sheet).focus({ preventScroll: true });
         }}
         onEscapeKeyDown={(event) => {
           // An open suggestion list inside the sheet owns this Escape.
@@ -126,9 +115,12 @@ const SheetContent = React.forwardRef<
       >
         <PortalContainerContext.Provider value={content}>
           {children}
-          <DialogPrimitive.Close data-sheet-close="" className={cn("absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100", focusRing)}>
-            <X className="h-4 w-4" />
-            <span className="sr-only">Close</span>
+          <DialogPrimitive.Close asChild>
+            <IconButton
+              label="Close"
+              icon={<X aria-hidden />}
+              className="absolute right-2 top-2"
+            />
           </DialogPrimitive.Close>
         </PortalContainerContext.Provider>
       </DialogPrimitive.Content>
@@ -157,7 +149,7 @@ const SheetTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("text-lg font-semibold", className)}
+    className={cn("pr-6 text-lg font-semibold [overflow-wrap:anywhere]", className)}
     {...props}
   />
 ));

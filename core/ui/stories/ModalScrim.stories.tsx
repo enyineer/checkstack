@@ -6,8 +6,9 @@ import { ModalScrim } from "../src/components/ModalScrim";
 
 /**
  * The backdrop `DialogContent` and `SheetContent` render behind themselves.
- * It uses the `scrim` token and only the oldest open modal tints the page, so
- * stacked modals never darken it twice. Pages never mount it directly.
+ * It uses the `scrim` token. A modal on top of another one lays a second,
+ * lighter veil over it (see Dialog / Dialog Over Dialog). Pages never mount it
+ * directly.
  */
 const meta: Meta = {
   title: "Components/Overlays/ModalScrim",

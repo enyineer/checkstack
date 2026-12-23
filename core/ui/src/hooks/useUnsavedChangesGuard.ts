@@ -5,7 +5,10 @@ import { useUnsavedChanges } from "./useUnsavedChanges";
 export interface UseUnsavedChangesGuardOptions {
   /** Whether the guarded form has unsaved changes (an editor's `dirty`). */
   dirty: boolean;
-  /** The discard prompt. Default: a warning "Discard changes?" confirm. */
+  /**
+   * Other words for the discard prompt. Whatever they are, staying is the main
+   * button with the focus and leaving is outlined in red.
+   */
   prompt?: Partial<ConfirmOptions>;
 }
 
@@ -28,8 +31,8 @@ export interface UnsavedChangesGuard {
 
 const DEFAULT_PROMPT: ConfirmOptions = {
   title: "Discard changes?",
-  description: "You have unsaved changes. Are you sure you want to discard them?",
-  confirmLabel: "Discard",
+  description: "Your changes are not saved.",
+  confirmLabel: "Discard changes",
   cancelLabel: "Keep editing",
   variant: "warning",
 };
@@ -64,7 +67,15 @@ export function useUnsavedChangesGuard({
   const { title, description, confirmLabel, cancelLabel, variant } = options;
 
   const ask = useCallback(
-    () => confirm({ title, description, confirmLabel, cancelLabel, variant }),
+    () =>
+      confirm({
+        title,
+        description,
+        confirmLabel,
+        cancelLabel,
+        variant,
+        mainAction: "cancel",
+      }),
     [confirm, title, description, confirmLabel, cancelLabel, variant],
   );
 

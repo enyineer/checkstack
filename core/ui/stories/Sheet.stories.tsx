@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Button } from "../src/components/Button";
+import { Input } from "../src/components/Input";
+import { Label } from "../src/components/Label";
 import {
   Sheet,
   SheetBody,
@@ -74,6 +76,32 @@ export const FromTheBottom: Story = {
         </SheetHeader>
         <SheetBody>
           <p className="text-sm text-muted-foreground">Form contents…</p>
+        </SheetBody>
+      </SheetContent>
+    </Sheet>
+  ),
+};
+
+/**
+ * The keyboard starts on the first field, or on the sheet itself when a button
+ * comes first: never on "Delete", which one press of Enter would run.
+ */
+export const DeleteComesFirst: Story = {
+  render: () => (
+    <Sheet defaultOpen>
+      <SheetContent side="bottom" size="full">
+        <SheetHeader>
+          <SheetTitle>Say something</SheetTitle>
+          <SheetDescription>A step of the call flow.</SheetDescription>
+        </SheetHeader>
+        <SheetBody className="space-y-4">
+          <Button variant="destructive" size="sm">
+            Delete step
+          </Button>
+          <div className="grid gap-1">
+            <Label htmlFor="step-name">Step name</Label>
+            <Input id="step-name" defaultValue="say" />
+          </div>
         </SheetBody>
       </SheetContent>
     </Sheet>

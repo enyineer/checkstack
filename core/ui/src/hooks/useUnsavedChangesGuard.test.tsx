@@ -36,7 +36,7 @@ describe("useUnsavedChangesGuard", () => {
       result = guard().confirmDiscard();
     });
     expect(view.getByText("Discard changes?")).toBeDefined();
-    fireEvent.click(view.getByRole("button", { name: "Discard" }));
+    fireEvent.click(view.getByRole("button", { name: "Discard changes" }));
     expect(await result).toBe(true);
   });
 
@@ -48,6 +48,32 @@ describe("useUnsavedChangesGuard", () => {
     });
     fireEvent.click(view.getByRole("button", { name: "Keep editing" }));
     expect(await result).toBe(false);
+  });
+});
+
+describe("the discard prompt of every editor", () => {
+  it("makes staying the filled, focused button even when a page brings its own words", async () => {
+    let guard: UnsavedChangesGuard | undefined;
+    const Probe = () => {
+      guard = useUnsavedChangesGuard({
+        dirty: true,
+        prompt: { title: "Discard this SLO?", confirmLabel: "Discard SLO", variant: "danger" },
+      });
+      return null;
+    };
+    const view = render(
+      <ConfirmProvider>
+        <Probe />
+      </ConfirmProvider>,
+    );
+    act(() => {
+      void guard?.confirmDiscard();
+    });
+    const stay = view.getByRole("button", { name: "Keep editing" });
+    expect(document.activeElement).toBe(stay);
+    expect(stay.className).toContain("bg-primary");
+    expect(view.getByRole("button", { name: "Discard SLO" }).className).not.toContain("bg-destructive");
+    view.unmount();
   });
 });
 
@@ -78,7 +104,7 @@ describe("useUnsavedChangesGuard in-app navigation", () => {
     fireEvent.click(view.getByText("leave"));
     expect(view.getByTestId("where").textContent).toBe("/editor");
     expect(await view.findByText("Discard changes?")).toBeDefined();
-    fireEvent.click(view.getByRole("button", { name: "Discard" }));
+    fireEvent.click(view.getByRole("button", { name: "Discard changes" }));
     await waitFor(() => expect(view.getByTestId("where").textContent).toBe("/elsewhere"));
   });
 

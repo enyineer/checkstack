@@ -49,4 +49,26 @@ describe("DangerZone", () => {
     const { getByRole } = setup({ pending: true });
     expect((getByRole("button", { name: "Delete stream" }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it("builds the question from delete facts and runs the delete inside the dialog", async () => {
+    let finish = () => {};
+    const onConfirm = mock(() => new Promise<void>((resolve) => (finish = resolve)));
+    const { getByRole, queryByRole } = render(
+      <ConfirmProvider>
+        <DangerZone
+          description="Deleting removes everything."
+          actionLabel="Delete stream"
+          confirm={{ type: "log stream", name: "checkout-logs", loses: "Its logs are deleted." }}
+          onConfirm={onConfirm}
+        />
+      </ConfirmProvider>,
+    );
+    fireEvent.click(getByRole("button", { name: "Delete stream" }));
+    expect(getByRole("dialog", { name: "Delete checkout-logs?" })).toBeTruthy();
+    fireEvent.click(getByRole("button", { name: "Delete log stream" }));
+    expect(getByRole("button", { name: "Deleting..." })).toBeTruthy();
+    finish();
+    await waitFor(() => expect(queryByRole("dialog")).toBeNull());
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
 });

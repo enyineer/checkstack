@@ -2,6 +2,8 @@ import "@checkstack/test-dom-setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
 import { CodeBlock, InlineCode } from "./CodeBlock";
+import { CODE_SURFACE_CLASS } from "./codeSurface";
+import { CopyableValue } from "./CopyableValue";
 import { Kbd } from "./Kbd";
 import { Panel } from "./Panel";
 import { EmptyHint } from "./EmptyHint";
@@ -30,6 +32,26 @@ describe("CodeBlock", () => {
     expect(region.className).toContain("whitespace-pre-wrap");
     expect(region.className).not.toContain("max-h-");
     expect(getByRole("button", { name: "Copy Command" })).toBeTruthy();
+  });
+  it("wraps long lines on a phone and scrolls from sm up", () => {
+    const { getByRole } = render(<CodeBlock code="x" ariaLabel="Command" />);
+    const { className } = getByRole("region", { name: "Command" });
+    expect(className).toMatch(/(^|\s)whitespace-pre-wrap(\s|$)/);
+    expect(className).toContain("sm:whitespace-pre");
+  });
+  it("is the same box as CopyableValue, with the copy button inside", () => {
+    const { getByRole, getByText } = render(
+      <ToastProvider>
+        <CodeBlock code="a" ariaLabel="Command" copyLabel="Command" />
+        <CopyableValue value="b" label="Token" />
+      </ToastProvider>,
+    );
+    const box = getByText("b").parentElement;
+    for (const token of CODE_SURFACE_CLASS.split(" ")) {
+      expect(getByRole("region", { name: "Command" }).className).toContain(token);
+      expect(box?.className).toContain(token);
+    }
+    expect(box?.contains(getByRole("button", { name: "Copy Token" }))).toBe(true);
   });
   it("renders inline code and keys", () => {
     const { container } = render(

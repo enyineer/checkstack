@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { CopyButton } from "./CopyButton";
 import { Alert, AlertDescription } from "./Alert";
+import { CODE_LINES_CLASS, CODE_SURFACE_CLASS } from "./codeSurface";
 import { cn, focusRing } from "../utils";
 
 const MAX_HEIGHT_CLASS = {
@@ -19,9 +20,10 @@ export interface CopyableValueProps {
    */
   label?: string;
   /**
-   * When true, render a warning callout above the value and style it for a
-   * "shown once" secret (the value is auto-selected on mount so it can be copied
-   * straight away via the keyboard).
+   * When true, render a warning callout above the value (the value is
+   * auto-selected on mount so it can be copied straight away via the keyboard).
+   * A result that is shown once belongs in a `ShownOnceDialog`, which also
+   * brings the title, the button and the question before it is lost.
    */
   shownOnce?: boolean;
   /**
@@ -31,7 +33,7 @@ export interface CopyableValueProps {
   warningMessage?: string;
   /**
    * When true, keep the value's line breaks and indentation (a config file, a
-   * multi-line command) and scroll horizontally instead of breaking lines.
+   * multi-line command). Long lines wrap on a phone and scroll from `sm` up.
    */
   multiline?: boolean;
   /**
@@ -50,12 +52,17 @@ export interface CopyableValueProps {
    * its button sit in a row or a sentence instead of a block.
    */
   inline?: boolean;
+  /** Select the value when it appears, so it can be copied straight away with the keyboard. */
+  selectOnMount?: boolean;
+  /** Runs when the value was copied, with the button or by hand. */
+  onCopied?: () => void;
   /** Optional className for the outer wrapper. */
   className?: string;
 }
 
 /**
- * A monospace value paired with a copy-to-clipboard button and toast feedback.
+ * A monospace value in the same box as `CodeBlock`, with a copy button inside
+ * and toast feedback.
  *
  * Generalises the duplicated secret/value-copy patterns (auth application
  * secrets, status-page DNS records). With `shownOnce` it renders a warning
@@ -66,19 +73,19 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
   value,
   label = "Value",
   shownOnce = false,
-  warningMessage = "Copy this now - it will not be shown again.",
+  warningMessage = "Copy it now. You will not see it again.",
   multiline = false,
   truncate = false,
   maxHeight,
   inline = false,
+  selectOnMount = shownOnce,
+  onCopied,
   className,
 }) => {
   const valueRef = useRef<HTMLElement>(null);
 
-  // Auto-select a "shown once" value on mount so it can be copied via the
-  // keyboard without first reaching for the mouse.
   useEffect(() => {
-    if (!shownOnce) return;
+    if (!selectOnMount) return;
     const node = valueRef.current;
     if (!node) return;
     const selection = globalThis.getSelection?.();
@@ -87,7 +94,7 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
     range.selectNodeContents(node);
     selection.removeAllRanges();
     selection.addRange(range);
-  }, [shownOnce]);
+  }, [selectOnMount]);
 
   return (
     <div className={cn(inline ? "inline-flex max-w-full" : "space-y-2", className)}>
@@ -98,7 +105,8 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
       )}
       <div
         className={cn(
-          "flex min-w-0 gap-2",
+          CODE_SURFACE_CLASS,
+          "flex min-w-0 max-w-full gap-1 pr-1",
           multiline ? "items-start" : "items-center",
         )}
       >
@@ -109,20 +117,20 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
           // A horizontally scrollable region must be reachable by keyboard.
           tabIndex={multiline ? 0 : undefined}
           title={truncate ? value : undefined}
+          onCopy={onCopied}
           className={cn(
             multiline && focusRing,
-            "min-w-0 flex-1 rounded bg-muted px-2 py-1 font-mono text-sm text-foreground",
+            "min-w-0 flex-1 rounded px-3",
             // `anywhere` (not `break-all`): wrap at spaces first, so a command
             // keeps its URL on one line, and split inside a word only when that
             // word alone is wider than the box (a long token or secret).
             multiline
               ? cn(
-                  "overflow-auto whitespace-pre py-2",
+                  "overflow-auto py-3",
+                  CODE_LINES_CLASS,
                   maxHeight && MAX_HEIGHT_CLASS[maxHeight],
                 )
-              : truncate
-                ? "truncate"
-                : "[overflow-wrap:anywhere]",
+              : cn("py-2", truncate ? "truncate" : "[overflow-wrap:anywhere]"),
           )}
         >
           {value}
@@ -131,7 +139,9 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
           value={value}
           label={label}
           size="sm"
-          className="shrink-0"
+          variant="ghost"
+          className={cn("shrink-0", multiline && "mt-1.5")}
+          onCopied={onCopied}
         />
       </div>
     </div>

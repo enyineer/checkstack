@@ -34,6 +34,19 @@ export const WrappedAndTall: Story = {
   },
 };
 
+/** Lines longer than a phone wrap there and scroll sideways on a wide screen. */
+export const LongLines: Story = {
+  args: {
+    code: [
+      "docker run -d --name checkstack-satellite --restart unless-stopped \\",
+      "  -e CHECKSTACK_CORE_URL=https://checkstack.example.com -e CHECKSTACK_SATELLITE_CLIENT_ID=3f0c \\",
+      "  ghcr.io/enyineer/checkstack-satellite:latest",
+    ].join("\n"),
+    ariaLabel: "Deploy command",
+    copyLabel: "Deploy command",
+  },
+};
+
 export const InlineAndKeys: Story = {
   render: () => (
     <p className="text-sm">

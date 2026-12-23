@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Button } from "../src/components/Button";
+import { Toast } from "../src/components/Toast";
 import { ToastProvider, useToast } from "../src/components/ToastProvider";
 
 const meta: Meta = {
@@ -41,5 +42,21 @@ export const WithProvider: Story = {
     <ToastProvider>
       <Demo />
     </ToastProvider>
+  ),
+};
+
+/** A 200-letter address without a space: it wraps inside the card and the close button stays on it. */
+export const LongAddress: Story = {
+  render: () => (
+    <div className="max-w-md space-y-2">
+      <Toast
+        id="long-address"
+        variant="error"
+        duration={0}
+        onDismiss={() => {}}
+        message={`Could not reach https://${"a".repeat(200)}.example.com`}
+      />
+      <Toast id="short" variant="success" duration={0} onDismiss={() => {}} message="Changes saved." />
+    </div>
   ),
 };

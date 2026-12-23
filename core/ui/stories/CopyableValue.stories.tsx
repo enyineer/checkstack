@@ -21,18 +21,6 @@ export const Basic: Story = {
   ),
 };
 
-export const ShownOnceSecret: Story = {
-  render: () => (
-    <div className="max-w-md">
-      <CopyableValue
-        label="API key"
-        value="example_api_key_0000_not_a_real_secret"
-        shownOnce
-      />
-    </div>
-  ),
-};
-
 export const LongCommand: Story = {
   render: () => (
     <div className="max-w-md">

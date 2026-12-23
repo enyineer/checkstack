@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useConfirm, type ConfirmOptions } from "./ConfirmProvider";
+import type { ConfirmDeleteOptions } from "./confirmActions.logic";
 import { Button } from "./Button";
 import { SettingsSection } from "./SettingsPageLayout";
 
@@ -15,15 +16,21 @@ export interface DangerZoneProps {
   /** A small icon before the action text. */
   actionIcon?: React.ReactNode;
   /**
-   * The confirmation the action opens. Pass `phrase` to make the user type the
-   * resource's name (a typed confirmation) for an irreversible delete.
+   * The question the action opens. For a delete pass the facts
+   * (`type`, `name`, `loses`; `typeToConfirm` to make the user type the name):
+   * the texts then come from `confirmDelete`.
    */
-  confirm: Pick<
-    ConfirmOptions,
-    "title" | "description" | "confirmLabel" | "confirmPhrase" | "confirmPhraseLabel"
-  >;
-  /** Runs after the user confirms. */
-  onConfirm: () => void;
+  confirm:
+    | Omit<ConfirmDeleteOptions, "run">
+    | Pick<
+        ConfirmOptions,
+        "title" | "description" | "confirmLabel" | "confirmPhrase" | "confirmPhraseLabel"
+      >;
+  /**
+   * Runs after the user confirms. With delete facts, a returned promise keeps
+   * the dialog open ("Deleting...") until it settles.
+   */
+  onConfirm: () => void | Promise<unknown>;
   /** The action is in flight: the button is disabled. */
   pending?: boolean;
   disabled?: boolean;
@@ -49,8 +56,12 @@ export function DangerZone({
 }: DangerZoneProps): React.ReactElement {
   const requestConfirm = useConfirm();
   const run = async () => {
+    if ("loses" in confirm) {
+      await requestConfirm.confirmDelete({ ...confirm, run: async () => onConfirm() });
+      return;
+    }
     const confirmed = await requestConfirm({ variant: "danger", ...confirm });
-    if (confirmed) onConfirm();
+    if (confirmed) void onConfirm();
   };
   return (
     <SettingsSection

@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { cn } from "../utils";
 import { Button } from "./Button";
 import {
@@ -10,20 +10,36 @@ import {
   DialogFooter,
   DialogCancel,
 } from "./Dialog";
+import { FormError } from "./FormError";
 import { Input } from "./Input";
 import { Label } from "./Label";
-import { AlertTriangle, CheckCircle2, type LucideIcon } from "lucide-react";
+import { Spinner } from "./Spinner";
+import { AlertTriangle, Info, type LucideIcon } from "lucide-react";
 
 export interface ConfirmationModalProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: () => void;
+  /** The question: "Verb name?". */
   title: string;
-  message: React.ReactNode;
+  /** One sentence on what happens. Leave it out rather than repeat the title. */
+  message?: React.ReactNode;
+  /** The verb of the title: "Delete team". */
   confirmText?: string;
   cancelText?: string;
   variant?: "danger" | "warning" | "info";
+  /** The action runs: the dialog cannot be closed and the button shows a spinner. */
   isLoading?: boolean;
+  /** Button text while `isLoading`: "Deleting...". Default: `confirmText`. */
+  loadingText?: string;
+  /** Why the last try failed, shown above the buttons. */
+  error?: string;
+  /**
+   * Which button is the filled one with the initial focus. `cancel` is for a
+   * question where the safe answer is the usual one (losing unsaved edits):
+   * the confirm button is then outlined in red.
+   */
+  mainAction?: "confirm" | "cancel";
   /**
    * When set, gates the confirm button behind a typed-phrase challenge: an
    * input is rendered and confirm stays disabled until the user types this
@@ -57,13 +73,11 @@ type ConfirmationVariant = NonNullable<ConfirmationModalProps["variant"]>;
 
 export const confirmationVariantStyles: Record<
   ConfirmationVariant,
-  { icon: string; Icon: LucideIcon; confirmClassName?: string }
+  { icon: string; Icon: LucideIcon }
 > = {
   // Porcelain: the icon carries the status colour on its own (no tinted
-  // circle), and the confirm button is the view's one filled button - ink,
-  // or solid red for a destructive confirm.
-  // A positive confirmation ("Resolve incident") must not wear a warning
-  // triangle: only danger and warning do.
+  // circle). Only danger and warning wear a warning triangle; a harmless
+  // question wears an info sign, never a check mark: nothing has happened yet.
   danger: {
     icon: "text-status-down-text",
     Icon: AlertTriangle,
@@ -74,28 +88,31 @@ export const confirmationVariantStyles: Record<
   },
   info: {
     icon: "text-muted-foreground",
-    Icon: CheckCircle2,
+    Icon: Info,
   },
 };
 
 /**
- * The shared {@link Button} variant a confirmation's confirm button should use
- * for a given semantic variant. Only `danger` maps to the dedicated
- * `destructive` button variant; `warning`/`info` reuse `primary` plus a
- * token-based `confirmClassName` override (no dedicated Button variants exist
- * for them, and they do not recur often enough to warrant adding them).
+ * The shared {@link Button} variant of the confirm button. When confirming is
+ * the main action it is the one filled button: red for `danger` (something is
+ * lost), dark otherwise. When staying is the main action it is outlined in red.
  */
-export const confirmButtonVariant = (
-  variant: ConfirmationVariant,
-): "destructiveSolid" | "primary" =>
-  variant === "danger" ? "destructiveSolid" : "primary";
+export const confirmButtonVariant = ({
+  variant,
+  mainAction = "confirm",
+}: {
+  variant: ConfirmationVariant;
+  mainAction?: ConfirmationModalProps["mainAction"];
+}): "destructiveSolid" | "destructive" | "primary" => {
+  if (mainAction === "cancel") return "destructive";
+  return variant === "danger" ? "destructiveSolid" : "primary";
+};
 
 /**
- * Destructive/confirmation gate built on the accessible Radix {@link Dialog}
- * primitive: focus trap, Escape-to-close, focus restoration to the trigger,
- * and body scroll-lock come for free (and the `isLowPower` animation branch is
- * inherited from `DialogContent`). The public prop API is unchanged from the
- * legacy hand-rolled modal so existing call sites need no edits.
+ * The dialog behind `useConfirm()`, built on the accessible {@link Dialog}
+ * primitive: focus trap, Escape, focus restoration and scroll lock come from
+ * it. Pages ask through `useConfirm()`; mount this directly only when the
+ * dialog body holds live inputs.
  */
 export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   isOpen,
@@ -107,13 +124,18 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   cancelText = "Cancel",
   variant = "danger",
   isLoading = false,
+  loadingText,
+  error,
+  mainAction = "confirm",
   confirmPhrase,
   confirmPhraseLabel,
   confirmPhrasePlaceholder,
 }) => {
   const styles = confirmationVariantStyles[variant];
   const inputId = useId();
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const [typedValue, setTypedValue] = useState("");
+  const stayIsMain = mainAction === "cancel";
 
   // Reset the typed challenge whenever the modal (re)opens so a previous
   // attempt never carries over into a fresh confirmation.
@@ -126,33 +148,58 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     typedValue,
   });
 
+  const cancelButton = (
+    <DialogCancel
+      key="cancel"
+      ref={cancelRef}
+      disabled={isLoading}
+      variant={stayIsMain ? "primary" : "secondary"}
+    >
+      {cancelText}
+    </DialogCancel>
+  );
+  const confirmButton = (
+    <Button
+      key="confirm"
+      variant={confirmButtonVariant({ variant, mainAction })}
+      onClick={onConfirm}
+      disabled={isLoading || !phraseSatisfied}
+      type="button"
+    >
+      {isLoading && <Spinner />}
+      {/* Live, so the change to "Deleting..." is read out. */}
+      <span aria-live="polite">
+        {isLoading ? (loadingText ?? confirmText) : confirmText}
+      </span>
+    </Button>
+  );
+
   return (
     <Dialog
       open={isOpen}
       onOpenChange={(next) => {
-        // Radix fires `onOpenChange(false)` for Escape, overlay click, and the
-        // close button. Map that single signal to the legacy `onClose`. Ignore
-        // close attempts while the confirm action is in flight.
+        // One signal for Escape, a click outside and the close button. None of
+        // them ends a running action.
         if (!next && !isLoading) onClose();
       }}
     >
-      <DialogContent size="sm">
+      <DialogContent
+        size="sm"
+        closeDisabled={isLoading}
+        onOpenAutoFocus={(event) => {
+          if (!stayIsMain) return;
+          event.preventDefault();
+          cancelRef.current?.focus();
+        }}
+      >
         <DialogHeader>
           <div className="flex items-start gap-4">
-            <div className="shrink-0 pt-0.5">
+            <div className="shrink-0">
               <styles.Icon className={cn("h-5 w-5", styles.icon)} aria-hidden="true" />
             </div>
             <div className="flex-1 min-w-0">
               <DialogTitle>{title}</DialogTitle>
-              {typeof message === "string" || typeof message === "number" ? (
-                <DialogDescription className="mt-2">{message}</DialogDescription>
-              ) : (
-                // Rich messages hold paragraphs, lists and controls, which a
-                // <p> must not contain, so render the description as a div.
-                <DialogDescription asChild className="mt-2">
-                  <div>{message}</div>
-                </DialogDescription>
-              )}
+              <ConfirmationMessage message={message} />
             </div>
           </div>
         </DialogHeader>
@@ -162,7 +209,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
               {confirmPhraseLabel ?? (
                 <>
                   Type{" "}
-                  <code className="px-1 py-0.5 rounded bg-muted text-xs">
+                  <code className="px-1 py-0.5 rounded bg-muted text-xs [overflow-wrap:anywhere]">
                     {confirmPhrase}
                   </code>{" "}
                   to confirm:
@@ -180,21 +227,27 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             />
           </div>
         )}
+        {error && !isLoading ? <FormError>{error}</FormError> : undefined}
         <DialogFooter>
-          <DialogCancel disabled={isLoading}>
-            {cancelText}
-          </DialogCancel>
-          <Button
-            variant={confirmButtonVariant(variant)}
-            onClick={onConfirm}
-            disabled={isLoading || !phraseSatisfied}
-            type="button"
-            className={styles.confirmClassName}
-          >
-            {isLoading ? "Processing..." : confirmText}
-          </Button>
+          {/* The main button is last: right on a wide screen, on top on a phone. */}
+          {stayIsMain ? [confirmButton, cancelButton] : [cancelButton, confirmButton]}
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+};
+
+/** The description, or nothing at all: an empty one would leave a band of space. */
+const ConfirmationMessage: React.FC<{ message: React.ReactNode }> = ({ message }) => {
+  if (message === undefined || message === null || message === false || message === "") return null;
+  if (typeof message === "string" || typeof message === "number") {
+    return <DialogDescription className="mt-2">{message}</DialogDescription>;
+  }
+  return (
+    // Rich messages hold paragraphs, lists and controls, which a <p> must not
+    // contain, so render the description as a div.
+    <DialogDescription asChild className="mt-2">
+      <div>{message}</div>
+    </DialogDescription>
   );
 };

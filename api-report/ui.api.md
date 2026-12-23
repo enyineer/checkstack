@@ -165,9 +165,24 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, Var
 const COMBOBOX_ANCHOR_ATTR: "data-combobox-anchor"
 ```
 
+### CONFIRM_ACTIONS
+```ts
+const CONFIRM_ACTIONS: { readonly revoke: ActionWording; readonly remove: ActionWording; readonly replace: ActionWording; readonly disconnect: ActionWording; readonly uninstall: ActionWording; readonly cleanUp: ActionWording; readonly stopStoring: ActionWording; readonly signOut: ActionWording; readonly takeOffline: { readonly title: ({ name }: { name: string; }) => string; readonly button: () => string; readonly running: "Taking it offline..."; readonly tone: "danger"; }; readonly makeAdministrator: { readonly title: ({ name }: { name: string; }) => string; readonly button: () => string; readonly running: "Saving..."; readonly tone: "default"; }; readonly alertOnCall: { readonly title: ({ name }: { name: string; }) => string; readonly button: () => string; readonly running: "Alerting..."; readonly tone: "default"; }; readonly resolve: ActionWording; readonly complete: ActionWording; readonly install: ActionWording; readonly update: ActionWording; readonly apply: ActionWording; readonly publish: ActionWording; readonly send: ActionWording; readonly move: ActionWording; readonly run: ActionWording; }
+```
+
 ### CONNECTOR_SECTION_IDS
 ```ts
 const CONNECTOR_SECTION_IDS: { readonly type: "type"; readonly test: "test"; readonly status: "status"; }
+```
+
+### CancelButton
+```ts
+const CancelButton: React.ForwardRefExoticComponent<CancelButtonProps & React.RefAttributes<HTMLButtonElement>>
+```
+
+### CancelButtonProps
+```ts
+type CancelButtonProps = Omit<ButtonProps, "variant" | "asChild">;
 ```
 
 ### CaptionWithDelimiters
@@ -297,12 +312,12 @@ type ClockPreference = "12h" | "24h";
 
 ### CodeBlock
 ```ts
-function CodeBlock({ code, ariaLabel, maxHeight, wrap, copyLabel, className, }: CodeBlockProps): React.ReactElement
+function CodeBlock({ code, ariaLabel, maxHeight, wrap, copyLabel, onCopied, className, }: CodeBlockProps): React.ReactElement
 ```
 
 ### CodeBlockProps
 ```ts
-interface CodeBlockProps { code: string; ariaLabel: string; maxHeight?: keyof typeof MAX_HEIGHT_CLASS; wrap?: boolean; copyLabel?: string; className?: string; }
+interface CodeBlockProps { code: string; ariaLabel: string; maxHeight?: keyof typeof MAX_HEIGHT_CLASS; wrap?: boolean; copyLabel?: string; onCopied?: () => void; className?: string; }
 ```
 
 ### CodeEditor
@@ -350,14 +365,34 @@ type CompletionFieldSource = readonly CompletionField[] | (() => readonly Comple
 interface CompletionFilter { name: string; signature?: string; description?: string; hasArgs?: boolean; }
 ```
 
+### ConfirmActionName
+```ts
+type ConfirmActionName = keyof typeof CONFIRM_ACTIONS;
+```
+
+### ConfirmActionOptions
+```ts
+interface ConfirmActionOptions extends ConfirmSubject { action: ConfirmActionName; type?: string; effect: string; }
+```
+
+### ConfirmDeleteOptions
+```ts
+interface ConfirmDeleteOptions extends ConfirmSubject { type: string; loses: string; }
+```
+
+### ConfirmDiscardOptions
+```ts
+interface ConfirmDiscardOptions { loses?: string; }
+```
+
 ### ConfirmFn
 ```ts
-type ConfirmFn = (options: ConfirmOptions) => Promise<boolean>;
+interface ConfirmFn { (options: ConfirmOptions): Promise<boolean>; confirmDelete: (options: ConfirmDeleteOptions) => Promise<boolean>; confirmAction: (options: ConfirmActionOptions) => Promise<boolean>; confirmDiscard: (options?: ConfirmDiscardOptions) => Promise<boolean>; }
 ```
 
 ### ConfirmOptions
 ```ts
-interface ConfirmOptions { title: string; description?: React.ReactNode; confirmLabel?: string; cancelLabel?: string; variant?: ConfirmationModalProps["variant"]; confirmPhrase?: string; confirmPhraseLabel?: React.ReactNode; confirmPhrasePlaceholder?: string; }
+interface ConfirmOptions { title: string; description?: React.ReactNode; confirmLabel?: string; runningLabel?: string; cancelLabel?: string; variant?: ConfirmationModalProps["variant"]; mainAction?: ConfirmationModalProps["mainAction"]; confirmPhrase?: string; confirmPhraseLabel?: React.ReactNode; confirmPhrasePlaceholder?: string; run?: () => Promise<unknown>; }
 ```
 
 ### ConfirmProvider
@@ -372,7 +407,7 @@ const ConfirmationModal: React.FC<ConfirmationModalProps>
 
 ### ConfirmationModalProps
 ```ts
-interface ConfirmationModalProps { isOpen: boolean; onClose: () => void; onConfirm: () => void; title: string; message: React.ReactNode; confirmText?: string; cancelText?: string; variant?: "danger" | "warning" | "info"; isLoading?: boolean; confirmPhrase?: string; confirmPhraseLabel?: React.ReactNode; confirmPhrasePlaceholder?: string; }
+interface ConfirmationModalProps { isOpen: boolean; onClose: () => void; onConfirm: () => void; title: string; message?: React.ReactNode; confirmText?: string; cancelText?: string; variant?: "danger" | "warning" | "info"; isLoading?: boolean; loadingText?: string; error?: string; mainAction?: "confirm" | "cancel"; confirmPhrase?: string; confirmPhraseLabel?: React.ReactNode; confirmPhrasePlaceholder?: string; }
 ```
 
 ### ConnectionTestPanel
@@ -437,12 +472,12 @@ type ControlSize = "default" | "sm";
 
 ### CopyButton
 ```ts
-function CopyButton({ value, label, text, variant, size, disabled, className, }: CopyButtonProps): React.ReactElement
+function CopyButton({ value, label, text, variant, size, disabled, className, onCopied, }: CopyButtonProps): React.ReactElement
 ```
 
 ### CopyButtonProps
 ```ts
-interface CopyButtonProps { value: string; label?: string; text?: string; variant?: ButtonProps["variant"]; size?: IconButtonSize; disabled?: boolean; className?: string; }
+interface CopyButtonProps { value: string; label?: string; text?: string; variant?: ButtonProps["variant"]; size?: IconButtonSize; disabled?: boolean; className?: string; onCopied?: () => void; }
 ```
 
 ### CopyableValue
@@ -452,7 +487,7 @@ const CopyableValue: React.FC<CopyableValueProps>
 
 ### CopyableValueProps
 ```ts
-interface CopyableValueProps { value: string; label?: string; shownOnce?: boolean; warningMessage?: string; multiline?: boolean; truncate?: boolean; maxHeight?: "sm" | "md" | "lg"; inline?: boolean; className?: string; }
+interface CopyableValueProps { value: string; label?: string; shownOnce?: boolean; warningMessage?: string; multiline?: boolean; truncate?: boolean; maxHeight?: "sm" | "md" | "lg"; inline?: boolean; selectOnMount?: boolean; onCopied?: () => void; className?: string; }
 ```
 
 ### CountPill
@@ -507,7 +542,7 @@ function DangerZone({ id, title, description, actionLabel, actionIcon, confirm, 
 
 ### DangerZoneProps
 ```ts
-interface DangerZoneProps { id?: string; title?: string; description: React.ReactNode; actionLabel: string; actionIcon?: React.ReactNode; confirm: Pick<ConfirmOptions, "title" | "description" | "confirmLabel" | "confirmPhrase" | "confirmPhraseLabel">; onConfirm: () => void; pending?: boolean; disabled?: boolean; }
+interface DangerZoneProps { id?: string; title?: string; description: React.ReactNode; actionLabel: string; actionIcon?: React.ReactNode; confirm: Omit<ConfirmDeleteOptions, "run"> | Pick<ConfirmOptions, "title" | "description" | "confirmLabel" | "confirmPhrase" | "confirmPhraseLabel">; onConfirm: () => void | Promise<unknown>; pending?: boolean; disabled?: boolean; }
 ```
 
 ### DataTable
@@ -672,7 +707,7 @@ const Dialog: React.FC<DialogPrimitive.DialogProps>
 
 ### DialogCancel
 ```ts
-const DialogCancel: React.ForwardRefExoticComponent<ButtonProps & React.RefAttributes<HTMLButtonElement>>
+const DialogCancel: React.ForwardRefExoticComponent<Omit<ButtonProps, "variant" | "asChild"> & { variant?: "secondary" | "primary"; } & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### DialogClose
@@ -1682,7 +1717,7 @@ const PopoverClose: React.ForwardRefExoticComponent<PopoverPrimitive.PopoverClos
 
 ### PopoverContent
 ```ts
-const PopoverContent: React.ForwardRefExoticComponent<Omit<PopoverPrimitive.PopoverContentProps & React.RefAttributes<HTMLDivElement>, "ref"> & React.RefAttributes<HTMLDivElement>>
+const PopoverContent: React.ForwardRefExoticComponent<PopoverContentProps & React.RefAttributes<HTMLDivElement>>
 ```
 
 ### PopoverTrigger
@@ -2368,6 +2403,16 @@ interface ShellScrollDocument { querySelector: (selector: string) => Element | n
 ### ShellScrollMetrics
 ```ts
 interface ShellScrollMetrics { scrollTop: number; scrollHeight: number; clientHeight: number; viewportTop: number; }
+```
+
+### ShownOnceDialog
+```ts
+function ShownOnceDialog({ open, onClose, noun, value, hint, details, command, children, }: ShownOnceDialogProps): React.ReactElement
+```
+
+### ShownOnceDialogProps
+```ts
+interface ShownOnceDialogProps { open: boolean; onClose: () => void; noun: string; value: string; hint?: React.ReactNode; details?: ReadonlyArray<{ label: string; value: string; }>; command?: { label: string; code: string; }; children?: React.ReactNode | ((props: { markCopied: () => void; }) => React.ReactNode); }
 ```
 
 ### Skeleton
@@ -3342,12 +3387,12 @@ function configSaveErrors({ schema, error, fallback, }: { schema: JsonSchema; er
 
 ### confirmButtonVariant
 ```ts
-const confirmButtonVariant: (variant: ConfirmationVariant) => "destructiveSolid" | "primary"
+const confirmButtonVariant: ({ variant, mainAction, }: { variant: ConfirmationVariant; mainAction?: ConfirmationModalProps["mainAction"]; }) => "destructiveSolid" | "destructive" | "primary"
 ```
 
 ### confirmationVariantStyles
 ```ts
-const confirmationVariantStyles: Record<ConfirmationVariant, { icon: string; Icon: LucideIcon; confirmClassName?: string; }>
+const confirmationVariantStyles: Record<ConfirmationVariant, { icon: string; Icon: LucideIcon; }>
 ```
 
 ### connectionTestResultSchema

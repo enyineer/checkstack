@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Button } from "../src/components/Button";
+import { CancelButton } from "../src/components/CancelButton";
 import {
   Dialog,
   DialogCancel,
@@ -36,7 +37,7 @@ export const Default: Story = {
           Form contents go here.
         </div>
         <DialogFooter>
-          <Button variant="ghost">Cancel</Button>
+          <DialogCancel />
           <Button>Save</Button>
         </DialogFooter>
       </DialogContent>
@@ -68,7 +69,7 @@ export const TopAnchored: Story = {
           Sections that appear or load later grow downwards from here.
         </div>
         <DialogFooter>
-          <Button variant="ghost">Cancel</Button>
+          <DialogCancel />
           <Button>Create</Button>
         </DialogFooter>
       </DialogContent>
@@ -95,8 +96,11 @@ export const LargeSize: Story = {
   ),
 };
 
-/** The one Cancel for every dialog footer: bordered, closes the dialog. */
-export const CancelButton: StoryObj = {
+/**
+ * The one Cancel: outlined everywhere. `DialogCancel` closes the dialog;
+ * `CancelButton` is the same button outside a dialog.
+ */
+export const Cancel: StoryObj = {
   render: () => (
     <Dialog>
       <DialogTrigger asChild>
@@ -106,10 +110,49 @@ export const CancelButton: StoryObj = {
         <DialogHeader>
           <DialogTitle>New application</DialogTitle>
         </DialogHeader>
+        <CancelButton className="justify-self-start self-start">Cancel editing</CancelButton>
         <DialogFooter>
           <DialogCancel />
           <Button>Create</Button>
         </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  ),
+};
+
+/**
+ * A dialog over a dialog: the upper one has its own veil, so the lower one
+ * steps back instead of running into it.
+ */
+export const DialogOverDialog: Story = {
+  render: () => (
+    <Dialog defaultOpen>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Edit automation settings</DialogTitle>
+          <DialogDescription>
+            The name, the group and who owns this automation.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="py-24 text-sm text-muted-foreground">Form contents.</div>
+        <DialogFooter>
+          <DialogCancel />
+          <Button>Save changes</Button>
+        </DialogFooter>
+        <Dialog defaultOpen>
+          <DialogContent size="sm">
+            <DialogHeader>
+              <DialogTitle>Delete Restart checkout?</DialogTitle>
+              <DialogDescription>
+                Its runs are deleted too. This cannot be undone.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogCancel />
+              <Button variant="destructiveSolid">Delete automation</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </DialogContent>
     </Dialog>
   ),

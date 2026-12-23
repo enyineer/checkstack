@@ -1,9 +1,11 @@
 import "@checkstack/test-dom-setup";
-import { describe, expect, it } from "bun:test";
-import { render } from "@testing-library/react";
+import { afterEach, describe, expect, it, mock } from "bun:test";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { ConfirmationModal } from "./ConfirmationModal";
 
 const noop = () => {};
+
+afterEach(cleanup);
 
 describe("ConfirmationModal message", () => {
   it("keeps a plain-text message in the dialog's description paragraph", () => {
@@ -47,5 +49,64 @@ describe("ConfirmationModal message", () => {
     const description = paragraph.parentElement;
     expect(description?.id).toBeTruthy();
     expect(dialog.getAttribute("aria-describedby")).toBe(description?.id ?? "");
+  });
+});
+
+describe("ConfirmationModal states", () => {
+  it("leaves no empty description when there is no message", () => {
+    const view = render(<ConfirmationModal isOpen onClose={noop} onConfirm={noop} title="Discard?" />);
+    expect(view.getByText("Discard?").nextElementSibling).toBeNull();
+  });
+
+  it("while running: names the action with a spinner, and nothing closes it", () => {
+    const onClose = mock(() => {});
+    const view = render(
+      <ConfirmationModal
+        isOpen
+        isLoading
+        onClose={onClose}
+        onConfirm={noop}
+        title="Delete Payments?"
+        confirmText="Delete team"
+        loadingText="Deleting..."
+      />,
+    );
+    const button = view.getByRole("button", { name: "Deleting..." });
+    expect(button.querySelector("svg")).not.toBeNull();
+    expect(button.hasAttribute("disabled")).toBe(true);
+    expect(view.queryByText("Processing...")).toBeNull();
+    // Every button is off, so the dialog holds the focus: no raw browser outline.
+    expect(view.getByRole("dialog").className).toContain("outline-none");
+    expect(view.getByRole("button", { name: "Close" }).hasAttribute("disabled")).toBe(true);
+    fireEvent.keyDown(view.getByRole("dialog"), { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the action's own label while running", () => {
+    const view = render(
+      <ConfirmationModal isOpen isLoading onClose={noop} onConfirm={noop} title="Uninstall x?" confirmText="Uninstall" />,
+    );
+    expect(view.getByRole("button", { name: "Uninstall" })).toBeTruthy();
+  });
+
+  it("puts the main button last and focuses staying when that is the main answer", () => {
+    const view = render(
+      <ConfirmationModal
+        isOpen
+        onClose={noop}
+        onConfirm={noop}
+        title="Discard changes?"
+        confirmText="Discard changes"
+        cancelText="Keep editing"
+        variant="warning"
+        mainAction="cancel"
+      />,
+    );
+    const stay = view.getByRole("button", { name: "Keep editing" });
+    const leave = view.getByRole("button", { name: "Discard changes" });
+    expect(leave.nextElementSibling).toBe(stay);
+    expect(stay.className).toContain("bg-primary");
+    expect(leave.className).toContain("border-status-down");
+    expect(document.activeElement).toBe(stay);
   });
 });

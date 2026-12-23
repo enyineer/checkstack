@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { X, CheckCircle, AlertCircle, Info, AlertTriangle } from "lucide-react";
 import { cn } from "../utils";
+import { IconButton } from "./IconButton";
 import { usePerformance } from "./PerformanceProvider";
 
 const toastVariants = cva(
@@ -105,14 +106,16 @@ export const Toast: React.FC<ToastProps> = ({
       onMouseLeave={handleMouseLeave}
     >
       <Icon className={cn("h-5 w-5 flex-shrink-0", iconColor)} />
-      <p className="flex-1 text-sm font-medium">{message}</p>
-      <button
+      {/* `min-w-0` + `anywhere`: a long address wraps instead of pushing the
+          close button off the card. */}
+      <p className="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{message}</p>
+      <IconButton
+        label="Dismiss notification"
+        icon={<X aria-hidden />}
+        size="sm"
+        className="-mr-1 -mt-0.5"
         onClick={() => onDismiss(id)}
-        className="flex-shrink-0 opacity-70 hover:opacity-100 transition-opacity"
-        aria-label="Dismiss notification"
-      >
-        <X className="h-4 w-4" />
-      </button>
+      />
     </div>
   );
 };

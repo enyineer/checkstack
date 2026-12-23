@@ -18,6 +18,13 @@ export * from "./components/Menu";
 export * from "./components/UserMenu";
 export * from "./components/ConfirmationModal";
 export * from "./components/ConfirmProvider";
+export {
+  CONFIRM_ACTIONS,
+  type ConfirmActionName,
+  type ConfirmActionOptions,
+  type ConfirmDeleteOptions,
+} from "./components/confirmActions.logic";
+export * from "./components/CancelButton";
 export * from "./components/status";
 export * from "./components/AppMark";
 export { appMarkSvg, appMarkDataUri } from "./components/AppMark.logic";
@@ -51,6 +58,7 @@ export * from "./components/SettingsForm";
 export * from "./components/PluginConfigForm";
 export * from "./components/Toast";
 export * from "./components/ToastProvider";
+export { ShownOnceDialog, type ShownOnceDialogProps } from "./components/ShownOnceDialog";
 export * from "./components/Dialog";
 export { useAnyModalOpen } from "./components/scrimStack";
 export * from "./components/Badge";

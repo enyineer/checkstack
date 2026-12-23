@@ -1,0 +1,182 @@
+import type { ReactNode } from "react";
+
+/**
+ * The wording of every question the app asks before it does something:
+ * "Verb name?" as the title, one sentence on what happens, and the same verb
+ * on the button. Callers pass facts (what, its name, what happens), never
+ * finished titles or button texts.
+ */
+
+interface ActionWording {
+  /** The question: "Revoke CI token?" */
+  title: (props: { name: string }) => string;
+  /** The button: "Revoke token". */
+  button: (props: { type?: string }) => string;
+  /** The button while it runs: "Revoking...". */
+  running: string;
+  /** `danger` (red) when something is lost, `default` (dark) otherwise. */
+  tone: "danger" | "default";
+}
+
+function plainVerb({
+  verb,
+  running,
+  tone,
+}: {
+  verb: string;
+  running: string;
+  tone: ActionWording["tone"];
+}): ActionWording {
+  return {
+    title: ({ name }) => `${verb} ${name}?`,
+    button: ({ type }) => (type ? `${verb} ${type}` : verb),
+    running: `${running}...`,
+    tone,
+  };
+}
+
+/** `delete` has its own helper, `confirmDelete`, because it must say what is lost. */
+const DELETE_WORDING = plainVerb({ verb: "Delete", running: "Deleting", tone: "danger" });
+
+/**
+ * The fixed list of actions that ask first. Asking is for what loses something
+ * or what other people notice; pause, mute, follow or turn on do not ask.
+ * A new action is one new line here.
+ */
+export const CONFIRM_ACTIONS = {
+  /** A token or link stops working. */
+  revoke: plainVerb({ verb: "Revoke", running: "Revoking", tone: "danger" }),
+  /** Taken off a list; the thing itself still exists. */
+  remove: plainVerb({ verb: "Remove", running: "Removing", tone: "danger" }),
+  /** The old secret or token stops working. */
+  replace: plainVerb({ verb: "Replace", running: "Replacing", tone: "danger" }),
+  /** The link to another service ends. */
+  disconnect: plainVerb({ verb: "Disconnect", running: "Disconnecting", tone: "danger" }),
+  uninstall: plainVerb({ verb: "Uninstall", running: "Uninstalling", tone: "danger" }),
+  /** Unused files are deleted. */
+  cleanUp: plainVerb({ verb: "Clean up", running: "Cleaning up", tone: "danger" }),
+  /** New log lines are counted, not kept. */
+  stopStoring: plainVerb({ verb: "Stop storing", running: "Stopping", tone: "danger" }),
+  signOut: plainVerb({ verb: "Sign out", running: "Signing out", tone: "danger" }),
+  takeOffline: {
+    title: ({ name }) => `Take ${name} offline?`,
+    button: () => "Take offline",
+    running: "Taking it offline...",
+    tone: "danger",
+  },
+  makeAdministrator: {
+    title: ({ name }) => `Make ${name} an administrator?`,
+    button: () => "Make administrator",
+    running: "Saving...",
+    tone: "default",
+  },
+  alertOnCall: {
+    title: ({ name }) => `Alert the people on call for ${name}?`,
+    button: () => "Alert the people on call",
+    running: "Alerting...",
+    tone: "default",
+  },
+  resolve: plainVerb({ verb: "Resolve", running: "Resolving", tone: "default" }),
+  complete: plainVerb({ verb: "Complete", running: "Completing", tone: "default" }),
+  install: plainVerb({ verb: "Install", running: "Installing", tone: "default" }),
+  update: plainVerb({ verb: "Update", running: "Updating", tone: "default" }),
+  apply: plainVerb({ verb: "Apply", running: "Applying", tone: "default" }),
+  publish: plainVerb({ verb: "Publish", running: "Publishing", tone: "default" }),
+  send: plainVerb({ verb: "Send", running: "Sending", tone: "default" }),
+  move: plainVerb({ verb: "Move", running: "Moving", tone: "default" }),
+  run: plainVerb({ verb: "Run", running: "Starting", tone: "default" }),
+} as const satisfies Record<string, ActionWording>;
+
+/** An action `confirmAction` can ask about. */
+export type ConfirmActionName = keyof typeof CONFIRM_ACTIONS;
+
+interface ConfirmSubject {
+  /** The name the reader knows it by: "Payments team", or "3 incidents" for many. */
+  name: string;
+  /**
+   * More than one sentence can hold: a list of what goes with it. Shown under
+   * the sentence.
+   */
+  details?: ReactNode;
+  /**
+   * The reader must type `name` before the button works. Only for what takes
+   * a lot with it (a system with its history, a plugin with its data). Never
+   * ask for the name on the page as well.
+   */
+  typeToConfirm?: boolean;
+  /**
+   * The work itself. With it the dialog stays open while it runs ("Deleting..."
+   * with a spinner), closes when it is done, and shows the reason in place when
+   * it fails, so the reader can try again. Leave the failure toast off the
+   * mutation then. Without it the dialog closes at once and the caller acts on
+   * the resolved `true`.
+   */
+  run?: () => Promise<unknown>;
+}
+
+/** What {@link ConfirmFn.confirmDelete} needs to know. */
+export interface ConfirmDeleteOptions extends ConfirmSubject {
+  /** What kind of thing it is, in lower case: "team", "health check". On the button: "Delete team". */
+  type: string;
+  /**
+   * One sentence on what is lost with it: "Its members keep their own access."
+   * "This cannot be undone." is added.
+   */
+  loses: string;
+}
+
+/** What {@link ConfirmFn.confirmAction} needs to know. */
+export interface ConfirmActionOptions extends ConfirmSubject {
+  /** From the fixed list {@link CONFIRM_ACTIONS}; it decides title, button and color. */
+  action: ConfirmActionName;
+  /** What kind of thing it is, in lower case: "token". On the button: "Revoke token". */
+  type?: string;
+  /** One sentence on what happens: "Scripts that use it stop working at once." */
+  effect: string;
+}
+
+/** The finished wording of one question. */
+export interface ConfirmWording {
+  title: string;
+  sentence: string;
+  button: string;
+  running: string;
+  tone: ActionWording["tone"];
+}
+
+function asSentence({ text }: { text: string }): string {
+  const trimmed = text.trim();
+  return /[!.?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
+/** "Delete Payments team?" / what is lost + "This cannot be undone." / "Delete team". */
+export function deleteWording({
+  type,
+  name,
+  loses,
+}: Pick<ConfirmDeleteOptions, "type" | "name" | "loses">): ConfirmWording {
+  return {
+    title: DELETE_WORDING.title({ name }),
+    sentence: `${asSentence({ text: loses })} This cannot be undone.`,
+    button: DELETE_WORDING.button({ type }),
+    running: DELETE_WORDING.running,
+    tone: DELETE_WORDING.tone,
+  };
+}
+
+/** "Revoke CI token?" / what happens / "Revoke token". */
+export function actionWording({
+  action,
+  type,
+  name,
+  effect,
+}: Pick<ConfirmActionOptions, "action" | "type" | "name" | "effect">): ConfirmWording {
+  const wording: ActionWording = CONFIRM_ACTIONS[action];
+  return {
+    title: wording.title({ name }),
+    sentence: asSentence({ text: effect }),
+    button: wording.button({ type }),
+    running: wording.running,
+    tone: wording.tone,
+  };
+}
