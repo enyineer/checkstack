@@ -176,6 +176,13 @@
       "when": 1797956640495,
       "tag": "0024_dusty_shiver_man",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798064408795,
+      "tag": "0025_embed_capability_ids",
+      "breakpoints": true
     }
   ]
 }

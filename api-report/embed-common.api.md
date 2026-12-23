@@ -395,6 +395,11 @@ function decideWidgetDataAccess({ widgetSystemIds, readableSystemIds, }: WidgetD
 const embedAccess: ResourceRules<{ readonly read: { readonly description: "Read embed widgets and their resolved data"; }; readonly manage: { readonly description: "Configure which widgets each host surface shows"; }; }>
 ```
 
+### embedCapabilities
+```ts
+const embedCapabilities: Record<"view" | "manage", CapabilityDefinition>
+```
+
 ### embedContract
 ```ts
 const embedContract: { listWidgetTypes: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; ownerPluginId: z.ZodString; }, z.core.$strip>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: ResourceAccessRule[]; in ...[len=7012 sha1=444f3c39c002]

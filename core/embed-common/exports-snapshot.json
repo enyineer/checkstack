@@ -81,6 +81,7 @@
       "decideInstanceWidgetAccess": "function",
       "decideWidgetDataAccess": "function",
       "embedAccess": "const",
+      "embedCapabilities": "const",
       "embedContract": "const",
       "embedResource": "const",
       "embedResourceTypes": "const",

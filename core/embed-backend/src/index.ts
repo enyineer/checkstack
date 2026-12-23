@@ -6,6 +6,7 @@ import {
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import {
+  embedCapabilities,
   embedContract,
   embedResource,
   embedSettingsPage,
@@ -69,6 +70,7 @@ export default createBackendPlugin({
     // The embed widget resource is team-scopable; Teams resolves widget ids to
     // titles from the (pod-local, code-backed) registry.
     const registration = env.registerResource({ resource: embedResource });
+    env.registerCapabilities(Object.values(embedCapabilities));
 
     env.registerInit({
       deps: {

@@ -9,6 +9,7 @@ export {
   embedAccess,
   embedResourceTypes,
 } from "./access";
+export { embedCapabilities } from "./capabilities";
 
 export {
   WIDGET_DATA_LIMITS,
