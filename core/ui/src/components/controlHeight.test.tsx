@@ -77,7 +77,7 @@ const CASES: ControlCase[] = [
     name: "ResourcePicker search",
     element: (
       <ResourcePicker
-        value={undefined}
+        value={null}
         onChange={noop}
         search={async () => ({ items: [], hasMore: false })}
         resolveSelected={async () => []}

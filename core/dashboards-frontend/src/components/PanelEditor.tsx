@@ -82,7 +82,7 @@ function newQuery({
 }
 
 const SystemSelect: React.FC<{
-  value: string | undefined;
+  value: string | null;
   systems: ReadonlyArray<{ id: string; name: string }>;
   onChange: (systemId: string) => void;
 }> = ({ value, systems, onChange }) => (
@@ -182,7 +182,7 @@ export const QueryRow: React.FC<{
         />
         {picksSystem && (
           <SystemSelect
-            value={query.systemId}
+            value={query.systemId ?? null}
             systems={systems}
             onChange={(next) => {
               if (next === query.systemId || !dataSource) return;

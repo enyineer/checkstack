@@ -632,7 +632,7 @@ type WallLink = z.infer<typeof WallLinkSchema>;
 
 ### WallLinkEnvironmentPickerProps
 ```ts
-interface WallLinkEnvironmentPickerProps { value: string | undefined; onChange: (environmentId: string | undefined) => void; labelledBy?: string; }
+interface WallLinkEnvironmentPickerProps { value: string | null; onChange: (environmentId: string | null) => void; labelledBy?: string; }
 ```
 
 ### WallLinkEnvironmentPickerSlot
@@ -672,7 +672,7 @@ const WallLinkSystemOptionSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodStri
 
 ### WallLinkTargetPickerProps
 ```ts
-interface WallLinkTargetPickerProps { value: string | undefined; onChange: (args: { id: string | undefined; name?: string; }) => void; labelledBy?: string; onAvailabilityChange?: (available: boolean) => void; }
+interface WallLinkTargetPickerProps { value: string | null; onChange: (args: { id: string | null; name?: string; }) => void; labelledBy?: string; onAvailabilityChange?: (available: boolean) => void; }
 ```
 
 ### WallLinkView

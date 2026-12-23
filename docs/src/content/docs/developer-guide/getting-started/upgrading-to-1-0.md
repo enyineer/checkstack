@@ -450,6 +450,7 @@ export default createFrontendPlugin({
 | `queryClient.invalidateQueries({ queryKey: [["catalog"]] })` | `const refreshPlugin = usePluginQueryInvalidation()`, then `refreshPlugin(CatalogApi)` |
 | `queryClient.setQueryData(...)` for an optimistic update | `client.getX.useCachedRead(input)` with `patch` and `invalidate` |
 
+- **Every picker uses `null` for "nothing selected"**, both in `value` and in `onChange`: `ResourcePicker`, `ScopedResourcePicker`, `DateTimePicker`, `ConnectorTypePicker` and the wall-link picker slots used `undefined`. Keep the selection in `useState<string | null>(null)`, and send `value ?? undefined` for an optional field.
 - **`Badge` is always a `span`**, so it is valid inside a paragraph. Drop its `as` prop.
 - **UI kit props are Checkstack's own types** too: `Dialog`, `Sheet`, `Popover`, `Select` and `Accordion` take the same common props as before, and no longer those of the library behind them. Import a prop type such as `DialogProps` or `SelectProps` from `@checkstack/ui`.
 

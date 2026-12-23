@@ -19,7 +19,8 @@ export interface PickerItem {
 
 export interface ItemPickerProps {
   items: PickerItem[];
-  value?: string;
+  /** The picked item's id; `null` while nothing is picked. */
+  value: string | null;
   onSelect: (id: string) => void;
   placeholder?: string;
   emptyText?: string;

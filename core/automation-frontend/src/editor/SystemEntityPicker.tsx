@@ -88,7 +88,7 @@ export const SystemEntityPicker: React.FC<SystemEntityPickerProps> = ({
     <div className="flex items-center gap-2">
       <div className="flex-1">
         <ResourcePicker
-          value={value || undefined}
+          value={value || null}
           onChange={(next) => onChange(typeof next === "string" ? next : "")}
           search={source.search}
           resolveSelected={source.resolveSelected}

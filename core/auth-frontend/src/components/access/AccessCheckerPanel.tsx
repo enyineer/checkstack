@@ -245,7 +245,7 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
                 <CapabilityPicker
                   id="checker-capability"
                   catalog={catalog}
-                  value={form.capabilityId}
+                  value={form.capabilityId || null}
                   onChange={(capabilityId) => set({ capabilityId })}
                 />
               </div>

@@ -38,7 +38,7 @@ export const WallLinkEnvironmentPicker: React.FC<
       <Select
         value={value ?? ALL_ENVIRONMENTS}
         onValueChange={(next) =>
-          onChange(next === ALL_ENVIRONMENTS ? undefined : next)
+          onChange(next === ALL_ENVIRONMENTS ? null : next)
         }
       >
         <SelectTrigger aria-labelledby={labelId}>

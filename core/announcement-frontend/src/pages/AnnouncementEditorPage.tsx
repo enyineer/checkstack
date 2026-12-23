@@ -82,8 +82,8 @@ function TimeField({
       <Label>{label}</Label>
       <div className="flex min-h-9 items-center gap-2">
         <DateTimePicker
-          value={parseLocalTime(value)}
-          onChange={(date) => onChange(toLocalInput(date))}
+          value={parseLocalTime(value) ?? null}
+          onChange={(date) => onChange(toLocalInput(date ?? undefined))}
         />
         {value !== "" && (
           <Button variant="ghost" size="sm" onClick={() => onChange("")}>

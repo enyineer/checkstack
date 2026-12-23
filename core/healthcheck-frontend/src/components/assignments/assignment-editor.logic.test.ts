@@ -58,7 +58,7 @@ describe("recovery time helpers", () => {
 
 describe("pickedIds", () => {
   it("turns a picker value into an id list", () => {
-    expect(pickedIds(undefined)).toEqual([]);
+    expect(pickedIds(null)).toEqual([]);
     expect(pickedIds("a")).toEqual(["a"]);
     expect(pickedIds(["a", "b"])).toEqual(["a", "b"]);
   });

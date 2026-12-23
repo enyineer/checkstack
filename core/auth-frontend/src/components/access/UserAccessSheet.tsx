@@ -173,7 +173,7 @@ const UserAccessBody: React.FC<Omit<UserAccessSheetProps, "user" | "onClose"> & 
             </p>
             <CapabilityPicker
               catalog={catalog}
-              value={explainCapability}
+              value={explainCapability || null}
               onChange={(capabilityId) => {
                 setExplainCapability(capabilityId);
                 setExplainOpen(capabilityId !== "");

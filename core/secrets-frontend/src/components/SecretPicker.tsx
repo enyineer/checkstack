@@ -44,8 +44,8 @@ export interface SecretPickerProps {
    * current choice like a select (bind a name to a secret).
    */
   variant?: "icon" | "field";
-  /** The current choice, shown by the `field` variant. */
-  value?: string;
+  /** The current choice, shown by the `field` variant; `null` while nothing is chosen. */
+  value?: string | null;
   /** Shown by the `field` variant while nothing is chosen. */
   placeholder?: string;
   /** Hint on the trigger while the picker is unavailable. */

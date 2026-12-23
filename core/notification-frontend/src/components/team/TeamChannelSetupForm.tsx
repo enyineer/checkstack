@@ -411,7 +411,7 @@ export function TeamChannelSetupForm({
       setup={setup}
       type={{
         options: strategyOptions({ strategies, locked: progress.created }),
-        value: typeId,
+        value: typeId ?? null,
         onSelect: pickType,
         ariaLabel: "Channel type",
         description: "Each type has its own destination in the next step.",
@@ -454,7 +454,7 @@ export function TeamChannelSetupForm({
         {mode === "edit" && strategy && (
           <ConnectorTypePicker
             options={strategyOptions({ strategies, locked: true })}
-            value={typeId}
+            value={typeId ?? null}
             fixed
           />
         )}

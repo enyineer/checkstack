@@ -22,8 +22,8 @@ export interface ConnectorTypeOption {
 
 export interface ConnectorTypePickerProps {
   options: ReadonlyArray<ConnectorTypeOption>;
-  /** The chosen type id. */
-  value: string | undefined;
+  /** The chosen type id; `null` while nothing is chosen. */
+  value: string | null;
   /** A card was picked (click, Enter / Space, arrow keys). */
   onSelect?: (id: string) => void;
   /** Accessible name of the group (default "Type"). */

@@ -12,8 +12,8 @@ const ALL = [
   { id: "s3", name: "Shipping" },
 ];
 
-function Harness({ initial, multiple }: { initial: string | string[] | undefined; multiple?: boolean }) {
-  const [value, setValue] = useState<string | string[] | undefined>(initial);
+function Harness({ initial, multiple }: { initial: string | string[] | null; multiple?: boolean }) {
+  const [value, setValue] = useState<string | string[] | null>(initial);
   return (
     <>
       <ResourcePicker
@@ -42,7 +42,7 @@ describe("ResourcePicker", () => {
   afterEach(() => cleanup());
 
   it("searches on the server, pages and picks", async () => {
-    const utils = render(<Harness initial={undefined} />);
+    const utils = render(<Harness initial={null} />);
     const input = utils.getByRole("combobox");
     act(() => {
       fireEvent.focus(input);
@@ -60,7 +60,7 @@ describe("ResourcePicker", () => {
     // scroll area because it was an absolutely positioned child.
     const utils = render(
       <div data-testid="clip" style={{ overflow: "hidden", height: 40 }}>
-        <Harness initial={undefined} />
+        <Harness initial={null} />
       </div>,
     );
     act(() => {
@@ -87,7 +87,7 @@ describe("ResourcePicker", () => {
     // sit under a pointer that has not moved (the list opens under the cursor),
     // which used to steal the highlight - and with it Enter's target. See
     // `scripts/no-hover-highlight.test.ts`.
-    const utils = render(<Harness initial={undefined} />);
+    const utils = render(<Harness initial={null} />);
     const input = utils.getByRole("combobox");
     act(() => {
       fireEvent.focus(input);

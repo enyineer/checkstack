@@ -1010,7 +1010,7 @@ const AutomationEditContent: React.FC = () => {
             >
                 <MetadataRow title="Execution">
                     <RunAsServiceAccountPicker
-                      value={runAsApplicationId}
+                      value={runAsApplicationId || null}
                       onValueChange={(next) => {
                         setRunAsApplicationId(next);
                       }}

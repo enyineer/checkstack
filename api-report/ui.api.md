@@ -492,7 +492,7 @@ function ConnectorTypePicker({ options, value, onSelect, ariaLabel, id, fixed, o
 
 ### ConnectorTypePickerProps
 ```ts
-interface ConnectorTypePickerProps { options: ReadonlyArray<ConnectorTypeOption>; value: string | undefined; onSelect?: (id: string) => void; ariaLabel?: string; id?: string; fixed?: boolean; onChange?: () => void; className?: string; }
+interface ConnectorTypePickerProps { options: ReadonlyArray<ConnectorTypeOption>; value: string | null; onSelect?: (id: string) => void; ariaLabel?: string; id?: string; fixed?: boolean; onChange?: () => void; className?: string; }
 ```
 
 ### ContextSampleEditor
@@ -672,7 +672,7 @@ const DateTimePicker: React.FC<DateTimePickerProps>
 
 ### DateTimePickerProps
 ```ts
-interface DateTimePickerProps { value: Date | undefined; onChange: (date: Date | undefined) => void; minDate?: Date; maxDate?: Date; disabled?: boolean; dateOnly?: boolean; className?: string; }
+interface DateTimePickerProps { value: Date | null; onChange: (date: Date | null) => void; minDate?: Date; maxDate?: Date; disabled?: boolean; dateOnly?: boolean; className?: string; }
 ```
 
 ### DateTimeText
@@ -2092,7 +2092,7 @@ const ResourcePicker: React.FC<ResourcePickerProps>
 
 ### ResourcePickerProps
 ```ts
-interface ResourcePickerProps { id?: string; multiple?: boolean; value: string | readonly string[] | undefined; onChange: (next: string | string[] | undefined) => void; search: (args: { query: string; offset: number; }) => Promise<ResourcePage>; resolveSelected: (ids: string[]) => Promise<SelectedResource[]>; noun?: string; placeholder?: string; disabled?: boolean; invalid?: boolean; "aria-label"?: string; "aria-describedby"?: string; onBlur?: () => void; }
+interface ResourcePickerProps { id?: string; multiple?: boolean; value: string | readonly string[] | null; onChange: (next: string | string[] | null) => void; search: (args: { query: string; offset: number; }) => Promise<ResourcePage>; resolveSelected: (ids: string[]) => Promise<SelectedResource[]>; noun?: string; placeholder?: string; disabled?: boolean; invalid?: boolean; "aria-label"?: string; "aria-describedby"?: string; onBlur?: () => void; }
 ```
 
 ### ResultCustomViewProps

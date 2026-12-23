@@ -23,8 +23,8 @@ export interface MetricChoice {
 
 export interface MetricComboboxProps {
   streamId: string;
-  /** The chosen metric name, shown in the field while it is closed. */
-  value: string | undefined;
+  /** The chosen metric name, shown in the field while it is closed; `null` while none is chosen. */
+  value: string | null;
   onChange: (choice: MetricChoice) => void;
   className?: string;
 }
@@ -75,7 +75,7 @@ export function MetricCombobox({
           autoComplete="off"
           placeholder="Search metrics..."
           className={className}
-          value={comboboxInputValue({ open, query, chosen: value })}
+          value={comboboxInputValue({ open, query, chosen: value ?? undefined })}
           onFocus={() => setOpen(true)}
           onBlur={() => setOpen(false)}
           onChange={(event) => {

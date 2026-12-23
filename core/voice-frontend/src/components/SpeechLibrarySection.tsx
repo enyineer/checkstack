@@ -481,7 +481,7 @@ export function ConnectionForm({
           variant="field"
           label="API key"
           secretNames={secretNames}
-          value={secret === "" ? undefined : secret}
+          value={secret === "" ? null : secret}
           placeholder={cloud ? "Choose a stored secret" : "None (optional)"}
           onPick={setSecret}
           disabled={!canManage}

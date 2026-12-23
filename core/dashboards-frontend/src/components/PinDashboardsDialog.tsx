@@ -36,10 +36,10 @@ export function capPicked({
   next,
   room,
 }: {
-  next: string | readonly string[] | undefined;
+  next: string | readonly string[] | null;
   room: number;
 }): string[] {
-  const ids = next === undefined ? [] : typeof next === "string" ? [next] : [...next];
+  const ids = next === null ? [] : typeof next === "string" ? [next] : [...next];
   return ids.slice(0, room);
 }
 

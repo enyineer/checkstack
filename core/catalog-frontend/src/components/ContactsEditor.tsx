@@ -245,7 +245,7 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
               <ResourcePicker
                 id="user-select"
                 noun="user"
-                value={selectedUserId}
+                value={selectedUserId || null}
                 onChange={(next) =>
                   setSelectedUserId(typeof next === "string" ? next : "")
                 }

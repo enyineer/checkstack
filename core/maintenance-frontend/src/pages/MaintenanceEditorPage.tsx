@@ -453,7 +453,7 @@ function MaintenanceEditorForm({
                 aria-describedby={startError ? "mt-start-error" : undefined}
               >
                 <DateTimePicker
-                  value={draft.startAt}
+                  value={draft.startAt ?? null}
                   onChange={(date) => {
                     markTouched("startAt");
                     // Rescheduling keeps the window's length.
@@ -461,7 +461,7 @@ function MaintenanceEditorForm({
                       moveWindowStart({
                         startAt: draft.startAt,
                         endAt: draft.endAt,
-                        nextStart: date,
+                        nextStart: date ?? undefined,
                       }),
                     );
                   }}
@@ -500,10 +500,10 @@ function MaintenanceEditorForm({
                 aria-describedby={endError ? "mt-end-error" : undefined}
               >
                 <DateTimePicker
-                  value={draft.endAt}
+                  value={draft.endAt ?? null}
                   onChange={(date) => {
                     markTouched("endAt");
-                    update({ endAt: date });
+                    update({ endAt: date ?? undefined });
                   }}
                   minDate={draft.startAt}
                 />

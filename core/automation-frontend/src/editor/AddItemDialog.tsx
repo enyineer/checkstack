@@ -50,8 +50,8 @@ export interface AddItemDialogProps {
    * so tests can render the dialog without the RPC client.
    */
   renderTargetPicker?: (props: {
-    value: Target | undefined;
-    onChange: (next: Target | undefined) => void;
+    value: Target | null;
+    onChange: (next: Target | null) => void;
     dimensions: readonly TargetDimension[];
   }) => React.ReactNode;
 }
@@ -169,8 +169,8 @@ export const AddItemDialogView: React.FC<
             onOpenChange={setTargetOpen}
           >
             {renderTargetPicker({
-              value: target,
-              onChange: setTarget,
+              value: target ?? null,
+              onChange: (next) => setTarget(next ?? undefined),
               dimensions: outcomeDimensions,
             })}
           </StepTypePickerDisclosure>

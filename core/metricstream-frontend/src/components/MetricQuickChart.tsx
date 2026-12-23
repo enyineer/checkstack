@@ -155,7 +155,7 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <MetricCombobox
             streamId={streamId}
-            value={metricName}
+            value={metricName ?? null}
             onChange={setMetric}
             className="w-64"
           />

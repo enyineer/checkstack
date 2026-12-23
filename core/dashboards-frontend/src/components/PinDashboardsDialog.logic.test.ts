@@ -21,7 +21,7 @@ describe("capPicked", () => {
   });
 
   it("handles a cleared or single value", () => {
-    expect(capPicked({ next: undefined, room: 2 })).toEqual([]);
+    expect(capPicked({ next: null, room: 2 })).toEqual([]);
     expect(capPicked({ next: "a", room: 2 })).toEqual(["a"]);
     expect(capPicked({ next: ["a"], room: 0 })).toEqual([]);
   });

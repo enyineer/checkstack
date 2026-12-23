@@ -115,14 +115,14 @@ export const AttachmentsSection: React.FC<{
         : scheduleAccess.canAccess(scheduleId);
 
   const [kind, setKind] = useState<AttachmentTargetKind>("system");
-  const [targetId, setTargetId] = useState<string | undefined>();
+  const [targetId, setTargetId] = useState<string | null>(null);
   const [policyId, setPolicyId] = useState<string | null>(null);
   const [serviceSecret, setServiceSecret] = useState<string | null>(null);
   const [priority, setPriority] = useState("");
   const [escalationTarget, setEscalationTarget] = useState("");
 
   const done = () => {
-    setTargetId(undefined);
+    setTargetId(null);
     setPolicyId(null);
     setServiceSecret(null);
     setPriority("");
@@ -261,7 +261,7 @@ export const AttachmentsSection: React.FC<{
           value={kind}
           onValueChange={(next) => {
             setKind(next);
-            setTargetId(undefined);
+            setTargetId(null);
           }}
           options={[
             { value: "system", label: "System" },

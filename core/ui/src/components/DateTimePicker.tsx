@@ -18,8 +18,9 @@ const DATE_FIELD_PLACEHOLDER: Record<DateField, string> = { day: "DD", month: "M
 const DATE_FIELD_LABEL: Record<DateField, string> = { day: "Day", month: "Month", year: "Year" };
 
 export interface DateTimePickerProps {
-  value: Date | undefined;
-  onChange: (date: Date | undefined) => void;
+  /** `null` while no complete, valid date is entered. */
+  value: Date | null;
+  onChange: (date: Date | null) => void;
   minDate?: Date;
   maxDate?: Date;
   /** Disable all interactions */
@@ -107,8 +108,8 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     }
   }, [value, isValidDate]);
 
-  // Build date from fields or return undefined if any field is invalid
-  const buildDate = useCallback((f: FieldState): Date | undefined => {
+  // Build date from fields or return null if any field is invalid
+  const buildDate = useCallback((f: FieldState): Date | null => {
     const day = Number.parseInt(f.day, 10);
     const month = Number.parseInt(f.month, 10);
     const year = Number.parseInt(f.year, 10);
@@ -122,7 +123,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
       Number.isNaN(hour) ||
       Number.isNaN(minute)
     ) {
-      return undefined;
+      return null;
     }
 
     // Validate ranges
@@ -137,14 +138,14 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
       minute < 0 ||
       minute > 59
     ) {
-      return undefined;
+      return null;
     }
 
     // Create date and check if it's valid (handles Feb 30, etc.)
     const date = new Date(year, month - 1, day, hour, minute, 0, 0);
     // If the date rolled over to the next month, it was invalid
     if (date.getMonth() !== month - 1 || date.getDate() !== day) {
-      return undefined;
+      return null;
     }
 
     return date;

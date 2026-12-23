@@ -44,9 +44,9 @@ const Harness: React.FC<{
   readOnly?: boolean;
   preview?: TargetPreviewState;
   subject?: SubjectChoice;
-  changes: Array<Target | undefined>;
+  changes: Array<Target | null>;
 }> = ({ initial, dimensions = ["systems", "groups", "environments"], readOnly, preview, subject, changes }) => {
-  const [value, setValue] = React.useState<Target | undefined>(initial);
+  const [value, setValue] = React.useState<Target | null>(initial ?? null);
   const [dimension, setDimension] = React.useState<TargetDimension>(dimensions[0]!);
   const [query, setQuery] = React.useState("");
   return (
@@ -91,7 +91,7 @@ describe("TargetPickerView", () => {
   afterEach(() => cleanup());
 
   it("adds with the keyboard and shows the pick as a named chip", () => {
-    const changes: Array<Target | undefined> = [];
+    const changes: Array<Target | null> = [];
     render(<Harness changes={changes} />);
     // Focus first: React's legacy input polyfill (see TriggerFilterField
     // tests) tracks the focused element.
@@ -113,7 +113,7 @@ describe("TargetPickerView", () => {
   });
 
   it("offers only the given dimensions and labels environments as a scope", () => {
-    const changes: Array<Target | undefined> = [];
+    const changes: Array<Target | null> = [];
     render(<Harness changes={changes} initial={{ groups: ["g1"], environments: ["e1"] }} />);
     const tabs = document.querySelector('[role="radiogroup"][aria-label="Select by"]');
     expect([...(tabs?.querySelectorAll("[role=radio]") ?? [])].map((b) => b.textContent)).toEqual([
@@ -128,7 +128,7 @@ describe("TargetPickerView", () => {
   });
 
   it("excludes through the Exclude... section and removes chips", () => {
-    const changes: Array<Target | undefined> = [];
+    const changes: Array<Target | null> = [];
     render(<Harness changes={changes} initial={{ groups: ["g1"] }} />);
     act(() => buttonNamed("Exclude...")!.click());
     // Add to: Exclude is now active; pick a system to leave out.
@@ -165,7 +165,7 @@ describe("TargetPickerView", () => {
   });
 
   it("offers This run's system as the first choice and switches it on and off", () => {
-    const changes: Array<Target | undefined> = [];
+    const changes: Array<Target | null> = [];
     render(<Harness changes={changes} initial={{ groups: ["g1"], environments: ["e1"] }} subject={{ available: true }} />);
     const first = document.querySelector('[role="group"] button') as HTMLButtonElement;
     expect(first.textContent).toContain("This run's system");

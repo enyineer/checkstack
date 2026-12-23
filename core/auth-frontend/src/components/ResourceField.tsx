@@ -61,8 +61,9 @@ export const ResourceField: React.FC<FieldRendererProps<ResourceValue>> = ({
   ) : (
     <ScopedResourcePicker
       {...shared}
-      value={textValue === "" ? undefined : textValue}
-      onChange={(next) => onChange(next)}
+      value={textValue === "" ? null : textValue}
+      // An unset field is absent from the config, never stored as `null`.
+      onChange={(next) => onChange(next ?? undefined)}
     />
   );
 

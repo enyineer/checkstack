@@ -34,7 +34,7 @@ const resolveSelected = async (ids: string[]) =>
   });
 
 const Demo = ({ multiple, initial }: { multiple?: boolean; initial?: string | string[] }) => {
-  const [value, setValue] = useState<string | string[] | undefined>(initial);
+  const [value, setValue] = useState<string | string[] | null>(initial ?? null);
   return (
     <div className="max-w-md space-y-2">
       <Label htmlFor="system">{multiple ? "Systems" : "System"}</Label>

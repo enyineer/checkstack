@@ -142,9 +142,9 @@ The environment picker of the create-wall-link dialog. The catalog fills it (it 
 Context (`WallLinkEnvironmentPickerProps`):
 
 ```ts
-/** The picked environment id; `undefined` = all environments. */
-value: string | undefined;
-onChange: (environmentId: string | undefined) => void;
+/** The picked environment id; `null` = all environments. */
+value: string | null;
+onChange: (environmentId: string | null) => void;
 /** Id of the element labelling the control (accessibility). */
 labelledBy?: string;
 ```
