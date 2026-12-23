@@ -2,7 +2,7 @@ import { describe, it, expect } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
 import type { Logger } from "vite";
-import { DOCS_BASE_PATH } from "@checkstack/common";
+import { DOCS_BASE_PATH } from "@checkstack/common/host";
 import {
   createBackendProxy,
   pickFrontendEntry,

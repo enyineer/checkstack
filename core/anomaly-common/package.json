@@ -20,7 +20,6 @@
     "@checkstack/problems-common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/tips-common": "workspace:*",
-    "@checkstack/triage-common": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {
