@@ -59,7 +59,7 @@ export interface TriageIssueSource {
   /**
    * Team-scoped resource type the gate checks `gateResourceId` (default:
    * `systemId`) against. Defaults to the type derived from `accessRule`
-   * (`qualifyResourceType(pluginId, resource)`), which is what the matching
+   * (`qualifyResourceType({ pluginId, resource })`), which is what the matching
    * bulk RPC's middleware uses.
    */
   resourceType?: string;

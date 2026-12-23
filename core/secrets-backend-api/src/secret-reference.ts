@@ -5,7 +5,7 @@ import type { SecretReference } from "@checkstack/secrets-common";
 
 /**
  * A reference candidate as reported by its owning plugin. The aggregator adds
- * the contributor's `sourceId` / `kindLabel` and decides, per caller, whether
+ * the contributor's `id` / `label` and decides, per caller, whether
  * it is shown or only counted.
  */
 export type SecretReferenceCandidate = Omit<

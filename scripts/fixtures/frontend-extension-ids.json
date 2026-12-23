@@ -1,6 +1,6 @@
 {
   "about": {
-    "core.layout.navbar.user-menu.items": [
+    "core.shell.user-menu.items": [
       "about.user-menu.link"
     ]
   },
@@ -13,7 +13,7 @@
     ]
   },
   "announcement": {
-    "core.dashboard": [
+    "core.dashboard.widget": [
       "announcement.dashboard.cards"
     ],
     "core.home.section": [
@@ -74,15 +74,15 @@
     "core.forms.options-resolver": [
       "auth.options.users"
     ],
-    "core.layout.navbar.user-menu.items": [
-      "auth.user-menu.logout",
-      "auth.user-menu.settings"
-    ],
     "core.shell.headless": [
       "auth.onboarding-guard"
     ],
     "core.shell.topbar.actions": [
       "auth.topbar.account"
+    ],
+    "core.shell.user-menu.items": [
+      "auth.user-menu.logout",
+      "auth.user-menu.settings"
     ],
     "tips.tour.chapters": [
       "auth.tour"
@@ -161,7 +161,7 @@
     ]
   },
   "dashboard": {
-    "core.dashboard": [
+    "core.dashboard.widget": [
       "dashboard.recent-activity",
       "dashboard.system-health",
       "dashboard.welcome"
@@ -421,7 +421,7 @@
     "catalog.system-tab-sections": [
       "maintenance.system-tab-section.maintenance"
     ],
-    "core.dashboard": [
+    "core.dashboard.widget": [
       "maintenance.dashboard.upcoming"
     ],
     "core.shell.headless": [
@@ -651,15 +651,15 @@
       "tips.home.get-started",
       "tips.home.tour-welcome"
     ],
-    "core.layout.navbar.user-menu.items": [
-      "tips.user-menu.help"
-    ],
     "core.shell.headless": [
       "tips.shell.synchronizer",
       "tips.shell.tour"
     ],
     "core.shell.right-panel": [
       "tips.shell.tour-panel"
+    ],
+    "core.shell.user-menu.items": [
+      "tips.user-menu.help"
     ],
     "tips.tour.chapters": [
       "tips.tour"
@@ -707,7 +707,7 @@
       "triage.home-open-problems",
       "triage.home-section"
     ],
-    "core.layout.app-status": [
+    "core.shell.app-status": [
       "triage.app-status.favicon"
     ],
     "core.shell.headless": [

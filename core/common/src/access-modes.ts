@@ -233,7 +233,7 @@ export function buildAuthorizationSpec(
   for (const rule of meta.access ?? []) {
     const effective = meta.instanceAccess;
     const qualifiedRuleId = rule.qualifiedId;
-    const qualifiedResourceType = qualifyResourceType(pluginId, rule.resource);
+    const qualifiedResourceType = qualifyResourceType({ pluginId, resource: rule.resource });
 
     // Holding the rule's own global grant always satisfies access.
     if (!globalRules.includes(qualifiedRuleId)) globalRules.push(qualifiedRuleId);

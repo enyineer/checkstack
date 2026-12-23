@@ -72,8 +72,8 @@ describe("history endpoints coerce string date params (REST compatibility)", () 
  * keyed by `resourceType="healthcheck.healthcheck"` (NOT
  * `"healthcheck.configuration"`), `resourceId={configId}`. The keying is derived
  * by the RPC middleware from the configuration access rule's `resource`
- * (`defineResource(meta, "healthcheck", ...)` => `qualifyResourceType(pluginId,
- * "healthcheck")` => `healthcheck.healthcheck`), and MUST equal
+ * (`defineResource(meta, "healthcheck", ...)` => `qualifyResourceType({ pluginId,
+ * resource: "healthcheck" })` => `healthcheck.healthcheck`), and MUST equal
  * `healthCheckResourceTypes.configuration` so the frontend capability gate and
  * the Teams grant-name resolver look up the same rows the middleware writes (see
  * the pinned assertion below). The autoAuthMiddleware reads each proc's
@@ -87,16 +87,13 @@ describe("history endpoints coerce string date params (REST compatibility)", () 
 describe("healthcheck configuration-scoped procs carry the right instanceAccess", () => {
   test("the configuration capability type matches the middleware's grant key", () => {
     // The RPC middleware keys per-config team grants on
-    // `qualifyResourceType(pluginId, rule.resource)` for the configuration
+    // `qualifyResourceType({ pluginId, resource })` for the configuration
     // MANAGE rule. `healthCheckResourceTypes.configuration` (used by the frontend
     // capability gate, the route `manageCapability`, and the Teams resolver) MUST
     // equal that exact key, or a team-scoped health-check manager silently sees
     // no management surface and grant names never resolve. This pins the two
     // sides together so the divergence fixed here cannot regress.
-    const middlewareGrantKey = qualifyResourceType(
-      pluginMetadata.pluginId,
-      healthCheckAccess.configuration.manage.resource,
-    );
+    const middlewareGrantKey = qualifyResourceType({ pluginId: pluginMetadata.pluginId, resource: healthCheckAccess.configuration.manage.resource });
     expect(middlewareGrantKey).toBe(healthCheckResourceTypes.configuration);
     // Pin the literal too (the constant is a branded ResourceType; compare via
     // the plain-string middleware key so the brand doesn't reject the literal).

@@ -139,7 +139,7 @@ export class LogStreamHealthStrategy
   label = "Log stream";
   description = "Check metrics computed from a log stream over a time window";
   // A well-known category id (see StrategyCategory); the category is an open
-  // string, any plugin may declare its own with `categoryLabel`.
+  // string, a plugin may add a group of its own (`<pluginId>.<id>` with `categoryLabel`).
   category: StrategyCategory = StrategyCategory.OBSERVABILITY;
   setupInstructions = SETUP_INSTRUCTIONS;
 

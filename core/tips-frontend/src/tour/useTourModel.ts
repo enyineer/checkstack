@@ -59,7 +59,7 @@ export interface TourModel {
 const EMPTY_PROGRESS: ReadonlyMap<string, TourProgress> = new Map();
 const EMPTY_SET: ReadonlySet<string> = new Set();
 
-const WELCOME_TIP_ID = qualifyTipId(pluginMetadata, TOUR_WELCOME_TIP_LOCAL_ID);
+const WELCOME_TIP_ID = qualifyTipId({ plugin: pluginMetadata, id: TOUR_WELCOME_TIP_LOCAL_ID });
 
 /**
  * The tour for the signed-in person, derived from: the chapters plugins
@@ -197,10 +197,7 @@ export function useTourModel(): TourModel {
     );
     const mutedIds = new Set<string>();
     for (const chapter of chapters) {
-      const tipId = qualifyTipId(
-        pluginMetadata,
-        tourMuteTipLocalId({ chapterId: chapter.id }),
-      );
+      const tipId = qualifyTipId({ plugin: pluginMetadata, id: tourMuteTipLocalId({ chapterId: chapter.id }) });
       if (dismissed.has(tipId)) mutedIds.add(chapter.id);
     }
     return {

@@ -1332,7 +1332,7 @@ In **frontend components**, use the fully qualified type since there's no middle
 
 **Stored values** in the database are always fully qualified. The qualified type
 is `defineResource(...).type`, which equals
-`qualifyResourceType(pluginId, rule.resource)` by construction, so it always matches the key the RPC middleware checks:
+`qualifyResourceType({ pluginId, resource })` by construction, so it always matches the key the RPC middleware checks:
 - `catalog.system`
 - `healthcheck.healthcheck` (the health-check configuration rule is
   `defineResource({ plugin: pluginMetadata, id: "healthcheck", ... })`, so its grants key on `healthcheck.healthcheck`,

@@ -294,7 +294,7 @@ export const autoAuthMiddleware = os.middleware(
     // health check configuration), whose grants live under the owner's id.
     const qualifiedRules = accessRules.map((rule) => ({
       ...rule,
-      qualifiedResourceType: qualifyResourceType(rule.pluginId, rule.resource),
+      qualifiedResourceType: qualifyResourceType({ pluginId: rule.pluginId, resource: rule.resource }),
     }));
 
     // A rule with no instanceAccess, OR an explicit `{ by: "global" }` (the
@@ -1463,7 +1463,7 @@ export async function resolveCallerReadScope({
     auth: context.auth,
     rule: {
       qualifiedId: rule.qualifiedId,
-      qualifiedResourceType: qualifyResourceType(rule.pluginId, rule.resource),
+      qualifiedResourceType: qualifyResourceType({ pluginId: rule.pluginId, resource: rule.resource }),
       level: rule.level,
     },
     userId: user?.id,

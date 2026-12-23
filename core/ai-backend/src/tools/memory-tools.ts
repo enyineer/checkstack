@@ -94,7 +94,7 @@ export async function accessibleSystems({
   const ids = await resolver.accessibleSystemIds({
     userId: principal.id,
     userType: principal.type,
-    resourceType: qualifyResourceType(rule.pluginId, rule.resource),
+    resourceType: qualifyResourceType({ pluginId: rule.pluginId, resource: rule.resource }),
     systemIds: candidateSystemIds,
     action,
     hasGlobalAccess: false,

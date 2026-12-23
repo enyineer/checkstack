@@ -7,50 +7,47 @@ import ts from "typescript";
  * Guard: a plugin-facing function or method takes ONE typed object, never two
  * or more positional parameters.
  *
- * `@checkstack/backend-api` is the contract every backend plugin compiles
- * against. A positional signature cannot grow (a new option is a breaking
- * change for every caller), an object one can. So this test walks everything the
- * package root exports (functions, class methods, and the methods and function
- * properties of every exported interface, type and service value) and fails on a
- * declaration with more than one parameter that is not on the list below.
+ * A positional signature cannot grow (a new option is a breaking change for
+ * every caller), an object one can. So this test walks what the contract
+ * packages export (functions, class methods, and the methods and function
+ * properties of every exported interface, type and service value) and fails on
+ * a declaration with more than one parameter.
  *
- * The list is DESIGN DEBT with an owner, not a license: each entry names the
- * work package that reshapes it. Remove the entry in the same change that fixes
- * the signature; the "stale entry" test fails when an entry no longer matches
- * anything.
+ * The exceptions below are shapes every TypeScript developer already knows, or
+ * `(subject, options)` pairs, each with its reason. The "stale entry" test
+ * fails when one no longer matches anything.
  */
 const ROOT = path.join(import.meta.dir, "..");
 /**
- * The plugin-facing roots the guard walks: the foundation contract and the
- * health-check contract package (strategies, collectors and the incremental
- * aggregation helpers live there, not in `@checkstack/backend-api`).
+ * The contract packages: every exported function, method and function-valued
+ * property. Derived from the folder, so a new contract package is covered the
+ * day it exists. `queue-api` and `cache-api` hold the provider contracts,
+ * `cache-utils` the scope helpers every plugin calls.
  */
-const FOUNDATION_ENTRIES = [
-  "core/backend-api",
-  // Queue and cache: the Queue / QueuePlugin / CacheProvider / CachePlugin / manager
-  // contracts and the CachedScope helper every plugin calls.
-  "core/queue-api",
-  "core/cache-api",
-  "core/cache-utils",
-];
-
+const CONTRACTS =
+  "{core,plugins}/{*-backend-api,backend-api,queue-api,cache-api,cache-utils}/package.json";
 /**
- * EVERY `*-backend-api` package is a plugin-facing contract (extension points,
- * hooks, strategy and provider interfaces): derived from the folder, so a new
- * contract package is covered the day it exists (the earlier hand-kept list
- * silently skipped new ones).
+ * The shared packages mix contract with pure helpers (`clamp(value, max)`), so
+ * here only what a plugin declares or names something with is checked: the
+ * `define*`, `create*` and `qualify*` functions.
  */
+const SHARED = "{core,plugins}/{*-common,common,frontend-api}/package.json";
+const FACTORY = /^(define|create|qualify)[A-Z]/;
+
 const ENTRIES = [
-  ...FOUNDATION_ENTRIES,
-  ...[...new Bun.Glob("{core,plugins}/{*-backend-api,*-common,common,frontend-api}/package.json").scanSync({ cwd: ROOT })]
-    .map((manifest) => path.dirname(manifest))
-    .toSorted(),
+  ...[CONTRACTS, SHARED].flatMap((pattern) =>
+    [...new Bun.Glob(pattern).scanSync({ cwd: ROOT })].map((manifest) => ({
+      dir: path.dirname(manifest),
+      factoriesOnly: pattern === SHARED,
+    })),
+  ),
 ]
-  .filter((dir) => existsSync(path.join(ROOT, dir, "src/index.ts")))
-  .map((dir) => ({
+  .toSorted((a, b) => a.dir.localeCompare(b.dir))
+  .map(({ dir, factoriesOnly }) => ({
     entry: path.join(ROOT, dir, "src/index.ts"),
-    tsconfig: `${dir}/tsconfig.json`,
-  }));
+    factoriesOnly,
+  }))
+  .filter(({ entry }) => existsSync(entry));
 
 /** Declarations that may stay positional, keyed `<file>#<name>`. */
 const ALLOWED: Record<string, string> = {
@@ -61,42 +58,42 @@ const ALLOWED: Record<string, string> = {
   "core/common/src/logger.ts#debug": "logger: message + optional context",
   "core/backend-api/src/event-bus-types.ts#HookListener":
     "a hook listener is `(payload, meta?)`: the payload first, the envelope metadata object second",
-  "core/common/src/schema-utils.ts#toJsonSchema":
-    "one schema plus an options bag (`{ io }`); the options bag can grow",
   "core/gitops-backend-api/src/scraper.ts#FetchFn":
     "the platform `fetch` signature (input, init), injected so a scraper can be tested",
-  "core/common/src/assertions/evaluate.ts#worseVerdict":
-    "a symmetric comparison of two verdicts",
+  // `(subject, options)`: the type of the options follows from the first
+  // argument, and the options object is the part that grows.
+  "core/common/src/field.ts#defineForm": "a zod schema, then the form around it",
+  "core/frontend-api/src/plugin.ts#createSlotExtension":
+    "a slot reference, then the extension its type checks",
+  "core/frontend-api/src/plugin.ts#defineMetadataExtension":
+    "a slot reference, then the extension its type checks",
+  "core/frontend-api/src/registered-context.ts#createRegisteredContext":
+    "React's `createContext(default)` with the registry key in front",
 };
 
 /** Third-party and TypeScript lib declarations are not ours to reshape. */
 const isOwnSource = (file: string): boolean =>
   !file.includes("/node_modules/") && file.startsWith(ROOT + path.sep);
 
-function findPositionalDeclarationsOf({
-  entry: ENTRY,
-  tsconfig,
-}: {
-  entry: string;
-  tsconfig: string;
-}): Map<string, string> {
-  const configPath = path.join(ROOT, tsconfig);
-  const config = ts.readConfigFile(configPath, ts.sys.readFile);
-  const parsed = ts.parseJsonConfigFileContent(
-    config.config,
-    ts.sys,
-    path.dirname(configPath),
+function findPositionalDeclarations(): Map<string, string> {
+  // One program for all entries: the packages import each other's source, so a
+  // program per package would check the same files again and again.
+  const program = ts.createProgram(
+    ENTRIES.map(({ entry }) => entry),
+    {
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+      jsx: ts.JsxEmit.ReactJSX,
+      target: ts.ScriptTarget.ESNext,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      allowImportingTsExtensions: true,
+      types: ["bun"],
+      typeRoots: [path.join(ROOT, "node_modules/@types")],
+    },
   );
-  const program = ts.createProgram([ENTRY], {
-    ...parsed.options,
-    noEmit: true,
-  });
   const checker = program.getTypeChecker();
-  const entry = program.getSourceFile(ENTRY);
-  if (!entry) throw new Error(`cannot load ${ENTRY}`);
-  const moduleSymbol = checker.getSymbolAtLocation(entry);
-  if (!moduleSymbol) throw new Error(`${ENTRY} has no exports`);
-
   const found = new Map<string, string>();
   const seenNodes = new Set<ts.Node>();
   const seenTypes = new Set<ts.Type>();
@@ -191,26 +188,22 @@ function findPositionalDeclarationsOf({
     }
   };
 
-  for (const exported of checker.getExportsOfModule(moduleSymbol)) {
-    const symbol =
-      exported.flags & ts.SymbolFlags.Alias
-        ? checker.getAliasedSymbol(exported)
-        : exported;
-    for (const declaration of symbol.declarations ?? []) {
-      visitDeclaration(declaration, exported.name);
+  for (const { entry, factoriesOnly } of ENTRIES) {
+    const source = program.getSourceFile(entry);
+    const moduleSymbol = source && checker.getSymbolAtLocation(source);
+    if (!moduleSymbol) throw new Error(`${entry} has no exports`);
+    for (const exported of checker.getExportsOfModule(moduleSymbol)) {
+      if (factoriesOnly && !FACTORY.test(exported.name)) continue;
+      const symbol =
+        exported.flags & ts.SymbolFlags.Alias
+          ? checker.getAliasedSymbol(exported)
+          : exported;
+      for (const declaration of symbol.declarations ?? []) {
+        visitDeclaration(declaration, exported.name);
+      }
     }
   }
   return found;
-}
-
-function findPositionalDeclarations(): Map<string, string> {
-  const merged = new Map<string, string>();
-  for (const entry of ENTRIES) {
-    for (const [key, signature] of findPositionalDeclarationsOf(entry)) {
-      merged.set(key, signature);
-    }
-  }
-  return merged;
 }
 
 describe("plugin-facing contract: one typed object per call", () => {

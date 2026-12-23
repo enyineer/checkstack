@@ -182,7 +182,7 @@ export const TipBanner: React.FC<TipBannerProps> = ({
 }) => (
   <TipGateResolver gate={gate}>
     {({ allowed, loading }) => {
-      const tipId = qualifyTipId(rest.plugin, rest.id);
+      const tipId = qualifyTipId({ plugin: rest.plugin, id: rest.id });
       if (loading) return <ReservedSpace tipId={tipId} />;
       if (allowed) return <TipBannerBody {...rest} />;
       if (readOnly) {

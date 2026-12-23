@@ -8,8 +8,8 @@
  *
  * How it stays authoritative:
  *   1. Derive the set of TEAM-SCOPABLE resource types from every `*-common`
- *      contract's `instanceAccess`, using the SAME `qualifyResourceType(pluginId,
- *      rule.resource)` the RPC middleware (core/backend-api/src/rpc.ts) uses to
+ *      contract's `instanceAccess`, using the SAME `qualifyResourceType({ pluginId,
+ *      resource })` the RPC middleware (core/backend-api/src/rpc.ts) uses to
  *      key grants - so a type is "team-scopable" here iff the middleware writes
  *      grants for it. `{ global: true }` is excluded (the deliberate
  *      "not team-scoped" marker); `parent.resourceType` names the parent.

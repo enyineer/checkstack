@@ -2,8 +2,8 @@
  * Guard (proposed guard 3 of the 1.0 extensibility audit): the SHAPE of every
  * extension point.
  *
- * - Declared through the object form `createExtensionPoint({ id, description,
- *   since })` (or `createSingleOwnerExtensionPoint`) with literal values, so the
+ * - Declared through the object form `createExtensionPoint({ plugin, id,
+ *   description, since })` (or `createSingleOwnerExtensionPoint`) with literal values, so the
  *   catalog, the API report and the plugin manager can read them statically.
  * - The id is qualified by the OWNING plugin (`<pluginId>.<name>`): a third
  *   party can tell whose contract it contributes to, and two plugins cannot
@@ -23,6 +23,7 @@ import { Glob } from "bun";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
+import { declaredIdOf } from "./lib/declared-ids";
 
 const ROOT = path.join(import.meta.dir, "..");
 
@@ -56,13 +57,16 @@ function declarations(): Declaration[] {
             (candidate): candidate is ts.PropertyAssignment =>
               ts.isPropertyAssignment(candidate) && candidate.name.getText() === name,
           );
-        const id = prop("id")?.initializer;
         const description = prop("description")?.initializer;
         found.push({
           file,
           packageDir: file.split("/").slice(0, 2).join("/"),
           objectForm: arg !== undefined && ts.isObjectLiteralExpression(arg),
-          id: id && ts.isStringLiteral(id) ? id.text : undefined,
+          id: declaredIdOf({
+            call: node,
+            root: ROOT,
+            dir: path.join(ROOT, file.split("/").slice(0, 2).join("/")),
+          }),
           hasDescription:
             description !== undefined &&
             ts.isStringLiteral(description) &&

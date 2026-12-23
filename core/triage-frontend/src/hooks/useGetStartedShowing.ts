@@ -3,7 +3,7 @@ import { authApiRef } from "@checkstack/auth-frontend/api";
 import { pluginMetadata, qualifyTipId, TipsApi } from "@checkstack/tips-common";
 
 /** The tip id the Get started checklist's "Not now" dismisses (tips-frontend). */
-const GET_STARTED_TIP_ID = qualifyTipId(pluginMetadata, "home-get-started");
+const GET_STARTED_TIP_ID = qualifyTipId({ plugin: pluginMetadata, id: "home-get-started" });
 
 /**
  * Whether Home's Get started checklist is (still) on the page for the signed-in

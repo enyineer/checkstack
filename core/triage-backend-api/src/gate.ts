@@ -173,7 +173,7 @@ export async function gateSources({
   // Which sources need a team lookup, grouped by resource type.
   const typeOf = (input: GateInput): string =>
     input.resourceType ??
-    qualifyResourceType(input.accessRule.pluginId, input.accessRule.resource);
+    qualifyResourceType({ pluginId: input.accessRule.pluginId, resource: input.accessRule.resource });
   const pendingIdsByType = new Map<string, Set<string>>();
   const verdict = new Map<string, "global" | "team" | "none">();
   for (const input of inputs) {
@@ -314,7 +314,7 @@ export async function filterAccessibleIds({
     userType: principal.type,
     resourceType:
       resourceType ??
-      qualifyResourceType(accessRule.pluginId, accessRule.resource),
+      qualifyResourceType({ pluginId: accessRule.pluginId, resource: accessRule.resource }),
     systemIds: [...new Set(ids)],
     action: teamActionForLevel({ level: accessRule.level }),
     hasGlobalAccess: false,

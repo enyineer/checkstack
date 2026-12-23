@@ -13,10 +13,7 @@ import { type TriageSystemDescription, type TriageSystemDirectory } from "@check
 import { isGuestPrincipal, principalGrantedRuleIds, type TriageScopeProvider } from "@checkstack/triage-backend-api";
 
 /** The catalog's grant key for systems (`catalog.system`). */
-export const SYSTEM_OBJECT_TYPE = qualifyResourceType(
-  pluginMetadata.pluginId,
-  catalogAccess.system.read.resource,
-);
+export const SYSTEM_OBJECT_TYPE = qualifyResourceType({ pluginId: pluginMetadata.pluginId, resource: catalogAccess.system.read.resource });
 
 /** The slice of auth's S2S client the catalog's triage wiring needs. */
 export interface TriageAuthClient {

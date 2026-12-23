@@ -144,7 +144,7 @@ export interface SystemHubContributor {
   ): Promise<SystemHubResult<SystemSituationPart>>;
   /**
    * Recent-changes entries for one system, newest first, strictly older than
-   * `before`, at most `limit`. Item ids MUST be `${sourceId}:${nativeId}`.
+   * `before`, at most `limit`. Item ids MUST be `${id}:${nativeId}` (the `id` of this contributor).
    */
   readActivity?(
     context: SystemHubReadContext & { before: Date; limit: number },

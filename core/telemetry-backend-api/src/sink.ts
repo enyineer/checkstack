@@ -37,7 +37,7 @@ export interface TelemetrySinkContribution<
   signal: S;
   /**
    * The qualified ReBAC resource type of THIS signal's streams (e.g.
-   * `logstream.stream`) - the same `qualifyResourceType(pluginId, resource)`
+   * `logstream.stream`) - the same `qualifyResourceType({ pluginId, resource })`
    * value the owning plugin keys its stream team grants on. Used by the
    * platform's team-grant backfill/cleanup to read a bound stream's team
    * relations and mirror them onto the source.

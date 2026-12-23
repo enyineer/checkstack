@@ -16,7 +16,7 @@ export interface StreamLinksQuery {
 export interface StreamLinkedSystemsProps {
   /** The stream's id (the draft re-seeds when it changes). */
   streamId: string;
-  /** `qualifyResourceType(plugin, "stream")` of the owning plugin. */
+  /** `qualifyResourceType({ pluginId, resource: "stream" })` of the owning plugin. */
   accessResourceType: string;
   /** The gated `listSystemLinks` query (loaded with `gcTime: 0`). */
   links: StreamLinksQuery;

@@ -112,7 +112,7 @@ const GRANTED_MODES = new Set(["id", "bulk", "create", "listFilter", "record"]);
 
 function typeOf({ meta }: { meta: Partial<ProcedureMetadata> }): string | undefined {
   const rule = (meta.access as readonly AccessRule[] | undefined)?.[0];
-  return rule ? qualifyResourceType(rule.pluginId, rule.resource) : undefined;
+  return rule ? qualifyResourceType({ pluginId: rule.pluginId, resource: rule.resource }) : undefined;
 }
 
 /** `deleteWidget`, `removeWidgets` and a bare `delete` on the rule of `widget`. */

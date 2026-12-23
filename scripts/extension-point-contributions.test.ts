@@ -36,8 +36,6 @@ const declarations = sources({ pattern: "core/*/src/**/*.ts" }).filter(({ text }
 /** Registries whose name is not the id of their extension point. */
 const REGISTRY_OF_POINT: Record<string, readonly string[]> = {
   "dashboards.block": ["dashboards.data-source", "dashboards.widget"],
-  "triage.issues": ["triage.issueSource"],
-  "triage.tasks": ["triage.taskSource"],
   "telemetry.source": ["telemetry.sourceType"],
   "notification.acknowledgeAction": ["notification.acknowledge-action"],
   "notification.follow": ["notification.follow.target", "notification.follow.alertType"],
@@ -58,7 +56,9 @@ const RULES_OF_MODE: Record<string, readonly string[]> = {
   prefix: ["local"],
   verify: ["qualified"],
   legacy: ["legacy"],
-  global: ["given", "legacy"],
+  // A global registry also holds unqualified ids of the platform itself (`npm`);
+  // what a plugin passes may still be qualified by the point.
+  global: ["given", "legacy", "qualified"],
 };
 
 describe("extension point contribution rules", () => {

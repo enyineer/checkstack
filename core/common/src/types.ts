@@ -38,18 +38,19 @@ export type EditorType =
   | "shell";
 
 /**
- * Qualifies a resource type with the plugin namespace.
- * @param pluginId - The plugin identifier
- * @param resourceType - The unqualified resource type
- * @returns Qualified resource type (e.g., "catalog.system")
+ * Qualify the `resource` of an access rule with the plugin that owns it, e.g.
+ * `catalog.system`. A `resource` with a dot is already qualified and is
+ * returned as it is.
  */
-export function qualifyResourceType(
-  pluginId: string,
-  resourceType: string,
-): string {
-  // If already qualified (contains a dot), return as-is
-  if (resourceType.includes(".")) return resourceType;
-  return `${pluginId}.${resourceType}`;
+export function qualifyResourceType({
+  pluginId,
+  resource,
+}: {
+  pluginId: string;
+  resource: string;
+}): string {
+  if (resource.includes(".")) return resource;
+  return `${pluginId}.${resource}`;
 }
 
 /** How an AI tool changes state. Required on every exposed procedure, never inferred. */

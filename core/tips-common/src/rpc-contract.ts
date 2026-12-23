@@ -65,11 +65,15 @@ export const LocalTipIdSchema = z
  *   `<TipBanner>`) accept only `(plugin, localId)` pairs and route through
  *   this helper, so they cannot bypass namespacing either.
  */
-export const qualifyTipId = (
-  plugin: Pick<PluginMetadata, "pluginId">,
-  localId: string,
-): TipId => {
-  const parsedLocal = LocalTipIdSchema.parse(localId);
+export const qualifyTipId = ({
+  plugin,
+  id,
+}: {
+  plugin: Pick<PluginMetadata, "pluginId">;
+  /** The local id. */
+  id: string;
+}): TipId => {
+  const parsedLocal = LocalTipIdSchema.parse(id);
   const fullyQualified = `${plugin.pluginId}.${parsedLocal}`;
   return TipIdSchema.parse(fullyQualified);
 };
