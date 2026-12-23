@@ -932,7 +932,7 @@ function readSignalsFilters({ params, }: { params: URLSearchParams; }): SignalsF
 
 ### resolveSignalsTab
 ```ts
-function resolveSignalsTab<T extends { kind: string; order: number; }>({ tabs, requestedKind, }: { tabs: readonly T[]; requestedKind: string | undefined; }): T | undefined
+function resolveSignalsTab<T extends { kind: string; order?: number; }>({ tabs, requestedKind, }: { tabs: readonly T[]; requestedKind: string | undefined; }): T | undefined
 ```
 
 ### resolveStreamScopeCandidates

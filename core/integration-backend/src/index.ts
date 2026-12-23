@@ -18,7 +18,6 @@ import { encryptCredentialBackups } from "./connection-credentials-migration";
 import {
   connectionStoreRef,
   integrationProviderExtensionPoint,
-  type ConnectionStore,
 } from "@checkstack/integration-backend-api";
 import { eraseIntegrationProvider } from "./erase-provider";
 

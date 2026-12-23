@@ -386,7 +386,7 @@ export function checkDataSourceSpec<Q extends DataSourceQuery>({
       "requiredCapabilities is missing: declare the capability ids the viewer needs (use [] only for a source that needs nothing)",
     );
   }
-  const parsed = spec.query.schema.safeParse(spec.ai.exampleQuery);
+  const parsed = spec.query.safeValidate(spec.ai.exampleQuery);
   if (parsed.success) {
     for (const field of spec.requiredFields) {
       const value = parsed.data[field];

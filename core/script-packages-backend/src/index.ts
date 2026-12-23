@@ -208,7 +208,10 @@ export default createBackendPlugin({
           impl: createScriptPackageRootService({
             storeRoot,
             hostLabel: "central backend",
-            configuredHash: async () => (await installState.load()).lockfileHash,
+            configuredHash: async () => {
+              const state = await installState.load();
+              return state.lockfileHash;
+            },
           }),
         });
 

@@ -16,11 +16,8 @@ import type { IntegrationProviderRegistry } from "./provider-registry";
 import {
   parseConnectionConfig,
   type ConnectionStore,
-  type IntegrationProvider,
-  type TypedProviderConnection,
 } from "@checkstack/integration-backend-api";
 import type {
-  ProviderConnection,
   ProviderConnectionRedacted,
 } from "@checkstack/integration-common";
 import {

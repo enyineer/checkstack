@@ -64,7 +64,7 @@ export function eraseDataSourceBlock<Q extends DataSourceQuery>(
     read: ({ query, ...args }) =>
       snapshot.read({
         ...args,
-        query: queryType.schema.parse(parseStoredQuery({ spec, query })),
+        query: queryType.validate(parseStoredQuery({ spec, query })),
       }),
   };
   return { spec, reader };

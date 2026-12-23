@@ -184,7 +184,7 @@ export function createDashboardWallView(
     if (!reader || !spec) return UNSUPPORTED_STATE;
     const systemId = querySystemId({ query, dashboard });
     if (!systemId || !readableSystems.has(systemId)) return RESTRICTED_STATE;
-    const parsed = spec.query.schema.safeParse(
+    const parsed = spec.query.safeValidate(
       parseStoredQuery({ spec, query: query.query }),
     );
     if (!parsed.success) {

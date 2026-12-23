@@ -128,7 +128,7 @@ function validateQueries({
       });
     }
     const current = parseStoredQuery({ spec: source, query: query.query });
-    const parsed = source.query.schema.safeParse(current);
+    const parsed = source.query.safeValidate(current);
     if (!parsed.success) {
       errors.push(...zodIssues({ error: parsed.error, prefix: `${qPath}.query` }));
       continue;
@@ -203,7 +203,7 @@ function validatePanelBody({
     document: panel.options,
     versioned: viz.options,
   });
-  const options = viz.options.schema.safeParse(currentOptions);
+  const options = viz.options.safeValidate(currentOptions);
   if (!options.success) {
     errors.push(...zodIssues({ error: options.error, prefix: `${path}.options` }));
   }

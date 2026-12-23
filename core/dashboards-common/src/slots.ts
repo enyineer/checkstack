@@ -174,7 +174,7 @@ export function defineDashboardDataSource<Q extends QueryDocument>(
   const parse = (raw: QueryDocument): Q => {
     const cached = parsed.get(raw);
     if (cached) return cached;
-    const result = spec.query.schema.safeParse(
+    const result = spec.query.safeValidate(
       migrateStoredDocument({ document: raw, versioned: spec.query }),
     );
     const value = result.success ? result.data : input.defaultQuery({ systemId: "" });
