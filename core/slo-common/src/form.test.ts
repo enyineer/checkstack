@@ -102,7 +102,7 @@ describe("createObjective dry run validates the whole draft", () => {
   test("rejects a window beyond the 10 year bound with a readable message", () => {
     const result = create.safeParse({ systemId: "sys-1", target: 99, windowDays: 4000 });
     expect(result.success).toBe(false);
-    expect(result.error?.issues[0]?.message).toMatch(/at most/);
+    expect(result.error?.issues[0]?.message).toBe("Enter a time from 1 day to 3650 days.");
   });
 });
 

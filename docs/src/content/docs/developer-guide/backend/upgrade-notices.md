@@ -3,7 +3,7 @@ title: "Upgrade notices"
 description: "Tell administrators once, in the app, what an upgrade of your plugin changed for their instance, with the exact fix when a person has to act."
 ---
 
-An upgrade must not need a manual. Data, settings and ids are migrated by your code (see [Versioned configuration](/checkstack/developer-guide/backend/config-service/) and [Database migrations](/checkstack/developer-guide/backend/drizzle-schema/)). What is left are the few changes a person should know about: something behaves differently on purpose, or a system you do not control has to change. For those, contribute an upgrade notice. Administrators see one line after the upgrade, and the entries under **Settings > Platform > Updates**, section **What changed**.
+An upgrade must not need a manual. Data, settings and ids are migrated by your code (see [Versioned configuration](/checkstack/developer-guide/backend/config-service/) and [Database migrations](/checkstack/developer-guide/backend/drizzle-schema/)). What is left are the few changes a person should know about: something behaves differently on purpose, or a system you do not control has to change. For those, contribute an upgrade notice. Administrators see one line after the upgrade, and the entries under **Settings > About this installation > Updates**, section **What changed**.
 
 ## Contribute an entry
 

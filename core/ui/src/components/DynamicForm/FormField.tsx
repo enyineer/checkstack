@@ -653,7 +653,8 @@ export const FormField: React.FC<FormFieldProps> = ({
   // Boolean
   if (propSchema.type === "boolean") {
     return (
-      <FormRow {...row} htmlFor={id} inline>
+      // Never marked required: a switch always has a value.
+      <FormRow {...row} required={false} htmlFor={id} inline>
         <Toggle
           id={id}
           checked={value === undefined ? propSchema.default === true : value === true}
