@@ -1,44 +1,77 @@
 import "@checkstack/test-dom-setup";
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, mock } from "bun:test";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { EditorSaveBar } from "./EditorPage";
-import { shouldRevealIssues } from "./editor-page.logic";
 
 afterEach(() => cleanup());
 
-const issues = [{ section: "s", anchor: "a", message: "Bot token is required" }];
+const issues = [{ section: "s", anchor: "a", message: "Enter a bot token" }];
 
-function bar({ dirty = false, onSave = () => {} }: { dirty?: boolean; onSave?: () => void } = {}) {
+function bar({
+  dirty = false,
+  onSave = () => {},
+  onJump = () => {},
+  publish,
+}: {
+  dirty?: boolean;
+  onSave?: () => void;
+  onJump?: (anchor: string) => void;
+  publish?: React.ReactNode;
+} = {}) {
   return (
-    <EditorSaveBar mode="create" issues={issues} dirty={dirty} saving={false} onSave={onSave} onJump={() => {}} />
+    <EditorSaveBar
+      mode="create"
+      issues={issues}
+      dirty={dirty}
+      saving={false}
+      onSave={onSave}
+      onJump={onJump}
+      publish={publish}
+    />
   );
 }
 
-describe("EditorSaveBar blockers", () => {
-  it("does not list blockers on an untouched form", () => {
+describe("EditorSaveBar problems", () => {
+  it("lists none before the first save attempt, edited or not (DEF-18)", () => {
     const view = render(bar());
-    expect(view.queryByText(/Fix before saving/)).toBeNull();
-    expect(view.queryByText("Bot token is required")).toBeNull();
+    expect(view.queryByText("Enter a bot token")).toBeNull();
+    view.rerender(bar({ dirty: true }));
+    expect(view.queryByText("Enter a bot token")).toBeNull();
   });
 
-  it("lists them once the form is edited", () => {
-    const view = render(bar({ dirty: true }));
-    expect(view.getByText("Bot token is required")).toBeTruthy();
-  });
-
-  it("lists them after a save attempt, by button or Ctrl+S", () => {
-    const view = render(bar());
+  it("lists them after a save attempt, by button or Ctrl+S, and leads to the first one", () => {
+    const onJump = mock((_anchor: string) => {});
+    const view = render(bar({ onJump }));
     fireEvent.click(view.getByRole("button", { name: "Create" }));
-    expect(view.getByText("Bot token is required")).toBeTruthy();
+    expect(view.getByText("Enter a bot token")).toBeTruthy();
+    expect(onJump).toHaveBeenCalledWith("a");
     view.unmount();
     const second = render(bar());
     fireEvent.keyDown(globalThis as unknown as Window, { key: "s", ctrlKey: true });
-    expect(second.getByText("Bot token is required")).toBeTruthy();
+    expect(second.getByText("Enter a bot token")).toBeTruthy();
   });
 
-  it("reveals only when dirty or attempted", () => {
-    expect(shouldRevealIssues({ dirty: false, attempted: false })).toBe(false);
-    expect(shouldRevealIssues({ dirty: true, attempted: false })).toBe(true);
-    expect(shouldRevealIssues({ dirty: false, attempted: true })).toBe(true);
+  it("starts quietly again once the draft was saved or discarded", () => {
+    const view = render(bar({ dirty: true }));
+    fireEvent.click(view.getByRole("button", { name: "Create" }));
+    expect(view.getByText("Enter a bot token")).toBeTruthy();
+    view.rerender(bar({ dirty: false }));
+    view.rerender(bar({ dirty: true }));
+    expect(view.queryByText("Enter a bot token")).toBeNull();
+  });
+});
+
+describe("EditorSaveBar slots", () => {
+  it("draws the page's publish button last", () => {
+    const view = render(bar({ publish: <button type="button">Publish</button> }));
+    expect(view.getAllByRole("button").at(-1)?.textContent).toBe("Publish");
+  });
+
+  it("tells the page how much of it the bar covers, and takes it back", () => {
+    const view = render(bar());
+    const height = () => document.documentElement.style.getPropertyValue("--editor-save-bar-height");
+    expect(height()).toMatch(/^\d+px$/);
+    view.unmount();
+    expect(height()).toBe("");
   });
 });

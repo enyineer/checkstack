@@ -19,6 +19,11 @@ export interface FieldHelpProps {
    * ("Help: Run as") so screen reader users know what it explains.
    */
   subject: string;
+  /**
+   * `icon` (default): the small "i", for dense rows (rules, steps). `text`: a
+   * "Learn more" link, which ends the help sentence of a form field.
+   */
+  appearance?: "icon" | "text";
   className?: string;
 }
 
@@ -37,6 +42,7 @@ export interface FieldHelpProps {
 export const FieldHelp: React.FC<FieldHelpProps> = ({
   help,
   subject,
+  appearance = "icon",
   className,
 }) => {
   const { isLowPower } = usePerformance();
@@ -45,19 +51,29 @@ export const FieldHelp: React.FC<FieldHelpProps> = ({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={`Help: ${subject}`}
-          className={cn(
-            focusRing,
-            "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground",
-            touchTarget,
-            !isLowPower && "transition-colors",
-            className,
-          )}
-        >
-          <Info className="h-3.5 w-3.5" aria-hidden />
-        </button>
+        {appearance === "text" ? (
+          <button
+            type="button"
+            aria-label={`Learn more: ${subject}`}
+            className={cn(focusRing, linkClass, touchTarget, "rounded", className)}
+          >
+            Learn more
+          </button>
+        ) : (
+          <button
+            type="button"
+            aria-label={`Help: ${subject}`}
+            className={cn(
+              focusRing,
+              "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground",
+              touchTarget,
+              !isLowPower && "transition-colors",
+              className,
+            )}
+          >
+            <Info className="h-3.5 w-3.5" aria-hidden />
+          </button>
+        )}
       </PopoverTrigger>
       <PopoverContent
         align="start"

@@ -2,7 +2,7 @@ import "@checkstack/test-dom-setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
 import { DynamicForm } from "./DynamicForm";
-import { VisibilityToggle } from "./FormField";
+import { VisibilityToggle } from "./SecretFields";
 
 afterEach(() => cleanup());
 
@@ -34,7 +34,7 @@ describe("secret field show/hide toggle", () => {
 
   it("pins to the first line of a multiline secret instead", () => {
     const view = render(<VisibilityToggle visible={false} onToggle={() => {}} multiline />);
-    expect(view.getByRole("button").className).toContain("top-1.5");
+    expect(view.getByRole("button").className).toContain("top-1");
   });
 });
 
@@ -42,6 +42,7 @@ describe("stored secret placeholder", () => {
   it("does not repeat the helper line that explains the stored value", () => {
     const view = render(
       <DynamicForm
+        onDefaultsFilled={() => {}}
         schema={secretSchema}
         value={{ password: "" }}
         onChange={() => {}}

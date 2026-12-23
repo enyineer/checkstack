@@ -6,7 +6,7 @@ type PasswordFieldProps = Omit<React.ComponentProps<typeof Input>, "type">;
 
 /**
  * A password input with a show/hide toggle. A drop-in for
- * `<Input type="password">`. The toggle is centered on the input's own height
+ * `<Input type="password">`, `leadingIcon` included. The toggle is centered on the input's own height
  * (`top-1/2 -translate-y-1/2`), never a fixed offset, so it stays centered at
  * any input height.
  */

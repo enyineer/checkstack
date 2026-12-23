@@ -173,6 +173,7 @@ function DemoSetup({ mode }: { mode: "create" | "edit" }) {
           schema: SLACK_SCHEMA,
           value,
           onChange: setValue,
+          onDefaultsFilled: setValue,
           idPrefix: "demo-field",
           keptSecrets,
         }}
@@ -184,8 +185,9 @@ function DemoSetup({ mode }: { mode: "create" | "edit" }) {
         }}
         status={{
           enabled,
+          label: "Use this channel",
           onEnabledChange: setEnabled,
-          description: "A disabled channel keeps its settings but receives no alerts.",
+          description: "A channel that is off keeps its settings but receives no alerts.",
         }}
         saveBar={{
           dirty: true,
@@ -219,6 +221,7 @@ function DemoSchemaSections() {
   return (
     <div className="space-y-4 bg-background p-6">
       <SchemaFormSections
+        onDefaultsFilled={setValue}
         schema={SLACK_SCHEMA}
         value={value}
         onChange={setValue}

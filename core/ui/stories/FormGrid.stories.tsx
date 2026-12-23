@@ -30,7 +30,7 @@ type Story = StoryObj<typeof FormGrid>;
 
 /**
  * Deliberately mismatched: an icon in one label, a long hint on one row, an
- * error on another, a help line on a third. The controls still share one line.
+ * error on another, a short one on a third. The controls still share one line.
  */
 export const MismatchedLabelsHintsAndIcons: Story = {
   render: () => {
@@ -58,7 +58,7 @@ export const MismatchedLabelsHintsAndIcons: Story = {
             <FormRow label="Host" icon={<Server className="h-3.5 w-3.5" />} htmlFor="fg-host" error="Enter a host name.">
               <Input id="fg-host" invalid defaultValue="" />
             </FormRow>
-            <FormRow label="Kind" htmlFor="fg-kind" help="Pick how the value is sent.">
+            <FormRow label="Kind" htmlFor="fg-kind" hint="How the value is sent.">
               <Select defaultValue="a">
                 <SelectTrigger id="fg-kind">
                   <SelectValue />

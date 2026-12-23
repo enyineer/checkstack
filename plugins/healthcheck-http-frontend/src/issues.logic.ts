@@ -5,6 +5,7 @@
  * as unique ids and references to later steps) and the secret mapping. They
  * are merged, de-duplicated and grouped by step. See `issues.logic.test.ts`.
  */
+import { issueText } from "@checkstack/common";
 import type { FieldIssue } from "@checkstack/frontend-api";
 import {
   MAX_FLOW_STEPS,
@@ -51,6 +52,18 @@ const FIELD_LABELS: Record<string, string> = {
   timeout: "Timeout",
 };
 
+/** The fields inside a header, an extract or a rule, as their inputs are labelled. */
+const ENTRY_LABELS: Record<string, string> = {
+  name: "name",
+  value: "value",
+  variable: "variable",
+  source: "source",
+  path: "path",
+  expression: "expression",
+  field: "field",
+  operator: "comparison",
+};
+
 /** A reader's name for the place a problem sits ("Header 2 value", "Extract 1 variable"). */
 export function describeIssuePlace({
   path,
@@ -61,7 +74,7 @@ export function describeIssuePlace({
   if (typeof key === "string" && key in FIELD_LABELS) return FIELD_LABELS[key] as string;
   const group = key === "headers" ? "Header" : key === "extract" ? "Extract" : key === "assertions" ? "Rule" : "Step";
   if (typeof index === "number") {
-    return `${group} ${index + 1}${typeof leaf === "string" ? ` ${leaf}` : ""}`;
+    return `${group} ${index + 1}${typeof leaf === "string" && ENTRY_LABELS[leaf] ? ` ${ENTRY_LABELS[leaf]}` : ""}`;
   }
   return group;
 }
@@ -200,9 +213,10 @@ export function issuesByTab({
   return result;
 }
 
-/** One line for a card: "URL: Enter a full URL". */
+/** One line for a card: "URL: enter a full URL". */
 export function issueLine({ issue }: { issue: FieldIssue }): string {
-  return issue.path.length === 0
-    ? issue.message
-    : `${describeIssuePlace({ path: issue.path })}: ${issue.message}`;
+  return issueText({
+    ...(issue.path.length === 0 ? {} : { place: describeIssuePlace({ path: issue.path }) }),
+    message: issue.message,
+  });
 }

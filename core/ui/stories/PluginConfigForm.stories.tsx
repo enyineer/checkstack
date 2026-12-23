@@ -48,6 +48,7 @@ const Demo = () => {
   return (
     <div className="max-w-xl">
       <PluginConfigForm
+        onDefaultsFilled={() => {}}
         label="Strategy"
         plugins={plugins}
         selectedPluginId={pluginId}

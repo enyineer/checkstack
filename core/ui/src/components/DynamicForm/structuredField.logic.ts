@@ -1,6 +1,9 @@
-import { extractErrorMessage } from "@checkstack/common";
+import type { ErrorObject } from "ajv";
+import { extractErrorMessage, issueText } from "@checkstack/common";
 import { parse as parseJsonc, type ParseError } from "jsonc-parser";
 import { parseDocument, stringify } from "yaml";
+import { describePath, errorsOfChosenBranch, problemFromAjv } from "./fieldMessages.logic";
+import type { JsonSchema, JsonSchemaProperty } from "./types";
 
 /**
  * Pure rules of the JSON/YAML text editor DynamicForm shows for a plugin
@@ -84,28 +87,48 @@ export interface SchemaProblem {
   message: string;
 }
 
-/** Turn Ajv errors (`instancePath` is a JSON pointer) into problems with paths. */
+/**
+ * Turn the validator's errors into problems in people's words, in the order of
+ * the text, one per place.
+ */
 export function schemaProblems({
   errors,
+  propSchema,
+  label,
 }: {
-  errors: ReadonlyArray<{ instancePath: string; message?: string }> | null | undefined;
+  errors: readonly ErrorObject[] | null | undefined;
+  propSchema: JsonSchemaProperty;
+  /** The field's label, which names the entries of a list ("Step 2"). */
+  label: string;
 }): SchemaProblem[] {
-  return (errors ?? []).map((error) => ({
-    path: error.instancePath
-      .split("/")
-      .filter((segment) => segment !== "")
-      .map((segment) => (/^\d+$/.test(segment) ? Number(segment) : segment)),
-    message: error.message ?? "is invalid",
-  }));
+  const out: SchemaProblem[] = [];
+  const seen = new Set<string>();
+  for (const error of errorsOfChosenBranch(errors ?? [])) {
+    const problem = problemFromAjv({ schema: propSchema as JsonSchema, error, rootLabel: label });
+    if (!problem || seen.has(problem.path)) continue;
+    seen.add(problem.path);
+    out.push({
+      path: (problem.path === "" ? [] : problem.path.split(".")).map((segment) =>
+        /^\d+$/.test(segment) ? Number(segment) : segment,
+      ),
+      message: problem.message,
+    });
+  }
+  return out;
 }
 
-/** "steps 3 > url" (1-based list positions) for a problem path. */
-export function describeProblemPath({
-  path,
+/** A problem as one line: "Step 2, URL: enter a full URL". */
+export function problemLine({
+  problem,
+  propSchema,
+  label,
 }: {
-  path: ReadonlyArray<string | number>;
+  problem: { path: ReadonlyArray<string | number>; message: string };
+  propSchema: JsonSchemaProperty;
+  label: string;
 }): string {
-  return path
-    .map((segment) => (typeof segment === "number" ? `#${segment + 1}` : segment))
-    .join(" > ");
+  return issueText({
+    place: describePath({ path: problem.path, propSchema, label }),
+    message: problem.message,
+  });
 }

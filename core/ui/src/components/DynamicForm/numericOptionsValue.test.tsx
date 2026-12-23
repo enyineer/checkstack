@@ -173,6 +173,7 @@ function Harness({
   handleRef.current = { value, setValue };
   return (
     <DynamicForm
+      onDefaultsFilled={setValue}
       schema={patternMetricLikeSchema}
       value={value}
       onChange={setValue}

@@ -4,7 +4,9 @@ import { getAjv, loadAjv } from "./ajv-loader";
 // Deep package specifier (not "../CodeEditor"): routes through the Module
 // Federation shared singleton so this never bundles its own Monaco copy.
 import { CodeEditor } from "@checkstack/ui/code-editor";
+import { problemLine, schemaProblems } from "./structuredField.logic";
 import type { JsonFieldProps } from "./types";
+import { extractErrorMessage } from "@checkstack/common";
 
 
 /**
@@ -12,6 +14,7 @@ import type { JsonFieldProps } from "./types";
  */
 export const JsonField: React.FC<JsonFieldProps> = ({
   id,
+  label,
   value,
   propSchema,
   onChange,
@@ -60,16 +63,20 @@ export const JsonField: React.FC<JsonFieldProps> = ({
       const valid = validateFn(parsed);
       if (!valid) {
         setError(
-          validateFn.errors
-            ?.map((e) => `${e.instancePath} ${e.message}`)
-            .join(", "),
+          [
+            ...new Set(
+              schemaProblems({ errors: validateFn.errors, propSchema, label }).map((problem) =>
+                problemLine({ problem, propSchema, label }),
+              ),
+            ),
+          ].join(" "),
         );
         return false;
       }
       setError(undefined);
       return parsed;
     } catch (error_: unknown) {
-      setError(`Invalid JSON: ${(error_ as Error).message}`);
+      setError(`This is not valid JSON: ${extractErrorMessage(error_)}`);
       return false;
     }
   };
@@ -92,7 +99,7 @@ export const JsonField: React.FC<JsonFieldProps> = ({
         language="json"
         minHeight="100px"
       />
-      {error && <p className="text-xs text-destructive font-medium">{error}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
   );
 };

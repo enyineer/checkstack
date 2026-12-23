@@ -24,13 +24,19 @@ export interface InputProps
    * `h-*` class on a control: every control shares one height so fields line up.
    */
   controlSize?: ControlSize;
+  /**
+   * A small icon inside the field, before the text (a lock, a magnifier).
+   * Never place one by hand over the input with an own `pl-*`: the icon then
+   * drifts from the text and is lost when somebody forgets it.
+   */
+  leadingIcon?: React.ReactNode;
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, invalid, appearance = "field", controlSize, "aria-invalid": ariaInvalid, id, ...props }, ref) => {
+  ({ className, type, invalid, appearance = "field", controlSize, leadingIcon, "aria-invalid": ariaInvalid, id, ...props }, ref) => {
     const isInvalid = ariaInvalid ?? invalid;
     const controlId = useFormControlId(id);
-    return (
+    const input = (
       <input
         id={controlId}
         type={type}
@@ -42,11 +48,28 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             : [focusRing, controlHeightFor({ size: controlSize }), "rounded border border-input bg-card px-2.5 py-1"],
           isInvalid &&
             "border-destructive focus:ring-destructive aria-invalid:border-destructive",
+          leadingIcon !== undefined && "pl-8",
           className,
         )}
         ref={ref}
         {...props}
       />
+    );
+    if (leadingIcon === undefined) return input;
+    return (
+      <div className="relative w-full min-w-0">
+        <span
+          aria-hidden="true"
+          data-leading-icon=""
+          className={cn(
+            "pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground [&>svg]:size-4",
+            props.disabled && "opacity-50",
+          )}
+        >
+          {leadingIcon}
+        </span>
+        {input}
+      </div>
     );
   },
 );

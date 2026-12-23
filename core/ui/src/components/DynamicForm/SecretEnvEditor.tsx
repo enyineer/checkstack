@@ -81,8 +81,8 @@ export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
   return (
     <div className="space-y-2">
       {rows.length === 0 && (
-        <p className="text-xs text-muted-foreground italic">
-          No secrets mapped. Add an environment variable backed by a secret.
+        <p className="text-xs text-muted-foreground">
+          No secrets yet.
         </p>
       )}
 
@@ -101,6 +101,7 @@ export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
                   notify(next);
                 }}
                 placeholder="ENV_NAME"
+                aria-label={`Variable name ${index + 1}`}
                 className="flex-1 font-mono text-sm"
               />
               <span className="text-muted-foreground">=</span>
@@ -125,7 +126,7 @@ export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
                   notify(next);
                 }}
                 aria-label={`Remove secret mapping ${index + 1}`}
-                className="h-8 w-8 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive/90"
+                className="shrink-0 text-destructive"
               >
                 <Trash className="h-4 w-4" />
               </Button>
@@ -149,7 +150,7 @@ export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
         variant="secondary"
         size="sm"
         onClick={() => notify([...rows, { envName: "", secretName: "" }])}
-        className="h-8 gap-1"
+        className="gap-1"
       >
         <Plus className="h-4 w-4" />
         Add secret
@@ -238,7 +239,6 @@ const SecretNameCombobox: React.FC<SecretNameComboboxProps> = ({
       <Popover open={open && hasNames} onOpenChange={setOpen}>
         <PopoverAnchor asChild>
           <div className="relative">
-            <KeyRound className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               ref={inputRef}
               id={id}
@@ -251,14 +251,12 @@ const SecretNameCombobox: React.FC<SecretNameComboboxProps> = ({
                 if (hasNames) setOpen(true);
               }}
               onKeyDown={handleKeyDown}
-              placeholder="secret name"
+              placeholder="Secret name"
+              aria-label="Secret name"
               autoComplete="off"
-              aria-invalid={invalid || undefined}
-              className={`pl-8 font-mono text-sm ${
-                invalid
-                  ? "border-destructive focus-visible:ring-destructive"
-                  : ""
-              }`}
+              leadingIcon={<KeyRound />}
+              invalid={invalid}
+              className="font-mono text-sm"
               {...comboboxAnchorProps}
             />
           </div>

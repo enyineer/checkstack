@@ -82,5 +82,5 @@ export function connectorSetupIssues({
 
 /** The save bar's collapsed status text for the Status section. */
 export function statusSummary({ enabled }: { enabled: boolean }): string {
-  return enabled ? "Enabled" : "Disabled";
+  return enabled ? "On" : "Off";
 }

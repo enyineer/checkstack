@@ -29,8 +29,8 @@ export interface SettingsFormProps<S extends z.ZodObject = z.ZodObject> {
   onSave: (value: z.output<S>) => void | Promise<unknown>;
   /** The save mutation is in flight. */
   saving?: boolean;
-  /** Label of the save button, e.g. "Save retention". Unused with `autoSave`. */
-  saveLabel: string;
+  /** Label of the save button (default "Save changes"). Unused with `autoSave`. */
+  saveLabel?: string;
   /**
    * Save every valid change at once, with no save bar. For a set of a few
    * switches, where a separate Save step is only friction (final UX critique
@@ -79,7 +79,7 @@ function settingsForm<S extends z.ZodObject>(schema: S): FormDefinition<S> {
  * `SchemaForm`: the loaded value seeds the form once (a background refetch
  * never overwrites edits), and saving follows the platform's one error model
  * (an error summary on submit, inline errors after it, "Unsaved changes" with
- * Discard). Use it for every section that edits one settings set; a guard
+ * Discard). Save stays off and reads "No changes" until something changed. Use it for every section that edits one settings set; a guard
  * (`scripts/settings-forms.test.ts`) fails when a `defineSettings` has no page
  * rendering it this way.
  *
@@ -144,6 +144,7 @@ export function SettingsForm<S extends z.ZodObject>({
         }}
         saving={saving}
         submitLabel={saveLabel}
+        requireChange
         keepExistingSecretFields={secrets.length > 0 ? secrets : undefined}
         saveBar={autoSave ? "none" : saveBar}
         idPrefix={idPrefix}

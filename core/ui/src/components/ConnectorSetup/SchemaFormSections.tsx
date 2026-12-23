@@ -2,7 +2,7 @@ import React from "react";
 import { DynamicForm } from "../DynamicForm/DynamicForm";
 import { useAjvReady } from "../DynamicForm/ajv-loader";
 import type { FieldErrorMap } from "../DynamicForm/validation.logic";
-import type { JsonSchema, OptionsResolver } from "../DynamicForm/types";
+import type { DynamicFormProps, JsonSchema, OptionsResolver } from "../DynamicForm/types";
 import { EditorSection, type EditorSectionDef, type EditorSectionProps } from "../EditorPage";
 import {
   mergeSectionValue,
@@ -50,6 +50,12 @@ export interface SchemaFormSectionsProps {
   schema: JsonSchema;
   value: Record<string, unknown>;
   onChange: (value: Record<string, unknown>) => void;
+  /**
+   * Defaults a section form fills in (see `DynamicForm`): apply the function
+   * to the draft AND to the value the page compares it with, so an opened page
+   * is not "changed". `useEditorForm().fillDefaults` does both.
+   */
+  onDefaultsFilled: DynamicFormProps["onDefaultsFilled"];
   /** Server-side field errors (see `configSaveErrors`), keyed by field path. */
   errors?: FieldErrorMap;
   /** Prefix of the field DOM ids (`<idPrefix>-<key>`). */
@@ -79,6 +85,7 @@ export function SchemaFormSections({
   schema,
   value,
   onChange,
+  onDefaultsFilled,
   errors,
   idPrefix,
   optionsResolvers,
@@ -111,7 +118,7 @@ export function SchemaFormSections({
             schema={section.schema}
             value={value}
             onChange={(next) => change(section, next)}
-            showInlineErrors
+            onDefaultsFilled={onDefaultsFilled}
             {...(errors ? { fieldErrors: errors } : {})}
             {...(keptSecrets ? { keepExistingSecretFields: [...keptSecrets] } : {})}
             {...(optionsResolvers ? { optionsResolvers } : {})}

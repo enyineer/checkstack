@@ -50,7 +50,7 @@ const Demo: React.FC<{
   const [value, setValue] = React.useState<Record<string, unknown>>({ steps });
   return (
     <div className="w-[720px] max-w-full space-y-4">
-      <DynamicForm schema={schemaFor(kind)} value={value} onChange={setValue} fieldErrors={fieldErrors} />
+      <DynamicForm onDefaultsFilled={setValue} schema={schemaFor(kind)} value={value} onChange={setValue} fieldErrors={fieldErrors} />
       <details>
         <summary className="cursor-pointer text-xs text-muted-foreground">Saved value</summary>
         <pre className="mt-2 overflow-x-auto rounded border border-border bg-card p-2 text-xs">

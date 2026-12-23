@@ -5,6 +5,7 @@ import {
   formatDuration,
   msToStoredDuration,
   parseDurationLiteral,
+  rangeMessage,
   storedDurationToMs,
   type DurationObject,
   type DurationStorage,
@@ -126,13 +127,13 @@ export function durationBoundsError({
   if (ms === undefined) return undefined;
   const minMs = min === undefined ? undefined : parseDurationLiteral(min);
   const maxMs = max === undefined ? undefined : parseDurationLiteral(max);
-  if (minMs !== undefined && ms < minMs) {
-    return `Must be at least ${formatDuration({ ms: minMs })}.`;
-  }
-  if (maxMs !== undefined && ms > maxMs) {
-    return `Must be at most ${formatDuration({ ms: maxMs })}.`;
-  }
-  return undefined;
+  const inRange = (minMs === undefined || ms >= minMs) && (maxMs === undefined || ms <= maxMs);
+  if (inRange) return undefined;
+  return rangeMessage({
+    ...(minMs === undefined ? {} : { min: formatDuration({ ms: minMs }) }),
+    ...(maxMs === undefined ? {} : { max: formatDuration({ ms: maxMs }) }),
+    thing: "a time",
+  });
 }
 
 /** A preset literal as a button label and its value in milliseconds. */

@@ -135,17 +135,15 @@ export const VariablePicker: React.FC<VariablePickerProps> = ({
         align="start"
       >
         <div className="border-b border-border px-2 py-2">
-          <div className="relative">
-            <Search className="absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
             <Input controlSize="sm"
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={handleKeyDownOnInput}
               placeholder="Filter variables…"
-              className="pl-7 font-mono text-xs"
+              leadingIcon={<Search />}
+              className="font-mono text-xs"
             />
-          </div>
         </div>
         {exampleLabel && (
           <p
@@ -157,7 +155,7 @@ export const VariablePicker: React.FC<VariablePickerProps> = ({
         )}
         <div className="max-h-80 overflow-y-auto py-1">
           {filtered.length === 0 ? (
-            <p className="px-3 py-4 text-center text-xs text-muted-foreground italic">
+            <p className="px-3 py-4 text-center text-xs text-muted-foreground">
               No matching variables.
             </p>
           ) : (

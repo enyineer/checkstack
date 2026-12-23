@@ -13,8 +13,12 @@ export type ConnectionTestState =
   | { phase: "running"; token: number }
   | { phase: "done"; result: ConnectionTestResult };
 
-/** `850` -> `850 ms`, `1250` -> `1.2 s` (the shared measured-duration format). */
-export function formatTestDuration({ durationMs }: { durationMs: number }): string {
+/**
+ * How long a test took, when that says something: `1250` -> `1.2 s`. Below one
+ * second it is noise ("0 seconds" for a test that only read a setting).
+ */
+export function testDurationNote({ durationMs }: { durationMs: number | undefined }): string | undefined {
+  if (durationMs === undefined || durationMs < 1000) return undefined;
   return formatDuration({ ms: durationMs, fractional: true });
 }
 

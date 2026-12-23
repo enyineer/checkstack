@@ -2,10 +2,7 @@ import { beforeAll, describe, expect, it } from "bun:test";
 import { loadAjv } from "../DynamicForm/ajv-loader";
 import type { JsonSchema } from "../DynamicForm/types";
 import {
-  formatSecondsShort,
   mergeSectionValue,
-  resolveSchemaAnchor,
-  schemaAnchorChain,
   schemaFieldAnchor,
   schemaSectionIssues,
   schemaSectionSummary,
@@ -161,7 +158,7 @@ describe("schemaSectionSummary", () => {
   it("names the set values, enum labels and durations in field order", () => {
     const value = { target: "acme/infra", pathPattern: "*.yaml", syncInterval: 600, mode: "b" };
     expect(schemaSectionSummary({ section: repository!, value })).toBe("acme/infra, *.yaml");
-    expect(schemaSectionSummary({ section: sync!, value })).toBe("every 10 min, Mode B");
+    expect(schemaSectionSummary({ section: sync!, value })).toBe("Every 10 minutes, Mode B");
   });
 
   it("never shows a secret, only whether it is set or stored", () => {
@@ -172,16 +169,24 @@ describe("schemaSectionSummary", () => {
     expect(schemaSectionSummary({ section: access!, value: { authToken: "ghp_x" } })).toBe("Access token set");
   });
 
+  it("counts the entries of a list and names a time that is not a rhythm", () => {
+    const section = splitSchemaSections({
+      schema: {
+        type: "object",
+        properties: {
+          namespaces: { type: "array", title: "Namespaces", items: { type: "string" } },
+          timeoutMs: { type: "number", title: "Timeout", "x-duration": { storedAs: "ms" } },
+        },
+      } as unknown as JsonSchema,
+    })[0]!;
+    expect(schemaSectionSummary({ section, value: { namespaces: ["a"], timeoutMs: 30_000 } })).toBe(
+      "1 namespace, Timeout 30 seconds",
+    );
+    expect(schemaSectionSummary({ section, value: { namespaces: ["a", "b"] } })).toBe("2 namespaces");
+  });
+
   it("says Not set yet when nothing is set", () => {
     expect(schemaSectionSummary({ section: repository!, value: {} })).toBe("Not set yet");
-  });
-});
-
-describe("formatSecondsShort", () => {
-  it("formats seconds as the largest whole unit", () => {
-    expect(formatSecondsShort({ seconds: 30 })).toBe("30 s");
-    expect(formatSecondsShort({ seconds: 300 })).toBe("5 min");
-    expect(formatSecondsShort({ seconds: 7200 })).toBe("2 h");
   });
 });
 
@@ -198,7 +203,8 @@ describe("schemaSectionIssues", () => {
       ["repository", "x-field-target"],
       ["sync", "x-field-syncInterval"],
     ]);
-    expect(issues[0]!.message).toContain("Target");
+    expect(issues[0]!.message).toBe("Enter a target");
+    expect(issues[1]!.message).toBe("Sync every: enter 60 or more");
   });
 
   it("has nothing to fix for a valid config", () => {
@@ -233,6 +239,7 @@ describe("schemaSectionIssues", () => {
       value: { allowList: [{ name: "ok" }, { name: "" }] },
     });
     expect(issues.map((issue) => issue.anchor)).toEqual(["p-allowList[1].name"]);
+    expect(issues[0]!.message).toBe("Allow list 2: enter a name");
   });
 });
 
@@ -252,7 +259,7 @@ describe("server field errors", () => {
         idPrefix: "p",
         errors: { syncInterval: "Too low", nope: "ignored" },
       }),
-    ).toEqual([{ section: "sync", anchor: "p-syncInterval", message: "Too low" }]);
+    ).toEqual([{ section: "sync", anchor: "p-syncInterval", message: "Sync every: too low" }]);
   });
 });
 
@@ -262,25 +269,5 @@ describe("field anchors", () => {
     expect(schemaFieldAnchor({ idPrefix: "p", path: "team.id" })).toBe("p-team.id");
     expect(schemaFieldAnchor({ idPrefix: "p", path: "list.0.name" })).toBe("p-list[0].name");
     expect(schemaFieldAnchor({ idPrefix: "p", path: "matrix.1.2" })).toBe("p-matrix[1][2]");
-  });
-
-  it("lists an anchor's ancestors deepest first, and leaves other anchors alone", () => {
-    expect(schemaAnchorChain({ idPrefix: "p", anchor: "p-list[0].name" })).toEqual([
-      "p-list[0].name",
-      "p-list[0]",
-      "p-list",
-    ]);
-    expect(schemaAnchorChain({ idPrefix: "p", anchor: "p-target" })).toEqual(["p-target"]);
-    expect(schemaAnchorChain({ idPrefix: "p", anchor: "gp-type" })).toEqual(["gp-type"]);
-  });
-
-  it("jumps to the deepest field on the page, else the nearest ancestor that is", () => {
-    const anchor = "p-list[0].name";
-    const on = (...ids: string[]) => (id: string) => ids.includes(id);
-    expect(resolveSchemaAnchor({ idPrefix: "p", anchor, exists: on(anchor, "p-list[0]", "p-list") })).toBe(anchor);
-    expect(resolveSchemaAnchor({ idPrefix: "p", anchor, exists: on("p-list[0]", "p-list") })).toBe("p-list[0]");
-    expect(resolveSchemaAnchor({ idPrefix: "p", anchor, exists: on("p-list") })).toBe("p-list");
-    expect(resolveSchemaAnchor({ idPrefix: "p", anchor, exists: on() })).toBe("p-list");
-    expect(resolveSchemaAnchor({ idPrefix: "p", anchor: "gp-type", exists: on() })).toBe("gp-type");
   });
 });

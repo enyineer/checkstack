@@ -7,7 +7,7 @@ import {
   type KeyValuePair,
   type OptionsResolver,
 } from "../src/components/DynamicForm";
-import { VisibilityToggle } from "../src/components/DynamicForm/FormField";
+import { VisibilityToggle } from "../src/components/DynamicForm/SecretFields";
 
 const meta: Meta = {
   title: "Components/Forms/DynamicForm",
@@ -54,6 +54,7 @@ const Demo = () => {
   return (
     <div className="max-w-xl space-y-4">
       <DynamicForm
+        onDefaultsFilled={setValue}
         schema={schema}
         value={value}
         onChange={setValue}
@@ -185,6 +186,7 @@ const ArrayOfDynamicObjectsDemo = () => {
   return (
     <div className="max-w-xl space-y-4">
       <DynamicForm
+        onDefaultsFilled={setValue}
         schema={arrayOfDynamicObjectsSchema}
         value={value}
         onChange={setValue}
@@ -235,6 +237,7 @@ const SecretAndRowsDemo = () => {
   return (
     <div className="max-w-xl">
       <DynamicForm
+        onDefaultsFilled={setValue}
         schema={secretAndRowsSchema}
         value={value}
         onChange={setValue}

@@ -1,7 +1,10 @@
 import { createRegisteredContext } from "../utils/registered-context";
 import * as React from "react";
-import { cn, focusRing, touchTarget } from "../utils";
+import { cn, touchTarget } from "../utils";
 import { Label } from "./Label";
+
+// eslint-disable-next-line checkstack/porcelain-visual-rules -- a radio is round: that is how people tell it from a checkbox
+const CIRCLE = "rounded-full";
 
 interface RadioGroupContextValue {
   name: string;
@@ -95,24 +98,53 @@ export function RadioGroupItem({
   const id = idProp ?? generatedId;
   const descriptionId = `${id}-description`;
   const isDisabled = disabled || group.disabled;
+  const selected = group.value === value;
   return (
     <div className={cn("flex items-start gap-2", className)}>
-      <input
-        type="radio"
-        id={id}
-        name={group.name}
-        value={value}
-        checked={group.value === value}
-        disabled={isDisabled}
-        aria-describedby={description ? descriptionId : undefined}
-        onChange={() => group.onValueChange(value)}
+      {/* Built like `Checkbox`: the native radio lies transparent over a drawn
+          circle, so both choices look the same in every browser and theme. */}
+      <span
         className={cn(
-          "mt-0.5 size-4 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-50",
+          "relative mt-0.5 inline-flex size-4 shrink-0",
           // Beside the first line of a label that is 44px tall on touch.
           "[@media(pointer:coarse)]:mt-3.5",
-          focusRing,
         )}
-      />
+      >
+        <input
+          type="radio"
+          id={id}
+          name={group.name}
+          value={value}
+          checked={selected}
+          disabled={isDisabled}
+          aria-describedby={description ? descriptionId : undefined}
+          onChange={() => group.onValueChange(value)}
+          className="peer absolute inset-0 z-10 m-0 cursor-pointer opacity-0 disabled:cursor-not-allowed"
+        />
+        <span
+          aria-hidden="true"
+          data-radio-circle
+          className={cn(
+            CIRCLE,
+            "flex size-4 items-center justify-center border ring-offset-background transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2",
+            isDisabled
+              ? "border-border bg-muted"
+              : selected
+                ? "border-primary bg-primary"
+                : "border-input bg-background",
+          )}
+        >
+          {selected && (
+            <span
+              className={cn(
+                CIRCLE,
+                "size-1.5",
+                isDisabled ? "bg-muted-foreground" : "bg-primary-foreground",
+              )}
+            />
+          )}
+        </span>
+      </span>
       <div className="min-w-0">
         <Label
           htmlFor={id}

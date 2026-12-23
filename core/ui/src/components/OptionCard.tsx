@@ -20,6 +20,8 @@ const OptionCardContext = createRegisteredContext<OptionCardContextValue | undef
 );
 
 interface OptionCardGroupBaseProps {
+  /** DOM id of the group, so a save bar can jump to it. */
+  id?: string;
   /** Accessible name of the group. Required. */
   ariaLabel: string;
   /** Cards per row from the `sm` breakpoint up (always one on a phone). Default 1. */
@@ -148,7 +150,7 @@ function optionCardContext({
  * place, so a choice reads the same on every page.
  */
 export function OptionCardGroup(props: OptionCardGroupProps): React.ReactElement {
-  const { ariaLabel, columns = 1, className, children } = props;
+  const { id, ariaLabel, columns = 1, className, children } = props;
   const groupRef = React.useRef<HTMLDivElement>(null);
   const mode = props.mode ?? "single";
 
@@ -186,6 +188,7 @@ export function OptionCardGroup(props: OptionCardGroupProps): React.ReactElement
     <OptionCardContext.Provider value={context}>
       <div
         ref={groupRef}
+        id={id}
         role={mode === "single" ? "radiogroup" : "group"}
         aria-label={ariaLabel}
         onKeyDown={onKeyDown}
@@ -276,7 +279,7 @@ export function OptionCard({
       )}
     >
       {icon && (
-        <span aria-hidden className="mt-0.5 shrink-0 text-muted-foreground [&>svg]:size-4">
+        <span aria-hidden className="mt-0.5 shrink-0 text-muted-foreground [&_svg]:size-4">
           {icon}
         </span>
       )}

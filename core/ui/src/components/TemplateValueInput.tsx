@@ -296,6 +296,17 @@ export interface TemplateValueInputProps {
    * selection (an "Insert variable" button writes at the caret).
    */
   inputRef?: React.Ref<HTMLInputElement>;
+  /** Lets an "Insert variable" button beside the label open the list at the caret. */
+  actionsRef?: React.Ref<TemplateValueInputActions>;
+  /** The form shows a problem at this field. */
+  invalid?: boolean;
+  /** Id of the text that describes the input (its error message). */
+  "aria-describedby"?: string;
+}
+
+export interface TemplateValueInputActions {
+  /** Write an opening `{{ ` at the caret and offer the variables. */
+  insertVariable: () => void;
 }
 
 /**
@@ -325,6 +336,9 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
   autoFocus,
   "aria-label": ariaLabel,
   inputRef: externalRef,
+  actionsRef,
+  invalid = false,
+  "aria-describedby": ariaDescribedBy,
 }) => {
   const [focused, setFocused] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement | null>(null);
@@ -422,6 +436,23 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
       refresh(newValue, caret);
     }, 0);
   };
+
+  React.useImperativeHandle(actionsRef, () => ({
+    insertVariable: () => {
+      const input = inputRef.current;
+      const start = input?.selectionStart ?? value.length;
+      const end = input?.selectionEnd ?? start;
+      const opening = "{{ ";
+      const newValue = value.slice(0, start) + opening + value.slice(end);
+      onChange(newValue);
+      const caret = start + opening.length;
+      setTimeout(() => {
+        inputRef.current?.focus();
+        inputRef.current?.setSelectionRange(caret, caret);
+        refresh(newValue, caret);
+      }, 0);
+    },
+  }));
 
   const items = result?.items ?? [];
 
@@ -540,8 +571,12 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
         disabled={disabled}
         autoFocus={autoFocus}
         aria-label={ariaLabel}
-        invalid={Boolean(syntaxError)}
-        aria-describedby={syntaxError || showHint ? captionId : undefined}
+        invalid={invalid || Boolean(syntaxError)}
+        aria-describedby={
+          [ariaDescribedBy, syntaxError || showHint ? captionId : undefined]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={showPopup && items.length > 0}

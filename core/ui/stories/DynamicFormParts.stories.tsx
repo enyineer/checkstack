@@ -12,6 +12,7 @@ import type {
   JsonSchemaProperty,
   OptionsResolver,
 } from "../src/components/DynamicForm/types";
+import { FormRow } from "../src/components/FormRow";
 import { Input } from "../src/components/Input";
 import { createReferenceCompletionProvider } from "../src/components/TemplateValueInput";
 
@@ -103,6 +104,7 @@ const JsonFieldDemo = () => {
     <div className="max-w-xl">
       <JsonField
         id="field-headers"
+        label="Headers"
         value={value}
         propSchema={{
           type: "object",
@@ -121,16 +123,17 @@ const DynamicOptionsDemo = () => {
   const [value, setValue] = useState<unknown>("sys-api");
   return (
     <div className="max-w-md">
+      <FormRow label="System" htmlFor="field-system" hint="The system the check belongs to." required>
       <DynamicOptionsField
         id="field-system"
         label="System"
-        description="The system the check belongs to."
         value={value}
         resolverName="systems"
         formValues={{ system: value }}
         optionsResolvers={systemResolvers}
         onChange={setValue}
       />
+      </FormRow>
     </div>
   );
 };
@@ -144,6 +147,7 @@ const PickOrTemplateDemo = () => {
     <div className="max-w-md">
       <PickOrTemplateField
         id="field-target"
+        row={{ label: "Target system", required: true, optional: false }}
         label="Target system"
         value={value}
         resolverName="systems"
@@ -167,8 +171,12 @@ const MultiTypeDemo = () => {
     <div className="max-w-xl">
       <MultiTypeEditorField
         id="field-body"
-        label="Request body"
-        description="Sent with POST and PUT requests."
+        row={{
+          label: "Request body",
+          required: false,
+          optional: true,
+          hint: "Sent with POST and PUT requests.",
+        }}
         value={value}
         editorTypes={["none", "raw", "json", "yaml"]}
         onChange={setValue}

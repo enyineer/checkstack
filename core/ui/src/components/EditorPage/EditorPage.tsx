@@ -1,9 +1,10 @@
-import { createRegisteredContext } from "../../utils/registered-context";
 import React from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, RotateCcw, X } from "lucide-react";
 import { cn, focusRing, touchTarget, touchTargetHeight } from "../../utils";
 import { Badge } from "../Badge";
 import { Button } from "../Button";
+import { findFieldElement, focusField } from "../field-element";
+import { IssueRevealContext } from "./issue-reveal";
 import {
   getShellScrollMetrics,
   getShellStickyTopInset,
@@ -16,7 +17,6 @@ import {
   editorSaveState,
   editorSectionAnchor,
   isSaveShortcut,
-  shouldRevealIssues,
   issueCountsBySection,
   shouldShowSectionIndex,
   sectionOfAnchor,
@@ -44,16 +44,6 @@ import {
  *   </EditorBody>
  * </PageLayout>
  */
-
-/**
- * Whether the page's blockers are revealed yet. The save bar (which knows the
- * form is dirty or a save was attempted) publishes it; sections and the index
- * read it, so a pristine form never opens with red "1 to fix" badges. Outside
- * an `EditorBody` there is no gate and counts always show.
- */
-const IssueRevealContext = createRegisteredContext<{ revealed: boolean; setRevealed: (revealed: boolean) => void } | undefined>(
-  "ui.IssueRevealContext",
-);
 
 export interface EditorSectionProps {
   /** DOM id of the section (see `editorSectionAnchor`). */
@@ -102,7 +92,7 @@ export function EditorSection({
       aria-labelledby={`${anchor}-title`}
       className="scroll-mt-20 rounded-lg border border-border bg-card"
     >
-      <header className="flex items-start gap-3 px-5 py-4">
+      <header className="flex flex-wrap items-start gap-x-3 gap-y-3 px-5 py-4 sm:flex-nowrap">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {/* Focusable (not tabbable): a jump moves focus here. */}
@@ -112,10 +102,16 @@ export function EditorSection({
             {shownIssues > 0 && <Badge variant="destructive">{shownIssues} to fix</Badge>}
           </div>
           {open && description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
-          {!open && summary && <p className="mt-0.5 truncate text-sm text-muted-foreground">{summary}</p>}
+          {!open && summary && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground lg:line-clamp-1">{summary}</p>}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {open && actions}
+        {/* On a phone the actions get their own line under the description; beside
+            it they would squeeze the text to a few words per line. */}
+        {open && actions && (
+          <div className="flex items-center gap-2 max-sm:order-last max-sm:basis-full max-sm:flex-wrap sm:shrink-0">
+            {actions}
+          </div>
+        )}
+        <div className="flex shrink-0 items-center gap-2 empty:hidden">
           {collapsible && onExpandedChange && (
             <Button
               variant="ghost"
@@ -294,23 +290,24 @@ export function scrollToEditorAnchor({
   anchor: string;
   isSection: boolean;
 }): void {
-  const element = document.querySelector<HTMLElement>(`#${CSS.escape(anchor)}`);
+  if (isSection) {
+    const section = document.querySelector<HTMLElement>(`#${CSS.escape(anchor)}`);
+    section?.scrollIntoView({ block: "start", behavior: "smooth" });
+    section
+      ?.querySelector<HTMLElement>(`#${CSS.escape(`${anchor}-title`)}`)
+      ?.focus({ preventScroll: true });
+    return;
+  }
+  const element = findFieldElement({ id: anchor });
   if (!element) return;
-  element.scrollIntoView({
-    block: isSection
-      ? "start"
-      : anchorScrollBlock({
-          elementHeight: element.getBoundingClientRect().height,
-          viewportHeight: window.innerHeight,
-        }),
+  focusField({
+    element,
+    block: anchorScrollBlock({
+      elementHeight: element.getBoundingClientRect().height,
+      viewportHeight: window.innerHeight,
+    }),
     behavior: "smooth",
   });
-  const focusable = isSection
-    ? element.querySelector<HTMLElement>(`#${CSS.escape(`${anchor}-title`)}`)
-    : element.matches("input, textarea, button, [tabindex]")
-      ? element
-      : element.querySelector<HTMLElement>("input, textarea, button, [tabindex]");
-  focusable?.focus({ preventScroll: true });
 }
 
 /**
@@ -444,7 +441,7 @@ export interface EditorSaveBarProps {
   readOnlyReason?: string;
   /** The create-mode button label, e.g. "Schedule maintenance". */
   createLabel?: string;
-  /** The edit-mode button label (default "Save"). */
+  /** The edit-mode button label (default "Save changes"). */
   saveLabel?: string;
   /**
    * Create mode only: keep Save disabled ("No changes") until the form is
@@ -459,11 +456,42 @@ export interface EditorSaveBarProps {
   onJump: (anchor: string) => void;
   /** Extra controls before the buttons (e.g. a test drawer toggle). */
   extra?: React.ReactNode;
+  /**
+   * The last button of a page whose saved draft goes live in a second step
+   * (a status page): "Publish", after Save. The page renders its own button.
+   */
+  publish?: React.ReactNode;
   /** Stick this far above the bottom (e.g. an open drawer's height). */
   bottomOffset?: string;
   /** One row only: the summary moves behind its toggle. */
   compact?: boolean;
 }
+
+/**
+ * Tells the browser how much of the page the save bar covers
+ * (`--editor-save-bar-height`, read by `scroll-padding-bottom` in the shell's
+ * CSS), so a control reached with Tab is never focused behind the bar.
+ */
+function useSaveBarInset({ barRef }: { barRef: React.RefObject<HTMLDivElement | null> }): void {
+  React.useEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const root = document.documentElement;
+    const measure = () => {
+      const offset = Number.parseFloat(getComputedStyle(bar).bottom) || 0;
+      root.style.setProperty(SAVE_BAR_HEIGHT_VAR, `${Math.ceil(bar.offsetHeight + offset)}px`);
+    };
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    observer?.observe(bar);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty(SAVE_BAR_HEIGHT_VAR);
+    };
+  }, [barRef]);
+}
+
+const SAVE_BAR_HEIGHT_VAR = "--editor-save-bar-height";
 
 /**
  * The editor's sticky save bar: what the save will do, what blocks it (with
@@ -488,22 +516,40 @@ export function EditorSaveBar({
   onCancel,
   onJump,
   extra,
+  publish,
   bottomOffset,
   compact = false,
 }: EditorSaveBarProps): React.ReactElement {
   const [expanded, setExpanded] = React.useState(false);
-  // Blockers stay hidden on an untouched form until the first save attempt
-  // (the button or Ctrl/Cmd+S, which pages handle themselves, so it is observed
-  // here without being consumed).
+  // Problems stay hidden until the first save attempt (the button or
+  // Ctrl/Cmd+S, which pages handle themselves, so it is observed here without
+  // being consumed): somebody who just started has done nothing wrong. The
+  // attempt also leads to the first problem.
   const [attempted, setAttempted] = React.useState(false);
+  const firstIssue = React.useRef<string | undefined>(undefined);
+  firstIssue.current = issues[0]?.anchor;
+  const jump = React.useRef(onJump);
+  jump.current = onJump;
+  const attempt = React.useCallback(() => {
+    setAttempted(true);
+    if (firstIssue.current !== undefined) jump.current(firstIssue.current);
+  }, []);
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (isSaveShortcut(event)) setAttempted(true);
+      if (isSaveShortcut(event)) attempt();
     };
     globalThis.addEventListener("keydown", onKey, { capture: true });
     return () => globalThis.removeEventListener("keydown", onKey, { capture: true });
-  }, []);
-  const showIssues = shouldRevealIssues({ dirty, attempted });
+  }, [attempt]);
+  // Saved or discarded: the next edit starts quietly again.
+  const wasDirty = React.useRef(dirty);
+  React.useEffect(() => {
+    if (wasDirty.current && !dirty) setAttempted(false);
+    wasDirty.current = dirty;
+  }, [dirty]);
+  const barRef = React.useRef<HTMLDivElement>(null);
+  useSaveBarInset({ barRef });
+  const showIssues = attempted;
   const revealGate = React.useContext(IssueRevealContext);
   const publishRevealed = revealGate?.setRevealed;
   React.useEffect(() => {
@@ -521,6 +567,8 @@ export function EditorSaveBar({
   });
   return (
     <div
+      ref={barRef}
+      data-editor-save-bar=""
       className={cn(
         "sticky bottom-0 z-10 mt-6 rounded-t-lg border border-border bg-card px-4",
         // The bottom padding extends by the safe-area inset (0 on desktop) so
@@ -580,12 +628,12 @@ export function EditorSaveBar({
         {/* Full-width row on a phone (buttons wrap below it); a flexible column from `sm`. */}
         <div className="min-w-0 basis-full text-sm sm:basis-0 sm:flex-1">
           {warning ? (
-            <p className={cn("text-warning", compact ? "truncate" : "max-sm:truncate")}>{warning}</p>
+            <p className={cn("text-warning", compact ? "truncate" : "line-clamp-2")}>{warning}</p>
           ) : (
             !expanded &&
             summary[0] && (
               <p
-                className={cn("text-muted-foreground", compact ? "truncate" : "max-sm:line-clamp-2")}
+                className={cn("text-muted-foreground", compact ? "truncate" : "line-clamp-2")}
                 title={summary[0]}
               >
                 {shortenAtWord({ text: summary[0], max: 110 })}
@@ -619,19 +667,20 @@ export function EditorSaveBar({
         {dirty && onDiscard && (
           <Button variant="ghost" onClick={onDiscard} disabled={saving}>
             <RotateCcw className="h-4 w-4" aria-hidden />
-            Discard
+            Discard changes
           </Button>
         )}
         <Button
           onClick={() => {
-            setAttempted(true);
             onSave();
+            attempt();
           }}
           disabled={saving || readOnlyReason !== undefined || !button.enabled}
           title={button.enabled ? "Ctrl or Cmd + S" : "Nothing changed since the last save"}
         >
           {saving ? "Saving..." : button.label}
         </Button>
+        {publish}
       </div>
     </div>
   );

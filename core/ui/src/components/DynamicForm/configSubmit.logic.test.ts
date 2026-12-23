@@ -54,9 +54,9 @@ describe("configSaveErrors", () => {
   });
 
   it("shows only the field errors when every issue maps", () => {
-    const error = { data: { code: "CONFIG_VALIDATION", issues: [{ path: ["retries"], message: "Too small" }] } };
+    const error = { data: { code: "CONFIG_VALIDATION", issues: [{ path: ["retries"], message: "Too small: expected number to be >=1", code: "too_small", origin: "number", minimum: 1 }] } };
     expect(configSaveErrors({ schema, error, fallback: "Failed" })).toEqual({
-      fieldErrors: { retries: "Too small" },
+      fieldErrors: { retries: expect.stringMatching(/^Enter a number|^Enter 1 or more/) },
       message: undefined,
     });
   });

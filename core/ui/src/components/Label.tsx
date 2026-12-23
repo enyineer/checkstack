@@ -10,10 +10,17 @@ export interface LabelProps
    * leaves the label unchanged.
    */
   required?: boolean;
+  /**
+   * Says "Optional" in muted text after the label. Use it where most fields of
+   * a form are required; never write it into the label text itself.
+   */
+  optional?: boolean;
+  /** A small icon before the text. */
+  icon?: React.ReactNode;
 }
 
 export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
-  ({ className, required, children, ...props }, ref) => (
+  ({ className, required, optional, icon, children, ...props }, ref) => (
     <label
       ref={ref}
       className={cn(
@@ -22,6 +29,14 @@ export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
       )}
       {...props}
     >
+      {icon !== undefined && (
+        <span
+          className="mr-1.5 inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center align-text-bottom text-muted-foreground"
+          aria-hidden="true"
+        >
+          {icon}
+        </span>
+      )}
       {children}
       {required && (
         <>
@@ -30,6 +45,9 @@ export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
           </span>
           <span className="sr-only"> (required)</span>
         </>
+      )}
+      {optional && !required && (
+        <span className="ml-1.5 text-xs font-normal text-muted-foreground">Optional</span>
       )}
     </label>
   ),

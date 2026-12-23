@@ -1,6 +1,7 @@
 import React from "react";
 import { Braces, List } from "lucide-react";
-import { LabelWithHelp } from "../../index";
+import { cn, focusRing, touchHitArea } from "../../utils";
+import { FormRow } from "../FormRow";
 import {
   TemplateValueInput,
   type TemplateCompletionProvider,
@@ -8,10 +9,12 @@ import {
 import { DynamicOptionsField } from "./DynamicOptionsField";
 import { pickOrTemplateMode } from "./pickOrTemplate.logic";
 import type { DynamicOptionsFieldProps } from "./types";
-import { getCleanDescription } from "./utils";
+import type { FieldRow } from "./fieldRow.logic";
 
 export interface PickOrTemplateFieldProps
-  extends Omit<DynamicOptionsFieldProps, "hideHeader" | "onOptionsLoaded"> {
+  extends Omit<DynamicOptionsFieldProps, "onOptionsLoaded"> {
+  /** The label line, help and error of the field. */
+  row: FieldRow;
   /** Autocomplete for the template input (the automation editor's scope). */
   templateCompletionProvider: TemplateCompletionProvider;
 }
@@ -29,7 +32,8 @@ export interface PickOrTemplateFieldProps
 export const PickOrTemplateField: React.FC<PickOrTemplateFieldProps> = (
   props,
 ) => {
-  const { id, label, description, help, isRequired, value, onChange } = props;
+  const { row, ...picker } = props;
+  const { id, value, onChange } = picker;
   const valueString = value === undefined || value === null ? "" : String(value);
   const [manual, setManual] = React.useState<boolean | undefined>();
   const [loadError, setLoadError] = React.useState<string | undefined>();
@@ -43,49 +47,42 @@ export const PickOrTemplateField: React.FC<PickOrTemplateFieldProps> = (
     loadError,
     userChoice: manual,
   });
-  const cleanDesc = getCleanDescription(description ?? "");
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <LabelWithHelp
-            htmlFor={id}
-            required={isRequired}
-            help={help}
-            subject={label}
-          >
-            {label}
-          </LabelWithHelp>
-          {cleanDesc && (
-            <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
-          )}
-        </div>
-        {!loadError && (
+    <FormRow
+      {...row}
+      htmlFor={id}
+      action={
+        loadError ? undefined : (
           <button
             type="button"
             onClick={() => setManual(mode === "pick")}
-            className="inline-flex shrink-0 items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            className={cn(
+              focusRing,
+              touchHitArea,
+              "inline-flex h-5 shrink-0 items-center gap-1 rounded-sm px-1.5 text-xs text-muted-foreground hover:bg-hover hover:text-foreground",
+            )}
             data-testid="pick-or-template-toggle"
           >
             {mode === "pick" ? (
               <>
-                <Braces className="h-3 w-3" /> Use a template
+                <Braces className="h-3 w-3" aria-hidden /> Use a template
               </>
             ) : (
               <>
-                <List className="h-3 w-3" /> Pick from list
+                <List className="h-3 w-3" aria-hidden /> Pick from list
               </>
             )}
           </button>
-        )}
-      </div>
+        )
+      }
+    >
       {/* Keep the picker mounted (hidden) in template mode so its options
           stay loaded - that is what lets the mode follow the value. */}
       <div className={mode === "pick" ? undefined : "hidden"}>
         <DynamicOptionsField
-          {...props}
-          hideHeader
+          {...picker}
+          id={mode === "pick" ? id : `${id}-list`}
           onOptionsLoaded={({ options, error }) => {
             setLoadedOptions(options);
             setLoadError(error);
@@ -100,15 +97,17 @@ export const PickOrTemplateField: React.FC<PickOrTemplateFieldProps> = (
             onChange={(next) => onChange(next === "" ? undefined : next)}
             placeholder="{{ trigger.payload.… }} or an id"
             completionProvider={props.templateCompletionProvider}
+            invalid={props.invalid}
+            aria-describedby={props.errorId}
           />
           {loadError && (
-            <p className="text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               The list could not be loaded ({loadError}). Enter an id or a
               template.
             </p>
           )}
         </>
       )}
-    </div>
+    </FormRow>
   );
 };

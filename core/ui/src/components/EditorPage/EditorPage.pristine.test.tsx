@@ -37,16 +37,16 @@ describe("EditorPage issue badges", () => {
     expect(view.container.querySelector("[data-nav-column] span")).toBeNull();
   });
 
-  it("shows them once the form is edited", () => {
+  it("does not blame the user while they are still filling it in", () => {
     const view = render(page({ dirty: true }));
-    expect(view.getByText("1 to fix")).toBeTruthy();
-    expect(view.container.querySelector("[data-nav-column] span")?.textContent).toBe("1");
+    expect(view.queryByText("1 to fix")).toBeNull();
   });
 
   it("shows them after a save attempt", () => {
     const view = render(page({ dirty: false }));
     fireEvent.click(view.getByRole("button", { name: "Create" }));
     expect(view.getByText("1 to fix")).toBeTruthy();
+    expect(view.container.querySelector("[data-nav-column] span")?.textContent).toBe("1");
   });
 });
 

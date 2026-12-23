@@ -29,7 +29,7 @@ export interface KeyValueEditorProps {
   valueLabel?: string;
   /** Label of the add button. Defaults to "Add item". */
   addLabel?: string;
-  /** Shown when there are no rows. Defaults to "No items added yet." */
+  /** Shown when there are no rows. Defaults to "None yet." */
   emptyText?: string;
   /**
    * Optional template properties for autocomplete in value fields.
@@ -118,7 +118,7 @@ export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
   return (
     <div className="space-y-2">
       {internalPairs.length === 0 && (
-        <p className="text-xs text-muted-foreground italic">{emptyText}</p>
+        <p className="text-xs text-muted-foreground">{emptyText}</p>
       )}
       {internalPairs.map((pair, index) => (
         <div key={index} className="space-y-1">
@@ -152,7 +152,7 @@ export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
             size="icon"
             onClick={() => handleRemove(index)}
             aria-label={`Remove item ${index + 1}`}
-            className="h-8 w-8 text-destructive hover:text-destructive/90 hover:bg-destructive/10 shrink-0"
+            className="shrink-0 text-destructive"
           >
             <Trash className="h-4 w-4" />
           </Button>
@@ -167,7 +167,7 @@ export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
         variant="secondary"
         size="sm"
         onClick={handleAdd}
-        className="h-8 gap-1"
+        className="gap-1"
       >
         <Plus className="h-4 w-4" />
         {addLabel}

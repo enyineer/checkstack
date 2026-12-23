@@ -76,8 +76,8 @@ describe("ResourcePicker", () => {
 
   it("keeps a selection the person lost access to, labelled", async () => {
     const utils = render(<Harness initial={["s1", "gone"]} multiple />);
-    await waitFor(() => expect(utils.getByText("(No longer accessible)")).toBeTruthy());
-    expect(utils.getByText("gone")).toBeTruthy();
+    await waitFor(() => expect(utils.getByText(/\(No longer accessible\)$/)).toBeTruthy());
+    expect(utils.getByText("gone (No longer accessible)")).toBeTruthy();
     fireEvent.click(utils.getByRole("button", { name: "Remove gone" }));
     expect(utils.getByTestId("value").textContent).toBe('["s1"]');
   });
@@ -134,7 +134,7 @@ describe("DurationInput", () => {
     });
     fireEvent.change(input, { target: { value: "2" } });
     fireEvent.keyUp(input);
-    await waitFor(() => expect(utils.getByText("Must be at least 10 seconds.")).toBeTruthy());
+    await waitFor(() => expect(utils.getByText(/^Enter (a time from )?10 seconds/)).toBeTruthy());
     expect(utils.getByTestId("value").textContent).toBe("2000");
   });
 });

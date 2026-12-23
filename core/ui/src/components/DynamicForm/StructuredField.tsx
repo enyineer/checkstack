@@ -4,9 +4,9 @@ import { SegmentedControl } from "../SegmentedControl";
 import { Textarea } from "../Textarea";
 import { getAjv, loadAjv } from "./ajv-loader";
 import {
-  describeProblemPath,
   formatStructured,
   parseStructured,
+  problemLine,
   schemaProblems,
   type SchemaProblem,
   type StructuredFormat,
@@ -20,6 +20,8 @@ export interface StructuredFieldIssue {
 
 export interface StructuredFieldProps {
   id: string;
+  /** The field's label; it names the entries of a list ("Step 2"). */
+  label: string;
   value: unknown;
   /** The field's JSON Schema node; the typed text is validated against it. */
   propSchema: JsonSchemaProperty;
@@ -48,6 +50,7 @@ const FORMATS = [
  */
 export const StructuredField: React.FC<StructuredFieldProps> = ({
   id,
+  label,
   value,
   propSchema,
   onChange,
@@ -104,7 +107,7 @@ export const StructuredField: React.FC<StructuredFieldProps> = ({
     }
     setSyntax(undefined);
     if (validate && !validate(parsed.value)) {
-      setProblems(schemaProblems({ errors: validate.errors }));
+      setProblems(schemaProblems({ errors: validate.errors, propSchema, label }));
       return;
     }
     setProblems([]);
@@ -123,9 +126,12 @@ export const StructuredField: React.FC<StructuredFieldProps> = ({
     setSyntax(undefined);
   };
 
+  // One line per problem: the text's own first, then what the server said about
+  // the saved value, unless it says the same.
   const listed = [
-    ...problems,
-    ...issues.map((issue) => ({ path: [...issue.path], message: issue.message })),
+    ...new Set(
+      [...problems, ...issues].map((problem) => problemLine({ problem, propSchema, label })),
+    ),
   ];
 
   return (
@@ -156,13 +162,8 @@ export const StructuredField: React.FC<StructuredFieldProps> = ({
       )}
       {listed.length > 0 && (
         <ul className="space-y-0.5 text-xs text-destructive" data-testid="structured-field-problems">
-          {listed.map((problem, index) => (
-            <li key={`${describeProblemPath({ path: problem.path })}:${index}`}>
-              {problem.path.length > 0 && (
-                <span className="font-mono">{describeProblemPath({ path: problem.path })}: </span>
-              )}
-              {problem.message}
-            </li>
+          {listed.map((line) => (
+            <li key={line}>{line}</li>
           ))}
         </ul>
       )}

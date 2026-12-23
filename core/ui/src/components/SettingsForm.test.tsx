@@ -108,10 +108,13 @@ describe("SettingsForm", () => {
         saveLabel="Save retention"
       />,
     );
-    expect(queryByRole("button", { name: "Discard" })).toBeNull();
+    expect(queryByRole("button", { name: "Discard changes" })).toBeNull();
+    // DEF-52: nothing changed, so there is nothing to save.
+    expect((getByRole("button", { name: "No changes" }) as HTMLButtonElement).disabled).toBe(true);
     const days = container.querySelector('input[type="number"]') as HTMLInputElement;
     typeInto(days, "20");
-    fireEvent.click(getByRole("button", { name: "Discard" }));
+    expect((getByRole("button", { name: "Save retention" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(getByRole("button", { name: "Discard changes" }));
     expect(days.value).toBe("14");
   });
 
@@ -134,7 +137,7 @@ describe("SettingsForm", () => {
     const days = container.querySelector('input[type="number"]') as HTMLInputElement;
     typeInto(days, "999");
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(queryByRole("button", { name: "Discard" })).toBeNull();
+    expect(queryByRole("button", { name: "Discard changes" })).toBeNull();
   });
 });
 

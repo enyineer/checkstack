@@ -42,6 +42,14 @@
   }
 }
 
+/* An editor's save bar sticks to the bottom and sets its height here while it is
+   on the page, so a control reached with Tab is never focused behind it. Both
+   scrollers read it: the document below lg, `<main>` from lg up. */
+html,
+main {
+  scroll-padding-bottom: calc(var(--editor-save-bar-height, 0px) + 0.5rem);
+}
+
 /* Code blocks use the Porcelain mono face (Atkinson Hyperlegible Mono). */
 .editor pre,
 .editor code {

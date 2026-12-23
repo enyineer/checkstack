@@ -41,7 +41,10 @@ export const extractDefaults = (
   if (!schema.properties) return defaults;
 
   for (const [key, propSchema] of Object.entries(schema.properties)) {
-    if (propSchema.default !== undefined) {
+    if (propSchema.const !== undefined) {
+      // A fixed key (a union's `type`) has one possible value.
+      defaults[key] = propSchema.const;
+    } else if (propSchema.default !== undefined) {
       defaults[key] = propSchema.default;
     } else if (propSchema.type === "object" && propSchema.properties) {
       // Recursively extract defaults for nested objects
@@ -75,6 +78,62 @@ export function applySchemaDefaults({
   const filled = { ...value };
   for (const key of missing) filled[key] = defaults[key];
   return { value: filled, changed: true };
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * Put the fixed keys (`const`) of a schema into a value, at any depth, where
+ * they are missing or hold something else. Returns the SAME object when
+ * nothing had to change. Pure.
+ */
+export function applySchemaConstants({
+  schema,
+  value,
+}: {
+  schema: JsonSchema | JsonSchemaProperty;
+  value: Record<string, unknown>;
+}): Record<string, unknown> {
+  let filled = value;
+  const union = schema as JsonSchemaProperty;
+  const variants = union.oneOf ?? union.anyOf ?? [];
+  const node =
+    variants.find((variant) =>
+      Object.entries(variant.properties ?? {}).some(
+        ([key, property]) => property.const !== undefined && property.const === value[key],
+      ),
+    ) ?? schema;
+  for (const [key, propSchema] of Object.entries(node.properties ?? {})) {
+    const current = filled[key];
+    let next = current;
+    if (propSchema.const !== undefined) next = propSchema.const;
+    else if (isRecord(current)) next = applySchemaConstants({ schema: propSchema, value: current });
+    else if (Array.isArray(current) && propSchema.items) {
+      const { items } = propSchema;
+      const entries = current.map((entry: unknown) =>
+        isRecord(entry) ? applySchemaConstants({ schema: items, value: entry }) : entry,
+      );
+      if (entries.some((entry, index) => entry !== current[index])) next = entries;
+    }
+    if (next !== current) filled = { ...filled, [key]: next };
+  }
+  return filled;
+}
+
+/**
+ * What a form puts into a value when it opens: the defaults of keys the value
+ * does not have, and the fixed keys. The same value comes back unchanged (same
+ * object) when nothing is missing. Pure.
+ */
+export function fillForm({
+  schema,
+  value,
+}: {
+  schema: JsonSchema;
+  value: Record<string, unknown>;
+}): Record<string, unknown> {
+  return applySchemaConstants({ schema, value: applySchemaDefaults({ schema, value }).value });
 }
 
 /**

@@ -101,6 +101,7 @@ function Harness({
   handleRef.current = { value, setValue };
   return (
     <DynamicForm
+      onDefaultsFilled={setValue}
       schema={schema}
       value={value}
       onChange={setValue}

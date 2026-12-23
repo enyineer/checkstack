@@ -70,6 +70,13 @@ export interface EditorForm<TData, TForm> {
   setForm: (next: TForm | ((previous: TForm) => TForm)) => void;
   /** Merge a partial change into the form (object forms). */
   patch: (change: Partial<TForm>) => void;
+  /**
+   * Fill something the record does not have yet (a default a newer version
+   * added) into the form AND into what `dirty` compares against, so it does
+   * not count as an edit. Wire a generated form's `onDefaultsFilled` to it.
+   * `fill` runs on both values, so an edit made before stays an edit.
+   */
+  fillDefaults: (fill: (value: TForm) => TForm) => void;
   /** The loaded record, once available. */
   data: TData | undefined;
   /** The loader is fetching its first result (or resolving access). */
@@ -209,6 +216,11 @@ export function useEditorForm<TData, TForm>({
     [],
   );
 
+  const fillDefaults = useCallback((fill: (value: TForm) => TForm) => {
+    setForm((previous) => fill(previous));
+    setBaseline((previous) => fill(previous));
+  }, []);
+
   const reset = useCallback(() => setForm(baseline), [baseline]);
   const markSaved = useCallback(() => setBaseline(form), [form]);
 
@@ -234,6 +246,7 @@ export function useEditorForm<TData, TForm>({
     form,
     setForm,
     patch,
+    fillDefaults,
     data: record,
     isLoading: loader.state === "loading",
     isError: loader.state === "error" || loader.state === "denied",

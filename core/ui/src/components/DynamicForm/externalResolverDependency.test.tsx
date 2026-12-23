@@ -87,6 +87,7 @@ function Harness({
   );
   return (
     <DynamicForm
+      onDefaultsFilled={setValue}
       schema={schema}
       value={value}
       onChange={setValue}

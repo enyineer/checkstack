@@ -52,6 +52,7 @@ const Harness: React.FC<{
   const [value, setValue] = React.useState<Record<string, unknown>>({ steps: initial });
   return (
     <DynamicForm
+      onDefaultsFilled={() => {}}
       schema={schemaFor(kind)}
       value={value}
       onChange={(next) => {
@@ -98,7 +99,7 @@ describe("a plugin field kind in DynamicForm", () => {
       await typeInto(textarea, JSON.stringify([{ id: "a", name: 5, url: "https://a" }]));
       expect(seen.length).toBe(before);
       const problems = container.querySelector('[data-testid="structured-field-problems"]');
-      expect(problems?.textContent).toContain("#1 > name");
+      expect(problems?.textContent).toContain("Step 1, Name: enter a text");
     });
 
     it("switches between JSON and YAML without losing the value", async () => {
@@ -116,8 +117,7 @@ describe("a plugin field kind in DynamicForm", () => {
         <Harness kind={demoUnrenderedKind} fieldErrors={{ "steps.1.url": "Enter a full URL" }} />,
       );
       const problems = container.querySelector('[data-testid="structured-field-problems"]');
-      expect(problems?.textContent).toContain("#2 > url");
-      expect(problems?.textContent).toContain("Enter a full URL");
+      expect(problems?.textContent).toContain("Step 2, URL: enter a full URL");
     });
   });
 

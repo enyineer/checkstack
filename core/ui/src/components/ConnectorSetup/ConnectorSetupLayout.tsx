@@ -11,6 +11,7 @@ import {
   type EditorSectionDef,
 } from "../EditorPage";
 import { FormError } from "../FormError";
+import { OnOffBadge } from "../OnOffBadge";
 import { PageLayout } from "../PageLayout";
 import { Toggle } from "../Toggle";
 import { ConnectionTestPanel, type ConnectionTestPanelProps } from "./ConnectionTestPanel";
@@ -23,7 +24,6 @@ import {
   connectorTypeAnchor,
   statusSummary,
 } from "./connector-setup.logic";
-import { resolveSchemaAnchor } from "./schema-sections.logic";
 import { Label } from "../Label";
 
 /**
@@ -97,23 +97,7 @@ export function useConnectorSetup({
   });
   const editor = useEditorSections<string>({ prefix, sections: sectionDefs, issues });
 
-  /** Open the issue's section and land on its deepest field that is rendered. */
-  const jumpToIssue = (anchor: string) => {
-    const issue = issues.find((entry) => entry.anchor === anchor);
-    if (!issue) {
-      editor.jumpTo(anchor);
-      return;
-    }
-    editor.setExpanded(issue.section, true);
-    editor.jumpTo(
-      resolveSchemaAnchor({
-        idPrefix,
-        anchor,
-        exists: (id) => document.querySelector(`#${CSS.escape(id)}`) !== null,
-      }),
-    );
-  };
-  return { prefix, mode, editor, issues, sections: form.sections, sectionDefs, jumpToIssue };
+  return { prefix, mode, editor, issues, sections: form.sections, sectionDefs };
 }
 
 export type ConnectorSetup = ReturnType<typeof useConnectorSetup>;
@@ -141,8 +125,8 @@ export interface ConnectorSetupLayoutProps {
   status?: {
     enabled: boolean;
     onEnabledChange: (enabled: boolean) => void;
-    /** Name of the switch (default "Enabled"). */
-    label?: string;
+    /** Name of the switch, e.g. "Use this channel". Beside it stands "On" or "Off". */
+    label: string;
     /** What on and off do. */
     description?: string;
     disabled?: boolean;
@@ -178,7 +162,7 @@ export function ConnectorSetupLayout({
   const typeLabel = type?.options.find((option) => option.id === pickerValue)?.label;
   const save = () => {
     if (setup.issues.length > 0) {
-      setup.jumpToIssue(setup.issues[0]!.anchor);
+      editor.jumpTo(setup.issues[0]!.anchor);
       return;
     }
     saveBar.onSave();
@@ -239,17 +223,20 @@ export function ConnectorSetupLayout({
           >
             <div className="flex items-start justify-between gap-4">
               <Label htmlFor={statusId} className="font-normal leading-normal min-w-0 text-sm">
-                <span className="block">{status.label ?? "Enabled"}</span>
+                <span className="block">{status.label}</span>
                 {status.description && (
                   <span className="mt-0.5 block text-xs text-muted-foreground">{status.description}</span>
                 )}
               </Label>
-              <Toggle
-                id={statusId}
-                checked={status.enabled}
-                onCheckedChange={status.onEnabledChange}
-                {...(status.disabled === undefined ? {} : { disabled: status.disabled })}
-              />
+              <div className="flex shrink-0 items-center gap-2">
+                <OnOffBadge on={status.enabled} />
+                <Toggle
+                  id={statusId}
+                  checked={status.enabled}
+                  onCheckedChange={status.onEnabledChange}
+                  {...(status.disabled === undefined ? {} : { disabled: status.disabled })}
+                />
+              </div>
             </div>
           </EditorSection>
         )}
@@ -261,7 +248,7 @@ export function ConnectorSetupLayout({
           mode={mode}
           issues={setup.issues}
           onSave={save}
-          onJump={setup.jumpToIssue}
+          onJump={editor.jumpTo}
         />
       </EditorBody>
     </PageLayout>
