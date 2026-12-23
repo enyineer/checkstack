@@ -6,7 +6,6 @@ import { getAjv, loadAjv } from "./ajv-loader";
 import { CodeEditor } from "@checkstack/ui/code-editor";
 import { problemLine, schemaProblems } from "./structuredField.logic";
 import type { JsonFieldProps } from "./types";
-import { extractErrorMessage } from "@checkstack/common";
 
 
 /**
@@ -75,8 +74,8 @@ export const JsonField: React.FC<JsonFieldProps> = ({
       }
       setError(undefined);
       return parsed;
-    } catch (error_: unknown) {
-      setError(`This is not valid JSON: ${extractErrorMessage(error_)}`);
+    } catch {
+      setError("This is not valid JSON. Check the brackets, commas and quotes.");
       return false;
     }
   };

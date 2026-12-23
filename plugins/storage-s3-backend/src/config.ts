@@ -49,7 +49,7 @@ export const s3ConfigForm = defineForm(
       .text({
         label: "Folder in the bucket",
         description:
-          "Prefix of every object, for example checkstack/. Lets several systems share one bucket.",
+          "Starts the name of every stored file, for example checkstack/. Lets several systems share one bucket.",
         placeholder: "checkstack/",
         section: "connection",
         advanced: true,
