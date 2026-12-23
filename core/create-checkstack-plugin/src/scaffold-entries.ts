@@ -132,7 +132,7 @@ async function showsPlugin({
   await expect(page.getByText(/less than a minute ago|just now|now/i).first()).toBeVisible();
   await page.getByRole("button", { name: "More actions for First item" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Delete item" }).click();
   await expect(page.getByText("No items yet")).toBeVisible();
 }
 
