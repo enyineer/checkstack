@@ -356,7 +356,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
           </Popover.Portal>
         </Popover.Root>
 
-        {!dateOnly && <div className="w-px h-6 bg-border" />}
+        {!dateOnly && <div className="h-6 w-px bg-border [@media(pointer:coarse)]:hidden" />}
 
         {/* Time section */}
         {!dateOnly && (
