@@ -123,7 +123,7 @@ function entryMeta({
 } & Partial<SpeechLibraryEntry["meta"]>): SpeechLibraryEntry["meta"] {
   return {
     id,
-    name: id,
+    label: id,
     kind,
     setup,
     summary: "A test entry.",
@@ -188,7 +188,7 @@ const MODEL_ENTRY: SpeechLibraryEntry = {
     id: MODEL_ID,
     kind: "stt",
     cpuCores: 2,
-    name: "Variant STT",
+    label: "Variant STT",
   }),
   artifacts: [
     {

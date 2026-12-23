@@ -55,7 +55,7 @@ const alsaLib = apk({
 export const fliteEntry: SpeechLibraryEntry = {
   meta: {
     id: FLITE_ENTRY_ID,
-    name: "Flite (CMU)",
+    label: "Flite (CMU)",
     kind: "tts",
     setup: "install",
     summary:

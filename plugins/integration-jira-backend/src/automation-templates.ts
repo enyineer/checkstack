@@ -51,7 +51,7 @@ export const aiTriageFileJiraBug = defineAutomationTemplate({
   id: "ai-triage-file-jira-bug",
   // Shipped by automation-backend before it moved to its owning plugin.
   legacyIds: ["automation.ai-triage-file-jira-bug"],
-  name: "AI triage and file Jira bug",
+  label: "AI triage and file Jira bug",
   description:
     "When a system you pick becomes degraded or unhealthy, use AI to draft a Jira bug from the trigger payload, search Jira for an existing open ticket for that system, and create a new Bug only if none is found. Systems in maintenance are skipped.",
   category: "Incident response",
@@ -143,7 +143,7 @@ export const jiraCommentTransitionOnRecovery = defineAutomationTemplate({
   id: "jira-comment-transition-on-recovery",
   // Shipped by automation-backend before it moved to its owning plugin.
   legacyIds: ["automation.jira-comment-transition-on-recovery"],
-  name: "Close Jira ticket on recovery",
+  label: "Close Jira ticket on recovery",
   description:
     "When a system you pick returns to healthy, find its open Jira ticket, post a recovery comment, and transition the ticket to a resolved workflow state.",
   category: "Incident response",

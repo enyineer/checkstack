@@ -24,7 +24,7 @@ const source = (bytes: Uint8Array, url: string) => ({
 const modelEntry: SpeechLibraryEntry = {
   meta: {
     id: "whisper-cpp",
-    name: "whisper.cpp",
+    label: "whisper.cpp",
     kind: "stt",
     setup: "install",
     summary: "s",

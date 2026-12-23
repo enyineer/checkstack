@@ -1,12 +1,8 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { ConfigServiceImpl } from "../core/backend/src/services/config-service";
-import {
-  Versioned,
-  secret,
-  type Logger,
-  type SafeDatabase,
-} from "../core/backend-api/src/index";
+import { type SafeDatabase } from "../core/backend-api/src/index";
+import { Versioned, secret, type Logger } from "../core/common/src/index";
 import { createStrategyService } from "../core/notification-backend/src/strategy-service";
 
 /**

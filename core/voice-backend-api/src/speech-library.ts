@@ -158,7 +158,10 @@ export type SpeechVoice = z.infer<typeof SpeechVoiceSchema>;
 
 export const SpeechLibraryEntrySchema = z
   .object({
-    meta: SpeechLibraryEntryMetaSchema,
+    /** What an administrator chooses by. The settings page gets `label` as `name`. */
+    meta: SpeechLibraryEntryMetaSchema.omit({ name: true }).extend({
+      label: z.string().min(1).max(80),
+    }),
     /** Voices of the model; the first is the default. Absent: the engine has one voice. */
     voices: z.array(SpeechVoiceSchema).max(40).optional(),
     /** Local engines: what to download (the same set for every pod). */

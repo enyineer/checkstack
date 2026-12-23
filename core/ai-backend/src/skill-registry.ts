@@ -34,13 +34,13 @@ export function createAiSkillRegistry(): AiSkillRegistry {
   });
 
   return {
-    register({ skill, plugin }) {
+    register({ skill: { label, ...skill }, plugin }) {
       // Parse to normalize + stamp source/pluginId, resolve the translatable
-      // name/description to the plain strings the picker shows, and reject a
+      // label/description to the plain strings the picker shows, and reject a
       // malformed builtin at registration time.
       const normalized = AiSkillSchema.parse({
         ...skill,
-        name: resolveText(skill.name),
+        name: resolveText(label),
         description: resolveText(skill.description),
         source: "builtin",
         pluginId: plugin.pluginId,

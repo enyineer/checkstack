@@ -1,7 +1,7 @@
 import type { PluginMetadata } from "@checkstack/common";
 import { createOwnedRegistry } from "@checkstack/backend-api";
 import {
-  AutomationTemplateSchema,
+  toAutomationTemplate,
   type AutomationTemplate,
   type AutomationTemplateInput,
 } from "@checkstack/automation-common";
@@ -52,9 +52,8 @@ export function createAutomationTemplateRegistry(): AutomationTemplateRegistry {
       // `continue_on_error` / `conditions` / `mode` defaults) into a fully
       // shaped AutomationTemplate, and to reject a structurally bad template
       // at registration time rather than at serve time.
-      const normalized = AutomationTemplateSchema.parse({
-        ...template,
-        id: qualifiedId,
+      const normalized = toAutomationTemplate({
+        template: { ...template, id: qualifiedId },
         ownerPluginId: pluginMetadata.pluginId,
       });
       templates.register({ owner: pluginMetadata, definition: normalized });

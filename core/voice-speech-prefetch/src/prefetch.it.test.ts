@@ -56,7 +56,7 @@ const UPSTREAM = "https://models.upstream.invalid/whisper/ggml-base.en.bin";
 const entry: SpeechLibraryEntry = {
   meta: {
     id: "whisper-cpp",
-    name: "whisper.cpp",
+    label: "whisper.cpp",
     kind: "stt",
     setup: "install",
     summary: "s",

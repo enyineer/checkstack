@@ -552,7 +552,7 @@ export default createBackendPlugin({
                 Object.entries(artifact.sources).map(
                   ([platformId, source]) => ({
                     id: `${entry.meta.id}-${artifact.id}-${platformId}`,
-                    title: `${entry.meta.name} (${platformId})`,
+                    title: `${entry.meta.label} (${platformId})`,
                     url: source.url,
                     sha256: source.sha256,
                     size: source.size,

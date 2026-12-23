@@ -102,7 +102,7 @@ export const kokoroEntry: SpeechLibraryEntry = {
   meta: {
     id: KOKORO_ENTRY_ID,
     recommendedRank: 10,
-    name: "Kokoro",
+    label: "Kokoro",
     kind: "tts",
     setup: "install",
     summary:
@@ -212,7 +212,7 @@ export const kokoroEntry: SpeechLibraryEntry = {
 export const kittenEntry: SpeechLibraryEntry = {
   meta: {
     id: KITTEN_ENTRY_ID,
-    name: "Kitten TTS",
+    label: "Kitten TTS",
     kind: "tts",
     setup: "install",
     summary:

@@ -34,7 +34,7 @@ export const WHISPER_MODEL_ARTIFACTS: SpeechArtifact[] = SPEECH_MODELS.map(
 export const whisperEntry: SpeechLibraryEntry = {
   meta: {
     id: WHISPER_ENTRY_ID,
-    name: "whisper.cpp",
+    label: "whisper.cpp",
     kind: "stt",
     setup: "install",
     summary:

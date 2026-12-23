@@ -17,8 +17,11 @@ import { testPluginMetadata } from "../core/common/src/plugin-metadata.ts";
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "../core/backend-api/src/index.ts";
-import { SYSTEM_ACTOR } from "../core/common/src/index.ts";
+import {
+  resolveText,
+  SYSTEM_ACTOR,
+  Versioned,
+} from "../core/common/src/index.ts";
 import {
   AutomationDefinitionSchema,
   type AutomationTemplateInput,
@@ -471,7 +474,7 @@ function fill(template: AutomationTemplateInput): LoadedAutomation {
   expect(json).not.toMatch(/REPLACE_[A-Z_]+/);
   return {
     id: template.id,
-    name: template.name,
+    name: resolveText(template.label),
     status: "enabled",
     definition: AutomationDefinitionSchema.parse(JSON.parse(json)),
     runAs: "app-automation",

@@ -48,7 +48,7 @@ const DEPENDENT_WINDOW_STILL_OPEN =
 
 export const extendMaintenanceToDependentSystem = defineAutomationTemplate({
   id: "extend-maintenance-to-dependent-system",
-  name: "Put a dependent system into maintenance with its upstream",
+  label: "Put a dependent system into maintenance with its upstream",
   description:
     "When a maintenance window starts on a system, puts a system that depends on it into maintenance for the same time, with its health alerts silenced. Ends the extra window early if the upstream window ends early.",
   category: "Maintenance",

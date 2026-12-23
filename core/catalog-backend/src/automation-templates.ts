@@ -25,7 +25,7 @@ const INCIDENT_OPENED = "incident.incident_opened";
 
 export const recordLastIncidentOnSystems = defineAutomationTemplate({
   id: "record-last-incident-on-systems",
-  name: "Record the last incident on each affected system",
+  label: "Record the last incident on each affected system",
   description:
     "When an incident is opened on the systems you pick, writes its time, id and severity into the metadata of every affected system, so each system shows when it last had an incident and other automations can use it.",
   category: "Catalog",

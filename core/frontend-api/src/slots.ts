@@ -30,6 +30,15 @@ export interface SlotOrdering {
 }
 
 /**
+ * Metadata of a slot whose fillers are drawn as a section or card with a
+ * heading: the shell renders `title` above the filler. A filler that is offered
+ * in a list, a menu or a tab bar has a `label` instead.
+ */
+export interface SlotHeading {
+  title: Text;
+}
+
+/**
  * A type-safe slot definition that can be exported from plugin common packages.
  *
  * @typeParam TContext  - Props passed to every extension component at render time.
@@ -214,15 +223,14 @@ export const DashboardSlot = createSlot<undefined, DashboardSectionMetadata>({ p
  * (24 columns wide, 30px rows). Every field is optional; a section without a
  * title is not placeable: a name is required.
  */
-export interface DashboardSectionMetadata extends SlotOrdering {
-  title: Text;
+export interface DashboardSectionMetadata extends SlotOrdering, SlotHeading {
   description?: Text;
   icon?: React.ComponentType<{ className?: string }>;
   defaultSize?: { w: number; h: number };
 }
 
 /** Metadata of a {@link HomeSectionSlot} extension. */
-export interface HomeSectionMetadata extends SlotOrdering {
+export interface HomeSectionMetadata extends SlotOrdering, SlotHeading {
   /** Stable section id, lowercase, e.g. `triage` or `pinned-dashboards`. */
   id: string;
   /** `order`: position within the band (lower first). Triage is `0`; leave room between sections. */
@@ -236,8 +244,6 @@ export interface HomeSectionMetadata extends SlotOrdering {
   pageTitle?: boolean;
   /** `"top"` (default, fixed) or `"lower"` (collapsible, hideable). */
   band?: "top" | "lower";
-  /** Label of the collapsed row and the Customize menu. */
-  title: Text;
   /** Lower band only: may the user hide it. Default `true`. */
   hideable?: boolean;
   /** pageTitle: eager loading frame. */

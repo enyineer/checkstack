@@ -303,8 +303,6 @@ export interface SignalsExplorerTabMetadata extends SlotOrdering {
   kind: string;
   /** Tab label, e.g. "Logs". */
   label: Text;
-  /** Tab order, ascending. */
-  order: number;
   /** Filter keys this tab honours; the chip row offers only these. */
   supportedFilters: readonly SignalsFilterKey[];
   /**

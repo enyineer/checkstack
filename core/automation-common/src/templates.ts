@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { lucideIconSchema } from "@checkstack/common";
+import { lucideIconSchema, resolveText, type Text } from "@checkstack/common";
 import { AutomationDefinitionSchema } from "./schemas";
 
 /**
@@ -47,23 +47,46 @@ export const AutomationTemplateSchema = z.object({
 export type AutomationTemplate = z.infer<typeof AutomationTemplateSchema>;
 
 /**
- * What a plugin passes to `register`. The `id`/`ownerPluginId` are
- * stamped/qualified by the extension point from the registering plugin's
- * metadata, so a contributor supplies only the unqualified `id`.
+ * What a plugin passes to `register`. It supplies the local `id`; the extension
+ * point qualifies it and stamps the owner. Schema defaults of the definition
+ * (`enabled`, `continue_on_error`, `conditions`, `mode`, ...) may be left out.
  */
-export const AutomationTemplateInputSchema = AutomationTemplateSchema.omit({
-  ownerPluginId: true,
-});
+export type AutomationTemplateInput = Omit<
+  z.input<typeof AutomationTemplateSchema>,
+  "ownerPluginId" | "name" | "description"
+> & {
+  /** Short name shown on the card. */
+  label: Text;
+  /** One or two sentences on what the automation does. */
+  description: Text;
+};
+
+function templateFields({
+  template: { label, description, ...template },
+  ownerPluginId,
+}: {
+  template: AutomationTemplateInput;
+  ownerPluginId: string;
+}): z.input<typeof AutomationTemplateSchema> {
+  return {
+    ...template,
+    name: resolveText(label),
+    description: resolveText(description),
+    ownerPluginId,
+  };
+}
 
 /**
- * The INPUT (pre-parse) shape: a contributor may omit schema defaults
- * (`enabled`, `continue_on_error`, `conditions`, `mode`, ...). The registry
- * parses an input through {@link AutomationTemplateSchema} to normalize it
- * into the fully-defaulted {@link AutomationTemplate}.
+ * The template people pick, built from what a plugin registered: the texts
+ * resolved and the schema defaults applied. The served template carries the
+ * label as `name`, like the automation it creates.
  */
-export type AutomationTemplateInput = z.input<
-  typeof AutomationTemplateInputSchema
->;
+export function toAutomationTemplate(args: {
+  template: AutomationTemplateInput;
+  ownerPluginId: string;
+}): AutomationTemplate {
+  return AutomationTemplateSchema.parse(templateFields(args));
+}
 
 /**
  * Define an automation template a plugin contributes through
@@ -80,11 +103,13 @@ export type AutomationTemplateInput = z.input<
 export function defineAutomationTemplate(
   template: AutomationTemplateInput,
 ): AutomationTemplateInput {
-  const parsed = AutomationTemplateInputSchema.safeParse(template);
+  const parsed = AutomationTemplateSchema.safeParse(
+    templateFields({ template, ownerPluginId: "template" }),
+  );
   if (!parsed.success) {
     throw new Error(
       `Automation template "${template.id}" is invalid: ${parsed.error.issues
-        .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+        .map((issue) => `${issue.path.join(".").replace(/^name$/, "label")}: ${issue.message}`)
         .join("; ")}`,
     );
   }

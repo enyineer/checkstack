@@ -42,7 +42,7 @@ const HAS_INCIDENT = "artifacts.mirrored.incident.incidentId";
 
 export const mirrorJiraIssuesAsIncidents: AutomationTemplateInput = {
   id: "mirror-jira-issues-as-incidents",
-  name: "Mirror Jira issues as incidents",
+  label: "Mirror Jira issues as incidents",
   description:
     "Open an incident when a Jira issue gets a label (or is created with it), post its changes as incident updates, and resolve the incident when the issue is closed, deleted, or loses the label.",
   category: "Incident response",

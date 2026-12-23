@@ -521,7 +521,7 @@ export function createSpeechLibraryService({
 
   /** The name of an entry (its id while the entry is unknown), for the lines that name what a variant needs. */
   const nameOfEntry = ({ entryId }: { entryId: string }) =>
-    entries().find((candidate) => candidate.meta.id === entryId)?.meta.name ??
+    entries().find((candidate) => candidate.meta.id === entryId)?.meta.label ??
     entryId;
 
   /** The entries a variant needs that carry a license the administrator must acknowledge. */
@@ -628,7 +628,8 @@ export function createSpeechLibraryService({
     storageReady: boolean;
     voiceChoices: Record<string, string>;
   }): Promise<SpeechLibraryEntryStatus> {
-    const { meta } = entry;
+    const { label, ...declared } = entry.meta;
+    const meta: SpeechLibraryEntryMeta = { ...declared, name: label };
     const row = installs.get(meta.id);
     const local = meta.setup === "install";
     const rows = podRows.filter((candidate) => candidate.entryId === meta.id);
@@ -729,13 +730,13 @@ export function createSpeechLibraryService({
       const entry = entryOf({ entryId });
       if (entry.meta.setup !== "install") {
         throw new ORPCError("BAD_REQUEST", {
-          message: `"${entry.meta.name}" is a connection, not an install. Configure it instead.`,
+          message: `"${entry.meta.label}" is a connection, not an install. Configure it instead.`,
         });
       }
       const variants = entry.variants ?? [];
       if (variants.length === 0 && variantId !== undefined) {
         throw new ORPCError("BAD_REQUEST", {
-          message: `"${entry.meta.name}" has no variants to choose from.`,
+          message: `"${entry.meta.label}" has no variants to choose from.`,
         });
       }
       const chosen =
@@ -749,7 +750,7 @@ export function createSpeechLibraryService({
         !variants.some((variant) => variant.artifactId === chosen)
       ) {
         throw new ORPCError("BAD_REQUEST", {
-          message: `Unknown ${entry.meta.name} variant "${chosen}".`,
+          message: `Unknown ${entry.meta.label} variant "${chosen}".`,
         });
       }
       const variant = variants.find(
@@ -774,17 +775,17 @@ export function createSpeechLibraryService({
             ? [entry.meta.licenseNotice ?? "see the license list"]
             : []),
           ...restrictiveRequired.map(
-            (candidate) => candidate.meta.licenseNotice ?? candidate.meta.name,
+            (candidate) => candidate.meta.licenseNotice ?? candidate.meta.label,
           ),
         ];
         throw new ORPCError("BAD_REQUEST", {
-          message: `${entry.meta.name} needs its license acknowledged before it is installed: ${notices.join(" ")}`,
+          message: `${entry.meta.label} needs its license acknowledged before it is installed: ${notices.join(" ")}`,
         });
       }
       for (const requiredEntry of required) {
         if (requiredEntry.meta.setup !== "install") {
           throw new ORPCError("BAD_REQUEST", {
-            message: `"${entry.meta.name}" needs "${requiredEntry.meta.name}", which is not an install.`,
+            message: `"${entry.meta.label}" needs "${requiredEntry.meta.label}", which is not an install.`,
           });
         }
         const already = await store.getInstall({
@@ -840,7 +841,7 @@ export function createSpeechLibraryService({
         });
         if (using?.requiresEntries?.includes(entryId)) {
           throw new ORPCError("BAD_REQUEST", {
-            message: `"${dependent.meta.name}" (${resolveText(using.label)}) uses ${target.meta.name}. Switch it to another variant or uninstall it first.`,
+            message: `"${dependent.meta.label}" (${resolveText(using.label)}) uses ${target.meta.label}. Switch it to another variant or uninstall it first.`,
           });
         }
       }
@@ -857,7 +858,7 @@ export function createSpeechLibraryService({
       const entry = entryOf({ entryId });
       if (entry.meta.setup !== "self-hosted" && entry.meta.setup !== "cloud") {
         throw new ORPCError("BAD_REQUEST", {
-          message: `"${entry.meta.name}" has no connection settings.`,
+          message: `"${entry.meta.label}" has no connection settings.`,
         });
       }
       // An entry with a fixed base URL (a vendor API): a caller cannot point it elsewhere with the vendor's key.
@@ -867,7 +868,7 @@ export function createSpeechLibraryService({
         entry.connection?.fixedBaseUrl ?? settings.baseUrl ?? stored?.baseUrl;
       if (!baseUrl) {
         throw new ORPCError("BAD_REQUEST", {
-          message: `Set the base URL of "${entry.meta.name}".`,
+          message: `Set the base URL of "${entry.meta.label}".`,
         });
       }
       await store.upsertInstall({
@@ -927,7 +928,7 @@ export function createSpeechLibraryService({
       if (!tester) {
         return {
           ok: false,
-          message: `"${entry.meta.name}" has no connection test.`,
+          message: `"${entry.meta.label}" has no connection test.`,
         };
       }
       return runConnectionTest({
@@ -992,7 +993,7 @@ export function createSpeechLibraryService({
       if (!pinned) {
         cancel();
         throw new ORPCError("NOT_FOUND", {
-          message: `The checksum ${sha256.slice(0, 12)}... is not one of the files "${entry.meta.name}" pins. Upload a file from the list of that entry.`,
+          message: `The checksum ${sha256.slice(0, 12)}... is not one of the files "${entry.meta.label}" pins. Upload a file from the list of that entry.`,
         });
       }
       if (contentLength !== undefined && contentLength !== pinned.size) {
@@ -1068,7 +1069,7 @@ export function createSpeechLibraryService({
       });
       if (!offered.some((voice) => voice.id === voiceId)) {
         throw new ORPCError("BAD_REQUEST", {
-          message: `"${entry.meta.name}" has no voice "${voiceId}".`,
+          message: `"${entry.meta.label}" has no voice "${voiceId}".`,
         });
       }
       const current = await preferences();

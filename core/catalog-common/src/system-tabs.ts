@@ -9,6 +9,7 @@ import {
   type QueryProcedureInput,
   type QueryProcedureName,
   type QueryProcedureOutput,
+  type SlotHeading,
   type SlotOrdering,
 } from "@checkstack/frontend-api";
 import {
@@ -140,11 +141,10 @@ export interface SystemTabEmptyState {
   action?: Extension<typeof SystemActionsSlot>;
 }
 
+/** `order`: the platform tabs use 10..90 in steps of 10. */
 export interface SystemTabMetadataBase extends SlotOrdering {
   id: SystemTabId;
   label: Text;
-  /** Ascending; core tabs use 10..90 in steps of 10. */
-  order: number;
   /** "end" pins the tab to the right edge (Settings). */
   pinned?: "end";
   /** Coarse read gate; the tab is hidden for a caller who fails it. */
@@ -189,11 +189,9 @@ export type SystemTabMetadata =
 export const SystemTabsSlot = createSlot<SystemTabContext, SystemTabMetadata>({ plugin: pluginMetadata, id: "system-tabs" });
 
 /** Metadata of a {@link SystemTabSectionsSlot} contribution. */
-export interface SystemTabSectionMetadata extends SlotOrdering {
+export interface SystemTabSectionMetadata extends SlotOrdering, Partial<SlotHeading> {
   /** The tab the section renders in (a well-known id or another plugin's). */
   tabId: SystemTabId;
-  order: number;
-  title?: Text;
   gate?: Gate;
   /** Same contract as `useTabState`; counts are summed into the tab badge. */
   useSectionState: (input: SystemTabStateInput) => SystemTabState;
@@ -224,7 +222,6 @@ export interface SystemOverviewCardContext {
 export interface SystemOverviewCardMetadata extends SlotOrdering {
   /** The tab the card summarises (its header links there). */
   tabId: SystemTabId;
-  order: number;
   width: "full" | "half";
   /**
    * Read gate of the card, usually `{ procedure }` of the query it renders.
@@ -292,13 +289,13 @@ export interface SystemSettingsSectionContext {
  */
 export const SystemSettingsSectionsSlot = createSlot<
   SystemSettingsSectionContext,
-  SlotOrdering & { order: number; title: Text; gate?: Gate }
+  SlotOrdering & SlotHeading & { gate?: Gate }
 >({ plugin: pluginMetadata, id: "system-settings-sections" });
 
 /** Extra right-rail sections (e.g. a future on-call integration). */
 export const SystemRailSectionsSlot = createSlot<
   { system: System; situation: SystemSituation | undefined },
-  SlotOrdering & { order: number; title: Text }
+  SlotOrdering & SlotHeading
 >({ plugin: pluginMetadata, id: "system-rail-sections" });
 
 /**
@@ -312,7 +309,8 @@ export function orderSystemTabs<T extends Pick<SystemTabMetadataBase, "id" | "or
     const aEnd = a.pinned === "end" ? 1 : 0;
     const bEnd = b.pinned === "end" ? 1 : 0;
     if (aEnd !== bEnd) return aEnd - bEnd;
-    if (a.order !== b.order) return a.order - b.order;
+    const byOrder = (a.order ?? 0) - (b.order ?? 0);
+    if (byOrder !== 0) return byOrder;
     return a.id.localeCompare(b.id);
   });
 }

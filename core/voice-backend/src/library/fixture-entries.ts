@@ -31,7 +31,7 @@ export const FIXTURE_AIRGAP_SIZE = 142;
 
 function fixtureEntry({
   id,
-  name,
+  label,
   port,
   spdx,
   notice,
@@ -40,7 +40,7 @@ function fixtureEntry({
   voices,
 }: {
   id: string;
-  name: string;
+  label: string;
   port: number;
   spdx: string;
   notice?: string;
@@ -62,7 +62,7 @@ function fixtureEntry({
   return {
     meta: {
       id,
-      name,
+      label,
       kind: "tts",
       setup: "install",
       summary: "A tiny fixture engine for the end-to-end tests.",
@@ -110,7 +110,7 @@ export function fixtureEntries({
   return [
     fixtureEntry({
       id: FIXTURE_PERMISSIVE_ID,
-      name: "Fixture TTS (permissive)",
+      label: "Fixture TTS (permissive)",
       port,
       spdx: "MIT",
       recommended: true,
@@ -121,14 +121,14 @@ export function fixtureEntries({
     }),
     fixtureEntry({
       id: FIXTURE_AIRGAP_ID,
-      name: "Fixture TTS (air-gapped)",
+      label: "Fixture TTS (air-gapped)",
       port,
       spdx: "MIT",
       unreachable: true,
     }),
     fixtureEntry({
       id: FIXTURE_GPL_ID,
-      name: "Fixture TTS (GPL)",
+      label: "Fixture TTS (GPL)",
       port,
       spdx: "GPL-3.0-or-later",
       notice: "Fixture GPL-3.0 notice: this stands in for a copyleft engine.",

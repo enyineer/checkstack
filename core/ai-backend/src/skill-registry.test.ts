@@ -9,7 +9,7 @@ const plugin = { pluginId: "demo" } as PluginMetadata;
 function def(over: Partial<AiSkillDefinitionInput> = {}): AiSkillDefinitionInput {
   return {
     id: "demo.summarize",
-    name: "Summarize",
+    label: "Summarize",
     description: "A demo skill",
     targets: ["chat"],
     systemPrompt: "Be concise.",

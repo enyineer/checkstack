@@ -407,7 +407,7 @@ export function registerTelemetry({
     satellitePush: {
       notifyConfigChanged: ({ satelliteId }) =>
         satelliteCapabilities.notifyCapabilityConfigChanged({
-          kind: TELEMETRY_PULL_CAPABILITY_KIND,
+          capabilityId: TELEMETRY_PULL_CAPABILITY_KIND,
           satelliteId,
         }),
     },

@@ -12,7 +12,7 @@ export const TWILIO_ENTRY_ID = "twilio-native";
 export const twilioSpeechEntry: SpeechLibraryEntry = {
   meta: {
     id: TWILIO_ENTRY_ID,
-    name: "Twilio speech",
+    label: "Twilio speech",
     kind: "both",
     setup: "provider-native",
     summary:

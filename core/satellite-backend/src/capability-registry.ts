@@ -72,11 +72,15 @@ export class SatelliteCapabilityRegistryImpl
     );
   }
 
-  notifyCapabilityConfigChanged(input: {
-    kind: string;
+  notifyCapabilityConfigChanged({
+    capabilityId,
+    satelliteId,
+  }: {
+    capabilityId: string;
     satelliteId?: string;
   }): void {
-    this.emitConfigChanged?.(input);
+    // The event and the satellite protocol call the capability id its `kind`.
+    this.emitConfigChanged?.({ kind: capabilityId, satelliteId });
   }
 
   /**

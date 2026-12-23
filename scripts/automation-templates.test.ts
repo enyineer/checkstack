@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  AutomationTemplateInputSchema,
+  toAutomationTemplate,
   type AutomationTemplateInput,
 } from "../core/automation-common/src/templates.ts";
 import {
@@ -259,9 +259,10 @@ describe("template expressions", () => {
   const filters = createDefaultFilterRegistry();
 
   test("dependent maintenance: closes the dependent window only when the upstream ended early", () => {
-    const guard = AutomationTemplateInputSchema.parse(
-      extendMaintenanceToDependentSystem,
-    ).definition.actions.find(
+    const guard = toAutomationTemplate({
+      template: extendMaintenanceToDependentSystem,
+      ownerPluginId: "test",
+    }).definition.actions.find(
       (action) => action.id === "if_dependent_still_open",
     );
     const when = guard && "choose" in guard ? guard.choose[0]?.when : undefined;
@@ -283,7 +284,10 @@ describe("template expressions", () => {
   });
 
   test("last incident: the metadata renders from the incident payload", () => {
-    const [loop] = AutomationTemplateInputSchema.parse(recordLastIncidentOnSystems)
+    const [loop] = toAutomationTemplate({
+      template: recordLastIncidentOnSystems,
+      ownerPluginId: "test",
+    })
       .definition.actions;
     const step =
       loop && "repeat" in loop ? loop.repeat.sequence[0] : undefined;

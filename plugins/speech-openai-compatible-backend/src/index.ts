@@ -42,7 +42,7 @@ export default createBackendPlugin({
           });
           const options = {
             entryId: entry.meta.id,
-            displayName: entry.meta.name,
+            displayName: entry.meta.label,
             connection: () => registration.connection(),
             fetchFn,
           };

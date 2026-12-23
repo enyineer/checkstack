@@ -127,20 +127,20 @@ export interface SatelliteCapabilityHandler<TPayload = unknown> {
 
 /**
  * The HANDLE a domain plugin gets from `satelliteCapabilityExtensionPoint`: it
- * contributes a handler and triggers a re-push of a kind's `capability_config`
+ * contributes a handler and triggers a re-push of a capability's `capability_config`
  * when its underlying data changes. It is bound to the calling plugin and shows
  * nothing of the registry behind it.
  */
 export interface SatelliteCapabilityRegistry {
   register<TPayload>(handler: SatelliteCapabilityHandler<TPayload>): void;
   /**
-   * Ask the core to rebuild + push `capability_config` for `kind` to the given
+   * Ask the core to rebuild + push the `capability_config` of a capability to the given
    * satellite (or to all connected satellites when `satelliteId` is omitted).
    * Cross-pod: satellite-backend fans this out via a broadcast domain event so
    * whichever pod holds the socket does the push.
    */
   notifyCapabilityConfigChanged(input: {
-    kind: string;
+    capabilityId: string;
     satelliteId?: string;
   }): void;
 }
