@@ -54,7 +54,7 @@ const _samlConfigV1 = z.object({
     .url()
     .optional()
     .describe(
-      "URL to fetch IdP metadata XML (optional if providing metadata directly)",
+      "Where Checkstack loads the metadata XML from. Leave it empty if you paste the XML itself.",
     ),
   idpMetadata: configString({})
     .optional()
@@ -129,7 +129,7 @@ const samlConfigV2 = z.object({
     .max(2048)
     .optional()
     .describe(
-      "URL to fetch IdP metadata XML (optional if providing metadata directly)",
+      "Where Checkstack loads the metadata XML from. Leave it empty if you paste the XML itself.",
     ),
   idpMetadata: configString({})
     .max(1_048_576)
@@ -232,7 +232,7 @@ const samlConfigV2 = z.object({
       })
         .max(128)
         .optional()
-        .describe("Default role assigned to all SAML users (optional)"),
+        .describe("Role every SAML user gets"),
     })
     .default({
       enabled: false,
@@ -272,7 +272,7 @@ const samlConfigV4 = defineForm(
   samlConfigV3.omit({ linkExistingAccountsByEmail: true }).extend({
     idpMetadataUrl: field.ui(samlV3Shape.idpMetadataUrl, {
       label: "IdP metadata URL",
-      description: "URL to fetch IdP metadata XML (optional if providing metadata directly)",
+      description: "Where Checkstack loads the metadata XML from. Leave it empty if you paste the XML itself.",
       help: { summary: "Your identity provider publishes this as its SAML metadata or federation metadata URL." },
       placeholder: "https://idp.example.com/metadata",
       section: "idp",

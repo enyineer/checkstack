@@ -18,6 +18,7 @@ export function LocalizedTextField({
   locale,
   onChange,
   required = false,
+  optional = false,
   rows = 3,
   placeholder,
   error,
@@ -30,6 +31,7 @@ export function LocalizedTextField({
   locale: string;
   onChange: (next: Record<string, string>) => void;
   required?: boolean;
+  optional?: boolean;
   rows?: number;
   placeholder?: string;
   error?: string;
@@ -59,7 +61,7 @@ export function LocalizedTextField({
   const errorId = `${id}-error`;
   return (
     <div className="grid gap-2">
-      <Label htmlFor={id} required={required}>
+      <Label htmlFor={id} required={required} optional={optional}>
         {label}
       </Label>
       <Textarea

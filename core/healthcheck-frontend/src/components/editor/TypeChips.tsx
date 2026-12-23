@@ -110,17 +110,14 @@ function MoreTypesDialog({
           <DialogTitle>Choose what to check</DialogTitle>
           <DialogDescription>Every check type installed on this instance.</DialogDescription>
         </DialogHeader>
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input
-            aria-label="Search check types"
-            placeholder="Search check types"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="pl-9"
-            autoFocus
-          />
-        </div>
+        <Input
+          leadingIcon={<Search />}
+          aria-label="Search check types"
+          placeholder="Search check types"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          autoFocus
+        />
         <div className="max-h-[60dvh] space-y-5 overflow-y-auto pr-1">
           {groups.length === 0 && (
             <p className="py-8 text-center text-sm text-muted-foreground">No check type matches your search.</p>

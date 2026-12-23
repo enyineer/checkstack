@@ -418,7 +418,7 @@ export function RuleRow({
               }
             />
             <Label htmlFor={`${frame.domId}-optional`} className="font-normal leading-normal text-muted-foreground">
-              Optional: skip when the field is missing
+              Skip when the field is missing
             </Label>
           </span>
           <span className="flex items-center gap-2">

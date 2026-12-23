@@ -1,5 +1,6 @@
 import React from "react";
 import type { Meta, StoryObj } from "@storybook/react";
+import { userEvent, within } from "storybook/test";
 import {
   EditorBody,
   EditorSaveBar,
@@ -9,8 +10,9 @@ import {
   useSaveShortcut,
   type EditorIssue,
 } from "../src/components/EditorPage";
+import { Button } from "../src/components/Button";
+import { FormRow } from "../src/components/FormRow";
 import { Input } from "../src/components/Input";
-import { Label } from "../src/components/Label";
 import { Textarea } from "../src/components/Textarea";
 
 const meta: Meta<typeof EditorSection> = {
@@ -43,7 +45,7 @@ function DemoEditor({ mode }: { mode: "create" | "edit" }) {
   const [saved, setSaved] = React.useState(false);
   const issues: EditorIssue<SectionId>[] = title.trim()
     ? []
-    : [{ section: "basics", anchor: "demo-title", message: "Enter a title" }];
+    : [{ section: "basics", anchor: "demo-title", message: "Enter a title." }];
   const editor = useEditorSections<SectionId>({
     prefix: "demo",
     sections: SECTIONS,
@@ -51,18 +53,19 @@ function DemoEditor({ mode }: { mode: "create" | "edit" }) {
     initialExpanded: ["basics", "schedule"],
   });
   const save = () => {
+    setTried(true);
     if (issues.length > 0) editor.jumpTo(issues[0]!.anchor);
     else setSaved(true);
   };
   useSaveShortcut({ onSave: save });
+  const [tried, setTried] = React.useState(false);
   return (
     <div className="bg-background p-6">
       <EditorBody index={editor.indexProps}>
         <EditorSection {...editor.sectionProps("basics")} summary={title || "Untitled"}>
-          <div className="space-y-2">
-            <Label htmlFor="demo-title">Title</Label>
+          <FormRow label="Title" htmlFor="demo-title" required error={tried ? issues[0]?.message : undefined}>
             <Input id="demo-title" value={title} onChange={(event) => setTitle(event.target.value)} />
-          </div>
+          </FormRow>
         </EditorSection>
         <EditorSection {...editor.sectionProps("schedule")} summary="Today, 1 hour">
           <p className="text-sm text-muted-foreground">Start, end and duration fields go here.</p>
@@ -111,6 +114,34 @@ export const SectionIndex: Story = {
         issues={{ what: 1, systems: 1 }}
         active="what"
         onJump={() => {}}
+      />
+    </div>
+  ),
+};
+
+/** After a failed save the bar names the first problem and leads to it. */
+export const FailedSave: Story = {
+  render: () => <DemoEditor mode="create" />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Schedule maintenance" }));
+  },
+};
+
+/** A page whose draft goes live in a second step puts it into the `publish` slot. */
+export const WithPublish: Story = {
+  render: () => (
+    <div className="bg-background p-6">
+      <EditorSaveBar
+        mode="edit"
+        summary={["2 changes are not live yet."]}
+        issues={[]}
+        dirty
+        saving={false}
+        onSave={() => {}}
+        onDiscard={() => {}}
+        onCancel={() => {}}
+        onJump={() => {}}
+        publish={<Button variant="secondary">Publish</Button>}
       />
     </div>
   ),

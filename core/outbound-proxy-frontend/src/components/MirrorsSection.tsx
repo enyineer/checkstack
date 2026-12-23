@@ -308,7 +308,8 @@ export function MirrorsSection({
                 <FormRow
                   label="Sample URL to test"
                   htmlFor={`rule-sample-${rule.id}`}
-                  hint="Optional. A URL under the match prefix; the test sends a HEAD request to its mirror URL."
+                  optional
+                  hint="A URL under the match prefix; the test sends a HEAD request to its mirror URL."
                 >
                   <Input
                     id={`rule-sample-${rule.id}`}

@@ -3,6 +3,7 @@ import { useIssuesRevealed } from "../EditorPage/issue-reveal";
 
 import type { DynamicFormProps } from "./types";
 import { applySchemaConstants, fillForm } from "./utils";
+import { isDeepEqual } from "../../hooks/useEditorForm";
 import { deriveClientFieldErrors } from "./validation.logic";
 import { useStoredSecretPaths } from "./useStoredSecretPaths";
 import { fieldIdForPath } from "../field-element";
@@ -25,7 +26,7 @@ import { useAjvReady } from "./ajv-loader";
  * secrets, colors, templates, dynamic options, and discriminated unions.
  */
 export const DynamicForm: React.FC<DynamicFormProps> = ({
-  schema,
+  schema: givenSchema,
   value: givenValue,
   onChange,
   onDefaultsFilled,
@@ -61,6 +62,14 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   // caller says so.
   const revealedByPage = useIssuesRevealed();
   const revealAllErrors = revealProp ?? revealedByPage ?? false;
+
+  // A caller may build an equal schema again on every render. Only a different
+  // one opens a new form: a default the person cleared must not come back.
+  const lastSchema = React.useRef(givenSchema);
+  if (lastSchema.current !== givenSchema && !isDeepEqual(lastSchema.current, givenSchema)) {
+    lastSchema.current = givenSchema;
+  }
+  const schema = lastSchema.current;
 
   // The schema whose defaults were handed to the owner. Until then the form
   // draws the filled value itself, so nothing flickers; afterwards the owner's

@@ -1,7 +1,6 @@
 import * as React from "react";
 import { ExternalLink, Info } from "lucide-react";
 import { cn, focusRing, touchTarget, linkClass } from "../utils";
-import { Label, type LabelProps } from "./Label";
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
 import { usePerformance } from "./PerformanceProvider";
 import {
@@ -109,28 +108,3 @@ export const FieldHelp: React.FC<FieldHelpProps> = ({
     </Popover>
   );
 };
-
-export interface LabelWithHelpProps extends LabelProps {
-  help: FieldHelpContent | undefined;
-  /** Name for the help button. Defaults to the label when it is a string. */
-  subject?: string;
-  /** Class for the wrapping row. */
-  rowClassName?: string;
-}
-
-/** A `Label` followed by its {@link FieldHelp} button on one line. */
-export const LabelWithHelp: React.FC<LabelWithHelpProps> = ({
-  help,
-  subject,
-  rowClassName,
-  children,
-  ...labelProps
-}) => (
-  <span className={cn("inline-flex items-center gap-1", rowClassName)}>
-    <Label {...labelProps}>{children}</Label>
-    <FieldHelp
-      help={help}
-      subject={subject ?? (typeof children === "string" ? children : "field")}
-    />
-  </span>
-);

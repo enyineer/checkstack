@@ -150,7 +150,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
         </p>
       </div>
       <div className="grid gap-2">
-        <Label>Change status (optional)</Label>
+        <Label optional>Change status</Label>
         <Select
           value={statusChange || "__keep_current__"}
           onValueChange={(v) =>

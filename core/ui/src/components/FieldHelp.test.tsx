@@ -1,7 +1,7 @@
 import "@checkstack/test-dom-setup";
 import { describe, expect, it } from "bun:test";
-import { fireEvent, render, within } from "@testing-library/react";
-import { FieldHelp, LabelWithHelp } from "./FieldHelp";
+import { fireEvent, render } from "@testing-library/react";
+import { FieldHelp } from "./FieldHelp";
 
 const help = {
   summary: "Runs the automation as this account.",
@@ -60,18 +60,5 @@ describe("FieldHelp", () => {
     expect(queryByText(help.summary)).toBeTruthy();
     fireEvent.keyDown(document.activeElement ?? button, { key: "Escape" });
     expect(queryByText(help.summary)).toBeNull();
-  });
-});
-
-describe("LabelWithHelp", () => {
-  it("renders the label and a help button named after it", () => {
-    const { container } = render(
-      <LabelWithHelp htmlFor="x" help={help}>
-        Run as
-      </LabelWithHelp>,
-    );
-    const scope = within(container);
-    expect(scope.getByText("Run as").tagName).toBe("LABEL");
-    expect(scope.getByRole("button", { name: "Help: Run as" })).toBeTruthy();
   });
 });

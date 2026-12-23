@@ -119,7 +119,7 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <form onSubmit={handleApply}>
+        <form noValidate onSubmit={handleApply}>
           <DialogHeader>
             <DialogTitle>
               Scope {count} {count === 1 ? "resource" : "resources"} to a team

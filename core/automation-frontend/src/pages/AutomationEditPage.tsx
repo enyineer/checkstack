@@ -80,6 +80,7 @@ import {
 } from "@checkstack/auth-frontend";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { AutomationDefinitionEditor } from "../editor/AutomationDefinitionEditor";
+import type { FillDefinitionDefaults } from "../editor/AutomationDefinitionContext";
 import {
   EXAMPLE_RUN_PARAM,
   withExampleRunParam,
@@ -364,9 +365,27 @@ const AutomationEditContent: React.FC = () => {
   });
   // A fresh load or a save starts a new history.
   const { reset: resetHistory } = history;
+  const fillingDefaults = React.useRef(false);
   React.useEffect(() => {
+    // Defaults filled into the saved copy are neither: keep the undo steps.
+    if (fillingDefaults.current) {
+      fillingDefaults.current = false;
+      return;
+    }
     resetHistory();
   }, [editor.baseline, resetHistory]);
+  const { fillDefaults } = editor;
+  const baselineDefinition = editor.baseline.definition;
+  const fillDefinitionDefaults = React.useCallback<FillDefinitionDefaults>(
+    (fill) => {
+      fillingDefaults.current = fill(baselineDefinition) !== baselineDefinition;
+      fillDefaults((form) => {
+        const filled = fill(form.definition);
+        return filled === form.definition ? form : { ...form, definition: filled };
+      });
+    },
+    [fillDefaults, baselineDefinition],
+  );
 
   const patchForm = (change: Partial<AutomationFormState>) => {
     // A field re-emitting the value it already has (a controlled editor
@@ -880,7 +899,7 @@ const AutomationEditContent: React.FC = () => {
                       autoFocus={isNew}
                     />
                     <div className="space-y-1">
-                      <Label htmlFor="description">Description</Label>
+                      <Label htmlFor="description" optional>Description</Label>
                       <Input
                         id="description"
                         value={description}
@@ -888,7 +907,6 @@ const AutomationEditContent: React.FC = () => {
                           setDescription(e.target.value);
                         }}
                         disabled={!canManage}
-                        placeholder="Optional"
                       />
                     </div>
                     <div className="space-y-1">
@@ -903,7 +921,7 @@ const AutomationEditContent: React.FC = () => {
                         disabled={!canManage}
                       />
                       <p className="text-xs text-muted-foreground">
-                        Optional. Organizes the automations list into sections.
+                        Organizes the automations list into sections.
                       </p>
                     </div>
                 </MetadataRow>
@@ -958,6 +976,7 @@ const AutomationEditContent: React.FC = () => {
                   onChange={(next) => {
                     setDefinition(next);
                   }}
+                  onDefaultsFilled={fillDefinitionDefaults}
                   disabled={!canManage}
                   automationId={isNew ? undefined : automationId}
                   initialExampleRunId={

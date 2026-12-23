@@ -48,7 +48,9 @@ export function findFieldElement({ id }: { id: string }): HTMLElement | undefine
   return undefined;
 }
 
-const FOCUSABLE = "input, textarea, select, button, [tabindex]";
+// Monaco may take its text through a `role="textbox"` element, not a textarea.
+const CONTROL = 'input, textarea, select, button, [role="textbox"]';
+const FOCUSABLE = `${CONTROL}, [tabindex]`;
 
 /** Scroll a field into view and put the focus in it. */
 export function focusField({
@@ -63,8 +65,8 @@ export function focusField({
   element.scrollIntoView({ block, behavior });
   // A group (a list, a nested object) is focusable itself, but its first input
   // is where the person goes on.
-  const inner = element.querySelector<HTMLElement>("input, textarea, select, button");
-  const target = element.matches("input, textarea, select, button")
+  const inner = element.querySelector<HTMLElement>(CONTROL);
+  const target = element.matches(CONTROL)
     ? element
     : (inner ?? (element.matches(FOCUSABLE) ? element : undefined));
   target?.focus({ preventScroll: true });

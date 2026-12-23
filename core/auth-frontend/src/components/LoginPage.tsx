@@ -40,6 +40,8 @@ import {
   cn,
   Subheading,
   linkClass,
+  useFormErrors,
+  FormError,
 } from "@checkstack/ui";
 import { useToast, withToast } from "@checkstack/ui";
 import { authApiRef, EnabledAuthStrategy } from "../api";
@@ -87,6 +89,7 @@ export const LoginPage = () => {
   );
   const registrationAllowed = registrationData?.allowRegistration ?? true;
 
+  const formErrors = useFormErrors();
   const handleCredentialLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -331,7 +334,7 @@ export const LoginPage = () => {
               <>
                 {/* Internal Credential Form */}
                 {hasCredential && (
-                  <form className="space-y-4" onSubmit={handleCredentialLogin}>
+                  <form className="space-y-4" {...formErrors.formProps({ onSubmit: handleCredentialLogin })}>
                     <div className="space-y-2">
                       <Label htmlFor="email">Email</Label>
                       <Input
@@ -342,6 +345,7 @@ export const LoginPage = () => {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                       />
+                      <FormError>{formErrors.errorOf("email")}</FormError>
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="password">Password</Label>
@@ -351,6 +355,7 @@ export const LoginPage = () => {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                       />
+                      <FormError>{formErrors.errorOf("password")}</FormError>
                       <div className="text-right">
                         <Link
                           to={resolveRoute(authRoutes.routes.forgotPassword)}
@@ -531,6 +536,7 @@ export const ActiveMethodView: React.FC<{
   onBack,
   returnPath,
 }) => {
+  const formErrors = useFormErrors();
   const flow = strategy.clientFlow;
   const header = (
     <>
@@ -576,7 +582,7 @@ export const ActiveMethodView: React.FC<{
   if (flow?.type !== "form") return;
 
   return (
-    <form className="space-y-4" onSubmit={onSubmit}>
+    <form className="space-y-4" {...formErrors.formProps({ onSubmit })}>
       {header}
       {flow.fields.map((field) => {
         const props = formFieldProps({ field });
@@ -598,6 +604,7 @@ export const ActiveMethodView: React.FC<{
                 }))
               }
             />
+            <FormError>{formErrors.errorOf(field.name)}</FormError>
             {field.description && (
               <p className="text-xs text-muted-foreground">
                 {field.description}

@@ -379,7 +379,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
             </p>
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="incident-description">Description</Label>
+            <Label htmlFor="incident-description" optional>Description</Label>
             <MarkdownEditor
               id="incident-description"
               value={draft.description}
@@ -389,7 +389,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
               rows={5}
             />
             <p className="text-xs text-muted-foreground">
-              Optional. Markdown supported, and <code>#</code> links another incident or
+              Markdown supported, and <code>#</code> links another incident or
               maintenance.
             </p>
           </div>

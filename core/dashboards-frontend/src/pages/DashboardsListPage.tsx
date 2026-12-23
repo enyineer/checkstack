@@ -128,12 +128,11 @@ export const DashboardsListPage: React.FC = () => {
           ) : (
             <div className="space-y-6">
               <div className="relative max-w-sm">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
+                  leadingIcon={<Search />}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search dashboards, systems, tags…"
-                  className="pl-9"
                 />
               </div>
               {groups.length === 0 ? (

@@ -45,7 +45,7 @@ const CustomRangeForm: React.FC<{
   const fromOk = TimeExpressionSchema.safeParse(from).success;
   const toOk = TimeExpressionSchema.safeParse(to).success;
   return (
-    <form
+    <form noValidate
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();

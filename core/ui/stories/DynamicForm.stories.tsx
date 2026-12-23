@@ -280,3 +280,60 @@ export const VisibilityToggleSingleLine: Story = {
 export const VisibilityToggleMultiline: Story = {
   render: () => <ToggleDemo multiline />,
 };
+
+const missingSchema: JsonSchema = {
+  type: "object",
+  required: ["url", "region", "hosts"],
+  properties: {
+    url: { type: "string", title: "URL", format: "uri", description: "The address to check." },
+    region: { type: "string", title: "Region", enum: ["eu", "us"] },
+    hosts: { type: "array", title: "Hosts", items: { type: "string" }, minItems: 1 },
+    note: { type: "string", title: "Note" },
+  },
+};
+
+/** After a failed save (`revealAllErrors`) every empty field says what it needs. */
+export const AfterFailedSave: Story = {
+  render: () => {
+    const Missing = () => {
+      const [value, setValue] = useState<Record<string, unknown>>({});
+      return (
+        <div className="max-w-xl">
+          <DynamicForm
+            schema={missingSchema}
+            value={value}
+            onChange={setValue}
+            onDefaultsFilled={setValue}
+            revealAllErrors
+          />
+        </div>
+      );
+    };
+    return <Missing />;
+  },
+};
+
+/** Lists that hold nothing yet say so in one line. */
+export const EmptyLists: Story = {
+  render: () => (
+    <div className="max-w-xl">
+      <DynamicForm
+        schema={{
+          type: "object",
+          properties: {
+            headers: {
+              type: "object",
+              title: "Headers",
+              additionalProperties: { type: "string" },
+              "x-key-value": {},
+            },
+            hosts: { type: "array", title: "Hosts", items: { type: "string" } },
+          },
+        }}
+        value={{}}
+        onChange={() => {}}
+        onDefaultsFilled={() => {}}
+      />
+    </div>
+  ),
+};

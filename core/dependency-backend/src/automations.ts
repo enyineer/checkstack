@@ -210,7 +210,7 @@ const dependencyCreateConfigSchema = z.object({
     .string()
     .max(200)
     .optional()
-    .describe("Optional label shown on the dependency map"),
+    .describe("Label shown on the dependency map"),
 });
 
 export type DependencyCreateConfig = z.infer<

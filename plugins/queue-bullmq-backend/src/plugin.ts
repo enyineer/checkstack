@@ -30,7 +30,7 @@ const configSchema = z.object({
     .min(1).max(65_535).default(6379).describe("Redis port"),
   password: secret()
     .max(4096)
-    .describe("Redis password (optional)")
+    .describe("Redis password")
     .optional(),
   db: configNumber({})
     .int()

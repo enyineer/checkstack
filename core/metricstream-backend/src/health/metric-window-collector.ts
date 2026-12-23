@@ -179,7 +179,7 @@ const metricWindowConfigSchema = z.object({
     .max(MAX_METRIC_NAME_CHARS)
     .optional()
     .describe(
-      "Optional. Set it to turn this into a RATIO check: `ratio` = numerator " +
+      "Set it to turn this into a RATIO check: `ratio` = numerator " +
         "field / denominator field over the same window (e.g. 5xx requests / " +
         "all requests). May be the same metric as above with different label " +
         "filters. Leave empty for a plain value check.",
@@ -228,7 +228,7 @@ const metricWindowConfigSchema = z.object({
     .max(MAX_LABEL_CHARS)
     .optional()
     .describe(
-      "Optional label key (e.g. `procedure`): also compute the ratio per value " +
+      "Label key (e.g. `procedure`): also compute the ratio per value " +
         "of this label and report the worst one in `worstGroup` / " +
         "`worstGroupRatio`, so one check covers \"any procedure above 5% " +
         "errors\". `minDenominator` applies per group. Series without the " +

@@ -85,7 +85,7 @@ export const teamsPostMessageConfigSchema = z.object({
   })
     .max(512)
     .optional()
-    .describe("Card title (optional)"),
+    .describe("Card title"),
   body: configString({
     "x-editor-types": ["raw"],
     "x-help": {

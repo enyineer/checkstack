@@ -67,3 +67,30 @@ const GroupedDemo = () => {
 
 /** Options grouped under labels, with a separator between groups. */
 export const Grouped: Story = { render: () => <GroupedDemo /> };
+
+/** Options that need a word of explanation: the closed field shows the name alone. */
+export const WithDescriptions: Story = {
+  render: () => (
+    <div className="max-w-xs pb-72">
+      <Select defaultOpen defaultValue="viewer">
+        <SelectTrigger aria-label="Role">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="viewer" description="Sees systems and their status.">
+            Viewer
+          </SelectItem>
+          <SelectItem value="editor" description="Also changes systems, checks and automations.">
+            Editor
+          </SelectItem>
+          <SelectItem
+            value="long"
+            description="A long name without a space wraps instead of leaving the screen."
+          >
+            checkstack-production-eu-central-1-payments-service-account
+          </SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  ),
+};

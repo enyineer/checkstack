@@ -66,7 +66,7 @@ function AddFilterForm({
           ))}
         </div>
       )}
-      <form
+      <form noValidate
         className="flex gap-2"
         onSubmit={(event) => {
           event.preventDefault();

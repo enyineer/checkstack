@@ -240,14 +240,13 @@ export function ExploreTab({
       <Panel className="flex flex-col gap-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
           <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              leadingIcon={<Search />}
               value={filters.text}
               onChange={(e) =>
                 setFilters((f) => ({ ...f, text: e.target.value }))
               }
               placeholder="Search log bodies..."
-              className="pl-8"
               aria-label="Search log bodies"
             />
           </div>
@@ -293,14 +292,14 @@ export function ExploreTab({
           </Select>
 
           <div className="relative w-full min-w-0 sm:w-64">
-            <Waypoints className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              leadingIcon={<Waypoints />}
               value={filters.traceId}
               onChange={(e) =>
                 setFilters((f) => ({ ...f, traceId: e.target.value }))
               }
               placeholder="Trace id..."
-              className="pl-8 font-mono text-xs"
+              className="font-mono text-xs"
               aria-label="Filter by trace id"
             />
           </div>

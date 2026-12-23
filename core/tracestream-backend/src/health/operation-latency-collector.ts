@@ -70,7 +70,7 @@ const operationLatencyConfigSchema = z.object({
     .max(1024)
     .optional()
     .describe(
-      "Optional operation (span name) to narrow to. Leave empty to aggregate " +
+      "Operation (span name) to narrow to. Leave empty to aggregate " +
         "every operation of the selected service.",
     ),
   // Stored in seconds (unchanged); edited as a duration. The 1m minimum is

@@ -141,7 +141,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
         </p>
       </div>
       <div className="grid gap-2">
-        <Label>Change status (optional)</Label>
+        <Label optional>Change status</Label>
         <Select
           value={statusChange || "__keep_current__"}
           onValueChange={(v) =>

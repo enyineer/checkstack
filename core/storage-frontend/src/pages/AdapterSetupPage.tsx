@@ -28,10 +28,9 @@ import {
   QueryErrorState,
   applySchemaDefaults,
   configSaveErrors,
-  formatTestDuration,
+  testDurationNote,
   mergeSectionValue,
   prepareConfigSubmit,
-  resolveSchemaAnchor,
   schemaSectionIssues,
   schemaSectionSummary,
   splitSchemaSections,
@@ -76,7 +75,7 @@ const ProbeSteps: React.FC<{ probe: ProbeResult }> = ({ probe }) => (
           {probeStepLabel({ name: step.name })}
         </span>
         <span className="text-muted-foreground">
-          {formatTestDuration({ durationMs: step.durationMs })}
+          {testDurationNote({ durationMs: step.durationMs })}
         </span>
         {step.message && (
           <span className="basis-full pl-6 text-status-down-text">
@@ -196,21 +195,6 @@ const AdapterSetupForm: React.FC<{
     sections: sectionDefs,
     issues,
   });
-  const jumpToIssue = (anchor: string) => {
-    const issue = issues.find((entry) => entry.anchor === anchor);
-    if (!issue) {
-      editor.jumpTo(anchor);
-      return;
-    }
-    editor.setExpanded(issue.section, true);
-    editor.jumpTo(
-      resolveSchemaAnchor({
-        idPrefix: FIELD_PREFIX,
-        anchor,
-        exists: (id) => document.querySelector(`#${CSS.escape(id)}`) !== null,
-      }),
-    );
-  };
 
   const dirty = withForm && settingsDirty({ initial, value });
   const guard = useUnsavedChangesGuard({
@@ -253,7 +237,7 @@ const AdapterSetupForm: React.FC<{
   const save = () => {
     setFormError(undefined);
     if (issues.length > 0) {
-      jumpToIssue(issues[0]!.anchor);
+      editor.jumpTo(issues[0]!.anchor);
       return;
     }
     const prepared = prepare();
@@ -332,7 +316,10 @@ const AdapterSetupForm: React.FC<{
                     mergeSectionValue({ previous, next, keys: section.keys }),
                   )
                 }
-                showInlineErrors
+                onDefaultsFilled={(fill) => {
+                  setValue(fill);
+                  setInitial(fill);
+                }}
                 fieldErrors={fieldErrors}
                 keepExistingSecretFields={kept}
                 idPrefix={FIELD_PREFIX}
@@ -424,7 +411,7 @@ const AdapterSetupForm: React.FC<{
           onSave={save}
           onDiscard={discard}
           onCancel={() => void leave()}
-          onJump={jumpToIssue}
+          onJump={editor.jumpTo}
           {...(withForm
             ? {}
             : { readOnlyReason: `${adapter.displayName} needs no settings.` })}

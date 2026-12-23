@@ -1,6 +1,6 @@
+import { formatDuration } from "@checkstack/common";
 import {
   configSaveErrors,
-  formatSecondsShort,
   schemaSectionIssues,
   type EditorIssue,
   type FieldErrorMap,
@@ -80,8 +80,8 @@ export const PROVIDER_SOURCE_SECTION = "source";
 /**
  * What blocks the save, each anchored on its field: no type picked, then
  * every invalid config field in section order. Messages name the field. A
- * nested error is anchored on its own (deepest) field id; resolve it with
- * `resolveSchemaAnchor` when jumping, since a nested input may not render.
+ * nested error is anchored on its own (deepest) field id; the editor finds the
+ * nearest input around it when jumping.
  */
 export function providerEditorIssues({
   typeId,
@@ -118,7 +118,7 @@ export function providerSaveSummary({
   value: Record<string, unknown>;
 }): string {
   const target = typeof value.target === "string" && value.target.trim() !== "" ? value.target.trim() : undefined;
-  const interval = typeof value.syncInterval === "number" ? ` every ${formatSecondsShort({ seconds: value.syncInterval })}` : "";
+  const interval = typeof value.syncInterval === "number" ? ` every ${formatDuration({ ms: value.syncInterval * 1000 })}` : "";
   const what = typeLabel ? `${typeLabel} provider` : "provider";
   if (mode === "edit") return `Saves the ${what}${target ? ` for ${target}` : ""}. The next sync uses the new settings.`;
   return `Adds a ${what}${target ? ` that syncs ${target}${interval}` : ""}.`;

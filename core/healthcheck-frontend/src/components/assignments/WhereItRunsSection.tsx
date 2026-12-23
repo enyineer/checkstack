@@ -212,7 +212,9 @@ export function WhereItRunsSection({
               schema={scheduleSchema}
               value={{ intervalSeconds }}
               idPrefix="hc-schedule"
-              showInlineErrors={showInlineErrors}
+              revealAllErrors={showInlineErrors}
+              // The interval is always set: there is nothing to fill.
+              onDefaultsFilled={() => {}}
               onValidChange={onIntervalValidChange}
               onChange={(next) => {
                 const seconds = next.intervalSeconds;

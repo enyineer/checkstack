@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { userEvent, within } from "storybook/test";
 import { useState } from "react";
 import { FieldGroup, FormRow } from "../src/components/FormRow";
 import { Input } from "../src/components/Input";
@@ -27,7 +28,7 @@ export const Basic: Story = {
 export const WithError: Story = {
   render: () => (
     <div className="max-w-sm">
-      <FormRow label="Name" htmlFor="story-name" required error="Name is required.">
+      <FormRow label="Name" htmlFor="story-name" required error="Enter a name.">
         <Input id="story-name" invalid />
       </FormRow>
     </div>
@@ -72,5 +73,41 @@ export const Groups: Story = {
       );
     };
     return <Demo />;
+  },
+};
+
+/** A field that may stay empty says so once, after its label. */
+export const Optional: Story = {
+  render: () => (
+    <div className="max-w-sm space-y-4">
+      <FormRow label="Name" htmlFor="story-opt-name" required>
+        <Input id="story-opt-name" defaultValue="Payments" />
+      </FormRow>
+      <FormRow label="Description" htmlFor="story-opt-text" optional hint="Shown in the list.">
+        <Input id="story-opt-text" />
+      </FormRow>
+    </div>
+  ),
+};
+
+/** One sentence stands under the label; everything longer opens behind the "i". */
+export const MoreHelp: Story = {
+  render: () => (
+    <div className="max-w-sm pb-48">
+      <FormRow
+        label="Trigger filter"
+        htmlFor="story-more"
+        hint="Runs only when the event matches."
+        more={{
+          summary: "Leave it empty to react to every event.",
+          example: "trigger.payload.severity == 'critical'",
+        }}
+      >
+        <Input id="story-more" />
+      </FormRow>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: /Trigger filter/ }));
   },
 };

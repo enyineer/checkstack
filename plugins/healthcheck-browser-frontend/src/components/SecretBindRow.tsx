@@ -44,7 +44,7 @@ export const SecretBindRow: React.FC<{
           label="Name in the steps"
           size="sm"
           htmlFor={`${idPrefix}-env`}
-          help={
+          hint={
             <>
               Steps read it as <code className="font-mono">{`\${{ env.${envInvalid ? "NAME" : binding.envName} }}`}</code>
             </>

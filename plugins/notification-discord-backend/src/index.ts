@@ -57,7 +57,7 @@ const discordConfigSchemaV1 = defineForm(
     sections: [
       {
         id: "app",
-        title: "Discord application (optional)",
+        title: "Discord application",
         description:
           "Users bring their own webhook, so nothing here is required. Each extra unlocks one feature.",
       },
@@ -105,7 +105,7 @@ const discordTeamAddressSchema = defineForm(
     .object({
       webhookUrl: field.ui(configString({}).url().max(2048).optional(), {
         label: "Webhook URL",
-        description: "Discord webhook URL of the team's channel. Optional when you pick a channel.",
+        description: "Discord webhook URL of the team's channel. Not needed when you pick a channel.",
         placeholder: "https://discord.com/api/webhooks/...",
         section: "channel",
       }),

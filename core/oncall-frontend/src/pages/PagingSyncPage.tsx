@@ -74,7 +74,7 @@ const NewTargetForm: React.FC = () => {
   const issues = targetDraftIssues({ draft });
 
   return (
-    <form
+    <form noValidate
       className="space-y-4 rounded-md border border-border bg-card p-4"
       onSubmit={(event) => {
         event.preventDefault();
@@ -96,7 +96,7 @@ const NewTargetForm: React.FC = () => {
           label="Incident tool"
           htmlFor="ps-provider"
           required
-          help={provider?.description}
+          hint={provider?.description}
         >
           <Select
             value={draft.providerId}
@@ -120,7 +120,7 @@ const NewTargetForm: React.FC = () => {
           label="Connection"
           htmlFor="ps-connection"
           required
-          help={
+          hint={
             connectionsRead.state === "ready" && connections.length === 0
               ? "There is no connection for this tool yet. Add one under Settings, Integrations."
               : undefined

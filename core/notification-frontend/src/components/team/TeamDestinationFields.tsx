@@ -6,6 +6,7 @@ import {
   MarkdownBlock,
   ListboxOption,
   Panel,
+  type DynamicFormProps,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi, type TeamChannelStrategy } from "@checkstack/notification-common";
@@ -27,6 +28,7 @@ export function TeamDestinationFields({
   onNameChange,
   address,
   onAddressChange,
+  onAddressDefaultsFilled,
   keptSecrets,
 }: {
   teamId: string;
@@ -36,6 +38,8 @@ export function TeamDestinationFields({
   onNameChange: (name: string) => void;
   address: Record<string, unknown>;
   onAddressChange: (address: Record<string, unknown>) => void;
+  /** Defaults the address form fills in: for the draft and the saved address. */
+  onAddressDefaultsFilled: DynamicFormProps["onDefaultsFilled"];
   keptSecrets: readonly string[];
 }) {
   const client = usePluginClient(NotificationApi);
@@ -108,7 +112,7 @@ export function TeamDestinationFields({
         schema={strategy.addressSchema}
         value={address}
         onChange={onAddressChange}
-        showInlineErrors
+        onDefaultsFilled={onAddressDefaultsFilled}
         keepExistingSecretFields={[...keptSecrets]}
         idPrefix={TEAM_CHANNEL_FIELD_PREFIX}
       />

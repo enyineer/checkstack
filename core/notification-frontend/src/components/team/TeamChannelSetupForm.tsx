@@ -420,6 +420,7 @@ export function TeamChannelSetupForm({
         schema: NO_SCHEMA_SECTIONS,
         value: {},
         onChange: () => {},
+        onDefaultsFilled: () => {},
         idPrefix: TEAM_CHANNEL_FIELD_PREFIX,
       }}
       {...(mode === "edit"
@@ -467,6 +468,10 @@ export function TeamChannelSetupForm({
             onNameChange={setName}
             address={address}
             onAddressChange={setAddress}
+            onAddressDefaultsFilled={(fill) => {
+              setAddress(fill);
+              setSavedAddress(fill);
+            }}
             keptSecrets={keptSecrets}
           />
         )}

@@ -118,7 +118,7 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
 
   // The draft starts from the stored settings with the schema's defaults
   // filled in, so an untouched page is not dirty.
-  const [initial] = useState(() => ({
+  const [initial, setInitial] = useState(() => ({
     enabled: strategy.enabled,
     config: hasSettings
       ? applySchemaDefaults({ schema: strategy.configSchema, value: strategy.config ?? {} }).value
@@ -284,6 +284,10 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
         schema: strategy.configSchema,
         value: config,
         onChange: setConfig,
+        onDefaultsFilled: (fill) => {
+          setConfig(fill);
+          setInitial((previous) => ({ ...previous, config: fill(previous.config) }));
+        },
         idPrefix: SIGN_IN_METHOD_FIELD_PREFIX,
         errors: fieldErrors,
         optionsResolvers,

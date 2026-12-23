@@ -264,7 +264,7 @@ const jiraTransitionIssueConfigSchema = z.object({
   })
     .max(32_767)
     .optional()
-    .describe("Optional comment posted with the transition"),
+    .describe("Comment posted with the transition"),
 });
 
 const jiraAddCommentConfigSchema = z.object({

@@ -155,7 +155,7 @@ const SchedulesPageContent: React.FC = () => {
               <EmptyState
                 icon={<PhoneCall className="size-10" />}
                 title="No on-call schedules yet"
-                description="A schedule says who is on call and when: a rotation of people, optional business-hours windows and overrides for swaps. Attach it to a system, a group or a team and their pages show who to reach."
+                description="A schedule says who is on call and when: a rotation of people, business-hours windows and overrides for swaps. Attach it to a system, a group or a team and their pages show who to reach."
                 actions={
                   canCreate ? (
                     <Button

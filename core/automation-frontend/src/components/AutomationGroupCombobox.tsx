@@ -71,8 +71,8 @@ export const AutomationGroupCombobox: React.FC<AutomationGroupComboboxProps> = (
     <Popover open={open && showList && !disabled} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
         <div className="relative">
-          <Tag className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
+            leadingIcon={<Tag />}
             ref={inputRef}
             id={id}
             value={value}
@@ -84,7 +84,7 @@ export const AutomationGroupCombobox: React.FC<AutomationGroupComboboxProps> = (
             onFocus={() => setOpen(true)}
             placeholder={placeholder ?? "Ungrouped"}
             autoComplete="off"
-            className="pl-8 pr-8"
+            className="pr-8"
             {...comboboxAnchorProps}
           />
           {value.length > 0 && !disabled && (

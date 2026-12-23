@@ -263,7 +263,7 @@ const SystemCreateForm: React.FC<{
         <EditorSection
           {...editor.sectionProps("fields")}
           summary={customFieldsSummary({ fields: draft.fields })}
-          description="Optional details such as an owner or a base URL. Use them in health-check settings so one check works for many systems."
+          description="Details such as an owner or a base URL. Use them in health-check settings so one check works for many systems."
         >
           <CustomFieldsEditor
             id={ANCHORS.fields}

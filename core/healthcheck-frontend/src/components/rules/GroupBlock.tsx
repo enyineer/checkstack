@@ -101,8 +101,8 @@ export function GroupBlock({
             <Input
               value={group.label ?? ""}
               onChange={(event) => onChange({ label: event.target.value })}
-              placeholder="Name (optional)"
-              aria-label="Group name (optional)"
+              placeholder="Group name"
+              aria-label="Group name"
               maxLength={200}
               className={cn(inlineInput, "w-40")}
             />

@@ -113,7 +113,7 @@ export function LogsQueryEditor({
       <FormRow
         label="Severity"
         className="sm:col-span-2"
-        help={
+        hint={
           query.severityBands.length === 0
             ? "All severities."
             : query.mode === "patterns"

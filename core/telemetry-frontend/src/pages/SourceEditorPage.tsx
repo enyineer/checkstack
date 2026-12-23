@@ -32,6 +32,7 @@ import {
   useSaveShortcut,
   useUnsavedChangesGuard,
   type LucideIconName,
+  type DynamicFormProps,
 } from "@checkstack/ui";
 import {
   TeamOwnershipPicker,
@@ -284,7 +285,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
     null;
   const [descriptor, setDescriptor] = useState<SourceTypeDescriptor | null>(preselected);
   // Seeded once per mount (the edit page keys the editor by source id).
-  const [seed] = useState<SourceEditorValues>(() => {
+  const [seed, setSeed] = useState<SourceEditorValues>(() => {
     if (source && initialDescriptor) return valuesFromSource({ descriptor: initialDescriptor, source });
     if (!preselected) return emptyValues();
     return {
@@ -387,6 +388,12 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
   const gate = mode === "create" ? createMutation : updateMutation;
   const saving = createMutation.isPending || updateMutation.isPending;
 
+  /** Defaults the stored config lacks: they count neither as an edit nor as a change. */
+  const fillConfig: DynamicFormProps["onDefaultsFilled"] = (fill) => {
+    const filled = (previous: SourceEditorValues) => ({ ...previous, config: fill(previous.config) });
+    setValues(filled);
+    setSeed(filled);
+  };
   const patchValues = (patch: Partial<SourceEditorValues>) =>
     setValues((previous) => ({ ...previous, ...patch }));
 
@@ -519,7 +526,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
                 invalid={fieldErrors.name !== undefined}
               />
             </FormRow>
-            <FormRow label="Description" htmlFor="source-description" hint="Optional.">
+            <FormRow label="Description" htmlFor="source-description" optional>
               <Textarea
                 id="source-description"
                 value={values.description}
@@ -553,6 +560,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
               descriptor={descriptor}
               values={values}
               onChange={patchValues}
+              onConfigDefaultsFilled={fillConfig}
               keepExistingSecretFields={source?.storedSecretFields}
               sourceId={source?.id}
               disabled={saving}

@@ -183,7 +183,7 @@ const ConnectionEditorForm: React.FC<{
   );
   // The draft starts from the stored values (or empty) with the provider
   // form's defaults filled in, so an untouched page is not dirty.
-  const [initial] = useState(() => ({
+  const [initial, setInitial] = useState(() => ({
     name: connection?.name ?? "",
     config: applySchemaDefaults({ schema, value: connection?.configPreview ?? {} }).value,
   }));
@@ -349,7 +349,10 @@ const ConnectionEditorForm: React.FC<{
             schema={schema}
             value={config}
             onChange={setConfig}
-            showInlineErrors
+            onDefaultsFilled={(fill) => {
+              setConfig(fill);
+              setInitial((previous) => ({ ...previous, config: fill(previous.config) }));
+            }}
             fieldErrors={fieldErrors}
             keepExistingSecretFields={keepExistingSecretFields}
             idPrefix={CONNECTION_FIELD_PREFIX}

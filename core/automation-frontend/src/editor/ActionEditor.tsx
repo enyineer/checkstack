@@ -319,7 +319,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                           description: event.target.value || undefined,
                         })
                       }
-                      placeholder="Optional note"
+                      placeholder="A note for your team"
                       disabled={disabled}
                       className="text-xs"
                     />

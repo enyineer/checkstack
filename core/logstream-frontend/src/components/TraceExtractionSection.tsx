@@ -126,11 +126,11 @@ function FieldRuleEditor({
       </div>
 
       <div className="space-y-2">
-        <Label className="text-xs font-medium text-muted-foreground">
+        <Label className="text-xs font-medium text-muted-foreground" optional>
           Body regex
         </Label>
         <p className="text-xs text-muted-foreground">
-          Optional. Applied to the line body when no attribute path matched;
+          Applied to the line body when no attribute path matched;
           capture group 1 is the id (e.g. <code>{meta.regexExample}</code>).
         </p>
         <Input

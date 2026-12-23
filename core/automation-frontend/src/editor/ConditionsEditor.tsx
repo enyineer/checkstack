@@ -65,7 +65,7 @@ export const ConditionsEditor: React.FC<{
     <CardContent className="space-y-2 p-3">
       {value.length === 0 && (
         <p className="text-xs italic text-muted-foreground">
-          Step 2, "If" (optional): add a condition to run the actions only when
+          Step 2, "If": add a condition to run the actions only when
           it holds, for example only for critical severity or only at night.
         </p>
       )}

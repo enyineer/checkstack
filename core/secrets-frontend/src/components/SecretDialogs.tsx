@@ -127,7 +127,8 @@ export function AddSecretDialog({
           <FormRow
             label="Description"
             htmlFor="secret-description"
-            hint="Optional. What the secret is for, so others know before they rotate it."
+            optional
+            hint="What the secret is for, so others know before they rotate it."
           >
             <Input
               id="secret-description"
@@ -139,7 +140,8 @@ export function AddSecretDialog({
           <FormRow
             label="Rotate every (days)"
             htmlFor="field-rotate-every-days"
-            hint="Optional. The secret shows as overdue when it goes this many days without a rotation."
+            optional
+            hint="The secret shows as overdue when it goes this many days without a rotation."
             error={rotateError}
           >
             <Input

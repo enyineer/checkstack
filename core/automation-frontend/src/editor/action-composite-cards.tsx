@@ -138,7 +138,7 @@ export const ChooseActionBody: React.FC<{
 
       <Card className="border-dashed border-border/60 bg-muted/20">
         <CardContent className="space-y-2 p-3">
-          <Label className="text-xs">Else (optional)</Label>
+          <Label className="text-xs" optional>Else</Label>
           <ActionListEditor
             value={value.else ?? []}
             onChange={(next) =>

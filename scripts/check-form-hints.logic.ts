@@ -10,11 +10,13 @@
  * - `duration`: a number whose key reads as a time span (`...Ms`, `...Seconds`,
  *   `...Interval`, `...Timeout` and so on) without the `x-duration` hint, so
  *   the form shows a bare number instead of the unit-aware duration input.
+ * - `optional-word`: a title, description or placeholder that says the field
+ *   is "optional". The form writes that itself, once, after the label.
  *
  * Findings are stable ids (`<owner>#<path>:<rule>`); the guard is strict.
  */
 
-export type FormHintRule = "label" | "enum-labels" | "duration";
+export type FormHintRule = "label" | "enum-labels" | "duration" | "optional-word";
 
 export interface FormHintFinding {
   /** `<owner>#<dotted path>:<rule>`, stable across runs. */
@@ -25,6 +27,7 @@ export interface FormHintFinding {
 interface JsonNode {
   type?: string | string[];
   title?: string;
+  description?: string;
   enum?: unknown[];
   properties?: Record<string, JsonNode>;
   items?: JsonNode;
@@ -33,6 +36,19 @@ interface JsonNode {
   "x-enum-labels"?: unknown;
   "x-duration"?: unknown;
   "x-hidden"?: unknown;
+  "x-placeholder"?: unknown;
+  "x-sections"?: unknown;
+}
+
+/**
+ * "Optional." / "(optional)" / "Optional when ...": a remark about the field
+ * itself. "the optional component filter" describes something else and is fine.
+ */
+const OPTIONAL_REMARK = /\(optional\b|(?:^|[.!?]\s+)optional\b|\boptional\)?[.!]?$/i;
+
+/** Whether a text says that its own field may stay empty. */
+export function saysOptional(text: unknown): boolean {
+  return typeof text === "string" && OPTIONAL_REMARK.test(text.trim());
 }
 
 /** Key suffixes that mean "this number is a time span". */
@@ -76,6 +92,9 @@ export function auditFormSchema({
       const childPath = path ? `${path}.${key}` : key;
       if (child["x-hidden"] === true) continue;
       if (!child.title && !isHumanizableKey(key)) push(childPath, "label");
+      if ([child.title, child.description, child["x-placeholder"]].some((text) => saysOptional(text))) {
+        push(childPath, "optional-word");
+      }
       const values = child.enum ?? [];
       if (
         values.length >= 2 &&
@@ -91,6 +110,13 @@ export function auditFormSchema({
       if (child.items?.properties) visit(child.items, `${childPath}[]`, depth + 1);
     }
   };
-  visit(jsonSchema as JsonNode, "", 0);
+  const root = jsonSchema as JsonNode;
+  visit(root, "", 0);
+  const sections: unknown[] = Array.isArray(root["x-sections"]) ? root["x-sections"] : [];
+  for (const section of sections as { id?: string; title?: string; description?: string }[]) {
+    if (saysOptional(section.title) || saysOptional(section.description)) {
+      push(`section:${section.id ?? ""}`, "optional-word");
+    }
+  }
   return findings;
 }

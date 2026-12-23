@@ -149,6 +149,23 @@ describe("DynamicForm: opening a record (BC-43)", () => {
     expect(last.config.timeout).toBeUndefined();
   });
 
+  it("does not refill it either when the caller builds an equal schema on every render", () => {
+    const build = (): JsonSchema => ({
+      type: "object",
+      properties: { size: { type: "number", title: "Size", default: 5 } },
+    });
+    let last: Record<string, unknown> = {};
+    function Rebuilding() {
+      const [value, setValue] = React.useState<Record<string, unknown>>({});
+      last = value;
+      return <DynamicForm schema={build()} value={value} onChange={setValue} onDefaultsFilled={setValue} />;
+    }
+    const view = render(<Rebuilding />);
+    expect(last).toEqual({ size: 5 });
+    typeInto(view.getByLabelText("Size"), "");
+    expect(last.size).toBeUndefined();
+  });
+
   it("renders nothing for a schema without fields (BC-52)", () => {
     const view = render(
       <DynamicForm schema={{ type: "object", properties: {} }} value={{}} onChange={noop} onDefaultsFilled={noop} />,

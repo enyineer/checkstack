@@ -95,7 +95,7 @@ export const mysqlConfigSchema = baseStrategyConfigSchema.extend({
     .max(MAX_PEM_CHARS)
     .optional()
     .describe(
-      "Optional PEM-encoded CA certificate(s) used to verify the server certificate when SSL verification is enabled (e.g. a private CA).",
+      "PEM-encoded CA certificate(s) used to verify the server certificate when SSL verification is enabled (e.g. a private CA).",
     )
     .meta({ title: "CA certificate" }),
   trustCheckstackCertificates: configBoolean({})

@@ -279,7 +279,7 @@ function SayForm({
                 }
               />
             </FormRow>
-            <FormRow label="Time to write" htmlFor={`${idPrefix}-compose-budget`} help="Past this the fallback text is spoken. The call waits at most this long before it dials.">
+            <FormRow label="Time to write" htmlFor={`${idPrefix}-compose-budget`} hint="Past this the fallback text is spoken. The call waits at most this long before it dials.">
               <NumberInput
                 unit="seconds"
                 id={`${idPrefix}-compose-budget`}
@@ -371,7 +371,7 @@ function AskingFields<
             }
           />
         </FormRow>
-        <FormRow label="Ask again at most" htmlFor={`${idPrefix}-retries`} help="Counts every time the call comes back to this question. After that many times the call ends.">
+        <FormRow label="Ask again at most" htmlFor={`${idPrefix}-retries`} hint="Counts every time the call comes back to this question. After that many times the call ends.">
           <NumberInput
             id={`${idPrefix}-retries`}
             value={node.maxRetries}
@@ -422,7 +422,7 @@ function ListenForm({
         onModeChange={(mode) => onChange({ ...node, mode })}
       />
       <FormGrid>
-        <FormRow label="Time to hear the answer" htmlFor={`${idPrefix}-transcribe-budget`} help="How long the caller waits for the speech engine. Raise it on a slow server.">
+        <FormRow label="Time to hear the answer" htmlFor={`${idPrefix}-transcribe-budget`} hint="How long the caller waits for the speech engine. Raise it on a slow server.">
           <NumberInput
             unit="seconds"
             id={`${idPrefix}-transcribe-budget`}
@@ -437,7 +437,7 @@ function ListenForm({
           />
         </FormRow>
         {node.mode === "assistant" && (
-        <FormRow label="Time for the assistant" htmlFor={`${idPrefix}-assistant-budget`} help="After this the step simply asks again.">
+        <FormRow label="Time for the assistant" htmlFor={`${idPrefix}-assistant-budget`} hint="After this the step simply asks again.">
           <NumberInput
             unit="seconds"
               id={`${idPrefix}-assistant-budget`}
@@ -513,7 +513,8 @@ export function ActionForm({
       </div>
       <LocalizedTextField
         id={`${idPrefix}-confirm`}
-        label="Then says (optional)"
+        label="Then says"
+        optional
         value={node.confirm}
         locale={locale}
         rows={2}
@@ -556,7 +557,8 @@ function HangupEditor({
   return (
     <LocalizedTextField
       id={`${idPrefix}-text`}
-      label="Goodbye text (optional)"
+      label="Goodbye text"
+      optional
       value={node.text}
       locale={locale}
       onChange={(text) => onChange({ ...node, text })}

@@ -1,6 +1,6 @@
 /**
  * Breadcrumb hint for a nested action from its path slot, using the same words
- * as the composite editors ("When (branch 2)", "Else (optional)").
+ * as the composite editors ("When (branch 2)", "Else").
  */
 export function viaLabelFor({
   slot,

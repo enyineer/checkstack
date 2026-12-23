@@ -47,7 +47,7 @@ export function QuestionCardView({
         ))}
       </div>
       {card.allowFreeText ? (
-        <form
+        <form noValidate
           className="flex gap-2"
           onSubmit={(event) => {
             event.preventDefault();

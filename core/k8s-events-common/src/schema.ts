@@ -75,12 +75,12 @@ export const k8sEventsConfigSchema = z.object({
     .string()
     .max(K8S_EVENTS_SELECTOR_MAX_CHARS)
     .optional()
-    .describe("Optional Kubernetes fieldSelector query filter."),
+    .describe("Kubernetes field selector that narrows the events."),
   labelSelector: z
     .string()
     .max(K8S_EVENTS_SELECTOR_MAX_CHARS)
     .optional()
-    .describe("Optional Kubernetes labelSelector query filter."),
+    .describe("Kubernetes label selector that narrows the events."),
   maxEventsPerPull: z
     .number()
     .int()

@@ -149,7 +149,7 @@ export const OpenAiCompatibleConnectionSchema = defineForm(
       {
         label: "Spending limit",
         description:
-          "Optional. Leave both fields blank for no limit. The limit is shared across all servers.",
+          "Leave both fields blank for no limit. The limit is shared across all servers.",
         section: "limits",
       },
     ),

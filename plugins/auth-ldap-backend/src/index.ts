@@ -260,7 +260,7 @@ const ldapConfigV3 = z.object({
       })
         .max(128)
         .optional()
-        .describe("Default role assigned to all LDAP users (optional)"),
+        .describe("Role every LDAP user gets"),
     })
     .default({
       enabled: false,

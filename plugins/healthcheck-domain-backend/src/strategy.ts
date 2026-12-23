@@ -62,7 +62,7 @@ export const domainConfigSchema = baseStrategyConfigSchema.extend({
     .describe(
       "RDAP server base URL to ask instead of finding it through IANA's bootstrap registry, e.g. https://rdap.example.net/. Leave empty for the normal lookup.",
     )
-    .meta({ title: "RDAP server (optional)" }),
+    .meta({ title: "RDAP server" }),
 });
 
 export type DomainConfig = z.infer<typeof domainConfigSchema>;

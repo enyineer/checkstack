@@ -2,6 +2,7 @@ export * from "./schema-sections.logic";
 export * from "./connector-setup.logic";
 export {
   connectionTestResultSchema,
+  testDurationNote,
   type ConnectionTestResult,
 } from "./connection-test.logic";
 export { SchemaFormSections, useSchemaFormSections, type SchemaFormSectionsProps } from "./SchemaFormSections";

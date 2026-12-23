@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useApi, accessApiRef } from "@checkstack/frontend-api";
-import { DynamicForm, FormError } from "@checkstack/ui";
+import { DynamicForm, FormError, type DynamicFormProps } from "@checkstack/ui";
 import { satelliteAccess } from "@checkstack/satellite-common";
 import type { SourceTypeDescriptor } from "@checkstack/telemetry-common";
 import {
@@ -20,6 +20,8 @@ export interface SourceConnectionFieldsProps {
   descriptor: SourceTypeDescriptor;
   values: SourceEditorValues;
   onChange: (patch: Partial<SourceEditorValues>) => void;
+  /** Defaults the config form fills in: for the draft and the value it is compared with. */
+  onConfigDefaultsFilled: DynamicFormProps["onDefaultsFilled"];
   /** Secret keys with stored values (edit) for keep-existing semantics. */
   keepExistingSecretFields?: string[];
   /** Existing source id, so "Test connection" can reuse stored secrets. */
@@ -43,6 +45,7 @@ export function SourceConnectionFields({
   descriptor,
   values,
   onChange,
+  onConfigDefaultsFilled,
   keepExistingSecretFields,
   sourceId,
   disabled,
@@ -85,9 +88,9 @@ export function SourceConnectionFields({
             schema={schema}
             value={values.config}
             onChange={(config) => onChange({ config })}
+            onDefaultsFilled={onConfigDefaultsFilled}
             onValidChange={onConfigValidChange}
             keepExistingSecretFields={keepExistingSecretFields}
-            showInlineErrors
           />
           {configError && <FormError>{configError}</FormError>}
         </div>

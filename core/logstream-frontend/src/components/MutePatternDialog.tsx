@@ -93,7 +93,7 @@ export function MutePatternDialog({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="mute-reason">Reason (optional)</Label>
+          <Label htmlFor="mute-reason" optional>Reason</Label>
           <Textarea
             id="mute-reason"
             value={reason}

@@ -89,6 +89,8 @@ function ProviderForm({
           schema={schema}
           value={current}
           onChange={setValue}
+          // Shown, and stored with the next save; Save stays off until an edit.
+          onDefaultsFilled={() => {}}
           keepExistingSecretFields={secretFields}
         />
       ) : (

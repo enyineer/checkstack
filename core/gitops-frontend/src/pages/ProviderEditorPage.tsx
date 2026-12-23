@@ -15,7 +15,6 @@ import {
   QueryErrorState,
   applySchemaDefaults,
   mergeSectionValue,
-  resolveSchemaAnchor,
   schemaSectionSummary,
   splitSchemaSections,
   useEditorSections,
@@ -152,17 +151,6 @@ const ProviderEditorForm: React.FC<{
   // A nested field's error is anchored on its own input; land on the deepest
   // field that is on the page (an ancestor when the nested one does not
   // render), after opening the issue's section.
-  const jumpToIssue = (anchor: string) => {
-    const issue = issues.find((entry) => entry.anchor === anchor);
-    if (!issue) {
-      editor.jumpTo(anchor);
-      return;
-    }
-    editor.setExpanded(issue.section, true);
-    editor.jumpTo(
-      resolveSchemaAnchor({ idPrefix: PROVIDER_FIELD_PREFIX, anchor, exists: (id) => document.querySelector(`#${CSS.escape(id)}`) !== null }),
-    );
-  };
 
   const dirty = providerEditorDirty({ initial, value: config });
   const guard = useUnsavedChangesGuard({
@@ -199,7 +187,7 @@ const ProviderEditorForm: React.FC<{
   const save = () => {
     setFormError(undefined);
     if (issues.length > 0) {
-      jumpToIssue(issues[0]!.anchor);
+      editor.jumpTo(issues[0]!.anchor);
       return;
     }
     if (!schema || !activeType) return;
@@ -295,7 +283,10 @@ const ProviderEditorForm: React.FC<{
               onChange={(next) =>
                 setConfig((previous) => mergeSectionValue({ previous, next, keys: section.keys }))
               }
-              showInlineErrors
+              onDefaultsFilled={(fill) => {
+                setConfig(fill);
+                setInitial(fill);
+              }}
               fieldErrors={fieldErrors}
               keepExistingSecretFields={keepExistingSecretFields}
               idPrefix={PROVIDER_FIELD_PREFIX}
@@ -315,7 +306,7 @@ const ProviderEditorForm: React.FC<{
           onSave={save}
           onDiscard={discard}
           onCancel={() => void leave()}
-          onJump={jumpToIssue}
+          onJump={editor.jumpTo}
         />
       </EditorBody>
     </PageLayout>

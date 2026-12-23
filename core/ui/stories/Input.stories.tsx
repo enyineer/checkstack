@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { Mail } from "lucide-react";
 import { Input } from "../src/components/Input";
 import { Label } from "../src/components/Label";
 import { FormError } from "../src/components/FormError";
@@ -46,6 +47,15 @@ export const Invalid: Story = {
       <FormError id="endpoint-invalid-error">
         Enter a valid https URL.
       </FormError>
+    </div>
+  ),
+};
+
+/** An icon in front of the text: `leadingIcon`, never a padded input under a laid-over icon. */
+export const LeadingIcon: Story = {
+  render: () => (
+    <div className="max-w-sm">
+      <Input leadingIcon={<Mail aria-hidden />} aria-label="Email" placeholder="name@example.com" />
     </div>
   ),
 };

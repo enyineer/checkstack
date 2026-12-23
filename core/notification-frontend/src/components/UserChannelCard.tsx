@@ -359,6 +359,7 @@ export function UserChannelCard({
             schema={channel.userConfigSchema}
             value={userConfig}
             onChange={setUserConfig}
+            onDefaultsFilled={setUserConfig}
             onValidChange={setConfigValid}
             keepExistingSecretFields={channel.storedUserSecretFields}
           />

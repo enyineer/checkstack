@@ -257,7 +257,7 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
               <FormError id="user-select-error">{userError}</FormError>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="user-label">Label (optional)</Label>
+              <Label htmlFor="user-label" optional>Label</Label>
               <Input
                 id="user-label"
                 placeholder="e.g., Primary, On-Call"
@@ -293,7 +293,7 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
             <FormError id="mailbox-email-error">{emailError}</FormError>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="mailbox-label">Label (optional)</Label>
+            <Label htmlFor="mailbox-label" optional>Label</Label>
             <Input
               id="mailbox-label"
               placeholder="e.g., Support, Escalation"

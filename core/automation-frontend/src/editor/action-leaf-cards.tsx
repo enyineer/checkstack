@@ -30,6 +30,7 @@ import {
   Textarea,
   EmptyHint,
 } from "@checkstack/ui";
+import { useFillStepDefaults } from "./AutomationDefinitionContext";
 import {
   AUTOMATION_DURATION_FIELDS,
   type CloseArtifactInput,
@@ -150,6 +151,7 @@ export const ProviderActionBody: React.FC<{
     selected?.connectionProviderId,
   );
 
+  const fillStepDefaults = useFillStepDefaults({ typeKey: "action", type: value.action, config: value.config });
   if (!selected) {
     // Registry still loading vs. a genuinely unresolvable action id. The
     // latter can't be fixed in place (no switcher), so point the operator at
@@ -198,6 +200,7 @@ export const ProviderActionBody: React.FC<{
         schema={selected.configSchema}
         value={value.config}
         onChange={(next) => onChange({ ...value, config: next })}
+        onDefaultsFilled={fillStepDefaults}
         optionsResolvers={optionsResolvers}
         templateProperties={templateProperties}
         templateCompletionProvider={completionProvider}
@@ -744,7 +747,7 @@ export const WaitForTriggerActionBody: React.FC<{
         disabled={disabled}
       />
       <div className="space-y-1">
-        <Label className="text-xs">Context key (optional)</Label>
+        <Label className="text-xs" optional>Context key</Label>
         <Input
           value={value.wait_for_trigger.context_key ?? ""}
           onChange={(event) =>

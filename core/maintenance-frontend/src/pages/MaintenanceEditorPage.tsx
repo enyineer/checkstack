@@ -489,7 +489,7 @@ function MaintenanceEditorForm({
               label="End"
               labelId={endLabelId}
               required
-              help="Set by the duration, or pick an exact end."
+              hint="Set by the duration, or pick an exact end."
               error={endError}
               errorId="mt-end-error"
             >
@@ -626,7 +626,6 @@ function MaintenanceEditorForm({
                 setOwnerTeamError(null);
               }}
               allowGlobal
-              label="Owning team (optional)"
               error={ownerTeamError}
               parentResourceType={catalogResourceTypes.system}
               parentResourceIds={draft.systemIds}

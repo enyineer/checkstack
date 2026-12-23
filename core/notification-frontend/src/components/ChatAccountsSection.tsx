@@ -252,7 +252,7 @@ function ChatLinkConfirmDialog() {
         {isLoading ? (
           <LoadingSpinner />
         ) : pending ? (
-          <form
+          <form noValidate
             className="space-y-3"
             onSubmit={(event) => {
               event.preventDefault();

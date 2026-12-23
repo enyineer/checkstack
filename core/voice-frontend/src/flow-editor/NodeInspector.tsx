@@ -44,9 +44,12 @@ function GenericNodeForm({
   );
   return (
     <DynamicForm
+      key={node.id}
       schema={info.configSchema as JsonSchema}
       value={configOf({ node })}
       onChange={(value) => onChange({ ...envelope, ...value } as FlowNode)}
+      // A new node starts from its type's `defaultConfig`; looking at an old one changes nothing.
+      onDefaultsFilled={() => {}}
       idPrefix={`vc-${node.id}-config`}
     />
   );

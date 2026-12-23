@@ -47,6 +47,12 @@ const ids = (prefix: string) => ({
 const messagesAt = (issues: readonly FieldIssue[], key: string): string[] =>
   issues.filter((issue) => issue.path[0] === key).map((issue) => issue.message);
 
+/** The first problem as the row's error (one message under a field at a time). */
+const firstProblem = (messages: readonly (string | undefined)[]): { error?: string } => {
+  const error = messages.find((message) => message !== undefined);
+  return error === undefined ? {} : { error };
+};
+
 /**
  * The Request tab: name, method and URL (a pasted `curl ...` in the URL becomes
  * the request), headers, body and the wait before sending. The id and the
@@ -222,20 +228,13 @@ export const RequestTab: React.FC<{
           <FormRow
             label="Step id"
             htmlFor={fieldIds.id}
-            help={
+            hint={
               <>
-                <span className="block">
-                  Names this step in <code className="font-mono">{variableReference({ stepId: step.id, variable: "<name>" })}</code> and in failure messages. Later steps that use it are updated when you change it.
-                </span>
-                {[idProblem, ...messagesAt(issues, "id")]
-                  .filter((message): message is string => message !== undefined)
-                  .map((message) => (
-                    <span key={message} className="block text-destructive" role="alert">
-                      {message}
-                    </span>
-                  ))}
+                Names this step in <code className="font-mono">{variableReference({ stepId: step.id, variable: "<name>" })}</code> and in failure messages.
               </>
             }
+            more={{ summary: "Later steps that use the id are updated when you change it." }}
+            {...firstProblem([idProblem, ...messagesAt(issues, "id")])}
           >
             <Input
               id={fieldIds.id}
@@ -254,16 +253,8 @@ export const RequestTab: React.FC<{
           <FormRow
             label="Request timeout"
             htmlFor={fieldIds.timeout}
-            help={
-              <>
-                <span className="block">Empty uses the rest of the flow timeout.</span>
-                {messagesAt(issues, "timeout").map((message) => (
-                  <span key={message} className="block text-destructive" role="alert">
-                    {message}
-                  </span>
-                ))}
-              </>
-            }
+            hint="Empty uses the rest of the flow timeout."
+            {...firstProblem(messagesAt(issues, "timeout"))}
           >
             <DurationInput
               id={fieldIds.timeout}
