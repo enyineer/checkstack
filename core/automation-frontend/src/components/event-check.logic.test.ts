@@ -15,7 +15,7 @@ describe("parseEventPayloadText", () => {
 });
 
 describe("outcomeCheckSteps", () => {
-  it("lists target, edge and each behaviour", () => {
+  it("lists target, edge and each behavior", () => {
     expect(
       outcomeCheckSteps({
         behavior: "each",

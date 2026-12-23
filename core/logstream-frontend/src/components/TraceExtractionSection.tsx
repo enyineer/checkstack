@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import { useRef } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -173,7 +174,7 @@ export function TraceExtractionSection({
   const mintId = () => `path-new-${nextId.current++}`;
 
   const updateMutation = client.updateStream.useGatedMutation({
-    toast: { ok: "Trace extraction rules saved", fail: "Failed to save trace extraction rules" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the trace extraction rules" },
     gateInput: { id: stream.id },
   });
 

@@ -72,7 +72,7 @@ export function isToolOnTransport({
 
 /**
  * Pure predicate mirroring the middleware's global-rule check. Exported so
- * tests can assert it equals `autoAuthMiddleware`'s behaviour for an arbitrary
+ * tests can assert it equals `autoAuthMiddleware`'s behavior for an arbitrary
  * (rules, requiredAccessRules) matrix.
  */
 export function principalSatisfiesRules({

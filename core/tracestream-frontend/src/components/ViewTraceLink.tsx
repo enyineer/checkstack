@@ -15,7 +15,7 @@ import {
  * or when the id belongs to no readable/ingested trace, so the slot host never
  * shows an empty control. A single match renders one button; multiple matches
  * (the same id ingested into several readable streams) render one button per
- * stream, labelled with the stream name.
+ * stream, labeled with the stream name.
  *
  * The caller MUST only mount this once it knows the id is present (the fillers
  * gate on `event.traceId` / `extractRunTraceIds` first), so no query runs for a

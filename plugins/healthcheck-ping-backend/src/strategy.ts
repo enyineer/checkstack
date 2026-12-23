@@ -241,7 +241,7 @@ export function buildPingArgs({
 /**
  * The effective address family. `auto` follows the host: an IPv6 literal (it
  * contains a colon) is pinged over IPv6, everything else lets the system
- * `ping` pick (hostnames keep the platform's own resolution behaviour).
+ * `ping` pick (hostnames keep the platform's own resolution behavior).
  */
 export function resolvePingIpVersion({
   host,

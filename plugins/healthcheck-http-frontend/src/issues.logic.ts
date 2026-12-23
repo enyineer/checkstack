@@ -52,7 +52,7 @@ const FIELD_LABELS: Record<string, string> = {
   timeout: "Timeout",
 };
 
-/** The fields inside a header, an extract or a rule, as their inputs are labelled. */
+/** The fields inside a header, an extract or a rule, as their inputs are labeled. */
 const ENTRY_LABELS: Record<string, string> = {
   name: "name",
   value: "value",

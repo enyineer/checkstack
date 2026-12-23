@@ -6,7 +6,7 @@ import {
 /**
  * Names for the plugin-defined ids a component under test shows through
  * `<DefinitionName/>`, grouped by namespace. Without a registered namespace the
- * component renders "Unknown {noun}", which is correct production behaviour but
+ * component renders "Unknown {noun}", which is correct production behavior but
  * not what a render test wants to assert on.
  *
  * ```ts

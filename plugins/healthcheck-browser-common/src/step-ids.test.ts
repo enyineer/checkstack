@@ -4,7 +4,7 @@ import { generateStepId, slugify } from "./step-ids";
 import { STEP_ID_REGEX } from "./steps";
 
 describe("slugify", () => {
-  it("normalises text", () => {
+  it("normalizes text", () => {
     expect(slugify({ text: "  Sign in!  " })).toBe("sign_in");
     expect(slugify({ text: "Überprüfen & Zahlen" })).toBe("uberprufen_zahlen");
     expect(slugify({ text: "***" })).toBe("");

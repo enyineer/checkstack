@@ -79,7 +79,7 @@ export interface EmbedWidgetResolveContext {
   systemNames: ReadonlyMap<string, string>;
   /** The viewer's preferred locale (BCP 47 tag), from the request. */
   locale: string;
-  /** Aborted when the host disconnects; long reads should honour it. */
+  /** Aborted when the host disconnects; long reads should honor it. */
   signal?: AbortSignal;
   /** Who the widget resolves for; absent for an unauthenticated caller. */
   principal?: EmbedWidgetPrincipal;

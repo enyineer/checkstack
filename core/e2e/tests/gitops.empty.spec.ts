@@ -5,7 +5,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * GitOps & kind registry.
  *
  * Empty-state spec: it fundamentally asserts the PRISTINE "no Git providers
- * configured" onboarding state (and the admin-only "Connect a Git repository" CTA that
+ * configured" onboarding state (and the admin-only "New provider" CTA that
  * only renders in that empty state). Under the boot-once model the shared DB is
  * non-empty, so this file runs in the `empty-state` project (pristine DB, before
  * any data spec) - hence the `.empty.spec.ts` name. It creates NOTHING, leaving
@@ -49,7 +49,7 @@ test.describe("GitOps & kind registry", () => {
     await expect(page.locator("body")).not.toContainText("Page not found");
   });
 
-  test("admin sees the 'Connect a Git repository' onboarding action", async ({
+  test("admin sees the 'New provider' onboarding action", async ({
     page,
   }) => {
     await page.goto("/settings/gitops");
@@ -60,22 +60,22 @@ test.describe("GitOps & kind registry", () => {
 
     // The empty state surfaces a primary CTA for admins (canManage).
     await expect(
-      page.getByRole("button", { name: "Connect a Git repository" }),
+      page.getByRole("button", { name: "New provider" }),
     ).toBeVisible();
   });
 
-  test("Connect a Git repository opens the full-page provider editor", async ({
+  test("New provider opens the full-page provider editor", async ({
     page,
   }) => {
     await page.goto("/settings/gitops");
     await page
-      .getByRole("button", { name: "Connect a Git repository" })
+      .getByRole("button", { name: "New provider" })
       .click({ timeout: 15_000 });
 
     // The editor is its own page, not a dialog.
     await expect(page).toHaveURL(/\/settings\/gitops\/provider\/new$/);
     await expect(
-      page.getByRole("heading", { name: "Add provider" }),
+      page.getByRole("heading", { name: "New provider" }),
     ).toBeVisible();
     // Pick GitHub explicitly: the first installed type (e.g. Backstage) is
     // preselected, so the default depends on which plugins are loaded.
@@ -88,7 +88,7 @@ test.describe("GitOps & kind registry", () => {
     }
     // A blank target blocks the save: Save jumps to it instead of saving.
     await expect(page.getByText("Fix before saving:")).toBeHidden();
-    await page.getByRole("button", { name: "Add provider", exact: true }).click();
+    await page.getByRole("button", { name: "Create provider", exact: true }).click();
     await expect(page.getByText("Fix before saving:")).toBeVisible();
     await expect(page.locator("#gp-field-target")).toBeFocused();
 

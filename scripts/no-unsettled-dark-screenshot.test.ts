@@ -2,8 +2,8 @@
  * Guard: no dark screenshot taken before the theme settles.
  *
  * The app applies the `light`/`dark` class to `<html>` in an effect, and the
- * table rows animate their colours (`transition-colors`). Emulating a dark
- * colour scheme and screenshotting straight after therefore captures a
+ * table rows animate their colors (`transition-colors`). Emulating a dark
+ * color scheme and screenshotting straight after therefore captures a
  * half-applied theme: light-mode text on a dark background. That was the P2c
  * "invisible text in the dark import table" finding, and it was a screenshot
  * artifact, not a CSS bug.

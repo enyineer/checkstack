@@ -1,6 +1,6 @@
 /**
  * Pure scheduling logic for quiet hours and digests. No I/O, no clock: every
- * function takes `now` so the behaviour is deterministic and testable, and the
+ * function takes `now` so the behavior is deterministic and testable, and the
  * same decision comes out on every pod.
  *
  * Time zones are IANA names resolved with `Intl` (no dependency). Quiet windows

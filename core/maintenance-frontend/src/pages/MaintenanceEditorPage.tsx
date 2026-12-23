@@ -21,6 +21,8 @@ import {
   readSystemFilter,
   resolveRoute,
   countLabel,
+  CHANGES_SAVED,
+  editorTitle,
 } from "@checkstack/common";
 import {
   maintenanceAccess,
@@ -140,14 +142,14 @@ const MaintenanceEditorPageContent: React.FC = () => {
   if (isObjectMissing(maintenanceRead)) return notFound;
   if (maintenanceRead.state === "loading") {
     return (
-      <PageLayout title="Edit maintenance" loading>
+      <PageLayout title={editorTitle({ kind: "maintenance", mode: "edit" })} loading>
         <div />
       </PageLayout>
     );
   }
   if (maintenanceRead.state === "error") {
     return (
-      <PageLayout title="Edit maintenance">
+      <PageLayout title={editorTitle({ kind: "maintenance", mode: "edit" })}>
         <QueryErrorState
           error={maintenanceRead.error}
           resource="the maintenance"
@@ -219,7 +221,7 @@ function MaintenanceEditorForm({
   const systemPickAction = allowGlobal ? "read" : "manage";
 
   const createMutation = client.createMaintenance.useGatedMutation({
-    toast: { ok: "Maintenance scheduled", fail: "Failed to schedule maintenance" },
+    toast: { ok: "Maintenance scheduled.", fail: "Could not schedule the maintenance" },
     onSuccess: (created) => {
       guard.markSaved();
       void navigate(detailPath(created.id), { replace: true });
@@ -230,7 +232,7 @@ function MaintenanceEditorForm({
     },
   });
   const updateMutation = client.updateMaintenance.useGatedMutation({
-    toast: { ok: "Maintenance updated", fail: "Failed to update maintenance" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not update the maintenance" },
     gateInput: { id: maintenance?.id ?? "" },
     onSuccess: () => {
       guard.markSaved();
@@ -257,17 +259,7 @@ function MaintenanceEditorForm({
   });
 
   const dirty = isMaintenanceDraftDirty({ draft, baseline });
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard changes?",
-      description:
-        "You have unsaved changes. If you leave now, they will be lost.",
-      confirmLabel: "Discard",
-      cancelLabel: "Keep editing",
-      tone: "warning",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
 
   const saving = createMutation.isPending || updateMutation.isPending;
 
@@ -362,12 +354,8 @@ function MaintenanceEditorForm({
 
   return (
     <PageLayout
-      title={mode === "create" ? "Schedule maintenance" : "Edit maintenance"}
-      subtitle={
-        mode === "create"
-          ? "Plan a window when systems are expected to be down or degraded."
-          : maintenance?.title
-      }
+      title={mode === "create" ? "Schedule maintenance" : editorTitle({ kind: "maintenance", mode, name: maintenance?.title })}
+      subtitle="Plan a window when systems are expected to be down or degraded."
       maxWidth="full"
       allowed={gate.allowed}
       loading={gate.accessLoading}

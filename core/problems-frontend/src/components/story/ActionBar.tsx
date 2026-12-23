@@ -38,7 +38,7 @@ export const ActionBar: React.FC<{
   const client = usePluginClient(ProblemsApi);
   const me = readyData(usePluginClient(AuthApi).getCurrentUserProfile.useGatedQuery({}))?.id;
   const take = client.setProblemResponder.useGatedMutation({
-    toast: { ok: "You are handling this problem", fail: "Could not assign the problem to you" },
+    toast: { ok: "You are handling this problem.", fail: "Could not assign the problem to you" },
   });
   const more = useDisclosure();
   const barRef = useShellBottomBar();

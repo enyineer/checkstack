@@ -298,7 +298,7 @@ export const DEFAULT_TREE_GC_GRACE_MS = 60 * 60 * 1000;
 // ─── Vulnerability audit ──────────────────────────────────────────────────
 
 /**
- * Normalised advisory severity. `bun audit` reports npm's scale
+ * Normalized advisory severity. `bun audit` reports npm's scale
  * (`low` | `moderate` | `high` | `critical`); we keep those verbatim so the
  * UI and the notify-threshold logic share one vocabulary. (`moderate` is
  * npm's "medium".)

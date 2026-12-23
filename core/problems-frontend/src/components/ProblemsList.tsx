@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import type React from "react";
 import { Link } from "react-router";
 import {
@@ -126,13 +127,13 @@ export function ProblemsList({
             </SectionCardAction>
           }
         >
-          Problems could not be loaded.
+          {loadErrorText({ thing: "the problems" })}
         </SectionCardMessage>
       );
     }
     return (
       <p className="text-sm text-muted-foreground" role="status">
-        Problems could not be loaded.
+        {loadErrorText({ thing: "the problems" })}
       </p>
     );
   }

@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React from "react";
 import {
   Card,
@@ -42,7 +43,7 @@ export const TeamCoverageSection: React.FC<TeamCoverageSectionProps> = ({
       {loading ? (
         <Spinner label="Counting..." />
       ) : error ? (
-        <FormError>Couldn&apos;t load what this team covers.</FormError>
+        <FormError>{loadErrorText({ thing: "what this team covers" })}</FormError>
       ) : items.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Nothing is attached to this team&apos;s systems yet.

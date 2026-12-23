@@ -168,7 +168,7 @@ describe("docs links", () => {
     expect(moved.filter(([from]) => slugs.has(from))).toEqual([]);
   });
 
-  it("recognises the patterns", () => {
+  it("recognizes the patterns", () => {
     const slugs = new Set(["", "guide/intro"]);
     const check = (target: string) =>
       linkProblem({

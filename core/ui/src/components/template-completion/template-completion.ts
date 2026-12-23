@@ -16,7 +16,7 @@
  *
  * The analyzer (`analyzeExpression`) is a pure function over the
  * expression substring; `createTemplateCompletionProvider` wraps it with
- * the field / filter catalogue and maps offsets back into the full
+ * the field / filter catalog and maps offsets back into the full
  * field value. Both are unit-tested.
  */
 import type {
@@ -542,7 +542,7 @@ function fieldResult(args: {
   const q = stage.query.toLowerCase();
   // Match + insert in templateRef space (what gets written into `{{ }}`).
   // Also match against the canonical `path` so typing the dotted form
-  // (or shell-flavoured fragments) still surfaces the field.
+  // (or shell-flavored fragments) still surfaces the field.
   const matches = fields.filter(
     (f) =>
       q === "" ||

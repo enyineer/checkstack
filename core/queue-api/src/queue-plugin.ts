@@ -15,7 +15,7 @@ import type {
 
 /**
  * What a queue backend declares about itself. The platform and the settings UI
- * decide behaviour (the "single instance only" warning, what a switch loses)
+ * decide behavior (the "single instance only" warning, what a switch loses)
  * from these flags and NEVER from the backend's id.
  */
 export type QueueCapabilities = {

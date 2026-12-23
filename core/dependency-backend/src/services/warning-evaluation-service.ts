@@ -169,7 +169,7 @@ export class WarningEvaluationService {
    * Evaluate the impact of a single dependency.
    *
    * - With NO scope cells: watch the target's overall rollup at the edge's
-   *   `impactType` (the default any-check/any-env behaviour). `effectiveOverall`
+   *   `impactType` (the default any-check/any-env behavior). `effectiveOverall`
    *   already folds in any transitive promotion.
    * - With scope cells: watch ONLY those `(check?, env?)` slices, each at its
    *   own severity, worst-wins. The overall status is intentionally ignored so

@@ -4,7 +4,7 @@ import type { APIRequestContext } from "@playwright/test";
 /**
  * Push check, end to end: a push check is assigned to a system, its ping URL is
  * created in the editor (shown once), a job calls it with `fetch`, and the run
- * appears in the check's history, labelled "Push". Data is namespaced per run so
+ * appears in the check's history, labeled "Push". Data is namespaced per run so
  * parallel specs sharing the DB never collide.
  */
 test.describe.configure({ mode: "serial" });
@@ -79,7 +79,7 @@ test.describe("push check", () => {
     await expect(page.getByText("Waiting for the first ping")).toBeVisible();
   });
 
-  test("a ping sent with fetch shows up as a run labelled Push", async ({ page }) => {
+  test("a ping sent with fetch shows up as a run labeled Push", async ({ page }) => {
     const path = new URL(pingUrl).pathname;
     await page.goto("/health-checks", { timeout: NAV_TIMEOUT });
     const status = await page.evaluate(async (target) => {

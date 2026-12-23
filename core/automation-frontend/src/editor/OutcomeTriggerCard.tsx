@@ -46,7 +46,7 @@ export const OutcomeTriggerCard: React.FC<OutcomeTriggerCardProps> = ({
   const baseId = React.useId();
   const behavior: TriggerBehavior = value.behavior ?? "each";
   const offered = behaviorOptions(outcome);
-  // A stored behaviour the outcome does not offer stays visible, so the
+  // A stored behavior the outcome does not offer stays visible, so the
   // author sees it and the save validation can explain it.
   const choices: BehaviorOption[] = offered.some((option) => option.value === behavior)
     ? offered

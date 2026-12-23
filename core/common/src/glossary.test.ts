@@ -1,12 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import {
   GLOSSARY,
+  doneText,
+  editorTitle,
   forbiddenWordsIn,
   issueText,
   loadErrorText,
   midSentence,
   rangeMessage,
   requiredMessage,
+  withoutFullStop,
 } from "./glossary";
 
 const words = (text: string) => forbiddenWordsIn({ text }).map(({ word }) => word);
@@ -18,7 +21,7 @@ describe("forbiddenWordsIn", () => {
   });
 
   test("leaves alone what only contains the word", () => {
-    expect(words("Podcasts and signalled objections")).toEqual([]);
+    expect(words("Podcasts and signaled objections")).toEqual([]);
   });
 
   test("leaves alone ids, paths and file names", () => {
@@ -90,5 +93,32 @@ describe("issueText", () => {
     expect(midSentence({ text: "URL of the page" })).toBe("URL of the page");
     expect(midSentence({ text: "Slack channel" })).toBe("Slack channel");
     expect(midSentence({ text: "User name" })).toBe("user name");
+  });
+});
+
+describe("doneText", () => {
+  test("says what happened to the thing", () => {
+    expect(doneText({ thing: "Team", done: "created" })).toBe("Team created.");
+    expect(doneText({ thing: "checkout-api", done: "deleted" })).toBe("checkout-api deleted.");
+  });
+});
+
+describe("withoutFullStop", () => {
+  test("drops the full stop of one sentence only", () => {
+    expect(withoutFullStop({ text: "Enter a name." })).toBe("Enter a name");
+    expect(withoutFullStop({ text: "Enter a name" })).toBe("Enter a name");
+    expect(withoutFullStop({ text: "Already taken. Choose another one." })).toBe("Already taken. Choose another one.");
+  });
+});
+
+describe("editorTitle", () => {
+  test("is New while creating and the saved name while editing", () => {
+    expect(editorTitle({ kind: "on-call schedule", mode: "create", name: "ignored" })).toBe("New on-call schedule");
+    expect(editorTitle({ kind: "on-call schedule", mode: "edit", name: "Primary" })).toBe("Primary");
+  });
+
+  test("is the kind while there is no name yet", () => {
+    for (const name of [undefined, null, "  "])
+      expect(editorTitle({ kind: "on-call schedule", mode: "edit", name })).toBe("On-call schedule");
   });
 });

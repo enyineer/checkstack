@@ -19,7 +19,7 @@ This page is for people who change the system page. To add something to it from 
 
 ## The health-check change log
 
-Every configuration and assignment write appends a row to `health_check_config_changes` (created, updated, deleted, paused, resumed, assigned, unassigned), from the API (actor = the user or application) and from GitOps (actor `GitOps`, logged only when a sync really changed something). Updates store a field-level diff built from the **redacted** configurations, and any secret-looking key is masked as a second line of defence, so no secret value enters the log. Rows outlive a deleted configuration and are pruned after 90 days by the health-check retention job.
+Every configuration and assignment write appends a row to `health_check_config_changes` (created, updated, deleted, paused, resumed, assigned, unassigned), from the API (actor = the user or application) and from GitOps (actor `GitOps`, logged only when a sync really changed something). Updates store a field-level diff built from the **redacted** configurations, and any secret-looking key is masked as a second line of defense, so no secret value enters the log. Rows outlive a deleted configuration and are pruned after 90 days by the health-check retention job.
 
 A change that only touches a secret reference still appears in the log: `buildSecretChanges` (`config-secret-diff.ts`) compares the secret names a configuration references before and after and adds entries such as `secrets.API_TOKEN` (added, removed) or `[secret updated]` for a rotated inline value. Entries carry secret NAMES only, never values.
 

@@ -34,7 +34,7 @@ So a code can never link a chat account to someone else's session: it is bound t
 > [!CAUTION]
 > Never claim or confirm a link someone else sent you. Whoever controls that chat account would act as you.
 
-The code works for 15 minutes and, for a personal alert, only for the Checkstack account the alert was sent to. After five wrong codes it locks; click the button again for a new one. Linked accounts are listed under **Linked chat accounts** on the same page, where you can unlink them. A chat account that is already linked to someone else cannot be taken over.
+The code works for 15 minutes and, for a personal alert, only for the Checkstack account the alert was sent to. After five wrong codes it locks; click the button again for a new one. Linked accounts are listed under **Linked chat accounts** on the same page, where you can disconnect them. A chat account that is already linked to someone else cannot be taken over.
 
 ## Administrator setup
 

@@ -132,7 +132,7 @@ export function activeSectionAt<Id extends string>({
 }
 
 /**
- * Where a scrolled-to anchor lands. A field is centred; an element taller than
+ * Where a scrolled-to anchor lands. A field is centered; an element taller than
  * about half the visible area (a whole section) aligns its top, so its heading
  * stays in view instead of being scrolled past.
  */

@@ -12,9 +12,11 @@ import {
   RowAction,
   Checkbox,
   Label,
+  actionWording,
   ConfirmationModal,
   LoadingSpinner,
   QueryBoundary,
+  NoValue,
 } from "@checkstack/ui";
 import {
   type GatedRead,
@@ -24,7 +26,7 @@ import {
   useApi,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { countLabel, resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute, loadErrorText } from "@checkstack/common";
 import {
   PluginManagerApi,
   pluginManagerAccess,
@@ -95,10 +97,16 @@ const InstalledPluginsPageContent: React.FC = () => {
     { enabled: !!target },
   );
 
+  const uninstallWording = actionWording({
+    action: "uninstall",
+    type: "plugin",
+    name: target?.name ?? "this plugin",
+    effect: "",
+  });
   const uninstallMutation = client.uninstall.useMutation({
     toast: { ok: ({ uninstalledPackages }) => `Uninstalled ${uninstalledPackages.length} package${
           uninstalledPackages.length === 1 ? "" : "s"
-        }`, fail: "Failed to uninstall plugin" },
+        }.`, fail: "Could not uninstall the plugin" },
     onSuccess: () => {
       setTarget(undefined);
     },
@@ -167,7 +175,7 @@ const InstalledPluginsPageContent: React.FC = () => {
       searchValue: (f) => f.version,
       cell: (f) => (
         <span className="text-xs text-muted-foreground tabular-nums">
-          {f.version ? `v${f.version}` : "-"}
+          {f.version ? `v${f.version}` : <NoValue />}
         </span>
       ),
     },
@@ -300,9 +308,10 @@ const InstalledPluginsPageContent: React.FC = () => {
             confirm: target.name,
           });
         }}
-        title={`Uninstall ${target?.name}`}
+        title={uninstallWording.title}
         confirmPhrase={target?.name ?? ""}
-        confirmLabel="Uninstall"
+        confirmLabel={uninstallWording.button}
+        pendingLabel={uninstallWording.running}
         tone="danger"
         pending={uninstallMutation.isPending}
         description={
@@ -360,7 +369,7 @@ const UninstallDescription: React.FC<{
     </p>
     {preview.state === "error" ? (
       <p className="text-status-degraded-text">
-        The uninstall preview could not be loaded, so bundle siblings and
+        {loadErrorText({ thing: "the uninstall preview" })} Bundle siblings and
         dependent plugins are not listed.{" "}
         <Button
           variant="link"

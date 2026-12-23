@@ -114,7 +114,7 @@ describe("lists", () => {
     expect(matching(usesColumnArray)).toEqual(COLUMN_ARRAYS);
   });
 
-  it("recognises the patterns", () => {
+  it("recognizes the patterns", () => {
     expect(saysNoMatch('<ListEmptyState resource="pages" description="No pages match your search." />')).toBe(true);
     expect(saysNoMatch('<ListEmptyState resource="pages" actions={a > b ? <X /> : null} description="Nothing matches the current filters." />')).toBe(true);
     expect(saysNoMatch('<ListEmptyState resource="pages" description="Add one." />')).toBe(false);

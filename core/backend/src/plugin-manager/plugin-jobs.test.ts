@@ -372,7 +372,7 @@ describe("registerJob", () => {
     expect(logger.warn).toHaveBeenCalled();
   });
 
-  it("cancels a schedule of this plugin that no registered job claims any more", async () => {
+  it("cancels a schedule of this plugin that no registered job claims anymore", async () => {
     const { jobs, queueFor } = createHarness();
     const stale = queueFor("demo-sweep");
     await stale.queue.scheduleRecurring(
@@ -638,7 +638,7 @@ describe("deactivate (plugin uninstalled at runtime)", () => {
     expect(queueFor("demo-sweep").recurring.size).toBe(1);
     expect(queueFor("demo-sweep").deleted).toEqual([]);
     expect(queueFor("demo-sweep").consumers.size).toBe(0);
-    // What the next version does not schedule any more is canceled by name.
+    // What the next version does not schedule anymore is canceled by name.
     await jobs.cancelSchedules({
       queues: before.filter(({ queue }) => queue === "demo-gone"),
     });

@@ -7,7 +7,7 @@ import { SystemPreviewPicker } from "./SystemPreviewPicker";
  * The system picker that makes custom-field templating previewable.
  *
  * Purely presentational, so it needs no client stubs - which also means there
- * was no excuse for it to have had no render coverage at all. The behaviours
+ * was no excuse for it to have had no render coverage at all. The behaviors
  * below are the ones the editor depends on: it must render the SELECTION (not
  * just a placeholder), it must hand back the id, and "No system" must clear
  * rather than select a sentinel.
@@ -19,7 +19,7 @@ describe("SystemPreviewPicker", () => {
   ];
 
   it("renders nothing when there is nothing to preview against", () => {
-    // Documented behaviour: an editor opened with no systems shows no control.
+    // Documented behavior: an editor opened with no systems shows no control.
     const { container } = render(
       <SystemPreviewPicker systems={[]} selectedId={null} onSelect={() => {}} />,
     );

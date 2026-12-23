@@ -5,7 +5,7 @@ import {
   useReportHomeAttentionState,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, loadErrorText } from "@checkstack/common";
 import { incidentRoutes } from "@checkstack/incident-common";
 import {
   Button,
@@ -72,7 +72,7 @@ export const HomeActiveIncidentsLine: React.FC = () => {
         padding="sm"
         className="flex items-center gap-2 px-3.5 text-sm text-muted-foreground"
       >
-        <span>{"Couldn't load incidents"}</span>
+        <span>{loadErrorText({ thing: "the incidents" })}</span>
         <span aria-hidden>·</span>
         <Button variant="link" size="sm" onClick={() => void read.refetch()}>
           Retry

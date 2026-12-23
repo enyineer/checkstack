@@ -60,8 +60,8 @@ message names the token to use instead.
 | Shadows | `shadow-sm`, `shadow-lg`, `shadow-[...]`, `drop-shadow-*` | a 1px `border border-border`; floating layers use `shadow-float` |
 | Blur filters | `backdrop-blur*`, `blur-*` | an opaque surface (`bg-surface`, `bg-popover`) |
 | Glow / aurora | any token containing `glow` or `aurora` | `StatusGlyph` / `StatusBadge` and the status tokens |
-| Palette colours | `bg-violet-500`, `text-blue-400/50`, `text-white`, `bg-black/40` | status tokens (`text-status-down-text`, `bg-status-up`), `text-link`, `text-ink`, `text-muted-foreground` |
-| Arbitrary colours | `bg-[#7c3aed]`, `text-[rgb(...)]` | a token class (values that use `var(--token)` are allowed) |
+| Palette colors | `bg-violet-500`, `text-blue-400/50`, `text-white`, `bg-black/40` | status tokens (`text-status-down-text`, `bg-status-up`), `text-link`, `text-ink`, `text-muted-foreground` |
+| Arbitrary colors | `bg-[#7c3aed]`, `text-[rgb(...)]` | a token class (values that use `var(--token)` are allowed) |
 | Pills / circles | `rounded-full` (any side) | `rounded` / `rounded-md` (4px controls), `rounded-lg` (6px cards) |
 | Status stripes | `border-l-2..9`, `border-s-4`, `border-l-[3px]` | a `StatusGlyph` / `StatusBadge` next to the text |
 | Infinite animations | `animate-pulse`, `animate-spin`, `animate-ping`, `animate-bounce` | a static indicator, or gate it behind the motion guard |
@@ -69,7 +69,7 @@ message names the token to use instead.
 | Tinted primary fills | `bg-primary/10`, `bg-primary/[0.08]` (solid `bg-primary` and `hover:bg-primary/90` stay allowed: that is the ink button) | `bg-hover`, `bg-surface-inset`, or `text-link` for selection |
 | Eyebrows | `uppercase` with text of 12px or less or wide tracking; `font-mono` with wide tracking and small text. Allowed: `uppercase font-mono text-xs` without wide tracking (code-like tokens such as log levels) | sentence case, `text-xs font-medium text-muted-foreground` |
 | Emoji | any emoji in JSX text or a string literal | a lucide icon, `StatusGlyph` or plain words |
-| Hard-coded colours in strings | `"#7c3aed"`, `"rgb(...)"`, `"color: #fff"` in a plain string or SVG prop | a token class or `hsl(var(--token))` |
+| Hard-coded colors in strings | `"#7c3aed"`, `"rgb(...)"`, `"color: #fff"` in a plain string or SVG prop | a token class or `hsl(var(--token))` |
 
 ### Where it looks
 
@@ -87,8 +87,8 @@ message names the token to use instead.
   60% of its (two or more) tokens are utility-shaped (`flex`, `gap-2`,
   `hover:bg-surface`); a single token counts only when it is hyphenated
   (`rounded-xl`). Prose, URLs, ids and plain words such as `blur` never match.
-- Emoji and hard-coded colours are checked in every string and in JSX text.
-  Token-definition files can opt out of the colour check with the
+- Emoji and hard-coded colors are checked in every string and in JSX text.
+  Token-definition files can opt out of the color check with the
   `allowHardcodedColors: true` option.
 
 ### Escape hatches

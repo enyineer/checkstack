@@ -579,7 +579,7 @@ export const NavItemDecoratorSlot = createSlot<
  * import; the palette resolves its {@link Text} fields before merging the rows
  * with the backend results. `type` stays the closed
  * `entity | command | setting` triple on purpose: each is a distinct palette
- * behaviour (navigate, run, deep-link), not a vocabulary a plugin extends.
+ * behavior (navigate, run, deep-link), not a vocabulary a plugin extends.
  */
 export interface PaletteSlotResult {
   id: string;

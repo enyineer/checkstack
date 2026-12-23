@@ -36,7 +36,7 @@ subject:  z.array(LabeledRefSchema).max(4) // "Centrifugo & scrape targets", "Sc
 trend?:   z.enum(["worse", "same", "better"]) // vs evidenceAtOpen, kind-computed
 ```
 
-`problems-backend` stays generic: it stores and serves the fields, the page renders them. Kinds without a headline fall back to the kind label + `summary` (today's behaviour) - never empty.
+`problems-backend` stays generic: it stores and serves the fields, the page renders them. Kinds without a headline fall back to the kind label + `summary` (today's behavior) - never empty.
 
 Health-check composition (healthcheck-backend, reusing `explainRun`):
 
@@ -70,7 +70,7 @@ Grouping on the page (renderer in healthcheck-frontend):
 - Item rows link to the run (`open run`) and the chart for that instance; the group header links to the check.
 - Collector label (e.g. "Metric window") is a small caption under the instance name only when instance names come from different collector types; same-type groups state it once in the group header.
 
-Generic kinds keep the table fallback, but with labelled keys (see 5) instead of raw JSON keys.
+Generic kinds keep the table fallback, but with labeled keys (see 5) instead of raw JSON keys.
 
 ## 5. Display names - the structural fix (covers ALL plugin-defined ids)
 
@@ -105,7 +105,7 @@ Labels already exist on every definition (`Text` = string | `MessageRef` in `cor
 2. **`@checkstack/frontend-api`: `DisplayNameRegistry`** - a platform registry keyed by *namespace* (`"healthcheck.collector"`, `"automation.action"`, `"auth.resourceType"`, ...). The OWNING plugin registers a resolver for its namespace from its frontend (fed by the list endpoint it already has: `getCollectors`, action types, capability catalog...). Consumers call `useDisplayName({ ns, id, frozen? })` -> `{ label, known }`. Dependency direction holds: frontend-api defines the registry; domain plugins contribute; the problems page never imports healthcheck.
 3. **`@checkstack/ui`: `<DefinitionName ns id frozen />`** renders `label`. Resolution order: live registry label -> frozen label -> **"Unknown {noun}"** (noun from the namespace's own registration) with the raw id ONLY in a tooltip / copy button. A raw qualified id is never the visible label. `IdText` stays for real data ids only.
 
-Delete every `split(".").pop()` / `?? id` fallback in the inventory in favour of `DefinitionName` / `useDisplayName`.
+Delete every `split(".").pop()` / `?? id` fallback in the inventory in favor of `DefinitionName` / `useDisplayName`.
 
 ### Guards
 

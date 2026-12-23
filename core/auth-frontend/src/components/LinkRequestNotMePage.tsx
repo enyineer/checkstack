@@ -113,7 +113,7 @@ export const LinkRequestNotMePage: React.FC = () => {
         <AuthCardHeader
           icon={<ShieldExclamationPoint className="h-5 w-5 text-warning" />}
           title="This wasn't me"
-          description="Block a sign-in that tried to connect to your account"
+          description="Block a sign-in that tried to connect to your account."
         />
         <CardContent>{body()}</CardContent>
         <CardFooter className="flex gap-2 justify-center">

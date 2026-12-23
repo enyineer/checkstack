@@ -33,7 +33,7 @@ export const SignalKindSchema = z
   .string()
   .regex(/^[a-z][a-z0-9-]{0,31}$/, "Signal kind must be a lower-case slug");
 
-/** The filter keys every tab may honour. A tab declares the subset it supports. */
+/** The filter keys every tab may honor. A tab declares the subset it supports. */
 export const SIGNALS_FILTER_KEYS = [
   "system",
   "stream",

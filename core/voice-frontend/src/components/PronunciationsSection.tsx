@@ -1,7 +1,7 @@
 import React from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText, CHANGES_SAVED } from "@checkstack/common";
 import {
   PRONUNCIATION_KINDS,
   PronunciationInputSchema,
@@ -206,11 +206,11 @@ export function PronunciationsView({
           aria-label={
             editing
               ? `Edit the pronunciation of ${editing.word}`
-              : "Add a pronunciation"
+              : "New pronunciation"
           }
         >
           <Subheading headingLevel={4}>
-            {editing ? `Edit "${editing.word}"` : "Add a pronunciation"}
+            {editing ? `Edit "${editing.word}"` : "New pronunciation"}
           </Subheading>
           <FormGrid columns={3} className="sm:grid-cols-[1fr_9rem_2fr] lg:grid-cols-[1fr_9rem_2fr]">
             <FormRow label="Word" htmlFor="vc-pron-word">
@@ -268,7 +268,7 @@ export function PronunciationsView({
               onClick={() => void submit()}
               disabled={busy || word.trim() === "" || value.trim() === ""}
             >
-              {editing ? "Save changes" : "Add pronunciation"}
+              {editing ? "Save changes" : "Create pronunciation"}
             </Button>
             {editing && (
               <Button type="button" variant="ghost" onClick={reset}>
@@ -308,20 +308,20 @@ export function PronunciationsSection(): React.ReactElement {
   const library = client.getSpeechLibrary.useGatedQuery({}, { gcTime: 0 });
   const add = client.addPronunciation.useGatedMutation({
     toast: {
-      ok: "Pronunciation added",
-      fail: "Could not add the pronunciation",
+      ok: doneText({ thing: "Pronunciation", done: "created" }),
+      fail: "Could not create the pronunciation",
     },
   });
   const update = client.updatePronunciation.useGatedMutation({
     toast: {
-      ok: "Pronunciation saved",
+      ok: CHANGES_SAVED,
       fail: "Could not save the pronunciation",
     },
   });
   const remove = client.deletePronunciation.useGatedMutation({
     toast: {
-      ok: "Pronunciation removed",
-      fail: "Could not remove the pronunciation",
+      ok: doneText({ thing: "Pronunciation", done: "deleted" }),
+      fail: "Could not delete the pronunciation",
     },
   });
   const preview = client.previewSpeech.useGatedMutation({});
@@ -379,11 +379,10 @@ export function PronunciationsSection(): React.ReactElement {
         const word =
           list.data.custom.find((entry) => entry.id === id)?.word ??
           "this word";
-        const ok = await confirm({
-          title: "Remove pronunciation",
-          description: `Remove the pronunciation of "${word}"? Calls go back to the built-in reading.`,
-          confirmLabel: "Remove",
-          tone: "danger",
+        const ok = await confirm.confirmDelete({
+          type: "pronunciation",
+          name: `the pronunciation of ${word}`,
+          loses: "Calls go back to the built-in reading.",
         });
         if (ok) remove.mutate({ id });
       }}

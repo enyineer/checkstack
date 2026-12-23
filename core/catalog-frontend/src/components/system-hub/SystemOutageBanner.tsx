@@ -15,7 +15,7 @@ import {
 } from "./outageBanner.logic";
 import type { ReportedAction } from "./systemActions.logic";
 
-/** Top rule colour per status (literal classes so Tailwind keeps them). */
+/** Top rule color per status (literal classes so Tailwind keeps them). */
 const TOP_RULE: Partial<Record<StatusKind, string>> = {
   down: "border-t-status-down",
   degraded: "border-t-status-degraded",
@@ -40,7 +40,7 @@ const factValue = ({ fact }: { fact: BannerFact }): React.ReactNode => (
 
 /**
  * The outage banner (down, degraded, maintenance): a bordered box with a 3px
- * status-coloured top rule and a two-column grid of labelled facts (Down for,
+ * status-colored top rule and a two-column grid of labeled facts (Down for,
  * Failing, Response, Reach) from `catalog.getSystemSituation`, then the shared
  * Acknowledge (triage, managers only) and the view's ONE filled button - the
  * highest-`precedence` `SystemActionsSlot` primary candidate ("Open INC-208",

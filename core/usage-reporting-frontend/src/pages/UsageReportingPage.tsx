@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import React, { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import {
@@ -91,7 +92,7 @@ function LevelSection({
     const saved = await withToast(
       toast,
       setLevel.mutateAsync({ level: selected }),
-      { ok: "Usage reporting updated", fail: "Could not update usage reporting" },
+      { ok: CHANGES_SAVED, fail: "Could not save the usage reporting settings" },
     );
     if (saved.ok) setPicked(undefined);
   };

@@ -504,7 +504,7 @@ export class PagingService {
    * - The problem is still open: the timer of the level starts again. That leaves
    *   time for a fresh check to close the problem, and if it does not, the page
    *   escalates as usual, because it is about now.
-   * - Otherwise nobody needs an answer any more: the page expires, quietly.
+   * - Otherwise nobody needs an answer anymore: the page expires, quietly.
    *
    * Undefined for a page that is on time.
    */
@@ -1035,7 +1035,7 @@ export class PagingService {
       type: "expired",
       payload: { at },
     });
-    // Nobody can answer an expired page any more: the external alert must not
+    // Nobody can answer an expired page anymore: the external alert must not
     // keep paging people for a page Checkstack gave up on.
     await this.closeHandOff({ page: expired });
     await this.safely("notify the owning team", async () => {

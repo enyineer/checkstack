@@ -65,7 +65,7 @@ export const STEP_CATALOG: readonly StepTypeInfo[] = [
     label: "Choose an option",
     group: "Interact",
     icon: "ListChecks",
-    description: "Pick an option in a dropdown.",
+    description: "Choose an option in a dropdown.",
     keywords: ["select", "dropdown", "option"],
     idBase: "select",
   },

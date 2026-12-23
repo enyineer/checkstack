@@ -1,5 +1,5 @@
 import { STATUS_WORD, type StatusKind } from "@checkstack/common";
-import { groupNeighbours } from "../charts/series-marks";
+import { groupNeighbors } from "../charts/series-marks";
 
 export interface HeartbeatBucket {
   status: StatusKind;
@@ -110,7 +110,7 @@ const MERGE_ORDER: ReadonlyArray<StatusKind> = [
   "paused",
 ];
 
-/** A drawn tick: one bucket, or neighbours merged because they did not fit. */
+/** A drawn tick: one bucket, or neighbors merged because they did not fit. */
 export interface HeartbeatTick {
   bucket: HeartbeatBucket;
   /** Index in the given buckets of the bucket this tick opens (its worst one). */
@@ -118,7 +118,7 @@ export interface HeartbeatTick {
 }
 
 /**
- * Merge neighbouring buckets down to `max` ticks. The worst status wins, so one
+ * Merge neighboring buckets down to `max` ticks. The worst status wins, so one
  * failed run among a thousand is still a full-height tick, and the label counts
  * what is inside.
  */
@@ -129,7 +129,7 @@ export function mergeHeartbeatBuckets({
   buckets: ReadonlyArray<HeartbeatBucket>;
   max: number;
 }): HeartbeatTick[] {
-  return groupNeighbours({ items: buckets, max }).flatMap(({ from, items }) => {
+  return groupNeighbors({ items: buckets, max }).flatMap(({ from, items }) => {
     const first = items[0];
     if (first === undefined) return [];
     if (items.length === 1) return [{ bucket: first, index: from }];

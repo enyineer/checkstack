@@ -14,7 +14,7 @@ import { rowsForHeight, widgetHeightMode } from "./widget-panels";
  *
  * - no browser measures a widget's content, so widgets that size to their
  *   content (`auto` height) use an ESTIMATE from the rows they were served
- *   (the same row-band fitter the app uses keeps neighbours aligned);
+ *   (the same row-band fitter the app uses keeps neighbors aligned);
  * - nobody can scroll a TV, so a layout taller than the screen is scaled down
  *   as a whole ({@link wallScale}) instead of overflowing.
  */

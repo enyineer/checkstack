@@ -142,7 +142,7 @@ export function renderValue(
 /**
  * Render a single string template. If the string contains no `{{`
  * markers, this is effectively a passthrough (the template engine
- * tokenises trivial cases very cheaply).
+ * tokenizes trivial cases very cheaply).
  *
  * For pure expressions like `"{{ count + 1 }}"` the renderer returns a
  * stringified value — callers that need the typed primitive should use

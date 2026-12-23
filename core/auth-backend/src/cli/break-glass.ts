@@ -1,6 +1,6 @@
 /**
  * Break-glass CLI for sign-in lockouts. Runs directly against the database
- * (DATABASE_URL), so it works when nobody can sign in any more.
+ * (DATABASE_URL), so it works when nobody can sign in anymore.
  *
  *   bun run auth:break-glass enable-password-login
  *   bun run auth:break-glass list-link-requests

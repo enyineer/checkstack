@@ -44,7 +44,7 @@ Stay on the **Providers** tab.
 
 ## 4. Register the provider
 
-1. Click **Add provider**. The provider editor opens on its own page (**Settings > GitOps > New provider**).
+1. Click **New provider**. The provider editor opens on its own page (**Settings > GitOps > New provider**).
 2. Fill in the page, top to bottom:
    - **Provider type** - pick `GitHub` or `GitLab`. The sections below come from the type you pick.
    - **Repository**
@@ -56,7 +56,7 @@ Stay on the **Providers** tab.
    - **Sync**
      - **Sync every** - how often the reconciler polls for changes, between 1 minute and 24 hours. 5 minutes is a sensible default.
      - **When a file disappears** - **Keep the object for review** (safe default) leaves the entity in Checkstack if its YAML file is deleted; **Delete the object** deletes it.
-3. Click **Add provider** in the save bar at the bottom (or press Ctrl+S / Cmd+S). If a field still needs a value, the save bar lists it and the button jumps to it instead of saving.
+3. Click **Create provider** in the save bar at the bottom (or press Ctrl+S / Cmd+S). If a field still needs a value, the save bar lists it and the button jumps to it instead of saving.
 
 To change a provider later, use **Edit provider** on its row. The same page opens with the stored values; the type cannot change.
 
@@ -128,7 +128,7 @@ Commit and push. After the next sync, the system's description is updated. The c
 
 For sensitive values (database passwords, satellite tokens that you mint locally, integration credentials), use the `${{ secrets.NAME }}` template:
 
-1. Open **Settings > Organization > Secrets** and click **Add secret**.
+1. Open **Settings > Organization > Secrets** and click **New secret**.
 2. Fill in:
    - **Name** - for example `payment-db-password`.
    - **Value** - the actual secret. Stored encrypted at rest.

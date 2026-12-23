@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import {
   QueryBoundary,
   SettingsForm,
@@ -34,7 +35,7 @@ function RunRetentionSection() {
     { gcTime: 0 },
   );
   const save = client.setRunRetentionSettings.useGatedMutation({
-    toast: { ok: "Run retention saved", fail: "Failed to save run retention" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the run retention" },
   });
 
   return (

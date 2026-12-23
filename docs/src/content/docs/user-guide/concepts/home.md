@@ -33,7 +33,7 @@ The table has one row per system with a problem, worst first:
 | **System** | The system's name; click it to open the system. |
 | **Problems** | One chip per problem with its human title and the environment it is in, for example "Latency above normal (prod)", up to three, then "+N" for the rest. An incident starts with its reference, for example "INC-208 Elevated 5xx". "+2 downstream" means two other systems fail only because of this one. |
 | **Since** | How long the oldest problem has been going on ("34m", "3h", "2d"), or "unknown". For a failing health check it counts from the first failing run, so a check that failed a minute ago reads "1m". |
-| **Owner** | The owning team; "Payments (editor)" when no team owns the system and an editor team stands in; "No owner" otherwise, with **Assign** (a link to the system's settings) when you may manage that system. "Acked by Nico" when someone acknowledged the system. |
+| **Owner** | The owning team; "Payments (editor)" when no team owns the system and an editor team stands in; "No owner" otherwise, with **Assign** (a link to the system's settings) when you may manage that system. "Nico is handling it" when someone acknowledged the system. |
 | **Open** | The row's primary button: **Open problem** (the open problem page of its first problem), else **Open incident**, else **Open system**. |
 
 Acknowledged systems are dimmed and listed below the rest.
@@ -106,7 +106,7 @@ The **Environment** picker in the top bar applies too: with an environment selec
 
 ## Acknowledge and remind me later
 
-- **Acknowledge** tells everyone that someone is on it: the row shows "Acked by Nico" (the expanded row adds when) and moves below the unacknowledged ones. It is shared and it does not silence any notification. It clears itself when the system recovers or gets worse (a new kind of problem or a higher severity). Only people with the **Acknowledge problems** capability (the Responder role and above, or an owning team) who can see the system get the button.
+- **Acknowledge** tells everyone that someone is on it: the row shows "Nico is handling it" (the expanded row adds when) and moves below the unacknowledged ones. It is shared and it does not silence any notification. It clears itself when the system recovers or gets worse (a new kind of problem or a higher severity). Only people with the **Acknowledge problems** capability (the Responder role and above, or an owning team) who can see the system get the button.
 - **Snooze** hides a system from your own Home and badge for 1 hour, 4 hours, 24 hours or until tomorrow at 9:00. Nobody else's Home changes. A snoozed system comes back early if it gets worse. Home tells you how many systems you snoozed and lets you show them again.
 
 Expired snoozes and acknowledgements are cleaned up in the background every 15 minutes, and a deleted system takes its acknowledgement and snoozes with it.

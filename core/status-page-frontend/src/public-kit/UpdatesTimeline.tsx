@@ -26,7 +26,7 @@ export type PublicUpdate = {
 
 /**
  * Maps an update's `statusChange` (a raw status of the owning domain) to its
- * status + label, so the timeline colours the status line by domain. The
+ * status + label, so the timeline colors the status line by domain. The
  * plugin that owns the events supplies its own mapping.
  */
 export interface StatusChangePresenter {
@@ -51,8 +51,8 @@ export const UpdatesTimeline: React.FC<{
   /** Spacing for the surrounding list; callers set their own density. */
   className?: string;
 }> = ({ updates, status, fallbackStatus, resolveMention, className }) => {
-  // The status IN EFFECT at each entry, so a changeless update keeps the colour
-  // of the status still standing rather than dropping to a near-invisible grey.
+  // The status IN EFFECT at each entry, so a changeless update keeps the color
+  // of the status still standing rather than dropping to a near-invisible gray.
   const effective = React.useMemo(
     () => resolveEffectiveStatuses(updates.map((u) => u.statusChange)),
     [updates]
@@ -67,7 +67,7 @@ export const UpdatesTimeline: React.FC<{
         return (
         <li key={i} className="relative">
           {/* The dot shows the status the event was IN at this point, so the
-              rail reads as a coloured history at a glance. An update that
+              rail reads as a colored history at a glance. An update that
               changes nothing inherits the last status set before it; only an
               entry older than every change in the window falls back to the
               event's own status. */}

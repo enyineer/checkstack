@@ -94,8 +94,8 @@ describe("IncidentEditorPage (create)", () => {
       apis: [incidentApi({ recorded })],
     });
     fireEvent.click(await view.findByRole("button", { name: "Report incident" }));
-    await waitFor(() => expect(view.getAllByText("Title is required").length).toBeGreaterThan(0));
-    expect(view.getAllByText("At least one system must be selected").length).toBeGreaterThan(0);
+    await waitFor(() => expect(view.getAllByText("Enter a title.").length).toBeGreaterThan(0));
+    expect(view.getAllByText("Choose at least one system.").length).toBeGreaterThan(0);
     expect(recorded.created).toEqual([]);
   });
 

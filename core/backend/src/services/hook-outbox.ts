@@ -165,7 +165,7 @@ export function createHookOutboxRelay({
     return rows.length;
   };
 
-  /** Drain every due row (bounded), serialised within this pod. */
+  /** Drain every due row (bounded), serialized within this pod. */
   const drain = (): Promise<void> => {
     draining ??= (async () => {
       try {

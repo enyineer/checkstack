@@ -80,7 +80,7 @@ export interface PluginFamily {
   };
   /** The first-party plugin the template is modeled on. */
   modeledOn: string;
-  /** What the rendered plugin contributes, in one line (the example's own behaviour). */
+  /** What the rendered plugin contributes, in one line (the example's own behavior). */
   example: string;
   /**
    * Where the contribution shows up in the dev server: the page of its host

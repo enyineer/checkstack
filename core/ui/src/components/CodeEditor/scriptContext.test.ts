@@ -333,7 +333,7 @@ describe("flattenSchemaToEnvVars (internal)", () => {
     expect(flattenSchemaToEnvVars({ type: "number" })).toEqual([]);
   });
 
-  it("normalises field names: uppercases and replaces dots/dashes", () => {
+  it("normalizes field names: uppercases and replaces dots/dashes", () => {
     const schema: JsonSchemaProperty = {
       type: "object",
       properties: {

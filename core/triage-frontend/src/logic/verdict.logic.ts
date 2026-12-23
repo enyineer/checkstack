@@ -61,7 +61,7 @@ export function isRed({ counts }: { counts: VerdictCounts }): boolean {
 /** One thing Home could not check, said in plain language. */
 export interface CoverageNote {
   kind: "hidden" | "failed";
-  /** "Anomalies are hidden by your role" / "Traces couldn't be checked". */
+  /** "Anomalies are hidden by your role" / "Traces could not be checked". */
   text: string;
   /** What the reader can do about it: "ask an admin" (hidden) or a retry. */
   action: "ask-admin" | "retry";
@@ -104,7 +104,7 @@ export function coverageNotes({
     });
     notes.push({
       kind: "failed",
-      text: `${titles} couldn't be checked`,
+      text: `${titles} could not be checked`,
       action: "retry",
     });
   }

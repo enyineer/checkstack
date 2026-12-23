@@ -1,4 +1,4 @@
-/* eslint-disable unicorn/consistent-function-scoping -- collectRawElements runs in the page: page.evaluate serialises it, so its helpers must live inside it */
+/* eslint-disable unicorn/consistent-function-scoping -- collectRawElements runs in the page: page.evaluate serializes it, so its helpers must live inside it */
 import type { Page } from "playwright-core";
 import { withTimeout } from "./timeout";
 import { toPlaywrightLocator, type LocatorSpec } from "./locators";

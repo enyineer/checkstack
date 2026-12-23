@@ -85,7 +85,7 @@ export function parseMentionHref({
 /**
  * Build the markdown a mention is inserted as.
  *
- * The label is sanitised so it cannot break out of the link syntax: an
+ * The label is sanitized so it cannot break out of the link syntax: an
  * unescaped `]` in a title would otherwise terminate the label early and leave
  * the rest of the title as loose text next to a malformed link.
  */
@@ -161,7 +161,7 @@ const isEmbeddableUrl = (url: string) => !/[\s()<>]/.test(url);
  *
  * That flattening is the whole point. A `checkstack:` href is meaningless
  * outside a renderer that understands it, and different channels leak it
- * differently: an email sanitiser strips the href and leaves a dead `<a>`,
+ * differently: an email sanitizer strips the href and leaves a dead `<a>`,
  * while Slack's mrkdwn happily emits `<checkstack:incident/123|Label>` and
  * shows the internal URI to the recipient. Rewriting before the body reaches
  * any channel means no channel has to know the scheme exists.

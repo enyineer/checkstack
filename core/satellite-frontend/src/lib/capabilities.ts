@@ -29,7 +29,7 @@ export interface CapabilityBadge {
   id: string;
   /** Human label for a known capability, else the raw id. */
   label: string;
-  /** Explainer for a known capability, or `null` for an unrecognised id. */
+  /** Explainer for a known capability, or `null` for an unrecognized id. */
   description: string | null;
   /** True when the id is one this UI knows how to describe. */
   known: boolean;
@@ -37,7 +37,7 @@ export interface CapabilityBadge {
 
 /**
  * Map a satellite's advertised capability ids to ordered badge descriptors:
- * described capabilities first (in the served order), then any unrecognised ids
+ * described capabilities first (in the served order), then any unrecognized ids
  * in advertised order. Duplicate ids collapse to a single badge.
  */
 export function toCapabilityBadges({

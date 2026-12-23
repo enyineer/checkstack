@@ -135,7 +135,7 @@ ext.slot(CatalogSystemActionsSlot, {
 
 ### `catalog.system-actions-menu`
 
-Header overflow actions and banner primary candidates ("Declare incident", "Open INC-208", "Add health check", ...). Headless: the page renders the menu from the metadata, the component is not mounted.
+Header overflow actions and banner primary candidates ("Declare incident", "Open INC-208", "New health check", ...). Headless: the page renders the menu from the metadata, the component is not mounted.
 
 - Export: `SystemActionsSlot` from `@checkstack/catalog-common`
 - Defined in: `core/catalog-common/src/system-tabs.ts`
@@ -228,7 +228,7 @@ onLoadingChange: (sourceId: string, loading: boolean) => void;
 Metadata (`SystemOverviewCardMetadata`, extends SlotOrdering):
 
 ```ts
-/** The tab the card summarises (its header links there). */
+/** The tab the card summarizes (its header links there). */
 tabId: SystemTabId;
 width: "full" | "half";
 /** Read gate of the card, usually `{ procedure }` of the query it renders. A team grant on the SYSTEM also opens it (see `useHubReadAccess`). */

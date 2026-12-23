@@ -14,6 +14,9 @@ import {
   readSystemFilter,
   resolveRoute,
   systemFilterHref,
+  doneText,
+  CHANGES_SAVED,
+  editorTitle,
 } from "@checkstack/common";
 import { sloObjectiveFormSchema, sloRoutes } from "@checkstack/slo-common";
 import { CatalogApi } from "@checkstack/catalog-common";
@@ -77,10 +80,10 @@ const SloEditorPageContent: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
 
   const createMutation = sloClient.createObjective.useGatedMutation({
-    toast: { ok: "SLO created" },
+    toast: { ok: doneText({ thing: "SLO", done: "created" }) },
   });
   const updateMutation = sloClient.updateObjective.useGatedMutation({
-    toast: { ok: "SLO updated" },
+    toast: { ok: CHANGES_SAVED },
     gateInput: { id: sloId ?? "" },
   });
   const gate = mode === "create" ? createMutation : updateMutation;
@@ -116,14 +119,7 @@ const SloEditorPageContent: React.FC = () => {
   });
   const fieldErrors = attempted ? sloFieldErrors({ problems }) : undefined;
 
-  const guard = useUnsavedChangesGuard({
-    dirty: editor.dirty || ownerTeamId !== null,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: "You have unsaved changes to this SLO. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty: editor.dirty || ownerTeamId !== null });
 
   // Names for the summaries; a denied or failed read only loses the label.
   const systemsData = readyData(catalogClient.listSystems.useGatedQuery({}));
@@ -133,20 +129,18 @@ const SloEditorPageContent: React.FC = () => {
     ? (systemsData?.systems.find((system) => system.id === scopeSystemId)?.name ??
       HIDDEN_SYSTEM_LABEL)
     : undefined;
-  useBreadcrumbLabel({
-    routeId: sloRoutes.routes.detail.id,
-    label:
-      objective &&
-      sloIdentity({
-        systemName: systemName ?? HIDDEN_SYSTEM_LABEL,
-        measures: describeMeasures({
-          healthCheckConfigurationId: objective.healthCheckConfigurationId,
-          checkName: checkNames.get(objective.healthCheckConfigurationId ?? ""),
-        }),
-        target: objective.target,
-        windowDays: objective.windowDays,
+  const identity =
+    objective &&
+    sloIdentity({
+      systemName: systemName ?? HIDDEN_SYSTEM_LABEL,
+      measures: describeMeasures({
+        healthCheckConfigurationId: objective.healthCheckConfigurationId,
+        checkName: checkNames.get(objective.healthCheckConfigurationId ?? ""),
       }),
-  });
+      target: objective.target,
+      windowDays: objective.windowDays,
+    });
+  useBreadcrumbLabel({ routeId: sloRoutes.routes.detail.id, label: identity });
   const hasHealthCheck =
     mode === "edit"
       ? !!objective?.healthCheckConfigurationId
@@ -201,7 +195,7 @@ const SloEditorPageContent: React.FC = () => {
   };
   useSaveShortcut({ onSave: () => void save(), enabled: gate.allowed });
 
-  const title = mode === "create" ? "New SLO" : "Edit SLO";
+  const title = editorTitle({ kind: "SLO", mode, name: identity });
   const subtitle =
     mode === "create"
       ? "Set a reliability target for a system and track its error budget."

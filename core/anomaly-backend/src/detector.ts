@@ -148,7 +148,7 @@ export async function processCheckCompleted({
   // (system, config, env) slice in ONE set-based SELECT and index by fieldPath,
   // instead of issuing one SELECT per field inside the loop (an N+1 on the
   // hottest anomaly path — this runs on every `checkCompleted`). Each field
-  // appears once in `fieldsToCheck`, so a per-path map lookup is behaviourally
+  // appears once in `fieldsToCheck`, so a per-path map lookup is behaviorally
   // identical to the prior per-field query. The env predicate mirrors the
   // per-env baseline lookup: match `environmentId` when present, else the
   // env-less (NULL) slice.
@@ -307,7 +307,7 @@ export async function processCheckCompleted({
     }
 
     // Resolve the per-env anomaly row from the batch-preloaded map (keyed by
-    // fieldPath). Behaviourally identical to the prior per-field SELECT: an
+    // fieldPath). Behaviorally identical to the prior per-field SELECT: an
     // anomaly for this check in env A is a distinct row from env B - a healthy
     // value in one env never merges with (or masks) an anomaly in another.
     const existingAnomaly = existingSpikeByPath.get(path);

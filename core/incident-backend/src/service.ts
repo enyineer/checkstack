@@ -1172,7 +1172,7 @@ export class IncidentService {
   }
 
   /**
-   * Add a hotlink to an incident.
+   * Add a link to an incident.
    */
   async addLink(
     input: AddIncidentLinkInput,
@@ -1198,7 +1198,7 @@ export class IncidentService {
   }
 
   /**
-   * Edit a hotlink in place. Scoped by `incidentId` (anti-spoof, mirrors
+   * Edit a link in place. Scoped by `incidentId` (anti-spoof, mirrors
    * `removeLink`): a link belonging to a different incident cannot be edited by
    * pairing its id with an incident the caller manages. Only the provided fields
    * change; returns the updated row, or undefined if the pair did not match.
@@ -1242,7 +1242,7 @@ export class IncidentService {
   }
 
   /**
-   * Remove a hotlink. Returns the parent incidentId so the caller can
+   * Remove a link. Returns the parent incidentId so the caller can
    * invalidate the right cache entry, or undefined if the link did not
    * exist.
    */

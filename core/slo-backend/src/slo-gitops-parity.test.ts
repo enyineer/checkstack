@@ -128,7 +128,7 @@ const sloEntity = <TSpec,>(spec: TSpec) => ({
   spec,
 });
 
-/** The ordered side effects one write produced, ids normalised. */
+/** The ordered side effects one write produced, ids normalized. */
 function recordedEffects(fakes: ReturnType<typeof createWriteSideEffectFakes>) {
   return {
     reconciled: fakes.reconcileObjective.mock.calls.map(([a]) => a.objective.systemId),

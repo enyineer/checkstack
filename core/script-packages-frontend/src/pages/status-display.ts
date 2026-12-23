@@ -10,7 +10,7 @@ import {
  * Porcelain status for the script-packages readouts. The domain mappers live
  * in `script-packages-common` (`installStatusToKind`, `hostSyncStatusToKind`,
  * `auditSeverityToKind`); these helpers only make them total over the loose
- * strings the page holds (an absent or unrecognised value is a neutral word)
+ * strings the page holds (an absent or unrecognized value is a neutral word)
  * and derive the overall audit posture.
  */
 

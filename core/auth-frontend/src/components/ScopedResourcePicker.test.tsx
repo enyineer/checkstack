@@ -93,7 +93,7 @@ describe("ScopedResourcePicker", () => {
     expect(screen().queryByRole("option", { name: "Search" })).toBeNull();
   });
 
-  it("keeps a selection the caller can no longer pick, labelled", async () => {
+  it("keeps a selection the caller can no longer pick, labeled", async () => {
     render(<Harness initial={["s1", "gone"]} />);
     await waitFor(() => expect(screen().getByText("Checkout")).toBeDefined());
     expect(screen().getByText(/No longer accessible/)).toBeDefined();

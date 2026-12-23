@@ -8,7 +8,7 @@ import {
   useKioskMode,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
 import { CatalogApi, catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   MissingAccessNotice,
@@ -36,11 +36,11 @@ export const StoredDashboardView: React.FC<
 > = ({ dashboard, systemName, variant, onDeleted }) => {
   const client = usePluginClient(DashboardsApi);
   const updateMutation = client.updateDashboard.useGatedMutation({
-    toast: { ok: "Dashboard saved", fail: "Failed to save dashboard" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the dashboard" },
     gateInput: { id: dashboard.id },
   });
   const deleteMutation = client.deleteDashboard.useGatedMutation({
-    toast: { ok: "Dashboard deleted", fail: "Failed to delete dashboard" },
+    toast: { ok: doneText({ thing: "Dashboard", done: "deleted" }), fail: "Could not delete the dashboard" },
     gateInput: { id: dashboard.id },
     onSuccess: () => {
       onDeleted?.();

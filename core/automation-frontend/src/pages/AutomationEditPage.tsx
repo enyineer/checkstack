@@ -71,7 +71,7 @@ import {
   SectionCard,
   Subheading,
 } from "@checkstack/ui";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED, requiredMessage } from "@checkstack/common";
 import {
   GitOpsLockBanner,
   useProvenanceLock,
@@ -465,7 +465,7 @@ const AutomationEditContent: React.FC = () => {
   // write - nothing to fuse a per-instance verdict onto.
   // eslint-disable-next-line checkstack/prefer-gated-mutation -- validation dry-run, not a gated write
   const validateMutation = client.validateDefinition.useMutation({
-    toast: { fail: "Failed to validate automation" },
+    toast: { fail: "Could not validate the automation" },
     onSuccess: (result) => {
       setValidationErrors(result.valid ? [] : result.errors);
       setValidationWarnings(result.warnings ?? []);
@@ -521,7 +521,7 @@ const AutomationEditContent: React.FC = () => {
   // Gate-fused create: `createMutation.allowed` is the create capability derived
   // from `createAutomation`'s own contract - you cannot get `mutate` without it.
   const createMutation = client.createAutomation.useGatedMutation({
-    toast: { ok: (data) => `Created ${data.name}`, fail: "Failed to create automation" },
+    toast: { ok: (data) => doneText({ thing: data.name, done: "created" }), fail: "Could not create the automation" },
     onSuccess: (data) => {
       // Saved: clear the dirty flag and tell the guard, so the post-create
       // navigation is not held behind "Discard changes?".
@@ -545,7 +545,7 @@ const AutomationEditContent: React.FC = () => {
   // on THIS automation, derived from `updateAutomation`'s `idParam` contract and
   // the id passed as `gateInput` - the same id `mutate` will send.
   const updateMutation = client.updateAutomation.useGatedMutation({
-    toast: { ok: (data) => `Saved ${data.name}`, fail: "Failed to save automation" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the automation" },
     gateInput: !isNew && automationId ? { id: automationId } : undefined,
     onSuccess: () => {
       editor.markSaved();
@@ -568,7 +568,7 @@ const AutomationEditContent: React.FC = () => {
   // edit the automation can still run it. The verdict comes from `manualRun`'s
   // own contract (per-instance on this automation id).
   const manualRunMutation = client.manualRun.useGatedMutation({
-    toast: { ok: `Manual run queued`, fail: "Failed to queue manual run" },
+    toast: { ok: "Manual run queued.", fail: "Could not queue the manual run" },
     gateInput: !isNew && automationId ? { automationId } : undefined,
     onSuccess: (data) => {
       setRunNowTriggers(undefined);
@@ -719,12 +719,12 @@ const AutomationEditContent: React.FC = () => {
   // RPC, which rejected it at its input boundary with a generic
   // "Input validation failed" toast. Validate it here so the Name field can
   // surface the error and Save can be disabled instead.
-  const nameError = name.trim().length === 0 ? "Name is required" : undefined;
+  const nameError = name.trim().length === 0 ? requiredMessage({ field: "name" }) : undefined;
   // A service account is required: the automation runs with its permissions,
   // so the backend rejects a save without one. Block save + hint inline.
   const runAsError =
     runAsApplicationId.trim().length === 0
-      ? "A service account is required"
+      ? requiredMessage({ field: "service account", verb: "choose" })
       : undefined;
   const isSaving = createMutation.isPending || updateMutation.isPending;
   // Field-level errors stay quiet until the field was touched or a save was
@@ -768,15 +768,7 @@ const AutomationEditContent: React.FC = () => {
 
   // Unsaved-changes guard: native prompt on tab close / refresh and an in-app
   // confirm on navigation while there are pending edits.
-  const guard = useUnsavedChangesGuard({
-    dirty: editor.dirty || sideDirty,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description:
-        "You have unsaved changes to this automation. Leaving now will discard them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty: editor.dirty || sideDirty });
 
   if (!isNew && loadQuery.isError && isRefusal(loadQuery.error)) {
     return (
@@ -791,7 +783,7 @@ const AutomationEditContent: React.FC = () => {
     <ValidationVisibilityProvider controller={visibility}>
     <PageLayout
       title={isNew ? "New automation" : name || "Edit automation"}
-      subtitle={isNew ? "Wire a trigger to one or more actions" : undefined}
+      subtitle={isNew ? "Wire a trigger to one or more actions." : undefined}
       loading={accessLoading || (!isNew && loadQuery.isLoading)}
       loadingKind="form"
       allowed={canAccessSurface && (isNew ? canManage : true)}
@@ -1248,7 +1240,7 @@ const UndoRedoButtons: React.FC<{ history: DraftHistory }> = ({ history }) => {
 
 export const AutomationEditPage = wrapInSuspense(AutomationEditContent);
 
-/** One labelled row of the Metadata card: a heading over a 1/2/3-column grid. */
+/** One labeled row of the Metadata card: a heading over a 1/2/3-column grid. */
 /** A row of settings; `title` only when the row is one of several in its card. */
 const MetadataRow: React.FC<{ title?: string; children: React.ReactNode }> = ({
   title,

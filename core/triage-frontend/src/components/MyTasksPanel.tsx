@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React, { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { TriageApi, type TriageScope } from "@checkstack/triage-common";
@@ -48,7 +49,7 @@ export const MyTasksPanel: React.FC<{
     return (
       <SectionCard title="For you">
         <SectionCardMessage kind="error">
-          Your tasks could not be loaded.
+          {loadErrorText({ thing: "your tasks" })}
         </SectionCardMessage>
       </SectionCard>
     );

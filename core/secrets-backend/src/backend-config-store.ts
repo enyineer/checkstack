@@ -42,7 +42,7 @@ interface StoredBackendConfigV1 {
  * Backend ids before they were qualified with the contributing plugin
  * (`<pluginId>.<id>`): the two built-in backends. A version-1 row names one of
  * these; the version-2 migration rewrites it so the choice survives the
- * qualification. An id nobody contributes any more falls back to the default
+ * qualification. An id nobody contributes anymore falls back to the default
  * backend at read time, as it always did.
  */
 export const LEGACY_BACKEND_IDS: Readonly<Record<string, string>> = {

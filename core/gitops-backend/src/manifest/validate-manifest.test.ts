@@ -201,7 +201,7 @@ describe("validateManifest", () => {
   });
 
   it("warns about unknown fields with a suggestion", async () => {
-    const result = await validate({ content: widget({ spec: "size: 3\n  colour: red" }) });
+    const result = await validate({ content: widget({ spec: "size: 3\n  color: red" }) });
     const issue = result.documents[0]?.issues.find((i) => i.code === "unknown-field");
     expect(issue?.severity).toBe("warning");
     expect(issue?.fix).toContain("color");

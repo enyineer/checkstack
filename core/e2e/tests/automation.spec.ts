@@ -75,7 +75,7 @@ test.describe("automations", () => {
     ).toBeVisible({ timeout: 20_000 });
 
     // A brand-new draft is incomplete by definition. Save stays clickable (a
-    // greyed-out button would be a dead end); the header summarizes what is
+    // grayed-out button would be a dead end); the header summarizes what is
     // missing in neutral wording until a save is attempted.
     const saveButton = page.getByRole("button", { name: "Save" });
     await expect(
@@ -162,7 +162,7 @@ test.describe("automations", () => {
 
     // Success: a toast confirms creation and we land on the edit page (the
     // heading becomes the automation name).
-    await expect(page.getByText(`Created ${AUTOMATION_NAME}`)).toBeVisible({
+    await expect(page.getByText(`${AUTOMATION_NAME} created.`)).toBeVisible({
       timeout: 15_000,
     });
     await expect(page).toHaveURL(/\/automations\/[^/]+$/);
@@ -325,9 +325,9 @@ test.describe("automations", () => {
     // Confirmation modal.
     const confirm = page.getByRole("dialog");
     await expect(
-      confirm.getByRole("heading", { name: `Delete "${AUTOMATION_NAME}"?` }),
+      confirm.getByRole("heading", { name: `Delete ${AUTOMATION_NAME}?` }),
     ).toBeVisible();
-    await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+    await confirm.getByRole("button", { name: "Delete automation", exact: true }).click();
 
     // Scoped to OUR own automation only - the shared DB may still hold rows
     // created by other parallel specs, so we never assert a global empty state.

@@ -13,7 +13,7 @@ import {
   Subheading,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
-import { countLabel } from "@checkstack/common";
+import { countLabel, loadErrorText } from "@checkstack/common";
 import { AuthApi, type RoleDto } from "@checkstack/auth-common";
 import { useCapabilityCatalog } from "../../hooks/useCapabilityCatalog";
 import { ExplainAccessDialog } from "../ExplainAccessLink";
@@ -154,7 +154,7 @@ const UserAccessBody: React.FC<Omit<UserAccessSheetProps, "user" | "onClose"> & 
               </ul>
             </>
           ) : catalogRead.state === "error" ? (
-            <FormError>The capabilities could not be loaded.</FormError>
+            <FormError>{loadErrorText({ thing: "the capabilities" })}</FormError>
           ) : (
             <Spinner label="Loading..." />
           ) : (
@@ -260,7 +260,7 @@ const UserTeamsSection: React.FC<{ userId: string }> = ({ userId }) => {
           error={
             teamsRead.state === "error"
               ? teamsRead.error
-              : "Some teams could not be loaded."
+              : loadErrorText({ thing: "some teams" })
           }
           onRetry={() => void teamsRead.refetch()}
         />
@@ -315,7 +315,7 @@ const UserTeamRow: React.FC<{
       </p>
       {relationsRead.state === "error" ? (
         <FormError className="mt-1 text-xs">
-          The team&apos;s roles could not be loaded.
+          {loadErrorText({ thing: "the roles of the team" })}
         </FormError>
       ) : relationsRead.state === "ready" ? groups.length === 0 ? (
         <p className="mt-1 text-xs text-muted-foreground">

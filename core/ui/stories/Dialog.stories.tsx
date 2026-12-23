@@ -49,7 +49,7 @@ export const Default: Story = {
 
 /**
  * `anchor="top"` pins the dialog near the top edge so content that grows after
- * it opens only extends downwards. A centred dialog re-centres on every height
+ * it opens only extends downwards. A centered dialog re-centers on every height
  * change and can swallow a click on a control that moved between mouse-down
  * and mouse-up.
  */

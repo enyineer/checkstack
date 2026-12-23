@@ -1,3 +1,4 @@
+import { doneText } from "@checkstack/common";
 import React, { useMemo, useState } from "react";
 import { KeyRound, Plus } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -38,6 +39,7 @@ import {
   QueryBoundary,
   DialogCancel,
   FormError,
+  NoValue,
 } from "@checkstack/ui";
 import {
   EXPIRY_CHOICES,
@@ -198,7 +200,7 @@ function TokenTable({
               <TableCell className="text-muted-foreground">
                 {token.lastUsedAt
                   ? formatRelativeTime(token.lastUsedAt)
-                  : "Never"}
+                  : <NoValue word="Never" />}
               </TableCell>
               <TableCell className="numeric text-muted-foreground">
                 {formatDate(token.expiresAt)}
@@ -234,14 +236,14 @@ export function ApiTokensPage(): React.ReactElement {
   const confirm = useConfirm();
   const tokensRead = authClient.listPersonalAccessTokens.useGatedQuery({});
   const revokeMutation = authClient.revokePersonalAccessToken.useMutation({
-    toast: { ok: "Token revoked", fail: "Could not revoke the token" },
+    toast: { ok: doneText({ thing: "Token", done: "revoked" }), fail: "Could not revoke the token" },
   });
   const requestRevoke = async (token: PersonalAccessToken) => {
-    const confirmed = await confirm({
-      title: "Revoke this token?",
-      description: `Anything using "${token.name}" stops working immediately. This cannot be undone.`,
-      confirmLabel: "Revoke token",
-      tone: "danger",
+    const confirmed = await confirm.confirmAction({
+      action: "revoke",
+      type: "token",
+      name: token.name,
+      effect: "Anything that uses it stops working at once. This cannot be undone.",
     });
     if (confirmed) revokeMutation.mutate({ id: token.id });
   };

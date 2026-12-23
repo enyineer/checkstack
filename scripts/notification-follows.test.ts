@@ -127,7 +127,7 @@ describe("notification follows", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("recognises the patterns", () => {
+  it("recognizes the patterns", () => {
     expect(
       definedNames({
         source: "export const fooAlertType = defineAlertType({",

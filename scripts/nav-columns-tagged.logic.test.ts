@@ -39,7 +39,7 @@ describe("findUntaggedNavElements", () => {
 
   it("ignores mentions in comments", () => {
     const source =
-      "/**\n * Renders a labelled `<nav>` element.\n */\n// a <nav> here\n";
+      "/**\n * Renders a labeled `<nav>` element.\n */\n// a <nav> here\n";
     expect(findUntaggedNavElements({ source })).toEqual([]);
   });
 

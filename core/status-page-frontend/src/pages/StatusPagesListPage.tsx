@@ -24,7 +24,7 @@ import {
   useApi,
   accessApiRef,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText } from "@checkstack/common";
 import {
   StatusPageApi,
   statusPageAccess,
@@ -62,14 +62,13 @@ export const StatusPagesListPage: React.FC = () => {
   const confirm = useConfirm();
 
   const deleteMutation = client.deleteStatusPage.useMutation({
-    toast: { ok: "Status page deleted", fail: "Couldn't delete status page" },
+    toast: { ok: doneText({ thing: "Status page", done: "deleted" }), fail: "Could not delete the status page" },
   });
   const requestDelete = async (id: string) => {
-    const confirmed = await confirm({
-      title: "Delete status page?",
-      description: "This permanently deletes the page and unpublishes it.",
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "status page",
+      name: pages.find((page) => page.id === id)?.title ?? "this status page",
+      loses: "Visitors can no longer open it.",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };
@@ -143,7 +142,7 @@ export const StatusPagesListPage: React.FC = () => {
       header: "State",
       sortValue: (page) => (page.published ? 0 : 1),
       cellClassName: "text-sm",
-      // Lifecycle word, deliberately uncoloured.
+      // Lifecycle word, deliberately uncolored.
       cell: (page) => (page.published ? "Published" : "Draft"),
     },
     {
@@ -183,7 +182,7 @@ export const StatusPagesListPage: React.FC = () => {
   return (
     <PageLayout
       title="Status pages"
-      subtitle="Public and internal pages built from health, incident and maintenance blocks"
+      subtitle="Public and internal pages built from health, incident and maintenance blocks."
       createAction={
         canCreate ? (
           <Button

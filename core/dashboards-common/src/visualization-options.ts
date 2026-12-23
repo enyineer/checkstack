@@ -5,7 +5,7 @@ import { z } from "zod";
 // frontend renders with.
 
 /**
- * Status colours a threshold step may use. Stored values are kept for old
+ * Status colors a threshold step may use. Stored values are kept for old
  * panels; they render on the Porcelain status scale: ok = up, warn =
  * degraded, down = down, and info / muted (and the legacy ink value) render
  * neutral, without a status.

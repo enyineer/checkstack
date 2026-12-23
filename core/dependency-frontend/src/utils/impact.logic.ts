@@ -1,23 +1,23 @@
 import type { ImpactType } from "@checkstack/dependency-common";
 
 /**
- * Which side of an edge a neighbour sits on, relative to the system whose detail
+ * Which side of an edge a neighbor sits on, relative to the system whose detail
  * page is being viewed.
- * - `depends-on`: the neighbour is UPSTREAM (this system depends on it), so the
- *   neighbour's failure propagates INTO this system.
- * - `depended-on-by`: the neighbour is DOWNSTREAM (it depends on this system),
- *   so THIS system's failure propagates OUT to the neighbour.
+ * - `depends-on`: the neighbor is UPSTREAM (this system depends on it), so the
+ *   neighbor's failure propagates INTO this system.
+ * - `depended-on-by`: the neighbor is DOWNSTREAM (it depends on this system),
+ *   so THIS system's failure propagates OUT to the neighbor.
  */
 export type DependencyDirection = "depends-on" | "depended-on-by";
 
-/** Severity tone driving the impact chip's colour. */
+/** Severity tone driving the impact chip's color. */
 export type ImpactTone = "critical" | "degraded" | "informational";
 
 export interface DependencyImpactPresentation {
   /**
    * Short chip label, framed as an impact CLASSIFICATION of the edge - never a
    * live health status. Reads as "what this dependency does to the system",
-   * distinct from the neighbour's own health dot.
+   * distinct from the neighbor's own health dot.
    */
   label: string;
   /** Full, direction-aware consequence sentence for the chip's tooltip. */
@@ -39,15 +39,15 @@ export function presentDependencyImpact({
   impactType,
   direction,
   systemName,
-  neighbourName,
+  neighborName,
 }: {
   impactType: ImpactType;
   direction: DependencyDirection;
   systemName: string;
-  neighbourName: string;
+  neighborName: string;
 }): DependencyImpactPresentation {
-  const upstream = direction === "depends-on" ? neighbourName : systemName;
-  const downstream = direction === "depends-on" ? systemName : neighbourName;
+  const upstream = direction === "depends-on" ? neighborName : systemName;
+  const downstream = direction === "depends-on" ? systemName : neighborName;
 
   switch (impactType) {
     case "critical": {

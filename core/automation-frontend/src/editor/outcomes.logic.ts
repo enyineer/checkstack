@@ -1,6 +1,6 @@
 /**
  * Pure helpers for outcome triggers and outcome conditions in the editor:
- * which registered triggers are outcomes, which behaviours an outcome offers,
+ * which registered triggers are outcomes, which behaviors an outcome offers,
  * target editing (toggle an id, dimension coverage) and the sentence-form
  * summaries shown on the rows.
  *
@@ -126,7 +126,7 @@ export function offersOutcomeCondition(info: TriggerInfo): boolean {
 }
 
 /**
- * True when the outcome supports the `first` / `all` behaviours: only state
+ * True when the outcome supports the `first` / `all` behaviors: only state
  * outcomes, and not when the backend says it cannot list instances. When the
  * registry does not say, they are offered and the save validation explains a
  * rejection.

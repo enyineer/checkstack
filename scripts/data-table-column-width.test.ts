@@ -21,7 +21,7 @@ describe("DataTable columns declare width as data", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("recognises the pattern", () => {
+  it("recognizes the pattern", () => {
     expect(WIDTH_CLASS.test('headClassName: "w-24 text-right",')).toBe(true);
     expect(WIDTH_CLASS.test('headClassName: "w-[140px]",')).toBe(true);
     expect(WIDTH_CLASS.test('headClassName: "text-right",')).toBe(false);

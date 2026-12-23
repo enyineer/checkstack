@@ -149,7 +149,7 @@ describe("Anomaly Engine - Config Override Mechanism", () => {
 
   test("globals other than enabled are ignored — only fieldOverrides shape detection", () => {
     // The schema doesn't accept sensitivity/confirmationWindow/drift* at the
-    // global level any more, so even if a stale config carries them they
+    // global level anymore, so even if a stale config carries them they
     // would be stripped by Zod parse. This test asserts that the resolver
     // doesn't accidentally read them off the typed AnomalySettings shape.
     const template: AnomalySettings = { ...defaultTemplate };

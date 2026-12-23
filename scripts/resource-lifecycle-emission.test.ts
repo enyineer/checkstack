@@ -100,7 +100,7 @@ describe("resource lifecycle emission", () => {
     expect(decls.length).toBeGreaterThanOrEqual(20);
   });
 
-  it("recognises a call and its arguments", () => {
+  it("recognizes a call and its arguments", () => {
     const calls = lifecycleCalls({
       source: `await emitResourceLifecycle({ emitHook, event: "created", resourceType: fooResourceTypes.bar, ids: [f(1)] });`,
     });

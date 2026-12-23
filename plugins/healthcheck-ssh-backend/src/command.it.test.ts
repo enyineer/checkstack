@@ -36,7 +36,7 @@ const keyConfig = (privateKey: string) => ({
 /**
  * OpenSSH 9.8+ refuses a source for a while after failed auths, which surfaces
  * as "Connection lost before handshake" / a reset. That is the server's rate
- * limit, not the behaviour under test, so only that signature is retried (a
+ * limit, not the behavior under test, so only that signature is retried (a
  * back-to-back local run would otherwise flake); every other failure passes
  * through untouched.
  */

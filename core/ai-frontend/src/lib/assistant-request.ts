@@ -24,7 +24,7 @@ export interface AssistantContextBlock {
 export interface AssistantRequest {
   /** What the user wants to ask or do. */
   prompt: string;
-  /** Optional context appended to the prompt as labelled fenced blocks. */
+  /** Optional context appended to the prompt as labeled fenced blocks. */
   context?: AssistantContextBlock[];
 }
 

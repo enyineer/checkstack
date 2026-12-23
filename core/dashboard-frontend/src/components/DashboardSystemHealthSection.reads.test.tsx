@@ -78,7 +78,7 @@ describe("DashboardSystemHealthSection reads", () => {
         }),
       ],
     });
-    expect(await view.findByText("Couldn't load system health")).toBeTruthy();
+    expect(await view.findByText("Could not load the system health.")).toBeTruthy();
     expect(view.queryByText("All clear")).toBeNull();
     expect(view.queryByText(/Nothing to show/)).toBeNull();
   });
@@ -104,7 +104,7 @@ describe("DashboardSystemHealthSection reads", () => {
         ),
       ],
     });
-    expect(await view.findByText(/Not checked \(failed to load: SLOs\)/)).toBeTruthy();
+    expect(await view.findByText(/Not checked \(could not be read: SLOs\)/)).toBeTruthy();
     expect(view.queryByText("All clear")).toBeNull();
     expect(view.queryByText(/Nothing to show/)).toBeNull();
   });

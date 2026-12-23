@@ -365,14 +365,14 @@ export function useCodeEditorFocused(): boolean {
 
 /**
  * The open test drawer's height (px): resizable, 40% of the viewport by
- * default, with a maximise toggle. The page reserves the same height below its
+ * default, with a maximize toggle. The page reserves the same height below its
  * content and lifts its save footer above it.
  */
 export function useTestDrawerSize(): {
   height: number;
-  maximised: boolean;
+  maximized: boolean;
   setHeight: (height: number) => void;
-  toggleMaximised: () => void;
+  toggleMaximized: () => void;
   viewportHeight: number;
 } {
   const viewportHeight = React.useSyncExternalStore(
@@ -385,18 +385,18 @@ export function useTestDrawerSize(): {
     () => 900,
   );
   const [requested, setRequested] = React.useState<number>();
-  const [maximised, setMaximised] = React.useState(false);
-  const height = maximised
+  const [maximized, setMaximized] = React.useState(false);
+  const height = maximized
     ? maxDrawerHeight({ viewportHeight })
     : requested === undefined
       ? defaultDrawerHeight({ viewportHeight })
       : clampDrawerHeight({ requested, viewportHeight });
   const setHeight = React.useCallback((next: number) => {
-    setMaximised(false);
+    setMaximized(false);
     setRequested(next);
   }, []);
-  const toggleMaximised = React.useCallback(() => setMaximised((value) => !value), []);
-  return { height, maximised, setHeight, toggleMaximised, viewportHeight };
+  const toggleMaximized = React.useCallback(() => setMaximized((value) => !value), []);
+  return { height, maximized, setHeight, toggleMaximized, viewportHeight };
 }
 
 /** Pointer-move handler of the drawer's resize handle. */
@@ -414,7 +414,7 @@ function makeDrawerDragHandler({
  * The test panel below 1536px: a NON-modal drawer along the bottom, so the
  * editor stays usable and a picked rule can be seen landing. Its toggle
  * lives in the sticky save footer. Drag (or arrow-key) its top edge to
- * resize it; maximise it to read a long result.
+ * resize it; maximize it to read a long result.
  */
 export function TestDrawer({
   open,
@@ -427,7 +427,7 @@ export function TestDrawer({
   size: ReturnType<typeof useTestDrawerSize>;
   children: React.ReactNode;
 }): React.ReactElement | null {
-  const { height, maximised, setHeight, toggleMaximised, viewportHeight } = size;
+  const { height, maximized, setHeight, toggleMaximized, viewportHeight } = size;
   const startDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     event.preventDefault();
     const handle = event.currentTarget;
@@ -475,11 +475,11 @@ export function TestDrawer({
             variant="ghost"
             size="icon"
             className="h-7 w-7"
-            aria-label={maximised ? "Restore the test panel size" : "Maximize the test panel"}
-            aria-pressed={maximised}
-            onClick={toggleMaximised}
+            aria-label={maximized ? "Restore the test panel size" : "Maximize the test panel"}
+            aria-pressed={maximized}
+            onClick={toggleMaximized}
           >
-            {maximised ? <Minimize2 className="h-4 w-4" aria-hidden /> : <Maximize2 className="h-4 w-4" aria-hidden />}
+            {maximized ? <Minimize2 className="h-4 w-4" aria-hidden /> : <Maximize2 className="h-4 w-4" aria-hidden />}
           </Button>
           <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Close the test panel" onClick={onClose}>
             <X className="h-4 w-4" aria-hidden />

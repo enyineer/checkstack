@@ -1,7 +1,7 @@
 /**
  * Integration test for `HealthCheckService.getBulkAssignedHealthCheckCounts`
  * against a REAL Postgres. The method's whole point is the GROUP BY / COUNT and
- * the zero-fill for systems with no rows - behaviour a mocked db cannot prove
+ * the zero-fill for systems with no rows - behavior a mocked db cannot prove
  * (the database does the grouping). These tests pin: counts are grouped per
  * system, systems with no assignments report 0, requested-but-absent systems
  * report 0, and non-requested systems never leak in.

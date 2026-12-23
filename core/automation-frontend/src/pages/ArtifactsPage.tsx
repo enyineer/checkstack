@@ -161,7 +161,7 @@ const ArtifactsPageContent: React.FC = () => {
           ? `${automation.name} - artifacts`
           : "Artifacts"
       }
-      subtitle="Records this automation's steps produced"
+      subtitle="Records this automation's steps produced."
       loading={access.loading}
       allowed={access.allowed}
       actions={

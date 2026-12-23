@@ -9,7 +9,7 @@ import {
 /** A group of cards on a landing page. */
 export interface LandingSection<R> {
   id: string;
-  /** Heading; undefined for a single unlabelled group. */
+  /** Heading; undefined for a single unlabeled group. */
   label?: string;
   routes: R[];
 }

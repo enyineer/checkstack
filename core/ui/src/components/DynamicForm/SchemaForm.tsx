@@ -87,7 +87,7 @@ export interface SchemaFormProps<
 
 /**
  * A complete form from one declaration (`defineForm`): sections, "More
- * options", labelled fields and validation with the exact zod schema the
+ * options", labeled fields and validation with the exact zod schema the
  * server uses.
  *
  * Errors follow one rule: nothing shouts while you type. A malformed format

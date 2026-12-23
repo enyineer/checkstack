@@ -187,7 +187,7 @@ describe("system-gated reads of team-scoped child objects", () => {
     expect(offenders).toEqual([]);
   });
 
-  test("the handler extractor and filter pattern recognise the shapes", () => {
+  test("the handler extractor and filter pattern recognize the shapes", () => {
     const source = [
       "a: os.a.handler(async () => list()),",
       "b: os.b.handler(async ({ context }) => keepReadableMaintenances({ ...context })),",

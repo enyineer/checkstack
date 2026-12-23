@@ -29,7 +29,7 @@ import { addHealthCheckHref, checksTabState } from "./system-hub.logic";
 const ext = extensionScope({ plugin: pluginMetadata });
 
 
-/** Header menu: "Add health check" for who may author one. */
+/** Header menu: "New health check" for who may author one. */
 function useAddHealthCheckAction({
   system,
 }: {
@@ -48,7 +48,7 @@ function useAddHealthCheckAction({
   );
   return {
     visible: mayCreate || mayCreateForSystem,
-    label: "Add health check",
+    label: "New health check",
     href: addHealthCheckHref({ systemId: system.id }),
   };
 }

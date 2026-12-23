@@ -92,11 +92,11 @@ describe("buildHeartbeatBuckets", () => {
 });
 
 describe("formatUptime", () => {
-  it("prints one decimal, whole 100 and 0, and n/a without runs", () => {
+  it("prints one decimal, whole 100 and 0, and - without runs", () => {
     expect(formatUptime({ stats: stats([]) })).toBe("99.4%");
     expect(formatUptime({ stats: { total: { runCount: 4, uptimePct: 100 } } })).toBe("100%");
     expect(formatUptime({ stats: { total: { runCount: 4, uptimePct: 0 } } })).toBe("0%");
-    expect(formatUptime({ stats: { total: { runCount: 0, uptimePct: 0 } } })).toBe("n/a");
-    expect(formatUptime({ stats: undefined })).toBe("n/a");
+    expect(formatUptime({ stats: { total: { runCount: 0, uptimePct: 0 } } })).toBe("-");
+    expect(formatUptime({ stats: undefined })).toBe("-");
   });
 });

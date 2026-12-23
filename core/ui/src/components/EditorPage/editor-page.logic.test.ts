@@ -113,7 +113,7 @@ describe("shortenAtWord / anchorScrollBlock", () => {
     expect(shortenAtWord({ text: "Runs every minute on three systems", max: 20 })).toBe("Runs every minute...");
     expect(shortenAtWord({ text: "short", max: 20 })).toBe("short");
   });
-  it("aligns tall elements to the top and centres fields", () => {
+  it("aligns tall elements to the top and centers fields", () => {
     expect(anchorScrollBlock({ elementHeight: 600, viewportHeight: 800 })).toBe("start");
     expect(anchorScrollBlock({ elementHeight: 40, viewportHeight: 800 })).toBe("center");
   });

@@ -44,11 +44,11 @@ export function useHomePins(): HomePinsState {
   // Signed-in only (a `user` procedure): the gate keeps guests from calling it.
   const read = client.getHomePins.useGatedQuery({});
   const data = readyData(read);
-  const fail = "Failed to change your Home";
+  const fail = "Could not change your Home";
   const setMine = client.setMyHomePins.useMutation({ toast: { fail } });
   const resetMineMutation = client.resetMyHomePins.useMutation({ toast: { fail } });
   const setGlobal = client.setGlobalHomePins.useGatedMutation({
-    toast: { fail: "Failed to change the pins for everyone" },
+    toast: { fail: "Could not change the pins for everyone" },
   });
 
   const pinnedIds = useMemo(() => data?.dashboards.map((d) => d.id) ?? [], [data]);

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText, CHANGES_SAVED } from "@checkstack/common";
 import {
   AuthApi,
   type CapabilityCatalog,
@@ -53,10 +53,10 @@ export function useRoleReviewFlow({
   // `useGatedMutation` fuses the access verdict: `allowed` is false without
   // `auth.roles.manage`, and `review` refuses to open the dialog then.
   const create = authClient.createCustomRole.useGatedMutation({
-    toast: { ok: "Role created" },
+    toast: { ok: doneText({ thing: "Role", done: "created" }) },
   });
   const update = authClient.updateCustomRole.useGatedMutation({
-    toast: { ok: "Role updated" },
+    toast: { ok: CHANGES_SAVED },
   });
   const saving = create.isPending || update.isPending;
   const allowed = create.allowed && update.allowed;

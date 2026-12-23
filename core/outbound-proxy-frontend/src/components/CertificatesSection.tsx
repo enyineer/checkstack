@@ -168,11 +168,11 @@ export function CertificatesSection({
   };
 
   const remove = async (certificate: TrustedCertificate) => {
-    const ok = await confirm({
-      title: `Stop trusting "${certificate.name}"?`,
-      description:
+    const ok = await confirm.confirmAction({
+      action: "stopTrusting",
+      name: certificate.name,
+      effect:
         "Outbound connections that rely on this certificate will fail with an untrusted-certificate error until it is added again.",
-      confirmLabel: "Stop trusting",
     });
     if (ok) await onSave(stored.filter((entry) => entry.id !== certificate.id));
   };

@@ -1,4 +1,4 @@
-import { formatDuration, countLabel } from "@checkstack/common";
+import { formatDuration, countLabel, requiredMessage } from "@checkstack/common";
 import {
   formatClockTime,
   getDisplayIntlZone,
@@ -52,18 +52,18 @@ export function deriveMaintenanceFieldErrors({
   const errors: MaintenanceFieldErrors = {};
 
   if (!title.trim()) {
-    errors.title = "Title is required";
+    errors.title = requiredMessage({ field: "title" });
   }
   if (selectedSystemCount === 0) {
-    errors.systems = "At least one system must be selected";
+    errors.systems = requiredMessage({ field: "at least one system", verb: "choose" });
   }
   if (!startAt) {
-    errors.startAt = "Start date is required";
+    errors.startAt = requiredMessage({ field: "start date" });
   }
   if (!endAt) {
-    errors.endAt = "End date is required";
+    errors.endAt = requiredMessage({ field: "end date" });
   } else if (startAt && endAt <= startAt) {
-    errors.endAt = "End date must be after start date";
+    errors.endAt = "Enter an end date after the start date.";
   }
 
   return errors;

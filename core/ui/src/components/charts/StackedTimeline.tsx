@@ -65,7 +65,7 @@ export interface StackedTimelineProps {
   /** Override the hover tooltip content for a bar. */
   buildTooltip?: (bar: StackedBar) => StackedTimelineTooltipContent;
   /**
-   * Show a legend of the layers present in the data (colour alone must not
+   * Show a legend of the layers present in the data (color alone must not
    * carry the meaning). Defaults to true; it only renders when more than one
    * layer has data, since a single layer is named by the chart's own label.
    */
@@ -100,7 +100,7 @@ export function formatBucketSpan({
   return first === last ? first : `${first} - ${last}`;
 }
 
-/** Below this width the middle label would run into its neighbours. */
+/** Below this width the middle label would run into its neighbors. */
 const MIDDLE_LABEL_MIN_PX = 360;
 
 /**
@@ -140,7 +140,7 @@ export function bucketAxisLabels({
 
 const MAX_BAR_PX = 40;
 const BAR_RADIUS = 1;
-/** Card-coloured gap between the layers of one bar. */
+/** Card-colored gap between the layers of one bar. */
 const LAYER_GAP = 1;
 
 /**

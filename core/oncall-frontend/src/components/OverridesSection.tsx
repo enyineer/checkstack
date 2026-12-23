@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Trash2 } from "lucide-react";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText } from "@checkstack/common";
 import {
   Button,
   DateTimePicker,
@@ -56,7 +56,7 @@ export const OverridesSection: React.FC<{
   const [attempted, setAttempted] = useState(false);
 
   const add = client.addOverride.useGatedMutation({
-    toast: { ok: "Override added", fail: "Failed to add the override" },
+    toast: { ok: doneText({ thing: "Override", done: "created" }), fail: "Could not create the override" },
     gateInput: { scheduleId },
     onSuccess: () => {
       setUserId(null);
@@ -66,7 +66,7 @@ export const OverridesSection: React.FC<{
     },
   });
   const remove = client.removeOverride.useGatedMutation({
-    toast: { ok: "Override removed", fail: "Failed to remove the override" },
+    toast: { ok: doneText({ thing: "Override", done: "deleted" }), fail: "Could not delete the override" },
     gateInput: { scheduleId },
   });
 
@@ -123,15 +123,13 @@ export const OverridesSection: React.FC<{
                   type="button"
                   variant="ghost"
                   size="sm"
-                  aria-label={`Remove the override for ${nameOf(override.userId)}`}
+                  aria-label={`Delete the override for ${nameOf(override.userId)}`}
                   disabled={remove.isPending}
                   onClick={async () => {
-                    const ok = await confirm({
-                      title: "Remove override",
-                      description:
-                        "The rotation applies again for this period.",
-                      confirmLabel: "Remove",
-                      tone: "danger",
+                    const ok = await confirm.confirmDelete({
+                      type: "override",
+                      name: `the override for ${nameOf(override.userId)}`,
+                      loses: "The rotation applies again for this period.",
                     });
                     if (ok)
                       remove.mutate({ scheduleId, overrideId: override.id });
@@ -198,7 +196,7 @@ export const OverridesSection: React.FC<{
           <FormError>
             {issue ??
               (add.error
-                ? extractErrorMessage(add.error, "Could not add the override.")
+                ? extractErrorMessage(add.error, "Could not create the override.")
                 : undefined)}
           </FormError>
           <Button
@@ -206,7 +204,7 @@ export const OverridesSection: React.FC<{
             disabled={add.isPending}
             onClick={() => submit({ from: start, to: end })}
           >
-            Add override
+            Create override
           </Button>
         </Panel>
       )}

@@ -99,7 +99,7 @@ export interface DisclosureProps extends Omit<
 }
 
 /**
- * A labelled disclosure: a chevron button that opens and closes its panel.
+ * A labeled disclosure: a chevron button that opens and closes its panel.
  * Built on {@link useDisclosure}, so `aria-expanded`/`aria-controls` are real
  * and one click is one toggle.
  */

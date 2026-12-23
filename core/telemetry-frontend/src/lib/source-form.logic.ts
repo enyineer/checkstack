@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import type { JsonSchema } from "@checkstack/ui";
 import { omitKeepExistingSecrets } from "@checkstack/ui";
 import type {
@@ -207,7 +208,7 @@ export function validateSourceEditor({
   configValid: boolean;
 }): SourceEditorErrors {
   const errors: SourceEditorErrors = {};
-  if (values.name.trim().length === 0) errors.name = "Enter a name.";
+  if (values.name.trim().length === 0) errors.name = requiredMessage({ field: "name" });
   if (!configValid) errors.config = "Fix the highlighted configuration fields.";
   const min = descriptor.pull?.minIntervalSeconds;
   if (

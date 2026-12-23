@@ -277,7 +277,7 @@ export const ZeroDurationSpans: Story = {
   },
 };
 
-/** More services than palette colours: colours repeat deterministically, names stay in the rows. */
+/** More services than palette colors: colors repeat deterministically, names stay in the rows. */
 export const ManyServices: Story = {
   args: {
     maxHeightClassName: "max-h-[20rem]",

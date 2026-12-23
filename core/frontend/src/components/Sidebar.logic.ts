@@ -273,7 +273,7 @@ export function selectActiveRoot({
   return undefined;
 }
 
-/** Sidebar presentation: full rows, or the 88px labelled rail. */
+/** Sidebar presentation: full rows, or the 88px labeled rail. */
 export type SidebarMode = "docked" | "rail";
 
 /** Parse the persisted mode; unknown values fall back to `fallback`. */

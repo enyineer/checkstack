@@ -125,7 +125,7 @@ export const SatelliteAssignmentSchema = z.object({
    * environment's id.
    *
    * Absent or empty means one env-less run - which is also what an older core
-   * sends, so an older core keeps producing exactly today's behaviour.
+   * sends, so an older core keeps producing exactly today's behavior.
    */
   environments: z.array(SatelliteEnvironmentSchema).optional(),
 });

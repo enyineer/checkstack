@@ -7,7 +7,7 @@ import {
 } from "./relation-tuple-store";
 
 /**
- * Security-critical decision logic. These cases pin the EXACT behaviour the old
+ * Security-critical decision logic. These cases pin the EXACT behavior the old
  * `checkResourceTeamAccess` (teamOnly model) had, now over relation tuples:
  *   - not private + no grants    -> default-open (global RBAC verdict)
  *   - not private + grants        -> global path open (global verdict wins)

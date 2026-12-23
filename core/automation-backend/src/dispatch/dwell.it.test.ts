@@ -2,7 +2,7 @@
  * Integration test (real Postgres) for the dwell-store atomic claim.
  *
  * Part of the surgical integration lane (plan §14.4 #2). It pins the one
- * behaviour fakes cannot model: the `DELETE … RETURNING` claim in
+ * behavior fakes cannot model: the `DELETE … RETURNING` claim in
  * `dwell-store.ts` must be atomic, so that two concurrent `delete(id)` calls
  * (two pods, or the sweeper racing the queue consumer) result in EXACTLY ONE
  * returning a row. That is what stops the same dwell from firing twice.

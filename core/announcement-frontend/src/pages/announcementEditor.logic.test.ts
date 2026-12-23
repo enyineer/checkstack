@@ -76,8 +76,8 @@ describe("ANNOUNCEMENT_SECTIONS", () => {
 describe("announcementIssues", () => {
   test("an empty draft needs a title and a message, anchored on each field", () => {
     expect(announcementIssues({ draft: announcementDraft({}) })).toEqual([
-      { section: "message", anchor: "ann-title", message: "Enter a title" },
-      { section: "message", anchor: "ann-message", message: "Write a message" },
+      { section: "message", anchor: "ann-title", message: "Enter a title." },
+      { section: "message", anchor: "ann-message", message: "Enter a message." },
     ]);
   });
 
@@ -96,8 +96,8 @@ describe("announcementIssues", () => {
       draft: { ...valid, title: "x".repeat(201), message: "y".repeat(5001) },
     });
     expect(issues.map((issue) => issue.message)).toEqual([
-      "Shorten the title to 200 characters",
-      "Shorten the message to 5000 characters",
+      "Shorten the title to 200 characters.",
+      "Shorten the message to 5000 characters.",
     ]);
   });
 
@@ -107,7 +107,7 @@ describe("announcementIssues", () => {
         draft: { ...valid, startsAt: "2027-01-04T10:00", expiresAt: "2027-01-04T10:00" },
       }),
     ).toEqual([
-      { section: "schedule", anchor: "ann-expires", message: "End the announcement after it starts" },
+      { section: "schedule", anchor: "ann-expires", message: "End the announcement after it starts." },
     ]);
   });
 
@@ -126,7 +126,7 @@ describe("announcementIssues", () => {
   test("an unparseable time is blocked", () => {
     expect(
       announcementIssues({ draft: { ...valid, startsAt: "soon" } }).map((issue) => issue.message),
-    ).toEqual(["Enter a valid start time"]);
+    ).toEqual(["Enter a valid start time."]);
   });
 });
 

@@ -180,7 +180,7 @@ docker-compose integration lane.
   uniform 404, not on status-page domains. Strategy capability
   `execution: "pull" | "push"` (no satellites for push). One repeatable
   sweeper job; `next_deadline`/`missed_for` claimed atomically with DB now();
-  run stamped at deadline; cron timezone stored; honours pause/maintenance.
+  run stamped at deadline; cron timezone stored; honors pause/maintenance.
   Test now shows last ping + copyable curl.
 - Protocol libs: ldapts, mqtt, imapflow, basic-ftp (MIT); STARTTLS via
   tls.connect({socket}) gets an IT test. TLS: no weak-cipher scan (BoringSSL

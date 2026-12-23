@@ -21,8 +21,8 @@ export const CreateActionOwnerContext = createRegisteredContext<{ claim: () => (
  * const scope = useCreateActionScope();
  * return (
  *   <CreateActionOwnerContext.Provider value={scope.value}>
- *     <Header>{scope.visible && <Button>Add group</Button>}</Header>
- *     {empty ? <EmptyState ownsCreateAction actions={<Button>Add group</Button>} /> : list}
+ *     <Header>{scope.visible && <Button>New group</Button>}</Header>
+ *     {empty ? <EmptyState ownsCreateAction actions={<Button>New group</Button>} /> : list}
  *   </CreateActionOwnerContext.Provider>
  * );
  * ```

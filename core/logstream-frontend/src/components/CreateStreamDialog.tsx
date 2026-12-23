@@ -1,4 +1,4 @@
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, doneText } from "@checkstack/common";
 import { useState } from "react";
 import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
 import { teamCreateErrorMessage } from "@checkstack/auth-frontend";
@@ -36,7 +36,7 @@ export function CreateStreamDialog({
   const { allowed: allowGlobal } = accessApi.useAccess(logstreamAccess.manage);
 
   const createMutation = client.createStream.useGatedMutation({
-    toast: { ok: (stream) => `Created ${stream.name}` },
+    toast: { ok: (stream) => doneText({ thing: stream.name, done: "created" }) },
     onSuccess: (stream) => {
       onOpenChange(false);
       navigate(resolveRoute(logstreamRoutes.routes.detail, { streamId: stream.id }));
@@ -61,7 +61,7 @@ export function CreateStreamDialog({
         onOpenChange(next);
       }}
       kind="log"
-      description="Collects logs from your apps and servers. After you create it, add a source to start sending logs."
+      description="Collects logs from your apps and servers. After you create it, create a source to start sending logs."
       form={logStreamCreateForm}
       idPrefix="logstream-create"
       allowGlobal={allowGlobal}

@@ -74,7 +74,7 @@ describe("wrapInEmailLayout Porcelain chrome", () => {
       primaryColor: "#123456",
     });
     expect(branded).toContain('bgcolor="#123456"');
-    // Links stay cobalt even with a brand CTA colour.
+    // Links stay cobalt even with a brand CTA color.
     expect(branded).toContain(`a { color: ${EMAIL_COLORS.link}; }`);
   });
 

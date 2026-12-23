@@ -13,12 +13,12 @@ export interface CopyButtonProps {
    */
   noun?: string;
   /**
-   * Visible text for a labelled button ("Copy link"). Omit for the icon-only
+   * Visible text for a labeled button ("Copy link"). Omit for the icon-only
    * button.
    */
   text?: string;
   variant?: ButtonProps["variant"];
-  /** Size of the icon-only button (a labelled button is a normal `sm` Button). */
+  /** Size of the icon-only button (a labeled button is a normal `sm` Button). */
   size?: IconButtonSize;
   disabled?: boolean;
   className?: string;
@@ -29,7 +29,7 @@ export interface CopyButtonProps {
 /**
  * The copy-to-clipboard button: one toast wording, one failure path, and a
  * check mark for two seconds after a successful copy. Icon-only by default;
- * pass `text` for a labelled one.
+ * pass `text` for a labeled one.
  */
 export function CopyButton({
   value,

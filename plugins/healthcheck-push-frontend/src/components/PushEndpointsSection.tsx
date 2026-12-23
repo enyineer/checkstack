@@ -15,7 +15,7 @@ import {
   Spinner,
   Subheading,
 } from "@checkstack/ui";
-import { trimTrailingSlashes } from "@checkstack/common";
+import { trimTrailingSlashes, doneText } from "@checkstack/common";
 import { usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
 import {
   HealthCheckApi,
@@ -86,15 +86,15 @@ function PushEndpoints({
     setRevealed({ environmentId, token: result.token });
 
   const create = client.createEndpoint.useGatedMutation({
-    toast: { ok: "URL created", fail: "Failed to create the URL" },
+    toast: { fail: "Could not create the URL" },
     gateInput: { configId: configurationId },
   });
   const rotate = client.rotateEndpoint.useGatedMutation({
-    toast: { ok: "URL rotated", fail: "Failed to rotate the URL" },
+    toast: { fail: "Could not replace the URL" },
     gateInput: { configId: configurationId },
   });
   const revoke = client.revokeEndpoint.useGatedMutation({
-    toast: { ok: "URL removed", fail: "Failed to remove the URL" },
+    toast: { ok: doneText({ thing: "URL", done: "revoked" }), fail: "Could not revoke the URL" },
     gateInput: { configId: configurationId },
   });
 
@@ -108,23 +108,23 @@ function PushEndpoints({
     create.mutate(slice(endpoint), { onSuccess: reveal(endpoint.environmentId) });
 
   const onRotate = async (endpoint: PushEndpoint) => {
-    const confirmed = await confirm({
-      title: "Rotate this URL?",
-      description:
-        "The current URL stops working at once. Update the job with the new URL, or its calls are refused and the check turns unhealthy.",
-      confirmLabel: "Rotate",
-      tone: "danger",
+    const confirmed = await confirm.confirmAction({
+      action: "replace",
+      type: "URL",
+      name: "this URL",
+      effect:
+        "The current URL stops working at once. Update the job with the new URL, or its calls are refused and the check goes down.",
     });
     if (confirmed) rotate.mutate(slice(endpoint), { onSuccess: reveal(endpoint.environmentId) });
   };
 
   const onRevoke = async (endpoint: PushEndpoint) => {
-    const confirmed = await confirm({
-      title: "Remove this URL?",
-      description:
-        "The URL stops working and Checkstack stops expecting calls for this part of the system.",
-      confirmLabel: "Remove",
-      tone: "danger",
+    const confirmed = await confirm.confirmAction({
+      action: "revoke",
+      type: "URL",
+      name: "this URL",
+      effect:
+        "It stops working, and Checkstack stops expecting calls for this part of the system.",
     });
     if (!confirmed) return;
     if (revealed?.environmentId === endpoint.environmentId) setRevealed(undefined);
@@ -213,11 +213,11 @@ function EndpointCard({
               <>
                 <Button size="sm" variant="secondary" disabled={busy} onClick={onRotate}>
                   <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                  Rotate URL
+                  Replace URL
                 </Button>
                 <Button size="sm" variant="secondary" disabled={busy} onClick={onRevoke}>
                   <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                  Remove
+                  Revoke URL
                 </Button>
               </>
             ) : (
@@ -246,7 +246,7 @@ function EndpointCard({
         />
       ) : endpoint.hasToken ? (
         <p className="text-xs text-muted-foreground">
-          The URL is shown once, when it is created. Lost it? Rotate the URL to get a new one.
+          The URL is shown once, when it is created. Lost it? Replace the URL to get a new one.
         </p>
       ) : readOnly ? (
         <p className="text-xs text-muted-foreground">No URL has been created for this part yet.</p>
@@ -278,7 +278,7 @@ function Revealed({
         noun="Ping URL"
         value={buildPushUrl({ origin, token })}
         shownOnce
-        warningMessage="Copy this URL now. It contains the secret token and is not shown again. To get a new one, rotate the URL."
+        warningMessage="Copy this URL now. It contains the secret token and is not shown again. To get a new one, replace the URL."
       />
       <Tabs
         items={snippets.map((snippet) => ({ id: snippet.id, label: snippet.label }))}

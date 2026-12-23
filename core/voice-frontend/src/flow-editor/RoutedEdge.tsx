@@ -22,7 +22,7 @@ const BEND_RADIUS = 7;
 const ARROW_GAP = 9;
 const ARROW = "M0,0 L10,5 L0,10 L2.5,5 Z";
 
-/** Colours of an edge in each state: all Porcelain tokens, so both themes follow. */
+/** Colors of an edge in each state: all Porcelain tokens, so both themes follow. */
 export function edgeStroke({
   active,
   related,

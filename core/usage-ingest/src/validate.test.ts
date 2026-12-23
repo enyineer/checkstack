@@ -13,7 +13,7 @@ import {
 import { makeReport, NOW } from "./fixtures";
 
 describe("parseReportBody", () => {
-  it("accepts a valid report and normalises periodStart", () => {
+  it("accepts a valid report and normalizes periodStart", () => {
     const result = parseReportBody({
       text: JSON.stringify(makeReport({ periodStart: "2026-12-08T00:00:00Z" })),
       now: NOW,

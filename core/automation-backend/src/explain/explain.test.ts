@@ -60,7 +60,7 @@ describe("explainFilter", () => {
 });
 
 describe("suggestFix", () => {
-  it("recognises common failures and ignores unknown ones", () => {
+  it("recognizes common failures and ignores unknown ones", () => {
     expect(suggestFix({ error: "HTTP 403 Forbidden" })?.reason).toContain(
       "refused the credentials",
     );

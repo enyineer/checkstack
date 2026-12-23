@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, loadErrorText } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
 import {
   readyData,
@@ -19,6 +19,7 @@ import {
   cn,
   type DataTableColumn,
   QueryBoundary,
+  NoValue,
 } from "@checkstack/ui";
 import { Gauge, Plus } from "lucide-react";
 import {
@@ -92,9 +93,9 @@ export function MetricStreamListPage() {
       return (
         <span
           className="text-sm text-muted-foreground"
-          title="Stream activity could not be loaded"
+          title={loadErrorText({ thing: "the activity" })}
         >
-          -
+          <NoValue ariaLabel="Not known" />
         </span>
       );
     }
@@ -138,7 +139,7 @@ export function MetricStreamListPage() {
           <span className="text-sm text-muted-foreground tabular-nums">
             {summary.lastReceivedAt
               ? formatRelativeTime(summary.lastReceivedAt)
-              : "Never"}
+              : <NoValue word="Never" />}
           </span>
         )),
     },
@@ -241,7 +242,7 @@ export function MetricStreamListPage() {
           description="Stream metrics into Checkstack over OTLP, native JSON or Prometheus scraping. We keep windowed aggregates per series and let you assert on them, like 'error rate over 1% for 5 minutes' or 'queue depth above 1000', right alongside your other health checks."
           steps={[
             "Create a stream to get an ingest endpoint.",
-            "Add a source, then point your monitoring tool at it or let Checkstack read it.",
+            "Create a source, then point your monitoring tool at it or let Checkstack read it.",
             "Add a Metric Stream health check and assert on the metrics.",
           ]}
           ownsCreateAction

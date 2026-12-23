@@ -310,7 +310,7 @@ export function duplicateAt({
 
 /**
  * Move a rule or group one step up or down. A top-level item swaps with its
- * neighbour (a rule never enters a group by moving; use {@link moveIntoGroup}).
+ * neighbor (a rule never enters a group by moving; use {@link moveIntoGroup}).
  * A member moves within its group; moving the first member up (or the last
  * down) takes it out of the group, right before (after) it, with the group's
  * severity. Returns the new array and the moved item's new location.

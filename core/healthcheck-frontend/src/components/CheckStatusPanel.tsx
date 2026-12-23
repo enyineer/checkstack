@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router";
 import { ChevronRight, History } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, loadErrorText } from "@checkstack/common";
 import { runStatusWord } from "./healthcheckDisplay.logic";
 import { catalogRoutes } from "@checkstack/catalog-common";
 import { healthcheckRoutes, healthStatusToKind } from "@checkstack/healthcheck-common";
@@ -72,7 +72,7 @@ export function CheckStatusPanel({
             {matrixLoading
               ? "Loading status..."
               : matrixQuery.state === "error"
-                ? "Status could not be loaded."
+                ? loadErrorText({ thing: "the status" })
                 : checkStatusSummary({ rows, paused })}
           </p>
         </div>

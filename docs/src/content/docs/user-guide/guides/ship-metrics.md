@@ -7,7 +7,7 @@ This walkthrough gets metrics flowing into a [metric stream](/checkstack/user-gu
 
 ## Push with a source token
 
-Push sources authenticate with a per-source token minted when you add the source. Open the stream's **Sources** tab, click **Add source**, pick **Send metrics (OpenTelemetry or JSON)**, and create it. The `ckms_...` token is shown **once** on success - copy it immediately, along with the ready-to-paste snippets shown beside it. Send it as `Authorization: Bearer <token>`. If it leaks, rotate the token from the source's rotate action (the key icon on the row); disable or delete the source to revoke it.
+Push sources authenticate with a per-source token minted when you add the source. Open the stream's **Sources** tab, click **New source**, pick **Send metrics (OpenTelemetry or JSON)**, and create it. The `ckms_...` token is shown **once** on success - copy it immediately, along with the ready-to-paste snippets shown beside it. Send it as `Authorization: Bearer <token>`. If it leaks, rotate the token from the source's rotate action (the key icon on the row); disable or delete the source to revoke it.
 
 ### OTLP
 
@@ -36,7 +36,7 @@ curl -X POST https://<your-checkstack>/api/metricstream/ingest \
 
 ## Pull with a Prometheus scrape source
 
-For anything that already exposes a Prometheus endpoint, add a **Prometheus scrape** source on the Sources tab. In the Sources section, click **Add source** to open the source editor, pick **Prometheus scrape**, and configure the exporter URL, an optional timeout and an optional bearer token (stored encrypted) under **Connection**, and the scrape interval under **Schedule**. Opened from a metric stream's Sources tab, the source is bound to that stream automatically and the editor brings you back to the stream after you save. Checkstack polls it on the interval, parses the exposition format (counters, gauges, histograms and summaries as sum/count), and routes the series into the stream; the source row shows the last run result, and persistent failures surface on the source.
+For anything that already exposes a Prometheus endpoint, add a **Prometheus scrape** source on the Sources tab. In the Sources section, click **New source** to open the source editor, pick **Prometheus scrape**, and configure the exporter URL, an optional timeout and an optional bearer token (stored encrypted) under **Connection**, and the scrape interval under **Schedule**. Opened from a metric stream's Sources tab, the source is bound to that stream automatically and the editor brings you back to the stream after you save. Checkstack polls it on the interval, parses the exposition format (counters, gauges, histograms and summaries as sum/count), and routes the series into the stream; the source row shows the last run result, and persistent failures surface on the source.
 
 > [!NOTE]
 > Scrape URLs are fetched by the Checkstack backend, so an operator who can manage a stream chooses where it connects. Requests to cloud metadata and link-local addresses are always refused; reaching internal exporters on private networks is allowed by design, so grant stream-manage accordingly.

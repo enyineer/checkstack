@@ -45,7 +45,7 @@ import {
 
 /**
  * The per-source gate shared by every issue read. Handler-enforced (it is a
- * graded, per-source decision over a DB-derived set), pinned by the behavioural
+ * graded, per-source decision over a DB-derived set), pinned by the behavioral
  * tests in `triage-backend/src/gate.test.ts`.
  */
 const ISSUES_TEAM_NOTE =
@@ -65,11 +65,11 @@ const ISSUES_ACCESS_NOTE =
   "anonymous visitor (the Anonymous role must hold the issues rule) gets the " +
   "same per-source gate with no team grants: only sources whose own rule the " +
   "Anonymous role holds, only systems that are not team-private, no issue " +
-  "detail text, no acknowledgement or snooze, no owner team, and only the All " +
+  "detail text, no word on who is handling it, no snooze, no owner team, and only the All " +
   "scope.";
 
 /**
- * Handler-enforced gate of the Home scope reads, pinned by the behavioural
+ * Handler-enforced gate of the Home scope reads, pinned by the behavioral
  * tests in `triage-backend/src/home-scope.test.ts`.
  */
 const HOME_SCOPE_NOTE =
@@ -201,7 +201,7 @@ export const triageContract = {
       label: "Unacknowledge system",
       effect: "mutate",
       description:
-        "Remove the acknowledgement from a system on Home, so it shows as unhandled again. Get the system id from {{tool:system.issues}}.",
+        "Stop marking a system on Home as being handled, so it shows as unhandled again. Get the system id from {{tool:system.issues}}.",
     },
   })
     .input(SystemIdInputSchema)

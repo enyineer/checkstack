@@ -115,7 +115,7 @@ export const ProviderActionBody: React.FC<{
   const { secretNames } = useSecretNames();
   // The shell script action exposes a user-editable `env` field; surface
   // its keys as `$`-completions alongside the run-scope `$CHECKSTACK_*`
-  // vars (memoised so the editor's completion provider isn't re-registered
+  // vars (memoized so the editor's completion provider isn't re-registered
   // on every keystroke).
   const mergedShellEnvVars = React.useMemo(
     // User's own declared `env` keys first (most relevant), then the

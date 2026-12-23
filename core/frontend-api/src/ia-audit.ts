@@ -53,7 +53,7 @@ export interface IaGap {
 }
 
 /**
- * Words that may stay capitalised inside a sentence-case label: acronyms,
+ * Words that may stay capitalized inside a sentence-case label: acronyms,
  * product and brand names.
  */
 export const DEFAULT_SENTENCE_CASE_ALLOWLIST: readonly string[] = [

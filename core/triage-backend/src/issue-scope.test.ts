@@ -4,7 +4,7 @@ import { createGuestPrincipal, type SystemAccessResolver } from "@checkstack/tri
 import { issueScopeSystemIds } from "./issue-scope";
 
 /**
- * Behavioural drift guard of the handler-enforced half of `triage.getIssues`
+ * Behavioral drift guard of the handler-enforced half of `triage.getIssues`
  * (`.claude/rules/rlac.md`): which systems each kind of caller may see issues
  * for. Mirrors the contract's `parentRecord` on `catalog.system`.
  */

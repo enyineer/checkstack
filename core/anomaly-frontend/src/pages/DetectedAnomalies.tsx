@@ -42,11 +42,11 @@ const SuppressAction: React.FC<{ anomaly: AnomalyDto }> = ({ anomaly }) => {
   const client = usePluginClient(AnomalyApi);
   const gateInput = { systemId: anomaly.systemId };
   const suppress = client.suppressAnomaly.useGatedMutation({
-    toast: { fail: "Failed to suppress anomaly" },
+    toast: { fail: "Could not suppress the anomaly" },
     gateInput,
   });
   const unsuppress = client.unsuppressAnomaly.useGatedMutation({
-    toast: { fail: "Failed to unsuppress anomaly" },
+    toast: { fail: "Could not unsuppress the anomaly" },
     gateInput,
   });
 

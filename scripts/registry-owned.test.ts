@@ -168,7 +168,7 @@ describe("queue and cache backend registries", () => {
       );
     });
 
-    it(`the ${kind} settings page never recognises a backend by its id`, () => {
+    it(`the ${kind} settings page never recognizes a backend by its id`, () => {
       const dir = path.join(ROOT, `core/${kind}-frontend/src`);
       const offenders = sourceFiles(dir)
         .filter((file) => /\.tsx?$/.test(file))
@@ -183,7 +183,7 @@ describe("queue and cache backend registries", () => {
       expect(offenders).toEqual([]);
     });
 
-    it(`${kind} backends are never recognised by their id`, () => {
+    it(`${kind} backends are never recognized by their id`, () => {
       const code = read(`core/backend/src/services/${kind}-manager.ts`)
         .replaceAll(/\/\*[\s\S]*?\*\//g, "")
         .replaceAll(/^\s*\/\/.*$/gm, "");

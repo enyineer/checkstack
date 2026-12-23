@@ -228,7 +228,7 @@ export function emptyDescription({
     return "Nothing started in this time range. Pick a longer period in the top bar to look further back.";
   }
   if (!hasChecks && scope === "all") {
-    return "Anomaly detection learns from health check results. Add a health check and anomalies show here once it has history.";
+    return "Anomaly detection learns from health check results. Create a health check and anomalies show here once it has history.";
   }
   if (view === "early") {
     return "Unusual readings show here until they are confirmed or go back to normal.";

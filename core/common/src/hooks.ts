@@ -4,7 +4,7 @@ import { declaredId, type DeclaringPlugin } from "./qualified-id";
 /**
  * A hook: a typed, named event plugins emit and subscribe to.
  *
- * A hook is DATA, not behaviour: its id and the zod schema of its payload. The
+ * A hook is DATA, not behavior: its id and the zod schema of its payload. The
  * same object is imported by the emitting plugin, by every subscriber and, when
  * it lives in a `*-common` package, by frontends that only need the payload
  * shape (an event picker, a docs page). Emitting and subscribing is done through

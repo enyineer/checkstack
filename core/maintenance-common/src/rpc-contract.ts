@@ -526,10 +526,10 @@ export const maintenanceContract = {
     .input(z.object({ id: ResourceIdSchema, message: z.string().max(10_000).optional() }))
     .output(MaintenanceWithSystemsSchema),
 
-  /** Add a hotlink (e.g. change ticket, runbook) to a maintenance */
+  /** Add a link (e.g. change ticket, runbook) to a maintenance */
   addLink: proc({
     docs: {
-      summary: "Attach a hotlink (change ticket, runbook) to a maintenance",
+      summary: "Attach a link (change ticket, runbook) to a maintenance",
       sideEffects: [
         "Stores the link and invalidates the maintenance caches.",
       ],
@@ -538,7 +538,7 @@ export const maintenanceContract = {
     ai: {
       label: "Add maintenance link",
       effect: "mutate",
-      description: "Attach a hotlink (e.g. a change ticket or runbook URL, with an optional label) to an existing maintenance window. Find the maintenance id with the maintenance read tools first.",
+      description: "Attach a link (e.g. a change ticket or runbook URL, with an optional label) to an existing maintenance window. Find the maintenance id with the maintenance read tools first.",
       preview: {
         summary: "Add link[ \"{input.label}\"] ({input.url}) to maintenance \"{input.maintenanceId}\".",
       },
@@ -552,7 +552,7 @@ export const maintenanceContract = {
     .output(MaintenanceLinkSchema),
 
   /**
-   * Edit a hotlink in place. Object-scoped on the OWNING maintenance via
+   * Edit a link in place. Object-scoped on the OWNING maintenance via
    * `maintenanceId` (mirrors removeLink), so a team-scoped maintenance manager
    * may edit links on their own maintenance without the global rule. The handler
    * additionally scopes the update by `maintenanceId`, so a link id cannot be
@@ -580,7 +580,7 @@ export const maintenanceContract = {
     .input(UpdateMaintenanceLinkInputSchema)
     .output(MaintenanceLinkSchema),
 
-  /** Remove a hotlink from a maintenance */
+  /** Remove a link from a maintenance */
   removeLink: proc({
     docs: {
       summary: "Remove a link from a maintenance",
@@ -595,7 +595,7 @@ export const maintenanceContract = {
     ai: {
       label: "Remove maintenance link",
       effect: "destructive",
-      description: "Remove a hotlink from a maintenance window by link id and its owning maintenanceId. Destructive and cannot be undone. Find the link id and maintenanceId with the maintenance read tools first.",
+      description: "Remove a link from a maintenance window by link id and its owning maintenanceId. Destructive and cannot be undone. Find the link id and maintenanceId with the maintenance read tools first.",
       preview: {
         summary: "Remove link \"{input.id}\" from maintenance {input.maintenanceId}. This is permanent.",
       },

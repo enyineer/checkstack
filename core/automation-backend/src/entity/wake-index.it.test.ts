@@ -2,7 +2,7 @@
  * Integration test (real Postgres) for the wake-index arm race + lookup.
  *
  * Part of the surgical integration lane (plan §14.4 #3). It pins the two
- * behaviours fakes cannot model against real Postgres:
+ * behaviors fakes cannot model against real Postgres:
  *
  *   1. The `(wait_lock_id, ref)` UNIQUE index + `ON CONFLICT DO NOTHING`
  *      arm: concurrent inserts of the SAME pair must leave EXACTLY ONE row

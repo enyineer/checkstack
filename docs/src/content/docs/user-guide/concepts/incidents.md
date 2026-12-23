@@ -16,7 +16,7 @@ Each incident has:
 - A list of **affected systems** (the catalog systems impacted by the disruption).
 - An optional **health override** that forces the affected systems' health status while the incident is active, covered below.
 - A timeline of **status updates** posted as the response progresses.
-- Optional **hotlinks** (Jira ticket, runbook, chat thread, ...).
+- Optional **links** (Jira ticket, runbook, chat thread, ...).
 - A **suppress notifications** toggle, covered below.
 
 Incidents live under **Incidents** in the sidebar (`/incidents`), with a list view, a page per incident (`/incidents/<id>`), and an editor.
@@ -163,7 +163,7 @@ Severity is a label, not an automation. The platform does not change behavior be
 
 ## Links
 
-The incident's page has a **Links** section for free-form URL hotlinks. Common uses:
+The incident's page has a **Links** section for free-form links. Common uses:
 
 - The Jira or Linear ticket tracking remediation work.
 - The chat thread where responders are coordinating.
@@ -205,7 +205,7 @@ qualified (already resolved, deleted, or not yours to manage).
 |-------------|-------------------|
 | **Incidents** (`/incidents`) | One list for everyone: severity, title, status, systems and start time. Filter by status or severity, show resolved incidents, or add `?system=<id>` to list one system's incidents. If you may manage incidents (globally, or through a team that manages the incident or its system) you also get **Report incident**, the row actions and the checkboxes for mass resolve / mass delete. The old `/incidents/config` URL redirects here. |
 | **Report incident** (`/incidents/new`) | A full-page editor: what happened (title, severity, description), affected systems and their health while the incident is open, notification suppression and the owning team. One **Report incident** button saves it and opens the new incident. Links can pre-fill it: `?system=<id>` (repeatable), `?title=`, `?severity=minor\|major\|critical`. |
-| **Incident page** (`/incidents/<id>`) | Post updates, change status, manage hotlinks, and restrict team access - all self-persisting. **Edit** opens the editor (`/incidents/<id>/edit`) for the fields that save together (title, severity, description, affected systems, health override, suppression). |
+| **Incident page** (`/incidents/<id>`) | Post updates, change status, manage links, and restrict team access - all self-persisting. **Edit** opens the editor (`/incidents/<id>/edit`) for the fields that save together (title, severity, description, affected systems, health override, suppression). |
 | **System page, Incidents tab** (`/systems/<id>/incidents`) | Every incident reported against this system, with its maintenance windows in the same tab. **Declare incident** in the system's header menu opens the incident editor with the system preselected. |
 | **Home** | Open incidents show up as rows on the affected system's card, with the incident as the card's main action. |
 

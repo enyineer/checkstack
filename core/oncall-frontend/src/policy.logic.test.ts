@@ -20,7 +20,7 @@ describe("policy drafts", () => {
       draft,
     }).map((i) => i.message);
     expect(messages).toEqual([
-      "Give the policy a name.",
+      "Enter a name.",
       "Level 1 needs someone to reach: a schedule, a person or a team.",
     ]);
   });

@@ -8,7 +8,7 @@ describe("auditFormControls", () => {
     ).toEqual({ "native-select": 1, "time-number": 0 });
   });
 
-  test("counts a number input labelled with a time unit", () => {
+  test("counts a number input labeled with a time unit", () => {
     const source = [
       `<Label htmlFor="interval">Interval (seconds)</Label>`,
       `<Input`,
@@ -31,7 +31,7 @@ describe("auditFormControls", () => {
     expect(auditFormControls({ source })["time-number"]).toBe(0);
   });
 
-  test("still counts a bounded number input labelled in minutes", () => {
+  test("still counts a bounded number input labeled in minutes", () => {
     const source = [
       `<Label>Window (minutes)</Label>`,
       `<Input type="number" min={1} max={1440} />`,

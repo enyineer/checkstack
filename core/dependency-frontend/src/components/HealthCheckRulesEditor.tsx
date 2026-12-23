@@ -50,7 +50,7 @@ interface ScopeOption {
  * Editor for a dependency's scope matrix. Each row pins the watched slice of
  * the target to a specific check and/or environment (or "Any") and gives it a
  * severity. With no rows, the dependency watches the target's overall health
- * (any check, any environment) - the default behaviour.
+ * (any check, any environment) - the default behavior.
  *
  * The check and environment lists are the TARGET system's own (its check
  * assignments and environments, read through the system's read scope), never
@@ -174,7 +174,7 @@ export const HealthCheckRulesEditor: React.FC<Props> = ({
 };
 
 /**
- * One scope row: check, environment and severity as labelled Selects, with
+ * One scope row: check, environment and severity as labeled Selects, with
  * the row's inline error (e.g. a second row on the same slice).
  */
 function ScopeCellRow({

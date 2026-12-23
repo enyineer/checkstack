@@ -1,6 +1,6 @@
 import React from "react";
 import { Lightbulb, Plus, Pencil, Trash} from "lucide-react";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText, CHANGES_SAVED, requiredMessage } from "@checkstack/common";
 import {
   usePluginClient,
   accessApiRef,
@@ -96,27 +96,26 @@ const SkillsContent: React.FC = () => {
 
   // A failed save is shown inline in the dialog, not as a toast.
   const createMutation = client.createSkill.useMutation({
-    toast: { ok: "Skill created" },
+    toast: { ok: doneText({ thing: "Skill", done: "created" }) },
     onSuccess: () => {
       setForm(undefined);
     },
   });
   const updateMutation = client.updateSkill.useMutation({
-    toast: { ok: "Skill updated" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: () => {
       setForm(undefined);
       setEditingId(undefined);
     },
   });
   const deleteMutation = client.deleteSkill.useMutation({
-    toast: { ok: "Skill deleted", fail: "Failed to delete skill" },
+    toast: { ok: doneText({ thing: "Skill", done: "deleted" }), fail: "Could not delete the skill" },
   });
   const requestDelete = async (skill: AiSkill) => {
-    const confirmed = await confirm({
-      title: "Delete skill",
-      description: `Delete "${skill.name}"? This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "skill",
+      name: skill.name,
+      loses: "The assistant can no longer use it.",
     });
     if (confirmed) deleteMutation.mutate({ id: skill.id });
   };
@@ -178,14 +177,14 @@ const SkillsContent: React.FC = () => {
       )
     : undefined;
   const nameError =
-    submitAttempted && form && !form.name.trim() ? "Enter a name." : undefined;
+    submitAttempted && form && !form.name.trim() ? requiredMessage({ field: "name" }) : undefined;
   const descriptionError =
     submitAttempted && form && !form.description.trim()
       ? "Describe what this skill is for."
       : undefined;
   const targetsError =
     submitAttempted && form && form.targets.length === 0
-      ? "Pick at least one target."
+      ? requiredMessage({ field: "at least one target", verb: "choose" })
       : undefined;
 
   return (

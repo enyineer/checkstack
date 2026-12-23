@@ -40,7 +40,7 @@ import { isIP } from "node:net";
  *                  metadata/link-local block (`denyLinkLocalAndMetadata`) needs
  *                  a netns WITH real egress so that everything EXCEPT the
  *                  blocked ranges still reaches the network. If egress can be
- *                  plumbed, the block is realised as a default-accept-except-
+ *                  plumbed, the block is realized as a default-accept-except-
  *                  metadata ruleset inside a plumbed namespace. If it CANNOT be
  *                  plumbed (`bwrap`-only, no uplink, non-root), engaging a
  *                  routeless netns would sever ALL egress — so we DO NOT engage
@@ -73,7 +73,7 @@ export const ALWAYS_BLOCKED_CIDRS = [
 const LOOPBACK_CIDRS = ["127.0.0.0/8", "::1/128"] as const;
 
 /**
- * The net behaviour the wrapper must deliver, resolved from policy + caps.
+ * The net behavior the wrapper must deliver, resolved from policy + caps.
  * Consumed by the namespace composer in `wrapper.ts`/`filesystem.ts`.
  */
 export type NetworkDecision =
@@ -108,7 +108,7 @@ export type NetworkDecision =
        * An nftables ruleset to install inside the child's namespace, or
        * undefined for pure `deny` (a loopback-only routeless netns needs no
        * rules — there is no route out to filter). Present for `allowlist` (incl.
-       * the metadata-only block realised as an allowlist-shaped ruleset).
+       * the metadata-only block realized as an allowlist-shaped ruleset).
        */
       nftRuleset?: string;
       /**
@@ -353,7 +353,7 @@ export function buildNetworkLayer({
   }
   // EMPTY allowlist == deny ALL egress. This is the SECURE DEFAULT
   // (`network: allowlist, allow: []`). Semantically it permits nothing, so it is
-  // exactly the `deny` routeless-namespace behaviour: loopback only, no route
+  // exactly the `deny` routeless-namespace behavior: loopback only, no route
   // out. Resolve it to the routeless `deny` path, which needs NEITHER plumbed
   // egress (slirp4netns/macvlan) NOR an nftables ruleset, and therefore works on
   // ANY host with a net-namespace-capable wrapper - including rootless

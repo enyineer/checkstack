@@ -17,7 +17,7 @@ export const secretsChangedPayloadSchema = z.object({
   /**
    * What happened to it: one of {@link SECRET_CHANGE_KINDS} today. Open on the
    * wire so a newer emitter's value still parses on an older subscriber;
-   * subscribers ignore values they do not recognise.
+   * subscribers ignore values they do not recognize.
    */
   change: z.string().min(1).max(64),
 });

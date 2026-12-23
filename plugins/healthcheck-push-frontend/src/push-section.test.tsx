@@ -105,7 +105,7 @@ describe("the push endpoints section", () => {
     expect(await view.findByText("Production")).toBeTruthy();
     expect(view.container.textContent).toContain("Last call");
     expect(view.container.textContent).toContain("Next call due");
-    expect(view.getByRole("button", { name: /rotate url/i })).toBeTruthy();
+    expect(view.getByRole("button", { name: /replace url/i })).toBeTruthy();
   });
 
   it("renders nothing for a check that is not a push check", async () => {

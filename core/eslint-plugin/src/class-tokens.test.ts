@@ -47,7 +47,7 @@ describe("classifyClassToken", () => {
       "slide-in-from-top-2",
       "bg-[hsl(var(--surface))]",
       "text-[13px]",
-      "w-[#not-a-colour",
+      "w-[#not-a-color",
       "",
     ]) {
       expect({ token, result: classifyClassToken(token) }).toEqual({
@@ -95,7 +95,7 @@ describe("classifyClassToken", () => {
     expect(family("text-aurora-2")).toBe("aurora");
   });
 
-  it("flags raw palette colours with a hue-specific suggestion", () => {
+  it("flags raw palette colors with a hue-specific suggestion", () => {
     expect(classifyClassToken("bg-violet-500")).toEqual({
       family: "paletteColor",
       token: "bg-violet-500",
@@ -121,7 +121,7 @@ describe("classifyClassToken", () => {
     expect(family("bg-black/40")).toBe("paletteColor");
   });
 
-  it("flags arbitrary colour values", () => {
+  it("flags arbitrary color values", () => {
     expect(family("bg-[#123456]")).toBe("arbitraryColor");
     expect(family("text-[#fff]")).toBe("arbitraryColor");
     expect(family("fill-[rgb(0_0_0)]")).toBe("arbitraryColor");
@@ -251,7 +251,7 @@ describe("findHardcodedColor", () => {
     expect(findHardcodedColor("color: #7c3aed; padding: 4px")).toBeDefined();
   });
 
-  it("ignores variables, prose and non-colour hashes", () => {
+  it("ignores variables, prose and non-color hashes", () => {
     expect(findHardcodedColor("hsl(var(--ink))")).toBeUndefined();
     expect(findHardcodedColor("#section-title")).toBeUndefined();
     expect(findHardcodedColor("Use #7c3aed as the brand")).toBeUndefined();

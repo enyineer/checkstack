@@ -61,7 +61,7 @@ export class ConfigServiceImpl implements ConfigService {
   /**
    * Decrypt every secret of a config object, at any depth (the shared
    * implementation, see `decryptConfigSecrets`). FAIL LOUD + FAIL CLOSED: the
-   * previous behaviour silently substituted the raw ciphertext as if it were
+   * previous behavior silently substituted the raw ciphertext as if it were
    * the plaintext secret. Instead the failure is logged (field path and plugin only,
    * never the value or ciphertext) and a typed DecryptionError fails the WHOLE
    * config read: a config is consumed as a unit, and a partial object with a

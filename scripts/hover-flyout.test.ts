@@ -26,7 +26,7 @@ describe("flyout menus use HoverFlyout", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("recognises the pattern", () => {
+  it("recognizes the pattern", () => {
     expect(HAND_WRITTEN.test('className="hidden group-focus-within:flex group-hover:flex"')).toBe(true);
     expect(HAND_WRITTEN.test('className="hidden group-hover:block"')).toBe(false);
   });

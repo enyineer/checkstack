@@ -6,7 +6,7 @@ import {
   usePluginClient,
   type SlotContext,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, loadErrorText } from "@checkstack/common";
 import {
   CatalogApi,
   SystemRailSectionsSlot,
@@ -87,7 +87,7 @@ export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
   if (depsRead.state === "error") {
     return (
       <p className="text-sm text-muted-foreground">
-        Dependencies could not be loaded.
+        {loadErrorText({ thing: "the dependencies" })}
       </p>
     );
   }

@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the Jira automation actions.
+ * Behavior tests for the Jira automation actions.
  *
  * The ConnectionStore is faked; fetch is stubbed in-process so we can
  * exercise the full action.execute flow including upstream artifact

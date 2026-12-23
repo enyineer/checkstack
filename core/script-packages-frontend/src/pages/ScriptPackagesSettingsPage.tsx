@@ -57,8 +57,9 @@ import {
   FormGridAction,
   FormError,
   Spinner,
+  NO_VALUE,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, loadErrorText } from "@checkstack/common";
 import {
   auditPostureKind,
   installStatusKind,
@@ -312,7 +313,7 @@ const SettingsContent: React.FC = () => {
       )}
       {failedReads.length > 0 && (
         <Alert tone="danger">
-          <AlertTitle>Some settings could not be loaded</AlertTitle>
+          <AlertTitle>{loadErrorText({ thing: "some settings" })}</AlertTitle>
           <AlertDescription>
             Not loaded: {failedReads.map(({ label }) => label).join(", ")}.
             Values shown for them are not current.{" "}
@@ -338,7 +339,7 @@ const SettingsContent: React.FC = () => {
         title="Install state"
         hero={
           installState?.totalSizeBytes === undefined
-            ? "—"
+            ? NO_VALUE
             : formatBytes(installState.totalSizeBytes)
         }
         caption="installed size"
@@ -388,7 +389,7 @@ const SettingsContent: React.FC = () => {
         id="audit"
         status={audit ? auditStatus : "neutral"}
         title="Vulnerability audit"
-        hero={audit ? String(auditAdvisories.length) : "—"}
+        hero={audit ? String(auditAdvisories.length) : NO_VALUE}
         caption={
           auditQuery.state === "error"
             ? "not checked yet"
@@ -823,7 +824,7 @@ const SettingsContent: React.FC = () => {
 
 /**
  * Admin Settings -> Script Packages page. Curates the pinned allowlist,
- * shows install state + size, summarises registry / storage config, and
+ * shows install state + size, summarizes registry / storage config, and
  * surfaces per-satellite sync status. Readable with `script-packages.read`;
  * every control that changes something is gated on its own procedure
  * (`script-packages.manage`).

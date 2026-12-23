@@ -133,7 +133,7 @@ describe("PinnedDashboardsSection", () => {
 
   it("shows a failed pins read as an error, never as the empty invitation", async () => {
     const view = await renderSection({ failPins: true, list: [api] });
-    expect(await view.findByText("Could not load your dashboards")).toBeTruthy();
+    expect(await view.findByText("Could not load your dashboards.")).toBeTruthy();
     expect(view.queryByText("Add a dashboard to your home")).toBeNull();
     expect(view.queryByText("No dashboards yet")).toBeNull();
   });

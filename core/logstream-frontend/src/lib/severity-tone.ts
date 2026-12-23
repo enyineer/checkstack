@@ -16,12 +16,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-/** How a log severity band is coloured (log levels are not a status; `info` keeps its own hue). */
+/** How a log severity band is colored (log levels are not a status; `info` keeps its own hue). */
 export type SeverityBandTone = "error" | "warn" | "info" | "neutral";
 
 /**
- * Map a severity band to its colour tone. Pure and unit-tested so the viewer
- * and patterns table colour severity the same way.
+ * Map a severity band to its color tone. Pure and unit-tested so the viewer
+ * and patterns table color severity the same way.
  *
  * - `fatal` / `error` -> `error`
  * - `warn` -> `warn`
@@ -69,7 +69,7 @@ export function severityBandIcon(band: SeverityBand): LucideIcon {
   }
 }
 
-/** Human label for a band (capitalised), for badges and legends. */
+/** Human label for a band (capitalized), for badges and legends. */
 export function severityBandLabel(band: SeverityBand): string {
   return band.charAt(0).toUpperCase() + band.slice(1);
 }

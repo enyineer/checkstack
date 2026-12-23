@@ -46,7 +46,7 @@ describe("CopyButton", () => {
       fireEvent.click(getByRole("button", { name: "Copy Public link" }));
     });
     expect(writeText).toHaveBeenCalledWith("https://x.test");
-    expect(await findByText("Public link copied")).toBeTruthy();
+    expect(await findByText("Public link copied.")).toBeTruthy();
   });
 
   it("toasts a failure when the clipboard refuses", async () => {
@@ -59,6 +59,6 @@ describe("CopyButton", () => {
     await act(async () => {
       fireEvent.click(getByRole("button", { name: "Copy link" }));
     });
-    expect(await findByText("Couldn't copy to clipboard")).toBeTruthy();
+    expect(await findByText("Could not copy")).toBeTruthy();
   });
 });

@@ -21,7 +21,7 @@ describe("resolveMobilePresentation", () => {
 });
 
 describe("navigation anchors", () => {
-  it("recognises sidebar anchors only", () => {
+  it("recognizes sidebar anchors only", () => {
     expect(isNavAnchor({ anchor: "nav:route:incident.list" })).toBe(true);
     expect(isNavAnchor({ anchor: "incident.create" })).toBe(false);
   });

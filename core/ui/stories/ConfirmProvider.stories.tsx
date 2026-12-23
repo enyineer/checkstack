@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../src/components/Button";
-import { ConfirmProvider, useConfirm, type ConfirmFn } from "../src/components/ConfirmProvider";
+import { ConfirmProvider, useConfirm, type ConfirmHelpers } from "../src/components/ConfirmProvider";
 import { pressInDialog, pressToOpen } from "./support/play";
 
 const meta: Meta<typeof ConfirmProvider> = {
@@ -14,41 +14,41 @@ export default meta;
 type Story = StoryObj<typeof ConfirmProvider>;
 
 const Demo = () => {
-  const confirm = useConfirm();
+  const { confirmAction } = useConfirm();
   const [answer, setAnswer] = useState<string>("Nothing asked yet");
   return (
     <div className="space-y-3">
       <Button
         variant="secondary"
         onClick={async () => {
-          const confirmed = await confirm({
-            title: "Restart Frankfurt?",
-            description: "Its checks pause for about a minute.",
-            confirmLabel: "Restart",
-            tone: "info",
+          const confirmed = await confirmAction({
+            action: "publish",
+            type: "status page",
+            name: "Acme status",
+            effect: "Everyone with the link can then open it.",
           });
           setAnswer(confirmed ? "Confirmed" : "Canceled");
         }}
       >
-        Restart satellite
+        Publish
       </Button>
       <p className="text-sm text-muted-foreground">{answer}</p>
     </div>
   );
 };
 
-/** The free form: `await confirm({ ... })`. Prefer the helpers below, which bring the wording. */
+/** `await confirmAction({ ... })` resolves with the answer. */
 export const Default: Story = {
   render: () => (
     <ConfirmProvider>
       <Demo />
     </ConfirmProvider>
   ),
-  play: pressToOpen({ name: "Restart satellite" }),
+  play: pressToOpen({ name: "Publish" }),
 };
 
 /** Asks as soon as the story opens, so the dialog itself is what the story shows. */
-const AskOnOpen = ({ ask, label }: { ask: (confirm: ConfirmFn) => unknown; label: string }) => {
+const AskOnOpen = ({ ask, label }: { ask: (confirm: ConfirmHelpers) => unknown; label: string }) => {
   const confirm = useConfirm();
   const asked = useRef(false);
   useEffect(() => {
@@ -149,6 +149,39 @@ export const Revoke: Story = {
           type: "token",
           name: "deploy pipeline",
           effect: "Scripts that use it stop working at once.",
+        })
+      }
+    />
+  ),
+};
+
+/** The reader takes rights away from themselves: a warning, not red. */
+export const Lower: Story = {
+  render: () => (
+    <AskOnOpen
+      label="Lower role"
+      ask={({ confirmAction }) =>
+        confirmAction({
+          action: "lower",
+          type: "role",
+          name: "your own team's role",
+          effect: "You cannot restore it yourself.",
+        })
+      }
+    />
+  ),
+};
+
+/** A value that is shown once was not copied: going back is the main answer. */
+export const CloseUncopied: Story = {
+  render: () => (
+    <AskOnOpen
+      label="Close"
+      ask={({ confirmAction }) =>
+        confirmAction({
+          action: "closeUncopied",
+          name: "the token",
+          effect: "You will not see it again. If you did not save it, you need a new one.",
         })
       }
     />

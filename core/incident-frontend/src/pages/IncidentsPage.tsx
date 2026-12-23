@@ -35,6 +35,8 @@ import {
   readSystemFilter,
   withoutSystemFilter,
   resolveRoute,
+  countLabel,
+  doneText,
 } from "@checkstack/common";
 import {
   Button,
@@ -89,7 +91,7 @@ import { incidentContract } from "@checkstack/incident-common";
 
 /**
  * In-app deep-link to the Incidents concept page (same-origin Starlight build
- * served at `/checkstack/*`). Slug is centralised in `APP_DOC_SLUGS` and guarded
+ * served at `/checkstack/*`). Slug is centralized in `APP_DOC_SLUGS` and guarded
  * against renames by `docs-links.test.ts`.
  */
 const DOCS_INCIDENTS = docsPath({ slug: APP_DOC_SLUGS.incidents });
@@ -133,7 +135,7 @@ const INCIDENT_STATUS_OPTIONS: readonly DataTableFacetOption[] =
     label: presentIncidentStatus(status).label,
   }));
 
-/** Severity as glyph + word: the one coloured dimension of an incident row. */
+/** Severity as glyph + word: the one colored dimension of an incident row. */
 const SeverityCell: React.FC<{
   severity: IncidentWithSystems["severity"];
 }> = ({ severity }) => (
@@ -310,14 +312,14 @@ const IncidentsPageContent: React.FC = () => {
   }, [searchParams, canCreate, navigate]);
 
   const deleteMutation = incidentClient.deleteIncident.useMutation({
-    toast: { ok: "Incident deleted", fail: "Failed to delete" },
+    toast: { ok: doneText({ thing: "Incident", done: "deleted" }), fail: "Could not delete" },
     onSuccess: () => {
       invalidateSystemHealth();
     },
   });
 
   const resolveMutation = incidentClient.resolveIncident.useMutation({
-    toast: { ok: "Incident resolved", fail: "Failed to resolve" },
+    toast: { ok: doneText({ thing: "Incident", done: "resolved" }), fail: "Could not resolve" },
     onSuccess: () => {
       invalidateSystemHealth();
     },
@@ -328,7 +330,7 @@ const IncidentsPageContent: React.FC = () => {
           results: data.results,
           successStatus: "deleted",
           successLabel: "deleted",
-        }), fail: "Mass delete failed" },
+        }), fail: "Could not delete the incidents" },
     onSuccess: () => {
       invalidateSystemHealth();
       setSelectedIds(new Set());
@@ -340,7 +342,7 @@ const IncidentsPageContent: React.FC = () => {
           results: data.results,
           successStatus: "resolved",
           successLabel: "resolved",
-        }), fail: "Mass resolve failed" },
+        }), fail: "Could not resolve the incidents" },
     onSuccess: () => {
       invalidateSystemHealth();
       setSelectedIds(new Set());
@@ -349,34 +351,31 @@ const IncidentsPageContent: React.FC = () => {
 
   const handleDelete = async (id: string) => {
     const title = incidents.find((incident) => incident.id === id)?.title;
-    const confirmed = await confirm({
-      title: "Delete incident",
-      description: `Delete ${title ? `"${title}"` : "this incident"}? This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "incident",
+      name: title ?? "this incident",
+      loses: "Its updates are deleted too.",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };
 
   const handleResolve = async (id: string) => {
     const title = incidents.find((incident) => incident.id === id)?.title;
-    const confirmed = await confirm({
-      title: "Resolve incident",
-      description: `Resolve ${title ? `"${title}"` : "this incident"}? Followers get a resolved update.`,
-      confirmLabel: "Resolve",
-      tone: "info",
+    const confirmed = await confirm.confirmAction({
+      action: "resolve",
+      type: "incident",
+      name: title ?? "this incident",
+      effect: "Followers get a resolved update.",
     });
     if (confirmed) resolveMutation.mutate({ id });
   };
 
   const handleBulkDelete = async () => {
-    const confirmed = await confirm({
-      title: "Delete incidents",
-      description: `Delete ${deletableSelected.length} selected ${
-        deletableSelected.length === 1 ? "incident" : "incidents"
-      }? This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const count = deletableSelected.length;
+    const confirmed = await confirm.confirmDelete({
+      type: count === 1 ? "incident" : "incidents",
+      name: countLabel({ count, singular: "incident" }),
+      loses: count === 1 ? "Its updates are deleted too." : "Their updates are deleted too.",
     });
     if (!confirmed) return;
     const ids = deletableSelected.filter((id) => selectableIds.includes(id));
@@ -385,13 +384,12 @@ const IncidentsPageContent: React.FC = () => {
   };
 
   const handleBulkResolve = async () => {
-    const confirmed = await confirm({
-      title: "Resolve incidents",
-      description: `Mark ${resolvableSelected.length} selected ${
-        resolvableSelected.length === 1 ? "incident" : "incidents"
-      } as resolved?`,
-      confirmLabel: "Resolve",
-      tone: "info",
+    const count = resolvableSelected.length;
+    const confirmed = await confirm.confirmAction({
+      action: "resolve",
+      type: count === 1 ? "incident" : "incidents",
+      name: countLabel({ count, singular: "incident" }),
+      effect: count === 1 ? "It is marked as resolved." : "They are marked as resolved.",
     });
     if (!confirmed) return;
     if (resolvableSelected.length === 0) return;
@@ -623,7 +621,7 @@ const IncidentsPageContent: React.FC = () => {
   return (
     <PageLayout
       title="Incidents"
-      subtitle="Open and recent incidents affecting your systems"
+      subtitle="Open and recent incidents affecting your systems."
       actions={<FollowButton everything alertType={incidentAlertType} />}
       createAction={
         canCreate ? (

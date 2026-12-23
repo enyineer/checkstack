@@ -118,7 +118,7 @@ export const KeyValueDuplicateKey: Story = { render: () => <KvDuplicateDemo /> }
 // `formValues.metricName` (whole-form) and `formValues.key` (its own row).
 //
 // This story is a visual demo only - it makes no assertions. The row-scoping
-// behaviour it shows (each row's `value` resolver is invoked with THAT row's
+// behavior it shows (each row's `value` resolver is invoked with THAT row's
 // own `key`, and an `x-depends-on` key change re-fetches only the edited row)
 // is guarded by the rendering/interaction test
 // `../src/components/DynamicForm/rowScopedOptions.test.tsx`.

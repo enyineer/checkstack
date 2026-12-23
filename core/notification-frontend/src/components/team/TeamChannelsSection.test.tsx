@@ -76,7 +76,7 @@ describe("TeamChannelsSection", () => {
       ),
       apis: [api({ canManage: true })],
     });
-    fireEvent.click(await view.findByRole("button", { name: /add channel/i }));
+    fireEvent.click(await view.findByRole("button", { name: /new channel/i }));
     expect((await view.findByTestId("where")).textContent).toBe(
       `/notifications/teams/${TEAM}/channels/new`,
     );
@@ -86,16 +86,16 @@ describe("TeamChannelsSection", () => {
     );
   });
 
-  it("asks before removing a channel", async () => {
+  it("asks before deleting a channel", async () => {
     const view = await renderPlugin({
       ui: <TeamChannelsSection teamId={TEAM} teamName="QA" canManageThisTeam />,
       apis: [api({ canManage: true })],
     });
-    fireEvent.click(await view.findByRole("button", { name: "Remove #ops" }));
+    fireEvent.click(await view.findByRole("button", { name: "Delete #ops" }));
     expect(await view.findByText(/stops receiving the team's alerts/)).toBeTruthy();
   });
 
-  it("shows a member both cards read-only (no Add channel, Edit or Remove)", async () => {
+  it("shows a member both cards read-only (no New channel, Edit or Delete)", async () => {
     const view = await renderPlugin({
       ui: <TeamChannelsSection teamId={TEAM} teamName="QA" canManageThisTeam={false} />,
       apis: [api({ canManage: false })],
@@ -103,8 +103,8 @@ describe("TeamChannelsSection", () => {
     expect(await view.findByText("Channels")).toBeTruthy();
     expect(await view.findByText("Following")).toBeTruthy();
     expect(await view.findByText("#ops")).toBeTruthy();
-    expect(view.queryByRole("button", { name: /add channel/i })).toBeNull();
+    expect(view.queryByRole("button", { name: /new channel/i })).toBeNull();
     expect(view.queryByRole("button", { name: "Edit #ops" })).toBeNull();
-    expect(view.queryByRole("button", { name: "Remove #ops" })).toBeNull();
+    expect(view.queryByRole("button", { name: "Delete #ops" })).toBeNull();
   });
 });

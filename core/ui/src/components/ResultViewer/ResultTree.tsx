@@ -276,7 +276,7 @@ export const ResultTree = forwardRef<ResultTreeHandle, ResultTreeProps>(function
 
   return (
     <div
-      // A tree must own tree items: an empty value is a plain labelled group.
+      // A tree must own tree items: an empty value is a plain labeled group.
       role={rows.length === 0 ? "group" : "tree"}
       aria-label={ariaLabel}
       className={cn("rounded border border-border bg-surface-inset font-mono text-xs", className)}
@@ -357,7 +357,7 @@ export const ResultTree = forwardRef<ResultTreeHandle, ResultTreeProps>(function
                 )}
                 {row.key !== undefined && (
                   <span className="text-foreground">
-                    {/* A labelled top-level field leads with its label
+                    {/* A labeled top-level field leads with its label
                         ("Status code"); the raw key stays secondary. */}
                     {described?.label && row.level === 1 ? (
                       <>

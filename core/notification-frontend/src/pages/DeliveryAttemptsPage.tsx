@@ -20,6 +20,7 @@ import {
   FormGrid,
   FormRow,
   FormGridAction,
+  NoValue,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -46,7 +47,7 @@ const PAGE_SIZE = ATTEMPT_PAGE_SIZE;
 const ERROR_MESSAGE_MAX = 120;
 
 /**
- * Truncate a sanitised error message to keep the table column tidy.
+ * Truncate a sanitized error message to keep the table column tidy.
  * The full message is still available on hover via `title`.
  */
 const truncate = (value: string, max: number): string =>
@@ -152,7 +153,7 @@ export const DeliveryAttemptsSection = () => {
         <span title={attempt.errorMessage ?? undefined}>
           {attempt.errorMessage
             ? truncate(attempt.errorMessage, ERROR_MESSAGE_MAX)
-            : "-"}
+            : <NoValue />}
         </span>
       ),
     },

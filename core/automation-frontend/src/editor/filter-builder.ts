@@ -447,7 +447,7 @@ export function parseFilterExpression(source: string): ParseFilterResult {
   return {
     ok: true,
     model: {
-      // A single row has no meaningful combinator; normalise to ALL.
+      // A single row has no meaningful combinator; normalize to ALL.
       combinator: conditions.length > 1 ? combinator : "and",
       conditions,
     },

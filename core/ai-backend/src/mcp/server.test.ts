@@ -1079,7 +1079,7 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
       );
     });
 
-    test("serves the full working rules the instructions only summarise", async () => {
+    test("serves the full working rules the instructions only summarize", async () => {
       const { handler } = buildHarness({
         principal: limitedPrincipal,
         extraTools: [readTool("ai_findTools", "incident.incident.read")],

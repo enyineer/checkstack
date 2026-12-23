@@ -378,7 +378,7 @@ function AssertionTile({
       }
       hoverTitle={
         tile.configured === false
-          ? `${tile.label} — no longer configured`
+          ? `${tile.label}, no longer configured`
           : tile.label
       }
       expanded={expanded}
@@ -395,7 +395,7 @@ function AssertionTile({
         />
         {tile.configured === false && (
           <p className="text-xs text-muted-foreground">
-            No longer configured — historical data only.
+            No longer configured. You see its old data.
           </p>
         )}
       </div>

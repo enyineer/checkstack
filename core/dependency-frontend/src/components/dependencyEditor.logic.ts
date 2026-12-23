@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import {
   duplicateScopeCellIndexes,
   type ImpactType,
@@ -56,7 +57,7 @@ export function newDependencyErrors({
   return {
     ...(targetSystemId
       ? {}
-      : { target: "Pick the system this one depends on." }),
+      : { target: requiredMessage({ field: "the system this one depends on", verb: "choose" }) }),
     ...(scopeCellErrors({ cells }).size > 0
       ? { scope: "Fix the duplicate scope rows." }
       : {}),

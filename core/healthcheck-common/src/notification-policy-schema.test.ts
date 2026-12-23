@@ -21,7 +21,7 @@ describe("NotificationPolicySchema", () => {
   it("strips removed legacy keys (auto-incident AND flapping) without throwing", () => {
     // A row persisted before the legacy auto-incident fields and the
     // flapping thresholds were removed still carries the larger object.
-    // zod's default object behaviour drops the unknown keys rather than
+    // zod's default object behavior drops the unknown keys rather than
     // rejecting them — flapping now lives on the automation trigger config.
     const parsed = NotificationPolicySchema.parse({
       suppressDeEscalations: true,

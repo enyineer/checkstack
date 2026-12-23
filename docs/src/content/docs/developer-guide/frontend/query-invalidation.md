@@ -61,7 +61,7 @@ const refreshPlugin = usePluginQueryInvalidation();
 const incidentClient = usePluginClient(IncidentApi);
 
 const link = incidentClient.linkProblems.useMutation({
-  toast: { fail: "Failed to link the problem" },
+  toast: { fail: "Could not link the problem" },
   onSuccess: () => {
     // The problem list and the problem page show the link.
     void refreshPlugin(ProblemsApi);

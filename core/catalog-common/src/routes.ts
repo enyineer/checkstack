@@ -30,7 +30,7 @@ export const catalogRoutes = createRoutes({
         icon: "Server",
         label: catalogMessages.systems,
         order: 0,
-        keywords: ["catalog", "services", "manage systems", "add system"],
+        keywords: ["catalog", "services", "manage systems", "add system", "new system"],
         sections: [{ id: "configure", label: catalogMessages.configureSystems }],
       },
       legacy: ["/catalog"],

@@ -27,11 +27,11 @@ function collectVarRefs({ value }: { value: unknown }): string[] {
 }
 
 describe("porcelain tailwind preset", () => {
-  it("has no aurora colour", () => {
+  it("has no aurora color", () => {
     expect(extend.colors.aurora).toBeUndefined();
   });
 
-  it("every colour it names exists in the generated token set", () => {
+  it("every color it names exists in the generated token set", () => {
     const defined = new Set(
       porcelainCssVariables({ theme: "light" }).map((e) => e.name),
     );

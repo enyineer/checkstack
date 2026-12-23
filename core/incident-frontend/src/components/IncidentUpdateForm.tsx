@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import React, { useState } from "react";
 import { usePluginClient, useMentions } from "@checkstack/frontend-api";
 import { IncidentApi } from "../api";
@@ -76,7 +77,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
   const isEditing = Boolean(editing);
 
   const addUpdateMutation = incidentClient.addUpdate.useMutation({
-    toast: { ok: "Update posted", fail: "Failed to post update" },
+    toast: { ok: "Update posted.", fail: "Could not post the update" },
     onSuccess: () => {
       setMessage("");
       setStatusChange("");
@@ -86,7 +87,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
   });
 
   const editUpdateMutation = incidentClient.editUpdate.useMutation({
-    toast: { ok: "Update saved", fail: "Failed to save update" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the update" },
     onSuccess: () => {
       onSuccess();
     },

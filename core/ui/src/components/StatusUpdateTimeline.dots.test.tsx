@@ -4,16 +4,16 @@ import { render } from "@testing-library/react";
 import { StatusUpdateTimeline, TimelineDot } from "./StatusUpdateTimeline";
 
 /**
- * Status-coloured timeline dots.
+ * Status-colored timeline dots.
  *
  * The mechanism already existed on the generic `Timeline`; the feature was
  * `StatusUpdateTimeline` FORWARDING a caller's `renderDot` instead of always
  * drawing the default. That forwarding is a one-line pass-through, which is
- * exactly the kind of wiring that unit-tested colour helpers cannot observe:
+ * exactly the kind of wiring that unit-tested color helpers cannot observe:
  * `statusKindStyles` and the per-domain tone functions can all be correct while
  * every dot silently renders the default.
  *
- * The domain colour CHOICE (severity for incidents, lifecycle for maintenance)
+ * The domain color CHOICE (severity for incidents, lifecycle for maintenance)
  * is pure and tested in each plugin. What is pinned here is that a custom dot
  * reaches the DOM at all, per item, with its class intact.
  */
@@ -39,7 +39,7 @@ describe("StatusUpdateTimeline forwards renderDot", () => {
   });
 
   it("passes each item and its index to renderDot", () => {
-    // Maintenance colours per-update (by that update's own status change), so
+    // Maintenance colors per-update (by that update's own status change), so
     // the item has to reach the callback - a signature that ignored it would
     // still produce a plausible-looking timeline.
     const renderDot = mock(() => <TimelineDot className="bg-status-ok" />);
@@ -52,14 +52,14 @@ describe("StatusUpdateTimeline forwards renderDot", () => {
     >;
     // NEWEST FIRST - the timeline orders updates by recency, so index 0 is the
     // latest update, not the first one passed in. A dot renderer keyed on the
-    // index (rather than the item) would colour the wrong row.
+    // index (rather than the item) would color the wrong row.
     expect(calls[0]?.[0]?.id).toBe("u2");
     expect(calls[0]?.[1]).toBe(0);
     expect(calls[1]?.[0]?.id).toBe("u1");
     expect(calls[1]?.[1]).toBe(1);
   });
 
-  it("colours dots INDEPENDENTLY per update", () => {
+  it("colors dots INDEPENDENTLY per update", () => {
     // A per-row decision reaches the DOM per row, rather than one verdict being
     // painted down the whole rail.
     const { container } = render(
@@ -99,7 +99,7 @@ describe("StatusUpdateTimeline forwards renderDot", () => {
 /**
  * The third `renderDot` argument: the status the record was IN when each update
  * was posted. A caller holding one item cannot work this out, which is why a
- * lifecycle-coloured dot (maintenance) previously fell back to a flat grey the
+ * lifecycle-colored dot (maintenance) previously fell back to a flat gray the
  * moment an update changed nothing.
  *
  * The pure carry-forward is covered in `StatusUpdateTimeline.logic.test.ts`;

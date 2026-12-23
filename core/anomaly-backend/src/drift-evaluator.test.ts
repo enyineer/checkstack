@@ -150,7 +150,7 @@ function serializeCondition(cond: unknown): string {
 const baseProps = {
   systemId: "sys-1",
   configurationId: "config-1",
-  // Default to the env-less slice; env-scoped behaviour has dedicated tests.
+  // Default to the env-less slice; env-scoped behavior has dedicated tests.
   environmentId: null,
   fieldPath: "collectors.http.request.responseTimeMs",
 };

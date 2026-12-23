@@ -11,7 +11,7 @@ const base = (patch: Partial<RequestStep> & Pick<RequestStep, "id">): RequestSte
 });
 
 describe("looksLikeCurl", () => {
-  it("recognises a pasted command, with a prompt or leading space", () => {
+  it("recognizes a pasted command, with a prompt or leading space", () => {
     expect(looksLikeCurl({ text: "curl https://x.test" })).toBe(true);
     expect(looksLikeCurl({ text: "  $ curl -X POST https://x.test" })).toBe(true);
     expect(looksLikeCurl({ text: "CURL\nhttps://x.test" })).toBe(true);

@@ -2,8 +2,8 @@
  * Shared implementation of the "no cross-domain imports" ESLint rules
  * (`no-cross-domain-frontend-imports`, `no-cross-domain-backend-imports`).
  *
- * A DOMAIN plugin's `*-<flavour>` package must not import ANOTHER domain
- * plugin's `*-<flavour>` package (see `.claude/rules/dependencies.md`).
+ * A DOMAIN plugin's `*-<flavor>` package must not import ANOTHER domain
+ * plugin's `*-<flavor>` package (see `.claude/rules/dependencies.md`).
  * Frontends and backends are the leaves of the dependency graph: what two
  * domain plugins share lives in a `*-common` or, for backends, in the owner's
  * `*-backend-api` contract package. Importing a platform package, a `*-common`,
@@ -24,20 +24,20 @@ const domainStems = new Set(DOMAIN_PLUGINS);
 const platformStems = new Set(PLATFORM_PLUGINS);
 
 /**
- * @param {{ flavour: "frontend" | "backend", description: string, advice: string }} options
+ * @param {{ flavor: "frontend" | "backend", description: string, advice: string }} options
  * @returns {import("eslint").Rule.RuleModule}
  */
-export function createCrossDomainImportsRule({ flavour, description, advice }) {
-  // `@checkstack/<stem>-<flavour>` and its subpaths; a `-backend-api` contract
-  // package does not match (the flavour must end the package name).
-  const importedPackage = new RegExp(`^@checkstack/(.+)-${flavour}(?:/.*)?$`);
+export function createCrossDomainImportsRule({ flavor, description, advice }) {
+  // `@checkstack/<stem>-<flavor>` and its subpaths; a `-backend-api` contract
+  // package does not match (the flavor must end the package name).
+  const importedPackage = new RegExp(`^@checkstack/(.+)-${flavor}(?:/.*)?$`);
   const ownDirectory = new RegExp(
-    String.raw`[/\\](core|plugins)[/\\]([^/\\]+)-${flavour}[/\\]`,
+    String.raw`[/\\](core|plugins)[/\\]([^/\\]+)-${flavor}[/\\]`,
   );
 
   /**
    * The stem of the domain package `filePath` belongs to, or `null` when the
-   * file is not in a domain `*-<flavour>`. A package under `plugins/` is domain
+   * file is not in a domain `*-<flavor>`. A package under `plugins/` is domain
    * by its location.
    */
   function ownDomainStem(filePath) {
@@ -49,7 +49,7 @@ export function createCrossDomainImportsRule({ flavour, description, advice }) {
 
   /**
    * The stem of the OTHER domain package `source` imports, or `null`. Every
-   * `core/` stem is classified (the guard fails otherwise), so a `*-<flavour>`
+   * `core/` stem is classified (the guard fails otherwise), so a `*-<flavor>`
    * that is not platform is a domain plugin under `plugins/`.
    */
   function importedDomainStem(source) {
@@ -64,7 +64,7 @@ export function createCrossDomainImportsRule({ flavour, description, advice }) {
       type: "problem",
       docs: { description },
       messages: {
-        crossDomain: `"@checkstack/{{own}}-${flavour}" is a domain ${flavour} and must not import "{{source}}", another domain plugin's ${flavour}. ${advice} See .claude/rules/dependencies.md.`,
+        crossDomain: `"@checkstack/{{own}}-${flavor}" is a domain ${flavor} and must not import "{{source}}", another domain plugin's ${flavor}. ${advice} See .claude/rules/dependencies.md.`,
       },
       schema: [],
     },

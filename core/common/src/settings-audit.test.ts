@@ -106,7 +106,7 @@ describe("auditSettingsCapabilities", () => {
     ).toEqual([]);
   });
 
-  it("recognises descriptor exports", () => {
+  it("recognizes descriptor exports", () => {
     expect(isSettingsPageDescriptor(page({ signedIn: true }))).toBe(true);
     expect(isSettingsPageDescriptor({ id: "x" })).toBe(false);
   });

@@ -16,7 +16,7 @@ import {
  * The two halves a markdown surface needs to support cross-entity mentions:
  * a `#` search for the editor, and a resolver for the renderer.
  *
- * Both are stable references, so passing them into a memoised editor or a
+ * Both are stable references, so passing them into a memoized editor or a
  * markdown renderer does not defeat its bail-out.
  */
 export function useMentions(): {

@@ -12,6 +12,7 @@ import {
   formatBytes,
   formatNumber,
   QueryErrorState,
+  NO_VALUE,
 } from "@checkstack/ui";
 import {
   Activity,
@@ -29,19 +30,19 @@ const REFRESH_INTERVAL_MS = 5000;
 type SortBy = "biggest" | "newest";
 
 const formatCount = (n: number | null | undefined) =>
-  n === null || n === undefined ? "—" : formatNumber(n);
+  n === null || n === undefined ? NO_VALUE : formatNumber(n);
 
 const formatSize = (n: number | null | undefined) =>
-  n === null || n === undefined ? "—" : formatBytes(n);
+  n === null || n === undefined ? NO_VALUE : formatBytes(n);
 
 const formatHitRate = (
   hits: number | null | undefined,
   misses: number | null | undefined,
 ) => {
-  if (hits === null || hits === undefined) return "—";
-  if (misses === null || misses === undefined) return "—";
+  if (hits === null || hits === undefined) return NO_VALUE;
+  if (misses === null || misses === undefined) return NO_VALUE;
   const total = hits + misses;
-  if (total === 0) return "—";
+  if (total === 0) return NO_VALUE;
   return `${((hits / total) * 100).toFixed(1)}%`;
 };
 
@@ -84,8 +85,8 @@ export const CacheRuntimePanel = () => {
               <>
                 Active backend:{" "}
                 {cacheBackendName({ id: data.pluginId, backends, text })}. Refreshes
-                every {REFRESH_INTERVAL_MS / 1000}s. Backends that can&apos;t
-                report a metric cheaply show &quot;—&quot;.
+                every {REFRESH_INTERVAL_MS / 1000}s. A backend that cannot
+                count something shows a hyphen.
               </>
             ) : (
               <>Refreshes every {REFRESH_INTERVAL_MS / 1000}s.</>

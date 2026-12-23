@@ -143,7 +143,7 @@ describe("readPingRequestFields", () => {
     expect(result).toEqual({ tooLarge: false, fields: { message: "hello", exitCode: 0 } });
   });
 
-  it("treats plain text (and unlabelled curl --data) as the message", async () => {
+  it("treats plain text (and unlabeled curl --data) as the message", async () => {
     const plain = await readPingRequestFields({ request: post({ body: "backup failed", type: "text/plain" }) });
     expect(plain).toEqual({ tooLarge: false, fields: { message: "backup failed" } });
     const curlData = await readPingRequestFields({

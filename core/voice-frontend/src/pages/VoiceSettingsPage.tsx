@@ -9,7 +9,7 @@ import {
   useSettingsSectionShown,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   VoiceApi,
@@ -62,12 +62,12 @@ const SettingsContent: React.FC = () => {
     resourceIds: flowIds,
   });
   const remove = client.deleteCallFlow.useGatedMutation({
-    toast: { ok: "Call flow deleted", fail: "Failed to delete the call flow" },
+    toast: { ok: doneText({ thing: "Call flow", done: "deleted" }), fail: "Could not delete the call flow" },
   });
   const makeDefault = client.updateCallFlow.useGatedMutation({
     toast: {
-      ok: "Default flow changed",
-      fail: "Failed to change the default flow",
+      ok: CHANGES_SAVED,
+      fail: "Could not change the default flow",
     },
   });
 
@@ -168,11 +168,10 @@ const SettingsContent: React.FC = () => {
                             size="sm"
                             disabled={remove.isPending}
                             onClick={async () => {
-                              const ok = await confirm({
-                                title: "Delete call flow",
-                                description: `Delete "${flow.name}"? This cannot be undone.`,
-                                confirmLabel: "Delete",
-                                tone: "danger",
+                              const ok = await confirm.confirmDelete({
+                                type: "call flow",
+                                name: flow.name,
+                                loses: "Escalation policies that use it go back to the default call flow.",
                               });
                               if (ok) remove.mutate({ id: flow.id });
                             }}

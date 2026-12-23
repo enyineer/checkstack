@@ -72,7 +72,7 @@ function ThemeSection() {
     const saved = await withToast(
       toast,
       setThemeMutation.mutateAsync({ theme: next }),
-      { fail: "Failed to save theme" },
+      { fail: "Could not save the theme" },
     );
     if (!saved.ok) setTheme(previous);
     setSaving(false);

@@ -250,16 +250,16 @@ export type InlineScriptAggregatedResult = InferAggregatedResult<
 >;
 
 // ============================================================================
-// RESULT NORMALISATION
+// RESULT NORMALIZATION
 // ============================================================================
 
-interface NormalisedScriptResult {
+interface NormalizedScriptResult {
   success: boolean;
   message?: string;
   value?: number;
 }
 
-function normaliseScriptReturn(raw: unknown): NormalisedScriptResult {
+function normalizeScriptReturn(raw: unknown): NormalizedScriptResult {
   if (raw === undefined || raw === null) {
     return { success: true };
   }
@@ -467,20 +467,20 @@ export class InlineScriptCollector implements CollectorStrategy<
       };
     }
 
-    const normalised = normaliseScriptReturn(exec.result);
+    const normalized = normalizeScriptReturn(exec.result);
     const fallbackMessage = exec.stdout.length > 0 ? exec.stdout : undefined;
 
     return {
       result: {
-        success: normalised.success,
-        message: normalised.message ?? fallbackMessage,
-        value: normalised.value,
+        success: normalized.success,
+        message: normalized.message ?? fallbackMessage,
+        value: normalized.value,
         executionTimeMs,
         timedOut: false,
       },
-      error: normalised.success
+      error: normalized.success
         ? undefined
-        : (normalised.message ?? "Check failed"),
+        : (normalized.message ?? "Check failed"),
     };
   }
 

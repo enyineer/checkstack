@@ -30,8 +30,9 @@ import {
   EmptyState,
   DialogCancel,
   CopyableValue,
+  NoValue,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText, requiredMessage } from "@checkstack/common";
 import { Plus, Trash, RotateCcw } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
@@ -94,20 +95,20 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   });
 
   const updateApplicationMutation = authClient.updateApplication.useMutation({
-    toast: { fail: "Failed to update application" },
+    toast: { fail: "Could not update the application" },
   });
 
   const deleteApplicationMutation = authClient.deleteApplication.useMutation({
-    toast: { ok: "Application deleted successfully", fail: "Failed to delete application" },
+    toast: { ok: doneText({ thing: "Application", done: "deleted" }), fail: "Could not delete the application" },
   });
 
   const regenerateSecretMutation =
     authClient.regenerateApplicationSecret.useMutation({
-      toast: { fail: "Failed to regenerate secret" },
+      toast: { fail: "Could not replace the secret" },
     });
 
   const appNameError =
-    createAttempted && !newAppName.trim() ? "Enter a name." : undefined;
+    createAttempted && !newAppName.trim() ? requiredMessage({ field: "name" }) : undefined;
   const createError = createApplicationMutation.error
     ? extractErrorMessage(
         createApplicationMutation.error,
@@ -150,10 +151,10 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   };
 
   const handleDeleteApplication = async (id: string) => {
-    const confirmed = await confirm({
-      title: "Delete application",
-      description:
-        "Are you sure you want to delete this application? Its API key will stop working immediately.",
+    const confirmed = await confirm.confirmDelete({
+      type: "application",
+      name: applications.find((entry) => entry.id === id)?.name ?? "this application",
+      loses: "Its secret stops working at once.",
     });
     if (confirmed) deleteApplicationMutation.mutate({ id });
   };
@@ -162,9 +163,11 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
     id: string;
     name: string;
   }) => {
-    const confirmed = await confirm({
-      title: "Regenerate application secret",
-      description: `Are you sure you want to regenerate the secret for "${application.name}"? The current secret will stop working immediately and all calling applications will break until updated.`,
+    const confirmed = await confirm.confirmAction({
+      action: "replace",
+      type: "secret",
+      name: `the secret of ${application.name}`,
+      effect: "The current secret stops working at once. Whatever uses it fails until it has the new one.",
     });
     if (!confirmed) return;
     regenerateSecretMutation.mutate(
@@ -324,7 +327,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
               Application secret: {newSecretDialog.applicationName}
             </DialogTitle>
             <DialogDescription className="sr-only">
-              Copy your application secret - it will only be shown once
+              Copy your application secret - it will only be shown once.
             </DialogDescription>
           </DialogHeader>
           <CopyableValue
@@ -445,7 +448,7 @@ const ApplicationLastUsed: React.FC<{
       {formatDate(lastUsedAt)}
     </span>
   ) : (
-    <span className="text-xs text-muted-foreground">Never</span>
+    <NoValue word="Never" className="text-xs" />
   );
 
 const ApplicationRoles: React.FC<{
@@ -484,8 +487,8 @@ const ApplicationActions: React.FC<{
   <RowActions>
     <RowAction
       icon={RotateCcw}
-      label={`Regenerate secret for ${app.name}`}
-      title="Regenerate secret"
+      label={`Replace the secret of ${app.name}`}
+      title="Replace secret"
       onClick={() => onRegenerate({ id: app.id, name: app.name })}
     />
     <RowAction

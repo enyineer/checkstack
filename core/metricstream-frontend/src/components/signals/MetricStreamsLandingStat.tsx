@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import { useGlobalScope, usePluginClient } from "@checkstack/frontend-api";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
 import { filterStreamsByEnvironment } from "@checkstack/telemetry-common";
@@ -18,7 +19,7 @@ export function MetricStreamsLandingStat() {
   if (read.state === "error") {
     return (
       <span className="mr-3 inline-block text-muted-foreground">
-        Metric streams could not be loaded.
+        {loadErrorText({ thing: "the metric streams" })}
       </span>
     );
   }

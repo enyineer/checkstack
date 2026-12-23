@@ -90,7 +90,7 @@ export interface AuthOAuthDefinition<Config = unknown> {
  * `config` are the shared shape; what is below is specific to sign-in.
  *
  * The platform never branches on a strategy id. How a method is wired
- * (`kind`) and its behaviour flags (`defaultEnabled`, `supportsLinkIntent`,
+ * (`kind`) and its behavior flags (`defaultEnabled`, `supportsLinkIntent`,
  * `requiresManualRegistration`) are DECLARED here.
  *
  * `id` is persisted (config rows, `account.providerId`, identity-provider

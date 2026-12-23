@@ -4,7 +4,7 @@ import path from "node:path";
 
 /**
  * Guard: on-call provider ids are plugin-qualified (`<pluginId>.<id>`), stored
- * on schedules and mapping rows, and the built-in schedule source is recognised
+ * on schedules and mapping rows, and the built-in schedule source is recognized
  * by its `kind: "builtin"` flag, never by a magic id.
  *
  * The bug class: a provider id is persisted. An unqualified id lets two plugins

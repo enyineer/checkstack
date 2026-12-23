@@ -152,7 +152,7 @@ export function denseSeries({ points = 2000 }: { points?: number } = {}): Series
   }));
 }
 
-/** Hourly series spanning several days (exercises the date-labelled time axis). */
+/** Hourly series spanning several days (exercises the date-labeled time axis). */
 export function multiDaySeries({
   days = 7,
   base = 140,

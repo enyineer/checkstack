@@ -7,6 +7,7 @@ import {
   requiredMessage,
   storedDurationToMs,
   type FieldDurationHint,
+  withoutFullStop,
 } from "@checkstack/common";
 
 import type { JsonSchema, JsonSchemaProperty } from "./types";
@@ -443,7 +444,7 @@ export function problemFromIssue({
     return { path, kind: "other", message: own ?? "Choose one of the options." };
   }
   if (code === "unrecognized_keys") {
-    return { path, kind: "other", message: "This has settings that do not exist (any more)." };
+    return { path, kind: "other", message: "This has settings that do not exist (anymore)." };
   }
   // Only an author writes the text of a `custom` issue.
   if (code === "custom") return { path, kind: "format", message: issue.message };
@@ -473,6 +474,5 @@ export function problemSentence({
   // The message names the field itself, so the place is what is around it.
   const place = named ? places.at(-2) : places.at(-1);
   if (place) return issueText({ place, message });
-  const oneSentence = !/[.!?]\s/.test(message);
-  return oneSentence ? message.replace(/\.$/, "") : message;
+  return withoutFullStop({ text: message });
 }

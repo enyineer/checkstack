@@ -1,7 +1,7 @@
 /**
  * Expression-field syntax validation.
  *
- * The automation data model has two distinct value flavours and authors keep
+ * The automation data model has two distinct value flavors and authors keep
  * confusing them:
  *
  *   - **Template fields** (every action `config` string, a `delay`/`repeat`

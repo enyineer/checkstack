@@ -303,7 +303,7 @@ function DockedSection({
 /**
  * Starred and Recent above the level-1 sidebar entries
  * (SidebarTopBandSlot). Docked: two collapsible lists (the 5 newest recent
- * entries). Rail: one labelled item whose flyout lists both. Renders nothing
+ * entries). Rail: one labeled item whose flyout lists both. Renders nothing
  * while signed out or when both lists are empty.
  */
 export function StarredRecentBand({

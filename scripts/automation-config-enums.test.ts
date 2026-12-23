@@ -5,7 +5,7 @@ import { testPluginMetadata } from "../core/common/src/plugin-metadata.ts";
  * dry run the editor and `automation.propose` / `validateDefinition` use. A
  * value outside the enum is rejected with an issue whose path points at the
  * field (`actions.0.config.<key>` / `triggers.0.config.<key>`), so an agent
- * can fix it. The labelled enums (`field.enum(values, { labels })`) also carry
+ * can fix it. The labeled enums (`field.enum(values, { labels })`) also carry
  * their labels in the JSON Schema the registry serves to the editor and agents.
  */
 import { describe, expect, test } from "bun:test";
@@ -28,7 +28,7 @@ import {
 const INVALID = "not-a-valid-enum-value";
 
 /** Fields that must ship human labels for their enum values (owner#field). */
-const LABELLED: Record<string, string[]> = {
+const LABELED: Record<string, string[]> = {
   "incident.create": ["severity"],
   "incident.add_update": ["statusChange"],
   "incident.update_status": ["status"],
@@ -107,9 +107,9 @@ describe("automation config enums are validated for agents", async () => {
     expect(missing).toEqual([]);
   });
 
-  test("labelled enums serve their labels in the config JSON Schema", () => {
-    const unlabelled: string[] = [];
-    for (const [owner, keys] of Object.entries(LABELLED)) {
+  test("labeled enums serve their labels in the config JSON Schema", () => {
+    const unlabeled: string[] = [];
+    for (const [owner, keys] of Object.entries(LABELED)) {
       const registered = actionRegistry.getAction(owner) ?? triggerRegistry.getTrigger(owner);
       expect(registered).toBeDefined();
       const properties = (registered?.configJsonSchema as { properties?: Record<string, Record<string, unknown>> })
@@ -118,9 +118,9 @@ describe("automation config enums are validated for agents", async () => {
         const labels = properties?.[key]?.["x-enum-labels"] as Record<string, { label?: string }> | undefined;
         const values = (properties?.[key]?.enum ?? []) as string[];
         const complete = values.length > 0 && values.every((value) => (labels?.[value]?.label ?? "").length > 0);
-        if (!complete) unlabelled.push(`${owner}#${key}`);
+        if (!complete) unlabeled.push(`${owner}#${key}`);
       }
     }
-    expect(unlabelled).toEqual([]);
+    expect(unlabeled).toEqual([]);
   });
 });

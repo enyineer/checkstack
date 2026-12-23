@@ -61,7 +61,7 @@ describe("static asset serving guard", () => {
  * a missing asset into the SPA html fallback, must fail HERE (not only in the
  * handler's unit test), because both are silent in the browser until a deploy.
  */
-describe("static asset serving guard: behaviour", () => {
+describe("static asset serving guard: behavior", () => {
   let dist: string;
   beforeAll(() => {
     dist = fs.mkdtempSync(path.join(os.tmpdir(), "static-guard-"));

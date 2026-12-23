@@ -430,7 +430,7 @@ export async function explainOutcomeTrigger({
       if (behavior === "each") matched = false;
     }
 
-    // Behaviour.
+    // Behavior.
     if (behavior === "each") {
       items.push({
         kind: "trigger",

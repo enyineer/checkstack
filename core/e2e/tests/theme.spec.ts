@@ -7,9 +7,9 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * For a signed-in user the theme control lives on Settings > Appearance
  * (`/settings/appearance`), reached through the account menu's "Settings" item.
  * Its Theme section renders `ThemeModeSelector`: a `role="radiogroup"`
- * labelled "Theme" holding three `role="radio"` options - Light, Dark and
+ * labeled "Theme" holding three `role="radio"` options - Light, Dark and
  * Auto. Auto persists `system`, which follows the OS preference rather than
- * pinning a colour.
+ * pinning a color.
  *
  * The applied signal comes from `@checkstack/ui`'s `ThemeProvider`: it
  * `classList.remove("light", "dark")` then `classList.add(resolvedTheme)` on
@@ -60,7 +60,7 @@ async function openThemeSelector(page: Page) {
  * fetches the signed-in user's stored theme from the BACKEND on load and applies
  * it, overwriting whatever was seeded. (An earlier version of this spec seeded
  * localStorage and appeared to pass only because the backend default `system`
- * happened to resolve to the same colour.) Clicking the option writes both the
+ * happened to resolve to the same color.) Clicking the option writes both the
  * backend and localStorage, so the state is real and survives a reload.
  */
 async function chooseTheme(page: Page, name: "Light" | "Dark" | "Auto") {
@@ -165,13 +165,13 @@ test.describe("theme switcher", () => {
     await auto.click();
 
     // Auto resolves against the emulated OS preference, so <html> flips to dark
-    // even though no colour was chosen.
+    // even though no color was chosen.
     await expect(html).toHaveClass(/(?:^|\s)dark(?:\s|$)/, {
       timeout: NAV_TIMEOUT,
     });
     await expect(auto).toHaveAttribute("aria-checked", "true");
 
-    // The persisted value is the MODE, not the resolved colour.
+    // The persisted value is the MODE, not the resolved color.
     await expect
       .poll(async () =>
         page.evaluate(([key]) => localStorage.getItem(key), [

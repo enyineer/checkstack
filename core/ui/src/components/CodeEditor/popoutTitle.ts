@@ -2,7 +2,7 @@
 // Kept separate (and unit-tested) so the title logic isn't buried in UI glue.
 import type { CodeEditorLanguage } from "./types";
 
-// Human-readable display name for the languages that get a script-flavoured
+// Human-readable display name for the languages that get a script-flavored
 // title. Markup/text languages fall through to the generic "Edit" title since
 // "script" wouldn't read correctly for them.
 const SCRIPT_LANGUAGE_LABELS: Partial<Record<CodeEditorLanguage, string>> = {

@@ -8,7 +8,7 @@ import { THEME_MODE_ICONS } from "./ThemeModeSelector";
  * Navbar theme control for non-logged-in users.
  *
  * A single button that CYCLES Light -> Dark -> Auto, rather than the segmented
- * control the user menu can afford: the navbar has no room for three labelled
+ * control the user menu can afford: the navbar has no room for three labeled
  * options. Auto is in the cycle deliberately - previously this button could
  * only write `light` or `dark`, so a signed-out visitor whose theme was
  * following their OS lost that the first time they touched it, with no way back.

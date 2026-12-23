@@ -13,7 +13,7 @@ import {
  *
  * The public DTO carries both as plain strings (the page may be served by a
  * newer or older backend than this bundle), so these accept any string and fall
- * back to the grey `nodata` status for one this build does not know. The
+ * back to the gray `nodata` status for one this build does not know. The
  * severity mapping IS the app's canonical one (`presentIncidentSeverity`), so a
  * severity reads the same on the public page as everywhere else; the lifecycle
  * mapping below is the public timeline's own.
@@ -26,9 +26,9 @@ export function severityStatus(severity: string): StatusOrNeutral {
 }
 
 /**
- * Incident lifecycle status -> colourblind-safe status for the update timeline
+ * Incident lifecycle status -> colorblind-safe status for the update timeline
  * and the detail page, where the status change is the subject. An incident's
- * SEVERITY still owns the hue on the block CARD (one coloured dimension per
+ * SEVERITY still owns the hue on the block CARD (one colored dimension per
  * row).
  *
  * - amber (`degraded`) while the team is actively working the incident
@@ -47,7 +47,7 @@ const INCIDENT_STATUS_KIND: Record<
   resolved: "up",
 };
 
-/** Resolve an incident status to its status, defaulting to the grey `nodata`. */
+/** Resolve an incident status to its status, defaulting to the gray `nodata`. */
 export function incidentStatusKind(status: string): StatusOrNeutral {
   const parsed = IncidentStatusEnum.safeParse(status);
   return parsed.success ? INCIDENT_STATUS_KIND[parsed.data] : "nodata";
@@ -59,7 +59,7 @@ export function incidentStatusLabel(status: string): string {
   return parsed.success ? presentIncidentStatus(parsed.data).label : status;
 }
 
-/** The update timeline's mapping of a raw `statusChange` to colour and label. */
+/** The update timeline's mapping of a raw `statusChange` to color and label. */
 export const INCIDENT_STATUS_PRESENTER = {
   kind: incidentStatusKind,
   label: incidentStatusLabel,

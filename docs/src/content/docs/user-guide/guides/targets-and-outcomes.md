@@ -55,7 +55,7 @@ Ids are the ids the target picker stores. You never need to type them in the edi
 
 ## Choose a behavior
 
-| Behaviour | Fires | The run is about |
+| Behavior | Fires | The run is about |
 | --- | --- | --- |
 | `each` (default) | For every member whose outcome starts to hold | That member |
 | `first` | Once, when the first member starts to hold | The target as a whole |

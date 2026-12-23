@@ -26,6 +26,7 @@ import {
   systemFilterHref,
   withoutSystemFilter,
   resolveRoute,
+  doneText,
 } from "@checkstack/common";
 import { TipBanner } from "@checkstack/tips-frontend";
 import {
@@ -44,6 +45,7 @@ import {
   resolveSystemLabel,
   QueryBoundary,
   linkClass,
+  NoValue,
 } from "@checkstack/ui";
 import { Edit2, Plus, Target, Trash} from "lucide-react";
 import { MilestoneFeed } from "../components/MilestoneFeed";
@@ -165,14 +167,13 @@ const SlosPageContent: React.FC = () => {
   }, [wantsCreate, createHref, navigate]);
 
   const deleteMutation = sloClient.deleteObjective.useMutation({
-    toast: { ok: "SLO deleted", fail: "Failed to delete SLO" },
+    toast: { ok: doneText({ thing: "SLO", done: "deleted" }), fail: "Could not delete the SLO" },
   });
   const requestDelete = async ({ id, identity }: { id: string; identity: string }) => {
-    const confirmed = await confirm({
-      title: "Delete SLO",
-      description: `Delete the SLO for ${identity}? Its history is deleted too. This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "SLO",
+      name: `the SLO for ${identity}`,
+      loses: "Its history is deleted too.",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };
@@ -268,7 +269,7 @@ const SlosPageContent: React.FC = () => {
           />
           <span className="w-10 text-right font-mono text-xs numeric">
             {row.view.remainingPercent === null
-              ? "-"
+              ? <NoValue />
               : `${Math.round(row.view.remainingPercent)}%`}
           </span>
         </div>
@@ -298,7 +299,7 @@ const SlosPageContent: React.FC = () => {
   return (
     <PageLayout
       title="SLOs"
-      subtitle="Reliability targets and how much error budget each has left"
+      subtitle="Reliability targets and how much error budget each has left."
       actions={
         canFollowDigest ? (
           <FollowButton

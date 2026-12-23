@@ -95,7 +95,7 @@ function apply({ action }: { action: ScrollAction }): (() => void) | undefined {
 }
 
 /**
- * Scroll behaviour across navigations, for whatever scrolls the page (the
+ * Scroll behavior across navigations, for whatever scrolls the page (the
  * document below md, `<main>` from md up; see `shell-scroll` in core/ui).
  * React Router's `<ScrollRestoration>` needs a data router and only knows the
  * window, so the shell (a `BrowserRouter`) does it here:

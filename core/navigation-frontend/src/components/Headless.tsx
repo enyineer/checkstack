@@ -13,7 +13,7 @@ const RECORD_DELAY_MS = 1500;
 
 /**
  * Records a visit to every page that opts in (`recent` on the route), once
- * per target per arrival, labelled with the page's breadcrumb label.
+ * per target per arrival, labeled with the page's breadcrumb label.
  */
 export function RecentVisitRecorder() {
   const signedIn = useSignedIn();

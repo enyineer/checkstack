@@ -7,7 +7,7 @@ import {
   useSlotExtensions,
   type GatedRead,
 } from "@checkstack/frontend-api";
-import { resolveRoute, resolveText } from "@checkstack/common";
+import { resolveRoute, resolveText, loadErrorText } from "@checkstack/common";
 import {
   CatalogApi,
   catalogResourceTypes,
@@ -113,7 +113,7 @@ const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
         </ul>
       )}
       {contactsRead.state === "error" && (
-        <Muted>Contacts could not be loaded.</Muted>
+        <Muted>{loadErrorText({ thing: "the contacts" })}</Muted>
       )}
     </RailSection>
   );
@@ -131,7 +131,7 @@ const DownstreamSection: React.FC<{
   if (situationRead.state === "error") {
     return (
       <RailSection title="Affected downstream">
-        <Muted>Downstream systems could not be loaded.</Muted>
+        <Muted>{loadErrorText({ thing: "the downstream systems" })}</Muted>
       </RailSection>
     );
   }
@@ -221,7 +221,7 @@ const RecentChangesSection: React.FC<{ systemId: string; now: Date }> = ({
     <RailSection title="Recent changes">
       {read.state === "loading" && <Skeleton className="h-4 w-3/4" />}
       {read.state === "error" && (
-        <Muted>Recent changes could not be loaded.</Muted>
+        <Muted>{loadErrorText({ thing: "the recent changes" })}</Muted>
       )}
       {data && data.items.length === 0 && <Muted>No recent changes</Muted>}
       {data && data.items.length > 0 && (

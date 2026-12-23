@@ -247,7 +247,7 @@ export function createRouter({
       payload: {
         maintenanceId: id,
         systemIds: maintenance.systemIds,
-        action: "closed", // "closed" doubles for delete (historical behaviour).
+        action: "closed", // "closed" doubles for delete (historical behavior).
       },
     });
     // Everyone's follows and mutes of the deleted maintenance go with it.
@@ -299,7 +299,7 @@ export function createRouter({
       if (!result) {
         return null;
       }
-      // Item 3/5: filter updates + hotlinks by the caller's audience
+      // Item 3/5: filter updates + links by the caller's audience
       // SERVER-SIDE (never CSS). The cache stores the full record; visibility is
       // applied per-request so an internal note or logged-in-only link never
       // ships to an anonymous or non-manager caller.

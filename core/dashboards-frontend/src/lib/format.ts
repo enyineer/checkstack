@@ -1,5 +1,5 @@
 import type { DashboardUnit } from "@checkstack/dashboards-common";
-import { formatChartTimeSpan, formatChartTimestamp } from "@checkstack/ui";
+import { formatChartTimeSpan, formatChartTimestamp, NO_VALUE } from "@checkstack/ui";
 import { trimCharsEnd } from "@checkstack/common";
 
 /** Units offered in the options editors. */
@@ -108,7 +108,7 @@ export function formatValue({
   decimals?: number;
 }): string {
   if (value === null || value === undefined || !Number.isFinite(value)) {
-    return "–";
+    return NO_VALUE;
   }
   switch (unit ?? "none") {
     case "percent": {

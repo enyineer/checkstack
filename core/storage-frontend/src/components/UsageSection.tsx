@@ -9,6 +9,7 @@ import {
   FactList,
   Panel,
   Subheading,
+  NoValue,
 } from "@checkstack/ui";
 
 export interface UsageSectionProps {
@@ -77,7 +78,7 @@ export const UsageSection: React.FC<UsageSectionProps> = ({
                 <span className="font-medium">
                   {namespace.gc.lastRunAt
                     ? `${formatDateTime(namespace.gc.lastRunAt)}: ${namespace.gc.lastDeleted} deleted (${formatBytes(namespace.gc.lastBytesReclaimed)})`
-                    : "Never"}
+                    : <NoValue word="Never" />}
                 </span>
               ),
             },

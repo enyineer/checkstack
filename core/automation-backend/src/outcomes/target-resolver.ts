@@ -17,7 +17,7 @@
  *      and do not count. Without a systems provider nothing is readable (fail
  *      closed).
  *
- * Nothing is materialised or cached across calls: every call reads through
+ * Nothing is materialized or cached across calls: every call reads through
  * the providers, so the answer is the same on every pod.
  */
 import {

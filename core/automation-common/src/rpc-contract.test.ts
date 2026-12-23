@@ -128,13 +128,13 @@ describe("run procs are parentScoped on the owning automation", () => {
   });
 });
 
-// ─── No-instance utilities / catalogues — type-scoped ──────────────────────────
+// ─── No-instance utilities / catalogs — type-scoped ──────────────────────────
 
-describe("no-instance utility & catalogue procs are typeScoped", () => {
+describe("no-instance utility & catalog procs are typeScoped", () => {
   /**
    * These have no reliable automation id to scope on but ARE reached by a
    * team-scoped manager (registry reads for the editor, the stateless
-   * validate/render tools, template/group catalogues). `type-scoped` authorizes a
+   * validate/render tools, template/group catalogs). `type-scoped` authorizes a
    * caller holding the global rule OR ANY automation grant, so a team member can
    * open the authoring UI before owning an instance - the correct fix over the
    * old `global: true`, which excluded team-scoped callers.

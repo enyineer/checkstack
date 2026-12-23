@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import {
   computeScheduleSegments,
   hmToMinutes,
@@ -198,9 +199,9 @@ export function deriveScheduleErrors({
   draft: ScheduleDraft;
 }): ScheduleErrors {
   const errors: ScheduleErrors = { layer: {} };
-  if (draft.name.trim() === "") errors.name = "Give the schedule a name.";
+  if (draft.name.trim() === "") errors.name = requiredMessage({ field: "name" });
   if (!isValidTimeZone({ timeZone: draft.timeZone })) {
-    errors.timeZone = "Pick a time zone.";
+    errors.timeZone = requiredMessage({ field: "time zone", verb: "choose" });
   }
   if (draft.layers.length === 0) {
     errors.layers =
@@ -209,7 +210,7 @@ export function deriveScheduleErrors({
   for (const layer of draft.layers) {
     const label = layer.name.trim() || "This layer";
     if (layer.name.trim() === "") {
-      errors.layer[layer.key] = "Name the layer.";
+      errors.layer[layer.key] = requiredMessage({ field: "name" });
     } else if (layer.participants.length === 0) {
       errors.layer[layer.key] = `${label} needs at least one person.`;
     } else if (new Set(layer.participants).size !== layer.participants.length) {
@@ -419,8 +420,8 @@ export function overrideIssue({
   start: Date | undefined;
   end: Date | undefined;
 }): string | null {
-  if (!userId) return "Pick who covers.";
-  if (!start || !end) return "Pick when the cover starts and ends.";
+  if (!userId) return "Choose who covers.";
+  if (!start || !end) return "Choose when the cover starts and ends.";
   if (end <= start) return "The cover must end after it starts.";
   return null;
 }

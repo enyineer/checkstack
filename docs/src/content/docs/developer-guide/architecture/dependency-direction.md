@@ -20,7 +20,7 @@ Dependencies in the monorepo flow one way only: from the specific to the general
 
 Every `core/<name>-(common|backend|frontend)` plugin is in exactly one list; the check fails on an unclassified one, so a new core plugin must pick its layer. Tests count too: a platform package's tests use a local fixture plugin (for example `core/tips-frontend/src/testing/`), never a real domain package.
 
-The rule covers all three flavours of a plugin (`-common`, `-backend`, `-frontend`). A platform `-common` package importing a domain `-common` "just for a type" is the same error. The bare `@checkstack/satellite` package is the satellite agent, which runs checks and legitimately depends on the strategies it executes, so it is not part of the platform layer.
+The rule covers all three flavors of a plugin (`-common`, `-backend`, `-frontend`). A platform `-common` package importing a domain `-common` "just for a type" is the same error. The bare `@checkstack/satellite` package is the satellite agent, which runs checks and legitimately depends on the strategies it executes, so it is not part of the platform layer.
 
 ## Domain frontends and backends are leaves
 

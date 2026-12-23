@@ -8,7 +8,7 @@ import { TelemetryApi, telemetryRoutes } from "@checkstack/telemetry-common";
 /**
  * The one empty state of a Signals explorer tab when the covered scope has no
  * stream at all. Telling the user to widen the time range or loosen a filter
- * would be wrong: nothing has ever been connected. "Add source" shows only to
+ * would be wrong: nothing has ever been connected. "New source" shows only to
  * a caller the contract lets create one.
  */
 export function NoStreamsState({
@@ -24,12 +24,12 @@ export function NoStreamsState({
     <EmptyState
       icon={<Radio className="h-8 w-8" />}
       title={`No ${kind} streams yet`}
-      description="Signals show the logs, metrics and traces sent to Checkstack. Connect a source to start."
+      description="Signals show the logs, metrics and traces sent to Checkstack. Create a source to start."
       actions={
         canCreate ? (
           <Button asChild>
             <Link to={resolveRoute(telemetryRoutes.routes.sourceCreate)}>
-              Add source
+              New source
             </Link>
           </Button>
         ) : undefined

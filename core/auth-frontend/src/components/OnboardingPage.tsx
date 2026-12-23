@@ -117,7 +117,7 @@ export const OnboardingPage = () => {
       }
     } catch (error_) {
       const message =
-        userFacingErrorText({ error: error_, fallback: "Failed to complete setup" });
+        userFacingErrorText({ error: error_, fallback: "Could not finish the setup." });
       setError(message);
     } finally {
       setLoading(false);
@@ -176,7 +176,7 @@ export const OnboardingPage = () => {
       <Card className="w-full max-w-md">
         <AuthCardHeader
           title="Welcome to Checkstack"
-          description="Create your administrator account to get started"
+          description="Create your administrator account to get started."
         />
         <form {...formErrors.formProps({ onSubmit: handleSubmit })}>
           <CardContent className="space-y-4">
@@ -266,7 +266,7 @@ export const OnboardingPage = () => {
               />
               <FormError>{formErrors.errorOf("confirmPassword")}</FormError>
               {confirmPassword && password !== confirmPassword && (
-                <FormError>Passwords do not match</FormError>
+                <FormError>The passwords do not match.</FormError>
               )}
             </div>
 

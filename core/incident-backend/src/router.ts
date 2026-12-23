@@ -359,7 +359,7 @@ export function createRouter({
       if (!result) {
         return null;
       }
-      // Item 3/5: filter updates + hotlinks by the caller's audience SERVER-SIDE
+      // Item 3/5: filter updates + links by the caller's audience SERVER-SIDE
       // (never CSS). The cache stores the full record; visibility is applied
       // per-request so an internal note or logged-in-only link never ships to an
       // anonymous or non-manager caller.

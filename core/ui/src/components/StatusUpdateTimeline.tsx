@@ -17,7 +17,7 @@ export interface TimelineItem {
 /**
  * The timeline's rail axis, as a Tailwind `left-*` class.
  *
- * Every dot and the rail itself centre on THIS axis. Exported so a plugin
+ * Every dot and the rail itself center on THIS axis. Exported so a plugin
  * writing a custom `renderDot` cannot re-derive the offset slightly differently
  * - which is exactly how the rail and its dots drifted apart before.
  */
@@ -26,7 +26,7 @@ export const TIMELINE_RAIL_LEFT = "left-4";
 export interface TimelineDotProps {
   /**
    * Tone classes for the dot - typically `statusKindStyles[kind].fill`. Positioning
-   * and sizing are owned by this component; pass colour only.
+   * and sizing are owned by this component; pass color only.
    */
   className?: string;
   /** Rendered inside the dot (an icon). Enlarges it to fit. */
@@ -34,7 +34,7 @@ export interface TimelineDotProps {
 }
 
 /**
- * A dot on the timeline rail, centred on {@link TIMELINE_RAIL_LEFT}.
+ * A dot on the timeline rail, centered on {@link TIMELINE_RAIL_LEFT}.
  *
  * Use this rather than hand-positioning a `<span>` in a `renderDot`: the
  * centring maths is subtle (translate, not a hard-coded left edge) and four
@@ -132,9 +132,9 @@ export function Timeline<T extends TimelineItem>({
     <div className={`${containerClass} ${className}`.trim()}>
       {showTimeline ? (
         <div className="relative">
-          {/* The rail. `-translate-x-1/2` centres its 2px width ON the rail
+          {/* The rail. `-translate-x-1/2` centers its 2px width ON the rail
               axis; anchoring the left EDGE at `left-4` (as this once did) put
-              the rail's centre at 16.25px while every dot centres at 16px, so
+              the rail's center at 16.25px while every dot centers at 16px, so
               each dot sat a hair off the line it hangs from. */}
           <div
             className={`absolute top-2 bottom-2 w-0.5 -translate-x-1/2 bg-border ${TIMELINE_RAIL_LEFT}`}
@@ -227,12 +227,12 @@ export interface StatusUpdateTimelineProps<
    *
    * The owning plugin decides WHICH dimension gets the hue - see the "at most
    * one colored dimension per row" rule on `StatusBadge`. A domain with
-   * both an urgency and a lifecycle (incidents) colours the URGENCY here;
-   * a domain with only a lifecycle (maintenance) colours that. Build the dot
-   * with {@link TimelineDot} so it stays centred on the rail.
+   * both an urgency and a lifecycle (incidents) colors the URGENCY here;
+   * a domain with only a lifecycle (maintenance) colors that. Build the dot
+   * with {@link TimelineDot} so it stays centered on the rail.
    *
    * `statusInEffect` is the status the record was IN when this update was
-   * posted, which is what a lifecycle-coloured dot wants: an update that
+   * posted, which is what a lifecycle-colored dot wants: an update that
    * changed nothing inherits the last status set before it rather than
    * dropping to a barely-visible neutral. The timeline computes it over its
    * own sort order (see {@link resolveEffectiveStatuses}) because a caller

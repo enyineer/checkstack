@@ -88,7 +88,7 @@ Each entry says what the versioned API does now.
 ### dashboards
 
 - **Access** System dashboards follow their system. A team role on the system reads its dashboards, and a dashboard of a private system is hidden from callers without a team role on it. Holding the global system read permission is no longer required to see a system dashboard (the dashboard permissions decide), and an owning team is optional when you create one.
-- **Behavior** Home has no Dashboard view and no built-in home dashboard any more. Users pin any number of dashboards below the triage list; Home shows none by default. Your saved home dashboard becomes your first pin, and the organization-wide home dashboard becomes the first default pin for everyone without their own.
+- **Behavior** Home has no Dashboard view and no built-in home dashboard anymore. Users pin any number of dashboards below the triage list; Home shows none by default. Your saved home dashboard becomes your first pin, and the organization-wide home dashboard becomes the first default pin for everyone without their own.
 - **API** `getHomeDashboard`, `setMyHomeDashboard`, `resetMyHomeDashboard` and `setGlobalHomeDashboard` are removed. Use `getHomePins`, `setMyHomePins` (the complete ordered list), `resetMyHomePins` and `setGlobalHomePins`.
 - **Access** The default pins for everyone need the new `dashboards.home.manage` rule instead of `dashboards.dashboard.manage`. Pinning your own needs only sign-in. `listDashboards` and `getDashboard` answer team-grant-only callers. New `getPublicAccessGaps` and a warning in the editor when a public dashboard has a data source guests cannot use.
 - **API** Dashboard, system and team ids in inputs are limited to 255 characters.

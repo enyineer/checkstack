@@ -131,7 +131,7 @@ function buildRouter() {
     n === 1 ? "inc-ok" : n === 2 ? "inc-throw" : undefined,
   );
 
-  // The timeline and hotlink writes: the stubs answer for a present incident.
+  // The timeline and link writes: the stubs answer for a present incident.
   const addUpdate = mock(
     async (
       input: { incidentId: string; statusChange?: string },

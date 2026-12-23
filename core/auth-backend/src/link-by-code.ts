@@ -112,7 +112,7 @@ export function mapLinkCodeConfirm({
   requestId: string;
 }): { ok: true } | Extract<ConfirmLinkCodeResult, { ok: false }> {
   if (result.ok) {
-    // Defence in depth: the challenge proves THIS request, nothing else.
+    // Defense in depth: the challenge proves THIS request, nothing else.
     return result.subject === requestId
       ? { ok: true }
       : { ok: false, reason: "no-code" };

@@ -1,6 +1,6 @@
 import { type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { formatDuration, resolveRoute } from "@checkstack/common";
+import { formatDuration, resolveRoute, doneText } from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -33,6 +33,7 @@ import {
   StatusBadge,
   useConfirm,
   Spinner,
+  NoValue,
 } from "@checkstack/ui";
 import { GitBranch, Plus, RefreshCw, Trash, Pencil } from "lucide-react";
 import { ProviderTypeIcon } from "./ProviderTypeIcon";
@@ -58,10 +59,8 @@ const ProviderName = ({
   );
 };
 
-const formatLastSync = (date: Date | null) => {
-  if (!date) return "Never";
-  return formatDateTime(date);
-};
+const formatLastSync = (date: Date | null) =>
+  date ? formatDateTime(date) : <NoValue word="Never" />;
 
 export const ProviderList = () => {
   const client = usePluginClient(GitOpsApi);
@@ -84,14 +83,13 @@ export const ProviderList = () => {
   const providers = readyData(providersRead);
 
   const deleteMutation = client.deleteProvider.useMutation({
-    toast: { ok: "Provider deleted successfully", fail: "Failed to delete provider" },
+    toast: { ok: doneText({ thing: "Provider", done: "deleted" }), fail: "Could not delete the provider" },
   });
   const requestDelete = async (provider: { id: string; name: string }) => {
-    const confirmed = await confirm({
-      title: "Delete provider",
-      description: `Are you sure you want to delete the provider for "${provider.name}"? All provenance tracking will be removed.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "provider",
+      name: provider.name,
+      loses: "Syncing stops. What it created stays, but Checkstack no longer knows which file it came from.",
     });
     if (confirmed) deleteMutation.mutate({ id: provider.id });
   };
@@ -99,7 +97,7 @@ export const ProviderList = () => {
   // Gate-fused: "sync now" is the operate level, so a responder can sync a
   // provider they cannot edit.
   const syncMutation = client.triggerSync.useGatedMutation({
-    toast: { ok: "Sync triggered successfully", fail: "Failed to trigger sync" },
+    toast: { ok: "Sync started.", fail: "Could not start the sync" },
   });
 
   const providerRows = (providers ?? []).map((provider) => ({
@@ -252,7 +250,7 @@ export const ProviderList = () => {
               >
                 <Button size="sm" onClick={openCreate}>
                   <Plus className="w-4 h-4 mr-2" />
-                  Add provider
+                  New provider
                 </Button>
               </Tip>
             )}
@@ -284,7 +282,7 @@ export const ProviderList = () => {
                 canManage ? (
                   <Button onClick={openCreate}>
                     <Plus className="w-4 h-4 mr-2" />
-                    Connect a Git repository
+                    New provider
                   </Button>
                 ) : undefined
               }

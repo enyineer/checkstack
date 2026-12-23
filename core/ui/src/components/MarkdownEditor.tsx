@@ -154,7 +154,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
    * Re-evaluate the `#` trigger after any caret or value change.
    *
    * Bails out when NOTHING changed, which is load-bearing rather than an
-   * optimisation. This runs on every `keyup`, including the arrow keys the open
+   * optimization. This runs on every `keyup`, including the arrow keys the open
    * picker already handled in `keydown`; unconditionally resetting the highlight
    * there snapped the selection back to the first option on every arrow press,
    * so the picker could not be navigated by keyboard at all and Enter always
@@ -385,7 +385,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
           onOpenChange={(next) => {
             // Radix only ever REQUESTS a close here (a click elsewhere, Escape);
             // the picker's real open state is derived from the trigger, so
-            // honour the dismissal by clearing the trigger rather than tracking
+            // honor the dismissal by clearing the trigger rather than tracking
             // a second, drift-prone flag.
             if (!next) setMentionTrigger(null);
           }}
@@ -449,7 +449,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                     // `mouseenter` for an option that merely comes to sit under
                     // a pointer that has not moved (the popover opens, or the
                     // list is replaced, under the cursor the author left on the
-                    // "Add update" button). Honouring that silently moved the
+                    // "Add update" button). Honoring that silently moved the
                     // highlight onto a record the author never pointed at, so
                     // the next Enter inserted that record instead of the first
                     // suggestion - and keyboard navigation started from the

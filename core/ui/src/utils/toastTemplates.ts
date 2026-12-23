@@ -23,8 +23,9 @@ function truncate(message: string): string {
 /**
  * toastSuccess - shorthand for `toast.success(action)`.
  *
- * Use a verb-phrase for `action` so the toast reads naturally, e.g.
- * `"Check created"`, `"Configuration saved"`.
+ * `action` is a short sentence with a full stop: `"Changes saved."`,
+ * `"Health check created."` (`CHANGES_SAVED` and `doneText` of
+ * `@checkstack/common`).
  */
 export function toastSuccess(toast: ToastApi, action: string): void {
   toast.success(action);

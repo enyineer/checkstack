@@ -50,7 +50,7 @@ const defaultFormatValue = ({
  * Horizontal stacked distribution bar + legend: every segment sits on one
  * shared length scale so shares are directly comparable (unlike a pie).
  * Segments use the shared categorical series palette ; the "Other (N)"
- * tail is always the grey, striped `--chart-other`. Hover shows the shared
+ * tail is always the gray, striped `--chart-other`. Hover shows the shared
  * `ChartTooltip`; the legend carries the same values so nothing is hover-only.
  */
 export const DistributionBar: React.FC<DistributionBarProps> = ({
@@ -105,7 +105,7 @@ export const DistributionBar: React.FC<DistributionBarProps> = ({
                 minWidth: 3,
                 opacity: hoverIndex !== null && hoverIndex !== i ? 0.45 : 1,
               }}
-              // A hairline in the card colour keeps neighbouring slices apart.
+              // A hairline in the card color keeps neighboring slices apart.
               className={cn(
                 "border-r border-card last:border-r-0",
                 !isLowPower && "transition-opacity duration-100",

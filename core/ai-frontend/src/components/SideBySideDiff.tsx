@@ -15,7 +15,7 @@ function lineBg({ side, kind }: { side: Side; kind: Kind }): string {
   return kind === "removed" ? "bg-muted/30" : "bg-success/10";
 }
 
-/** Line-number gutter text colour, matching the line tint. */
+/** Line-number gutter text color, matching the line tint. */
 function gutterText({ side, kind }: { side: Side; kind: Kind }): string {
   if (kind === "equal") return "text-muted-foreground/70";
   if (side === "left") {

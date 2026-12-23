@@ -4,7 +4,7 @@ import type {
   TeamChannelCodeResult,
   TeamChannelSchedule,
 } from "@checkstack/notification-common";
-import { countLabel } from "@checkstack/common";
+import { countLabel, requiredMessage } from "@checkstack/common";
 
 /** What a team channel row shows as its state. */
 export type TeamChannelStatus =
@@ -186,6 +186,6 @@ export function scheduleProblem({ schedule }: { schedule: TeamChannelSchedule })
 
 /** Validation message for an edit draft, or undefined when it can be saved. */
 export function validateEditDraft(draft: TeamChannelEditDraft): string | undefined {
-  if (draft.name.trim() === "") return "Give the channel a name.";
+  if (draft.name.trim() === "") return requiredMessage({ field: "name" });
   return scheduleProblem({ schedule: draft.schedule });
 }

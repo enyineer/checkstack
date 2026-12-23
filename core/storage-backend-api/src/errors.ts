@@ -124,7 +124,7 @@ export class StorageUnknownNamespaceError extends StorageError {
   }
 }
 
-/** The adapter holding an object is not installed or not configured any more. */
+/** The adapter holding an object is not installed or not configured anymore. */
 export class StorageAdapterUnavailableError extends StorageError {
   constructor({ adapterId, cause }: { adapterId: string; cause?: unknown }) {
     super({

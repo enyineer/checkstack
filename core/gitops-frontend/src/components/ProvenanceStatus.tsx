@@ -41,9 +41,9 @@ import { CheckCircle, AlertTriangle, XCircle, Trash, X } from "lucide-react";
 
 /**
  * A single number-led summary tile for the Sync Status grid: a hero count with
- * a status-coloured label. A zero count reads as neutral so non-zero
+ * a status-colored label. A zero count reads as neutral so non-zero
  * error/orphan counts stand out. Status is carried by the glyph + label, never
- * colour alone.
+ * color alone.
  */
 const SummaryStat = ({
   count,
@@ -159,7 +159,7 @@ export const ProvenanceStatus = () => {
   };
 
   const confirmDeleteMutation = client.confirmOrphanDeletion.useMutation({
-    toast: { ok: "Orphan deleted successfully", fail: "Failed to delete orphan" },
+    toast: { ok: "Deleted from Checkstack.", fail: "Could not delete it" },
     onSuccess: () => {
       refetch();
     },
@@ -168,17 +168,16 @@ export const ProvenanceStatus = () => {
     id: string;
     entityName: string;
   }) => {
-    const confirmed = await confirm({
-      title: "Confirm orphan deletion",
-      description: `Are you sure you want to permanently delete "${entry.entityName}"? This will remove the entity from the system.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "from Checkstack",
+      name: entry.entityName,
+      loses: "It is deleted from Checkstack.",
     });
     if (confirmed) confirmDeleteMutation.mutate({ provenanceId: entry.id });
   };
 
   const dismissMutation = client.dismissOrphan.useMutation({
-    toast: { ok: "Orphan dismissed. The entity is no longer tracked by GitOps", fail: "Failed to dismiss orphan" },
+    toast: { ok: "Checkstack keeps it and no longer tracks it in Git.", fail: "Could not keep it in Checkstack" },
     onSuccess: () => {
       refetch();
     },

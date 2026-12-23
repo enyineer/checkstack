@@ -1,3 +1,4 @@
+import { withoutFullStop } from "@checkstack/common";
 import React from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, RotateCcw, X } from "lucide-react";
 import { cn, focusRing, touchTarget, touchTargetHeight } from "../../utils";
@@ -593,7 +594,7 @@ export function EditorSaveBar({
               )}
               onClick={() => onJump(issue.anchor)}
             >
-              {issue.message}
+              {withoutFullStop({ text: issue.message })}
             </button>
           ))}
         </div>

@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React, { useCallback, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Plus } from "lucide-react";
@@ -217,7 +218,7 @@ const SystemsBrowse: React.FC<{
     if (coverageQuery.state === "error") {
       return (
         <p className="text-sm text-muted-foreground" role="status">
-          The systems with this gap could not be loaded.{" "}
+          {loadErrorText({ thing: "the systems with this gap" })}{" "}
           <Button
             variant="link"
             size="sm"
@@ -278,7 +279,7 @@ const SystemsBrowse: React.FC<{
               <Button asChild>
                 <Link to={catalogCreateSystemHref()}>
                   <Plus className="size-4" aria-hidden />
-                  Add system
+                  New system
                 </Link>
               </Button>
             ) : undefined
@@ -295,7 +296,7 @@ const SystemsBrowse: React.FC<{
         {coverageBar}
         {issuesQuery.state === "error" && (
           <p className="text-sm text-muted-foreground" role="status">
-            Open issues could not be loaded, so statuses reflect health checks
+            {loadErrorText({ thing: "the open issues" })} The status of each system reflects health checks
             only.
           </p>
         )}
@@ -382,7 +383,7 @@ const SystemsBrowse: React.FC<{
  * Systems (`/systems`): every system in one table (or grouped), with a
  * preview drawer. Managers switch to Configure mode (`?configure=1`), which
  * replaced the separate management page: bulk actions, edit, clone, delete
- * and "Add system" (the `/systems/new` page).
+ * and "New system" (the `/systems/new` page).
  */
 const SystemsPageContent: React.FC = () => {
   const { showManage, showCreate } = useCatalogEntryActions();
@@ -407,12 +408,12 @@ const SystemsPageContent: React.FC = () => {
       {configure ? "Done" : "Configure"}
     </Button>
   ) : undefined;
-  // Hidden while the empty catalog's own "Add system" is on screen.
+  // Hidden while the empty catalog's own "New system" is on screen.
   const createAction = showCreate ? (
     <Button asChild>
       <Link to={catalogCreateSystemHref()}>
         <Plus className="size-4" aria-hidden />
-        Add system
+        New system
       </Link>
     </Button>
   ) : undefined;
@@ -422,8 +423,8 @@ const SystemsPageContent: React.FC = () => {
       title="Systems"
       subtitle={
         configure
-          ? "Configure systems: edit, clone, delete, and assign groups and environments"
-          : "Every system, worst first"
+          ? "Configure systems: edit, clone, delete, and assign groups and environments."
+          : "Every system, worst first."
       }
       actions={actions}
       createAction={createAction}

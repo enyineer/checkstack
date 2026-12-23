@@ -13,7 +13,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import {
-  normaliseRunSubject,
+  normalizeRunSubject,
   type RunSubject,
 } from "@checkstack/automation-common";
 
@@ -216,7 +216,7 @@ export function createRunStore(
         triggerEventId: row.triggerEventId,
         triggerPayload: row.triggerPayload,
         contextKey: row.contextKey,
-        subject: row.subject === null ? null : normaliseRunSubject(row.subject),
+        subject: row.subject === null ? null : normalizeRunSubject(row.subject),
         status: row.status,
         errorMessage: row.errorMessage,
         startedAt: row.startedAt,
@@ -227,7 +227,7 @@ export function createRunStore(
     async updateRunSubject(runId: string, subject: RunSubject): Promise<void> {
       await db
         .update(automationRuns)
-        .set({ subject: normaliseRunSubject(subject) })
+        .set({ subject: normalizeRunSubject(subject) })
         .where(eq(automationRuns.id, runId));
     },
 
@@ -381,7 +381,7 @@ export function createRunStore(
           contextKey: input.contextKey,
           filterTemplate: input.filterTemplate,
           timeoutAt: input.timeoutAt,
-          // Serialisation boundary: UntilWaitConfig is a plain JSON object.
+          // Serialization boundary: UntilWaitConfig is a plain JSON object.
           waitConfig: input.waitConfig ? toRecord(input.waitConfig) : undefined,
         })
         .returning({ id: automationWaitLocks.id });
@@ -403,7 +403,7 @@ export function createRunStore(
             contextKey: input.contextKey,
             filterTemplate: null,
             timeoutAt: input.timeoutAt,
-            // Serialisation boundary — see createWaitLock.
+            // Serialization boundary — see createWaitLock.
             waitConfig: toRecord(input.waitConfig),
           })
           .returning({ id: automationWaitLocks.id });

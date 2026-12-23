@@ -281,7 +281,7 @@ describe("incidents widget — environment filtering", () => {
       }),
     })) as { incidents: Array<{ id: string; systems: string[] }> };
     expect(result.incidents).toHaveLength(1);
-    // Only the published-env (prod) system is labelled; the staging system is
+    // Only the published-env (prod) system is labeled; the staging system is
     // not leaked even though the incident also affects it (multi-env caveat).
     expect(result.incidents[0]?.systems).toEqual(["Prod System"]);
   });

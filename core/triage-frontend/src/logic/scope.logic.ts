@@ -56,6 +56,6 @@ export function emptyScopeText({
   if (healthyCount !== 0) return null;
   // Nothing to watch at all: never an all-clear headline (UX critic M2).
   return (
-    scope.emptyText ?? "No systems yet. Add a system to start monitoring it."
+    scope.emptyText ?? "No systems yet. Create a system to start monitoring it."
   );
 }

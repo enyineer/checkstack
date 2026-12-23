@@ -15,7 +15,7 @@
  * durable conversation lives in Postgres.
  */
 
-/** Chunk type the client recognises as "the server is restarting, resume". */
+/** Chunk type the client recognizes as "the server is restarting, resume". */
 export const SERVER_SHUTDOWN_CHUNK_TYPE = "data-server-shutdown";
 
 const encoder = new TextEncoder();

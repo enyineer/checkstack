@@ -1,3 +1,4 @@
+import { doneText } from "@checkstack/common";
 import React, { useMemo, useState } from "react";
 import {
   usePluginClient,
@@ -37,11 +38,11 @@ interface Props {
    * The incident's severity, which tints the timeline rail dots.
    *
    * Severity - not status - carries the hue for incidents: an incident row has
-   * BOTH an urgency and a lifecycle, and the "at most one coloured dimension
+   * BOTH an urgency and a lifecycle, and the "at most one colored dimension
    * per row" rule on `StatusBadge` gives the hue to the urgency, leaving the
    * lifecycle to a neutral pill. Severity belongs to the incident rather than
    * to an individual update, so every dot in one incident's timeline shares a
-   * colour; it marks WHICH incident you are reading, not which update.
+   * color; it marks WHICH incident you are reading, not which update.
    */
   severity?: IncidentSeverity;
   /** The incident's updates (already audience-filtered by the backend). */
@@ -119,19 +120,16 @@ export const IncidentUpdatesSection: React.FC<Props> = ({
     (canRespond && !!currentUserId && update.createdBy === currentUserId);
 
   const deleteUpdateMutation = incidentClient.deleteUpdate.useMutation({
-    toast: { ok: "Update deleted", fail: "Failed to delete update" },
+    toast: { ok: doneText({ thing: "Update", done: "deleted" }), fail: "Could not delete the update" },
     onSuccess: () => {
       onChanged();
     },
   });
   const requestDeleteUpdate = async (update: IncidentUpdate) => {
-    const confirmed = await confirm({
-      title: "Delete update?",
-      description:
-        "This permanently removes the status update. This cannot be undone.",
-      confirmLabel: "Delete",
-      cancelLabel: "Cancel",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "update",
+      name: "this update",
+      loses: "It disappears from the incident for everyone.",
     });
     if (confirmed) deleteUpdateMutation.mutate({ id: update.id, incidentId });
   };

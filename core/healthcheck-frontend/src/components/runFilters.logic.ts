@@ -59,7 +59,7 @@ const RUN_STATUS_BUCKETS: Record<RunStatusFilter, HealthCheckStatus[]> = {
 
 /**
  * Verdict pills of the run history page, where runs carry their result so a
- * transport failure can be told from a failed rule. Coloured, because on a
+ * transport failure can be told from a failed rule. Colored, because on a
  * health surface the status hue IS the vocabulary; degraded is amber.
  */
 export const runVerdictControl: DataTableFacetControl = {

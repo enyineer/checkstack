@@ -144,7 +144,7 @@ test.describe("count plurals", () => {
       { timeout: NAV },
     );
 
-    // The history header pluralises the count: "1 run", never "1 runs".
+    // The history header pluralizes the count: "1 run", never "1 runs".
     await expect(page.getByText("1 run", { exact: true })).toBeVisible({
       timeout: NAV,
     });

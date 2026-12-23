@@ -137,7 +137,7 @@ const LogstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWit
 
 ### MaintenanceApi
 ```ts
-const MaintenanceApi: ClientDefinition<{ listMaintenances: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; status: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; scheduled: "scheduled"; in_progress: "in_progress"; completed: "completed"; }>>; systemId: z.ZodOptional<z.ZodString>; includeCompleted: z.ZodDefa ...[len=19868 sha1=3fb198546886]
+const MaintenanceApi: ClientDefinition<{ listMaintenances: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; status: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; systemId: z.ZodOptional<z.ZodString>; includeCompleted: z.ZodDefa ...[len=19868 sha1=f5b421a10b30]
 ```
 
 ### MetricstreamApi
@@ -182,7 +182,7 @@ const PushApi: ClientDefinition<{ listEndpoints: ContractProcedureBuilderWithInp
 
 ### QueueApi
 ```ts
-const QueueApi: ClientDefinition<{ getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; description: z.ZodOptional<z.ZodString>; category: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; id: z.ZodString; deprecated: z.ZodOptional<z.ZodObjec ...[len=5678 sha1=6241c2487998]
+const QueueApi: ClientDefinition<{ getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; description: z.ZodOptional<z.ZodString>; category: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; id: z.ZodString; deprecated: z.ZodOptional<z.ZodObjec ...[len=5678 sha1=fe59d2f969da]
 ```
 
 ### SatelliteApi
@@ -212,7 +212,7 @@ const StatusPageApi: ClientDefinition<{ readonly listStatusPages: ContractProced
 
 ### StorageApi
 ```ts
-const StorageApi: ClientDefinition<{ getOverview: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ classes: z.ZodArray<z.ZodObject<{ sizeClass: z.ZodEnum<{ small: "small"; large: "large"; }>; adapterId: z.ZodNullable<z.ZodString>; isDefault: z.ZodBoolean; state: z.ZodEnum<{ ready: "ready"; unconfigured: "unconfigured"; "missing-adapter": "missing-adapter"; }>; message: z. ...[len=6642 sha1=ba03a10b5043]
+const StorageApi: ClientDefinition<{ getOverview: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ classes: z.ZodArray<z.ZodObject<{ sizeClass: z.ZodEnum<{ small: "small"; large: "large"; }>; adapterId: z.ZodNullable<z.ZodString>; isDefault: z.ZodBoolean; state: z.ZodEnum<{ ready: "ready"; unconfigured: "unconfigured"; "missing-adapter": "missing-adapter"; }>; message: z. ...[len=6642 sha1=d8b2a92e5bd2]
 ```
 
 ### TelemetryApi

@@ -6,7 +6,7 @@ export const ThresholdLine: React.FC<{
   x1: number;
   x2: number;
   y: number;
-  /** A CSS colour, `hsl(var(--x))`. */
+  /** A CSS color, `hsl(var(--x))`. */
   color: string;
 }> = ({ x1, x2, y, color }) => (
   <line
@@ -23,7 +23,7 @@ export const ThresholdLine: React.FC<{
 
 /**
  * The name of a {@link ThresholdLine}. Draw it over the data: a halo in the card
- * colour keeps it readable where a series still passes behind it.
+ * color keeps it readable where a series still passes behind it.
  */
 export const ThresholdLabel: React.FC<{
   label: string;

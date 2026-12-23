@@ -13,21 +13,6 @@ import {
 } from "./Dialog";
 import { Label } from "./Label";
 
-/** Whether closing must ask first, and with which words. */
-export function shownOnceCloseQuestion({
-  noun,
-  copied,
-}: {
-  noun: string;
-  copied: boolean;
-}): { title: string; description: string } | undefined {
-  if (copied) return undefined;
-  return {
-    title: `Close without copying the ${noun}?`,
-    description: "You will not see it again. If you did not save it, you need a new one.",
-  };
-}
-
 export interface ShownOnceDialogProps {
   open: boolean;
   /** Called with `false` when the user saved the value, or chose to close without it. Forget the value here. */
@@ -66,7 +51,7 @@ export function ShownOnceDialog({
   command,
   children,
 }: ShownOnceDialogProps): React.ReactElement {
-  const confirm = useConfirm();
+  const { confirmAction } = useConfirm();
   const [copied, setCopied] = React.useState(false);
   const markCopied = React.useCallback(() => setCopied(true), []);
 
@@ -74,14 +59,11 @@ export function ShownOnceDialog({
   React.useEffect(() => setCopied(false), [value]);
 
   const requestClose = async () => {
-    const question = shownOnceCloseQuestion({ noun, copied });
-    if (question) {
-      const confirmed = await confirm({
-        ...question,
-        confirmLabel: "Close",
-        cancelLabel: "Go back",
-        tone: "warning",
-        mainAction: "cancel",
+    if (!copied) {
+      const confirmed = await confirmAction({
+        action: "closeUncopied",
+        name: `the ${noun}`,
+        effect: "You will not see it again. If you did not save it, you need a new one.",
       });
       if (!confirmed) return;
     }

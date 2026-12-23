@@ -68,10 +68,10 @@ describe("SNMP config bounds", () => {
 });
 
 /**
- * The labelled enums the editor renders and the dry run (`validateConfiguration`)
+ * The labeled enums the editor renders and the dry run (`validateConfiguration`)
  * checks: a value outside the enum is rejected, and every value has a label.
  */
-describe("labelled enums", () => {
+describe("labeled enums", () => {
   test("strategy: version rejects a value outside the enum and labels every value", () => {
     expectRejected({ role: "strategy", base: { host: "h" }, patch: { version: "2" } });
     const schema = schemas["strategy"];

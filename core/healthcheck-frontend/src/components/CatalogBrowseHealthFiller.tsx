@@ -29,7 +29,7 @@ const HealthStatusReporter: React.FC<Props> = ({
 }) => {
   const { getHealth, loading } = useSystemHealthBadgeData();
 
-  // Stable, serialised status map: `useMemo` keeps the object identity fixed
+  // Stable, serialized status map: `useMemo` keeps the object identity fixed
   // unless `systemIds` or the bulk-data accessor change, so the effect below
   // re-reports only when the resolved statuses actually change.
   const statuses = useMemo<CatalogHealthStatuses>(() => {

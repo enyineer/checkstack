@@ -120,7 +120,7 @@ export interface HealthCheckMergeResultParams<TExisting, TRun> {
 
 /**
  * Capability flags a strategy declares about itself (read from
- * `RegistryDefinition.capabilities`). The platform decides behaviour from a
+ * `RegistryDefinition.capabilities`). The platform decides behavior from a
  * declared flag, never from the strategy's id.
  */
 export type HealthCheckStrategyCapabilities = RegistryCapabilities & {

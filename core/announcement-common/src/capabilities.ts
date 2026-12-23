@@ -9,7 +9,7 @@ import { pluginMetadata } from "./plugin-metadata";
  * every visitor (guests included) and dismissing is personal state. Only
  * writing is a capability. It is `admin` (not `edit`): an announcement is a
  * platform-wide broadcast that every visitor sees, which keeps today's
- * "admin-only" behaviour instead of handing it to the Editor preset.
+ * "admin-only" behavior instead of handing it to the Editor preset.
  */
 export const announcementCapabilities = defineCapabilities({
   plugin: pluginMetadata,

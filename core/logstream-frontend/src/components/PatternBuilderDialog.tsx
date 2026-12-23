@@ -17,7 +17,7 @@ import {
   ResultViewer,
   DialogCancel,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText } from "@checkstack/common";
 import { LogstreamApi } from "@checkstack/logstream-common";
 import { Sparkles, Wand2 } from "lucide-react";
 import { useDebouncedValue } from "@checkstack/ui";
@@ -118,7 +118,7 @@ export function PatternBuilderDialog({
 
   const createMutation = client.createPattern.useGatedMutation({
     gateInput: { streamId },
-    toast: { ok: "Pattern created" },
+    toast: { ok: doneText({ thing: "Pattern", done: "created" }) },
     onSuccess: (pattern) => {
       onCreated?.(pattern.id);
       onOpenChange(false);

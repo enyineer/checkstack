@@ -10,7 +10,7 @@ const meta: Meta<typeof CollapsibleDetailCard> = {
     docs: {
       description: {
         component:
-          "The canonical collapsible system-overview card: a `DetailCard` whose header doubles as an expand/collapse toggle (icon + title + optional count + rotating chevron). Single-sources the header layout so every collapsible card (Dependencies, Logs / Metrics / Traces, ...) is vertically centred and behaves identically. The chevron transition is gated on `usePerformance().isLowPower`.",
+          "The canonical collapsible system-overview card: a `DetailCard` whose header doubles as an expand/collapse toggle (icon + title + optional count + rotating chevron). Single-sources the header layout so every collapsible card (Dependencies, Logs / Metrics / Traces, ...) is vertically centered and behaves identically. The chevron transition is gated on `usePerformance().isLowPower`.",
       },
     },
   },

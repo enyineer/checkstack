@@ -33,7 +33,7 @@ describe("external source", () => {
     });
     expect(
       externalSourceIssues({ source: picked, providers }).map((i) => i.message),
-    ).toEqual(["Pick the GoAlert connection to read from."]);
+    ).toEqual(["Choose the GoAlert connection to read from."]);
     const withConnection = changeSource({
       source: picked,
       patch: { connectionId: "c1" },
@@ -42,7 +42,7 @@ describe("external source", () => {
       externalSourceIssues({ source: withConnection, providers }).map(
         (i) => i.message,
       ),
-    ).toEqual(["Pick the GoAlert schedule this one mirrors."]);
+    ).toEqual(["Choose the GoAlert schedule this one mirrors."]);
     expect(
       externalSourceIssues({
         source: {

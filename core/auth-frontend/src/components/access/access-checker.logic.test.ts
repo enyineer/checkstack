@@ -46,7 +46,7 @@ describe("buildExplainInput", () => {
     const request = buildExplainInput({ form: EMPTY_CHECKER_FORM });
     expect(request).toEqual({
       ok: false,
-      missing: ["Pick a user.", "Pick a capability."],
+      missing: ["Choose a user.", "Choose a capability."],
     });
   });
 
@@ -100,7 +100,7 @@ describe("buildExplainInput", () => {
     });
     expect(request).toEqual({
       ok: false,
-      missing: ["Pick a type of object.", "Pick the object."],
+      missing: ["Choose a type of object.", "Choose the object."],
     });
   });
 });

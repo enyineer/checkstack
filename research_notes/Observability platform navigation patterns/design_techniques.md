@@ -16,7 +16,7 @@ OOUX says to define the system's objects first and build navigation around them,
 - Atlassian's interviews found that users had trouble locating work across products, a recurring complaint. This is a cross-object findability problem that a tool-silo IA makes worse. — [Atlassian, Dec 17 2024](https://www.atlassian.com/blog/design/designing-atlassians-new-navigation)
 
 ### Inferences
-- For Checkstack, the "system" is the obvious central object. Health checks, SLOs, incidents, streams and dependencies are child objects or relationships. That favours tabs on the system entity (A, B) as the primary lens for investigation.
+- For Checkstack, the "system" is the obvious central object. Health checks, SLOs, incidents, streams and dependencies are child objects or relationships. That favors tabs on the system entity (A, B) as the primary lens for investigation.
 - Pure hub-and-spoke (B) fails for objects that are not owned by one system: dashboards, status pages, automations, cross-system incidents, admin. These need a global, object-type-indexed home. OOUX is about objects, not one object, so OOUX supports "every object type gets an index page, and the system page links them" rather than "everything lives inside the system".
 - Verb-first rails (A's "5 task verbs") go against OOUX. Verbs can still work as section labels when each verb maps cleanly to a set of objects, but verbs are harder to make mutually exclusive in a tree test (see section 9).
 
@@ -26,7 +26,7 @@ OOUX says to define the system's objects first and build navigation around them,
 ## 2. Vertical sidebar vs top nav; icon-only rails; two-level nav; collapsible groups
 
 ### Takeaway
-Visible, left-aligned, labelled vertical navigation has the strongest support for apps with many sections. Hiding navigation roughly halves discoverability, and the effect is worse on desktop. Icon-only navigation is consistently found harmful unless the labels are visible. Atlassian's large-scale redesign moved product navigation from the top bar to the sidebar.
+Visible, left-aligned, labeled vertical navigation has the strongest support for apps with many sections. Hiding navigation roughly halves discoverability, and the effect is worse on desktop. Icon-only navigation is consistently found harmful unless the labels are visible. Atlassian's large-scale redesign moved product navigation from the top bar to the sidebar.
 
 ### Cited findings
 - NN/g quantitative study (2015, 179 participants): hiding the main navigation cut discoverability almost in half, increased task time and raised perceived difficulty. The harm was greater on desktop than on mobile. — [NN/g Hamburger menus](https://www.nngroup.com/articles/hamburger-menus/); [NN/g desktop follow-up](https://www.nngroup.com/articles/find-navigation-desktop-not-hamburger/); [methodology](https://www.nngroup.com/articles/hidden-navigation-methodology/)
@@ -40,7 +40,7 @@ Visible, left-aligned, labelled vertical navigation has the strongest support fo
   - "Visible navigation is the gold standard" on desktop.
   — [NN/g vertical nav](https://www.nngroup.com/articles/vertical-nav/); [video](https://www.nngroup.com/videos/vertical-navigation/)
 - NN/g, icon usability: labels should be visible at all times without interaction, and are "particularly critical" for navigation icons. Hover-only labels add interaction cost and fail on touch. Most icons have no standard meaning, so text is needed. Only testing tells you whether a given icon works. — [NN/g icon usability](https://www.nngroup.com/articles/icon-usability/); [Icons need text labels video](https://www.nngroup.com/videos/icon-text-labels/)
-- A secondary report says users correctly predicted the action of unlabelled, app-specific icons only 34% of the time. Not traced to the primary study. — [UserTesting blog](https://www.usertesting.com/blog/user-friendly-ui-icons/)
+- A secondary report says users correctly predicted the action of unlabeled, app-specific icons only 34% of the time. Not traced to the primary study. — [UserTesting blog](https://www.usertesting.com/blog/user-friendly-ui-icons/)
 - Outlook's icon-only toolbar had poor usability, and adding text labels helped (secondary account). — [CXL](https://cxl.com/blog/icon-usability-testing/)
 - Atlassian's new navigation (EAP October 2024; write-up December 17 2024):
   - **Method:** 16 Jira user interviews; a Chrome extension that enabled the new nav for 160 users across organizations, followed by ease-of-use testing and interviews; low-code prototype tests.
@@ -116,7 +116,7 @@ Modes cause "mode slips" when the current mode is not obvious, and they make cro
   - Modes are different interpretations of input depending on state.
   - Mode slips happen when users do not realize which mode is active, which violates heuristic 1 (visibility of system status).
   - Avoid modes where a slip can cause data loss or deletion.
-  - Use clear mode names and labelled mode icons.
+  - Use clear mode names and labeled mode icons.
   - Quasimodes prevent slips but hurt discoverability.
   - Modes can also raise efficiency, so they are a tradeoff.
   — [NN/g Modes](https://www.nngroup.com/articles/modes/); [UI Modes and Modals video](https://www.nngroup.com/videos/ui-modes-modals/)

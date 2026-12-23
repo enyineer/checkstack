@@ -89,7 +89,7 @@ describe("GuestAccessTab", () => {
     expectDisabled(screen().getByRole("button", { name: "In use: Degraded systems" }));
   });
 
-  it("summarises what guests see today and how to preview it", () => {
+  it("summarizes what guests see today and how to preview it", () => {
     renderTab({ rules: [MANAGE_ROLES], effective: ["incident.view", "catalog.viewSystems"] });
     expectPresent(screen().getByText("What a guest sees today"));
     // The area list names the capability once ("View incidents." plus its description).

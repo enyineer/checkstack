@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { resolveEffectiveStatuses } from "./StatusUpdateTimeline.logic";
 
 /**
- * The rail dot's colour. Input is NEWEST FIRST, matching what the status-page
+ * The rail dot's color. Input is NEWEST FIRST, matching what the status-page
  * widgets publish.
  */
 

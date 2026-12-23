@@ -4,7 +4,7 @@ import {
   barBudget,
   barSlots,
   breakAtGaps,
-  groupNeighbours,
+  groupNeighbors,
   pointMarks,
   readingNear,
   usualGap,
@@ -74,7 +74,7 @@ describe("valuesAtXs and readingNear", () => {
 });
 
 describe("pointMarks", () => {
-  it("marks only points without neighbours", () => {
+  it("marks only points without neighbors", () => {
     const at = (cx: number) => ({ cx, cy: 0 });
     expect(pointMarks({ projected: [at(0)] })).toEqual([at(0)]);
     expect(pointMarks({ projected: [at(0), at(1), null, at(2), null, null, at(3)] })).toEqual([
@@ -101,12 +101,12 @@ describe("bars", () => {
     }
   });
 
-  it("groups neighbours evenly and loses none", () => {
+  it("groups neighbors evenly and loses none", () => {
     const items = Array.from({ length: 1000 }, (_, i) => i);
-    const groups = groupNeighbours({ items, max: 80 });
+    const groups = groupNeighbors({ items, max: 80 });
     expect(groups).toHaveLength(80);
     expect(groups.flatMap((g) => g.items)).toEqual(items);
     for (const g of groups) expect(g.items[0]).toBe(g.from);
-    expect(groupNeighbours({ items: [], max: 80 })).toEqual([]);
+    expect(groupNeighbors({ items: [], max: 80 })).toEqual([]);
   });
 });

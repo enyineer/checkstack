@@ -59,7 +59,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
     useState<SatelliteImageVariant>("standard");
 
   const createMutation = satelliteClient.createSatellite.useMutation({
-    toast: { ok: "Satellite created successfully" },
+    // The dialog shows the new token, so no toast on top of it.
     onSuccess: (data) => {
       setCredentials({
         clientId: data.satellite.id,
@@ -204,7 +204,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
       {/* Top-anchored: inline errors appear while the dialog is open. */}
       <DialogContent size="md" anchor="top">
         <DialogHeader>
-          <DialogTitle>Add satellite</DialogTitle>
+          <DialogTitle>New satellite</DialogTitle>
           <DialogDescription>
             Register a satellite to run health checks from a remote location.
             You get its credentials and a deploy command next.
@@ -248,7 +248,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
               disabled={createMutation.isPending}
             >Cancel</DialogCancel>
             <Button type="submit" disabled={createMutation.isPending}>
-              {createMutation.isPending ? "Adding..." : "Add satellite"}
+              {createMutation.isPending ? "Creating..." : "Create satellite"}
             </Button>
           </DialogFooter>
         </form>

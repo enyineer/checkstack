@@ -377,7 +377,7 @@ const testImplementations = {
     bySystem: Object.fromEntries(input.systemIds.map((id) => [id, ["inc"]])),
   })),
 
-  // The real behavioural test builds this procedure through
+  // The real behavioral test builds this procedure through
   // `.$context<RpcContext>().use(autoAuthMiddleware)` in `build()` below (so the
   // handler sees the middleware-populated `context.bulkAccess`); this shared
   // stub just satisfies the illustrative implementations map.

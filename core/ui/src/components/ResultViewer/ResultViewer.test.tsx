@@ -99,7 +99,7 @@ describe("ResultViewer", () => {
     expect(items.filter((item) => item.tabIndex === 0)).toHaveLength(1);
   });
 
-  it("leads a labelled field with its label and keeps the key secondary", () => {
+  it("leads a labeled field with its label and keeps the key secondary", () => {
     // Regression: rows read "statusCode (Status code)", camelCase first.
     const metrics: ResultEnvelope = {
       verdict: "passed",
@@ -348,7 +348,7 @@ describe("ResultVerdictLine", () => {
 });
 
 describe("ResultValue with an empty value", () => {
-  it("renders a labelled group, not a tree without tree items", () => {
+  it("renders a labeled group, not a tree without tree items", () => {
     const { queryByRole, getByRole } = render(<ResultValue value={[]} label="Stored rules" />);
     expect(queryByRole("tree")).toBeNull();
     const group = getByRole("group", { name: "Stored rules" });

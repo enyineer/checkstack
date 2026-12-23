@@ -42,7 +42,7 @@ In the incident editor's **Notifications** section, tick **Suppress notification
 To change an open incident, click **Edit** on its page (`/incidents/<id>/edit`), or **Edit** in its row on the Incidents list, then **Save changes**. Saving takes you back to the incident.
 
 > [!NOTE]
-> The editor holds only the fields that save together (title, severity, description, affected systems, health override and notification suppression). Status updates, hotlinks and team access are living data that you manage on the incident's page (`/incidents/<id>`) - each change there saves immediately.
+> The editor holds only the fields that save together (title, severity, description, affected systems, health override and notification suppression). Status updates, links and team access are living data that you manage on the incident's page (`/incidents/<id>`) - each change there saves immediately.
 
 ## 4. Post a status update with the first transition
 

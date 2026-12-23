@@ -2875,7 +2875,7 @@ export class HealthCheckService {
   /**
    * Per-check run statistics of one system over one window in a SINGLE read
    * (one indexed `system_id` + time query, grouped by configuration in JS,
-   * summarised with the same pure `summarizeRuns` as {@link getRunStats}).
+   * summarized with the same pure `summarizeRuns` as {@link getRunStats}).
    * Backs the hub's heartbeat strips; checks without runs are omitted.
    */
   async getSystemCheckHeartbeats(props: {
@@ -3655,7 +3655,7 @@ export class HealthCheckService {
     // Resolve human-readable system name + free-form metadata once per distinct
     // systemId. Falls back to the systemId (and empty metadata) when no catalog
     // client is wired or the lookup fails, mirroring the queue-executor's
-    // resolution behaviour. The metadata rides the assignment so satellite runs
+    // resolution behavior. The metadata rides the assignment so satellite runs
     // template `{{ system.metadata.<key> }}` identically to local runs.
     const systemCache = new Map<
       string,
@@ -3689,7 +3689,7 @@ export class HealthCheckService {
     // system. A satellite must fan out exactly as the local executor does, or
     // its results land env-less and every per-environment surface loses them.
     // A catalog failure degrades to "no environments" - a single env-less run,
-    // which is the pre-fan-out behaviour - rather than dropping the check.
+    // which is the pre-fan-out behavior - rather than dropping the check.
     const membershipCache = new Map<string, Environment[]>();
     const resolveMembership = async (
       systemId: string,

@@ -163,7 +163,7 @@ describe("findHandWrittenSchemaTables", () => {
 });
 
 describe("isDataMigrationTest", () => {
-  it("recognises data-migration tests by name", () => {
+  it("recognizes data-migration tests by name", () => {
     expect(isDataMigrationTest("core/x-backend/src/assertion-v2-migration.it.test.ts")).toBe(true);
     expect(isDataMigrationTest("core/x-backend/src/store.it.test.ts")).toBe(false);
   });

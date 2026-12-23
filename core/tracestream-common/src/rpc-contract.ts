@@ -354,7 +354,7 @@ export const tracestreamContract = {
   // MULTI-STREAM READS (the Signals explorer). Handler-enforced authorization:
   // the handler narrows the scope to the caller's readable streams with the
   // `listFilter` read-visibility hook BEFORE it queries (pure decision +
-  // behavioural test in telemetry-common `multi-stream.ts`).
+  // behavioral test in telemetry-common `multi-stream.ts`).
   // ==========================================================================
 
   searchTracesAcrossStreams: proc({

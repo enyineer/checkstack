@@ -106,7 +106,7 @@ describe("field override rows", () => {
     expect(withTemplateDefaults({ fields: [status], templateOverrides: undefined })).toEqual([status]);
   });
 
-  it("summarises the effective settings in plain language", () => {
+  it("summarizes the effective settings in plain language", () => {
     expect(fieldSummary({ meta: latency, value: fieldDefaults(latency) })).toBe(
       "Alerts when the value rises above the recent baseline (lower is better) for 3 consecutive checks and the change is at least 50 ms. Sensitivity: low.",
     );

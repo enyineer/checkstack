@@ -1,5 +1,5 @@
 /**
- * Behavioural authorization tests of the handler-enforced rules of phase 2:
+ * Behavioral authorization tests of the handler-enforced rules of phase 2:
  * what a write that REFERENCES a schedule, policy or team may do, and which
  * pages a caller may see. They run the real middleware chain
  * (`callRouter`), so a handler that stops calling its check fails here.

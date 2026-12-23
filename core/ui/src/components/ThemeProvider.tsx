@@ -52,7 +52,7 @@ interface ThemeProviderState {
 /**
  * Whether the OS currently asks for a dark palette.
  *
- * Guarded because this runs during the initial state initialiser, which also
+ * Guarded because this runs during the initial state initializer, which also
  * executes in non-DOM environments (SSR, unit tests) where `matchMedia` does
  * not exist. Defaulting to light there matches the CSS default.
  */

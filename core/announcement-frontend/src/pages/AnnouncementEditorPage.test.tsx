@@ -111,7 +111,7 @@ describe("Announcement editor page", () => {
       fireEvent.click(save);
     });
     expect(view.getByRole("button", { name: "Enter a title" })).toBeTruthy();
-    expect(view.getByRole("button", { name: "Write a message" })).toBeTruthy();
+    expect(view.getByRole("button", { name: "Enter a message" })).toBeTruthy();
     expect(created).toEqual([]);
   });
 

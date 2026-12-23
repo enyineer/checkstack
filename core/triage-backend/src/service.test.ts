@@ -402,7 +402,7 @@ describe("TriageService.getIssues: private systems and honest coverage", () => {
 });
 
 describe("acknowledge and snooze", () => {
-  it("ack is shared, signalled, and auto-clears once the system recovers", async () => {
+  it("ack is shared, signaled, and auto-clears once the system recovers", async () => {
     const drafts: TriageIssueDraft[] = [
       { systemId: "s1", dedupeKey: "c1", severity: "error", title: "x" },
     ];
@@ -978,7 +978,7 @@ describe("TriageService.getIssues for an anonymous visitor (guest principal)", (
 });
 
 /**
- * Behavioural drift guard of the handler-enforced half of `triage.getMyTasks`
+ * Behavioral drift guard of the handler-enforced half of `triage.getMyTasks`
  * and `triage.getWall` (`.claude/rules/rlac.md`): the same per-principal
  * system gate as `getIssues` (`issueScopeSystemIds`). The contract's
  * `parentRecord` on `catalog.system` enforces it on the keyed record.

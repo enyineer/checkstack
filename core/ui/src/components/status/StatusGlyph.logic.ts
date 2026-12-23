@@ -60,8 +60,8 @@ export const GLYPH_STROKE = 1.25;
 export const GLYPH_DASH = "2 1.5";
 
 /**
- * The CSS colour each glyph is painted in. `paused` is deliberately
- * uncoloured (muted ink): a paused check is a choice, not a health state.
+ * The CSS color each glyph is painted in. `paused` is deliberately
+ * uncolored (muted ink): a paused check is a choice, not a health state.
  */
 export const GLYPH_COLOR_VAR: Record<StatusKind, string> = {
   up: "--status-up",
@@ -95,7 +95,7 @@ function partToSvg({ part, color }: { part: GlyphPart; color: string }): string 
 /**
  * Render a status glyph as a standalone SVG string (for favicons and other
  * places a React tree cannot reach). Favicons cannot resolve CSS variables,
- * so the caller passes a literal colour (e.g. a hex from `porcelainTokens`).
+ * so the caller passes a literal color (e.g. a hex from `porcelainTokens`).
  */
 export function statusGlyphSvg({
   status,

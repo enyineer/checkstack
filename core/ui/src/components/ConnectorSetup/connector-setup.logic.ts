@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import type { EditorIssue, EditorSectionDef } from "../EditorPage";
 
 /** Ids of the standard sections every connector setup page shares. */
@@ -73,7 +74,7 @@ export function connectorSetupIssues({
           {
             section: CONNECTOR_SECTION_IDS.type,
             anchor: connectorTypeAnchor({ prefix }),
-            message: "Choose a type",
+            message: requiredMessage({ field: "type", verb: "choose" }),
           },
         ]
       : [];

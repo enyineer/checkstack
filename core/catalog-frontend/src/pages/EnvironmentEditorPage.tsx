@@ -26,7 +26,7 @@ import {
   useBreadcrumbLabel,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import {
   TeamAccessEditor,
   TeamOwnershipPicker,
@@ -106,7 +106,7 @@ export const EnvironmentEditorPage: React.FC = () => {
     label: mode === "edit" ? source?.name : undefined,
   });
   const title =
-    mode === "edit" ? "Edit environment" : mode === "clone" ? "Clone environment" : "New environment";
+    mode === "clone" ? "Clone environment" : editorTitle({ kind: "environment", mode, name: source?.name });
 
   if (!sourceId) return <EnvironmentForm key="new" mode="create" />;
   if (isObjectMissing(sourceRead)) {
@@ -160,10 +160,10 @@ const EnvironmentForm: React.FC<{
   // team-scoped creators must pick an owning team.
   const { allowed: allowGlobal } = accessApi.useAccess(catalogAccess.environment.manage);
   const createEnvironment = client.createEnvironment.useGatedMutation({
-    toast: { ok: "Environment created" },
+    toast: { ok: doneText({ thing: "Environment", done: "created" }) },
   });
   const updateEnvironment = client.updateEnvironment.useGatedMutation({
-    toast: { ok: "Environment updated" },
+    toast: { ok: CHANGES_SAVED },
     gateInput: { environmentId: source?.id },
   });
   const gate = editing ? updateEnvironment : createEnvironment;
@@ -190,14 +190,7 @@ const EnvironmentForm: React.FC<{
   const dirty = editing
     ? isDraftDirty({ draft, baseline: savedBaseline })
     : isDraftDirty({ draft, baseline: EMPTY_CATALOG_DRAFT }) || ownerTeamId !== null || mode === "clone";
-  const guard = useUnsavedChangesGuard({
-    dirty: dirty && !saving,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: "You have unsaved changes to this environment. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty: dirty && !saving });
 
   const patch = (next: Partial<CatalogDraft>) =>
     setDraft((current) => ({ ...current, ...next }));
@@ -230,7 +223,7 @@ const EnvironmentForm: React.FC<{
       guard.markSaved();
       void navigate(LIST_HREF);
     } catch (error) {
-      const failure = catalogSaveError({ error, fallback: "Failed to save the environment." });
+      const failure = catalogSaveError({ error, fallback: "Could not save the environment." });
       if ("team" in failure) {
         setOwnerTeamError(failure.team);
         editor.jumpTo(OWNER_ANCHOR);
@@ -267,11 +260,7 @@ const EnvironmentForm: React.FC<{
   return (
     <PageLayout
       title={
-        editing
-          ? draft.name.trim() || source.name
-          : mode === "clone"
-            ? "Clone environment"
-            : "New environment"
+        mode === "clone" ? "Clone environment" : editorTitle({ kind: "environment", mode, name: source?.name })
       }
       subtitle={
         (editing && source.description?.trim()) ||
@@ -368,7 +357,7 @@ const EnvironmentForm: React.FC<{
 
         <EditorSaveBar
           mode={editing ? "edit" : "create"}
-          createLabel="Add environment"
+          createLabel="Create environment"
           saveLabel="Save changes"
           summary={summary}
           issues={locked ? [] : issues}

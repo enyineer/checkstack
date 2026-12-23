@@ -15,8 +15,13 @@ interface ActionWording {
   button: (props: { type?: string }) => string;
   /** The button while it runs: "Revoking...". */
   running: string;
-  /** `danger` (red) when something is lost, `default` (dark) otherwise. */
-  tone: Extract<Tone, "danger" | "neutral">;
+  /** `danger` (red) when something is lost, `neutral` (dark) otherwise. */
+  tone: Extract<Tone, "danger" | "warning" | "neutral">;
+  /**
+   * For a question where staying is the usual answer: the text of the button
+   * that stays. It is then the filled, focused one.
+   */
+  stay?: string;
 }
 
 function plainVerb({
@@ -79,11 +84,54 @@ export const CONFIRM_ACTIONS = {
   },
   resolve: plainVerb({ verb: "Resolve", running: "Resolving", tone: "neutral" }),
   complete: plainVerb({ verb: "Complete", running: "Completing", tone: "neutral" }),
+  /** A linked account may sign in as the person. */
+  approve: plainVerb({ verb: "Approve", running: "Approving", tone: "neutral" }),
+  /** Accounts of another product are matched to people here. */
+  link: plainVerb({ verb: "Link", running: "Linking", tone: "neutral" }),
+  invite: plainVerb({ verb: "Invite", running: "Inviting", tone: "neutral" }),
+  /** The reader takes rights away from themselves. */
+  lower: plainVerb({ verb: "Lower", running: "Lowering", tone: "warning" }),
+  /** A certificate no longer counts as safe. */
+  stopTrusting: {
+    title: ({ name }) => `Stop trusting ${name}?`,
+    button: () => "Stop trusting",
+    running: "Saving...",
+    tone: "danger",
+  },
+  markVerified: {
+    title: ({ name }) => `Mark ${name} as verified?`,
+    button: () => "Mark as verified",
+    running: "Saving...",
+    tone: "neutral",
+  },
+  /** Only on a page with unsaved edits, where the switch does not save them. */
+  pause: plainVerb({ verb: "Pause", running: "Pausing", tone: "warning" }),
+  /** The thing is saved, but a last step is still open. Nothing is discarded. */
+  leaveUnfinished: {
+    title: ({ name }) => `Leave without ${name}?`,
+    button: () => "Leave",
+    running: "Leaving...",
+    tone: "warning",
+    stay: "Stay here",
+  },
+  /** A value that is shown once was not copied yet. */
+  closeUncopied: {
+    title: ({ name }) => `Close without copying ${name}?`,
+    button: () => "Close",
+    running: "Closing...",
+    tone: "warning",
+    stay: "Go back",
+  },
   install: plainVerb({ verb: "Install", running: "Installing", tone: "neutral" }),
+  upgrade: plainVerb({ verb: "Upgrade", running: "Upgrading", tone: "neutral" }),
+  downgrade: plainVerb({ verb: "Downgrade", running: "Downgrading", tone: "warning" }),
+  reinstall: plainVerb({ verb: "Reinstall", running: "Reinstalling", tone: "neutral" }),
   update: plainVerb({ verb: "Update", running: "Updating", tone: "neutral" }),
   apply: plainVerb({ verb: "Apply", running: "Applying", tone: "neutral" }),
   publish: plainVerb({ verb: "Publish", running: "Publishing", tone: "neutral" }),
   send: plainVerb({ verb: "Send", running: "Sending", tone: "neutral" }),
+  /** A request that deletes data or changes it for good. */
+  sendDestructive: plainVerb({ verb: "Send", running: "Sending", tone: "danger" }),
   move: plainVerb({ verb: "Move", running: "Moving", tone: "neutral" }),
   run: plainVerb({ verb: "Run", running: "Starting", tone: "neutral" }),
 } as const satisfies Record<string, ActionWording>;
@@ -115,7 +163,7 @@ interface ConfirmSubject {
   run?: () => Promise<unknown>;
 }
 
-/** What {@link ConfirmFn.confirmDelete} needs to know. */
+/** What {@link ConfirmHelpers.confirmDelete} needs to know. */
 export interface ConfirmDeleteOptions extends ConfirmSubject {
   /** What kind of thing it is, in lower case: "team", "health check". On the button: "Delete team". */
   type: string;
@@ -126,7 +174,7 @@ export interface ConfirmDeleteOptions extends ConfirmSubject {
   loses: string;
 }
 
-/** What {@link ConfirmFn.confirmAction} needs to know. */
+/** What {@link ConfirmHelpers.confirmAction} needs to know. */
 export interface ConfirmActionOptions extends ConfirmSubject {
   /** From the fixed list {@link CONFIRM_ACTIONS}; it decides title, button and color. */
   action: ConfirmActionName;
@@ -143,6 +191,8 @@ export interface ConfirmWording {
   button: string;
   running: string;
   tone: ActionWording["tone"];
+  /** Set when staying is the main answer: the text of that button. */
+  stay?: string;
 }
 
 function asSentence({ text }: { text: string }): string {
@@ -179,5 +229,6 @@ export function actionWording({
     button: wording.button({ type }),
     running: wording.running,
     tone: wording.tone,
+    ...(wording.stay === undefined ? {} : { stay: wording.stay }),
   };
 }

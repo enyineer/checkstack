@@ -25,7 +25,7 @@ export const HttpUrlSchema = z
   });
 
 /**
- * Built-in widget catalogue for status pages. Each widget has:
+ * Built-in widget catalog for status pages. Each widget has:
  *  - a CONFIG schema (what an operator edits + what is stored in the layout), and
  *  - a public DTO schema (the field-ALLOW-LISTED shape the public resolver emits).
  *
@@ -396,7 +396,7 @@ export type LinksDto = z.infer<typeof LinksDtoSchema>;
 export type ImageDto = z.infer<typeof ImageDtoSchema>;
 
 // ===========================================================================
-// Catalogue: ids + metadata the builder lists
+// Catalog: ids + metadata the builder lists
 // ===========================================================================
 
 /**

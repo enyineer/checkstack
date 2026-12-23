@@ -85,7 +85,7 @@ export interface ActionEditorProps {
 
 /**
  * Compact "eyebrow" label for the action's secondary metadata
- * fields (type / id / description / failure behaviour). Deliberately
+ * fields (type / id / description / failure behavior). Deliberately
  * smaller and quieter than the `DynamicForm` config field labels so the
  * action's own configuration stays the focal point of the card.
  */
@@ -184,8 +184,8 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
     ? viaLabelFor({ slot: lastStep.slot, whenIndex: lastStep.whenIndex })
     : undefined;
   // `id` auto-fills on blur, so it isn't a meaningful "advanced was
-  // customised" signal; open the metadata disclosure only when the operator
-  // set a description or flipped the failure behaviour.
+  // customized" signal; open the metadata disclosure only when the operator
+  // set a description or flipped the failure behavior.
   const hasAdvancedMeta =
     value.description !== undefined || value.continue_on_error === true;
 
@@ -261,7 +261,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           disabled={disabled}
         />
 
-        {/* Per-action metadata — id, description, failure behaviour — tucked
+        {/* Per-action metadata — id, description, failure behavior — tucked
             behind a collapsed disclosure so the action's own configuration
             above reads as the primary content of the card. The action's kind
             is fixed at creation; to change it, add a new step and delete this

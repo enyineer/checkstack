@@ -92,21 +92,21 @@ describe("deriveIncidentFieldErrors", () => {
   test("flags a blank title", () => {
     expect(
       deriveIncidentFieldErrors({ title: "   ", selectedSystemCount: 1 }),
-    ).toEqual({ title: "Title is required" });
+    ).toEqual({ title: "Enter a title." });
   });
 
   test("flags no selected systems", () => {
     expect(
       deriveIncidentFieldErrors({ title: "Outage", selectedSystemCount: 0 }),
-    ).toEqual({ systems: "At least one system must be selected" });
+    ).toEqual({ systems: "Choose at least one system." });
   });
 
   test("flags both fields when both are invalid", () => {
     expect(
       deriveIncidentFieldErrors({ title: "", selectedSystemCount: 0 }),
     ).toEqual({
-      title: "Title is required",
-      systems: "At least one system must be selected",
+      title: "Enter a title.",
+      systems: "Choose at least one system.",
     });
   });
 });
@@ -121,11 +121,11 @@ describe("validateIncidentUpdate", () => {
   test("rejects an empty or whitespace message", () => {
     expect(validateIncidentUpdate({ message: "" })).toEqual({
       ok: false,
-      error: "Update message is required",
+      error: "Enter a message.",
     });
     expect(validateIncidentUpdate({ message: "   " })).toEqual({
       ok: false,
-      error: "Update message is required",
+      error: "Enter a message.",
     });
   });
 });

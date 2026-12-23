@@ -234,7 +234,7 @@ describe.skipIf(!isIntegrationEnabled())("run retention (shared Postgres)", () =
         createdAt: id === "inc-1" ? OLD : new Date("2026-01-02T00:00:00Z"),
       });
     }
-    // The lifecycle closed it: nothing holds the run any more.
+    // The lifecycle closed it: nothing holds the run anymore.
     await insertRun({ id: "inc-closed", status: "success", finishedAt: OLD });
     await insertArtifact({
       runId: "inc-closed",

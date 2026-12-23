@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the notification automation triggers + send action.
+ * Behavior tests for the notification automation triggers + send action.
  *
  * The triggers wrap two new hooks fired from `dispatchWithAttempt`,
  * so the surface tested here is dataclass-ish (payload validation +
@@ -106,13 +106,13 @@ interface SendTransactionalResult {
   results: Array<{ strategyId: string; success: boolean; error?: string }>;
 }
 
-function makeRpcClient(behaviour:
+function makeRpcClient(behavior:
   | { ok: true; result: SendTransactionalResult }
   | { ok: false; error: Error },
 ): RpcClient & { sendMock: ReturnType<typeof mock> } {
   const sendMock = mock(async (_input: unknown) => {
-    if (!behaviour.ok) throw behaviour.error;
-    return behaviour.result;
+    if (!behavior.ok) throw behavior.error;
+    return behavior.result;
   });
   return stubRpcClient({
     forPlugin: () => ({ sendTransactional: sendMock }),

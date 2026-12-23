@@ -101,7 +101,7 @@ describe("providerEditorIssues", () => {
 
   it("asks for a type first", () => {
     expect(providerEditorIssues({ typeId: undefined, sections: [], value: {}, keepExistingSecretFields: [] })).toEqual([
-      { section: "source", anchor: "gp-type", message: "Choose a provider type" },
+      { section: "source", anchor: "gp-type", message: "Choose a provider type." },
     ]);
   });
 

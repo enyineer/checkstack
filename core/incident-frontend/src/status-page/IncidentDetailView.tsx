@@ -81,7 +81,7 @@ export const PublicIncidentDetailView: React.FC<PublicEventDetailContext> = ({
           label={data.severityLabel ?? data.severity}
         />
         {/* Same two pills as the status page's incident block: severity owns
-            the hue, the lifecycle is a neutral word (one coloured dimension). */}
+            the hue, the lifecycle is a neutral word (one colored dimension). */}
         <StatusBadge status="neutral" size="sm" label={incidentStatusLabel(data.status)} />
       </div>
       <p className="mt-2 text-sm tabular-nums text-muted-foreground">

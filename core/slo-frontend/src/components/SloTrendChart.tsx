@@ -22,7 +22,7 @@ const CHART_HEIGHT = 200;
 
 /**
  * SLO availability trend from daily snapshots, on the shared honest
- * `TimeSeriesChart` (straight segments, flat tint, token colours) with the SLO
+ * `TimeSeriesChart` (straight segments, flat tint, token colors) with the SLO
  * target as the dashed reference line. The y-axis does not include zero: an
  * availability of 99.2-99.9% would otherwise flatten into a line at the top.
  * Axis ticks use compact percentages; the tooltip keeps three decimals so a

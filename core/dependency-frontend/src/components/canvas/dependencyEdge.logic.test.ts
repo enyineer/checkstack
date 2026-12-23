@@ -12,7 +12,7 @@ import {
 const impactTypes: ImpactType[] = ["informational", "degraded", "critical"];
 
 describe("impactStrokeColors", () => {
-  test("uses Porcelain tokens, never hex or palette colours", () => {
+  test("uses Porcelain tokens, never hex or palette colors", () => {
     expect(impactStrokeColors.informational).toBe("hsl(var(--muted-foreground))");
     expect(impactStrokeColors.degraded).toBe("hsl(var(--status-degraded))");
     expect(impactStrokeColors.critical).toBe("hsl(var(--status-down))");
@@ -88,7 +88,7 @@ describe("edgeImpactStyle (unselected)", () => {
 });
 
 describe("edgeImpactStyle (selected)", () => {
-  test("uses the selection (link) colour regardless of impact", () => {
+  test("uses the selection (link) color regardless of impact", () => {
     expect(selectedEdgeStroke).toBe("hsl(var(--link))");
     for (const impactType of impactTypes) {
       expect(edgeImpactStyle({ impactType, selected: true }).stroke).toBe(

@@ -7,7 +7,7 @@ import { KpiValue, SettingsSection } from "@checkstack/ui";
  * title and a right-aligned cluster (status badge + action) in its header,
  * then a single hero figure as a `KpiValue`, a caption, and optional metadata
  * / footer rows. The hero carries a status glyph when `status` is a real
- * status (never colour alone); a neutral status leaves it in ink.
+ * status (never color alone); a neutral status leaves it in ink.
  *
  * Visual only - it owns no domain logic; callers pass already-formatted text.
  */

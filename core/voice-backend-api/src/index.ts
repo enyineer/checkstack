@@ -240,7 +240,7 @@ export function wholeSynthesizer({
 // ---------------------------------------------------------------------------
 
 /**
- * What a provider declares it can do. The platform decides behaviour from the
+ * What a provider declares it can do. The platform decides behavior from the
  * DECLARED flag, never from the provider's id. Every flag is optional and
  * additive; an unset flag means "no".
  */

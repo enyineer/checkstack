@@ -66,7 +66,7 @@ type SectionExtension = ReturnType<
 >[number];
 
 /**
- * Mounts one section with its context. The context is memoised on
+ * Mounts one section with its context. The context is memoized on
  * `collapsed` (and the stable `setCollapsed`), so the slot's shallow-context bail-out
  * keeps an unchanged section from re-rendering with every shell render.
  */

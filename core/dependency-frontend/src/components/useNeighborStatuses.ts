@@ -11,11 +11,11 @@ import { resolveUpstreamStatus } from "./upstreamStatus.logic";
 
 /**
  * The real status (triage verdict + check health, the one system status
- * model) of a set of neighbouring systems, in two batched reads. A system
+ * model) of a set of neighboring systems, in two batched reads. A system
  * whose reads have not answered is absent from the map (no glyph), never
  * "up".
  */
-export function useNeighbourStatuses({
+export function useNeighborStatuses({
   systemIds,
   enabled,
 }: {

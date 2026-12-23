@@ -39,7 +39,7 @@ export function createInMemoryRunStore(opts?: {
   /**
    * Called with the ids of runs cancelled by `cancelActiveRuns`, so a
    * caller (makeDispatchDeps) can clear the corresponding run-state rows -
-   * faithfully modelling the real store, which deletes wait locks AND
+   * faithfully modeling the real store, which deletes wait locks AND
    * run-state in the same operation.
    */
   onCancel?: (cancelledRunIds: string[]) => void;
@@ -595,7 +595,7 @@ export function createInMemoryDwellStore(): {
  * In-memory `WindowStore` mirroring the SQL append-log semantics: each
  * `recordAndCount` appends an occurrence, counts rows for the key within the
  * trailing window (inclusive), and applies the re-fire policy. Faithful to
- * `window-store.ts` so the gate's behaviour is testable without a DB.
+ * `window-store.ts` so the gate's behavior is testable without a DB.
  */
 export function createInMemoryWindowStore(): {
   store: WindowStore;

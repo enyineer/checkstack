@@ -76,7 +76,7 @@ describe("findEmptyStateAction", () => {
     metadata: {
       placement: "menu",
       order: 10,
-      useAction: () => ({ visible: true, label: "Add health check" }),
+      useAction: () => ({ visible: true, label: "New health check" }),
     },
   });
   const emptyState = { title: "No checks", description: "x", action: addCheck };

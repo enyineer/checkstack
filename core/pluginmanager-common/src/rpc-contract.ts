@@ -24,12 +24,12 @@ import {
 // confirmation modal pattern used in the install/uninstall UI.
 const installConfirmTokenSchema = z
   .string()
-  .min(1, "Typed confirmation is required")
+  .min(1, "Type the confirmation text.")
   .max(200)
   .describe("The typed confirmation phrase the user entered.");
 const uninstallConfirmTokenSchema = z
   .string()
-  .min(1, "Typed confirmation is required")
+  .min(1, "Type the confirmation text.")
   .max(200)
   .describe("The typed confirmation phrase the user entered.");
 

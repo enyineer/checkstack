@@ -21,7 +21,7 @@ import { Versioned } from "@checkstack/common";
  * The old per-message check ("is a suppressing incident active right now?")
  * silenced each message on its own, so a check that flapped during an
  * incident sent its "recovered" whenever the incident happened to be resolved
- * and nothing about the open problem afterwards. That behaviour is gone.
+ * and nothing about the open problem afterwards. That behavior is gone.
  *
  * Gated on CHECKSTACK_IT.
  */

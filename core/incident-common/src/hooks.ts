@@ -39,7 +39,7 @@ export const incidentUpdatedPayloadSchema = z.object({
   /**
    * Top-level incident fields that changed (`title`, `description`, `severity`,
    * `status`, `systemIds`, `suppressNotifications`, `healthOverride`), plus
-   * `updates` / `links` when the timeline or the hotlinks changed.
+   * `updates` / `links` when the timeline or the links changed.
    */
   changedFields: z.array(z.string()).optional(),
 });

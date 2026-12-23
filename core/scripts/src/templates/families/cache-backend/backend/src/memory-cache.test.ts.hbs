@@ -23,7 +23,7 @@ describe("{{pluginBaseName}} cache backend", () => {
     expect(auditConfigBounds({ schema: backend.config.schema })).toEqual([]);
   });
 
-  it("stores and removes values, honouring the TTL", async () => {
+  it("stores and removes values, honoring the TTL", async () => {
     let clock = 1000;
     const cache = createMemoryCache({ maxEntries: 10, now: () => clock });
 

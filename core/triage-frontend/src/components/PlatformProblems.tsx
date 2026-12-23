@@ -1,5 +1,5 @@
 import React from "react";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, loadErrorText } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { ProblemsApi, problemsRoutes } from "@checkstack/problems-common";
 import {
@@ -51,7 +51,7 @@ export const PlatformProblems: React.FC<{
             </SectionCardAction>
           }
         >
-          Platform problems couldn&apos;t be loaded.
+          {loadErrorText({ thing: "the platform problems" })}
         </SectionCardMessage>
       </SectionCard>
     );

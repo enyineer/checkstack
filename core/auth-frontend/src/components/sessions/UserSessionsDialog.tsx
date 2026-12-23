@@ -1,3 +1,4 @@
+import { countLabel } from "@checkstack/common";
 import React from "react";
 import {
   Button,
@@ -12,7 +13,7 @@ import { LogOut } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, type AccountSession } from "@checkstack/auth-common";
 import { SessionList } from "./SessionList";
-import { revokeConfirmationMessage } from "./sessions.logic";
+import { endSessionQuestion } from "./sessions.logic";
 
 export interface UserSessionsDialogProps {
   /** The user whose sessions are shown; `undefined` closes the dialog. */
@@ -38,23 +39,18 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
   );
 
   const revokeMutation = authClient.revokeUserSession.useMutation({
-    toast: { ok: "Access revoked", fail: "Failed to revoke access" },
+    toast: { ok: "Signed out.", fail: "Could not sign out" },
   });
 
   const revokeAllMutation = authClient.revokeAllUserSessions.useMutation({
-    toast: { ok: ({ revokedBrowserSessions, revokedOAuthClients }) => `Revoked ${revokedBrowserSessions} session(s) and ${revokedOAuthClients} app(s)`, fail: "Failed to sign the user out" },
+    toast: { ok: ({ revokedBrowserSessions, revokedOAuthClients }) => `Signed out ${countLabel({ count: revokedBrowserSessions, singular: "session" })} and ${countLabel({ count: revokedOAuthClients, singular: "app" })}.`, fail: "Could not sign the user out" },
   });
 
   const displayName = user ? user.name || user.email : "";
 
   const requestRevoke = async (session: AccountSession) => {
     if (!user) return;
-    const confirmed = await confirm({
-      title: `Revoke ${session.label}?`,
-      description: revokeConfirmationMessage({ session }),
-      confirmLabel: "Revoke",
-      tone: "danger",
-    });
+    const confirmed = await confirm.confirmAction(endSessionQuestion({ session }));
     if (confirmed) {
       revokeMutation.mutate({
         userId: user.id,
@@ -66,12 +62,12 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
 
   const requestRevokeAll = async () => {
     if (!user) return;
-    const confirmed = await confirm({
-      title: `Sign ${displayName} out everywhere?`,
-      description:
-        "Every browser session and every connected OAuth / MCP app of this user is signed out immediately. They can sign in again unless their account is removed.",
-      confirmLabel: "Sign out everywhere",
-      tone: "danger",
+    const confirmed = await confirm.confirmAction({
+      action: "signOut",
+      type: "everywhere",
+      name: `${displayName} everywhere`,
+      effect:
+        "Every browser and every connected app of this user is signed out at once. They can sign in again unless their account is deleted.",
     });
     if (confirmed) {
       revokeAllMutation.mutate({ userId: user.id, includeOAuthClients: true });

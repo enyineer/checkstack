@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import { z } from "zod";
 
 /**
@@ -88,7 +89,7 @@ export const entityEnvelopeSchema = z.object({
     ),
 
   /** The entity kind (e.g., "System", "Healthcheck"). Must be registered. */
-  kind: z.string().min(1, "Kind must not be empty"),
+  kind: z.string().min(1, requiredMessage({ field: "kind" })),
 
   /** Common metadata fields. */
   metadata: entityMetadataSchema,

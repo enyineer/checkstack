@@ -162,10 +162,9 @@ metadata:
   name: jira-on-incident
   title: Open a Jira ticket on incident
   labels:
-    group: Incidents # optional: organises the automations list into sections
+    group: Incidents # optional: organizes the automations list into sections
     run-as: "<service account id>" # required to run: the application it acts as
 spec:
-  name: Open a Jira ticket on incident # required; the app shows metadata.title
   triggers:
     - event: incident.created
   conditions:

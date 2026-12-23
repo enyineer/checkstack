@@ -25,7 +25,7 @@ export const TRACKER_BLOCKLIST: readonly string[] = [
   "hubspot.com",
 ];
 
-/** Normalise a configured entry to a bare lower-case host suffix, or undefined. */
+/** Normalize a configured entry to a bare lower-case host suffix, or undefined. */
 export function normalizeBlockEntry({ entry }: { entry: string }): string | undefined {
   const host = entry
     .trim()

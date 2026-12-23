@@ -104,7 +104,7 @@ Turning off a sign-in strategy (for example password login after you set up SSO)
 
 ## Break-glass CLI
 
-If nobody can sign in any more, run the break-glass command where the backend runs. It talks to the database directly (`DATABASE_URL`) and records each action in the identity audit log as actor `cli`.
+If nobody can sign in anymore, run the break-glass command where the backend runs. It talks to the database directly (`DATABASE_URL`) and records each action in the identity audit log as actor `cli`.
 
 ```bash
 # Turn password login back on (running instances apply it within a minute)

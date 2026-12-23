@@ -82,7 +82,7 @@ const cachedList = client.getConfigurations.useCachedRead({});
 
 const pause = client.pauseConfiguration.useMutation({
   // The undo below explains the UI; the toast explains why.
-  toast: { fail: "Failed to pause health check" },
+  toast: { fail: "Could not pause the health check" },
   // 1. Patch, and keep how to undo it.
   onMutate: async ({ id }) => ({
     undo: await cachedList.patch((current) => ({

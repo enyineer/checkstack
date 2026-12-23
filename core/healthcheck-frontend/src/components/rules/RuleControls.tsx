@@ -23,7 +23,7 @@ import type { AnyRuleInput } from "./rule-tree.logic";
 export const inlineTrigger = "h-8 w-auto min-w-24 gap-1 text-sm";
 export const inlineInput = "h-8 text-sm";
 
-/** Props every labelled, validated control of a rule row takes. */
+/** Props every labeled, validated control of a rule row takes. */
 export interface ControlA11y {
   id: string;
   invalid: boolean;
@@ -236,7 +236,7 @@ const VERDICT_CLASS: Record<RuleState, string> = {
 
 /**
  * The live verdict of a rule or group against the last test: icon + word +
- * what the sample held ("Fails, got 503"), never colour alone. Greyed with a
+ * what the sample held ("Fails, got 503"), never color alone. Grayed with a
  * "stale" marker when the sample no longer matches the config.
  */
 export function VerdictChip({

@@ -8,7 +8,7 @@ import { usePerformance } from "../PerformanceProvider";
 import { Sparkline } from "./Sparkline";
 import type { DeltaDirection } from "./chart-math";
 
-/** Tile tone -> status kind. The value is painted by `KpiValue`, which pairs the colour with a glyph. */
+/** Tile tone -> status kind. The value is painted by `KpiValue`, which pairs the color with a glyph. */
 const toneStatus: Record<Tone, StatusKind | undefined> = {
   neutral: undefined,
   muted: "nodata",

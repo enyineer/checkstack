@@ -1,9 +1,9 @@
 /**
- * Behaviour tests for the catalog automation triggers + actions.
+ * Behavior tests for the catalog automation triggers + actions.
  *
  * The triggers are dataclasses (id, payloadSchema, hook, contextKey),
  * so we lock down their payload validation + contextKey extraction.
- * The `update_metadata` action carries the real behaviour: shallow
+ * The `update_metadata` action carries the real behavior: shallow
  * merge vs. replace, cache invalidation, hook emission, the
  * "missing system" failure path, and the "race-deleted mid-update"
  * failure path.
@@ -153,7 +153,7 @@ function makeFixture(args: {
   /**
    * If set, updateSystem returns this value instead of the merged
    * row. Use `{ value: undefined }` to simulate a race-deleted row.
-   * Omit to get the default "merge + return updated row" behaviour.
+   * Omit to get the default "merge + return updated row" behavior.
    */
   updateResult?: { value: FakeSystemRow | undefined };
 }): ActionFixture {

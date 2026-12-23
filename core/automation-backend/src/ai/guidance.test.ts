@@ -148,7 +148,7 @@ describe("automation guidance", () => {
     expect(shoutedWords(AUTOMATION_BUILDING_INSTRUCTION)).toEqual([]);
   });
 
-  test("the outcomes section covers target, preview, behaviour, maintenance and common mistakes", () => {
+  test("the outcomes section covers target, preview, behavior, maintenance and common mistakes", () => {
     const guidance = buildGuidance();
     const outcomes = guidance
       .buildGuidanceSections({ principalTools: [{ id: "automation_propose" }] })

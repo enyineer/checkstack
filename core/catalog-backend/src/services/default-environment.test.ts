@@ -8,7 +8,7 @@ import * as schema from "../schema";
  * Records the write sequence of `setDefaultEnvironment` against a mock db.
  * The ORDER is the point: the old default must be cleared BEFORE the new one
  * is flagged, or the `environments_single_default` partial unique index would
- * see two `true` rows inside the transaction. The real-Postgres behaviour is
+ * see two `true` rows inside the transaction. The real-Postgres behavior is
  * pinned in `entity-service.it.test.ts`.
  */
 function makeDb({

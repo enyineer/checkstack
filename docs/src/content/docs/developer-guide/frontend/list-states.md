@@ -177,13 +177,13 @@ const columns: ListColumns<Row> = {
 ## Mutation toasts
 
 Report a mutation's outcome with the `toast` option of `useMutation`, not
-with hand-written `onSuccess` / `onError` handlers. `ok` is a verb phrase
-(or a function of the result), `fail` is the action; the failure toast reads
+with hand-written `onSuccess` / `onError` handlers. `ok` is a short sentence with a full stop
+(or a function of the result), `fail` is "Could not ..." without one; the failure toast reads
 `"{fail}: {error message}"`, truncated to 100 characters.
 
 ```tsx
 const create = healthCheckClient.create.useMutation({
-  toast: { ok: "Check created", fail: "Failed to create check" },
+  toast: { ok: "Health check created.", fail: "Could not create the health check" },
 });
 ```
 
@@ -439,7 +439,7 @@ panel and a "low-power" solid variant; use the solid surface everywhere (see the
 
 ## Create verbs and dialog footers
 
-One verb per create pattern, on the page button and the dialog title: **New X** for things you build (New health check, New automation, New SLO, New role, New team, New token), **Add X** for inventory (Add system, Add group, Add environment, Add user, Add satellite), and the domain verbs **Report incident** and **Schedule maintenance**. **Create** is a submit word only: it may label the dialog's submit button, never the button that opens the flow and never the dialog or page title. The submit of an edit says **Save changes**. While a list is empty, its empty state carries the one create button and the header hides its own. `scripts/create-verbs.test.ts` scans every frontend and fails on a `Create ...` label on a plus-icon button, a page header action or a title. `DialogFooter` is sticky to the bottom of a scrolling dialog, so the submit is never below the fold.
+One pair of words for everything Checkstack creates: **New X** opens (the page button, the empty state's button, the title of the dialog or page) and **Create X** saves (the submit button). **Add X** only puts a thing that exists on a list, such as a user in a team or a system in a group, or adds a row to the form in front of you. Two set phrases stay: **Report incident** and **Schedule maintenance**. The submit of an edit says **Save changes**. While a list is empty, its empty state carries the one create button and the header hides its own. `scripts/create-verbs.test.ts` scans every frontend and fails on a `Create ...` label on a plus-icon button, a page header action or a title, and on `Add ...` for a thing Checkstack creates. `DialogFooter` is sticky to the bottom of a scrolling dialog, so the submit is never below the fold.
 
 ## Dates
 
@@ -447,9 +447,10 @@ Render dates with `formatDate` / `formatDateTime` from `@checkstack/ui`: they ap
 
 ## Toast voice convention
 
-The failure toast is `"{action}: {message}"`; the action is a verb phrase
-ending **without** a colon, because the `": "` separator is added for you.
-Set it on the mutation (`toast: { fail: "Failed to create secret" }`). For a
+The failure toast is `"{action}: {message}"`; the action is always "Could not
+{verb} {thing}", ending **without** a colon, because the `": "` separator is
+added for you. Set it on the mutation
+(`toast: { fail: "Could not create the secret" }`). For a
 flow that is not a single mutation use `withToast`, which applies the same
 voice and the same 100-character truncation.
 
@@ -459,10 +460,12 @@ import { useToast, withToast } from "@checkstack/ui";
 const toast = useToast();
 
 const saved = await withToast(toast, updateConfig(payload), {
-  ok: "Configuration saved",
-  fail: "Failed to save configuration",
+  ok: CHANGES_SAVED, // "Changes saved.", from @checkstack/common
+  fail: "Could not save the configuration",
 });
 ```
+
+See [Sentences that repeat](/checkstack/developer-guide/frontend/plugin-ux-hooks/#sentences-that-repeat) for the helpers behind these texts.
 
 ## Disclosures
 

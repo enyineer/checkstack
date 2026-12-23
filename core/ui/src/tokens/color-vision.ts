@@ -1,18 +1,18 @@
 import { hexToRgb } from "./color";
 
 /**
- * How far apart two colours look, for normal vision and for the three kinds of
- * colour blindness. Used by the palette tests, so "can these series be told
- * apart" is a measured number and never a judgement by eye.
+ * How far apart two colors look, for normal vision and for the three kinds of
+ * color blindness. Used by the palette tests, so "can these series be told
+ * apart" is a measured number and never a judgment by eye.
  *
- * Distance is Euclidean in OKLab, times 100. Colour blindness is simulated with
+ * Distance is Euclidean in OKLab, times 100. Color blindness is simulated with
  * the Machado, Oliveira & Fernandes (2009) matrices at full severity, applied
  * to linear RGB. As a scale: below 6 two marks are easily mixed up, from 8 they
- * are told apart without help, and 15 is clearly another colour.
+ * are told apart without help, and 15 is clearly another color.
  */
 export type ColorVision = "normal" | "protan" | "deutan" | "tritan";
 
-/** The three simulated kinds of colour blindness. */
+/** The three simulated kinds of color blindness. */
 export const COLOR_BLINDNESS: ReadonlyArray<Exclude<ColorVision, "normal">> = [
   "protan",
   "deutan",
@@ -71,7 +71,7 @@ function oklab({ rgb: [r, g, b] }: { rgb: Triple }): Triple {
   ];
 }
 
-/** Perceived distance between two hex colours (OKLab, times 100). */
+/** Perceived distance between two hex colors (OKLab, times 100). */
 export function colorDistance({
   a,
   b,
@@ -86,7 +86,7 @@ export function colorDistance({
   return 100 * Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
 }
 
-/** The smallest distance over the three kinds of colour blindness. */
+/** The smallest distance over the three kinds of color blindness. */
 export function worstColorBlindDistance({ a, b }: { a: string; b: string }): number {
   return Math.min(
     ...COLOR_BLINDNESS.map((vision) => colorDistance({ a, b, vision })),

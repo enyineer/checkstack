@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router";
 import { ExternalLink } from "lucide-react";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, CHANGES_SAVED } from "@checkstack/common";
 import { outboundProxyRoutes } from "@checkstack/outbound-proxy-common";
 import {
   Alert,
@@ -74,12 +74,12 @@ function UpdateCheckSection({
   const settings = client.getUpdatesSettings.useGatedQuery();
   const save = client.updateUpdatesSettings.useMutation({
     toast: {
-      ok: "Update settings saved",
+      ok: CHANGES_SAVED,
       fail: "Could not save the update settings",
     },
   });
   const checkNow = client.checkNow.useMutation({
-    toast: { ok: "Update check finished", fail: "The update check failed" },
+    toast: { ok: "Update check finished.", fail: "Could not check for updates" },
   });
   const value = readyData(settings);
   const view = describeUpdateStatus({

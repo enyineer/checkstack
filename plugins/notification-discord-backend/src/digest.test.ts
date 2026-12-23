@@ -39,7 +39,7 @@ function totalChars(message: ReturnType<typeof buildDiscordDigestMessage>): numb
 }
 
 describe("buildDiscordDigestMessage", () => {
-  it("builds one embed with title, inbox url, colour and an item field per notification", () => {
+  it("builds one embed with title, inbox url, color and an item field per notification", () => {
     const message = buildDiscordDigestMessage({ digest: digest([item(1), item(2)]) });
     expect(message.embeds).toHaveLength(1);
     const [embed] = message.embeds;

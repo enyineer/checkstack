@@ -53,7 +53,7 @@ describe("CreateSatelliteDialog", () => {
       ui: <CreateSatelliteDialog open onOpenChange={() => {}} onCreated={() => {}} />,
       apis: [mockApi(SatelliteApi, {})],
     });
-    const add = view.getByRole("button", { name: "Add satellite" });
+    const add = view.getByRole("button", { name: "Create satellite" });
     expect(add.hasAttribute("disabled")).toBe(false);
     submitFormOf(field("sat-name"));
     await waitFor(() => expect(view.getByText("Enter a name.")).toBeTruthy());
@@ -80,7 +80,7 @@ describe("CreateSatelliteDialog", () => {
     );
     expect(createCalls(view.calls)).toHaveLength(1);
     // Still the form, not the credentials view.
-    expect(view.getByRole("heading", { name: "Add satellite" })).toBeTruthy();
+    expect(view.getByRole("heading", { name: "New satellite" })).toBeTruthy();
   });
 
   it("switches the generated command between the standard and the browser image", async () => {

@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import {
   prepareConfigSubmit,
   type EditorIssue,
@@ -39,7 +40,7 @@ export function connectionEditorIssues({
 }): EditorIssue<ConnectionSectionId>[] {
   const issues: EditorIssue<ConnectionSectionId>[] = [];
   if (name.trim() === "") {
-    issues.push({ section: "connection", anchor: CONNECTION_NAME_ANCHOR, message: "Enter a connection name" });
+    issues.push({ section: "connection", anchor: CONNECTION_NAME_ANCHOR, message: requiredMessage({ field: "connection name" }) });
   }
   if (!schema) return issues;
   const prepared = prepareConfigSubmit({ schema, value, stored, keepExistingSecretFields });

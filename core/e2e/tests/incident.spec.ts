@@ -109,7 +109,7 @@ test.describe("incidents", () => {
 
     // Save names the blocker (inline and in the save bar) and stays on the page.
     await expect(
-      page.getByText("At least one system must be selected").first(),
+      page.getByText("Choose at least one system.").first(),
     ).toBeVisible();
     await expect(page).toHaveURL(/\/incidents\/new(\?|$)/);
 
@@ -118,7 +118,7 @@ test.describe("incidents", () => {
     await editor.getByRole("button", { name: "Cancel" }).click();
     const discard = page.getByRole("dialog", { name: "Discard changes?" });
     await expect(discard).toBeVisible();
-    await discard.getByRole("button", { name: "Discard" }).click();
+    await discard.getByRole("button", { name: "Discard changes" }).click();
     await expect(page).not.toHaveURL(/\/incidents\/new/, { timeout: NAV_TIMEOUT });
   });
 
@@ -181,7 +181,7 @@ test.describe("incidents", () => {
     page,
   }) => {
     // Feature: with exactly ONE active item the panel shows its TITLE instead
-    // of a generic "1 active incident" count. The summarising logic is unit
+    // of a generic "1 active incident" count. The summarizing logic is unit
     // tested; nothing proved the title actually reaches the rendered card -
     // the same shape of gap that let inline mentions ship inert.
     await page.goto("/systems", { timeout: NAV_TIMEOUT });

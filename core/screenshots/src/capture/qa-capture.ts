@@ -244,7 +244,7 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   for (const s of ["retention", "attempts"]) {
     add({ area: A.automation, name: `settings-notification-routing-${s}`, route: `/settings/notification-routing/${s}`, state: `Notification routing: ${s}` });
   }
-  add({ area: A.automation, name: "team-channel-new", route: `/notifications/teams/${i.team}/channels/new`, state: "Add team channel" }, [i.team]);
+  add({ area: A.automation, name: "team-channel-new", route: `/notifications/teams/${i.team}/channels/new`, state: "New team channel" }, [i.team]);
 
   // ---- 07 on-call / voice ----------------------------------------------------------
   add({ area: A.oncall, name: "oncall-schedules", route: "/oncall", state: "On-call schedules", variants: D });
@@ -358,7 +358,7 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
     [A.automation, "automation-delete-dialog", "/automations", /^Delete automation/],
     [A.automation, "integrations-new-connection", "/settings/integrations/provider/integration-jira.jira", /^(New|Add|Create)/i],
     [A.oncall, "oncall-delete-schedule-dialog", "/oncall", /^Delete Payments primary/],
-    // Paging sync adds a target with an inline form (its "Add target" button is disabled until the form is valid), so there is no dialog to open; the page itself is the oncall-paging-sync shot.
+    // Paging sync adds a target with an inline form (its "New target" button is disabled until the form is valid), so there is no dialog to open; the page itself is the oncall-paging-sync shot.
     [A.admin, "storage-adapter-dialog", "/settings/storage", /^(Set up|Configure|Edit|Add|New)/i],
   ];
   for (const [area, name, route, re] of dialogs) {

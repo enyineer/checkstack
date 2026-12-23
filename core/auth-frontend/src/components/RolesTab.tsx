@@ -22,7 +22,7 @@ import {
   useApi,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText } from "@checkstack/common";
 import {
   AuthApi,
   authRoutes,
@@ -41,7 +41,7 @@ export interface RolesTabProps {
 
 /**
  * Settings > Teams and access > Roles. Three kinds of role are shown apart:
- * the built-in presets (read-only, duplicate to customise), custom roles (the
+ * the built-in presets (read-only, duplicate to customize), custom roles (the
  * capability editor) and the Anonymous role, which is the guests' access and
  * has its own section.
  */
@@ -65,14 +65,14 @@ export const RolesTab: React.FC<RolesTabProps> = ({
     AuthApi.contract.updateCustomRole,
   );
   const deleteRole = authClient.deleteRole.useGatedMutation({
-    toast: { ok: "Role deleted", fail: "Failed to delete role" },
+    toast: { ok: doneText({ thing: "Role", done: "deleted" }), fail: "Could not delete the role" },
   });
   const confirm = useConfirm();
   const requestDeleteRole = async (id: string) => {
-    const confirmed = await confirm({
-      title: "Delete role",
-      description:
-        "Are you sure you want to delete this role? People who hold it lose the access it gives. This cannot be undone.",
+    const confirmed = await confirm.confirmDelete({
+      type: "role",
+      name: roles.find((role) => role.id === id)?.name ?? "this role",
+      loses: "People who hold it lose the access it gives.",
     });
     if (confirmed) deleteRole.mutate({ id });
   };

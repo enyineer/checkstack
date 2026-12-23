@@ -50,10 +50,10 @@ export const AnomalyFieldMuteList: React.FC<{
   const isSystemMuted = mutedFields.has("");
 
   const muteMutation = anomalyClient.muteAnomalyNotification.useMutation({
-    toast: { fail: "Failed to mute notifications" },
+    toast: { fail: "Could not mute the notifications" },
   });
   const unmuteMutation = anomalyClient.unmuteAnomalyNotification.useMutation({
-    toast: { fail: "Failed to unmute notifications" },
+    toast: { fail: "Could not unmute the notifications" },
   });
 
   const isPending = muteMutation.isPending || unmuteMutation.isPending;

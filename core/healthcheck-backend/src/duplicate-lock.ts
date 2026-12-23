@@ -3,7 +3,7 @@ import type { SafeDatabase } from "@checkstack/backend-api";
 import type * as schema from "./schema";
 
 /**
- * Serialises "check for a duplicate, then write" across every pod.
+ * Serializes "check for a duplicate, then write" across every pod.
  *
  * A duplicate guard that only READS before the insert has a race: two
  * concurrent creates both see "none yet" and both insert. This takes one

@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React from "react";
 import { Link } from "react-router";
 import { useText } from "@checkstack/frontend-api";
@@ -46,7 +47,7 @@ export const WhereToLook: React.FC<{
       )}
       {(state === "error" || incomplete) && (
         <p className="mt-1 text-xs text-muted-foreground" role="status">
-          Some links could not be loaded.
+          {loadErrorText({ thing: "some links" })}
         </p>
       )}
     </Panel>

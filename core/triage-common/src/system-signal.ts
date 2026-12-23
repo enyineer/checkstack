@@ -6,7 +6,7 @@ import type {
 } from "@checkstack/common";
 
 /**
- * Severity tone of a dashboard {@link SystemSignal}. Drives the signal's colour,
+ * Severity tone of a dashboard {@link SystemSignal}. Drives the signal's color,
  * its sort order in the overview (error before warn before info), and the
  * severity counts shown in the overview header.
  */

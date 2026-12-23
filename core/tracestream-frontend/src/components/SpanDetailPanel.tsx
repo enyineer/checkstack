@@ -8,6 +8,8 @@ import {
   Subheading,
   DateTimeText,
   formatSpanDuration,
+  NoValue,
+  NO_VALUE,
 } from "@checkstack/ui";
 import { spanStatusToKind } from "@checkstack/telemetry-common";
 import type { TraceSpan } from "@checkstack/tracestream-common";
@@ -49,7 +51,7 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
           { label: "Start", value: <FieldValue><DateTimeText value={span.startTs} mode="datetime-ms" /></FieldValue> },
           { label: "End", value: <FieldValue><DateTimeText value={span.endTs} mode="datetime-ms" /></FieldValue> },
           { label: "Span ID", value: <FieldValue><IdText value={span.spanId} /></FieldValue> },
-          { label: "Parent", value: <FieldValue>{span.parentSpanId ? <IdText value={span.parentSpanId} /> : "-"}</FieldValue> },
+          { label: "Parent", value: <FieldValue>{span.parentSpanId ? <IdText value={span.parentSpanId} /> : <NoValue />}</FieldValue> },
         ]}
       />
 
@@ -121,7 +123,7 @@ function AttributeTable({
         <Subheading headingLevel={4} variant="label">
           {title}
         </Subheading>
-        <p className="text-sm text-muted-foreground">None</p>
+        <p className="text-sm"><NoValue /></p>
       </section>
     );
   }
@@ -148,7 +150,7 @@ function AttributeTable({
 }
 
 function renderValue(value: unknown): string {
-  if (value === null || value === undefined) return "-";
+  if (value === null || value === undefined) return NO_VALUE;
   if (typeof value === "string") return value;
   if (typeof value === "number" || typeof value === "boolean") {
     return String(value);

@@ -52,7 +52,7 @@ test.describe("Systems & Catalog", () => {
   test("creating a system requires a name", async ({ page }) => {
     await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
-    await page.getByRole("link", { name: "Add system", exact: true }).click();
+    await page.getByRole("link", { name: "New system", exact: true }).click();
 
     // The full-page editor (no dialog).
     await expect(page).toHaveURL(/\/systems\/new$/, { timeout: NAV_TIMEOUT });
@@ -63,7 +63,7 @@ test.describe("Systems & Catalog", () => {
 
     // One error model: saving without a name stays on the page and shows the
     // name error inline under the field (nothing is saved).
-    const submit = editor.getByRole("button", { name: "Add system" });
+    const submit = editor.getByRole("button", { name: "Create system" });
     const nameField = editor.locator("#system-name");
 
     // Filling only the description is not enough: the name is required.
@@ -84,7 +84,7 @@ test.describe("Systems & Catalog", () => {
     // Leave without saving (confirming the discard) so the next test owns
     // the create.
     await editor.getByRole("button", { name: "Cancel" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Discard" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Discard changes" }).click();
     await expect(page).toHaveURL(/\/systems\?configure=1$/, { timeout: NAV_TIMEOUT });
   });
 
@@ -93,23 +93,23 @@ test.describe("Systems & Catalog", () => {
   }) => {
     await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
-    await page.getByRole("link", { name: "Add system", exact: true }).click();
+    await page.getByRole("link", { name: "New system", exact: true }).click();
 
     const editor = page.getByRole("main");
     await editor.locator("#system-name").fill(SYSTEM_NAME);
     await editor
       .getByPlaceholder("Describe what this system does...")
       .fill(SYSTEM_DESCRIPTION);
-    await editor.getByRole("button", { name: "Add system" }).click();
+    await editor.getByRole("button", { name: "Create system" }).click();
 
     // Saving returns to the management list, with the "add a health check"
     // next step for the new system.
     await expect(page).toHaveURL(/\/systems\?configure=1&created=/, {
       timeout: NAV_TIMEOUT,
     });
-    // `exact`: every system row also has an "Add a health check to <name>" link.
+    // `exact`: every system row also has an "New health check for <name>" link.
     await expect(
-      page.getByRole("link", { name: "Add a health check", exact: true }),
+      page.getByRole("link", { name: "New health check", exact: true }),
     ).toBeVisible();
 
     // The new system appears in the management systems list. Scope to the
@@ -144,13 +144,13 @@ test.describe("Systems & Catalog", () => {
     const managementTable = listOf(page);
     await expect(managementTable.getByText(SYSTEM_NAME)).toBeVisible();
 
-    await page.getByRole("link", { name: "Add system", exact: true }).click();
+    await page.getByRole("link", { name: "New system", exact: true }).click();
     const editor = page.getByRole("main");
     await editor.locator("#system-name").fill(SYSTEM_NAME);
     await editor
       .getByPlaceholder("Describe what this system does...")
       .fill(`Second system, same name -${NS}`);
-    await editor.getByRole("button", { name: "Add system" }).click();
+    await editor.getByRole("button", { name: "Create system" }).click();
 
     // The backend rejects the duplicate (CONFLICT) and the reason is shown in
     // the save bar; the editor stays open so the user can fix the name.
@@ -161,7 +161,7 @@ test.describe("Systems & Catalog", () => {
 
     // Leave the editor (discarding the draft), then assert no second row.
     await editor.getByRole("button", { name: "Cancel" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Discard" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Discard changes" }).click();
     await expect(page).toHaveURL(/\/systems\?configure=1$/, { timeout: NAV_TIMEOUT });
 
     // No second row was added - exactly one system carries THIS namespaced name
@@ -208,7 +208,7 @@ test.describe("Systems & Catalog", () => {
   test("edits a system name", async ({ page }) => {
     await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
-    // Each system row exposes an aria-labelled edit button.
+    // Each system row exposes an aria-labeled edit button.
     await page
       .getByRole("button", { name: `Edit ${SYSTEM_NAME}` })
       .click();
@@ -225,7 +225,7 @@ test.describe("Systems & Catalog", () => {
     // Wait for the save to land before leaving: while it is in flight the
     // button reads "Saving...", so "Save changes" being gone proves nothing and
     // navigating away would cancel the request.
-    await expect(page.getByText("System updated").first()).toBeVisible({
+    await expect(page.getByText("Changes saved.").first()).toBeVisible({
       timeout: NAV_TIMEOUT,
     });
 
@@ -243,16 +243,16 @@ test.describe("Systems & Catalog", () => {
     await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
     await page.goto("/systems/groups");
-    await page.getByRole("button", { name: "Add group" }).click();
+    await page.getByRole("button", { name: "New group" }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Add group" }),
+      dialog.getByRole("heading", { name: "New group" }),
     ).toBeVisible();
 
     // The group name is required: submitting without one keeps the dialog
     // open with the error inline under the field.
-    const submit = dialog.getByRole("button", { name: "Add group" });
+    const submit = dialog.getByRole("button", { name: "Create group" });
     const nameField = dialog.getByLabel("Name");
     await submit.click();
     await expect(dialog.getByText("Enter a name.")).toBeVisible();
@@ -299,14 +299,14 @@ test.describe("Systems & Catalog", () => {
 
     // Create an environment on the Environments tab.
     await page.goto("/systems/environments");
-    await page.getByRole("button", { name: "Add environment" }).click();
+    await page.getByRole("button", { name: "New environment" }).click();
     // The full-page environment editor.
     const editor = page.getByRole("main");
     await expect(
       editor.getByRole("heading", { name: "New environment" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await editor.locator("#environment-name").fill(ENV_NAME);
-    await editor.getByRole("button", { name: "Add environment" }).click();
+    await editor.getByRole("button", { name: "Create environment" }).click();
     await expect(page).toHaveURL(/\/systems\/environments$/, { timeout: NAV_TIMEOUT });
     // Scope to the desktop table (the MobileCardList duplicates the name).
     await expect(listOf(page).getByText(ENV_NAME)).toBeVisible();
@@ -398,9 +398,8 @@ test.describe("Systems & Catalog", () => {
 
     // The confirmation modal names the system being deleted.
     const confirm = page.getByRole("dialog");
-    await expect(confirm.getByText("Delete system")).toBeVisible();
     await expect(
-      confirm.getByText(new RegExp(`delete .*${NS}`, "i")),
+      confirm.getByRole("heading", { name: `Delete ${SYSTEM_NAME_UPDATED}?` }),
     ).toBeVisible();
 
     await confirm.getByRole("button", { name: "Delete" }).click();

@@ -6,7 +6,7 @@ import type { Text } from "./text";
  * Capability flags a registry entry declares about itself. A registry that
  * consumes them narrows the record with the second type parameter of
  * {@link RegistryDefinition} (`{ distributed: boolean; persistent: boolean }`
- * for a queue backend), so the platform decides behaviour from a DECLARED flag
+ * for a queue backend), so the platform decides behavior from a DECLARED flag
  * and never from the entry's id (`id === "memory"`).
  */
 export type RegistryCapabilities = Readonly<

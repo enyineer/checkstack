@@ -152,7 +152,7 @@ describe("team channel edit", () => {
   it("validates the name and the quiet window", () => {
     const draft = toEditDraft(channel());
     expect(validateEditDraft(draft)).toBeUndefined();
-    expect(validateEditDraft({ ...draft, name: " " })).toBe("Give the channel a name.");
+    expect(validateEditDraft({ ...draft, name: " " })).toBe("Enter a name.");
     expect(
       validateEditDraft({
         ...draft,

@@ -11,7 +11,7 @@
 import { createCrossDomainImportsRule } from "./cross-domain-imports.mjs";
 
 export const noCrossDomainBackendImports = createCrossDomainImportsRule({
-  flavour: "backend",
+  flavor: "backend",
   description:
     "A domain plugin's *-backend must not import another domain plugin's *-backend",
   advice:

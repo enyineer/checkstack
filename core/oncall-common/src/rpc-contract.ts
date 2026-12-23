@@ -197,7 +197,7 @@ export const oncallContract = {
       summary: "Put one person on call for a period, over the rotation.",
     },
     ai: {
-      label: "Add override",
+      label: "Create override",
       effect: "mutate",
       description:
         "Add an override: one user is on call from start to end instead of the rotation. Use it for swaps and cover. Find the schedule with {{tool:oncall.listSchedules}}.",

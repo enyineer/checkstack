@@ -66,11 +66,10 @@ export function MemoryList({
   }
 
   const requestDelete = async (target: { id: string; recallHint: string }) => {
-    const confirmed = await confirm({
-      title: "Delete memory",
-      description: `Delete "${target.recallHint}"? The assistant will no longer recall it.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "memory",
+      name: "this memory",
+      loses: `The assistant no longer recalls "${target.recallHint}".`,
     });
     if (confirmed) deleteMemory.mutate({ id: target.id });
   };

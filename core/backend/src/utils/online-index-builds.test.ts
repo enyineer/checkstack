@@ -54,7 +54,7 @@ describe("parseCreateIndex", () => {
     ).toMatchObject({ indexName: 'My "Idx"', tableName: "My Table" });
   });
 
-  it("recognises IF NOT EXISTS and CONCURRENTLY", () => {
+  it("recognizes IF NOT EXISTS and CONCURRENTLY", () => {
     expect(
       parseCreateIndex({
         statement: 'CREATE INDEX IF NOT EXISTS "i" ON "t" ("a");',
@@ -698,7 +698,7 @@ describe("buildPendingIndexesOnline with a column the batch adds", () => {
   });
 
   it("logs a missing dependency of an online build at info, not as a failed build", async () => {
-    // A multi-action ADD COLUMN is not analysed, so the build meets a missing column.
+    // A multi-action ADD COLUMN is not analyzed, so the build meets a missing column.
     const dir = makeFolder({
       migration: [
         'ALTER TABLE "t" ADD COLUMN "k" text, ADD COLUMN "z" int;',

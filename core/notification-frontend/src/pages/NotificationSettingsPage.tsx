@@ -1,3 +1,4 @@
+import { doneText, CHANGES_SAVED } from "@checkstack/common";
 import { useEffect, useMemo, useState } from "react";
 import {
   LoadingSpinner,
@@ -89,7 +90,7 @@ function UserChannelsSection() {
     if (result.kind === "error") {
       toast.error(result.message);
     } else if (result.kind === "connected") {
-      toastSuccess(toast, result.address ? `Connected as ${result.address}` : "Connected");
+      toastSuccess(toast, result.address ? `Connected as ${result.address}.` : "Connected.");
     }
     globalThis.history.replaceState(
       null,
@@ -100,7 +101,7 @@ function UserChannelsSection() {
 
   const setUserPreferenceMutation =
     notificationClient.setUserDeliveryPreference.useMutation({
-      toast: { ok: "Updated notification channel", fail: "Failed to update preference" },
+      toast: { ok: CHANGES_SAVED, fail: "Could not save the setting" },
       onSuccess: () => {
         setChannelSaving(undefined);
       },
@@ -111,7 +112,7 @@ function UserChannelsSection() {
 
   const unlinkChannelMutation =
     notificationClient.unlinkDeliveryChannel.useMutation({
-      toast: { ok: "Disconnected notification channel", fail: "Failed to disconnect" },
+      toast: { ok: doneText({ thing: "Channel", done: "disconnected" }), fail: "Could not disconnect" },
       onSuccess: () => {
         setChannelSaving(undefined);
       },
@@ -122,7 +123,7 @@ function UserChannelsSection() {
 
   const getOAuthUrlMutation =
     notificationClient.getDeliveryOAuthUrl.useMutation({
-      toast: { fail: "Failed to start OAuth flow" },
+      toast: { fail: "Could not start the sign-in" },
       onSuccess: (data) => {
         globalThis.location.href = data.authUrl;
       },
@@ -136,7 +137,7 @@ function UserChannelsSection() {
       // A failed test resolves with `{ success: false, error }`; the card
       // shows the copyable error, so only toast on a pass.
       if (data.success) {
-        toastSuccess(toast, "Test notification sent");
+        toastSuccess(toast, "Test notification sent.");
       }
     },
     onSettled: () => {

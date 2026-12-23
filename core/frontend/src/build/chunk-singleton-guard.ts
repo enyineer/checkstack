@@ -18,7 +18,7 @@ import { isContentHashedFileName } from "../../../common/src/content-hashed-file
  * `INLINE_COMMON_CHUNKS_EXCLUDE`) must cover it too.
  */
 
-/** Module ids (forward-slash normalised) that MUST live in exactly one chunk. */
+/** Module ids (forward-slash normalized) that MUST live in exactly one chunk. */
 export const SINGLETON_MODULE_PATTERNS: readonly RegExp[] = [
   // The runtimes every context / hook identity depends on.
   /\/node_modules\/(?:react|react-dom|react-router|scheduler)\//,

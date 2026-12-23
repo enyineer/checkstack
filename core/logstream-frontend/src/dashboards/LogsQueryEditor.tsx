@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import { useEffect, useState } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -44,7 +45,7 @@ export function LogsQueryEditor({
     streamsRead.state === "loading"
       ? "Loading streams..."
       : streamsRead.state === "error"
-        ? "Log streams could not be loaded."
+        ? loadErrorText({ thing: "the log streams" })
         : streamsRead.state === "denied"
           ? "You cannot view log streams"
           : streams.length > 0

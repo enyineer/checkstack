@@ -111,7 +111,7 @@ describe("third-party types in the plugin API", () => {
     // The walk works: these are in the contract on purpose.
     expect(uses.some((use) => use.library === "zod")).toBe(true);
     expect(leaksOf({ uses })).toEqual([]);
-    // An exception nothing needs any more would hide the next leak.
+    // An exception nothing needs anymore would hide the next leak.
     const unused = ALLOWED.filter((allowed) => !uses.some((use) => covers({ allowed, use })));
     expect(unused.map((allowed) => allowed.library)).toEqual([]);
   }, 180_000);

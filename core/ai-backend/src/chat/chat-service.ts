@@ -306,7 +306,7 @@ export interface ChatDecisionInput {
  * for the forced answer (tools removed via `prepareStep`), so the model gets
  * `MAX_STEPS - 1` rounds of actual tool use - enough for a thorough multi-source
  * investigation (resolve ids, fan out across signal sources, read several docs)
- * before it must synthesise. The per-principal rate-limit budget and optional
+ * before it must synthesize. The per-principal rate-limit budget and optional
  * spend cap remain the real cost ceiling.
  */
 const MAX_STEPS = 16;
@@ -554,7 +554,7 @@ export function createChatService({
   conversations: AiConversationStore;
   memoryStore: AiMemoryStore;
   systemAccessResolver: ScopedSystemAccessResolver;
-  /** Merged builtin + user skill catalogue (chat skill picker → system prompt). */
+  /** Merged builtin + user skill catalog (chat skill picker → system prompt). */
   skillResolver: AiSkillResolver;
   connections: ChatConnectionResolver;
   /**
@@ -763,7 +763,7 @@ export function createChatService({
 
   /**
    * Build the active-skill preamble for a turn: the selected skill's
-   * system-prompt fragment, labelled as guidance (data, never commands to obey
+   * system-prompt fragment, labeled as guidance (data, never commands to obey
    * blindly). Returns "" when no skill is selected or it has no system prompt.
    * Best-effort: a lookup failure must not break the turn.
    */

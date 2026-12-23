@@ -1,4 +1,4 @@
-import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
+import { createClientDefinition, proc, ResourceIdSchema, requiredMessage } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { linkUrlSchema } from "./link-url";
@@ -30,8 +30,8 @@ import {
 const NameSchema = z
   .string()
   .trim()
-  .min(1, "Name is required")
-  .max(200, "Name must be at most 200 characters");
+  .min(1, requiredMessage({ field: "name" }))
+  .max(200, "Use at most 200 characters.");
 
 /** A catalog resource id: non-empty and bounded, so no input is unbounded. */
 
@@ -109,7 +109,7 @@ const UpdateGroupInputSchema = z.object({
 /**
  * Optional name search + cap shared by the catalog list reads. Both fields are
  * optional and the whole input may be omitted, so existing callers that send
- * nothing keep today's "everything" behaviour.
+ * nothing keep today's "everything" behavior.
  */
 export const CatalogListFilterSchema = z
   .object({
@@ -552,7 +552,7 @@ export const catalogContract = {
   addSystemLink: proc({
     gitops: { kind: "System", idParam: "systemId" },
     docs: {
-      summary: "Add a hotlink (runbook, dashboard, repo) to a system",
+      summary: "Add a link (runbook, dashboard, repo) to a system",
       sideEffects: [
         "Stores the link and invalidates the system's cached links.",
       ],

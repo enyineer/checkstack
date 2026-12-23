@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { ExternalLink, KeyRound } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
-import { resolveRoute, APP_DOC_SLUGS, docsPath } from "@checkstack/common";
+import { resolveRoute, APP_DOC_SLUGS, docsPath, requiredMessage } from "@checkstack/common";
 import {
   Select,
   SelectContent,
@@ -21,7 +21,7 @@ import {
  * Deep-links into the in-app user guide. The backend serves the Astro Starlight
  * docs build same-origin at `/checkstack/*`, so these are same-origin paths
  * opened in a new tab. They are static doc pages, not app routes - hence a plain
- * anchor (below), never a react-router `<Link>`. Slugs are centralised in
+ * anchor (below), never a react-router `<Link>`. Slugs are centralized in
  * `APP_DOC_SLUGS` and guarded by `docs-links.test.ts` against renames.
  */
 const DOCS_TEAMS_AND_ACCESS = docsPath({ slug: APP_DOC_SLUGS.teamsAndAccess });
@@ -111,7 +111,7 @@ export const RunAsServiceAccountPicker: React.FC<
           </SelectContent>
         </Select>
         {showError && !hasNoApplications && !unavailable && (
-          <FormError className="text-xs">A service account is required.</FormError>
+          <FormError className="text-xs">{requiredMessage({ field: "service account", verb: "choose" })}</FormError>
         )}
       </div>
 

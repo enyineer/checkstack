@@ -48,7 +48,7 @@ describe("buildLanguageModel coerces the model in the live path (P4 review item 
 
   test("an out-of-allowlist model id is coerced to defaultModel, not passed through", () => {
     const c = conn({ availableModels: ["gpt-4o-mini"] });
-    // This is the LIVE path the chat service uses; it must not honour an
+    // This is the LIVE path the chat service uses; it must not honor an
     // arbitrary wire-supplied model id.
     const model = buildLanguageModel({ connection: c, model: "evil-model" });
     expect(modelIdOf(model)).toBe("gpt-4o-mini");

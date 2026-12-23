@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { AlertTriangle, Plus, Trash2, X } from "lucide-react";
 import {
   isObjectMissing,
@@ -10,7 +10,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED, loadErrorText, editorTitle } from "@checkstack/common";
 import {
   oncallAccess,
   oncallRoutes,
@@ -93,7 +93,7 @@ const PolicyEditorPageContent: React.FC = () => {
   if (!policyId) return <PolicyEditorForm mode="create" />;
   if (read.state === "loading") {
     return (
-      <PageLayout title="Escalation policy" loading>
+      <PageLayout title={editorTitle({ kind: "escalation policy", mode: "edit" })} loading>
         <div />
       </PageLayout>
     );
@@ -107,7 +107,7 @@ const PolicyEditorPageContent: React.FC = () => {
   if (isObjectMissing(read)) return notFound;
   if (read.state === "error") {
     return (
-      <PageLayout title="Escalation policy">
+      <PageLayout title={editorTitle({ kind: "escalation policy", mode: "edit" })}>
         <QueryErrorState
           error={read.error}
           resource="the policy"
@@ -185,7 +185,7 @@ function PolicyEditorForm({
   );
 
   const createMutation = client.createPolicy.useGatedMutation({
-    toast: { ok: "Policy created", fail: "Failed to create the policy" },
+    toast: { ok: doneText({ thing: "Policy", done: "created" }), fail: "Could not create the policy" },
     onSuccess: (created) => {
       setSavedWarnings(created.warnings);
       guard.markSaved();
@@ -200,7 +200,7 @@ function PolicyEditorForm({
     },
   });
   const updateMutation = client.updatePolicy.useGatedMutation({
-    toast: { ok: "Policy saved", fail: "Failed to save the policy" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the policy" },
     gateInput: { id: policy?.id ?? "" },
     onSuccess: (saved) => {
       setSavedWarnings(saved.warnings);
@@ -255,17 +255,7 @@ function PolicyEditorForm({
   });
 
   const dirty = isPolicyDraftDirty({ draft, baseline });
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard changes?",
-      description:
-        "You have unsaved changes. If you leave now, they will be lost.",
-      confirmLabel: "Discard",
-      cancelLabel: "Keep editing",
-      tone: "warning",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
   const show = <T,>(value: T | undefined): T | undefined =>
     touched || submitAttempted ? value : undefined;
 
@@ -314,12 +304,8 @@ function PolicyEditorForm({
 
   return (
     <PageLayout
-      title={mode === "create" ? "New escalation policy" : "Escalation policy"}
-      subtitle={
-        mode === "create"
-          ? "Decide who is reached first, and who next when nobody answers."
-          : policy?.name
-      }
+      title={editorTitle({ kind: "escalation policy", mode, name: policy?.name })}
+      subtitle="Decide who is reached first, and who next when nobody answers."
       maxWidth="full"
       allowed={gate.allowed}
       loading={gate.accessLoading}
@@ -474,13 +460,6 @@ function PolicyEditorForm({
           onCancel={() => void cancel()}
           onJump={editor.jumpTo}
         />
-        {mode === "edit" && (
-          <p className="text-sm text-muted-foreground">
-            <Link to={listHref} className="underline underline-offset-2">
-              Back to all policies
-            </Link>
-          </p>
-        )}
       </EditorBody>
     </PageLayout>
   );
@@ -569,7 +548,7 @@ const LevelCard: React.FC<{
           <Label htmlFor={`${prefix}-flow`}>Call flow</Label>
           {flows === null ? (
             <p className="text-sm text-muted-foreground">
-              The call flows could not be loaded. The default call flow is used.
+              {loadErrorText({ thing: "the call flows" })} The default call flow is used.
             </p>
           ) : (
             <Select

@@ -782,7 +782,7 @@
               "type": "string"
             },
             "markdown": {
-              "description": "Sanitised markdown (no raw HTML).",
+              "description": "Sanitized markdown (no raw HTML).",
               "maxLength": 8000,
               "minLength": 1,
               "type": "string"

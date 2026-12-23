@@ -343,7 +343,7 @@ export const automationWaitLocks = pgTable(
     filterTemplate: text("filter_template"),
     /**
      * Config for `kind = "until"` — the condition to re-evaluate, the
-     * poll interval, and the timeout behaviour. JSON because the
+     * poll interval, and the timeout behavior. JSON because the
      * condition may be a structured object, not just a template string.
      */
     waitConfig: jsonb("wait_config").$type<Record<string, unknown>>(),

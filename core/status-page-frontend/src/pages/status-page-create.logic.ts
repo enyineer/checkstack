@@ -1,5 +1,5 @@
 import { editorSectionAnchor, type EditorIssue } from "@checkstack/ui";
-import { resolveRoute, countLabel } from "@checkstack/common";
+import { resolveRoute, countLabel, requiredMessage } from "@checkstack/common";
 import {
   StatusPageSlugSchema,
   statusPublicRoutes,
@@ -61,27 +61,27 @@ export function createIssues({
     issues.push({
       section: "basics",
       anchor: CREATE_FIELD_IDS.title,
-      message: "Enter a title",
+      message: requiredMessage({ field: "title" }),
     });
   }
   if (draft.slug.trim() === "") {
     issues.push({
       section: "basics",
       anchor: CREATE_FIELD_IDS.slug,
-      message: "Enter an address",
+      message: requiredMessage({ field: "address" }),
     });
   } else if (!StatusPageSlugSchema.safeParse(draft.slug).success) {
     issues.push({
       section: "basics",
       anchor: CREATE_FIELD_IDS.slug,
-      message: "Use lowercase letters, numbers and dashes in the address",
+      message: "Use lowercase letters, numbers and dashes in the address.",
     });
   }
   if (requireTeam && !draft.teamId) {
     issues.push({
       section: "ownership",
       anchor: editorSectionAnchor({ prefix: CREATE_PREFIX, section: "ownership" }),
-      message: "Choose an owning team",
+      message: requiredMessage({ field: "owning team", verb: "choose" }),
     });
   }
   return issues;

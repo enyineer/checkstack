@@ -123,7 +123,7 @@ export type SystemStatusPageComponent = z.infer<
 >;
 
 /**
- * One generic row of a contributed {@link SystemSituationSection}: a labelled
+ * One generic row of a contributed {@link SystemSituationSection}: a labeled
  * item with an optional status and link, rendered by the hub without the
  * catalog knowing the contributing domain.
  */

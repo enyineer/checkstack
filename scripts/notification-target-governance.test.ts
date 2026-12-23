@@ -11,7 +11,7 @@ import { Glob } from "bun";
  * Every `defineNotificationTarget` must therefore be listed here as either
  * governed by its own resolver (and the resolver registration must name it) or
  * by the parent edges its owner records. Adding a target without deciding
- * this fails the test. Parent-governed targets are pinned behaviourally (real
+ * this fails the test. Parent-governed targets are pinned behaviorally (real
  * subject builders, team read filter) in
  * `notification-target-parent-governance.test.ts`.
  */

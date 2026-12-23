@@ -118,7 +118,7 @@ Each feature tells the platform which files it still uses. **Clean up unused fil
 
 ## Turn large-file storage off
 
-Choose **None (large files unavailable)** as the large-file adapter to turn the class off again. Files that no feature uses any more are deleted first, even if they are younger than 24 hours, so an upload you no longer need does not block this. If a feature still uses a stored file, turning the class off is refused until you move that file to another adapter.
+Choose **None (large files unavailable)** as the large-file adapter to turn the class off again. Files that no feature uses anymore are deleted first, even if they are younger than 24 hours, so an upload you no longer need does not block this. If a feature still uses a stored file, turning the class off is refused until you move that file to another adapter.
 
 ## Upgrading from script-package storage
 

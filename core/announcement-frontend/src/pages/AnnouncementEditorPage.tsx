@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { isRefusal, usePluginClient, wrapInSuspense } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import {
   AnnouncementApi,
   announcementRoutes,
@@ -64,7 +64,7 @@ const STATUS_WORDS: Record<ReturnType<typeof draftStatus>, string> = {
   inactive: "turned off",
 };
 
-/** One labelled date and time field (the shared picker) with a Clear button. */
+/** One labeled date and time field (the shared picker) with a Clear button. */
 function TimeField({
   id,
   label,
@@ -111,10 +111,10 @@ const AnnouncementEditorPageContent: React.FC = () => {
   const listHref = resolveRoute(announcementRoutes.routes.manage);
 
   const createMutation = client.createAnnouncement.useGatedMutation({
-    toast: { ok: "Announcement created", fail: "Failed to create announcement" },
+    toast: { ok: doneText({ thing: "Announcement", done: "created" }), fail: "Could not create the announcement" },
   });
   const updateMutation = client.updateAnnouncement.useGatedMutation({
-    toast: { ok: "Announcement updated", fail: "Failed to update announcement" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not update the announcement" },
     gateInput: { id: announcementId ?? "" },
   });
   const gate = mode === "create" ? createMutation : updateMutation;
@@ -146,14 +146,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
     issues,
   });
   const [saving, setSaving] = useState(false);
-  const guard = useUnsavedChangesGuard({
-    dirty: editor.dirty,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: "You have unsaved changes to this announcement. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty: editor.dirty });
 
   const save = async () => {
     const first = issues[0];
@@ -193,7 +186,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
     createdAt: now,
     updatedAt: now,
   };
-  const title = mode === "create" ? "New announcement" : "Edit announcement";
+  const title = editorTitle({ kind: "announcement", mode, name: saved?.title });
 
   const notFound = (
     <NotFound

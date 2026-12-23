@@ -12,7 +12,7 @@ import { STATUS_WORD, type StatusOrNeutral } from "@checkstack/common";
  * every plugin uses; the type import is erased at runtime, so this module stays
  * free of React.
  *
- * Status is carried by the glyph + word (`StatusBadge`), never by colour alone.
+ * Status is carried by the glyph + word (`StatusBadge`), never by color alone.
  */
 /**
  * Impact rank for incident severity: highest impact sorts first (lowest
@@ -43,8 +43,8 @@ export const incidentStatusRank: Record<IncidentStatus, number> = {
  *
  * An incident carries two dimensions, and at most one may own hue. Severity
  * answers "how bad is this" and is the thing a reader scans for, so it keeps the
- * colour; the lifecycle is stated in words on a neutral pill. Returning a status
- * here would be dead weight that invites re-colouring the status later and
+ * color; the lifecycle is stated in words on a neutral pill. Returning a status
+ * here would be dead weight that invites re-coloring the status later and
  * putting two competing scales back on one line.
  *
  * The public status page has always rendered this incident the same way -

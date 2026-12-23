@@ -1,6 +1,6 @@
 import { extractErrorMessage } from "@checkstack/common";
 /**
- * One outbound call, SIP signalling + RTP media glued together.
+ * One outbound call, SIP signaling + RTP media glued together.
  *
  * `dial` places the call and resolves with either a non-connected outcome
  * (busy / no_answer / failed) or an `ActiveSipCall` the caller drives:
@@ -354,7 +354,7 @@ export class ActiveSipCall {
     });
   }
 
-  /** Hang up (BYE) and release the media and signalling resources. */
+  /** Hang up (BYE) and release the media and signaling resources. */
   async hangup({
     reason = "local_hangup",
   }: { reason?: CallEndReason } = {}): Promise<void> {

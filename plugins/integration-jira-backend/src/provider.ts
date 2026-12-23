@@ -111,7 +111,7 @@ export const JiraConnectionConfigSchema = defineForm(
       if (data.authMode === "cloud" && !data.email) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: "Email is required for Jira Cloud connections",
+          message: "Enter an email. Jira Cloud needs one.",
           path: ["email"],
         });
       }

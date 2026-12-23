@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import { useEffect } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -46,7 +47,7 @@ export function TracesQueryEditor({
     streamsRead.state === "loading"
       ? "Loading streams..."
       : streamsRead.state === "error"
-        ? "Trace streams could not be loaded."
+        ? loadErrorText({ thing: "the trace streams" })
         : streamsRead.state === "denied"
           ? "You cannot view trace streams"
           : streams.length > 0

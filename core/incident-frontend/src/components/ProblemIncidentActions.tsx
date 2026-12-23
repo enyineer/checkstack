@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import {
@@ -127,7 +128,7 @@ function LinkIncidentDialog({
       : [];
   const link = client.linkProblems.useGatedMutation({
     gateInput: { incidentId },
-    toast: { ok: "Problem linked to the incident", fail: "Failed to link the problem" },
+    toast: { ok: "Problem linked to the incident.", fail: "Could not link the problem" },
     onSuccess: () => {
       // The problem page shows its links: refresh the problems plugin too.
       void refreshPlugin(ProblemsApi);
@@ -155,7 +156,7 @@ function LinkIncidentDialog({
                   isLoading
                     ? "Loading incidents..."
                     : read.state === "error"
-                      ? "Incidents could not be loaded."
+                      ? loadErrorText({ thing: "the incidents" })
                       : read.state === "ready"
                         ? candidates.length === 0
                           ? read.scope === "visible"

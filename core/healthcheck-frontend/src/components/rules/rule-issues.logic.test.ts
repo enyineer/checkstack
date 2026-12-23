@@ -44,7 +44,7 @@ describe("collectRuleIssues", () => {
 
   it("says 'pick a field' for an empty field instead of the unknown-field message", () => {
     const issues = collectRuleIssues({ items: [{ id: "a", field: "", operator: "exists" }], assertable });
-    expect(issues).toEqual([{ location: { index: 0 }, key: "0", control: "field", message: "Pick a field to check." }]);
+    expect(issues).toEqual([{ location: { index: 0 }, key: "0", control: "field", message: "Choose a field to check." }]);
   });
 
   it("flags a number operator with text and a many-valued path without a match mode", () => {

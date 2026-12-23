@@ -25,7 +25,7 @@ export function createPostgresSkippedJobsStore({
   const t = queueSkippedJobs;
   return {
     add: async ({ skipped, now }) => {
-      // An entry nobody sees any more starts over.
+      // An entry nobody sees anymore starts over.
       const forgotten = sql`${t.lastSkippedAt} < ${new Date(now.getTime() - SHOW_FOR_MS)}`;
       await db
         .insert(t)

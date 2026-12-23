@@ -9,7 +9,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, doneText, loadErrorText } from "@checkstack/common";
 import {
   SecretsApi,
   secretsAccess,
@@ -104,19 +104,19 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
 
   // Rotate and policy failures show inline in their dialog, not as a toast.
   const setMutation = client.setSecret.useMutation({
-    toast: { ok: `Rotated ${name}` },
+    toast: { ok: doneText({ thing: name, done: "replaced" }) },
     onSuccess: () => {
       setRotateOpen(false);
     },
   });
   const markRotated = client.markSecretRotated.useMutation({
-    toast: { ok: "Marked as rotated", fail: "Failed to mark rotated" },
+    toast: { ok: "Marked as replaced.", fail: "Could not mark it as replaced" },
   });
   const policyMutation = client.updateSecretPolicy.useMutation({
     onSuccess: () => setPolicyOpen(false),
   });
   const deleteMutation = client.deleteSecret.useMutation({
-    toast: { ok: `Deleted ${name}`, fail: "Failed to delete secret" },
+    toast: { ok: doneText({ thing: name, done: "deleted" }), fail: "Could not delete the secret" },
     onSuccess: () => {
       setDeleteOpen(false);
       navigate(resolveRoute(secretsRoutes.routes.home));
@@ -246,7 +246,7 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
                     value:
                       backendQuery.state === "error" ? (
                         <span className="text-muted-foreground">
-                          {secret.backend} (storage details could not be loaded)
+                          {secret.backend}. {loadErrorText({ thing: "the storage details" })}
                         </span>
                       ) : backendConfig === undefined ? (
                         // Still loading (or the caller cannot read the storage

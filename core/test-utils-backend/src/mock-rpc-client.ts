@@ -115,7 +115,7 @@ export function createMockRpcClient(
 /**
  * The typed clients `init` / `afterPluginsReady` receive from
  * `registerInit({ clients })`, for a test that calls the plugin's init or a
- * function that takes them. Same behaviour as {@link createMockRpcClient}.
+ * function that takes them. Same behavior as {@link createMockRpcClient}.
  *
  * @example
  * const clients = { catalog: mockClient(CatalogApi, { getSystem: async () => system }) };

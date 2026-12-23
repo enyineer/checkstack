@@ -160,7 +160,7 @@ export function extractEntityRefsFromJsonSchema({
 /** @perCopy a cache of derived JSON Schemas. */
 const jsonSchemaCache = new WeakMap<z.ZodType, Record<string, unknown>>();
 
-/** The JSON Schema of a zod schema, as entity-ref extraction reads it (memoised per schema object). */
+/** The JSON Schema of a zod schema, as entity-ref extraction reads it (memoized per schema object). */
 function jsonSchemaOf(schema: z.ZodType): Record<string, unknown> {
   const cached = jsonSchemaCache.get(schema);
   if (cached) return cached;

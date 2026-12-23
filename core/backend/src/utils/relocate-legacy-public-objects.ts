@@ -37,7 +37,7 @@ import { z } from "zod";
  * so the unqualified `DROP TABLE` resolves under the strict search_path.
  */
 
-/** Minimal pooled-client surface this helper needs (modelled on `pg.PoolClient`). */
+/** Minimal pooled-client surface this helper needs (modeled on `pg.PoolClient`). */
 export interface RelocationClient {
   query<T = Record<string, unknown>>(
     queryText: string,

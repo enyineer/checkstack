@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { formatDuration, resolveRoute } from "@checkstack/common";
+import { formatDuration, resolveRoute, requiredMessage } from "@checkstack/common";
 import { editorSectionAnchor, type EditorIssue } from "@checkstack/ui";
 import {
   TelemetrySignalSchema,
@@ -105,24 +105,24 @@ export function sourceEditorIssues({
       {
         section: "type",
         anchor: sourceSectionAnchor("type"),
-        message: "Choose a source type",
+        message: requiredMessage({ field: "source type", verb: "choose" }),
       },
     ];
     if (values.name.trim().length === 0) {
-      issues.push({ section: "basics", anchor: SOURCE_FIELD_IDS.name, message: "Enter a name" });
+      issues.push({ section: "basics", anchor: SOURCE_FIELD_IDS.name, message: requiredMessage({ field: "name" }) });
     }
     return issues;
   }
   const errors = validateSourceEditor({ descriptor, values, configValid });
   const issues: EditorIssue<SourceEditorSectionId>[] = [];
   if (errors.name) {
-    issues.push({ section: "basics", anchor: SOURCE_FIELD_IDS.name, message: "Enter a name" });
+    issues.push({ section: "basics", anchor: SOURCE_FIELD_IDS.name, message: requiredMessage({ field: "name" }) });
   }
   if (errors.config) {
     issues.push({
       section: "connection",
       anchor: SOURCE_FIELD_IDS.config,
-      message: "Fix the connection settings",
+      message: "Fix the connection settings.",
     });
   }
   if (errors.bindings) {
@@ -130,21 +130,21 @@ export function sourceEditorIssues({
     issues.push({
       section: "streams",
       anchor: first ? bindingFieldId(first) : sourceSectionAnchor("streams"),
-      message: "Route at least one signal to a stream",
+      message: "Route at least one signal to a stream.",
     });
   }
   if (errors.intervalSeconds) {
     issues.push({
       section: "schedule",
       anchor: SOURCE_FIELD_IDS.interval,
-      message: `Poll every ${descriptor.pull?.minIntervalSeconds ?? 1} seconds or less often`,
+      message: `Poll every ${descriptor.pull?.minIntervalSeconds ?? 1} seconds or less often.`,
     });
   }
   if (ownerRequired && !ownerTeamId) {
     issues.push({
       section: "ownership",
       anchor: sourceSectionAnchor("ownership"),
-      message: "Choose an owning team",
+      message: requiredMessage({ field: "owning team", verb: "choose" }),
     });
   }
   return issues;

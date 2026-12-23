@@ -22,7 +22,7 @@ A common setup is two layers: a business-hours layer with the people who work da
 
 ### Overrides
 
-An override puts one person on call for a period instead of the rotation: a swap, a day off, someone covering a gap. Overrides win over every layer. When two overrides overlap, the newer one wins. In the editor choose **Add override**, pick who covers and either a preset ("Starting now, for 8 hours") or an exact start and end. Overrides apply right away; they are not part of the unsaved changes of the editor.
+An override puts one person on call for a period instead of the rotation: a swap, a day off, someone covering a gap. Overrides win over every layer. When two overrides overlap, the newer one wins. In the editor choose **New override**, pick who covers and either a preset ("Starting now, for 8 hours") or an exact start and end. Overrides apply right away; they are not part of the unsaved changes of the editor.
 
 ### The 14-day timeline
 

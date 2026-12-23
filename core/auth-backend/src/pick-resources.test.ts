@@ -13,7 +13,7 @@ import {
 } from "./pick-resources";
 
 /**
- * Behavioural drift guard for the handler-enforced authorization of
+ * Behavioral drift guard for the handler-enforced authorization of
  * `auth.pickResources` (see its `accessNote`): one case per principal kind.
  */
 

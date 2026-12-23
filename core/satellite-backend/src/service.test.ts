@@ -623,7 +623,7 @@ describe("SatelliteService", () => {
 });
 
 /**
- * DRIFT GUARD: every read path must honour the satellite's OWN threshold.
+ * DRIFT GUARD: every read path must honor the satellite's OWN threshold.
  *
  * `computeStatus` is called from five places - the heartbeat monitor, the
  * reactive entity read, and three service reads. Making the threshold

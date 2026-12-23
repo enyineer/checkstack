@@ -20,7 +20,7 @@ import {
 import { CatalogApi, type SystemContact } from "@checkstack/catalog-common";
 import { AuthApi, authAccess } from "@checkstack/auth-common";
 import { User, Mail, Trash, Plus } from "lucide-react";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText } from "@checkstack/common";
 import {
   contactFormErrors,
   pageOfUsers,
@@ -66,7 +66,7 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
 
   // Add contact mutation. A failure is shown inline under the add button.
   const addContactMutation = catalogClient.addSystemContact.useMutation({
-    toast: { ok: "Contact added successfully" },
+    toast: { ok: doneText({ thing: "Contact", done: "added" }) },
     onSuccess: () => {
       setSelectedUserId("");
       setMailboxEmail("");
@@ -77,7 +77,7 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
 
   // Remove contact mutation
   const removeContactMutation = catalogClient.removeSystemContact.useMutation({
-    toast: { ok: "Contact removed", fail: "Failed to remove contact" },
+    toast: { ok: doneText({ thing: "Contact", done: "removed" }), fail: "Could not remove the contact" },
   });
 
   const formErrors = contactFormErrors({

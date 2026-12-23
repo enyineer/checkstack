@@ -24,7 +24,7 @@ const daysBefore = ({ date, days }: { date: Date; days: number }): Date =>
  * One run of the daily job: prune old counters, then (if opted in) build the
  * report for the previous UTC day, POST it, record the outcome and delete the
  * counters it covered. Everything external is injected so the send/skip
- * behaviour is testable without a network.
+ * behavior is testable without a network.
  *
  * Failure is recorded in `lastReportStatus` and returned, never thrown here:
  * the caller decides whether the queue should retry.

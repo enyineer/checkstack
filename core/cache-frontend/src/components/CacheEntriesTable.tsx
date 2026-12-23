@@ -11,6 +11,7 @@ import {
   Panel,
   QueryErrorState,
   Spinner,
+  NO_VALUE,
 } from "@checkstack/ui";
 import {
   classifyTtlUrgency,
@@ -25,7 +26,7 @@ const PAGE_SIZE = 25;
 type SortBy = "biggest" | "newest";
 
 const formatSize = (n: number | null | undefined) =>
-  n === null || n === undefined ? "—" : formatBytes(n);
+  n === null || n === undefined ? NO_VALUE : formatBytes(n);
 
 const truncateMiddle = (s: string, head = 18, tail = 10) => {
   if (s.length <= head + tail + 1) return s;
@@ -33,7 +34,7 @@ const truncateMiddle = (s: string, head = 18, tail = 10) => {
 };
 
 const formatTtl = (expiresAt: Date | null | undefined) => {
-  if (!expiresAt) return "—";
+  if (!expiresAt) return NO_VALUE;
   const ms = expiresAt.getTime() - Date.now();
   if (ms <= 0) return "expired";
   return formatDuration({ ms, style: "compact", smallest: "s", maxParts: 1 });

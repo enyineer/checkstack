@@ -9,7 +9,7 @@ describe("describeInstanceBanner", () => {
     expect(describeInstanceBanner({ namespace: "   " })).toBeNull();
   });
 
-  it("returns a labelled view for a secondary instance", () => {
+  it("returns a labeled view for a secondary instance", () => {
     const view = describeInstanceBanner({ namespace: "preview" });
     expect(view).not.toBeNull();
     expect(view?.label).toBe("Preview copy: preview");

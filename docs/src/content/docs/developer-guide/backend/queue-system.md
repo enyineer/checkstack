@@ -75,7 +75,7 @@ export default createBackendPlugin({
 - Jobs and workers start after every plugin has initialized. One that you register in `afterPluginsReady` starts right after it.
 - `label` is required. Settings > Queue and cache shows it for every run, schedule and waiting job, so start with a verb and leave out the name of your plugin. It is not stored with the job: a job that an older release queued shows the new name too, and you can change it at any time.
 - When the queue backend is not reachable at boot, the platform starts anyway and keeps trying until your jobs are scheduled.
-- A schedule of your plugin that no job claims any more is removed when the plugin starts. Uninstalling the plugin removes its schedules and waiting jobs.
+- A schedule of your plugin that no job claims anymore is removed when the plugin starts. Uninstalling the plugin removes its schedules and waiting jobs.
 
 ### Options of `enqueue`
 

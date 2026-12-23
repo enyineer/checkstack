@@ -143,7 +143,7 @@ describe("logsSnapshotReader", () => {
     expect(calls).toEqual(["getSeverityBuckets"]);
   });
 
-  it("serves the log LINES mode as a labelled severity summary, never the lines", async () => {
+  it("serves the log LINES mode as a labeled severity summary, never the lines", async () => {
     const calls: string[] = [];
     const result = await logsSnapshotReader.read(
       args({

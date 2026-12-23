@@ -52,6 +52,7 @@ import {
   readSystemFilterName,
   resolveRoute,
   withoutSystemFilter,
+  doneText,
 } from "@checkstack/common";
 import {
   filterAutomationsByQuery,
@@ -159,7 +160,7 @@ const AutomationListContent: React.FC = () => {
   // documents).
   // eslint-disable-next-line checkstack/prefer-gated-mutation -- per-row, gated via useResourceAccess().canAccess(id)
   const toggleMutation = client.toggleAutomation.useMutation({
-    toast: { fail: "Failed to toggle automation" },
+    toast: { fail: "Could not turn the automation on or off" },
     onMutate: async ({ id, enabled }) => ({
       undo: await cachedList.patch((list) => ({
         ...list,
@@ -179,16 +180,14 @@ const AutomationListContent: React.FC = () => {
   // id to fuse onto (the array-gated exception the rule documents).
   // eslint-disable-next-line checkstack/prefer-gated-mutation -- per-row, gated via useResourceAccess().canAccess(id)
   const deleteMutation = client.deleteAutomation.useMutation({
-    toast: { ok: "Automation deleted", fail: "Failed to delete automation" },
+    toast: { ok: doneText({ thing: "Automation", done: "deleted" }), fail: "Could not delete the automation" },
   });
   const requestDelete = async (id: string) => {
     const name = automations.find((automation) => automation.id === id)?.name;
-    const confirmed = await confirm({
-      title: name ? `Delete "${name}"?` : "Delete automation?",
-      description:
-        "It stops running right away. Its run history is kept.",
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "automation",
+      name: name ?? "this automation",
+      loses: "It stops running right away. Its past runs are kept.",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };

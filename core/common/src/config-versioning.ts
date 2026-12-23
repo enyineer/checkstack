@@ -476,7 +476,7 @@ export class Versioned<T, TIn = unknown> {
     // `.strict()` only narrows accepted keys; the parsed output shape is
     // identical to the base object schema's, but its inferred type loses
     // the `T` brand. The cast restores it without changing runtime
-    // behaviour.
+    // behavior.
     return this.schema instanceof z.ZodObject
       ? (this.schema.strict() as unknown as z.ZodType<T>)
       : this.schema;

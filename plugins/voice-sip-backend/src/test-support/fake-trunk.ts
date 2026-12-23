@@ -1,7 +1,7 @@
 /**
  * An in-process scripted SIP trunk for unit tests: one UDP socket for SIP and
  * one for RTP on 127.0.0.1. Tests drive it request by request; it records
- * everything it receives so assertions can inspect the exact wire behaviour.
+ * everything it receives so assertions can inspect the exact wire behavior.
  *
  * Real-server coverage (Asterisk) lives in `asterisk.it.test.ts`.
  */

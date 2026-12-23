@@ -4,6 +4,7 @@ import {
   RowAction,
   RowActionMenu,
   formatRelativeTime,
+  NoValue,
 } from "@checkstack/ui";
 import {
   satelliteTarget,
@@ -75,7 +76,7 @@ export const SatelliteMobileCard: React.FC<SatelliteMobileCardProps> = ({
           <span className="truncate">{satellite.region}</span>
         </span>
         <span className="tabular-nums font-mono">
-          {satellite.version ?? "—"}
+          {satellite.version ?? <NoValue />}
         </span>
         {lastSeen && <span>Last seen {lastSeen}</span>}
       </div>

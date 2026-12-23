@@ -96,7 +96,7 @@ export const StatViz: React.FC<VisualizationProps> = ({
             thresholds: options.thresholds,
           });
           // Background mode: a solid threshold fill with its matching on-fill
-          // text colour. Value mode: the AA-safe text variant of the colour.
+          // text color. Value mode: the AA-safe text variant of the color.
           const background = options.colorMode === "background" && tone;
           const onFill = tone ? THRESHOLD_ON_FILL_CSS[tone] : undefined;
           const showGraph =

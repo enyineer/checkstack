@@ -223,9 +223,9 @@ describe("run subject through the engine", () => {
     expect(own.runs.steps.find((step) => step.actionKind === "condition")?.errorMessage).toBe(
       "condition gate failed",
     );
-    const neighbour = await runJira([{ set_subject: { systems: ["s2"] } }, notInMaintenance(), record]);
-    expect(neighbour.result.status).toBe("success");
-    expect(neighbour.rec.calls).toHaveLength(1);
+    const neighbor = await runJira([{ set_subject: { systems: ["s2"] } }, notInMaintenance(), record]);
+    expect(neighbor.result.status).toBe("success");
+    expect(neighbor.rec.calls).toHaveLength(1);
   });
 
   it("with no system: fail makes not pass, stop stops the run without an error", async () => {

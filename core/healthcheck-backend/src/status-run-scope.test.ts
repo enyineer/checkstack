@@ -13,7 +13,7 @@ import { createStubHealthCheckCache } from "./cache-test-stub";
 import { summarizeRuns } from "./run-stats.logic";
 
 /**
- * Behavioural drift guard for the HANDLER-enforced authorization of the
+ * Behavioral drift guard for the HANDLER-enforced authorization of the
  * cross-cutting status run reads (`getHistory` / runHistory, `getRunStats` /
  * runStats). Their contract has `access: []` and an `accessNote`; these tests
  * pin exactly what the note claims, per principal: a global

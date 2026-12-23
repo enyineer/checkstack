@@ -46,9 +46,9 @@ export const STATUS: Record<PublicStatus, StatusMeta> = {
   },
   maintenance: {
     label: "Maintenance",
-    // Blue `info`, not grey: a system under planned maintenance is neither
+    // Blue `info`, not gray: a system under planned maintenance is neither
     // broken nor in an unknown state - it is a deliberate, announced window.
-    // Grey read as "we have no idea", which is the opposite of the message.
+    // Gray read as "we have no idea", which is the opposite of the message.
     solid: "bg-status-info",
     Icon: Wrench,
   },

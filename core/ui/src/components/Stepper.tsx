@@ -27,7 +27,7 @@ export interface StepperProps {
 }
 
 // Indicator chip shared by every status: a 32px square that holds either a step
-// number or - once completed - a check. Colour comes from the per-status class.
+// number or - once completed - a check. Color comes from the per-status class.
 const indicatorBase =
   "flex size-8 shrink-0 items-center justify-center rounded-md border text-sm font-medium numeric";
 
@@ -37,7 +37,7 @@ const indicatorStatusClass: Record<StepStatus, string> = {
   upcoming: "border-border bg-card text-muted-foreground",
 };
 
-// Status is colour only - the weight (font-medium, on the title span) is the
+// Status is color only - the weight (font-medium, on the title span) is the
 // same for every status, so a long title never re-wraps (and the stepper never
 // changes height) as the active step moves. See selection-stable-size.test.tsx.
 const titleStatusClass: Record<StepStatus, string> = {
@@ -52,7 +52,7 @@ const titleStatusClass: Record<StepStatus, string> = {
  * become buttons when `onActiveStepChange` is supplied so users can navigate BACK;
  * current/upcoming steps are never clickable.
  *
- * Respects `usePerformance().isLowPower`: all colour transitions are gated, so
+ * Respects `usePerformance().isLowPower`: all color transitions are gated, so
  * low-power devices jump straight to the target state.
  */
 export function Stepper({
@@ -68,7 +68,7 @@ export function Stepper({
   const connectorClass = (filled: boolean, hidden: boolean) =>
     cn(
       "h-px flex-1",
-      // Edge connectors stay in the layout (keeping each indicator centred in
+      // Edge connectors stay in the layout (keeping each indicator centered in
       // its equal-width column) but are visually hidden.
       hidden ? "invisible" : filled ? "bg-primary" : "bg-border",
       !isLowPower && !hidden && "transition-colors duration-300",

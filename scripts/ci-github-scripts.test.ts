@@ -250,7 +250,7 @@ describe("changeset coverage from git", () => {
     expect(findUncovered({ reader, base, head, configRef: base })).toEqual(["@x/b"]);
   });
 
-  it("honours ignored files from the base branch config only", () => {
+  it("honors ignored files from the base branch config only", () => {
     const { reader, base, head } = repoWith({
       config: { ignoredFiles: ["**/*.test.ts"], ignoredPackages: [] },
       pr: {

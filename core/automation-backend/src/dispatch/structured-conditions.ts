@@ -219,7 +219,7 @@ function wallClock(
   const parts = fmt.formatToParts(now);
   const get = (type: string) =>
     parts.find((p) => p.type === type)?.value ?? "";
-  // hour can come back as "24" at midnight in some engines — normalise.
+  // hour can come back as "24" at midnight in some engines — normalize.
   const hour = Number(get("hour")) % 24;
   const minute = Number(get("minute"));
   const weekdayMap: Record<string, number> = {

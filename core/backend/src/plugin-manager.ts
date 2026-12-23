@@ -1064,7 +1064,7 @@ export class PluginManager {
   }
 
   /**
-   * A plugin that did not run here any more (it failed to start) was
+   * A plugin that did not run here anymore (it failed to start) was
    * uninstalled: cancel the schedules it still has, so they do not keep queueing
    * runs for nobody.
    */

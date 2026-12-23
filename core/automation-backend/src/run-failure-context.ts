@@ -40,7 +40,7 @@ export function actionLabelAsStoredText({ label }: { label: Text | undefined }):
 /**
  * Load the failed step and the failure streak of a finished, failed run.
  * `actionLabelOf` maps a qualified action id to its registered display name
- * (undefined: not registered any more).
+ * (undefined: not registered anymore).
  */
 export async function loadRunFailureContext({
   db,

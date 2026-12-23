@@ -10,6 +10,7 @@ import {
   useKeptPrevious,
   cn,
   useDateFormatters,
+  NoValue,
 } from "@checkstack/ui";
 import { Link } from "react-router";
 import { ExternalLink, Satellite, Server, Layers } from "lucide-react";
@@ -63,19 +64,17 @@ export const RunEnvironmentChip: React.FC<{
   environmentId?: string;
   label?: string;
   /**
-   * What a run without an environment shows. Only where a heading already
-   * says "Environment" (the table column); a bare "None" among a row's chips
-   * reads as nothing in particular, so elsewhere the chip is left out.
+   * Show that a run has no environment. Only where a heading already says
+   * "Environment" (the table column); among a row's chips it says nothing in
+   * particular, so there the chip is left out.
    */
-  emptyText?: string;
-}> = ({ environmentId, label, emptyText }) => {
+  showEmpty?: boolean;
+}> = ({ environmentId, label, showEmpty }) => {
   // `label` is resolved by the caller against the FULL environment list, so an
   // absent one means the environment was deleted - see
   // `resolveRunEnvironmentLabel` for why those two cases must stay distinct.
   if (!environmentId) {
-    return emptyText ? (
-      <span className="text-xs text-muted-foreground">{emptyText}</span>
-    ) : null;
+    return showEmpty ? <NoValue className="text-xs" /> : null;
   }
   return (
     <span className={NEUTRAL_CHIP}>
@@ -143,7 +142,7 @@ export interface HealthCheckRunsTableProps {
    * REQUIRED, and deliberately so: an id that is absent from this list is
    * rendered as "Removed environment", a claim that is only sound when the full
    * list was actually supplied. While the prop was optional, a page that simply
-   * forgot it labelled every live environment as removed - a failure that lies
+   * forgot it labeled every live environment as removed - a failure that lies
    * rather than degrading visibly. Pass `[]` only if you genuinely mean "no
    * environments exist".
    */
@@ -351,7 +350,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
       header: "Environment",
       cell: (run) => (
         <RunEnvironmentChip
-          emptyText="None"
+          showEmpty
           environmentId={run.environmentId}
           label={
             run.environmentId ? envNameById.get(run.environmentId) : undefined

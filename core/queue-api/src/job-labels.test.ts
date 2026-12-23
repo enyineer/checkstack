@@ -32,7 +32,7 @@ describe("JobLabels", () => {
     expect(labels().labelOf({ queue: "logs", consumerGroup: "logs" })).toBe("Logs");
   });
 
-  test("a job nobody registers any more gets words, never a raw id", () => {
+  test("a job nobody registers anymore gets words, never a raw id", () => {
     expect(labels().labelOf({ queue: "oncall-page-step" })).toBe("Oncall page step");
     expect(humanizeQueueName({ queue: undefined })).toBe("Unknown job");
   });

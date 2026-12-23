@@ -1,7 +1,7 @@
 import { extensionScope } from "@checkstack/frontend-api";
 import { pluginMetadata } from "@checkstack/automation-common";
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
-import { FactList, IdText } from "@checkstack/ui";
+import { FactList, IdText, NoValue } from "@checkstack/ui";
 import {
   automationDefinitionBrokenProblem,
   automationProblem,
@@ -38,7 +38,7 @@ export const automationProblemEvidence = defineProblemEvidenceRenderer({
         { label: "Run", value: <IdText value={evidence.runId} /> },
         ...Object.entries(evidence.facts).map(([label, value]) => ({
           label,
-          value: value === null ? "-" : String(value),
+          value: value === null ? <NoValue /> : String(value),
         })),
       ]}
     />

@@ -131,7 +131,7 @@ describe("usage metrics registry", () => {
     ).toThrow();
   });
 
-  it("records which labelled metrics fold third-party labels, and where", () => {
+  it("records which labeled metrics fold third-party labels, and where", () => {
     const registry = createUsageMetricsRegistry();
     const ai = handleFor({ registry, pluginId: "ai" });
     ai.register({ kind: "counter", ...d,

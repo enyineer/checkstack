@@ -329,7 +329,7 @@ export function validateRoleDraft({
 }
 
 /**
- * Normalise a draft for storage: unknown ids dropped, `added` limited to what
+ * Normalize a draft for storage: unknown ids dropped, `added` limited to what
  * the base preset does not already contain, `removed` limited to what it does,
  * both sorted and de-duplicated.
  */

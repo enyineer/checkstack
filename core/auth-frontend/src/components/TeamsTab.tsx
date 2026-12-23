@@ -32,7 +32,7 @@ import {
 import { Plus, Edit, Trash, Users2, Crown } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText, CHANGES_SAVED, requiredMessage } from "@checkstack/common";
 import { TeamDetailView } from "./TeamDetailView";
 
 interface Team {
@@ -83,7 +83,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
 
   // Mutations
   const createTeamMutation = authClient.createTeam.useMutation({
-    toast: { ok: "Team created successfully" },
+    toast: { ok: doneText({ thing: "Team", done: "created" }) },
     onSuccess: () => {
       setEditDialogOpen(false);
       void onDataChange();
@@ -91,7 +91,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   });
 
   const updateTeamMutation = authClient.updateTeam.useMutation({
-    toast: { ok: "Team updated successfully" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: () => {
       setEditDialogOpen(false);
       void onDataChange();
@@ -99,7 +99,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   });
 
   const deleteTeamMutation = authClient.deleteTeam.useMutation({
-    toast: { ok: "Team deleted successfully", fail: "Failed to delete team" },
+    toast: { ok: doneText({ thing: "Team", done: "deleted" }), fail: "Could not delete the team" },
     onSuccess: () => {
       void onDataChange();
     },
@@ -119,7 +119,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   }, [editDialogOpen]);
 
   const nameError =
-    saveAttempted && !formName.trim() ? "Enter a team name." : undefined;
+    saveAttempted && !formName.trim() ? requiredMessage({ field: "team name" }) : undefined;
   const failedSave = createTeamMutation.error ?? updateTeamMutation.error;
   const saveError = failedSave
     ? extractErrorMessage(failedSave, "Could not save the team.")
@@ -158,11 +158,10 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   };
 
   const handleDeleteTeam = async (id: string) => {
-    const confirmed = await confirm({
-      title: "Delete team",
-      description:
-        "Are you sure you want to delete this team? All resource access grants associated with this team will be removed. This action cannot be undone.",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "team",
+      name: teams.find((team) => team.id === id)?.name ?? "this team",
+      loses: "Its members lose the access it gives them.",
     });
     if (confirmed) deleteTeamMutation.mutate({ id });
   };
@@ -425,7 +424,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
               disabled={formSaving}
             >Cancel</DialogCancel>
             <Button onClick={handleSaveTeam} disabled={formSaving}>
-              {formSaving ? "Saving..." : editingTeam ? "Update" : "Create"}
+              {formSaving ? "Saving..." : editingTeam ? "Save changes" : "Create team"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -436,7 +435,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
 
 /**
  * "You manage this team" tag: a flat bordered label with the Crown icon. It
- * is a role, not a status, so it carries no status colour.
+ * is a role, not a status, so it carries no status color.
  */
 const ManagerPill: React.FC = () => (
   <span className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded border border-border-strong bg-card px-2 py-0.5 text-xs font-medium text-foreground">

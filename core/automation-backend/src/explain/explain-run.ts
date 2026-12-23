@@ -14,7 +14,7 @@ import type {
 import {
   CloseArtifactStepResultSchema,
   FindArtifactStepResultSchema,
-  normaliseRunSubject,
+  normalizeRunSubject,
 } from "@checkstack/automation-common";
 import { buildInitialScope } from "../dispatch/scope";
 import { explainFilter } from "./explain-filter";
@@ -217,7 +217,7 @@ function headline({
   const failed = steps.find((s) => s.status === "failed");
   switch (run.status) {
     case "success": {
-      return `The run finished successfully (${steps.filter((s) => s.status === "success").length} of ${countLabel({ count: steps.length, singular: "step" })} ran).`;
+      return `The run finished (${steps.filter((s) => s.status === "success").length} of ${countLabel({ count: steps.length, singular: "step" })} ran).`;
     }
     case "failed": {
       return failed
@@ -370,8 +370,8 @@ function subjectChangeItem({
 }): ExplanationItem {
   const recorded = isRecord(step.resultPayload) ? step.resultPayload.subject : undefined;
   const change = isRecord(recorded) ? recorded : {};
-  const before = normaliseRunSubject(change.before);
-  const after = normaliseRunSubject(change.after);
+  const before = normalizeRunSubject(change.before);
+  const after = normalizeRunSubject(change.after);
   const source = typeof change.source === "string" ? ` from ${change.source}` : "";
   return {
     ...base,
@@ -535,7 +535,7 @@ function conditionGateItem({
  * How an outcome trigger fired, from what the outcome gate recorded in the
  * payload: the target dimensions that matched the member, the instance, and
  * for first / all how many targeted instances held. Target -> Outcome edge ->
- * Behaviour, like `checkEvent`.
+ * Behavior, like `checkEvent`.
  */
 export function explainOutcomeFiring({
   trigger,

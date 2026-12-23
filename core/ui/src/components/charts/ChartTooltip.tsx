@@ -21,7 +21,7 @@ export interface ChartTooltipRow {
   value: string;
   /** Optional tone dot in front of the label. */
   tone?: Tone;
-  /** A CSS colour for the leading swatch (series colour); wins over `tone`. */
+  /** A CSS color for the leading swatch (series color); wins over `tone`. */
   color?: string;
   /** The dash of the series line, so the swatch matches the drawn line. */
   dash?: string;

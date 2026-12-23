@@ -149,14 +149,7 @@ const SystemCreateForm: React.FC<{
   });
   const dirty =
     isDraftDirty({ draft, baseline }) || ownerTeamId !== null || cloning;
-  const guard = useUnsavedChangesGuard({
-    dirty: dirty && !createSystem.isPending,
-    prompt: {
-      title: "Discard this system?",
-      description: "The new system has not been created yet. Leaving now discards it.",
-      confirmLabel: "Discard",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty: dirty && !createSystem.isPending });
 
   const patch = (next: Partial<CatalogDraft>) =>
     setDraft((current) => ({ ...current, ...next }));
@@ -177,7 +170,7 @@ const SystemCreateForm: React.FC<{
       guard.markSaved();
       void navigate(catalogConfigureHref({ created: created.id }));
     } catch (error) {
-      const failure = catalogSaveError({ error, fallback: "Failed to create the system." });
+      const failure = catalogSaveError({ error, fallback: "Could not create the system." });
       if ("team" in failure) {
         setOwnerTeamError(failure.team);
         editor.jumpTo(OWNER_ANCHOR);
@@ -291,7 +284,7 @@ const SystemCreateForm: React.FC<{
 
         <EditorSaveBar
           mode="create"
-          createLabel="Add system"
+          createLabel="Create system"
           summary={[
             saveSummaryLine({ mode: "create", noun: "system", name: draft.name, fields: draft.fields }),
             "Next, add a health check so its status reflects reality.",

@@ -63,7 +63,7 @@ export const gitopsTourContribution = defineTourContribution({
       steps: [
 {
         id: "provider",
-        title: "Add a provider",
+        title: "Create a provider",
         text: "Point Checkstack at a repository, a branch and a path with your YAML files. Credentials are kept as secrets.",
         anchor: navAnchor(IaNodes.settings),
         route: gitopsRoutes.routes.home,

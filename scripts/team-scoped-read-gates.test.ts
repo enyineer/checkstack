@@ -157,7 +157,7 @@ describe("team-scoped reads in the frontend", () => {
     expect(offenders).toEqual([]);
   });
 
-  test("recognises the pattern, also split over lines", () => {
+  test("recognizes the pattern, also split over lines", () => {
     const rulePaths = ["healthCheckAccess.status"];
     expect(
       globalRuleGates({ source: "accessApi.useAccess(\n  healthCheckAccess.status,\n);", rulePaths }),

@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { toneVar } from "./TimeSeriesChart";
 
 /**
- * Guard: theme variables are bare HSL triples, so a chart colour written as a
- * bare `var(--x)` (SVG `stroke` / `fill` attributes, or colour strings in a
+ * Guard: theme variables are bare HSL triples, so a chart color written as a
+ * bare `var(--x)` (SVG `stroke` / `fill` attributes, or color strings in a
  * `*.tsx` chart) is invalid CSS and silently falls back to none/black (the SLO
- * target line was invisible). Every colour must be `hsl(var(--x))`.
+ * target line was invisible). Every color must be `hsl(var(--x))`.
  */
 const chartDir = import.meta.dir;
 
@@ -19,7 +19,7 @@ function sourceFiles({ dir }: { dir: string }): string[] {
   });
 }
 
-describe("chart colours", () => {
+describe("chart colors", () => {
   it("wraps every reference-line tone in hsl()", () => {
     for (const color of Object.values(toneVar)) {
       expect(color).toMatch(/^hsl\(var\(--[a-z-]+\)\)$/);

@@ -19,7 +19,7 @@ import { MAX_RECORDING_BYTES } from "../logic/import-review.logic";
 
 /**
  * Two small pictures: a recorded browser window turning into a list of steps.
- * Static (no animation), drawn in the text colour so it follows the theme.
+ * Static (no animation), drawn in the text color so it follows the theme.
  */
 const Illustration: React.FC = () => (
   <svg viewBox="0 0 200 96" className="h-24 w-auto shrink-0 text-muted-foreground" aria-hidden focusable="false">

@@ -299,7 +299,7 @@ export function summarizeCondition(
     case "time": {
       const t = (condition as { time: { after?: string; before?: string } })
         .time;
-      const range = [t.after, t.before].filter(Boolean).join(" – ");
+      const range = [t.after, t.before].filter(Boolean).join(" - ");
       return range ? `time ${range}` : "time of day";
     }
     case "state": {

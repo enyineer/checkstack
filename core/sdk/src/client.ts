@@ -1023,7 +1023,7 @@ export interface CheckstackClient {
      */
     addSystemContact: InferClient<typeof CatalogApi>["addSystemContact"];
     /**
-     * Add a hotlink (runbook, dashboard, repo) to a system.
+     * Add a link (runbook, dashboard, repo) to a system.
      * Side effects: Stores the link and invalidates the system's cached links.
      */
     addSystemLink: InferClient<typeof CatalogApi>["addSystemLink"];
@@ -1600,7 +1600,7 @@ export interface CheckstackClient {
   };
   incident: Omit<InferClient<typeof IncidentApi>, "addLink" | "addUpdate" | "bulkDeleteIncidents" | "bulkResolveIncidents" | "createIncident" | "deleteIncident" | "deleteUpdate" | "editUpdate" | "getActiveHealthOverrides" | "getBulkIncidentUpdates" | "getBulkIncidentsForSystems" | "getIncident" | "getIncidentsForSystem" | "hasActiveIncidentWithSuppression" | "linkProblems" | "listIncidents" | "removeLink" | "resolveIncident" | "resolveIncidentRefs" | "unlinkProblem" | "updateIncident" | "updateLink"> & {
     /**
-     * Attach a hotlink (ticket, runbook) to an incident.
+     * Attach a link (ticket, runbook) to an incident.
      * Side effects: Stores the link and invalidates the incident caches.
      */
     addLink: InferClient<typeof IncidentApi>["addLink"];
@@ -1891,7 +1891,7 @@ export interface CheckstackClient {
   };
   maintenance: Omit<InferClient<typeof MaintenanceApi>, "addLink" | "addUpdate" | "bulkCloseMaintenances" | "bulkDeleteMaintenances" | "closeMaintenance" | "createMaintenance" | "deleteMaintenance" | "deleteUpdate" | "editUpdate" | "getBulkMaintenanceUpdates" | "getBulkMaintenancesForSystems" | "getMaintenance" | "getMaintenanceWindowsForRange" | "getMaintenancesForSystem" | "hasActiveMaintenance" | "hasActiveMaintenanceWithSuppression" | "listMaintenances" | "removeLink" | "resolveMaintenanceRefs" | "updateLink" | "updateMaintenance"> & {
     /**
-     * Attach a hotlink (change ticket, runbook) to a maintenance.
+     * Attach a link (change ticket, runbook) to a maintenance.
      * Side effects: Stores the link and invalidates the maintenance caches.
      */
     addLink: InferClient<typeof MaintenanceApi>["addLink"];
@@ -3182,7 +3182,7 @@ export interface CheckstackClient {
      */
     getOverview: InferClient<typeof StorageApi>["getOverview"];
     /**
-     * Delete stored files that no feature references any more and that are older than the grace period.
+     * Delete stored files that no feature references anymore and that are older than the grace period.
      * Side effects: Removes or irreversibly changes stored data.
      */
     runGc: InferClient<typeof StorageApi>["runGc"];
@@ -3487,7 +3487,7 @@ export interface CheckstackClient {
      */
     snoozeSystem: InferClient<typeof TriageApi>["snoozeSystem"];
     /**
-     * Remove the acknowledgement from a system on Home, so it shows as unhandled again.
+     * Stop marking a system on Home as being handled, so it shows as unhandled again.
      * Side effects: Writes data.
      */
     unacknowledgeSystem: InferClient<typeof TriageApi>["unacknowledgeSystem"];

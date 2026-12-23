@@ -22,7 +22,7 @@ describe("HttpHealthCheckStrategy", () => {
   const publicLookup = async () => [{ address: "93.184.216.34", family: 4 }];
   const strategy = new HttpHealthCheckStrategy(publicLookup);
 
-  // A real local server backs the `client.exec` behaviour tests. The request is
+  // A real local server backs the `client.exec` behavior tests. The request is
   // issued verbatim (no IP pinning), so the URL targets loopback directly; the
   // SSRF guard validates the `127.0.0.1` literal (an allowed range) before the
   // request goes out.

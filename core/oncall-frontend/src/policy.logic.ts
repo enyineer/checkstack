@@ -3,7 +3,7 @@ import type {
   EscalationPolicy,
   EscalationTarget,
 } from "@checkstack/oncall-common";
-import { countLabel } from "@checkstack/common";
+import { countLabel, requiredMessage } from "@checkstack/common";
 
 export type PolicySectionId = "general" | "levels";
 
@@ -96,7 +96,7 @@ export function derivePolicyErrors({
   draft: PolicyDraft;
 }): PolicyErrors {
   const errors: PolicyErrors = { level: {} };
-  if (draft.name.trim() === "") errors.name = "Give the policy a name.";
+  if (draft.name.trim() === "") errors.name = requiredMessage({ field: "name" });
   if (draft.levels.length === 0) errors.levels = "Add at least one level.";
   for (const [index, level] of draft.levels.entries()) {
     if (level.targets.length === 0) {

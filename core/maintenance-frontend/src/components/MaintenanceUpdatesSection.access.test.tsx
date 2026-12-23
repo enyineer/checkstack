@@ -113,7 +113,7 @@ describe("MaintenanceUpdatesSection: deleting an update asks for confirmation", 
     });
     fireEvent.click(getByLabelText("Delete update"));
     expect(harness.calls).toHaveLength(0);
-    fireEvent.click(await findByRole("button", { name: "Delete" }));
+    fireEvent.click(await findByRole("button", { name: "Delete update" }));
     await waitFor(() => expect(harness.calls).toHaveLength(1));
     expect(harness.calls[0]?.procedure).toBe("deleteUpdate");
   });
@@ -124,7 +124,7 @@ describe("MaintenanceUpdatesSection: deleting an update asks for confirmation", 
     });
     fireEvent.click(getByLabelText("Delete update"));
     fireEvent.click(await findByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(queryByRole("button", { name: "Delete" })).toBeNull());
+    await waitFor(() => expect(queryByRole("dialog")).toBeNull());
     expect(harness.calls).toHaveLength(0);
   });
 });

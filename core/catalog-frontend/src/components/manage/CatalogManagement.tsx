@@ -21,10 +21,11 @@ import {
   pluginMetadata as catalogPluginMetadata,
 } from "@checkstack/catalog-common";
 import type { CatalogHealthStatuses } from "@checkstack/catalog-common";
-import { APP_DOC_SLUGS, countLabel, docsPath } from "@checkstack/common";
+import { APP_DOC_SLUGS, countLabel, docsPath, doneText, CHANGES_SAVED } from "@checkstack/common";
 import { TipBanner } from "@checkstack/tips-frontend";
 import {
   useConfirm,
+  type ConfirmDeleteOptions,
   LoadingSpinner,
   AccessDenied,
   QueryErrorState,
@@ -40,7 +41,7 @@ import { ExternalLink } from "lucide-react";
 
 /**
  * In-app deep-link to the Systems and groups concept page (same-origin Starlight
- * build served at `/checkstack/*`). Slug is centralised in `APP_DOC_SLUGS` and
+ * build served at `/checkstack/*`). Slug is centralized in `APP_DOC_SLUGS` and
  * guarded against renames by `docs-links.test.ts`.
  */
 const DOCS_SYSTEMS_AND_GROUPS = docsPath({ slug: APP_DOC_SLUGS.systemsAndGroups });
@@ -60,7 +61,7 @@ const CatalogLearnMore = () => (
 import { newSystemNextStepHref } from "@checkstack/catalog-common";
 import { GroupEditor } from "../GroupEditor";
 import { useCatalogBrowseState } from "../../hooks/useCatalogBrowseState";
-import { groupDeleteDescription } from "./deleteCopy.logic";
+import { groupDeleteLoses } from "./deleteCopy.logic";
 import { CatalogBrowseToolbar } from "../browse/CatalogBrowseToolbar";
 import { CatalogBrowseHealth } from "../browse/CatalogBrowseHealth";
 import {
@@ -92,7 +93,7 @@ export const CatalogManagement = ({
   const accessApi = useApi(accessApiRef);
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  // Create capability (loading only): the "Add system" page itself is gated by
+  // Create capability (loading only): the "New system" page itself is gated by
   // its route. A team-scoped user needs a `creator` grant to create systems.
   const { loading: accessLoading } = accessApi.useProcedureAccess(
     CatalogApi.contract.createSystem,
@@ -114,23 +115,14 @@ export const CatalogManagement = ({
   const [editingGroup, setEditingGroup] = useState<Group | undefined>();
 
   const confirm = useConfirm();
-  /** Ask for confirmation, then run `onConfirm` (every delete here is "danger"). */
-  const confirmDelete = async ({
-    title,
-    description,
+  /** Ask for confirmation, then run `onConfirm`. */
+  const confirmThenDelete = async ({
     onConfirm,
-  }: {
-    title: string;
-    description: string;
+    ...facts
+  }: Pick<ConfirmDeleteOptions, "type" | "name" | "loses"> & {
     onConfirm: () => void;
   }) => {
-    const confirmed = await confirm({
-      title,
-      description,
-      confirmLabel: "Delete",
-      tone: "danger",
-    });
-    if (confirmed) onConfirm();
+    if (await confirm.confirmDelete(facts)) onConfirm();
   };
 
   const systemsRead = catalogClient.listSystems.useGatedQuery({});
@@ -279,11 +271,11 @@ export const CatalogManagement = ({
 
   // Mutations
   const deleteSystemMutation = catalogClient.deleteSystem.useMutation({
-    toast: { ok: "System deleted successfully", fail: "Failed to delete system" },
+    toast: { ok: doneText({ thing: "System", done: "deleted" }), fail: "Could not delete the system" },
   });
 
   const createGroupMutation = catalogClient.createGroup.useMutation({
-    toast: { ok: "Group created successfully" },
+    toast: { ok: doneText({ thing: "Group", done: "created" }) },
     onSuccess: () => {
       setIsGroupEditorOpen(false);
       setEditingGroup(undefined);
@@ -294,16 +286,16 @@ export const CatalogManagement = ({
   });
 
   const deleteGroupMutation = catalogClient.deleteGroup.useMutation({
-    toast: { ok: "Group deleted successfully", fail: "Failed to delete group" },
+    toast: { ok: doneText({ thing: "Group", done: "deleted" }), fail: "Could not delete the group" },
   });
 
   const reorderGroupsMutation = catalogClient.reorderGroups.useMutation({
-    toast: { fail: "Failed to reorder groups" },
+    toast: { fail: "Could not reorder the groups" },
   });
 
   const updateGroupMutation = catalogClient.updateGroup.useMutation({
     // A failed update is shown inline in the GroupEditor (mutateAsync below).
-    toast: { ok: "Group updated successfully" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: () => {
       setIsGroupEditorOpen(false);
       setEditingGroup(undefined);
@@ -311,23 +303,23 @@ export const CatalogManagement = ({
   });
 
   const addSystemToGroupMutation = catalogClient.addSystemToGroup.useMutation({
-    toast: { ok: "System added to group successfully", fail: "Failed to add system to group" },
+    toast: { ok: "System added to the group.", fail: "Could not add the system to the group" },
   });
 
   const removeSystemFromGroupMutation =
     catalogClient.removeSystemFromGroup.useMutation({
-      toast: { ok: "System removed from group successfully", fail: "Failed to remove system from group" },
+      toast: { ok: "System removed from the group.", fail: "Could not remove the system from the group" },
     });
 
   const deleteEnvironmentMutation = catalogClient.deleteEnvironment.useMutation({
-    toast: { ok: "Environment deleted successfully", fail: "Failed to delete environment" },
+    toast: { ok: doneText({ thing: "Environment", done: "deleted" }), fail: "Could not delete the environment" },
   });
 
   // System<->environment membership is a full-set replace; the add/remove
   // helpers below recompute the set from `systemEnvMap`.
   const setSystemEnvironmentsMutation =
     catalogClient.setSystemEnvironments.useMutation({
-      toast: { fail: "Failed to update system environments" },
+      toast: { fail: "Could not update the system environments" },
     });
 
   // Handlers
@@ -345,9 +337,10 @@ export const CatalogManagement = ({
 
   const handleDeleteSystem = (id: string) => {
     const system = systems.find((s) => s.id === id);
-    void confirmDelete({
-      title: "Delete system",
-      description: `Are you sure you want to delete "${system?.name}"? This will remove the system from all groups as well.`,
+    void confirmThenDelete({
+      type: "system",
+      name: system?.name ?? "this system",
+      loses: "It is taken out of every group.",
       onConfirm: () => deleteSystemMutation.mutate({ id }),
     });
   };
@@ -358,12 +351,10 @@ export const CatalogManagement = ({
       handleDeleteSystem(ids[0]);
       return;
     }
-    void confirmDelete({
-      title: `Delete ${countLabel({ count: ids.length, singular: "system" })}`,
-      description:
-        ids.length === 1
-          ? "Are you sure you want to delete this system? This will remove it from all groups as well."
-          : `Are you sure you want to delete these ${countLabel({ count: ids.length, singular: "system" })}? This will remove them from all groups as well.`,
+    void confirmThenDelete({
+      type: "systems",
+      name: countLabel({ count: ids.length, singular: "system" }),
+      loses: "They are taken out of every group.",
       onConfirm: () => {
         for (const id of ids) deleteSystemMutation.mutate({ id });
       },
@@ -372,12 +363,10 @@ export const CatalogManagement = ({
 
   const handleDeleteGroup = (id: string) => {
     const group = groups.find((g) => g.id === id);
-    void confirmDelete({
-      title: "Delete group",
-      description: groupDeleteDescription({
-        name: group?.name,
-        systemCount: group?.systemIds?.length ?? 0,
-      }),
+    void confirmThenDelete({
+      type: "group",
+      name: group?.name ?? "this group",
+      loses: groupDeleteLoses({ systemCount: group?.systemIds?.length ?? 0 }),
       onConfirm: () => deleteGroupMutation.mutate({ id }),
     });
   };
@@ -388,12 +377,10 @@ export const CatalogManagement = ({
       handleDeleteGroup(ids[0]);
       return;
     }
-    void confirmDelete({
-      title: `Delete ${countLabel({ count: ids.length, singular: "group" })}`,
-      description:
-        ids.length === 1
-          ? "Are you sure you want to delete this group? This action cannot be undone."
-          : `Are you sure you want to delete these ${countLabel({ count: ids.length, singular: "group" })}? This action cannot be undone.`,
+    void confirmThenDelete({
+      type: "groups",
+      name: countLabel({ count: ids.length, singular: "group" }),
+      loses: "The systems in them stay.",
       onConfirm: () => {
         for (const id of ids) deleteGroupMutation.mutate({ id });
       },
@@ -410,9 +397,10 @@ export const CatalogManagement = ({
 
   const handleDeleteEnvironment = (id: string) => {
     const environment = environments.find((e) => e.id === id);
-    void confirmDelete({
-      title: "Delete environment",
-      description: `Are you sure you want to delete "${environment?.name}"? This will remove it from all systems.`,
+    void confirmThenDelete({
+      type: "environment",
+      name: environment?.name ?? "this environment",
+      loses: "It is taken off every system.",
       onConfirm: () => deleteEnvironmentMutation.mutate({ environmentId: id }),
     });
   };
@@ -423,12 +411,10 @@ export const CatalogManagement = ({
       handleDeleteEnvironment(ids[0]);
       return;
     }
-    void confirmDelete({
-      title: `Delete ${countLabel({ count: ids.length, singular: "environment" })}`,
-      description:
-        ids.length === 1
-          ? "Are you sure you want to delete this environment? This will remove it from all systems."
-          : `Are you sure you want to delete these ${countLabel({ count: ids.length, singular: "environment" })}? This will remove them from all systems.`,
+    void confirmThenDelete({
+      type: "environments",
+      name: countLabel({ count: ids.length, singular: "environment" }),
+      loses: "They are taken off every system.",
       onConfirm: () => {
         for (const id of ids) deleteEnvironmentMutation.mutate({ environmentId: id });
       },
@@ -507,7 +493,7 @@ export const CatalogManagement = ({
     <>
       {/* With no systems the empty state already explains the catalog: one
           explanation, not a banner on top of it (UX critic M5). */}
-      {/* The success note after "Add system" replaces the banner: one
+      {/* The success note after "Create system" replaces the banner: one
           message above the list, not two stacked (UX re-check M5). */}
       {section === "systems" && systems.length > 0 && !justCreated && (
       <TipBanner
@@ -545,12 +531,12 @@ export const CatalogManagement = ({
           <AlertContent>
             <AlertTitle>{justCreated.name} created</AlertTitle>
             <AlertDescription>
-              Next, add a health check so its status reflects reality.{" "}
+              Next, create a health check so its status reflects reality.{" "}
               <Link
                 to={newSystemNextStepHref({ systemId: justCreated.id })}
                 className={cn(linkClass, "font-medium")}
               >
-                Add a health check
+                New health check
               </Link>
             </AlertDescription>
           </AlertContent>

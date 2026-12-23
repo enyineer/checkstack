@@ -100,7 +100,7 @@ describe("automation templates", () => {
 });
 
 /**
- * The filters and templates of the templates whose behaviour hinges on an
+ * The filters and templates of the templates whose behavior hinges on an
  * expression, evaluated by the engine's own evaluator (boot validation checks
  * ids and config schemas, not what an expression means). When each template
  * fires, end to end, is covered by `automation-template-scenarios.test.ts`.
@@ -127,7 +127,7 @@ describe("template expressions", () => {
     expect(withEnd(new Date(Date.now() + 60 * 60_000).toISOString())).toBe(true);
     // Upstream ended on schedule: the dependent window ended with it.
     expect(withEnd(new Date(Date.now() - 60_000).toISOString())).toBe(false);
-    // Nothing relies on swallowing a failure any more.
+    // Nothing relies on swallowing a failure anymore.
     expect(JSON.stringify(extendMaintenanceToDependentSystem.definition)).not.toContain(
       "continue_on_error",
     );

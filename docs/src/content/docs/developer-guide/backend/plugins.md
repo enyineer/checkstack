@@ -512,7 +512,7 @@ Your own router omits the procedures `defineSettings` emitted. See [Plugin setti
 
 ## Jobs and workers
 
-`env.registerJob` runs a function on a schedule once per tick across all pods. The framework derives the queue, consumer group and recurring-job key from your plugin id and the job `id`, keeps exactly one schedule however many pods run, catches and logs failures, and cancels schedules of your plugin that no job claims any more.
+`env.registerJob` runs a function on a schedule once per tick across all pods. The framework derives the queue, consumer group and recurring-job key from your plugin id and the job `id`, keeps exactly one schedule however many pods run, catches and logs failures, and cancels schedules of your plugin that no job claims anymore.
 
 ```ts
 // jobs.ts: export the persisted half so a test can pin it

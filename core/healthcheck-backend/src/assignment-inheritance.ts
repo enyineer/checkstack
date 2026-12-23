@@ -7,7 +7,7 @@
  * decide what a write stores ({@link resolveAssignmentWrite}), which rows a
  * defaults change rewrites ({@link planDefaultsPropagation}) and what a
  * retention write does ({@link resolveRetentionWrite}). The service only reads
- * rows, calls these and writes the result, so the behaviour is tested here
+ * rows, calls these and writes the result, so the behavior is tested here
  * without a database.
  */
 import { isDeepStrictEqual } from "node:util";

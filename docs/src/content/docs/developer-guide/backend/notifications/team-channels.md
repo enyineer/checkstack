@@ -87,7 +87,7 @@ The team page lists a team's channels (`TeamChannelsSection`, mounted by the `Te
 
 ```ts
 // notification-common/src/routes.ts
-teamChannelNew: { path: "/teams/:teamId/channels/new", ia: { parentRoute: { id: "auth.teams" }, label: "Add team channel" } },
+teamChannelNew: { path: "/teams/:teamId/channels/new", ia: { parentRoute: { id: "auth.teams" }, label: "New team channel" } },
 teamChannelEdit: { path: "/teams/:teamId/channels/:channelId", ia: { parentRoute: { id: "auth.teams" }, label: "Edit team channel" } },
 ```
 

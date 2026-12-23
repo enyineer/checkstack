@@ -7,7 +7,7 @@
  * Both are English-only models of whisper.cpp. The URLs are pinned to a commit
  * of the official `ggerganov/whisper.cpp` Hugging Face repository (not `main`),
  * so the bytes behind them cannot change; the checksum is the second line of
- * defence.
+ * defense.
  *
  * - `small.en` (~488 MB): the more accurate one. Measured on an Apple M2 Max
  *   without GPU, a 3 s answer takes about 2.6 s with 4 threads but 5-6 s with 2

@@ -1,6 +1,6 @@
 /**
  * Authorization and paging for `pickResources` (handler-enforced; see the
- * contract's `accessNote`). The behavioural tests in `pick-resources.test.ts`
+ * contract's `accessNote`). The behavioral tests in `pick-resources.test.ts`
  * pin every outcome below per principal kind.
  *
  * Scope at an action (`read`, `operate` or `manage`):

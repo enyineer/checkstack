@@ -41,7 +41,7 @@ describe("no hand-rolled searchable checkbox list", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("recognises a search input over a mapped checkbox list", () => {
+  it("recognizes a search input over a mapped checkbox list", () => {
     const source = `
       <Input placeholder="Search satellites" value={query} onChange={(e) => setQuery(e.target.value)} />
       {shown.map((satellite) => (

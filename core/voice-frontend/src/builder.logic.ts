@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import {
   autoLayout,
   defaultCallFlowGraph,
@@ -89,7 +90,7 @@ export function flowEditorIssues({
     out.push({
       section: "basics",
       anchor: "vc-name",
-      message: "Give the flow a name",
+      message: requiredMessage({ field: "name" }),
     });
   }
   for (const issue of issues) {

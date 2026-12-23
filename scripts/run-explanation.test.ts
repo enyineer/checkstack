@@ -8,7 +8,7 @@
  *
  * 1. A rule was said in its raw result key ("occurrenceCount: expected less
  *    than 1") where the collector's result contract has a label
- *    ("Occurrences"). For every labelled assertable field of every contract,
+ *    ("Occurrences"). For every labeled assertable field of every contract,
  *    a synthetic failing rule must read in the label - headline, rule text,
  *    rule sentence and the envelope's summary - never in the key.
  * 2. Five instances of one collector all read "Pattern occurrence". Every

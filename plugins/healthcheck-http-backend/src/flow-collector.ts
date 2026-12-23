@@ -244,7 +244,7 @@ export function describeResponsePath({ jsonPath }: { jsonPath: string }): string
   return `Step "${stepId}" body $${rest.startsWith("[") || rest.startsWith(".") ? rest : `.${rest}`}`;
 }
 
-/** The contract, also labelling the flattened `steps.<id>.<metric>` fields. */
+/** The contract, also labeling the flattened `steps.<id>.<metric>` fields. */
 export const flowResultContract: typeof baseContract = {
   ...baseContract,
   describeField: (name) =>

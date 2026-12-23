@@ -70,7 +70,7 @@ export const SystemIncidentBadge: React.FC<Props> = ({ system }) => {
   if (!activeIncident) return;
 
   // Critical reads as down, major as degraded; a minor incident is the lowest
-  // impact and carries no status colour (neutral word only).
+  // impact and carries no status color (neutral word only).
   if (activeIncident.severity === "critical") {
     return (
       <StatusBadge

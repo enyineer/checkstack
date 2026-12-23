@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { accessApiRef, readyData, useApi, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import { GitOpsApi, gitopsContract, gitopsRoutes, providerDisplayName, type ProviderTypeInfo } from "@checkstack/gitops-common";
 import {
   NotFound,
@@ -73,7 +73,7 @@ export const ProviderEditorPage: React.FC = () => {
   const createAccess = accessApi.useProcedureAccess(gitopsContract.createProvider);
   const updateAccess = accessApi.useProcedureAccess(gitopsContract.updateProvider);
   const gate = mode === "create" ? createAccess : updateAccess;
-  const title = mode === "create" ? "Add provider" : "Edit provider";
+  const title = editorTitle({ kind: "provider", mode, name: provider && providerDisplayName(provider).name });
 
   // --- Loading / error / not found --------------------------------------------------
   const failedRead =
@@ -159,14 +159,7 @@ const ProviderEditorForm: React.FC<{
   // render), after opening the issue's section.
 
   const dirty = providerEditorDirty({ initial, value: config });
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: "You have unsaved changes to this provider. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
 
   const onSaved = () => {
     guard.markSaved();
@@ -179,12 +172,12 @@ const ProviderEditorForm: React.FC<{
     setFormError(message);
   };
   const createMutation = client.createProvider.useGatedMutation({
-    toast: { ok: "Provider added" },
+    toast: { ok: doneText({ thing: "Provider", done: "created" }) },
     onSuccess: onSaved,
     onError: onFailed,
   });
   const updateMutation = client.updateProvider.useGatedMutation({
-    toast: { ok: "Provider updated" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: onSaved,
     onError: onFailed,
   });
@@ -233,7 +226,7 @@ const ProviderEditorForm: React.FC<{
     }
   };
 
-  const title = mode === "create" ? "Add provider" : (provider === undefined ? "Edit provider" : providerDisplayName(provider).name);
+  const title = editorTitle({ kind: "provider", mode, name: provider && providerDisplayName(provider).name });
   const subtitle =
     mode === "create"
       ? "Connect a repository that Checkstack syncs GitOps files from."
@@ -304,7 +297,7 @@ const ProviderEditorForm: React.FC<{
 
         <EditorSaveBar
           mode={mode}
-          createLabel="Add provider"
+          createLabel="Create provider"
           summary={[providerSaveSummary({ mode, typeLabel: activeType?.label, value: config })]}
           issues={issues}
           dirty={dirty}

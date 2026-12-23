@@ -19,6 +19,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "dependencies": {
+    "@checkstack/common": "workspace:*",
     "@checkstack/embed-common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/ui": "workspace:*",

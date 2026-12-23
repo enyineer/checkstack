@@ -8,6 +8,7 @@ import {
   type PluginFeature,
 } from "@checkstack/pluginmanager-common";
 import { countLabel } from "@checkstack/common";
+import type { ConfirmActionName } from "@checkstack/ui";
 
 type Feature = PluginFeature<InstalledPlugin>;
 
@@ -119,31 +120,30 @@ export function pluginProblems(feature: Feature): PluginProblem[] {
   }));
 }
 
-/** The title of the confirmation: what installing does to what is there. */
-export function installTitle({ preview }: { preview: InstallPreview }): string {
-  const { name, version } = preview.primary;
+/** What installing does to what is there, for the confirmation. */
+export function installEffect({ preview }: { preview: InstallPreview }): string {
+  const { version } = preview.primary;
   switch (preview.change) {
-    case "upgrade": {
-      return `Upgrade ${name} from ${preview.installedVersion} to ${version}`;
-    }
+    case "upgrade":
     case "downgrade": {
-      return `Downgrade ${name} from ${preview.installedVersion} to ${version}`;
+      return `Version ${version} replaces ${preview.installedVersion}.`;
     }
     case "reinstall": {
-      return `Reinstall ${name} ${version}`;
+      return `Version ${version} is installed again.`;
     }
     case "install": {
-      return `Install ${name} ${version}`;
+      return `Version ${version} is installed.`;
     }
   }
 }
 
-export const INSTALL_VERB: Record<InstallChange, string> = {
-  install: "Install",
-  upgrade: "Upgrade",
-  downgrade: "Downgrade",
-  reinstall: "Reinstall",
-};
+/** The question an install asks, by what it does to the plugin. */
+export const INSTALL_ACTION = {
+  install: "install",
+  upgrade: "upgrade",
+  downgrade: "downgrade",
+  reinstall: "reinstall",
+} as const satisfies Record<InstallChange, ConfirmActionName>;
 
 const DONE: Record<InstallChange, string> = {
   install: "Installed",
@@ -174,6 +174,6 @@ export function installOutcome({
   ];
   const done = `${DONE[change]} ${version}`;
   return parts.length === 0
-    ? { complete: true, text: done }
+    ? { complete: true, text: `${done}.` }
     : { complete: false, text: `${done}, but ${parts.join(" and ")}. See the plugin list.` };
 }

@@ -225,7 +225,7 @@ describe("pickFrontendEntry", () => {
 
 describe("resolveFromCandidates", () => {
   it("returns undefined for an unresolvable request without throwing", () => {
-    // The load-bearing behaviour for #251 bug 2: a missing module must NOT
+    // The load-bearing behavior for #251 bug 2: a missing module must NOT
     // surface a (non-Error) throw to the caller. A real bun/node resolve of
     // a guaranteed-absent specifier exercises the actual throw path.
     const result = resolveFromCandidates({

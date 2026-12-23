@@ -5,7 +5,7 @@ import type { SeedDb } from "./db.ts";
 /**
  * One seeded in-app notification card. `systemIndex` picks which representative
  * system (from `notificationSystems`) the card is about, so its subject chip
- * deep-links to a real seeded system and colours by that system's health.
+ * deep-links to a real seeded system and colors by that system's health.
  */
 interface InboxCard {
   title: string;

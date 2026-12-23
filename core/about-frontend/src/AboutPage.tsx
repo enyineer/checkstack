@@ -17,7 +17,7 @@ import {
   linkClass,
   cn,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, loadErrorText } from "@checkstack/common";
 import { ExtensionSlot } from "@checkstack/frontend-api";
 import { AboutSectionsSlot } from "@checkstack/about-common";
 import { usePluginClient, readyData } from "@checkstack/frontend-api";
@@ -46,7 +46,7 @@ interface AboutInfo {
   /**
    * `@checkstack/backend`'s own package version. Moves only when that package
    * changes, so it is usually BEHIND the release version - which is exactly
-   * why both are shown, explicitly labelled.
+   * why both are shown, explicitly labeled.
    */
   coreVersion: string;
   plugins: PluginInfo[];
@@ -98,7 +98,7 @@ export function AboutPage() {
         const data = (await response.json()) as AboutInfo;
         setAboutInfo(data);
       } catch (error) {
-        setError(extractErrorMessage(error, "Failed to load about info"));
+        setError(extractErrorMessage(error, loadErrorText({ thing: "the version details" })));
       } finally {
         setLoading(false);
       }
@@ -150,6 +150,7 @@ export function AboutPage() {
             <strong className="text-foreground">
               Elastic License 2.0 (ELv2)
             </strong>
+            .
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -226,7 +227,7 @@ export function AboutPage() {
 
           {aboutInfo && (
             <div className="space-y-6">
-              {/* Two versions, side by side and labelled. The RELEASE number
+              {/* Two versions, side by side and labeled. The RELEASE number
                   leads because it is the one users can match against a GitHub
                   release, a Docker tag, or a changelog; the core package
                   version is the supporting detail that used to be shown alone

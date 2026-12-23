@@ -65,7 +65,7 @@ function humanizeFieldName(name: string): string {
   // snake_case → spaces
   const words = spaced.replaceAll("_", " ");
 
-  // Sentence case: only the first letter is capitalised.
+  // Sentence case: only the first letter is capitalized.
   const lower = words.toLowerCase();
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }

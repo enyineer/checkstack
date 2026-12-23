@@ -133,7 +133,7 @@ export function ExploreQueryPage(): React.ReactElement {
   return (
     <PageLayout
       title="Query"
-      subtitle="Try a chart without building a dashboard, then save it to one"
+      subtitle="Try a chart without building a dashboard, then save it to one."
       actions={
         canCreate ? (
           <Button

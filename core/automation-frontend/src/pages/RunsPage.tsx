@@ -178,7 +178,7 @@ const RunsPageContent: React.FC = () => {
           ? `${automation.name} - runs`
           : "Run history"
       }
-      subtitle="Past executions of this automation"
+      subtitle="Past executions of this automation."
       loading={accessLoading}
       allowed={allowed}
       actions={

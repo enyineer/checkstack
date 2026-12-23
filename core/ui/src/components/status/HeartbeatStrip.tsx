@@ -30,7 +30,7 @@ const tickClass: Record<StatusKind, string> = {
 export interface HeartbeatStripProps {
   /**
    * Buckets oldest-first (left -> right). More than fit (one per 3px) are merged
-   * with their neighbours; the worst status wins.
+   * with their neighbors; the worst status wins.
    */
   buckets: ReadonlyArray<HeartbeatBucket>;
   /** Strip height in px. Defaults to 20. */
@@ -117,7 +117,7 @@ export const HeartbeatStrip: React.FC<HeartbeatStripProps> = ({
   return (
     // `min-w-0` + `overflow-hidden`: the strip takes the width its parent gives
     // it and never pushes past it (a grid/flex parent would otherwise let it
-    // overflow onto the neighbouring percentage and axis labels). Buckets that
+    // overflow onto the neighboring percentage and axis labels). Buckets that
     // do not fit are merged, so a tick always keeps its width beside the gap.
     <div
       ref={ref}

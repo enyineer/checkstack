@@ -46,7 +46,7 @@ Why the backend and not render time:
 export const ProblemStorySchema = z.object({
   /** One plain sentence: the real issue. "4 of 5 Centrifugo metrics stopped reporting" */
   headline: StoredTextSchema,
-  /** Grouped, labelled findings, worst first. Max 20 groups. */
+  /** Grouped, labeled findings, worst first. Max 20 groups. */
   findings: z.array(z.object({
     id: z.string(),                       // stable across reports (then/now matching)
     status: z.enum(["failing", "warning", "ok"]),
@@ -91,7 +91,7 @@ A guard test in `problems-backend/registry.test.ts` warns when a registered kind
 
 ## 4. Evidence presentation
 
-- **Group by failure mode, not by collector type.** One finding = one failure mode. Its items are the instances that share it, labelled by `describeInstance`. Five rows of `metricstream.metric-window` become:
+- **Group by failure mode, not by collector type.** One finding = one failure mode. Its items are the instances that share it, labeled by `describeInstance`. Five rows of `metricstream.metric-window` become:
   - "No new samples for ~4 min, expected under 3 min": 4 metrics
   - "Last value 0, expected 1": 4 metrics (the same four)
   - "No samples in window": 1 metric

@@ -74,7 +74,7 @@ test.describe("Home needs-attention rows on a phone", () => {
     await expect(card).toBeVisible({ timeout: NAV_TIMEOUT });
     const chevron = chevronOf(card);
 
-    // Normalise to collapsed (auto-expand depends on how many rows exist).
+    // Normalize to collapsed (auto-expand depends on how many rows exist).
     if (await expanded(chevron)) await chevron.click();
     await expect(chevron).toHaveAttribute("aria-expanded", "false");
 
@@ -145,7 +145,7 @@ test.describe("Home needs-attention rows on a phone", () => {
     );
 
     // The connection drops: the failed refetch replaces the queue with the
-    // "Couldn't check" frame (the queue unmounts). The refetch is triggered by
+    // "Could not check" frame (the queue unmounts). The refetch is triggered by
     // a REAL live update (a new problem elsewhere, seeded over the API, which
     // the page's route does not intercept): the app does not refetch on
     // window focus (`refetchOnWindowFocus: false`), so dispatching a focus /
@@ -153,7 +153,7 @@ test.describe("Home needs-attention rows on a phone", () => {
     // some unrelated signal happened to arrive.
     await page.route("**/api/triage/v1/getIssues", (route) => route.abort());
     await seedSystem(request, `Triage expand E ${NS}`);
-    await expect(page.getByText("Couldn't check")).toBeVisible({
+    await expect(page.getByText("Could not check")).toBeVisible({
       timeout: 60_000,
     });
     await expect(card).toHaveCount(0);

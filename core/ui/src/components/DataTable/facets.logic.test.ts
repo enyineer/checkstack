@@ -341,7 +341,7 @@ describe("URL round-trip", () => {
     ).toEqual(EMPTY_TABLE_FILTERS);
   });
 
-  test("the unconstrained state serialises to all-empty (a clean URL)", () => {
+  test("the unconstrained state serializes to all-empty (a clean URL)", () => {
     // Empty string means "delete the parameter", so a default view carries no
     // query string at all.
     expect(
@@ -390,7 +390,7 @@ describe("option statuses", () => {
   test("a status is optional metadata, never a matching input", () => {
     // Tone drives only how a selected pill looks. Two options that differ only
     // by status must filter identically, or presentation would be silently
-    // changing behaviour.
+    // changing behavior.
     const toned: DataTableFacet<Row> = {
       id: "status",
       label: "Status",

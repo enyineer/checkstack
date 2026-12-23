@@ -1,3 +1,4 @@
+import { NO_VALUE } from "@checkstack/ui";
 import {
   SLO_TIER_WORD,
   classifySloStatus,
@@ -37,7 +38,7 @@ export function sloRowView({ status }: { status: SloRowStatus }): SloRowView {
       ? Math.min(100, Math.max(0, status.errorBudgetRemainingPercent))
       : null,
     burnRateText:
-      status.burnRate === null ? "-" : `${status.burnRate.toFixed(1)}x`,
+      status.burnRate === null ? NO_VALUE : `${status.burnRate.toFixed(1)}x`,
   };
 }
 

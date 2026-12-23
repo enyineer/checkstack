@@ -35,14 +35,14 @@ import {
 
 type Props = { system: System };
 
-/** One neighbour system in a given direction, with the edge that links it. */
-interface NeighbourRow {
+/** One neighbor system in a given direction, with the edge that links it. */
+interface NeighborRow {
   systemId: string;
   dependency: Dependency;
 }
 
-/** Status kind of the neighbour's own health (no data while unknown / loading). */
-function neighbourStatusKind(status: SystemHealthStatus | undefined): StatusKind {
+/** Status kind of the neighbor's own health (no data while unknown / loading). */
+function neighborStatusKind(status: SystemHealthStatus | undefined): StatusKind {
   return status ? healthStatusToKind({ status }) : "nodata";
 }
 
@@ -51,7 +51,7 @@ function neighbourStatusKind(status: SystemHealthStatus | undefined): StatusKind
  * attribute, not a live status, so it never uses the status (red/amber) palette
  * that would read as "impacted right now". Severity is ranked by emphasis
  * (foreground vs muted) and by the label, while the row's health dot remains the
- * only colour-coded live signal.
+ * only color-coded live signal.
  */
 const impactToneClass: Record<ImpactTone, string> = {
   critical: "border-border bg-surface-inset text-foreground",
@@ -62,26 +62,26 @@ const impactToneClass: Record<ImpactTone, string> = {
 /**
  * Impact chip for a dependency edge. Describes what the edge DOES to the system
  * ("Critical impact") rather than a live status: a neutral chip (no status
- * colour) with an impact icon (not a status dot) and a direction-aware tooltip
- * spelling out the exact consequence, so it can't be misread as the neighbour
+ * color) with an impact icon (not a status dot) and a direction-aware tooltip
+ * spelling out the exact consequence, so it can't be misread as the neighbor
  * being down right now.
  */
 function ImpactChip({
   impactType,
   direction,
   systemName,
-  neighbourName,
+  neighborName,
 }: {
   impactType: ImpactType;
   direction: DependencyDirection;
   systemName: string;
-  neighbourName: string;
+  neighborName: string;
 }): React.ReactNode {
   const { label, description, tone } = presentDependencyImpact({
     impactType,
     direction,
     systemName,
-    neighbourName,
+    neighborName,
   });
   const Icon = tone === "informational" ? Info : Zap;
   return (
@@ -107,7 +107,7 @@ function scopeSummary(dependency: Dependency): string {
   return countLabel({ count: cells.length, singular: "scope" });
 }
 
-/** A single neighbour row: health dot, linked name, scope, impact chip. */
+/** A single neighbor row: health dot, linked name, scope, impact chip. */
 function DependencyRow({
   row,
   name,
@@ -115,7 +115,7 @@ function DependencyRow({
   direction,
   healthStatus,
 }: {
-  row: NeighbourRow;
+  row: NeighborRow;
   name: string;
   systemName: string;
   direction: DependencyDirection;
@@ -125,8 +125,8 @@ function DependencyRow({
     <div className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-surface-inset">
       <div className="flex min-w-0 items-center gap-2">
         <StatusGlyph
-          status={neighbourStatusKind(healthStatus)}
-          label={STATUS_WORD[neighbourStatusKind(healthStatus)]}
+          status={neighborStatusKind(healthStatus)}
+          label={STATUS_WORD[neighborStatusKind(healthStatus)]}
         />
         <Link
           to={resolveRoute(catalogRoutes.routes.systemDetail, {
@@ -144,7 +144,7 @@ function DependencyRow({
         impactType={row.dependency.impactType}
         direction={direction}
         systemName={systemName}
-        neighbourName={name}
+        neighborName={name}
       />
     </div>
   );
@@ -157,7 +157,7 @@ function DependencyRow({
  * global dependency-map rule OR users who can MANAGE this system (a team grant
  * on the `catalog.system`), mirroring how map edge editing is gated. Lists what
  * the system depends on (upstream) and what depends on it (downstream), each
- * neighbour linking to its own detail page with a live health dot.
+ * neighbor linking to its own detail page with a live health dot.
  */
 export const SystemDependenciesPanel: React.FC<Props> = ({
   system,
@@ -176,7 +176,7 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
   const depsData = readyData(depsRead);
   const allowed = Boolean(systemId) && depsRead.allowed;
 
-  // Neighbour names only: a missing list falls back to the short id.
+  // Neighbor names only: a missing list falls back to the short id.
   const systemsData = readyData(
     catalogClient.listSystems.useGatedQuery({}, { enabled: allowed }),
   );
@@ -187,10 +187,10 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
     return map;
   }, [systemsData]);
 
-  // Split the both-directions edge list into upstream and downstream neighbours.
-  const { upstream, downstream, neighbourIds } = useMemo(() => {
-    const up: NeighbourRow[] = [];
-    const down: NeighbourRow[] = [];
+  // Split the both-directions edge list into upstream and downstream neighbors.
+  const { upstream, downstream, neighborIds } = useMemo(() => {
+    const up: NeighborRow[] = [];
+    const down: NeighborRow[] = [];
     for (const dep of depsData?.dependencies ?? []) {
       if (dep.sourceSystemId === systemId) {
         up.push({ systemId: dep.targetSystemId, dependency: dep });
@@ -199,15 +199,15 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
       }
     }
     const ids = [...new Set([...up, ...down].map((r) => r.systemId))];
-    return { upstream: up, downstream: down, neighbourIds: ids };
+    return { upstream: up, downstream: down, neighborIds: ids };
   }, [depsData, systemId]);
 
-  // Live dots only: without a ready status a neighbour shows "no data" (never
+  // Live dots only: without a ready status a neighbor shows "no data" (never
   // "healthy").
   const healthData = readyData(
     healthClient.getBulkSystemHealthStatus.useGatedQuery(
-      { systemIds: neighbourIds },
-      { enabled: allowed && neighbourIds.length > 0 },
+      { systemIds: neighborIds },
+      { enabled: allowed && neighborIds.length > 0 },
     ),
   );
   const healthStatuses = healthData?.statuses ?? {};

@@ -28,7 +28,7 @@ describe("matchGuestPreset", () => {
     });
   });
 
-  it("recognises a preset by its closed capability set", () => {
+  it("recognizes a preset by its closed capability set", () => {
     // degraded = viewStatus + its requirement viewSystems
     const state = matchGuestPreset({
       catalog: TEST_CATALOG,

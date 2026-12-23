@@ -58,7 +58,7 @@ describe("generateExportSnapshots", () => {
           export class Klass {}
           export const konst = 1;
           export let mutable = 1;
-          export enum Colour { Red }
+          export enum Color { Red }
           export interface Shape { a: string }
           export type Alias = string;
           export const Both = { a: 1 };
@@ -81,7 +81,7 @@ describe("generateExportSnapshots", () => {
       Klass: "class",
       konst: "const",
       mutable: "variable",
-      Colour: "enum",
+      Color: "enum",
       Shape: "interface",
       Alias: "type",
       Both: "const+type",

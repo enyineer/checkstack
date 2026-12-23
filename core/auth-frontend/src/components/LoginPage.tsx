@@ -130,9 +130,9 @@ export const LoginPage = () => {
         const started = await withToast(
           toast,
           authApi.signInWithSocial(strategy.id),
-          { fail: "Failed to initialize social login" },
+          { fail: "Could not start the sign-in" },
         );
-        if (!started.ok) setError("Failed to initialize social login");
+        if (!started.ok) setError("Could not start the sign-in.");
         return;
       }
       case "redirect": {
@@ -293,10 +293,10 @@ export const LoginPage = () => {
           title="Sign in to your account"
           description={
             hasCredential && hasProviders
-              ? "Choose your preferred sign-in method"
+              ? "Choose your preferred sign-in method."
               : hasCredential
-                ? "Enter your credentials to access the dashboard"
-                : "Continue with your account"
+                ? "Enter your credentials to access the dashboard."
+                : "Continue with your account."
           }
         />
         <CardContent>

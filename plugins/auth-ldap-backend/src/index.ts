@@ -316,7 +316,7 @@ const ldapConfigV4 = ldapConfigV3.extend({
 });
 
 // LDAP Configuration Schema V5 - Drops `linkExistingAccountsByEmail`: an LDAP
-// login is never linked to an existing user by email any more. Users who
+// login is never linked to an existing user by email anymore. Users who
 // relied on it get an admin-approved link request instead (or Connect).
 // Only metadata (sections, labels, help) is added on top: every field keeps the
 // type, bounds and default it has in V3, so stored configs are unchanged.

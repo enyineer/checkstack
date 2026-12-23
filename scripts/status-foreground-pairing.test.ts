@@ -1,5 +1,5 @@
 /**
- * Guard: a `text-status-<kind>-foreground` class is the text colour FOR a
+ * Guard: a `text-status-<kind>-foreground` class is the text color FOR a
  * `bg-status-<kind>` fill. Used alone it lands on a card surface, where the
  * dark theme's foreground (near-black) is invisible: the result viewer drew
  * every number (status code, response time, body size) unreadable this way.
@@ -27,7 +27,7 @@ function unpairedStatusForegrounds({ source }: { source: string }): string[] {
   return offenders;
 }
 
-describe("status foreground colours are paired with their fill", () => {
+describe("status foreground colors are paired with their fill", () => {
   it("finds no text-status-*-foreground without bg-status-* on the same line", () => {
     const offenders = [
       ...new Glob("{core,plugins}/*/{src,stories}/**/*.tsx").scanSync({ cwd: ROOT }),
@@ -39,7 +39,7 @@ describe("status foreground colours are paired with their fill", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("recognises the pattern", () => {
+  it("recognizes the pattern", () => {
     expect(unpairedStatusForegrounds({ source: 'number: "text-status-info-foreground",' })).toEqual([
       "text-status-info-foreground",
     ]);

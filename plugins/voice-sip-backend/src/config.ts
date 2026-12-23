@@ -20,7 +20,7 @@ export const sipConfigSchema = defineForm(
       host: field.ui(
         configString({})
           .trim()
-          .min(1, "Enter the server address of your phone provider")
+          .min(1, "Enter the server address of your phone provider.")
           .max(253)
           .regex(
             /^[A-Za-z0-9._:-]+$/,
@@ -75,7 +75,7 @@ export const sipConfigSchema = defineForm(
       fromNumber: field.ui(
         configString({})
           .trim()
-          .min(1, "Enter the phone number to call from")
+          .min(1, "Enter the phone number to call from.")
           .max(64),
         {
           label: "Caller number",

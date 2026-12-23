@@ -81,7 +81,7 @@ describe("healthcheck guidance", () => {
     expect(readOnly).toEqual([]);
   });
 
-  test("keeps the onboarding behaviour: prefer HTTP, assign in one step, environments", () => {
+  test("keeps the onboarding behavior: prefer HTTP, assign in one step, environments", () => {
     expect(ONBOARDING_TOOLS).toContain("healthcheck.propose");
     expect(ONBOARDING_INSTRUCTION).toContain("Prefer the HTTP strategy");
     expect(ONBOARDING_INSTRUCTION).toContain("healthcheck-http.request");

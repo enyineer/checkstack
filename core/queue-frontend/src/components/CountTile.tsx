@@ -1,5 +1,5 @@
 import type { StatusOrNeutral } from "@checkstack/common";
-import { formatNumber, KpiValue, StatusBadge } from "@checkstack/ui";
+import { formatNumber, KpiValue, StatusBadge, NO_VALUE } from "@checkstack/ui";
 
 export interface CountTileProps {
   label: string;
@@ -24,7 +24,7 @@ export const CountTile = ({ label, value, icon: Icon, status }: CountTileProps) 
 
     <div className="mt-3">
       <KpiValue
-        value={value === undefined ? "—" : formatNumber(value)}
+        value={value === undefined ? NO_VALUE : formatNumber(value)}
         size="card"
       />
       <div className="mt-1 text-xs text-muted-foreground">jobs</div>

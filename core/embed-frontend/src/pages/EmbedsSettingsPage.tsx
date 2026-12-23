@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import React from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -25,7 +26,7 @@ export function EmbedsSettingsPage(): React.ReactElement {
   const client = usePluginClient(EmbedApi);
   const settings = client.getSurfaces.useGatedQuery({}, { gcTime: 0 });
   const update = client.setSurfaces.useMutation({
-    toast: { ok: "Settings saved", fail: "Could not save the settings" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the settings" },
   });
 
   return (

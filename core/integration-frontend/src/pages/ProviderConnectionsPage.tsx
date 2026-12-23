@@ -38,6 +38,7 @@ import {
   simpleTestEnvelope,
   type ConnectionTestResult,
   type LucideIconName,
+  doneText,
 } from "@checkstack/common";
 import {
   accessApiRef,
@@ -115,11 +116,11 @@ export const ProviderConnectionsPage = () => {
   const updateAccess = accessApi.useProcedureAccess(integrationContract.updateConnection);
 
   const deleteMutation = client.deleteConnection.useGatedMutation({
-    toast: { ok: "Connection deleted", fail: "Failed to delete connection" },
+    toast: { ok: doneText({ thing: "Connection", done: "deleted" }), fail: "Could not delete the connection" },
   });
 
   const testMutation = client.testConnection.useGatedMutation({
-    toast: { fail: "Connection test failed" },
+    toast: { fail: "Could not test the connection" },
     onSuccess: (result, variables) => {
       setTestResults((prev) => ({
         ...prev,
@@ -147,11 +148,10 @@ export const ProviderConnectionsPage = () => {
   };
 
   const openDeleteConfirm = async (connection: ProviderConnectionRedacted) => {
-    const confirmed = await confirm({
-      title: "Delete connection",
-      description: `Are you sure you want to delete "${connection.name}"? This action cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "connection",
+      name: connection.name,
+      loses: "Its address and credentials are deleted. Whatever still uses it stops working.",
     });
     if (confirmed) deleteMutation.mutate({ id: connection.id });
   };
@@ -243,7 +243,7 @@ export const ProviderConnectionsPage = () => {
         <EmptyState
           icon={<Settings2 className="h-12 w-12" />}
           title="No connection management"
-          description="This provider does not support site-wide connections"
+          description="This provider does not support site-wide connections."
         />
       </SettingsPageLayout>
     );

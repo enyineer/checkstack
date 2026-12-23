@@ -11,7 +11,7 @@ import {
 /**
  * In-memory {@link AdvisoryLockService} that faithfully serializes
  * `withXactLock` calls per key (a racing call on the same key cannot run its
- * `fn` until the prior call's `fn` settles) — modelling `pg_advisory_xact_lock`
+ * `fn` until the prior call's `fn` settles) — modeling `pg_advisory_xact_lock`
  * without a real connection. Different keys are independent.
  */
 function makeFakeAdvisoryLock(): AdvisoryLockService {
@@ -271,7 +271,7 @@ describe("IncidentService.getIncident (batched detail read)", () => {
           createdBy: null,
         },
       ],
-      // 4th: hotlinks.
+      // 4th: links.
       [
         {
           id: "lnk-1",

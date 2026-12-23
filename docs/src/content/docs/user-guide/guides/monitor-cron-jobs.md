@@ -3,7 +3,7 @@ title: "Monitor cron jobs and scheduled tasks"
 description: "Use a Push check to alert when a backup, report or other scheduled job does not call Checkstack on time, or reports a failure."
 ---
 
-A **Push** check turns the usual monitoring direction around. Instead of Checkstack probing a target on a timer, your job calls Checkstack when it runs. If an expected call does not arrive in time, the check turns unhealthy. That is how you notice a backup that silently stopped, a cron job on a host that went away, or a CI pipeline nobody runs any more.
+A **Push** check turns the usual monitoring direction around. Instead of Checkstack probing a target on a timer, your job calls Checkstack when it runs. If an expected call does not arrive in time, the check turns unhealthy. That is how you notice a backup that silently stopped, a cron job on a host that went away, or a CI pipeline nobody runs anymore.
 
 Use it for anything that has no port to probe: nightly backups, certificate renewals, report generators, data syncs, CronJobs in Kubernetes, scheduled GitHub Actions.
 

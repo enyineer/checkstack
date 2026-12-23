@@ -3,6 +3,7 @@ import {
   resolveRoute,
   countLabel,
   formatDuration,
+  loadErrorText,
 } from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi, catalogRoutes } from "@checkstack/catalog-common";
@@ -182,7 +183,7 @@ export function LinkedToPatternPanel({
           <Skeleton variant="text" className="h-4 w-40" />
         ) : alertsQuery.state === "error" ? (
           <p className="text-sm text-muted-foreground">
-            Alerts could not be loaded.
+            {loadErrorText({ thing: "the alerts" })}
           </p>
         ) : alertsQuery.state === "ready" ? alertsQuery.data.alerts
             .length === 0 ? (
@@ -223,7 +224,7 @@ export function LinkedToPatternPanel({
           <Skeleton variant="text" className="h-4 w-40" />
         ) : trace.state === "error" ? (
           <p className="text-sm text-muted-foreground">
-            The trace could not be loaded.
+            {loadErrorText({ thing: "the trace" })}
           </p>
         ) : traceMatch ? (
           <div className="space-y-1 text-sm">
@@ -270,7 +271,7 @@ export function LinkedToPatternPanel({
           <Skeleton variant="text" className="h-4 w-32" />
         ) : links.state === "error" ? (
           <p className="text-sm text-muted-foreground">
-            Linked systems could not be loaded.
+            {loadErrorText({ thing: "the linked systems" })}
           </p>
         ) : links.state === "ready" ? systemRows.length === 0 ? (
           <p className="text-sm text-muted-foreground">

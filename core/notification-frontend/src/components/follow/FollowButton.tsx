@@ -401,7 +401,7 @@ function FollowButtonInner(props: FollowButtonProps) {
 
 /**
  * The bell for each follow state, distinguishable at a glance: following is a
- * filled bell in the neutral ink colour (a blue bell next to grey row
+ * filled bell in the neutral ink color (a blue bell next to gray row
  * actions read as a link), covered-by-a-parent an outlined ringing bell, muted a struck-through bell, off a faint outline.
  */
 function FollowGlyph({

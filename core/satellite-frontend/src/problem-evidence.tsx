@@ -2,7 +2,7 @@ import { extensionScope } from "@checkstack/frontend-api";
 import { pluginMetadata } from "@checkstack/satellite-common";
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
 import { satelliteOfflineProblem } from "@checkstack/satellite-common";
-import { FactList, formatDateTime } from "@checkstack/ui";
+import { FactList, formatDateTime, NoValue } from "@checkstack/ui";
 
 const scope = extensionScope({ plugin: pluginMetadata });
 
@@ -19,7 +19,7 @@ export const satelliteOfflineEvidence = defineProblemEvidenceRenderer({
           label: "Last heartbeat",
           value: evidence.lastHeartbeatAt
             ? formatDateTime(new Date(evidence.lastHeartbeatAt))
-            : "Never",
+            : <NoValue word="Never" />,
         },
       ]}
     />

@@ -74,19 +74,19 @@ describe("CreateUserDialog", () => {
     const testPassword = `Aa1-${crypto.randomUUID()}`;
     typeInto(screen().getByLabelText(/^Password/), testPassword);
     await waitFor(() =>
-      expectEnabled(screen().getByRole("button", { name: "Add user" })),
+      expectEnabled(screen().getByRole("button", { name: "Create user" })),
     );
     fireEvent.submit(document.body.querySelector("form") as HTMLFormElement);
     await waitFor(() => expect(submitted).toHaveLength(1));
     expect(submitted[0]).toMatchObject({ roleIds: ["viewer"] });
   });
 
-  it("keeps Add user enabled and shows what is missing inline on submit", async () => {
+  it("keeps Create user enabled and shows what is missing inline on submit", async () => {
     const submitted: unknown[] = [];
     renderDialog(async (data) => {
       submitted.push(data);
     });
-    expectEnabled(screen().getByRole("button", { name: "Add user" }));
+    expectEnabled(screen().getByRole("button", { name: "Create user" }));
     fireEvent.submit(document.body.querySelector("form") as HTMLFormElement);
     await waitFor(() => expectPresent(screen().getByText("Enter a name.")));
     expectPresent(screen().getByText("Enter an email address."));

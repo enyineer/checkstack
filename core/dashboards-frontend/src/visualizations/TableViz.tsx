@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
   cn,
+  NoValue,
 } from "@checkstack/ui";
 import { formatTimestamp, formatValue } from "../lib/format";
 import { TableOptionsSchema, parseOptions } from "../lib/viz-options";
@@ -43,7 +44,7 @@ function renderCell({
   unitOverride: string;
   decimals: number | undefined;
 }): React.ReactNode {
-  if (value === null || value === undefined) return <span className="text-muted-foreground">–</span>;
+  if (value === null || value === undefined) return <NoValue />;
   switch (column.type) {
     case "number": {
       return formatValue({

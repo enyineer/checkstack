@@ -174,7 +174,7 @@ export function useVoiceRequirement(): {
   );
   const install = client.installSpeechEntry.useGatedMutation({
     toast: {
-      ok: "Install started on every server",
+      ok: "Install started on every server.",
       fail: "Could not install the voice",
     },
   });

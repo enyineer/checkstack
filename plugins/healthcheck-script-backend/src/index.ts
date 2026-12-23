@@ -40,7 +40,7 @@ export default createBackendPlugin({
         // The one-time startup capability/readiness log is emitted IN PROCESS
         // by `script-packages` itself (the single policy owner), so this plugin
         // no longer makes a `getSandboxPolicy` RPC at init — that self-loop POST
-        // 404'd whenever this plugin initialised before `script-packages`
+        // 404'd whenever this plugin initialized before `script-packages`
         // mounted its router. The runner's enforcement path is unchanged: it
         // resolves the active policy through `script-packages`' provider.
         const strategy = new ScriptHealthCheckStrategy();

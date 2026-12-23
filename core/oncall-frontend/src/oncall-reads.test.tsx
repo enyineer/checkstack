@@ -132,7 +132,7 @@ describe("system rail: On call", () => {
       as: reader(),
       apis: [failing()],
     });
-    expect(await view.findByText("Could not load the on-call.")).toBeTruthy();
+    expect(await view.findByText("Could not load who is on call.")).toBeTruthy();
     expect(view.queryByText("Set up on-call")).toBeNull();
     expect(view.container.textContent).not.toContain("Nobody");
   });
@@ -183,7 +183,7 @@ describe("team page: On call", () => {
       as: reader(),
       apis: [failing()],
     });
-    expect(await view.findByText("Could not load the on-call.")).toBeTruthy();
+    expect(await view.findByText("Could not load who is on call.")).toBeTruthy();
   });
 
   it("is hidden for a caller who may not read on-call", async () => {
@@ -233,7 +233,7 @@ describe("groups table: On call cell", () => {
       as: reader(),
       apis: [failing()],
     });
-    expect(await view.findByText("On-call could not be loaded")).toBeTruthy();
+    expect(await view.findByText("Could not load who is on call.")).toBeTruthy();
     expect(view.queryByText("-")).toBeNull();
   });
 });

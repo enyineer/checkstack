@@ -1,6 +1,6 @@
 import React from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { countLabel } from "@checkstack/common";
+import { countLabel, loadErrorText } from "@checkstack/common";
 import { AutomationApi, type Trigger } from "@checkstack/automation-common";
 import {
   Button,
@@ -243,7 +243,7 @@ const MemberCheckPicker: React.FC<{
                   preview.state === "loading"
                     ? "Loading systems..."
                     : preview.state === "error" || preview.state === "denied"
-                      ? "Systems could not be loaded"
+                      ? loadErrorText({ thing: "the systems" })
                       : systems.length === 0
                         ? "No systems in the target"
                         : "Pick a system"

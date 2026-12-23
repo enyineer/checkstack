@@ -5,7 +5,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText, CHANGES_SAVED } from "@checkstack/common";
 import {
   Alert,
   AlertDescription,
@@ -69,7 +69,7 @@ const NewTargetForm: React.FC = () => {
   );
   const services = readyData(servicesRead) ?? [];
   const create = client.createPagingSyncTarget.useGatedMutation({
-    toast: { ok: "Target added", fail: "Failed to add the target" },
+    toast: { ok: doneText({ thing: "Sync target", done: "created" }), fail: "Could not create the sync target" },
     onSuccess: () => setDraft(emptyTargetDraft()),
   });
   const test = client.testPagingSyncConnection.useGatedMutation({});
@@ -208,7 +208,7 @@ const NewTargetForm: React.FC = () => {
       )}
       <FormError>
         {create.error
-          ? extractErrorMessage(create.error, "Could not add the target.")
+          ? extractErrorMessage(create.error, "Could not create the sync target.")
           : undefined}
       </FormError>
       <div className="flex flex-wrap gap-2">
@@ -216,7 +216,7 @@ const NewTargetForm: React.FC = () => {
           type="submit"
           disabled={issues.length > 0 || create.isPending || !create.allowed}
         >
-          Add target
+          Create sync target
         </Button>
         <Button
           type="button"
@@ -249,18 +249,18 @@ const PagingSyncPageContent: React.FC = () => {
   const providers =
     readyData(client.listPagingSyncProviders.useGatedQuery({})) ?? [];
   const update = client.updatePagingSyncTarget.useGatedMutation({
-    toast: { ok: "Target updated", fail: "Failed to update the target" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the sync target" },
   });
   const remove = client.deletePagingSyncTarget.useGatedMutation({
-    toast: { ok: "Target removed", fail: "Failed to remove the target" },
+    toast: { ok: doneText({ thing: "Sync target", done: "deleted" }), fail: "Could not delete the sync target" },
   });
 
   const requestDelete = async (target: PagingSyncTarget) => {
-    const ok = await confirm({
-      title: "Remove paging-sync target",
-      description: `Stop mirroring pages to ${describeTarget({ target, providers })}? Deliveries still waiting are dropped. Incidents already created there stay.`,
-      confirmLabel: "Remove",
-      tone: "danger",
+    const ok = await confirm.confirmDelete({
+      type: "sync target",
+      name: `the sync with ${describeTarget({ target, providers })}`,
+      loses:
+        "On-call alerts are no longer sent there, and those still waiting are dropped. Incidents already created there stay.",
     });
     if (ok) remove.mutate({ id: target.id });
   };
@@ -311,7 +311,7 @@ const PagingSyncPageContent: React.FC = () => {
         <RowActions>
           <RowAction
             icon={Trash}
-            label={`Remove ${t.name}`}
+            label={`Delete ${t.name}`}
             tone="danger"
             onClick={() => void requestDelete(t)}
           />
@@ -323,7 +323,7 @@ const PagingSyncPageContent: React.FC = () => {
   return (
     <PageLayout
       title="Paging sync"
-      subtitle="Mirror every on-call page to an external incident tool and take its acknowledgements back"
+      subtitle="Mirror every on-call page to an external incident tool. Acknowledging it there counts here too."
     >
       <div className="space-y-6">
         <QueryBoundary

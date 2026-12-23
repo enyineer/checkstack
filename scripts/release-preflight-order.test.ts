@@ -142,7 +142,7 @@ describe("violations", () => {
     expect(violations({ workflow: { on: {}, jobs: { npm: { steps: [publish] } } } })).toHaveLength(1);
   });
 
-  it("recognises every irreversible shape", () => {
+  it("recognizes every irreversible shape", () => {
     expect(irreversibleKind({ job: { steps: [{ run: "gh api repos/x/git/refs -f ref=refs/tags/v1" }] } })).toBe("pushes a git tag");
     expect(irreversibleKind({ job: { steps: [{ uses: "./.github/actions/publish-image-tags" }] } })).toBe("tags a release image");
     expect(irreversibleKind({ job: { steps: [{ uses: "changesets/action@x", with: { publish: "bun run p" } }] } })).toBe("publishes npm and pushes git tags");

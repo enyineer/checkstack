@@ -89,7 +89,7 @@ describe("ScriptPackagesSettingsPage: no false all-clear", () => {
     expect(view.queryByText(/No known vulnerabilities/)).toBeNull();
     expect(view.queryByText("clean")).toBeNull();
     // The value-only reads that failed are named, not shown as "unknown".
-    expect(await view.findByText("Some settings could not be loaded")).toBeTruthy();
+    expect(await view.findByText("Could not load some settings.")).toBeTruthy();
   });
 
   it("shows a failed allowlist read as an error, never as no packages", async () => {

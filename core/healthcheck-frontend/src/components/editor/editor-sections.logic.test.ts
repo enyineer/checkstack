@@ -51,7 +51,7 @@ describe("initialExpandedSections", () => {
 describe("editorIssues", () => {
   it("asks for a type first and nothing else", () => {
     expect(editorIssues({ ...base, draft: emptyDraft() }).map((issue) => issue.message)).toEqual([
-      "Choose what to check",
+      "Choose what to check.",
     ]);
   });
 
@@ -85,8 +85,8 @@ describe("editorIssues", () => {
   it("blocks a missing strategy or check item plugin", () => {
     const issues = editorIssues({ ...base, mode: "edit", strategyMissing: true, missingItemIds: ["e1"] });
     expect(issues.map((issue) => issue.message)).toEqual([
-      'The "http" check type is not installed; this check cannot be changed until it is',
-      'The "c" check item is not installed; remove it or install its plugin',
+      'The "http" check type is not installed; this check cannot be changed until it is.',
+      'The "c" check item is not installed; remove it or install its plugin.',
     ]);
   });
 

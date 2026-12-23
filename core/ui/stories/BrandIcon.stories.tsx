@@ -3,7 +3,7 @@ import { GithubIcon, GitlabIcon } from "../src/components/BrandIcon";
 
 /**
  * Brand marks shipped as inline SVGs (lucide no longer has brand icons). They
- * take `className` like a lucide icon and inherit the text colour.
+ * take `className` like a lucide icon and inherit the text color.
  */
 const meta: Meta = {
   title: "Components/Display/BrandIcon",
@@ -26,7 +26,7 @@ export const Marks: Story = {
   ),
 };
 
-export const InheritsTextColour: Story = {
+export const InheritsTextColor: Story = {
   render: () => (
     <div className="flex items-center gap-4">
       <span className="flex items-center gap-2 text-sm text-muted-foreground">

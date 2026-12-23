@@ -605,7 +605,7 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
                 type="button"
                 title={[item.label, item.detail, item.description]
                   .filter(Boolean)
-                  .join("  —  ")}
+                  .join("  -  ")}
                 onMouseDown={(event) => {
                   event.preventDefault();
                   applyItem(item);

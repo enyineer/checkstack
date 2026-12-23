@@ -107,7 +107,7 @@ export type DispatchTarget =
  * surface the per-attempt outcome to other plugins (e.g. as
  * automation triggers). Bound from `afterPluginsReady` where
  * `emitHook` becomes available — when not provided, no hook fires
- * and behaviour is unchanged.
+ * and behavior is unchanged.
  */
 export interface DispatchAttemptHookSink {
   onDelivered: (event: {
@@ -129,14 +129,14 @@ export interface DispatchAttemptHookSink {
 
 /**
  * Invoke `strategy.send(...)` with duration measurement + best-effort
- * attempt persistence on both branches. Centralised so the same
+ * attempt persistence on both branches. Centralized so the same
  * "wrap with timing + persist + don't propagate" contract holds for
  * every external delivery path.
  *
  * `strategy.send` may either:
  *   - resolve with `{ ok: true }` -> persisted as a `"success"` row.
  *   - resolve with `{ ok: false, error }` -> persisted as a
- *     `"failure"` row using the strategy's own (already-sanitised)
+ *     `"failure"` row using the strategy's own (already-sanitized)
  *     error string.
  *   - throw -> persisted as a `"failure"` row using
  *     `extractErrorMessage(error)` so secrets embedded in raw error
@@ -256,20 +256,20 @@ export const dispatchWithAttempt = async ({
     return result;
   } catch (sendError) {
     const durationMs = Math.round(performance.now() - startMs);
-    // `extractErrorMessage` sanitises arbitrary thrown values - never persist
+    // `extractErrorMessage` sanitizes arbitrary thrown values - never persist
     // the raw error object since it may embed webhook URLs / tokens via the
     // strategy's send context.
-    const sanitisedMessage = extractErrorMessage(sendError);
+    const sanitizedMessage = extractErrorMessage(sendError);
     logger.error(
       `[external-delivery] Error sending via ${strategy.qualifiedId}:`,
       sendError,
     );
     await settle({
       status: "failure",
-      errorMessage: failureReason(sanitisedMessage),
+      errorMessage: failureReason(sanitizedMessage),
       willRetry: retries({ ok: false }),
       durationMs,
     });
-    return { ok: false, error: sanitisedMessage };
+    return { ok: false, error: sanitizedMessage };
   }
 };

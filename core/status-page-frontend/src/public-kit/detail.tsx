@@ -17,7 +17,7 @@ import { brandColorStyle } from "../utils/brandColorStyle";
 /**
  * Layout pieces of a public DETAIL page (one incident, one maintenance, ...).
  * The owning plugin contributes the page through `PublicEventDetailSlot`; these
- * keep every kind's page visually and behaviourally the same (back link, shell,
+ * keep every kind's page visually and behaviorally the same (back link, shell,
  * loading / error / not-found states, document title).
  */
 

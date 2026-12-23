@@ -6,12 +6,12 @@ import {
   resolvePrimaryColor,
 } from "./layout-colors";
 
-describe("SMTP layout colours", () => {
-  it("defaults the CTA colour to Porcelain ink", () => {
+describe("SMTP layout colors", () => {
+  it("defaults the CTA color to Porcelain ink", () => {
     expect(DEFAULT_PRIMARY_COLOR).toBe(EMAIL_COLORS.ink);
   });
 
-  it("treats unset and the legacy blue default as not customised", () => {
+  it("treats unset and the legacy blue default as not customized", () => {
     expect(resolvePrimaryColor({})).toBeUndefined();
     expect(
       resolvePrimaryColor({ primaryColor: LEGACY_DEFAULT_PRIMARY_COLOR }),
@@ -19,7 +19,7 @@ describe("SMTP layout colours", () => {
     expect(resolvePrimaryColor({ primaryColor: "#3B82F6" })).toBeUndefined();
   });
 
-  it("passes an admin's own brand colour through", () => {
+  it("passes an admin's own brand color through", () => {
     expect(resolvePrimaryColor({ primaryColor: "#7c3aed" })).toBe("#7c3aed");
     expect(resolvePrimaryColor({ primaryColor: DEFAULT_PRIMARY_COLOR })).toBe(
       EMAIL_COLORS.ink,

@@ -3,8 +3,8 @@ import { signRequest } from "../sigv4";
 /**
  * A small in-process S3 (path-style) for unit tests: PUT, HEAD, ranged GET,
  * DELETE, ListObjectsV2 and multipart upload with abort. It records what was
- * requested so tests can assert the adapter's behaviour (multipart used,
- * upload aborted, nothing visible after a failed write). Real S3 behaviour is
+ * requested so tests can assert the adapter's behavior (multipart used,
+ * upload aborted, nothing visible after a failed write). Real S3 behavior is
  * covered against MinIO in `s3.it.test.ts`.
  */
 export interface FakeS3 {

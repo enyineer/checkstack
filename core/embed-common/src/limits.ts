@@ -17,7 +17,7 @@ export const WIDGET_DATA_LIMITS = {
   maxIdLength: 128,
   /** A single-line text field (a label, a badge, a value). */
   maxTextLength: 2000,
-  /** A markdown block (sanitised before it reaches the host). */
+  /** A markdown block (sanitized before it reaches the host). */
   maxMarkdownLength: 8000,
   /** Any URL served to the host. */
   maxUrlLength: 2048,

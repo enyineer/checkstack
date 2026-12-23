@@ -57,6 +57,7 @@ import {
   useDateFormatters,
   linkClass,
   formatNumber,
+  NO_VALUE,
 } from "@checkstack/ui";
 import { Link } from "react-router";
 import { HealthCheckLatencyChart } from "./HealthCheckLatencyChart";
@@ -419,11 +420,11 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
               />
               <div className="flex flex-wrap items-end justify-end gap-x-5 gap-y-2">
                 <BannerStat
-                  value={healthyPercent === null ? "—" : `${healthyPercent}%`}
+                  value={healthyPercent === null ? NO_VALUE : `${healthyPercent}%`}
                   label="healthy"
                 />
                 <BannerStat
-                  value={avgLatency === null ? "—" : `${formatNumber(avgLatency)} ms`}
+                  value={avgLatency === null ? NO_VALUE : `${formatNumber(avgLatency)} ms`}
                   label="avg latency"
                 />
                 <BannerStat
@@ -431,7 +432,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   label="schedule"
                 />
                 {/* A check that has gone quiet is showing a status nobody is
-                    verifying any more, so the age is warned rather than stated
+                    verifying anymore, so the age is warned rather than stated
                     flatly - otherwise a dead probe reads like a passing one. */}
                 <BannerStat
                   value={
@@ -546,7 +547,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                 <ChartCard
                   title="Status timeline"
                   heroValue={
-                    healthyPercent === null ? "—" : `${healthyPercent}%`
+                    healthyPercent === null ? NO_VALUE : `${healthyPercent}%`
                   }
                 >
                   <StackedTimeline
@@ -560,7 +561,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                 </ChartCard>
                 <ChartCard
                   title="Average execution duration"
-                  heroValue={avgLatency === null ? "—" : `${formatNumber(avgLatency)} ms`}
+                  heroValue={avgLatency === null ? NO_VALUE : `${formatNumber(avgLatency)} ms`}
                   actions={<BaselineChipStack chips={latencyChips} />}
                 >
                   <HealthCheckLatencyChart
@@ -675,7 +676,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
               )}
             </div>
             <SheetDescription className="sr-only">
-              Details for the selected health check run
+              Details for the selected health check run.
             </SheetDescription>
           </SheetHeader>
           <SheetBody>

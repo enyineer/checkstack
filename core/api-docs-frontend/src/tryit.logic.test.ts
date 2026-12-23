@@ -43,14 +43,14 @@ describe("planTryIt", () => {
     const plan = planTryIt({ endpoint: write, availability: yes, inputText: '{"title":"x"}' });
     expect(plan.canSend).toBe(true);
     expect(plan.requiresConfirmation).toBe(true);
-    expect(plan.confirmation?.message).toContain("Notifies subscribers.");
-    expect(plan.confirmation?.variant).toBe("warning");
+    expect(plan.confirmation?.effect).toContain("Notifies subscribers.");
+    expect(plan.confirmation?.action).toBe("send");
     expect(plan.request?.init.body).toBe('{"title":"x"}');
   });
   it("warns harder for a destructive call", () => {
     const plan = planTryIt({ endpoint: { ...write, effect: "destructive" }, availability: yes, inputText: "{}" });
-    expect(plan.confirmation?.variant).toBe("danger");
-    expect(plan.confirmation?.message).toContain("irreversibly");
+    expect(plan.confirmation?.action).toBe("sendDestructive");
+    expect(plan.confirmation?.effect).toContain("irreversibly");
   });
   it("blocks when the caller's own access says no (global or team)", () => {
     const plan = planTryIt({ endpoint: write, availability: no, inputText: "{}" });

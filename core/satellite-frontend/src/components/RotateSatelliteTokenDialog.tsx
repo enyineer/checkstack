@@ -51,8 +51,7 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
   }, [satellite]);
 
   const rotateMutation = satelliteClient.rotateSatelliteToken.useMutation({
-    // A failed rotation is shown inline in the dialog.
-    toast: { ok: "Satellite token rotated" },
+    // The dialog shows the new token, or why it failed: no toast on top of it.
     onSuccess: (data) => {
       setCredentials({
         clientId: data.satellite.id,

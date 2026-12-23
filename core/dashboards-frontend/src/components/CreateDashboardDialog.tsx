@@ -2,7 +2,7 @@ import React, { useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { FileJson, LayoutTemplate } from "lucide-react";
 import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
-import { countLabel, extractErrorMessage, resolveRoute, resolveText } from "@checkstack/common";
+import { countLabel, extractErrorMessage, resolveRoute, resolveText, doneText } from "@checkstack/common";
 import { SelectField } from "./option-fields";
 import {
   catalogAccess,
@@ -141,7 +141,7 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
 
   const createMutation = client.createDashboard.useMutation({
     // A failed create is shown inline in the dialog.
-    toast: { ok: (dashboard) => `Created "${dashboard.title}"` },
+    toast: { ok: (dashboard) => doneText({ thing: dashboard.title, done: "created" }) },
     onSuccess: (dashboard) => {
       onOpenChange(false);
       reset();

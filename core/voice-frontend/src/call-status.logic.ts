@@ -18,7 +18,7 @@ const TIMELINE_LABELS: Record<string, string> = {
   timeout: "No answer to the question",
   speech: "Heard",
   outcome: "Outcome",
-  acknowledgement: "Acknowledgement",
+  acknowledgement: "Acknowledged",
 };
 
 export function callStatusLabel({ status }: { status: CallStatus }): string {

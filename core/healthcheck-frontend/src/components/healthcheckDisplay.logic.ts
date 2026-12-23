@@ -182,11 +182,11 @@ export function bucketsToStacked({
   }));
 }
 
-/** Status-word colour and row accent rule of one status kind. */
+/** Status-word color and row accent rule of one status kind. */
 export interface KindClasses {
-  /** Text colour of the status word (Porcelain `-text` token). */
+  /** Text color of the status word (Porcelain `-text` token). */
   pill: string;
-  /** Left rule of a row or card: a neutral hairline (no coloured stripes). */
+  /** Left rule of a row or card: a neutral hairline (no colored stripes). */
   accent: string;
 }
 

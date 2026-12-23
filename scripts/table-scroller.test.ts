@@ -51,7 +51,7 @@ describe("tables scroll through TableScroller", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("recognises the pattern", () => {
+  it("recognizes the pattern", () => {
     expect(rawTableWithoutScroller({ source: '<div className="overflow-x-auto"><table>' })).toBe(true);
     expect(rawTableWithoutScroller({ source: "<table>" })).toBe(true);
     expect(rawTableWithoutScroller({ source: "<TableScroller><table>" })).toBe(false);

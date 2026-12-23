@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import {
   MirrorRuleSchema,
   applyMirrorRule,
@@ -86,13 +87,13 @@ export function mirrorRuleIssues({ rule }: { rule: MirrorRule }): {
     if (key === "match" && issues.match === undefined) {
       issues.match =
         rule.match.trim() === ""
-          ? "Enter the URL prefix to match."
+          ? requiredMessage({ field: "the URL prefix to match" })
           : issue.message;
     }
     if (key === "replaceWith" && issues.replaceWith === undefined) {
       issues.replaceWith =
         rule.replaceWith.trim() === ""
-          ? "Enter the mirror URL prefix."
+          ? requiredMessage({ field: "the mirror URL prefix" })
           : issue.message;
     }
   }

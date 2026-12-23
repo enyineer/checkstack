@@ -101,7 +101,7 @@ describe("Discord Notification Strategy", () => {
         now: NOW,
       });
 
-    it("builds a minimal embed with severity colour, footer and timestamp", () => {
+    it("builds a minimal embed with severity color, footer and timestamp", () => {
       const embed = embedOf({});
       expect(embed.title).toBe("ℹ️ Test Alert");
       expect(embed.color).toBe(0x3b_82_f6);
@@ -112,7 +112,7 @@ describe("Discord Notification Strategy", () => {
       expect(embed.url).toBeUndefined();
     });
 
-    it("uses the severity colours", () => {
+    it("uses the severity colors", () => {
       expect(embedOf({ importance: "warning" }).color).toBe(0xf5_9e_0b);
       expect(embedOf({ importance: "critical" }).color).toBe(0xef_44_44);
     });

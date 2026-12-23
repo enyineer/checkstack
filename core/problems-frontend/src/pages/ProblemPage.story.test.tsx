@@ -307,7 +307,7 @@ describe("ProblemPage without a story", () => {
     expect(view.getAllByTestId("custom-renderer")).toHaveLength(2);
   });
 
-  it("falls back to a labelled table (no raw field paths) when the kind has no renderer", async () => {
+  it("falls back to a labeled table (no raw field paths) when the kind has no renderer", async () => {
     const view = await renderPage(noStory({ kindId: "satellite.offline" }));
     const findings = await view.findByTestId("problem-findings");
     expect(findings.textContent).toContain("Stale seconds");
@@ -329,6 +329,6 @@ describe("ProblemPage without a story", () => {
       links: [{ ...link({ role: "related", id: "x-1", label: "Somewhere" }), namespace: "unknown-owner" }],
     };
     const view = await renderPage(noStory({ story }));
-    await waitFor(() => expect(view.container.textContent).toContain("Some links could not be loaded."));
+    await waitFor(() => expect(view.container.textContent).toContain("Could not load some links."));
   });
 });

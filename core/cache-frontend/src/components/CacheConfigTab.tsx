@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   type CachePluginDto,
@@ -79,8 +80,8 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
   });
   const updateConfigMutation = cacheClient.updateConfiguration.useMutation({
     toast: {
-      ok: "Cache configuration saved successfully!",
-      fail: "Failed to save cache configuration",
+      ok: CHANGES_SAVED,
+      fail: "Could not save the cache configuration",
     },
   });
   const { pluginId: selectedPluginId, config } = editor.form;

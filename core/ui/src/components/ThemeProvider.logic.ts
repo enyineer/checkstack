@@ -35,7 +35,7 @@ export function resolveTheme({
  * Narrow an untrusted stored value to a `Theme`.
  *
  * `localStorage` is user-writable and survives downgrades, so a value there may
- * be anything at all. An unrecognised value falls back rather than being cast,
+ * be anything at all. An unrecognized value falls back rather than being cast,
  * which would put a bogus class name on `<html>`.
  */
 export function parseStoredTheme({

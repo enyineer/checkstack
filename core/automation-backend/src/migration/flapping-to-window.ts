@@ -22,7 +22,7 @@
  * (rarely) already carry an operator `filter`. The unhealthy-transition filter
  * is the load-bearing semantic of the new flapping shape, so we REPLACE any
  * pre-existing filter with the canonical one rather than silently AND-combining
- * (which could change behaviour in surprising ways). This is logged per row so
+ * (which could change behavior in surprising ways). This is logged per row so
  * an operator can re-add a bespoke clause if they had one.
  */
 /** Legacy + new event ids (string-compared against stored `trigger.event`). */

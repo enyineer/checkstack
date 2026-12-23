@@ -66,7 +66,7 @@ describe("asQuestionCard", () => {
 });
 
 describe("asConfirmCard", () => {
-  test("recognises a well-formed confirm card", () => {
+  test("recognizes a well-formed confirm card", () => {
     const card = asConfirmCard({
       __confirm: true,
       toolName: "automation.propose",
@@ -106,7 +106,7 @@ describe("asConfirmCard", () => {
 });
 
 describe("asAppliedCard", () => {
-  test("recognises an auto-applied result with its diff", () => {
+  test("recognizes an auto-applied result with its diff", () => {
     const card = asAppliedCard({
       __applied: true,
       toolName: "healthcheck.update",

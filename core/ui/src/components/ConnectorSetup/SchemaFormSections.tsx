@@ -16,7 +16,7 @@ import {
  * The editor sections a config schema yields, for a page to feed
  * `useEditorSections` / `EditorBody`'s required `index`: one def per section
  * (in order), the sections themselves and the save-blocking issues, each
- * mapped to the section that holds the field. Memoised on `schema`, so pass
+ * mapped to the section that holds the field. Memoized on `schema`, so pass
  * a stable schema.
  */
 export function useSchemaFormSections({

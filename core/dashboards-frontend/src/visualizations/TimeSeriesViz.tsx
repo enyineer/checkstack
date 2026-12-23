@@ -38,7 +38,7 @@ import { PANEL_NOTE_PX, PanelNote } from "../components/PanelNote";
 
 /**
  * Multi-series time series on the shared chart kit: lines, areas or bars
- * (optionally stacked), a legend with a colour/dash swatch per series and
+ * (optionally stacked), a legend with a color/dash swatch per series and
  * optional value columns (Enter/Space isolates a series, Shift toggles it),
  * a hover crosshair with a tooltip sorted by value, threshold lines or bands,
  * and drag-to-zoom on the time axis.
@@ -61,7 +61,7 @@ export const TimeSeriesViz: React.FC<VisualizationProps> = ({
   );
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
 
-  // Styles are assigned over ALL series so hiding one never recolours the rest.
+  // Styles are assigned over ALL series so hiding one never recolors the rest.
   const styles = useMemo(
     () =>
       assignSeriesStyles({

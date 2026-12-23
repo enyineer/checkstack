@@ -135,7 +135,7 @@ describe("refresh and staleness", () => {
 });
 
 describe("isUnauthorizedError", () => {
-  it("recognises oRPC and HTTP 401s only", () => {
+  it("recognizes oRPC and HTTP 401s only", () => {
     expect(isUnauthorizedError({ error: { code: "UNAUTHORIZED" } })).toBe(true);
     expect(isUnauthorizedError({ error: { status: 401 } })).toBe(true);
     expect(isUnauthorizedError({ error: { code: "FORBIDDEN" } })).toBe(false);

@@ -46,7 +46,7 @@ function SeverityIcon({ severity }: { severity: Announcement["severity"] }) {
 
 /**
  * Porcelain banner styling: an opaque card strip with a hairline, the title in
- * ink, and the severity carried by the icon in its status colour
+ * ink, and the severity carried by the icon in its status color
  * (`announcementSeverityToKind`: critical -> down, warning -> degraded, info ->
  * neutral). No tinted fill.
  */

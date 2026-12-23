@@ -108,7 +108,7 @@ describe("Maintenance editor page: create", () => {
     await view.findByRole("heading", { name: "Schedule maintenance", level: 1 });
     fireEvent.click(saveButton(view, "Schedule maintenance"));
     // Inline and in the save bar's "Fix before saving".
-    expect((await view.findAllByText("Title is required")).length).toBe(2);
+    expect((await view.findAllByText(/^Enter a title\.?$/)).length).toBe(2);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(callsTo(view.calls, "createMaintenance")).toEqual([]);
   });
@@ -159,7 +159,7 @@ describe("Maintenance editor page: edit", () => {
       apis: [maintenanceApi()],
     });
     expect(
-      await view.findByRole("heading", { name: "Edit maintenance", level: 1 }),
+      await view.findByRole("heading", { name: "Database upgrade", level: 1 }),
     ).toBeTruthy();
     expect(
       (view.getByLabelText("Title", { exact: false }) as HTMLInputElement).value,
@@ -188,7 +188,7 @@ describe("Maintenance editor page: edit", () => {
     expect(call!.input).toMatchObject({ id: "mt-1", title: "Database upgrade v2" });
     await waitFor(() =>
       expect(
-        view.queryByRole("heading", { name: "Edit maintenance", level: 1 }),
+        view.queryByRole("heading", { name: "Database upgrade", level: 1 }),
       ).toBeNull(),
     );
   });

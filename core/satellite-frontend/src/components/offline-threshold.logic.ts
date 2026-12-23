@@ -1,4 +1,4 @@
-import { formatDuration } from "@checkstack/common";
+import { formatDuration, requiredMessage } from "@checkstack/common";
 import {
   HEARTBEAT_INTERVAL_MS,
   OfflineThresholdMsSchema,
@@ -8,7 +8,7 @@ import {
 
 /**
  * Quick picks of the satellite editor's offline tolerance (a `DurationInput`
- * stored in milliseconds). The value is a judgement about how flaky a link
+ * stored in milliseconds). The value is a judgment about how flaky a link
  * is, so the presets are in minutes and hours; any value in bounds is allowed.
  */
 export const OFFLINE_THRESHOLD_PRESETS = ["2m", "5m", "15m", "1h", "6h", "24h"] as const;
@@ -42,7 +42,7 @@ export function deriveSatelliteFormErrors({
 }): SatelliteFormErrors {
   const errors: SatelliteFormErrors = {};
   const nameCheck = SatelliteNameSchema.safeParse(name.trim());
-  if (name.trim() === "") errors.name = "Enter a name.";
+  if (name.trim() === "") errors.name = requiredMessage({ field: "name" });
   else if (!nameCheck.success) errors.name = "Use at most 200 characters.";
   const regionCheck = SatelliteRegionSchema.safeParse(region.trim());
   if (region.trim() === "") errors.region = "Enter a region, like eu-west-1.";

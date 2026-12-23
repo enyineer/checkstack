@@ -995,8 +995,8 @@ const init = async () => {
     ) as string[];
     const anonymous = await authService.getAnonymousAccessRules();
     // `enrichUser` collapses the admin role to the `"*"` wildcard (it never
-    // materialises every individual rule id), so an admin's `accessRules` is
-    // just `["*"]`. Honour that wildcard the same way the autoAuthMiddleware
+    // materializes every individual rule id), so an admin's `accessRules` is
+    // just `["*"]`. Honor that wildcard the same way the autoAuthMiddleware
     // and oRPC procedures do (see auth-backend router.ts) - a bare
     // `includes(requiredAccess)` would 403 every admin on this hand-rolled
     // multipart route.

@@ -4,7 +4,7 @@ import { cn, KpiValue } from "@checkstack/ui";
 const TILE_CARD = "rounded-lg border border-border bg-card";
 
 interface HitRateHeroProps {
-  /** Pre-formatted hit-rate text (e.g. `"94.2%"` or `"—"`); rendered as-is. */
+  /** Pre-formatted hit-rate text (e.g. `"94.2%"` or `"-"`); rendered as-is. */
   value: string;
   icon: React.ComponentType<{ className?: string }>;
 }

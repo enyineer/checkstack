@@ -20,6 +20,7 @@ import {
   RotateCw,
   XCircle,
 } from "lucide-react";
+import { NoValue } from "../NoValue";
 import { cn, focusRing, touchTargetHeight } from "../../utils";
 import { TableScroller } from "../TableScroller";
 import { Button } from "../Button";
@@ -539,8 +540,8 @@ export function DiffPanel({ diff, compareLabel }: { diff: ResultDiff; compareLab
             {timingChanges.map((timing) => (
               <tr key={timing.id} className="border-t border-border">
                 <th scope="row" className="font-sans font-normal">{timing.label}</th>
-                <td className="text-right">{timing.before === undefined ? "-" : measuredDuration(timing.before)}</td>
-                <td className="text-right">{timing.after === undefined ? "-" : measuredDuration(timing.after)}</td>
+                <td className="text-right">{timing.before === undefined ? <NoValue /> : measuredDuration(timing.before)}</td>
+                <td className="text-right">{timing.after === undefined ? <NoValue /> : measuredDuration(timing.after)}</td>
                 <td className={cn("text-right", changeTone({ ms: timing.deltaMs ?? 0 }))}>
                   {durationChange({ ms: timing.deltaMs ?? 0 })}
                 </td>

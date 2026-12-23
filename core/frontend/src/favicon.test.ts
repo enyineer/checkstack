@@ -28,7 +28,7 @@ describe("static favicon", () => {
     expect(svg.toLowerCase()).not.toContain("#7c3aed");
   });
 
-  it("uses the porcelain ink colours for both themes", () => {
+  it("uses the porcelain ink colors for both themes", () => {
     expect(svg).toContain(`fill: ${porcelainTokens.light.ink};`);
     expect(svg).toContain(`stroke: ${porcelainTokens.light.inkContrast};`);
     expect(svg).toContain(`fill: ${porcelainTokens.dark.ink};`);

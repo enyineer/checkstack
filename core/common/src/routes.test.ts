@@ -181,7 +181,7 @@ describe("resolveRoute", () => {
 });
 
 describe("helpers", () => {
-  it("joinRoutePath normalises slashes", () => {
+  it("joinRoutePath normalizes slashes", () => {
     expect(joinRoutePath({ mount: "/a", path: "" })).toBe("/a");
     expect(joinRoutePath({ mount: "/a", path: "/" })).toBe("/a");
     expect(joinRoutePath({ mount: "/a", path: "b" })).toBe("/a/b");

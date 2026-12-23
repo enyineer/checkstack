@@ -17,20 +17,20 @@ export interface UsageCounter {
  * under the level that sends it.
  *
  * Defaults, fixed for 1.0: a `size` is `basic`; a `gauge` and a `counter` are
- * `usage` (and can only be `usage`: they are per-feature behaviour, which the
+ * `usage` (and can only be `usage`: they are per-feature behavior, which the
  * `basic` category promises never to include).
  */
 export type MetricConsentLevel = "basic" | "usage";
 
 /**
- * Which labels a labelled metric accepts. A closed list or a pattern, so an
+ * Which labels a labeled metric accepts. A closed list or a pattern, so an
  * arbitrary string can never leave the instance as a key. Labels outside it
  * are dropped (counter) or skipped (gauge).
  */
 export type MetricLabels = readonly string[] | RegExp;
 
 /**
- * How a labelled metric keeps third-party identifiers out of a report. Labels
+ * How a labeled metric keeps third-party identifiers out of a report. Labels
  * of such a metric begin with the owning plugin id (`<pluginId>.<rest>` for a
  * strategy id, `<pluginId>_<rest>` for a tool name). A label whose plugin is
  * not first-party is reported under `foldInto` instead, so the third party's

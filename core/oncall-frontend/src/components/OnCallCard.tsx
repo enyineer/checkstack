@@ -6,7 +6,7 @@ import {
   usePluginClient,
   type SlotContext,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, loadErrorText } from "@checkstack/common";
 import { SystemRailSectionsSlot } from "@checkstack/catalog-common";
 import { oncallRoutes, type OnCallResult } from "@checkstack/oncall-common";
 import {
@@ -17,6 +17,7 @@ import {
   SectionCard,
   linkClass,
   cn,
+  NoValue,
 } from "@checkstack/ui";
 import { TeamDetailSectionsSlot } from "@checkstack/auth-common";
 import { OncallApi } from "../api";
@@ -121,7 +122,7 @@ const OnCallBoundary: React.FC<{
 }> = ({ query, targetKind }) => (
   <QueryBoundary
     query={query}
-    resource="on-call"
+    resource="who is on call"
     loading={<Skeleton className="h-12 w-full" />}
   >
     {(result) => <OnCallBody result={result} targetKind={targetKind} />}
@@ -143,7 +144,7 @@ const ActivePagesLine: React.FC<{ systemId: string }> = ({ systemId }) => {
   if (read.state === "error") {
     return (
       <p className="text-xs text-muted-foreground" role="status">
-        Active pages could not be loaded
+        {loadErrorText({ thing: "the active pages" })}
       </p>
     );
   }
@@ -158,7 +159,7 @@ const ActivePagesLine: React.FC<{ systemId: string }> = ({ systemId }) => {
     >
       <BellRing className="h-3.5 w-3.5" aria-hidden />
       {pages.length} active {pages.length === 1 ? "page" : "pages"}
-      {open > 0 ? `, ${open} waiting for acknowledgement` : ""}
+      {open > 0 ? `, ${open} not acknowledged yet` : ""}
     </Link>
   );
 };
@@ -223,7 +224,7 @@ export const GroupOnCallCell: React.FC<{
   if (read.state === "error") {
     return (
       <span className="text-xs text-muted-foreground" role="status">
-        On-call could not be loaded
+        {loadErrorText({ thing: "who is on call" })}
       </span>
     );
   }
@@ -233,7 +234,7 @@ export const GroupOnCallCell: React.FC<{
   }
   const summary = summarizeOnCall({ result, targetKind: "group" });
   if (summary.tone === "unattached") {
-    return <span className="text-sm text-muted-foreground">-</span>;
+    return <NoValue className="text-sm" />;
   }
   return (
     <span

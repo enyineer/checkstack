@@ -23,7 +23,7 @@ export interface CatalogGroupSectionProps {
  * Group health rollup, derived from the status DATA (`section.rollup`), not
  * from rendered badges. Renders nothing when no health source reported data
  * (`hasData` false) so the header falls back to the count alone. A Porcelain
- * `StatusBadge` (glyph shape + word), so it never relies on colour alone.
+ * `StatusBadge` (glyph shape + word), so it never relies on color alone.
  */
 const HealthRollupBadge: React.FC<{ rollup: GroupHealthRollup }> = ({
   rollup,
