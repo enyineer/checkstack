@@ -30,7 +30,8 @@ function makeAlertType({
     return defineAlertType({
     plugin: meta(pluginId),
   id: "changed",
-    display: { title: "Changed", description: "Changed" },
+    label: "Changed",
+    description: "Changed",
     about: [target],
   });
 }

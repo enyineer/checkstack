@@ -52,7 +52,7 @@ export interface ProblemEvidenceRendererProps<
  *
  * ```tsx
  * export const queueStuckEvidence = defineProblemEvidenceRenderer({
- *   scope: extensionScope(pluginMetadata),
+ *   scope: extensionScope({ plugin: pluginMetadata }),
  *   kind: queueStuckProblem,
  *   component: ({ evidence }) => <Stat label="Depth" value={evidence.depth} />,
  * });
@@ -70,7 +70,7 @@ export function defineProblemEvidenceRenderer<
   kind,
   component: Renderer,
 }: {
-  /** The contributing plugin's scope (`extensionScope(pluginMetadata)`). */
+  /** The contributing plugin's scope (`extensionScope({ plugin: pluginMetadata })`). */
   scope: ExtensionScope;
   kind: ProblemKind<TKey, TEvidence>;
   component: ComponentType<ProblemEvidenceRendererProps<TEvidence>>;

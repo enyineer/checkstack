@@ -119,7 +119,7 @@ export default createBackendPlugin({
               id: "connections",
               label: "Manage integration connections",
               subtitle: "Configure credentials for Jira, Teams, Webex, etc.",
-              iconName: "Webhook",
+              icon: "Webhook",
               shortcuts: ["meta+shift+g", "ctrl+shift+g"],
               route: resolveRoute(integrationRoutes.routes.list),
               gate: { anyRule: [integrationAccess.manage] },

@@ -202,7 +202,7 @@ In an assistant-mode `listen` node the `speech` event may carry `reply: { kind: 
 ```ts
 export interface VoiceProvider {
   id: string;                      // local id: "sip", "twilio"; stored as "<pluginId>.<id>"
-  displayName: Text;
+  label: Text;
   capabilities?: { usesPlatformSpeech?; dtmf?; speechInput?; recording?; sip? };
   config: Versioned<TConfig>;      // schema + version + migrations; secrets with secret()
   placeCall(args: {
@@ -215,7 +215,7 @@ export interface VoiceProvider {
     flowNodes: FlowNodeRegistry;   // the installed flow node types: hand it to interpretCall
     signal?: AbortSignal;
   }): Promise<void>;
-  test?(args: { config: unknown; to: string }): Promise<ConnectionTestOutcome>;  // run by testProviderConnection through runConnectionTest
+  testConnection?(args: { config: unknown; to: string }): Promise<ConnectionTestOutcome>;  // run by testProviderConnection through runConnectionTest
 }
 ```
 
@@ -245,8 +245,8 @@ In development and tests the platform registers a `voice.fake` provider whose co
 ```ts
 export interface TtsEngine {
   id: string;
-  displayName: string;
-  priority?: number;                // higher wins among available engines
+  label: Text;
+  precedence?: number;              // higher wins among available engines
   checkAvailable(): Promise<{ available: true } | { available: false; reason: string }>;
   synthesize(args: { text: string; locale: string; voice?: string }): Promise<TtsResult>;
 }
@@ -260,8 +260,8 @@ The engines come from the speech library (see [Speech providers](/checkstack/dev
 ```ts
 export interface SpeechToTextEngine {
   id: string;
-  displayName: string;
-  priority?: number;                // higher wins among available engines
+  label: Text;
+  precedence?: number;              // higher wins among available engines
   checkAvailable(): Promise<{ available: true } | { available: false; reason: string }>;
   transcribe(args: {
     audio: Uint8Array;              // 8 kHz mono 16-bit PCM

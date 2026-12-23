@@ -152,7 +152,7 @@ export abstract class HealthCheckStrategyBase<
 
 ### Category, metadata and capabilities
 
-`category` is required and groups the strategy in the picker. It is one of the well-known ids in `StrategyCategory` of `@checkstack/healthcheck-common` (`networking`, `database`, ..., `other`); the health-check plugin owns each category's label and order, so a strategy never supplies one. The strategy DTO carries `category`, `categoryLabel` and `categoryOrder`, all derived by the platform. `setupInstructions` is a `Text` too, so it can be localized.
+`category` is required and groups the strategy in the picker. It is one of the well-known ids in `StrategyCategory` of `@checkstack/healthcheck-common` (`networking`, `database`, ..., `other`); the health-check plugin owns the label and order of those. When none fits, use a group of your own: `category: "<pluginId>.<id>"` together with `categoryLabel`. The strategy DTO carries `category`, `categoryLabel` and `categoryOrder`, all derived by the platform. `setupInstructions` is a `Text` too, so it can be localized.
 
 A strategy is a `RegistryDefinition`, so it inherits the shared metadata (`docsUrl`, `order`, `deprecated`, `stability`, `since`, `keywords`, `capabilities`) and that metadata travels on the DTOs. A deprecated strategy is hidden from the new-check picker, while stored checks of that kind keep working. `capabilities` is typed for strategies:
 
@@ -173,7 +173,7 @@ A strategy can declare `templates`: ready-made starting points the "new health
 check" picker offers, such as "Website or API" for the HTTP strategy. A template
 carries a label, an optional description and Lucide icon, an optional strategy
 config and the collectors (by fully qualified id) the new check starts with.
-`featured` places it in the picker's featured row; positions are unique across
+`featuredOrder` places it in the picker's featured row; positions are unique across
 all strategies. `getStrategies` serves the templates with the strategy's
 `icon`. The guard test `scripts/strategy-templates.test.ts` checks that every
 template collector is registered and supports the strategy, that template ids
@@ -189,7 +189,7 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase</* ... */> 
       label: "Website or API",
       description: "Request a URL and check the status code, response time and content.",
       icon: "Globe",
-      featured: 1,
+      featuredOrder: 1,
       collectors: [{ collectorId: "healthcheck-http.request" }],
     },
   ];
@@ -205,7 +205,7 @@ A plugin can offer templates for a strategy it does not own, for example a prese
 ```typescript
 import { healthCheckTemplateExtensionPoint } from "@checkstack/healthcheck-backend-api";
 
-env.getExtensionPoint(healthCheckTemplateExtensionPoint).registerTemplates({
+env.getExtensionPoint(healthCheckTemplateExtensionPoint).register({
   strategyId: "healthcheck-http.http",
   templates: [
     {
@@ -726,7 +726,7 @@ export default createBackendPlugin({
 });
 ```
 
-`register()` returns `{ dispose() }`; call `dispose()` to withdraw the contribution again (stored checks of that kind then report a missing strategy until it is registered anew). The health-check plugin (`core/healthcheck-backend`) owns both extension points and the registries behind them.
+A contribution leaves with its plugin: stored checks of that kind then report a missing strategy until the plugin is installed again. The health-check plugin (`core/healthcheck-backend`) owns both extension points and the registries behind them.
 
 > [!IMPORTANT]
 > Strategy IDs are automatically qualified with the owning plugin ID.

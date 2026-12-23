@@ -14,7 +14,7 @@ env.getExtensionPoint(upgradeNoticeExtensionPoint).register({
   id: "guests-see-nothing",
   since: "1.0.0",
   kind: "changed",
-  title: "Visitors who are not signed in see nothing by default",
+  label: "Visitors who are not signed in see nothing by default",
   body: "Published status pages keep working. Decide what else guests may see under Guest access.",
   link: { label: "Guest access", href: "/settings/access/guests" },
   applies: async () => (await countGuestCapabilities()) === 0,

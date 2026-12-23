@@ -730,7 +730,7 @@ export function renderUsageExample({ entry }: { entry: CatalogEntry }): string {
       `import { extensionScope } from "@checkstack/frontend-api";`,
       `import { ${entry.name} } from "${entry.packageName}";`,
       "",
-      "const ext = extensionScope(pluginMetadata); // adds your plugin id to every id",
+      "const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id",
       "",
       "// in createFrontendPlugin({ extensions: [...] })",
       `ext.slot(${entry.name}, {`,

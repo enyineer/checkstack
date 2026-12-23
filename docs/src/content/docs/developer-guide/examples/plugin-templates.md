@@ -190,11 +190,11 @@ instead.
 
 ```ts
 export interface WidgetContributor {
-  sourceId: string;
+  id: string;
   describe(args: { itemId: string }): Promise<string>;
 }
 export const widgetExtensionPoint =
-  createExtensionPoint<WidgetExtensionPoint>({ plugin: pluginMetadata, id: "contributors" });
+  createExtensionPoint<WidgetExtensionPoint>({ plugin: pluginMetadata, id: "contributor" });
 export const widgetHooks = {
   itemCreated: defineHook({ plugin: pluginMetadata, id: "item.created", payload: z.object({ itemId: z.string() }) }),
 } as const;

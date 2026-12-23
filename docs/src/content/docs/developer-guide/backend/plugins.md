@@ -220,7 +220,7 @@ An extension point is how a plugin lets other plugins contribute behavior (a str
 `env.getExtensionPoint(ref)` returns a handle already bound to your plugin, so a contribution takes one argument and never your metadata. Call it from `init`; calls made before the owner registered the point are buffered and replayed, so initialization order does not matter.
 
 ```ts
-import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
 
 init: async () => {
   const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);

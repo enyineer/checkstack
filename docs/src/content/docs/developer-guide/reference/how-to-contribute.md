@@ -27,7 +27,7 @@ export default createBackendPlugin({
 });
 ```
 
-Frontend slots are filled from the `extensions` of `createFrontendPlugin`, built with `createSlotExtension` or `extensionScope(pluginMetadata)` from `@checkstack/frontend-api`. See [Extension points and strategies](/checkstack/developer-guide/frontend/extension-points/).
+Frontend slots are filled from the `extensions` of `createFrontendPlugin`, built with `createSlotExtension` or `extensionScope({ plugin: pluginMetadata })` from `@checkstack/frontend-api`. See [Extension points and strategies](/checkstack/developer-guide/frontend/extension-points/).
 
 Two rules apply to every contribution:
 
@@ -109,7 +109,7 @@ Catalog pages: [dashboards](/checkstack/developer-guide/reference/extension-cata
 | --- | --- | --- | --- |
 | A tab, card, action or section on the system page | `catalog.system-tabs` (`SystemTabsSlot`), `system-overview-cards`, `system-actions-menu`, `system-settings-sections` (frontend) | `@checkstack/catalog-common` | [Extension points and strategies](/checkstack/developer-guide/frontend/extension-points/), [Plugin UX hooks](/checkstack/developer-guide/frontend/plugin-ux-hooks/) |
 | A source for the system hub (situation and recent activity) | `catalog.systemHub`, `systemHubExtensionPoint` (backend) | `@checkstack/catalog-backend-api` | [System hub](/checkstack/developer-guide/backend/system-hub/) |
-| Issues, tasks, scope or a timeline for triage | `triage.issues`, `triage.tasks`, `triage.scope`, `triage.systemDirectory`, `triage.timeline`, `triage.coverageGap`, `triage.acknowledge` (backend) | `@checkstack/triage-backend-api` | [Triage](/checkstack/developer-guide/backend/triage/) |
+| Issues, tasks, scope or a timeline for triage | `triage.issueSource`, `triage.taskSource`, `triage.scope`, `triage.systemDirectory`, `triage.timeline`, `triage.coverageGap`, `triage.acknowledge` (backend) | `@checkstack/triage-backend-api` | [Triage](/checkstack/developer-guide/backend/triage/) |
 | Extras on an incident or maintenance page | `incident.details`, `maintenance.details` (frontend) | `@checkstack/incident-common`, `@checkstack/maintenance-common` | [Frontend plugins](/checkstack/developer-guide/frontend/plugins/), [Incident catalog page](/checkstack/developer-guide/reference/extension-catalog/incident/) |
 | Trace correlations or a log event detail block | `tracestream.trace-correlations`, `logstream.event-detail` (frontend) | `@checkstack/tracestream-common`, `@checkstack/logstream-common` | [Trace correlation](/checkstack/developer-guide/backend/trace-correlation/) |
 
@@ -128,7 +128,7 @@ Catalog pages: [catalog](/checkstack/developer-guide/reference/extension-catalog
 | A cache backend | `cache.backend`, `cacheBackendExtensionPoint` (backend) | `@checkstack/backend-api` | [Cache system](/checkstack/developer-guide/backend/cache-system/) |
 | A storage adapter (S3, a folder, a database) | `storage.adapter`, `storageAdapterExtensionPoint` (backend) | `@checkstack/storage-backend-api` | [Storage platform](/checkstack/developer-guide/backend/storage/) |
 | A usage metric for opt-in usage reporting | `usage-reporting.metric`, `usageMetricsExtensionPoint` (backend) | `@checkstack/usage-reporting-backend-api` | [Usage reporting internals](/checkstack/developer-guide/backend/usage-reporting/) |
-| A welcome tour chapter | `tour:` on `createFrontendPlugin`, `tips.tourChapters`, `tourChapterExtensionPoint` (backend) | `@checkstack/tips-common`, `@checkstack/tips-backend-api` | [Adding a tour chapter](/checkstack/developer-guide/frontend/tour-chapters/) |
+| A welcome tour chapter | `tour:` on `createFrontendPlugin`, `tips.tourChapter`, `tourChapterExtensionPoint` (backend) | `@checkstack/tips-common`, `@checkstack/tips-backend-api` | [Adding a tour chapter](/checkstack/developer-guide/frontend/tour-chapters/) |
 
 Catalog pages: [gitops](/checkstack/developer-guide/reference/extension-catalog/gitops-backend-api/), [secrets-backend-api](/checkstack/developer-guide/reference/extension-catalog/secrets-backend-api/), [command](/checkstack/developer-guide/reference/extension-catalog/command-backend-api/), [auth](/checkstack/developer-guide/reference/extension-catalog/auth/), [usage-reporting](/checkstack/developer-guide/reference/extension-catalog/usage-reporting-backend-api/), [tips](/checkstack/developer-guide/reference/extension-catalog/tips/).
 

@@ -11,11 +11,9 @@ export const dependencyAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "impact",
   about: [catalogSystemTarget],
-  display: {
-    title: "Dependency impact",
-    description: "A system's upstream dependencies becoming unhealthy.",
-    iconName: "Network",
-  },
+  label: "Dependency impact",
+  description: "A system's upstream dependencies becoming unhealthy.",
+  icon: "Network",
   replacesSpecLocalIds: ["system", "group"],
 });
 

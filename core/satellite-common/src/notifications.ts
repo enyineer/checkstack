@@ -46,10 +46,8 @@ export const satelliteAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "connectivity",
   about: [satelliteTarget],
-  display: {
-    title: "Satellite connectivity",
-    description: "A satellite disconnecting or reconnecting.",
-    iconName: "SatelliteDish",
-  },
+  label: "Satellite connectivity",
+  description: "A satellite disconnecting or reconnecting.",
+  icon: "SatelliteDish",
   replacesSpecLocalIds: ["connection"],
 });

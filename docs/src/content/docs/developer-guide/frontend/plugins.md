@@ -261,7 +261,7 @@ extensions: [
 mentions: [
   {
     type: ITEM_MENTION_TYPE,
-    displayName: "Items",
+    label: "Items",
     toRoute: ({ id }) => resolveRoute(myfeatureRoutes.routes.detail, { itemId: id }),
   },
 ],

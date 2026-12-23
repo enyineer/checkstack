@@ -43,11 +43,9 @@ export const sloDigestAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "digest",
   about: [sloDigestTarget],
-  display: {
-    title: "SLO digest",
-    description: "A weekly summary of every SLO.",
-    iconName: "Target",
-  },
+  label: "SLO digest",
+  description: "A weekly summary of every SLO.",
+  icon: "Target",
   replacesSpecLocalIds: ["digest"],
 });
 
@@ -62,11 +60,9 @@ export const sloBreachAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "breach",
   about: [catalogSystemTarget],
-  display: {
-    title: SLO_TIER_LABEL.breaching,
-    description: "An SLO used up its allowed downtime, and when it is on target again.",
-    iconName: "Target",
-  },
+  label: SLO_TIER_LABEL.breaching,
+  description: "An SLO used up its allowed downtime, and when it is on target again.",
+  icon: "Target",
 });
 
 /** Collapse key for breach notifications: one card per objective. */

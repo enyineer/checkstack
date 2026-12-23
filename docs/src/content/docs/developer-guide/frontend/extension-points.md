@@ -177,7 +177,7 @@ interface NotificationDeliveryResult {
 }
 ```
 
-`send` receives `{ user, contact, notification, strategyConfig, userConfig, layoutConfig, logger }`. Report a failed delivery by returning `{ success: false, error }` rather than throwing.
+`send` receives `{ user, contact, notification, strategyConfig, userConfig, layoutConfig, logger }`. Report a failed delivery by returning `{ ok: false, error }` rather than throwing.
 
 #### Example: Gotify
 
@@ -220,14 +220,14 @@ const gotifyStrategy: NotificationStrategy<
 
   async send({ userConfig, notification, strategyConfig, logger }) {
     if (!userConfig?.appToken) {
-      return { success: false, error: "User has not configured their Gotify app token" };
+      return { ok: false, error: "User has not configured their Gotify app token" };
     }
     const serverUrl = strategyConfig.serverUrl.replace(/\/$/, "");
     const url = `${serverUrl}/message?token=${encodeURIComponent(userConfig.appToken)}`;
 
     // The URL is user-supplied: refuse internal addresses before sending.
     const validation = await validateWebhookUrl({ url });
-    if (!validation.ok) return { success: false, error: validation.error };
+    if (!validation.ok) return { ok: false, error: validation.error };
 
     const result = await postJson({
       url,
@@ -240,7 +240,7 @@ const gotifyStrategy: NotificationStrategy<
       serviceName: "Gotify",
       logger,
     });
-    return result.ok ? { success: true } : { success: false, error: result.error };
+    return result.ok ? { ok: true } : { ok: false, error: result.error };
   },
 };
 
@@ -1071,7 +1071,7 @@ export interface SystemSettingsSectionContext {
 
 export const SystemSettingsSectionsSlot = createSlot<
   SystemSettingsSectionContext,
-  { order: number; title: string; readGate?: Gate }
+  SlotOrdering & SlotHeading & { gate?: Gate }
 >({ plugin: pluginMetadata, id: "system-settings-sections" });
 ```
 
@@ -1099,7 +1099,7 @@ register/unregister events:
 import { useSlotExtensions } from "@checkstack/frontend-api";
 
 const sections = useSlotExtensions(SystemSettingsSectionsSlot);
-// sections[i].metadata is typed as { order; title; readGate? }
+// sections[i].metadata is typed as { order?; title; gate? }
 ```
 
 `<ExtensionSlot slot={…} context={…} />` remains the right tool when the
@@ -1282,7 +1282,7 @@ How the page (`SystemHubPage` in `catalog-frontend`) uses the slots:
 - **Banner and header.** The status banner reads `catalog.getSystemSituation` and, when the caller may read triage issues (the `triage.issues` rule or a team grant on the system), the triage group's status (so acknowledgement and the banner agree); the read is gated on `useProcedureAccess(triageContract.getIssues)`, so a team member with a grant on the system and no global rules gets the same status. Every `SystemActionsSlot` entry's `useAction` runs in a probe; the highest-`precedence` visible, enabled `primary` action becomes the banner button, `menu` actions fill the header overflow menu grouped `respond`, `monitor`, `manage`, `danger`.
 - **Overview.** `SystemOverviewCardsSlot` cards render in a grid (`full` / `half` width) and reveal together. A card that loads data reports `onLoadingChange(sourceId, true)` and `false` when it is done, and is waited for; a card that never reports counts as settled once it renders something. The health check card draws one 96-tick `HeartbeatStrip` per check from ONE `healthcheck.getSystemCheckHeartbeats` read (hatched ticks from `maintenance.getMaintenanceWindowsForRange`); the SLO card shows one card per objective with a `SloScale` error-budget ruler. Rail rows (Depends on, Affected downstream, Recent changes) use `StatusRow` from `@checkstack/ui`: status glyph, truncating label, right-aligned mono meta from `statusMetaText`.
 - **Outage banner.** A bordered box with a 3px status-colored top rule and a two-column fact grid (Down for, Failing, Response, Reach) built by `buildOutageBanner`, then Acknowledge and the one filled primary action.
-- **Settings.** `SystemSettingsSectionsSlot` sections render under their `title` after the built-in About, Contacts, Links, Groups, Ownership and access, and Notifications sections, gated by `readGate`.
+- **Settings.** `SystemSettingsSectionsSlot` sections render under their `title` after the built-in About, Contacts, Links, Groups, Ownership and access, and Notifications sections, gated by `gate`.
 
 Contributions in the tree, as a reference:
 
@@ -1506,9 +1506,9 @@ import { extractErrorMessage } from "@checkstack/common";
 async testConnection(config) {
   try {
     await pingService(config);
-    return { success: true };
+    return { ok: true };
   } catch (error) {
-    return { success: false, message: extractErrorMessage(error) };
+    return { ok: false, message: extractErrorMessage(error) };
   }
 }
 ```
@@ -1552,7 +1552,7 @@ describe("TcpHealthCheckStrategy", () => {
 
 A slot belongs in the owning plugin's `*-common` package (or in `@checkstack/frontend-api` for shell slots), never in a `*-frontend` package: a third-party plugin fills a slot by importing the owner's `*-common`, and a `*-frontend` dependency would bundle the whole owner frontend into its remote. `HealthCheckDiagramSlot` and `defineDiagramExtension` live in `@checkstack/healthcheck-common`, `SubjectKindSlot` and `FollowDetailsSlot` in `@checkstack/notification-common`, `TeamDetailSectionsSlot` and `SignInMethodSlot` in `@checkstack/auth-common`.
 
-Every `define*` helper that mints an extension (`defineStatusWidgetRenderer`, `defineStatusWidgetEditorPart`, `defineDashboardDataSource`, `defineDashboardVisualization`, `defineProblemEvidenceRenderer`, `defineFlowNodeEditor`) takes ONE object argument with `scope: extensionScope(pluginMetadata)` and a LOCAL id; the scope prefixes it with the contributing plugin id, so extension ids are minted one way and are unique per plugin.
+Every `define*` helper that mints an extension (`defineStatusWidgetRenderer`, `defineStatusWidgetEditorPart`, `defineDashboardDataSource`, `defineDashboardVisualization`, `defineProblemEvidenceRenderer`, `defineFlowNodeEditor`) takes ONE object argument with `scope: extensionScope({ plugin: pluginMetadata })` and a LOCAL id; the scope prefixes it with the contributing plugin id, so extension ids are minted one way and are unique per plugin.
 
 ```ts
 defineProblemEvidenceRenderer({

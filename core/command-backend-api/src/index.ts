@@ -101,7 +101,7 @@ export interface CommandDefinition {
   label: Text;
   subtitle?: Text;
   /** Icon name (Lucide PascalCase, e.g., 'AlertCircle') */
-  iconName?: LucideIconName;
+  icon?: LucideIconName;
   /** Keyboard shortcuts, e.g. ["meta+shift+i", "ctrl+shift+i"] */
   shortcuts?: string[];
   /** Route to navigate to when executed */

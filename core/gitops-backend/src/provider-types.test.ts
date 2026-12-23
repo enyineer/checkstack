@@ -74,6 +74,19 @@ describe("provider type registry", () => {
       expect(type.configSchema).toHaveProperty("properties.syncInterval.x-duration");
     }
   });
+
+  it("lists a type with an `order` before the others", () => {
+    const registry = seeded();
+    registry.register({
+      type: { ...typeOf("zeta", "Zeta"), order: 1 },
+      owner: { pluginId: "host-z" },
+    });
+    expect(describeProviderTypes(registry).map((type) => type.label)).toEqual([
+      "Zeta",
+      "Alpha",
+      "Beta",
+    ]);
+  });
 });
 
 describe("provider config validator (AI dry run)", () => {

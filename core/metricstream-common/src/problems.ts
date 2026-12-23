@@ -55,11 +55,9 @@ export const metricstreamAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "stream-alerts",
   about: [catalogSystemTarget],
-  display: {
-    title: "Metric stream alerts",
-    description: "Failing scrape targets of metric streams linked to a system.",
-    iconName: "ChartNoAxesColumn",
-  },
+  label: "Metric stream alerts",
+  description: "Failing scrape targets of metric streams linked to a system.",
+  icon: "ChartNoAxesColumn",
 });
 
 /** Collapse key of a stream's problem thread (per stream and source). */

@@ -33,7 +33,7 @@ export interface SubjectKindMetadata extends SubjectKindRenderer, SlotOrdering {
  *
  * @example
  * // In the plugin that emits `catalog.system` subjects
- * const ext = extensionScope(pluginMetadata);
+ * const ext = extensionScope({ plugin: pluginMetadata });
  * ext.metadata(SubjectKindSlot, {
  *   id: "subject-kind.system",
  *   metadata: { kind: `${pluginMetadata.pluginId}.system`, label: "System", icon: Server },

@@ -294,7 +294,7 @@ dashboardRegistration.linksChanged();
               id: "dashboards",
               label: "Dashboards",
               subtitle: "Browse system dashboards",
-              iconName: "LayoutDashboard",
+              icon: "LayoutDashboard",
               route: resolveRoute(dashboardsRoutes.routes.list),
               gate: {
                 any: [

@@ -7,7 +7,7 @@ A user never reads `metricstream.metric-window` or `healthcheck-http.http`. Ever
 
 ## The rule
 
-1. **Names are required in the interface.** Every definition interface declares `label`, `title` or `displayName` as a non-optional field (a `Text`, so it can be a plain string or a message reference). There is no fallback to the id: a plugin that omits the name does not compile.
+1. **Names are required in the interface.** Every definition interface declares `label` as a non-optional field (a `Text`, so it can be a plain string or a message reference). There is no fallback to the id: a plugin that omits the name does not compile.
 2. **Plugins have a title.** `definePluginMetadata({ pluginId, title })` names the plugin ("Metric streams"). The title is what owner badges, capability groups and the role matrix show. `scripts/display-name-required.test.ts` fails a plugin that ships without one.
 3. **The UI never prints an id as a label.** Use `<DefinitionName namespace id />` or `useDefinitionName(s)` from `@checkstack/ui`. While the name loads it shows a skeleton; when the definition is gone it says "Unknown {noun}". The id appears only in a tooltip.
 4. **No names guessed from ids.** `resourceType.split(".").at(-1)` or `id ?? fallbackId` is a bug: the `checkstack/no-raw-id-display` lint rule rejects it.

@@ -55,11 +55,9 @@ export const logstreamAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "stream-alerts",
   about: [catalogSystemTarget],
-  display: {
-    title: "Log stream alerts",
-    description: "Error spikes in log streams linked to a system.",
-    iconName: "ScrollText",
-  },
+  label: "Log stream alerts",
+  description: "Error spikes in log streams linked to a system.",
+  icon: "ScrollText",
 });
 
 /** Collapse key of a stream's problem thread (per stream and environment). */

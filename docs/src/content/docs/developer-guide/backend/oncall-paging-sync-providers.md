@@ -38,7 +38,7 @@ The handle is bound to your plugin. The provider's local `id` is `pagerduty`; th
 export interface PagingSyncProvider<TConfig = unknown>
   extends RegistryDefinition<TConfig, PagingSyncCapabilities> {
   capabilities: { inbound: boolean; services: boolean };
-  test(args: { config: TConfig }): Promise<ConnectionTestOutcome>;
+  testConnection(args: { config: TConfig }): Promise<ConnectionTestOutcome>;
   syncPage(args: {
     config: TConfig;
     page: PageSyncPage;

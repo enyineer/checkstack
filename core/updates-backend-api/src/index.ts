@@ -42,7 +42,7 @@ export interface UpgradeNoticeExtensionPoint {
  *   id: "guests-see-nothing",
  *   since: "1.0.0",
  *   kind: "changed",
- *   title: "Visitors who are not signed in see nothing by default",
+ *   label: "Visitors who are not signed in see nothing by default",
  *   body: "Give guests access again under Guest access if you want that.",
  *   link: { label: "Guest access", href: "/settings/access/guests" },
  * });

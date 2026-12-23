@@ -31,11 +31,9 @@ export const incidentAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "incidents",
   about: [incidentTarget],
-  display: {
-    title: "Incidents",
-    description: "Incidents reported, updated and resolved.",
-    iconName: "AlertTriangle",
-  },
+  label: "Incidents",
+  description: "Incidents reported, updated and resolved.",
+  icon: "AlertTriangle",
   replacesSpecLocalIds: ["system", "group"],
 });
 

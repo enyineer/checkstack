@@ -13,7 +13,7 @@ import { speechLibraryExtensionPoint, type SpeechLibraryEntry } from "@checkstac
 const entry: SpeechLibraryEntry = {
   meta: {
     id: "acme.my-tts",                  // starts with your plugin id; persisted: never rename
-    name: "My TTS",
+    label: "My TTS",
     kind: "tts",                        // "tts" | "stt" | "both"
     setup: "install",                   // "install" | "self-hosted" | "cloud" | "provider-native"
     summary: "One sentence.",
@@ -67,12 +67,12 @@ import { ttsEngineExtensionPoint, type TtsEngine } from "@checkstack/voice-backe
 
 const engine: TtsEngine = {
   id: "my-tts",                 // local id, stored as "<pluginId>.my-tts"
-  displayName: "My TTS",       // Text: a string or a message ref
+  label: "My TTS",             // Text: a string or a message ref
   libraryEntryId: "acme.my-tts",     // the entry the administrator installs and chooses
   locales: ["en"],              // optional: the platform prefers an engine that speaks the call's language
   voices: [{ id: "alice", label: "Alice" }], // optional: an undeclared voice is refused
   outputFormats: ["pcm_s16le_8k"], // optional: formats you can return (AudioFormat is open)
-  priority: 10,                 // higher wins among the engines that are ready
+  precedence: 10,               // higher wins among the engines that are ready
   chunked: true,                // see below
   pronunciations: [{ word: "Kubernetes", kind: "ipa", value: "kˌubɚnˈɛtiz" }],
   checkAvailable: async () => ((await registration.localFiles()) ? { available: true } : { available: false, reason: "Not installed" }),

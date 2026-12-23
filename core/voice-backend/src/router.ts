@@ -1,5 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import {
+  compareRegistryEntries,
   extractErrorMessage,
   resolveText,
   runConnectionTest,
@@ -261,7 +262,7 @@ export function createVoiceRouter(
       const activeId = await providerConfig.getActiveId();
       return {
         providers: await Promise.all(
-          providers.list().map(async (provider) => ({
+          providers.list().toSorted(compareRegistryEntries).map(async (provider) => ({
             id: provider.id,
             displayName: resolveText(provider.label),
             active: provider.id === activeId,

@@ -3,8 +3,9 @@ import { createExtensionPoint } from "@checkstack/backend-api";
 import { defineHook } from "@checkstack/common";
 import type {
   ConnectionTestOutcome,
+  RegistryCapabilities,
+  RegistryDefinition,
   Text,
-  Versioned,
 } from "@checkstack/common";
 import type { PronunciationOverride } from "./pronunciation";
 import type {
@@ -243,7 +244,7 @@ export function wholeSynthesizer({
  * DECLARED flag, never from the provider's id. Every flag is optional and
  * additive; an unset flag means "no".
  */
-export interface VoiceProviderCapabilities {
+export type VoiceProviderCapabilities = RegistryCapabilities & {
   /**
    * True when Checkstack itself speaks and listens on the call (SIP): the call
    * then runs only on a pod whose speech engines are ready. A provider with its
@@ -258,7 +259,7 @@ export interface VoiceProviderCapabilities {
   recording?: boolean;
   /** The provider speaks to a SIP trunk (a phone number is a SIP URI). */
   sip?: boolean;
-}
+};
 
 /** Everything `placeCall` receives. */
 export interface PlaceCallArgs<TConfig = unknown> {
@@ -284,21 +285,13 @@ export interface PlaceCallArgs<TConfig = unknown> {
   signal?: AbortSignal;
 }
 
-export interface VoiceProvider<TConfig = unknown> {
-  /** Local id, unique within your plugin (`"sip"`); stored as `<pluginId>.<id>` (`voice-sip.sip`). */
-  id: string;
-  label: Text;
-  description?: Text;
-  /** Link to the provider's documentation (an absolute https URL or a docs path). */
-  docsUrl?: string;
-  capabilities?: VoiceProviderCapabilities;
-  /**
-   * The provider's settings: schema, current version and the migrations that
-   * carry an older stored config forward. Mark secrets with `secret()`. The
-   * stored config is a version envelope, so changing the shape later is a new
-   * version with a migration, never a data break.
-   */
-  config: Versioned<TConfig>;
+/**
+ * A way to place calls, a {@link RegistryDefinition}: `id` is your local id
+ * (`"sip"`, stored as `<pluginId>.<id>`) and `config` the provider's settings.
+ * Mark secrets with `secret()`.
+ */
+export interface VoiceProvider<TConfig = unknown>
+  extends RegistryDefinition<TConfig, VoiceProviderCapabilities> {
   /**
    * Place one call and report what happens through `onEvent`. Resolves when
    * the call has been handed off or has ended; failures are reported as a

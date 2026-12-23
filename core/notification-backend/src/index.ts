@@ -600,7 +600,7 @@ export default createBackendPlugin({
               id: "settings",
               label: "Notification settings",
               subtitle: "Manage notification channels and subscriptions",
-              iconName: "Bell",
+              icon: "Bell",
               route: resolveRoute(notificationRoutes.routes.settings),
             },
           ],

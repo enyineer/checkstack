@@ -1218,7 +1218,7 @@ export default createBackendPlugin({
               id: "users",
               label: "Manage users",
               subtitle: "View and manage platform users",
-              iconName: "Users",
+              icon: "Users",
               shortcuts: ["meta+shift+u", "ctrl+shift+u"],
               route: resolveRoute(authRoutes.routes.accessSection, { section: "users" }),
               gate: { anyRule: [authAccess.users.read] },
@@ -1227,7 +1227,7 @@ export default createBackendPlugin({
               id: "createUser",
               label: "Create user",
               subtitle: "Create a new user account",
-              iconName: "UserPlus",
+              icon: "UserPlus",
               route:
                 resolveRoute(authRoutes.routes.accessSection, { section: "users" }) +
                 "?action=create",
@@ -1237,7 +1237,7 @@ export default createBackendPlugin({
               id: "roles",
               label: "Manage roles",
               subtitle: "Manage roles and access rules",
-              iconName: "Shield",
+              icon: "Shield",
               route: resolveRoute(authRoutes.routes.accessSection, { section: "roles" }),
               gate: { anyRule: [authAccess.roles.read] },
             },
@@ -1245,7 +1245,7 @@ export default createBackendPlugin({
               id: "mcpServer",
               label: "MCP server settings",
               subtitle: "Enable the MCP server and client registration",
-              iconName: "Bot",
+              icon: "Bot",
               route: resolveRoute(authRoutes.routes.signInSection, { section: "mcp" }),
               gate: { anyRule: [authAccess.strategies] },
             },
@@ -1253,7 +1253,7 @@ export default createBackendPlugin({
               id: "applications",
               label: "Manage applications",
               subtitle: "Manage external API applications",
-              iconName: "Key",
+              icon: "Key",
               route:
                 resolveRoute(authRoutes.routes.accessSection, {
                   section: "applications",

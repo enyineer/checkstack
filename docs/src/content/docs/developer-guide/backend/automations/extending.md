@@ -30,7 +30,7 @@ An action declares its primary artifact type in `produces` and any further ones 
 
 ```ts
 return {
-  success: true,
+  ok: true,
   artifact: { issueKey: issue.key },
   artifacts: [producedArtifact({ type: commentArtifactType, data: { commentId } })],
   externalId: issue.key,
@@ -42,7 +42,7 @@ return {
 
 ### Target dimensions
 
-An outcome's targets select systems by a dimension. The catalog contributes the four built-ins (`systems`, `groups`, `environments`, `teams`) under their historical short ids. Any other plugin registers a dimension with `automationTargetProviderExtensionPoint.register({ dimension: "<pluginId>.<id>", label, icon, ... })`; the dimension id must be qualified by the registering plugin, and a target lists its ids under `extra` (`{ extra: { "oncall.schedules": ["sch-1"] } }`). An outcome names the dimensions it accepts in `targetDimensions`. An anchor that is about more than systems adds `subjects: [{ kind, id }]`.
+An outcome's targets select systems by a dimension. The catalog contributes the four built-ins (`systems`, `groups`, `environments`, `teams`) under their historical short ids. Any other plugin registers a dimension with `automationTargetProviderExtensionPoint.register({ id: "schedules", label, icon, ... })`; the platform sees the id qualified with your plugin id, and a target lists its ids under `extra` (`{ extra: { "oncall.schedules": ["sch-1"] } }`). An outcome names the dimensions it accepts in `targetDimensions`. An anchor that is about more than systems adds `subjects: [{ kind, id }]`.
 
 ## Registering a trigger
 
@@ -294,7 +294,7 @@ actions.register(
       // `rpcClient` is bound to the automation's `runAs` service account.
       const issue = await jira.create(config);
       return {
-        success: true,
+        ok: true,
         externalId: issue.key,
         artifact: { issueKey: issue.key, issueUrl: issue.url },
       };
@@ -344,7 +344,7 @@ const action = defineAction({
 });
 ```
 
-A failed dry run returns `success: false` with the joined problems as `error`; the panel also lists them under the summary. Test each action for the expected summary and payload, that the write or `fetch` mock is never called, that secrets are redacted, and that a missing target or connection is reported.
+A failed dry run returns `ok: false` with the joined problems as `error`; the panel also lists them under the summary. Test each action for the expected summary and payload, that the write or `fetch` mock is never called, that secrets are redacted, and that a missing target or connection is reported.
 
 > [!NOTE]
 > Actions that run user code (`integration-script.run_shell` and `run_script`) declare no `dryRun`: the editor hides the generic **Test this step** panel for them and offers a sandboxed script test instead. Notification acknowledge actions (the Acknowledge button on a chat message) are not automation actions and have no dry run.
@@ -496,7 +496,7 @@ The engine keys every artifact by what it is about (the run's single system, els
 ```ts
 execute: async (ctx) => {
   const issue = await createIssue(ctx.config);
-  return { success: true, artifact: issue, artifactKey: issue.issueKey };
+  return { ok: true, artifact: issue, artifactKey: issue.issueKey };
 },
 ```
 

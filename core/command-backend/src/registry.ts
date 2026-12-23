@@ -118,7 +118,7 @@ function commandProvider({
         type: "command",
         title: command.label,
         subtitle: command.subtitle,
-        iconName: command.iconName,
+        iconName: command.icon,
         // One glossary group for every command, never the plugin id.
         category: COMMAND_CATEGORY,
         shortcuts: command.shortcuts,

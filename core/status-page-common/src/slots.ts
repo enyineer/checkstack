@@ -137,7 +137,7 @@ export const StatusWidgetRendererSlot = createSlot<
  *   metadata: pluginMetadata,
  *   extensions: [
  *     defineStatusWidgetRenderer({
- *       scope: extensionScope(pluginMetadata),
+ *       scope: extensionScope({ plugin: pluginMetadata }),
  *       id: "latency", // -> resolves "myplugin.latency"
  *       dtoSchema: LatencyDtoSchema,
  *       component: LatencyRenderer, // React.FC<StatusWidgetRendererProps<LatencyDto>>
@@ -150,7 +150,7 @@ export const StatusWidgetRendererSlot = createSlot<
  * DTO) — that is what keeps a third-party widget unable to leak data.
  */
 export function defineStatusWidgetRenderer<TDto>(input: {
-  /** The contributing plugin's scope (`extensionScope(pluginMetadata)`). */
+  /** The contributing plugin's scope (`extensionScope({ plugin: pluginMetadata })`). */
   scope: ExtensionScope;
   /** Local widget-type id, e.g. `latency` (qualified to `${pluginId}.latency`). */
   id: string;
@@ -358,7 +358,7 @@ export function editorPartValue<T extends Record<string, unknown>>({
  *
  * ```tsx
  * defineStatusWidgetEditorPart({
- *   scope: extensionScope(pluginMetadata),
+ *   scope: extensionScope({ plugin: pluginMetadata }),
  *   id: "event-feed-scope.editor", // minted as "<pluginId>.event-feed-scope.editor"
  *   part: eventFeedScopeEditorPart,
  *   component: EventFeedScopeEditor,
@@ -371,7 +371,7 @@ export function defineStatusWidgetEditorPart<T extends Record<string, unknown>>(
   part,
   component,
 }: {
-  /** The contributing plugin's scope (`extensionScope(pluginMetadata)`). */
+  /** The contributing plugin's scope (`extensionScope({ plugin: pluginMetadata })`). */
   scope: ExtensionScope;
   /** Local extension id; the scope prefixes it with the plugin id. */
   id: string;

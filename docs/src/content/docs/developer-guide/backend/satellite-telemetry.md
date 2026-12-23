@@ -58,21 +58,18 @@ buffers registrations, so load order does not matter. The handler is the complet
 contract between a domain and the telemetry channel:
 
 ```ts
-export interface SatelliteCapabilityHandler {
-  /** The capability kind this handler owns, qualified by the registering plugin (e.g. "logstream.forward"). */
-  kind: string;
+export interface SatelliteCapabilityHandler<TPayload = unknown> {
+  /** Your local id ("forward"). Qualified ("logstream.forward") it is the `kind` on the wire. */
+  id: string;
   /** The unqualified kind of agents released before 1.0 ("logstream"); accepted inbound, used outbound to them. */
   preVersioningKind?: string;
 
   /**
-   * The newest payload version this handler understands (>= 1). Inbound
-   * payloads stamped with a NEWER version are refused (terminally); older ones
-   * are passed with their `version` so the handler migrates them.
+   * What satellites send this handler: schema, version and migrations. An older
+   * payload is migrated before your methods see it, a NEWER one is refused
+   * (terminally).
    */
-  payloadVersion: number;
-
-  /** Optional schema the platform validates inbound payloads against. */
-  payloadSchema?: z.ZodType<unknown>;
+  payload: Versioned<TPayload>;
 
   /**
    * Ingest one forwarded telemetry batch. Return the per-item outcome. Set
@@ -82,9 +79,7 @@ export interface SatelliteCapabilityHandler {
    */
   handleTelemetryBatch?(ctx: {
     satelliteId: string;
-    /** The version the satellite stamped on `payload` (1 when it sent none). */
-    version: number;
-    payload: unknown;
+    payload: TPayload;
     /** Items the satellite dropped from its bounded buffer since the last
      * batch of this kind (a disconnect / slow-consumer episode), keyed by the
      * group the loss belongs to (a domain string the handler interprets - the
@@ -103,8 +98,7 @@ export interface SatelliteCapabilityHandler {
   /** Handle a fire-and-forget status update from a satellite (no ack). */
   handleCapabilityStatus?(ctx: {
     satelliteId: string;
-    version: number;
-    payload: unknown;
+    payload: TPayload;
   }): Promise<void>;
 
   /**
@@ -116,8 +110,7 @@ export interface SatelliteCapabilityHandler {
    */
   resolveSecret?(ctx: {
     satelliteId: string;
-    version: number;
-    payload: unknown;
+    payload: TPayload;
   }): Promise<{ payload?: unknown; error?: string }>;
 }
 ```
@@ -128,7 +121,7 @@ A satellite agent advertises opaque capability ids when it authenticates (`log-r
 
 ```ts
 satelliteCapabilities.register({
-  kind: "acme.forward",
+  id: "forward",
   advertises: [
     {
       id: "acme-receivers",
@@ -137,7 +130,7 @@ satelliteCapabilities.register({
       order: 50,
     },
   ],
-  payloadVersion: 1,
+  payload: new Versioned({ version: 1, schema: acmeBatchSchema }),
   // ...
 });
 ```
@@ -146,11 +139,11 @@ satelliteCapabilities.register({
 
 ### Payload versions
 
-Core and agent are deployed independently, so every capability payload carries a version. The sender stamps the version it produced in the optional `version` field of `telemetry_batch`, `capability_status` and `capability_secret_request` (absent means 1, a pre-versioning peer). The handler declares the newest `payloadVersion` it understands:
+Core and agent are deployed independently, so every capability payload carries a version. The sender stamps the version it produced in the optional `version` field of `telemetry_batch`, `capability_status` and `capability_secret_request` (absent means 1, a pre-versioning peer). The handler declares the version it understands in `payload`:
 
 - A payload with a version NEWER than the handler's is refused as a terminal rejection (the agent drops it and counts the loss) instead of being misread.
-- A payload with an OLDER version is passed to the handler together with `version`, so the handler migrates the shape. Keep migrating older shapes when you bump `payloadVersion`.
-- With a `payloadSchema`, the platform validates the payload before the handler sees it; without one the handler validates itself.
+- A payload with an OLDER version runs through the migrations of `payload`, so your methods only ever see the current shape. Add a step whenever you raise the version.
+- The platform validates every payload against the schema. A handler whose messages have different shapes declares a `z.union` of them.
 
 Every method is optional: a forward-only domain implements
 `handleTelemetryBatch`; the telemetry platform's pull handler also implements
@@ -165,14 +158,13 @@ point and registering its handler:
 import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend-api";
 
 env.getExtensionPoint(satelliteCapabilityExtensionPoint).register({
-  kind: "logstream.forward", // qualified by this plugin's id
-  payloadVersion: 1,
-  payloadSchema: logBatchPayloadSchema,
+  id: "forward", // "logstream.forward" on the wire
+  payload: new Versioned({ version: 1, schema: logBatchPayloadSchema }),
   handleTelemetryBatch: ingest.handleTelemetryBatch,
 });
 ```
 
-The registry also exposes `notifyCapabilityConfigChanged({ kind, satelliteId? })` (the kind is the qualified one, for example `telemetry.pull`)
+The registry also exposes `notifyCapabilityConfigChanged({ capabilityId, satelliteId? })` (the qualified id, for example `telemetry.pull`)
 so the owning plugin can ask the core to rebuild and re-push a kind's
 `capability_config` when its underlying data changes (for example after a
 pull source instance CRUD mutation). `satellite-backend` fans this out across pods via a

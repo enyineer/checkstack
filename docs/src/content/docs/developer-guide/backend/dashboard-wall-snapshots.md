@@ -64,7 +64,7 @@ The read arguments:
 
 | Argument | Meaning |
 | --- | --- |
-| `query` | The panel query, migrated to the data source's current `queryVersion` and parsed with its `querySchema`. |
+| `query` | The panel query, migrated to the current version of the data source's `query` and parsed with its schema. |
 | `systemId` | The catalog system the query reads (its own, else the dashboard's). The dashboards plugin has already checked that the creator can read it. |
 | `timeRange` | The dashboard's range resolved at a quantized `now`, so every pod asks for the same window. |
 | `maxDataPoints` | The points a wall panel can use (300). |

@@ -79,11 +79,9 @@ export const scriptPackageVulnerabilityAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "vulnerability",
   about: [scriptPackagesTarget],
-  display: {
-    title: "Script package vulnerabilities",
-    description: "A security advisory found in, or gone from, the installed script packages.",
-    iconName: "ShieldExclamationPoint",
-  },
+  label: "Script package vulnerabilities",
+  description: "A security advisory found in, or gone from, the installed script packages.",
+  icon: "ShieldExclamationPoint",
 });
 
 /** Names the vulnerable package a notification is about. */

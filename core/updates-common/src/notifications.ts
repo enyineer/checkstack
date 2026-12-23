@@ -39,11 +39,9 @@ export const updatesAvailableAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "available",
   about: [updatesTarget],
-  display: {
-    title: "Checkstack updates",
-    description: "A newer Checkstack release is available.",
-    iconName: "CircleArrowUp",
-  },
+  label: "Checkstack updates",
+  description: "A newer Checkstack release is available.",
+  icon: "CircleArrowUp",
 });
 
 /** One thread for the platform's update notifications. */

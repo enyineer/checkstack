@@ -47,19 +47,19 @@ Production" without the client knowing about groups.
 ## Define a target
 
 Put the target in your `*-common` package. The key and label functions type
-the resource, and `localId` becomes part of the target's type, so passing the
+the resource, and `id` becomes part of the target's type, so passing the
 wrong target to an alert type is a compile error.
 
 ```ts
 // incident-common/src/notifications.ts
 export const incidentTarget = defineNotificationTarget({
   plugin: pluginMetadata,
-  id: "incident", // targetTypeId: "incident.incident"
+  id: "incident", // incidentTarget.id is "incident.incident"
   resourceKind: "incident",
   keyOf: ({ incidentId }: { incidentId: string; title: string }) => incidentId,
   labelOf: ({ title }: { incidentId: string; title: string }) => title,
   // The type of its parents. An incident's systems are passed per alert.
-  parents: { targetTypeId: catalogSystemTarget.targetTypeId },
+  parents: { targetTypeId: catalogSystemTarget.id },
   // The page that shows one incident: Settings > Following links each row to it.
   linkOf: (incidentId) => resolveRoute(incidentRoutes.routes.detail, { incidentId }),
 });
@@ -74,20 +74,20 @@ platform's resource registry by their owner:
 
 ```ts
 await notificationClient.upsertNotificationResource({
-  targetTypeId: catalogSystemTarget.targetTypeId,
+  targetTypeId: catalogSystemTarget.id,
   resource: { resourceKey: system.id, displayLabel: system.name },
 });
 await notificationClient.setNotificationResourceParents({
-  childTargetTypeId: catalogSystemTarget.targetTypeId,
+  childTargetTypeId: catalogSystemTarget.id,
   childResourceKey: system.id,
   parents: groupIds.map((id) => ({
-    parentTargetTypeId: catalogGroupTarget.targetTypeId,
+    parentTargetTypeId: catalogGroupTarget.id,
     parentResourceKey: id,
   })),
 });
 // On delete: also removes everyone's follows of the resource.
 await notificationClient.removeNotificationResource({
-  targetTypeId: catalogSystemTarget.targetTypeId,
+  targetTypeId: catalogSystemTarget.id,
   resourceKey: system.id,
 });
 ```
@@ -101,13 +101,11 @@ stored edges: pass their parents inline with each alert and Follow button.
 // incident-common/src/notifications.ts
 export const incidentAlertType = defineAlertType({
   plugin: pluginMetadata,
-  id: "incidents", // alertTypeId: "incident.incidents"
+  id: "incidents", // incidentAlertType.id is "incident.incidents"
   about: [incidentTarget],
-  display: {
-    title: "Incidents",
-    description: "Incidents reported, updated and resolved.",
-    iconName: "AlertTriangle",
-  },
+  label: "Incidents",
+  description: "Incidents reported, updated and resolved.",
+  icon: "AlertTriangle",
 });
 ```
 
@@ -134,7 +132,7 @@ first. A plugin can only register its own targets and alert types.
 
 ```ts
 await notificationClient.notifyFollowers({
-  alertTypeId: incidentAlertType.alertTypeId,
+  alertTypeId: incidentAlertType.id,
   about: [
     incidentAlertType.about(incidentTarget, incident.id, {
       parents: incident.systemIds.map((id) => followRef(catalogSystemTarget, id)),
@@ -173,7 +171,7 @@ admins without a follow:
 
 ```ts
 await notificationClient.notifyFollowers({
-  alertTypeId: satelliteAlertType.alertTypeId,
+  alertTypeId: satelliteAlertType.id,
   about: [satelliteAlertType.about(satelliteTarget, satellite.id)],
   title: "Satellite offline",
   body,
@@ -207,7 +205,7 @@ const access = env.getExtensionPoint(notificationResourceAccessExtensionPoint);
 // Team-scoped resources: global read rule, a grant, or the team's own grant.
 access.register(
   createResourceGatedAccessResolver({
-    targetTypeIds: [widgetTarget.targetTypeId],
+    targetTypeIds: [widgetTarget.id],
     objectType: widgetResource.type,
     readRule: widgetResource.rules.read,
     authClient, // clients.auth (AuthApi)
@@ -217,7 +215,7 @@ access.register(
 // Rule-only resources: the rule for people, a vouching manager for teams.
 access.register(
   createRuleGatedAccessResolver({
-    targetTypeIds: [queueTarget.targetTypeId],
+    targetTypeIds: [queueTarget.id],
     readRule: queueAccess.settings.read,
     authClient,
   }),

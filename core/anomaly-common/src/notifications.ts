@@ -16,11 +16,9 @@ export const anomalyAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "anomalies",
   about: [catalogSystemTarget],
-  display: {
-    title: "Anomaly detection",
-    description: "Spikes and drifts in a system's metrics.",
-    iconName: "Activity",
-  },
+  label: "Anomaly detection",
+  description: "Spikes and drifts in a system's metrics.",
+  icon: "Activity",
   replacesSpecLocalIds: ["system", "group"],
   // Anomalies are visible only with the anomaly feed rule on top of the
   // system: people need it through their roles, a team channel needs a

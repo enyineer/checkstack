@@ -44,7 +44,7 @@ const INCIDENT_RESOLVED = "incident.incident_resolved";
 
 export const recheckAfterIncident = defineAutomationTemplate({
   id: "recheck-after-incident",
-  name: "Re-check a system when its incident is resolved",
+  label: "Re-check a system when its incident is resolved",
   description: "Runs a health check right away when an incident on the system is resolved.",
   category: "Health",
   icon: "RefreshCw", // any lucide icon name

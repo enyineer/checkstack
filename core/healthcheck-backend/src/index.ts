@@ -789,7 +789,7 @@ export default createBackendPlugin({
               id: "create",
               label: "Create health check",
               subtitle: "Create a new health check configuration",
-              iconName: "HeartPulse",
+              icon: "HeartPulse",
               route:
                 resolveRoute(healthcheckRoutes.routes.config) +
                 "?action=create",
@@ -804,7 +804,7 @@ export default createBackendPlugin({
               id: "manage",
               label: "Manage health checks",
               subtitle: "Manage health check configurations",
-              iconName: "HeartPulse",
+              icon: "HeartPulse",
               shortcuts: ["meta+shift+h", "ctrl+shift+h"],
               route: resolveRoute(healthcheckRoutes.routes.config),
               gate: { procedure: healthCheckContract.updateConfiguration },

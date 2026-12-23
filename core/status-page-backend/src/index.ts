@@ -300,7 +300,7 @@ export default createBackendPlugin({
               id: "list",
               label: "Status pages",
               subtitle: "View and manage public status pages",
-              iconName: "MonitorCheck",
+              icon: "MonitorCheck",
               route: resolveRoute(statusPageRoutes.routes.list),
               gate: { procedure: statusPageContract.listStatusPages },
             },

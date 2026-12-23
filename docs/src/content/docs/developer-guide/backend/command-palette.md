@@ -35,18 +35,18 @@ env.getExtensionPoint(searchProviderExtensionPoint).register({
   commands: [
     {
       id: "create",
-      title: "Create Item",
+      label: "Create Item",
       subtitle: "Create a new item",
-      iconName: "Plus", // Lucide icon name
+      icon: "Plus", // Lucide icon name
       shortcuts: ["meta+shift+n", "ctrl+shift+n"],
       route: resolveRoute(myRoutes.routes.overview) + "?action=create",
       gate: { procedure: myContract.createItem },
     },
     {
       id: "manage",
-      title: "Items",
+      label: "Items",
       subtitle: "View all items",
-      iconName: "List",
+      icon: "List",
       route: resolveRoute(myRoutes.routes.overview),
       // No gate = visible to every signed-in user, never to guests
     },
@@ -59,9 +59,9 @@ env.getExtensionPoint(searchProviderExtensionPoint).register({
 | Property | Type | Required | Description |
 |----------|------|----------|-------------|
 | `id` | `string` | ✅ | Local ID (stored as `<pluginId>.<id>`; a duplicate throws naming the plugin) |
-| `title` | `Text` | ✅ | Display title in the palette |
+| `label` | `Text` | ✅ | Display name in the palette |
 | `subtitle` | `Text` | ❌ | Secondary description text |
-| `iconName` | `string` | ❌ | Lucide icon name (e.g., "AlertCircle", "Wrench") |
+| `icon` | `string` | ❌ | Lucide icon name (e.g., "AlertCircle", "Wrench") |
 | `shortcuts` | `string[]` | ❌ | Keyboard shortcuts (e.g., `["meta+shift+i", "ctrl+shift+i"]`) |
 | `route` | `string` | ✅ | Navigation route when command is executed |
 | `gate` | `Gate` | ❌ | Who may run it: the same `gate` its route declares |
@@ -101,7 +101,7 @@ env.getExtensionPoint(searchProviderExtensionPoint).register({
   providers: [
     {
       id: "items",
-      name: "Items",
+      label: "Items",
       order: 0, // Lower = appears first (default: 100, commands use 20)
       // One typed object: the query and a context that can grow.
       search: async ({ query, context: { filterAccessibleIds, limit, signal } }) => {
@@ -143,7 +143,7 @@ env.getExtensionPoint(searchProviderExtensionPoint).register({
 
 Do not put a `gate` on an entity result. A gate answers for the TYPE; `filterAccessibleIds` already made the complete decision for each object (global rule, team role, private objects).
 
-Labels (`name`, `title`, `subtitle`, `category`) are `Text`. A dotted result id must start with the contributing plugin's id; a plugin that keeps ids from before it owned the namespace declares them on the provider with `aliasNamespaces`. Anything else throws, so a plugin cannot mint results that look like another plugin's.
+Texts (`label`, `title`, `subtitle`, `category`) are `Text`. A dotted result id must start with the contributing plugin's id; a plugin that keeps ids from before it owned the namespace declares them on the provider with `aliasNamespaces`. Anything else throws, so a plugin cannot mint results that look like another plugin's.
 
 ### SearchResult Properties
 
@@ -247,9 +247,9 @@ export default createBackendPlugin({
           commands: [
             {
               id: "create",
-              title: "Create incident",
+              label: "Create incident",
               subtitle: "Report a new incident affecting systems",
-              iconName: "CircleExclamationPoint",
+              icon: "CircleExclamationPoint",
               // The full-page "Report incident" editor.
               route: resolveRoute(incidentRoutes.routes.create),
               // The gate of that route: a Responder on a system sees it too.

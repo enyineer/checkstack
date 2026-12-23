@@ -24,13 +24,13 @@ import type { TriageIssueDraft, TriageIssueKind } from "@checkstack/triage-commo
 
 interface TriageIssueSource {
   /**
-   * Stable id QUALIFIED by your plugin (`slo.issues`); the registry checks the
-   * prefix. Part of every issue id (`${sourceId}:${systemId}:${dedupeKey}`) and
-   * of the stored acknowledgement fingerprints.
+   * Your local id (`issues`); triage sees `slo.issues`. Part of every issue id
+   * (`${id}:${systemId}:${dedupeKey}`) and of the stored acknowledgement
+   * fingerprints, so never rename it.
    */
-  sourceId: string;
+  id: string;
   /** Human title shown to a caller who cannot read the source (`sourceLabels`). A `Text`. */
-  title?: Text;
+  label: Text;
   /**
    * The kinds this source reports, from defineTriageIssueKind. A draft without
    * its own `kind` gets the first; a source with several sets `kind` on the rest.
@@ -106,7 +106,7 @@ interface TriageEarlySignals {
 // on the source: earlySignals?: TriageEarlySignals
 ```
 
-`getIssues` counts the systems with a signal under the source's own gate, in the caller's scope, readable systems and environment, and returns `earlySignals: { systemCount, href } | null`. Signals are cached next to the source's issues (`<sourceId>#early`) and evicted with them.
+`getIssues` counts the systems with a signal under the source's own gate, in the caller's scope, readable systems and environment, and returns `earlySignals: { systemCount, href } | null`. Signals are cached next to the source's issues (`<source id>#early`) and evicted with them.
 
 Set `gateResourceId` when your team grants are keyed on something other than the system: SLOs gate on the objective id, incidents on the incident id, maintenances on the window id, streams on the stream id and automations on the automation id.
 
@@ -304,7 +304,7 @@ afterPluginsReady: async ({ onHook }) => {
 
 ## Responders on Home
 
-`triageResponderExtensionPoint` takes a provider with `respondersOf({ systemIds })`, returning a `Map<systemId, Array<{ userId, name, others? }>>` of the people handling each system's current problems, most relevant first, plus an optional `priority` (lower first, default 100). Several providers are merged per system: providers in priority order, each one's own order inside, a user already named dropped. The first is the group's `responder` and every further distinct user counts as one of `others` (added to the first provider's own `others`). Home shows "Responder: <name>" under the owner team (it never replaces the team). A provider that throws names nobody; it is logged, not an error. Problems contributes a provider (see the problems developer guide).
+`triageResponderExtensionPoint` takes a provider with `respondersOf({ systemIds })`, returning a `Map<systemId, Array<{ userId, name, others? }>>` of the people handling each system's current problems, most relevant first, plus an optional `order` (lower first, default 100). Several providers are merged per system: providers in that order, each one's own order inside, a user already named dropped. The first is the group's `responder` and every further distinct user counts as one of `others` (added to the first provider's own `others`). Home shows "Responder: <name>" under the owner team (it never replaces the team). A provider that throws names nobody; it is logged, not an error. Problems contributes a provider (see the problems developer guide).
 
 ## Home frontend
 
@@ -418,7 +418,8 @@ The strips come from `triageTimelineExtensionPoint`, so triage still imports no 
 
 ```ts
 interface TriageTimelineProvider {
-  sourceId: string; // qualified, e.g. "healthcheck.timeline"
+  id: string; // local, e.g. "timeline"; triage sees "healthcheck.timeline"
+  label: Text;
   /** Global read rule; a non-holder is gated per system like an issue source. */
   accessRule: AccessRule;
   resourceType?: string;

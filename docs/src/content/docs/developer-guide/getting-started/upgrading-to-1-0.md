@@ -322,12 +322,47 @@ The plugin-facing contract is fixed for 1.0, so it is shaped to grow without bre
 - **A curated root.** `@checkstack/backend-api` holds what a plugin needs. Host wiring (and the privileged `hostServices`) is in `@checkstack/backend-api/host`, script execution in `@checkstack/backend-api/sandbox`. A domain plugin never imports `/host`; if you think you need to, the platform plugin that owns the capability is missing an extension point (see [Host services](/checkstack/developer-guide/backend/services/#host-services)).
 - **Duplicate ids throw.** A registry that is keyed by an id (pinned-artifact providers, public-host resolvers, strategies) rejects a second registration of the same id naming both plugins, and removes a plugin's entries when it is uninstalled.
 
+### One word per concept
+
+Every contract uses the same word for the same thing, in the backend and in the frontend. The table with the rules is on [Registries](/checkstack/developer-guide/backend/registries/#names). When you port code written against a release candidate, these are the changes the compiler reports. No stored id, no stored data and no API output changed with them.
+
+| What you register | Before | 1.0 |
+| --- | --- | --- |
+| Any define or create helper (`defineResource`, `defineCapabilities`, `defineMessages`, `createRoutes`, `createClientDefinition`, `createSignal`, `createSlot`, `createExtensionPoint`, `createServiceRef`, `defineHook`, ...) | the metadata, a plugin id or a full id, in different places | one object: `{ plugin: pluginMetadata, id: "<local id>", ... }` |
+| `extensionScope` | `extensionScope(pluginMetadata)` | `extensionScope({ plugin: pluginMetadata })` |
+| Name in a list | `displayName`, `name`, `title`, `kindLabel` | `label` |
+| Own id | `sourceId`, `scope`, `view`, `dimension`, `dataSourceId`, `widgetId`, `visualizationId`, `targetTypeId`, `alertTypeId`, `kindId`, `localId`, `key` | `id` |
+| Icon of a command or an alert type | `iconName` | `icon` |
+| Position in a list | `priority`, `rank` (some with the highest first) | `order`, the lowest first |
+| Search provider position | `priority: 100` (highest first, default 0) | `order: 0` (lowest first, default 100; commands use 20) |
+| Which speech engine wins | `priority` | `precedence`, the highest wins |
+| Featured check template | `featured` | `featuredOrder` |
+| Connection check | `test`, `testDraft` | `testConnection` |
+| Result of an action, a delivery or a parse | `success` | `ok` |
+| Default secret backend | `capabilities.default` | `capabilities.isDefault` |
+| Dashboard data source | `querySchema`, `queryVersion`, `queryMigrations` | `query: new Versioned({ ... })` |
+| Dashboard visualization | `optionsSchema`, `optionsVersion`, `optionsMigrations` | `options: new Versioned({ ... })` |
+| Satellite capability | `kind`, `payloadVersion`, `payloadSchema`, a `version` in every call | `id`, `payload: new Versioned({ ... })`; your methods see the current shape only |
+| Alert type | `display: { title, description, iconName }` | `label`, `description`, `icon` |
+| System page tab, card and settings section | `readGate`, a required `order` | `gate`, an optional `order` |
+| AI exposure on a procedure | `ai: { name, title }` | `ai: { id, label }` |
+| Check templates for another strategy | `registerTemplates(...)` | `register(...)` |
+
+- **Write the local id.** `register({ id: "nats", ... })` is stored as `<your plugin id>.nats` on every extension point. An id that already starts with your own plugin id is taken as it is; any other id with a dot is refused. See [How to write an id](/checkstack/developer-guide/backend/registries/#how-to-write-an-id).
+- **The argument is the definition.** `aiToolExtensionPoint`, `aiScriptContextExtensionPoint` and `problemMuteSourceExtensionPoint` take it directly, not in a `{ tool }`, `{ context }` or `{ source }` wrapper, and `defineStorageAdapter` takes the adapter. `aliases` is a field of an AI tool.
+- **`register` returns nothing.** `dispose()` and `unregister()` are gone: the host removes what a plugin contributed when the plugin leaves. The speech library still returns the handle that finds the installed files.
+- **One home per name.** `Versioned`, `migrationChain`, `defineHook`, `secret`, `configString`, the assertion types and `Logger` are exported by `@checkstack/common` only, and `defineAutomationTemplate` by `@checkstack/automation-common` only.
+- **Contracts have their own packages.** Import integration providers and `connectionStoreRef` from `@checkstack/integration-backend-api`, and `scriptPackageRootRef` from `@checkstack/script-packages-backend-api`. Depend on those, never on the matching `*-backend`.
+- **Points for the platform only are under `/host`** of `@checkstack/automation-backend-api`, `@checkstack/satellite-backend-api` and `@checkstack/triage-backend-api`. A domain plugin does not need them.
+- **Renamed exports:** `triageIssuesExtensionPoint` is `triageIssueSourceExtensionPoint`, `triageTasksExtensionPoint` is `triageTaskSourceExtensionPoint`, `situationRelay` is `defineSituationRelay`, `systemHubChangeHook` is `defineSystemHubChangeHook`, `telemetryPushTokenInvalidatedHook` is `telemetryHooks.pushTokenInvalidated`, `createAlertTypeFactory(...)` is `defineAlertType`, `createDiagramExtensionFactory(...)` is `defineDiagramExtension`, and `ReadScope` and `readScopeOf` of `@checkstack/frontend-api` are `ReadCoverage` and `coverageOf`.
+- **A strategy can bring its own group.** When no `StrategyCategory` fits, set `category: "<pluginId>.<id>"` and `categoryLabel`.
+
 ### Ids, services and the platform's packages
 
 An installed plugin now runs on the platform's own copy of `@checkstack/*`, `zod`, `drizzle-orm` and `@orpc/*`, and everything it names carries its plugin id. Every error has a code that [Boot rules and errors](/checkstack/developer-guide/reference/boot-rules/) explains.
 
 - **Rebuild and pack again** with `bun run pack`, and never ship a `node_modules` folder. Declare ranges for the shared packages that include the platform's versions.
-- **Ids are checked where you write them.** `definePluginMetadata`, `defineHook`, `createSlot`, `createExtensionPoint`, `createServiceRef`, `createApiRef`, `defineFieldKind` and `defineOptionsResolver` throw on an id that is not `<pluginId>.<name>` in lowercase or camelCase.
+- **Ids are checked where you write them.** `definePluginMetadata`, `defineHook`, `createSlot`, `createExtensionPoint`, `createServiceRef`, `createApiRef`, `defineFieldKind` and `defineOptionsResolver` take your plugin and a local id, and throw on an id that is not lowercase or camelCase.
 - **A service or extension point you offer starts with your plugin id**, and a service has one provider. The same holds for queue and cache backends (`acme-nats.nats`, no longer `nats`), speech library entries, AI script contexts, display-name namespaces and top-level HTTP segments (`<pluginId>-...`).
 - **Offer from `register`, contribute from `init`.** `registerExtensionPoint` after `register()` returned is an error now.
 - **`env.registerRouter`, `os` and `baseContractBuilder` are gone.** Use `rpc.registerRouter` with a router from `implementContract`; any other router is refused. A second router for the same version is an error.
@@ -338,11 +373,11 @@ An installed plugin now runs on the platform's own copy of `@checkstack/*`, `zod
 
 ### Secret backends, storage adapters and pinned artifacts
 
-- **Secret backends** are `RegistryDefinition`s from `@checkstack/secrets-backend-api` (the extension point and the types moved there from `@checkstack/secrets-backend`; `secrets-backend-local` and `secrets-backend-vault` moved to `plugins/`, same package names). `config` is the stored `Versioned`, the connection form is `connection`, writability is declared (`capabilities.write`, never inferred from `set` / `delete`), the default backend declares `capabilities.default`, `list({ cursor, limit })` is paginated and `get` returns `{ value, version?, expiresAt? }`. The id is `<pluginId>.<id>` (`secrets-backend-local.local`); the stored choice is migrated.
+- **Secret backends** are `RegistryDefinition`s from `@checkstack/secrets-backend-api` (the extension point and the types moved there from `@checkstack/secrets-backend`; `secrets-backend-local` and `secrets-backend-vault` moved to `plugins/`, same package names). There is no `config`: a backend that needs settings declares them as `connection`, writability is declared (`capabilities.write`, never inferred from `set` / `delete`), the default backend declares `capabilities.isDefault`, `list({ cursor, limit })` is paginated and `get` returns `{ value, version?, expiresAt? }`. The id is `<pluginId>.<id>` (`secrets-backend-local.local`); the stored choice is migrated.
 - **`secrets.secret.changed`**: `change` is `created`, `rotated` or `deleted` today and can grow. Ignore a kind you do not know.
 - **Storage adapters** are `RegistryDefinition`s too: `displayName` is `label`, `configSchema` is `config: new Versioned(...)`, `connect` may be async, `StorageBackend.close()` releases a connection, the adapter id is `<pluginId>.<id>` and the default adapter of a size class declares `capabilities.defaultFor`. `defineStorageAdapter` is the only way to build a registrable adapter.
 - **Storage namespaces** belong to the plugin that registers them (the storage service is bound to the caller): the id must be the plugin id or start with `<pluginId>-`. `listReferenced` receives `({ signal, namespace })`.
-- **Pinned artifacts**: `registerPinnedArtifacts` / `unregisterPinnedArtifacts` are `register` / `unregister`; the registry implementation lives in `@checkstack/outbound-proxy-backend`.
+- **Pinned artifacts**: `registerPinnedArtifacts` is `register`, and `unregisterPinnedArtifacts` is gone (a provider leaves with its plugin); the registry implementation lives in `@checkstack/outbound-proxy-backend`.
 
 ### Routers
 
@@ -398,7 +433,7 @@ An `AuthStrategy` is now a `RegistryDefinition` from the new package `@checkstac
 - `displayName` is `label` (a `Text`); `configVersion`, `configSchema` and `migrations` fold into `config: new Versioned({ version, schema, migrations })`.
 - Declare `kind: "local-credential" | "oauth" | "external"`. An `oauth` strategy declares `oauth: { protocol: "social" }` (a better-auth built-in provider) or `{ protocol: "generic", describe }` (any other OAuth or OIDC provider, no core edit). An `external` strategy keeps its `clientFlow`; the `credential` flow is gone, a password method is `kind: "local-credential"`. `defaultEnabled` replaces the platform's hard-coded "credential is on by default".
 - `adminInstructions` and field labels are `Text`; `setupUrls({ baseUrl })` is `setup({ baseUrl })` returning `{ urls, instructions? }` (it may be async). New optional `onConfigChanged` and `dispose`.
-- A new strategy id must be qualified (`<pluginId>.<id>`); the four built-in ids keep working and are reserved for their own plugins. `upsertExternalUser` refuses a `providerId` the calling plugin did not register.
+- A strategy id is stored as `<pluginId>.<id>` (write the local id); the four built-in ids keep working and are reserved for their own plugins. `upsertExternalUser` refuses a `providerId` the calling plugin did not register.
 - `redirectToAuthError`, `buildAuthErrorUrl` and `encodeAuthError` take one object argument (`{ message, frontendUrl? }`).
 - `LinkCodeChannelProvider` needs an `id`; its channels declare `requiresVerifiedEmail` instead of relying on `kind: "email"`; a failed delivery returns `{ ok: false, code, message? }`.
 - The `auth.config.reload-requested` hook is internal and no longer exported; `auth.personal-access-token.changed` moved to `authAuditHooks` in `@checkstack/auth-common`.

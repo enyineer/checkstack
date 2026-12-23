@@ -55,7 +55,7 @@ export const FlowNodeEditorSlot = createSlot<
  *
  * ```tsx
  * defineFlowNodeEditor<LookupNode>({
- *   scope: extensionScope(pluginMetadata),
+ *   scope: extensionScope({ plugin: pluginMetadata }),
  *   id: "lookup",
  *   component: LookupEditor,
  *   summary: ({ node }) => `Looks up ${node.table}`,
@@ -73,7 +73,7 @@ export function defineFlowNodeEditor<
   component,
   summary,
 }: {
-  /** The contributing plugin's scope (`extensionScope(pluginMetadata)`). */
+  /** The contributing plugin's scope (`extensionScope({ plugin: pluginMetadata })`). */
   scope: ExtensionScope;
   /** Local node type id, e.g. `lookup` (qualified to `${pluginId}.lookup`). */
   id: string;

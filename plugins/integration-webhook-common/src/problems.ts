@@ -79,9 +79,7 @@ export const webhookDeliveryAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "delivery",
   about: [],
-  display: {
-    title: "Webhook deliveries",
-    description: "Webhook deliveries to an endpoint keep failing, and when they work again.",
-    iconName: "Webhook",
-  },
+  label: "Webhook deliveries",
+  description: "Webhook deliveries to an endpoint keep failing, and when they work again.",
+  icon: "Webhook",
 });

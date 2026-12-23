@@ -21,6 +21,7 @@
  * Follow button (frontend), so "who gets this?" and "what does the button
  * say?" can never disagree.
  */
+import { resolveText, type Text } from "@checkstack/common";
 import { z } from "zod";
 import type { NotificationTarget } from "./targets";
 
@@ -175,10 +176,12 @@ export type MyFollow = z.infer<typeof MyFollowSchema>;
 // Alert type definitions
 // ---------------------------------------------------------------------------
 
+/** What the follow menu and the settings show for an alert type. */
 export interface AlertTypeDisplay {
-  title: string;
-  description: string;
-  iconName?: string;
+  label: Text;
+  description: Text;
+  /** A Lucide icon name. */
+  icon?: string;
 }
 
 /**
@@ -186,11 +189,11 @@ export interface AlertTypeDisplay {
  * `TAbout` is the tuple of targets it may be about, so `about()` only accepts
  * one of those targets (a compile error otherwise).
  */
-export interface AlertType<TAbout extends AnyNotificationTarget = AnyNotificationTarget> {
+export interface AlertType<TAbout extends AnyNotificationTarget = AnyNotificationTarget>
+  extends Readonly<AlertTypeDisplay> {
   readonly id: string;
   readonly ownerPlugin: string;
   readonly localId: string;
-  readonly display: AlertTypeDisplay;
   readonly aboutTargets: readonly TAbout[];
   readonly replacesSpecLocalIds?: readonly string[];
   /** Qualified rules a recipient must also hold (see `AlertTypeInput.readRules`). */
@@ -203,12 +206,11 @@ export interface AlertType<TAbout extends AnyNotificationTarget = AnyNotificatio
   ): FollowSubject;
 }
 
-export interface AlertTypeInput<TAbout extends AnyNotificationTarget> {
+export interface AlertTypeInput<TAbout extends AnyNotificationTarget> extends AlertTypeDisplay {
   /** The plugin that sends the notifications (its `pluginMetadata`). */
   plugin: PluginMetadataLike;
   /** Id within the plugin (no dots); the alert type id is `<pluginId>.<id>`. */
   id: string;
-  display: AlertTypeDisplay;
   /** The targets this alert type's notifications are about. */
   about: readonly TAbout[];
   /**
@@ -239,7 +241,9 @@ export function defineAlertType<TAbout extends AnyNotificationTarget>(
     id: `${pluginId}.${input.id}`,
     ownerPlugin: pluginId,
     localId: input.id,
-    display: input.display,
+    label: input.label,
+    description: input.description,
+    icon: input.icon,
     aboutTargets: input.about,
     replacesSpecLocalIds: input.replacesSpecLocalIds,
     readRuleIds: (input.readRules ?? []).map((rule) => rule.qualifiedId),
@@ -256,9 +260,9 @@ export function alertTypeToRecord(alertType: AlertType): AlertTypeRecord {
     alertTypeId: alertType.id,
     ownerPlugin: alertType.ownerPlugin,
     localId: alertType.localId,
-    title: alertType.display.title,
-    description: alertType.display.description,
-    iconName: alertType.display.iconName,
+    title: resolveText(alertType.label),
+    description: resolveText(alertType.description),
+    iconName: alertType.icon,
     aboutTargetTypeIds: alertType.aboutTargets.map((t) => t.id),
     replacesSpecLocalIds: alertType.replacesSpecLocalIds
       ? [...alertType.replacesSpecLocalIds]

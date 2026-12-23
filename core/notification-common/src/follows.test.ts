@@ -174,7 +174,8 @@ describe("defineAlertType", () => {
     const alert = defineAlertType({
     plugin: meta,
   id: "incidents",
-    display: { title: "Incidents", description: "d" },
+    label: "Incidents",
+    description: "d",
     about: [systemTarget],
   });
 

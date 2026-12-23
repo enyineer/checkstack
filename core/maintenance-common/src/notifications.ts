@@ -31,11 +31,9 @@ export const maintenanceAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "maintenance",
   about: [maintenanceTarget],
-  display: {
-    title: "Maintenance",
-    description: "Maintenance windows scheduled, started, updated and completed.",
-    iconName: "Wrench",
-  },
+  label: "Maintenance",
+  description: "Maintenance windows scheduled, started, updated and completed.",
+  icon: "Wrench",
   replacesSpecLocalIds: ["system", "group"],
 });
 

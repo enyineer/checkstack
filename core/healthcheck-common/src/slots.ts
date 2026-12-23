@@ -9,7 +9,7 @@ import type { HealthCheckRun } from "./schemas";
  * Extensions receive the configuration id.
  *
  * @example
- * // const ext = extensionScope(pluginMetadata);
+ * // const ext = extensionScope({ plugin: pluginMetadata });
  * extensions: [
  *   ext.slot(HealthCheckConfigDetailsSlot, {
  *     id: "healthcheck-config-details",

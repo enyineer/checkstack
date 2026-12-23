@@ -94,6 +94,7 @@ A data source has two halves:
 ```ts
 // foo-common/src/dashboard-data-source.ts
 import { z } from "zod";
+import { Versioned } from "@checkstack/common";
 import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -109,8 +110,8 @@ export const fooDataSourceSpec = defineDashboardDataSourceSpec<FooQuery>({
   label: "Queues",
   description: "Queue depth and message age",
   produces: ["timeseries"],
-  querySchema: FooQuerySchema,
-  queryVersion: 1, // bump with a migration step when FooQuerySchema changes shape
+  // Raise the version with a migration step when FooQuerySchema changes shape.
+  query: new Versioned({ version: 1, schema: FooQuerySchema }),
   requiredFields: ["queueId"],
   ai: {
     useFor: "Backlog of a message queue over time.",
@@ -125,24 +126,27 @@ export const fooDataSourceSpec = defineDashboardDataSourceSpec<FooQuery>({
 
 ### Stored queries are versioned
 
-A panel stores the query document your data source defined, so changing `querySchema` can break saved dashboards. Every stored query carries the version it was written at in a reserved `$v` key (an unstamped document, written before versioning, is version 1), and every write stamps the spec's current `queryVersion`. To change the shape, bump `queryVersion` and add a synchronous step to `queryMigrations`:
+A panel stores the query document your data source defined, so changing the schema of `query` can break saved dashboards. Every stored query carries the version it was written at in a reserved `$v` key (an unstamped document, written before versioning, is version 1), and every write stamps the current `query.version`. To change the shape, raise the version and add a synchronous step to `migrations`:
 
 ```ts
-import { migrationChain } from "@checkstack/common";
+import { migrationChain, Versioned } from "@checkstack/common";
 
 export const fooDataSourceSpec = defineDashboardDataSourceSpec<FooQuery>({
   // ...
-  queryVersion: 2,
-  queryMigrations: migrationChain<Record<string, unknown>>().step({
-    fromVersion: 1,
-    toVersion: 2,
-    description: "Rename metric to measure",
-    migrate: ({ metric, ...rest }) => ({ ...rest, measure: metric }),
+  query: new Versioned({
+    version: 2,
+    schema: FooQuerySchema,
+    migrations: migrationChain<Record<string, unknown>>().step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "Rename metric to measure",
+      migrate: ({ metric, ...rest }) => ({ ...rest, measure: metric }),
+    }),
   }),
 });
 ```
 
-The browser, the wall-screen reader and AI draft validation all migrate a stored query forward before `querySchema` parses it. A document newer than the spec (after a rollback) is parsed as is. Visualization options work the same way with `optionsVersion` / `optionsMigrations` on `defineVisualizationSpec`. `defineDashboardDataSourceSpec` fails at module load when `queryVersion` is above 1 and the chain does not reach it.
+The browser, the wall-screen reader and AI draft validation all migrate a stored query forward before its schema parses it. A document newer than the spec (after a rollback) is parsed as is. Visualization options work the same way: `options` is a `Versioned` too. A `Versioned` fails at module load when its version is above 1 and the chain does not reach it.
 
 Put the result of `defineDashboardDataSource` in your frontend plugin's `extensions`:
 
@@ -204,6 +208,7 @@ Rules for data sources:
 A visualization is a component that receives frames, its options, and its pixel size:
 
 ```tsx
+import { Versioned } from "@checkstack/common";
 import { defineDashboardVisualization } from "@checkstack/dashboards-common";
 import { Network } from "lucide-react";
 
@@ -215,7 +220,8 @@ export const topologyVisualization = defineDashboardVisualization({
   icon: Network,
   acceptsQueries: true,
   accepts: ["table"],
-  optionsSchema: TopologyOptionsSchema, // z.object({ direction: z.enum(["LR", "TB"]).default("LR") })
+  // TopologyOptionsSchema: z.object({ direction: z.enum(["LR", "TB"]).default("LR") })
+  options: new Versioned({ version: 1, schema: TopologyOptionsSchema }),
   defaultOptions: { direction: "LR" },
   defaultSize: { w: 12, h: 10 },
   OptionsEditor: TopologyOptionsEditor, // { options, onChange }
@@ -223,7 +229,7 @@ export const topologyVisualization = defineDashboardVisualization({
 });
 ```
 
-`defaultOptions` is typed as the INPUT of `optionsSchema` (a field with a schema default may be left out), so a default the schema would reject, such as `{ direction: "up" }`, is a compile error. Put the options schema in your `*-common` package so the backend can describe the same options to AI agents.
+`defaultOptions` is typed as the INPUT of the `options` schema (a field with a schema default may be left out), so a default the schema would reject, such as `{ direction: "up" }`, is a compile error. Put the options schema in your `*-common` package so the backend can describe the same options to AI agents.
 
 Build an `OptionsEditor` from the shared `@checkstack/ui` primitives the built-in editors use, so every panel's options look and behave the same: `FieldGroup` for a titled group, `FormRow` (with `size="sm"`) for a labeled row with a hint and an inline error, `NumberInput` for numbers (it commits on blur or Enter and shows a unit), `SegmentedControl` for a short choice and `Toggle` for a switch.
 
@@ -280,7 +286,7 @@ init: async () => {
     ...defineDashboardWidgetSpec({
       plugin: pluginMetadata,
       id: "dashboard.queues",
-      title: "Queues",
+      label: "Queues",
       description: "Backlog of every queue",
       defaultSize: { w: 24, h: 6 },
     }),
@@ -288,7 +294,7 @@ init: async () => {
 }
 ```
 
-The snapshot reader is typed with the data source's query (`DashboardSnapshotReader<FooQuery>`), so it must accept the spec's query type. The registry parses each stored panel query with `querySchema` (defaults applied) before calling the reader, so the reader never sees an unparsed query.
+The snapshot reader is typed with the data source's query (`DashboardSnapshotReader<FooQuery>`), so it must accept the spec's query type. The registry parses each stored panel query with the spec's `query` schema (defaults applied) before calling the reader, so the reader never sees an unparsed query.
 
 `kind` names what the block is; the host never guesses it from a property. Block ids are checked against the PLUGIN THAT REGISTERS them: `foo` cannot register `healthcheck.status` even though the spec helper only takes the metadata you pass. A plugin that keeps ids from before it owned the namespace declares them with `aliasNamespaces: ["old"]` on the block.
 

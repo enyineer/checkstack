@@ -13,12 +13,12 @@ A tool is a transport-agnostic, callable descriptor. The same shape backs both t
 import { z } from "zod";
 
 export interface AiTool<TInput = unknown, TOutput = unknown, TPrincipal = unknown> {
-  /** Auto-qualified by plugin id on registration, e.g. "automation.propose". */
-  name: string;
-  /** REQUIRED short, sentence-case human name ("List systems"); never derived from `name`. */
-  title: Text;
+  /** Your local id; qualified on registration, e.g. "automation.propose". It is the tool name a model sees. */
+  id: string;
+  /** REQUIRED short, sentence-case human name ("List systems"); never derived from `id`. */
+  label: Text;
   /** Model-facing description (becomes the OpenAI / MCP tool description). */
-  description: string;
+  description: ModelText;
   /** zod input; serialized to JSON Schema via toJsonSchema() for both transports. */
   input: z.ZodType<TInput>;
   /** Optional zod output; documents the tool result shape to the model. */
@@ -51,16 +51,17 @@ The conversation's permission mode is stated once, by the system prompt's permis
 
 ## Path 1: hand-authored composite tools
 
-Register a purpose-built tool through `aiToolExtensionPoint.register` when the model needs a coarser or curated surface than raw CRUD. An unqualified name is qualified with the registering plugin id; a dotted name must already start with your plugin id, otherwise registration throws (a plugin cannot publish a tool inside another plugin's namespace). Two plugins claiming one tool name also throw, naming both. Every tool MUST carry a `title` (a `Text`, the plugin-written human name shown in the chat status line, approval cards and pickers; it is never derived from the id) and may carry a `category` and `icon` for the approval and picker UI, and `callAssistant: true` to opt a read tool in to phone calls (see below).
+Register a purpose-built tool through `aiToolExtensionPoint.register` when the model needs a coarser or curated surface than raw CRUD. A local id is qualified with the registering plugin id; a dotted id must already start with your plugin id, otherwise registration throws (a plugin cannot publish a tool inside another plugin's namespace). Two plugins claiming one tool name also throw, naming both. Every tool MUST carry a `title` (a `Text`, the plugin-written human name shown in the chat status line, approval cards and pickers; it is never derived from the id) and may carry a `category` and `icon` for the approval and picker UI, and `callAssistant: true` to opt a read tool in to phone calls (see below).
 
 ```ts
 import { aiToolExtensionPoint } from "@checkstack/ai-backend-api";
 import { z } from "zod";
 
 // The handle is bound to your plugin: there is no plugin metadata argument.
-env.getExtensionPoint(aiToolExtensionPoint).register({ aliases: ["incident.digest"], 
-    name: "incident.summarize",
-    title: "Summarize incidents",
+env.getExtensionPoint(aiToolExtensionPoint).register({
+    id: "summarize", // the tool "incident.summarize"
+    aliases: ["incident.digest"],
+    label: "Summarize incidents",
     description: "Summarize open incidents for a system.",
     effect: "read",
     input: z.object({ systemId: z.string() }),
@@ -144,7 +145,7 @@ const { output, modelOutput } = await executeTool({
 ```ts
 env.getExtensionPoint(aiGuidanceExtensionPoint).register({
   id: "incidents",
-  title: "Working with incidents",
+  label: "Working with incidents",
   body: "Resolve the system with {{tool:catalog.listSystems}} before filing an incident.",
   tools: ["incident.createIncident"],
 });

@@ -141,7 +141,7 @@ type EditorImpl<Q extends QueryDocument> =
  */
 export function defineDashboardDataSource<Q extends QueryDocument>(
   props: {
-    /** The contributing plugin's scope (`extensionScope(pluginMetadata)`). */
+    /** The contributing plugin's scope (`extensionScope({ plugin: pluginMetadata })`). */
     scope: ExtensionScope;
     spec: DashboardDataSourceSpec<Q>;
     icon?: DashboardIcon;
@@ -315,7 +315,7 @@ export function defineDashboardVisualization<
   TIn extends StoredDocument,
 >(
   input: {
-    /** The contributing plugin's scope (`extensionScope(pluginMetadata)`). */
+    /** The contributing plugin's scope (`extensionScope({ plugin: pluginMetadata })`). */
     scope: ExtensionScope;
     /** Local id; qualified to `<pluginId>.<id>` by the scope. */
     id: string;

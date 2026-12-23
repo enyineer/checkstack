@@ -61,11 +61,9 @@ export const gitopsSyncHealthAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "sync-health",
   about: [gitopsProviderTarget],
-  display: {
-    title: "GitOps sync health",
-    description: "A GitOps provider failing to sync and recovering.",
-    iconName: "GitBranch",
-  },
+  label: "GitOps sync health",
+  description: "A GitOps provider failing to sync and recovering.",
+  icon: "GitBranch",
 });
 
 /** Names the provider a notification is about. */

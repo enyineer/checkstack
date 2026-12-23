@@ -14,7 +14,7 @@ import {
   linkClass,
 } from "@checkstack/ui";
 import { accessApiRef, readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, resolveText } from "@checkstack/common";
 import {
   FOLLOW_EVERYTHING,
   NotificationApi,
@@ -166,7 +166,7 @@ function FollowButtonInner(props: FollowButtonProps) {
   const text = followButtonLabel({
     kind,
     viaLabel: status.kind === "inherited" ? status.via.label : undefined,
-    alertTypeTitle: presetAlertType?.display.title,
+    alertTypeTitle: presetAlertType ? resolveText(presetAlertType.label) : undefined,
   });
 
   const toggle = ({ entry, on }: { entry: AlertTypeEntry; on: boolean }) => {

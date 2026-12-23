@@ -19,7 +19,7 @@ import type { System } from "./types";
  * // In your plugin
  * import { CatalogSystemActionsSlot } from "@checkstack/catalog-common";
  *
- * // const ext = extensionScope(pluginMetadata);
+ * // const ext = extensionScope({ plugin: pluginMetadata });
  * extensions: [
  *   ext.slot(CatalogSystemActionsSlot, {
  *     id: "system-actions",
@@ -59,7 +59,7 @@ export const CatalogSystemActionsSlot = createSlot<{
  * call).
  *
  * @example
- * // const ext = extensionScope(pluginMetadata);
+ * // const ext = extensionScope({ plugin: pluginMetadata });
  * ext.slot(CatalogGroupRowSlot, {
  *   id: "group-oncall",
  *   component: ({ groupId, visibleGroupIds }) => (
@@ -91,7 +91,7 @@ export const CatalogGroupRowSlot = createSlot<{
  * dependency on the filler.
  *
  * @example
- * // const ext = extensionScope(pluginMetadata);
+ * // const ext = extensionScope({ plugin: pluginMetadata });
  * extensions: [
  *   ext.slot(CatalogSystemBulkActionsSlot, {
  *     id: "system-bulk-actions",
@@ -115,7 +115,7 @@ export const CatalogSystemBulkActionsSlot = createSlot<{
  * // In your plugin
  * import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
  *
- * // const ext = extensionScope(pluginMetadata);
+ * // const ext = extensionScope({ plugin: pluginMetadata });
  * extensions: [
  *   ext.slot(SystemStateBadgesSlot, {
  *     id: "system-state-badge",
@@ -219,7 +219,7 @@ export interface CatalogBrowseHealthSlotContext {
  * // In a health provider plugin
  * import { CatalogBrowseHealthSlot } from "@checkstack/catalog-common";
  *
- * // const ext = extensionScope(pluginMetadata);
+ * // const ext = extensionScope({ plugin: pluginMetadata });
  * extensions: [
  *   ext.slot(CatalogBrowseHealthSlot, {
  *     id: "catalog-browse-health",
@@ -279,7 +279,7 @@ export interface CatalogBrowseDataBoundarySlotContext {
  * // In a data-provider plugin (e.g. dashboard-frontend)
  * import { CatalogBrowseDataBoundarySlot } from "@checkstack/catalog-common";
  *
- * // const ext = extensionScope(pluginMetadata);
+ * // const ext = extensionScope({ plugin: pluginMetadata });
  * extensions: [
  *   ext.slot(CatalogBrowseDataBoundarySlot, {
  *     id: "catalog-browse-boundary",

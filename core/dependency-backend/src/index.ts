@@ -262,7 +262,7 @@ export default createBackendPlugin({
               id: "map",
               label: "Dependency map",
               subtitle: "View the full system-topology graph",
-              iconName: "GitBranch",
+              icon: "GitBranch",
               route: resolveRoute(dependencyRoutes.routes.map),
               gate: { anyRule: [dependencyAccess.dependency.read] },
             },

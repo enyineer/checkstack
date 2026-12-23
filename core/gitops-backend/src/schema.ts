@@ -49,7 +49,7 @@ export const providers = pgTable("providers", {
   config: jsonb("config"),
   /**
    * Version of the type-specific `config` shape, as the provider type's
-   * `storedConfig` declares it. A row older than the type's current version is
+   * `config` declares it. A row older than the type's current version is
    * migrated on read.
    */
   configVersion: integer("config_version").notNull().default(1),

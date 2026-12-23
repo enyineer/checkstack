@@ -120,11 +120,9 @@ export const automationProblemsAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "problems",
   about: [automationTarget],
-  display: {
-    title: "Automation problems",
-    description: "An automation failing, and problems automations open and close.",
-    iconName: "Workflow",
-  },
+  label: "Automation problems",
+  description: "An automation failing, and problems automations open and close.",
+  icon: "Workflow",
 });
 
 /** Names the automation a notification is about. */

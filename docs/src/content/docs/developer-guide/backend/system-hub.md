@@ -58,7 +58,7 @@ import { systemHubExtensionPoint, defineSystemHubChangeHook } from "@checkstack/
 
 env.getExtensionPoint(systemHubExtensionPoint).register(
   {
-    sourceId: "incident",
+    id: "incident",
     // { kind: "system", rule }: the caller needs system read AND `rule` globally
     // (or a team grant on the system), e.g. incidentAccess.incident.read.
     // { kind: "delegated" }: the contributor reads only data every system reader
@@ -79,7 +79,6 @@ env.getExtensionPoint(systemHubExtensionPoint).register(
       }),
     ),
   },
-  pluginMetadata,
 );
 ```
 
@@ -89,9 +88,9 @@ Rules for a contributor:
 - Pick `access` to mirror the domain's own per-system read endpoint, so the hub never shows more than that endpoint would. A `system` source without the feature's read rule (or a team grant on the system) lands in `inaccessibleSources`.
 - A per-system read is keyed by a SYSTEM id, so there is no mode that checks that id against the feature's own type: no grant is ever keyed that way, so such a gate would 403 team members and skip the system's privacy.
 - Drop team-private objects the caller cannot read (e.g. a private incident on a readable system) inside `readSituation` / `readActivity`, with `keepReadableObjects` / `filterReadableObjectIds` from `@checkstack/backend-api`. The system gate says nothing about a private child.
-- A `sourceId` must be your plugin id or start with `<pluginId>.`; the registry verifies this at registration, so a plugin cannot squat another's source.
+- The `id` must be your plugin id or start with `<pluginId>.`; the registry verifies this at registration, so a plugin cannot squat another's source.
 - Beyond the fixed parts (`status`, `failing`, `incidents`, `maintenances`, `downstream`) a source can add OPEN `sections`: titled lists of generic rows the hub renders without any catalog change. Section ids are qualified with your plugin id by the hub.
-- Activity item ids are `${sourceId}:${nativeId}`; every item carries `kind`, `at`, a one-line `title` and an optional `href`, `actor` and `status`.
+- Activity item ids are `${id}:${nativeId}`; every item carries `kind`, `at`, a one-line `title` and an optional `href`, `actor` and `status`.
 - Return `{ accessible: false }` when a finer check denies the caller; throwing lands the source in `failedSources`.
 
 ## Live updates

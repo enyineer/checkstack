@@ -939,7 +939,7 @@ export default createBackendPlugin({
 });
 ```
 
-`register()` returns `{ dispose() }` to withdraw the contribution again. To look collectors up from another plugin, depend on `healthcheckServices.collectorRegistry` (from `@checkstack/healthcheck-backend-api`) and call `getCollectorsForPlugin({ pluginId })`; the registry resolves qualified ids only.
+A contribution leaves with its plugin, so `register()` returns nothing. To look collectors up from another plugin, depend on `healthcheckServices.collectorRegistry` (from `@checkstack/healthcheck-backend-api`) and call `getCollectorsForPlugin({ pluginId })`; the registry resolves qualified ids only.
 
 > [!IMPORTANT]
 > The registry automatically qualifies collector IDs with the owning plugin ID.

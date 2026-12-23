@@ -78,7 +78,7 @@ export default createBackendPlugin({
               id: "create",
               label: "Create announcement",
               subtitle: "Create a new portal announcement",
-              iconName: "Megaphone",
+              icon: "Megaphone",
               route:
                 resolveRoute(announcementRoutes.routes.manage) +
                 "?action=create",
@@ -88,7 +88,7 @@ export default createBackendPlugin({
               id: "manage",
               label: "Manage announcements",
               subtitle: "View and manage portal announcements",
-              iconName: "Megaphone",
+              icon: "Megaphone",
               // No shortcut: Shift+Cmd+A belongs to automations (a palette
               // chord opens exactly one command, see command-shortcuts.test.ts).
               route: resolveRoute(announcementRoutes.routes.manage),

@@ -41,7 +41,8 @@ Register a `TriageIssueSource` through `triageIssueSourceExtensionPoint` from `@
 import { triageIssueSourceExtensionPoint } from "@checkstack/triage-backend-api";
 
 env.getExtensionPoint(triageIssueSourceExtensionPoint).register({
-  sourceId: "incident.issues", // qualified by your plugin
+  id: "issues", // triage sees "incident.issues"
+  label: "Incidents",
   kinds: [INCIDENT_TRIAGE_KIND], // from defineTriageIssueKind, ids like "incident.incident"
   accessRule: incidentAccess.incident.read,
   readAll: async () =>

@@ -67,11 +67,9 @@ export const telemetrySourceHealthAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "source-health",
   about: [telemetrySourceTarget],
-  display: {
-    title: "Telemetry source health",
-    description: "A telemetry source failing and recovering.",
-    iconName: "Radio",
-  },
+  label: "Telemetry source health",
+  description: "A telemetry source failing and recovering.",
+  icon: "Radio",
 });
 
 /** Names the source a notification is about (digests, chat cards). */

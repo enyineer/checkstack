@@ -60,11 +60,9 @@ export const queueLagAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "lag",
   about: [queueTarget],
-  display: {
-    title: "Queue lag",
-    description: "The job queue falling behind and catching up.",
-    iconName: "Hourglass",
-  },
+  label: "Queue lag",
+  description: "The job queue falling behind and catching up.",
+  icon: "Hourglass",
 });
 
 /** Names the queue a notification is about. */

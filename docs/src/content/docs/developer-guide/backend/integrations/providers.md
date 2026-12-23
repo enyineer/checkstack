@@ -114,7 +114,7 @@ export const myServiceProvider: IntegrationProvider<MyServiceConnectionConfig> =
         ? { ok: true, message: "Connection successful" }
         : { ok: false, message: `Server returned ${response.status}` };
     } catch (error) {
-      return { success: false, message: extractErrorMessage(error) };
+      return { ok: false, message: extractErrorMessage(error) };
     }
   },
 };
@@ -296,7 +296,7 @@ execute: async ({ config, getService }) => {
     connectionId: config.connectionId,
   });
   if (!connection) {
-    return { success: false, error: `Connection not found: ${config.connectionId}` };
+    return { ok: false, error: `Connection not found: ${config.connectionId}` };
   }
   // connection.config: MyServiceConnectionConfig, parsed, credentials resolved
   return createTicket({ config: connection.config, projectKey: config.projectKey });

@@ -29,6 +29,7 @@ const REPLACED_BY: Record<string, string> = {
   name: "label",
   displayName: "label",
   kindLabel: "label",
+  iconName: "icon",
   title: "label (or `SlotHeading` when the slot draws it as a heading)",
   priority: "order (ascending) or precedence (highest wins)",
   rank: "order (ascending) or precedence (highest wins)",
@@ -40,6 +41,13 @@ const REPLACED_BY: Record<string, string> = {
   test: "testConnection",
   testDraft: "testConnection",
 };
+
+/**
+ * One registration can carry a list of definitions; their members are read too.
+ * Any other list is data of the definition (a stored assertion, an environment
+ * variable), whose words belong to what it describes.
+ */
+const LISTS_OF_DEFINITIONS = new Set(["commands", "providers", "templates"]);
 
 /** A handle that only takes a contribution back: the host does that on uninstall. */
 const WITHDRAWS = /^(dispose|deregister\w*|unregister\w*)$/;
@@ -175,10 +183,22 @@ function isModelText({ member }: { member: ts.Symbol }): boolean {
   );
 }
 
+/** The item type of a list member. */
+function listItemOf({ type }: { type: ts.Type }): ts.Type | undefined {
+  const list = checker.getNonNullableType(type);
+  return checker.isArrayType(list)
+    ? checker.getTypeArguments(list as ts.TypeReference)[0]
+    : undefined;
+}
+
 function problemsOf({ where, kind, type }: Shape): string[] {
   const members = membersOf({ type });
   const names = new Set(members.map((member) => member.name));
   return members.flatMap((member) => {
+    const item = listItemOf({ type: checker.getTypeOfSymbol(member) });
+    if (item && LISTS_OF_DEFINITIONS.has(member.name)) {
+      return problemsOf({ where: `${where}.${member.name}[]`, kind, type: item });
+    }
     const at = `${where}: ${member.name}`;
     const memberType = checker.getTypeOfSymbol(member);
     const optional = (member.flags & ts.SymbolFlags.Optional) !== 0;

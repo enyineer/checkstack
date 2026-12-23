@@ -53,11 +53,9 @@ export const tracestreamAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "stream-alerts",
   about: [catalogSystemTarget],
-  display: {
-    title: "Trace stream alerts",
-    description: "Error spikes in trace streams linked to a system.",
-    iconName: "Waypoints",
-  },
+  label: "Trace stream alerts",
+  description: "Error spikes in trace streams linked to a system.",
+  icon: "Waypoints",
 });
 
 /** Collapse key of a stream's problem thread (per stream and environment). */

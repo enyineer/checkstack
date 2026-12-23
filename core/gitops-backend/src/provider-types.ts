@@ -3,6 +3,7 @@ import {
   type ConfigRegistryValidator,
 } from "@checkstack/backend-api";
 import {
+  compareRegistryEntries,
   qualifyId,
   resolveOptionalText,
   resolveText,
@@ -85,6 +86,7 @@ export function secretFieldsOf({
 export function describeProviderTypes(registry: GitOpsProviderTypeRegistry): ProviderTypeInfo[] {
   return registry
     .list()
+    .toSorted(compareRegistryEntries)
     .map((type) => {
       const description = resolveOptionalText(type.description);
       return {
@@ -94,8 +96,7 @@ export function describeProviderTypes(registry: GitOpsProviderTypeRegistry): Pro
         ...(type.icon === undefined ? {} : { icon: type.icon }),
         configSchema: type.configForm.toJsonSchema(),
       };
-    })
-    .toSorted((a, b) => a.label.localeCompare(b.label));
+    });
 }
 
 /**
