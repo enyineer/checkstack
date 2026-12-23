@@ -237,7 +237,7 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
   const activeId = open && items[active] ? `${listId}-option-${active}` : undefined;
 
   return (
-    <div ref={containerRef} className="relative space-y-1.5" onBlur={handleBlur}>
+    <div ref={containerRef} className="relative min-w-0 space-y-1.5" onBlur={handleBlur}>
       {selected.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label={`Selected ${noun}s`}>
           {selected.map((resource) => (

@@ -5,7 +5,7 @@ description: Change what a phone call says and what each key press does, for eve
 
 When Checkstack calls you about a problem, a **call flow** decides what you hear and what each key does. The default flow says "Checkstack alert: *problem* on *system*. Press 1 to acknowledge, press 2 to escalate to the next person, press 9 to repeat." The **call builder** lets people with permission change that script, and teams can have their own.
 
-Voice calls are one notification channel. You receive them like any other channel (chat, email), after you save your number under **Settings > Personal > Notifications**. Pressing the acknowledge key acknowledges in Checkstack exactly like the **Acknowledge** button in chat.
+Voice calls are one notification channel. You receive them like any other channel (chat, email), after you save your number under **Settings > Personal > Notification settings**. Pressing the acknowledge key acknowledges in Checkstack exactly like the **Acknowledge** button in chat.
 
 ## Where to find it
 

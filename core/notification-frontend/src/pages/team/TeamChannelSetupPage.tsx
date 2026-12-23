@@ -1,9 +1,10 @@
 import React from "react";
 import { Link, useParams } from "react-router";
 import { resolveRoute } from "@checkstack/common";
-import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { isRefusal, readyData, usePluginClient } from "@checkstack/frontend-api";
+import { authRoutes } from "@checkstack/auth-common";
 import { NotificationApi, notificationRoutes } from "@checkstack/notification-common";
-import { EmptyState, LoadingSpinner, PageLayout, QueryErrorState, linkClass } from "@checkstack/ui";
+import { NotFound, EmptyState, LoadingSpinner, PageLayout, QueryErrorState, linkClass } from "@checkstack/ui";
 import { TeamChannelSetupForm, teamPagePath } from "../../components/team/TeamChannelSetupForm";
 
 /**
@@ -32,6 +33,20 @@ export const TeamChannelSetupPage: React.FC = () => {
   const channels = readyData(channelsRead);
   const channel = channels?.find((entry) => entry.id === channelId);
 
+  // The server refuses a team the caller may not see the way it refuses one that
+  // does not exist, and so does the page.
+  const refused = [accessRead, strategiesRead, channelsRead].some(
+    (read) => read.state === "error" && isRefusal(read.error),
+  );
+  if (refused) {
+    return (
+      <NotFound
+        subject="team"
+        backTo={{ label: "teams", to: resolveRoute(authRoutes.routes.teams) }}
+      />
+    );
+  }
+
   const failed =
     accessRead.state === "error"
       ? { read: accessRead, resource: "your access to the team's channels" }
@@ -54,8 +69,8 @@ export const TeamChannelSetupPage: React.FC = () => {
 
   if (access !== undefined && !access.canManage) {
     return (
-      <PageLayout title={title} allowed={false}>
-        <LoadingSpinner />
+      <PageLayout title={title} allowed={false} loading={false}>
+        {null}
       </PageLayout>
     );
   }
@@ -78,11 +93,10 @@ export const TeamChannelSetupPage: React.FC = () => {
   );
   if (mode === "edit" && !channel) {
     return (
-      <PageLayout title="Channel not found" subtitle="The requested channel could not be found.">
-        <p className="py-12 text-center text-muted-foreground">
-          It may have been removed. {backLink}
-        </p>
-      </PageLayout>
+      <NotFound
+        subject="channel"
+        backTo={{ label: "the team", to: teamPagePath({ teamId }) }}
+      />
     );
   }
   if (mode === "edit" && channel && !strategies.some((s) => s.qualifiedId === channel.strategyQualifiedId)) {

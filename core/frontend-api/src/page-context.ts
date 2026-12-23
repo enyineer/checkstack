@@ -4,7 +4,13 @@
  * page shows) and shell features read it (breadcrumbs, Recent, the Assistant
  * panel). The shell provides the context; these hooks are no-ops outside it.
  */
-import { createContext, useContext, useEffect, useMemo } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+} from "react";
 
 /** An object the current page is about. */
 export interface PageSubject {
@@ -31,6 +37,12 @@ export interface PageContextValue {
   trail: string[];
   /** Objects the page declared with {@link useDeclarePageSubjects}. */
   subjects: PageSubject[];
+  /**
+   * False while the page shows "not found" or "no access" instead of its
+   * content. The shell then offers nothing that needs the object: no
+   * freshness, no star, no entry under Recent.
+   */
+  hasContent: boolean;
 }
 
 /** A breadcrumb a page inserts right after the IA root crumb ("Systems"). */
@@ -60,6 +72,8 @@ export interface PageContextController {
     ownerId: string;
     subjects: PageSubject[] | undefined;
   }) => void;
+  /** Say (or take back) that the page has no content to show. */
+  setWithoutContent: (params: { ownerId: string; active: boolean }) => void;
 }
 
 export const PageContextContext = createContext<
@@ -72,6 +86,7 @@ const EMPTY_PAGE_CONTEXT: PageContextValue = {
   params: {},
   trail: [],
   subjects: [],
+  hasContent: true,
 };
 
 /** The current page's context (an empty one outside the shell). */
@@ -136,6 +151,25 @@ export function useDeclarePageSubjects(subjects: PageSubject[]): void {
     });
     return () => setSubjects({ ownerId, subjects: undefined });
   }, [setSubjects, ownerId, serialized]);
+}
+
+let withoutContentOwnerSeq = 0;
+
+/**
+ * Tell the shell that this page shows no content of its own (see
+ * {@link PageContextValue.hasContent}). `NotFound` and `AccessDenied` call it;
+ * a page needs it only when it draws such a state by hand.
+ */
+export function useDeclarePageWithoutContent(): void {
+  const setWithoutContent = useContext(PageContextContext)?.setWithoutContent;
+  const ownerId = useMemo(() => `no-content-${++withoutContentOwnerSeq}`, []);
+  // Layout effect: the shell never paints a frame with a star and a "Live"
+  // next to "not found".
+  useLayoutEffect(() => {
+    if (!setWithoutContent) return;
+    setWithoutContent({ ownerId, active: true });
+    return () => setWithoutContent({ ownerId, active: false });
+  }, [setWithoutContent, ownerId]);
 }
 
 /** Origin a cross-area link carries in history state ("Back to <label>"). */

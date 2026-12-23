@@ -12,7 +12,7 @@ export function AboutMenuItem() {
       onClick={() => navigate(resolveRoute(aboutRoutes.routes.page))}
       icon={<Info className="h-4 w-4" />}
     >
-      About Checkstack
+      About this installation
     </DropdownMenuItem>
   );
 }

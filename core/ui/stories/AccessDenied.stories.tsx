@@ -10,21 +10,24 @@ const meta: Meta<typeof AccessDenied> = {
 export default meta;
 type Story = StoryObj<typeof AccessDenied>;
 
-export const Default: Story = {};
+/** Below a page header: the header already names the page. */
+export const BelowAPageHeader: Story = {};
 
-export const CustomMessage: Story = {
-  args: { message: "You need 'catalog.manage' to view this page." },
-};
-
-/** A settings page or guarded route: the second line says who can change it. */
-export const WithWhoCanChange: Story = {
+/** The whole screen (route guard, settings shell): it names the closed page. */
+export const WholePage: Story = {
   args: {
-    hint: "Only people who can manage secrets can change this. Ask an admin or the team that owns it.",
+    pageTitle: "Secrets",
+    reason: "You need the right to manage secrets to open this page.",
+    ask: "Ask an administrator or the team that owns it.",
   },
 };
 
-export const WithWhoCanChangeAdminOnly: Story = {
-  args: {
-    hint: "Only people who can manage settings can change this. Ask an admin.",
-  },
+export const WholePagePhone: Story = {
+  args: WholePage.args,
+  globals: { viewport: { value: "phone" } },
+  render: (args) => (
+    <div className="max-w-[320px]">
+      <AccessDenied {...args} />
+    </div>
+  ),
 };

@@ -3,7 +3,7 @@ import { setDarkAndSettle, setLight } from "./support/theme";
 import { startUpdatesStub, type UpdatesStub } from "./support/updates-stub";
 
 /**
- * Settings > Platform > Updates and Settings > Platform > Outbound network.
+ * Settings > About this installation > Updates and Settings > Platform > Outbound network.
  *
  * The backend's update check points at a local stub
  * (`tests/support/updates-stub.ts`, wired through `CHECKSTACK_UPDATE_CHECK_URL`
@@ -53,7 +53,7 @@ async function darkShot({ page, name }: { page: Page; name: string }): Promise<v
 
 /** Open the Updates page and run a check, then wait for the section. */
 async function openUpdatesAndCheck(page: Page): Promise<void> {
-  await page.goto("/settings/updates", { waitUntil: "load" });
+  await page.goto("/settings/about/updates", { waitUntil: "load" });
   await expect(
     page.getByRole("heading", { name: "Update check" }),
   ).toBeVisible({ timeout: NAV });

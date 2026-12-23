@@ -100,7 +100,7 @@ type ConfigurationsQueryData = {
  * - Runs: the run history across checks (manage capability).
  *
  * `/health-checks/runs` opens the Runs tab. The platform notification
- * defaults live in Settings > Platform > Health checks; the old
+ * defaults live in Settings > Platform > Health check settings; the old
  * `?tab=configure` redirects there.
  */
 const HealthChecksPageContent = ({
@@ -452,51 +452,40 @@ const HealthChecksPageContent = ({
   const failing = countFailingChecks({ rollups, pausedIds });
   // While the list is empty its empty state carries the ONE "New health
   // check" button (as on every other list): no second one in the header.
-  const listEmpty =
-    !systemFilterActive &&
-    configurationsQuery.state === "ready" &&
-    configurations.length === 0;
-
   return (
     <PageLayout
       title="Health checks"
       subtitle="Scheduled probes that decide whether your systems are up"
       loading={accessLoading}
       allowed={canRead || canManageSurface}
-      actions={
-        <div className="flex gap-2">
-          <FollowButton everything alertType={healthStatusAlertType} />
-          {tab === "checks" && (
-          <>
-            {canManage && !listEmpty && (
-              <Tip
-                plugin={healthcheckPluginMetadata}
-                id="create"
-                // The button is already gated (createHealthCheckGate); the tip shows to
-                // anyone who may use the create surface.
-                gate={{ procedure: healthCheckContract.createAndAssign, surface: true }}
-                title="Health checks bring systems to life"
-                description={
-                  <>
-                    Each check decides what healthy means for your systems: an
-                    HTTP endpoint returning 200, a TCP port being open, a
-                    Postgres query succeeding. Failed checks change the
-                    system's status and notify followers. They do not open
-                    incidents.{" "}
-                    <HealthCheckLearnMore />
-                  </>
-                }
-                side="bottom"
-                align="end"
-              >
-                <Button onClick={handleCreate}>
-                  <Plus className="h-4 w-4" /> New health check
-                </Button>
-              </Tip>
-            )}
-          </>
-          )}
-        </div>
+      actions={<FollowButton everything alertType={healthStatusAlertType} />}
+      createAction={
+        tab === "checks" && canManage ? (
+          <Tip
+            plugin={healthcheckPluginMetadata}
+            id="create"
+            // The button is already gated (createHealthCheckGate); the tip shows to
+            // anyone who may use the create surface.
+            gate={{ procedure: healthCheckContract.createAndAssign, surface: true }}
+            title="Health checks bring systems to life"
+            description={
+              <>
+                Each check decides what healthy means for your systems: an
+                HTTP endpoint returning 200, a TCP port being open, a
+                Postgres query succeeding. Failed checks change the
+                system's status and notify followers. They do not open
+                incidents.{" "}
+                <HealthCheckLearnMore />
+              </>
+            }
+            side="bottom"
+            align="end"
+          >
+            <Button onClick={handleCreate}>
+              <Plus className="h-4 w-4" /> New health check
+            </Button>
+          </Tip>
+        ) : undefined
       }
     >
       {visibleTabs.size > 1 && (
@@ -559,6 +548,7 @@ const HealthChecksPageContent = ({
         empty={({ scope }) => (
         <ListEmptyState
           resource="health checks"
+          ownsCreateAction
           // A filtered list (team grants) that is empty is "none you can
           // see", never a global "no health checks yet".
           scope={scope}

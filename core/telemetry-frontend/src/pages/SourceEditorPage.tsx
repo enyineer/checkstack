@@ -1,6 +1,8 @@
+import { resolveRoute } from "@checkstack/common";
 import { useMemo, useReducer, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
+  isObjectMissing,
   accessApiRef,
   readyData,
   useApi,
@@ -8,6 +10,7 @@ import {
   usePluginClient,
 } from "@checkstack/frontend-api";
 import {
+  NotFound,
   Badge,
   Button,
   Card,
@@ -211,6 +214,14 @@ export function SourceEditPage() {
   const sourceRead = client.getSource.useGatedQuery({ id: sourceId }, { gcTime: 0 });
   const typesRead = client.listSourceTypes.useGatedQuery({});
 
+  if (isObjectMissing(sourceRead)) {
+    return (
+      <NotFound
+        subject="source"
+        backTo={{ label: "telemetry sources", to: resolveRoute(telemetryRoutes.routes.sources) }}
+      />
+    );
+  }
   const failed =
     sourceRead.state === "error" ? sourceRead : typesRead.state === "error" ? typesRead : undefined;
   if (failed && failed.state === "error") {
@@ -227,7 +238,7 @@ export function SourceEditPage() {
       </PageLayout>
     );
   }
-  if (sourceRead.state === "denied" || typesRead.state === "denied") {
+  if (typesRead.state === "denied") {
     return <PageLayout title="Edit source" loading={false} allowed={false}>{null}</PageLayout>;
   }
   const source = readyData(sourceRead);
@@ -491,6 +502,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
       subtitle={subtitle}
       maxWidth="full"
       loading={gate.accessLoading}
+      loadingKind="form"
       allowed={gate.allowed}
     >
       <EditorBody index={editor.indexProps}>

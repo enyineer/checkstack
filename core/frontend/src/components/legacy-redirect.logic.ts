@@ -1,4 +1,8 @@
-import { normalizePattern, type RedirectRule } from "@checkstack/frontend-api";
+import {
+  normalizePattern,
+  withRedirectHash,
+  type RedirectRule,
+} from "@checkstack/frontend-api";
 
 /**
  * One rule per old path shape. A plugin's function redirect and a plain
@@ -25,7 +29,7 @@ export function uniqueRedirectRules({
 
 /**
  * The URL to replace the current location with: the rule's target (path and
- * query) plus the original hash.
+ * query) plus the original hash, which wins over a hash of the target.
  */
 export function redirectLocation({
   rule,
@@ -46,5 +50,5 @@ export function redirectLocation({
     params: definedParams,
     search: new URLSearchParams(search),
   });
-  return `${target}${hash}`;
+  return withRedirectHash({ target, hash });
 }

@@ -20,17 +20,18 @@ Level-1 nodes are the places a user goes to do something. Each has a landing URL
 | `automations` | Automations | `/automations` | Automations, the assistant, its memory and skills |
 | `settings` | Settings | `/settings` | Everything configured rather than operated |
 
-Settings has three sections, chosen by audience:
+Settings has four sections, chosen by audience:
 
 | Node | Section | Audience |
 |------|---------|----------|
 | `settings.personal` | Personal | You (profile, API tokens, notifications, appearance, developer tools) |
 | `settings.organization` | Organization | Managers (teams and access, sign-in, announcements, notification routing, secrets, integrations, GitOps, telemetry, wall links) |
-| `settings.platform` | Platform | Admins (queue and cache, plugins, satellites, script packages, usage reporting, findability) |
+| `settings.platform` | Platform | Admins (queue and cache, plugins, satellites, script packages, findability) |
+| `settings` | Installation | Everyone (about this installation, with the updates and usage reports tabs for admins) |
 
 Each settings page is also described by a settings descriptor that drives the settings navigation, search and agent tools; see [Settings descriptors](/checkstack/developer-guide/frontend/settings/).
 
-`/monitors`, `/explore` and `/settings` are landing pages rendered by the app shell: they list the child pages the caller can open, with counts from `IaLandingStatSlot` (see [App shell](/checkstack/developer-guide/frontend/app-shell/)). `/settings/about` hangs off `settings` directly and is unlisted; the account menu links to it.
+`/monitors`, `/explore` and `/settings` are landing pages rendered by the app shell: they list the child pages the caller can open, with counts from `IaLandingStatSlot` (see [App shell](/checkstack/developer-guide/frontend/app-shell/)). `/settings/about` is the one page of the Installation group and hangs off `settings` directly; the account menu links to it too.
 
 ## URL rules
 

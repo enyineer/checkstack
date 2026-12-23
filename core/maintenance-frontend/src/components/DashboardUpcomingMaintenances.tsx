@@ -15,7 +15,7 @@ import {
   usePerformance,
   useDateFormatters,
 } from "@checkstack/ui";
-import { Wrench, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { MaintenanceScheduleHero } from "./MaintenanceScheduleHero";
 import {
   getMaintenanceStatusBadge,
@@ -78,7 +78,6 @@ export const DashboardUpcomingMaintenances: React.FC = () => {
       <section aria-label="Planned maintenances">
         <SectionHeader
           title="Planned maintenances"
-          icon={<Wrench className="h-5 w-5" />}
         />
         <QueryErrorState
           error={read.error}
@@ -102,7 +101,6 @@ export const DashboardUpcomingMaintenances: React.FC = () => {
     >
       <SectionHeader
         title="Planned maintenances"
-        icon={<Wrench className="h-5 w-5" />}
       />
       <div className="space-y-2">
         {upcoming.map((maintenance) => (

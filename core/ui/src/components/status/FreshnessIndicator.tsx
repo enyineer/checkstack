@@ -1,5 +1,5 @@
 import * as React from "react";
-import { cn, focusRing, touchTarget } from "../../utils";
+import { cn, focusRing, linkClass, touchTarget } from "../../utils";
 import { useNow } from "../../hooks/useNow";
 import { StatusGlyph } from "./StatusGlyph";
 import {
@@ -14,6 +14,8 @@ export interface FreshnessIndicatorProps {
   pausedAt?: Date;
   /** Makes the indicator a toggle button (pause / resume live updates). */
   onToggle?: () => void;
+  /** Loads what failed again. Offered as "Try again" in the `failed` mode. */
+  onRetry?: () => void;
   className?: string;
 }
 
@@ -21,10 +23,12 @@ const markClass: Record<FreshnessMode, string> = {
   live: "bg-status-up",
   stale: "bg-status-degraded",
   paused: "",
+  failed: "bg-status-degraded",
 };
 
 /**
- * "Live · updated 5 min ago" / "Paused at 14:22". A static 6px square marks the
+ * "Live · updated 5 min ago" / "Paused at 14:22" / "Some data could not be
+ * loaded" with "Try again". A static 6px square marks the
  * mode (no pulse, so there is nothing to gate on low-power devices); the text
  * re-renders on a shared ticker (`useNow`).
  */
@@ -33,6 +37,7 @@ export const FreshnessIndicator: React.FC<FreshnessIndicatorProps> = ({
   updatedAt,
   pausedAt,
   onToggle,
+  onRetry,
   className,
 }) => {
   const now = useNow({ intervalMs: FRESHNESS_TICK_MS });
@@ -47,6 +52,23 @@ export const FreshnessIndicator: React.FC<FreshnessIndicatorProps> = ({
     "inline-flex items-center gap-1.5 text-xs text-muted-foreground numeric",
     className,
   );
+  if (mode === "failed") {
+    return (
+      <span className={cn(classes, "text-status-degraded-text")} data-mode={mode} role="status">
+        {mark}
+        <span>{text}</span>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className={cn("rounded-sm", linkClass, focusRing, touchTarget)}
+          >
+            Try again
+          </button>
+        )}
+      </span>
+    );
+  }
   if (!onToggle) {
     return (
       <span className={classes} data-mode={mode}>

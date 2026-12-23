@@ -49,4 +49,14 @@ describe("ResourceOwnerBadge", () => {
     );
     expect(container.firstElementChild).toBeNull();
   });
+
+  it("renders the given text for an unscoped resource, so a fact is never blank", () => {
+    const { container } = render(
+      <ResourceOwnerBadge
+        ownership={ownership({ kind: "open", teams: [] })}
+        empty="No owning team"
+      />,
+    );
+    expect(container.textContent).toBe("No owning team");
+  });
 });

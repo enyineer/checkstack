@@ -1,5 +1,5 @@
 import React from "react";
-import { Plus, RefreshCw, Trash2, Webhook } from "lucide-react";
+import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import {
   Alert,
   AlertDescription,
@@ -138,7 +138,6 @@ function PushEndpoints({
     <Panel as="section" padding="lg" aria-label="Ping URL" className="space-y-4">
       <SectionHeader
         className="mb-0"
-        icon={<Webhook className="h-5 w-5" />}
         title="Ping URL"
         description="Your job calls this URL when it runs. A missed call turns the check unhealthy."
       />

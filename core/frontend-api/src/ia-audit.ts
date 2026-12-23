@@ -12,6 +12,9 @@ import {
   resolveText,
   SETTINGS_GROUP_META,
   SETTINGS_ROOT_PATH,
+  settingsRoutes,
+  settingsSectionRoute,
+  subRouteSectionClash,
 } from "@checkstack/common";
 import type { FrontendPlugin } from "./plugin";
 import {
@@ -39,7 +42,8 @@ export type IaGapKind =
   | "orphan-config-path"
   | "not-sentence-case"
   | "empty-label"
-  | "settings-page-not-descriptor";
+  | "settings-page-not-descriptor"
+  | "settings-section-shadowed";
 
 export interface IaGap {
   kind: IaGapKind;
@@ -88,7 +92,7 @@ export function isSentenceCase({
   });
 }
 
-/** The IA nodes of the three settings sections (Personal, Organization, Platform). */
+/** The IA nodes of the settings groups. */
 const SETTINGS_NODES: ReadonlySet<string> = new Set(
   Object.values(SETTINGS_GROUP_META).map((meta) => meta.iaNode),
 );
@@ -205,6 +209,56 @@ function findCycles({ routes }: { routes: readonly AppRoute[] }): IaGap[] {
 }
 
 /**
+ * `/settings/<page>/<section>` is the address of a section. A hand-written
+ * route at the same address hides the section or is never reached itself, so
+ * it is a gap that names both. (Sub-routes a page DECLARES are checked by
+ * `defineSettingsPage`.)
+ */
+function findShadowedSections({
+  plugins,
+  routes,
+}: {
+  plugins: readonly FrontendPlugin[];
+  routes: readonly AppRoute[];
+}): IaGap[] {
+  const contributions = plugins.flatMap((plugin) =>
+    (plugin.settings?.sections ?? []).map(({ contribution }) => contribution),
+  );
+  const pages = plugins.flatMap((plugin) =>
+    (plugin.settings?.pages ?? []).map(({ descriptor }) => descriptor),
+  );
+  const own = new Set([
+    ...pages.flatMap((page) => settingsRoutes(page).all.map((route) => route.id)),
+    ...contributions.flatMap((entry) => settingsSectionRoute(entry)?.id ?? []),
+  ]);
+  return pages.flatMap((page) => {
+    const root = `${SETTINGS_ROOT_PATH}/${page.id}/`;
+    const sectionIds = [
+      ...page.sections.map((section) => section.id),
+      ...contributions
+        .filter((entry) => entry.pageId === page.id)
+        .map((entry) => entry.section.id),
+    ];
+    return routes.flatMap((route): IaGap[] => {
+      if (own.has(route.id) || !route.fullPath.startsWith(root)) return [];
+      const clash = subRouteSectionClash({
+        path: `/${route.fullPath.slice(root.length)}`,
+        sectionIds,
+      });
+      if (clash === undefined) return [];
+      return [
+        {
+          kind: "settings-section-shadowed",
+          pluginId: route.pluginId,
+          routeId: route.id,
+          message: `route "${route.id}" (${route.fullPath}) on the settings page "${page.id}" of "${page.pluginId}": ${clash}`,
+        },
+      ];
+    });
+  });
+}
+
+/**
  * Audit every plugin's routes. Returns all gaps (empty = clean).
  */
 export function auditIaPlacement({
@@ -252,6 +306,9 @@ export function auditIaPlacement({
       }),
     );
   }
-  gaps.push(...findCycles({ routes: registered }));
+  gaps.push(
+    ...findCycles({ routes: registered }),
+    ...findShadowedSections({ plugins, routes: registered }),
+  );
   return gaps;
 }

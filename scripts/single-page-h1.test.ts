@@ -17,6 +17,8 @@ const ROOT = path.resolve(import.meta.dir, "..");
 const OWN_TITLE_LAYOUTS: Record<string, string> = {
   "core/ui/src/components/Page.tsx": "PageHeader: the page title of every shell page",
   "core/ui/src/components/NotFound.tsx": "not-found screen, no PageHeader",
+  "core/ui/src/components/AccessDenied.tsx":
+    "only with `pageTitle`, where it replaces the page and its PageHeader",
   "core/frontend/src/App.tsx": "error boundary screen, no PageHeader",
   "core/frontend/src/public-app.tsx": "public bundle 'no status page' screen",
   "core/dashboards-frontend/src/components/DashboardView.tsx":

@@ -3,7 +3,7 @@ title: "Settings descriptors"
 description: "How a plugin contributes a settings page or section once, for the Settings UI, the command palette and the findSettings agent tool."
 ---
 
-Settings live under `/settings` in three groups: Personal (every signed-in user), Organization (admins and team managers) and Platform (instance operators). A plugin describes its settings page ONCE as data in its `*-common` package. The same descriptor drives the Settings navigation, the command palette's "Settings" results, the `command.findSettings` agent tool and the RLAC audit in `bun run check:manage-capabilities`.
+Settings live under `/settings` in four groups: Personal (every signed-in user), Organization (admins and team managers), Platform (the people who run the servers) and Installation (what this installation is: version, updates, usage reports). A plugin describes its settings page ONCE as data in its `*-common` package. The same descriptor drives the Settings navigation, the command palette's "Settings" results, the `command.findSettings` agent tool and the RLAC audit in `bun run check:manage-capabilities`.
 
 ## Define a page
 
@@ -23,7 +23,14 @@ export const secretsSettingsPage = defineSettingsPage({
   icon: "KeyRound", // any Lucide icon name
   // Route keys and old URLs of the page (see "Routes are synthesized").
   routes: { page: "home", legacy: ["/secrets"] },
-  subRoutes: [{ path: "/:name", label: "Secret", key: "detail" }],
+  subRoutes: [
+    {
+      path: "/secret/:name", // a word in front, so a secret may be called "list"
+      label: "Secret",
+      key: "detail",
+      legacy: ["/settings/secrets/:name"],
+    },
+  ],
   keywords: ["credentials", "rotate"],
   order: 3,
   sections: [
@@ -53,16 +60,16 @@ You never hand-write a `RouteSpec` for a settings page. The descriptor produces 
 | Page | `/settings/` plus the page id, e.g. `/settings/access` | `routes.page`, default the page id in camelCase |
 | Section deep link | the page path plus `/:section`, e.g. `/settings/access/:section` | `routes.section`, default `<page key>Section` |
 | Dedicated section page | `/settings/<id>/<section id>` | `section.route.key` |
-| Sub-page | the page path plus the sub-route's `path`, e.g. `/settings/secrets/:name` | `subRoutes[].key` |
+| Sub-page | the page path plus the sub-route's `path`, e.g. `/settings/secrets/secret/:name` | `subRoutes[].key` |
 
 A sub-page sits below the page in the breadcrumbs. Set `parent` to the key of another sub-route declared before it to nest it there instead, for example a full-page editor below the list it edits. Set `gate` when the sub-page needs a stricter rule than the page, typically the procedure the page saves with:
 
 ```ts
 // integration-common/src/settings.ts (excerpt)
 subRoutes: [
-  { path: "/:providerId", label: "Connections", key: "connections" },
+  { path: "/provider/:providerId", label: "Connections", key: "connections" },
   {
-    path: "/:providerId/new",
+    path: "/provider/:providerId/new",
     label: "New connection",
     key: "connectionCreate",
     parent: "connections", // Integrations / Jira / New connection
@@ -101,7 +108,7 @@ export const secretsRoutes = settingsRouteMap(secretsSettingsPage);
 A plugin with other routes combines the two with `mergeRoutes(createRoutes(...), settingsRouteMap(page))`.
 
 > [!NOTE]
-> When a sub-route is a bare `/:param` page (`/:name`, `/:providerId`), it has the same URL shape as `/:section`, so the section deep-link route is not synthesized for that page (`routes.section` does not exist on its route map).
+> A sub-route starts with a word, never with a lone parameter: `/secret/:name`, not `/:name`. A lone parameter has the shape of a section address, so an item called "storage" would open the section of that name. `defineSettingsPage` rejects it, and a sub-route that equals a section address, with a message that names both. `bun run check:ia` and `checkstack-scripts doctor` find the same collision between a settings section and any other route.
 
 The page route is guarded by the union of its sections' gates (`settingsPageGate`: any section's gate), a dedicated section route by that section's gate, and a sub-route by its own `gate` or, by default, the page's. A settings route therefore always has a gate: a caller who can see no section no longer opens an empty page by URL.
 
@@ -127,7 +134,7 @@ An Organization or Platform page appears (settings menu, settings search, the co
 
 - Gate on the manage-level rule (`{ anyRule: [...] }`; or `operate` when the operate action is itself a change, such as triggering a GitOps sync), or on the contract `procedure` that WRITES (for example `authContract.updateCustomRole`, not `getRoles`).
 - For a team-scopable type use the `{ procedure }` gate of the write procedure instead of a bare rule, so a team owner, editor or creator with no global rule still sees the page. Never drop team-scoped access when you tighten a gate.
-- A section a person can only read is hidden. A page with no changeable section is hidden, and its route renders the standard "Access denied" state when opened by URL, with one line saying who can change it. That line is derived from the gate by `describeWhoCanChange({ gate })` (the settings shell and the route guard use the same entry): the rule's level and resource noun ("Only people who can manage secrets can change this."), plus "or the team that owns it" when a team capability or team-scoped procedure also admits someone. Never write it per page.
+- A section a person can only read is hidden. A page with no changeable section is hidden, and its route renders the standard "Access denied" page when opened by URL: the page's name, one reason and who to ask. Both sentences are derived from the gate by `describeWhoCanOpen({ gate })` (the settings shell and the route guard use the same function): `reason` names the right ("You need the right to manage secrets to open this page."), `ask` names who can give it ("Ask an administrator or the team that owns it." when a team grant also opens the page). Never write them per page.
 - Read access stays where the data is used: do NOT narrow a read rule or procedure (secret pickers, integration pickers and sync status keep working). Only the settings surfaces change.
 - A plain team member cannot change a team, so there is no `inAnyTeam` gate on an Organization page. Teams and access uses `managesAnyTeam`, and Profile shows a read-only "Your teams" section for members.
 
@@ -215,7 +222,7 @@ export const gitopsPlugin = createFrontendPlugin({
 });
 ```
 
-A page registration also takes `sectionLoads` (the body of each section that declares `route`, by section id), `subRouteLoads` (the body of each sub-route, by its `path`) and `scope` (the global scope controls its routes show). Secrets, for example, registers `subRouteLoads: { "/:name": SecretDetailPage }`.
+A page registration also takes `sectionLoads` (the body of each section that declares `route`, by section id), `subRouteLoads` (the body of each sub-route, by its `path`) and `scope` (the global scope controls its routes show). Secrets, for example, registers `subRouteLoads: { "/secret/:name": SecretDetailPage }`.
 
 Inside the page, wrap the content in `SettingsPageLayout` (it renders the title, description and section tabs from the descriptor; on a sub-route of the page, such as an editor, the tabs are left out) and render each section only when the shell shows it:
 
@@ -233,7 +240,42 @@ return (
 );
 ```
 
-A list page puts its "Create x" call to action in `createAction` (forwarded to `PageLayout`), and keeps its other header controls (a follow button, "Events") in `actions`. An `EmptyState` that carries the same create action sets `ownsCreateAction`; the header `createAction` is then hidden while that empty state is mounted, so "Create satellite" appears once, and it returns as soon as the list has a row. No page flag is needed:
+`loading` and `allowed` belong together: a verdict that is still loading reads as "no", so the types ask for both or neither.
+
+### Two widths
+
+`width` picks how wide the page is. There are only two widths under `/settings`:
+
+| `width` | Use it for |
+| --- | --- |
+| `"form"` (default) | Fields and short lists, in one readable column |
+| `"table"` | A page that is mainly a table |
+
+```tsx
+<SettingsPageLayout title="API tokens" width="table" loading={loading} allowed={allowed}>
+  <DataTable data={tokens} columns={columns} />
+</SettingsPageLayout>
+```
+
+A `SettingsSection` is already a card. Never put a `Card` directly inside one. When a page shows one section and its own description, the section leaves out its title and description, so nothing is said twice.
+
+### The button of a tab
+
+Each tab of a page can have its own "New x" button. Report it from the tab's component with `usePageCreateAction`, and it appears in the page header, where every page has it:
+
+```tsx
+usePageCreateAction(canCreate && <Button onClick={open}>New team</Button>);
+```
+
+### Send somebody to a settings page
+
+Use `SettingsLink` from `@checkstack/ui` when a text names a settings page. It takes the descriptor, so the name and the address cannot go stale, and it renders plain text for a person who may not open the page:
+
+```tsx
+<p>Add a connection in <SettingsLink page={integrationSettingsPage} />.</p>
+```
+
+A list page without tabs puts its "Create x" call to action in `createAction` (forwarded to `PageLayout`), and keeps its other header controls (a follow button, "Events") in `actions`. An `EmptyState` that carries the same create action sets `ownsCreateAction`; the header `createAction` is then hidden while that empty state is mounted, so "Create satellite" appears once, and it returns as soon as the list has a row. No page flag is needed:
 
 ```tsx
 const satellites = client.listSatellites.useGatedQuery();
@@ -258,7 +300,7 @@ A section title must differ from the page title: the settings shell already rend
 
 `useSettingsPage()` returns the resolved view (visible sections, the active section and each section's `href`) when a page needs more than a yes/no per section.
 
-A page may own sub-routes below its path that are not sections, such as `/settings/plugins/install` or `/settings/integrations/<provider>`. On a sub-route the view's `subRoute` flag is set, and `SettingsPageLayout` shows the `title` and `description` you pass instead of the page's, so the sub-page does not read as its parent:
+A page may own sub-routes below its path that are not sections, such as `/settings/plugins/install` or `/settings/integrations/provider/<provider>`. On a sub-route the view's `subRoute` flag is set, and `SettingsPageLayout` shows the `title` and `description` you pass instead of the page's, so the sub-page does not read as its parent:
 
 ```tsx
 <SettingsPageLayout title="Install plugin" description="From npm or a tarball.">
@@ -277,6 +319,8 @@ Register the contribution on the backend too (`env.getExtensionPoint(searchProvi
 
 ## Old URLs
 
+The settings shell follows these redirects for a name under a settings page that is not one of its sections, so `/settings/secrets/<name>` still opens the secret with its query and hash. An address that is neither a section nor an old address shows the "Page not found" page.
+
 When a settings page replaces an older page, keep the old path working: list it in `routes.legacy`, `section.route.legacy` or the sub-route's `legacy`, or add a function redirect in `createFrontendPlugin({ redirects })` when the target depends on the query string (for example `/auth/settings?tab=roles` to `/settings/access/roles`). Export shared redirect arrays from the `*-common` package and add a row per path to `scripts/ia-redirect-table.test.ts`. Never put a function redirect on a canonical path; it would loop.
 
 ## Deep links and search
@@ -291,5 +335,5 @@ A page whose sections have different gates (Script packages: Packages on `script
 
 ## Sub-route titles and breadcrumbs
 
-A sub-route of a settings page (`/settings/plugins/install`, `/settings/integrations/:providerId`) is its own page: `SettingsPageLayout` shows the sub-route's own `title` and `description`, not the parent's. The breadcrumb comes from the sub-route's placement, which the descriptor sets to the page route; call `useBreadcrumbLabel({ routeId, label })` to replace a static crumb label with a runtime name (the integration provider's display name).
+A sub-route of a settings page (`/settings/plugins/install`, `/settings/integrations/provider/:providerId`) is its own page: `SettingsPageLayout` shows the sub-route's own `title` and `description`, not the parent's. The breadcrumb comes from the sub-route's placement, which the descriptor sets to the page route; call `useBreadcrumbLabel({ routeId, label })` to replace a static crumb label with a runtime name (the integration provider's display name).
 

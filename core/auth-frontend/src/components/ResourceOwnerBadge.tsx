@@ -6,17 +6,20 @@ import { ownershipPhrase } from "../lib/ownership-phrase.logic";
 export interface ResourceOwnerBadgeProps {
   /** The row's ownership from `useResourcesManagedBy().getOwnership(id)`. */
   ownership: ResourceOwnership | undefined;
+  /** Shown instead when no team owns it. Default: nothing. */
+  empty?: React.ReactNode;
 }
 
 /**
  * Compact per-row owner pill for management tables (catalog Groups /
- * Environments). Renders NOTHING for an unowned/globally-open resource or while
- * ownership is still loading, so ownerless rows stay clean. Fed by the batched
+ * Environments). Renders nothing (or `empty`) for an unowned/globally-open resource
+ * and while ownership is still loading, so ownerless rows stay clean. Fed by the batched
  * {@link useResourcesManagedBy} hook — never queries on its own, so it is safe
  * to render once per row without an N+1.
  */
 export const ResourceOwnerBadge: React.FC<ResourceOwnerBadgeProps> = ({
   ownership,
+  empty = null,
 }) => {
   const phrase = ownershipPhrase({
     ownership: ownership && {
@@ -24,7 +27,7 @@ export const ResourceOwnerBadge: React.FC<ResourceOwnerBadgeProps> = ({
       teams: ownership.teams,
     },
   });
-  if (!phrase) return null;
+  if (!phrase) return <>{empty}</>;
   const isPrivate = phrase.kind === "private";
   const Icon = isPrivate ? Lock : Users2;
   const title =

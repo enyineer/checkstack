@@ -1,9 +1,13 @@
+import { resolveRoute } from "@checkstack/common";
+import { telemetryRoutes } from "@checkstack/telemetry-common";
 import {
+  isObjectMissing,
   readyData,
   useBreadcrumbLabel,
   usePluginClient,
 } from "@checkstack/frontend-api";
 import {
+  NotFound,
   PageLayout,
   Tabs,
   TabPanel,
@@ -67,11 +71,21 @@ export function MetricStreamDetailPage() {
     setSearchParams(next, { replace: true });
   };
 
+  if (streamQuery.state === "idle" || isObjectMissing(streamQuery)) {
+    return (
+      <NotFound
+        subject="metric stream"
+        backTo={{ label: "logs and metrics", to: resolveRoute(telemetryRoutes.routes.signals) }}
+      />
+    );
+  }
+
   return (
     <PageLayout
       title={stream?.name ?? "Metric stream"}
       subtitle={stream?.description ?? undefined}
       loading={isLoading}
+      loadingKind="detail"
     >
       <div className="space-y-4">
         <QueryBoundary
@@ -83,7 +97,6 @@ export function MetricStreamDetailPage() {
               <Skeleton variant="chart" />
             </div>
           }
-          isMissing={(record) => !record}
         >
           {(record) => (
           <>

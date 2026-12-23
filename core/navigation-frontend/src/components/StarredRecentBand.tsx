@@ -107,12 +107,12 @@ function ItemLink({
         )
       }
     >
-      {/* The glyph slot is always reserved (10px, the status glyph's size), so
-          labels line up whether or not this kind of item has a status. */}
-      <span className="inline-flex w-2.5 shrink-0 items-center justify-center">
+      {/* The status comes after the name: most kinds of item have none, and a
+          slot before the name would leave those with a blank indent. */}
+      <span className="min-w-0 truncate">{item.label}</span>
+      <span className="inline-flex shrink-0 items-center empty:hidden">
         <Decorator item={item} siblingIds={siblingIds} />
       </span>
-      <span className="truncate">{item.label}</span>
     </NavLink>
   );
 }

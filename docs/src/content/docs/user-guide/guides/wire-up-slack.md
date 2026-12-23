@@ -52,13 +52,13 @@ Follows save as you click; there is no separate save step. There is no channel c
 
 Send a test message to verify the wiring before you rely on it:
 
-1. Open **Settings > Personal > Notifications** (`/settings/notifications`) and go to **Your channels**.
+1. Open **Settings > Personal > Notification settings** (`/settings/notifications`) and go to **Your channels**.
 2. On the **Slack** card, click the **Send test notification** button (the paper-plane icon). It is only shown once the webhook is configured.
 3. Within a second or two, the Slack channel receives the test message. If delivery fails, the card shows the full error so you can copy it.
 
 If nothing arrives:
 
-- Re-open **Settings > Personal > Notifications**, expand the **Slack** card and confirm the webhook URL is correct.
+- Re-open **Settings > Personal > Notification settings**, expand the **Slack** card and confirm the webhook URL is correct.
 - Ask an admin to open **Settings > Organization > Notification routing > Delivery attempts** (`/settings/notification-routing/attempts`) and look for a row matching the test attempt. The log records every dispatch, including failures with the response body Slack returned.
 - Confirm the Slack app is still installed in your workspace and the webhook has not been revoked.
 

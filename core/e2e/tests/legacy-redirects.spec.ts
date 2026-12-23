@@ -31,6 +31,20 @@ const CASES: ReadonlyArray<{ from: string; to: RegExp }> = [
     from: "/infrastructure/config?tab=cache",
     to: /\/settings\/queue-and-cache\/cache$/,
   },
+  // Object pages got their own word, so a secret or a provider can never hide
+  // behind a section of the page. The query and the hash stay.
+  {
+    from: "/settings/secrets/DB_PASSWORD?tab=usage#history",
+    to: /\/settings\/secrets\/secret\/DB_PASSWORD\?tab=usage#history$/,
+  },
+  {
+    from: "/settings/integrations/integration-webex.webex",
+    to: /\/settings\/integrations\/provider\/integration-webex\.webex$/,
+  },
+  // Pages that became tabs of another page.
+  { from: "/settings/updates", to: /\/settings\/about\/updates$/ },
+  { from: "/settings/usage-reporting", to: /\/settings\/about\/usage-reports$/ },
+  { from: "/settings/backstage-links", to: /\/settings\/backstage\/links$/ },
 ];
 
 test.describe("legacy URL redirects", () => {
@@ -43,6 +57,26 @@ test.describe("legacy URL redirects", () => {
       ).toHaveCount(0);
     });
   }
+
+  test("a secret that is named like a section of the page opens", async ({ page }) => {
+    for (const name of ["storage", "list"]) {
+      const created = await page.request.post("/api/secrets/createSecret", {
+        data: { json: { name, value: "e2e" } },
+      });
+      // A retry finds the secret of the first try; the page below is the check.
+      expect([200, 409]).toContain(created.status());
+      await page.goto(`/settings/secrets/secret/${name}`, { waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible({
+        timeout: NAV_TIMEOUT,
+      });
+      await expect(page).toHaveURL(new RegExp(`/settings/secrets/secret/${name}$`));
+    }
+    // The section keeps its own address.
+    await page.goto("/settings/secrets/storage", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "Secrets", level: 1 })).toBeVisible({
+      timeout: NAV_TIMEOUT,
+    });
+  });
 
   test("the redirect replaces history (back does not bounce)", async ({
     page,

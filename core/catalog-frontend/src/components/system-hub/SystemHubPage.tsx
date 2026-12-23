@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ArrowRight } from "lucide-react";
 import {
+  isObjectMissing,
   accessApiRef,
   ExtensionComponent,
   ShellRightPanelSlot,
@@ -30,13 +31,11 @@ import {
 import { TriageApi } from "@checkstack/triage-common";
 import { useProvenanceLock } from "@checkstack/gitops-frontend";
 import {
-  AccessRequestHint,
   ownershipPhrase,
   useResourcesManagedBy,
 } from "@checkstack/auth-frontend";
 import { FollowButton } from "@checkstack/notification-frontend";
 import {
-  AccessDenied,
   Button,
   NotFound,
   PageLayout,
@@ -526,21 +525,13 @@ export const SystemHubPage: React.FC = () => {
     routeId: catalogRoutes.routes.systemTab.id,
     label: system?.name,
   });
-  if (systemRead.state === "denied") {
+  // Missing and hidden read the same: nobody learns that a system exists.
+  if (systemRead.state === "idle" || isObjectMissing(systemRead)) {
     return (
-      <PageLayout title="System">
-        <AccessDenied
-          message="You do not have access to this system."
-          hint={
-            systemId ? (
-              <AccessRequestHint
-                resourceType={catalogResourceTypes.system}
-                resourceId={systemId}
-              />
-            ) : undefined
-          }
-        />
-      </PageLayout>
+      <NotFound
+        subject="system"
+        backTo={{ label: "systems", to: resolveRoute(catalogRoutes.routes.home) }}
+      />
     );
   }
   if (systemRead.state === "error") {
@@ -550,16 +541,6 @@ export const SystemHubPage: React.FC = () => {
           error={systemRead.error}
           resource="this system"
           onRetry={() => void systemRead.refetch()}
-        />
-      </PageLayout>
-    );
-  }
-  if (systemRead.state === "idle" || (systemRead.state === "ready" && !system)) {
-    return (
-      <PageLayout title="System not found">
-        <NotFound
-          subject="System"
-          message="This system doesn't exist or has been removed."
         />
       </PageLayout>
     );

@@ -4,9 +4,10 @@ import { resolveRoute } from "@checkstack/common";
 import {
   notificationContract,
   notificationRoutes,
+  notificationRoutingSettingsPage,
 } from "@checkstack/notification-common";
 import { BellOff } from "lucide-react";
-import { Button, EmptyState } from "@checkstack/ui";
+import { Button, EmptyState, SettingsLink } from "@checkstack/ui";
 
 /**
  * What "Your channels" says when no delivery channel is switched on for
@@ -42,7 +43,12 @@ export function NoChannelsNotice(): React.ReactElement {
       embedded
       icon={<BellOff className="h-10 w-10" />}
       title="No notification channel is switched on yet"
-      description="Ask a notification administrator to turn one on under Settings, Organization, Notification routing."
+      description={
+        <>
+          Ask an administrator to turn one on in{" "}
+          <SettingsLink page={notificationRoutingSettingsPage} />.
+        </>
+      }
     />
   );
 }

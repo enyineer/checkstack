@@ -89,6 +89,7 @@ export function KindRegistryPage() {
 
   return (
     <SettingsPageLayout
+      width="table"
       title="Developer tools"
       loading={kindsRead.state === "loading"}
       allowed={kindsRead.state !== "denied"}

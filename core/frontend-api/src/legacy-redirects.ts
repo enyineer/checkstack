@@ -37,6 +37,31 @@ export interface LegacyRouteInfo {
   legacy?: readonly string[];
 }
 
+/**
+ * A redirect target with the old URL's hash. A target may carry its own hash
+ * (an old page that is now a card of another page); a hash in the old URL is
+ * more precise and wins, so the result never has two.
+ */
+export function withRedirectHash({
+  target,
+  hash,
+}: {
+  target: string;
+  /** The old URL's hash with its `#`, or an empty string. */
+  hash: string;
+}): string {
+  if (hash === "" || hash === "#") return target;
+  const at = target.indexOf("#");
+  return `${at === -1 ? target : target.slice(0, at)}${hash}`;
+}
+
+/** Params come out of the matcher decoded; a path needs them encoded again. */
+function encodeParams(params: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(params).map(([key, value]) => [key, encodeURIComponent(value)]),
+  );
+}
+
 function withQuery({
   path,
   search,
@@ -72,7 +97,10 @@ export function buildRedirectRules({
       rules.push({
         path: legacyPath,
         to: ({ params, search }) =>
-          withQuery({ path: fillRoutePath({ path: route.path, params }), search }),
+          withQuery({
+            path: fillRoutePath({ path: route.path, params: encodeParams(params) }),
+            search,
+          }),
         source: "legacy",
         routeId: route.id,
         pluginId: route.pluginId,
@@ -118,5 +146,5 @@ export function resolveRedirect({
     params: match.params,
     search: new URLSearchParams(search),
   });
-  return `${target}${hash}`;
+  return withRedirectHash({ target, hash });
 }

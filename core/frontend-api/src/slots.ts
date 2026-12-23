@@ -622,11 +622,12 @@ export const PaletteResultsSlot = createSlot<PaletteResultsContext, SlotOrdering
 );
 
 /**
- * Small actions at the end of the shell's breadcrumb row (the navigation
- * plugin's star toggle). Read the current page via `usePageContext()`.
+ * Small actions every page offers, in its title row before the "..." menu (the
+ * navigation plugin's star toggle). `PageLayout` draws it once the page has
+ * content. Read the current page via `usePageContext()`.
  */
-export const BreadcrumbActionsSlot = createSlot<undefined, SlotOrdering>(
-  "core.shell.breadcrumb.actions",
+export const PageActionsSlot = createSlot<undefined, SlotOrdering>(
+  "core.page.actions",
 );
 
 /** Context of an {@link IaLandingStatSlot} extension. */

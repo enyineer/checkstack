@@ -359,6 +359,38 @@ ext.slot(UserMenuItemsSlot, {
 });
 ```
 
+### `core.page.actions`
+
+Small actions every page offers, in its title row before the "..." menu (the navigation plugin's star toggle). `PageLayout` draws it once the page has content. Read the current page via `usePageContext()`.
+
+- Export: `PageActionsSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/slots.ts`
+- Context: `undefined`
+- Metadata: `SlotOrdering`
+
+Metadata (`SlotOrdering`):
+
+```ts
+/** Position among the slot's fillers (lower first, default `0`). */
+order?: number;
+```
+
+Usage:
+
+```tsx
+import { extensionScope } from "@checkstack/frontend-api";
+import { PageActionsSlot } from "@checkstack/frontend-api";
+
+const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+
+// in createFrontendPlugin({ extensions: [...] })
+ext.slot(PageActionsSlot, {
+  id: "<what-it-adds>",
+  component: MyComponent, // renders without props
+  // metadata: { ... } is optional (SlotOrdering)
+});
+```
+
 ### `core.settings.shell`
 
 The settings shell: ONE filler (contributed by `@checkstack/settings-frontend`) wraps every page under `/settings` with the section nav, search and page gate. Without a filler the app renders settings pages bare.
@@ -414,38 +446,6 @@ const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(AppBannerSlot, {
-  id: "<what-it-adds>",
-  component: MyComponent, // renders without props
-  // metadata: { ... } is optional (SlotOrdering)
-});
-```
-
-### `core.shell.breadcrumb.actions`
-
-Small actions at the end of the shell's breadcrumb row (the navigation plugin's star toggle). Read the current page via `usePageContext()`.
-
-- Export: `BreadcrumbActionsSlot` from `@checkstack/frontend-api`
-- Defined in: `core/frontend-api/src/slots.ts`
-- Context: `undefined`
-- Metadata: `SlotOrdering`
-
-Metadata (`SlotOrdering`):
-
-```ts
-/** Position among the slot's fillers (lower first, default `0`). */
-order?: number;
-```
-
-Usage:
-
-```tsx
-import { extensionScope } from "@checkstack/frontend-api";
-import { BreadcrumbActionsSlot } from "@checkstack/frontend-api";
-
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
-
-// in createFrontendPlugin({ extensions: [...] })
-ext.slot(BreadcrumbActionsSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // renders without props
   // metadata: { ... } is optional (SlotOrdering)

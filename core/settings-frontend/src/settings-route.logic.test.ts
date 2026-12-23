@@ -6,11 +6,12 @@ import {
   type GatePrincipal,
   type SettingsSearchEntry,
   NO_TEAM_GRANTS,
+  settingsRoutes,
 } from "@checkstack/common";
 import {
-  deniedHint,
+  anchorFromHash,
   deniedOutcome,
-  fieldAnchorFromHash,
+  deniedText,
   firstSettingsPath,
   groupSettingsPages,
   moveSelection,
@@ -103,15 +104,18 @@ const admin: GatePrincipal = { ...member, accessRules: ["*"] };
 function locate({
   pathname,
   principal,
+  matchedRouteId,
 }: {
   pathname: string;
   principal: GatePrincipal;
+  matchedRouteId?: string;
 }) {
   return resolveSettingsLocation({
     pathname,
     allPages: registered.pages,
     visiblePages: filterVisibleSettings({ pages: registered.pages, principal }),
     layouts: registered.layouts,
+    matchedRouteId,
   });
 }
 
@@ -148,8 +152,8 @@ describe("resolveSettingsLocation", () => {
     );
   });
 
-  it("passes unregistered paths (e.g. About) through", () => {
-    expect(locate({ pathname: "/settings/about", principal: member }).kind).toBe(
+  it("passes unregistered paths through", () => {
+    expect(locate({ pathname: "/settings/nowhere", principal: member }).kind).toBe(
       "unregistered",
     );
   });
@@ -193,13 +197,26 @@ describe("resolveSettingsLocation", () => {
 
   it("leaves a sub-route segment on the page default", () => {
     const location = locate({
-      pathname: "/settings/profile/unknown-sub-route",
+      pathname: "/settings/profile/sub-route",
       principal: member,
+      matchedRouteId: "auth.subRoute",
     });
     expect(location.kind === "page" && location.view.activeSectionId).toBe(
       undefined,
     );
     expect(location.kind === "page" && location.view.subRoute).toBe(true);
+  });
+
+  it("tells a name that is no section from a sub-route", () => {
+    const at = (principal: GatePrincipal) =>
+      locate({
+        pathname: "/settings/queue-and-cache/OLD_NAME",
+        principal,
+        matchedRouteId: settingsRoutes(queue).section.id,
+      }).kind;
+    expect(at(admin)).toBe("unknownSection");
+    // Someone who may not open the page learns nothing about its addresses.
+    expect(at(member)).toBe("denied");
   });
 
   it("does not mark a section deep link as a sub-route", () => {
@@ -248,13 +265,12 @@ describe("moveSelection", () => {
   });
 });
 
-describe("fieldAnchorFromHash", () => {
-  it("maps #field-<id> to the anchor element id", () => {
-    expect(fieldAnchorFromHash("#field-vault-address")).toBe(
-      "field-vault-address",
-    );
-    expect(fieldAnchorFromHash("#other")).toBeUndefined();
-    expect(fieldAnchorFromHash("")).toBeUndefined();
+describe("anchorFromHash", () => {
+  it("takes the address of a field or a section, and nothing else", () => {
+    expect(anchorFromHash("#field-vault-address")).toBe("field-vault-address");
+    expect(anchorFromHash("#section-links")).toBe("section-links");
+    expect(anchorFromHash("#other")).toBeUndefined();
+    expect(anchorFromHash("")).toBeUndefined();
   });
 });
 
@@ -278,29 +294,31 @@ describe("deniedOutcome", () => {
   });
 });
 
-describe("deniedHint", () => {
+describe("deniedText", () => {
   const queuePage = registered.pages.find((page) => page.id === "queue-and-cache");
   const secretsPage = registered.pages.find((page) => page.id === "secrets");
 
   it("derives the line from the denied page's gates", () => {
     if (!queuePage) throw new Error("queue page missing");
-    expect(deniedHint({ page: queuePage })).toBe(
-      "Only people who can manage secrets can change this. Ask an admin.",
-    );
+    expect(deniedText({ page: queuePage })).toEqual({
+      reason: "You need the right to manage secrets to open this page.",
+      ask: "Ask an administrator.",
+    });
   });
 
   it("uses just the denied section when the URL names one", () => {
     if (!secretsPage) throw new Error("secrets page missing");
-    expect(deniedHint({ page: secretsPage, segment: "storage" })).toBe(
-      "Only people who can manage secrets can change this. Ask an admin.",
-    );
+    expect(deniedText({ page: secretsPage, segment: "storage" })).toEqual({
+      reason: "You need the right to manage secrets to open this page.",
+      ask: "Ask an administrator.",
+    });
   });
 
   it("matches the denied location for a member", () => {
     const location = locate({ pathname: "/settings/queue-and-cache", principal: member });
     expect(location.kind).toBe("denied");
     if (location.kind !== "denied") return;
-    expect(deniedHint({ page: location.page })).toContain("Ask an admin");
+    expect(deniedText({ page: location.page }).ask).toBe("Ask an administrator.");
   });
 });
 

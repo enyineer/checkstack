@@ -1,38 +1,49 @@
-import React, { useEffect, useState } from "react";
-import { useGlobalScope, useQueryClient } from "@checkstack/frontend-api";
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  useSignalActivity,
-  useSignalConnection,
-} from "@checkstack/signal-frontend";
+  useGlobalScope,
+  usePageContext,
+  useQueryClient,
+} from "@checkstack/frontend-api";
+import { useSignalConnection } from "@checkstack/signal-frontend";
 import { FreshnessIndicator, usePerformance } from "@checkstack/ui";
-import { freshnessState, newestDataUpdatedAt } from "./freshness.logic";
+import {
+  freshnessState,
+  isFailedPageQuery,
+  readPageQueries,
+  type PageReads,
+} from "./freshness.logic";
+
+const NOTHING_READ: PageReads = { oldestAt: undefined, failed: false };
 
 /**
- * Newest `dataUpdatedAt` across the query cache, re-read at most once per
- * `intervalMs` (the cache emits on every fetch; the marker only needs a
- * coarse "updated 5 min ago").
+ * The page's own reads, taken from the query cache at most once per
+ * `intervalMs` (the cache emits on every fetch; the marker only needs a coarse
+ * "updated 5 min ago").
  */
-function useNewestDataAt({
-  intervalMs,
-}: {
-  intervalMs: number;
-}): Date | undefined {
+function usePageReads({ intervalMs }: { intervalMs: number }): PageReads {
   const queryClient = useQueryClient();
-  const [newest, setNewest] = useState<Date | undefined>();
+  const [reads, setReads] = useState<PageReads>(NOTHING_READ);
   useEffect(() => {
     const cache = queryClient.getQueryCache();
     let pending: ReturnType<typeof setTimeout> | undefined;
     const read = () => {
       pending = undefined;
-      const next = newestDataUpdatedAt({
-        queries: cache.getAll().map((query) => query.state),
-      });
-      setNewest((prev) =>
-        prev?.getTime() === next?.getTime() ? prev : next,
+      const next = readPageQueries({ queries: cache.getAll() });
+      setReads((prev) =>
+        prev.failed === next.failed &&
+        prev.oldestAt?.getTime() === next.oldestAt?.getTime()
+          ? prev
+          : next,
       );
     };
     read();
-    const unsubscribe = cache.subscribe(() => {
+    const unsubscribe = cache.subscribe((event) => {
+      // A failure is shown at once, not at the next tick.
+      if (event.type === "updated" && event.action.type === "error") {
+        if (pending !== undefined) clearTimeout(pending);
+        pending = setTimeout(read, 0);
+        return;
+      }
       if (pending === undefined) pending = setTimeout(read, intervalMs);
     });
     return () => {
@@ -40,37 +51,39 @@ function useNewestDataAt({
       if (pending !== undefined) clearTimeout(pending);
     };
   }, [queryClient, intervalMs]);
-  return newest;
+  return reads;
 }
 
 /**
- * The top bar's "Live · updated 5 min ago" / "Paused at 14:22" marker. Live
- * means the realtime socket is up; "updated" is the newer of the last signal
- * and the last query result. Clicking toggles pause of the global scope.
+ * The top bar's "Live · updated 5 min ago" / "Paused at 14:22" marker, or "Some
+ * data could not be loaded" with "Try again". Live means the realtime socket is
+ * up; "updated" is the age of the oldest data on THIS page. Clicking toggles
+ * the pause of the global scope. A page without content (not found, no access)
+ * has nothing that could be fresh, so it shows nothing.
  */
 export function FreshnessMarker({
   className,
 }: {
   className?: string;
-}): React.ReactElement {
+}): React.ReactElement | null {
   const { isLowPower } = usePerformance();
-  const intervalMs = isLowPower ? 15_000 : 5000;
+  const queryClient = useQueryClient();
+  const { hasContent } = usePageContext();
   const { isConnected } = useSignalConnection();
-  const { lastSignalAt } = useSignalActivity({ throttleMs: intervalMs });
-  const lastDataAt = useNewestDataAt({ intervalMs });
+  const reads = usePageReads({ intervalMs: isLowPower ? 15_000 : 5000 });
   const scope = useGlobalScope();
-  const state = freshnessState({
-    isConnected,
-    lastSignalAt,
-    lastDataAt,
-    paused: scope.paused,
-  });
+  const retry = useCallback(() => {
+    void queryClient.refetchQueries({ predicate: isFailedPageQuery });
+  }, [queryClient]);
+  if (!hasContent) return null;
+  const state = freshnessState({ isConnected, reads, paused: scope.paused });
   return (
     <FreshnessIndicator
       mode={state.mode}
       updatedAt={state.updatedAt}
       pausedAt={state.pausedAt}
       onToggle={scope.paused ? scope.resume : scope.pause}
+      onRetry={retry}
       className={className}
     />
   );

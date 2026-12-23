@@ -1,7 +1,7 @@
 import { createSlot, type SlotOrdering } from "@checkstack/frontend-api";
 
 /**
- * Render slot for the platform "About Checkstack" page.
+ * Render slot for the "About this installation" page.
  *
  * The About page is a general, platform-owned surface, so it must not depend on
  * any specific plugin. Instead, plugins CONTRIBUTE self-contained section cards

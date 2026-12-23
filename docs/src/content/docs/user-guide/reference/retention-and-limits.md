@@ -44,7 +44,7 @@ To reset an override back to the defaults, clear the retention block on the assi
 
 ## Automation run retention
 
-Checkstack deletes finished automation runs, together with their steps and the artifacts they produced, once they are older than the run retention. Configure it on **Settings > Organization > Automations** (it needs the *Manage automation settings* capability, which admins hold):
+Checkstack deletes finished automation runs, together with their steps and the artifacts they produced, once they are older than the run retention. Configure it on **Settings > Organization > Automation settings** (it needs the *Manage automation settings* capability, which admins hold):
 
 | Setting | Min | Max | Default |
 |---------|-----|-----|---------|

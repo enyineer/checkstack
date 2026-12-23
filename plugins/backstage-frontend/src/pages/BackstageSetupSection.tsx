@@ -1,8 +1,14 @@
 import React, { useState } from "react";
 import { directoryKeyLabel, entityDisplayName } from "./entity-display";
-import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import { countLabel } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
+import { gitopsSettingsPage } from "@checkstack/gitops-common";
 import {
   BACKSTAGE_DIRECTORY_KEY_OPTIONS,
   BACKSTAGE_SAME_IDP_SUBJECT_KEYS,
@@ -21,7 +27,6 @@ import {
   Badge,
   Button,
   EmptyState,
-  LoadingSpinner,
   QueryBoundary,
   Select,
   SelectContent,
@@ -29,7 +34,7 @@ import {
   SelectTrigger,
   SelectValue,
   IdText,
-  SettingsPageLayout,
+  SettingsLink,
   SettingsSection,
   Table,
   TableBody,
@@ -50,7 +55,7 @@ import {
 import { chipToneClass } from "./setup-chips";
 
 /**
- * Settings > Organization > Backstage setup: the admin surface for the import,
+ * The Setup tab of Settings > Organization > Backstage: the admin surface for the import,
  * the team sync and the identity mapping. Each section previews a dry run and
  * then applies it, so nothing is written without the admin seeing it first.
  *
@@ -94,7 +99,7 @@ function ProviderSelect({
 }): React.ReactElement {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="w-96" aria-label="Backstage provider">
+      <SelectTrigger className="w-full max-w-96" aria-label="Backstage provider">
         <SelectValue placeholder="Choose a Backstage provider" />
       </SelectTrigger>
       <SelectContent>
@@ -113,26 +118,37 @@ function ProviderSelect({
   );
 }
 
-export function BackstageSetupPage(): React.ReactElement {
+export function BackstageSetupSection(): React.ReactElement {
   const client = usePluginClient(BackstageApi);
   const providers = client.listImportProviders.useGatedQuery({});
   const [providerId, setProviderId] = useState("");
+  // The tab opens for anyone who may do ONE of the three; each card is for who
+  // may do that one.
+  const accessApi = useApi(accessApiRef);
+  const teamSync = accessApi.useProcedureAccess(BackstageApi.contract.applyTeamSync);
+  const identity = accessApi.useProcedureAccess(
+    BackstageApi.contract.confirmIdentityMapping,
+  );
 
   return (
-    <SettingsPageLayout title="Backstage setup">
       <QueryBoundary
         query={providers}
         resource="the Backstage providers"
-        loading={<LoadingSpinner />}
+        kind="form"
       >
         {(list) =>
           list.length === 0 ? (
             <EmptyState
               title="No Backstage provider yet"
-              description="Add a GitOps provider of type Backstage under Settings > GitOps first."
+              description={
+                <>
+                  Add a provider of type Backstage in{" "}
+                  <SettingsLink page={gitopsSettingsPage} /> first.
+                </>
+              }
             />
           ) : (
-            <>
+            <div className="space-y-4">
               <SettingsSection
                 id="import-preview"
                 title="Import preview"
@@ -145,35 +161,38 @@ export function BackstageSetupPage(): React.ReactElement {
                   setProviderId={setProviderId}
                 />
               </SettingsSection>
-              <SettingsSection
-                id="team-sync"
-                title="Team sync"
-                description="Create one Checkstack team per Backstage owner group and keep its membership in step. A member added by hand is never removed."
-              >
-                <TeamSyncSection
-                  client={client}
-                  providers={list}
-                  providerId={providerId}
-                  setProviderId={setProviderId}
-                />
-              </SettingsSection>
-              <SettingsSection
-                id="identity-matching"
-                title="Identity matching"
-                description="Match Backstage users to Checkstack accounts. An ambiguous key never links."
-              >
-                <IdentitySection
-                  client={client}
-                  providers={list}
-                  providerId={providerId}
-                  setProviderId={setProviderId}
-                />
-              </SettingsSection>
-            </>
+              {teamSync.allowed && (
+                <SettingsSection
+                  id="team-sync"
+                  title="Team sync"
+                  description="Create one Checkstack team per Backstage owner group and keep its membership in step. A member added by hand is never removed."
+                >
+                  <TeamSyncSection
+                    client={client}
+                    providers={list}
+                    providerId={providerId}
+                    setProviderId={setProviderId}
+                  />
+                </SettingsSection>
+              )}
+              {identity.allowed && (
+                <SettingsSection
+                  id="identity-matching"
+                  title="Identity matching"
+                  description="Match Backstage users to Checkstack accounts. An ambiguous key never links."
+                >
+                  <IdentitySection
+                    client={client}
+                    providers={list}
+                    providerId={providerId}
+                    setProviderId={setProviderId}
+                  />
+                </SettingsSection>
+              )}
+            </div>
           )
         }
       </QueryBoundary>
-    </SettingsPageLayout>
   );
 }
 
@@ -226,7 +245,7 @@ function ImportPreviewBody({
 }): React.ReactElement {
   const preview = client.previewImport.useGatedQuery({ providerId });
   return (
-    <QueryBoundary query={preview} resource="the import preview" loading={<LoadingSpinner />}>
+    <QueryBoundary query={preview} resource="the import preview">
       {(result) =>
         !result.ok || result.plan === null ? (
           <p className="text-sm text-muted-foreground">

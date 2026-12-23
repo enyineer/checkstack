@@ -17,7 +17,7 @@ The rationale: unconditional auto-creation produces noise. The platform's job is
 
 They became **follows**. Instead of subscribing to a system or group per notification type, you use the **Follow** button wherever something is shown: a system, a group, an incident, a maintenance window, a health check, a satellite, or a list page to follow everything of one alert type. When you upgrade, every existing subscription becomes a follow automatically, so nobody gains or loses a notification.
 
-**Settings > Personal > Notifications > Following** (`/settings/notifications/subscriptions`, the same URL as before) lists everything you follow or muted. See [Notifications](/checkstack/user-guide/concepts/notifications/#who-gets-what-following).
+**Settings > Personal > Notification settings > Following** (`/settings/notifications/subscriptions`, the same URL as before) lists everything you follow or muted. See [Notifications](/checkstack/user-guide/concepts/notifications/#who-gets-what-following).
 
 ## Can I use SQLite?
 

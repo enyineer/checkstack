@@ -1,16 +1,17 @@
-import { formatDuration } from "@checkstack/common";
+import { resolveRoute, formatDuration } from "@checkstack/common";
 import { Link, useParams } from "react-router";
 import { useMemo } from "react";
 import {
+  problemsRoutes,
   diffStories,
   storyHasFindings,
   type ProblemDetail,
 } from "@checkstack/problems-common";
 import {
+  NotFound,
+  QueryErrorState,
   Disclosure,
-  EmptyState,
   PageLayout,
-  StatusBadge,
   formatDateTime,
   formatRelativeTime,
   useNow,
@@ -19,7 +20,7 @@ import {
   Subheading,
   linkClass,
 } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { isObjectMissing, readyData, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
 import { ProblemsApi } from "@checkstack/problems-common";
 import { ResponderControl } from "../components/ResponderControl";
 import { ActionBar } from "../components/story/ActionBar";
@@ -62,14 +63,27 @@ export function ProblemPage() {
     { id: problemId },
     { enabled: problemId.length > 0, retry: false },
   );
+  useBreadcrumbLabel({
+    routeId: problemsRoutes.routes.detail.id,
+    label: readyData(read)?.title,
+  });
 
+  if (read.state === "idle" || isObjectMissing(read)) {
+    return (
+      <NotFound
+        subject="problem"
+        backTo={{ label: "problems", to: resolveRoute(problemsRoutes.routes.list) }}
+      />
+    );
+  }
   if (read.state !== "ready") {
     return (
       <PageLayout title="Problem" loading={read.state === "loading"}>
-        {(read.state === "error" || read.state === "idle") && (
-          <EmptyState
-            title="Problem not found"
-            description="It may have been deleted (closed problems are kept for a limited time), or you cannot see it."
+        {read.state === "error" && (
+          <QueryErrorState
+            error={read.error}
+            resource="this problem"
+            onRetry={() => void read.refetch()}
           />
         )}
       </PageLayout>
@@ -104,7 +118,14 @@ function ProblemView({ problem }: { problem: ProblemDetail }) {
   const relatedExpected = problem.story.links.filter((link) => link.role === "related").length;
 
   return (
-    <PageLayout title={problem.title} meta={<ProblemMeta problem={problem} />}>
+    <PageLayout
+      title={problem.title}
+      status={{
+        kind: problemStateStatus({ state: problem.state, severity: problem.severity }),
+        label: problemStateLabel({ state: problem.state }),
+      }}
+      meta={<ProblemMeta problem={problem} />}
+    >
       {subjects.length > 0 && (
         <ul className="mb-3 flex flex-wrap gap-2" aria-label="Affected" data-testid="problem-subjects">
           {subjects.map(({ link, name, href }) => (
@@ -203,7 +224,6 @@ function ProblemMeta({ problem }: { problem: ProblemDetail }) {
   });
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-      <StatusBadge status={problemStateStatus({ state: problem.state, severity: problem.severity })} size="sm" label={problemStateLabel({ state: problem.state })} />
       {facts.map((fact, index) => (
         // The separator trails its item, so a wrapped line never starts with a dot.
         <span

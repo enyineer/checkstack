@@ -109,7 +109,7 @@ export const AccessSettingsPage: React.FC = () => {
     typedUsers.find((u) => u.id === session.data?.user?.id)?.roles ?? [];
 
   return (
-    <SettingsPageLayout title="Teams and access">
+    <SettingsPageLayout width="table" title="Teams and access">
       {active === "teams" && (
         <TeamsTab
           canReadTeams={isInAnyTeam || canReadTeams.allowed}

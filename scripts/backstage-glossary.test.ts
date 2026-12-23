@@ -63,7 +63,7 @@ describe("Backstage link review glossary", () => {
     const page = readFileSync(
       path.join(
         ROOT,
-        "plugins/backstage-frontend/src/pages/BackstageLinksPage.tsx",
+        "plugins/backstage-frontend/src/pages/BackstageLinksSection.tsx",
       ),
       "utf8",
     );

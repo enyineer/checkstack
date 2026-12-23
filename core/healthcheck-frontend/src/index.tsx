@@ -88,7 +88,7 @@ export default createFrontendPlugin({
   metadata: pluginMetadata,
   // Names for the ids this plugin owns: collectors, check types, result fields.
   displayNames: healthcheckDisplayNames,
-  // `/healthcheck/config?tab=configure` -> Settings > Platform > Health checks.
+  // `/healthcheck/config?tab=configure` -> Settings > Platform > Health check settings.
   redirects: [...healthcheckLegacyRedirects],
   settings: {
     pages: [

@@ -10,6 +10,7 @@ import {
 } from "@checkstack/ui";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import {
+  isObjectMissing,
   ExtensionSlot,
   readyData,
   usePluginClient,
@@ -131,17 +132,18 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
         <div className="flex justify-center py-8">
           <LoadingSpinner />
         </div>
+      ) : isObjectMissing(team) ? (
+        // The same words for a team that is gone and one the caller may not see.
+        <p className="text-muted-foreground">
+          This team was not found, or you do not have access to it.
+        </p>
       ) : team.state === "error" ? (
         <QueryErrorState
           error={team.error}
           onRetry={() => void team.refetch()}
           resource="the team"
         />
-      ) : detail === undefined || detail === null ? (
-        <p className="text-muted-foreground">
-          This team was not found, or you do not have access to it.
-        </p>
-      ) : (
+      ) : detail ? (
         <>
           {coverage.state === "error" || grants.state === "error" ? (
             <QueryErrorState
@@ -214,7 +216,7 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
             </CardContent>
           </Card>
         </>
-      )}
+      ) : null}
     </div>
   );
 };

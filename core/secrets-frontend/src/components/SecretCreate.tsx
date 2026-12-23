@@ -156,7 +156,7 @@ const Section: React.FC<{
         value={teamId}
         onChange={setTeamId}
         allowGlobal={hasGlobal}
-        label="Owner team"
+        label="Owning team"
         error={ownerError}
       />
       {error && (

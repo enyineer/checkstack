@@ -1,7 +1,7 @@
 import { formatClockTime } from "../../formatting/date";
 import { formatRelativeTime } from "../../formatting/relativeTime";
 
-export type FreshnessMode = "live" | "paused" | "stale";
+export type FreshnessMode = "live" | "paused" | "stale" | "failed";
 
 /** The indicator's text for a mode. */
 export function freshnessText({
@@ -18,6 +18,9 @@ export function freshnessText({
   formatTime?: (d: Date) => string;
 }): string {
   switch (mode) {
+    case "failed": {
+      return "Some data could not be loaded";
+    }
     case "live": {
       return updatedAt
         ? `Live · updated ${formatRelativeTime(updatedAt, { now })}`

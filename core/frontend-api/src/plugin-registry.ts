@@ -138,12 +138,19 @@ export function resolveAppRoute(route: PluginRoute): AppRoute {
  * routes at the same canonical path, a legacy path equal to a canonical path
  * (the redirect would shadow a live page, or vice versa), or one legacy path
  * claimed twice. Paths compare by shape (`/a/:x` equals `/a/:y`).
+ *
+ * The `:section` route of a settings page is no live page for every name: the
+ * settings shell passes a name that is no section on to the redirects. So an
+ * item that used to live at `/settings/secrets/:name` may keep that address as
+ * a legacy path.
  */
 export interface RouteConflict {
   kind: "duplicate-path" | "legacy-shadows-canonical" | "duplicate-legacy";
   routeId: string;
   message: string;
 }
+
+const SETTINGS_SECTION_ROUTE = /^\/settings\/[^/:]+\/:section$/;
 
 export function findRouteConflicts({
   existing,
@@ -182,11 +189,16 @@ export function findRouteConflicts({
       }),
     });
   }
+  const sectionRoutes = new Set(
+    [...existing, ...incoming]
+      .filter(({ fullPath }) => SETTINGS_SECTION_ROUTE.test(fullPath))
+      .map((route) => route.id),
+  );
   for (const route of [...existing, ...incoming]) {
     for (const old of route.legacy ?? []) {
       const key = normalizePattern(old);
       const shadowed = canonical.get(key);
-      if (shadowed !== undefined) {
+      if (shadowed !== undefined && !sectionRoutes.has(shadowed)) {
         conflicts.push({
           kind: "legacy-shadows-canonical",
           routeId: route.id,
@@ -280,6 +292,7 @@ class PluginRegistry {
    * Used by React components to trigger re-renders when plugins are added/removed.
    */
   private version = 0;
+  private loading = false;
   private listeners: Set<RegistryListener> = new Set();
 
   // Per-version memos (rebuilt lazily after a change).
@@ -721,6 +734,21 @@ class PluginRegistry {
   subscribe(listener: RegistryListener): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /**
+   * Whether plugins are still being loaded, so an address nobody registered
+   * may still become one. The host's loader sets it; false everywhere else.
+   */
+  isLoading(): boolean {
+    return this.loading;
+  }
+
+  /** Set by the host's plugin loader around loading the runtime plugins. */
+  setLoading(loading: boolean): void {
+    if (this.loading === loading) return;
+    this.loading = loading;
+    for (const listener of this.listeners) listener();
   }
 
   private incrementVersion() {

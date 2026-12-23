@@ -104,10 +104,12 @@ describe("per-automation pages admit a team grant on the automation", () => {
       expect(queryByText("Access denied")).toBeNull();
     });
 
-    it(`${page.name}: a caller with neither is denied`, () => {
+    it(`${page.name}: a caller with neither sees what a wrong address shows`, () => {
+      // "Access denied" for one automation would tell them that it exists.
       harness.hold([]);
-      const { queryByText } = renderPage(page);
-      expect(queryByText("Access denied")).not.toBeNull();
+      const { queryByText, queryByRole } = renderPage(page);
+      expect(queryByText("Access denied")).toBeNull();
+      expect(queryByRole("heading", { level: 1, name: / not found$/ })).not.toBeNull();
     });
   }
 });

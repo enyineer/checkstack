@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { accessApiRef, readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
+import { accessApiRef, readyData, useApi, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { GitOpsApi, gitopsContract, gitopsRoutes, providerDisplayName, type ProviderTypeInfo } from "@checkstack/gitops-common";
 import {
+  NotFound,
   DynamicForm,
   EditorBody,
   EditorSaveBar,
@@ -63,6 +64,10 @@ export const ProviderEditorPage: React.FC = () => {
   const providersRead = client.listProviders.useGatedQuery({}, { enabled: mode === "edit", gcTime: 0 });
   const providers = readyData(providersRead);
   const provider: EditableProvider | undefined = providers?.find((entry) => entry.id === providerId);
+  useBreadcrumbLabel({
+    routeId: gitopsRoutes.routes.providerEdit.id,
+    label: provider && providerDisplayName(provider).name,
+  });
   // The page's gate: the procedure this page saves with.
   const accessApi = useApi(accessApiRef);
   const createAccess = accessApi.useProcedureAccess(gitopsContract.createProvider);
@@ -75,7 +80,7 @@ export const ProviderEditorPage: React.FC = () => {
     typesRead.state === "error" ? typesRead : mode === "edit" && providersRead.state === "error" ? providersRead : undefined;
   if (failedRead?.state === "error") {
     return (
-      <PageLayout title={title} allowed={gate.allowed}>
+      <PageLayout title={title} allowed={gate.allowed} loading={gate.loading}>
         <QueryErrorState
           error={failedRead.error}
           resource={failedRead === typesRead ? "provider types" : "provider"}
@@ -95,9 +100,10 @@ export const ProviderEditorPage: React.FC = () => {
   }
   if (mode === "edit" && !provider) {
     return (
-      <PageLayout title="Provider not found" subtitle="The requested provider could not be found." allowed={gate.allowed}>
-        <p className="py-12 text-center text-muted-foreground">It may have been deleted.</p>
-      </PageLayout>
+      <NotFound
+        subject="provider"
+        backTo={{ label: "providers", to: providersPath() }}
+      />
     );
   }
 
@@ -234,7 +240,7 @@ const ProviderEditorForm: React.FC<{
       : "Change where this provider reads from, how it signs in and how often it syncs.";
 
   return (
-    <PageLayout title={title} subtitle={subtitle} maxWidth="full" allowed={allowed}>
+    <PageLayout title={title} subtitle={subtitle} maxWidth="full" allowed={allowed} loading={false}>
       <EditorBody index={editor.indexProps}>
         <EditorSection
           {...editor.sectionProps(PROVIDER_SOURCE_SECTION)}

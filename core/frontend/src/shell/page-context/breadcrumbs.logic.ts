@@ -4,9 +4,15 @@ import {
   fillRoutePath,
   isExemptPlacement,
   resolveText,
+  settingsRoutes,
+  settingsSectionRoute,
   trimTrailingSlashes,
 } from "@checkstack/common";
-import { iaTrail, type IaTree } from "@checkstack/frontend-api";
+import {
+  iaTrail,
+  type IaTree,
+  type RegisteredSettings,
+} from "@checkstack/frontend-api";
 
 function encodeRouteParams(
   params: Record<string, string>,
@@ -26,6 +32,27 @@ export interface ShellCrumb {
   to?: string;
   /** Further targets this crumb stands for; the shell renders a "+N" menu. */
   more?: Array<{ label: string; to: string }>;
+}
+
+const NO_TABS: ReadonlySet<string> = new Set();
+
+/**
+ * The routes that are a tab of a settings page: every section with an address
+ * of its own, declared by the page or contributed to it.
+ */
+export function settingsTabRouteIds({
+  pages,
+  sections,
+}: RegisteredSettings): ReadonlySet<string> {
+  return new Set([
+    ...pages.flatMap(({ descriptor }) =>
+      Object.values(settingsRoutes(descriptor).sections).map((route) => route.id),
+    ),
+    ...sections.flatMap(({ contribution }) => {
+      const route = settingsSectionRoute(contribution);
+      return route === undefined ? [] : [route.id];
+    }),
+  ]);
 }
 
 function trimSlash(path: string): string {
@@ -50,6 +77,7 @@ export function buildBreadcrumbs({
   params,
   labels,
   inserted = [],
+  tabRouteIds = NO_TABS,
   onMissingLabel,
 }: {
   tree: IaTree;
@@ -60,6 +88,11 @@ export function buildBreadcrumbs({
   labels: Record<string, string>;
   /** Crumbs a page inserts right after the root crumb (e.g. a system's group). */
   inserted?: readonly ShellCrumb[];
+  /**
+   * Routes that are a tab of the route above them. A tab is never a crumb:
+   * the page is, whichever of its addresses is open.
+   */
+  tabRouteIds?: ReadonlySet<string>;
   /** Called with each route id dropped because it has no label. */
   onMissingLabel?: (routeId: string) => void;
 }): ShellCrumb[] {
@@ -95,6 +128,13 @@ export function buildBreadcrumbs({
     });
     return filled.includes("/:") ? { label } : { label, to: filled };
   });
+  // A tab folds into its page. The page's crumb keeps the tab's address, so a
+  // page opened from that tab leads back to it.
+  for (let index = trail.length - 1; index > 0; index--) {
+    if (!tabRouteIds.has(trail[index].id)) continue;
+    const [tab] = crumbs.splice(index, 1);
+    crumbs[index - 1] = { ...crumbs[index - 1], ...(tab.to === undefined ? {} : { to: tab.to }) };
+  }
   // The current page is never a link.
   const last = crumbs.at(-1);
   if (last) crumbs[crumbs.length - 1] = { label: last.label };
@@ -113,18 +153,11 @@ export function buildBreadcrumbs({
   if (inserted.length > 0 && crumbs.length > 1) {
     crumbs.splice(1, 0, ...inserted);
   }
+  // `Signals > Signals`: a page that is one view of its parent says it once.
+  if (crumbs.length > 1 && crumbs.at(-1)?.label === crumbs.at(-2)?.label) {
+    crumbs.pop();
+    const last = crumbs.at(-1);
+    if (last) crumbs[crumbs.length - 1] = { label: last.label };
+  }
   return crumbs;
-}
-
-/**
- * Whether the trail is worth drawing. A trail of one crumb is just this page's
- * own name, which the page title right below already says ("Home" over a
- * "Home" heading). A crumb with `more` siblings is a real choice, so it stays.
- */
-export function shouldShowBreadcrumbTrail({
-  crumbs,
-}: {
-  crumbs: readonly ShellCrumb[];
-}): boolean {
-  return crumbs.length > 1 || crumbs.some((crumb) => (crumb.more?.length ?? 0) > 0);
 }

@@ -259,13 +259,13 @@ describe("auditSettingsChangeGates", () => {
         sections: [
           { id: "list", label: "List", gate: { procedure: teamManageProcedure } },
         ],
-        subRoutes: [{ path: "/:secretId", key: "detail", label: "Secret", gate }],
+        subRoutes: [{ path: "/secret/:secretId", key: "detail", label: "Secret", gate }],
       });
     const gaps = auditSettingsChangeGates({
       pages: [withSubRoute({ anyRule: [secretAccess.read] })],
     });
     expect(gaps).toHaveLength(1);
-    expect(gaps[0]?.message).toContain('sub-route "secrets/:secretId"');
+    expect(gaps[0]?.message).toContain('sub-route "secrets/secret/:secretId"');
     expect(
       auditSettingsChangeGates({
         pages: [withSubRoute({ procedure: teamManageProcedure })],

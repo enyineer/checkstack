@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { usePluginClient, wrapInSuspense } from "@checkstack/frontend-api";
+import { isRefusal, usePluginClient, wrapInSuspense } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
   AnnouncementApi,
@@ -11,6 +11,7 @@ import {
   type AnnouncementVisibility,
 } from "@checkstack/announcement-common";
 import {
+  NotFound,
   Button,
   DateTimePicker,
   EditorBody,
@@ -194,6 +195,13 @@ const AnnouncementEditorPageContent: React.FC = () => {
   };
   const title = mode === "create" ? "New announcement" : "Edit announcement";
 
+  const notFound = (
+    <NotFound
+      subject="announcement"
+      backTo={{ label: "announcements", to: listHref }}
+    />
+  );
+
   if (mode === "edit" && editor.isLoading) {
     return (
       <PageLayout title={title} loading>
@@ -201,6 +209,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
       </PageLayout>
     );
   }
+  if (mode === "edit" && editor.isError && isRefusal(editor.error)) return notFound;
   if (mode === "edit" && editor.isError) {
     return (
       <PageLayout title={title}>
@@ -209,13 +218,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
     );
   }
   if (mode === "edit" && editor.data && !saved) {
-    return (
-      <PageLayout title="Announcement not found">
-        <p className="py-12 text-center text-muted-foreground">
-          This announcement does not exist or has been deleted.
-        </p>
-      </PageLayout>
-    );
+    return notFound;
   }
 
   const severityDescription = SEVERITY_DESCRIPTIONS[draft.severity];
@@ -231,6 +234,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
       subtitle="A message shown to everyone, for news that is not about one system."
       maxWidth="full"
       loading={gate.accessLoading}
+      loadingKind="form"
       allowed={gate.allowed}
     >
       <EditorBody index={sections.indexProps}>
@@ -318,7 +322,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
               </p>
             </div>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2">
             <TimeField
               id={ANNOUNCEMENT_FIELD_IDS.startsAt}
               label="Show from"

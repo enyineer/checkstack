@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { AlertTriangle, ListOrdered, Plus, Trash2, X } from "lucide-react";
+import { AlertTriangle, Plus, Trash2, X } from "lucide-react";
 import {
+  isObjectMissing,
   accessApiRef,
   readyData,
   useApi,
@@ -20,6 +21,7 @@ import {
 import { AuthApi } from "@checkstack/auth-common";
 import { VoiceApi } from "@checkstack/voice-common";
 import {
+  NotFound,
   Alert,
   AlertContent,
   AlertDescription,
@@ -29,7 +31,6 @@ import {
   EditorBody,
   EditorSaveBar,
   EditorSection,
-  EmptyState,
   FormError,
   IconButton,
   Input,
@@ -97,6 +98,13 @@ const PolicyEditorPageContent: React.FC = () => {
       </PageLayout>
     );
   }
+  const notFound = (
+    <NotFound
+      subject="escalation policy"
+      backTo={{ label: "escalation policies", to: listHref }}
+    />
+  );
+  if (isObjectMissing(read)) return notFound;
   if (read.state === "error") {
     return (
       <PageLayout title="Escalation policy">
@@ -108,23 +116,8 @@ const PolicyEditorPageContent: React.FC = () => {
       </PageLayout>
     );
   }
-  if (read.state === "denied") {
-    return (
-      <PageLayout title="Escalation policy" allowed={false}>
-        <div />
-      </PageLayout>
-    );
-  }
   if (!policy) {
-    return (
-      <PageLayout title="Policy not found">
-        <EmptyState
-          icon={<ListOrdered className="size-10" />}
-          title="Policy not found"
-          description="It may have been deleted."
-        />
-      </PageLayout>
-    );
+    return notFound;
   }
   return <PolicyEditorForm key={policy.id} mode="edit" policy={policy} />;
 };

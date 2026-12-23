@@ -100,7 +100,7 @@ An artifact is open while `closed_at` is null. The lookups above (earlier-run se
 
 ### Artifact retention
 
-Finished runs (`success`, `failed`, `cancelled`, `skipped`) are deleted, with their steps and artifacts, once they are older than the run retention (default 90 days, **Settings > Organization > Automations**). A pending, running or waiting run is never deleted. A run is also kept, whatever its age, while it holds:
+Finished runs (`success`, `failed`, `cancelled`, `skipped`) are deleted, with their steps and artifacts, once they are older than the run retention (default 90 days, **Settings > Organization > Automation settings**). A pending, running or waiting run is never deleted. A run is also kept, whatever its age, while it holds:
 
 - an open artifact of a lifecycle type (it closes when its entity finishes, then normal retention applies);
 - the newest open artifact for its automation, type and `key` (what `find_artifact` returns);

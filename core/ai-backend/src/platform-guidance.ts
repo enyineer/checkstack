@@ -70,7 +70,7 @@ export const USAGE_REPORTING_GUIDANCE: AiGuidanceSection = {
     "words (no user, system or check names, no URLs, sizes only as ranges). " +
     "You cannot change the level: consent is a human decision and there is " +
     "no tool for it, so never offer to switch reporting on or off for the " +
-    "person. Point them to Settings > Platform > Usage reporting (or the " +
+    "person. Point them to Settings > About this installation > Usage reports (or the " +
     "consent dialog an administrator sees) to choose. If the level is set by " +
     "the environment, say so and name CHECKSTACK_USAGE_REPORTING or " +
     "DO_NOT_TRACK; it cannot be changed in the app, and on a multi-pod " +

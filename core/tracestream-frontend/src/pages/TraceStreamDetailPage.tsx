@@ -1,5 +1,8 @@
-import { useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
+import { resolveRoute } from "@checkstack/common";
+import { telemetryRoutes } from "@checkstack/telemetry-common";
+import { isObjectMissing, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
 import {
+  NotFound,
   PageLayout,
   Tabs,
   TabPanel,
@@ -91,13 +94,22 @@ export function TraceStreamDetailPage() {
   const openTraceId = searchParams.get("trace");
   const initialService = searchParams.get("service");
 
+  if (streamQuery.state === "idle" || isObjectMissing(streamQuery)) {
+    return (
+      <NotFound
+        subject="trace stream"
+        backTo={{ label: "logs and metrics", to: resolveRoute(telemetryRoutes.routes.signals) }}
+      />
+    );
+  }
+
   return (
     <PageLayout
       title={stream?.name ?? "Trace stream"}
       subtitle={stream?.description ?? undefined}
       loading={streamQuery.state === "loading"}
+      loadingKind="detail"
       // A caller who may not read this stream gets the access-denied page.
-      allowed={streamQuery.state !== "denied"}
     >
       <div className="space-y-4">
         <QueryBoundary
@@ -109,7 +121,6 @@ export function TraceStreamDetailPage() {
               <Skeleton variant="chart" />
             </div>
           }
-          isMissing={(record) => !record}
         >
           {(record) => (
           <>

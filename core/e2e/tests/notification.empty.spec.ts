@@ -62,10 +62,10 @@ test.describe("notifications & subscriptions", () => {
   }) => {
     await page.goto("/settings/notifications", { waitUntil: "load" });
 
-    // Settings > Personal > Notifications: the shell titles the page from its
+    // Settings > Personal > Notification settings: the shell titles the page from its
     // descriptor and shows one tab per section.
     await expect(
-      page.getByRole("heading", { name: "Notifications", level: 1 }),
+      page.getByRole("heading", { name: "Notification settings", level: 1 }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(page.locator("body")).not.toContainText("Page not found");
 

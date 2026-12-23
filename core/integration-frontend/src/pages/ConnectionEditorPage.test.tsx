@@ -43,13 +43,13 @@ const prodJira = {
 const pages = (start: string) => (
   <Routes>
     <Route path="/" element={<Navigate to={start} replace />} />
-    <Route path="/settings/integrations/:providerId" element={<ProviderConnectionsPage />} />
-    <Route path="/settings/integrations/:providerId/new" element={<ConnectionEditorPage />} />
-    <Route path="/settings/integrations/:providerId/:connectionId" element={<ConnectionEditorPage />} />
+    <Route path="/settings/integrations/provider/:providerId" element={<ProviderConnectionsPage />} />
+    <Route path="/settings/integrations/provider/:providerId/new" element={<ConnectionEditorPage />} />
+    <Route path="/settings/integrations/provider/:providerId/:connectionId" element={<ConnectionEditorPage />} />
   </Routes>
 );
 
-function renderAt(start: string) {
+function renderAt(start: string, getConnection: () => Promise<typeof prodJira> = async () => prodJira) {
   return renderPlugin({
     ui: pages(start),
     as: userPersona({ rules: ALL }),
@@ -57,7 +57,7 @@ function renderAt(start: string) {
       mockApi(IntegrationApi, {
         listProviders: async () => [jira],
         listConnections: async () => [prodJira],
-        getConnection: async () => prodJira,
+        getConnection,
         createConnection: async () => ({ ...prodJira, id: "c2" }),
         updateConnection: async () => prodJira,
         testProviderConnection: async () => ({ ok: false, message: "401 Unauthorized" }),
@@ -88,7 +88,7 @@ const callsOf = (view: Awaited<ReturnType<typeof renderAt>>, procedure: string) 
 
 describe("ConnectionEditorPage: create", () => {
   it("opens from New connection on the list, with its sections", async () => {
-    const view = await renderAt("/settings/integrations/jira");
+    const view = await renderAt("/settings/integrations/provider/jira");
     fireEvent.click((await view.findAllByRole("button", { name: /New connection/ }))[0]!);
     expect(await view.findByText("New Jira connection")).toBeTruthy();
     for (const title of ["Connection", "Jira settings", "Test"]) {
@@ -97,7 +97,7 @@ describe("ConnectionEditorPage: create", () => {
   });
 
   it("lists the blockers and Save jumps instead of saving", async () => {
-    const view = await renderAt("/settings/integrations/jira/new");
+    const view = await renderAt("/settings/integrations/provider/jira/new");
     await view.findByText("New Jira connection");
     // Untouched: no blocker yet. Save lists them and creates nothing.
     expect(view.queryAllByText("Enter a connection name")).toHaveLength(0);
@@ -108,7 +108,7 @@ describe("ConnectionEditorPage: create", () => {
   });
 
   it("tests the draft without saving it and shows the reason of a failure", async () => {
-    const view = await renderAt("/settings/integrations/jira/new");
+    const view = await renderAt("/settings/integrations/provider/jira/new");
     await view.findByText("New Jira connection");
     typeInto(byId(view, "ic-field-baseUrl"), "https://jira.example.com");
     typeInto(byId(view, "ic-field-apiToken"), "secret");
@@ -122,7 +122,7 @@ describe("ConnectionEditorPage: create", () => {
   });
 
   it("creates the connection and returns to the provider's list", async () => {
-    const view = await renderAt("/settings/integrations/jira/new");
+    const view = await renderAt("/settings/integrations/provider/jira/new");
     await view.findByText("New Jira connection");
     typeInto(byId(view, "ic-name"), "Prod Jira");
     typeInto(byId(view, "ic-field-baseUrl"), "https://jira.example.com");
@@ -139,8 +139,16 @@ describe("ConnectionEditorPage: create", () => {
 });
 
 describe("ConnectionEditorPage: edit", () => {
+  it("answers a refused connection like a missing one", async () => {
+    const view = await renderAt("/settings/integrations/provider/jira/c1", async () => {
+      throw Object.assign(new Error("Forbidden"), { code: "FORBIDDEN", status: 403 });
+    });
+    expect(await view.findByText("Connection not found")).toBeTruthy();
+    expect(view.container.textContent).not.toMatch(/Access denied|do not have access to the/);
+  });
+
   it("opens from the row action, seeds the connection and keeps the stored secret on save", async () => {
-    const view = await renderAt("/settings/integrations/jira");
+    const view = await renderAt("/settings/integrations/provider/jira");
     fireEvent.click((await view.findAllByLabelText("Edit Prod Jira"))[0]!);
     await waitFor(() => expect(byId(view, "ic-name").value).toBe("Prod Jira"));
     typeInto(byId(view, "ic-name"), "Prod Jira EU");
@@ -153,7 +161,7 @@ describe("ConnectionEditorPage: edit", () => {
   });
 
   it("tests the saved connection while the stored secret is kept", async () => {
-    const view = await renderAt("/settings/integrations/jira/c1");
+    const view = await renderAt("/settings/integrations/provider/jira/c1");
     await waitFor(() => expect(byId(view, "ic-name").value).toBe("Prod Jira"));
     fireEvent.click(view.getByRole("button", { name: /Test connection/ }));
     expect(await view.findByText("Connected as bot")).toBeTruthy();

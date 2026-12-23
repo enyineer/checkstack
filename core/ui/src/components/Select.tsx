@@ -161,7 +161,8 @@ const SelectItem = React.forwardRef<
     <span className="min-w-0 break-words">
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
       {description && (
-        <span id={descriptionId} className="block text-xs text-muted-foreground">
+        // Read as the option's description, so it is no part of its name.
+        <span id={descriptionId} aria-hidden="true" className="block text-xs text-muted-foreground">
           {description}
         </span>
       )}

@@ -10,6 +10,7 @@ import { useRunNames } from "./use-run-names";
 import { Link, useParams, useNavigate } from "react-router";
 import { History, ChevronLeft, ArrowUpRight } from "lucide-react";
 import {
+  isObjectMissing,
   usePluginClient,
   readyData,
   accessApiRef,
@@ -23,6 +24,7 @@ import {
 } from "@checkstack/automation-common";
 import type { AutomationRun } from "@checkstack/automation-common";
 import {
+  NotFound,
   PageLayout,
   Card,
   CardContent,
@@ -73,17 +75,15 @@ const RunsPageContent: React.FC = () => {
     schema: RunStatusSchema,
   });
 
-  // Title and crumb only (never the runs' empty state): an unreadable
-  // automation keeps the generic title.
-  const automation = readyData(
-    client.getAutomation.useGatedQuery(
-      { id: automationId ?? "" },
-      // Drop the cache entry as soon as this page unmounts: the editor seeds its
-      // form from this same `getAutomation` cache key once, and a lingering entry
-      // here would let it seed pre-edit (stale) data. See AutomationEditPage.
-      { enabled: Boolean(automationId), gcTime: 0 },
-    ),
+  // Title and crumb only (never the runs' empty state).
+  const automationRead = client.getAutomation.useGatedQuery(
+    { id: automationId ?? "" },
+    // Drop the cache entry as soon as this page unmounts: the editor seeds its
+    // form from this same `getAutomation` cache key once, and a lingering entry
+    // here would let it seed pre-edit (stale) data. See AutomationEditPage.
+    { enabled: Boolean(automationId), gcTime: 0 },
   );
+  const automation = readyData(automationRead);
   useAutomationCrumbLabel({ name: automation?.name });
   const runsQuery = client.listRuns.useGatedQuery(
     {
@@ -161,6 +161,15 @@ const RunsPageContent: React.FC = () => {
         ) : null,
     },
   ];
+
+  if (isObjectMissing(automationRead)) {
+    return (
+      <NotFound
+        subject="automation"
+        backTo={{ label: "automations", to: resolveRoute(automationRoutes.routes.list) }}
+      />
+    );
+  }
 
   return (
     <PageLayout

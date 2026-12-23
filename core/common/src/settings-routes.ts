@@ -36,22 +36,14 @@ function camelCase(value: string): string {
 export interface SettingsRouteSet {
   /** `/settings/<id>`. */
   page: RouteDefinition;
-  /**
-   * `/settings/<id>/:section`. Absent when a sub-route is a bare `/:param`
-   * page: it has the same URL shape, so the section route would shadow it.
-   */
-  section?: RouteDefinition<"section">;
+  /** `/settings/<id>/:section`. */
+  section: RouteDefinition<"section">;
   /** Dedicated section pages, by section id (`/settings/<id>/<section>`). */
   sections: Readonly<Record<string, RouteDefinition>>;
   /** Sub-pages, by their declared `path`. */
   subRoutes: Readonly<Record<string, RouteDefinition>>;
   /** Every route above, page first. */
   all: readonly RouteDefinition[];
-}
-
-/** `/:name` (one bare parameter): the same URL shape as `/:section`. */
-function isBareParamPath(path: string): boolean {
-  return /^\/:[^/]+$/.test(path);
 }
 
 function relativePath(...segments: string[]): string {
@@ -99,16 +91,13 @@ export function settingsRoutes(page: SettingsPageDescriptor): SettingsRouteSet {
       },
     },
   });
-  const shadowed = (page.subRoutes ?? []).some((sub) => isBareParamPath(sub.path));
-  const sectionRoute = shadowed
-    ? undefined
-    : (build({
-        key: sectionKey,
-        spec: {
-          path: relativePath(page.id, ":section"),
-          ia: { parent: node, label: page.label, listed: false },
-        },
-      }) as RouteDefinition<"section">);
+  const sectionRoute = build({
+    key: sectionKey,
+    spec: {
+      path: relativePath(page.id, ":section"),
+      ia: { parent: node, label: page.label, listed: false },
+    },
+  }) as RouteDefinition<"section">;
 
   const sections: Record<string, RouteDefinition> = {};
   for (const section of page.sections) {
@@ -151,7 +140,7 @@ export function settingsRoutes(page: SettingsPageDescriptor): SettingsRouteSet {
     subRoutes,
     all: [
       pageRoute,
-      ...(sectionRoute === undefined ? [] : [sectionRoute]),
+      sectionRoute,
       ...Object.values(sections),
       ...Object.values(subRoutes),
     ],
@@ -178,6 +167,31 @@ export function settingsSectionRoute(
       legacy: section.route.legacy,
     },
   });
+}
+
+/**
+ * The routes of a contributed section that has its own page, as a
+ * `PluginRoutes` object keyed by the route key it declares, so callers write
+ * `resolveRoute(updatesRoutes.routes.settings)`. The counterpart of
+ * {@link settingsRouteMap} for a section another plugin's page shows.
+ */
+export function settingsSectionRouteMap<
+  const C extends ContributedSettingsSection & {
+    section: { route: { key: string } };
+  },
+>(
+  contribution: C,
+): PluginRoutes<{
+  [K in C["section"]["route"]["key"]]: RouteDefinition<never>;
+}> {
+  return {
+    pluginId: contribution.pluginId,
+    routes: {
+      [contribution.section.route.key]: settingsSectionRoute(contribution),
+    },
+  } as unknown as PluginRoutes<{
+    [K in C["section"]["route"]["key"]]: RouteDefinition<never>;
+  }>;
 }
 
 /**
@@ -229,28 +243,10 @@ type SubRouteRoutes<P> = P extends { subRoutes: readonly (infer S)[] }
     }
   : Record<never, never>;
 
-type BarePathOf<S> = S extends { path: `/:${infer R}` }
-  ? R extends `${string}/${string}`
-    ? never
-    : S
-  : never;
-
-/** True when a sub-route is a bare `/:param` page (the section route is omitted). */
-type ShadowsSectionRoute<P> = P extends { subRoutes: readonly (infer S)[] }
-  ? [BarePathOf<S>] extends [never]
-    ? false
-    : true
-  : false;
-
-type SectionRouteEntry<P> =
-  ShadowsSectionRoute<P> extends true
-    ? Record<never, never>
-    : { [K in SectionKey<P>]: RouteDefinition<"section"> };
-
 /** The route map of a settings page, keyed by route key with typed params. */
 export type SettingsRouteMap<P> = {
   [K in PageKey<P>]: RouteDefinition<never>;
-} & SectionRouteEntry<P> & DedicatedSectionRoutes<P> &
+} & { [K in SectionKey<P>]: RouteDefinition<"section"> } & DedicatedSectionRoutes<P> &
   SubRouteRoutes<P>;
 
 /**

@@ -8,7 +8,7 @@ import {
   userFacingError,
   type UserFacingError,
 } from "@checkstack/common";
-import { AccessDenied } from "./AccessDenied";
+import { AccessDeniedPanel } from "./AccessDenied";
 import {
   Alert,
   AlertContent,
@@ -103,7 +103,7 @@ export const QueryErrorState: React.FC<QueryErrorStateProps> = ({
     return compact ? (
       <p className={cn("text-sm text-muted-foreground", className)}>{denied}</p>
     ) : (
-      <AccessDenied message={denied} className={cn("min-h-0", className)} />
+      <AccessDeniedPanel reason={denied} ask="Ask an administrator." className={className} />
     );
   }
 

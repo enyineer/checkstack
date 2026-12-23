@@ -35,7 +35,7 @@ const tabsView: SettingsPageView = {
 export const TabsPage: Story = {
   render: () => (
     <SettingsPageContext.Provider value={tabsView}>
-      <SettingsPageLayout actions={<Button>Add secret</Button>}>
+      <SettingsPageLayout width="table" createAction={<Button>New secret</Button>}>
         <SettingsSection id="list">
           <p className="text-sm text-muted-foreground">The secrets table.</p>
         </SettingsSection>
@@ -67,6 +67,17 @@ export const StackedSections: Story = {
           <p className="text-sm text-muted-foreground">Density picker.</p>
         </SettingsSection>
       </div>
+    </SettingsPageLayout>
+  ),
+};
+
+/** One section: the page title says it, so the section draws no heading. */
+export const LoneSection: Story = {
+  render: () => (
+    <SettingsPageLayout title="Password" description="Change your password.">
+      <SettingsSection id="password" title="Password" description="Change your password.">
+        <p className="text-sm text-muted-foreground">Two fields.</p>
+      </SettingsSection>
     </SettingsPageLayout>
   ),
 };

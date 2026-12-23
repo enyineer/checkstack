@@ -139,7 +139,7 @@ test.describe("navigation, sidebar & access", () => {
       menu.getByRole("menuitem", { name: "Sign out" }),
     ).toBeVisible();
     await expect(
-      menu.getByRole("menuitem", { name: "About Checkstack" }),
+      menu.getByRole("menuitem", { name: "About this installation" }),
     ).toBeVisible();
 
     // The old grouped feature nav moved to the sidebar: no menu item is named

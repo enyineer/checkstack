@@ -408,6 +408,7 @@ export function TeamChannelSetupForm({
           : "Change where this channel goes, how often it delivers and whether it is on."
       }
       allowed={permitted}
+      loading={false}
       setup={setup}
       type={{
         options: strategyOptions({ strategies, locked: progress.created }),

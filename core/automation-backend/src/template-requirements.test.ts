@@ -147,7 +147,7 @@ describe("resolveTemplateInfos", () => {
         id: JIRA,
         label: "Jira connection",
         satisfied: true,
-        setupPath: `/settings/integrations/${JIRA}`,
+        setupPath: `/settings/integrations/provider/${JIRA}`,
       },
     ]);
     // An unknown provider name falls back to a readable label.

@@ -194,9 +194,9 @@ const SkillsContent: React.FC = () => {
       subtitle="Reusable prompt templates for the chat assistant and the AI analyze step. Built-in skills ship with the platform; you can publish your own for everyone to use."
       loading={accessLoading}
       allowed={canRead}
-      actions={
+      createAction={
         canCreate ? (
-          <Button size="sm" onClick={startCreate}>
+          <Button onClick={startCreate}>
             <Plus className="mr-1 h-4 w-4" />
             New skill
           </Button>
@@ -224,7 +224,7 @@ const SkillsContent: React.FC = () => {
                   key={skill.id}
                   label={`Open ${skill.name}`}
                   onActivate={() => setViewing(skill)}
-                  className="flex h-full flex-col gap-3 rounded-lg border border-border bg-card p-4 hover:border-border-strong"
+                  className="flex h-full min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4 hover:border-border-strong"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">

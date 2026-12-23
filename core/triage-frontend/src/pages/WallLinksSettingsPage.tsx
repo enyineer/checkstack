@@ -563,6 +563,7 @@ export function WallLinksSettingsPage(): React.ReactElement {
 
   return (
     <SettingsPageLayout
+      width="table"
       title="Wall links"
       loading={linksRead.state === "loading"}
       createAction={<Button onClick={() => setCreating(true)}>

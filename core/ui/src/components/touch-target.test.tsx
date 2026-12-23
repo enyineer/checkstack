@@ -74,6 +74,7 @@ const CASES: Array<{ name: string; element: ReactElement; expected?: string }> =
   },
   { name: "Input", element: <Input controlSize="sm" /> },
   { name: "FreshnessIndicator", element: <FreshnessIndicator mode="live" onToggle={noop} /> },
+  { name: "FreshnessIndicator retry", element: <FreshnessIndicator mode="failed" onRetry={noop} /> },
   { name: "StepBadge", element: <StepBadge status="passed" onClick={noop} /> },
   {
     name: "Toggle",

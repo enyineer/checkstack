@@ -8,7 +8,7 @@ import {
   resolveOptionalText,
   resolveText,
   searchSettings,
-  SETTINGS_GROUP_META,
+  settingsPageTrail,
   type ContributedSettingsSection,
   type ResolvedSettingsPage,
   type SettingsGroup,
@@ -213,7 +213,7 @@ export function findVisibleSettings({
     label: resolveText(page.label),
     description: resolveText(page.description),
     path: resolveSettingsPath({ page }),
-    breadcrumb: `Settings > ${SETTINGS_GROUP_META[page.group].label} > ${resolveText(page.label)}`,
+    breadcrumb: settingsPageTrail({ page }),
     sections: page.sections.map((section) => ({
       id: section.id,
       label: resolveText(section.label),

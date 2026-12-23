@@ -171,7 +171,7 @@ describe("stripUnsafeMarkdownLinks", () => {
       seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
       return seed;
     };
-    for (let run = 0; run < 3000; run++) {
+    for (let run = 0; run < 20_000; run++) {
       let markdown = "";
       const length = next() % 14;
       for (let part = 0; part < length; part++) {
@@ -182,11 +182,21 @@ describe("stripUnsafeMarkdownLinks", () => {
   });
 
   it("stays linear on input that made the regex backtrack", () => {
-    const markdown = `[](${"[\\".repeat(50_000)}`;
+    // Quadratic work on any of these takes minutes, so the limit holds on a busy
+    // machine too.
+    const count = 400_000;
+    const shapes = [
+      `[](${"[\\".repeat(count)}`,
+      `${"[".repeat(count)}]`,
+      `${"[".repeat(count)}](x`,
+      `[a](${"(b)".repeat(count)}`,
+      "[](".repeat(count),
+      "[](x ".repeat(count),
+      "[]( ".repeat(count),
+      "[](x(b) ".repeat(count),
+    ];
     const start = performance.now();
-    stripUnsafeMarkdownLinks({ markdown });
-    stripUnsafeMarkdownLinks({ markdown: `${"[".repeat(50_000)}]` });
-    stripUnsafeMarkdownLinks({ markdown: `[a](${"(b)".repeat(50_000)}` });
-    expect(performance.now() - start).toBeLessThan(500);
+    for (const markdown of shapes) stripUnsafeMarkdownLinks({ markdown });
+    expect(performance.now() - start).toBeLessThan(5000);
   });
 });

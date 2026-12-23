@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
-  AccessDenied,
   Alert,
   AlertContent,
   AlertDescription,
@@ -20,6 +19,7 @@ import {
 } from "@checkstack/ui";
 import { Copy } from "lucide-react";
 import {
+  isObjectMissing,
   accessApiRef,
   readyData,
   useApi,
@@ -28,7 +28,6 @@ import {
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
-  AccessRequestHint,
   TeamAccessEditor,
   TeamOwnershipPicker,
 } from "@checkstack/auth-frontend";
@@ -110,6 +109,14 @@ export const EnvironmentEditorPage: React.FC = () => {
     mode === "edit" ? "Edit environment" : mode === "clone" ? "Clone environment" : "New environment";
 
   if (!sourceId) return <EnvironmentForm key="new" mode="create" />;
+  if (isObjectMissing(sourceRead)) {
+    return (
+      <NotFound
+        subject="environment"
+        backTo={{ label: "environments", to: LIST_HREF }}
+      />
+    );
+  }
   if (sourceRead.state === "error") {
     return (
       <PageLayout title={title}>
@@ -118,30 +125,6 @@ export const EnvironmentEditorPage: React.FC = () => {
           resource="the environment"
           onRetry={() => void sourceRead.refetch()}
         />
-      </PageLayout>
-    );
-  }
-  if (sourceRead.state === "denied") {
-    return (
-      <PageLayout title={title}>
-        <AccessDenied
-          message="You do not have access to this environment."
-          hint={
-            sourceId ? (
-              <AccessRequestHint
-                resourceType={catalogResourceTypes.environment}
-                resourceId={sourceId}
-              />
-            ) : undefined
-          }
-        />
-      </PageLayout>
-    );
-  }
-  if (sourceRead.state === "ready" && !source) {
-    return (
-      <PageLayout title="Environment not found">
-        <NotFound subject="Environment" message="This environment doesn't exist or has been removed." />
       </PageLayout>
     );
   }

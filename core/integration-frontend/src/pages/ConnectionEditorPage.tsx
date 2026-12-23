@@ -9,6 +9,7 @@ import {
 } from "@checkstack/common";
 import {
   accessApiRef,
+  isObjectMissing,
   readyData,
   useApi,
   useBreadcrumbLabel,
@@ -22,6 +23,7 @@ import {
   type ProviderConnectionRedacted,
 } from "@checkstack/integration-common";
 import {
+  NotFound,
   Button,
   DynamicForm,
   EditorBody,
@@ -67,7 +69,7 @@ const connectionsPath = (providerId: string) =>
 
 /**
  * Create or edit one provider connection on its own page
- * (`/settings/integrations/:providerId/new`, `.../:providerId/:connectionId`),
+ * (`/settings/integrations/provider/:providerId/new`, `.../:providerId/:connectionId`),
  * below the provider's connection list in the breadcrumbs. Name first, then
  * the provider's own settings form, then a test you can run before relying
  * on it.
@@ -102,12 +104,12 @@ export const ConnectionEditorPage: React.FC = () => {
   const failedRead =
     providersRead.state === "error"
       ? providersRead
-      : mode === "edit" && connectionRead.state === "error"
+      : mode === "edit" && connectionRead.state === "error" && !isObjectMissing(connectionRead)
         ? connectionRead
         : undefined;
   if (failedRead?.state === "error") {
     return (
-      <PageLayout title={title} allowed={gate.allowed}>
+      <PageLayout title={title} allowed={gate.allowed} loading={gate.loading}>
         <QueryErrorState
           error={failedRead.error}
           resource={failedRead === providersRead ? "integration providers" : "connection"}
@@ -119,7 +121,7 @@ export const ConnectionEditorPage: React.FC = () => {
   if (
     gate.loading ||
     providers === undefined ||
-    (mode === "edit" && connection === undefined && connectionRead.state !== "denied")
+    (mode === "edit" && connection === undefined && !isObjectMissing(connectionRead))
   ) {
     return (
       <PageLayout title={title} loading allowed={gate.allowed}>
@@ -127,25 +129,30 @@ export const ConnectionEditorPage: React.FC = () => {
       </PageLayout>
     );
   }
-  if (!provider?.connectionSchema) {
+  if (!provider) {
     return (
-      <PageLayout title={title} allowed={gate.allowed}>
+      <NotFound
+        subject="provider"
+        backTo={{ label: "integrations", to: resolveRoute(integrationRoutes.routes.list) }}
+      />
+    );
+  }
+  if (!provider.connectionSchema) {
+    return (
+      <PageLayout title={title} allowed={gate.allowed} loading={gate.loading}>
         <EmptyState
-          title={provider ? "No connection management" : "Provider not found"}
-          description={
-            provider
-              ? "This provider does not support site-wide connections."
-              : "No such provider is installed."
-          }
+          title="No connection management"
+          description="This provider does not support site-wide connections."
         />
       </PageLayout>
     );
   }
   if (mode === "edit" && connection?.providerId !== providerId) {
     return (
-      <PageLayout title="Connection not found" subtitle="The requested connection could not be found." allowed={gate.allowed}>
-        <p className="py-12 text-center text-muted-foreground">It may have been deleted.</p>
-      </PageLayout>
+      <NotFound
+        subject="connection"
+        backTo={{ label: "connections", to: connectionsPath(providerId) }}
+      />
     );
   }
 
@@ -318,6 +325,7 @@ const ConnectionEditorForm: React.FC<{
       }
       maxWidth="full"
       allowed={allowed}
+      loading={false}
     >
       <EditorBody index={editor.indexProps}>
         <EditorSection

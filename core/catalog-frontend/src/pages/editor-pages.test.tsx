@@ -257,7 +257,7 @@ describe("Environment editor page", () => {
       apis: [mockApi(CatalogApi, { getEnvironment: async () => null })],
     });
     expect(
-      await view.findByText("This environment doesn't exist or has been removed."),
+      await view.findByText("Environment not found"),
     ).toBeTruthy();
   });
 });

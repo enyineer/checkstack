@@ -49,7 +49,7 @@ const EMPTY_QUIET_HOURS: ScheduleDraft["quietHours"] = {
 const MODES: DeliveryMode[] = ["instant", "hourly", "daily"];
 
 /**
- * Settings > Personal > Notifications > Delivery schedule: quiet hours (held
+ * Settings > Personal > Notification settings > Delivery schedule: quiet hours (held
  * notifications arrive as ONE digest when the window ends) and, per external
  * channel, instant delivery or an hourly / daily digest.
  */

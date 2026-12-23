@@ -164,8 +164,6 @@ const REMAINING_PAGE_SPINNERS: FilesByBatch = {
   ],
   "W2-L": [
     "core/gitops-frontend/src/pages/ProviderEditorPage.tsx",
-    "plugins/backstage-frontend/src/pages/BackstageLinksPage.tsx",
-    "plugins/backstage-frontend/src/pages/BackstageSetupPage.tsx",
   ],
   "W2-M": [
     "core/oncall-frontend/src/pages/PageDetailPage.tsx",
@@ -190,7 +188,6 @@ const REMAINING_PAGE_SPINNERS: FilesByBatch = {
     "core/outbound-proxy-frontend/src/pages/OutboundProxySettingsPage.tsx",
     "core/pluginmanager-frontend/src/pages/InstalledPluginsPage.tsx",
     "core/pluginmanager-frontend/src/pages/PluginEventsPage.tsx",
-    "core/updates-frontend/src/pages/UpdatesSettingsPage.tsx",
     "core/usage-reporting-frontend/src/pages/UsageReportingPage.tsx",
   ],
   "W2-T": [

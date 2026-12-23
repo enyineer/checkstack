@@ -17,6 +17,7 @@ import { useOpenAssistant } from "@checkstack/ai-frontend";
 import { buildAskAssistantRequest } from "../editor/ask-assistant";
 import { EventCheckDialog } from "../components/EventCheckDialog";
 import {
+  isRefusal,
   usePluginClient,
   readyData,
   mapRead,
@@ -35,6 +36,7 @@ import {
   type Trigger,
 } from "@checkstack/automation-common";
 import {
+  NotFound,
   PageLayout,
   Card,
   CardContent,
@@ -776,12 +778,22 @@ const AutomationEditContent: React.FC = () => {
     },
   });
 
+  if (!isNew && loadQuery.isError && isRefusal(loadQuery.error)) {
+    return (
+      <NotFound
+        subject="automation"
+        backTo={{ label: "automations", to: resolveRoute(automationRoutes.routes.list) }}
+      />
+    );
+  }
+
   return (
     <ValidationVisibilityProvider controller={visibility}>
     <PageLayout
       title={isNew ? "New automation" : name || "Edit automation"}
       subtitle={isNew ? "Wire a trigger to one or more actions" : undefined}
       loading={accessLoading || (!isNew && loadQuery.isLoading)}
+      loadingKind="form"
       allowed={canAccessSurface && (isNew ? canManage : true)}
       actions={
         <div className="flex items-center gap-2">

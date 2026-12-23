@@ -3,7 +3,7 @@ import { pluginMetadata } from "./plugin-metadata";
 import { automationContract } from "./rpc-contract";
 
 /**
- * Settings > Organization > Automations (`/settings/automations`): the
+ * Settings > Organization > Automation settings (`/settings/automations`): the
  * instance-wide automation settings. One definition shared by the settings UI,
  * the command palette and `command.findSettings`.
  */
@@ -11,7 +11,7 @@ export const automationSettingsPage = defineSettingsPage({
   pluginId: pluginMetadata.pluginId,
   id: "automations",
   group: "organization",
-  label: "Automations",
+  label: "Automation settings",
   description: "How long finished automation runs and their artifacts are kept.",
   icon: "Workflow",
   routes: { page: "settings", section: "settingsSection" },

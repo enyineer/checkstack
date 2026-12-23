@@ -140,6 +140,7 @@ const InstalledPluginsPageContent: React.FC = () => {
   if (view.loading) {
     return (
       <SettingsPageLayout
+        width="table"
         title="Plugins"
         actions={headerActions}
         createAction={installAction}
@@ -203,10 +204,12 @@ const InstalledPluginsPageContent: React.FC = () => {
 
   return (
     <SettingsPageLayout
+      width="table"
       title="Plugins"
       actions={headerActions}
       createAction={installAction}
       allowed={view.allowed}
+      loading={false}
     >
       <SettingsSection
         id="installed"

@@ -196,4 +196,4 @@ The page keeps the focused control above the save bar: the bar publishes its hei
 - Compute blockers in a pure function and unit-test it. Each blocker's `anchor` is the DOM id of the field that fixes it.
 - Guard unsaved changes with `useUnsavedChangesGuard`; Cancel asks before it discards.
 - An edit page that seeds its draft once from a query sets `gcTime: 0` on that query (see [query invalidation](/checkstack/developer-guide/frontend/query-invalidation/)).
-- Gate the save with the contract, as any write surface: `useGatedMutation` or `useProcedureAccess`, and pass `allowed` to `PageLayout` (see [access gating](/checkstack/developer-guide/frontend/access-gating/)).
+- Gate the save with the contract, as any write surface: `useGatedMutation` or `useProcedureAccess`, and pass `allowed` together with `loading` to `PageLayout` (see [access gating](/checkstack/developer-guide/frontend/access-gating/)).

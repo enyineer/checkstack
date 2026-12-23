@@ -1,5 +1,5 @@
 import React from "react";
-import { cn, StatusBadge } from "@checkstack/ui";
+import { cn, StatusBadge, type PageHeaderStatus } from "@checkstack/ui";
 import type { StatusOrNeutral } from "@checkstack/common";
 import type { RunStatus } from "@checkstack/automation-common";
 
@@ -35,3 +35,12 @@ export const RunStatusPill: React.FC<{
     label={status === "cancelled" ? "canceled" : status}
   />
 );
+
+/** The status of a run for its page header. */
+export function runPageStatus({ status }: { status: RunStatus }): PageHeaderStatus {
+  const word = status === "cancelled" ? "canceled" : status;
+  return {
+    kind: RUN_STATUS_KIND[status],
+    label: `${word.charAt(0).toUpperCase()}${word.slice(1)}`,
+  };
+}

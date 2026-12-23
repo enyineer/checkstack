@@ -8,14 +8,19 @@
  * differs: a missing or renamed id, a changed path, a lost legacy path, a
  * different chrome or a listed entry that is no longer listed (or vice versa).
  * A NEW route is added to the baseline in the same change that adds it, so the
- * record always holds every route.
+ * record always holds every route. A route whose page moved into another one
+ * goes to `retired`: its id is never used again, and its address still leads
+ * to a live page.
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { isNodePlacement } from "../core/common/src/index.ts";
 import {
+  buildRedirectRules,
+  matchRouteId,
   resolveAppRoute,
   resolvePluginRoutes,
+  resolveRedirect,
   type AppRoute,
 } from "../core/frontend-api/src/index.ts";
 import { loadFrontendPlugins } from "./lib/load-frontend-plugins.ts";
@@ -31,6 +36,7 @@ const BaselineSchema = z.object({
       listed: z.boolean(),
     }),
   ),
+  retired: z.array(z.object({ id: z.string(), path: z.string() })),
 });
 
 const baseline = BaselineSchema.parse(
@@ -75,4 +81,33 @@ describe("route id stability", () => {
       .toSorted();
     expect(added).toEqual([]);
   });
+
+  it.each(baseline.retired.map((route) => [route.id, route.path] as const))(
+    "retired %s is not used again and its address leads to a live page",
+    (id, path) => {
+      expect(current.has(id)).toBe(false);
+      const routes = [...current.values()].map((route) => ({
+        id: route.id,
+        pluginId: route.pluginId,
+        path: route.fullPath,
+        legacy: route.legacy,
+      }));
+      const target = resolveRedirect({
+        pathname: path.replaceAll(/:[^/]+/g, "x1"),
+        rules: buildRedirectRules({
+          routes,
+          pluginRedirects: plugins.flatMap((plugin) =>
+            (plugin.redirects ?? []).map((redirect) => ({
+              pluginId: plugin.metadata.pluginId,
+              redirect,
+            })),
+          ),
+        }),
+      });
+      expect(target).toBeDefined();
+      expect(
+        matchRouteId({ pathname: target?.split(/[?#]/)[0] ?? "", routes }),
+      ).toBeDefined();
+    },
+  );
 });

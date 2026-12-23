@@ -16,7 +16,7 @@ import { problemsRoutes } from "@checkstack/problems-common";
 export const routeAudiences = {
   [problemsRoutes.routes.list.id]: ["admin", "editor", "viewer"],
   [problemsRoutes.routes.detail.id]: ["admin", "editor", "viewer"],
-  // Settings > Platform > Problems (retention): changing it is admin-only.
+  // Settings > Platform > Problem settings (retention): changing it is admin-only.
   [problemsRoutes.routes.problems.id]: ["admin"],
   [problemsRoutes.routes.problemsSection.id]: ["admin"],
 } as const satisfies GateMatrixExpectation;

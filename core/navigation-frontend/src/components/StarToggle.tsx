@@ -6,7 +6,7 @@ import { Button, cn, useToast } from "@checkstack/ui";
 import { useCurrentTarget, useStarred } from "../hooks";
 
 /**
- * Star / unstar the current page (BreadcrumbActionsSlot). Shown only on
+ * Star / unstar the current page (PageActionsSlot). Shown only on
  * pages that opt in (`recent` on the route) and for signed-in users.
  */
 export function StarToggle() {
