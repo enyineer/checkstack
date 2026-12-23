@@ -106,7 +106,7 @@ export default meta;
 type Story = StoryObj<typeof TraceWaterfall>;
 
 export const CheckoutWithError: Story = {
-  args: { spans: checkoutTrace, heightClassName: "h-[20rem]" },
+  args: { spans: checkoutTrace, maxHeightClassName: "max-h-[20rem]" },
 };
 
 /** Selection is controlled by the parent; clicking a row updates it. */
@@ -121,7 +121,7 @@ const SelectableDemo: React.FC = () => {
         spans={checkoutTrace}
         selectedSpanId={selected}
         onSpanClick={setSelected}
-        heightClassName="h-[20rem]"
+        maxHeightClassName="max-h-[20rem]"
       />
     </div>
   );
@@ -134,7 +134,7 @@ export const Selectable: Story = {
 /** Orphan spans (parent not captured) are promoted to the root level. */
 export const OrphanSpans: Story = {
   args: {
-    heightClassName: "h-[14rem]",
+    maxHeightClassName: "max-h-[14rem]",
     spans: [
       {
         spanId: "orphan-a",
@@ -173,7 +173,7 @@ export const OrphanSpans: Story = {
 /** A deep, wide synthetic trace to show virtualization + collapse at scale. */
 export const LargeTrace: Story = {
   args: {
-    heightClassName: "h-[26rem]",
+    maxHeightClassName: "max-h-[26rem]",
     spans: buildLargeTrace(),
   },
 };
@@ -231,7 +231,7 @@ export const LightAndDark: Story = {
           <p className="mb-3 text-xs font-semibold capitalize text-muted-foreground">
             {theme}
           </p>
-          <TraceWaterfall spans={checkoutTrace} heightClassName="h-[18rem]" />
+          <TraceWaterfall spans={checkoutTrace} maxHeightClassName="max-h-[18rem]" />
         </div>
       ))}
     </div>
@@ -241,7 +241,7 @@ export const LightAndDark: Story = {
 /** One span only: the axis spans exactly that span and nothing collapses. */
 export const SingleSpan: Story = {
   args: {
-    heightClassName: "h-32",
+    maxHeightClassName: "max-h-32",
     spans: [
       {
         spanId: "only",
@@ -260,7 +260,7 @@ export const SingleSpan: Story = {
 /** Zero-duration spans (instant events) keep a visible hairline and no NaN widths. */
 export const ZeroDurationSpans: Story = {
   args: {
-    heightClassName: "h-40",
+    maxHeightClassName: "max-h-40",
     spans: [
       {
         spanId: "root",
@@ -289,7 +289,7 @@ export const ZeroDurationSpans: Story = {
 /** More services than palette colours: colours repeat deterministically, names stay in the rows. */
 export const ManyServices: Story = {
   args: {
-    heightClassName: "h-[20rem]",
+    maxHeightClassName: "max-h-[20rem]",
     spans: [
       {
         spanId: "root",
@@ -313,4 +313,29 @@ export const ManyServices: Story = {
       })),
     ],
   },
+};
+
+/**
+ * A phone: the name column keeps its width, the axis shows fewer times and the
+ * lanes scroll inside the box.
+ */
+export const PhoneLongStepNames: Story = {
+  parameters: { layout: "fullscreen" },
+  render: () => (
+    <div className="w-full max-w-[360px] p-2">
+      <TraceWaterfall
+        spans={checkoutTrace.map((span) => ({
+          ...span,
+          name: `${span.name} /api/v2/organizations/{organizationId}/orders/{orderId}`,
+        }))}
+      />
+    </div>
+  ),
+};
+
+/** Every step took no measurable time: one tick, not four times "0ms". */
+export const ZeroLengthTrace: Story = {
+  render: () => (
+    <TraceWaterfall spans={checkoutTrace.map((span) => ({ ...span, startTs: T0, durationMs: 0 }))} />
+  ),
 };

@@ -3,6 +3,7 @@ import {
   formatClockTime,
   formatDate,
   formatDateTime,
+  formatDateTimeMilliseconds,
   formatDateTimeSeconds,
   formatRelativeTime,
   type DateInput,
@@ -16,6 +17,8 @@ export interface DateFormatters {
   dateTime: (value: DateInput | null | undefined) => string;
   /** "Jan 5, 2025, 2:30:05 PM" in the display zone. */
   dateTimeSeconds: (value: DateInput | null | undefined) => string;
+  /** "Jan 5, 2025, 2:30:05.123 PM" in the display zone. */
+  dateTimeMilliseconds: (value: DateInput | null | undefined) => string;
   /** "2:30 PM" in the display zone, on the viewer's clock. */
   time: (value: DateInput | null | undefined) => string;
   /** "5 minutes ago" / "in 2 hours". */
@@ -38,6 +41,7 @@ export function useDateFormatters(): DateFormatters {
       date: formatDate,
       dateTime: formatDateTime,
       dateTimeSeconds: formatDateTimeSeconds,
+      dateTimeMilliseconds: formatDateTimeMilliseconds,
       time: (value) => formatClockTime({ value }),
       relative: formatRelativeTime,
     }),

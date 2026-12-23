@@ -396,6 +396,7 @@ function AssertionTile({
     >
       <div className="space-y-2">
         <StackedTimeline
+          unit="run"
           buckets={tile.stacked}
           height={72}
           toneLabels={{ ok: RESULT_VERDICT_WORD.passed, warn: RESULT_VERDICT_WORD.degraded, down: RESULT_VERDICT_WORD.failed }}
@@ -515,6 +516,7 @@ function ExpandedTileBody({ tile }: { tile: TileModel }) {
             }
             height={160}
             maxValue={tile.unit === "%" ? 100 : undefined}
+            unit={tile.unit}
             formatY={(v) => formatMetricValue({ value: v, unit: tile.unit })}
             ariaLabel={`${tile.label} over the loaded window`}
           />

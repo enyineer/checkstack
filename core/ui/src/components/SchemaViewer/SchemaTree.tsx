@@ -7,14 +7,6 @@ import type {
   SchemaVariant,
 } from "@checkstack/common";
 
-/** Type-chip colours from the Porcelain chart tokens; a string type is not "up". */
-const TYPE_COLORS: Record<string, string> = {
-  string: "text-chart-3",
-  number: "text-chart-4",
-  integer: "text-chart-4",
-  boolean: "text-chart-5",
-};
-
 function chipClass(extra?: string): string {
   return cn(
     "inline-flex items-center rounded border border-border bg-surface-inset px-1.5 py-px font-mono text-xs leading-5",
@@ -23,14 +15,8 @@ function chipClass(extra?: string): string {
 }
 
 function TypeChip({ node }: { node: SchemaNode }) {
-  const color =
-    node.kind === "primitive"
-      ? TYPE_COLORS[node.typeLabel]
-      : node.kind === "enum" || node.kind === "const"
-        ? "text-chart-3"
-        : undefined;
   return (
-    <span className={chipClass(color ?? "text-foreground")}>
+    <span className={chipClass("text-foreground")}>
       {node.kind === "ref" ? `${node.typeLabel} (recursive)` : node.typeLabel}
     </span>
   );
@@ -74,7 +60,7 @@ function EnumValues({ node }: { node: SchemaNode }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1" aria-label="Allowed values">
       {shown.map((value) => (
-        <span key={JSON.stringify(value)} className={chipClass("text-chart-3")}>
+        <span key={JSON.stringify(value)} className={chipClass("text-foreground")}>
           {JSON.stringify(value)}
         </span>
       ))}

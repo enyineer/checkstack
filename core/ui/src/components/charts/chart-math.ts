@@ -160,8 +160,8 @@ export function toPolylineSegments({
 }
 
 /**
- * Build a closed area path (`d` attribute) under a projected line down to the
- * baseline `y`. Only contiguous (non-null) runs are filled. Returns one `d`
+ * Build a closed area path (`d` attribute) between a projected line and the
+ * baseline `y`: the zero line when zero is on the axis, else the plot's edge. Only contiguous (non-null) runs are filled. Returns one `d`
  * string per run.
  */
 export function toAreaPaths({
@@ -297,20 +297,6 @@ export function stackFractions({
 }
 
 /**
- * Pick a date-fns format string for time-axis ticks appropriate to the bucket
- * interval: dates for daily buckets, date+time for hourly, time for finer.
- */
-export function pickTickFormat({
-  intervalSeconds,
-}: {
-  intervalSeconds: number;
-}): string {
-  if (intervalSeconds >= 86_400) return "MMM d";
-  if (intervalSeconds >= 3600) return "MMM d HH:mm";
-  return "HH:mm";
-}
-
-/**
  * Map an x offset within a plot of `width` px divided into `count` equal bands
  * to the band index under the cursor. The right edge clamps into the last
  * band; positions outside the plot (or an empty plot) return null.
@@ -418,7 +404,7 @@ export function layoutDistribution({
       .reduce((sum, s) => sum + s.value, 0);
     kept = [
       ...head,
-      { id: DISTRIBUTION_OTHER_ID, label: "Other", value: tailValue },
+      { id: DISTRIBUTION_OTHER_ID, label: `Other (${sorted.length - head.length})`, value: tailValue },
     ];
   }
   const total = kept.reduce((sum, s) => sum + s.value, 0);

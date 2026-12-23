@@ -61,8 +61,44 @@ function hexOf({
   return hslTripleToHex({ triple });
 }
 
+/** Graphic tokens: 3:1 (WCAG 1.4.11) as shipped, with no opacity on top. */
+const GRAPHIC_TOKENS = [
+  "status-up-quiet",
+  "status-paused-quiet",
+  "chart-other",
+  ...Array.from({ length: 10 }, (_, i) => `chart-${i + 1}`),
+] as const;
+
+/**
+ * Loading blocks are decoration, so WCAG sets no ratio. The old one was
+ * 1.07:1, which nobody can see; this is the least a skeleton may have.
+ */
+const SKELETON_MINIMUM = 1.3;
+
 describe("themes.css contrast", () => {
   for (const mode of MODES) {
+    for (const surface of ["background", "card"] as const) {
+      for (const token of GRAPHIC_TOKENS) {
+        it(`${mode.name}: ${token} on ${surface} >= 3:1`, () => {
+          expect(
+            contrastRatio({
+              fg: hexOf({ vars: mode.vars, name: token }),
+              bg: hexOf({ vars: mode.vars, name: surface }),
+            }),
+          ).toBeGreaterThanOrEqual(3);
+        });
+      }
+    }
+    for (const surface of SURFACES) {
+      it(`${mode.name}: skeleton on ${surface} >= ${SKELETON_MINIMUM}:1`, () => {
+        expect(
+          contrastRatio({
+            fg: hexOf({ vars: mode.vars, name: "skeleton" }),
+            bg: hexOf({ vars: mode.vars, name: surface }),
+          }),
+        ).toBeGreaterThanOrEqual(SKELETON_MINIMUM);
+      });
+    }
     for (const surface of SURFACES) {
       for (const token of STATUS_TEXT_TOKENS) {
         it(`${mode.name}: ${token} on ${surface} >= 4.5:1`, () => {

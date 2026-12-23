@@ -304,3 +304,73 @@ export const UtcTimeZone: Story = {
     height: 240,
   },
 };
+
+/** Bytes step in powers of 1024, seconds in 10, 15 or 30: never 976.6KB or 16.7 min. */
+export const RoundStepsPerUnit: Story = {
+  render: () => (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {(
+        [
+          ["bytes", 3_600_000],
+          ["s", 1500],
+        ] as const
+      ).map(([unit, scale]) => (
+        <TimeSeriesChart
+          key={unit}
+          primary={{
+            id: unit,
+            label: unit,
+            points: p50.map((p) => ({ x: p.x, y: p.y === null ? null : (p.y / 160) * scale })),
+          }}
+          unit={unit}
+          formatY={(value) => formatMetricUnitValue({ value, unit })}
+          height={192}
+          ariaLabel={`Values in ${unit}`}
+        />
+      ))}
+    </div>
+  ),
+};
+
+/** The last points run along the target: its label moves away from them. */
+export const TargetOnTheData: Story = {
+  render: () => (
+    <TimeSeriesChart
+      primary={{
+        id: "availability",
+        label: "Availability",
+        points: p50.map((p, i) => ({ x: p.x, y: i < 30 ? 99.3 + (i % 5) / 20 : 99.93 })),
+      }}
+      referenceLine={{ value: 99.9, label: "Target 99.9%", tone: "down" }}
+      zeroFloor={false}
+      maxValue={100}
+      unit="%"
+      formatY={(value) => formatMetricUnitValue({ value, unit: "%" })}
+      height={192}
+      ariaLabel="Availability with its target"
+    />
+  ),
+};
+
+/** Short values under a long zone name: the gutter fits both. */
+export const LongZoneName: Story = {
+  render: function Zoned() {
+    const [ready, setReady] = React.useState(false);
+    React.useLayoutEffect(() => {
+      const previous = getTimeZonePreference();
+      setTimeZonePreference({ preference: "Asia/Kolkata" });
+      setReady(true);
+      return () => setTimeZonePreference({ preference: previous });
+    }, []);
+    return ready ? (
+      <TimeSeriesChart
+        primary={{ id: "n", label: "Open", points: p50.map((p, i) => ({ x: p.x, y: i % 4 })) }}
+        integerTicks
+        height={192}
+        ariaLabel="Open incidents in India time"
+      />
+    ) : (
+      <></>
+    );
+  },
+};

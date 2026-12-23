@@ -112,7 +112,13 @@ export const StatTile: React.FC<StatTileProps> = ({
         )}
       </div>
       <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <KpiValue size="card" value={value} status={toneStatus[tone]} />
+        <KpiValue
+          size="card"
+          value={value}
+          status={toneStatus[tone]}
+          // A long value (a URL path) wraps inside the tile.
+          className="max-w-full [overflow-wrap:anywhere]"
+        />
         {delta && DeltaIcon && (
           <span
             className={cn(

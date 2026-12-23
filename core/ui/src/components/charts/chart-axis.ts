@@ -40,6 +40,60 @@ function niceStep(raw: number): number {
   return nice * magnitude;
 }
 
+const KIB = 1024;
+
+/** Steps a clock reader expects, in ms: whole seconds, minutes, hours, days. */
+const CLOCK_STEPS_MS: ReadonlyArray<number> = [
+  ...[1, 2, 5, 10, 15, 30].map((n) => n * 1000),
+  ...[1, 2, 5, 10, 15, 30].map((n) => n * 60_000),
+  ...[1, 2, 3, 6, 12].map((n) => n * 3_600_000),
+];
+const DAY_MS = 86_400_000;
+
+/** Round up to a step that reads round in ms, s, min, h or d. `msPerUnit` scales. */
+function clockStep({ raw, msPerUnit }: { raw: number; msPerUnit: number }): number {
+  const ms = raw * msPerUnit;
+  if (ms <= 500) return niceStep(raw);
+  const step =
+    CLOCK_STEPS_MS.find((candidate) => candidate >= ms - 1e-9) ??
+    niceStep(ms / DAY_MS) * DAY_MS;
+  return step / msPerUnit;
+}
+
+/** Round up to 1 / 2 / 5 x 10^n of B, KB, MB, GB (1024 based). */
+function byteStep(raw: number): number {
+  if (raw <= 1) return niceStep(raw);
+  let scale = 1;
+  while (raw / scale >= KIB) scale *= KIB;
+  const step = niceStep(raw / scale);
+  return step >= 1000 ? scale * KIB : step * scale;
+}
+
+/**
+ * A round step for a value in `unit`: 1024 based for bytes, whole seconds /
+ * minutes / hours for time, 1 / 2 / 5 x 10^n for everything else.
+ */
+function unitStep({ raw, unit }: { raw: number; unit: string | undefined }): number {
+  // A rate ("bytes/s") is written like its base unit.
+  switch (unit?.replace(/\/s$/, "")) {
+    case "bytes":
+    case "B":
+    case "By": {
+      return byteStep(raw);
+    }
+    case "ms": {
+      return clockStep({ raw, msPerUnit: 1 });
+    }
+    case "s":
+    case "seconds": {
+      return clockStep({ raw, msPerUnit: 1000 });
+    }
+    default: {
+      return niceStep(raw);
+    }
+  }
+}
+
 /** Remove binary-float noise (0.30000000000000004) from a tick value. */
 function cleanTick({ value, step }: { value: number; step: number }): number {
   const decimals = Math.max(0, 1 - Math.floor(Math.log10(step)));
@@ -63,6 +117,7 @@ export function niceTicks({
   count = 4,
   integer = false,
   ceiling,
+  unit,
 }: {
   min: number;
   max: number;
@@ -74,6 +129,11 @@ export function niceTicks({
    * above it, so an availability chart has no "120%" gridline.
    */
   ceiling?: number;
+  /**
+   * The unit of the values. Ticks are round in what the reader sees: bytes step
+   * by 1 / 2 / 5 KB, MB or GB, times by whole seconds, minutes or hours.
+   */
+  unit?: string;
 }): NiceAxis {
   let lo = min;
   let hi = max;
@@ -86,7 +146,7 @@ export function niceTicks({
       hi += pad;
     }
   }
-  let step = niceStep((hi - lo) / Math.max(1, count));
+  let step = unitStep({ raw: (hi - lo) / Math.max(1, count), unit });
   if (integer) step = Math.max(1, Math.round(step));
   const first = Math.floor(lo / step);
   const last = Math.ceil(hi / step);
@@ -136,6 +196,30 @@ export function formatTickNumber({
 
 function trim(value: number): string {
   return String(Number(value.toFixed(1)));
+}
+
+/** Px per character of a 10px axis label, and the room around it. */
+const LABEL_CHAR_PX = 6;
+const LABEL_PAD_PX = 12;
+const MIN_GUTTER_PX = 36;
+const MAX_GUTTER_PX = 96;
+
+/**
+ * Width of the left gutter: the widest text that stands in it, which is a value
+ * label or the time zone under them ("GMT+5:30" is often the longest).
+ */
+export function axisGutter({
+  labels,
+  zoneLabel,
+}: {
+  labels: ReadonlyArray<string>;
+  zoneLabel: string;
+}): number {
+  const widest = Math.max(zoneLabel.length, ...labels.map((label) => label.length));
+  return Math.min(
+    MAX_GUTTER_PX,
+    Math.max(MIN_GUTTER_PX, widest * LABEL_CHAR_PX + LABEL_PAD_PX),
+  );
 }
 
 /** A tick on the time axis. */

@@ -1,14 +1,16 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { contrastRatio, hslTripleToHex } from "../../tokens/color";
 import {
-  contrastRatio,
-  hexToRgb,
-  hslTripleToHex,
-} from "../../tokens/color";
+  colorDistance,
+  worstColorBlindDistance,
+} from "../../tokens/color-vision";
 import {
   assignSeriesStyles,
-  SERIES_DASHES,
+  FIRST_ROUND_DASHES,
+  OTHER_SERIES_STYLE,
+  REPEAT_DASHES,
   SERIES_TOKEN_ORDER,
   seriesStyle,
 } from "./chart-palette";
@@ -26,26 +28,6 @@ function readVars({ selector }: { selector: ":root" | ".dark" }) {
   return vars;
 }
 
-function lab(hex: string): [number, number, number] {
-  const { r, g, b } = hexToRgb({ hex });
-  const lin = (c: number) => {
-    const v = c / 255;
-    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  };
-  const [R, G, B] = [lin(r), lin(g), lin(b)];
-  const t = (v: number) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116);
-  const X = t((R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047);
-  const Y = t(R * 0.2126 + G * 0.7152 + B * 0.0722);
-  const Z = t((R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883);
-  return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
-}
-
-function deltaE(a: string, b: string): number {
-  const x = lab(a);
-  const y = lab(b);
-  return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
-}
-
 describe("seriesStyle", () => {
   it("uses ten distinct token slots before repeating", () => {
     const slots = Array.from({ length: 10 }, (_, i) => seriesStyle({ index: i }).slot);
@@ -53,18 +35,29 @@ describe("seriesStyle", () => {
     expect(new Set(slots)).toEqual(new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]));
   });
 
-  it("starts solid and varies the dash pattern once the hues repeat", () => {
+  it("starts solid and repeats the hues with dashes the first ten never use", () => {
     expect(seriesStyle({ index: 0 }).dash).toBeUndefined();
-    expect(seriesStyle({ index: 9 }).dash).toBeUndefined();
     const eleventh = seriesStyle({ index: 10 });
     expect(eleventh.slot).toBe(seriesStyle({ index: 0 }).slot);
-    expect(eleventh.dash).toBe(SERIES_DASHES[1]);
-    // 14 series are all distinguishable (colour + dash is unique).
-    const keys = Array.from({ length: 14 }, (_, i) => {
+    expect(eleventh.dash).toBe(REPEAT_DASHES[0]);
+    for (const dash of REPEAT_DASHES) expect(FIRST_ROUND_DASHES).not.toContain(dash);
+  });
+
+  it("gives forty series forty different looks", () => {
+    const keys = Array.from({ length: 40 }, (_, i) => {
       const s = seriesStyle({ index: i });
-      return `${s.slot}/${s.dash}`;
+      return `${s.color}/${s.dash}`;
     });
-    expect(new Set(keys).size).toBe(14);
+    expect(new Set(keys).size).toBe(40);
+  });
+
+  it("gives Other its own style and spends no colour on it", () => {
+    const styles = assignSeriesStyles({
+      ids: ["a", "rest", "b"],
+      otherIds: new Set(["rest"]),
+    });
+    expect(styles.get("rest")).toEqual(OTHER_SERIES_STYLE);
+    expect(styles.get("b")).toEqual(seriesStyle({ index: 1 }));
   });
 
   it("never uses a status colour", () => {
@@ -96,17 +89,36 @@ describe("palette tokens (shipped css)", () => {
       }
     });
 
-    it(`${name}: hues are pairwise distinct and neighbours far apart`, () => {
-      const slots = [...SERIES_TOKEN_ORDER];
-      for (const [i, a] of slots.entries()) {
-        for (const b of slots.slice(i + 1)) {
-          expect(deltaE(hex(a), hex(b))).toBeGreaterThan(10);
+    const slots = [...SERIES_TOKEN_ORDER];
+    const pairs = slots.flatMap((a, i) =>
+      slots.slice(i + 1).map((b, k) => ({ i, j: i + 1 + k, a, b })),
+    );
+
+    it(`${name}: neighbours and the first five are far apart, colour blind or not`, () => {
+      for (const { i, j, a, b } of pairs) {
+        if (j !== i + 1 && j >= 5) continue;
+        const pair = { a: hex(a), b: hex(b) };
+        expect(colorDistance(pair)).toBeGreaterThanOrEqual(15);
+        expect(worstColorBlindDistance(pair)).toBeGreaterThanOrEqual(9.5);
+      }
+    });
+
+    it(`${name}: any two hues differ; the close ones for the colour blind have another dash`, () => {
+      for (const { i, j, a, b } of pairs) {
+        const pair = { a: hex(a), b: hex(b) };
+        expect(colorDistance(pair)).toBeGreaterThanOrEqual(10);
+        expect(worstColorBlindDistance(pair)).toBeGreaterThanOrEqual(6);
+        if (worstColorBlindDistance(pair) < 8) {
+          expect(FIRST_ROUND_DASHES[i]).not.toBe(FIRST_ROUND_DASHES[j]);
         }
       }
-      for (const [i, a] of slots.entries()) {
-        const next = slots[i + 1];
-        if (next !== undefined) {
-          expect(deltaE(hex(a), hex(next))).toBeGreaterThan(30);
+    });
+
+    it(`${name}: Other and the muted text are no series colour`, () => {
+      for (const token of ["chart-other", "muted-foreground"]) {
+        const grey = hslTripleToHex({ triple: vars.get(token) ?? "" });
+        for (const slot of slots) {
+          expect(colorDistance({ a: hex(slot), b: grey })).toBeGreaterThanOrEqual(10);
         }
       }
     });
@@ -115,7 +127,7 @@ describe("palette tokens (shipped css)", () => {
       for (const slot of SERIES_TOKEN_ORDER) {
         for (const status of ["status-up", "status-degraded", "status-down"]) {
           const statusHex = hslTripleToHex({ triple: vars.get(status) ?? "" });
-          expect(deltaE(hex(slot), statusHex)).toBeGreaterThan(15);
+          expect(colorDistance({ a: hex(slot), b: statusHex })).toBeGreaterThanOrEqual(10);
         }
       }
     });

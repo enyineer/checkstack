@@ -5,10 +5,7 @@ import {
   zonedTimeToUtc,
   type Shift,
 } from "@checkstack/oncall-common";
-import { formatWeekdayDateTime } from "@checkstack/ui";
-
-/** Number of chart colors a person can have (`--chart-1` ... `--chart-5`). */
-export const TIMELINE_COLORS = 5;
+import { assignSeriesStyles, formatWeekdayDateTime, type SeriesStyle } from "@checkstack/ui";
 
 export interface TimelineBar {
   key: string;
@@ -19,15 +16,23 @@ export interface TimelineBar {
   widthPercent: number;
   start: Date;
   end: Date;
-  colorIndex: number;
 }
 
-/** A stable color for a person: the same id always gets the same color. */
-export function colorIndexFor({ userKey }: { userKey: string }): number {
-  let hash = 0;
-  for (const char of userKey)
-    hash = (hash * 31 + (char.codePointAt(0) as number)) >>> 0;
-  return hash % TIMELINE_COLORS;
+const userKeyOf = (shift: Shift): string => shift.user.userId ?? shift.user.name ?? "unknown";
+
+/**
+ * The style of every person in a schedule. People are taken in sorted order
+ * over all rows, so two of them never share a style and a person looks the same
+ * in every row.
+ */
+export function personStyles({
+  shifts,
+}: {
+  shifts: readonly Shift[];
+}): Map<string, SeriesStyle> {
+  return assignSeriesStyles({
+    ids: [...new Set(shifts.map((shift) => userKeyOf(shift)))].toSorted(),
+  });
 }
 
 /** Bars of `shifts` inside `[from, to)`: clipped, positioned in percent, never empty. */
@@ -47,7 +52,7 @@ export function timelineBars({
     const start = Math.max(shift.start.getTime(), from.getTime());
     const end = Math.min(shift.end.getTime(), to.getTime());
     if (end <= start) continue;
-    const userKey = shift.user.userId ?? shift.user.name ?? "unknown";
+    const userKey = userKeyOf(shift);
     bars.push({
       key: `${userKey}-${shift.start.getTime()}-${index}`,
       userKey,
@@ -56,7 +61,6 @@ export function timelineBars({
       widthPercent: ((end - start) / span) * 100,
       start: new Date(start),
       end: new Date(end),
-      colorIndex: colorIndexFor({ userKey }),
     });
   }
   return bars;

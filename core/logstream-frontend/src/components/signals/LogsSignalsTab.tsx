@@ -374,6 +374,7 @@ export function LogsSignalsTab({
           />
         ) : (
           <StackedTimeline
+            unit="line"
             buckets={stacked}
             ariaLabel="Log lines over time by severity"
             toneLabels={SEVERITY_STACK_LABELS}

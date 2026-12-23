@@ -1,4 +1,5 @@
 import { STATUS_WORD, type StatusKind } from "@checkstack/common";
+import { groupNeighbours } from "../charts/series-marks";
 
 export interface HeartbeatBucket {
   status: StatusKind;
@@ -99,19 +100,66 @@ export function heartbeatAriaSummary({
   return prefix ? `${prefix}: ${body}` : body;
 }
 
-/** Compact span label: "45m", "24h", "7d". */
-export function formatSpan({ ms }: { ms: number }): string {
-  const minutes = Math.round(ms / 60_000);
-  if (minutes < 60) return `${Math.max(1, minutes)}m`;
-  const hours = Math.round(ms / 3_600_000);
-  if (hours < 48) return `${hours}h`;
-  return `${Math.round(ms / 86_400_000)}d`;
+/** Worst first: the status a run of merged buckets takes. */
+const MERGE_ORDER: ReadonlyArray<StatusKind> = [
+  "down",
+  "degraded",
+  "maintenance",
+  "up",
+  "nodata",
+  "paused",
+];
+
+/** A drawn tick: one bucket, or neighbours merged because they did not fit. */
+export interface HeartbeatTick {
+  bucket: HeartbeatBucket;
+  /** Index in the given buckets of the bucket this tick opens (its worst one). */
+  index: number;
 }
 
 /**
- * The automatic axis: "-24h" under the oldest edge, "now" under the newest.
- * (Uses a real minus sign so the label is not read as a hyphen.)
+ * Merge neighbouring buckets down to `max` ticks. The worst status wins, so one
+ * failed run among a thousand is still a full-height tick, and the label counts
+ * what is inside.
  */
+export function mergeHeartbeatBuckets({
+  buckets,
+  max,
+}: {
+  buckets: ReadonlyArray<HeartbeatBucket>;
+  max: number;
+}): HeartbeatTick[] {
+  return groupNeighbours({ items: buckets, max }).flatMap(({ from, items }) => {
+    const first = items[0];
+    if (first === undefined) return [];
+    if (items.length === 1) return [{ bucket: first, index: from }];
+    const status =
+      MERGE_ORDER.find((kind) => items.some((item) => item.status === kind)) ??
+      first.status;
+    return [
+      {
+        index: from + items.findIndex((item) => item.status === status),
+        bucket: {
+          status,
+          start: first.start,
+          end: items.at(-1)?.end,
+          label: heartbeatAriaSummary({ buckets: items }),
+        },
+      },
+    ];
+  });
+}
+
+/** Span label: "45 min", "24 h", "7 d". */
+export function formatSpan({ ms }: { ms: number }): string {
+  const minutes = Math.round(ms / 60_000);
+  if (minutes < 60) return `${Math.max(1, minutes)} min`;
+  const hours = Math.round(ms / 3_600_000);
+  if (hours < 48) return `${hours} h`;
+  return `${Math.round(ms / 86_400_000)} d`;
+}
+
+/** The automatic axis: "24 h ago" under the oldest edge, "now" under the newest. */
 export function autoHeartbeatAxis({
   buckets,
 }: {
@@ -122,7 +170,7 @@ export function autoHeartbeatAxis({
   if (!start || !end) return [];
   const span = end.getTime() - start.getTime();
   return [
-    { at: 0, label: `−${formatSpan({ ms: span })}` },
+    { at: 0, label: `${formatSpan({ ms: span })} ago` },
     { at: 1, label: "now" },
   ];
 }

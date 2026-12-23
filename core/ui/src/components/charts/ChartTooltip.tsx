@@ -1,5 +1,6 @@
 import React from "react";
 import { cn } from "../../utils";
+import { SeriesSwatch } from "./SeriesSwatch";
 
 /** Tone of a tooltip row's leading dot. */
 export type ChartTooltipTone =
@@ -30,6 +31,10 @@ export interface ChartTooltipRow {
   tone?: ChartTooltipTone;
   /** A CSS colour for the leading swatch (series colour); wins over `tone`. */
   color?: string;
+  /** The dash of the series line, so the swatch matches the drawn line. */
+  dash?: string;
+  /** The series is drawn as bars or slices: a filled square, not a line. */
+  filled?: boolean;
 }
 
 export interface ChartTooltipProps {
@@ -64,10 +69,10 @@ export const ChartTooltip: React.FC<ChartTooltipProps> = ({
         {rows.map((row) => (
           <div key={row.id} className="flex items-center gap-1.5">
             {row.color ? (
-              <span
-                className="h-1.5 w-1.5 shrink-0 rounded-sm"
-                style={{ background: row.color }}
-                aria-hidden
+              <SeriesSwatch
+                color={row.color}
+                dash={row.dash}
+                filled={row.filled}
               />
             ) : (
               row.tone && (

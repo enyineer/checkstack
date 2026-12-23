@@ -130,6 +130,7 @@ export const HealthCheckLatencyChart: React.FC<
             ? { value: band.to, label: "Expected max", tone: "warn" }
             : undefined
         }
+        unit="ms"
         formatY={(value) => formatMetricUnitValue({ value, unit: "ms" })}
         ariaLabel={`Health check latency, average ${avgLatency.toFixed(0)} milliseconds${
           p95Points ? " with p95 envelope" : ""

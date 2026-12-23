@@ -97,7 +97,7 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
               {formatSpanDuration(data.summary.durationMs)}
             </span>
             <span className="tabular-nums">
-              {countLabel({ count: data.summary.spanCount, singular: "span" })}
+              {countLabel({ count: data.summary.spanCount, singular: "step" })}
             </span>
             {data.summary.hasError && (
               <StatusBadge status="down" label="Error" />
@@ -121,8 +121,8 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
         empty={
         <EmptyState
           icon={<MousePointerClick className="h-8 w-8" />}
-          title="No spans"
-          description="This trace kept only a summary. Its raw spans were not retained by the sampling policy, or have aged out of retention."
+          title="No steps"
+          description="This trace kept only a summary. Its steps were not retained by the sampling policy, or have aged out of retention."
         />
         }
       >
@@ -135,8 +135,8 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
                 spans={waterfallSpans}
                 selectedSpanId={effectiveSelected}
                 onSpanClick={setSelectedSpanId}
-                heightClassName="h-full max-md:h-[55dvh]"
-                className="h-full"
+                maxHeightClassName="max-h-full max-md:max-h-[55dvh]"
+                className="max-h-full"
               />
             }
             detail={
@@ -147,8 +147,8 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
               ) : (
                 <EmptyState
                   icon={<MousePointerClick className="h-8 w-8" />}
-                  title="Select a span"
-                  description="Pick a span in the waterfall to see its attributes, events and status."
+                  title="Select a step"
+                  description="Pick a step in the waterfall to see its attributes, events and status."
                 />
               )
             }

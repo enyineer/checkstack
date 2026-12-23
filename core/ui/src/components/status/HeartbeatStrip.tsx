@@ -3,12 +3,15 @@ import { useMemo } from "react";
 import type { StatusKind } from "@checkstack/common";
 import { cn, focusRing } from "../../utils";
 import { formatDateTime } from "../../formatting";
+import { ChartNoData } from "../charts/ChartNoData";
+import { useBarBudget } from "../charts/use-bar-budget";
 import {
   HEARTBEAT_DEFAULT_HEIGHT,
   autoHeartbeatAxis,
   heartbeatAriaSummary,
   heartbeatBucketTitle,
   heartbeatTickHeight,
+  mergeHeartbeatBuckets,
   type HeartbeatAxisTick,
   type HeartbeatBucket,
 } from "./HeartbeatStrip.logic";
@@ -16,24 +19,30 @@ import {
 export type { HeartbeatBucket, HeartbeatAxisTick } from "./HeartbeatStrip.logic";
 
 const tickClass: Record<StatusKind, string> = {
-  up: "bg-status-up opacity-[0.55]",
+  up: "bg-status-up-quiet",
   degraded: "bg-status-degraded",
   down: "bg-status-down",
   maintenance: "hatch",
   nodata: "bg-status-nodata",
-  paused: "bg-muted-foreground opacity-60",
+  paused: "bg-status-paused-quiet",
 };
 
 export interface HeartbeatStripProps {
-  /** Buckets oldest-first (left -> right). */
+  /**
+   * Buckets oldest-first (left -> right). More than fit (one per 3px) are merged
+   * with their neighbours; the worst status wins.
+   */
   buckets: ReadonlyArray<HeartbeatBucket>;
   /** Strip height in px. Defaults to 20. */
   height?: number;
-  /** Axis under the strip: explicit ticks, `"auto"` ("-24h ... now"), or none. */
+  /** Axis under the strip: explicit ticks, `"auto"` ("24 h ago ... now"), or none. */
   axis?: { ticks: ReadonlyArray<HeartbeatAxisTick> } | "auto";
   /** Accessible summary prefix, e.g. "24 h". The counts are appended. */
   ariaLabel: string;
-  /** Makes each bucket a button. */
+  /**
+   * Makes each tick a button. The index is that of a bucket in `buckets`; a tick
+   * of merged buckets opens its worst one.
+   */
   onBucketClick?: (index: number) => void;
   className?: string;
 }
@@ -82,6 +91,11 @@ export const HeartbeatStrip: React.FC<HeartbeatStripProps> = ({
   onBucketClick,
   className,
 }) => {
+  const { ref, maxBars } = useBarBudget();
+  const drawn = useMemo(
+    () => mergeHeartbeatBuckets({ buckets, max: maxBars }),
+    [buckets, maxBars],
+  );
   const summary = useMemo(
     () => heartbeatAriaSummary({ buckets, prefix: ariaLabel }),
     [buckets, ariaLabel],
@@ -96,22 +110,27 @@ export const HeartbeatStrip: React.FC<HeartbeatStripProps> = ({
     [axis, buckets],
   );
 
+  if (buckets.length === 0) {
+    return <ChartNoData label={ariaLabel} height={height} className={className} />;
+  }
+
   return (
     // `min-w-0` + `overflow-hidden`: the strip takes the width its parent gives
     // it and never pushes past it (a grid/flex parent would otherwise let it
-    // overflow onto the neighbouring percentage and axis labels). A container
-    // query drops the 1px gaps when the strip is too narrow to afford them.
+    // overflow onto the neighbouring percentage and axis labels). Buckets that
+    // do not fit are merged, so a tick always keeps its width beside the gap.
     <div
+      ref={ref}
       data-testid="heartbeat-strip"
-      className={cn("@container w-full min-w-0", className)}
+      className={cn("w-full min-w-0", className)}
     >
       <div
         role="img"
         aria-label={summary}
-        className="flex w-full min-w-0 items-end gap-px overflow-hidden @max-[22rem]:gap-0"
+        className="flex w-full min-w-0 items-end gap-px overflow-hidden"
         style={{ height }}
       >
-        {buckets.map((bucket, index) => {
+        {drawn.map(({ bucket, index }) => {
           const title = heartbeatBucketTitle({
             bucket,
             formatTime: formatDateTime,

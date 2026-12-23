@@ -18,6 +18,7 @@ export {
   formatClockTime,
   formatDate,
   formatDateTime,
+  formatDateTimeMilliseconds,
   formatDateTimeSeconds,
   formatTime,
   formatWeekdayDateTime,

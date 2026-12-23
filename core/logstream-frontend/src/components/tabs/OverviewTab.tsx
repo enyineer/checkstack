@@ -137,6 +137,7 @@ export function OverviewTab({
         >
           {() => (
             <StackedTimeline
+              unit="line"
               buckets={stacked}
               ariaLabel="Log severity counts over time"
               toneLabels={SEVERITY_STACK_LABELS}

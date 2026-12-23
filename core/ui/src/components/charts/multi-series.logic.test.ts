@@ -67,10 +67,14 @@ describe("hover lookups", () => {
 });
 
 describe("stackSeries", () => {
-  it("stacks cumulatively and leaves null slots for missing values", () => {
+  it("stacks bars cumulatively and leaves null slots for missing values", () => {
     const a = { id: "a", points: pts([1, 2, 3]) };
     const b = { id: "b", points: [{ x: 0, y: 10 }, { x: 2, y: 20 }] };
-    const stacked = stackSeries({ series: [a, b], xs: [0, 1, 2] });
+    const stacked = stackSeries({
+      series: [a, b],
+      xs: [0, 1, 2],
+      interpolate: false,
+    });
     expect(stacked.get("a")).toEqual([
       { x: 0, y0: 0, y1: 1 },
       { x: 1, y0: 0, y1: 2 },
@@ -84,8 +88,27 @@ describe("stackSeries", () => {
   });
 });
 
+describe("stackSeries for areas", () => {
+  it("reads a slow series between its values, so the stack has no holes", () => {
+    const fast = { id: "fast", points: pts([1, 1, 1, 1, 1]) };
+    const slow = { id: "slow", points: [{ x: 0, y: 10 }, { x: 4, y: 30 }] };
+    const stacked = stackSeries({ series: [fast, slow], xs: [0, 1, 2, 3, 4] });
+    expect(stacked.get("slow")?.map((slot) => slot?.y1)).toEqual([11, 16, 21, 26, 31]);
+  });
+
+  it("keeps a real gap open", () => {
+    const xs = Array.from({ length: 12 }, (_, i) => i);
+    const holed = {
+      id: "a",
+      points: xs.filter((x) => x < 4 || x > 8).map((x) => ({ x, y: 1 })),
+    };
+    const stacked = stackSeries({ series: [holed], xs }).get("a") ?? [];
+    expect(stacked.map((slot) => slot === null)).toEqual(xs.map((x) => x > 3 && x < 9));
+  });
+});
+
 describe("paths", () => {
-  it("draws one sub-path per run and a zero-length dot for a lone point", () => {
+  it("draws one sub-path per run and leaves a lone point to its dot", () => {
     const d = linePath({
       projected: [
         { cx: 0, cy: 1 },
@@ -94,7 +117,7 @@ describe("paths", () => {
         { cx: 9, cy: 3 },
       ],
     });
-    expect(d).toBe("M0,1L5,2M9,3h0");
+    expect(d).toBe("M0,1L5,2");
   });
 
   it("closes band runs and skips single-point runs", () => {

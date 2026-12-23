@@ -2,7 +2,8 @@ import "@checkstack/test-dom-setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { fireEvent, render } from "@testing-library/react";
 import { MultiSeriesChart, type PlotSeries } from "./MultiSeriesChart";
-import { SeriesLegend } from "./SeriesLegend";
+import { SeriesLegend, legendHeightPx } from "./SeriesLegend";
+import { assignSeriesStyles } from "./chart-palette";
 
 const originalGetRect = Element.prototype.getBoundingClientRect;
 function mockWidth(width: number) {
@@ -128,6 +129,142 @@ describe("MultiSeriesChart", () => {
       <MultiSeriesChart series={[]} from={FROM} to={FROM + HOUR} />,
     );
     expect(getByText("No data")).toBeTruthy();
+  });
+});
+
+describe("14 series", () => {
+  const styles = assignSeriesStyles({ ids: Array.from({ length: 14 }, (_, i) => `s${i}`) });
+  const fourteen = [...styles].map(([id, style], i) => ({
+    ...make({ id, n: 24, base: 10 * i }),
+    color: style.color,
+    dash: style.dash,
+  }));
+  const look = (el: Element) =>
+    `${el.getAttribute("stroke")} ${el.getAttribute("stroke-dasharray") ?? "solid"}`;
+
+  it("all look different, and the same in line, legend and tooltip", () => {
+    mockWidth(600);
+    const { container } = render(
+      <>
+        <MultiSeriesChart series={fourteen} from={FROM} to={FROM + 24 * HOUR} />
+        <SeriesLegend items={fourteen} hidden={new Set()} onToggle={() => {}} />
+      </>,
+    );
+    const lines = [...container.querySelectorAll("g[clip-path] path")].map((el) => look(el));
+    expect(new Set(lines).size).toBe(14);
+    const legend = [
+      ...container.querySelectorAll('[aria-label="Series legend"] [data-swatch="line"] line'),
+    ].map((el) => look(el));
+    expect(legend).toEqual(lines);
+
+    fireEvent.mouseMove(container.firstElementChild as HTMLElement, { clientX: 300, clientY: 50 });
+    const tooltip = [
+      ...container.firstElementChild!.querySelectorAll('[data-swatch="line"] line'),
+    ].map((el) => look(el));
+    expect(tooltip.length).toBeGreaterThan(5);
+    // Sorted by value, so the last series comes first.
+    expect(tooltip).toEqual(lines.toReversed().slice(0, tooltip.length));
+  });
+
+  it("have a texture of their own as bars", () => {
+    mockWidth(600);
+    const { container } = render(
+      <MultiSeriesChart kind="bars" stacked bucketMs={HOUR} series={fourteen} from={FROM} to={FROM + 24 * HOUR} />,
+    );
+    const fills = [...container.querySelectorAll("g[clip-path] path")].map((el) => {
+      const fill = el.getAttribute("fill") ?? "";
+      const id = /url\(#(.+)\)/.exec(fill)?.[1];
+      return id === undefined
+        ? fill
+        : [...container.querySelectorAll("pattern")]
+            .find((p) => p.id === id)
+            ?.getAttribute("data-series-fill");
+    });
+    expect(new Set(fills).size).toBe(14);
+  });
+});
+
+describe("threshold lines", () => {
+  it("carry their value, or the label given", () => {
+    mockWidth(600);
+    const { container } = render(
+      <MultiSeriesChart
+        series={[make({ id: "a", n: 24, base: 5 })]}
+        from={FROM}
+        to={FROM + 24 * HOUR}
+        lines={[
+          { value: 10, color: "red" },
+          { value: 15, color: "red", label: "Limit" },
+        ]}
+        formatY={(v) => `${v} ms`}
+      />,
+    );
+    expect(
+      [...container.querySelectorAll("[data-threshold-label]")].map((l) => l.textContent),
+    ).toEqual(["10 ms", "Limit"]);
+  });
+});
+
+describe("several unstacked areas", () => {
+  it("are drawn as lines, so no fill mixes with another", () => {
+    mockWidth(600);
+    const fills = (n: number) => {
+      const { container, unmount } = render(
+        <MultiSeriesChart
+          kind="area"
+          series={Array.from({ length: n }, (_, i) => make({ id: `a${i}`, n: 24, base: i }))}
+          from={FROM}
+          to={FROM + 24 * HOUR}
+        />,
+      );
+      const count = container.querySelectorAll('g[clip-path] path:not([fill="none"])').length;
+      unmount();
+      return count;
+    };
+    expect(fills(1)).toBe(1);
+    expect(fills(3)).toBe(0);
+  });
+});
+
+describe("SeriesLegend in a small panel", () => {
+  const ten = Array.from({ length: 10 }, (_, i) => ({ id: `s${i}`, label: `region-${i}`, color: "red" }));
+
+  it("shows whole rows and says how many are left", () => {
+    for (const maxHeightPx of [30, 48, 72, 100, 239]) {
+      const { getAllByRole, unmount } = render(
+        <SeriesLegend items={ten} hidden={new Set()} onToggle={() => {}} maxHeightPx={maxHeightPx} />,
+      );
+      const rows = getAllByRole("button").filter((b) => b.hasAttribute("aria-pressed"));
+      const more = getAllByRole("button").find((b) => /^\+\d+ more$/.test(b.textContent ?? ""));
+      expect(rows.length).toBeGreaterThan(0);
+      expect(more?.textContent).toBe(`+${10 - rows.length} more`);
+      unmount();
+    }
+  });
+
+  it("shows all of them when they fit", () => {
+    const { queryByText } = render(
+      <SeriesLegend items={ten} hidden={new Set()} onToggle={() => {}} maxHeightPx={240} />,
+    );
+    expect(queryByText(/more$/)).toBeNull();
+  });
+
+  it("opens the full list, where a hidden series can be picked", async () => {
+    const picked: string[] = [];
+    const { getByText, findByText } = render(
+      <SeriesLegend items={ten} hidden={new Set()} onToggle={({ id }) => picked.push(id)} maxHeightPx={72} />,
+    );
+    fireEvent.click(getByText("+8 more"));
+    fireEvent.click(await findByText("region-9"));
+    expect(picked).toEqual(["s9"]);
+  });
+
+  it("scales its height with the panel, in whole rows", () => {
+    const height = (panelHeightPx: number) =>
+      legendHeightPx({ count: 10, rowPx: 24, hasHeader: false, panelHeightPx });
+    expect(height(120)).toBe(48);
+    expect(height(400)).toBe(144);
+    expect(height(1000)).toBe(240);
   });
 });
 

@@ -4,10 +4,11 @@ import {
   collectParentSpanIds,
   flattenVisibleRows,
   formatSpanDuration,
-  serviceColorIndex,
-  SERVICE_PALETTE_SIZE,
+  serviceStyles,
   toMs,
   type WaterfallSpan,
+  waterfallColumns,
+  waterfallTicks,
 } from "./TraceWaterfall.logic";
 
 /** Build a span quickly; start is an offset in ms from an arbitrary base. */
@@ -166,19 +167,21 @@ describe("flattenVisibleRows", () => {
   });
 });
 
-describe("serviceColorIndex", () => {
-  test("null/empty names get no color", () => {
-    expect(serviceColorIndex(null)).toBeNull();
-    expect(serviceColorIndex(undefined)).toBeNull();
-    expect(serviceColorIndex("")).toBeNull();
+describe("serviceStyles", () => {
+  const look = (names: Array<string | null>) =>
+    serviceStyles({ spans: names.map((serviceName) => ({ serviceName })) });
+
+  test("no two services of a trace look alike", () => {
+    // The old hash gave api, redis and search the same green.
+    const five = look(["web", "api", "postgres", "redis", "search", null, "web"]);
+    expect(five.size).toBe(5);
+    expect(new Set([...five.values()].map((s) => s.color)).size).toBe(5);
+    const many = look(Array.from({ length: 30 }, (_, i) => `service-${i}`));
+    expect(new Set([...many.values()].map((s) => `${s.color} ${s.dash}`)).size).toBe(30);
   });
 
-  test("is deterministic and within the palette range", () => {
-    const a = serviceColorIndex("checkout");
-    const b = serviceColorIndex("checkout");
-    expect(a).toBe(b);
-    expect(a).toBeGreaterThanOrEqual(0);
-    expect(a).toBeLessThan(SERVICE_PALETTE_SIZE);
+  test("does not depend on the order of the steps", () => {
+    expect([...look(["b", "a"])]).toEqual([...look(["a", "b"])]);
   });
 });
 
@@ -214,5 +217,39 @@ describe("collectParentSpanIds", () => {
     const tree = buildTraceTree({ spans });
     const parents = collectParentSpanIds({ roots: tree.roots }).toSorted();
     expect(parents).toEqual(["a", "root"]);
+  });
+});
+
+describe("waterfallTicks", () => {
+  const formatMs = formatSpanDuration;
+
+  test("shows as many labels as the lane has room for", () => {
+    const count = (lanePx: number) =>
+      waterfallTicks({ totalMs: 200, lanePx, formatMs }).length;
+    expect(count(70)).toBe(2);
+    expect(count(200)).toBe(3);
+    expect(count(400)).toBe(5);
+  });
+
+  test("shows one label for a trace without length", () => {
+    expect(waterfallTicks({ totalMs: 0, lanePx: 400, formatMs })).toHaveLength(1);
+  });
+
+  test("never repeats a label", () => {
+    for (const totalMs of [0, 0.4, 1, 2, 3, 900, 61_000]) {
+      const labels = waterfallTicks({ totalMs, lanePx: 400, formatMs }).map((t) => t.label);
+      expect(new Set(labels).size).toBe(labels.length);
+    }
+  });
+});
+
+describe("waterfallColumns", () => {
+  test("gives the step names most of a phone's width", () => {
+    for (const width of [288, 358]) {
+      const { template, lanePx } = waterfallColumns({ width });
+      const [lane, duration] = [...template.matchAll(/(\d+)px/g)].map((m) => Number(m[1]));
+      expect(width - 16 - lane - duration).toBeGreaterThan(width * 0.5);
+      expect(lanePx).toBeGreaterThanOrEqual(40);
+    }
   });
 });

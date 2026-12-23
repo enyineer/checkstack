@@ -1,31 +1,66 @@
 import "@checkstack/test-dom-setup";
 import { describe, expect, it } from "bun:test";
 import { render } from "@testing-library/react";
-import { StackedTimeline, formatBucketSpan } from "./StackedTimeline";
+import { StackedTimeline, bucketAxisLabels, formatBucketSpan } from "./StackedTimeline";
 
 const HOUR = 3_600_000;
 const start = new Date(2026, 5, 15, 10, 0).getTime();
 
 describe("formatBucketSpan", () => {
-  it("shows a time span within one day", () => {
-    expect(formatBucketSpan({ start, end: start + HOUR })).toBe(
-      "Jun 15, 10:00 – 11:00",
-    );
+  const utc = { preference: "utc" };
+  const at = Date.UTC(2026, 5, 15, 10, 0);
+
+  it("shows a time span with its zone within one day", () => {
+    const text = formatBucketSpan({ start: at, end: at + HOUR, ...utc });
+    expect(text).toMatch(/^Jun 15, 10:00.* - 11:00.* UTC$/);
+    expect(text).not.toContain("–");
   });
 
   it("includes both dates when a short bucket crosses midnight", () => {
-    const late = new Date(2026, 5, 15, 23, 30).getTime();
-    expect(formatBucketSpan({ start: late, end: late + HOUR })).toBe(
-      "Jun 15, 23:30 – Jun 16, 00:30",
+    const late = Date.UTC(2026, 5, 15, 23, 30);
+    expect(formatBucketSpan({ start: late, end: late + HOUR, ...utc })).toMatch(
+      /^Jun 15 .* - Jun 16 .* UTC$/,
     );
   });
 
-  it("shows dates only for day-long buckets", () => {
-    const day = new Date(2026, 5, 15).getTime();
-    expect(formatBucketSpan({ start: day, end: day + 24 * HOUR })).toBe("Jun 15");
-    expect(formatBucketSpan({ start: day, end: day + 48 * HOUR })).toBe(
-      "Jun 15 – Jun 16",
+  it("shows dates only for day-long buckets, in the display zone", () => {
+    const day = Date.UTC(2026, 5, 15);
+    expect(formatBucketSpan({ start: day, end: day + 24 * HOUR, ...utc })).toBe("Jun 15");
+    expect(formatBucketSpan({ start: day, end: day + 48 * HOUR, ...utc })).toBe(
+      "Jun 15 - Jun 16",
     );
+    // The same instant is still June 14 in New York.
+    expect(
+      formatBucketSpan({ start: day, end: day + 24 * HOUR, preference: "America/New_York" }),
+    ).toBe("Jun 14 - Jun 15");
+  });
+});
+
+describe("StackedTimeline axis and scale", () => {
+  const bars = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ start: start + i * HOUR, end: start + (i + 1) * HOUR }));
+
+  it("drops the middle label where it has no room", () => {
+    const labels = (width: number) =>
+      bucketAxisLabels({ bars: bars(9), width, preference: "utc" });
+    expect(labels(240)).toHaveLength(2);
+    expect(labels(720)).toHaveLength(3);
+  });
+
+  it("shows the dates when the window crosses a day", () => {
+    const labels = bucketAxisLabels({ bars: bars(30), width: 720, preference: "utc" });
+    for (const label of labels) expect(label).toMatch(/^Jun 1[5-7], /);
+  });
+
+  it("names the highest bar in its unit", () => {
+    const { getByText } = render(
+      <StackedTimeline
+        unit="line"
+        ariaLabel="volume"
+        buckets={bars(2).map((bar, i) => ({ ...bar, counts: { ok: i === 0 ? 1200 : 3 } }))}
+      />,
+    );
+    expect(getByText(/Highest: 1,?200 lines/)).toBeTruthy();
   });
 });
 
@@ -38,7 +73,7 @@ describe("StackedTimeline legend", () => {
 
   it("lists only the layers present, when there is more than one", () => {
     const { container } = render(
-      <StackedTimeline
+      <StackedTimeline unit="run"
         ariaLabel="status"
         buckets={[bucket(0, { ok: 5, down: 1 }), bucket(1, { ok: 6 })]}
       />,
@@ -49,11 +84,11 @@ describe("StackedTimeline legend", () => {
 
   it("omits the legend for a single layer or when disabled", () => {
     const single = render(
-      <StackedTimeline ariaLabel="status" buckets={[bucket(0, { ok: 5 })]} />,
+      <StackedTimeline unit="run" ariaLabel="status" buckets={[bucket(0, { ok: 5 })]} />,
     );
     expect(single.container.querySelector("ul")).toBeNull();
     const off = render(
-      <StackedTimeline
+      <StackedTimeline unit="run"
         ariaLabel="status"
         showLegend={false}
         buckets={[bucket(0, { ok: 5, down: 1 })]}
@@ -64,7 +99,7 @@ describe("StackedTimeline legend", () => {
 
   it("shows the no-data state for all-zero buckets", () => {
     const { getByText } = render(
-      <StackedTimeline ariaLabel="status" buckets={[bucket(0, { ok: 0 })]} />,
+      <StackedTimeline unit="run" ariaLabel="status" buckets={[bucket(0, { ok: 0 })]} />,
     );
     expect(getByText(/no data/i)).toBeTruthy();
   });

@@ -1,7 +1,7 @@
 import "@checkstack/test-dom-setup";
 import { afterEach, describe, expect, it, beforeAll, afterAll } from "bun:test";
 import { setClockPreference } from "../../formatting/clock";
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { TimeSeriesChart, type TimeSeries } from "./TimeSeriesChart";
 
 // These assertions are about the 24-hour rendering; the locale-driven default is covered in clock.test.ts.
@@ -29,6 +29,8 @@ function mockContainerWidth(width: number) {
     return {
       ...originalGetRect.call(this),
       width,
+      left: 0,
+      right: width,
     };
   };
 }
@@ -158,7 +160,6 @@ describe("TimeSeriesChart", () => {
         ariaLabel="single"
       />,
     );
-    expect(container.querySelectorAll("polyline").length).toBe(1);
     expect(container.querySelectorAll("circle").length).toBe(1);
   });
 
@@ -172,8 +173,9 @@ describe("TimeSeriesChart", () => {
           points: [
             { x: 1000, y: 5 },
             { x: 2000, y: null },
-            { x: 3000, y: 7 },
-            { x: 4000, y: 8 },
+            { x: 9000, y: 7 },
+            { x: 10_000, y: 8 },
+            { x: 11_000, y: 8 },
           ],
         }}
         height={192}
@@ -216,5 +218,87 @@ describe("TimeSeriesChart", () => {
       (t) => t.textContent,
     );
     expect(labels.some((l) => l?.endsWith("ms"))).toBe(true);
+  });
+
+  it("closes the area at zero when the values cross it", () => {
+    mockContainerWidth(600);
+    const { container } = render(
+      <TimeSeriesChart
+        primary={{
+          id: "d",
+          label: "delta",
+          points: [-5, 5, -5, 5].map((y, i) => ({ x: i * 1000, y })),
+        }}
+        height={192}
+        ariaLabel="crossing"
+      />,
+    );
+    const zero = [...container.querySelectorAll("text")].find((t) => t.textContent === "0");
+    const zeroY = Number(zero?.getAttribute("y")) - 3;
+    const fill = [...container.querySelectorAll("path, polygon")]
+      .map((el) => el.getAttribute("d") ?? el.getAttribute("points") ?? "")
+      .find((d) => d.length > 0);
+    const ys = [...(fill ?? "").matchAll(/[\d.-]+,([\d.-]+)/g)].map((m) => Number(m[1]));
+    expect(Math.min(...ys.map((y) => Math.abs(y - zeroY)))).toBeLessThan(0.6);
+    // The far edge of the plot is reached by data only, never by the closing line.
+    expect(ys.filter((y) => Math.abs(y - Math.max(...ys)) < 0.1).length).toBeLessThanOrEqual(2);
+  });
+
+  it("writes the target label beside the last points, never on them", () => {
+    for (const last of [99.7, 99.8, 99.9, 99.95, 100]) {
+      mockContainerWidth(600);
+      const { container, unmount } = render(
+        <TimeSeriesChart
+          primary={{
+            id: "a",
+            label: "availability",
+            points: Array.from({ length: 30 }, (_, i) => ({ x: i * 1000, y: i < 20 ? 99.2 : last })),
+          }}
+          referenceLine={{ value: 99.9, label: "Target 99.9%", tone: "down" }}
+          zeroFloor={false}
+          maxValue={100}
+          height={192}
+          ariaLabel="slo"
+        />,
+      );
+      const label = container.querySelector("[data-threshold-label]");
+      expect(label).not.toBeNull();
+      const x = Number(label?.getAttribute("x"));
+      const y = Number(label?.getAttribute("y"));
+      const width = (label?.textContent ?? "").length * 5.8;
+      const left = label?.getAttribute("text-anchor") === "end" ? x - width : x;
+      const points = [...container.querySelectorAll("polyline")].flatMap((p) =>
+        (p.getAttribute("points") ?? "").split(" ").map((pt) => pt.split(",").map(Number)),
+      );
+      const hit = points.filter(
+        ([px, py]) => px >= left && px <= left + width && py >= y - 9 && py <= y + 2,
+      );
+      expect(hit).toEqual([]);
+      unmount();
+    }
+  });
+
+  it("shows p50 and p95 with the same color and dash in line, legend and tooltip", () => {
+    mockContainerWidth(600);
+    const { container } = render(
+      <TimeSeriesChart
+        primary={primary}
+        secondary={{ ...primary, id: "p95", label: "p95" }}
+        height={192}
+        ariaLabel="both"
+      />,
+    );
+    const plot = [...container.querySelectorAll("svg")].find((s) => s.getAttribute("role") === "img");
+    fireEvent.mouseMove(plot!.parentElement!, { clientX: 300, clientY: 50 });
+    const swatches = [...container.querySelectorAll('[data-swatch="line"] line')].map((l) => [
+      l.getAttribute("stroke"),
+      l.getAttribute("stroke-dasharray"),
+    ]);
+    const drawn = [...container.querySelectorAll("polyline")]
+      .map((l) => [l.getAttribute("stroke"), l.getAttribute("stroke-dasharray")])
+      .toReversed();
+    expect(swatches).toHaveLength(4);
+    expect(swatches.slice(0, 2)).toEqual(swatches.slice(2));
+    expect(drawn).toEqual(swatches.slice(0, 2));
   });
 });

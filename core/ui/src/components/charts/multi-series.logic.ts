@@ -4,6 +4,7 @@
  * point), hover lookups and the legend's show/hide rules.
  */
 import type { SeriesPoint } from "./chart-math";
+import { breakAtGaps, valuesAtXs } from "./series-marks";
 
 /** A pixel-space point of a polyline. */
 export interface PixelPoint {
@@ -155,43 +156,43 @@ export function valueAt({
 }
 
 /**
- * Stack series on top of each other over the union of their x values. A series
- * without a value at some x contributes 0 there and gets a null slot (so it
- * draws a gap rather than a zero-height sliver).
+ * Stack series on top of each other over the union of their x values. Between
+ * two on-time values a series is read off its own line, so a five-minute metric
+ * stacks with a one-minute one without holes; inside a real gap (and outside
+ * the series) it adds nothing and gets a null slot. With `interpolate: false`
+ * (bars: every x is a bucket) only values at exactly x count.
  */
 export function stackSeries({
   series,
   xs,
+  interpolate = true,
 }: {
   series: ReadonlyArray<{ id: string; points: ReadonlyArray<SeriesPoint> }>;
   xs: ReadonlyArray<number>;
+  interpolate?: boolean;
 }): Map<string, Array<StackedSlot | null>> {
   const totals = Array.from({ length: xs.length }, () => 0);
   const out = new Map<string, Array<StackedSlot | null>>();
   for (const s of series) {
-    const slots: Array<StackedSlot | null> = [];
-    // Merge-walk: both `xs` and the series points ascend by x.
-    let pi = 0;
-    for (const [i, x] of xs.entries()) {
-      while (pi < s.points.length && s.points[pi].x < x) pi += 1;
-      const p = pi < s.points.length && s.points[pi].x === x ? s.points[pi] : null;
-      if (p === null || p.y === null || !Number.isFinite(p.y)) {
-        slots.push(null);
-        continue;
-      }
-      const y0 = totals[i];
-      totals[i] = y0 + p.y;
-      slots.push({ x, y0, y1: totals[i] });
-    }
-    out.set(s.id, slots);
+    const values = interpolate
+      ? valuesAtXs({ broken: breakAtGaps({ points: s.points }), xs })
+      : xs.map((x) => valueAt({ points: s.points, x }) ?? null);
+    out.set(
+      s.id,
+      values.map((value, i) => {
+        if (value === null) return null;
+        const y0 = totals[i];
+        totals[i] = y0 + value;
+        return { x: xs[i], y0, y1: totals[i] };
+      }),
+    );
   }
   return out;
 }
 
 /**
  * A single SVG path `d` for a polyline, one sub-path per contiguous run. A
- * run of one point becomes a zero-length segment: with round line caps it
- * renders as a dot, so isolated samples never vanish.
+ * run of one point draws nothing here: `pointMarks` gives it a dot.
  */
 export function linePath({
   projected,
@@ -201,13 +202,12 @@ export function linePath({
   const parts: string[] = [];
   let run: PixelPoint[] = [];
   const flush = () => {
-    if (run.length === 0) return;
     const [head, ...rest] = run;
-    parts.push(
-      rest.length === 0
-        ? `M${r(head.cx)},${r(head.cy)}h0`
-        : `M${r(head.cx)},${r(head.cy)}${rest.map((p) => `L${r(p.cx)},${r(p.cy)}`).join("")}`,
-    );
+    if (head !== undefined && rest.length > 0) {
+      parts.push(
+        `M${r(head.cx)},${r(head.cy)}${rest.map((p) => `L${r(p.cx)},${r(p.cy)}`).join("")}`,
+      );
+    }
     run = [];
   };
   for (const p of projected) {
@@ -258,14 +258,17 @@ export interface PixelBar {
   bottom: number;
 }
 
-/** One SVG path `d` drawing every bar of a series as a rectangle. */
+/**
+ * One SVG path `d` drawing every bar of a series as a rectangle. A bar with a
+ * value is at least 1px high: a small count is not the same as none.
+ */
 export function barsPath({ bars }: { bars: ReadonlyArray<PixelBar> }): string {
   return bars
-    .filter((b) => Math.abs(b.bottom - b.top) >= 0.25 && b.width > 0)
+    .filter((b) => b.bottom !== b.top && b.width > 0)
     .map((b) => {
       const x = r(b.cx - b.width / 2);
-      const top = Math.min(b.top, b.bottom);
-      const height = Math.abs(b.bottom - b.top);
+      const height = Math.max(1, Math.abs(b.bottom - b.top));
+      const top = b.top < b.bottom ? b.bottom - height : b.bottom;
       return `M${x},${r(top)}h${r(b.width)}v${r(height)}h${r(-b.width)}Z`;
     })
     .join("");

@@ -46,8 +46,8 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
         facts={[
           { label: "Duration", value: <FieldValue>{formatSpanDuration(span.durationMs)}</FieldValue> },
           { label: "Kind", value: <FieldValue>{span.kind}</FieldValue> },
-          { label: "Start", value: <FieldValue><DateTimeText value={span.startTs} mode="datetime" /></FieldValue> },
-          { label: "End", value: <FieldValue><DateTimeText value={span.endTs} mode="datetime" /></FieldValue> },
+          { label: "Start", value: <FieldValue><DateTimeText value={span.startTs} mode="datetime-ms" /></FieldValue> },
+          { label: "End", value: <FieldValue><DateTimeText value={span.endTs} mode="datetime-ms" /></FieldValue> },
           { label: "Span ID", value: <FieldValue><IdText value={span.spanId} /></FieldValue> },
           { label: "Parent", value: <FieldValue>{span.parentSpanId ? <IdText value={span.parentSpanId} /> : "-"}</FieldValue> },
         ]}
@@ -84,7 +84,7 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
                   </span>
                   <DateTimeText
                     value={event.ts}
-                    mode="datetime"
+                    mode="datetime-ms"
                     className="text-xs text-muted-foreground"
                   />
                 </div>
@@ -101,7 +101,7 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
 }
 
 function FieldValue({ children }: { children: ReactNode }) {
-  return <span className="block truncate text-foreground">{children}</span>;
+  return <span className="block break-words text-foreground">{children}</span>;
 }
 
 function AttributeTable({

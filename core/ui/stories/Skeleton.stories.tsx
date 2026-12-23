@@ -42,7 +42,7 @@ export const CardGrid: Story = {
   render: () => (
     <div className="grid grid-cols-2 gap-3 max-w-xl">
       {Array.from({ length: 4 }, (_, index) => (
-        <div key={index} className="rounded-md border border-border p-4 space-y-3">
+        <div key={index} className="rounded-md border border-border bg-card p-4 space-y-3">
           <Skeleton className="h-5 w-2/3" />
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-4 w-5/6" />

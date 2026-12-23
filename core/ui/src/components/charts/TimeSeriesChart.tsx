@@ -7,6 +7,7 @@ import {
 } from "../../formatting/time-zone";
 import { useTimeZonePreference } from "../../hooks/useTimeZonePreference";
 import {
+  axisGutter,
   dedupeTickLabels,
   formatTickNumber,
   niceTicks,
@@ -21,7 +22,13 @@ import {
   type Range,
   type SeriesPoint,
 } from "./chart-math";
+import { ChartNoData } from "./ChartNoData";
+import { seriesStyle } from "./chart-palette";
 import { ChartTooltip, type ChartTooltipRow } from "./ChartTooltip";
+import { breakAtGaps, POINT_MARK_RADIUS, pointMarks } from "./series-marks";
+import { SeriesSwatch } from "./SeriesSwatch";
+import { placeThresholdLabel } from "./threshold-label.logic";
+import { ThresholdLabel, ThresholdLine } from "./ThresholdLine";
 import { useBandHover } from "./use-band-hover";
 import { useMeasuredWidth } from "./use-measured-width";
 
@@ -89,6 +96,8 @@ export interface TimeSeriesChartProps {
    * Negative data is never clipped either way.
    */
   zeroFloor?: boolean;
+  /** Unit of the values, so ticks are round in it ("5 min", not "4.2min"). */
+  unit?: string;
   /** Whole-number y ticks only (counts of things; never "0.5 occurrences"). */
   integerTicks?: boolean;
   /**
@@ -99,6 +108,11 @@ export interface TimeSeriesChartProps {
   maxValue?: number;
   /** Pixel height. Width is always responsive (100%). Defaults to 220. */
   height?: number;
+  /**
+   * Drawn right under the plot and given its left edge in px, for a lane that
+   * must line up with the time axis (the gutter grows with its labels).
+   */
+  renderBelow?: (plot: { left: number }) => React.ReactNode;
   /** Accessible label. Falls back to a generated summary. */
   ariaLabel?: string;
   className?: string;
@@ -111,11 +125,16 @@ export interface TimeSeriesChartProps {
  * (see {@link useMeasuredWidth}), which keeps axis text unstretched.
  */
 const FALLBACK_VIEW_W = 720;
-const AXIS_GUTTER = 44;
 const PAD_TOP = 12;
 const PAD_BOTTOM = 22;
+/** Room for half a dot at the newest point. */
+const PAD_RIGHT = 4;
 /** Approximate px per x tick label, used to cap the time-axis tick count. */
 const X_TICK_PX = 84;
+
+/** The one place both series take their looks from: line, legend and tooltip. */
+const PRIMARY_STYLE = { color: seriesStyle({ index: 0 }).color, dash: undefined };
+const SECONDARY_STYLE = { color: "hsl(var(--muted-ink))", dash: "2 4" };
 
 /**
  * The theme variables are bare HSL triples ("5 75% 43.9%"), so every use as an
@@ -125,6 +144,13 @@ const X_TICK_PX = 84;
 export const toneVar: Record<NonNullable<ReferenceLineSpec["tone"]>, string> = {
   warn: "hsl(var(--warning))",
   down: "hsl(var(--destructive))",
+  muted: "hsl(var(--muted-foreground))",
+};
+
+/** The same tones for text: at least 4.5:1, where a line needs only 3:1. */
+const toneTextVar: typeof toneVar = {
+  warn: "hsl(var(--status-degraded-text))",
+  down: "hsl(var(--status-down-text))",
   muted: "hsl(var(--muted-foreground))",
 };
 
@@ -156,8 +182,10 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
   yTicks = 4,
   zeroFloor = true,
   integerTicks = false,
+  unit,
   maxValue,
   height = 220,
+  renderBelow,
   ariaLabel,
   className,
 }) => {
@@ -202,25 +230,47 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
       count: yTicks,
       integer: integerTicks,
       ceiling: maxValue,
+      unit,
     });
     const yDomain = axis.domain;
 
+    const labels = axis.ticks.map((value) =>
+      formatY ? formatY(value) : formatTickNumber({ value, step: axis.step }),
+    );
+    const zoneLabel = timeZoneLabel({
+      t: (xDomain.min + xDomain.max) / 2,
+      preference: timeZone,
+    });
+    const gutter = axisGutter({ labels, zoneLabel });
     const box = {
-      left: AXIS_GUTTER,
+      left: gutter,
       top: PAD_TOP,
-      width: Math.max(viewW - AXIS_GUTTER, 1),
+      width: Math.max(viewW - gutter - PAD_RIGHT, 1),
       height: height - PAD_TOP - PAD_BOTTOM,
     };
     const baselineY = box.top + box.height;
 
+    // Every stored point, for the hover lookup; the drawn line breaks only at
+    // real gaps, not at empty slots between two on-time values.
     const primaryProjected = projectSeries({
       points: primary.points,
       xDomain,
       yDomain,
       box,
     });
-    const secondaryProjected = secondary
-      ? projectSeries({ points: secondary.points, xDomain, yDomain, box })
+    const primaryLine = projectSeries({
+      points: breakAtGaps({ points: primary.points }),
+      xDomain,
+      yDomain,
+      box,
+    });
+    const secondaryLine = secondary
+      ? projectSeries({
+          points: breakAtGaps({ points: secondary.points }),
+          xDomain,
+          yDomain,
+          box,
+        })
       : [];
 
     const yFor = (value: number) =>
@@ -231,12 +281,10 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
       });
 
     const yTickMarks = dedupeTickLabels(
-      axis.ticks.map((value) => ({
+      axis.ticks.map((value, i) => ({
         value,
         y: yFor(value),
-        label: formatY
-          ? formatY(value)
-          : formatTickNumber({ value, step: axis.step }),
+        label: labels[i] ?? "",
       })),
     );
 
@@ -254,25 +302,40 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
       }),
     }));
 
+    // An area says "this much above (or below) zero", so it closes at zero
+    // whenever zero is on the axis.
+    const zeroY = yFor(Math.min(Math.max(0, yDomain.min), yDomain.max));
+    const refY = referenceLine ? yFor(referenceLine.value) : null;
+
     return {
       box,
       baselineY,
-      areaPaths: toAreaPaths({ projected: primaryProjected, baselineY }),
-      primarySegments: toPolylineSegments({ projected: primaryProjected }),
-      secondarySegments: toPolylineSegments({ projected: secondaryProjected }),
+      areaPaths: toAreaPaths({ projected: primaryLine, baselineY: zeroY }),
+      primarySegments: toPolylineSegments({ projected: primaryLine }),
+      secondarySegments: toPolylineSegments({ projected: secondaryLine }),
       primaryProjected,
-      secondaryProjected,
       yTickMarks,
       xTickMarks,
-      zoneLabel: timeZoneLabel({
-        t: (xDomain.min + xDomain.max) / 2,
-        preference: timeZone,
-      }),
-      primaryDots: isolatedPoints({ projected: primaryProjected }),
-      secondaryDots: isolatedPoints({ projected: secondaryProjected }),
+      zoneLabel,
+      primaryDots: pointMarks({ projected: primaryLine }),
+      secondaryDots: pointMarks({ projected: secondaryLine }),
       bandTop: healthyBand ? yFor(healthyBand.to) : null,
       bandBottom: healthyBand ? yFor(healthyBand.from) : null,
-      refY: referenceLine ? yFor(referenceLine.value) : null,
+      refY,
+      refPlace:
+        refY !== null && referenceLine?.label
+          ? placeThresholdLabel({
+              text: referenceLine.label,
+              lineY: refY,
+              plot: {
+                left: box.left,
+                right: box.left + box.width,
+                top: box.top,
+                bottom: baselineY,
+              },
+              lines: [primaryLine, secondaryLine],
+            })
+          : null,
     };
   }, [
     primary,
@@ -283,6 +346,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
     yTicks,
     zeroFloor,
     integerTicks,
+    unit,
     maxValue,
     viewW,
     formatY,
@@ -316,17 +380,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
 
   if (geom === null) {
     return (
-      <div
-        role="img"
-        aria-label={`${description}: no data`}
-        className={cn(
-          "flex items-center justify-center rounded-lg bg-[hsl(var(--surface-inset))] text-sm text-muted-foreground",
-          className,
-        )}
-        style={{ height }}
-      >
-        No data
-      </div>
+      <ChartNoData label={description} height={height} className={className} />
     );
   }
 
@@ -345,7 +399,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
       id: primary.id,
       label: primary.label,
       value: hoveredPoint.y === null ? "–" : formatValue(hoveredPoint.y),
-      tone: "primary",
+      ...PRIMARY_STYLE,
     });
     if (secondary && hoverIndex !== null) {
       const secondaryPoint = secondary.points[hoverIndex];
@@ -354,7 +408,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
           id: secondary.id,
           label: secondary.label,
           value: secondaryPoint.y === null ? "–" : formatValue(secondaryPoint.y),
-          tone: "muted",
+          ...SECONDARY_STYLE,
         });
       }
     }
@@ -363,19 +417,11 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
   const legend = secondary ? (
       <ul className="mb-1 flex flex-wrap items-center gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground">
         <li className="flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="inline-block h-0.5 w-4"
-            style={{ background: "hsl(var(--chart-1))" }}
-          />
+          <SeriesSwatch {...PRIMARY_STYLE} />
           {primary.label}
         </li>
         <li className="flex items-center gap-1.5">
-          <span
-            aria-hidden="true"
-            className="inline-block w-4 border-t-2 border-dotted"
-            style={{ borderColor: "hsl(var(--muted-ink))" }}
-          />
+          <SeriesSwatch {...SECONDARY_STYLE} />
           {secondary.label}
         </li>
       </ul>
@@ -388,7 +434,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
         measureRef(el);
       }}
       {...containerProps}
-      className={cn("relative", legend === null && className)}
+      className={cn("relative", legend === null && !renderBelow && className)}
       style={{ height }}
     >
     {/* Rendered only once the real width is known: the wrapper's fixed height
@@ -399,7 +445,6 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
       width="100%"
       height={height}
       viewBox={`0 0 ${viewW} ${height}`}
-      preserveAspectRatio="none"
       role="img"
       aria-label={description}
       className="block"
@@ -484,18 +529,12 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
 
       {/* dashed reference line (e.g. SLO target) */}
       {geom.refY !== null && referenceLine && (
-        <g>
-          <line
-            x1={geom.box.left}
-            y1={geom.refY}
-            x2={geom.box.left + geom.box.width}
-            y2={geom.refY}
-            stroke={toneVar[referenceLine.tone ?? "warn"]}
-            strokeWidth={1}
-            strokeDasharray="4 4"
-            opacity={0.7}
-          />
-        </g>
+        <ThresholdLine
+          x1={geom.box.left}
+          x2={geom.box.left + geom.box.width}
+          y={geom.refY}
+          color={toneVar[referenceLine.tone ?? "warn"]}
+        />
       )}
 
       {/* p50 area (focal): a flat 10% tint of the series colour, no gradient */}
@@ -503,7 +542,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
         <path
           key={`area-${i}`}
           d={d}
-          fill="hsl(var(--chart-1))"
+          fill={PRIMARY_STYLE.color}
           fillOpacity={0.1}
         />
       ))}
@@ -514,10 +553,9 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
           key={`sec-${i}`}
           points={points}
           fill="none"
-          stroke="hsl(var(--muted-ink))"
+          stroke={SECONDARY_STYLE.color}
           strokeWidth={2}
-          strokeOpacity={0.75}
-          strokeDasharray="2 4"
+          strokeDasharray={SECONDARY_STYLE.dash}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
@@ -529,7 +567,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
           key={`pri-${i}`}
           points={points}
           fill="none"
-          stroke="hsl(var(--chart-1))"
+          stroke={PRIMARY_STYLE.color}
           strokeWidth={2.5}
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -542,9 +580,8 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
           key={`sdot-${d.cx}`}
           cx={d.cx}
           cy={d.cy}
-          r={2.5}
-          fill="hsl(var(--muted-ink))"
-          fillOpacity={0.75}
+          r={POINT_MARK_RADIUS}
+          fill={SECONDARY_STYLE.color}
         />
       ))}
       {geom.primaryDots.map((d) => (
@@ -552,27 +589,17 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
           key={`pdot-${d.cx}`}
           cx={d.cx}
           cy={d.cy}
-          r={3}
-          fill="hsl(var(--chart-1))"
+          r={POINT_MARK_RADIUS}
+          fill={PRIMARY_STYLE.color}
         />
       ))}
 
-      {/* reference label on top of the series, with a halo so a line running
-          along the target never makes it unreadable */}
-      {geom.refY !== null && referenceLine?.label && (
-        <text
-          x={geom.box.left + geom.box.width - 2}
-          y={Math.max(geom.box.top + 9, geom.refY - 4)}
-          textAnchor="end"
-          fontSize={10}
-          fill={toneVar[referenceLine.tone ?? "warn"]}
-          stroke="hsl(var(--card))"
-          strokeWidth={3}
-          paintOrder="stroke"
-          strokeLinejoin="round"
-        >
-          {referenceLine.label}
-        </text>
+      {geom.refPlace !== null && referenceLine?.label && (
+        <ThresholdLabel
+          label={referenceLine.label}
+          place={geom.refPlace}
+          color={toneTextVar[referenceLine.tone ?? "warn"]}
+        />
       )}
 
       {/* hover crosshair + point marker */}
@@ -592,7 +619,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
             cx={hoverMarker.cx}
             cy={hoverMarker.cy}
             r={3.5}
-            fill="hsl(var(--chart-1))"
+            fill={PRIMARY_STYLE.color}
             stroke="hsl(var(--background))"
             strokeWidth={1.5}
           />
@@ -617,30 +644,13 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
 
   // Legend only for >1 series; without it the sized wrapper is the root so the
   // height contract (and layout reservation) stays a single element.
-  if (legend === null) return body;
+  const below = measuredWidth === null ? null : renderBelow?.({ left: geom.box.left });
+  if (legend === null && !renderBelow) return body;
   return (
     <div className={className}>
       {legend}
       {body}
+      {below}
     </div>
   );
 };
-
-/**
- * Points with no neighbour on either side (a single sample between gaps, or a
- * one-point series): they have no polyline segment, so they are drawn as dots.
- */
-function isolatedPoints({
-  projected,
-}: {
-  projected: ReadonlyArray<{ cx: number; cy: number } | null>;
-}): Array<{ cx: number; cy: number }> {
-  const dots: Array<{ cx: number; cy: number }> = [];
-  for (const [i, p] of projected.entries()) {
-    if (p === null) continue;
-    const prev = projected[i - 1] ?? null;
-    const next = projected[i + 1] ?? null;
-    if (prev === null && next === null) dots.push(p);
-  }
-  return dots;
-}

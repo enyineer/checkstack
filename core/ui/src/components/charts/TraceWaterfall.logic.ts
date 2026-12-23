@@ -1,3 +1,4 @@
+import { assignSeriesStyles, type SeriesStyle } from "./chart-palette";
 import { formatDuration } from "@checkstack/common";
 /**
  * Pure geometry/tree helpers for the {@link TraceWaterfall} component.
@@ -231,22 +232,82 @@ export function formatSpanDuration(ms: number): string {
   return formatDuration({ ms: length, style: "compact", fractional: true });
 }
 
-/** Size of the deterministic service-color palette (matches `--chart-1..5`). */
-export const SERVICE_PALETTE_SIZE = 5;
+/** Below this width (px) the waterfall uses its phone columns. */
+const NARROW_PX = 560;
+/** Room one time label needs on the axis, px. */
+const AXIS_LABEL_PX = 64;
+
+/** How the waterfall splits its width, in px of the whole component. */
+export interface WaterfallColumns {
+  /** CSS grid columns, shared by the axis header and every row. */
+  template: string;
+  /** Width left for the bars. */
+  lanePx: number;
+}
 
 /**
- * Deterministic palette index [0, {@link SERVICE_PALETTE_SIZE}) for a service
- * name, so the same service always gets the same color lane across renders and
- * across traces. `null`/empty names return `null` (rendered with a muted lane).
+ * The columns at a given width. On a phone the step names get the most room: a
+ * name cut to "POST /api/v..." says less than a shorter bar does.
  */
-export function serviceColorIndex(serviceName: string | null | undefined): number | null {
-  if (!serviceName) return null;
-  // djb2 - small, stable, no dependency.
-  let hash = 5381;
-  for (let i = 0; i < serviceName.length; i += 1) {
-    hash = (hash * 33) ^ (serviceName.codePointAt(i) ?? 0);
+export function waterfallColumns({ width }: { width: number }): WaterfallColumns {
+  const padding = 16;
+  if (width < NARROW_PX) {
+    const duration = 58;
+    const lane = Math.max(64, Math.round((width - padding - duration) * 0.3));
+    return { template: `minmax(0, 1fr) ${lane}px ${duration}px`, lanePx: lane - 16 };
   }
-  return Math.abs(hash) % SERVICE_PALETTE_SIZE;
+  const name = Math.max(180, width * 0.36);
+  return {
+    template: "minmax(180px, 36%) 1fr 76px",
+    lanePx: Math.max(1, width - padding - name - 76 - 16),
+  };
+}
+
+/** One label on the time axis of a trace. */
+export interface WaterfallTick {
+  fraction: number;
+  label: string;
+}
+
+/**
+ * Time labels for the axis: as many as the lane has room for (5, 3 or 2), and
+ * never the same text twice. A trace of no length has one moment, so one label.
+ */
+export function waterfallTicks({
+  totalMs,
+  lanePx,
+  formatMs,
+}: {
+  totalMs: number;
+  lanePx: number;
+  formatMs: (ms: number) => string;
+}): WaterfallTick[] {
+  if (!(totalMs > 0)) return [{ fraction: 0, label: formatMs(0) }];
+  const steps = lanePx >= AXIS_LABEL_PX * 5 ? 4 : lanePx >= AXIS_LABEL_PX * 3 ? 2 : 1;
+  const end = formatMs(totalMs);
+  const seen = new Set<string>([end]);
+  const ticks: WaterfallTick[] = [];
+  for (let i = 0; i < steps; i += 1) {
+    const label = formatMs((totalMs * i) / steps);
+    if (seen.has(label)) continue;
+    seen.add(label);
+    ticks.push({ fraction: i / steps, label });
+  }
+  return [...ticks, { fraction: 1, label: end }];
+}
+
+/**
+ * The style of every service in a trace. Names are taken in sorted order, so no
+ * two services of a trace share a style and traces with the same services look
+ * the same. (A hash of the name gave three of five services one color.)
+ */
+export function serviceStyles({
+  spans,
+}: {
+  spans: ReadonlyArray<Pick<WaterfallSpan, "serviceName">>;
+}): Map<string, SeriesStyle> {
+  const names = new Set(spans.flatMap((s) => (s.serviceName ? [s.serviceName] : [])));
+  return assignSeriesStyles({ ids: [...names].toSorted() });
 }
 
 /**
