@@ -14,6 +14,7 @@ Import from:
 
 - `@checkstack/common`
 - `@checkstack/common/docs-links`
+- `@checkstack/common/host`
 
 ## Read on
 

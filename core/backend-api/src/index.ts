@@ -9,20 +9,107 @@
 // zod is NOT re-exported: import it from "zod" like any other library.
 
 export { createServiceRef, type ServiceRef } from "./service-ref";
-export * from "./contribution";
-export * from "./extension-point";
-export * from "./legacy-api";
-export * from "./owned-registry";
+export {
+  type ContributionIdMode,
+  type ContributionRule,
+  type ContributionRules,
+  contributionHandle,
+} from "./contribution";
+export {
+  type ExtensionPoint,
+  type ExtensionPointFactory,
+  type ExtensionPointOptions,
+  createExtensionPoint,
+  createSingleOwnerExtensionPoint,
+} from "./extension-point";
+export {
+  type LegacyApi,
+  type LegacyCall,
+  type LegacyProcedure,
+  legacyBareId,
+  legacyGone,
+  legacyInputFields,
+  legacyOutput,
+  legacyRename,
+  legacyWholeList,
+  withFields,
+  withItemFields,
+} from "./legacy-api";
+export {
+  type CreateOwnedRegistryOptions,
+  type OwnedList,
+  type OwnedListItem,
+  type OwnedRegistry,
+  type OwnedRegistryEntry,
+  type OwnedRegistryIdMode,
+  createOwnedList,
+  createOwnedRegistry,
+} from "./owned-registry";
 export * from "./config-registry-validator";
-export * from "./core-services";
+export {
+  type ApplicationUser,
+  type AuthService,
+  type AuthUser,
+  type CapabilityRegistryService,
+  type Fetch,
+  type RealUser,
+  type ResolvedResource,
+  type ResourceInheritanceEdge,
+  type ResourceResolver,
+  type RpcClient,
+  type ServiceUser,
+  type UserTokenCredential,
+  coreServices,
+  namesToResources,
+  resourceNamesOf,
+} from "./core-services";
 export * from "./infrastructure-extension-points";
-export * from "./plugin-system";
+export {
+  type AfterPluginsReadyContext,
+  type BackendPlugin,
+  type BackendPluginRegistry,
+  type CleanupContext,
+  type CleanupHandler,
+  type CleanupReason,
+  type ClientsContext,
+  type DatabaseDeps,
+  type Deps,
+  type InitResultContext,
+  type PluginReadinessCheck,
+  type RegisterResourceOptions,
+  type ResolvedDeps,
+  type ResourceRegistration,
+  type ResourceRuntime,
+  type SafeDatabase,
+  type ShutdownContext,
+  type ShutdownHook,
+  type UserDeletedContext,
+  createBackendPlugin,
+} from "./plugin-system";
 export * from "./run-once";
 export * from "./upgrade-step";
-export * from "./jobs";
-export * from "./job-claims";
+export {
+  type ErasedWorker,
+  type JobDefinition,
+  type JobNames,
+  type JobRunContext,
+  type JobSchedule,
+  type JobSpec,
+  type ResolvedJobNames,
+  type WorkerDefinition,
+  type WorkerHandle,
+  type WorkerRegistrar,
+  type WorkerSpec,
+  eraseWorker,
+  resolveJobNames,
+} from "./jobs";
 export * from "./errors";
-export * from "./clients";
+export {
+  type ClientsSpec,
+  type OptionalClient,
+  type ResolvedClients,
+  optional,
+} from "./clients";
 export * from "./scoped-transaction";
 export {
   getPlatformMeter,
@@ -37,7 +124,6 @@ export * from "./config-limits";
 export * from "./config-audit";
 export {
   SecretReentryError,
-  formatSecretPath,
   listConfigSecrets,
   mergeConfigSecrets,
   redactConfigSecrets,
@@ -46,7 +132,9 @@ export {
   type ConfigSecretLeaf,
   type SecretPathSegment,
 } from "./config-secrets";
-export * from "./render-templatable-config";
+export {
+  renderTemplatableConfig,
+} from "./render-templatable-config";
 export * from "./config-service";
 export { healStoredConfigs } from "./heal-stored-configs";
 export { readConfigView, type ConfigView } from "./config-view";
@@ -69,7 +157,9 @@ export {
   type ContractRouter,
 } from "./rpc";
 export { releaseDeletedGrants } from "./release-grants";
-export * from "./procedure-emits";
+export {
+  resolveProcedureEmissions,
+} from "./procedure-emits";
 export {
   runDeclaredProcedureEffects,
   type WriteCaller,
@@ -80,7 +170,10 @@ export * from "./hooks";
 export * from "./resource-lifecycle";
 export type { EventBus, HookListener, OutboxExecutor } from "./event-bus-types";
 export * from "./actor";
-export * from "./retry-after";
+export {
+  DEFAULT_RETRY_AFTER_MS,
+  parseRetryAfter,
+} from "./retry-after";
 export {
   formatVerificationCode,
   normalizeVerificationCode,
@@ -133,7 +226,10 @@ export type {
 } from "./secrets-service";
 export { EMPTY_MASKING_CONTEXT } from "./secrets-service";
 export type { RegisterSettingsOptions } from "./settings-router";
-export * from "./like-pattern";
+export {
+  containsPattern,
+  prefixPattern,
+} from "./like-pattern";
 export * from "./late-bound-hook";
 export * from "./patch-field";
 // Contribute a plugin install source (shown as a tab in the install UI).

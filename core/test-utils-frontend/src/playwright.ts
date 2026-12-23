@@ -41,12 +41,12 @@ import { describeIdLeaks, findIdLeaks, type IdLeak } from "./id-leak";
 import { shippedPluginIds } from "./plugin-ids";
 import {
   DEV_PERSONAS,
-  DEV_PERSONA_COOKIE,
   devPersonaSchema,
   resolveRoute,
   type DevPersona,
   type RouteDefinition,
 } from "@checkstack/common";
+import { DEV_PERSONA_COOKIE } from "@checkstack/common/host";
 
 export interface PlaywrightConfigOptions {
   /** Base URL for tests (default: http://localhost:5173) */
@@ -126,6 +126,8 @@ const contextBaseUrls = new WeakMap<BrowserContext, string>();
  * authorization (a real seeded user, role and team grants; `guest` is the real
  * anonymous caller). Nothing is mocked. It needs a dev server
  * (`checkstack-dev`), which refuses dev auth in production.
+ *
+ * @public An end-to-end test signs in as a persona.
  */
 export async function setPersonaCookie({
   context,
@@ -197,7 +199,10 @@ export async function asPersona({
  *
  * test.describe("as a viewer", () => {
  *   test.use({ persona: "viewer" });
- *   test("cannot create", async ({ page }) => { ... });
+ *   test("cannot create", async ({ page }) => {
+ *     await page.goto("/stations");
+ *     await expect(page.getByRole("button", { name: "New station" })).toHaveCount(0);
+ *   });
  * });
  * ```
  */
@@ -251,7 +256,6 @@ export type { Page, Locator, BrowserContext } from "@playwright/test";
 export {
   findIdLeaks,
   findUuids,
-  describeIdLeaks,
   type IdLeak,
 } from "./id-leak";
 export { findDuplicateActions, type DuplicateAction } from "./duplicate-actions";
@@ -268,9 +272,13 @@ export { DEV_PERSONAS, type DevPersona } from "@checkstack/common";
  * runs once; a failed seed is not remembered, so a retry may seed again.
  *
  * ```ts
+ * import { seedOncePerWorker, test } from "@checkstack/test-utils-frontend/playwright";
+ *
  * const seedOnce = seedOncePerWorker();
  * test.beforeAll(async ({ request }) => {
- *   await seedOnce(async () => { ... use request ... });
+ *   await seedOnce(async () => {
+ *     await request.post("/rest/stations/createStation", { data: { name: "Zugspitze" } });
+ *   });
  * });
  * ```
  *
@@ -295,7 +303,7 @@ export function seedOncePerWorker(): (
 // ---------------------------------------------------------------------------
 
 /** What a persona saw when it opened a route. */
-export type RouteOutcome = "visible" | "forbidden";
+type RouteOutcome = "visible" | "forbidden";
 
 /** One route to visit. */
 export interface PersonaRoute {
@@ -333,7 +341,7 @@ function audienceOf({ audience }: { audience: RouteAudience }): DevPersona[] {
  * `forbidden` when the app shows its access-denied page or redirects away from
  * the route, `visible` otherwise (or once `ready` is shown).
  */
-export async function observeRoute({
+async function observeRoute({
   page,
   path,
   ready,

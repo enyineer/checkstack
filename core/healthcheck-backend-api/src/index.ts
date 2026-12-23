@@ -5,7 +5,6 @@ export {
   type HealthChangeClassification,
 } from "./health-entity";
 export {
-  HEALTH_ENTITY_ID_SEPARATOR,
   encodeHealthEntityId,
   parseHealthEntityId,
   type ParsedHealthEntityId,
@@ -16,4 +15,19 @@ export * from "./base-strategy-config";
 export * from "./collector-strategy";
 export * from "./collector-registry";
 export * from "./incremental-aggregation";
-export * from "./aggregated-result";
+export {
+  type AggregatedAverageField,
+  type AggregatedCounterField,
+  type AggregatedField,
+  type AggregatedMinMaxField,
+  type AggregatedRateField,
+  type AggregatedResultShape,
+  type AggregationType,
+  type InferAggregatedResult,
+  VersionedAggregated,
+  type VersionedAggregatedOptions,
+  aggregatedAverage,
+  aggregatedCounter,
+  aggregatedMinMax,
+  aggregatedRate,
+} from "./aggregated-result";

@@ -1,18 +1,9 @@
 import { realpathSync } from "node:fs";
-import {
-  clientDefinitionOf,
-  coreHooks,
-  coreServices,
-  type BackendPlugin,
-} from "@checkstack/backend-api";
+import { coreHooks, coreServices, type BackendPlugin } from "@checkstack/backend-api";
+import { clientDefinitionOf } from "@checkstack/backend-api/host";
 import { hostServices } from "@checkstack/backend-api/host";
-import {
-  corePluginMetadata,
-  extractErrorMessage,
-  hasBackendPart,
-  pluginError,
-  pluginErrorCodeOf,
-} from "@checkstack/common";
+import { extractErrorMessage, pluginErrorCodeOf } from "@checkstack/common";
+import { corePluginMetadata, hasBackendPart, pluginError } from "@checkstack/common/host";
 import { RELEASE_VERSION } from "../generated/release-version";
 import { rootLogger } from "../logger";
 import {

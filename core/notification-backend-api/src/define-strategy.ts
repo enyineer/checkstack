@@ -21,7 +21,12 @@ import type { NotificationPersonalChannel } from "./identity";
 /** Which of a strategy's stored values failed to parse. */
 export type NotificationConfigKind = "strategy" | "user" | "layout" | "team";
 
-/** A stored strategy, layout, user config or team address does not match the strategy's schema. */
+/**
+ * A stored strategy, layout, user config or team address does not match the strategy's schema.
+ *
+ * @public Thrown when a stored channel config no longer parses; a strategy's tests
+ * check for it.
+ */
 export class NotificationConfigInvalidError extends Error {
   constructor({
     strategyId,

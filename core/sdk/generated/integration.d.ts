@@ -2,7 +2,7 @@
 // Run `bun run generate:sdk` after changing a *-common contract or the
 // script-context helper builders.
 
-/** Result emitted by an inline integration script. */
+/** Result emitted by an automation script. */
 interface IntegrationScriptResult {
   /** External ID for tracking (e.g. ticket number, message ID). */
   id?: string;
@@ -11,26 +11,36 @@ interface IntegrationScriptResult {
 }
 
 /**
- * Runtime context exposed to inline integration scripts. `event.payload`
- * is typed from the event's payload schema so the fields it advertises
- * are autocompletable inside the script.
+ * Runtime context of an automation script. In the automation editor, the
+ * global `context` is typed more closely, from the automation's triggers.
  */
 interface IntegrationScriptContext {
-  /** The event being delivered. */
-  readonly event: {
-    /** Fully-qualified event ID, e.g. "incident.created". */
-    readonly eventId: string;
-    /** Strongly-typed event payload. */
-    readonly payload: Record<string, unknown>;
-    /** ISO-8601 timestamp of when the event was emitted. */
-    readonly timestamp: string;
-    /** Unique ID for this delivery attempt. */
-    readonly deliveryId: string;
-  };
-  /** Subscription that triggered this delivery. */
-  readonly subscription: {
+  /** The trigger that started this run. */
+  readonly trigger: {
+    /** Which of the automation's triggers fired. */
     readonly id: string;
-    readonly name: string;
+    /** Fully-qualified event ID, e.g. "incident.created". */
+    readonly event: string;
+    /** Who or what caused the event. */
+    readonly actor: {
+      readonly type: "system" | "user" | "application" | "service";
+      readonly id: string;
+      readonly name?: string;
+    };
+    /** The event's payload. */
+    readonly payload: Record<string, unknown>;
+  };
+  /** What earlier steps produced, by step id. */
+  readonly artifacts: Record<string, unknown>;
+  /** Variables set by earlier steps. */
+  readonly var: Record<string, unknown>;
+  /** The current iteration, inside a "repeat" block only. */
+  readonly repeat?: { readonly index: number; readonly item?: unknown };
+  /** This run. */
+  readonly automation: {
+    readonly runId: string;
+    readonly automationId: string;
+    readonly contextKey: string | null;
   };
 }
 

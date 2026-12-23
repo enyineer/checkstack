@@ -10,16 +10,6 @@
 const ACTIVE_PROBLEM_STATES: readonly ["open", "recovering", "flapping"]
 ```
 
-### AUTOMATIC_RECOVERY_MAX_MS
-```ts
-const AUTOMATIC_RECOVERY_MAX_MS: number
-```
-
-### AUTOMATIC_RECOVERY_MIN_MS
-```ts
-const AUTOMATIC_RECOVERY_MIN_MS: number
-```
-
 ### DEFAULT_PROBLEM_RETENTION_DAYS
 ```ts
 const DEFAULT_PROBLEM_RETENTION_DAYS: 180
@@ -75,11 +65,6 @@ type FindingState = z.infer<typeof FindingStateSchema>;
 const FindingStateSchema: z.ZodEnum<{ recovered: "recovered"; ok: "ok"; new: "new"; failing: "failing"; }>
 ```
 
-### GateAdmission
-```ts
-type GateAdmission = { kind: "none"; } | { kind: "scopes"; scopes: ReadScope[]; };
-```
-
 ### JsonObjectSchema
 ```ts
 const JsonObjectSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>
@@ -113,21 +98,6 @@ type ListRecurringProblemsOutput = z.infer<typeof ListRecurringProblemsOutputSch
 ### ListRecurringProblemsOutputSchema
 ```ts
 const ListRecurringProblemsOutputSchema: z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ key: z.ZodString; title: z.ZodString; opens: z.ZodNumber; lastOpenedAt: z.ZodString; href: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
-```
-
-### MAX_RECOVERY_MS
-```ts
-const MAX_RECOVERY_MS: number
-```
-
-### MIN_FLAP_LOOKBACK_MS
-```ts
-const MIN_FLAP_LOOKBACK_MS: number
-```
-
-### MIN_STABLE_MS
-```ts
-const MIN_STABLE_MS: number
 ```
 
 ### PROBLEM_TRIGGER_EVENTS
@@ -505,11 +475,6 @@ const StoryTrendSchema: z.ZodEnum<{ worse: "worse"; same: "same"; better: "bette
 interface SystemResponderSummary { userId: string; others: number; }
 ```
 
-### admissionAllows
-```ts
-function admissionAllows({ admission, gateId, }: { admission: GateAdmission; gateId: string; }): boolean
-```
-
 ### automaticRecoveryMs
 ```ts
 function automaticRecoveryMs({ intervalMs }: { intervalMs: number; }): number
@@ -590,11 +555,6 @@ function diffStories({ atOpen, later, }: { atOpen: ProblemStory | null | undefin
 function eraseProblemKind<TKey extends ProblemKey, TEvidence extends ProblemEvidence>(kind: ProblemKind<TKey, TEvidence>): ErasedProblemKind
 ```
 
-### evaluateProblemGate
-```ts
-function evaluateProblemGate({ gate, facts, }: { gate: ProblemGate; facts: ProblemGateFacts; }): GateAdmission
-```
-
 ### gateResourceTypes
 ```ts
 function gateResourceTypes({ gate }: { gate: ProblemGate; }): ResourceType[]
@@ -613,11 +573,6 @@ function hideUnavailableTarget(error: unknown): null
 ### isAccessDeniedError
 ```ts
 function isAccessDeniedError(error: unknown): boolean
-```
-
-### isUnavailableTargetError
-```ts
-function isUnavailableTargetError(error: unknown): boolean
 ```
 
 ### nextResponder

@@ -8,9 +8,9 @@ import {
   HomeVerdictWarningSlot,
   createFrontendPlugin,
   createSlotExtension,
-  pluginRegistry,
   useReportEnvironmentDirectory,
 } from "@checkstack/frontend-api";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
 import {
   TriageGroupActionsSlot,
   TriageGroupDetailSlot,
@@ -137,8 +137,8 @@ const press = (key: string, init: KeyboardEventInit = {}) =>
     document.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, ...init }));
   });
 
-beforeEach(() => pluginRegistry.reset());
-afterEach(() => pluginRegistry.reset());
+beforeEach(() => hostPluginRegistry.reset());
+afterEach(() => hostPluginRegistry.reset());
 
 describe("TriageQueue", () => {
   it("renders one row per system with state, chips, since, owner and a primary button", async () => {
@@ -211,7 +211,7 @@ describe("TriageQueue", () => {
         Assign ({visibleSystemIds.length} visible)
       </a>
     );
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "assign" }),
         extensions: [
@@ -310,7 +310,7 @@ describe("TriageQueue", () => {
     const Detail = ({ group }: TriageGroupContext) => (
       <p>Runbook of {group.systemName}</p>
     );
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "extra" }),
         extensions: [

@@ -254,6 +254,9 @@ export function mergeMinMax({
  * Merge two CounterStates.
  * Used when combining pre-aggregated buckets (e.g., in combineBuckets).
  * Always includes _type discriminator for reliable type detection.
+ *
+ * @public A strategy that merges its own aggregated buckets combines two states with
+ * it.
  */
 export function mergeCounterStates({
   a,
@@ -272,6 +275,9 @@ export function mergeCounterStates({
  * Merge two AverageStates.
  * Used when combining pre-aggregated buckets.
  * Always includes _type discriminator for reliable type detection.
+ *
+ * @public A strategy that merges its own aggregated buckets combines two states with
+ * it.
  */
 export function mergeAverageStates({
   a,
@@ -294,6 +300,9 @@ export function mergeAverageStates({
  * Merge two RateStates.
  * Used when combining pre-aggregated buckets.
  * Always includes _type discriminator for reliable type detection.
+ *
+ * @public A strategy that merges its own aggregated buckets combines two states with
+ * it.
  */
 export function mergeRateStates({
   a,
@@ -316,6 +325,9 @@ export function mergeRateStates({
  * Merge two MinMaxStates.
  * Used when combining pre-aggregated buckets.
  * Always includes _type discriminator for reliable type detection.
+ *
+ * @public A strategy that merges its own aggregated buckets combines two states with
+ * it.
  */
 export function mergeMinMaxStates({
   a,

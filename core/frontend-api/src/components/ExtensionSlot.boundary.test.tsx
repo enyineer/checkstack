@@ -3,22 +3,22 @@ import "@checkstack/test-dom-setup";
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { render } from "@testing-library/react";
 import { createFrontendPlugin, createSlotExtension } from "../plugin";
-import { pluginRegistry } from "../plugin-registry";
+import { hostPluginRegistry } from "../plugin-registry";
 import { createSlot } from "../slots";
 import { ExtensionSlot } from "./ExtensionSlot";
 
 const BoundarySlot = createSlot({ plugin: { pluginId: "test-plugin" }, id: "boundary" });
 
 describe("eager slot components", () => {
-  beforeEach(() => pluginRegistry.reset());
-  afterEach(() => pluginRegistry.reset());
+  beforeEach(() => hostPluginRegistry.reset());
+  afterEach(() => hostPluginRegistry.reset());
 
   it("a throwing filler does not take down the slot or its siblings", () => {
     const Boom = () => {
       throw new Error("filler exploded");
     };
     const Fine = () => <p>sibling ok</p>;
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "a" }),
         extensions: [
@@ -26,7 +26,7 @@ describe("eager slot components", () => {
         ],
       }),
     );
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "b" }),
         extensions: [

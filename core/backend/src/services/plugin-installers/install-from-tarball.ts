@@ -8,7 +8,8 @@ import { promisify } from "node:util";
 
 import { rootLogger } from "../../logger";
 import { gzipSync } from "node:zlib";
-import { extractErrorMessage, pluginError } from "@checkstack/common";
+import { extractErrorMessage } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import {
   assertHostPackagesShared,
   hostPackages,

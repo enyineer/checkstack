@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { PLUGIN_PARTS, type PluginPackageType } from "@checkstack/common";
+import { type PluginPackageType } from "@checkstack/common";
+import { PLUGIN_PARTS } from "@checkstack/common/host";
 import {
   ENTRY_POINT_BY_TYPE,
   pluginIdsInModule,

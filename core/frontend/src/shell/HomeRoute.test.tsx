@@ -17,13 +17,13 @@ import {
   accessApiRef,
   createFrontendPlugin,
   createSlotExtension,
-  pluginRegistry,
   useReportHomeAttention,
   useReportHomeLayout,
   useReportHomeTopSettled,
   type AccessApi,
   type HomeSectionContext,
 } from "@checkstack/frontend-api";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
 import { PageLayout, SectionCard } from "@checkstack/ui";
 import { disclosureContract } from "@checkstack/test-utils-frontend";
 import { HomeRoute } from "./HomeRoute";
@@ -34,10 +34,10 @@ import { HomeRoute } from "./HomeRoute";
  * Home for every caller kind, rendered once.
  */
 
-beforeEach(() => pluginRegistry.reset());
+beforeEach(() => hostPluginRegistry.reset());
 afterEach(() => {
   cleanup();
-  pluginRegistry.reset();
+  hostPluginRegistry.reset();
 });
 
 function accessApi({ principal }: { principal: GatePrincipal }): AccessApi {
@@ -88,7 +88,7 @@ const PinnedSection = () => (
 );
 
 function registerHome({ withTitleSection }: { withTitleSection: boolean }) {
-  pluginRegistry.register(
+  hostPluginRegistry.register(
     createFrontendPlugin({
       metadata: testPluginMetadata({ pluginId: "home-test" }),
       extensions: [
@@ -163,7 +163,7 @@ describe("Home's title comes first", () => {
   });
 
   it("renders the 'Home' title above the cards with no section at all", async () => {
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "home-test" }),
         extensions: [
@@ -236,7 +236,7 @@ const LayoutReporter = () => {
 };
 
 function registerBands() {
-  pluginRegistry.register(
+  hostPluginRegistry.register(
     createFrontendPlugin({
       metadata: testPluginMetadata({ pluginId: "home-bands" }),
       extensions: [
@@ -377,7 +377,7 @@ describe("Home does not shift while the title section's chunk loads", () => {
     load: () => Promise<{ default: React.ComponentType<HomeSectionContext> }>;
     fallback?: React.ComponentType;
   }) {
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "home-lazy" }),
         extensions: [
@@ -482,7 +482,7 @@ describe("Home's lower band waits for the top band's data", () => {
     );
   };
   function registerSettling() {
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "home-settle" }),
         extensions: [

@@ -17,4 +17,9 @@ export { scriptPackagesSettingsPage } from "./settings";
 // Problems: "Script package vulnerability" kind + its follow target and alert type.
 export * from "./problems";
 export * from "./problem-messages";
-export * from "./sandbox-policy-form";
+export {
+  type SandboxPolicyFormValue,
+  sandboxFormValueToPolicyInput,
+  sandboxPolicyForm,
+  sandboxPolicyToFormValue,
+} from "./sandbox-policy-form";

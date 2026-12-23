@@ -9,15 +9,10 @@ export {
   embedAccess,
   embedResourceTypes,
 } from "./access";
-export { embedCapabilities } from "./capabilities";
 
 export {
   WIDGET_DATA_LIMITS,
-  WIDGET_LAYOUT_LIMITS,
   WIDGET_LAYOUT_VERSION,
-  measureWidgetLayout,
-  type MeasurableLayoutNode,
-  type WidgetLayoutSize,
 } from "./limits";
 export {
   WIDGET_ACCENTS,
@@ -40,13 +35,8 @@ export {
   type WidgetTone,
 } from "./tokens";
 export {
-  WIDGET_LINK_SCHEMES,
   isAllowedWidgetLink,
-  isAllowedWidgetOpenUrl,
-  parseWidgetUrl,
-  widgetLinkUrlSchema,
   widgetOpenUrlSchema,
-  type WidgetLinkScheme,
 } from "./links";
 export {
   WIDGET_FORMATS,
@@ -64,14 +54,10 @@ export {
 } from "./data-binding";
 export {
   layoutNodeSchema,
-  widgetElementSchemas,
-  widgetLayoutPrimitiveSchemas,
   widgetLayoutSchema,
   widgetStateTemplateSchema,
-  type WidgetElementType,
   type WidgetLayout,
   type WidgetLayoutNode,
-  type WidgetLayoutPrimitiveType,
   type WidgetStateTemplate,
 } from "./layout";
 export type {
@@ -124,7 +110,6 @@ export {
   type WidgetDataEnvelope,
 } from "./widget-dto";
 export {
-  INSTANCE_SYSTEM_CAP,
   decideInstanceWidgetAccess,
   decideWidgetDataAccess,
   type InstanceWidgetAccessDecision,

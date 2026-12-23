@@ -2,7 +2,7 @@ import { describe, it, expect } from "bun:test";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import type { EntityChanged } from "@checkstack/automation-common";
 
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 
 import { createChangeDeriverRegistry } from "./change-derivers";
 

@@ -1,14 +1,13 @@
 import type { ErrorObject } from "ajv";
 import {
   formatDuration,
-  midSentence,
-  rangeMessage,
   issueText,
   requiredMessage,
   storedDurationToMs,
   type FieldDurationHint,
   withoutFullStop,
 } from "@checkstack/common";
+import { midSentence, rangeMessage } from "@checkstack/common/host";
 
 import type { JsonSchema, JsonSchemaProperty } from "./types";
 import { fieldLabel, singularizeLabel } from "./utils";

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { Versioned } from "@checkstack/common";
 import type { ScheduleProvider } from "@checkstack/oncall-backend-api";
 import { NATIVE_SCHEDULE_PROVIDER_ID } from "@checkstack/oncall-common";

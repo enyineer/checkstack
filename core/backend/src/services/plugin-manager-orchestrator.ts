@@ -3,12 +3,11 @@ import path from "node:path";
 import { coreHooks, coreServices, type SafeDatabase, type FetchedTarball } from "@checkstack/backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
 import {
-  corePluginMetadata,
   extractErrorMessage,
-  hasBackendPart,
   pluginErrorCodeOf,
   type PluginSource,
 } from "@checkstack/common";
+import { corePluginMetadata, hasBackendPart } from "@checkstack/common/host";
 import {
   installPreviewSchema,
   uninstallPreviewSchema,

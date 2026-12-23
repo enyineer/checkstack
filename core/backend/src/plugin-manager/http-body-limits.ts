@@ -1,4 +1,4 @@
-import { pluginError } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import { DEFAULT_MAX_REQUEST_BODY_BYTES } from "@checkstack/backend-api";
 
 type HttpHandler = (req: Request) => Promise<Response>;

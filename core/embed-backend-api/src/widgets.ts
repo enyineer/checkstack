@@ -170,7 +170,9 @@ export interface EmbedWidgetSpec<TDto> {
  *   appliesTo: { entityKinds: ["component"] },
  *   layout: { version: 1, root: { type: "statusDot", tone: "success" } },
  *   dtoSchema: z.object({ status: z.string() }),
- *   async resolve({ context }) { ... },
+ *   async resolve() {
+ *     return { status: "Healthy" };
+ *   },
  * });
  * ```
  */

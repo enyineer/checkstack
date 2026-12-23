@@ -56,12 +56,3 @@ export function filterIdsByReadScope({
 export function isEmptyReadScope({ scope }: { scope: ReadScope }): boolean {
   return scope.kind === "ids" && scope.ids.length === 0;
 }
-
-/** True when the scope admits every object. */
-export function isUnrestrictedReadScope({
-  scope,
-}: {
-  scope: ReadScope;
-}): boolean {
-  return scope.kind === "all" && scope.except.length === 0;
-}

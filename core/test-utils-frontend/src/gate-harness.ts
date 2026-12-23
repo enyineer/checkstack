@@ -22,6 +22,7 @@ import { staticRead, type GatedRead } from "@checkstack/frontend-api";
  * wrong rule, not only when the component forgets to gate.
  *
  * ```ts
+ * const realFrontendApi = await import("@checkstack/frontend-api");
  * const harness = createGateHarness();
  * mock.module("@checkstack/frontend-api", () => ({
  *   ...realFrontendApi,

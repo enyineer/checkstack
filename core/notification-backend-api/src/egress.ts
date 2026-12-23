@@ -105,7 +105,12 @@ export interface WebhookEgressOptions {
   fetchImpl?: typeof fetch;
 }
 
-/** Thrown by {@link createWebhookFetch} when the receiver answers with a 3xx. */
+/**
+ * Thrown by {@link createWebhookFetch} when the receiver answers with a 3xx.
+ *
+ * @public Thrown by the webhook helpers; a strategy catches it to explain the wrong
+ * address.
+ */
 export class WebhookRedirectError extends Error {
   constructor(status: number) {
     super(

@@ -20,11 +20,6 @@ const K8S_EVENTS_LOOKBACK_MAX: 3600
 const K8S_EVENTS_LOOKBACK_MIN: 15
 ```
 
-### K8S_EVENTS_MAX_PAGES
-```ts
-const K8S_EVENTS_MAX_PAGES: 40
-```
-
 ### K8S_EVENTS_MAX_PER_PULL_DEFAULT
 ```ts
 const K8S_EVENTS_MAX_PER_PULL_DEFAULT: 500
@@ -45,11 +40,6 @@ const K8S_EVENTS_MAX_PER_PULL_MIN: 1
 const K8S_EVENTS_NAMESPACE_MAX_CHARS: 253
 ```
 
-### K8S_EVENTS_PAGE_LIMIT
-```ts
-const K8S_EVENTS_PAGE_LIMIT: 500
-```
-
 ### K8S_EVENTS_SELECTOR_MAX_CHARS
 ```ts
 const K8S_EVENTS_SELECTOR_MAX_CHARS: 2048
@@ -65,31 +55,6 @@ const K8S_EVENTS_SOURCE_TYPE_ID: string
 const K8S_EVENTS_TYPE_ID: "k8s-events"
 ```
 
-### K8S_EVENT_SEVERITY_INFO
-```ts
-const K8S_EVENT_SEVERITY_INFO: 9
-```
-
-### K8S_EVENT_SEVERITY_WARN
-```ts
-const K8S_EVENT_SEVERITY_WARN: 13
-```
-
-### K8sEvent
-```ts
-type K8sEvent = z.infer<typeof K8sEventSchema>;
-```
-
-### K8sEventListSchema
-```ts
-const K8sEventListSchema: z.ZodObject<{ kind: z.ZodOptional<z.ZodString>; apiVersion: z.ZodOptional<z.ZodString>; metadata: z.ZodOptional<z.ZodObject<{ continue: z.ZodOptional<z.ZodString>; resourceVersion: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; items: z.ZodArray<z.ZodUnknown>; }, z.core.$strip>
-```
-
-### K8sEventSchema
-```ts
-const K8sEventSchema: z.ZodObject<{ metadata: z.ZodOptional<z.ZodObject<{ name: z.ZodOptional<z.ZodString>; namespace: z.ZodOptional<z.ZodString>; uid: z.ZodOptional<z.ZodString>; creationTimestamp: z.ZodOptional<z.ZodNullable<z.ZodString>>; }, z.core.$strip>>; eventTime: z.ZodOptional<z.ZodNullable<z.ZodString>>; series: z.ZodOptional<z.ZodNullable<z.ZodObject<{ count: z.ZodOptional<z.ZodNumber>; ...[len=1472 sha1=c3b3c0d74a4c]
-```
-
 ### K8sEventsConfig
 ```ts
 type K8sEventsConfig = z.infer<typeof k8sEventsConfigSchema>;
@@ -100,44 +65,9 @@ type K8sEventsConfig = z.infer<typeof k8sEventsConfigSchema>;
 interface K8sEventsPullResult { records: NormalizedLogRecord[]; fetched: number; skipped: number; truncated: boolean; }
 ```
 
-### K8sObjectReferenceSchema
-```ts
-const K8sObjectReferenceSchema: z.ZodObject<{ apiVersion: z.ZodOptional<z.ZodString>; kind: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; namespace: z.ZodOptional<z.ZodString>; uid: z.ZodOptional<z.ZodString>; fieldPath: z.ZodOptional<z.ZodString>; }, z.core.$strip>
-```
-
-### buildEventsListUrl
-```ts
-function buildEventsListUrl({ apiServerUrl, namespace, }: { apiServerUrl: string; namespace?: string; }): string
-```
-
-### effectiveEventTimestamp
-```ts
-function effectiveEventTimestamp(event: K8sEvent): Date | null
-```
-
-### eventSeverity
-```ts
-function eventSeverity(type: string | undefined): { severityNumber: number; severityText: string; }
-```
-
-### eventToLogRecord
-```ts
-function eventToLogRecord(event: K8sEvent): NormalizedLogRecord | null
-```
-
-### isWithinWindow
-```ts
-function isWithinWindow({ ts, now, lookbackSeconds, }: { ts: Date; now: Date; lookbackSeconds: number; }): boolean
-```
-
 ### k8sEventsConfigSchema
 ```ts
 const k8sEventsConfigSchema: z.ZodObject<{ apiServerUrl: z.ZodString; bearerToken: z.ZodString; namespace: z.ZodOptional<z.ZodString>; fieldSelector: z.ZodOptional<z.ZodString>; labelSelector: z.ZodOptional<z.ZodString>; maxEventsPerPull: z.ZodDefault<z.ZodNumber>; lookbackSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
-```
-
-### k8sEventsPublicConfigSchema
-```ts
-const k8sEventsPublicConfigSchema: z.ZodObject<{ namespace: z.ZodOptional<z.ZodString>; apiServerUrl: z.ZodString; fieldSelector: z.ZodOptional<z.ZodString>; labelSelector: z.ZodOptional<z.ZodString>; maxEventsPerPull: z.ZodDefault<z.ZodNumber>; lookbackSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### pluginMetadata
@@ -148,11 +78,6 @@ const pluginMetadata: PluginMetadata
 ### runK8sEventsPull
 ```ts
 function runK8sEventsPull({ config, fetchImpl, now, abortSignal, }: { config: K8sEventsConfig; fetchImpl: typeof fetch; now?: () => Date; abortSignal?: AbortSignal; }): Promise<K8sEventsPullResult>
-```
-
-### windowStart
-```ts
-function windowStart({ now, lookbackSeconds, }: { now: Date; lookbackSeconds: number; }): Date
 ```
 
 ## entry ./plugin-metadata

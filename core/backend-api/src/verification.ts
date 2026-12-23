@@ -20,7 +20,7 @@ import type { Text } from "@checkstack/common";
  *   action: "send Checkstack alerts to this Backstage user",
  * });
  * if (!issued.ok) return { status: "rate-limited", retryAfterMs: issued.retryAfterMs };
- * await sendSomewhere({ text: resolveText(issued.message) }); // the caller delivers it
+ * const text = resolveText(issued.message); // deliver this to the subject yourself
  *
  * // later, from the same signed-in user:
  * const result = await verification.confirm({
@@ -29,7 +29,7 @@ import type { Text } from "@checkstack/common";
  *   challengeId: issued.challengeId,
  *   code: input.code,
  * });
- * if (result.ok) linkIdentity(result.subject);
+ * if (result.ok) logger.info(`Confirmed ${result.subject}`);
  * ```
  */
 

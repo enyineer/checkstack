@@ -4,8 +4,6 @@ import {
   ExtensionComponent,
   ExtensionSlot,
   IaBadgeSlot,
-  markNavigationSourceFromClick,
-  ShellQueries,
   SidebarTopBandSlot,
   pluginRegistry,
   useRegisteredSettings,
@@ -13,6 +11,10 @@ import {
   useText,
   type AppRoute,
 } from "@checkstack/frontend-api";
+import {
+  markNavigationSourceFromClick,
+  ShellQueries,
+} from "@checkstack/frontend-api/host";
 import { useGatePrincipal } from "@checkstack/auth-frontend";
 import { openSearchPalette } from "@checkstack/command-frontend";
 import { IA_SETTINGS, IaNodes, type IaNodeId } from "@checkstack/common";

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { createEngineRegistry } from "./engine-registry";
 
 const engine = (id: string) => ({ id, displayName: id });

@@ -111,6 +111,8 @@ export function resolveReadState<TData>({
  * The scope of a ready read: `visible` when the server filters the result to
  * the caller's team grants (a `listFilter` / `record` / `parentRecord` read)
  * and the caller does not hold the rule globally, else `all`.
+ *
+ * @public A component with its own query says whether the answer covers every record.
  */
 export function coverageOf({
   filtered,
@@ -177,7 +179,8 @@ export function isRefusal(error: unknown): boolean {
  * caller that it exists.
  *
  * @example
- * if (isObjectMissing(read)) return <NotFound subject="incident" backTo={...} />;
+ * const read = usePluginClient(IncidentApi).getIncident.useGatedQuery({ id });
+ * if (isObjectMissing(read)) return <NotFound subject="incident" backTo={{ label: "Incidents", to: "/incidents" }} />;
  */
 export function isObjectMissing(read: ReadState<unknown>): boolean {
   if (read.state === "denied") return true;

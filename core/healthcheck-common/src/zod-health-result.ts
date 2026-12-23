@@ -49,16 +49,16 @@ export type HealthResultFieldType =
  *
  * @example
  * ```typescript
- * // ✅ Valid - uses factory functions
- * const validSchema = z.object({
- *   value: healthResultNumber({ "x-chart-type": "line" }),
- *   error: healthResultString({ "x-chart-type": "status" }).optional(),
- * });
+ * // Valid: uses the factory functions
+ * const valid: Record<string, HealthResultFieldType> = {
+ *   value: healthResultNumber({ "x-chart-type": "line", "x-anomaly-enabled": false }),
+ *   error: healthResultString({ "x-chart-type": "status", "x-anomaly-enabled": false }).optional(),
+ * };
  *
- * // ❌ Invalid - uses raw z.number()
- * const invalidSchema = z.object({
- *   value: z.number(), // Type error!
- * });
+ * const invalid: Record<string, HealthResultFieldType> = {
+ *   // @ts-expect-error a plain z.number() says nothing about its chart
+ *   value: z.number(),
+ * };
  * ```
  */
 export type HealthResultShape = Record<string, HealthResultFieldType>;
@@ -76,15 +76,20 @@ export type HealthResultShape = Record<string, HealthResultFieldType>;
  *
  * @example
  * ```typescript
- * // ✅ Valid - all fields use factory functions
+ * // Valid: every field uses a factory function
  * const schema = healthResultSchema({
- *   responseTime: healthResultNumber({ "x-chart-type": "line", "x-chart-label": "Response time" }),
- *   error: healthResultString({ "x-chart-type": "status" }).optional(),
+ *   responseTime: healthResultNumber({
+ *     "x-chart-type": "line",
+ *     "x-chart-label": "Response time",
+ *     "x-anomaly-enabled": true,
+ *     "x-anomaly-direction": "lower-is-better",
+ *   }),
+ *   error: healthResultString({ "x-chart-type": "status", "x-anomaly-enabled": false }).optional(),
  * });
  *
- * // ❌ Invalid - raw z.number() causes type error
- * const schema = healthResultSchema({
- *   value: z.number(), // Type error: not assignable to HealthResultFieldType
+ * healthResultSchema({
+ *   // @ts-expect-error a plain z.number() says nothing about its chart
+ *   value: z.number(),
  * });
  * ```
  */
@@ -110,7 +115,7 @@ type ChartMeta = DistributiveOmit<HealthResultMeta, "x-jsonpath">;
  * import { healthResultString } from "@checkstack/healthcheck-common";
  *
  * const resultSchema = z.object({
- *   role: healthResultString({ "x-chart-type": "text", "x-chart-label": "Role" }),
+ *   role: healthResultString({ "x-chart-type": "text", "x-chart-label": "Role", "x-anomaly-enabled": false }),
  * });
  * ```
  */
@@ -154,7 +159,11 @@ export function healthResultBoolean(
  * @example
  * ```typescript
  * const resultSchema = healthResultSchema({
- *   resolvedValues: healthResultArray({ "x-chart-type": "text", "x-chart-label": "Values" }),
+ *   resolvedValues: healthResultArray({
+ *     "x-chart-type": "text",
+ *     "x-chart-label": "Values",
+ *     "x-anomaly-enabled": false,
+ *   }),
  * });
  * ```
  */
@@ -193,7 +202,7 @@ export function healthResultHeaders(
  * import { healthResultJSONPath } from "@checkstack/healthcheck-common";
  *
  * const resultSchema = z.object({
- *   body: healthResultJSONPath(),
+ *   body: healthResultJSONPath({ "x-chart-type": "text", "x-anomaly-enabled": false }),
  * });
  * ```
  */
@@ -264,7 +273,11 @@ export function getHealthResultMeta(
  *
  * @example
  * ```typescript
- * const stripped = stripEphemeralFields(collectorResult.result, collector.result.schema);
+ * const resultSchema = healthResultSchema({
+ *   statusCode: healthResultNumber({ "x-chart-type": "counter", "x-anomaly-enabled": false }),
+ *   body: healthResultString({ "x-chart-type": "text", "x-anomaly-enabled": false, "x-ephemeral": true }),
+ * });
+ * const stripped = stripEphemeralFields({ statusCode: 200, body: "..." }, resultSchema);
  * // The 'body' field (marked with x-ephemeral) is removed before storage
  * ```
  */

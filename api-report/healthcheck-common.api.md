@@ -10,11 +10,6 @@
 const ASSERTIONS_AGG_KEY: "assertions"
 ```
 
-### ASSERTION_ACTUAL_MAX_LENGTH
-```ts
-const ASSERTION_ACTUAL_MAX_LENGTH: 200
-```
-
 ### AggregatedBucket
 ```ts
 type AggregatedBucket = z.infer<typeof AggregatedBucketSchema>;
@@ -88,11 +83,6 @@ type AssociateHealthCheck = z.infer<typeof AssociateHealthCheckSchema>;
 ### AssociateHealthCheckSchema
 ```ts
 const AssociateHealthCheckSchema: z.ZodObject<{ configurationId: z.ZodString; enabled: z.ZodOptional<z.ZodBoolean>; stateThresholds: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{ mode: z.ZodLiteral<"consecutive">; degraded: z.ZodObject<{ minFailureCount: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; unhealthy: z.ZodObject<{ minFailureCount: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; }, z ...[len=1376 sha1=8697b87a50eb]
-```
-
-### BUILT_IN_RESULT_VIEWER_IDS
-```ts
-const BUILT_IN_RESULT_VIEWER_IDS: readonly [string, string, string]
 ```
 
 ### BannerConfigSchema
@@ -355,11 +345,6 @@ const HEALTHCHECK_CONFIG_CHANGED: Signal<{ entity: "configuration" | "assignment
 const HEALTHCHECK_SECRET_MARKER_PREFIX: "__hcsecret__:"
 ```
 
-### HEALTHCHECK_SIGNAL_SOURCE_ID
-```ts
-const HEALTHCHECK_SIGNAL_SOURCE_ID: "healthcheck"
-```
-
 ### HEALTH_CHECK_QUEUE
 ```ts
 const HEALTH_CHECK_QUEUE: "health-checks"
@@ -388,11 +373,6 @@ const HEALTH_PROBLEM_TEXT_MAX: 200
 ### HEALTH_RUN_LINK_RESOURCE_TYPE
 ```ts
 const HEALTH_RUN_LINK_RESOURCE_TYPE: "healthcheck.run"
-```
-
-### HEALTH_STATUS_COLUMNS
-```ts
-const HEALTH_STATUS_COLUMNS: TableColumn[]
 ```
 
 ### HEALTH_STORY_LINK_KINDS
@@ -675,11 +655,6 @@ type InheritableAssignmentField = z.infer<typeof InheritableAssignmentFieldSchem
 const InheritableAssignmentFieldSchema: z.ZodEnum<{ notifications: "notifications"; environments: "environments"; retention: "retention"; locations: "locations"; thresholds: "thresholds"; recovery: "recovery"; }>
 ```
 
-### LeanRun
-```ts
-interface LeanRun { timestamp: string; status: z.infer<typeof HealthCheckStatusSchema>; latencyMs?: number; sourceLabel?: string; }
-```
-
 ### MASKED_HEADER_VALUE
 ```ts
 const MASKED_HEADER_VALUE: "••••••"
@@ -698,11 +673,6 @@ const MAX_HEARTBEAT_BUCKETS: 96
 ### MAX_HEARTBEAT_SYSTEMS
 ```ts
 const MAX_HEARTBEAT_SYSTEMS: 200
-```
-
-### MAX_HEARTBEAT_WINDOW_MS
-```ts
-const MAX_HEARTBEAT_WINDOW_MS: number
 ```
 
 ### MAX_RECOVERY_SECONDS
@@ -748,16 +718,6 @@ const PLATFORM_ASSIGNMENT_VALUES: AssignmentValues
 ### ProvidedAssignmentSettings
 ```ts
 interface ProvidedAssignmentSettings { stateThresholds?: unknown; recoverySeconds?: unknown; satelliteIds?: unknown; environmentIds?: unknown; notificationPolicy?: unknown; retentionConfig?: unknown; }
-```
-
-### RUN_TIMING_PHASE_LABELS
-```ts
-const RUN_TIMING_PHASE_LABELS: Record<"dnsMs" | "connectMs" | "tlsMs" | "waitMs" | "transferMs" | "processingMs", string>
-```
-
-### RUN_TIMING_PHASE_ORDER
-```ts
-const RUN_TIMING_PHASE_ORDER: readonly ("dnsMs" | "connectMs" | "tlsMs" | "waitMs" | "transferMs" | "processingMs")[]
 ```
 
 ### RecoverySecondsSchema
@@ -860,24 +820,9 @@ const RunStatsBucketSchema: z.ZodObject<{ start: z.ZodString; end: z.ZodString; 
 const RunStatsSchema: z.ZodObject<{ window: z.ZodObject<{ start: z.ZodString; end: z.ZodString; }, z.core.$strip>; bucketIntervalSeconds: z.ZodNumber; total: z.ZodObject<{ runCount: z.ZodNumber; healthy: z.ZodNumber; degraded: z.ZodNumber; unhealthy: z.ZodNumber; uptimePct: z.ZodNumber; avgLatencyMs: z.ZodOptional<z.ZodNumber>; minLatencyMs: z.ZodOptional<z.ZodNumber>; maxLatencyMs: z.ZodOptional<z.ZodNumber>; p95LatencyMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>; buckets: z.ZodArray<z.ZodObject<{ start: z.ZodString; end: z.ZodString; runCount: z.ZodNumber; healthy: z.ZodNumber; degraded: z.ZodNumber; unhealthy: z.ZodNumber; uptimePct: z.ZodNumber; avgLatencyMs: z.ZodOptional<z.ZodNumber>; p95LatencyMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
-### RunTimings
-```ts
-type RunTimings = z.infer<typeof RunTimingsSchema>;
-```
-
-### RunTimingsSchema
-```ts
-const RunTimingsSchema: z.ZodObject<{ dnsMs: z.ZodOptional<z.ZodNumber>; connectMs: z.ZodOptional<z.ZodNumber>; tlsMs: z.ZodOptional<z.ZodNumber>; waitMs: z.ZodOptional<z.ZodNumber>; transferMs: z.ZodOptional<z.ZodNumber>; processingMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
-```
-
 ### SQL_RESULT_GRID_MAX_ROWS
 ```ts
 const SQL_RESULT_GRID_MAX_ROWS: 50
-```
-
-### STRATEGY_CATEGORY_META
-```ts
-const STRATEGY_CATEGORY_META: Readonly<Record<string, CategoryMeta>>
 ```
 
 ### SYSTEM_STATUS_CHANGED
@@ -1041,11 +986,6 @@ const WindowThresholdsSchema: z.ZodObject<{ mode: z.ZodLiteral<"window">; window
 function applyInheritedValues({ current, defaults, inherited, }: { current: AssignmentValues; defaults: AssignmentDefaults | null | undefined; inherited: ReadonlyArray<InheritableAssignmentField>; }): AssignmentValues
 ```
 
-### bucketValue
-```ts
-function bucketValue({ bucket, metric, }: { bucket: MetricBucket; metric: HealthMetric; }): number | null
-```
-
 ### buildHealthStatusFrame
 ```ts
 function buildHealthStatusFrame({ response, includeSystemRow, verdict, verdictReason, systemName, }: { response: HealthStatusInput; includeSystemRow: boolean; verdict?: StatusKind | null; verdictReason?: string | null; systemName?: string | null; }): TableFrame
@@ -1066,16 +1006,6 @@ function builtInHealthCheckDefaults(): BuiltInDefaultLine[]
 function captureSectionId({ entryId, field, }: { entryId: string; field: string; }): string
 ```
 
-### checkKind
-```ts
-function checkKind(strategyLabel: string): string
-```
-
-### checkToSeries
-```ts
-function checkToSeries({ check, metric, }: { check: CheckBuckets; metric: HealthMetric; }): TimeSeries
-```
-
 ### checkTypeLabel
 ```ts
 function checkTypeLabel({ strategy, collectorIds, }: { strategy: Pick<HealthCheckStrategyDto, "displayName" | "templates"> | undefined; collectorIds: ReadonlyArray<string>; }): string | undefined
@@ -1089,11 +1019,6 @@ function clampTargetPoints({ maxDataPoints, }: { maxDataPoints: number; }): numb
 ### collectorErrorOf
 ```ts
 function collectorErrorOf(stored: unknown): string | undefined
-```
-
-### collectorItemLabels
-```ts
-function collectorItemLabels({ entries, collectors, }: { entries: ReadonlyArray<{ entryId: string; collectorId?: string; }>; collectors: ReadonlyArray<EnvelopeCollectorInfo>; }): Map<string, string>
 ```
 
 ### collectorSectionId
@@ -1146,11 +1071,6 @@ function describeHealthCheckDraft(input: DescribeDraftInput): string[]
 function describeMetricsQuery({ query, }: { query: HealthMetricsQuery; }): string
 ```
 
-### describeRetention
-```ts
-function describeRetention({ retention }: { retention: RetentionConfig; }): string
-```
-
 ### describeRule
 ```ts
 function describeRule({ rule, assertable, }: { rule: SentenceRule; assertable: ReadonlyArray<AssertableFieldDto>; }): string
@@ -1171,11 +1091,6 @@ function describeStrategyCategory({ category, categoryLabel, }: { category: Stra
 function describeThresholds({ thresholds, intervalSeconds, }: { thresholds: StateThresholds | null | undefined; intervalSeconds: number; }): string
 ```
 
-### diagramMatchesStrategy
-```ts
-function diagramMatchesStrategy({ ctxStrategyId, pluginId, strategyId, }: { ctxStrategyId: string; pluginId: string; strategyId?: string; }): boolean
-```
-
 ### dnsRecordsViewer
 ```ts
 const dnsRecordsViewer: ResultViewerKind<{ values: string[]; }>
@@ -1184,11 +1099,6 @@ const dnsRecordsViewer: ResultViewerKind<{ values: string[]; }>
 ### draftForTest
 ```ts
 function draftForTest({ collectors, collectorLabel, }: { collectors: readonly CollectorConfigEntry[]; collectorLabel: (entry: CollectorConfigEntry) => string; }): { collectors: CollectorConfigEntry[]; skipped: string[]; }
-```
-
-### everyInterval
-```ts
-function everyInterval(intervalSeconds: number): string
 ```
 
 ### explainRun
@@ -1391,19 +1301,9 @@ function healthcheckSecretMarker(fieldPath: string): string
 const healthcheckTourContribution: TourContribution
 ```
 
-### isEnvSliceEffective
-```ts
-function isEnvSliceEffective({ environmentId, environmentIds, hasLiveSelectedEnvSlice, }: { environmentId: string | null; environmentIds: EnvironmentSelector; hasLiveSelectedEnvSlice: boolean; }): boolean
-```
-
 ### isHealthcheckSecretMarker
 ```ts
 function isHealthcheckSecretMarker(value: string): boolean
-```
-
-### isSecretReference
-```ts
-function isSecretReference(value: string): boolean
 ```
 
 ### isSensitiveHeaderName
@@ -1416,44 +1316,14 @@ function isSensitiveHeaderName(name: string): boolean
 function isSourceSliceEffective({ sourceId, includeLocal, satelliteIds, }: { sourceId: string | null; } & Pick<SourceSelector, "includeLocal" | "satelliteIds">): boolean
 ```
 
-### isUnresolvedConfigSecret
-```ts
-function isUnresolvedConfigSecret(value: string): boolean
-```
-
-### itemEntries
-```ts
-function itemEntries(entries: ReadonlyArray<[string, Record<string, unknown>]>): Array<{ entryId: string; collectorId?: string; }>
-```
-
 ### mergeAssertionStats
 ```ts
 function mergeAssertionStats({ a, b, }: { a: BucketAssertionStats | undefined; b: BucketAssertionStats | undefined; }): BucketAssertionStats | undefined
 ```
 
-### metricUnit
-```ts
-function metricUnit({ metric }: { metric: HealthMetric; }): DashboardUnit
-```
-
 ### notificationDefaultsSettings
 ```ts
 const notificationDefaultsSettings: SettingsDefinition<ZodObject<{ suppressDeEscalations: ZodDefault<ZodBoolean>; }, $strip>, "getPlatformNotificationDefaults", "setPlatformNotificationDefaults">
-```
-
-### omissionTileText
-```ts
-function omissionTileText({ message }: { message: string; }): string
-```
-
-### orderedCollectorEntries
-```ts
-function orderedCollectorEntries({ run, collectors, }: { run: unknown; collectors: ReadonlyArray<EnvelopeCollectorInfo>; }): Array<[string, Record<string, unknown>]>
-```
-
-### outcomeState
-```ts
-function outcomeState(outcome: AssertionOutcome): "pass" | "fail" | "skipped" | "error"
 ```
 
 ### parseAssertionKey
@@ -1501,11 +1371,6 @@ function readInheritedFields(stored: unknown): InheritableAssignmentField[]
 function resolveInheritedFields({ inherit, provided, existing, }: { inherit: ReadonlyArray<InheritableAssignmentField> | undefined; provided: ReadonlySet<InheritableAssignmentField>; existing: ReadonlyArray<InheritableAssignmentField> | undefined; }): InheritableAssignmentField[]
 ```
 
-### resolveSystemRowStatus
-```ts
-function resolveSystemRowStatus({ response, verdict, }: { response: HealthStatusInput; verdict: StatusKind | null | undefined; }): string
-```
-
 ### resolveTargetChecks
 ```ts
 function resolveTargetChecks({ configurationId, configurations, }: { configurationId: string; configurations: CheckRef[]; }): CheckRef[]
@@ -1521,29 +1386,14 @@ function runSliceKeyOf({ environmentId, sourceId }: RunSliceKey): string
 function runToResultEnvelope({ run, at, location, environment, collectors, captures, }: { run: unknown; at?: string; location?: { id?: string; label: string; }; environment?: { id: string; label: string; }; collectors?: ReadonlyArray<EnvelopeCollectorInfo>; captures?: RunCaptures; }): ResultEnvelope
 ```
 
-### runsLocally
-```ts
-function runsLocally({ includeLocal, satelliteIds, }: Pick<SourceSelector, "includeLocal" | "satelliteIds">): boolean
-```
-
 ### scheduleLabel
 ```ts
 function scheduleLabel({ intervalSeconds, paused }: { intervalSeconds: number; paused?: boolean; }): string
 ```
 
-### selectEffectiveEnvKeys
-```ts
-function selectEffectiveEnvKeys({ environmentIds, presentEnvKeys, }: { environmentIds: EnvironmentSelector; presentEnvKeys: Iterable<string | null>; }): Set<string | null>
-```
-
 ### selectEffectiveRunSlices
 ```ts
 function selectEffectiveRunSlices({ environmentIds, includeLocal, satelliteIds, satelliteEnvironmentIds, presentSlices, environmentScope, }: SourceSelector & { environmentIds: EnvironmentSelector; presentSlices: Iterable<RunSliceKey>; environmentScope?: string | null; }): RunSliceKey[]
-```
-
-### selectorForSource
-```ts
-function selectorForSource({ sourceId, environmentIds, satelliteEnvironmentIds, }: { sourceId: string | null; } & Pick<SourceSelector, "satelliteEnvironmentIds"> & { environmentIds: EnvironmentSelector; }): EnvironmentSelector
 ```
 
 ### selectorIncludesEnvironment
@@ -1566,24 +1416,9 @@ const sqlResultGridViewer: ResultViewerKind<{ rowCount: number; rows?: string; }
 function storedCollectorEntries(run: unknown): Array<[string, Record<string, unknown>]>
 ```
 
-### strategyCategoryProblem
-```ts
-function strategyCategoryProblem({ category, categoryLabel, pluginId, }: { category: string; categoryLabel?: Text; pluginId: string; }): string | undefined
-```
-
 ### stripEphemeralFields
 ```ts
 function stripEphemeralFields<T extends Record<string, unknown>>(result: T, schema: z.ZodTypeAny): Partial<T>
-```
-
-### systemRowDetail
-```ts
-function systemRowDetail({ response, verdict, verdictReason, }: { response: HealthStatusInput; verdict: StatusKind | null | undefined; verdictReason: string | null | undefined; }): string | null
-```
-
-### systemRowLabel
-```ts
-function systemRowLabel({ systemName, }: { systemName?: string | null; }): string
 ```
 
 ### tlsCertificateChainViewer
@@ -1609,11 +1444,6 @@ function tlsSessionResultValues({ peer, }: { peer: TlsSessionPeer | undefined; }
 ### truncateActual
 ```ts
 function truncateActual({ value }: { value: unknown; }): string
-```
-
-### typedRuleValue
-```ts
-function typedRuleValue({ value, valueType, }: { value: string | undefined; valueType: "number" | "boolean" | "string" | undefined; }): string | number | boolean | undefined
 ```
 
 ### useCollectorEditorHost

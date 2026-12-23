@@ -1,10 +1,9 @@
 import {
-  auditContractInputBounds,
   countLabel,
-  pluginError,
   type InstanceAccess,
   type PluginErrorCode,
 } from "@checkstack/common";
+import { auditContractInputBounds, pluginError } from "@checkstack/common/host";
 import type { AnyContractRouter } from "@orpc/contract";
 import { z } from "zod";
 

@@ -299,6 +299,7 @@ export function withQuery(
  * into a request.
  *
  * ```ts
+ * const filters = useDataTableFilters({ facetIds: ["status"] });
  * const status = parsedFacetValue({
  *   filters: filters.state,
  *   facetId: "status",

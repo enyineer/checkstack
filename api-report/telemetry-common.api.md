@@ -145,19 +145,9 @@ const MAX_COUNTED_STREAMS: 500
 const MAX_EXEMPLARS_PER_POINT: 4
 ```
 
-### MAX_SCOPED_STREAMS
-```ts
-const MAX_SCOPED_STREAMS: 20
-```
-
 ### MAX_SCOPE_IDS
 ```ts
 const MAX_SCOPE_IDS: 50
-```
-
-### MAX_SIGNALS_FILTER_VALUES
-```ts
-const MAX_SIGNALS_FILTER_VALUES: 50
 ```
 
 ### MAX_SOURCE_DESCRIPTION_CHARS
@@ -285,16 +275,6 @@ type PushInfo = z.infer<typeof PushInfoSchema>;
 const PushInfoSchema: z.ZodObject<{ token: z.ZodString; endpoints: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ otlp: "otlp"; native: "native"; }>; path: z.ZodString; label: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
-### RATE_FRESHNESS_MS
-```ts
-const RATE_FRESHNESS_MS: number
-```
-
-### SIGNALS_EXPLORER_BASE_PATH
-```ts
-const SIGNALS_EXPLORER_BASE_PATH: string
-```
-
 ### SIGNALS_EXPLORER_GATE
 ```ts
 const SIGNALS_EXPLORER_GATE: Gate
@@ -315,11 +295,6 @@ const SIGNALS_FILTER_LABELS: Record<"status" | "pattern" | "system" | "service" 
 const SOURCE_MODES: readonly ["pull", "webhook", "listener", "derive", "push"]
 ```
 
-### STREAM_ACCESS_RESOURCE
-```ts
-const STREAM_ACCESS_RESOURCE: "stream"
-```
-
 ### STREAM_DETAILS_SECTION
 ```ts
 const STREAM_DETAILS_SECTION: FormSection
@@ -328,16 +303,6 @@ const STREAM_DETAILS_SECTION: FormSection
 ### STREAM_ENVIRONMENT_FIELD_UI
 ```ts
 const STREAM_ENVIRONMENT_FIELD_UI: { readonly label: "Environment"; readonly description: "Signals shows the stream under this environment. Leave empty to show it under every environment."; readonly section: string; }
-```
-
-### SatellitePullExecutor
-```ts
-interface SatellitePullExecutor { sourceTypeId: string; execute(ctx: SatellitePullExecutorContext): Promise<WirePullRecords>; }
-```
-
-### SatellitePullExecutorContext
-```ts
-interface SatellitePullExecutorContext { config: Record<string, unknown>; fetchSecret: (field: string) => Promise<string | undefined>; abortSignal: AbortSignal; logger?: Logger; }
 ```
 
 ### ScopeCandidateStream
@@ -363,11 +328,6 @@ type SetSystemLinks = z.infer<typeof SetSystemLinksSchema>;
 ### SetSystemLinksSchema
 ```ts
 const SetSystemLinksSchema: z.ZodObject<{ streamId: z.ZodString; systemIds: z.ZodArray<z.ZodString>; }, z.core.$strip>
-```
-
-### SignalKindSchema
-```ts
-const SignalKindSchema: z.ZodString
 ```
 
 ### SignalsExplorerTabContext
@@ -478,11 +438,6 @@ const SourceTypeIdSchema: z.ZodString
 ### StreamCountEntrySchema
 ```ts
 const StreamCountEntrySchema: z.ZodObject<{ streamId: z.ZodString; count: z.ZodNumber; }, z.core.$strip>
-```
-
-### StreamReadScopeDecision
-```ts
-interface StreamReadScopeDecision { authorizedIds: string[]; deniedIds: string[]; truncated: boolean; }
 ```
 
 ### StreamScopeInput
@@ -875,11 +830,6 @@ const createTelemetrySourceSubject: (props: { id: string; name: string; url?: st
 function currentRatePerMinute({ rate, lastReceivedAt, now, }: { rate: number | null | undefined; lastReceivedAt: Date | string | null | undefined; now?: number; }): number
 ```
 
-### decideStreamReadScope
-```ts
-function decideStreamReadScope({ readScope, candidateIds, explicitIds, max, }: { readScope: ReadScope; candidateIds: readonly string[]; explicitIds: readonly string[]; max?: number; }): StreamReadScopeDecision
-```
-
 ### emptySignalsFilters
 ```ts
 function emptySignalsFilters(): SignalsFilters
@@ -890,11 +840,6 @@ function emptySignalsFilters(): SignalsFilters
 function filterStreamsByEnvironment<T extends { environmentId?: string | null | undefined; }>({ streams, environmentId, }: { streams: readonly T[]; environmentId: string | undefined; }): T[]
 ```
 
-### filterWireRecordsToSignals
-```ts
-function filterWireRecordsToSignals({ records, signals, }: { records: WirePullRecords; signals: readonly TelemetrySignal[]; }): WirePullRecords
-```
-
 ### mergeStreamOptions
 ```ts
 function mergeStreamOptions({ listed, covered, }: { listed: ReadonlyArray<{ id: string; name: string; }> | undefined; covered: ReadonlyArray<{ id: string; name: string; }> | undefined; }): SignalsFilterOption[]
@@ -903,16 +848,6 @@ function mergeStreamOptions({ listed, covered, }: { listed: ReadonlyArray<{ id: 
 ### needsFilterOptions
 ```ts
 function needsFilterOptions({ filters, pickerKey, filterKey, }: { filters: SignalsFilters; pickerKey: SignalsFilterKey | undefined; filterKey: SignalsFilterKey; }): boolean
-```
-
-### normalizedLogRecordToWire
-```ts
-function normalizedLogRecordToWire(record: NormalizedLogRecord): WireLogRecord
-```
-
-### normalizedMetricPointToWire
-```ts
-function normalizedMetricPointToWire(point: NormalizedMetricPoint): WireMetricPoint
 ```
 
 ### pluginMetadata
@@ -958,11 +893,6 @@ function spanStatusToKind({ status }: { status: TelemetrySpanStatusCode; }): Sta
 ### streamDetailsShape
 ```ts
 function streamDetailsShape(): { name: z.ZodString; description: z.ZodOptional<z.ZodString>; }
-```
-
-### streamMatchesEnvironment
-```ts
-function streamMatchesEnvironment({ streamEnvironmentId, selectedEnvironmentId, }: { streamEnvironmentId: string | null | undefined; selectedEnvironmentId: string | undefined; }): boolean
 ```
 
 ### streamToSettingsValue
@@ -1050,24 +980,9 @@ const telemetryTourContribution: TourContribution
 function toSignalsTabCount({ result, }: { result: { total: number; problems?: number | undefined; } | undefined; }): SignalsTabCount | undefined
 ```
 
-### wireLogRecordToNormalized
-```ts
-function wireLogRecordToNormalized(record: WireLogRecord): NormalizedLogRecord
-```
-
-### wireMetricPointToNormalized
-```ts
-function wireMetricPointToNormalized(point: WireMetricPoint): NormalizedMetricPoint
-```
-
 ### wirePullRecordsToNormalized
 ```ts
 function wirePullRecordsToNormalized(records: WirePullRecords): { [S in TelemetrySignal]?: TelemetryRecordMap[S][]; }
-```
-
-### wireSpanToNormalized
-```ts
-function wireSpanToNormalized(span: WireSpan): NormalizedSpan
 ```
 
 ### writeSignalsFilters

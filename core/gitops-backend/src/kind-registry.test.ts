@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { defineMessages, type PluginMetadata, testPluginMetadata } from "@checkstack/common";
 import {
   createEntityKindRegistry,

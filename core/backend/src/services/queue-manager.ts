@@ -1,4 +1,5 @@
-import { pluginError, type Logger } from "@checkstack/common";
+import { type Logger } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import { createSettingsService } from "@checkstack/backend-api/host";
 import type {
   Queue,
@@ -14,7 +15,7 @@ import type {
   JobSummary,
   ListJobsOptions,
 } from "@checkstack/queue-api";
-import { JobLabels } from "@checkstack/queue-api";
+import { JobLabels } from "@checkstack/queue-api/host";
 import type { QueuePluginRegistryImpl } from "./queue-plugin-registry";
 import {
   readConfigView,

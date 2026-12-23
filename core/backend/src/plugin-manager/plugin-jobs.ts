@@ -1,17 +1,13 @@
 import type {
   ErasedWorker,
   JobDefinition,
-  JobPayload,
   WorkerDefinition,
   WorkerHandle,
 } from "@checkstack/backend-api";
+import type { JobPayload } from "@checkstack/backend-api/host";
 import type { Logger } from "@checkstack/common";
-import {
-  JobPayloadSchema,
-  createJobClaims,
-  eraseWorker,
-  isStale,
-} from "@checkstack/backend-api";
+import { eraseWorker, isStale } from "@checkstack/backend-api";
+import { JobPayloadSchema, createJobClaims } from "@checkstack/backend-api/host";
 import type {
   JobLabel,
   Queue,
@@ -19,7 +15,8 @@ import type {
   QueueManager,
   QueueSubscription,
 } from "@checkstack/queue-api";
-import { extractErrorMessage, pluginError } from "@checkstack/common";
+import { extractErrorMessage } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 
 /**
  * Per-plugin registry behind `env.registerJob` and `env.registerWorker`.

@@ -5,11 +5,6 @@
 
 ## entry .
 
-### API_KEY_ENV_VAR
-```ts
-const API_KEY_ENV_VAR: "CHECKSTACK_API_KEY"
-```
-
 ### API_OVERVIEW_SECTIONS
 ```ts
 const API_OVERVIEW_SECTIONS: OverviewSection[]
@@ -158,11 +153,6 @@ const apiDocsSettingsPage: { readonly pluginId: string; readonly id: "developer"
 ### buildRequestExamples
 ```ts
 function buildRequestExamples({ baseUrl, path, encoding, input, plugin, procedure, }: { baseUrl: string; path: string; encoding: InputEncoding; input: JsonValue | undefined; plugin: string; procedure: string; }): RequestExamples
-```
-
-### encodeQueryPairs
-```ts
-function encodeQueryPairs({ input, }: { input: JsonValue | undefined; }): Array<[string, string]>
 ```
 
 ### encodeQueryString

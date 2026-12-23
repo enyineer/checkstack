@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { createPinnedArtifactRegistry } from "./artifact-registry";
 
 const plugin = (pluginId: string) => ({ pluginId }) as never;

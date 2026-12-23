@@ -31,7 +31,6 @@
       "UpdateQueueConfiguration": "type",
       "UpdateQueueConfigurationSchema": "const",
       "createQueueSubject": "const",
-      "infrastructureConfigRedirect": "function",
       "jobStateToKind": "function",
       "pluginMetadata": "const",
       "queueAccess": "const",

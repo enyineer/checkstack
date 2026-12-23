@@ -100,6 +100,7 @@ export function findUnstableContextKeys({
   });
 }
 
+/** @perCopy Only keeps the development warning to one per slot. */
 const warnedSlots = new Set<string>();
 
 /** Whether this build is a development build (false in production bundles). */

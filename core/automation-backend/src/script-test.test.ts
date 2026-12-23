@@ -1,3 +1,4 @@
+import { SYSTEM_ACTOR } from "@checkstack/common";
 import { type EsmScriptRunner, type ShellScriptRunner } from "@checkstack/backend-api/sandbox";
 import { describe, expect, test } from "bun:test";
 
@@ -45,7 +46,7 @@ describe("buildScriptContext", () => {
   test("fills defaults for an empty sample", () => {
     const ctx = buildScriptContext(undefined);
     expect(ctx).toEqual({
-      trigger: { event: "", payload: {} },
+      trigger: { id: "test-trigger", event: "", actor: SYSTEM_ACTOR, payload: {} },
       artifacts: {},
       var: {},
       automation: {
@@ -65,6 +66,8 @@ describe("buildScriptContext", () => {
     };
     const ctx = buildScriptContext(sample);
     expect(ctx.trigger).toEqual({
+      id: "test-trigger",
+      actor: SYSTEM_ACTOR,
       event: "incident.created",
       payload: { id: "INC-1" },
     });

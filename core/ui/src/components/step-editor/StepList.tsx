@@ -203,12 +203,15 @@ export interface StepListProps<T> {
  *
  * @example
  * ```tsx
- * const list = useStepList({ steps, onChange, keyPrefix: "http", getLabel });
+ * const [steps, setSteps] = useState([{ name: "Request" }]);
+ * const list = useStepList({ steps, onStepsChange: setSteps, keyPrefix: "http", getLabel: ({ step }) => step.name });
  * <StepList
  *   list={list}
  *   renderStep={({ step, stepKey, dragHandleProps, reorder, onDelete }) => (
  *     <ActionCard id={stepKey} title={step.name} dragHandleProps={dragHandleProps}
- *       reorder={reorder} onDelete={onDelete} />
+ *       reorder={reorder} onDelete={onDelete}>
+ *       <Input value={step.name} readOnly />
+ *     </ActionCard>
  *   )}
  * />
  * ```

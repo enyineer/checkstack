@@ -1,4 +1,4 @@
-import { pluginError } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import type { ApiRef } from "./api-ref";
 import type { ApiRegistry } from "./api-context";
 import type { FrontendPlugin, PluginApi } from "./plugin";

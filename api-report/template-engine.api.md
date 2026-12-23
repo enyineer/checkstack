@@ -135,11 +135,6 @@ class UnknownFilterError { cause?: unknown; constructor(args: { filterName: stri
 function createDefaultFilterRegistry(): FilterRegistry
 ```
 
-### createFilterRegistry
-```ts
-function createFilterRegistry(): FilterRegistry
-```
-
 ### evaluate
 ```ts
 function evaluate(condition: ParsedCondition, context: TemplateContext, options?: RenderOptions): unknown
@@ -163,11 +158,6 @@ function parseCondition(source: string): ParsedCondition
 ### parseTemplate
 ```ts
 function parseTemplate(source: string): ParsedTemplate
-```
-
-### pointRange
-```ts
-function pointRange(pos: SourcePosition): SourceRange
 ```
 
 ### render

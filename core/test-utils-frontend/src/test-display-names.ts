@@ -1,7 +1,7 @@
 import {
   registerDisplayNameNamespace,
   unregisterDisplayNameNamespace,
-} from "@checkstack/frontend-api";
+} from "@checkstack/frontend-api/host";
 
 /**
  * Names for the plugin-defined ids a component under test shows through
@@ -11,7 +11,9 @@ import {
  *
  * ```ts
  * const restore = registerTestDisplayNames({
- *   collector: { noun: "collector", names: { "healthcheck-http.request": "HTTP request" } },
+ *   namespaces: {
+ *     collector: { noun: "collector", names: { "healthcheck-http.request": "HTTP request" } },
+ *   },
  * });
  * // ... render, assert ...
  * restore();
@@ -19,7 +21,11 @@ import {
  */
 export type TestDisplayNames = Record<string, { noun: string; names: Record<string, string> }>;
 
-/** Register test namespaces for the given ids. Returns a function that removes them again. */
+/**
+ * Register test namespaces for the given ids. Returns a function that removes them again.
+ *
+ * @public A test gives the definitions it renders their names.
+ */
 export function registerTestDisplayNames({ namespaces }: { namespaces: TestDisplayNames }): () => void {
   const registered: string[] = [];
   for (const [namespace, { noun, names }] of Object.entries(namespaces)) {

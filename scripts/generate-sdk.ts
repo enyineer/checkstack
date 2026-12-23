@@ -838,7 +838,7 @@ export function buildEmitFiles({
   documented?: DocumentedProcedures;
 } = {}): EmitFile[] {
   const hcBuilder = _internals.buildHealthCheckTypes({ configType: GENERIC_CONFIG });
-  const intgBuilder = _internals.buildIntegrationTypes(GENERIC_CONFIG);
+  const intgBuilder = _internals.buildIntegrationTypes();
 
   const hc = buildHelperShape({
     subpath: "healthcheck",

@@ -35,16 +35,22 @@ const DEFAULT_WAIT_MS = 5 * 60_000;
  * and how many were rejected.
  *
  * ```ts
- * register(env) {
- *   const lag = deferProblemKind({ kind: queueLagProblem, notify: async (context) => { ... } });
- *   env.registerJob({ ..., run: () => lag.handle.report(...) });
- *   env.registerInit({
- *     deps: { logger: coreServices.logger },
- *     init: async ({ logger }) => {
- *       lag.registerOn({ extensionPoint: env.getExtensionPoint(problemKindExtensionPoint), logger });
- *     },
- *   });
- * }
+ * // in `register(env)`:
+ * const lag = deferProblemKind({ kind: queueLagProblem });
+ * env.registerJob({
+ *   id: "check-lag",
+ *   label: "Check the queue lag",
+ *   intervalSeconds: 60,
+ *   run: async () => {
+ *     await lag.handle.deleteForSubject({ scope: "platform" });
+ *   },
+ * });
+ * env.registerInit({
+ *   deps: { logger: coreServices.logger },
+ *   init: async ({ logger }) => {
+ *     lag.registerOn({ extensionPoint: env.getExtensionPoint(problemKindExtensionPoint), logger });
+ *   },
+ * });
  * ```
  */
 export function deferProblemKind<

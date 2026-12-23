@@ -25,30 +25,3 @@ interface SatelliteCapabilityRegistry { register<TPayload>(handler: SatelliteCap
 const satelliteCapabilityExtensionPoint: ExtensionPoint<SatelliteCapabilityRegistry>
 ```
 
-## entry ./host
-
-### SatelliteCheckBridge
-```ts
-interface SatelliteCheckBridge { getAssignmentsForSatellite(input: { satelliteId: string; }): Promise<SatelliteAssignment[]>; ingestResult(input: { satelliteId: string; sourceLabel: string; result: ResultMessage; }): Promise<void>; resolveConfigSecrets(input: { satelliteId: string; configId: string; }): Promise<SatelliteConfigSecrets>; }
-```
-
-### SatelliteCheckBridgeRegistry
-```ts
-interface SatelliteCheckBridgeRegistry { register(bridge: SatelliteCheckBridge): void; notifyAssignmentsChanged(): Promise<void>; runTest(input: SatelliteTestRunInput): Promise<ResultMessage>; }
-```
-
-### SatelliteConfigSecrets
-```ts
-interface SatelliteConfigSecrets { strategy: Record<string, string>; collectors: Record<string, Record<string, string>>; }
-```
-
-### SatelliteTestRunInput
-```ts
-interface SatelliteTestRunInput { satelliteId: string; message: Omit<TestRunMessage, "type" | "correlationId">; timeoutMs: number; }
-```
-
-### satelliteCheckBridgeExtensionPoint
-```ts
-const satelliteCheckBridgeExtensionPoint: ExtensionPoint<SatelliteCheckBridgeRegistry>
-```
-

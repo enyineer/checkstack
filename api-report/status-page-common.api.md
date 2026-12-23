@@ -25,11 +25,6 @@ const BannerDtoSchema: z.ZodObject<{ status: z.ZodEnum<{ unknown: "unknown"; mai
 type BuildDetailHref = (args: { kind: string; id: string; }) => string | undefined;
 ```
 
-### CUSTOM_DOMAIN_TXT_PREFIX
-```ts
-const CUSTOM_DOMAIN_TXT_PREFIX: "_checkstack-verify"
-```
-
 ### CreateStatusPageInput
 ```ts
 type CreateStatusPageInput = z.infer<typeof CreateStatusPageInputSchema>;
@@ -600,16 +595,6 @@ type UptimeDto = z.infer<typeof UptimeDtoSchema>;
 const UptimeDtoSchema: z.ZodObject<{ label: z.ZodString; uptimePct: z.ZodNumber; bars: z.ZodArray<z.ZodObject<{ date: z.ZodString; uptimePct: z.ZodNumber; status: z.ZodEnum<{ unknown: "unknown"; maintenance: "maintenance"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
-### WIDGET_EDITOR_PARTS_KEY
-```ts
-const WIDGET_EDITOR_PARTS_KEY: "x-statuspage-editor-parts"
-```
-
-### WIDGET_ID_NAMESPACE_ALIASES
-```ts
-const WIDGET_ID_NAMESPACE_ALIASES: Readonly<Record<string, readonly string[]>>
-```
-
 ### WidgetBindingKind
 ```ts
 type WidgetBindingKind = z.infer<typeof WidgetBindingKindSchema>;
@@ -700,11 +685,6 @@ function deriveOverallStatus({ blocks, }: { blocks: ResolvedBlock[]; }): Overall
 function deriveWidgetExampleConfig({ configSchema, example, }: { configSchema: Record<string, unknown>; example?: Record<string, unknown>; }): Record<string, unknown>
 ```
 
-### editorPartValue
-```ts
-function editorPartValue<T extends Record<string, unknown>>({ part, config, }: { part: WidgetEditorPart<T>; config: Readonly<Record<string, unknown>>; }): T
-```
-
 ### eventFeedScopeEditorPart
 ```ts
 const eventFeedScopeEditorPart: WidgetEditorPart<{ systemIds: string[]; groupIds: string[]; excludedSystemIds: string[]; systemLabels: Record<string, string>; }>
@@ -723,11 +703,6 @@ function findResourceIdPlaceholders(value: unknown, path?: Array<string | number
 ### hasBannerBlock
 ```ts
 function hasBannerBlock({ blocks }: { blocks: ResolvedBlock[]; }): boolean
-```
-
-### isResourceIdPlaceholder
-```ts
-function isResourceIdPlaceholder(value: unknown): boolean
 ```
 
 ### isWidgetNamespaceAliasAllowed
@@ -750,11 +725,6 @@ function pickPublicEventDetail<T extends { metadata: PublicEventDetailMetadata; 
 const pluginMetadata: { pluginId: string; title: string; }
 ```
 
-### publicEventDetailFromPath
-```ts
-function publicEventDetailFromPath({ pathname, }: { pathname: string; }): { kind: string; id: string; } | null
-```
-
 ### publicStatusToKind
 ```ts
 function publicStatusToKind({ status }: { status: PublicStatus; }): StatusKind
@@ -763,11 +733,6 @@ function publicStatusToKind({ status }: { status: PublicStatus; }): StatusKind
 ### resolveEventFeedScope
 ```ts
 function resolveEventFeedScope({ systemIds, groupIds, excludedSystemIds, groupMembers, }: ResolveEventFeedScopeArgs): Set<string>
-```
-
-### resourceIdPlaceholder
-```ts
-function resourceIdPlaceholder(resourceType: string): string
 ```
 
 ### rollupOverallStatus
@@ -842,7 +807,7 @@ const statusPageTourContribution: TourContribution
 
 ### statusPublicRoutes
 ```ts
-const statusPublicRoutes: PluginRoutes<{ readonly page: RouteDefinition<"slug">; readonly event: RouteDefinition<"slug" | "id" | "kind">; }>
+const statusPublicRoutes: PluginRoutes<{ readonly page: RouteDefinition<"slug">; readonly event: RouteDefinition<"id" | "kind" | "slug">; }>
 ```
 
 ### statusWidgetConfigRegistry

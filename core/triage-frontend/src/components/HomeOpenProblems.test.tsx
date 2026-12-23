@@ -18,8 +18,8 @@ import {
   createFrontendPlugin,
   createSlotExtension,
   filterReadableExtensions,
-  pluginRegistry,
 } from "@checkstack/frontend-api";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
 import { triagePlugin } from "../index";
 import { HOME_PROBLEMS_LIMIT, HomeOpenProblems, HomeOpenProblemsSection } from "./HomeOpenProblems";
 
@@ -105,7 +105,7 @@ describe("Home open problems section (no triage rule)", () => {
   // Smoke-test regression: the guest sign-in card (a HomeTopSlot filler)
   // rendered ABOVE this section's "Home" h1.
   it("renders Home's top cards under its title, never above it", async () => {
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "home-top-test" }),
         extensions: [
@@ -129,7 +129,7 @@ describe("Home open problems section (no triage rule)", () => {
         title.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
     } finally {
-      pluginRegistry.reset();
+      hostPluginRegistry.reset();
     }
   });
 

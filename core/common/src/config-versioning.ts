@@ -147,15 +147,20 @@ const VERSIONED_BRAND = Symbol.for("checkstack.common.Versioned");
  * ```typescript
  * const configType = new Versioned({
  *   version: 2,
- *   schema: configSchemaV2,
- *   migrations: migrationChain<ConfigV1>().step(v1ToV2Migration),
+ *   schema: z.object({ url: z.string(), method: z.enum(["GET", "POST"]) }),
+ *   migrations: migrationChain<{ url: string }>().step({
+ *     fromVersion: 1,
+ *     toVersion: 2,
+ *     description: "Add method",
+ *     migrate: (v1) => ({ ...v1, method: "GET" as const }),
+ *   }),
  * });
  *
- * // Parse stored data (auto-migrates and validates)
- * const config = await configType.parse(storedRecord);
- *
  * // Create new versioned data
- * const record = configType.create({ url: "...", method: "GET" });
+ * const record = configType.create({ url: "https://example.com", method: "GET" });
+ *
+ * // Parse stored data (auto-migrates and validates)
+ * const config = await configType.parse(record);
  * ```
  */
 export class Versioned<T, TIn = unknown> {

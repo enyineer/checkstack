@@ -1,12 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
-import {
-  WIDGET_DATA_LIMITS,
-  WIDGET_LAYOUT_LIMITS,
-  measureWidgetLayout,
-  widgetLayoutSchema,
-  type StackNode,
-} from "./index";
+import { WIDGET_DATA_LIMITS, widgetLayoutSchema, type StackNode } from "./index";
+import { WIDGET_LAYOUT_LIMITS, measureWidgetLayout } from "./limits";
 
 const validLayout = {
   version: 1,

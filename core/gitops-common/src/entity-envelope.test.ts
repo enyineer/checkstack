@@ -1,11 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import {
-  entityEnvelopeSchema,
-  CHECKSTACK_API_VERSION,
-  CHECKSTACK_API_VERSION_ALIASES,
-  normalizeApiVersion,
-  isKnownApiVersion,
-} from "./entity-envelope";
+import { entityEnvelopeSchema, CHECKSTACK_API_VERSION, CHECKSTACK_API_VERSION_ALIASES, normalizeApiVersion } from "./entity-envelope";
 
 describe("apiVersion alias", () => {
   it("is the stable v1 spelling, not the alpha one", () => {
@@ -22,13 +16,6 @@ describe("apiVersion alias", () => {
       CHECKSTACK_API_VERSION,
     );
     expect(normalizeApiVersion("checkstack.io/v2")).toBe("checkstack.io/v2");
-  });
-
-  it("knows the current version and its aliases, and rejects the rest", () => {
-    expect(isKnownApiVersion(CHECKSTACK_API_VERSION)).toBe(true);
-    expect(isKnownApiVersion("checkstack.io/v1alpha1")).toBe(true);
-    expect(isKnownApiVersion("checkstack.io/v2")).toBe(false);
-    expect(isKnownApiVersion("other.io/v1")).toBe(false);
   });
 
   it("accepts a document written with the alias", () => {

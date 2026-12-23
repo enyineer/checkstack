@@ -1,11 +1,11 @@
 import type { AuthService, RealUser } from "@checkstack/backend-api";
+import { type DevPersona } from "@checkstack/common";
 import {
   DEFAULT_DEV_PERSONA,
   DEV_ADMIN_IDENTITY,
   identityOfPersona,
   personaFromCookieHeader,
-  type DevPersona,
-} from "@checkstack/common";
+} from "@checkstack/common/host";
 import { jwtService } from "./jwt";
 
 /**

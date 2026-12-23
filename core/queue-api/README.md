@@ -10,6 +10,11 @@ A scaffolded plugin has the packages it needs. To add this one:
 bun add @checkstack/queue-api
 ```
 
+Import from:
+
+- `@checkstack/queue-api`
+- `@checkstack/queue-api/host`
+
 ## Read on
 
 - [Queue system](https://enyineer.github.io/checkstack/developer-guide/backend/queue-system/)

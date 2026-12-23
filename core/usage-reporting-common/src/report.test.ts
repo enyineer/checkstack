@@ -5,7 +5,6 @@ import {
   isReportableRouteId,
   levelIncludes,
   MAX_ERROR_FINGERPRINTS,
-  ROUTE_ID_PATTERN,
   RouteIdSchema,
   SCHEMA_VERSION,
   UsageReportSchema,
@@ -17,6 +16,7 @@ import {
   USAGE_REPORT_CATEGORIES,
   type UsageReport,
 } from "./report";
+import { ROUTE_ID_PATTERN } from "./route-id";
 import {
   MAX_CLIENT_ERROR_ENTRIES,
   MAX_UI_ROUTE_ENTRIES,

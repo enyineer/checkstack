@@ -45,7 +45,6 @@ export {
   createSystemAccessResolver,
   filterAccessibleIds,
   gateSources,
-  GUEST_PRINCIPAL_ID,
   isGuestPrincipal,
   principalGrantedRuleIds,
   type SystemAccessResolver,
@@ -53,7 +52,6 @@ export {
 export { signalToDraft, type SystemSignalInput } from "./legacy";
 export {
   createLinkedStreamTriageSource,
-  deriveLinkedStreamDrafts,
   type LinkedStreamEventMapping,
   type LinkedStreamStatusLike,
 } from "./linked-streams";

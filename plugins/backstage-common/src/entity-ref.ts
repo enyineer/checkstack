@@ -87,24 +87,3 @@ export const checkstackSystemIdSchema = z.string().min(1).max(128);
 export function backstageSourceRef({ ref }: { ref: BackstageEntityRef }): string {
   return `${BACKSTAGE_SOURCE_REF_PREFIX}${ref.namespace}/${ref.kind}/${ref.name}`;
 }
-
-/** Parse a provenance source ref back to its entity ref. */
-export function parseBackstageSourceRef({
-  sourceRef,
-}: {
-  sourceRef: string;
-}): BackstageEntityRef | undefined {
-  if (!sourceRef.startsWith(BACKSTAGE_SOURCE_REF_PREFIX)) return undefined;
-  const rest = sourceRef.slice(BACKSTAGE_SOURCE_REF_PREFIX.length);
-  const parts = rest.split("/");
-  if (parts.length !== 3) return undefined;
-  const [namespace, kind, name] = parts as [string, string, string];
-  if (
-    !isBackstageRefSegment({ value: kind }) ||
-    !isBackstageRefSegment({ value: namespace }) ||
-    !isBackstageRefSegment({ value: name })
-  ) {
-    return undefined;
-  }
-  return { kind, namespace, name };
-}

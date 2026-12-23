@@ -60,11 +60,6 @@ const CALL_OUTCOMES: readonly ["acknowledge", "escalate", "decline", "timeout", 
 const CALL_STATUSES: readonly ["queued", "placing", "ringing", "answered", "completed", "no_answer", "busy", "failed"]
 ```
 
-### COLUMN_WIDTH
-```ts
-const COLUMN_WIDTH: number
-```
-
 ### CallCommand
 ```ts
 type CallCommand = { type: "say"; text: string; } | { type: "gather"; stepId: string; prompt: string; timeoutSeconds: number; maxDigits: 1; } | { type: "listen"; stepId: string; prompt: string; timeoutSeconds: number; maxSeconds: number; } | { type: "pause"; seconds: number; } | { type: "hangup"; } | { type: "outcome"; outcome: CallOutcome; };
@@ -265,11 +260,6 @@ const CreateCallFlowInputSchema: z.ZodObject<{ name: z.ZodString; graph: z.ZodOb
 const DEFAULT_ASSISTANT_BUDGET_SECONDS: 6
 ```
 
-### DEFAULT_CALL_FLOW_NAME
-```ts
-const DEFAULT_CALL_FLOW_NAME: "Default alert call"
-```
-
 ### DEFAULT_COMPOSE_BUDGET_SECONDS
 ```ts
 const DEFAULT_COMPOSE_BUDGET_SECONDS: 4
@@ -450,11 +440,6 @@ type HangupConfig = z.infer<typeof HangupConfigSchema>;
 const HangupConfigSchema: z.ZodObject<{ text: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; }, z.core.$strip>
 ```
 
-### INSTALL_VOICE_MESSAGE
-```ts
-const INSTALL_VOICE_MESSAGE: "Install a text-to-speech engine in Settings > Voice calls > Speech providers first, or connect a speech server or cloud provider there."
-```
-
 ### InstallSpeechEntryInputSchema
 ```ts
 const InstallSpeechEntryInputSchema: z.ZodObject<{ entryId: z.ZodString; acknowledgeLicense: z.ZodOptional<z.ZodBoolean>; variantId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
@@ -623,11 +608,6 @@ type NodePosition = z.infer<typeof NodePositionSchema>;
 ### NodePositionSchema
 ```ts
 const NodePositionSchema: z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>
-```
-
-### PORT_DONE
-```ts
-const PORT_DONE: "done"
 ```
 
 ### PORT_INVALID
@@ -1050,11 +1030,6 @@ const VOICE_NODE_TYPES: { readonly say: "voice.say"; readonly keypress: "voice.k
 const VOICE_TEMPLATE_VARIABLES: readonly [{ readonly name: "system.name"; readonly description: "Name of the affected system"; readonly example: "Checkout API"; }, { readonly name: "problem.title"; readonly description: "Title of the problem"; readonly example: "High error rate"; }, { readonly name: "problem.severity"; readonly description: "Severity of the problem"; readonly example: "critical"; }, { readonly name: "since"; readonly description: "How long ago the problem started"; readonly example: "5 minutes ago"; }, { readonly name: "escalation.level"; readonly description: "Escalation level of this call"; readonly example: "1"; }, { readonly name: "team.name"; readonly description: "Name of the responsible team"; readonly example: "Platform"; }, { readonly name: "instance.name"; readonly description: "Name of this Checkstack instance"; readonly example: "Checkstack"; }]
 ```
 
-### VOICE_VARIABLE_NAMES
-```ts
-const VOICE_VARIABLE_NAMES: readonly string[]
-```
-
 ### ValidateFlowInputSchema
 ```ts
 const ValidateFlowInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>; }, z.core.$strip>
@@ -1130,11 +1105,6 @@ function addNode({ graph, node, }: { graph: FlowGraph; node: FlowNode; }): FlowG
 function autoLayout({ graph, catalog, heights, }: { graph: FlowGraph; catalog: FlowNodeCatalog; heights?: Readonly<Record<string, number>>; }): FlowGraph
 ```
 
-### baseLanguage
-```ts
-function baseLanguage({ tag }: { tag: string; }): string
-```
-
 ### baseLanguageName
 ```ts
 function baseLanguageName({ tag, uiLocale, }: { tag: string; uiLocale?: string; }): string
@@ -1185,16 +1155,6 @@ function destinationOf({ graph, nodeId, port, }: { graph: FlowGraph; nodeId: str
 function disconnect({ graph, nodeId, port, }: { graph: FlowGraph; nodeId: string; port: string; }): FlowGraph
 ```
 
-### edgeKey
-```ts
-function edgeKey({ edge }: { edge: FlowEdge; }): string
-```
-
-### edgeTargetOf
-```ts
-function edgeTargetOf({ graph, nodeId, port, }: { graph: Pick<FlowGraph, "edges">; nodeId: string; port: string; }): string | undefined
-```
-
 ### ensurePositions
 ```ts
 function ensurePositions({ graph, catalog, }: { graph: FlowGraph; catalog: FlowNodeCatalog; }): FlowGraph
@@ -1208,11 +1168,6 @@ function evaluateSpeechReadiness({ entries, }: { entries: readonly SpeechLibrary
 ### evaluateSpeechUninstall
 ```ts
 function evaluateSpeechUninstall({ entries, entryId, activeProviderUsesPlatformSpeech, }: { entries: readonly SpeechLibraryEntryStatus[]; entryId: string; activeProviderUsesPlatformSpeech: boolean; }): UninstallDecision
-```
-
-### extractVariables
-```ts
-function extractVariables({ template }: { template: string; }): string[]
 ```
 
 ### filterEntriesByLanguage
@@ -1245,11 +1200,6 @@ function freePosition({ graph, near, }: { graph: FlowGraph; near?: string; }): N
 function groupVoicesByLanguage<V extends { language?: string | null; }>({ voices, uiLocale, }: { voices: readonly V[]; uiLocale?: string; }): VoiceGroup<V>[]
 ```
 
-### hasUnbalancedBraces
-```ts
-function hasUnbalancedBraces({ template, }: { template: string; }): boolean
-```
-
 ### initialInterpreterState
 ```ts
 function initialInterpreterState(): InterpreterState
@@ -1260,24 +1210,9 @@ function initialInterpreterState(): InterpreterState
 function intentPort({ intentId }: { intentId: string; }): string
 ```
 
-### isCompiledKeypressNode
-```ts
-function isCompiledKeypressNode(node: CompiledFlowNode | undefined): node is CompiledKeypressNode
-```
-
 ### isCompiledListenNode
 ```ts
 function isCompiledListenNode(node: CompiledFlowNode | undefined): node is CompiledListenNode
-```
-
-### isPermissiveLicense
-```ts
-function isPermissiveLicense({ spdx }: { spdx: string; }): boolean
-```
-
-### isRestrictiveLicense
-```ts
-function isRestrictiveLicense({ spdx }: { spdx: string; }): boolean
 ```
 
 ### languageName
@@ -1288,16 +1223,6 @@ function languageName({ tag, uiLocale, }: { tag: string; uiLocale?: string; }): 
 ### languageOptions
 ```ts
 function languageOptions({ sources, uiLocale, }: { sources: readonly { languages: SpeechLanguages; voices?: readonly { language?: string | null; }[]; variants?: readonly VariantLanguages[]; }[]; uiLocale?: string; }): LanguageOption[]
-```
-
-### languageTagsOf
-```ts
-function languageTagsOf({ languages, }: { languages: SpeechLanguages; }): string[]
-```
-
-### languagesMatch
-```ts
-function languagesMatch({ languages, language, }: { languages: SpeechLanguages; language: string; }): boolean
 ```
 
 ### languagesSummary
@@ -1323,11 +1248,6 @@ function newFlowNode({ type, variantKey, graph, catalog, }: { type: string; vari
 ### nodeTitle
 ```ts
 function nodeTitle({ node, catalog, }: { node: Readonly<Record<string, unknown>> & { type: string; }; catalog: FlowNodeCatalog; }): string
-```
-
-### normalizeSpeech
-```ts
-function normalizeSpeech({ text }: { text: string; }): string
 ```
 
 ### offeredIntents
@@ -1360,11 +1280,6 @@ function paletteItemsOf({ catalog, }: { catalog: FlowNodeCatalog; }): PaletteIte
 const pluginMetadata: { pluginId: string; title: string; }
 ```
 
-### pruneGraph
-```ts
-function pruneGraph({ graph, catalog, }: { graph: FlowGraph; catalog: FlowNodeCatalog; }): FlowGraph
-```
-
 ### removeNode
 ```ts
 function removeNode({ graph, id, }: { graph: FlowGraph; id: string; }): FlowGraph
@@ -1390,24 +1305,9 @@ function replaceNode({ graph, node, catalog, }: { graph: FlowGraph; node: FlowNo
 function resolveLocalized({ text, locale, }: { text: Record<string, string> | undefined; locale: string; }): string
 ```
 
-### resolvePorts
-```ts
-function resolvePorts({ declarations, node, }: { declarations: readonly PortDeclaration[]; node: Readonly<Record<string, unknown>>; }): FlowPort[]
-```
-
-### sanitizeSpokenValue
-```ts
-function sanitizeSpokenValue({ value }: { value: string; }): string
-```
-
 ### sizeText
 ```ts
 function sizeText({ bytes }: { bytes: number; }): string
-```
-
-### uniqueNodeId
-```ts
-function uniqueNodeId({ graph, base, }: { graph: Pick<FlowGraph, "nodes">; base: string; }): string
 ```
 
 ### validateCallFlow

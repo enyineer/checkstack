@@ -6,7 +6,7 @@
   "type": "module",
   "checkstack": {
     "type": "tooling",
-    "publicApi": true
+    "publicApi": false
   },
   "bin": {
     "checkstack-scripts": "./src/cli.ts"

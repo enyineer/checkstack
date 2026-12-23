@@ -41,7 +41,7 @@ export type Text = string | MessageRef;
  *   messages: { incidents: "Incidents", create: "Create incident" },
  * });
  * // messages.incidents.key === "incident.incidents"
- * ia: { parent: IaNodes.incidents, label: messages.incidents, icon: "Siren" }
+ * const ia = { parent: IaNodes.incidents, label: messages.incidents, icon: "Siren" };
  * ```
  */
 export function defineMessages<const T extends Record<string, string>>({

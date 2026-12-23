@@ -1,5 +1,5 @@
 import { hostServices } from "@checkstack/backend-api/host";
-import { corePluginMetadata } from "@checkstack/common";
+import { corePluginMetadata } from "@checkstack/common/host";
 import { z } from "zod";
 import type { ReadPackageMigrations } from "../../utils/displaced-plugin-data";
 import type { ServiceRegistry } from "../service-registry";

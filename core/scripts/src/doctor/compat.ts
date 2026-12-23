@@ -14,6 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import semver from "semver";
+import { pluginCheckstackBlockSchema, pluginPackageTypeSchema } from "@checkstack/common";
 import {
   HOST_SHARED_DEPENDENCIES,
   findRemoteNameCollisions,
@@ -21,13 +22,8 @@ import {
   hasFrontendPart,
   hostEnginesRange,
   isFirstPartyPackage,
-  pluginCheckstackBlockSchema,
-  pluginPackageTypeSchema,
-} from "@checkstack/common";
-import {
-  FEDERATION_SHARED,
-  type FederationShare,
-} from "@checkstack/frontend-api/federation-shared";
+} from "@checkstack/common/host";
+import { FEDERATION_SHARED, type FederationShare } from "@checkstack/frontend-api/host/federation-shared";
 
 export type CompatCheck = "compatibility" | "shared-deps";
 

@@ -3,9 +3,7 @@ export {
   entityEnvelopeSchema,
   entityMetadataSchema,
   CHECKSTACK_API_VERSION,
-  CHECKSTACK_API_VERSION_ALIASES,
   normalizeApiVersion,
-  isKnownApiVersion,
   type EntityEnvelope,
 } from "./entity-envelope";
 export {
@@ -21,7 +19,12 @@ export * from "./kind-description";
 export { projectKindForAi, projectKindListForAi } from "./kind-ai-projection";
 export * from "./manifest-validation";
 export * from "./lenient-read";
-export * from "./schema-endpoint";
+export {
+  GITOPS_SCHEMA_BASE_PATH,
+  GITOPS_SCHEMA_INDEX_PATH,
+  gitopsKindSchemaPath,
+  gitopsSchemaModeline,
+} from "./schema-endpoint";
 export {
   GITOPS_OVERVIEW_SECTIONS,
   type GitOpsOverviewSection,
@@ -30,7 +33,6 @@ export * from "./access";
 export { gitopsCapabilities } from "./capabilities";
 export {
   gitopsRoutes,
-  gitopsLegacyRedirect,
   gitopsLegacyRedirects,
 } from "./routes";
 export { gitopsSettingsPage, gitopsKindRegistrySection } from "./settings";
@@ -53,6 +55,17 @@ export * from "./tour";
 // Problems: "GitOps sync failing" kind + its follow target and alert type.
 export * from "./problems";
 export { toGitOpsSpec, type GitOpsSpec, type GitOpsSpecField, type GitOpsSpecShape, type GitOpsFormValue } from "./form-spec";
-export * from "./provider-types";
+export {
+  type ProviderConfigParse,
+  type ProviderFormWording,
+  type ProviderTokenChange,
+  type ProviderTypeInfo,
+  type StoredProviderConfig,
+  gitProviderConfigForm,
+  gitopsProviderTypeRegistry,
+  parseProviderConfig,
+  providerTypeInfoSchema,
+  storedProviderConfigSchema,
+} from "./provider-types";
 export { providerDisplayName } from "./provider-name";
 export * from "./problem-messages";

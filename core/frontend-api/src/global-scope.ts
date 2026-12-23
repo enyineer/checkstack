@@ -7,14 +7,19 @@
  * (core/frontend, inside the router) provides the context; frontend-api needs
  * no react-router dependency.
  */
-import { createContext, useContext, useEffect } from "react";
+import { createRegisteredContext } from "./registered-context";
+import { useContext, useEffect } from "react";
 import {
   RefreshIntervalSchema,
   TimeExpressionSchema,
   type TimeRange,
 } from "@checkstack/common";
 
-/** URL params owned by the global scope. */
+/**
+ * URL params owned by the global scope.
+ *
+ * @public The query parameters a link needs to carry the scope.
+ */
 export const SCOPE_PARAMS = {
   environment: "env",
   from: "from",
@@ -22,7 +27,11 @@ export const SCOPE_PARAMS = {
   refresh: "refresh",
 } as const;
 
-/** `env` value for an explicit "All environments" choice. */
+/**
+ * `env` value for an explicit "All environments" choice.
+ *
+ * @public The value of the environment parameter that means all of them.
+ */
 export const ALL_ENVIRONMENTS = "all";
 
 /** Time range when neither the URL nor the page sets one. */
@@ -39,7 +48,11 @@ export interface ScopeUrlState {
   refreshSeconds?: number;
 }
 
-/** Read the scope params; invalid values are ignored (treated as absent). */
+/**
+ * Read the scope params; invalid values are ignored (treated as absent).
+ *
+ * @public A page that builds or tests a link reads the scope in its address with it.
+ */
 export function readScopeParams({
   params,
 }: {
@@ -66,6 +79,8 @@ export function readScopeParams({
 /**
  * Return new params with `patch` applied; other params are kept. A `null`
  * field removes its param.
+ *
+ * @public A page that builds a link which keeps the scope writes it with this.
  */
 export function writeScopeParams({
   params,
@@ -230,9 +245,9 @@ export function useReportDefaultEnvironment({
   }, [report, source, environmentId]);
 }
 
-export const GlobalScopeContext = createContext<
+export const GlobalScopeContext = createRegisteredContext<
   GlobalScopeController | undefined
->(undefined);
+>("frontend-api.GlobalScopeContext");
 
 /** The global scope. Throws outside the app shell. */
 export function useGlobalScope(): GlobalScope {

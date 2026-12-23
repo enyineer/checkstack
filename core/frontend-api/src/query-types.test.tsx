@@ -8,7 +8,7 @@ import {
   proc,
   testPluginMetadata,
 } from "@checkstack/common";
-import { signalScopeMeta } from "@checkstack/signal-common";
+import { signalScopeMeta } from "@checkstack/signal-common/host";
 import { z } from "zod";
 import { ApiProvider, ApiRegistryBuilder } from "./api-context";
 import { AppQueryClient } from "./app-query-client";

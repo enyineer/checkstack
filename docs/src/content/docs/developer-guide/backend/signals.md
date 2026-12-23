@@ -102,7 +102,7 @@ Each pod decides for its own anonymous sockets (anonymous sockets join `signals:
 
 ### Framework-Level Signals
 
-`@checkstack/signal-common` itself defines `PLUGIN_INSTALLED` and `PLUGIN_DEREGISTERED` under the synthetic pluginId `"core"`. No plugin may register itself with the `core` pluginId.
+The host announces installed and removed plugins with `PLUGIN_INSTALLED` and `PLUGIN_DEREGISTERED`, defined in `@checkstack/signal-common/host` under the synthetic pluginId `"core"`. A plugin does not listen to them: the app loads and unloads plugins itself. No plugin may register itself with the `core` pluginId.
 
 ---
 

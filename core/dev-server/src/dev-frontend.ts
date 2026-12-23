@@ -12,14 +12,14 @@ import os from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import type { Logger, Plugin, ProxyOptions, ViteDevServer } from "vite";
+import { type DevPersona } from "@checkstack/common";
 import {
   hasFrontendPart,
   PLUGIN_PART_SOURCES,
   frontendEntryFile,
-  type DevPersona,
-} from "@checkstack/common";
-import { DOCS_BASE_PATH } from "@checkstack/common/docs-links";
-import { FEDERATION_SHARED } from "@checkstack/frontend-api/federation-shared";
+} from "@checkstack/common/host";
+import { DOCS_BASE_PATH } from "@checkstack/common/host";
+import { FEDERATION_SHARED } from "@checkstack/frontend-api/host/federation-shared";
 import { buildDevTailwindContent } from "./dev-frontend-css";
 import {
   createBackendGatePlugin,
@@ -36,7 +36,7 @@ import {
   type MonacoWorkerSetup,
   type ViteBuild,
 } from "./dev-monaco-workers";
-import type { MonacoViteConfig } from "@checkstack/ui/vite-monaco";
+import type { MonacoViteConfig } from "@checkstack/ui/host/vite-monaco";
 
 /**
  * Directory of THIS module (`@checkstack/dev-server`'s installed location).
@@ -373,13 +373,13 @@ async function loadMonacoViteConfig({
     // import, so `@checkstack/ui` stays a peer dep rather than becoming a hard
     // runtime dependency of the dev server.
     const helperPath = resolveFromCandidates({
-      request: "@checkstack/ui/vite-monaco",
+      request: "@checkstack/ui/host/vite-monaco",
       candidateBasePaths: [frontendDir, pluginCwd, DEV_SERVER_MODULE_DIR],
     });
     if (!helperPath) return undefined;
     const mod = await import(pathToFileURL(helperPath).href);
     // Cast: dynamic `import()`'s namespace is untyped. `monacoViteConfig` is the
-    // documented export of `@checkstack/ui/vite-monaco`; a wrong-shaped
+    // documented export of `@checkstack/ui/host/vite-monaco`; a wrong-shaped
     // module is caught by the surrounding try/catch (→ undefined fallback).
     const buildConfig = mod.monacoViteConfig as (args: {
       resolveFrom: string[];

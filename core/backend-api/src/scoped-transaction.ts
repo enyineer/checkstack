@@ -55,9 +55,9 @@ export type ScopedQueryRunner<S extends Record<string, unknown>> =
  * const status = await withScopedTransaction({
  *   db,
  *   run: async (tx) => {
- *     const parent = await tx.select().from(parents).where(eq(parents.id, id));
- *     const children = await tx.select().from(kids).where(eq(kids.parentId, id));
- *     return derive(parent, children); // 1 SET LOCAL, not 2
+ *     const parent = await tx.select().from(stations).where(eq(stations.id, id));
+ *     const children = await tx.select().from(readings).where(eq(readings.stationId, id));
+ *     return { parent, children }; // 1 SET LOCAL, not 2
  *   },
  * });
  * ```

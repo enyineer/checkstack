@@ -2,7 +2,7 @@ import { testPluginMetadata, defineHook, Versioned } from "@checkstack/common";
 import { defineArtifactType } from "@checkstack/automation-backend-api";
 import { describe, it, expect, beforeEach } from "bun:test";
 import { z } from "zod";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   createTriggerRegistry,

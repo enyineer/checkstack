@@ -9,13 +9,12 @@ import {
 } from "@checkstack/backend-api";
 import { createPluginEnv, hostServices } from "@checkstack/backend-api/host";
 import {
-  corePluginMetadata,
   countLabel,
-  pluginError,
   type AccessRule,
   type CapabilityDefinition,
   type PluginMetadata,
 } from "@checkstack/common";
+import { corePluginMetadata, pluginError } from "@checkstack/common/host";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { AnyContractRouter } from "@orpc/contract";
 import { rootLogger } from "../logger";

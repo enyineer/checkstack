@@ -66,6 +66,8 @@ export function defineWidgetEditorPart<S extends z.ZodRawShape>({
  * Attach editor parts to a widget config schema. The part ids reach the
  * builder (and agents) through the served JSON Schema; parsing is unchanged.
  * Every part's keys must be keys of the schema.
+ *
+ * @public A widget attaches its own editor parts to its config schema with it.
  */
 export function withWidgetEditorParts<T extends z.ZodObject>(
   schema: T,

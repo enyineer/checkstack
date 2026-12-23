@@ -32,10 +32,12 @@ export interface PinnedArtifactExtensionPoint {
  * bundle (manifest + download script) for an air-gapped install.
  *
  * ```ts
+ * const modelCatalog: PinnedArtifactInput[] = []; // the files your feature downloads
+ *
  * env.getExtensionPoint(pinnedArtifactExtensionPoint).register({
  *   id: "speech-models",
  *   label: "Speech models",
- *   list: () => catalog,
+ *   list: () => modelCatalog,
  * });
  * ```
  */

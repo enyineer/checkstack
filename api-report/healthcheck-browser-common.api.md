@@ -70,11 +70,6 @@ interface DeviceViewport { width: number; height: number; isMobile: boolean; }
 const ELEMENT_MATCHERS: readonly ["toBeVisible", "toBeHidden", "toHaveText", "toContainText", "toHaveValue", "toHaveCount", "toBeEnabled", "toBeDisabled", "toBeChecked"]
 ```
 
-### ENV_REFERENCE_REGEX
-```ts
-const ENV_REFERENCE_REGEX: RegExp
-```
-
 ### EXTRACT_SOURCES
 ```ts
 const EXTRACT_SOURCES: readonly ["text", "value", "attribute", "count", "url", "title"]
@@ -120,11 +115,6 @@ interface ImportWarning { recorderIndex?: number; recorderType?: string; message
 const LOCATOR_STRATEGIES: readonly ["role", "label", "testId", "text", "placeholder", "css", "xpath"]
 ```
 
-### LOCATOR_STRATEGY_PRIORITY
-```ts
-const LOCATOR_STRATEGY_PRIORITY: Record<"role" | "label" | "text" | "placeholder" | "testId" | "css" | "xpath", number>
-```
-
 ### Locator
 ```ts
 type Locator = z.infer<typeof locatorSchema>;
@@ -137,12 +127,7 @@ type LocatorStrategy = (typeof LOCATOR_STRATEGIES)[number];
 
 ### MATCHER_EXPECTS
 ```ts
-const MATCHER_EXPECTS: Record<"toBeVisible" | "toBeHidden" | "toHaveText" | "toContainText" | "toHaveValue" | "toHaveCount" | "toBeEnabled" | "toBeDisabled" | "toBeChecked" | "toHaveURL" | "toHaveTitle", "text" | "none" | "count" | "textOrRegex">
-```
-
-### MAX_EXPECT_TEXT_LENGTH
-```ts
-const MAX_EXPECT_TEXT_LENGTH: 4000
+const MATCHER_EXPECTS: Record<"toBeVisible" | "toBeHidden" | "toHaveText" | "toContainText" | "toHaveValue" | "toHaveCount" | "toBeEnabled" | "toBeDisabled" | "toBeChecked" | "toHaveURL" | "toHaveTitle", "none" | "text" | "count" | "textOrRegex">
 ```
 
 ### Matcher
@@ -165,11 +150,6 @@ const PAGE_MATCHERS: readonly ["toHaveURL", "toHaveTitle"]
 type PageMatcher = (typeof PAGE_MATCHERS)[number];
 ```
 
-### ParseExpectResult
-```ts
-type ParseExpectResult = { ok: true; check: ExpectCheck; } | { ok: false; error: ExpectSyntaxError; };
-```
-
 ### PrintExpectResult
 ```ts
 type PrintExpectResult = { ok: true; text: string; } | { ok: false; reason: string; };
@@ -190,19 +170,9 @@ interface RecorderViewport { width: number; height: number; isMobile?: boolean; 
 type RegexValue = z.infer<typeof regexValueSchema>;
 ```
 
-### SECRET_REFERENCE_REGEX
-```ts
-const SECRET_REFERENCE_REGEX: RegExp
-```
-
 ### STEP_ID_REGEX
 ```ts
 const STEP_ID_REGEX: RegExp
-```
-
-### STEP_REFERENCE_REGEX
-```ts
-const STEP_REFERENCE_REGEX: RegExp
 ```
 
 ### SensitiveReason
@@ -235,11 +205,6 @@ interface SuggestedAssertion { id: string; reason: string; step: Extract<Browser
 type Target = z.infer<typeof targetSchema>;
 ```
 
-### Token
-```ts
-type Token = SourcePosition & ({ kind: "ident"; value: string; } | { kind: "string"; value: string; } | { kind: "number"; value: number; } | { kind: "regex"; pattern: string; flags: string; } | { kind: "punct"; value: "(" | ")" | "{" | "}" | "," | "." | ":" | ";"; } | { kind: "eof"; });
-```
-
 ### applyExpectText
 ```ts
 function applyExpectText({ step, text, }: { step: CheckStep; text: string; }): { ok: true; step: CheckStep; } | { ok: false; error: ExpectSyntaxError; }
@@ -247,32 +212,22 @@ function applyExpectText({ step, text, }: { step: CheckStep; text: string; }): {
 
 ### browserStepSchema
 ```ts
-const browserStepSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiteral<"goto">; url: z.ZodString; waitUntil: z.ZodOptional<z.ZodEnum<{ load: "load"; domcontentloaded: "domcontentloaded"; commit: "commit"; }>>; id: z.ZodString; name: z.ZodOptional<z.ZodString>; timeoutMs: z.ZodOptional<z.ZodNumber>; retries: z.ZodOptional<z.ZodNumber>; }, z.core.$strict>, z.ZodObject<{ type: z.ZodLitera ...[len=13704 sha1=fb5e22dd4e52]
+const browserStepSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiteral<"goto">; url: z.ZodString; waitUntil: z.ZodOptional<z.ZodEnum<{ load: "load"; domcontentloaded: "domcontentloaded"; commit: "commit"; }>>; id: z.ZodString; name: z.ZodOptional<z.ZodString>; timeoutMs: z.ZodOptional<z.ZodNumber>; retries: z.ZodOptional<z.ZodNumber>; }, z.core.$strict>, z.ZodObject<{ type: z.ZodLitera ...[len=13704 sha1=44e2ea566628]
 ```
 
 ### browserStepsConfigSchema
 ```ts
-const browserStepsConfigSchema: z.ZodObject<{ version: z.ZodDefault<z.ZodNumber>; steps: z.ZodType<({ type: "fill"; target: { fallbacks?: { role?: string | undefined; name?: string | undefined; exact?: boolean | undefined; label?: string | undefined; text?: string | undefined; testId?: string | undefined; placeholder?: string | undefined; css?: string | undefined; xpath?: string | undefined; nth?: ...[len=19722 sha1=e60c04ae2fbe]
-```
-
-### browserStepsJsonSchema
-```ts
-function browserStepsJsonSchema(): Record<string, unknown>
+const browserStepsConfigSchema: z.ZodObject<{ version: z.ZodDefault<z.ZodNumber>; steps: z.ZodType<({ type: "fill"; target: { fallbacks?: { role?: string | undefined; name?: string | undefined; exact?: boolean | undefined; label?: string | undefined; text?: string | undefined; testId?: string | undefined; placeholder?: string | undefined; css?: string | undefined; xpath?: string | undefined; nth?: ...[len=19722 sha1=e8000ca1bbc6]
 ```
 
 ### browserStepsKind
 ```ts
-const browserStepsKind: FieldKind<({ type: "fill"; target: { fallbacks?: { role?: string | undefined; name?: string | undefined; exact?: boolean | undefined; label?: string | undefined; text?: string | undefined; testId?: string | undefined; placeholder?: string | undefined; css?: string | undefined; xpath?: string | undefined; nth?: number | undefined; hasText?: string | undefined; }[] | undefine ...[len=9813 sha1=73a10a8933d0]
+const browserStepsKind: FieldKind<({ type: "fill"; target: { fallbacks?: { role?: string | undefined; name?: string | undefined; exact?: boolean | undefined; label?: string | undefined; text?: string | undefined; testId?: string | undefined; placeholder?: string | undefined; css?: string | undefined; xpath?: string | undefined; nth?: number | undefined; hasText?: string | undefined; }[] | undefine ...[len=9813 sha1=cecf6d52a4fb]
 ```
 
 ### browserStepsSchema
 ```ts
-const browserStepsSchema: z.ZodType<({ type: "fill"; target: { fallbacks?: { role?: string | undefined; name?: string | undefined; exact?: boolean | undefined; label?: string | undefined; text?: string | undefined; testId?: string | undefined; placeholder?: string | undefined; css?: string | undefined; xpath?: string | undefined; nth?: number | undefined; hasText?: string | undefined; }[] | undefi ...[len=19639 sha1=2f157e83637a]
-```
-
-### checkStepFromExpectText
-```ts
-function checkStepFromExpectText({ id, text, }: { id: string; text: string; }): { ok: true; step: CheckStep; } | { ok: false; error: ExpectSyntaxError; }
+const browserStepsSchema: z.ZodType<({ type: "fill"; target: { fallbacks?: { role?: string | undefined; name?: string | undefined; exact?: boolean | undefined; label?: string | undefined; text?: string | undefined; testId?: string | undefined; placeholder?: string | undefined; css?: string | undefined; xpath?: string | undefined; nth?: number | undefined; hasText?: string | undefined; }[] | undefi ...[len=19639 sha1=bf789a95a5a1]
 ```
 
 ### checkStepSchema
@@ -283,11 +238,6 @@ const checkStepSchema: z.ZodObject<{ type: z.ZodLiteral<"check">; target: z.ZodO
 ### clickStepSchema
 ```ts
 const clickStepSchema: z.ZodObject<{ type: z.ZodLiteral<"click">; target: z.ZodObject<{ fallbacks: z.ZodOptional<z.ZodArray<z.ZodObject<{ role: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; exact: z.ZodOptional<z.ZodBoolean>; label: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; testId: z.ZodOptional<z.ZodString>; placeholder: z.ZodOptional<z.ZodString>; css: z.ZodOptional<z.ZodString>; xpath: z.ZodOptional<z.ZodString>; nth: z.ZodOptional<z.ZodNumber>; hasText: z.ZodOptional<z.ZodString>; }, z.core.$strict>>>; role: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; exact: z.ZodOptional<z.ZodBoolean>; label: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; testId: z.ZodOptional<z.ZodString>; placeholder: z.ZodOptional<z.ZodString>; css: z.ZodOptional<z.ZodString>; xpath: z.ZodOptional<z.ZodString>; nth: z.ZodOptional<z.ZodNumber>; hasText: z.ZodOptional<z.ZodString>; }, z.core.$strict>; button: z.ZodOptional<z.ZodEnum<{ right: "right"; left: "left"; middle: "middle"; }>>; id: z.ZodString; name: z.ZodOptional<z.ZodString>; timeoutMs: z.ZodOptional<z.ZodNumber>; retries: z.ZodOptional<z.ZodNumber>; }, z.core.$strict>
-```
-
-### containsSecretReference
-```ts
-function containsSecretReference({ value }: { value: string; }): boolean
 ```
 
 ### dblclickStepSchema
@@ -303,16 +253,6 @@ function describeLocator({ locator }: { locator: Locator; }): string
 ### describeStep
 ```ts
 function describeStep({ step }: { step: BrowserStep; }): string
-```
-
-### describeTarget
-```ts
-function describeTarget({ target }: { target: Target; }): string
-```
-
-### detectSensitiveFill
-```ts
-function detectSensitiveFill({ value, hints, }: { value: string; hints: readonly (string | undefined)[]; }): SensitiveReason | undefined
 ```
 
 ### envReferencesIn
@@ -332,7 +272,7 @@ function exportChromeRecording({ steps, title, viewport, }: { steps: readonly Br
 
 ### extractStepSchema
 ```ts
-const extractStepSchema: z.ZodObject<{ type: z.ZodLiteral<"extract">; target: z.ZodOptional<z.ZodObject<{ fallbacks: z.ZodOptional<z.ZodArray<z.ZodObject<{ role: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; exact: z.ZodOptional<z.ZodBoolean>; label: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; testId: z.ZodOptional<z.ZodString>; placeholder: z.ZodOptional<z.ZodStr ...[len=1317 sha1=95d12ce668a6]
+const extractStepSchema: z.ZodObject<{ type: z.ZodLiteral<"extract">; target: z.ZodOptional<z.ZodObject<{ fallbacks: z.ZodOptional<z.ZodArray<z.ZodObject<{ role: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; exact: z.ZodOptional<z.ZodBoolean>; label: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; testId: z.ZodOptional<z.ZodString>; placeholder: z.ZodOptional<z.ZodStr ...[len=1317 sha1=998999a66c64]
 ```
 
 ### fillStepSchema
@@ -380,21 +320,6 @@ const locatorSchema: z.ZodObject<{ role: z.ZodOptional<z.ZodString>; name: z.Zod
 function locatorStrategies({ locator, }: { locator: StrategyFields; }): LocatorStrategy[]
 ```
 
-### looksLikePasswordField
-```ts
-function looksLikePasswordField({ hints, }: { hints: readonly (string | undefined)[]; }): boolean
-```
-
-### looksLikeToken
-```ts
-function looksLikeToken({ value }: { value: string; }): boolean
-```
-
-### parseExpect
-```ts
-function parseExpect({ text }: { text: string; }): ParseExpectResult
-```
-
 ### pluginMetadata
 ```ts
 const pluginMetadata: { pluginId: string; title: string; }
@@ -410,19 +335,9 @@ const pressStepSchema: z.ZodObject<{ type: z.ZodLiteral<"press">; target: z.ZodO
 function primaryLocator({ target }: { target: Target; }): Locator
 ```
 
-### printCheckStep
-```ts
-function printCheckStep({ step }: { step: CheckStep; }): PrintExpectResult
-```
-
 ### printExpect
 ```ts
 function printExpect({ step, }: { step: ExpectCheck; }): PrintExpectResult
-```
-
-### printLocator
-```ts
-function printLocator({ locator, }: { locator: Locator; }): { ok: true; text: string; } | { ok: false; reason: string; }
 ```
 
 ### regexValueSchema
@@ -450,11 +365,6 @@ const selectStepSchema: z.ZodObject<{ type: z.ZodLiteral<"select">; target: z.Zo
 const setCheckedStepSchema: z.ZodObject<{ type: z.ZodLiteral<"setChecked">; target: z.ZodObject<{ fallbacks: z.ZodOptional<z.ZodArray<z.ZodObject<{ role: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; exact: z.ZodOptional<z.ZodBoolean>; label: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; testId: z.ZodOptional<z.ZodString>; placeholder: z.ZodOptional<z.ZodString>; css: z.ZodOptional<z.ZodString>; xpath: z.ZodOptional<z.ZodString>; nth: z.ZodOptional<z.ZodNumber>; hasText: z.ZodOptional<z.ZodString>; }, z.core.$strict>>>; role: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; exact: z.ZodOptional<z.ZodBoolean>; label: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; testId: z.ZodOptional<z.ZodString>; placeholder: z.ZodOptional<z.ZodString>; css: z.ZodOptional<z.ZodString>; xpath: z.ZodOptional<z.ZodString>; nth: z.ZodOptional<z.ZodNumber>; hasText: z.ZodOptional<z.ZodString>; }, z.core.$strict>; checked: z.ZodBoolean; id: z.ZodString; name: z.ZodOptional<z.ZodString>; timeoutMs: z.ZodOptional<z.ZodNumber>; retries: z.ZodOptional<z.ZodNumber>; }, z.core.$strict>
 ```
 
-### slugify
-```ts
-function slugify({ text }: { text: string; }): string
-```
-
 ### stepLabel
 ```ts
 function stepLabel({ step }: { step: BrowserStep; }): string
@@ -468,11 +378,6 @@ function stepOutputs({ step }: { step: BrowserStep; }): string[]
 ### targetSchema
 ```ts
 const targetSchema: z.ZodObject<{ fallbacks: z.ZodOptional<z.ZodArray<z.ZodObject<{ role: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; exact: z.ZodOptional<z.ZodBoolean>; label: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; testId: z.ZodOptional<z.ZodString>; placeholder: z.ZodOptional<z.ZodString>; css: z.ZodOptional<z.ZodString>; xpath: z.ZodOptional<z.ZodString>; nth: z.ZodOptional<z.ZodNumber>; hasText: z.ZodOptional<z.ZodString>; }, z.core.$strict>>>; role: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; exact: z.ZodOptional<z.ZodBoolean>; label: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; testId: z.ZodOptional<z.ZodString>; placeholder: z.ZodOptional<z.ZodString>; css: z.ZodOptional<z.ZodString>; xpath: z.ZodOptional<z.ZodString>; nth: z.ZodOptional<z.ZodNumber>; hasText: z.ZodOptional<z.ZodString>; }, z.core.$strict>
-```
-
-### tokenizeExpect
-```ts
-function tokenizeExpect({ text }: { text: string; }): TokenizeResult
 ```
 
 ### validateStepReferences

@@ -1,4 +1,4 @@
-import { pluginAssetBase } from "@checkstack/common";
+import { pluginAssetBase } from "@checkstack/common/host";
 
 /**
  * Module Federation remote naming, shared by the host's runtime loader and the

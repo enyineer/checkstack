@@ -10,4 +10,18 @@ export * from "./certificate-expiry";
 export * from "./mirror-rules";
 export * from "./download";
 export * from "./certificates";
-export * from "./offline-bundle";
+export {
+  OFFLINE_BUNDLE_FORMAT,
+  type OfflineArtifact,
+  OfflineArtifactSchema,
+  type OfflineBundleExport,
+  OfflineBundleExportSchema,
+  type OfflineManifest,
+  OfflineManifestSchema,
+  type PinnedArtifact,
+  type PinnedArtifactInput,
+  PinnedArtifactSchema,
+  artifactFilename,
+  buildOfflineManifest,
+  buildOfflineScript,
+} from "./offline-bundle";

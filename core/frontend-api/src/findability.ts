@@ -1,3 +1,4 @@
+import { sharedState } from "@checkstack/common";
 import { useEffect } from "react";
 
 /**
@@ -24,7 +25,10 @@ export type FindabilityEvent =
 
 export type FindabilityListener = (event: FindabilityEvent) => void;
 
-const listeners = new Set<FindabilityListener>();
+const listeners = sharedState({
+  key: "frontend-api.findabilityListeners",
+  create: () => new Set<FindabilityListener>(),
+});
 
 /** Emit an event to the current subscribers (none while telemetry is off). */
 export function emitFindabilityEvent(event: FindabilityEvent): void {

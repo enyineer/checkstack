@@ -248,11 +248,6 @@ export function defineFieldKind<T>({
   });
 }
 
-/** Every field kind defined in this process (guards and boot checks). */
-export function listDefinedFieldKinds(): readonly FieldKind[] {
-  return [...definedFieldKinds.values()];
-}
-
 /**
  * A named list of options that is NOT a team-scopable resource (span names of
  * a stream, label keys, a provider's projects). Defined once in the owning
@@ -727,6 +722,10 @@ export interface FormDefinition<S extends z.ZodObject = z.ZodObject> {
  *
  * @example
  * ```ts
+ * const connectionSchema = z.object({
+ *   baseUrl: field.text({ label: "Base URL", format: "url", section: "connection" }),
+ *   token: field.secret({ label: "Token", section: "auth" }),
+ * });
  * export const connectionForm = defineForm(connectionSchema, {
  *   sections: [
  *     { id: "connection", title: "Connection" },

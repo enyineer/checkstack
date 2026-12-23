@@ -4,9 +4,9 @@ import {
 } from "@checkstack/common";
 import {
   readGlobalSandboxDefault,
-  writeGlobalSandboxDefault,
   registerSandboxPolicyProvider,
-} from "@checkstack/backend-api/sandbox";
+  writeGlobalSandboxDefault,
+} from "@checkstack/backend-api/host";
 import { type SettingsService } from "@checkstack/backend-api";
 
 /**

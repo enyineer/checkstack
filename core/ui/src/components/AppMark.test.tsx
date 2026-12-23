@@ -3,11 +3,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render, renderHook } from "@testing-library/react";
 import { AppMark } from "./AppMark";
 import { appMarkDataUri, appMarkShowsStatus, appMarkSvg } from "./AppMark.logic";
-import {
-  setDocumentIcon,
-  useDocumentStatusIcon,
-  withTitlePrefix,
-} from "../hooks/useDocumentStatusIcon";
+import { setDocumentIcon, useDocumentStatusIcon } from "../hooks/useDocumentStatusIcon";
 import { porcelainTokens } from "../tokens/porcelain";
 
 afterEach(() => {
@@ -80,12 +76,6 @@ describe("useDocumentStatusIcon", () => {
     expect(document.title).toBe("(1 down) Checkstack");
     unmount();
     expect(document.title).toBe("Checkstack");
-  });
-
-  it("never stacks prefixes", () => {
-    expect(
-      withTitlePrefix({ title: "(1 down) X", prefix: "(2 down) ", previousPrefix: "(1 down) " }),
-    ).toBe("(2 down) X");
   });
 
   it("creates the icon link when the document has none", () => {

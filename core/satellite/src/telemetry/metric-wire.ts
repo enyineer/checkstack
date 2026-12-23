@@ -10,10 +10,10 @@
  */
 
 import {
-  normalizedDatapointToWire,
   type NormalizedDatapoint,
   type WireDatapoint,
 } from "@checkstack/metricstream-common";
+import { normalizedDatapointToWire } from "@checkstack/metricstream-common/host";
 
 // The metricstream forward contract - kind constant, forward batch, WireDatapoint
 // - is owned by the shared leaf and validated on BOTH ends against ONE schema.

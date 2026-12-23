@@ -1,12 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import {
-  applyExpectText,
-  checkStepFromExpectText,
-  parseExpect,
-  printExpect,
-  type ExpectCheck,
-} from "./expect-syntax";
+import { applyExpectText, parseExpect, printExpect, type ExpectCheck } from "./expect-syntax";
 import { checkStepSchema } from "./steps";
 
 function mustParse({ text }: { text: string }): ExpectCheck {
@@ -740,18 +734,5 @@ describe("form <-> text sync", () => {
     };
     const result = applyExpectText({ step, text: "expect(" });
     expect(result.ok).toBe(false);
-  });
-
-  it("creates a step from text", () => {
-    const result = checkStepFromExpectText({
-      id: "c1",
-      text: "expect(page.getByText('Done')).toBeVisible()",
-    });
-    expect(result.ok && result.step).toEqual({
-      id: "c1",
-      type: "check",
-      matcher: "toBeVisible",
-      target: { text: "Done" },
-    });
   });
 });

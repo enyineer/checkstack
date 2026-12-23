@@ -1,7 +1,7 @@
 import { loadErrorText } from "@checkstack/common";
+import { createRegisteredContext } from "../registered-context";
 import React, {
   Suspense,
-  createContext,
   useContext,
   type ComponentType,
 } from "react";
@@ -103,7 +103,9 @@ export class PluginErrorBoundary extends React.Component<
  * into the component; the host that renders it provides one through this
  * context (see `ExtensionComponent`'s `fallback`). Nothing by default.
  */
-export const ContributionFallbackContext = createContext<React.ReactNode>(null);
+export const ContributionFallbackContext = createRegisteredContext<React.ReactNode>(
+  "frontend-api.ContributionFallbackContext",
+  null);
 
 /**
  * Clears the provided fallback for everything inside it: only the contribution
@@ -143,6 +145,7 @@ interface GetLazyContributionArgs {
 // across renders, valid only for the `load` it was built from. Contributions
 // have heterogeneous prop shapes, so the cache is typed by the shared
 // `ContributionProps` upper bound.
+/** @perCopy A cache: the shell renders every contribution through one copy. */
 const lazyComponentCache = new Map<
   string,
   { load: LazyLoader; component: ComponentType<ContributionProps> }
@@ -152,6 +155,7 @@ const lazyComponentCache = new Map<
 // Two routes that render one page (a list and the list with a row selected)
 // pass one shared `load`, so moving between them keeps the page mounted - and
 // its pagination, date range and scroll - instead of remounting a fresh copy.
+/** @perCopy A cache: the shell renders every contribution through one copy. */
 const lazyComponentByLoad = new WeakMap<
   LazyLoader,
   ComponentType<ContributionProps>

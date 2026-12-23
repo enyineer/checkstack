@@ -1,4 +1,4 @@
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { describe, it, expect } from "bun:test";
 import { defineResource } from "@checkstack/common";
 import { AiSystemScopeRegistry } from "./system-scope";

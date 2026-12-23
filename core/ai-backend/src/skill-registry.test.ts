@@ -1,4 +1,4 @@
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { describe, expect, it } from "bun:test";
 import { defineMessages, type PluginMetadata } from "@checkstack/common";
 import type { AiSkillDefinitionInput } from "@checkstack/ai-common";

@@ -341,11 +341,6 @@ export function gateTeamTypes({ gate }: { gate: Gate }): string[] {
   return [...new Set(gateTeamNeeds({ gate }).map((need) => need.type))];
 }
 
-/** True when a gate needs the caller's team grants to be evaluated. */
-export function gateNeedsTeamFacts({ gate }: { gate: Gate }): boolean {
-  return gateTeamTypes({ gate }).length > 0;
-}
-
 /**
  * The serializable form of a gate: what docs, AI tools and `doctor` read
  * without loading plugin code. A procedure is named by the rules and scoping

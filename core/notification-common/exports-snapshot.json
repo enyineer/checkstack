@@ -72,7 +72,6 @@
       "ListDeliveryAttemptsInputSchema": "const",
       "ListNotificationsInput": "type",
       "ListNotificationsInputSchema": "const",
-      "MAX_UPDATE_MESSAGE_LENGTH": "const",
       "MyChannelIdentity": "type",
       "MyChannelIdentitySchema": "const",
       "MyFollow": "type",
@@ -122,8 +121,6 @@
       "TimeZoneSchema": "const",
       "alertTypeToRecord": "function",
       "buildUpdateMessageSuffix": "function",
-      "coversAlertType": "function",
-      "coversEnvironment": "function",
       "createCollapseKeyBuilder": "function",
       "createSubjectKindBuilder": "function",
       "decideFollow": "function",
@@ -137,9 +134,7 @@
       "followRef": "function",
       "identityProcedures": "const",
       "isEverything": "function",
-      "linkTemplateOf": "function",
       "markdownSubjectSyntax": "const",
-      "meetsImportance": "function",
       "notificationAccess": "const",
       "notificationCapabilities": "const",
       "notificationContract": "const",
@@ -160,8 +155,7 @@
       "sanitizeUpdateMessage": "function",
       "subjectStatusToKind": "function",
       "targetToRegistration": "function",
-      "teamChannelProcedures": "const",
-      "toAbsoluteUrl": "function"
+      "teamChannelProcedures": "const"
     }
   },
   "patterns": []

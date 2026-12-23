@@ -1,4 +1,6 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { sharedState } from "@checkstack/common";
+import { createRegisteredContext } from "./registered-context";
+import { useContext, useState, useEffect } from "react";
 import { readBootstrap } from "./bootstrap";
 import { backoffMs } from "./backoff";
 import type { AccessFailure } from "./core-apis";
@@ -57,15 +59,21 @@ interface RuntimeConfigContextValue {
 }
 
 // Module-level cache for synchronous access from non-React code
-let cachedConfig: RuntimeConfig | undefined;
+const runtimeConfig = sharedState<{
+  /** The answer, once there is one. */
+  cached: RuntimeConfig | undefined;
+  /** The one in-flight `/api/config` request of this page load. */
+  request: Promise<RuntimeConfig> | undefined;
+}>({
+  key: "frontend-api.runtimeConfig",
+  create: () => ({ cached: undefined, request: undefined }),
+});
 
 /** A config request without an answer counts as failed after this long. */
 const CONFIG_TIMEOUT_MS = 30_000;
 /** The longest wait between two tries to get the config. */
 const MAX_CONFIG_WAIT_MS = 30_000;
 
-/** The one in-flight `/api/config` request of this page load. */
-let configRequest: Promise<RuntimeConfig> | undefined;
 
 /**
  * Fetch `/api/config` ONCE per page load: the boot entry (`main.tsx`, to pick
@@ -74,7 +82,7 @@ let configRequest: Promise<RuntimeConfig> | undefined;
  * request is forgotten so a later call retries.
  */
 export function fetchRuntimeConfigOnce(): Promise<RuntimeConfig> {
-  configRequest ??= (async () => {
+  runtimeConfig.request ??= (async () => {
     const response = await fetch("/api/config", {
       credentials: "include",
       signal: AbortSignal.timeout(CONFIG_TIMEOUT_MS),
@@ -88,17 +96,17 @@ export function fetchRuntimeConfigOnce(): Promise<RuntimeConfig> {
     // Trusted same-origin backend payload.
     return (await response.json()) as RuntimeConfig;
   })();
-  const request = configRequest;
+  const request = runtimeConfig.request;
   request.catch(() => {
-    if (configRequest === request) configRequest = undefined;
+    if (runtimeConfig.request === request) runtimeConfig.request = undefined;
   });
   return request;
 }
 
 /** Test seam: forget the shared request (each test boots a fresh page). */
 export function resetRuntimeConfigRequestForTests(): void {
-  configRequest = undefined;
-  cachedConfig = undefined;
+  runtimeConfig.request = undefined;
+  runtimeConfig.cached = undefined;
 }
 
 /**
@@ -107,7 +115,7 @@ export function resetRuntimeConfigRequestForTests(): void {
  * Use this for class-based APIs that can't use hooks.
  */
 export function getCachedRuntimeConfig(): RuntimeConfig | undefined {
-  return cachedConfig;
+  return runtimeConfig.cached;
 }
 
 /**
@@ -121,13 +129,15 @@ export function getCachedRuntimeConfig(): RuntimeConfig | undefined {
  * back to fetching `/api/config`.
  */
 function getSeededConfig(): RuntimeConfig | undefined {
-  if (cachedConfig) return cachedConfig;
+  if (runtimeConfig.cached) return runtimeConfig.cached;
   const boot = readBootstrap();
-  if (boot) cachedConfig = boot.config;
-  return cachedConfig;
+  if (boot) runtimeConfig.cached = boot.config;
+  return runtimeConfig.cached;
 }
 
-const RuntimeConfigContext = createContext<RuntimeConfigContextValue>({
+const RuntimeConfigContext = createRegisteredContext<RuntimeConfigContextValue>(
+  "frontend-api.RuntimeConfigContext",
+  {
   config: undefined,
   isLoading: true,
   error: undefined,
@@ -248,7 +258,7 @@ export const RuntimeConfigProvider: React.FC<RuntimeConfigProviderProps> = ({
           }
         }
 
-        cachedConfig = data;
+        runtimeConfig.cached = data;
         setConfig(data);
         setFailure(undefined);
         setIsLoading(false);

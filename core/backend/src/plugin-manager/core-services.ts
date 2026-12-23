@@ -1,4 +1,5 @@
-import { corePluginMetadata, type PluginMetadata } from "@checkstack/common";
+import { type PluginMetadata } from "@checkstack/common";
+import { corePluginMetadata } from "@checkstack/common/host";
 import {
   createAdvisoryLockService,
   ResourceResolverRegistry,

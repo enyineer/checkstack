@@ -4,7 +4,7 @@ import {
   createScopedReadinessRegistry,
   registerPluginReadinessCheck,
 } from "./readiness-registry";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import * as realLogger from "../logger";
 

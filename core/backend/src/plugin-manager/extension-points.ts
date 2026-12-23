@@ -1,11 +1,11 @@
-import { normalizeContribution } from "@checkstack/backend-api";
-import { pluginError, pluginErrorCodeOf } from "@checkstack/common";
+import { normalizeContribution } from "@checkstack/backend-api/host";
+import { pluginErrorCodeOf } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
+import type { ExtensionPoint, ExtensionPointFactory } from "@checkstack/backend-api";
 import type {
-  ExtensionPoint,
   ExtensionPointContribution,
-  ExtensionPointFactory,
   ExtensionPointListing,
-} from "@checkstack/backend-api";
+} from "@checkstack/backend-api/host";
 import { extractErrorMessage } from "@checkstack/common";
 import type { PluginMetadata } from "@checkstack/common";
 import { rootLogger } from "../logger";

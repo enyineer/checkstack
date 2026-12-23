@@ -5,11 +5,6 @@
 
 ## entry .
 
-### GUEST_PRINCIPAL_ID
-```ts
-const GUEST_PRINCIPAL_ID: "anonymous"
-```
-
 ### LinkedStreamEventMapping
 ```ts
 interface LinkedStreamEventMapping { severity: TriageSeverity; title: string; }
@@ -190,11 +185,6 @@ function createSystemAccessResolver(rpcClient: RpcClient): SystemAccessResolver
 function createTriageChangeNotifier(): TriageChangeNotifier
 ```
 
-### deriveLinkedStreamDrafts
-```ts
-function deriveLinkedStreamDrafts({ statuses, kind, events, href, linkAccessRule, }: { statuses: readonly LinkedStreamStatusLike[]; kind: TriageIssueKind; events: Readonly<Record<string, LinkedStreamEventMapping>>; href: (args: { streamId: string; }) => string; linkAccessRule: AccessRule; }): TriageIssueDraft[]
-```
-
 ### filterAccessibleIds
 ```ts
 function filterAccessibleIds({ principal, accessRule, resourceType, ids, resolver, }: { principal: AuthUser; accessRule: AccessRule; resourceType?: string; ids: readonly string[]; resolver: SystemAccessResolver; }): Promise<{ accessible: boolean; ids: string[]; }>
@@ -263,27 +253,5 @@ const triageWallViewExtensionPoint: ExtensionPoint<TriageWallViewExtensionPoint>
 ### withTriageNotify
 ```ts
 function withTriageNotify({ signalService, signals, notifier, }: { signalService: SignalService; signals: ReadonlyArray<Signal<unknown>> | ReadonlyArray<{ id: string; }>; notifier: TriageChangeNotifier; }): SignalService
-```
-
-## entry ./host
-
-### TriageSystemDescription
-```ts
-interface TriageSystemDescription { id: string; name: string; href: string | null; ownerTeam: { id: string; name: string; } | null; ownerSource?: "owner" | "editor" | null; }
-```
-
-### TriageSystemDirectory
-```ts
-interface TriageSystemDirectory { systemsListHref?: string; describeSystems(args: { systemIds: string[]; }): Promise<TriageSystemDescription[]>; countReadableSystems?(args: { principal: AuthUser; }): Promise<number | null>; listReadableSystemIds?(args: { principal: AuthUser; }): Promise<string[] | null>; listSystemIdsInEnvironment?(args: { environmentId: string; }): Promise<string[]>; listSystemIdsForTeams?(args: { teamIds: string[]; }): Promise<string[]>; searchSystemNames?(args: { systemIds: string[]; query: string; limit: number; offset: number; }): Promise<{ systems: Array<{ id: string; name: string; }>; total: number; }>; }
-```
-
-### TriageSystemDirectoryExtensionPoint
-```ts
-interface TriageSystemDirectoryExtensionPoint { register(directory: TriageSystemDirectory): void; }
-```
-
-### triageSystemDirectoryExtensionPoint
-```ts
-const triageSystemDirectoryExtensionPoint: ExtensionPoint<TriageSystemDirectoryExtensionPoint>
 ```
 

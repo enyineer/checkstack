@@ -32,12 +32,12 @@ type BulkIncidentActionResult = z.infer<typeof BulkIncidentActionResultSchema>;
 
 ### BulkIncidentActionResultSchema
 ```ts
-const BulkIncidentActionResultSchema: z.ZodObject<{ id: z.ZodString; status: z.ZodEnum<{ error: "error"; deleted: "deleted"; forbidden: "forbidden"; notFound: "notFound"; resolved: "resolved"; }>; }, z.core.$strip>
+const BulkIncidentActionResultSchema: z.ZodObject<{ id: z.ZodString; status: z.ZodEnum<{ error: "error"; deleted: "deleted"; forbidden: "forbidden"; resolved: "resolved"; notFound: "notFound"; }>; }, z.core.$strip>
 ```
 
 ### BulkIncidentActionStatusEnum
 ```ts
-const BulkIncidentActionStatusEnum: z.ZodEnum<{ error: "error"; deleted: "deleted"; forbidden: "forbidden"; notFound: "notFound"; resolved: "resolved"; }>
+const BulkIncidentActionStatusEnum: z.ZodEnum<{ error: "error"; deleted: "deleted"; forbidden: "forbidden"; resolved: "resolved"; notFound: "notFound"; }>
 ```
 
 ### BulkIncidentIdsInputSchema
@@ -80,11 +80,6 @@ const EditIncidentUpdateInputSchema: z.ZodObject<{ id: z.ZodString; incidentId: 
 const INCIDENT_MENTION_TYPE: "incident"
 ```
 
-### INCIDENT_REFERENCE_PREFIX
-```ts
-const INCIDENT_REFERENCE_PREFIX: "INC-"
-```
-
 ### INCIDENT_SEVERITIES
 ```ts
 const INCIDENT_SEVERITIES: readonly ["minor", "major", "critical"]
@@ -93,11 +88,6 @@ const INCIDENT_SEVERITIES: readonly ["minor", "major", "critical"]
 ### INCIDENT_SEVERITY_OPTION_LABELS
 ```ts
 const INCIDENT_SEVERITY_OPTION_LABELS: Readonly<Record<"critical" | "major" | "minor", { label: string; description: string; }>>
-```
-
-### INCIDENT_SIGNAL_SOURCE_ID
-```ts
-const INCIDENT_SIGNAL_SOURCE_ID: "incident"
 ```
 
 ### INCIDENT_STATUSES
@@ -122,7 +112,7 @@ type Incident = z.infer<typeof IncidentSchema>;
 
 ### IncidentApi
 ```ts
-const IncidentApi: ClientDefinition<{ listIncidents: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; status: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; systemId: z.ZodOptional<z.ZodString>; includeRe ...[len=22330 sha1=a174d2cca0b2]
+const IncidentApi: ClientDefinition<{ listIncidents: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; status: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; systemId: z.ZodOptional<z.ZodString>; includeRe ...[len=22330 sha1=bfcf11a76402]
 ```
 
 ### IncidentCreatedPayload
@@ -332,7 +322,7 @@ const incidentCollapseKey: (entityIds_0: string, ...entityIds: string[]) => stri
 
 ### incidentContract
 ```ts
-const incidentContract: { listIncidents: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; status: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; systemId: z.ZodOptional<z.ZodString>; includeResolved: z.Zo ...[len=22317 sha1=65aa0e5d36f5]
+const incidentContract: { listIncidents: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; status: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; systemId: z.ZodOptional<z.ZodString>; includeResolved: z.Zo ...[len=22317 sha1=f4d41278d9a9]
 ```
 
 ### incidentCreatedPayloadSchema
@@ -403,11 +393,6 @@ const incidentResourceTypes: { incident: ResourceType; }
 ### incidentRoutes
 ```ts
 const incidentRoutes: PluginRoutes<{ readonly overview: RouteDefinition<never>; readonly create: RouteDefinition<never>; readonly edit: RouteDefinition<"incidentId">; readonly detail: RouteDefinition<"incidentId">; }>
-```
-
-### incidentSeverityForProblem
-```ts
-function incidentSeverityForProblem({ severity, }: { severity: ProblemSeverity; }): IncidentSeverity
 ```
 
 ### incidentSeverityLabel

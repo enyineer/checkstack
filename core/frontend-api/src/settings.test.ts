@@ -3,7 +3,7 @@ import {
   defineSettingsPage,
   defineSettingsSection,
   definePluginMetadata, testPluginMetadata } from "@checkstack/common";
-import { pluginRegistry } from "./plugin-registry";
+import { hostPluginRegistry } from "./plugin-registry";
 import { isSettingsSectionShown, type SettingsPageView } from "./settings";
 
 const page = defineSettingsPage({
@@ -24,50 +24,50 @@ const contribution = defineSettingsSection({
   section: { id: "two", label: "Two", gate: { signedIn: true } },
 });
 
-afterEach(() => pluginRegistry.reset());
+afterEach(() => hostPluginRegistry.reset());
 
 describe("plugin registry settings", () => {
   it("collects pages and contributed sections across plugins", () => {
-    pluginRegistry.register({
+    hostPluginRegistry.register({
       metadata: definePluginMetadata(testPluginMetadata({ pluginId: "alpha" })),
       settings: { pages: [{ descriptor: page, load, sectionLayout: "tabs" }] },
     });
-    pluginRegistry.register({
+    hostPluginRegistry.register({
       metadata: definePluginMetadata(testPluginMetadata({ pluginId: "beta" })),
       settings: { sections: [{ contribution }] },
     });
-    const settings = pluginRegistry.getSettings();
+    const settings = hostPluginRegistry.getSettings();
     expect(settings.pages.map((p) => p.descriptor.id)).toEqual(["alpha-page"]);
     expect(settings.sections.map((s) => s.contribution.section.id)).toEqual([
       "two",
     ]);
     // Memoized per version: same reference until the registry changes.
-    expect(pluginRegistry.getSettings()).toBe(settings);
+    expect(hostPluginRegistry.getSettings()).toBe(settings);
   });
 
   it("picks up a settings page registered at runtime (a Plugin Manager install)", () => {
     // The settings shell reads pages through `useRegisteredSettings`, a
     // `useSyncExternalStore` over this subscribe/getSettings pair: a plugin
     // registered after the app booted must notify and appear.
-    const before = pluginRegistry.getSettings();
+    const before = hostPluginRegistry.getSettings();
     let notified = 0;
-    const unsubscribe = pluginRegistry.subscribe(() => {
+    const unsubscribe = hostPluginRegistry.subscribe(() => {
       notified += 1;
     });
-    pluginRegistry.register({
+    hostPluginRegistry.register({
       metadata: definePluginMetadata(testPluginMetadata({ pluginId: "alpha" })),
       settings: { pages: [{ descriptor: page, load, sectionLayout: "tabs" }] },
     });
     unsubscribe();
     expect(notified).toBeGreaterThan(0);
-    const after = pluginRegistry.getSettings();
+    const after = hostPluginRegistry.getSettings();
     expect(after).not.toBe(before);
     expect(after.pages.map((p) => p.descriptor.id)).toEqual(["alpha-page"]);
   });
 
   it("rejects a page owned by another plugin", () => {
     expect(() =>
-      pluginRegistry.register({
+      hostPluginRegistry.register({
         metadata: definePluginMetadata(testPluginMetadata({ pluginId: "gamma" })),
         settings: { pages: [{ descriptor: page, load }] },
       }),
@@ -75,17 +75,17 @@ describe("plugin registry settings", () => {
   });
 
   it("rejects a duplicate page id", () => {
-    pluginRegistry.register({
+    hostPluginRegistry.register({
       metadata: definePluginMetadata(testPluginMetadata({ pluginId: "alpha" })),
       settings: { pages: [{ descriptor: page, load }] },
     });
-    pluginRegistry.unregister("alpha");
-    pluginRegistry.register({
+    hostPluginRegistry.unregister("alpha");
+    hostPluginRegistry.register({
       metadata: definePluginMetadata(testPluginMetadata({ pluginId: "alpha" })),
       settings: { pages: [{ descriptor: page, load }] },
     });
     expect(() =>
-      pluginRegistry.register({
+      hostPluginRegistry.register({
         metadata: definePluginMetadata(testPluginMetadata({ pluginId: "alpha-two" })),
         settings: {
           pages: [{ descriptor: { ...page, pluginId: "alpha-two" }, load }],
@@ -96,7 +96,7 @@ describe("plugin registry settings", () => {
 
   it("rejects a contribution declared for another plugin", () => {
     expect(() =>
-      pluginRegistry.register({
+      hostPluginRegistry.register({
         metadata: definePluginMetadata(testPluginMetadata({ pluginId: "delta" })),
         settings: { sections: [{ contribution }] },
       }),

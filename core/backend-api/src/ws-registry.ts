@@ -45,15 +45,8 @@ export interface WebSocketRouteHandler {
  * Plugins register handlers with a local path segment, and the core server
  * makes them available under `/api/ws/{pluginId}{path}`.
  *
- * @example
- * ```ts
- * // In satellite-backend init (pluginId "satellite" is auto-prefixed):
- * wsRegistry.register("/", handler);
- * // → Available at /api/ws/satellite
- *
- * wsRegistry.register("/connect", handler);
- * // → Available at /api/ws/satellite/connect
- * ```
+ * For the plugin `satellite`, the path `/` is available at `/api/ws/satellite`
+ * and the path `/connect` at `/api/ws/satellite/connect`.
  */
 export interface WebSocketRouteRegistry {
   /**

@@ -22,11 +22,8 @@ import type {
   ListJobsOptions,
   ListJobsResult,
 } from "@checkstack/queue-api";
-import {
-  redactConfigSecrets,
-  unregisterAllRegistriesByOwner,
-  type ConfigService,
-} from "@checkstack/backend-api";
+import { redactConfigSecrets, type ConfigService } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { SkippedJobsRecorder } from "./skipped-jobs";
 import { QueueManagerImpl } from "./queue-manager";
 import { QueuePluginRegistryImpl } from "./queue-plugin-registry";

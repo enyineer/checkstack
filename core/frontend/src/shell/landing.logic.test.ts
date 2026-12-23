@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { IA_SETTINGS_SECTIONS, IaNodes } from "@checkstack/common";
+import { IaNodes } from "@checkstack/common";
+import { IA_SETTINGS_SECTIONS } from "@checkstack/common/host";
 import { landingCards } from "./landing.logic";
 
 const route = (group: string, label: string, order = 0) => ({

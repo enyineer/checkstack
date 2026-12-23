@@ -17,8 +17,6 @@ import { beforeAll, describe, expect, it } from "bun:test";
 import {
   buildSettingsRegistry,
   buildSettingsSearchIndex,
-  isContributedSettingsSection,
-  isSettingsPageDescriptor,
   resolveText,
   type ContributedSettingsSection,
   type GatePrincipal,
@@ -26,7 +24,13 @@ import {
   type SettingsPageDescriptor,
   type SettingsSearchEntry,
 } from "../core/common/src/index.ts";
-import { resolveAllPluginRoutes } from "../core/frontend-api/src/index.ts";
+import {
+  isContributedSettingsSection,
+  isSettingsPageDescriptor,
+} from "../core/common/src/settings.ts";
+import {
+  resolveAllPluginRoutes,
+} from "../core/frontend-api/src/resolve-plugin-routes.ts";
 import { settingsSearchResults } from "../core/command-backend/src/settings-registry.ts";
 import {
   buildPageIndex,

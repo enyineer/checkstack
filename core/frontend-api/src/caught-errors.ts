@@ -1,3 +1,4 @@
+import { sharedState } from "@checkstack/common";
 /**
  * Caught errors: a tiny, generic in-browser bus the app's React error
  * boundaries report into, so a render error they contain (which never reaches
@@ -7,7 +8,10 @@
  */
 export type CaughtErrorListener = (error: unknown) => void;
 
-const listeners = new Set<CaughtErrorListener>();
+const listeners = sharedState({
+  key: "frontend-api.caughtErrorListeners",
+  create: () => new Set<CaughtErrorListener>(),
+});
 
 /** Report an error an error boundary caught. Never throws. */
 export function reportCaughtError({ error }: { error: unknown }): void {

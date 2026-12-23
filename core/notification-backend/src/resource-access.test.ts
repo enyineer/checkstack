@@ -1,6 +1,6 @@
 import { principalKey, type NotificationResourceAccessResolver } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { createNotificationResourceAccessRegistry, readPrincipalOf } from "./resource-access";
 
 function catalogLikeResolver(readable: string[]): NotificationResourceAccessResolver {

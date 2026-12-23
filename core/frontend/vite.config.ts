@@ -22,7 +22,7 @@ import { porcelainTokens } from "../ui/src/tokens/porcelain";
 // dependency set from this one module.
 import { defineFederationHost } from "../frontend-api/src/federation";
 // Relative for the same reason: the one place that knows where the docs are mounted.
-import { DOCS_BASE_PATH } from "../common/src/docs-links";
+import { DOCS_BASE_PATH } from "../common/src/docs-base";
 
 // Monorepo root is 2 levels up from core/frontend
 const monorepoRoot = path.resolve(__dirname, "../..");

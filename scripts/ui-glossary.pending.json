@@ -117,9 +117,6 @@
     "core/anomaly-common/src/sensitivity.ts": {
       "baseline": 1
     },
-    "core/anomaly-common/src/signals.ts": {
-      "suspicious": 1
-    },
     "core/anomaly-frontend/src/components/AnomalySettingsForm.tsx": {
       "baseline": 2
     },

@@ -1,13 +1,12 @@
 import {
-  IA_LEVEL1,
   IA_SETTINGS,
   fillRoutePath,
-  isExemptPlacement,
   resolveText,
   settingsRoutes,
   settingsSectionRoute,
   trimTrailingSlashes,
 } from "@checkstack/common";
+import { IA_LEVEL1, isExemptPlacement } from "@checkstack/common/host";
 import {
   iaTrail,
   type IaTree,

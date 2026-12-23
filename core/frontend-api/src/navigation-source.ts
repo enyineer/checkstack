@@ -1,3 +1,4 @@
+import { sharedState } from "@checkstack/common";
 /**
  * Navigation source: which surface a page navigation came from. A tiny,
  * generic in-browser marker the sidebar, breadcrumbs and command palette set
@@ -15,7 +16,9 @@ export type NavigationSource =
 /** A mark older than this belongs to a click that never navigated. */
 export const NAVIGATION_SOURCE_MAX_AGE_MS = 3000;
 
-let pending: { source: NavigationSource; at: number } | undefined;
+const pending = sharedState<{
+  mark: { source: NavigationSource; at: number } | undefined;
+}>({ key: "frontend-api.navigationSource", create: () => ({ mark: undefined }) });
 
 /** Remember where the navigation about to happen comes from. */
 export function markNavigationSource({
@@ -25,7 +28,7 @@ export function markNavigationSource({
   source: NavigationSource;
   at?: number;
 }): void {
-  pending = { source, at };
+  pending.mark = { source, at };
 }
 
 /**
@@ -35,8 +38,8 @@ export function markNavigationSource({
 export function consumeNavigationSource({
   at = Date.now(),
 }: { at?: number } = {}): NavigationSource | undefined {
-  const mark = pending;
-  pending = undefined;
+  const { mark } = pending;
+  pending.mark = undefined;
   if (mark === undefined) return undefined;
   if (at - mark.at > NAVIGATION_SOURCE_MAX_AGE_MS) return undefined;
   return mark.source;

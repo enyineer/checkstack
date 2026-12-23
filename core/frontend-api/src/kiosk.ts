@@ -3,7 +3,8 @@
  * the page without chrome in a forced dark theme. Pages read the mode to
  * switch to their wall rendering. The shell provides the context.
  */
-import { createContext, useContext } from "react";
+import { createRegisteredContext } from "./registered-context";
+import { useContext } from "react";
 
 /** URL param that turns kiosk mode on (any value). */
 export const KIOSK_PARAM = "kiosk";
@@ -21,7 +22,9 @@ const INACTIVE: KioskMode = {
   },
 };
 
-export const KioskContext = createContext<KioskMode>(INACTIVE);
+export const KioskContext = createRegisteredContext<KioskMode>(
+  "frontend-api.KioskContext",
+  INACTIVE);
 
 /** Whether the page renders in kiosk mode, and how to leave it. */
 export function useKioskMode(): KioskMode {

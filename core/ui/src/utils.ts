@@ -50,6 +50,8 @@ export const touchTargetHeight = "[@media(pointer:coarse)]:min-h-11";
  * An invisible 44 by 44 px area around a control that must not change its
  * looks (a switch). The area may reach over a close neighbor, so use it only
  * where the control stands alone; otherwise use {@link touchTarget}.
+ *
+ * @public Gives a small control of your own a finger-sized target.
  */
 export const touchHitArea =
   "relative [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:left-1/2 [@media(pointer:coarse)]:after:top-1/2 [@media(pointer:coarse)]:after:size-full [@media(pointer:coarse)]:after:min-h-11 [@media(pointer:coarse)]:after:min-w-11 [@media(pointer:coarse)]:after:-translate-x-1/2 [@media(pointer:coarse)]:after:-translate-y-1/2 [@media(pointer:coarse)]:after:content-['']";
@@ -68,6 +70,8 @@ export const linkClass =
  * pickers, date/time fields, the color field). Controls never set their own
  * `h-*`: a two-column row only lines up when every control is the same height.
  * Guarded by `components/controlHeight.test.tsx`.
+ *
+ * @public Gives a form control of your own the height the kit's controls share.
  */
 export const controlHeight = `h-8 ${touchTargetHeight}`;
 

@@ -59,10 +59,8 @@ import {
   selectDevDatabase,
   startEmbeddedPostgres,
 } from "./dev-database";
-import {
-  DEV_PERSONAS,
-  DEV_PERSONA_DESCRIPTIONS,
-} from "@checkstack/common";
+import { DEV_PERSONAS } from "@checkstack/common";
+import { DEV_PERSONA_DESCRIPTIONS } from "@checkstack/common/host";
 
 export async function runDevServer(rawArgs: string[]): Promise<number> {
   const args = parseDevArgs({ raw: rawArgs });

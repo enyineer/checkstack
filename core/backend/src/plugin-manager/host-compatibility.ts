@@ -1,14 +1,7 @@
-import {
-  clientDefinitionOf,
-  isOptionalClient,
-  type ServiceRef,
-} from "@checkstack/backend-api";
-import {
-  parseQualifiedId,
-  pluginError,
-  type PluginErrorCode,
-  type PluginRuleError,
-} from "@checkstack/common";
+import { type ServiceRef } from "@checkstack/backend-api";
+import { clientDefinitionOf, isOptionalClient } from "@checkstack/backend-api/host";
+import { parseQualifiedId, type PluginErrorCode } from "@checkstack/common";
+import { pluginError, type PluginRuleError } from "@checkstack/common/host";
 import { checkHostEngines } from "../services/compatibility-checker";
 
 import type { PendingInit } from "./types";

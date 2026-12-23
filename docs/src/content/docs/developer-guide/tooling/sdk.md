@@ -28,12 +28,13 @@ The SDK is emitted by `scripts/generate-sdk.ts`. It reads three inputs:
    `InferClient<typeof XApi>` is applied per plugin to build the
    `CheckstackClient` interface, and the `*-common` packages become the SDK's
    dependencies.
-2. **The script-context helper type builders** - the generic variants of the
-   `HealthCheckScriptContext` / `IntegrationScriptContext` blocks from
+2. **The script-context helper type builders** - the generic
+   `HealthCheckScriptContext` and `IntegrationScriptContext` types from
    `core/ui/src/components/CodeEditor/scriptContext.ts`.
 3. **The current release version** - read from `core/release/package.json`.
 
-The generator emits all files under `core/sdk/` and commits them:
+The generator emits all files under `core/sdk/`, and you commit them. The
+important ones:
 
 | File | Purpose |
 |---|---|
@@ -95,7 +96,7 @@ by the health endpoint.
 
 ## Subpath exports
 
-The package has three subpaths, each with its own per-subpath `.d.ts` for
+You use three subpaths, each with its own per-subpath `.d.ts` for
 correct `node16`/`nodenext`/`bundler` module resolution:
 
 | Subpath | Contents |
@@ -111,12 +112,13 @@ import { createCheckstackClient } from "@checkstack/sdk";
 
 const client = createCheckstackClient({
   baseUrl: "https://your-host/rest",
-  headers: { Authorization: "Bearer ck_<applicationId>_<secret>" },
+  // An API key of an application, or a personal access token.
+  headers: { Authorization: `Bearer ${process.env.CHECKSTACK_TOKEN}` },
 });
 
 // Fully typed - each key is InferClient<typeof XApi>.
-const checks = await client.healthcheck.getConfigurations({});
-const incidents = await client.incident.listIncidents({ limit: 20 });
+const { systems } = await client.catalog.listSystems({});
+const { items: incidents } = await client.incident.listIncidents({ status: "investigating" });
 ```
 
 The client mirrors the backend's REST surface - one entry per plugin id, each
@@ -171,12 +173,22 @@ export default defineHealthCheck(async (context) => {
 import { defineIntegration } from "@checkstack/sdk/integration";
 
 export default defineIntegration(async (context) => {
-  const ticketId = await createTicket({
-    title: `Incident: ${context.event.payload.title}`,
+  const response = await fetch("https://tickets.example.com/api/tickets", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title: `${context.trigger.event}: ${context.trigger.payload.title}`,
+    }),
   });
-  return { id: ticketId };
+  const ticket: { id: string } = await response.json();
+  return { id: ticket.id };
 });
 ```
+
+An automation runs this script in its "Run script" step. `context` is the run:
+`trigger` (`id`, `event`, `actor`, `payload`), `artifacts` of earlier steps,
+`var`, `repeat` inside a repeat block, and `automation` (`runId`,
+`automationId`, `contextKey`).
 
 `defineIntegration` follows the same pattern - identity runtime, type-narrowing
 purpose. The return value is optional; returning nothing is valid for fire-and-
@@ -193,6 +205,10 @@ npm install @checkstack/sdk@0.93.0
 # bun
 bun add @checkstack/sdk@0.93.0
 ```
+
+> [!NOTE]
+> The packages ship TypeScript source. Run a program that uses the client with
+> Bun, or bundle it first: Node does not load TypeScript from `node_modules`.
 
 Your `tsconfig.json` should use `"moduleResolution": "node16"` (or `"bundler"`)
 so the `exports` map is respected and each subpath resolves to its own `.d.ts`:

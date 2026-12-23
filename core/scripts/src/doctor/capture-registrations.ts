@@ -1,22 +1,18 @@
-import { resetSandboxPolicyProvider } from "@checkstack/backend-api/sandbox";
+import { resetSandboxPolicyProvider } from "@checkstack/backend-api/host";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import {
-  checkContribution,
-  type BackendPlugin,
-  type ExtensionPoint,
-} from "@checkstack/backend-api";
+import { type BackendPlugin, type ExtensionPoint } from "@checkstack/backend-api";
+import { checkContribution } from "@checkstack/backend-api/host";
 import {
   createRecordingProxy as deepProxy,
   type RegistrationRecorder,
-} from "@checkstack/backend-api/recording-proxy";
+} from "@checkstack/backend-api/host/recording-proxy";
+import { extractErrorMessage, type PluginMetadata } from "@checkstack/common";
 import {
   PLUGIN_PART_SOURCES,
   backendEntryFile,
-  extractErrorMessage,
   isFirstPartyPackage,
-  type PluginMetadata,
-} from "@checkstack/common";
+} from "@checkstack/common/host";
 
 /**
  * Loads every backend plugin in the repo against a RECORDING environment and

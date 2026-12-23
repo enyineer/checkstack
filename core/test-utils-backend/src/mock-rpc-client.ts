@@ -15,7 +15,7 @@ export interface MockApi<
  * silently calls something it did not mock.
  *
  * @example
- * mockApi(CatalogApi, { getSystem: async () => ({ id: "s1", name: "API" }) })
+ * mockApi(StationApi, { getStation: async ({ id }) => ({ id, name: "Zugspitze" }) })
  */
 export function mockApi<TDefinition extends ClientDefinition>(
   definition: TDefinition,
@@ -137,6 +137,7 @@ export function mockClient<TDefinition extends ClientDefinition>(
  * API it calls.
  *
  * @example
+ * const createSystem = mock(async () => ({ id: "s1" }));
  * const rpcClient = stubRpcClient({ forPlugin: () => ({ createSystem }) });
  */
 export function stubRpcClient<TExtra extends object = object>(

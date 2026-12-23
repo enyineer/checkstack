@@ -96,14 +96,40 @@ export function mentionRefKey({ type, id }: MentionRef): string {
  */
 const REGISTRY_KEY = "__checkstack_mention_providers__";
 
-function registry(): Map<string, MentionProvider> {
+/** The part of a provider a plugin declares in its `mentions` field. */
+export type MentionDeclaration = Pick<MentionProvider, "type" | "label" | "toRoute">;
+
+/** A provider with the declaration it came from: only its holder may change it. */
+type RegisteredMention = MentionProvider & { declaration: MentionDeclaration };
+
+function registry(): Map<string, RegisteredMention> {
   const host = globalThis as Record<string, unknown>;
   const existing = host[REGISTRY_KEY];
-  if (existing instanceof Map) return existing as Map<string, MentionProvider>;
+  if (existing instanceof Map) return existing as Map<string, RegisteredMention>;
 
-  const created = new Map<string, MentionProvider>();
+  const created = new Map<string, RegisteredMention>();
   host[REGISTRY_KEY] = created;
   return created;
+}
+
+/**
+ * The registered provider of `mention`, or `undefined` when its plugin is not
+ * loaded. The object itself is the key, not its `type`: another plugin knows the
+ * type (it is in every mention) but does not have the object, so it cannot
+ * answer for records that are not its own.
+ */
+function ownProvider({
+  mention,
+}: {
+  mention: MentionDeclaration;
+}): RegisteredMention | undefined {
+  const provider = registry().get(mention.type);
+  if (!provider) return undefined;
+  if (provider.declaration === mention) return provider;
+  console.warn(
+    `The mention type "${mention.type}" was registered with another object. Pass the one in the plugin's \`mentions\` field.`,
+  );
+  return undefined;
 }
 
 /** Every registered provider, ordered by display name for a stable UI. */
@@ -178,15 +204,16 @@ export async function searchMentions({
  * resolves existing mentions correctly; only the authoring picker is affected.
  */
 export function setMentionSearch({
-  type,
+  mention,
   search,
 }: {
-  type: string;
+  /** The object in the plugin's `mentions` field. */
+  mention: MentionDeclaration;
   search: MentionProvider["search"];
 }): void {
-  const provider = registry().get(type);
+  const provider = ownProvider({ mention });
   if (!provider) return;
-  registry().set(type, { ...provider, search });
+  registry().set(mention.type, { ...provider, search });
 }
 
 /**
@@ -197,15 +224,16 @@ export function setMentionSearch({
  * client that only React context can supply.
  */
 export function setMentionResolve({
-  type,
+  mention,
   resolveRefs,
 }: {
-  type: string;
+  /** The object in the plugin's `mentions` field. */
+  mention: MentionDeclaration;
   resolveRefs: NonNullable<MentionProvider["resolveRefs"]>;
 }): void {
-  const provider = registry().get(type);
+  const provider = ownProvider({ mention });
   if (!provider) return;
-  registry().set(type, { ...provider, resolveRefs });
+  registry().set(mention.type, { ...provider, resolveRefs });
 }
 
 /**
@@ -265,16 +293,14 @@ export function unregisterMentionRoutes({ type }: { type: string }): void {
  * provider whose search is never installed simply offers no suggestions rather
  * than throwing inside the picker.
  */
-export function registerMentionRoutes({
-  type,
-  label: displayName,
-  toRoute,
-}: Pick<MentionProvider, "type" | "label" | "toRoute">): void {
+export function registerMentionRoutes(declaration: MentionDeclaration): void {
+  const { type, label, toRoute } = declaration;
   const existing = registry().get(type);
   registry().set(type, {
     type,
-    label: displayName,
+    label,
     toRoute,
+    declaration,
     search: existing?.search ?? (async () => []),
     ...(existing?.resolveRefs ? { resolveRefs: existing.resolveRefs } : {}),
   });

@@ -2,7 +2,46 @@ export { storageAccess } from "./access";
 export { storageCapabilities } from "./capabilities";
 export { storageRoutes } from "./routes";
 export { storageSettingsPage } from "./settings";
-export * from "./schemas";
+export {
+  type AdapterCapabilities,
+  AdapterCapabilitiesSchema,
+  type AdapterInfo,
+  AdapterInfoSchema,
+  type AdapterUsage,
+  AdapterUsageSchema,
+  type ClassSelection,
+  ClassSelectionSchema,
+  DEFAULT_STORAGE_GC_GRACE_MS,
+  type GcSummary,
+  GcSummarySchema,
+  type MoveState,
+  MoveStateSchema,
+  type MoveStatus,
+  MoveStatusSchema,
+  type NamespaceGcState,
+  NamespaceGcStateSchema,
+  type NamespaceInfo,
+  NamespaceInfoSchema,
+  type PodVisibility,
+  type PodVisibilityEntry,
+  PodVisibilityEntrySchema,
+  PodVisibilitySchema,
+  type ProbeResult,
+  ProbeResultSchema,
+  type ProbeStep,
+  ProbeStepSchema,
+  STORAGE_POSTGRES_MAX_OBJECT_BYTES,
+  STORAGE_SIZE_CLASSES,
+  type SharedAcrossPods,
+  SharedAcrossPodsSchema,
+  StorageAdapterIdSchema,
+  StorageNamespaceIdSchema,
+  type StorageOverview,
+  StorageOverviewSchema,
+  type StorageSizeClass,
+  StorageSizeClassSchema,
+  humanizeNamespaceId,
+} from "./schemas";
 export * from "./plugin-metadata";
 export {
   storageContract,

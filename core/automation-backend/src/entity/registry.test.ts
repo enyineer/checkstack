@@ -1,7 +1,7 @@
 import { entityKind } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 
 import { createEntityRegistry, isEntityKindOwnedBy } from "./registry";
 import { createChangeEmitter } from "./change-emitter";

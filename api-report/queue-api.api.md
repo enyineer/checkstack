@@ -20,19 +20,9 @@ interface CreateQueueArgs<Config> { name: string; config: Config; logger: Logger
 interface EnqueueOptions { priority?: number; startDelay?: number; jobId?: string; }
 ```
 
-### JobIdentity
-```ts
-interface JobIdentity { queue: string | undefined; consumerGroup?: string; scheduleId?: string; }
-```
-
 ### JobLabel
 ```ts
 interface JobLabel { queue: string; consumerGroup?: string; scheduleId?: string; label: string; }
-```
-
-### JobLabels
-```ts
-class JobLabels { add(labels: readonly JobLabel[]): void; constructor(); labelOf({ queue, consumerGroup, scheduleId }: JobIdentity): string }
 ```
 
 ### JobState
@@ -183,11 +173,6 @@ function assertEnqueueOptions(options: EnqueueOptions | undefined): void
 ### assertRecurringOptions
 ```ts
 function assertRecurringOptions(options: ScheduleRecurringOptions): void
-```
-
-### humanizeQueueName
-```ts
-function humanizeQueueName({ queue }: { queue: string | undefined; }): string
 ```
 
 ### isUnrecoverableJobError

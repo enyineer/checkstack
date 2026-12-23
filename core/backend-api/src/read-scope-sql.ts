@@ -10,9 +10,9 @@ import type { ReadScope } from "@checkstack/common";
  * const scope = readScopeOf({ context });
  * const rows = await db
  *   .select()
- *   .from(incidents)
- *   .where(and(readScopeSql({ scope, column: incidents.id }), ...filters))
- *   .orderBy(desc(incidents.createdAt))
+ *   .from(stations)
+ *   .where(and(readScopeSql({ scope, column: stations.id }), ilike(stations.name, "a%")))
+ *   .orderBy(desc(stations.name))
  *   .limit(limit)
  *   .offset(offset);
  * ```

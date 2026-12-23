@@ -10,16 +10,6 @@
 type AmbiguousDirectoryKey = z.infer<typeof ambiguousDirectoryKeySchema>;
 ```
 
-### BACKSTAGE_ANNOTATIONS
-```ts
-const BACKSTAGE_ANNOTATIONS: { readonly systemId: "checkstack.dev/system-id"; readonly import: "checkstack.dev/import"; }
-```
-
-### BACKSTAGE_ANNOTATION_IMPORT
-```ts
-const BACKSTAGE_ANNOTATION_IMPORT: "checkstack.dev/import"
-```
-
 ### BACKSTAGE_ANNOTATION_SYSTEM_ID
 ```ts
 const BACKSTAGE_ANNOTATION_SYSTEM_ID: "checkstack.dev/system-id"
@@ -40,11 +30,6 @@ const BACKSTAGE_DIRECTORY_KEY_OPTIONS: readonly ["backstage.io/ldap-dn", "backst
 const BACKSTAGE_ENTITY_REF_MAX_LENGTH: 256
 ```
 
-### BACKSTAGE_IDENTITY_LINK_METHODS
-```ts
-const BACKSTAGE_IDENTITY_LINK_METHODS: readonly ["oauth", "same-idp", "directory"]
-```
-
 ### BACKSTAGE_IDENTITY_MATCH_METHODS
 ```ts
 const BACKSTAGE_IDENTITY_MATCH_METHODS: readonly ["directory", "same-idp"]
@@ -60,64 +45,9 @@ const BACKSTAGE_IMPORT_ALLOWLIST_MAX: 50
 const BACKSTAGE_IMPORT_DEFAULT_SYNC_INTERVAL_SECONDS: 300
 ```
 
-### BACKSTAGE_IMPORT_SECRET_FIELDS
-```ts
-const BACKSTAGE_IMPORT_SECRET_FIELDS: readonly ["authToken"]
-```
-
 ### BACKSTAGE_LINK_PROVENANCE
 ```ts
 const BACKSTAGE_LINK_PROVENANCE: readonly ["annotation", "imported", "suggestion"]
-```
-
-### BACKSTAGE_OAUTH_AUTHORIZATION_PATH
-```ts
-const BACKSTAGE_OAUTH_AUTHORIZATION_PATH: "/api/auth/oauth2/authorize"
-```
-
-### BACKSTAGE_OAUTH_CLIENT_NAME
-```ts
-const BACKSTAGE_OAUTH_CLIENT_NAME: "Backstage"
-```
-
-### BACKSTAGE_OAUTH_CLIENT_TYPE
-```ts
-const BACKSTAGE_OAUTH_CLIENT_TYPE: "confidential"
-```
-
-### BACKSTAGE_OAUTH_DCR_REGISTRATION_PATH
-```ts
-const BACKSTAGE_OAUTH_DCR_REGISTRATION_PATH: "/api/auth/oauth2/register"
-```
-
-### BACKSTAGE_OAUTH_PKCE_METHOD
-```ts
-const BACKSTAGE_OAUTH_PKCE_METHOD: "S256"
-```
-
-### BACKSTAGE_OAUTH_REDIRECT_PATH
-```ts
-const BACKSTAGE_OAUTH_REDIRECT_PATH: "/api/checkstack/oauth/callback"
-```
-
-### BACKSTAGE_OAUTH_REGISTRATION_METHOD
-```ts
-const BACKSTAGE_OAUTH_REGISTRATION_METHOD: "dynamic_client_registration"
-```
-
-### BACKSTAGE_OAUTH_SCOPES
-```ts
-const BACKSTAGE_OAUTH_SCOPES: readonly ["openid", "offline_access", "checkstack:read", "checkstack:write:none"]
-```
-
-### BACKSTAGE_OAUTH_TOKEN_ENDPOINT_AUTH_METHOD
-```ts
-const BACKSTAGE_OAUTH_TOKEN_ENDPOINT_AUTH_METHOD: "client_secret_basic"
-```
-
-### BACKSTAGE_OAUTH_TOKEN_PATH
-```ts
-const BACKSTAGE_OAUTH_TOKEN_PATH: "/api/auth/oauth2/token"
 ```
 
 ### BACKSTAGE_REJECTED_TAB_LABEL
@@ -133,26 +63,6 @@ const BACKSTAGE_REJECT_LINK_LABEL: "Reject link"
 ### BACKSTAGE_SAME_IDP_SUBJECT_KEYS
 ```ts
 const BACKSTAGE_SAME_IDP_SUBJECT_KEYS: readonly ["backstage.io/oidc-sub", "backstage.io/saml-subject", "backstage.io/user-id", "metadata.name"]
-```
-
-### BACKSTAGE_SOURCE_REF_PREFIX
-```ts
-const BACKSTAGE_SOURCE_REF_PREFIX: "backstage:"
-```
-
-### BACKSTAGE_STATIC_CLIENT_CONFIG
-```ts
-const BACKSTAGE_STATIC_CLIENT_CONFIG: { readonly clientId: "checkstack.clientId"; readonly clientSecret: "checkstack.clientSecret"; }
-```
-
-### BACKSTAGE_VOUCHED_LABEL
-```ts
-const BACKSTAGE_VOUCHED_LABEL: "linked by admin mapping"
-```
-
-### BackstageAnnotationName
-```ts
-type BackstageAnnotationName = (typeof BACKSTAGE_ANNOTATIONS)[keyof typeof BACKSTAGE_ANNOTATIONS];
 ```
 
 ### BackstageApi
@@ -173,11 +83,6 @@ interface BackstageEntityRef { kind: string; namespace: string; name: string; }
 ### BackstageGroupEntity
 ```ts
 type BackstageGroupEntity = z.infer<typeof backstageGroupEntitySchema>;
-```
-
-### BackstageIdentityLinkMethod
-```ts
-type BackstageIdentityLinkMethod = z.infer<typeof backstageIdentityLinkMethodSchema>;
 ```
 
 ### BackstageIdentityMatchMethod
@@ -203,11 +108,6 @@ type BackstageImportPlan = z.infer<typeof backstageImportPlanSchema>;
 ### BackstageImportPlanEntry
 ```ts
 type BackstageImportPlanEntry = z.infer<typeof backstageImportPlanEntrySchema>;
-```
-
-### BackstageImportSecretField
-```ts
-type BackstageImportSecretField = (typeof BACKSTAGE_IMPORT_SECRET_FIELDS)[number];
 ```
 
 ### BackstageLinkIgnoreEntry
@@ -350,11 +250,6 @@ const backstageEntityRefSchema: z.ZodString
 const backstageGroupEntitySchema: z.ZodObject<{ kind: z.ZodString; metadata: z.ZodObject<{ name: z.ZodString; namespace: z.ZodDefault<z.ZodString>; title: z.ZodOptional<z.ZodString>; }, z.core.$strip>; spec: z.ZodOptional<z.ZodObject<{ members: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>; relations: z.ZodOptional<z.ZodArray<z.ZodObject<{ type: z.ZodString; targetRef: z.ZodString; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
-### backstageIdentityLinkMethodSchema
-```ts
-const backstageIdentityLinkMethodSchema: z.ZodEnum<{ directory: "directory"; oauth: "oauth"; "same-idp": "same-idp"; }>
-```
-
 ### backstageIdentityMatchMethodSchema
 ```ts
 const backstageIdentityMatchMethodSchema: z.ZodEnum<{ directory: "directory"; "same-idp": "same-idp"; }>
@@ -395,11 +290,6 @@ const backstageLegacyRedirects: readonly { from: string; to: (context: { params:
 const backstageLinkIgnoreEntrySchema: z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; reason: z.ZodOptional<z.ZodString>; ignoredBy: z.ZodString; ignoredAt: z.ZodISODateTime; }, z.core.$strip>
 ```
 
-### backstageLinkIgnoreListSchema
-```ts
-const backstageLinkIgnoreListSchema: z.ZodArray<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; reason: z.ZodOptional<z.ZodString>; ignoredBy: z.ZodString; ignoredAt: z.ZodISODateTime; }, z.core.$strip>>
-```
-
 ### backstageLinkProvenanceSchema
 ```ts
 const backstageLinkProvenanceSchema: z.ZodEnum<{ suggestion: "suggestion"; annotation: "annotation"; imported: "imported"; }>
@@ -425,11 +315,6 @@ const backstageSettingsPage: { readonly pluginId: string; readonly id: "backstag
 function backstageSourceRef({ ref }: { ref: BackstageEntityRef; }): string
 ```
 
-### backstageSystemDisplayName
-```ts
-function backstageSystemDisplayName({ entity, }: { entity: BackstageCatalogEntity; }): string
-```
-
 ### backstageTeamGroupSchema
 ```ts
 const backstageTeamGroupSchema: z.ZodObject<{ groupRef: z.ZodString; teamName: z.ZodString; memberUserIds: z.ZodArray<z.ZodString>; unresolvedMembers: z.ZodArray<z.ZodString>; }, z.core.$strip>
@@ -453,11 +338,6 @@ function buildTeamGroups({ entities, resolveUserId, }: { entities: readonly Back
 ### catalogEntityRef
 ```ts
 function catalogEntityRef({ entity, }: { entity: BackstageCatalogEntity; }): string
-```
-
-### catalogEntitySourceRef
-```ts
-function catalogEntitySourceRef({ entity, }: { entity: BackstageCatalogEntity; }): string
 ```
 
 ### checkstackDirectoryEntrySchema
@@ -520,11 +400,6 @@ function formatBackstageEntityRef({ ref }: { ref: BackstageEntityRef; }): string
 function groupMemberRefs({ entity, }: { entity: BackstageGroupEntity; }): string[]
 ```
 
-### identityLinkLabel
-```ts
-function identityLinkLabel({ method, }: { method: BackstageIdentityLinkMethod; }): string
-```
-
 ### identityMappingConfirmResultSchema
 ```ts
 const identityMappingConfirmResultSchema: z.ZodObject<{ confirmed: z.ZodNumber; skipped: z.ZodNumber; }, z.core.$strip>
@@ -540,11 +415,6 @@ const identityMappingCountsSchema: z.ZodObject<{ matched: z.ZodNumber; ambiguous
 const identityMappingPreviewSchema: z.ZodObject<{ method: z.ZodEnum<{ directory: "directory"; "same-idp": "same-idp"; }>; counts: z.ZodObject<{ matched: z.ZodNumber; ambiguous: z.ZodNumber; noAccount: z.ZodNumber; }, z.core.$strip>; matched: z.ZodArray<z.ZodObject<{ userRef: z.ZodString; userId: z.ZodString; key: z.ZodString; }, z.core.$strip>>; ambiguous: z.ZodArray<z.ZodObject<{ key: z.ZodString; userRefs: z.ZodArray<z.ZodString>; userIds: z.ZodArray<z.ZodString>; }, z.core.$strip>>; unmatchedBackstage: z.ZodArray<z.ZodString>; summary: z.ZodString; }, z.core.$strip>
 ```
 
-### isAllowedLinkLocation
-```ts
-function isAllowedLinkLocation({ location }: { location: string; }): boolean
-```
-
 ### isAllowedLinkSourceUrl
 ```ts
 function isAllowedLinkSourceUrl({ url }: { url: string; }): boolean
@@ -555,29 +425,9 @@ function isAllowedLinkSourceUrl({ url }: { url: string; }): boolean
 function isAnnotationLinkIgnored({ ignoreList, entityRef, systemId, }: { ignoreList: readonly BackstageLinkIgnoreEntry[]; entityRef: string; systemId: string; }): boolean
 ```
 
-### isBackstageImportSecretField
-```ts
-function isBackstageImportSecretField({ field }: { field: string; }): boolean
-```
-
-### isBackstageRefSegment
-```ts
-function isBackstageRefSegment({ value }: { value: string; }): boolean
-```
-
 ### isEntityImported
 ```ts
 function isEntityImported({ entity, namespaces, kinds, }: { entity: BackstageCatalogEntity; namespaces: readonly string[]; kinds: readonly string[]; }): boolean
-```
-
-### isImportAnnotationEnabled
-```ts
-function isImportAnnotationEnabled({ value }: { value: string | undefined; }): boolean
-```
-
-### isProvenIdentityLink
-```ts
-function isProvenIdentityLink({ method, }: { method: BackstageIdentityLinkMethod; }): boolean
 ```
 
 ### linkLocationSchema
@@ -590,11 +440,6 @@ const linkLocationSchema: z.ZodString
 const linkReviewSchema: z.ZodObject<{ claims: z.ZodArray<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; systemName: z.ZodString; provenance: z.ZodEnum<{ suggestion: "suggestion"; annotation: "annotation"; imported: "imported"; }>; location: z.ZodString; sourceUrl: z.ZodOptional<z.ZodString>; ignored: z.ZodBoolean; ignoredBy: z.ZodOptional<z.ZodString>; ignoredAt: z.ZodOptional<z.ZodISODateTime>; }, z.core.$strip>>; suggestions: z.ZodArray<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; systemName: z.ZodString; reason: z.ZodEnum<{ "same-repo-url": "same-repo-url"; "similar-name": "similar-name"; }>; }, z.core.$strip>>; ignored: z.ZodArray<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; systemName: z.ZodString; provenance: z.ZodEnum<{ suggestion: "suggestion"; annotation: "annotation"; imported: "imported"; }>; location: z.ZodString; sourceUrl: z.ZodOptional<z.ZodString>; ignored: z.ZodBoolean; ignoredBy: z.ZodOptional<z.ZodString>; ignoredAt: z.ZodOptional<z.ZodISODateTime>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
-### normalizeDirectoryKey
-```ts
-function normalizeDirectoryKey({ key }: { key: string; }): string
-```
-
 ### normalizeMemberRef
 ```ts
 function normalizeMemberRef({ ref }: { ref: string; }): string
@@ -603,11 +448,6 @@ function normalizeMemberRef({ ref }: { ref: string; }): string
 ### parseBackstageEntityRef
 ```ts
 function parseBackstageEntityRef({ ref, }: { ref: string; }): BackstageEntityRef | undefined
-```
-
-### parseBackstageSourceRef
-```ts
-function parseBackstageSourceRef({ sourceRef, }: { sourceRef: string; }): BackstageEntityRef | undefined
 ```
 
 ### planBackstageImport

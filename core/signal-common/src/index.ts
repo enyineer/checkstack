@@ -1,4 +1,3 @@
-import { corePluginMetadata } from "@checkstack/common";
 import { z } from "zod";
 import type {
   AccessRule,
@@ -55,23 +54,6 @@ export interface Signal<T = unknown> {
    */
   resourceKey?: (payload: unknown) => string | undefined;
 }
-
-/**
- * Query `meta` key that opts ONE query into whole-plugin invalidation even
- * though its input names a resource (e.g. a list filtered by a parent id that
- * must still refresh when any child resource of the plugin signals). List
- * queries whose input names no resource are refreshed by every signal of their
- * plugin automatically; most code never needs this.
- */
-export const SIGNAL_SCOPE_META_KEY = "signalScope" as const;
-
-/** The only value {@link SIGNAL_SCOPE_META_KEY} takes. */
-export const PLUGIN_SIGNAL_SCOPE = "plugin" as const;
-
-/** Ready-made `meta` object for the whole-plugin invalidation opt-in. */
-export const signalScopeMeta = {
-  [SIGNAL_SCOPE_META_KEY]: PLUGIN_SIGNAL_SCOPE,
-} as const;
 
 /**
  * How a signal narrows the frontend's cache invalidation. REQUIRED on every
@@ -217,7 +199,7 @@ export interface SignalService {
    * ```typescript
    * await signalService.broadcast({
    *   signal: SYSTEM_STATUS_CHANGED,
-   *   payload: { status: "maintenance" },
+   *   payload: { systemId, previousStatus: "healthy", newStatus: "unhealthy" },
    * });
    * ```
    */
@@ -232,7 +214,7 @@ export interface SignalService {
    * await signalService.sendToUser({
    *   signal: NOTIFICATION_RECEIVED,
    *   userId,
-   *   payload: { title: "New message" },
+   *   payload: { id, title: "New message", body: "Hello", importance: "info" },
    * });
    * ```
    */
@@ -249,8 +231,8 @@ export interface SignalService {
    * ```typescript
    * await signalService.sendToUsers({
    *   signal: NOTIFICATION_RECEIVED,
-   *   userIds: [user1, user2],
-   *   payload: { title: "Alert" },
+   *   userIds: [userId, user.id],
+   *   payload: { id, title: "Alert", body: "The API is down", importance: "critical" },
    * });
    * ```
    */
@@ -273,12 +255,19 @@ export interface SignalService {
    *
    * @example
    * ```typescript
+   * const STATION_CHANGED = createSignal({
+   *   plugin: pluginMetadata,
+   *   id: "station.changed",
+   *   scope: "plugin",
+   *   payloadSchema: z.object({ stationId: z.string() }),
+   * });
+   *
    * await signalService.sendToAuthorizedUsers({
-   *   signal: WIDGET_CHANGED,
-   *   userIds: watcherIds,
-   *   payload: { widgetId },
-   *   accessRule: widgetAccess.widget.read,
-   *   resourceId: widgetId,
+   *   signal: STATION_CHANGED,
+   *   userIds: [userId, user.id],
+   *   payload: { stationId: id },
+   *   accessRule: stationAccess.rules.read,
+   *   resourceId: id,
    * });
    * ```
    */
@@ -290,54 +279,6 @@ export interface SignalService {
     resourceId?: string;
   }): Promise<void>;
 }
-
-// =============================================================================
-// CORE PLUGIN LIFECYCLE SIGNALS
-// =============================================================================
-
-/**
- * Synthetic metadata for framework-level signals that are not owned by any plugin.
- * The "core" pluginId reserves a top-level namespace; no plugin may register itself
- * with that id.
- */
-const coreSignalsPluginMetadata: PluginMetadata = corePluginMetadata;
-
-/**
- * Broadcast to all frontends when a plugin's FRONTEND remote has been installed
- * on the backend (a `frontend` package of a bundle, or a single-package
- * `plugin`). Frontends load it as a Module Federation remote by package name.
- * Never sent for backend-only or common packages.
- */
-export const PLUGIN_INSTALLED = createSignal({
-  plugin: coreSignalsPluginMetadata,
-  id: "plugin.installed",
-  scope: "plugin",
-  payloadSchema: z.object({
-    /** npm package name of the frontend remote (resolves `/assets/plugins/<name>/`). */
-    packageName: z.string(),
-    /**
-     * The installed version. The remote is loaded from that version's own
-     * URLs, so a page that had an older version open loads the new code.
-     */
-    version: z.string(),
-  }),
-});
-
-/**
- * Broadcast to all frontends when a plugin's FRONTEND remote has been
- * deregistered from the backend. Frontends remove the plugin's extensions and
- * routes; the browser maps the package name back to the frontend plugin id it
- * registered when it loaded the remote.
- */
-export const PLUGIN_DEREGISTERED = createSignal({
-  plugin: coreSignalsPluginMetadata,
-  id: "plugin.deregistered",
-  scope: "plugin",
-  payloadSchema: z.object({
-    /** npm package name of the frontend remote that was removed. */
-    packageName: z.string(),
-  }),
-});
 
 // =============================================================================
 // PROCEDURE EMISSION
@@ -353,7 +294,7 @@ export const PLUGIN_DEREGISTERED = createSignal({
  * ```typescript
  * emits: emitsSignal({
  *   signal: ANNOUNCEMENT_UPDATED,
- *   input: DeleteInput,
+ *   input: z.object({ id: z.string() }),
  *   payload: ({ input }) => ({ announcementId: input.id, action: "deleted" }),
  * })
  * ```

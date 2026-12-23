@@ -85,11 +85,6 @@ interface LinkCodeMessage { title: Text; body: Text; action: { label: Text; url:
 class SignInRefusedError { cause?: unknown; constructor(message: string | undefined); constructor(message: string | undefined, options: ErrorOptions | undefined); constructor(message: string | undefined, options: ErrorOptions | undefined); message: string; readonly [SIGN_IN_REFUSED_BRAND]: true; readonly name: "SignInRefusedError"; stack?: string | undefined; static [hasInstance](value: unknown): boolean; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
 ```
 
-### TRUSTED_PROXY_HOPS_ENV
-```ts
-const TRUSTED_PROXY_HOPS_ENV: "CHECKSTACK_TRUSTED_PROXY_HOPS"
-```
-
 ### authStrategyExtensionPoint
 ```ts
 const authStrategyExtensionPoint: ExtensionPoint<AuthStrategyExtensionPoint>
@@ -140,11 +135,6 @@ function linkPendingResponse({ linkFlowToken, baseUrl, }: { linkFlowToken: strin
 function oauthCallbackUrl({ baseUrl, strategyId, }: { baseUrl: string; strategyId: string; }): string
 ```
 
-### parseTrustedProxyHops
-```ts
-function parseTrustedProxyHops({ raw, }: { raw: string | undefined; }): number | undefined
-```
-
 ### readLinkFlowToken
 ```ts
 function readLinkFlowToken({ cookieHeader, }: { cookieHeader: string | null | undefined; }): string | undefined
@@ -173,17 +163,5 @@ function signInErrorMessage({ error, fallback, }: { error: unknown; fallback: st
 ### trustedProxyHopsFromEnv
 ```ts
 function trustedProxyHopsFromEnv(): number | undefined
-```
-
-## entry ./host
-
-### builtInOAuthProvider
-```ts
-function builtInOAuthProvider(): AuthOAuthDefinition
-```
-
-### isBuiltInOAuthProvider
-```ts
-function isBuiltInOAuthProvider({ definition, }: { definition: AuthOAuthDefinition; }): boolean
 ```
 

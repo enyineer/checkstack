@@ -5,7 +5,7 @@ import {
 } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { Versioned } from "@checkstack/common";
 
 import { createNotificationStrategyRegistry } from "./strategy-registry";

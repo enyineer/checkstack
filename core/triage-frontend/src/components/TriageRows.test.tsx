@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { useState } from "react";
 import { cleanup, fireEvent, within } from "@testing-library/react";
 import { renderPlugin } from "@checkstack/test-utils-frontend";
-import { pluginRegistry } from "@checkstack/frontend-api";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
 import type { GetIssuesOutput, TriageGroup } from "@checkstack/triage-common";
 import {
   FIXTURE_NOW,
@@ -34,10 +34,10 @@ const setLayout = ({ mobile }: { mobile: boolean }) => {
   })) as unknown as typeof globalThis.matchMedia;
 };
 
-beforeEach(() => pluginRegistry.reset());
+beforeEach(() => hostPluginRegistry.reset());
 afterEach(() => {
   cleanup();
-  pluginRegistry.reset();
+  hostPluginRegistry.reset();
   globalThis.matchMedia = realMatchMedia;
 });
 

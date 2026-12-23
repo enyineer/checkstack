@@ -16,10 +16,10 @@ import {
   ApiProvider,
   ApiRegistryBuilder,
   accessApiRef,
-  pluginRegistry,
   type AccessApi,
   type FrontendPlugin,
 } from "@checkstack/frontend-api";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
 import { disclosureContract } from "@checkstack/test-utils-frontend";
 
 // The sidebar reads the caller's principal through auth-frontend's query
@@ -116,10 +116,10 @@ function registerNav(): void {
       },
     },
   });
-  pluginRegistry.register(
+  hostPluginRegistry.register(
     pluginOf({ pluginId: "incident", routes: Object.values(incidents.routes) }),
   );
-  pluginRegistry.register(
+  hostPluginRegistry.register(
     pluginOf({ pluginId: "catalog", routes: Object.values(systems.routes) }),
   );
 }
@@ -138,13 +138,13 @@ function sidebar({ at }: { at: string }): React.ReactElement {
 }
 
 beforeEach(() => {
-  pluginRegistry.reset();
+  hostPluginRegistry.reset();
   globalThis.localStorage?.clear();
   registerNav();
 });
 afterEach(() => {
   cleanup();
-  pluginRegistry.reset();
+  hostPluginRegistry.reset();
 });
 
 describe("DockedNavList group toggles", () => {
@@ -192,7 +192,7 @@ describe("DockedNavList group toggles", () => {
 
 describe("DockedNavList disclosure contract", () => {
   beforeEach(() => {
-    pluginRegistry.reset();
+    hostPluginRegistry.reset();
     registerNav();
   });
   disclosureContract({

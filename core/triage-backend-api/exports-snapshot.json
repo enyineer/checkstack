@@ -3,7 +3,6 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "GUEST_PRINCIPAL_ID": "const",
       "LinkedStreamEventMapping": "interface",
       "LinkedStreamStatusLike": "interface",
       "SystemAccessResolver": "interface",
@@ -40,7 +39,6 @@
       "createLinkedStreamTriageSource": "function",
       "createSystemAccessResolver": "function",
       "createTriageChangeNotifier": "function",
-      "deriveLinkedStreamDrafts": "function",
       "filterAccessibleIds": "function",
       "gateSources": "function",
       "isGuestPrincipal": "function",

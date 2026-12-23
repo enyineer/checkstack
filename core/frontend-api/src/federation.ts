@@ -30,11 +30,6 @@ import {
 } from "./federation-shared";
 import { remoteAssetBase } from "./remote-asset-base";
 
-export {
-  FEDERATION_EDITOR_KEY,
-  FEDERATION_SHARED,
-  type FederationShare,
-} from "./federation-shared";
 
 type FederationSharedOption = NonNullable<
   Parameters<typeof federation>[0]["shared"]

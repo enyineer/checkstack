@@ -157,10 +157,8 @@
       "groupTone": "function",
       "isHomeWallLinkScope": "function",
       "isQualifiedRuleGranted": "function",
-      "issueStatusForEnvironment": "function",
       "overlayStatusVerdicts": "function",
       "parseCoverageGapParams": "function",
-      "parseHomeScope": "function",
       "planHomePreferencesImport": "function",
       "planHomeVisit": "function",
       "pluginMetadata": "const",
@@ -172,7 +170,6 @@
       "severityToTone": "function",
       "signalStatusKind": "function",
       "sinceFromGroups": "function",
-      "statusTone": "function",
       "toneToSeverity": "function",
       "triageAccess": "const",
       "triageCapabilities": "const",
@@ -183,7 +180,6 @@
       "useHomeScopeSystemIds": "function",
       "verdictReason": "function",
       "verdictsFromGroups": "function",
-      "wallLinkViewProblems": "function",
       "wallLinksSettingsPage": "const",
       "worseSeverity": "function"
     }

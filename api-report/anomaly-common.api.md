@@ -40,16 +40,6 @@ const ANOMALY_SENSITIVITY_LABELS: Readonly<Record<"very-high" | "high" | "normal
 const ANOMALY_SENSITIVITY_LEVELS: readonly ["very-high", "high", "normal", "reduced", "low", "very-low", "minimal"]
 ```
 
-### ANOMALY_SENSITIVITY_MULTIPLIER
-```ts
-const ANOMALY_SENSITIVITY_MULTIPLIER: Readonly<Record<"very-high" | "high" | "normal" | "reduced" | "low" | "very-low" | "minimal", 1 | 3 | 2 | 0.5 | 0.7 | 1.5 | 2.5>>
-```
-
-### ANOMALY_SIGNAL_SOURCE_ID
-```ts
-const ANOMALY_SIGNAL_SOURCE_ID: "anomaly"
-```
-
 ### ANOMALY_STATE_CHANGED
 ```ts
 const ANOMALY_STATE_CHANGED: Signal<{ systemId: string; anomalyId: string; newState: "suspicious" | "anomaly" | "recovered" | "cleared"; }>
@@ -215,11 +205,6 @@ type AnomalySettings = z.infer<typeof AnomalySettingsSchema>;
 const AnomalySettingsSchema: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; baselineWindow: z.ZodDefault<z.ZodString>; notify: z.ZodDefault<z.ZodBoolean>; fieldOverrides: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodObject<{ enabled: z.ZodOptional<z.ZodBoolean>; sensitivity: z.ZodOptional<z.ZodPreprocess<z.ZodEnum<{ "very-high": "very-high"; high: "high"; normal: "normal"; reduced: "reduced"; low: "low"; "very-low": "very-low"; minimal: "minimal"; }>, number | "very-high" | "high" | "normal" | "reduced" | "low" | "very-low" | "minimal">>; direction: z.ZodOptional<z.ZodEnum<{ "higher-is-better": "higher-is-better"; "lower-is-better": "lower-is-better"; deviation: "deviation"; dominance: "dominance"; }>>; confirmationWindow: z.ZodOptional<z.ZodNumber>; minAbsoluteDelta: z.ZodOptional<z.ZodNumber>; minRelativeDelta: z.ZodOptional<z.ZodType<number, unknown, z.core.$ZodTypeInternals<number, unknown>>>; driftEnabled: z.ZodOptional<z.ZodBoolean>; driftThreshold: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
-### AnomalySignalRow
-```ts
-interface AnomalySignalRow { systemId: string; configurationId: string; environmentId?: string | null; fieldPath: string; startedAt: string; state: AnomalyState; }
-```
-
 ### AnomalyState
 ```ts
 type AnomalyState = z.infer<typeof AnomalyStateSchema>;
@@ -283,21 +268,6 @@ const PartialAnomalySettingsSchema: z.ZodObject<{ enabled: z.ZodOptional<z.ZodBo
 ### STABLE_DRIFT_RESOLUTION_RUN_COUNT
 ```ts
 const STABLE_DRIFT_RESOLUTION_RUN_COUNT: 2
-```
-
-### STABLE_RESOLUTION_RELATIVE_BAND
-```ts
-const STABLE_RESOLUTION_RELATIVE_BAND: 0.1
-```
-
-### STABLE_RESOLUTION_RUN_COUNT
-```ts
-const STABLE_RESOLUTION_RUN_COUNT: 5
-```
-
-### SUPPRESSION_REACTIVATION_DELTA
-```ts
-const SUPPRESSION_REACTIVATION_DELTA: 0.25
 ```
 
 ### SchemaDefaults
@@ -413,11 +383,6 @@ function computeStdDev(values: number[], mean?: number): number
 ### computeThresholds
 ```ts
 function computeThresholds(mean: number, stdDev: number, direction: AnomalyDirection, sensitivity?: number): Thresholds
-```
-
-### deriveAnomalySignals
-```ts
-const deriveAnomalySignals: ({ rows, buildHref, accessRule, }: { rows: AnomalySignalRow[]; buildHref?: (row: AnomalySignalRow) => string | undefined; accessRule?: AccessRule; }) => SystemSignalsMap
 ```
 
 ### describeAnomalyObservation

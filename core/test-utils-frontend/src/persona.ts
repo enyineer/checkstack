@@ -5,7 +5,6 @@ import {
   planUsableGate,
   decideProcedureAccess,
   planProcedureAccess,
-  testRuleIds,
   canAccessType,
   teamGrantTypes,
   teamRoleSatisfies,
@@ -20,6 +19,7 @@ import {
   type TeamRole,
   type TestRule,
 } from "@checkstack/common";
+import { testRuleIds } from "@checkstack/common/host";
 import type { AccessApi } from "@checkstack/frontend-api";
 
 /**
@@ -193,6 +193,9 @@ export function guestPersona({
  * REAL gate evaluators (`evaluateGate`, `resolveProcedureGate`,
  * `planUsableGate`), so a control is shown or hidden for the same reason it is
  * in the app: the procedure's contract metadata, not a test-side guess.
+ *
+ * @public A test that renders outside `renderPlugin` gives a component the access of a
+ * persona.
  */
 export function createPersonaAccessApi({
   persona,

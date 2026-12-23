@@ -18,10 +18,10 @@
       "types": "./src/host.ts"
     },
     "./federation": {
-      "import": "./src/federation.ts",
-      "types": "./src/federation.ts"
+      "import": "./src/federation-entry.ts",
+      "types": "./src/federation-entry.ts"
     },
-    "./federation-shared": {
+    "./host/federation-shared": {
       "import": "./src/federation-shared.ts",
       "types": "./src/federation-shared.ts"
     },

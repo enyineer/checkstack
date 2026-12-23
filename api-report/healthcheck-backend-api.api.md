@@ -125,11 +125,6 @@ type CounterState = z.infer<typeof counterStateSchema>;
 type CounterStateInput = Omit<CounterState, "_type">;
 ```
 
-### HEALTH_ENTITY_ID_SEPARATOR
-```ts
-const HEALTH_ENTITY_ID_SEPARATOR: "::"
-```
-
 ### HEALTH_ENTITY_KIND
 ```ts
 const HEALTH_ENTITY_KIND: EntityKind
@@ -323,11 +318,6 @@ const averageStateSchema: z.ZodObject<{ _type: z.ZodLiteral<"average">; _sum: z.
 ### baseStrategyConfigSchema
 ```ts
 const baseStrategyConfigSchema: z.ZodObject<{ timeout: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
-```
-
-### buildAggregatedResultSchema
-```ts
-function buildAggregatedResultSchema<T extends AggregatedResultShape>(fields: T): { schema: z.ZodType<InferAggregatedResult<T>>; fields: T; mergeAggregatedResults: (args: { a: InferAggregatedResult<T> | undefined; b: InferAggregatedResult<T>; }) => InferAggregatedResult<T>; }
 ```
 
 ### classifyHealthChange

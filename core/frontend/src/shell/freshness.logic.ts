@@ -1,4 +1,5 @@
-import { isRefusal, queryScopeOf } from "@checkstack/frontend-api";
+import { isRefusal } from "@checkstack/frontend-api";
+import { queryScopeOf } from "@checkstack/frontend-api/host";
 import type { FreshnessMode } from "@checkstack/ui";
 
 /** What the top bar's freshness marker shows. */

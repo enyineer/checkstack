@@ -2,7 +2,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { eq, and, notInArray } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { NON_LOADABLE_PACKAGE_TYPES } from "@checkstack/common";
+import { NON_LOADABLE_PACKAGE_TYPES } from "@checkstack/common/host";
 import { plugins } from "../schema";
 import { rootLogger } from "../logger";
 

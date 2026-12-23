@@ -3,7 +3,6 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "CLIENT_CLOSE_TIMEOUT_MS": "const",
       "CollectionVerdict": "type",
       "CollectorOutcome": "interface",
       "CollectorRegistryStore": "class",
@@ -15,8 +14,7 @@
       "StrategyTemplateStore": "class",
       "buildTemplateContext": "function",
       "createHealthCheckRegistries": "function",
-      "runHealthCheckCollection": "function",
-      "worseCollectionVerdict": "function"
+      "runHealthCheckCollection": "function"
     }
   },
   "patterns": []

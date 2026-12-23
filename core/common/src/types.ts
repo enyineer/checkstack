@@ -53,9 +53,6 @@ export function qualifyResourceType({
   return `${pluginId}.${resource}`;
 }
 
-/** How an AI tool changes state. Required on every exposed procedure, never inferred. */
-export type AiToolEffectKind = "read" | "mutate" | "destructive";
-
 /** Transports an AI tool can be offered over. */
 export type AiTransport = "chat" | "mcp" | "automation";
 
@@ -195,11 +192,14 @@ export type AiProcedureExposure =
  *
  * @example
  * const contract = {
- *   getItems: proc({
- *     operationType: "query",
+ *   getStation: proc({
  *     userType: "user",
- *     access: [myPluginAccess.items.read],
- *   }).output(z.array(ItemSchema)),
+ *     access: [stationAccess.rules.read],
+ *     instanceAccess: { by: "id", idParam: "id" },
+ *     ai: { label: "Get station", effect: "read", description: "Get one station by id." },
+ *   })
+ *     .input(z.object({ id: z.string() }))
+ *     .output(StationSchema),
  * };
  */
 export interface ProcedureMetadataBase {
@@ -231,9 +231,9 @@ export interface ProcedureMetadataBase {
    *
    * @example
    * ```typescript
-   * access: [catalogAccess.systems.read]
-   * access: [catalogAccess.systems.manage]
-   * access: [catalogAccess.groups.manage, catalogAccess.systems.manage] // Both required
+   * const read: AccessRule[] = [catalogAccess.system.read];
+   * const manage: AccessRule[] = [catalogAccess.system.manage];
+   * const both: AccessRule[] = [catalogAccess.group.manage, catalogAccess.system.manage]; // Both required
    * ```
    */
   access: AccessRule[];
@@ -252,6 +252,7 @@ export interface ProcedureMetadataBase {
    *   userType: "public",
    *   access: [incidentAccess.incident.read],
    *   instanceAccess: { by: "parent", type: catalogResourceTypes.system, idParam: "systemId" },
+   *   ai: { label: "Incidents of a system", effect: "read", description: "List a system's incidents." },
    * })
    *
    * // Bulk read keyed by system id
@@ -259,6 +260,7 @@ export interface ProcedureMetadataBase {
    *   userType: "public",
    *   access: [incidentAccess.incident.read],
    *   instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, key: "incidents" },
+   *   ai: { label: "Incidents of systems", effect: "read", description: "List incidents per system." },
    * })
    * ```
    */
@@ -308,9 +310,11 @@ export interface ProcedureMetadataBase {
    * @example
    * ```typescript
    * deleteIncident: proc({
+   *   userType: "authenticated",
    *   access: [incidentAccess.incident.manage],
    *   instanceAccess: { by: "id", idParam: "id" },
    *   deletes: { resourceType: incidentResourceTypes.incident, idParam: "id" },
+   *   ai: { label: "Delete incident", effect: "destructive", description: "Delete an incident." },
    * })
    * ```
    */
@@ -365,9 +369,11 @@ export interface ProcedureMetadataBase {
    * @example
    * ```typescript
    * updateSystem: proc({
-   *   operationType: "mutation",
+   *   userType: "authenticated",
    *   access: [catalogAccess.system.manage],
+   *   instanceAccess: { by: "id", idParam: "id" },
    *   gitops: { kind: "System", idParam: "id" },
+   *   ai: { label: "Update system", effect: "mutate", description: "Update a system." },
    * })
    * ```
    */

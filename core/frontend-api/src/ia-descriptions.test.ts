@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { IA_LEVEL1, IA_SETTINGS, IaNodes, createRoutes } from "@checkstack/common";
+import { IA_SETTINGS, IaNodes, createRoutes } from "@checkstack/common";
+import { IA_LEVEL1 } from "@checkstack/common/host";
 import { resolveAppRoute } from "./plugin-registry";
 
 /**

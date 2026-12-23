@@ -43,19 +43,3 @@ export function environmentToPreviewFields(
 ): Record<string, unknown> {
   return environment?.metadata ?? {};
 }
-
-/**
- * Resolve the selected environment from a list by id. Returns `null` when no
- * id is selected or the id is no longer present (e.g. the environment was
- * removed since selection). Callers treat `null` as "no preview environment".
- */
-export function findSelectedEnvironment({
-  environments,
-  selectedId,
-}: {
-  environments: ReadonlyArray<Environment>;
-  selectedId: string | null | undefined;
-}): Environment | null {
-  if (!selectedId) return null;
-  return environments.find((env) => env.id === selectedId) ?? null;
-}

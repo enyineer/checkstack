@@ -1,9 +1,11 @@
 import {
   FAIL_CLOSED_SANDBOX_PROFILE,
-  registerSandboxPolicyProvider,
-  resetSandboxPolicyProvider,
   resolveActiveSandboxPolicy,
 } from "@checkstack/backend-api/sandbox";
+import {
+  registerSandboxPolicyProvider,
+  resetSandboxPolicyProvider,
+} from "@checkstack/backend-api/host";
 import { afterEach, describe, expect, it } from "bun:test";
 import path from "node:path";
 

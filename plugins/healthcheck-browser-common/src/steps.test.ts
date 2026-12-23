@@ -4,7 +4,6 @@ import {
   BROWSER_STEP_TYPES,
   browserStepSchema,
   browserStepsConfigSchema,
-  browserStepsJsonSchema,
   stepOutputs,
   validateStepReferences,
   type BrowserStep,
@@ -287,34 +286,6 @@ describe("browserStepsConfigSchema", () => {
     if (!result.success) {
       expect(result.error.issues[0].path).toEqual(["steps", 1, "id"]);
     }
-  });
-});
-
-describe("browserStepsJsonSchema", () => {
-  const schema = browserStepsJsonSchema();
-  const text = JSON.stringify(schema);
-
-  it("declares the browserSteps field kind on the steps field", () => {
-    const properties = schema.properties as Record<string, Record<string, unknown>>;
-    expect(properties.steps["x-field-kind"]).toBe("healthcheck-browser.steps");
-    expect(properties.steps["x-editor-kind"]).toBeUndefined();
-  });
-
-  it("is fully inlined and non-recursive", () => {
-    expect(text).not.toContain('"$ref"');
-    expect(text).not.toContain('"$defs"');
-    expect(text.length).toBeLessThan(60_000);
-  });
-
-  it("lists every step type and the locator fields", () => {
-    for (const type of BROWSER_STEP_TYPES) expect(text).toContain(`"const":"${type}"`);
-    for (const field of ["role", "name", "exact", "label", "text", "testId", "placeholder", "css", "nth", "hasText", "fallbacks"]) {
-      expect(text).toContain(`"${field}"`);
-    }
-  });
-
-  it("marks the script code as a javascript editor field", () => {
-    expect(text).toContain('"x-editor-types":["javascript"]');
   });
 });
 

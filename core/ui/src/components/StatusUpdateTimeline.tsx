@@ -82,7 +82,7 @@ export interface TimelineProps<T extends TimelineItem> {
  * @example
  * ```tsx
  * <Timeline
- *   items={updates}
+ *   items={[{ id: "1", date: new Date(), message: "Investigating" }]}
  *   renderItem={(update) => (
  *     <div className="p-4 rounded-lg border">
  *       <p>{update.message}</p>

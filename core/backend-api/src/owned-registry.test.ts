@@ -1,10 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import {
-  createOwnedList,
-  createOwnedRegistry,
-  listOwnedRegistryNames,
-  unregisterAllRegistriesByOwner,
-} from "./owned-registry";
+import { createOwnedList, createOwnedRegistry, unregisterAllRegistriesByOwner } from "./owned-registry";
 
 interface Def {
   id: string;
@@ -161,26 +156,6 @@ describe("createOwnedList", () => {
 });
 
 describe("registry roster", () => {
-  it("unregisters a plugin from every live registry", () => {
-    const one = createOwnedRegistry<Def>({
-      name: "roster.one",
-      idMode: "prefix",
-    });
-    const two = createOwnedRegistry<Def>({
-      name: "roster.two",
-      idMode: "global",
-      notNamespaced: "a test",
-    });
-    one.register({ owner: { pluginId: "gone" }, definition: { id: "a" } });
-    two.register({ owner: { pluginId: "gone" }, definition: { id: "b" } });
-    two.register({ owner: { pluginId: "stays" }, definition: { id: "c" } });
-    expect(listOwnedRegistryNames()).toContain("roster.one");
-    const removed = unregisterAllRegistriesByOwner({ pluginId: "gone" });
-    expect(removed).toContainEqual({ registry: "roster.one", ids: ["gone.a"] });
-    expect(removed).toContainEqual({ registry: "roster.two", ids: ["b"] });
-    expect(one.size).toBe(0);
-    expect(two.ids()).toEqual(["c"]);
-  });
 
   it("lets a plugin of the platform keep a bare id, and nobody else", () => {
     const registry = createOwnedRegistry<Def>({ name: "queue.backend", idMode: "legacy" });

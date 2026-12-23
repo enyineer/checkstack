@@ -5,11 +5,6 @@
 
 ## entry .
 
-### CandidateRelease
-```ts
-interface CandidateRelease { tag: string; url: string; prerelease: boolean; }
-```
-
 ### GithubRelease
 ```ts
 type GithubRelease = z.infer<typeof GithubReleaseSchema>;
@@ -23,11 +18,6 @@ const GithubReleaseSchema: z.ZodObject<{ tag_name: z.ZodString; name: z.ZodOptio
 ### GithubReleasesSchema
 ```ts
 const GithubReleasesSchema: z.ZodArray<z.ZodObject<{ tag_name: z.ZodString; name: z.ZodOptional<z.ZodNullable<z.ZodString>>; html_url: z.ZodString; prerelease: z.ZodBoolean; draft: z.ZodBoolean; published_at: z.ZodOptional<z.ZodNullable<z.ZodString>>; }, z.core.$strip>>
-```
-
-### ParsedVersion
-```ts
-interface ParsedVersion { major: number; minor: number; patch: number; prerelease: readonly (string | number)[]; }
 ```
 
 ### ReleaseLine
@@ -150,24 +140,9 @@ const createUpdatesSubject: (props: { id: string; name: string; url?: string; st
 function evaluateUpdateCheck({ releases, releaseLine, runningVersion, }: { releases: readonly GithubRelease[]; releaseLine: ReleaseLine; runningVersion: string; }): UpdateEvaluation
 ```
 
-### isNewer
-```ts
-function isNewer({ candidate, running, }: { candidate: string; running: string; }): boolean
-```
-
-### parseVersion
-```ts
-function parseVersion(input: string): ParsedVersion | null
-```
-
 ### pluginMetadata
 ```ts
 const pluginMetadata: { pluginId: string; title: string; }
-```
-
-### selectNewestRelease
-```ts
-function selectNewestRelease({ releases, releaseLine, }: { releases: readonly GithubRelease[]; releaseLine: ReleaseLine; }): CandidateRelease | null
 ```
 
 ### updatesAccess

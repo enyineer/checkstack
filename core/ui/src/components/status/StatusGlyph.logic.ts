@@ -96,6 +96,8 @@ function partToSvg({ part, color }: { part: GlyphPart; color: string }): string 
  * Render a status glyph as a standalone SVG string (for favicons and other
  * places a React tree cannot reach). Favicons cannot resolve CSS variables,
  * so the caller passes a literal color (e.g. a hex from `porcelainTokens`).
+ *
+ * @public Draws a status glyph where React cannot render, such as an image.
  */
 export function statusGlyphSvg({
   status,

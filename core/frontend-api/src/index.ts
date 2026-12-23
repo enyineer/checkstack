@@ -1,47 +1,262 @@
 export * from "./api-ref";
-export * from "./api-context";
-export * from "./api-resolver";
-export * from "./core-apis";
+export {
+  ApiProvider,
+  type ApiRegistry,
+  ApiRegistryBuilder,
+  useApi,
+  useOptionalApi,
+} from "./api-context";
+export {
+  type AccessApi,
+  type AccessFailure,
+  type AccessVerdict,
+  type FetchApi,
+  type GatePrincipalResult,
+  type LoggerApi,
+  type RpcApi,
+  accessApiRef,
+  fetchApiRef,
+  loggerApiRef,
+  rpcApiRef,
+} from "./core-apis";
 export * from "./plugin";
-export * from "./plugin-registry";
-export * from "./resolve-plugin-routes";
-export * from "./manage-capability-audit";
-export * from "./settings-tree-audit";
-export * from "./components/ExtensionSlot";
-export * from "./components/LazyContribution";
+export {
+  type AppRoute,
+  type ResolvedNavEntry,
+  pluginRegistry,
+} from "./plugin-registry";
+export {
+  resolvePluginRoutes,
+} from "./resolve-plugin-routes";
+export {
+  ExtensionComponent,
+  ExtensionSlot,
+} from "./components/ExtensionSlot";
+export {
+  getLazyContribution,
+} from "./components/LazyContribution";
 export * from "./use-slot-extensions";
 export * from "./utils";
-export * from "./slots";
+export {
+  AppBannerSlot,
+  AppStatusSlot,
+  type AppStatusSlotContext,
+  type CarriesBareAccessRule,
+  type CreateSlotArgs,
+  type CreateSlotInput,
+  type DashboardSectionMetadata,
+  DashboardSlot,
+  type ForeignSignalsMetadata,
+  ForeignSignalsSlot,
+  HomeAttentionInsertSlot,
+  type HomeSectionContext,
+  type HomeSectionMetadata,
+  HomeSectionSlot,
+  HomeTopSlot,
+  HomeVerdictWarningSlot,
+  type IaBadgeContext,
+  type IaBadgeMetadata,
+  IaBadgeSlot,
+  type IaLandingStatContext,
+  type IaLandingStatMetadata,
+  IaLandingStatSlot,
+  type NavItemDecoratorContext,
+  type NavItemDecoratorMetadata,
+  NavItemDecoratorSlot,
+  PageActionsSlot,
+  type PaletteResultsContext,
+  PaletteResultsSlot,
+  type PaletteSlotResult,
+  type ReservedContextKey,
+  ShellHeadlessSlot,
+  type ShellPanelMobilePresentation,
+  type ShellRightPanelContext,
+  type ShellRightPanelMetadata,
+  ShellRightPanelSlot,
+  type SidebarModeContext,
+  type SidebarModeMetadata,
+  SidebarModeSlot,
+  type SidebarTopBandContext,
+  type SidebarTopBandMetadata,
+  SidebarTopBandSlot,
+  type SlotDefinition,
+  type SlotHeading,
+  type SlotOrdering,
+  type TopBarActionsMetadata,
+  TopBarActionsSlot,
+  type TopBarScopeMetadata,
+  TopBarScopeSlot,
+  TopBarSearchSlot,
+  type UserMenuItemsContext,
+  type UserMenuItemsMetadata,
+  UserMenuItemsSlot,
+  createSlot,
+} from "./slots";
 export * from "./form-slots";
-export * from "./runtime-config";
-export * from "./bootstrap";
+export {
+  type RuntimeConfig,
+  getCachedRuntimeConfig,
+  useRuntimeConfig,
+} from "./runtime-config";
 export * from "./backoff";
 export * from "./query-types";
-export * from "./orpc-query";
-export * from "./gated-read";
-export * from "./query-scope";
-export * from "./mentions";
-export * from "./mention-resolution.logic";
+export {
+  type AccessFact,
+  type GateVerdict,
+  type GatedQueryResult,
+  type InfiniteReadControls,
+  OrpcQueryProvider,
+  type PluginClient,
+  type PluginClientFactory,
+  type QueryProcedure,
+  type QueryProcedureInput,
+  type QueryProcedureName,
+  type QueryProcedureOutput,
+  useGatedCustomQuery,
+  useGatedInfiniteQuery,
+  useGatedQueries,
+  usePluginClient,
+  usePluginClientFactory,
+  usePluginQueryInvalidation,
+} from "./orpc-query";
+export {
+  type GatedRead,
+  type ReadControls,
+  type ReadCoverage,
+  type ReadState,
+  coverageOf,
+  emptyStateTitle,
+  isObjectMissing,
+  isRefusal,
+  mapRead,
+  mergeReads,
+  readyData,
+  staticRead,
+} from "./gated-read";
+export {
+  type MentionProvider,
+  type MentionSuggestion,
+  setMentionResolve,
+  setMentionSearch,
+} from "./mentions";
 export * from "./mention-search.logic";
 export * from "./use-mentions";
 export * from "./use-all-pages-query";
-export * from "./route-match";
-export * from "./ia-tree";
-export * from "./legacy-redirects";
-export * from "./ia-audit";
-export * from "./global-scope";
-export * from "./home-state";
-export * from "./environment-directory";
-export * from "./page-context";
-export * from "./kiosk";
-export * from "./shell-navigation";
-export * from "./settings";
+export {
+  type MatchableRoute,
+  matchRouteId,
+} from "./route-match";
+export {
+  type IaTrailItem,
+  type IaTree,
+  type IaTreeRoute,
+  iaTrail,
+} from "./ia-tree";
+export {
+  type RedirectRule,
+  resolveRedirect,
+} from "./legacy-redirects";
+export {
+  ALL_ENVIRONMENTS,
+  DEFAULT_TIME_RANGE,
+  type DefaultEnvironmentSource,
+  type GlobalScope,
+  GlobalScopeContext,
+  type GlobalScopeController,
+  type GlobalScopeDefaults,
+  SCOPE_PARAMS,
+  type ScopeUrlState,
+  readScopeParams,
+  useGlobalScope,
+  useGlobalScopeDefaults,
+  useGlobalScopeOptional,
+  useReportDefaultEnvironment,
+  writeScopeParams,
+} from "./global-scope";
+export {
+  type HomeAttentionState,
+  type HomeLastVisitState,
+  type HomeLayoutState,
+  useHomeAttention,
+  useHomeLastVisit,
+  useHomeLayout,
+  useHomeTopSettled,
+  useReportHomeAttention,
+  useReportHomeAttentionState,
+  useReportHomeLastVisit,
+  useReportHomeLayout,
+  useReportHomeTopSettled,
+} from "./home-state";
+export {
+  type EnvironmentEntry,
+  useEnvironmentDirectory,
+  useReportEnvironmentDirectory,
+} from "./environment-directory";
+export {
+  type NavigationOrigin,
+  type OriginHistoryState,
+  type PageContextValue,
+  type PageCrumb,
+  type PageSubject,
+  useBreadcrumbInsert,
+  useBreadcrumbLabel,
+  useCrossAreaLink,
+  useDeclarePageSubjects,
+  useDeclarePageWithoutContent,
+  usePageContext,
+} from "./page-context";
+export {
+  type KioskMode,
+  useKioskMode,
+} from "./kiosk";
+export {
+  type NavRevealRequest,
+  type ShellNavigation,
+  ShellNavigationContext,
+  isNavAnchor,
+  useShellNavigation,
+} from "./shell-navigation";
+export {
+  type FrontendSettingsRegistrations,
+  type RegisteredSettings,
+  SettingsContributedSections,
+  SettingsPageContext,
+  type SettingsPageLoader,
+  type SettingsPageRegistration,
+  type SettingsPageView,
+  type SettingsSectionLayout,
+  type SettingsSectionRegistration,
+  type SettingsSectionView,
+  SettingsShellSlot,
+  useRegisteredSettings,
+  useSettingsPage,
+  useSettingsSectionShown,
+} from "./settings";
 export * from "./findability";
-export * from "./navigation-source";
-export * from "./caught-errors";
+export {
+  type NavigationSource,
+  consumeNavigationSource,
+  markNavigationSource,
+} from "./navigation-source";
+export {
+  type CaughtErrorListener,
+  subscribeCaughtErrors,
+} from "./caught-errors";
 export * from "./registered-context";
-export * from "./mutation-feedback";
-export * from "./use-text";
-export * from "./mf-remote";
-export * from "./display-names";
+export {
+  type MutationFeedbackApi,
+  MutationFeedbackContext,
+  type MutationToast,
+} from "./mutation-feedback";
+export {
+  type TextResolver,
+  useText,
+} from "./use-text";
+export {
+  type DefinitionNameRequest,
+  type DisplayNameNamespace,
+  type ResolvedDefinitionName,
+  createBatchLoader,
+  unknownDefinitionLabel,
+} from "./display-names";
 export * from "./use-display-names";

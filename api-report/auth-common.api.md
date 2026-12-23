@@ -5,11 +5,6 @@
 
 ## entry .
 
-### ACCESS_FACT_PROCEDURES
-```ts
-const ACCESS_FACT_PROCEDURES: readonly ["getMyAccessRules", "myTeamGrantTypes", "myAccessibleTypes", "canCreate", "listMyAccessibleResources"]
-```
-
 ### ACCOUNT_NOT_LINKED_CODE
 ```ts
 const ACCOUNT_NOT_LINKED_CODE: "account_not_linked"
@@ -72,7 +67,7 @@ type AccountSessionKind = z.infer<typeof accountSessionKindSchema>;
 
 ### AuthApi
 ```ts
-const AuthApi: ClientDefinition<{ listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNulla ...[len=70152 sha1=60a548c021a8]
+const AuthApi: ClientDefinition<{ listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNulla ...[len=70152 sha1=b45f9be92ca6]
 ```
 
 ### AuthClientFlow
@@ -475,11 +470,6 @@ const PASSWORD_CRITERIA: readonly [{ readonly id: "length"; readonly label: "At 
 const PERSONAL_ACCESS_TOKEN_PREFIX: "ckpat_"
 ```
 
-### PRIVATE_OBJECT_IDS_CACHE_PREFIX
-```ts
-const PRIVATE_OBJECT_IDS_CACHE_PREFIX: "private-object-ids:"
-```
-
 ### Password
 ```ts
 type Password = z.infer<typeof passwordSchema>;
@@ -722,7 +712,7 @@ const authClientFlowSchema: z.ZodType<AuthClientFlow<string>, unknown, z.core.$Z
 
 ### authContract
 ```ts
-const authContract: { listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNullable<z.ZodCoe ...[len=70139 sha1=d66ade30a0c7]
+const authContract: { listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNullable<z.ZodCoe ...[len=70139 sha1=71f7d4d75032]
 ```
 
 ### authGrantHooks
@@ -747,7 +737,7 @@ function authSettingsRedirect({ search, }: { search: URLSearchParams; }): string
 
 ### authStrategyKindSchema
 ```ts
-const authStrategyKindSchema: z.ZodEnum<{ external: "external"; oauth: "oauth"; "local-credential": "local-credential"; }>
+const authStrategyKindSchema: z.ZodEnum<{ external: "external"; "local-credential": "local-credential"; oauth: "oauth"; }>
 ```
 
 ### authStrategyRegistry
@@ -758,11 +748,6 @@ const authStrategyRegistry: ConfigRegistryRef
 ### authTourContribution
 ```ts
 const authTourContribution: TourContribution
-```
-
-### basePresetCapabilityIds
-```ts
-function basePresetCapabilityIds({ basePreset, registry, }: { basePreset: RoleBasePreset; registry: CapabilityRegistry; }): string[]
 ```
 
 ### createPersonalAccessTokenInputSchema
@@ -825,19 +810,9 @@ function isPlaceholderEmail({ email }: { email: string; }): boolean
 function isPresetRoleId({ roleId }: { roleId: string; }): boolean
 ```
 
-### levelOfBasePreset
-```ts
-function levelOfBasePreset({ basePreset, }: { basePreset: RoleBasePreset; }): CapabilityLevel | undefined
-```
-
 ### mcpOAuthSettings
 ```ts
 const mcpOAuthSettings: SettingsDefinition<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; writeTools: z.ZodDefault<z.ZodEnum<{ all: "all"; none: "none"; "non-destructive": "non-destructive"; }>>; allowDynamicClientRegistration: z.ZodDefault<z.ZodBoolean>; dcrRateLimitMax: z.ZodDefault<z.ZodNumber>; dcrRateLimitWindowSeconds: z.ZodDefault<z.ZodNumber>; accessTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; refreshTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>, "getMcpOAuthSettings", "setMcpOAuthSettings">
-```
-
-### mcpOAuthSettingsForm
-```ts
-const mcpOAuthSettingsForm: FormDefinition<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; writeTools: z.ZodDefault<z.ZodEnum<{ all: "all"; none: "none"; "non-destructive": "non-destructive"; }>>; allowDynamicClientRegistration: z.ZodDefault<z.ZodBoolean>; dcrRateLimitMax: z.ZodDefault<z.ZodNumber>; dcrRateLimitWindowSeconds: z.ZodDefault<z.ZodNumber>; accessTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; refreshTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>
 ```
 
 ### mcpOAuthSettingsSchema

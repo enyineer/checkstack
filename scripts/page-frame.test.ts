@@ -9,10 +9,8 @@ import { describe, expect, it } from "bun:test";
 import { Glob } from "bun";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
-import {
-  resolveAppRoute,
-  resolvePluginRoutes,
-} from "../core/frontend-api/src/index.ts";
+import { resolvePluginRoutes } from "../core/frontend-api/src/index.ts";
+import { resolveAppRoute } from "../core/frontend-api/src/plugin-registry.ts";
 import { resolveText } from "../core/common/src/index.ts";
 import { loadFrontendPlugins } from "./lib/load-frontend-plugins.ts";
 

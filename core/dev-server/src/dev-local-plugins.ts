@@ -10,7 +10,7 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { isFirstPartyPackage } from "@checkstack/common";
+import { isFirstPartyPackage } from "@checkstack/common/host";
 import type { Plugin } from "vite";
 import { DEV_SERVER_PACKAGE_DIR } from "./dev-deps-resolver";
 import { HOST_FRONTENDS } from "./dev-host-frontends";

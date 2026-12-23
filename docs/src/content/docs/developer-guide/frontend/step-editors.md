@@ -232,4 +232,4 @@ const result = await host?.test.run({
 
 ## Testing
 
-Test the logic as pure functions (`moveItem`, `assignStableKeys`, `buildVariableSections`) and render `StepList` with `@testing-library/react`. In Bun, finish a text change with a keyup (see `storedSecretMarker.test.tsx`). Drag and drop needs real layout; test the Move buttons in unit tests and the drag in Storybook.
+Keep your own logic in pure functions, test those, and render `StepList` with `@testing-library/react`. In Bun, finish a text change with a keyup (see `storedSecretMarker.test.tsx`). Drag and drop needs real layout; test the Move buttons in unit tests and the drag in Storybook.

@@ -2,7 +2,8 @@ import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned, testPluginMetadata } from "@checkstack/common";
-import { createFrontendPlugin, extensionScope, pluginRegistry } from "@checkstack/frontend-api";
+import { createFrontendPlugin, extensionScope } from "@checkstack/frontend-api";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
 import {
   fireEvent,
   mockApi,
@@ -142,7 +143,7 @@ function problem(overrides: Partial<ProblemDetail> = {}): ProblemDetail {
 }
 
 const scope = extensionScope({ plugin: { pluginId: "story-test" } });
-afterEach(() => pluginRegistry.reset());
+afterEach(() => hostPluginRegistry.reset());
 const linkResolver = defineStoryLinkResolver({
   scope,
   namespace: "demo",
@@ -185,7 +186,7 @@ const evidenceRenderer = defineProblemEvidenceRenderer({
 
 async function renderPage(detail: ProblemDetail) {
   // The owning plugins' contributions: a link resolver and an evidence renderer.
-  pluginRegistry.register(
+  hostPluginRegistry.register(
     createFrontendPlugin({
       metadata: testPluginMetadata({ pluginId: "story-test" }),
       extensions: [linkResolver, evidenceRenderer],

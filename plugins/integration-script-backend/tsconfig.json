@@ -26,6 +26,9 @@
       "path": "../../core/script-packages-common"
     },
     {
+      "path": "../../core/sdk"
+    },
+    {
       "path": "../../core/secrets-backend"
     },
     {

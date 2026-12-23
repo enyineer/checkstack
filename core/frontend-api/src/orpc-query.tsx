@@ -1,5 +1,6 @@
-import { isDefinitiveError, pluginError } from "@checkstack/common";
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
+import { createRegisteredContext } from "./registered-context";
+import { isDefinitiveError, pluginError } from "@checkstack/common/host";
+import { useCallback, useContext, useMemo, type ReactNode } from "react";
 import {
   createRouterUtils,
   type RouterUtils,
@@ -18,7 +19,7 @@ import {
   type UseMutationOptions,
   type UseQueryOptions,
 } from "@tanstack/react-query";
-import { signalScopeMeta } from "@checkstack/signal-common";
+import { signalScopeMeta } from "@checkstack/signal-common/host";
 import { useApi } from "./api-context";
 import { backoffMs } from "./backoff";
 import {
@@ -64,7 +65,7 @@ type OrpcUtils = RouterUtils<NestedClient<ClientContext>>;
 // CONTEXT
 // =============================================================================
 
-const OrpcQueryContext = createContext<OrpcUtils | undefined>(undefined);
+const OrpcQueryContext = createRegisteredContext<OrpcUtils | undefined>("frontend-api.OrpcQueryContext");
 
 // =============================================================================
 // PROVIDER
@@ -332,7 +333,7 @@ type WrappedClient<TContract extends AnyContractRouter, TClient> = {
  *
  * // Reads (gate-fused; data only in the ready state)
  * const entities = catalog.getEntities.useGatedQuery({});
- * if (entities.state !== "ready") return <QueryBoundary query={entities} ... />;
+ * if (entities.state !== "ready") return <QueryBoundary query={entities} resource="systems">{null}</QueryBoundary>;
  *
  * // Mutations (only useMutation available)
  * const deleteMutation = catalog.deleteSystem.useMutation({
@@ -340,7 +341,7 @@ type WrappedClient<TContract extends AnyContractRouter, TClient> = {
  * });
  *
  * const handleDelete = () => {
- *   deleteMutation.mutate({ systemId });
+ *   deleteMutation.mutate({ id: systemId });
  * };
  * ```
  */
@@ -366,6 +367,7 @@ type WrappedClient<TContract extends AnyContractRouter, TClient> = {
  * therefore builds each plugin's wrapper once for the whole app and lets the
  * cache fall away when the rpc client (and its utils) is re-created.
  */
+/** @perCopy A cache: another copy wraps the same client again. */
 const wrappedClientCache = new WeakMap<
   object,
   WeakMap<object, Record<string, unknown>>
@@ -1085,6 +1087,7 @@ export function useGatedCustomQuery<TOutput>({
  *
  * @example
  * const refreshPlugin = usePluginQueryInvalidation();
+ * const incident = usePluginClient(IncidentApi);
  * const link = incident.linkProblems.useMutation({ onSuccess: () => refreshPlugin(ProblemsApi) });
  */
 export function usePluginQueryInvalidation(): (
@@ -1129,5 +1132,9 @@ export type QueryProcedureOutput<
   K extends QueryProcedureName<T>,
 > = PluginClient<T>[K] extends QueryProcedure<infer _I, infer O> ? O : never;
 
-/** Result of a gate-fused query, as `useGatedQuery` returns it. */
+/**
+ * Result of a gate-fused query, as `useGatedQuery` returns it.
+ *
+ * @public Names what `useGatedQuery` returns, for a hook or prop that passes it on.
+ */
 export type GatedQueryResult<TOutput> = GatedRead<TOutput>;

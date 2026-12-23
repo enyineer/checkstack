@@ -1,6 +1,6 @@
 import type { ValidateFunction } from "ajv";
 import type { z } from "zod";
-import { isUnchangedStoredValue } from "@checkstack/common";
+import { isUnchangedStoredValue } from "@checkstack/common/host";
 
 import type { JsonSchema } from "./types";
 import { isFieldHiddenByCondition } from "./utils";

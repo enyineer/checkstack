@@ -33,7 +33,7 @@ import { entityRefSchema, entityRefTo, type EntityRef } from "./entity-ref";
  *     excludedDependencyIds: { as: "excludedDependencyRefs", kind: "System" },
  *   },
  * });
- * kindRegistry.register({ kind: "SLO", specSchema: sloSpec.specSchema, ... });
+ * const specSchema = sloSpec.specSchema; // the `specSchema` of the kind you register
  * ```
  */
 export function toGitOpsSpec<

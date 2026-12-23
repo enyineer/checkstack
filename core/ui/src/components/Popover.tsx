@@ -18,6 +18,7 @@ const PopoverTrigger: React.ForwardRefExoticComponent<
 const PopoverAnchor: React.ForwardRefExoticComponent<
   PopoverAnchorProps & React.RefAttributes<HTMLDivElement>
 > = PopoverPrimitive.Anchor;
+/** @public Closes the popover from a control of your own. */
 const PopoverClose: React.ForwardRefExoticComponent<
   PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>
 > = PopoverPrimitive.Close;

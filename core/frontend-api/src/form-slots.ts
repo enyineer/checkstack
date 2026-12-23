@@ -161,6 +161,11 @@ export const FieldRendererSlot = createSlot<
  *
  * @example
  * ```ts
+ * const scopeTreeKind = defineFieldKind({
+ *   plugin: pluginMetadata,
+ *   id: "scope-tree",
+ *   valueSchema: z.array(z.string()),
+ * });
  * ext.slot(FieldRendererSlot, {
  *   id: "field-renderer.scope-tree",
  *   ...defineFieldRenderer({ kind: scopeTreeKind, component: ScopeTreeField }),
@@ -281,10 +286,11 @@ export const OptionsResolverSlot = createSlot<undefined, OptionsResolverMetadata
  *
  * @example
  * ```ts
+ * const spanNames = defineOptionsResolver({ plugin: pluginMetadata, id: "span-names" });
  * ext.metadata(OptionsResolverSlot, {
  *   id: "options.span-names",
  *   metadata: defineOptionsResolverExtension({
- *     resolver: tracestreamOptionsResolvers.spanNames,
+ *     resolver: spanNames,
  *     resolve: async ({ query, rpcApi }) => ({ items: [] }),
  *   }),
  * });

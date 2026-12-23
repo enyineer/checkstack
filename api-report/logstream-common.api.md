@@ -10,11 +10,6 @@
 type AnyValueInput = { stringValue: string; } | { boolValue: boolean; } | { intValue: number; } | { doubleValue: number; };
 ```
 
-### BOUNDED_REPEAT_LIMIT
-```ts
-const BOUNDED_REPEAT_LIMIT: 100
-```
-
 ### BucketGrain
 ```ts
 type BucketGrain = z.infer<typeof BucketGrainSchema>;
@@ -23,11 +18,6 @@ type BucketGrain = z.infer<typeof BucketGrainSchema>;
 ### BucketGrainSchema
 ```ts
 const BucketGrainSchema: z.ZodEnum<{ minute: "minute"; hour: "hour"; }>
-```
-
-### CHECKSTACK_SD_ID_PREFIX
-```ts
-const CHECKSTACK_SD_ID_PREFIX: "checkstack@"
 ```
 
 ### ClampedTimestamp
@@ -265,16 +255,6 @@ const LOGS_QUERY_MODES: readonly ["events", "volume", "patterns"]
 const LOG_STREAM_SETTINGS_CONFIG_KEYS: readonly ["infoSampleRate", "maxRawPerMinute", "maxLineBytes", "softRateLimitPerMinute", "patternMiningScope", "rawRetentionDays", "minuteRetentionHours", "hourlyRetentionDays"]
 ```
 
-### LeanLogEvent
-```ts
-interface LeanLogEvent { ts: string; band: z.infer<typeof SeverityBandSchema>; severityText?: string; body: string; truncated?: boolean; patternId?: string; traceId?: string; }
-```
-
-### LeanLogPattern
-```ts
-interface LeanLogPattern { id: string; template: string; totalCount: number; band: z.infer<typeof SeverityBandSchema>; origin: string; lastSeenAt: string; hidden?: true; mute?: { mutedAt: string; mutedBy: string; reason?: string; until?: string; }; }
-```
-
 ### ListImportantEvents
 ```ts
 type ListImportantEvents = z.infer<typeof ListImportantEventsSchema>;
@@ -475,16 +455,6 @@ const LogstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWit
 type LogstreamSignalEventType = (typeof LOGSTREAM_SIGNAL_EVENT_TYPES)[number];
 ```
 
-### MAX_EXTRACTED_TRACE_ID_LENGTH
-```ts
-const MAX_EXTRACTED_TRACE_ID_LENGTH: 64
-```
-
-### MAX_FUTURE_SKEW_MS
-```ts
-const MAX_FUTURE_SKEW_MS: number
-```
-
 ### MAX_LOG_LINE_CHARS
 ```ts
 const MAX_LOG_LINE_CHARS: 32768
@@ -493,11 +463,6 @@ const MAX_LOG_LINE_CHARS: 32768
 ### MAX_LOG_SEARCH_TEXT_CHARS
 ```ts
 const MAX_LOG_SEARCH_TEXT_CHARS: 1024
-```
-
-### MAX_PAST_LAG_MS
-```ts
-const MAX_PAST_LAG_MS: number
 ```
 
 ### MAX_PATTERN_MUTE_REASON_CHARS
@@ -515,16 +480,6 @@ const MAX_SERVICE_NAME_SUGGESTIONS: 100
 const MAX_SEVERITY_PATTERN_OVERRIDES: 100
 ```
 
-### MAX_SEVERITY_VALUE_MAP_ENTRIES
-```ts
-const MAX_SEVERITY_VALUE_MAP_ENTRIES: 100
-```
-
-### MAX_SYSLOG_FRAME_BYTES
-```ts
-const MAX_SYSLOG_FRAME_BYTES: number
-```
-
 ### MAX_TRACE_CORRELATION_STREAMS
 ```ts
 const MAX_TRACE_CORRELATION_STREAMS: 50
@@ -533,11 +488,6 @@ const MAX_TRACE_CORRELATION_STREAMS: 50
 ### MAX_TRACE_EXTRACTION_PATHS
 ```ts
 const MAX_TRACE_EXTRACTION_PATHS: 8
-```
-
-### MAX_UNBOUNDED_QUANTIFIERS
-```ts
-const MAX_UNBOUNDED_QUANTIFIERS: 2
 ```
 
 ### MaskLine
@@ -705,11 +655,6 @@ type RecordImportantEventInput = z.infer<typeof RecordImportantEventSchema>;
 const RecordImportantEventSchema: z.ZodObject<{ streamId: z.ZodString; ts: z.ZodDate; type: z.ZodEnum<{ spike: "spike"; new_pattern: "new_pattern"; silence: "silence"; silence_recovered: "silence_recovered"; threshold: "threshold"; }>; severityNumber: z.ZodOptional<z.ZodNumber>; patternId: z.ZodOptional<z.ZodString>; title: z.ZodString; detail: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>
 ```
 
-### RegexSafetyVerdict
-```ts
-type RegexSafetyVerdict = { safe: true; } | { safe: false; reason: string; };
-```
-
 ### ResolvedSeverity
 ```ts
 interface ResolvedSeverity { severityNumber: number; band: SeverityBand; severityText?: string; }
@@ -728,11 +673,6 @@ const SEVERITY_BAND_RANK: Record<"error" | "info" | "warn" | "debug" | "trace" |
 ### SEVERITY_NUMBER_FOR_BAND
 ```ts
 const SEVERITY_NUMBER_FOR_BAND: Record<"error" | "info" | "warn" | "debug" | "trace" | "fatal", number>
-```
-
-### SYSLOG_SEVERITY_NAMES
-```ts
-const SYSLOG_SEVERITY_NAMES: readonly ["emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"]
 ```
 
 ### SatelliteLogBatchItem
@@ -935,11 +875,6 @@ const TOKEN_DISPLAY_PREFIX_LENGTH: 8
 const TOKEN_PREFIX: "ckls_"
 ```
 
-### TRACE_EXTRACTION_BODY_SLICE
-```ts
-const TRACE_EXTRACTION_BODY_SLICE: 4096
-```
-
 ### TestPattern
 ```ts
 type TestPattern = z.infer<typeof TestPatternSchema>;
@@ -990,11 +925,6 @@ type UpdateLogStream = z.infer<typeof UpdateLogStreamSchema>;
 const UpdateLogStreamSchema: z.ZodObject<{ name: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodNullable<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; config: z.ZodOptional<PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; infoSampleRate: z.ZodDe ...[len=1538 sha1=41dbbe424b85]
 ```
 
-### WALL_TOP_PATTERN_COUNT
-```ts
-const WALL_TOP_PATTERN_COUNT: 5
-```
-
 ### applySeverityValueMap
 ```ts
 function applySeverityValueMap({ band, rawValue, valueMap, }: { band: SeverityBand; rawValue: string | number | undefined; valueMap: Record<string, SeverityBand> | undefined; }): SeverityBand
@@ -1005,34 +935,9 @@ function applySeverityValueMap({ band, rawValue, valueMap, }: { band: SeverityBa
 function applyTraceExtraction({ compiled, attributes, body, traceId, spanId, }: { compiled: CompiledTraceExtraction | null; attributes: Record<string, unknown> | undefined; body: string; traceId: string | undefined; spanId: string | undefined; }): { traceId: string | undefined; spanId: string | undefined; }
 ```
 
-### assessRegexSafety
-```ts
-function assessRegexSafety({ source, }: { source: string; }): RegexSafetyVerdict
-```
-
-### bandFromLevelName
-```ts
-function bandFromLevelName(level: string): SeverityBand | null
-```
-
 ### bandFromSeverityNumber
 ```ts
 function bandFromSeverityNumber(severityNumber: number): SeverityBand
-```
-
-### bandFromSyslogPri
-```ts
-function bandFromSyslogPri(pri: number): SeverityBand
-```
-
-### bandFromSyslogSeverity
-```ts
-function bandFromSyslogSeverity(severity: number): SeverityBand
-```
-
-### bodyToString
-```ts
-function bodyToString(body: unknown): string
 ```
 
 ### buildLogsWallSummary
@@ -1088,11 +993,6 @@ function extractIngestToken({ authorization, checkstackToken, }: { authorization
 ### findPatternAlerts
 ```ts
 function findPatternAlerts<T extends PatternAlertCandidate>({ configurations, streamId, patternId, }: { configurations: readonly T[]; streamId: string; patternId: string; }): T[]
-```
-
-### isLogstreamToken
-```ts
-function isLogstreamToken(value: string): boolean
 ```
 
 ### isMuteActive
@@ -1215,11 +1115,6 @@ function parseOtlpJson(input: unknown): OtlpLogsPayload
 function parseSyslog5424(raw: string): ParsedSyslog | null
 ```
 
-### patternVolumeSummaryFrame
-```ts
-function patternVolumeSummaryFrame({ points, top, }: { points: PatternBucketPoint[]; top?: number; }): TimeSeriesFrame
-```
-
 ### pivotBuckets
 ```ts
 function pivotBuckets({ points, }: { points: Array<{ start: number; key: string; count: number; }>; }): { starts: number[]; byKey: Map<string, Map<number, number>>; }
@@ -1260,21 +1155,6 @@ function resolveSeverity({ severityNumber, level, }: { severityNumber?: number; 
 function severityBucketsToFrame({ points, bands, }: { points: SeverityBucketPoint[]; bands: SeverityBand[]; }): TimeSeriesFrame
 ```
 
-### shortStreamId
-```ts
-function shortStreamId(streamId: string): string
-```
-
-### syslogSeverityName
-```ts
-function syslogSeverityName(pri: number): string
-```
-
-### syslogToIngestedLine
-```ts
-function syslogToIngestedLine({ parsed, config, now, }: { parsed: ParsedSyslog; config: LogStreamConfig; now: Date; }): IngestedLine
-```
-
 ### syslogToNormalizedLogRecord
 ```ts
 function syslogToNormalizedLogRecord({ parsed, now, }: { parsed: ParsedSyslog; now?: Date; }): NormalizedLogRecord
@@ -1293,11 +1173,6 @@ function truncateBody({ body, maxBytes, }: { body: string; maxBytes: number; }):
 ### validateMuteExpiry
 ```ts
 function validateMuteExpiry({ until, now, }: { until: Date | undefined; now: Date; }): string | null
-```
-
-### watchesPattern
-```ts
-function watchesPattern({ strategyId, strategyConfig, collectors, streamId, patternId, }: { strategyId: string; strategyConfig: Record<string, unknown>; collectors: ReadonlyArray<{ collectorId: string; config: Record<string, unknown>; }>; streamId: string; patternId: string; }): boolean
 ```
 
 ### worstBand

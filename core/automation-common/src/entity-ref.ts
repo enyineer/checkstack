@@ -25,22 +25,6 @@ import { z } from "zod";
 /** The JSON Schema / zod metadata key carrying an entity reference's kind. */
 export const ENTITY_REF_META_KEY = "x-entity";
 
-/**
- * Entity kinds a reference may point at. Qualified like resource types
- * (`<plugin>.<noun>`), so the same string names the kind everywhere.
- *
- * The three kinds below are the ones the platform itself reads: a run's
- * subject is "the systems (and environment) a run is about" and is derived from
- * `catalog.system` / `catalog.environment` references. A domain plugin can mark
- * a field with ANY other qualified kind (`oncall.schedule`) with no change here;
- * the kind is then ordinary reference metadata the editor and agents can use.
- */
-export const ENTITY_REF_KINDS = [
-  "catalog.system",
-  "catalog.group",
-  "catalog.environment",
-] as const;
-
 /** A qualified entity kind, `<pluginId>.<noun>`. */
 export const EntityRefKindSchema = z.templateLiteral([z.string(), ".", z.string()]);
 
@@ -176,6 +160,8 @@ function jsonSchemaOf(schema: z.ZodType): Record<string, unknown> {
  * Every id of `kind` in `data`, read through the zod schema's `x-entity`
  * marks (see {@link entityRef}). E.g. the systems an incident artifact is
  * about: `extractEntityRefs({ schema, data, kind: "catalog.system" })`.
+ *
+ * @public A plugin whose own values hold marked references reads them with it.
  */
 export function extractEntityRefs({
   schema,

@@ -12,7 +12,7 @@ import {
   NO_TEAM_GRANTS,
   teamGrantTypes,
 } from "@checkstack/common";
-import { buildIaTree } from "@checkstack/frontend-api";
+import { buildIaTree } from "@checkstack/frontend-api/host";
 import {
   IA_GROUP_ORDER,
   isGroupCollapsed,

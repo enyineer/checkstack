@@ -1,11 +1,8 @@
 import type { PluginMetadata } from "@checkstack/common";
-import {
-  createOwnedRegistry,
-  assertNoSecretTemplatableConflict,
-  enforceConfigBounds,
-} from "@checkstack/backend-api";
+import { createOwnedRegistry, enforceConfigBounds } from "@checkstack/backend-api";
+import { assertNoSecretTemplatableConflict } from "@checkstack/backend-api/host";
 import { validateSecretIds } from "@checkstack/common";
-import { strategyCategoryProblem } from "@checkstack/healthcheck-common";
+import { strategyCategoryProblem } from "@checkstack/healthcheck-common/host";
 import type {
   HealthCheckRegistry,
   HealthCheckStrategy,

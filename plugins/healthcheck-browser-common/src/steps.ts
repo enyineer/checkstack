@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineFieldKind, field, toJsonSchema } from "@checkstack/common";
+import { defineFieldKind, field } from "@checkstack/common";
 
 import { targetSchema } from "./locator";
 import { pluginMetadata } from "./plugin-metadata";
@@ -621,11 +621,3 @@ export const browserStepsConfigSchema = z
   .strict();
 
 export type BrowserStepsConfig = z.infer<typeof browserStepsConfigSchema>;
-
-/**
- * JSON Schema (draft 2020-12) for GitOps manifests and AI tools. Non-recursive
- * (locators nest only one level) and carries `x-field-kind: "healthcheck-browser.steps"`.
- */
-export function browserStepsJsonSchema(): Record<string, unknown> {
-  return toJsonSchema(browserStepsConfigSchema);
-}

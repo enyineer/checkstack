@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
 import { createSecretReferenceRegistry } from "./secret-reference";
 import { createFakeSecretBackend, testBackendId } from "./testing/fake-backend";

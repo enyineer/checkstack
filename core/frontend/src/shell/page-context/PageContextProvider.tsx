@@ -1,12 +1,14 @@
 import React, { useCallback, useMemo, useState } from "react";
 import {
-  PageContextContext,
   pluginRegistry,
   useRegisteredSettings,
-  type PageContextController,
   type PageCrumb,
   type PageSubject,
 } from "@checkstack/frontend-api";
+import {
+  PageContextContext,
+  type PageContextController,
+} from "@checkstack/frontend-api/host";
 import type { CurrentRoute } from "../current-route";
 import {
   buildBreadcrumbs,

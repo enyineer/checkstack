@@ -2,10 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import {
   ForeignSignalsSlot,
-  getExtensionOwner,
   pluginRegistry,
   type ForeignSignalsMetadata,
 } from "@checkstack/frontend-api";
+import { getExtensionOwner } from "@checkstack/frontend-api/host";
 import { useSubscribeAllSignals } from "@checkstack/signal-frontend";
 import {
   createInvalidationCoalescer,

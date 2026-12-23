@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { buildRedirectRules } from "@checkstack/frontend-api";
+import { buildRedirectRules } from "@checkstack/frontend-api/host";
 import {
   redirectLocation,
   uniqueRedirectRules,

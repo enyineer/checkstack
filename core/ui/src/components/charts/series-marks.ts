@@ -133,6 +133,8 @@ export function readingNear({
 /**
  * Points without a neighbor on either side: a line has nothing to draw there,
  * so each gets a dot. The one place that decides which points are lone.
+ *
+ * @public A chart you draw yourself keeps a single sample visible.
  */
 export function pointMarks<P extends { cx: number }>({
   projected,

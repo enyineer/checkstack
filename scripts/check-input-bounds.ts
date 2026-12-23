@@ -11,7 +11,7 @@
  */
 
 import { Glob } from "bun";
-import { auditContractInputBounds } from "../core/common/src/index.ts";
+import { auditContractInputBounds } from "../core/common/src/contract-bounds-audit.ts";
 
 const CONTRACT_GLOBS = [
   "core/*-common/src/rpc-contract.ts",

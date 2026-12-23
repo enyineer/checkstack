@@ -85,19 +85,9 @@ const SLO_MAX_WINDOW_DAYS: 3650
 const SLO_MODE_LABELS: Record<"status" | "budget" | "availability", string>
 ```
 
-### SLO_SIGNAL_SOURCE_ID
-```ts
-const SLO_SIGNAL_SOURCE_ID: "slo"
-```
-
 ### SLO_STATUS_CHANGED
 ```ts
 const SLO_STATUS_CHANGED: Signal<{ systemId: string; objectiveId: string; budgetRemainingPercent: number; isBreaching: boolean; }>
-```
-
-### SLO_STATUS_COLUMNS
-```ts
-const SLO_STATUS_COLUMNS: TableColumn[]
 ```
 
 ### SLO_STORY_NAMESPACE
@@ -350,11 +340,6 @@ const sloCapabilities: Record<"viewSlos" | "editSlos", CapabilityDefinition>
 const sloContract: { listObjectives: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>, z.ZodObject<{ objectives: z.ZodArray<z.ZodObject<{ objective: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; healthCheckConfigurationId: z.ZodNullable<z.ZodString>; target: z.ZodNumber; windowDays: z.ZodNumber; depend ...[len=15773 sha1=defe5cd4ed88]
 ```
 
-### sloDashboardStatus
-```ts
-function sloDashboardStatus({ status, }: { status: SloItem["status"]; }): DashboardStatus
-```
-
 ### sloDigestAlertType
 ```ts
 const sloDigestAlertType: AlertType<NotificationTarget<SloDigestResource, `${string}.digest`>>
@@ -368,11 +353,6 @@ const sloDigestCollapseKey: (entityIds_0: string, ...entityIds: string[]) => str
 ### sloDigestTarget
 ```ts
 const sloDigestTarget: NotificationTarget<SloDigestResource, `${string}.digest`>
-```
-
-### sloFrameStatusWord
-```ts
-function sloFrameStatusWord({ status }: { status: SloItem["status"]; }): string
 ```
 
 ### sloHooks

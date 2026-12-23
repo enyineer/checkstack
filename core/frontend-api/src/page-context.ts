@@ -4,10 +4,11 @@
  * page shows) and shell features read it (breadcrumbs, Recent, the Assistant
  * panel). The shell provides the context; these hooks are no-ops outside it.
  */
+import { createRegisteredContext } from "./registered-context";
 import {
-  createContext,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
 } from "react";
@@ -76,9 +77,9 @@ export interface PageContextController {
   setWithoutContent: (params: { ownerId: string; active: boolean }) => void;
 }
 
-export const PageContextContext = createContext<
+export const PageContextContext = createRegisteredContext<
   PageContextController | undefined
->(undefined);
+>("frontend-api.PageContextContext");
 
 const EMPTY_PAGE_CONTEXT: PageContextValue = {
   routeId: undefined,
@@ -114,8 +115,6 @@ export function useBreadcrumbLabel({
   }, [setRouteLabel, routeId, label]);
 }
 
-let crumbOwnerSeq = 0;
-
 /**
  * Insert crumbs right after the IA root crumb, e.g. the group a system
  * belongs to: Systems > Payments > checkout-api (also on deeper routes:
@@ -124,7 +123,7 @@ let crumbOwnerSeq = 0;
  */
 export function useBreadcrumbInsert({ crumbs }: { crumbs: PageCrumb[] }): void {
   const setInsertedCrumbs = useContext(PageContextContext)?.setInsertedCrumbs;
-  const ownerId = useMemo(() => `crumbs-${++crumbOwnerSeq}`, []);
+  const ownerId = useId();
   const serialized = JSON.stringify(crumbs);
   useEffect(() => {
     if (!setInsertedCrumbs) return;
@@ -136,12 +135,10 @@ export function useBreadcrumbInsert({ crumbs }: { crumbs: PageCrumb[] }): void {
   }, [setInsertedCrumbs, ownerId, serialized]);
 }
 
-let subjectOwnerSeq = 0;
-
 /** Declare the objects this page shows (read by page-aware features). */
 export function useDeclarePageSubjects(subjects: PageSubject[]): void {
   const setSubjects = useContext(PageContextContext)?.setSubjects;
-  const ownerId = useMemo(() => `subjects-${++subjectOwnerSeq}`, []);
+  const ownerId = useId();
   const serialized = JSON.stringify(subjects);
   useEffect(() => {
     if (!setSubjects) return;
@@ -153,8 +150,6 @@ export function useDeclarePageSubjects(subjects: PageSubject[]): void {
   }, [setSubjects, ownerId, serialized]);
 }
 
-let withoutContentOwnerSeq = 0;
-
 /**
  * Tell the shell that this page shows no content of its own (see
  * {@link PageContextValue.hasContent}). `NotFound` and `AccessDenied` call it;
@@ -162,7 +157,7 @@ let withoutContentOwnerSeq = 0;
  */
 export function useDeclarePageWithoutContent(): void {
   const setWithoutContent = useContext(PageContextContext)?.setWithoutContent;
-  const ownerId = useMemo(() => `no-content-${++withoutContentOwnerSeq}`, []);
+  const ownerId = useId();
   // Layout effect: the shell never paints a frame with a star and a "Live"
   // next to "not found".
   useLayoutEffect(() => {

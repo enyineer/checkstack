@@ -10,6 +10,7 @@
  * vocabularies (ids), never from user-supplied strings.
  */
 import { z } from "zod";
+import { ROUTE_ID_PATTERN } from "./route-id";
 
 /**
  * The payload schema version. Bumps when a CATEGORY is added: that is what
@@ -128,9 +129,6 @@ export const NAV_SOURCES = [
 ] as const;
 export const NavSourceSchema = z.enum(NAV_SOURCES);
 export type NavSource = z.infer<typeof NavSourceSchema>;
-
-/** An IA route id: `<pluginId>.<routeName>`, e.g. `catalog.systems`. */
-export const ROUTE_ID_PATTERN = /^[a-z0-9-]+\.[a-zA-Z0-9-]+$/;
 
 /** The id the app shell reports for the Home page (`/`). */
 export const HOME_ROUTE_ID = "home" as const;

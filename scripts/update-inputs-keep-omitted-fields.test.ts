@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { contractProcedures, loadApiContracts } from "./lib/api-contracts";
-import { isWholeValue, partialUpdate, wholeValue } from "../core/common/src/index";
+import { partialUpdate, wholeValue } from "../core/common/src/index";
+import { isWholeValue } from "../core/common/src/partial-update";
 
 /**
  * An update that omits a field must leave the field untouched. A `.default()`

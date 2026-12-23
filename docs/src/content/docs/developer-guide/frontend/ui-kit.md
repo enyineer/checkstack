@@ -109,7 +109,7 @@ const [range, setRange] = useState<"day" | "week">("day");
 <DeleteIconButton label={`Delete ${team.name}`} size="sm" onClick={onDelete} />
 ```
 
-`CopyButton` copies a value with the standard toast and a check mark for two seconds. `useCopyToClipboard({ noun })` returns `{ copy, copied }` for custom UI; `copyText` is the pure, testable core.
+`CopyButton` copies a value with the standard toast and a check mark for two seconds. `useCopyToClipboard({ noun })` returns `{ copy, copied }` for custom UI.
 
 ```tsx
 <CopyButton value={url} noun="Public link" />              {/* icon only */}

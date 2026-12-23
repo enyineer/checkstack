@@ -14,9 +14,10 @@ Import from:
 
 - `@checkstack/ui`
 - `@checkstack/ui/code-editor`
+- `@checkstack/ui/host`
+- `@checkstack/ui/host/vite-monaco`
 - `@checkstack/ui/tailwind-preset`
 - `@checkstack/ui/type-definitions`
-- `@checkstack/ui/vite-monaco`
 
 ## Read on
 

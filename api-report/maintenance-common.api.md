@@ -90,11 +90,6 @@ const ListMaintenancesInputSchema: z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber
 const MAINTENANCE_MENTION_TYPE: "maintenance"
 ```
 
-### MAINTENANCE_SIGNAL_SOURCE
-```ts
-const MAINTENANCE_SIGNAL_SOURCE: "maintenance"
-```
-
 ### MAINTENANCE_STATUS_LABELS
 ```ts
 const MAINTENANCE_STATUS_LABELS: Record<"cancelled" | "completed" | "scheduled" | "in_progress", { label: string; description?: string; }>

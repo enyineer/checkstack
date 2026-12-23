@@ -504,6 +504,8 @@ function buildStateHook({
  * not see its content); a FAILED read keeps the tab visible with no count, so
  * its body can say the data could not be loaded (a hidden tab would read as
  * "nothing here"); a ready read goes through the tab's mapper.
+ *
+ * @public A system tab derives its state from its source read with it.
  */
 export function systemTabStateOfRead({
   read,
@@ -566,7 +568,7 @@ type SectionBody = NonNullable<Extension<typeof SystemTabSectionsSlot>["load"]>;
  *   source: {
  *     api: AnomalyApi,
  *     procedure: "getAnomalies",
- *     input: ({ systemId }) => ({ systemId, state: "anomaly", limit: 10 }),
+ *     input: ({ systemId }) => ({ systemId, state: "anomaly" as const, limit: 10 }),
  *     state: ({ data }) => ({ count: data?.length ?? 0 }),
  *   },
  *   load: () => import("./Body").then((m) => ({ default: m.Body })),

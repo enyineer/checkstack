@@ -12,15 +12,17 @@ import fs from "node:fs";
 import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import {
-  hasBackendPart,
-  DEFAULT_DEV_PERSONA,
   DEV_PERSONAS,
-  DEV_PERSONA_ENV,
   devPersonaSchema,
   installPackageMetadataSchema,
   type DevPersona,
   type InstallPackageMetadata,
 } from "@checkstack/common";
+import {
+  hasBackendPart,
+  DEFAULT_DEV_PERSONA,
+  DEV_PERSONA_ENV,
+} from "@checkstack/common/host";
 
 // ─────────────────────────────────────────────────────────────────────
 // Args

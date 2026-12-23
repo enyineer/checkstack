@@ -1,4 +1,4 @@
-import { pluginError } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import type { InheritanceKind, ResourceType } from "@checkstack/common";
 import { createOwnedRegistry } from "./owned-registry";
 

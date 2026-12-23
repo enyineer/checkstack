@@ -63,16 +63,14 @@ export function shouldInitForKey({
  * must therefore be pure aside from calling this component's state setters.
  *
  * @example
- *   useInitOnceForKey({
-    value: existingConfig,
-    key: existingConfig?.id,
-    onInit: (config) => {
- *     setFormState({
- *       name: config.name,
- *       collectors: config.collectors ?? [],
- *     });
- *   },
-  });
+ * const [name, setName] = useState("");
+ * const station = usePluginClient(StationApi).getStation.useGatedQuery({ id }, { gcTime: 0 });
+ * const loaded = station.state === "ready" ? station.data : undefined;
+ * useInitOnceForKey({
+ *   value: loaded,
+ *   key: loaded?.id,
+ *   onInit: (value) => setName(value.name),
+ * });
  */
 export function useInitOnceForKey<T>({
   value,

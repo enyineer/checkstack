@@ -32,7 +32,6 @@ export * from "./notifications";
 export { dependencyRoutes } from "./routes";
 export {
   deriveDependencySignals,
-  DEPENDENCY_SIGNAL_SOURCE_ID,
 } from "./signals";
 
 // =============================================================================
@@ -40,5 +39,4 @@ export {
 // =============================================================================
 
 export { DEPENDENCY_CHANGED, DEPENDENCY_WARNINGS_CHANGED } from "./realtime-signals";
-export * from "./status-kind";
 export * from "./tour";

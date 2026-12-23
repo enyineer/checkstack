@@ -1,4 +1,5 @@
-import { auditChangeLevelGate, IaNodes, type IaNodeId } from "@checkstack/common";
+import { IaNodes, type IaNodeId } from "@checkstack/common";
+import { auditChangeLevelGate } from "@checkstack/common/host";
 import { buildIaTree, iaTrail } from "./ia-tree";
 import type { FrontendPlugin } from "./plugin";
 import { resolveAppRoute } from "./plugin-registry";

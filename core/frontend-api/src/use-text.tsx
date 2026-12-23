@@ -1,16 +1,19 @@
-import { createContext, useCallback, useContext, type ReactNode } from "react";
+import { createRegisteredContext } from "./registered-context";
+import { useCallback, useContext, type ReactNode } from "react";
 import {
-  fillTextParams,
   resolveText,
   type MessageRef,
   type StoredText,
   type Text,
 } from "@checkstack/common";
+import { fillTextParams } from "@checkstack/common/host";
 
 /** Turns a `Text` (plain string or message ref) into the string to show. */
 export type TextResolver = (text: Text) => string;
 
-const TextResolverContext = createContext<TextResolver>(resolveText);
+const TextResolverContext = createRegisteredContext<TextResolver>(
+  "frontend-api.TextResolverContext",
+  resolveText);
 
 /**
  * Supplies the resolver every `useText()` call uses. The host needs no
@@ -37,7 +40,7 @@ export function TextResolverProvider({
  *
  * ```tsx
  * const t = useText();
- * return <span>{t(route.ia.label)}</span>;
+ * return <span>{t(messages.stations)}</span>;
  * ```
  */
 export function useText(): (text: Text | StoredText) => string {

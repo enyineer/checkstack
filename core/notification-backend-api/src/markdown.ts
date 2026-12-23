@@ -90,6 +90,8 @@ const EMAIL_SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
 /**
  * Strip active/unsafe HTML from a rendered fragment, keeping email-safe
  * formatting. Exported for reuse by HTML-producing notification helpers.
+ *
+ * @public A channel that sends HTML cleans what it renders with it.
  */
 export function sanitizeEmailHtml({ html }: { html: string }): string {
   return sanitizeHtml(html, EMAIL_SANITIZE_OPTIONS);

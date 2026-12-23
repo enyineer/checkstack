@@ -14,9 +14,9 @@ import {
   resolveText,
   pluginPackageTypeSchema,
   pluginSourceSchema,
-  corePluginMetadata,
   toJsonSchema,
 } from "@checkstack/common";
+import { corePluginMetadata } from "@checkstack/common/host";
 import type { PluginManager } from "../plugin-manager";
 import type { ServiceRegistry } from "./service-registry";
 import type { PluginEventRecorder } from "./plugin-event-recorder";

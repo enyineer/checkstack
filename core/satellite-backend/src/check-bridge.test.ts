@@ -1,5 +1,5 @@
 import { describe, it, expect, mock } from "bun:test";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import type { ResultMessage } from "@checkstack/satellite-common";
 import { satelliteCheckBridgeExtensionPoint, type SatelliteCheckBridge } from "@checkstack/satellite-backend-api/host";
 import { SatelliteCheckBridgeHost } from "./check-bridge";

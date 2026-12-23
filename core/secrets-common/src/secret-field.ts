@@ -30,8 +30,8 @@ export type SecretName = z.infer<typeof secretNameSchema>;
  * a single string are matched.
  *
  * @example
- * "${{ secrets.DB_PASS }}" → captures "DB_PASS"
- * "postgres://u:${{ secrets.PASS }}@${{ secrets.HOST }}/db" → "PASS", "HOST"
+ * "${{ secrets.DB_PASS }}"; // captures "DB_PASS"
+ * "postgres://u:${{ secrets.PASS }}@${{ secrets.HOST }}/db"; // captures "PASS", "HOST"
  */
 export const SECRET_TEMPLATE_REGEX =
   /\$\{\{\s*secrets\.([a-zA-Z0-9_-]+)\s*\}\}/g;

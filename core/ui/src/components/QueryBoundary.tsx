@@ -167,15 +167,15 @@ function renderEmpty({
  * "Query states" in the list-states guide.
  *
  * ```tsx
- * const checks = client.list.useGatedQuery({});
+ * const stations = usePluginClient(StationApi).listStations.useGatedQuery({});
  * <QueryBoundary
- *   query={checks}
- *   resource="health checks"
+ *   query={stations}
+ *   resource="stations"
  *   kind="table"
- *   empty={{ description: "Create a check to start monitoring." }}
+ *   empty={{ description: "Add a station to start monitoring." }}
  *   isEmpty={(data) => data.items.length === 0}
  * >
- *   {(data) => <HealthCheckList items={data.items} />}
+ *   {(data) => <ul>{data.items.map((station) => <li key={station.id}>{station.name}</li>)}</ul>}
  * </QueryBoundary>
  * ```
  */

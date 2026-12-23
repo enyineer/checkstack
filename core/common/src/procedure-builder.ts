@@ -70,21 +70,24 @@ export type TypedContractProcedureBuilder<TMeta extends Record<string, unknown>>
  * @example
  * ```typescript
  * import { proc } from "@checkstack/common";
+ * import { ItemSchema, CreateItemSchema } from "./schemas";
+ * import { myAccess } from "./access";
  *
  * export const myContract = {
  *   // GET /rest/myplugin/getItems (effect "read" => query)
  *   getItems: proc({
  *     userType: "public",
- *     access: [myAccess.items.read],
- *     ai: { title: "List items", effect: "read", description: "List the items." },
+ *     access: [myAccess.item.read],
+ *     ai: { label: "List items", effect: "read", description: "List the items." },
  *   }).output(z.array(ItemSchema)),
  *
  *   // POST /rest/myplugin/createItem (effect "mutate" => mutation; the AI tool
  *   // and its dry-run confirm card are generated from this declaration)
  *   createItem: proc({
  *     userType: "authenticated",
- *     access: [myAccess.items.manage],
+ *     access: [myAccess.item.manage],
  *     ai: {
+ *       label: "Create item",
  *       effect: "mutate",
  *       description: "Create an item.",
  *       preview: { summary: 'Create item "{input.name}".' },
@@ -93,12 +96,12 @@ export type TypedContractProcedureBuilder<TMeta extends Record<string, unknown>>
  *     .input(CreateItemSchema)
  *     .output(ItemSchema),
  *
- *   // POST /rest/myplugin/getBulkItems — bulk query overrides default GET
+ *   // POST /rest/myplugin/getBulkItems: a bulk query overrides the default GET
  *   // because `ids` can be too long for a query string.
  *   getBulkItems: proc({
  *     userType: "public",
- *     access: [myAccess.items.read],
- *     ai: { title: "Load items by id", effect: "read", description: "Load several items by id." },
+ *     access: [myAccess.item.read],
+ *     ai: { label: "Load items by id", effect: "read", description: "Load several items by id." },
  *   })
  *     .route({ method: "POST" })
  *     .input(z.object({ ids: z.array(z.string()) })),
@@ -108,7 +111,7 @@ export type TypedContractProcedureBuilder<TMeta extends Record<string, unknown>>
  *   purgeCache: proc({
  *     userType: "user",
  *     operationType: "mutation",
- *     access: [myAccess.items.manage],
+ *     access: [myAccess.item.manage],
  *     ai: { exclude: "Operational maintenance, not for agents." },
  *     docs: { summary: "Purge the cache" },
  *   }),

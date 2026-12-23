@@ -220,24 +220,9 @@ type ListStreamSummariesResult = z.infer<typeof ListStreamSummariesResultSchema>
 const ListStreamSummariesResultSchema: z.ZodObject<{ summaries: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; lastReceivedAt: z.ZodNullable<z.ZodDate>; traces24h: z.ZodNumber; errorTraces24h: z.ZodNumber; serviceCount: z.ZodNumber; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
-### MAX_FUTURE_SKEW_MS
-```ts
-const MAX_FUTURE_SKEW_MS: number
-```
-
-### MAX_PAST_LAG_MS
-```ts
-const MAX_PAST_LAG_MS: number
-```
-
 ### MAX_SERVICE_NAME_CHARS
 ```ts
 const MAX_SERVICE_NAME_CHARS: 256
-```
-
-### MAX_SPAN_DURATION_MS
-```ts
-const MAX_SPAN_DURATION_MS: number
 ```
 
 ### MAX_SPAN_NAME_CHARS
@@ -465,11 +450,6 @@ const TRACE_IMPORTANT_EVENT_TYPES: readonly ["silence", "silence_recovered", "ra
 const TRACE_STREAM_SETTINGS_CONFIG_KEYS: readonly ["sampling", "completionGraceSeconds", "serviceCap", "operationCapPerService", "maxSpansPerTrace", "maxSpanBytes", "softRateLimitPerMinute", "retainedTraceRetentionDays", "summaryRetentionDays", "minuteRetentionHours", "hourlyRetentionDays", "hotRetentionHours"]
 ```
 
-### TRACE_WALL_SUMMARY_COLUMNS
-```ts
-const TRACE_WALL_SUMMARY_COLUMNS: TableColumn[]
-```
-
 ### TRACE_WALL_SUMMARY_LABEL
 ```ts
 const TRACE_WALL_SUMMARY_LABEL: "Summary: recent traces grouped by service and operation. Trace ids are not shown on wall screens."
@@ -670,11 +650,6 @@ function averageDurationMs({ spanCount, durSumMs, }: { spanCount: number; durSum
 function buildSignalsTraceHref({ streamId, traceId, startTs, endTs, }: { streamId: string; traceId: string; startTs: Date; endTs: Date; }): string
 ```
 
-### buildViewTraceHref
-```ts
-function buildViewTraceHref({ streamId, traceId, }: { streamId: string; traceId: string; }): string
-```
-
 ### clampSpanTimes
 ```ts
 function clampSpanTimes({ startTs, endTs, observedAt, }: { startTs: Date; endTs: Date; observedAt: Date; }): ClampedSpanTimes
@@ -708,11 +683,6 @@ function extractIngestToken({ authorization, checkstackToken, }: { authorization
 ### fromWireSpan
 ```ts
 function fromWireSpan(wire: SatelliteSpan): NormalizedSpan
-```
-
-### isTracestreamToken
-```ts
-function isTracestreamToken(value: string): boolean
 ```
 
 ### opBucketsToFrame
@@ -750,19 +720,9 @@ function projectGetTraceForModel(output: unknown): unknown
 function projectSearchTracesForModel(output: unknown): unknown
 ```
 
-### shortStreamId
-```ts
-function shortStreamId(streamId: string): string
-```
-
 ### spansPerMinute
 ```ts
 function spansPerMinute({ spanCount, grain, }: { spanCount: number; grain: BucketGrain; }): number
-```
-
-### toWireSpan
-```ts
-function toWireSpan(span: NormalizedSpan): SatelliteSpan
 ```
 
 ### traceErrorSpikeProblem

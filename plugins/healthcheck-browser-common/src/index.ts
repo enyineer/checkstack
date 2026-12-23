@@ -4,9 +4,7 @@ export { pluginMetadata } from "./plugin-metadata";
 // Locators
 export {
   LOCATOR_STRATEGIES,
-  LOCATOR_STRATEGY_PRIORITY,
   describeLocator,
-  describeTarget,
   locatorKey,
   locatorSchema,
   locatorStrategies,
@@ -27,17 +25,12 @@ export {
   EXTRACT_SOURCES,
   MATCHER_EXPECTS,
   PAGE_MATCHERS,
-  ENV_REFERENCE_REGEX,
-  SECRET_REFERENCE_REGEX,
   STEP_ID_REGEX,
-  STEP_REFERENCE_REGEX,
   browserStepSchema,
   browserStepsConfigSchema,
-  browserStepsJsonSchema,
   browserStepsSchema,
   checkStepSchema,
   clickStepSchema,
-  containsSecretReference,
   envReferencesIn,
   dblclickStepSchema,
   expectedValueSchema,
@@ -66,7 +59,9 @@ export {
   type StepIssue,
   type StepOfType,
 } from "./steps";
-export { generateStepId, slugify } from "./step-ids";
+export {
+  generateStepId,
+} from "./step-ids";
 
 // Device presets
 export {
@@ -82,9 +77,6 @@ export { describeStep, stepLabel } from "./sentence";
 
 // Secrets heuristics
 export {
-  detectSensitiveFill,
-  looksLikePasswordField,
-  looksLikeToken,
   type SensitiveReason,
 } from "./secret-detection";
 
@@ -105,21 +97,13 @@ export type { ImportWarning, RecorderViewport } from "./recorder-types";
 
 // Playwright expect syntax
 export {
-  MAX_EXPECT_TEXT_LENGTH,
-  tokenizeExpect,
   type SourcePosition,
-  type Token,
 } from "./expect-tokenizer";
 export {
   applyExpectText,
-  checkStepFromExpectText,
-  parseExpect,
-  printCheckStep,
   printExpect,
-  printLocator,
   type CheckStep,
   type ExpectCheck,
   type ExpectSyntaxError,
-  type ParseExpectResult,
   type PrintExpectResult,
 } from "./expect-syntax";

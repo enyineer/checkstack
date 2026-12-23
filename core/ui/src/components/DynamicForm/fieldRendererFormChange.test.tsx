@@ -9,9 +9,9 @@ import {
   createFrontendPlugin,
   createSlotExtension,
   defineFieldRenderer,
-  pluginRegistry,
   type FieldRendererProps,
 } from "@checkstack/frontend-api";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
 import { DynamicForm } from "./DynamicForm";
 import { FormHostProvider } from "./FormHost";
 import { loadAjv } from "./ajv-loader";
@@ -62,7 +62,7 @@ const PatchField: React.FC<FieldRendererProps<string[]>> = ({
   );
 };
 
-pluginRegistry.register(
+hostPluginRegistry.register(
   createFrontendPlugin({
     metadata: testPluginMetadata({ pluginId: "test-patch" }),
     extensions: [

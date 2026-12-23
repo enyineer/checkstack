@@ -24,6 +24,9 @@ export interface FetchApi {
   };
 }
 
+/**
+ * @public A plugin logs in the browser through it.
+ */
 export const loggerApiRef = createApiRef<LoggerApi>({ plugin: corePlugin, id: "logger" });
 export const fetchApiRef = createApiRef<FetchApi>({ plugin: corePlugin, id: "fetch" });
 
@@ -144,7 +147,7 @@ export interface AccessApi {
    *   resourceIds: systems.map((s) => s.id),
    * });
    * // ...
-   * {canAccess(system.id) && <EditButton />}
+   * return <>{canAccess(system.id) && <EditButton />}</>;
    * ```
    */
   useResourceAccess(params: {
@@ -193,14 +196,11 @@ export interface AccessApi {
    * @example
    * ```tsx
    * // Per-instance edit gate - no hand-picked hook, no restated objectType:
-   * const { allowed } = accessApi.useProcedureAccess(
-   *   AutomationApi.contract.updateAutomation,
-   *   { id: automationId },
-   * );
+   * const update = accessApi.useProcedureAccess(AutomationApi.contract.updateAutomation, { id });
    * // Create gate:
-   * const { allowed } = accessApi.useProcedureAccess(
-   *   AutomationApi.contract.createAutomation,
-   * );
+   * const create = accessApi.useProcedureAccess(AutomationApi.contract.createAutomation);
+   *
+   * return <>{create.allowed && <Button>New automation</Button>}{update.allowed && <EditButton />}</>;
    * ```
    */
   useProcedureAccess(

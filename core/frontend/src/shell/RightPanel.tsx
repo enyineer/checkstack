@@ -4,15 +4,14 @@ import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { PUBLIC_GATE } from "@checkstack/common";
 import {
   ExtensionComponent,
-  ShellQueries,
   ShellRightPanelSlot,
   accessApiRef,
-  resolveMobilePresentation,
   useApi,
   useSlotExtensions,
   useText,
   type SlotExtensionEntry,
 } from "@checkstack/frontend-api";
+import { ShellQueries, resolveMobilePresentation } from "@checkstack/frontend-api/host";
 import {
   Sheet,
   SheetContent,

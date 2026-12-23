@@ -20,11 +20,6 @@ const DEFAULT_MASK_TOKEN: "****"
 const ENV_NAME_REGEX: RegExp
 ```
 
-### INTERNAL_SECRET_PREFIX
-```ts
-const INTERNAL_SECRET_PREFIX: "__internal__:"
-```
-
 ### MAX_ROTATE_EVERY_DAYS
 ```ts
 const MAX_ROTATE_EVERY_DAYS: 3650
@@ -33,11 +28,6 @@ const MAX_ROTATE_EVERY_DAYS: 3650
 ### MIN_MASKABLE_LENGTH
 ```ts
 const MIN_MASKABLE_LENGTH: 4
-```
-
-### ROTATION_DUE_FRACTION
-```ts
-const ROTATION_DUE_FRACTION: 0.1
 ```
 
 ### SECRET_CHANGE_KINDS
@@ -168,16 +158,6 @@ function countSecretReferences({ usage, secretName, }: { usage: SecretUsage; sec
 ### envNameSchema
 ```ts
 const envNameSchema: z.ZodString
-```
-
-### findAddedSecretReferences
-```ts
-function findAddedSecretReferences({ previous, next, }: { previous: unknown; next: unknown; }): string[]
-```
-
-### formatSecretReferenceDenial
-```ts
-function formatSecretReferenceDenial({ secretNames, }: { secretNames: string[]; }): string
 ```
 
 ### holdsSecretUseRule
@@ -363,10 +343,5 @@ const setBackendConfigInputSchema: z.ZodObject<{ activeBackend: z.ZodString; con
 ### testBackendInputSchema
 ```ts
 const testBackendInputSchema: z.ZodObject<{ backend: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>
-```
-
-### toSecretTemplate
-```ts
-function toSecretTemplate(secretName: string): string
 ```
 

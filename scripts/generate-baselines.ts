@@ -11,8 +11,9 @@
  *   bun run generate:baselines
  */
 import path from "node:path";
-import { isNodePlacement } from "../core/common/src/index";
-import { resolveAppRoute, resolvePluginRoutes } from "../core/frontend-api/src/index";
+import { isNodePlacement } from "../core/common/src/ia";
+import { resolvePluginRoutes } from "../core/frontend-api/src/index";
+import { resolveAppRoute } from "../core/frontend-api/src/plugin-registry";
 import {
   loadAccessModules,
   snapshotAccessRegistry,

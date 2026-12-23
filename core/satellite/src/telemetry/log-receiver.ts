@@ -20,12 +20,11 @@
  * `severityRules.valueMap` and re-clamps timestamps under its own clock.
  */
 
+import { BodyTooLargeError, readCappedBody } from "@checkstack/ingest-utils";
 import {
-  BodyTooLargeError,
   chunkTelemetryBatchItems,
   estimateTelemetryItemBytes,
-  readCappedBody,
-} from "@checkstack/ingest-utils";
+} from "@checkstack/ingest-utils/host";
 import {
   DEFAULT_LOG_STREAM_CONFIG,
   decodeExportLogsServiceRequest,

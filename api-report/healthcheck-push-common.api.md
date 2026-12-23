@@ -15,21 +15,6 @@ const PUSH_API_PATH: "/api/push"
 const PUSH_API_SEGMENT: "push"
 ```
 
-### PUSH_STRATEGY_ID
-```ts
-const PUSH_STRATEGY_ID: "healthcheck-push.push"
-```
-
-### PUSH_TOKEN_PATTERN
-```ts
-const PUSH_TOKEN_PATTERN: RegExp
-```
-
-### PUSH_TOKEN_PLACEHOLDER
-```ts
-const PUSH_TOKEN_PLACEHOLDER: "<your-push-token>"
-```
-
 ### PushApi
 ```ts
 const PushApi: ClientDefinition<{ listEndpoints: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ configId: z.ZodString; systemId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ expectStartPing: z.ZodBoolean; endpoints: z.ZodArray<z.ZodObject<{ environmentId: z.ZodNullable<z.ZodString>; environmentName: z.ZodNullable<z.ZodString>; hasToken: z.ZodBoolean; tokenCreatedAt: z.ZodNullable<z.ZodStri ...[len=2549 sha1=a2a5d9741cb8]

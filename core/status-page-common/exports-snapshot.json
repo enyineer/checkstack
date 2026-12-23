@@ -7,7 +7,6 @@
       "BannerDto": "type",
       "BannerDtoSchema": "const",
       "BuildDetailHref": "type",
-      "CUSTOM_DOMAIN_TXT_PREFIX": "const",
       "CreateStatusPageInput": "type",
       "CreateStatusPageInputSchema": "const",
       "CustomDomainInfo": "type",
@@ -122,8 +121,6 @@
       "UptimeBarSchema": "const",
       "UptimeDto": "type",
       "UptimeDtoSchema": "const",
-      "WIDGET_EDITOR_PARTS_KEY": "const",
-      "WIDGET_ID_NAMESPACE_ALIASES": "const",
       "WidgetBindingKind": "type",
       "WidgetBindingKindSchema": "const",
       "WidgetEditorPart": "interface",
@@ -142,20 +139,16 @@
       "defineWidgetEditorPart": "function",
       "deriveOverallStatus": "function",
       "deriveWidgetExampleConfig": "function",
-      "editorPartValue": "function",
       "eventFeedScopeEditorPart": "const",
       "eventFeedWidgetConfigSchema": "function",
       "findResourceIdPlaceholders": "function",
       "hasBannerBlock": "function",
-      "isResourceIdPlaceholder": "function",
       "isWidgetNamespaceAliasAllowed": "function",
       "overallStatusLabel": "function",
       "pickPublicEventDetail": "function",
       "pluginMetadata": "const",
-      "publicEventDetailFromPath": "function",
       "publicStatusToKind": "function",
       "resolveEventFeedScope": "function",
-      "resourceIdPlaceholder": "function",
       "rollupOverallStatus": "function",
       "selectEvents": "function",
       "statusKindToPublic": "function",
@@ -179,6 +172,9 @@
       "widgetEditorPartIdsOf": "function",
       "widgetResourceFields": "function",
       "withWidgetEditorParts": "function"
+    },
+    "./host": {
+      "publicEventDetailFromPath": "function"
     }
   },
   "patterns": []

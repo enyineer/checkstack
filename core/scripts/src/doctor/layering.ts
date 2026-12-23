@@ -12,7 +12,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import type { PluginPart } from "@checkstack/common";
+import type { PluginPart } from "@checkstack/common/host";
 import type { ManifestFinding } from "./manifest";
 
 /** The parts a part's modules may NOT import. */

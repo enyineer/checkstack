@@ -5,9 +5,6 @@
     ".": {
       "PUSH_API_PATH": "const",
       "PUSH_API_SEGMENT": "const",
-      "PUSH_STRATEGY_ID": "const",
-      "PUSH_TOKEN_PATTERN": "const",
-      "PUSH_TOKEN_PLACEHOLDER": "const",
       "PushApi": "const",
       "PushContract": "type",
       "PushEndpoint": "type",

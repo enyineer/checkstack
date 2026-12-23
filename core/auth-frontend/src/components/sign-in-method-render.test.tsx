@@ -3,18 +3,15 @@ import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import {
-  createFrontendPlugin,
-  extensionScope,
-  pluginRegistry,
-} from "@checkstack/frontend-api";
+import { createFrontendPlugin, extensionScope } from "@checkstack/frontend-api";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
 import { SignInMethodSlot, type SignInMethodContext } from "@checkstack/auth-common";
 import { ActiveMethodView } from "./LoginPage";
 import { SocialProviderButton } from "./SocialProviderButton";
 
 afterEach(() => {
   cleanup();
-  pluginRegistry.reset();
+  hostPluginRegistry.reset();
 });
 
 const strategy = {
@@ -30,7 +27,7 @@ describe("sign-in method rendering", () => {
   it("renders a custom flow through SignInMethodSlot, keyed by the strategy's slot id", () => {
     const seen: SignInMethodContext[] = [];
     const ext = extensionScope({ plugin: { pluginId: "acme" } });
-    pluginRegistry.register(
+    hostPluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "acme" }),
         extensions: [

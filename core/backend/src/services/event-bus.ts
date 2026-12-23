@@ -22,7 +22,8 @@ import {
   type HookOutboxRow,
   type HookOutboxStore,
 } from "./hook-outbox";
-import { SYSTEM_ACTOR, countLabel, extractErrorMessage, pluginError } from "@checkstack/common";
+import { SYSTEM_ACTOR, countLabel, extractErrorMessage } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 
 /**
  * How the delivery of an event reads in the list of jobs. The first part of a

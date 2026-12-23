@@ -4,17 +4,19 @@
  * registry memoizes one per version (`pluginRegistry.getIaTree()`).
  */
 import {
-  iaNodeLabel,
   iaNodeLanding,
-  iaNodeParent,
-  isIaNodeId,
-  isNodePlacement,
-  isRoutePlacement,
   type IaNodeId,
   type IaPlacement,
   type Text,
   resolveText,
 } from "@checkstack/common";
+import {
+  iaNodeLabel,
+  iaNodeParent,
+  isIaNodeId,
+  isNodePlacement,
+  isRoutePlacement,
+} from "@checkstack/common/host";
 
 /** The route fields the tree reads. */
 export interface IaRouteInfo {

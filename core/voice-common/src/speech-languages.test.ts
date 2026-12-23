@@ -3,17 +3,16 @@ import {
   SpeechLanguagesSchema,
   SpeechLibraryEntryMetaSchema,
   SpeechLibraryVoiceSchema,
-  baseLanguage,
   filterEntriesByLanguage,
   variantOffering,
   filterVoicesByLanguage,
   groupVoicesByLanguage,
   languageName,
   languageOptions,
-  languagesMatch,
   languagesSummary,
   type SpeechLanguages,
 } from "./index";
+import { baseLanguage, languagesMatch } from "./speech-languages";
 
 const tags = (...list: string[]): SpeechLanguages => ({
   kind: "tags",

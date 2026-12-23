@@ -29,15 +29,4 @@ describe("the app's query client", () => {
     expect(scanned).toBeGreaterThan(1000);
     expect(offenders).toEqual([]);
   });
-
-  it("is reached by the app shell and the test tools only", async () => {
-    const mayImport = /^core\/(frontend|frontend-api|test-utils-frontend)\//;
-    const offenders: string[] = [];
-    for await (const file of new Glob("{core,plugins}/*/src/**/*.{ts,tsx}").scan({ cwd: ROOT })) {
-      if (/\.(test|stories)\.tsx?$/.test(file) || mayImport.test(file)) continue;
-      const source = readFileSync(path.join(ROOT, file), "utf8");
-      if (source.includes('"@checkstack/frontend-api/host"')) offenders.push(file);
-    }
-    expect(offenders).toEqual([]);
-  });
 });

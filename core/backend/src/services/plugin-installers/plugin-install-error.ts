@@ -1,4 +1,5 @@
-import { PluginRuleError, type PluginErrorCode } from "@checkstack/common";
+import { type PluginErrorCode } from "@checkstack/common";
+import { PluginRuleError } from "@checkstack/common/host";
 
 /**
  * What went wrong with an install, by who can do something about it. The router

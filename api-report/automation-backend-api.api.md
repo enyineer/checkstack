@@ -618,25 +618,3 @@ function withEntityRemove<TState extends Record<string, unknown>>(args: { handle
 function withEntityWrite<TState extends Record<string, unknown>>(args: { handle: EntityHandle<TState> | undefined; id: string; opts?: EntityMutationOpts; apply: () => Promise<TState>; }): Promise<void>
 ```
 
-## entry ./host
-
-### AutomationHealthState
-```ts
-interface AutomationHealthState { status: string; inStatusSince: Date | string | null; inStatusForMs: number; latencyMs?: number; avgLatencyMs?: number; p95LatencyMs?: number; successRate?: number; lastRunAt?: Date | string; inMaintenance: boolean; transitionsInWindow: number; transitionWindowMinutes: number; evaluatedAt: Date | string; }
-```
-
-### AutomationHealthStateExtensionPoint
-```ts
-interface AutomationHealthStateExtensionPoint { register(provider: AutomationHealthStateProvider): void; }
-```
-
-### AutomationHealthStateProvider
-```ts
-interface AutomationHealthStateProvider { getHealthState(input: { systemId: string; configurationId?: string; transitionWindowMinutes?: number; }): Promise<AutomationHealthState>; getBulkHealthState(input: { systemIds: string[]; transitionWindowMinutes?: number; }): Promise<{ states: Record<string, AutomationHealthState>; }>; }
-```
-
-### automationHealthStateExtensionPoint
-```ts
-const automationHealthStateExtensionPoint: ExtensionPoint<AutomationHealthStateExtensionPoint>
-```
-

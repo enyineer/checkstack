@@ -120,22 +120,23 @@ registry installs it when the plugin registers, so mentions resolve as soon as
 the plugin loads, and the plugin module needs no import-time call:
 
 ```ts
+export const incidentMention: PluginMention = {
+  type: "incident", // STABLE - baked into every mention already written
+  label: "Incidents",
+  toRoute: ({ id }) =>
+    resolveRoute(incidentRoutes.routes.detail, { incidentId: id }),
+};
+
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  mentions: [
-    {
-      type: "incident", // STABLE - baked into every mention already written
-      label: "Incidents",
-      toRoute: ({ id }) =>
-        resolveRoute(incidentRoutes.routes.detail, { incidentId: id }),
-    },
-  ],
+  mentions: [incidentMention],
   // routes, extensions...
 });
 ```
 
 Search needs data, and data needs React, so it is installed separately by a
-headless component mounted on an **app-level** slot:
+headless component mounted on an **app-level** slot. Pass it the same object as
+in `mentions`: a plugin can only answer for the types it declared itself.
 
 ```tsx
 export const IncidentMentionRegistrar = () => {
@@ -161,7 +162,7 @@ export const IncidentMentionRegistrar = () => {
       isActive: incident.status !== "resolved",
     }));
     setMentionSearch({
-      type: "incident",
+      mention: incidentMention,
       search: async ({ query }) => filterMentionCandidates({ candidates, query }),
     });
   }, [items]);

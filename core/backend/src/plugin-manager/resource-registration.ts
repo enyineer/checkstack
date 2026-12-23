@@ -1,7 +1,6 @@
-import { pluginError } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import { type ResourceResolverRegistry } from "@checkstack/backend-api/host";
 import {
-  deriveResourceCapabilities,
   type AccessRule,
   type CapabilityDefinition,
   type PluginMetadata,
@@ -10,6 +9,7 @@ import {
   type ResourceType,
   type ResourceLevels,
 } from "@checkstack/common";
+import { deriveResourceCapabilities } from "@checkstack/common/host";
 import type {
   RegisterResourceOptions,
   ResourceRegistration,

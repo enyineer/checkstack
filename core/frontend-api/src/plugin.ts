@@ -1,4 +1,4 @@
-import { pluginError } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import React from "react";
 import { ApiRef } from "./api-ref";
 import {
@@ -176,6 +176,8 @@ export function createSlotExtension<
 /**
  * An extension with metadata and nothing to render. Use it for slots whose
  * consumers only read `metadata`; there is no `component: () => null`.
+ *
+ * @public Declares a slot filler that is only data, with its types checked.
  */
 export function defineMetadataExtension<
   TSlot extends SlotDefinition<unknown, unknown>
@@ -190,6 +192,8 @@ export type HeadlessInput = { id: string } & ExtensionReads &
 /**
  * A headless component mounted ONCE by the app shell (a synchronizer, a guard,
  * a registrar). It renders nothing visible and is also mounted in kiosk mode.
+ *
+ * @public Declares a slot filler that draws nothing, with its types checked.
  */
 export function defineHeadless(input: HeadlessInput): Extension<typeof ShellHeadlessSlot> {
   return createSlotExtension(ShellHeadlessSlot, input);
@@ -208,6 +212,9 @@ export type DashboardWidgetInput = { id: string } & DashboardSectionMetadata &
 /**
  * A section on the dashboard. The `id` doubles as the widget id stored in saved
  * dashboard layouts, so it must never change.
+ *
+ * @public Declares a dashboard widget outside the plugin definition, with its types
+ * checked.
  */
 export function defineDashboardWidget({
   id,
@@ -405,7 +412,20 @@ export interface PluginApi {
  * the ref was created with, so `useApi(ref)` never hands out something else.
  *
  * @example
- * apis: [defineApi({ ref: weatherApiRef, factory: ({ get }) => new WeatherClient(get(fetchApiRef)) })]
+ * interface WeatherApi { temperature(args: { city: string }): Promise<Response> }
+ * const weatherApiRef = createApiRef<WeatherApi>({ plugin: pluginMetadata, id: "weather" });
+ *
+ * createFrontendPlugin({
+ *   metadata: pluginMetadata,
+ *   apis: [
+ *     defineApi({
+ *       ref: weatherApiRef,
+ *       factory: ({ get }) => ({
+ *         temperature: ({ city }) => get(fetchApiRef).fetch(`https://weather.example/${city}`),
+ *       }),
+ *     }),
+ *   ],
+ * });
  */
 export function defineApi<T>(api: {
   ref: ApiRef<T>;

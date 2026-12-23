@@ -34,7 +34,7 @@ export function notFound({
  * existence check are one expression.
  *
  * @example
- * const incident = orThrow({ value: await service.get(input.id), what: "Incident" });
+ * const station = orThrow({ value: await loadStation(input.id), what: "Station" });
  */
 export function orThrow<T>({
   value,
@@ -67,7 +67,8 @@ export interface ConfigValidationIssue {
  * dropped (they cannot cross JSON).
  *
  * @example
- * const result = form.schema.safeParse(input.config);
+ * const providerConfigSchema = z.object({ url: z.string() });
+ * const result = providerConfigSchema.safeParse(input.config);
  * if (!result.success) throw configValidationError({ what: "provider config", issues: result.error.issues });
  */
 export function configValidationError({

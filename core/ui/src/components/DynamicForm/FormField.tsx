@@ -2,7 +2,8 @@ import React from "react";
 import type { FieldIssue } from "@checkstack/frontend-api";
 import { Code2, Plus } from "lucide-react";
 import { renderTemplatePreview } from "@checkstack/template-engine";
-import { fieldKindOf, midSentence, type DurationStorageUnit } from "@checkstack/common";
+import { type DurationStorageUnit } from "@checkstack/common";
+import { fieldKindOf, midSentence } from "@checkstack/common/host";
 
 import {
   Input,
@@ -22,9 +23,9 @@ import {
   FormRow,
   OptionCard,
   OptionCardGroup,
-  parseFieldHelp,
   SegmentedControl,
 } from "../../index";
+import { parseFieldHelp } from "../FieldHelp.logic";
 import { cn, focusRing, touchHitArea } from "../../utils";
 import type { TemplateValueInputActions } from "../TemplateValueInput";
 

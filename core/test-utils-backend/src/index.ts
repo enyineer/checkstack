@@ -26,7 +26,6 @@ export {
 } from "./mock-event-bus";
 export {
   withTestDb,
-  openExistingTestSchema,
   isIntegrationEnabled,
   isLoadTestEnabled,
   type TestDb,
@@ -39,11 +38,8 @@ export {
   type InheritanceWorld,
 } from "./inheritance-world";
 export {
-  createFakeAuth,
   PRIVATE_MARKER,
   teamRole,
-  type FakeAuth,
-  type FakeAuthOptions,
 } from "./fake-auth";
 export { createMockRpcContext } from "./mock-rpc-context";
 export {
@@ -77,17 +73,12 @@ export {
   callRouter,
   callRouterError,
   createCallContext,
-  fakeAuthFor,
   servicePrincipal,
   teamPrincipal,
   userPrincipal,
   type Principal,
   type TeamGrant,
 } from "./call-router";
-export {
-  createRecordingProxy,
-  type RegistrationRecorder,
-} from "@checkstack/backend-api/recording-proxy";
 export {
   createMockRpcClient,
   mockApi,
@@ -97,7 +88,6 @@ export {
   type MockRpcCall,
 } from "./mock-rpc-client";
 export {
-  IT_SERVICE_NAMES,
   ItServicesSchema,
   connectSshExecClient,
   createVendorRedirect,
@@ -105,11 +95,7 @@ export {
   describeItInProcess,
   describeItOptIn,
   describeItService,
-  encodeRconPacket,
   freePort,
-  isItEnabled,
-  isItServiceEnabled,
-  isProtocolItEnabled,
   itServices,
   loadItServices,
   runProbe,

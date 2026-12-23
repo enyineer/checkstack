@@ -1,4 +1,4 @@
-import { registerSandboxPolicyProvider } from "@checkstack/backend-api/sandbox";
+import { registerSandboxPolicyProvider } from "@checkstack/backend-api/host";
 import type { SatelliteAssignment } from "@checkstack/satellite-common";
 
 import { scriptPackageRootRef } from "@checkstack/script-packages-backend-api";

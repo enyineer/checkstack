@@ -3,7 +3,6 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { Glob } from "bun";
 import ts from "typescript";
-import { FEDERATION_SHARED } from "../core/frontend-api/src/federation-shared";
 
 /**
  * Guard: no state that only ONE copy of a package can see.
@@ -23,12 +22,10 @@ import { FEDERATION_SHARED } from "../core/frontend-api/src/federation-shared";
  * - a class used with `instanceof` recognizes instances of another copy
  *   (`isBrandedInstance`).
  *
- * `@checkstack/frontend-api` is a Module Federation singleton (the host's copy
- * is the only one), so the first two do not apply to it. That is read from
- * `FEDERATION_SHARED`, not listed here.
+ * `@checkstack/frontend-api` is a Module Federation singleton, but its `./host`
+ * entry is a second bundle of the same modules, so all three apply to it too.
  */
 const ROOT = path.join(import.meta.dir, "..");
-const FEDERATED = new Set(Object.keys(FEDERATION_SHARED));
 const FOUNDATION =
   /^@checkstack\/(common|backend-api|frontend-api|ui|sdk|drizzle-helper|healthcheck-execution|template-engine)$/;
 const CONTRACT = /-(api|common|utils)$/;
@@ -149,7 +146,6 @@ describe("module state every copy of a package shares", () => {
   it("declares module-level state with sharedState or explains why a copy is fine", () => {
     const hits: string[] = [];
     for (const source of sources) {
-      if (FEDERATED.has(source.pkg.name)) continue;
       for (const statement of source.sf.statements) {
         if (!ts.isVariableStatement(statement)) continue;
         if (statement.modifiers?.some((m) => m.kind === ts.SyntaxKind.DeclareKeyword)) continue;
@@ -168,7 +164,8 @@ describe("module state every copy of a package shares", () => {
   it("creates React contexts through createRegisteredContext", () => {
     const hits: string[] = [];
     for (const source of sources) {
-      if (FEDERATED.has(source.pkg.name)) continue;
+      // The one place that calls React's own function.
+      if (source.file.endsWith("/registered-context.ts")) continue;
       const visit = (node: ts.Node): void => {
         if (
           ts.isCallExpression(node) &&
@@ -206,7 +203,7 @@ describe("module state every copy of a package shares", () => {
     }
     const hits: string[] = [];
     for (const [name, { source, node }] of classes) {
-      if (FEDERATED.has(source.pkg.name) || !used.has(name)) continue;
+      if (!used.has(name)) continue;
       const branded = node.members.some(
         (member) =>
           ts.isMethodDeclaration(member) &&

@@ -124,11 +124,15 @@ type EditorImpl<Q extends QueryDocument> =
  * for AI agents.
  *
  * ```tsx
+ * import { LineChart } from "lucide-react";
+ * import { useMetricQueryData } from "./use-metric-query-data";
+ *
  * // Pass `Q` explicitly: a zod schema with `.default()`s does not infer it.
  * defineDashboardDataSource<MetricQuery>({
+ *   scope: ext,
  *   spec: metricDataSourceSpec, // from @checkstack/metricstream-common
  *   icon: LineChart,
- *   defaultQuery: () => ({ streamId: "", metricName: "" }),
+ *   defaultQuery: () => MetricQuerySchema.parse({}),
  *   describeQuery: (q) => q.metricName,
  *   useQueryData: useMetricQueryData,
  *   loadEditor: () => import("./MetricQueryEditor").then((m) => ({ default: m.MetricQueryEditor })),
@@ -390,7 +394,17 @@ export function currentVisualizationOptions({
  * @example
  * ext.metadata(DashboardTemplatePanelsSlot, {
  *   id: "dashboard.template.overview",
- *   metadata: { templateId: "overview", panels: [statusPanel] },
+ *   metadata: {
+ *     templateId: "overview",
+ *     panels: [
+ *       PanelSchema.parse({
+ *         id: "status",
+ *         type: "dashboards.timeseries",
+ *         title: "Status",
+ *         gridPos: { x: 0, y: 0, w: 6, h: 4 },
+ *       }),
+ *     ],
+ *   },
  * });
  */
 export interface DashboardTemplatePanelsMetadata extends SlotOrdering {

@@ -406,8 +406,9 @@ export function needsFilterOptions({
  *     label: "Logs",
  *     order: 0,
  *     supportedFilters: ["system", "stream", "level", "q", "pattern", "trace"],
- *     access: { accessRule: logstreamAccess.stream.read, objectType: logstreamResourceTypes.stream },
+ *     gate: { procedure: LogstreamApi.contract.searchEventsAcrossStreams },
  *   },
+ *   reads: [LogstreamApi.contract.searchEventsAcrossStreams],
  *   load: () => import("./components/LogsSignalsTab").then((m) => ({ default: m.LogsSignalsTab })),
  * })
  */

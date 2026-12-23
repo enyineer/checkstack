@@ -8,7 +8,11 @@ export * from "./strategy-test";
 export * from "./link-code";
 export * from "./link-flow";
 export * from "./oauth-urls";
-export * from "./client-ip";
+export {
+  CLIENT_IP_HEADER,
+  resolveClientIp,
+  trustedProxyHopsFromEnv,
+} from "./client-ip";
 export * from "./auth-error-redirect";
 
 export interface AuthStrategyExtensionPoint {

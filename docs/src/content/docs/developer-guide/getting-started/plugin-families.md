@@ -81,8 +81,8 @@ Every example follows the same rules, which are the rules of the platform's own 
 - **Config is a `Versioned` zod schema.** Every field is described and bounded, secrets use `secret()`, and the example test runs `auditConfigBounds` over the schema.
 - **Labels are `Text`.** Every user-visible string is a plain string or a localized `Text`.
 - **Ids belong to the plugin.** Most extension points take a local id: you contribute `acme`, the host stores `notification-acme.acme`. Some (storage, secrets, sign-in) take the full id, which the example builds with `qualifyId`. The stored id never changes after release.
-- **The manifest states what it was built against.** `checkstack.apiVersion` is the plugin API generation (`PLUGIN_API_VERSION` of `@checkstack/common`), `checkstack.engines` the Checkstack releases it supports, and `checkstack.pluginId` matches the code. The family itself is not written into the manifest.
-- **`zod` matches the host.** The scaffold declares the range the host shares (`HOST_SHARED_DEPENDENCIES.zod`), because a schema of another zod major is a different type and runtime.
+- **The manifest states what it was built against.** `checkstack.apiVersion` is the plugin API generation, `checkstack.engines` the Checkstack releases it supports, and `checkstack.pluginId` matches the code. The family itself is not written into the manifest.
+- **`zod` matches the host.** The scaffold declares the range the host shares, because a schema of another zod major is a different type and runtime.
 
 ## Every family works the first time
 

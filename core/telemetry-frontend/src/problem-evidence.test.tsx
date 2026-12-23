@@ -5,7 +5,7 @@ import { waitFor } from "@testing-library/react";
 import {
   registerDisplayNameNamespace,
   unregisterDisplayNameNamespace,
-} from "@checkstack/frontend-api";
+} from "@checkstack/frontend-api/host";
 import { TELEMETRY_SOURCE_TYPE_NAMES } from "./story-links";
 import { telemetrySourceFailingEvidence } from "./problem-evidence";
 

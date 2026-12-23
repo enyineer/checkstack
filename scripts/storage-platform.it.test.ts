@@ -22,11 +22,11 @@ import {
 } from "../core/storage-backend-api/src";
 import {
   isIntegrationEnabled,
-  isProtocolItEnabled,
   itServices,
   withTestDb,
   type TestDb,
 } from "../core/test-utils-backend/src";
+import { isProtocolItEnabled } from "../core/test-utils-backend/src/it/gating";
 import { createAdapterConfigStore } from "../core/storage-backend/src/adapter-config";
 import { createAdapterRegistry } from "../core/storage-backend/src/adapter-registry";
 import {

@@ -378,7 +378,7 @@ export function isDestinationSchema(schema: z.ZodTypeAny): boolean {
  *
  * @example
  * ```typescript
- * import { configString } from "@checkstack/backend-api";
+ * import { configString } from "@checkstack/common";
  *
  * const schema = z.object({
  *   apiToken: secret().describe("API Token"),

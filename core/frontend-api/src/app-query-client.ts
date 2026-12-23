@@ -1,4 +1,4 @@
-import { isDefinitiveError, isUnreachableError } from "@checkstack/common";
+import { isDefinitiveError, isUnreachableError } from "@checkstack/common/host";
 import {
   QueryClient,
   type InvalidateOptions,

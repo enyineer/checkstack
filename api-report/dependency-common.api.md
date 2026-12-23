@@ -30,11 +30,6 @@ const CreateHealthCheckRuleInputSchema: z.ZodObject<{ healthCheckId: z.ZodDefaul
 const DEPENDENCY_CHANGED: Signal<{ dependencyId: string; sourceSystemId: string; targetSystemId: string; action: "deleted" | "updated" | "created"; }>
 ```
 
-### DEPENDENCY_SIGNAL_SOURCE_ID
-```ts
-const DEPENDENCY_SIGNAL_SOURCE_ID: "dependency"
-```
-
 ### DEPENDENCY_WARNINGS_CHANGED
 ```ts
 const DEPENDENCY_WARNINGS_CHANGED: Signal<{ affectedSystemIds: string[]; }>
@@ -158,11 +153,6 @@ const dependencyResourceTypes: { dependency: ResourceType; }
 ### dependencyRoutes
 ```ts
 const dependencyRoutes: PluginRoutes<{ readonly map: RouteDefinition<never>; }>
-```
-
-### dependencyStateToKind
-```ts
-function dependencyStateToKind({ state }: { state: DerivedState; }): StatusOrNeutral
 ```
 
 ### dependencyTourContribution

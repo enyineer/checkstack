@@ -1,4 +1,4 @@
-import { hasFrontendPart } from "@checkstack/common";
+import { hasFrontendPart } from "@checkstack/common/host";
 
 /** The slice of a `plugins` row that decides whether a browser must react. */
 export interface PluginPackageRow {

@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { APP_DOC_SLUGS, DOCS_SITE_URL, docsPath, docsUrl } from "./docs-links";
+import { DOCS_SITE_URL } from "./docs-base";
+import { APP_DOC_SLUGS, docsPath, docsUrl } from "./docs-links";
 
 /**
  * Guards the docs<->app contract: every user-guide page the app deep-links to

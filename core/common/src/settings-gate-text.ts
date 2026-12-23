@@ -17,15 +17,6 @@ function resourceNoun({ rule }: { rule: AccessRule }): string {
   return rule.resourceLabelPlural.replaceAll(/[-_]/g, " ").toLowerCase();
 }
 
-/** "manage secrets": the level verb plus the rule's resource noun. */
-export function describeAccessRuleAction({
-  rule,
-}: {
-  rule: AccessRule;
-}): string {
-  return `${LEVEL_VERB[rule.level] ?? rule.level} ${resourceNoun({ rule })}`;
-}
-
 interface GateRequirements {
   rules: AccessRule[];
   /** A team grant (not only a global rule) admits someone. */

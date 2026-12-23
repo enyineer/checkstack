@@ -7,7 +7,7 @@ import { testPluginMetadata, Versioned, secret } from "@checkstack/common";
  */
 import { describe, expect, it, beforeEach } from "bun:test";
 import { z } from "zod";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import {
   createIntegrationProviderRegistry,
   type IntegrationProviderRegistry,

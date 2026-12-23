@@ -3,11 +3,10 @@ import { AlertCircle, CloudOff } from "lucide-react";
 import {
   GENERIC_ERROR_TEXT,
   loadErrorText,
-  MISSING_ERROR_TEXT,
-  resourceThing,
   userFacingError,
   type UserFacingError,
 } from "@checkstack/common";
+import { MISSING_ERROR_TEXT, resourceThing } from "@checkstack/common/host";
 import { AccessDeniedPanel } from "./AccessDenied";
 import {
   Alert,

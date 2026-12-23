@@ -4,7 +4,7 @@ import {
   FIRST_PARTY_SCOPE,
   HOST_SHARED_DEPENDENCIES,
   pluginError,
-} from "@checkstack/common";
+} from "@checkstack/common/host";
 import semver from "semver";
 import { z } from "zod";
 

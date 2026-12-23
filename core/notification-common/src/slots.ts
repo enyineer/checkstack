@@ -32,6 +32,8 @@ export interface SubjectKindMetadata extends SubjectKindRenderer, SlotOrdering {
  * metadata-only slot (nothing is rendered): the chips read `label` and `icon`.
  *
  * @example
+ * import { Server } from "lucide-react";
+ *
  * // In the plugin that emits `catalog.system` subjects
  * const ext = extensionScope({ plugin: pluginMetadata });
  * ext.metadata(SubjectKindSlot, {
@@ -64,7 +66,7 @@ export interface FollowDetailsMetadata extends SlotOrdering {
  *     target: catalogSystemTarget,
  *     component: AnomalyFieldMuteList,
  *   }),
- * }),
+ * });
  * ```
  */
 export const FollowDetailsSlot = createSlot<undefined, FollowDetailsMetadata>({ plugin: pluginMetadata, id: "follow-details" });

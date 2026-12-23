@@ -1,6 +1,6 @@
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { PluginArtifactStore } from "@checkstack/backend-api/host";
-import { pluginError } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import { installBundleFromArtifacts } from "./install-from-tarball";
 import { verifyAndBackfillArtifactDigest } from "./reload-verification";
 import { needsRuntimeInstall, runtimePackageDir } from "./runtime-package-dir";

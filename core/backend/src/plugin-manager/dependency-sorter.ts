@@ -1,10 +1,7 @@
 import type { ExtensionPoint, ServiceRef } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
-import {
-  parseQualifiedId,
-  PluginRuleError,
-  type PluginMetadata,
-} from "@checkstack/common";
+import { parseQualifiedId, type PluginMetadata } from "@checkstack/common";
+import { PluginRuleError } from "@checkstack/common/host";
 
 /** One step of a dependency cycle: `plugin` needs `needs` of the next plugin. */
 export interface CycleStep {

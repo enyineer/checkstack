@@ -10,24 +10,9 @@
 const CHECKSTACK_API_VERSION: "checkstack.io/v1"
 ```
 
-### CHECKSTACK_API_VERSION_ALIASES
-```ts
-const CHECKSTACK_API_VERSION_ALIASES: readonly string[]
-```
-
 ### DEFAULT_APPLY_DOCS
 ```ts
 const DEFAULT_APPLY_DOCS: Required<{ create?: string | undefined; update?: string | undefined; delete?: string | undefined; }>
-```
-
-### DEFAULT_PATH_PATTERN
-```ts
-const DEFAULT_PATH_PATTERN: ".checkstack/**/*.yaml"
-```
-
-### DEFAULT_SYNC_INTERVAL_SECONDS
-```ts
-const DEFAULT_SYNC_INTERVAL_SECONDS: 300
 ```
 
 ### DELETION_POLICIES
@@ -43,11 +28,6 @@ type EntityEnvelope = z.infer<typeof entityEnvelopeSchema>;
 ### EntityRef
 ```ts
 type EntityRef = z.infer<typeof entityRefSchema>;
-```
-
-### GITOPS_ANY_KIND_SCHEMA_PATH
-```ts
-const GITOPS_ANY_KIND_SCHEMA_PATH: "/api/gitops/v1/schemas/checkstack.json"
 ```
 
 ### GITOPS_OVERVIEW_SECTIONS
@@ -72,7 +52,7 @@ const GITOPS_SYNC_DEFAULT_RECOVERY_MS: number
 
 ### GitOpsApi
 ```ts
-const GitOpsApi: ClientDefinition<{ getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: ...[len=16957 sha1=ffd0797cb624]
+const GitOpsApi: ClientDefinition<{ getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: ...[len=16957 sha1=03dcd8966403]
 ```
 
 ### GitOpsFormValue
@@ -262,7 +242,7 @@ const gitopsCapabilities: Record<"view" | "manage" | "sync" | "viewProvenance", 
 
 ### gitopsContract
 ```ts
-const gitopsContract: { getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: z.ZodString ...[len=16944 sha1=5993dd5ab72a]
+const gitopsContract: { getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: z.ZodString ...[len=16944 sha1=7e05e038fbdb]
 ```
 
 ### gitopsKindRegistrySection
@@ -273,11 +253,6 @@ const gitopsKindRegistrySection: { readonly pageId: "developer"; readonly plugin
 ### gitopsKindSchemaPath
 ```ts
 function gitopsKindSchemaPath({ kind }: { kind: string; }): string
-```
-
-### gitopsLegacyRedirect
-```ts
-function gitopsLegacyRedirect({ tab, search, }: { tab: string | undefined; search: URLSearchParams; }): string
 ```
 
 ### gitopsLegacyRedirects
@@ -333,11 +308,6 @@ const gitopsSyncHealthAlertType: AlertType<NotificationTarget<GitopsProviderFoll
 ### gitopsTourContribution
 ```ts
 const gitopsTourContribution: TourContribution
-```
-
-### isKnownApiVersion
-```ts
-function isKnownApiVersion(apiVersion: string): boolean
 ```
 
 ### kindApplyDocsSchema
@@ -447,12 +417,12 @@ const provenanceEventSchema: z.ZodObject<{ id: z.ZodString; kind: z.ZodString; e
 
 ### provenanceSchema
 ```ts
-const provenanceSchema: z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: z.ZodString; providerId: z.ZodString; repository: z.ZodString; filePath: z.ZodString; sourceUrl: z.ZodNullable<z.ZodString>; lastSyncHash: z.ZodString; status: z.ZodEnum<{ error: "error"; orphaned: "orphaned"; synced: "synced"; }>; errorMessage: z.ZodNullable<z.ZodString>; warnings: z.ZodArray<z.ZodString>; lastSyncedAt: z.ZodDate; createdAt: z.ZodDate; }, z.core.$strip>
+const provenanceSchema: z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: z.ZodString; providerId: z.ZodString; repository: z.ZodString; filePath: z.ZodString; sourceUrl: z.ZodNullable<z.ZodString>; lastSyncHash: z.ZodString; status: z.ZodEnum<{ error: "error"; synced: "synced"; orphaned: "orphaned"; }>; errorMessage: z.ZodNullable<z.ZodString>; warnings: z.ZodArray<z.ZodString>; lastSyncedAt: z.ZodDate; createdAt: z.ZodDate; }, z.core.$strip>
 ```
 
 ### provenanceStatusSchema
 ```ts
-const provenanceStatusSchema: z.ZodEnum<{ error: "error"; orphaned: "orphaned"; synced: "synced"; }>
+const provenanceStatusSchema: z.ZodEnum<{ error: "error"; synced: "synced"; orphaned: "orphaned"; }>
 ```
 
 ### provenanceStatusToKind
@@ -463,11 +433,6 @@ function provenanceStatusToKind({ status, }: { status: ProvenanceStatus | undefi
 ### providerDisplayName
 ```ts
 function providerDisplayName({ config, target, }: { config?: Record<string, unknown> | null; target: string; }): { name: string; secondary: string | undefined; }
-```
-
-### providerTokenChange
-```ts
-function providerTokenChange({ authToken }: { authToken: unknown; }): ProviderTokenChange
 ```
 
 ### providerTypeInfoSchema

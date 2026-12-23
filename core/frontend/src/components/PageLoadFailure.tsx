@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
-import { OFFLINE_ERROR_TEXT } from "@checkstack/common";
+import { OFFLINE_ERROR_TEXT } from "@checkstack/common/host";
 import { backoffMs, useRuntimeConfig } from "@checkstack/frontend-api";
 import {
   Alert,

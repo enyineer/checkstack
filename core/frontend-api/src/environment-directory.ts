@@ -1,3 +1,4 @@
+import { sharedState } from "@checkstack/common";
 import { useEffect, useSyncExternalStore } from "react";
 
 /**
@@ -11,20 +12,25 @@ export interface EnvironmentEntry {
   name: string;
 }
 
-let entries: readonly EnvironmentEntry[] = [];
-const listeners = new Set<() => void>();
+const directory = sharedState<{
+  entries: readonly EnvironmentEntry[];
+  listeners: Set<() => void>;
+}>({
+  key: "frontend-api.environmentDirectory",
+  create: () => ({ entries: [], listeners: new Set() }),
+});
 
 const subscribe = (listener: () => void) => {
-  listeners.add(listener);
+  directory.listeners.add(listener);
   return () => {
-    listeners.delete(listener);
+    directory.listeners.delete(listener);
   };
 };
-const getSnapshot = () => entries;
+const getSnapshot = () => directory.entries;
 
 function setEntries({ next }: { next: readonly EnvironmentEntry[] }): void {
-  entries = next;
-  for (const listener of listeners) listener();
+  directory.entries = next;
+  for (const listener of directory.listeners) listener();
 }
 
 /** Report the environments (the catalog's picker does). Cleared on unmount. */

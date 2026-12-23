@@ -35,6 +35,9 @@ export class TemplateError extends Error {
   }
 }
 
+/**
+ * @public Thrown while a template is parsed; a caller catches it to show where.
+ */
 export class TemplateParseError extends TemplateError {
   constructor(args: {
     message: string;
@@ -46,6 +49,9 @@ export class TemplateParseError extends TemplateError {
   }
 }
 
+/**
+ * @public Thrown while a template is rendered; a caller catches it to show where.
+ */
 export class TemplateRenderError extends TemplateError {
   /** Path of access that failed, when the failure was a missing reference. */
   readonly path?: string;
@@ -62,6 +68,10 @@ export class TemplateRenderError extends TemplateError {
   }
 }
 
+/**
+ * @public Thrown for a filter nobody registered; a caller catches it to name the
+ * filter.
+ */
 export class UnknownFilterError extends TemplateRenderError {
   readonly filterName: string;
 

@@ -4,4 +4,6 @@ export * from "./reconcile";
 export * from "./unrecoverable";
 export * from "./options";
 export * from "./cron";
-export * from "./job-labels";
+export type {
+  JobLabel,
+} from "./job-labels";

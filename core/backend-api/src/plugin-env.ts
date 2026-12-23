@@ -1,9 +1,9 @@
 import {
   isQualifiedBy,
-  pluginError,
   type CapabilityDefinition,
   type PluginMetadata,
 } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import type {
   BackendPlugin,
   BackendPluginRegistry,

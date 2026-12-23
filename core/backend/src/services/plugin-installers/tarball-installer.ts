@@ -1,7 +1,5 @@
-import {
-  tarballPluginSourceSchema,
-  type PluginSource,
-} from "@checkstack/common";
+import { type PluginSource } from "@checkstack/common";
+import { tarballPluginSourceSchema } from "@checkstack/common/host";
 import { parseInstallerSource } from "./parse-source";
 import { type PluginInstaller, type FetchedTarball, type InstalledArtifact } from "@checkstack/backend-api";
 import { type PluginArtifactStore } from "@checkstack/backend-api/host";

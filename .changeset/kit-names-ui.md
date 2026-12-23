@@ -38,4 +38,4 @@ BREAKING CHANGES:
 | Middle size | `size="default"`, `size="base"` | `size="md"` |
 | `NumberInput` height | `size` | `controlSize` |
 | Heading level | `Subheading level={3}`, `CardTitle as="h2"` | `headingLevel={3}`, `headingLevel={2}` |
-| Import paths | `@checkstack/ui/src/vite-monaco`, `@checkstack/ui/src/components/CodeEditor/generateTypeDefinitions`, `@checkstack/ui/src/fonts.css`, `@checkstack/ui/src/themes.css` | `@checkstack/ui/vite-monaco`, `/type-definitions`, `/fonts.css`, `/themes.css` |
+| Import paths | `@checkstack/ui/src/vite-monaco`, `@checkstack/ui/src/components/CodeEditor/generateTypeDefinitions`, `@checkstack/ui/src/fonts.css`, `@checkstack/ui/src/themes.css` | `@checkstack/ui/host/vite-monaco` (for the platform only), `/type-definitions`, `/fonts.css`, `/themes.css` |

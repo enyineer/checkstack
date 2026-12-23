@@ -93,7 +93,7 @@ export function createSingleOwnerExtensionPoint<T>(
 
 /** What one plugin contributed to an extension point, as listed by the host. */
 export interface ExtensionPointContribution {
-  /** The handle method the plugin called (`register`, `addStrategy`, ...). */
+  /** The handle method the plugin called (`register`, `defineEntity`, ...). */
   method: string;
   /** The `id` (or `qualifiedId`) of the first argument, when it has one. */
   id?: string;

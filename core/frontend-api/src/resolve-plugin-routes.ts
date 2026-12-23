@@ -1,11 +1,11 @@
-import { pluginError } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import {
-  settingsPageGate,
   settingsRoutes,
   settingsSectionRoute,
   type RouteDefinition,
   type Text,
 } from "@checkstack/common";
+import { settingsPageGate } from "@checkstack/common/host";
 import type { FrontendPlugin, PluginRoute } from "./plugin";
 import type {
   SettingsPageLoader,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { gitProviderConfigForm, gitopsProviderTypeRegistry } from "@checkstack/gitops-common";
 import type { GitOpsProviderType } from "@checkstack/gitops-backend-api";
 import {

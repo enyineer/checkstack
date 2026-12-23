@@ -5,11 +5,26 @@
  * describes WHICH changes are automation triggers once, as data on the entity:
  *
  * ```ts
- * defineEntity({
- *   kind: INCIDENT_ENTITY_KIND,
- *   state, read,
- *   toPayload: incidentChangeToPayload,
- *   triggers: [incidentCreatedTrigger, incidentResolvedTrigger],
+ * const stationEntity = defineEntityType({
+ *   kind: entityKind("station"),
+ *   state: z.object({ online: z.boolean() }),
+ * });
+ * env.getExtensionPoint(entityExtensionPoint).defineEntity({
+ *   ...stationEntity,
+ *   // from the plugin's own table
+ *   read: async (ids) => Object.fromEntries(ids.map((id) => [id, { online: true }])),
+ *   triggers: [
+ *     defineEntityTrigger({
+ *       entity: stationEntity,
+ *       id: "offline",
+ *       label: "Station went offline",
+ *       description: "Fires when a station stops reporting.",
+ *       category: "Stations",
+ *       payloadSchema: z.object({ stationId: z.string() }),
+ *       toPayload: (changed) => ({ stationId: changed.id }),
+ *       when: (changed) => changed.prev?.online === true && changed.next?.online === false,
+ *     }),
+ *   ],
  * });
  * ```
  *

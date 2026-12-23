@@ -1,9 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import {
-  createJobClaims,
-  type JobDefinition,
-  type WorkerDefinition,
-} from "@checkstack/backend-api";
+import { type JobDefinition, type WorkerDefinition } from "@checkstack/backend-api";
+import { createJobClaims } from "@checkstack/backend-api/host";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import { z } from "zod";
 import { createPluginJobs } from "./plugin-jobs";

@@ -40,16 +40,6 @@ interface EmittedEvent { hook: string; payload: unknown; }
 interface ExtensionPointStub { ref: ExtensionPoint<unknown>; handle: unknown; }
 ```
 
-### FakeAuth
-```ts
-interface FakeAuth { auth: RpcContext["auth"]; setTuples(args: { objectType: string; objectId: string; tuples: ObjectTuple[]; }): void; setTeams(args: { userId: string; teamIds: string[]; }): void; setCreator(args: { userId: string; objectType: string; }): void; setLinks(args: { childId: string; systemIds: string[]; }): void; links: Map<string, string[]>; }
-```
-
-### FakeAuthOptions
-```ts
-interface FakeAuthOptions { inheritance?: { childType: string; kind: InheritanceKind; }; anonymousRules?: string[]; }
-```
-
 ### FakeRateLimiter
 ```ts
 type FakeRateLimiter = RateLimiterService & { windows: Map<string, { count: number; windowStart: number; }>; };
@@ -58,11 +48,6 @@ type FakeRateLimiter = RateLimiterService & { windows: Map<string, { count: numb
 ### FakeVerificationService
 ```ts
 type FakeVerificationService = VerificationService & { challenges: Map<string, FakeChallenge>; issued: Array<{ challengeId: string; code: string; input: VerificationIssueInput; }>; };
-```
-
-### IT_SERVICE_NAMES
-```ts
-const IT_SERVICE_NAMES: readonly ("dns" | "ldap" | "redis" | "proxy" | "minio" | "mysql" | "postgres" | "ssh" | "dnsDrift" | "snmp" | "mailpit" | "gotify" | "greenmail" | "dovecot" | "mosquitto" | "ldapTls" | "keycloak" | "jenkins" | "goalert" | "asterisk")[]
 ```
 
 ### InheritanceWorld
@@ -158,11 +143,6 @@ interface ReceivedRequest { method: string; url: string; path: string; headers: 
 ### RecordedSignal
 ```ts
 interface RecordedSignal<T = unknown> { signal: Signal<T>; payload: T; targetType: "broadcast" | "user" | "users" | "authorized"; userIds?: string[]; accessRule?: string; timestamp: Date; }
-```
-
-### RegistrationRecorder
-```ts
-type RegistrationRecorder = (args: { method: string; arg: unknown; }) => void;
 ```
 
 ### SelfSignedTls
@@ -275,11 +255,6 @@ function connectSshExecClient({ host, port, username, password, timeout, }: { ho
 function createCallContext({ principal, auth, context, }: { principal: Principal; auth?: RpcContext["auth"]; context?: Partial<RpcContext>; }): RpcContext
 ```
 
-### createFakeAuth
-```ts
-function createFakeAuth({ inheritance, anonymousRules, }?: FakeAuthOptions): FakeAuth
-```
-
 ### createFakeRateLimiter
 ```ts
 function createFakeRateLimiter({ now, }?: { now?: () => number; }): FakeRateLimiter
@@ -360,11 +335,6 @@ function createMockSignalService(): MockSignalService
 function createOutboxEmitHook(): OutboxEmitHook
 ```
 
-### createRecordingProxy
-```ts
-function createRecordingProxy({ record, name, settled, }?: { record?: RegistrationRecorder; name?: string; settled?: boolean; }): unknown
-```
-
 ### createTestPlugin
 ```ts
 function createTestPlugin({ plugin, database, services, apis, absentPlugins, extensionPoints, firstParty, unprovidedServices, }: TestPluginOptions): TestPlugin
@@ -410,16 +380,6 @@ function describeQueueContract<Config>({ name, createPod, cleanup, skip, delaySc
 function dropTestDatabase({ pool, name, timeoutMs, }: { pool: Pool; name: string; timeoutMs?: number; }): Promise<void>
 ```
 
-### encodeRconPacket
-```ts
-function encodeRconPacket({ id, type, body, }: { id: number; type: number; body: string; }): Buffer
-```
-
-### fakeAuthFor
-```ts
-function fakeAuthFor({ principal }: { principal: Principal; }): FakeAuth
-```
-
 ### freePort
 ```ts
 function freePort({ host }?: { host?: string; }): Promise<number>
@@ -430,24 +390,9 @@ function freePort({ host }?: { host?: string; }): Promise<number>
 function isIntegrationEnabled(): boolean
 ```
 
-### isItEnabled
-```ts
-function isItEnabled({ env }?: { env?: Env; }): boolean
-```
-
-### isItServiceEnabled
-```ts
-function isItServiceEnabled({ service, env, }: { service: ItServiceName; env?: Env; }): boolean
-```
-
 ### isLoadTestEnabled
 ```ts
 function isLoadTestEnabled(): boolean
-```
-
-### isProtocolItEnabled
-```ts
-function isProtocolItEnabled({ env }?: { env?: Env; }): boolean
 ```
 
 ### itServices
@@ -468,11 +413,6 @@ function mockApi<TDefinition extends ClientDefinition>(definition: TDefinition, 
 ### mockClient
 ```ts
 function mockClient<TDefinition extends ClientDefinition>(definition: TDefinition, implementation: Partial<InferClient<TDefinition>>): InferClient<TDefinition>
-```
-
-### openExistingTestSchema
-```ts
-function openExistingTestSchema<S extends Record<string, unknown>>({ schema, schemaName, connectionString, }: { schema: S; schemaName: string; connectionString: string; }): { db: SafeDatabase<S>; pool: Pool; close: () => Promise<void>; }
 ```
 
 ### provideService

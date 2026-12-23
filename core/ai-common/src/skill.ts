@@ -21,11 +21,6 @@ import {
  * relevant skills (a chat picker hides analyze-only skills, and vice versa).
  */
 
-/** The chat skill picker surface. */
-export const AI_SKILL_TARGET_CHAT = "chat";
-/** The `ai_analyze` automation action surface. */
-export const AI_SKILL_TARGET_AI_ANALYZE = "ai_analyze";
-
 /**
  * The surfaces a skill can target, as an OPEN id: the two surfaces above ship
  * with the platform, and a later surface needs no schema change (the target

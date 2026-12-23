@@ -32,7 +32,7 @@ const MAX_IDS_PER_DELIVERY = 1000;
  *   emitHook: context.emitHook,
  *   event: "created",
  *   resourceType: incidentResourceTypes.incident,
- *   ids: [incident.id],
+ *   ids: [id],
  * });
  * ```
  */

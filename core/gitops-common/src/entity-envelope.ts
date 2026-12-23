@@ -29,14 +29,6 @@ export function normalizeApiVersion(apiVersion: string): string {
     : apiVersion;
 }
 
-/** Whether `apiVersion` is the current version or one of its aliases. */
-export function isKnownApiVersion(apiVersion: string): boolean {
-  return (
-    apiVersion === CHECKSTACK_API_VERSION ||
-    CHECKSTACK_API_VERSION_ALIASES.includes(apiVersion)
-  );
-}
-
 /**
  * Regex for valid entity names.
  * Must start with a lowercase letter or digit, followed by lowercase letters, digits, or hyphens.

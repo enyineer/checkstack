@@ -1,14 +1,12 @@
 {
   "package": "@checkstack/queue-api",
-  "hasExportsMap": false,
+  "hasExportsMap": true,
   "entryPoints": {
     ".": {
       "ConsumeOptions": "interface",
       "CreateQueueArgs": "interface",
       "EnqueueOptions": "interface",
-      "JobIdentity": "interface",
       "JobLabel": "interface",
-      "JobLabels": "class",
       "JobState": "type",
       "JobSummary": "interface",
       "LabeledJobSummary": "type",
@@ -39,11 +37,13 @@
       "assertConsumeOptions": "function",
       "assertEnqueueOptions": "function",
       "assertRecurringOptions": "function",
-      "humanizeQueueName": "function",
       "isUnrecoverableJobError": "function",
       "nextCronRun": "function",
       "reconcileRecurringJobs": "function",
       "retryDelaySeconds": "function"
+    },
+    "./host": {
+      "JobLabels": "class"
     }
   },
   "patterns": []

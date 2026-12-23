@@ -1,14 +1,13 @@
 import { RpcApi } from "@checkstack/frontend-api";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
+import { type ClientDefinition, type InferClient } from "@checkstack/common";
 import {
   buildVersionedApiPath,
   clientDefinitionVersion,
   getDeclaredClientApiVersion,
   versionApiUrl,
-  type ClientDefinition,
-  type InferClient,
-} from "@checkstack/common";
+} from "@checkstack/common/host";
 
 /**
  * Rewrite an outgoing `/api/<pluginId>/<procedure>` request to the versioned

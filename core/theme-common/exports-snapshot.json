@@ -3,7 +3,6 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "DEFAULT_UI_PREFERENCES": "const",
       "GetUiPreferencesOutput": "type",
       "GetUiPreferencesOutputSchema": "const",
       "Theme": "type",

@@ -191,6 +191,9 @@ export interface CollectorInstanceNoun {
 /**
  * What {@link CollectorStrategy.execute} receives. Destructure only what you
  * use: `async execute({ client }: CollectorExecuteParams<MyConfig, MyClient>)`.
+ *
+ * @public Types the parameter of a collector's `execute` that is declared apart from
+ * it.
  */
 export type CollectorExecuteParams<
   TConfig,

@@ -123,8 +123,8 @@ type InferFieldState<T extends AggregatedField> =
  * @example
  * ```typescript
  * const fields = {
- *   avgResponseTimeMs: aggregatedAverage({...}),
- *   successRate: aggregatedRate({...}),
+ *   avgResponseTimeMs: aggregatedAverage({ "x-chart-type": "line", "x-anomaly-enabled": false }),
+ *   successRate: aggregatedRate({ "x-chart-type": "gauge", "x-anomaly-enabled": false }),
  * };
  * type Result = InferAggregatedResult<typeof fields>;
  * // Result = {
@@ -147,6 +147,8 @@ export type InferAggregatedResult<T extends AggregatedResultShape> = {
  *     "x-chart-type": "line",
  *     "x-chart-label": "Avg response time",
  *     "x-chart-unit": "ms",
+ *     "x-anomaly-enabled": true,
+ *     "x-anomaly-direction": "lower-is-better",
  *   }),
  * };
  * ```
@@ -187,6 +189,8 @@ export function aggregatedAverage(meta: ChartMeta): AggregatedAverageField {
  *     "x-chart-type": "gauge",
  *     "x-chart-label": "Success rate",
  *     "x-chart-unit": "%",
+ *     "x-anomaly-enabled": true,
+ *     "x-anomaly-direction": "higher-is-better",
  *   }),
  * };
  * ```
@@ -226,7 +230,8 @@ export function aggregatedRate(meta: ChartMeta): AggregatedRateField {
  *   errorCount: aggregatedCounter({
  *     "x-chart-type": "counter",
  *     "x-chart-label": "Errors",
-    "x-anomaly-direction": "lower-is-better",
+ *     "x-anomaly-enabled": true,
+ *     "x-anomaly-direction": "lower-is-better",
  *   }),
  * };
  * ```
@@ -258,8 +263,9 @@ export function aggregatedCounter(meta: ChartMeta): AggregatedCounterField {
  * const fields = {
  *   latencyRange: aggregatedMinMax({
  *     "x-chart-type": "line",
- *     "x-chart-label": "Latency Range",
+ *     "x-chart-label": "Latency range",
  *     "x-chart-unit": "ms",
+ *     "x-anomaly-enabled": false,
  *   }),
  * };
  * ```
@@ -310,14 +316,6 @@ const fieldRegistry = sharedState({
  *
  * @param fields - Map of field names to aggregated field definitions
  * @returns Object containing schema, fields, and merge function
- *
- * @example
- * ```typescript
- * const { schema, mergeAggregatedResults } = buildAggregatedResultSchema({
- *   avgResponseTimeMs: aggregatedAverage({ ... }),
- *   successRate: aggregatedRate({ ... }),
- * });
- * ```
  */
 export function buildAggregatedResultSchema<T extends AggregatedResultShape>(
   fields: T,
@@ -447,8 +445,8 @@ export interface VersionedAggregatedOptions<T extends AggregatedResultShape> {
  * const aggregatedResult = new VersionedAggregated({
  *   version: 1,
  *   fields: {
- *     avgResponseTimeMs: aggregatedAverage("_responseTime", {...}),
- *     successRate: aggregatedRate("_success", {...}),
+ *     avgResponseTimeMs: aggregatedAverage({ "x-chart-type": "line", "x-anomaly-enabled": false }),
+ *     successRate: aggregatedRate({ "x-chart-type": "gauge", "x-anomaly-enabled": false }),
  *   },
  * });
  * ```

@@ -2,10 +2,7 @@ import "@checkstack/test-utils-frontend/setup";
 import { describe, it, expect, mock, afterAll } from "bun:test";
 import { render } from "@testing-library/react";
 import * as realSignalFrontend from "@checkstack/signal-frontend";
-import {
-  PLUGIN_INSTALLED,
-  PLUGIN_DEREGISTERED,
-} from "@checkstack/signal-common";
+import { PLUGIN_INSTALLED, PLUGIN_DEREGISTERED } from "@checkstack/signal-common/host";
 
 // Snapshot the real module so the mock can be restored for later files.
 const realSignalFrontendModule = { ...realSignalFrontend };

@@ -15,12 +15,15 @@ export const PageCreateActionContext = createRegisteredContext<
  * it. Call it in the tab's component; the button leaves with the tab.
  *
  * ```tsx
- * usePageCreateAction(canCreate && <Button onClick={open}>New team</Button>);
+ * const create = accessApi.useProcedureAccess(AuthApi.contract.createTeam);
+ * usePageCreateAction(create.allowed && <Button onClick={() => navigate("/teams/new")}>New team</Button>);
  * ```
  *
  * While the tab shows an `EmptyState` with `ownsCreateAction`, the header hides
  * the button, so it is never offered twice. A page without tabs passes
  * `createAction` to its layout instead. Does nothing outside a `PageLayout`.
+ *
+ * @public A tab puts its "New" button in the page header with it.
  */
 export function usePageCreateAction(action: React.ReactNode): void {
   const reporter = React.useContext(PageCreateActionContext);

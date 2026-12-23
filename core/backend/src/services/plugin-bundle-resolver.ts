@@ -1,8 +1,5 @@
-import {
-  npmPluginSourceSchema,
-  type PluginSource,
-  type NpmPluginSource,
-} from "@checkstack/common";
+import { type PluginSource } from "@checkstack/common";
+import { npmPluginSourceSchema, type NpmPluginSource } from "@checkstack/common/host";
 import { type FetchedTarball } from "@checkstack/backend-api";
 import { type PluginInstallerRegistry } from "@checkstack/backend-api/host";
 import { PluginInstallError } from "./plugin-installers/plugin-install-error";

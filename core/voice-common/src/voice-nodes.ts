@@ -43,7 +43,6 @@ export type VoiceNodeTypeName = keyof typeof VOICE_NODE_TYPES;
 // ---------------------------------------------------------------------------
 
 export const PORT_NEXT = "next";
-export const PORT_DONE = "done";
 export const PORT_NO_ANSWER = "no-answer";
 export const PORT_INVALID = "invalid";
 export const PORT_NOT_UNDERSTOOD = "not-understood";
@@ -368,16 +367,6 @@ export function isCompiledListenNode(
   return (
     node?.type === VOICE_NODE_TYPES.listen &&
     CompiledListenFieldsSchema.safeParse(node).success
-  );
-}
-
-/** True when `node` is a compiled `voice.keypress` node. */
-export function isCompiledKeypressNode(
-  node: CompiledFlowNode | undefined,
-): node is CompiledKeypressNode {
-  return (
-    node?.type === VOICE_NODE_TYPES.keypress &&
-    CompiledKeypressFieldsSchema.safeParse(node).success
   );
 }
 

@@ -1,5 +1,5 @@
 import type { CleanupHandler, HookUnsubscribe } from "@checkstack/backend-api";
-import { hasBackendPart } from "@checkstack/common";
+import { hasBackendPart } from "@checkstack/common/host";
 import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 import { isBuiltinPluginId } from "./plugin-identity";
 import type { PluginJobs } from "./plugin-jobs";

@@ -4,7 +4,7 @@ import {
   WebSocketRouteStoreImpl,
   createScopedWsRegistry,
 } from "./ws-route-registry";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 
 function createMockHandler(): WebSocketRouteHandler {
   return {

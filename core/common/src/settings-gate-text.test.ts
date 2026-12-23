@@ -2,10 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { defineAccessRule, defineResource } from "./access-utils";
 import type { InstanceAccess } from "./access-utils";
 import type { ProcedureWithMeta } from "./procedure-gate";
-import {
-  describeAccessRuleAction,
-  describeWhoCanOpen,
-} from "./settings-gate-text";
+import { describeWhoCanOpen } from "./settings-gate-text";
 import type { ProcedureMetadata } from "./types";
 
 const secretAccess = defineResource({ plugin: { pluginId: "secrets" }, id: "secret", label: "Secret", labelPlural: "Secrets", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
@@ -141,13 +138,6 @@ describe("describeWhoCanOpen without a right to name", () => {
     expect(describeWhoCanOpen({ gate: { any: [] } }).reason).toBe(
       "Only administrators can open this page.",
     );
-  });
-});
-
-describe("describeAccessRuleAction", () => {
-  it("uses the declared plural label, else the humanized resource", () => {
-    expect(describeAccessRuleAction({ rule: secretAccess.manage })).toBe("manage secrets");
-    expect(describeAccessRuleAction({ rule: queueAccess.read })).toBe("view settings");
   });
 });
 

@@ -1,9 +1,5 @@
 import { z } from "zod";
-import {
-  DEFAULT_REGISTRY_ORDER,
-  type RegistryCapabilities,
-  type RegistryDefinition,
-} from "./registry-definition";
+import { DEFAULT_REGISTRY_ORDER, type RegistryDefinition } from "./registry-definition";
 import { pluginIconSchema } from "./icons";
 import { resolveText, type Text } from "./text";
 
@@ -124,26 +120,4 @@ export function compareRegistryEntries(
   if (byOrder !== 0) return byOrder;
   const byLabel = resolveText(a.label).localeCompare(resolveText(b.label));
   return byLabel === 0 ? a.id.localeCompare(b.id) : byLabel;
-}
-
-/** True when the entry is deprecated and should not be offered for new use. */
-export function isDeprecatedEntry({
-  definition,
-}: {
-  definition: Pick<RegistryDefinition, "deprecated">;
-}): boolean {
-  return definition.deprecated !== undefined;
-}
-
-/** Read one declared capability flag, with a default for an absent one. */
-export function readCapability<TValue extends boolean | number | string>({
-  definition,
-  key,
-  fallback,
-}: {
-  definition: { capabilities?: RegistryCapabilities };
-  key: string;
-  fallback: TValue;
-}): TValue {
-  return (definition.capabilities?.[key] ?? fallback) as TValue;
 }

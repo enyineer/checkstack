@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { IaNodes, defineMessages, defineSettingsPage, defineSettingsSection } from "@checkstack/common";
-import { buildIaTree } from "@checkstack/frontend-api";
+import { buildIaTree } from "@checkstack/frontend-api/host";
 import { buildBreadcrumbs, settingsTabRouteIds } from "./breadcrumbs.logic";
 
 const tree = buildIaTree({

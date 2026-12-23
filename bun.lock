@@ -280,7 +280,6 @@
         "@checkstack/problems-common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "@checkstack/triage-common": "workspace:*",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -5585,6 +5584,7 @@
         "@checkstack/script-packages-backend": "workspace:*",
         "@checkstack/script-packages-common": "workspace:*",
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/sdk": "workspace:*",
         "@checkstack/secrets-backend": "workspace:*",
         "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",

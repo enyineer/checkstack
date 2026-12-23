@@ -10,11 +10,12 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./host": "./src/host.ts",
     "./code-editor": "./src/components/CodeEditor/index.ts",
     "./package.json": "./package.json",
     "./tailwind-preset": "./tailwind-preset.js",
-    "./vite-monaco": "./src/vite-monaco.ts",
-    "./type-definitions": "./src/components/CodeEditor/generateTypeDefinitions.ts",
+    "./host/vite-monaco": "./src/vite-monaco.ts",
+    "./type-definitions": "./src/type-definitions.ts",
     "./fonts.css": "./src/fonts.css",
     "./themes.css": "./src/themes.css"
   },

@@ -5,26 +5,6 @@
 
 ## entry .
 
-### PLUGIN_DEREGISTERED
-```ts
-const PLUGIN_DEREGISTERED: Signal<{ packageName: string; }>
-```
-
-### PLUGIN_INSTALLED
-```ts
-const PLUGIN_INSTALLED: Signal<{ packageName: string; version: string; }>
-```
-
-### PLUGIN_SIGNAL_SCOPE
-```ts
-const PLUGIN_SIGNAL_SCOPE: "plugin"
-```
-
-### SIGNAL_SCOPE_META_KEY
-```ts
-const SIGNAL_SCOPE_META_KEY: "signalScope"
-```
-
 ### ServerToClientMessage
 ```ts
 type ServerToClientMessage = { type: "pong"; } | { type: "connected"; userId: string; } | { type: "signal"; signalId: string; pluginId: string; payload: unknown; timestamp: string; resourceKey?: string; } | { type: "error"; message: string; };
@@ -63,10 +43,5 @@ function createSignal<T>(props: { plugin: Pick<PluginMetadata, "pluginId">; id: 
 ### emitsSignal
 ```ts
 function emitsSignal<T, I = unknown, O = unknown>(props: { signal: Signal<T>; input?: z.ZodType<I>; output?: z.ZodType<O>; payload: (call: { input: I; output: O; }) => T; }): ProcedureEmission
-```
-
-### signalScopeMeta
-```ts
-const signalScopeMeta: { readonly signalScope: "plugin"; }
 ```
 

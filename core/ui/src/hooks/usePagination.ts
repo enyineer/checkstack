@@ -58,23 +58,23 @@ export interface UsePaginationOptions {
  * ```tsx
  * // Simple usage with usePluginClient
  * const pagination = usePagination({ defaultLimit: 20 });
- *
- * const { data, isLoading } = notificationClient.getNotifications.useQuery({
+ * const stations = usePluginClient(StationApi).listStations.useGatedQuery({
  *   limit: pagination.limit,
  *   offset: pagination.offset,
- *   unreadOnly: true,
  * });
  *
  * // Update total when data changes
- * useEffect(() => {
- *   if (data) pagination.setTotal(data.total);
- * }, [data, pagination]);
+ * usePaginationSync(pagination, stations.state === "ready" ? stations.data.total : undefined);
  *
  * return (
- *   <>
- *     {data?.notifications.map(n => <Notification key={n.id} {...n} />)}
- *     <Pagination {...pagination} loading={isLoading} />
- *   </>
+ *   <QueryBoundary query={stations} resource="stations">
+ *     {(data) => (
+ *       <>
+ *         {data.items.map((station) => <p key={station.id}>{station.name}</p>)}
+ *         <Pagination page={pagination.page} totalPages={pagination.totalPages} onPageChange={pagination.setPage} />
+ *       </>
+ *     )}
+ *   </QueryBoundary>
  * );
  * ```
  */
@@ -142,14 +142,13 @@ export function usePagination({
  * @example
  * ```tsx
  * const pagination = usePagination({ defaultLimit: 20 });
- *
- * const { data, isLoading } = notificationClient.getNotifications.useQuery({
+ * const stations = usePluginClient(StationApi).listStations.useGatedQuery({
  *   limit: pagination.limit,
  *   offset: pagination.offset,
  * });
  *
  * // Auto-sync total from response
- * usePaginationSync(pagination, data?.total);
+ * usePaginationSync(pagination, stations.state === "ready" ? stations.data.total : undefined);
  * ```
  */
 export function usePaginationSync(

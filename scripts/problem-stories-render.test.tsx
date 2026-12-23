@@ -1,7 +1,7 @@
 import "../core/test-utils-frontend/src/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { resolveStoredText } from "../core/common/src/index";
-import { pluginRegistry } from "../core/frontend-api/src/index";
+import { hostPluginRegistry } from "../core/frontend-api/src/host";
 import {
   assertNoDefinitionIdLeak,
   mockApi,
@@ -280,7 +280,7 @@ function detailOf({ story }: { story: ProblemDetail["story"] }): ProblemDetail {
   };
 }
 
-afterEach(() => pluginRegistry.reset());
+afterEach(() => hostPluginRegistry.reset());
 
 describe("every problem kind's story renders without leaking a definition id", () => {
   it("covers all thirteen in-tree kinds", () => {

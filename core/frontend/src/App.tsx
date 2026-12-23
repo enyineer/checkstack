@@ -25,12 +25,8 @@ import {
 } from "@checkstack/common";
 import {
   ApiProvider,
-  createApiResolver,
-  type HostApi,
   loggerApiRef,
   accessApiRef,
-  placeholderApi,
-  PlaceholderApiBoundary,
   fetchApiRef,
   rpcApiRef,
   AppBannerSlot,
@@ -41,21 +37,27 @@ import {
   ExtensionComponent,
   useSlotExtensions,
   ShellHeadlessSlot,
+  ShellNavigationContext,
+  type NavRevealRequest,
+  type ShellNavigation,
+  useRuntimeConfig,
+  OrpcQueryProvider,
+} from "@checkstack/frontend-api";
+import {
+  createApiResolver,
+  type HostApi,
+  placeholderApi,
+  PlaceholderApiBoundary,
   ShellQueries,
   reportCaughtError,
   KioskContext,
   KIOSK_PARAM,
-  ShellNavigationContext,
-  type NavRevealRequest,
-  type ShellNavigation,
   isKioskActive,
   RuntimeConfigProvider,
   useRuntimeConfigLoading,
-  useRuntimeConfig,
   useRuntimeConfigContext,
-  OrpcQueryProvider,
   readBootstrap,
-} from "@checkstack/frontend-api";
+} from "@checkstack/frontend-api/host";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { AppQueryClient } from "@checkstack/frontend-api/host";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
@@ -76,8 +78,8 @@ import {
   Panel,
   cn,
   focusRing,
-  SHELL_MAIN_ID,
 } from "@checkstack/ui";
+import { SHELL_MAIN_ID } from "@checkstack/ui/host";
 import { SignalProvider } from "@checkstack/signal-frontend";
 import { SignalAutoInvalidator } from "./components/SignalAutoInvalidator";
 import {

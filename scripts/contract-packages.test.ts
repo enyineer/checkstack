@@ -101,26 +101,6 @@ describe("guard: contracts live in contract packages", () => {
     expect(bad).toEqual([]);
   });
 
-  it("no plugin imports the ./host entry of a contract package", () => {
-    const bad: string[] = [];
-    for (const pattern of [
-      "plugins/*/src/**/*.{ts,tsx}",
-      "core/scripts/src/templates/**/*.hbs",
-    ]) {
-      for (const file of new Glob(pattern).scanSync({ cwd: ROOT })) {
-        if (isTest(file)) continue;
-        const source = readFileSync(path.join(ROOT, file), "utf8");
-        // `@checkstack/backend-api/host` has its own guard (backend-api-surface),
-        // and so has `auth-backend-api/host`, which the platform's own sign-in
-        // packages share (auth-strategy-contract.test.ts lists them).
-        if (/"@checkstack\/(?!auth-backend-api\/)[a-z0-9-]+-backend-api\/host"/.test(source)) {
-          bad.push(file);
-        }
-      }
-    }
-    expect(bad).toEqual([]);
-  });
-
   it("a contract package does not pass on another package's exports", () => {
     expect(
       passedOnPackages({

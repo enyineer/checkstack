@@ -50,10 +50,6 @@ export type SafeDatabase<S extends Record<string, unknown>> = Omit<
 export type DatabaseDeps<S extends Record<string, unknown> | undefined> =
   S extends undefined ? unknown : { database: SafeDatabase<NonNullable<S>> };
 
-export type PluginContext = {
-  pluginId: string;
-};
-
 /**
  * Context available during the afterPluginsReady phase.
  * Contains hook operations that are only safe after all plugins are initialized.

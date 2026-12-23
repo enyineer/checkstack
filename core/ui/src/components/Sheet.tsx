@@ -22,6 +22,7 @@ const Sheet: React.FC<DialogProps> = DialogPrimitive.Root;
 const SheetTrigger: React.ForwardRefExoticComponent<
   PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>
 > = DialogPrimitive.Trigger;
+/** @public Closes the sheet from a button of your own. */
 const SheetClose: React.ForwardRefExoticComponent<
   PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>
 > = DialogPrimitive.Close;

@@ -29,13 +29,11 @@
       "UnaryExpr": "interface",
       "UnknownFilterError": "class",
       "createDefaultFilterRegistry": "function",
-      "createFilterRegistry": "function",
       "evaluate": "function",
       "evaluateBoolean": "function",
       "isTruthy": "function",
       "parseCondition": "function",
       "parseTemplate": "function",
-      "pointRange": "function",
       "render": "function",
       "renderTemplatePreview": "function"
     }

@@ -10,7 +10,9 @@ import { act, fireEvent } from "@testing-library/react";
  * reports "required" for a field that is visibly filled in.
  *
  * @example
- * typeInto({ element: view.getByLabelText(/^Name/), value: "First item" });
+ * import { screen } from "@testing-library/react";
+ *
+ * typeInto({ element: screen.getByLabelText(/^Name/), value: "First item" });
  */
 export function typeInto({
   element,

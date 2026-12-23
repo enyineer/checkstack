@@ -10,11 +10,6 @@
 const ACCESS_LEVELS: readonly ["read", "operate", "manage"]
 ```
 
-### ACCESS_MODE_DESCRIPTORS
-```ts
-const ACCESS_MODE_DESCRIPTORS: { object: AccessModeDescriptor<"object">; record: AccessModeDescriptor<"record">; type: AccessModeDescriptor<"type">; id: AccessModeDescriptor<"id">; parent: AccessModeDescriptor<"parent">; create: AccessModeDescriptor<"create">; global: AccessModeDescriptor<"global">; listFilter: AccessModeDescriptor<"listFilter">; parentRecord: AccessModeDescriptor<"parentRecord">; bulk: AccessModeDescriptor<"bulk">; }
-```
-
 ### ACTOR_TYPES
 ```ts
 const ACTOR_TYPES: readonly ["system", "user", "application", "service"]
@@ -38,16 +33,6 @@ const AUTOMATION_SECRET_MARKER_PREFIX: "__autosecret__:"
 ### AccessLevel
 ```ts
 type AccessLevel = (typeof ACCESS_LEVELS)[number];
-```
-
-### AccessModeDescribeContext
-```ts
-interface AccessModeDescribeContext { qualifiedRuleId: string; qualifiedResourceType: string; action: TeamAccessAction; }
-```
-
-### AccessModeDescriptor
-```ts
-interface AccessModeDescriptor<K extends InstanceAccessMode> { by: K; describe(config: ModeOf<K>, ctx: AccessModeDescribeContext): AuthzClause | null; }
 ```
 
 ### AccessRule
@@ -80,11 +65,6 @@ type ActualType = "string" | "number" | "boolean" | "null" | "array" | "object";
 type AiExposedTool = AiReadTool | AiWriteTool;
 ```
 
-### AiExposureGap
-```ts
-interface AiExposureGap { procedure: string; message: string; }
-```
-
 ### AiNotATool
 ```ts
 type AiNotATool = Exclude<AiProcedureExposure, AiExposedTool>;
@@ -103,11 +83,6 @@ type AiProcedureExposure = AiReadTool | AiWriteTool | { exclude: string; } | { h
 ### AiReadTool
 ```ts
 interface AiReadTool extends AiExposedToolBase { effect: "read"; callAssistant?: true; projectResult?: (output: unknown) => unknown; }
-```
-
-### AiToolEffectKind
-```ts
-type AiToolEffectKind = "read" | "mutate" | "destructive";
 ```
 
 ### AiToolRef
@@ -130,16 +105,6 @@ interface AiWriteTool extends AiExposedToolBase { effect: "mutate" | "destructiv
 type AnomalySensitivityMultiplier = (typeof ANOMALY_SENSITIVITY_MULTIPLIERS)[number];
 ```
 
-### AnyText
-```ts
-type AnyText = Text | StoredText;
-```
-
-### ApiProtocolPrefix
-```ts
-type ApiProtocolPrefix = "/api" | "/rest";
-```
-
 ### AppDocSlug
 ```ts
 type AppDocSlug = (typeof APP_DOC_SLUGS)[AppDocSlugKey];
@@ -153,11 +118,6 @@ type AppDocSlugKey = keyof typeof APP_DOC_SLUGS;
 ### ArtifactTypeId
 ```ts
 type ArtifactTypeId = string & { readonly __artifactTypeId: unique symbol; };
-```
-
-### AssertMigrationChainOptions
-```ts
-interface AssertMigrationChainOptions { version: number; migrations: readonly Pick<MigrationStep, "fromVersion" | "toVersion">[]; }
 ```
 
 ### AssertableField
@@ -300,11 +260,6 @@ interface AuthorizationSpec { authentication: string; globalRules: string[]; ins
 interface AuthzClause { mode: InstanceAccessMode; text: string; facts: Record<string, unknown>; }
 ```
 
-### BACKEND_PLUGIN_TYPES
-```ts
-const BACKEND_PLUGIN_TYPES: readonly ["backend", "plugin"]
-```
-
 ### BUILTIN_FIELD_KINDS
 ```ts
 const BUILTIN_FIELD_KINDS: { readonly resource: FieldKind<string | string[]>; readonly duration: FieldKind<number | { seconds: number; } | { minutes: number; } | { hours: number; }>; readonly secret: FieldKind<string>; readonly keyValue: FieldKind<Record<string, string>>; }
@@ -328,16 +283,6 @@ const CAPABILITY_LEVELS: readonly ["view", "operate", "edit", "admin"]
 ### CHANGES_SAVED
 ```ts
 const CHANGES_SAVED: "Changes saved."
-```
-
-### CHECKSTACK_PACKAGE_TYPES
-```ts
-const CHECKSTACK_PACKAGE_TYPES: readonly [...("plugin" | "backend" | "frontend" | "common" | "backend-api")[], "tooling"]
-```
-
-### CLONE_NAME_SUFFIX
-```ts
-const CLONE_NAME_SUFFIX: "(copy)"
 ```
 
 ### CORRELATION_ID_HEADER
@@ -415,11 +360,6 @@ interface ChartMetaAnomalyNumeric extends BaseHealthResultMeta { "x-chart-type":
 type ChartType = "line" | "bar" | "pie" | "counter" | "gauge" | "boolean" | "text" | "status";
 ```
 
-### CheckstackPackageType
-```ts
-type CheckstackPackageType = (typeof CHECKSTACK_PACKAGE_TYPES)[number];
-```
-
 ### ClientDefinition
 ```ts
 interface ClientDefinition<TContract extends AnyContractRouter = AnyContractRouter> { readonly pluginId: string; readonly contract: TContract; readonly version?: number; readonly __contractType?: TContract; }
@@ -465,16 +405,6 @@ interface ConnectionTestOutcome { ok: boolean; message: Text; details?: string; 
 type ConnectionTestResult = z.infer<typeof connectionTestResultSchema>;
 ```
 
-### ContractBoundsIssue
-```ts
-interface ContractBoundsIssue { procedure: string; issue: string; }
-```
-
-### ContractIssue
-```ts
-interface ContractIssue { field: string; message: string; }
-```
-
 ### ContractProcedureBuilderWithInputOutput
 ```ts
 interface ContractProcedureBuilderWithInputOutput<TInputSchema extends AnySchema, TOutputSchema extends AnySchema, TErrorMap extends ErrorMap, TMeta extends Meta> extends ContractProcedure<TInputSchema, TOutputSchema, TErrorMap, TMeta> { errors<U extends ErrorMap>(errors: U): ContractProcedureBuilderWithInputOutput<TInputSchema, TOutputSchema, MergedErrorMap<TErrorMap, U>, TMeta>; meta(meta: TMeta): ContractProcedureBuilderWithInputOutput<TInputSchema, TOutputSchema, TErrorMap, TMeta>; route(route: Route): ContractProcedureBuilderWithInputOutput<TInputSchema, TOutputSchema, TErrorMap, TMeta>; }
@@ -485,24 +415,9 @@ interface ContractProcedureBuilderWithInputOutput<TInputSchema extends AnySchema
 interface ContributedSettingsSection { pageId: string; pluginId: string; section: SettingsSectionDescriptor; }
 ```
 
-### DEFAULT_API_VERSION
-```ts
-const DEFAULT_API_VERSION: 1
-```
-
-### DEFAULT_DEV_PERSONA
-```ts
-const DEFAULT_DEV_PERSONA: "admin" | "viewer" | "editor" | "guest"
-```
-
 ### DEFAULT_REGISTRY_ORDER
 ```ts
 const DEFAULT_REGISTRY_ORDER: 1000
-```
-
-### DEV_ADMIN_IDENTITY
-```ts
-const DEV_ADMIN_IDENTITY: DevPersonaIdentity
 ```
 
 ### DEV_PERSONAS
@@ -510,49 +425,9 @@ const DEV_ADMIN_IDENTITY: DevPersonaIdentity
 const DEV_PERSONAS: readonly ["admin", "editor", "viewer", "guest"]
 ```
 
-### DEV_PERSONA_COOKIE
-```ts
-const DEV_PERSONA_COOKIE: "checkstack_dev_persona"
-```
-
-### DEV_PERSONA_DESCRIPTIONS
-```ts
-const DEV_PERSONA_DESCRIPTIONS: Record<"admin" | "viewer" | "editor" | "guest", string>
-```
-
-### DEV_PERSONA_ENV
-```ts
-const DEV_PERSONA_ENV: "CHECKSTACK_DEV_PERSONA"
-```
-
-### DEV_PERSONA_TEAM
-```ts
-const DEV_PERSONA_TEAM: { readonly id: "dev-team"; readonly name: "Dev team"; readonly description: "Seeded by checkstack-dev for the editor persona."; }
-```
-
-### DEV_PERSONA_USERS
-```ts
-const DEV_PERSONA_USERS: { readonly editor: { readonly id: "dev-editor"; readonly name: "Dev Editor"; readonly email: "editor@checkstack.local"; }; readonly viewer: { readonly id: "dev-viewer"; readonly name: "Dev Viewer"; readonly email: "viewer@checkstack.local"; }; }
-```
-
-### DOCS_BASE_PATH
-```ts
-const DOCS_BASE_PATH: "/checkstack"
-```
-
-### DOCS_SITE_URL
-```ts
-const DOCS_SITE_URL: "https://enyineer.github.io/checkstack"
-```
-
 ### DURATION_STORAGE_UNITS
 ```ts
 const DURATION_STORAGE_UNITS: readonly ["ms", "s", "min", "h", "d"]
-```
-
-### DURATION_UNIT_LABELS
-```ts
-const DURATION_UNIT_LABELS: Readonly<Record<"min" | "ms" | "s" | "h" | "d", { one: string; many: string; short: string; }>>
 ```
 
 ### DURATION_UNIT_MS
@@ -700,16 +575,6 @@ type ExtractParams<T extends string> = T extends `${string}:${infer Param}/${inf
 interface ExtractedMention extends MentionRef { label: string; }
 ```
 
-### FIRST_PARTY_SCOPE
-```ts
-const FIRST_PARTY_SCOPE: "@checkstack/"
-```
-
-### FRONTEND_PLUGIN_TYPES
-```ts
-const FRONTEND_PLUGIN_TYPES: readonly ["frontend", "plugin"]
-```
-
 ### FieldDescription
 ```ts
 interface FieldDescription { label: string; describePath?: (jsonPath: string) => string; unit?: string; }
@@ -770,29 +635,9 @@ interface FormSection { id: string; title: string; description?: string; }
 const GENERIC_ERROR_TEXT: "Something went wrong. Try again in a moment."
 ```
 
-### GLOSSARY
-```ts
-const GLOSSARY: readonly [{ readonly use: "Needs attention, Logs and metrics, or Possible anomalies"; readonly not: readonly ["signal"]; }, { readonly use: "Check item"; readonly not: readonly ["collector"]; }, { readonly use: "Check type, Sign-in method or Delivery channel"; readonly not: readonly ["strategy", "strategies"]; }, { readonly use: "Result, or Things it created"; readonly not: readonl ...[len=3906 sha1=376fa11f8c95]
-```
-
-### GROUP_MODE_WORD
-```ts
-const GROUP_MODE_WORD: Readonly<Record<"any" | "all" | "none", string>>
-```
-
 ### Gate
 ```ts
 type Gate = { procedure: ProcedureWithMeta; } | { signedIn: true; } | { anyRule: readonly AccessRule[]; } | { managesAnyTeam: true; } | { inAnyTeam: true; } | { public: true; } | { all: readonly Gate[]; } | { any: readonly Gate[]; };
-```
-
-### GateCapabilityGap
-```ts
-interface GateCapabilityGap { rule: string; type: string; message: string; }
-```
-
-### GateData
-```ts
-type GateData = { procedure: { rules: string[]; mode: ProcedureGateKind; resourceType?: string; parentType?: string; userType: string; }; } | { signedIn: true; } | { anyRule: string[]; } | { managesAnyTeam: true; } | { inAnyTeam: true; } | { public: true; } | { all: GateData[]; } | { any: GateData[]; };
 ```
 
 ### GatePrincipal
@@ -803,16 +648,6 @@ interface GatePrincipal { isAuthenticated: boolean; accessRules: readonly string
 ### GitOpsLockDeclaration
 ```ts
 interface GitOpsLockDeclaration { kind: string; idParam: string; }
-```
-
-### GithubPluginSource
-```ts
-type GithubPluginSource = z.infer<typeof githubPluginSourceSchema>;
-```
-
-### GlossaryEntry
-```ts
-interface GlossaryEntry { use: string; not: readonly string[]; except?: string; }
 ```
 
 ### GroupMemberRule
@@ -845,16 +680,6 @@ const GroupModeSchema: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>
 interface GroupOutcome { groupId: string; mode: GroupMode; label?: string; severity: RuleSeverity; state: RuleState; message?: string; }
 ```
 
-### HOST_SHARED_DEPENDENCIES
-```ts
-const HOST_SHARED_DEPENDENCIES: Readonly<Record<string, string>>
-```
-
-### HTTP_REASON_PHRASES
-```ts
-const HTTP_REASON_PHRASES: Readonly<Record<number, readonly string[]>>
-```
-
 ### HealthResultMeta
 ```ts
 type HealthResultMeta = ChartMetaAnomalyNumeric | ChartMetaAnomalyCategorical | ChartMetaAnomalyDisabled | NonChartMeta;
@@ -865,24 +690,9 @@ type HealthResultMeta = ChartMetaAnomalyNumeric | ChartMetaAnomalyCategorical | 
 interface Hook<T = unknown> { readonly id: string; readonly payload: z.ZodType<T>; readonly bestEffort: boolean; readonly version: number; readonly description?: string; readonly legacyIds?: readonly string[]; readonly queueId: string; readonly outbox: boolean; readonly internal: boolean; }
 ```
 
-### IA_LEVEL1
-```ts
-const IA_LEVEL1: readonly IaLevel1Node[]
-```
-
 ### IA_SETTINGS
 ```ts
 const IA_SETTINGS: IaLevel1Node
-```
-
-### IA_SETTINGS_SECTIONS
-```ts
-const IA_SETTINGS_SECTIONS: readonly IaSettingsSection[]
-```
-
-### IaExemptPlacement
-```ts
-type IaExemptPlacement = Extract<IaPlacement, { exempt: string; }>;
 ```
 
 ### IaLevel1Node
@@ -893,11 +703,6 @@ interface IaLevel1Node { id: IaNodeId; label: Text; landing: string; description
 ### IaNodeId
 ```ts
 type IaNodeId = (typeof IaNodes)[keyof typeof IaNodes];
-```
-
-### IaNodePlacement
-```ts
-type IaNodePlacement = Extract<IaPlacement, { parent: IaNodeId; }>;
 ```
 
 ### IaNodes
@@ -915,11 +720,6 @@ type IaPlacement<TParentRoute = string> = (IaPlacementCommon & { parent: IaNodeI
 type IaPlacementSpec<TKey extends string = string> = IaPlacement<TKey | IaRouteRef>;
 ```
 
-### IaRoutePlacement
-```ts
-type IaRoutePlacement = Extract<IaPlacement, { parentRoute: string; }>;
-```
-
 ### IaRouteRef
 ```ts
 interface IaRouteRef { readonly id: string; }
@@ -928,11 +728,6 @@ interface IaRouteRef { readonly id: string; }
 ### IaSection
 ```ts
 interface IaSection { id: string; label: Text; keywords?: readonly string[]; }
-```
-
-### IaSettingsSection
-```ts
-interface IaSettingsSection { id: IaNodeId; label: Text; audience: "you" | "managers" | "admins"; }
 ```
 
 ### IconName
@@ -1005,11 +800,6 @@ interface JsonSchemaPropertyCore<Self = JsonSchemaPropertyCore<unknown>> { type?
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue; };
 ```
 
-### LEGACY_OPERATORS
-```ts
-const LEGACY_OPERATORS: readonly string[]
-```
-
 ### LENGTH_OPERATORS
 ```ts
 const LENGTH_OPERATORS: ReadonlySet<"includes" | "endsWith" | "startsWith" | "matches" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse">
@@ -1045,11 +835,6 @@ const MAX_CONNECTION_TEST_MESSAGE_CHARS: 2000
 const MAX_PATTERN_INPUT_CHARS: number
 ```
 
-### MAX_PATTERN_LENGTH
-```ts
-const MAX_PATTERN_LENGTH: 500
-```
-
 ### MAX_QUALIFIED_ID_CHARS
 ```ts
 const MAX_QUALIFIED_ID_CHARS: 200
@@ -1068,21 +853,6 @@ const MAX_RULES_PER_GROUP: 50
 ### MAX_RULES_PER_SET
 ```ts
 const MAX_RULES_PER_SET: 100
-```
-
-### MAX_SUMMARY_LENGTH
-```ts
-const MAX_SUMMARY_LENGTH: 200
-```
-
-### MENTION_SCHEME
-```ts
-const MENTION_SCHEME: "checkstack:"
-```
-
-### MISSING_ERROR_TEXT
-```ts
-const MISSING_ERROR_TEXT: "It does not exist or was deleted."
 ```
 
 ### MarkdownLink
@@ -1135,11 +905,6 @@ type MountOf<P extends string> = `/${P}` | `/${P}/${string}` | ReservedMountNoun
 const NEUTRAL_STATUS: "neutral"
 ```
 
-### NON_LOADABLE_PACKAGE_TYPES
-```ts
-const NON_LOADABLE_PACKAGE_TYPES: readonly ["tooling", "backend-api"]
-```
-
 ### NO_TEAM_GRANTS
 ```ts
 const NO_TEAM_GRANTS: Readonly<Record<TeamGrantLevel, ReadonlySet<string>>>
@@ -1175,29 +940,14 @@ interface NoRuleGate { kind: "noRule"; userType: string; }
 interface NonChartMeta extends BaseHealthResultMeta { "x-chart-type"?: never; "x-anomaly-enabled"?: never; "x-anomaly-direction"?: never; "x-anomaly-min-absolute-delta"?: never; "x-anomaly-min-relative-delta"?: never; }
 ```
 
-### NpmPluginSource
-```ts
-type NpmPluginSource = z.infer<typeof npmPluginSourceSchema>;
-```
-
 ### NumericAnomalyDirection
 ```ts
 type NumericAnomalyDirection = "higher-is-better" | "lower-is-better" | "deviation";
 ```
 
-### OFFLINE_ERROR_TEXT
-```ts
-const OFFLINE_ERROR_TEXT: "Checkstack cannot be reached."
-```
-
 ### OPERATOR_LABELS
 ```ts
 const OPERATOR_LABELS: Record<"includes" | "endsWith" | "startsWith" | "matches" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse", string>
-```
-
-### OPERATOR_PHRASES
-```ts
-const OPERATOR_PHRASES: Record<"includes" | "endsWith" | "startsWith" | "matches" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse", string>
 ```
 
 ### ObjectAccessAction
@@ -1225,39 +975,14 @@ interface OptionsResolverRef { readonly id: string & { readonly [optionsResolver
 const PATTERN_OPERATORS: ReadonlySet<"includes" | "endsWith" | "startsWith" | "matches" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse">
 ```
 
-### PLUGIN_API_VERSION
-```ts
-const PLUGIN_API_VERSION: 1
-```
-
 ### PLUGIN_ERRORS_DOC_PATH
 ```ts
 const PLUGIN_ERRORS_DOC_PATH: string
 ```
 
-### PLUGIN_ERROR_CODES
-```ts
-const PLUGIN_ERROR_CODES: readonly ("CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" | "CSP206" | "CSP207" | "CSP208" | "CSP209" | "CSP210" | "CSP211" | "CSP212" | "CSP213" | "CSP214" | "CSP301" | "CSP302" | "CSP303" | "CSP304" | "CSP305" | "CSP306" | "CSP307" | "CSP308" | "CSP309" | "CSP310" | "CSP311" | "CSP312" | "CSP313" | "CSP314" | "CSP315" | "CSP316" | "CSP401" | "CSP402" | "CSP403" | "CSP404" | "CSP405" | "CSP406" | "CSP407" | "CSP408" | "CSP409" | "CSP410" | "CSP411" | "CSP412" | "CSP413" | "CSP501" | "CSP502" | "CSP503" | "CSP504" | "CSP505" | "CSP506" | "CSP507" | "CSP508" | "CSP601" | "CSP602" | "CSP603" | "CSP604" | "CSP605" | "CSP606" | "CSP607" | "CSP608" | "CSP609" | "CSP610" | "CSP611" | "CSP701" | "CSP702" | "CSP703" | "CSP704" | "CSP705" | "CSP706" | "CSP707" | "CSP708" | "CSP709" | "CSP710" | "CSP711" | "CSP712" | "CSP713" | "CSP714" | "CSP715" | "CSP716" | "CSP717" | "CSP718" | "CSP719")[]
-```
-
 ### PLUGIN_ID_REGEX
 ```ts
 const PLUGIN_ID_REGEX: RegExp
-```
-
-### PLUGIN_PARTS
-```ts
-const PLUGIN_PARTS: readonly ["common", "backend", "frontend"]
-```
-
-### PLUGIN_PART_EXPORTS
-```ts
-const PLUGIN_PART_EXPORTS: Readonly<Record<"backend" | "frontend" | "common", string>>
-```
-
-### PLUGIN_PART_SOURCES
-```ts
-const PLUGIN_PART_SOURCES: Readonly<Record<"backend" | "frontend" | "common", string>>
 ```
 
 ### PRESET_ROLES
@@ -1331,11 +1056,6 @@ type PartialUpdateSchema<S extends z.ZodRawShape> = z.ZodObject<{ [K in keyof S]
 type PlainConfigMeta = Omit<ConfigMeta, "x-secret" | "x-secret-id">;
 ```
 
-### PluginAssetPath
-```ts
-interface PluginAssetPath { packageName: string; version?: string; assetPath: string; }
-```
-
 ### PluginAuthor
 ```ts
 type PluginAuthor = z.infer<typeof pluginAuthorSchema>;
@@ -1376,19 +1096,9 @@ interface PluginMetadata { pluginId: string; title: string; readonly firstParty?
 type PluginPackageType = z.infer<typeof pluginPackageTypeSchema>;
 ```
 
-### PluginPart
-```ts
-type PluginPart = (typeof PLUGIN_PARTS)[number];
-```
-
 ### PluginRoutes
 ```ts
 interface PluginRoutes<T extends Record<string, RouteDefinition<string>> = Record<string, RouteDefinition<string>>> { pluginId: string; routes: T; }
-```
-
-### PluginRuleError
-```ts
-class PluginRuleError { cause?: unknown; constructor(__0: { code: PluginErrorCode; message: string; cause?: unknown; }); message: string; name: string; readonly [BRAND]: true; readonly code: "CSP101" | "CSP102" | "CSP103" | "CSP104" | "CSP105" | "CSP106" | "CSP107" | "CSP108" | "CSP109" | "CSP110" | "CSP112" | "CSP113" | "CSP114" | "CSP115" | "CSP201" | "CSP202" | "CSP203" | "CSP204" | "CSP205" |  ...[len=1628 sha1=1171d0429c3d]
 ```
 
 ### PluginSource
@@ -1404,11 +1114,6 @@ interface PresetRole { id: PresetRoleId; level: CapabilityLevel; title: string; 
 ### PresetRoleId
 ```ts
 type PresetRoleId = (typeof PRESET_ROLE_IDS)[number];
-```
-
-### PreviewPlaceholder
-```ts
-interface PreviewPlaceholder { scope: "input" | "current"; path: string; }
 ```
 
 ### PrivilegePolicy
@@ -1599,11 +1304,6 @@ type RegistryMetaDto = z.infer<typeof registryMetaDtoSchema>;
 ### RegistryStability
 ```ts
 type RegistryStability = "stable" | "beta" | "experimental";
-```
-
-### RemoteNameCollision
-```ts
-interface RemoteNameCollision { remoteName: string; packageNames: string[]; }
 ```
 
 ### ReparsablePayload
@@ -1911,11 +1611,6 @@ const RuleValueSchema: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoole
 const SECRET_CLEAR_SENTINEL: "\0__checkstack_clear_secret__"
 ```
 
-### SERVER_ERROR_TEXT
-```ts
-const SERVER_ERROR_TEXT: "Something went wrong on the server. Try again in a moment."
-```
-
 ### SETTINGS_GROUP_META
 ```ts
 const SETTINGS_GROUP_META: Readonly<Record<SettingsGroup, SettingsGroupMeta>>
@@ -1941,11 +1636,6 @@ const STATUS_RANK: Readonly<Record<"maintenance" | "up" | "degraded" | "down" | 
 const STATUS_WORD: Readonly<Record<"maintenance" | "up" | "degraded" | "down" | "nodata" | "paused", string>>
 ```
 
-### STORED_SECRET_MARKER_PREFIXES
-```ts
-const STORED_SECRET_MARKER_PREFIXES: readonly string[]
-```
-
 ### SYSTEM_ACTOR
 ```ts
 const SYSTEM_ACTOR: { type: "user" | "application" | "system" | "service"; id: string; name?: string | undefined; }
@@ -1954,11 +1644,6 @@ const SYSTEM_ACTOR: { type: "user" | "application" | "system" | "service"; id: s
 ### SYSTEM_FILTER_ALIAS_PARAM
 ```ts
 const SYSTEM_FILTER_ALIAS_PARAM: "systemId"
-```
-
-### SYSTEM_FILTER_NAME_PARAM
-```ts
-const SYSTEM_FILTER_NAME_PARAM: "systemName"
 ```
 
 ### SYSTEM_FILTER_PARAM
@@ -1999,16 +1684,6 @@ interface SchemaVariant { label: string; node: SchemaNode; }
 ### SecretMeta
 ```ts
 type SecretMeta = PlainConfigMeta & { id?: string; };
-```
-
-### SettingsCapabilityGap
-```ts
-interface SettingsCapabilityGap { pluginId: string; pageId: string; sectionId: string; kind: "missing"; message: string; }
-```
-
-### SettingsChangeGateGap
-```ts
-interface SettingsChangeGateGap { pluginId: string; pageId: string; sectionId: string; message: string; }
 ```
 
 ### SettingsDefinition
@@ -2144,16 +1819,6 @@ const TIME_RANGE_PRESETS: readonly TimeRangePreset[]
 ### TRANSPORT_STAGES
 ```ts
 const TRANSPORT_STAGES: readonly ["dns", "connect", "tls", "request", "response"]
-```
-
-### TRANSPORT_STAGE_LABELS
-```ts
-const TRANSPORT_STAGE_LABELS: Record<"connect" | "dns" | "tls" | "request" | "response", string>
-```
-
-### TarballPluginSource
-```ts
-type TarballPluginSource = z.infer<typeof tarballPluginSourceSchema>;
 ```
 
 ### TeamAccessAction
@@ -2311,21 +1976,6 @@ interface VersionedPluginRecord<T = unknown> extends VersionedRecord<T> { plugin
 interface VersionedRecord<T = unknown> { version: number; data: T; migratedAt?: Date; originalVersion?: number; }
 ```
 
-### acceptCorrelationId
-```ts
-function acceptCorrelationId({ value, }: { value: string | null | undefined; }): string | undefined
-```
-
-### actualTypeOf
-```ts
-function actualTypeOf(value: unknown): ActualType
-```
-
-### apiRouterKey
-```ts
-function apiRouterKey({ pluginId, version, }: { pluginId: string; version: number; }): string
-```
-
 ### applySettingsKeywords
 ```ts
 function applySettingsKeywords({ pages, contributions, }: { pages: readonly ResolvedSettingsPage[]; contributions: readonly SettingsKeywordContribution[]; }): ResolvedSettingsPage[]
@@ -2336,16 +1986,6 @@ function applySettingsKeywords({ pages, contributions, }: { pages: readonly Reso
 function artifactTypeId(id: string): ArtifactTypeId
 ```
 
-### assertDottedId
-```ts
-function assertDottedId({ id, what, }: { id: string; what: string; }): void
-```
-
-### assertMigrationChainFromV1
-```ts
-function assertMigrationChainFromV1({ version, migrations, }: AssertMigrationChainOptions): void
-```
-
 ### assertQualifiedBy
 ```ts
 function assertQualifiedBy({ id, pluginId, kind, allowedNamespaces, }: { id: string; pluginId: string; kind: string; allowedNamespaces?: readonly string[]; }): void
@@ -2354,81 +1994,6 @@ function assertQualifiedBy({ id, pluginId, kind, allowedNamespaces, }: { id: str
 ### assertValidGate
 ```ts
 function assertValidGate({ gate, where, }: { gate: Gate; where: string; }): void
-```
-
-### auditChangeLevelGate
-```ts
-function auditChangeLevelGate({ gate }: { gate: Gate; }): string[]
-```
-
-### auditCollectorResultContract
-```ts
-function auditCollectorResultContract(contract: CollectorResultContract<unknown, string>): ContractIssue[]
-```
-
-### auditContractAiExposure
-```ts
-function auditContractAiExposure({ procedures, }: { procedures: ReadonlyMap<string, Pick<ProcedureMetadata, "userType" | "ai" | "operationType">>; }): AiExposureGap[]
-```
-
-### auditContractDocs
-```ts
-function auditContractDocs({ procedures, }: { procedures: ReadonlyMap<string, DocumentableMeta>; }): Array<{ procedure: string; message: string; }>
-```
-
-### auditContractInputBounds
-```ts
-function auditContractInputBounds({ contract, seen, }: { contract: unknown; seen?: WeakSet<object>; }): ContractBoundsIssue[]
-```
-
-### auditGateCapabilities
-```ts
-function auditGateCapabilities({ gate, teamScopableTypes, where, }: { gate: Gate; teamScopableTypes: ReadonlySet<string>; where: string; }): GateCapabilityGap[]
-```
-
-### auditInputSchemaBounds
-```ts
-function auditInputSchemaBounds({ schema, }: { schema: z.ZodType; }): string[]
-```
-
-### auditPreviewSpec
-```ts
-function auditPreviewSpec({ preview, }: { preview: AiPreviewSpec; }): string[]
-```
-
-### auditProcedureAiExposure
-```ts
-function auditProcedureAiExposure({ meta, }: { meta: Pick<ProcedureMetadata, "userType" | "ai"> & Partial<Pick<ProcedureMetadata, "operationType">>; }): string[]
-```
-
-### auditProcedureDocs
-```ts
-function auditProcedureDocs({ meta, }: { meta: DocumentableMeta; }): string[]
-```
-
-### auditSettingsCapabilities
-```ts
-function auditSettingsCapabilities({ pages, teamScopableTypes, }: { pages: readonly SettingsPageDescriptor[]; teamScopableTypes: ReadonlySet<string>; }): SettingsCapabilityGap[]
-```
-
-### auditSettingsChangeGates
-```ts
-function auditSettingsChangeGates({ pages, contributions, }: { pages: readonly SettingsPageDescriptor[]; contributions?: readonly ContributedSettingsSection[]; }): SettingsChangeGateGap[]
-```
-
-### backendEntryFile
-```ts
-function backendEntryFile({ pkg, }: { pkg: Record<string, unknown>; }): string | undefined
-```
-
-### backendModuleSpecifier
-```ts
-function backendModuleSpecifier({ packageName, type, }: { packageName: string; type: string; }): string
-```
-
-### bestDurationUnit
-```ts
-function bestDurationUnit({ ms, smallest, }: { ms: number; smallest?: DurationStorageUnit; }): DurationStorageUnit
 ```
 
 ### buildAuthorizationSpec
@@ -2446,19 +2011,9 @@ function buildClonedName({ name }: { name: string; }): string
 function buildDevPersonaSeed({ createCapableTypes, viewerRoleId, }: { createCapableTypes: readonly string[]; viewerRoleId: string; }): DevPersonaSeed
 ```
 
-### buildMentionHref
-```ts
-function buildMentionHref({ type, id }: MentionRef): string
-```
-
 ### buildMentionMarkdown
 ```ts
 function buildMentionMarkdown({ type, id, label, }: MentionRef & { label: string; }): string
-```
-
-### buildRouteDefinition
-```ts
-function buildRouteDefinition({ pluginId, key, mount, spec, localKeys, }: { pluginId: string; key: string; mount: string; spec: Pick<RouteSpec, "path" | "legacy"> & { ia?: IaPlacementSpec; }; localKeys?: ReadonlySet<string>; }): RouteDefinition
 ```
 
 ### buildSchemaTree
@@ -2476,11 +2031,6 @@ function buildSettingsRegistry({ pages, sections, }: { pages: readonly SettingsP
 function buildSettingsSearchIndex({ pages, }: { pages: readonly ResolvedSettingsPage[]; }): SettingsSearchEntry[]
 ```
 
-### buildVersionedApiPath
-```ts
-function buildVersionedApiPath({ prefix, pluginId, version, }: { prefix: ApiProtocolPrefix; pluginId: string; version: number; }): string
-```
-
 ### canAccessType
 ```ts
 function canAccessType({ accessRule, objectType, parentType, principal, }: { accessRule: AccessRule; objectType: string; parentType?: string; principal: GatePrincipal; }): boolean
@@ -2491,11 +2041,6 @@ function canAccessType({ accessRule, objectType, parentType, principal, }: { acc
 function capabilityLevelRank({ level, }: { level: CapabilityLevel; }): number
 ```
 
-### checkJsonPathSyntax
-```ts
-function checkJsonPathSyntax(path: string): string | undefined
-```
-
 ### checkRulePattern
 ```ts
 function checkRulePattern(pattern: string): string | undefined
@@ -2504,11 +2049,6 @@ function checkRulePattern(pattern: string): string | undefined
 ### childJsonPath
 ```ts
 function childJsonPath({ parent, key, }: { parent: string; key: string | number; }): string
-```
-
-### clientDefinitionVersion
-```ts
-function clientDefinitionVersion({ def, }: { def: { version?: number; }; }): number
 ```
 
 ### collectAllPages
@@ -2536,11 +2076,6 @@ function configBoolean(meta: PlainConfigMeta): z.ZodBoolean
 function configNumber(meta: PlainConfigMeta): z.ZodNumber
 ```
 
-### configRegistry
-```ts
-const configRegistry: z.core.$ZodRegistry<ConfigMeta, z.core.$ZodType<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>>
-```
-
 ### configString
 ```ts
 function configString(meta: PlainConfigMeta): z.ZodString
@@ -2554,11 +2089,6 @@ const connectionTestResultSchema: z.ZodObject<{ ok: z.ZodBoolean; message: z.Zod
 ### corePlugin
 ```ts
 const corePlugin: { readonly pluginId: "core"; }
-```
-
-### corePluginMetadata
-```ts
-const corePluginMetadata: PluginMetadata
 ```
 
 ### countLabel
@@ -2579,11 +2109,6 @@ function createRoutes<const P extends string, const T extends { [K in keyof T]: 
 ### decideProcedureAccess
 ```ts
 function decideProcedureAccess({ plan, facts, }: { plan: ProcedureAccessPlan; facts: ProcedureAccessFacts; }): ProcedureAccessVerdict
-```
-
-### declareClientApiVersion
-```ts
-function declareClientApiVersion({ pluginId, version, }: { pluginId: string; version: number; }): void
 ```
 
 ### declaredId
@@ -2676,31 +2201,6 @@ function defineSettingsSection<const C extends ContributedSettingsSection>(contr
 function defineTransportPlugin<TClient>({ pluginMetadata, }: { pluginMetadata: { pluginId: string; }; }): TransportPluginRef<TClient>
 ```
 
-### deriveResourceCapabilities
-```ts
-function deriveResourceCapabilities({ pluginMetadata, resource, }: { pluginMetadata: Pick<PluginMetadata, "pluginId" | "title">; resource: { noun: string; labelPlural: string; rules: { read: AccessRule; operate?: AccessRule; manage: AccessRule; }; }; }): CapabilityDefinition[]
-```
-
-### deriveRuleId
-```ts
-function deriveRuleId({ position, content, }: { position: string; content: unknown; }): string
-```
-
-### describeAccessRuleAction
-```ts
-function describeAccessRuleAction({ rule, }: { rule: AccessRule; }): string
-```
-
-### describeDeprecation
-```ts
-function describeDeprecation({ deprecated, }: { deprecated: ProcedureDeprecation; }): string
-```
-
-### describeInstanceAccess
-```ts
-function describeInstanceAccess(config: InstanceAccess, ctx: AccessModeDescribeContext): AuthzClause | null
-```
-
 ### describeRulePath
 ```ts
 function describeRulePath({ items, path, }: { items: AssertionSetInput; path: ReadonlyArray<string | number>; }): string | null
@@ -2714,11 +2214,6 @@ function describeTimeRange({ range }: { range: TimeRange; }): string
 ### describeWhoCanOpen
 ```ts
 function describeWhoCanOpen({ gate }: { gate: Gate; }): ClosedPageText
-```
-
-### devPersonaPrincipal
-```ts
-function devPersonaPrincipal({ persona, rules, createCapableTypes, viewerRules, guestRules, }: { persona: DevPersona; rules: readonly AccessRule[]; createCapableTypes: readonly string[]; viewerRules?: readonly string[]; guestRules?: readonly string[]; }): GatePrincipal
 ```
 
 ### devPersonaSchema
@@ -2776,16 +2271,6 @@ function evaluateAssertionSet({ set, result, describeField, }: EvaluateSetInput)
 function evaluateGate({ gate, principal, }: { gate: Gate; principal: GatePrincipal; }): boolean
 ```
 
-### evaluateLegacyOperator
-```ts
-function evaluateLegacyOperator({ operator, actual, expected, }: { operator: string; actual: unknown; expected: unknown; }): boolean
-```
-
-### evaluateOperatorOnValue
-```ts
-function evaluateOperatorOnValue({ operator, actual, expected, expectedType, }: { operator: RuleOperator; actual: unknown; expected: RuleValue | undefined; expectedType: RuleExpectedType; }): ValueVerdict
-```
-
 ### evaluateRule
 ```ts
 function evaluateRule({ rule, result, describeField, readSource, }: { rule: GroupMemberRule; result: Record<string, unknown>; describeField?: DescribeField; readSource?: ReturnType<typeof createSourceReader>; }): RuleOutcome
@@ -2794,11 +2279,6 @@ function evaluateRule({ rule, result, describeField, readSource, }: { rule: Grou
 ### expectedPhrase
 ```ts
 function expectedPhrase({ operator, value, unit, expectedType, }: { operator: RuleOperator; value?: unknown; unit?: string; expectedType?: RuleExpectedType; }): string
-```
-
-### exportTarget
-```ts
-function exportTarget({ exports, subpath, }: { exports: unknown; subpath: string; }): string | undefined
 ```
 
 ### extractAiToolPlaceholders
@@ -2811,34 +2291,14 @@ function extractAiToolPlaceholders({ text, }: { text: string; }): string[]
 function extractErrorMessage(error: unknown, fallback?: string): string
 ```
 
-### extractJsonPathValue
-```ts
-function extractJsonPathValue({ path, json }: { path: string; json: unknown; }): unknown
-```
-
 ### extractMentions
 ```ts
 function extractMentions({ markdown, }: { markdown: string; }): ExtractedMention[]
 ```
 
-### extractPreviewPlaceholders
-```ts
-function extractPreviewPlaceholders({ template, }: { template: string; }): PreviewPlaceholder[]
-```
-
-### extractRouteParams
-```ts
-function extractRouteParams(path: string): string[]
-```
-
 ### field
 ```ts
 const field: { text: (ui?: FieldUi & { format?: TextFormat; minLength?: number; maxLength?: number; templatable?: boolean; destination?: boolean; }) => z.ZodString; textarea: (ui?: FieldUi & { maxLength?: number; }) => z.ZodString; number: (ui?: FieldUi & { unit?: string; min?: number; max?: number; integer?: boolean; }) => z.ZodNumber; percent: (ui?: FieldUi) => z.ZodNumber; boolean: (ui?: FieldU ...[len=1610 sha1=1bbb5d6e0483]
-```
-
-### fieldKindOf
-```ts
-function fieldKindOf(node: Readonly<Record<string, unknown>>): string | undefined
 ```
 
 ### filesystemPolicySchema
@@ -2851,11 +2311,6 @@ const filesystemPolicySchema: z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ off: 
 function fillRoutePath({ path, params, }: { path: string; params?: Record<string, string>; }): string
 ```
 
-### fillTextParams
-```ts
-function fillTextParams({ template, params, }: { template: string; params?: Record<string, string | number>; }): string
-```
-
 ### filterIdsByReadScope
 ```ts
 function filterIdsByReadScope({ scope, ids, }: { scope: ReadScope; ids: readonly string[]; }): string[]
@@ -2864,26 +2319,6 @@ function filterIdsByReadScope({ scope, ids, }: { scope: ReadScope; ids: readonly
 ### filterVisibleSettings
 ```ts
 function filterVisibleSettings({ pages, principal, }: { pages: readonly ResolvedSettingsPage[]; principal: GatePrincipal; }): ResolvedSettingsPage[]
-```
-
-### findRemoteNameCollisions
-```ts
-function findRemoteNameCollisions({ packageNames, }: { packageNames: readonly string[]; }): RemoteNameCollision[]
-```
-
-### findUnboundedIdFields
-```ts
-function findUnboundedIdFields({ schema, }: { schema: z.ZodType; }): string[]
-```
-
-### findUnsafePatternConstruct
-```ts
-function findUnsafePatternConstruct(pattern: string): string | undefined
-```
-
-### firstSentence
-```ts
-function firstSentence({ text }: { text: string; }): string
 ```
 
 ### flattenAccessRules
@@ -2896,19 +2331,9 @@ function flattenAccessRules(record: object): AccessRule[]
 function flattenAssertionSet(set: AssertionSet): Array<{ rule: GroupMemberRule & { severity?: RuleSeverity; }; group?: AssertionGroup; }>
 ```
 
-### forbiddenWordsIn
-```ts
-function forbiddenWordsIn({ text, }: { text: string; }): Array<{ word: string; use: string; }>
-```
-
 ### foreignResourceType
 ```ts
 function foreignResourceType({ qualified, }: { qualified: string; }): ResourceType
-```
-
-### formatApiVersionSegment
-```ts
-function formatApiVersionSegment({ version, }: { version: number; }): string
 ```
 
 ### formatDuration
@@ -2916,24 +2341,9 @@ function formatApiVersionSegment({ version, }: { version: number; }): string
 function formatDuration({ ms, style, smallest, maxParts, fractional, }: { ms: number; style?: DurationStyle; smallest?: DurationStorageUnit; maxParts?: number; fractional?: boolean; }): string
 ```
 
-### formatIssuePath
-```ts
-function formatIssuePath({ path, }: { path: readonly PathKey[]; }): string
-```
-
 ### formatValue
 ```ts
 function formatValue({ value, unit, max, }: { value: unknown; unit?: string; max?: number; }): string
-```
-
-### frontendEntryFile
-```ts
-function frontendEntryFile({ pkg, }: { pkg: Record<string, unknown>; }): string | undefined
-```
-
-### gateLeaves
-```ts
-function gateLeaves({ gate }: { gate: Gate; }): Exclude<Gate, { all: readonly Gate[]; } | { any: readonly Gate[]; }>[]
 ```
 
 ### gateNamesTeamManagers
@@ -2941,34 +2351,9 @@ function gateLeaves({ gate }: { gate: Gate; }): Exclude<Gate, { all: readonly Ga
 function gateNamesTeamManagers({ gate }: { gate: Gate; }): boolean
 ```
 
-### gateNeedsTeamFacts
-```ts
-function gateNeedsTeamFacts({ gate }: { gate: Gate; }): boolean
-```
-
-### gateProcedures
-```ts
-function gateProcedures({ gate, }: { gate: Gate; }): ProcedureWithMeta[]
-```
-
-### gateRules
-```ts
-function gateRules({ gate }: { gate: Gate; }): AccessRule[]
-```
-
 ### gateTeamNeeds
 ```ts
 function gateTeamNeeds({ gate }: { gate: Gate; }): TeamGrantNeed[]
-```
-
-### gateTeamTypes
-```ts
-function gateTeamTypes({ gate }: { gate: Gate; }): string[]
-```
-
-### gateToData
-```ts
-function gateToData({ gate }: { gate: Gate; }): GateData
 ```
 
 ### getConfigMeta
@@ -2976,34 +2361,9 @@ function gateToData({ gate }: { gate: Gate; }): GateData
 function getConfigMeta(schema: z.ZodTypeAny): ConfigMeta | undefined
 ```
 
-### getDeclaredClientApiVersion
-```ts
-function getDeclaredClientApiVersion({ pluginId, }: { pluginId: string; }): number
-```
-
 ### getRegistryConfigHint
 ```ts
 function getRegistryConfigHint(schema: z.ZodTypeAny): RegistryConfigHint | undefined
-```
-
-### getSecretId
-```ts
-function getSecretId(schema: z.ZodTypeAny): string | undefined
-```
-
-### githubPluginSourceSchema
-```ts
-const githubPluginSourceSchema: z.ZodObject<{ type: z.ZodLiteral<"github">; owner: z.ZodString; repo: z.ZodString; tag: z.ZodString; assetName: z.ZodOptional<z.ZodString>; apiBaseUrl: z.ZodOptional<z.ZodString>; tokenEnvVar: z.ZodOptional<z.ZodString>; }, z.core.$strip>
-```
-
-### hasBackendPart
-```ts
-function hasBackendPart({ type }: { type: string; }): boolean
-```
-
-### hasFrontendPart
-```ts
-function hasFrontendPart({ type }: { type: string; }): boolean
 ```
 
 ### hasPrivateMarker
@@ -3011,39 +2371,14 @@ function hasFrontendPart({ type }: { type: string; }): boolean
 function hasPrivateMarker({ tuples }: { tuples: ObjectTuple[]; }): boolean
 ```
 
-### hasSystemErrorCode
-```ts
-function hasSystemErrorCode({ text }: { text: string; }): boolean
-```
-
 ### hasTeamRole
 ```ts
 function hasTeamRole({ tuples, teamIds, action, }: { tuples: ObjectTuple[]; teamIds: ReadonlySet<string>; action: ObjectAccessAction; }): boolean
 ```
 
-### hostEnginesRange
-```ts
-function hostEnginesRange({ hostVersion, }: { hostVersion: string; }): string
-```
-
-### iaNodeLabel
-```ts
-function iaNodeLabel(id: IaNodeId): Text
-```
-
 ### iaNodeLanding
 ```ts
 function iaNodeLanding(id: IaNodeId): string | undefined
-```
-
-### iaNodeParent
-```ts
-function iaNodeParent(id: IaNodeId): IaNodeId | undefined
-```
-
-### identityOfPersona
-```ts
-function identityOfPersona({ persona, }: { persona: DevPersona; }): DevPersonaIdentity | undefined
 ```
 
 ### inheritedRoleSatisfies
@@ -3071,11 +2406,6 @@ function isAccessRuleSatisfied(grantedRuleIds: readonly string[], rule: Pick<Acc
 function isAiExposureRequired({ userType, }: { userType: ProcedureMetadata["userType"]; }): boolean
 ```
 
-### isAllowedIconUrl
-```ts
-function isAllowedIconUrl({ url }: { url: string; }): boolean
-```
-
 ### isAssertionGroup
 ```ts
 function isAssertionGroup(item: AssertionItem): item is AssertionGroup
@@ -3084,26 +2414,6 @@ function isAssertionGroup(item: AssertionItem): item is AssertionGroup
 ### isBrandedInstance
 ```ts
 function isBrandedInstance({ self, base, brand, value, }: { self: unknown; base: unknown; brand: symbol; value: unknown; }): boolean
-```
-
-### isContentHashedFileName
-```ts
-function isContentHashedFileName({ fileName, }: { fileName: string; }): boolean
-```
-
-### isContributedSettingsSection
-```ts
-function isContributedSettingsSection(value: unknown): value is ContributedSettingsSection
-```
-
-### isDefinitiveError
-```ts
-function isDefinitiveError({ error }: { error: unknown; }): boolean
-```
-
-### isDeprecatedEntry
-```ts
-function isDeprecatedEntry({ definition, }: { definition: Pick<RegistryDefinition, "deprecated">; }): boolean
 ```
 
 ### isDestinationSchema
@@ -3116,29 +2426,9 @@ function isDestinationSchema(schema: z.ZodTypeAny): boolean
 function isEmptyReadScope({ scope }: { scope: ReadScope; }): boolean
 ```
 
-### isExemptPlacement
-```ts
-function isExemptPlacement(ia: IaPlacement | undefined): ia is IaExemptPlacement
-```
-
-### isFirstPartyPackage
-```ts
-function isFirstPartyPackage({ name }: { name: string; }): boolean
-```
-
-### isIaNodeId
-```ts
-function isIaNodeId(value: string): value is IaNodeId
-```
-
 ### isIndefiniteJsonPath
 ```ts
 function isIndefiniteJsonPath(path: string): boolean
-```
-
-### isListOperator
-```ts
-function isListOperator(op: RuleOperator): boolean
 ```
 
 ### isMeasuredField
@@ -3149,16 +2439,6 @@ function isMeasuredField(field: { kind: AssertableKind; unit?: string; } | undef
 ### isMessageRef
 ```ts
 function isMessageRef(value: unknown): value is MessageRef
-```
-
-### isNodePlacement
-```ts
-function isNodePlacement(ia: IaPlacement | undefined): ia is IaNodePlacement
-```
-
-### isNumericOperator
-```ts
-function isNumericOperator(op: RuleOperator): boolean
 ```
 
 ### isPrivateObject
@@ -3181,16 +2461,6 @@ function isQualifiedBy({ id, pluginId, }: { id: string; pluginId: string; }): bo
 function isRelativeTimeRange({ range }: { range: TimeRange; }): boolean
 ```
 
-### isReservedMountPath
-```ts
-function isReservedMountPath({ path }: { path: string; }): boolean
-```
-
-### isRoutePlacement
-```ts
-function isRoutePlacement(ia: IaPlacement | undefined): ia is IaRoutePlacement
-```
-
 ### isRuleGranted
 ```ts
 function isRuleGranted({ granted, rule, }: { granted: readonly string[]; rule: string | Pick<AccessRule, "id" | "pluginId">; }): boolean
@@ -3201,54 +2471,14 @@ function isRuleGranted({ granted, rule, }: { granted: readonly string[]; rule: s
 function isSecretClearSentinel(value: unknown): boolean
 ```
 
-### isSecretFieldPath
-```ts
-function isSecretFieldPath({ schema, path, }: { schema: z.ZodTypeAny; path: string; }): boolean
-```
-
 ### isSecretSchema
 ```ts
 function isSecretSchema(schema: z.ZodTypeAny): boolean
 ```
 
-### isSettingsPageDescriptor
-```ts
-function isSettingsPageDescriptor(value: unknown): value is SettingsPageDescriptor
-```
-
 ### isStoredSecretMarker
 ```ts
 function isStoredSecretMarker(value: unknown): value is string
-```
-
-### isStoredText
-```ts
-function isStoredText(value: unknown): value is StoredText
-```
-
-### isTeamRole
-```ts
-function isTeamRole(relation: string): relation is TeamRole
-```
-
-### isTextOperator
-```ts
-function isTextOperator(op: RuleOperator): boolean
-```
-
-### isUnchangedStoredValue
-```ts
-function isUnchangedStoredValue({ data, stored, path, }: { data: unknown; stored: unknown; path: readonly PathKey[]; }): boolean
-```
-
-### isUnreachableError
-```ts
-function isUnreachableError({ error }: { error: unknown; }): boolean
-```
-
-### isUnrestrictedReadScope
-```ts
-function isUnrestrictedReadScope({ scope, }: { scope: ReadScope; }): boolean
 ```
 
 ### isUsableGateSatisfied
@@ -3261,39 +2491,9 @@ function isUsableGateSatisfied({ plan, grantedRuleIds, team, }: { plan: UsableGa
 function isValuelessOperator(op: RuleOperator): boolean
 ```
 
-### isWholeValue
-```ts
-function isWholeValue(schema: z.ZodTypeAny): boolean
-```
-
 ### issueText
 ```ts
 function issueText({ place, message }: { place?: string; message: string; }): string
-```
-
-### joinRoutePath
-```ts
-function joinRoutePath({ mount, path, }: { mount: string; path: string; }): string
-```
-
-### lazyInner
-```ts
-function lazyInner(schema: z.ZodLazy): z.ZodTypeAny
-```
-
-### legacyLucideIconNames
-```ts
-const legacyLucideIconNames: Readonly<Record<string, "Info" | "AArrowDown" | "AArrowUp" | "ALargeSmall" | "Activity" | "Ad" | "AirVent" | "Airplay" | "AlarmClock" | "AlarmClockCheck" | "AlarmClockMinus" | "AlarmClockOff" | "AlarmClockPlus" | "AlarmSmoke" | "AlignCenterHorizontal" | "AlignCenterVertical" | "AlignEndHorizontal" | "AlignEndVertical" | "AlignHorizontalDistributeCenter" | "AlignHorizon ...[len=34871 sha1=006a1d201152]
-```
-
-### listDefinedFieldKinds
-```ts
-function listDefinedFieldKinds(): readonly FieldKind[]
-```
-
-### listDefinedOptionsResolvers
-```ts
-function listDefinedOptionsResolvers(): readonly OptionsResolverRef[]
 ```
 
 ### loadErrorText
@@ -3321,16 +2521,6 @@ function mergePartialUpdate<T extends object>({ schema, current, update, }: { sc
 function mergeRoutes<A extends Record<string, RouteDefinition<string>>, B extends Record<string, RouteDefinition<string>>>(a: PluginRoutes<A>, b: PluginRoutes<B>): PluginRoutes<A & B>
 ```
 
-### mfRemoteName
-```ts
-function mfRemoteName({ packageName }: { packageName: string; }): string
-```
-
-### midSentence
-```ts
-function midSentence({ text }: { text: string; }): string
-```
-
 ### migrationChain
 ```ts
 function migrationChain<TV1>(options?: { examples?: readonly TV1[]; }): MigrationChain<TV1>
@@ -3339,11 +2529,6 @@ function migrationChain<TV1>(options?: { examples?: readonly TV1[]; }): Migratio
 ### mintToolName
 ```ts
 function mintToolName(name: string): ToolName
-```
-
-### mountViolation
-```ts
-function mountViolation({ pluginId, mount, }: { pluginId: string; mount: string; }): string | undefined
 ```
 
 ### msToStoredDuration
@@ -3366,24 +2551,9 @@ function needsLegacyComparison({ rule }: { rule: LegacyRuleShape; }): boolean
 const networkPolicySchema: z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ deny: "deny"; unrestricted: "unrestricted"; allowlist: "allowlist"; }>>; allow: z.ZodDefault<z.ZodArray<z.ZodString>>; denyCidrs: z.ZodOptional<z.ZodArray<z.ZodString>>; denyLinkLocalAndMetadata: z.ZodDefault<z.ZodBoolean>; }, z.core.$strict>
 ```
 
-### niceCeiling
-```ts
-function niceCeiling(value: number): number
-```
-
 ### normalizeAssertionSet
 ```ts
 function normalizeAssertionSet(input: unknown): AssertionSet
-```
-
-### normalizeSettingsText
-```ts
-function normalizeSettingsText(value: string): string
-```
-
-### npmPluginSourceSchema
-```ts
-const npmPluginSourceSchema: z.ZodObject<{ type: z.ZodLiteral<"npm">; packageName: z.ZodString; version: z.ZodOptional<z.ZodString>; registry: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### onUnavailableSchema
@@ -3396,26 +2566,6 @@ const onUnavailableSchema: z.ZodEnum<{ fail: "fail"; degrade: "degrade"; }>
 function operatorsForKind(kind: AssertableKind): RuleOperator[]
 ```
 
-### pairSecretItems
-```ts
-function pairSecretItems({ incoming, stored, }: { incoming: readonly unknown[]; stored: readonly unknown[]; }): Array<number | undefined>
-```
-
-### parseApiRouterKey
-```ts
-function parseApiRouterKey({ key }: { key: string; }): { pluginId: string; version: number; }
-```
-
-### parseApiVersionSegment
-```ts
-function parseApiVersionSegment(segment: string): number | undefined
-```
-
-### parseConfigUpdate
-```ts
-function parseConfigUpdate<T>({ schema, data, stored, }: { schema: z.ZodType<T>; data: unknown; stored: unknown; }): T
-```
-
 ### parseDurationLiteral
 ```ts
 function parseDurationLiteral(literal: string): number | undefined
@@ -3426,24 +2576,9 @@ function parseDurationLiteral(literal: string): number | undefined
 function parseJsonSchema(value: unknown): JsonSchema
 ```
 
-### parseMentionHref
-```ts
-function parseMentionHref({ href, }: { href?: string; }): MentionRef | undefined
-```
-
-### parsePluginAssetPath
-```ts
-function parsePluginAssetPath({ requestPath, }: { requestPath: string; }): PluginAssetPath | undefined
-```
-
 ### parseQualifiedId
 ```ts
 function parseQualifiedId({ id, }: { id: string; }): { pluginId: string; localId: string; } | undefined
-```
-
-### parseQualifiedRuleId
-```ts
-function parseQualifiedRuleId({ qualifiedId, }: { qualifiedId: string; }): { prefix: string; level: AccessLevel; } | undefined
 ```
 
 ### parseStoredConfig
@@ -3454,11 +2589,6 @@ function parseStoredConfig<T>({ schema, data, onBoundViolation, }: ParseStoredCo
 ### partialUpdate
 ```ts
 function partialUpdate<S extends z.ZodRawShape>(schema: z.ZodObject<S>): PartialUpdateSchema<S>
-```
-
-### personaFromCookieHeader
-```ts
-function personaFromCookieHeader({ cookieHeader, fallback, }: { cookieHeader: string | null | undefined; fallback: DevPersona; }): DevPersona
 ```
 
 ### pickGrain
@@ -3476,11 +2606,6 @@ function planProcedureAccess({ procedure, input, accessRules, rulesLoading, isAu
 function planUsableGate({ procedure, }: { procedure: ProcedureWithMeta; }): UsableGatePlan
 ```
 
-### pluginAssetBase
-```ts
-function pluginAssetBase({ packageName, version, }: { packageName: string; version?: string; }): string
-```
-
 ### pluginAuthorSchema
 ```ts
 const pluginAuthorSchema: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{ name: z.ZodString; email: z.ZodOptional<z.ZodString>; url: z.ZodOptional<z.ZodString>; }, z.core.$strip>]>
@@ -3496,19 +2621,9 @@ const pluginBundleManifestSchema: z.ZodObject<{ bundleVersion: z.ZodLiteral<1>; 
 const pluginCheckstackBlockSchema: z.ZodObject<{ type: z.ZodEnum<{ plugin: "plugin"; backend: "backend"; frontend: "frontend"; common: "common"; "backend-api": "backend-api"; }>; pluginId: z.ZodOptional<z.ZodString>; bundle: z.ZodOptional<z.ZodArray<z.ZodString>>; engines: z.ZodOptional<z.ZodString>; apiVersion: z.ZodOptional<z.ZodNumber>; satellite: z.ZodOptional<z.ZodBoolean>; usageInstructions: z.ZodOptional<z.ZodString>; allowInstallScripts: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>
 ```
 
-### pluginError
-```ts
-function pluginError(args: { code: PluginErrorCode; message: string; cause?: unknown; }): PluginRuleError
-```
-
 ### pluginErrorCodeOf
 ```ts
 function pluginErrorCodeOf(error: unknown): PluginErrorCode | undefined
-```
-
-### pluginErrorDocPath
-```ts
-function pluginErrorDocPath({ code }: { code: PluginErrorCode; }): string
 ```
 
 ### pluginIconSchema
@@ -3541,11 +2656,6 @@ const pluginSourceTypeSchema: z.ZodString
 function presetForLevel({ level, registry, }: { level: CapabilityLevel; registry: CapabilityRegistry; }): { level: CapabilityLevel; wildcard: boolean; capabilityIds: string[]; }
 ```
 
-### prettifyJsonPath
-```ts
-function prettifyJsonPath(bracketPath: string): string
-```
-
 ### privilegePolicySchema
 ```ts
 const privilegePolicySchema: z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ inherit: "inherit"; "drop-to-uid": "drop-to-uid"; }>>; uid: z.ZodOptional<z.ZodNumber>; gid: z.ZodOptional<z.ZodNumber>; }, z.core.$strict>
@@ -3556,29 +2666,9 @@ const privilegePolicySchema: z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ inheri
 function proc<TMeta extends ProcedureMetaInput>(meta: TMeta & RequireInstanceAccess<TMeta>): TypedContractProcedureBuilder<ResolvedProcedureMeta<TMeta>>
 ```
 
-### procedureEffect
-```ts
-function procedureEffect({ meta, }: { meta: Pick<ProcedureMetadata, "operationType" | "ai" | "deletes">; }): ProcedureEffect
-```
-
-### procedureIsRuleless
-```ts
-function procedureIsRuleless({ procedure, }: { procedure: ProcedureWithMeta; }): boolean
-```
-
-### procedureNeedsSignIn
-```ts
-function procedureNeedsSignIn({ procedure, }: { procedure: ProcedureWithMeta; }): boolean
-```
-
 ### qualifiedIdSchema
 ```ts
 const qualifiedIdSchema: z.ZodString
-```
-
-### qualifiedRuleId
-```ts
-function qualifiedRuleId({ rule }: { rule: AccessRule; }): string
 ```
 
 ### qualifyId
@@ -3596,24 +2686,9 @@ function qualifyResourceType({ pluginId, resource, }: { pluginId: string; resour
 function queryJsonPath({ path, json, }: { path: string; json: unknown; }): JsonPathMatch[]
 ```
 
-### rangeMessage
-```ts
-function rangeMessage({ min, max, unit, thing, }: { min?: string; max?: string; unit?: string; thing?: string; }): string | undefined
-```
-
 ### readAssertionSet
 ```ts
 function readAssertionSet(stored: unknown): AssertionSet
-```
-
-### readCapability
-```ts
-function readCapability<TValue extends boolean | number | string>({ definition, key, fallback, }: { definition: { capabilities?: RegistryCapabilities; }; key: string; fallback: TValue; }): TValue
-```
-
-### readConfigMarkers
-```ts
-function readConfigMarkers(schema: z.ZodTypeAny): ConfigMeta | undefined
 ```
 
 ### readPreviewPath
@@ -3636,21 +2711,6 @@ function readSystemFilter({ searchParams, }: { searchParams: URLSearchParams; })
 function readSystemFilterName({ searchParams, systemId, }: { searchParams: URLSearchParams; systemId: string; }): string
 ```
 
-### readableJsonPath
-```ts
-function readableJsonPath(jsonPath: string | undefined): string | undefined
-```
-
-### readsGate
-```ts
-function readsGate({ reads, }: { reads: readonly ProcedureWithMeta[]; }): Gate | undefined
-```
-
-### redactSchema
-```ts
-function redactSchema(schema: z.ZodTypeAny): z.ZodTypeAny
-```
-
 ### registryConfig
 ```ts
 function registryConfig({ registry, typeField, objectIdField, typeKey, mode, secretsKept, }: { registry: ConfigRegistryRef; typeField?: string; objectIdField?: string; typeKey?: string; mode?: "replace" | "patch"; secretsKept?: boolean; }): z.ZodRecord<z.ZodString, z.ZodUnknown>
@@ -3659,11 +2719,6 @@ function registryConfig({ registry, typeField, objectIdField, typeKey, mode, sec
 ### registryMetaDtoSchema
 ```ts
 const registryMetaDtoSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; docsUrl: z.ZodOptional<z.ZodString>; category: z.ZodOptional<z.ZodString>; order: z.ZodOptional<z.ZodNumber>; deprecated: z.ZodOptional<z.ZodObject<{ reason: z.ZodString; since: z.ZodOptional<z.ZodString>; replacedBy: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; stability: z.ZodOptional<z.ZodEnum<{ stable: "stable"; beta: "beta"; experimental: "experimental"; }>>; since: z.ZodOptional<z.ZodString>; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; capabilities: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodBoolean, z.ZodNumber, z.ZodString]>>>; }, z.core.$strip>
-```
-
-### renderDocsPlaceholders
-```ts
-function renderDocsPlaceholders({ text, markdown, }: { text: string; markdown?: boolean; }): string
 ```
 
 ### renderPreviewSummary
@@ -3681,11 +2736,6 @@ function replaceAiToolPlaceholders({ text, replace, }: { text: string; replace: 
 function replaceMarkdownLinks({ text, replace, }: { text: string; replace: (link: MarkdownLink) => string | undefined; }): string
 ```
 
-### requireDurationLiteral
-```ts
-function requireDurationLiteral(literal: string): number
-```
-
 ### requiredMessage
 ```ts
 function requiredMessage({ field, verb, }: { field: string; verb?: "enter" | "choose"; }): string
@@ -3696,34 +2746,14 @@ function requiredMessage({ field, verb, }: { field: string; verb?: "enter" | "ch
 function resolveAiToolPlaceholders({ text, resolve, }: { text: string; resolve: (name: string) => string | undefined; }): { text: string; unresolved: string[]; }
 ```
 
-### resolveAnyText
-```ts
-function resolveAnyText(text: AnyText): string
-```
-
 ### resolveApiVersion
 ```ts
 function resolveApiVersion({ metadata, }: { metadata: Pick<PluginMetadata, "apiVersion">; }): number
 ```
 
-### resolveCallGate
-```ts
-function resolveCallGate({ procedure, input, }: { procedure: ProcedureWithMeta; input?: unknown; }): ResolvedProcedureGate
-```
-
 ### resolveCapabilityClosure
 ```ts
 function resolveCapabilityClosure({ ids, registry, }: { ids: readonly string[]; registry: CapabilityRegistry; }): { capabilities: CapabilityDefinition[]; unknown: string[]; }
-```
-
-### resolveIconName
-```ts
-function resolveIconName(name: string): string
-```
-
-### resolveOperationType
-```ts
-function resolveOperationType(meta: Pick<ProcedureMetaInput, "operationType" | "ai">): "query" | "mutation"
 ```
 
 ### resolveOptionalText
@@ -3762,11 +2792,6 @@ function resolveStoredText(text: StoredText): string
 function resolveText(text: Text): string
 ```
 
-### resolveTimeExpression
-```ts
-function resolveTimeExpression({ expr, now, }: { expr: string; now: Date; }): Date
-```
-
 ### resolveTimeRange
 ```ts
 function resolveTimeRange({ range, now, }: { range: TimeRange; now: Date; }): ResolvedTimeRange
@@ -3777,19 +2802,9 @@ function resolveTimeRange({ range, now, }: { range: TimeRange; now: Date; }): Re
 const resourceLimitsSchema: z.ZodObject<{ cpuSeconds: z.ZodOptional<z.ZodNumber>; memoryBytes: z.ZodOptional<z.ZodNumber>; maxOpenFiles: z.ZodOptional<z.ZodNumber>; maxProcesses: z.ZodOptional<z.ZodNumber>; maxOutputBytes: z.ZodOptional<z.ZodNumber>; maxFileSizeBytes: z.ZodOptional<z.ZodNumber>; }, z.core.$strict>
 ```
 
-### resourceThing
-```ts
-function resourceThing({ resource }: { resource: string; }): string
-```
-
 ### rewriteMentions
 ```ts
 function rewriteMentions({ markdown, resolve, }: { markdown: string; resolve: (ref: MentionRef) => string | undefined; }): string
-```
-
-### routeFullPath
-```ts
-function routeFullPath(route: Pick<RouteDefinition<string>, "pluginId" | "path"> & { fullPath?: string; }): string
 ```
 
 ### ruleFailureClause
@@ -3807,11 +2822,6 @@ function ruleSentence(input: RuleSentenceInput): string
 function ruleSubject({ label, jsonPath, match, index, }: { label: string; jsonPath?: string; match?: RuleMatchMode; index?: number; }): string
 ```
 
-### ruleValueText
-```ts
-function ruleValueText({ value, unit, expectedType, }: { value: unknown; unit?: string; expectedType?: RuleExpectedType; }): string
-```
-
 ### rulesForCapabilities
 ```ts
 function rulesForCapabilities({ ids, registry, }: { ids: readonly string[]; registry: CapabilityRegistry; }): string[]
@@ -3827,19 +2837,9 @@ function runConnectionTest({ test, now, }: { test: () => Promise<ConnectionTestO
 const sandboxPolicySchema: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; onUnavailable: z.ZodDefault<z.ZodEnum<{ fail: "fail"; degrade: "degrade"; }>>; resources: z.ZodPrefault<z.ZodObject<{ cpuSeconds: z.ZodOptional<z.ZodNumber>; memoryBytes: z.ZodOptional<z.ZodNumber>; maxOpenFiles: z.ZodOptional<z.ZodNumber>; maxProcesses: z.ZodOptional<z.ZodNumber>; maxOutputBytes: z.ZodOptional<z.ZodNumb ...[len=1236 sha1=638aab03c11d]
 ```
 
-### sanitizeSvg
-```ts
-function sanitizeSvg({ svg }: { svg: string; }): string | undefined
-```
-
 ### schemaAlternatives
 ```ts
 function schemaAlternatives(schema: z.ZodTypeAny): z.ZodTypeAny[]
-```
-
-### schemaHasSecret
-```ts
-function schemaHasSecret(schema: z.ZodTypeAny): boolean
 ```
 
 ### schemaToExample
@@ -3882,11 +2882,6 @@ const settingsGroupSchema: z.ZodEnum<{ installation: "installation"; personal: "
 const settingsKeywordContributionSchema: z.ZodObject<{ pageId: z.ZodString; sectionId: z.ZodOptional<z.ZodString>; keywords: z.ZodArray<z.ZodString>; }, z.core.$strip>
 ```
 
-### settingsPageGate
-```ts
-function settingsPageGate({ page, contributed, }: { page: Pick<SettingsPageDescriptor, "sections">; contributed?: readonly Pick<SettingsSectionDescriptor, "gate">[]; }): Gate
-```
-
 ### settingsPageTrail
 ```ts
 function settingsPageTrail({ page, }: { page: Pick<SettingsPageDescriptor, "group" | "label">; }): string
@@ -3922,19 +2917,9 @@ function sharedState<T>({ key, version, create, }: { key: string; version?: numb
 function simpleTestEnvelope({ success, message, durationMs, details, }: { success: boolean; message: string; durationMs?: number; details?: unknown; }): ResultEnvelope
 ```
 
-### splitVersionedApiPath
-```ts
-function splitVersionedApiPath({ pathname, prefix, }: { pathname: string; prefix: ApiProtocolPrefix; }): { pluginId: string; version: number; versioned: boolean; rest: string; } | undefined
-```
-
 ### stableHash
 ```ts
 function stableHash({ text }: { text: string; }): string
-```
-
-### standardProcedureErrors
-```ts
-function standardProcedureErrors({ meta, }: { meta: Pick<ProcedureMetadata, "userType" | "access">; }): ProcedureDocsError[]
 ```
 
 ### statusKindOrUndefined
@@ -3957,16 +2942,6 @@ const statusOrNeutralSchema: z.ZodUnion<readonly [z.ZodEnum<{ maintenance: "main
 function storedDurationToMs({ value, storedAs, }: { value: unknown; storedAs: DurationStorage; }): number | undefined
 ```
 
-### stripApiVersionFromPath
-```ts
-function stripApiVersionFromPath({ pathname, }: { pathname: string; }): string
-```
-
-### subRouteSectionClash
-```ts
-function subRouteSectionClash({ path, sectionIds, }: { path: string; sectionIds: readonly string[]; }): string | undefined
-```
-
 ### suggestMeasuredBound
 ```ts
 function suggestMeasuredBound({ value, kind, }: { value: number; kind: AssertableKind; }): { operator: RuleOperator; value: number; }
@@ -3975,11 +2950,6 @@ function suggestMeasuredBound({ value, kind, }: { value: number; kind: Assertabl
 ### systemFilterHref
 ```ts
 function systemFilterHref({ route, systemId, systemName, query, }: { route: RouteDefinition<never>; systemId: string; systemName?: string; query?: Readonly<Record<string, string>>; }): string
-```
-
-### tarballPluginSourceSchema
-```ts
-const tarballPluginSourceSchema: z.ZodObject<{ type: z.ZodLiteral<"tarball">; artifactId: z.ZodString; filename: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### teamActionForLevel
@@ -4005,11 +2975,6 @@ function teamRolesSatisfying({ action, }: { action: ObjectAccessAction; }): read
 ### testPluginMetadata
 ```ts
 function testPluginMetadata<T extends { pluginId: string; } & Partial<PluginMetadata>>(metadata: T): T & { title: string; }
-```
-
-### testRuleIds
-```ts
-function testRuleIds({ rules, }: { rules: readonly TestRule[]; }): string[]
 ```
 
 ### toConnectionTestResult
@@ -4062,19 +3027,9 @@ function trimChars({ value, chars }: TrimCharsInput): string
 function trimCharsEnd({ value, chars }: TrimCharsInput): string
 ```
 
-### trimCharsStart
-```ts
-function trimCharsStart({ value, chars }: TrimCharsInput): string
-```
-
 ### trimTrailingSlashes
 ```ts
 function trimTrailingSlashes(value: string): string
-```
-
-### unfinishedReason
-```ts
-function unfinishedReason({ rule }: { rule: RuleShape; }): string | null
 ```
 
 ### userFacingError
@@ -4085,11 +3040,6 @@ function userFacingError({ error, fallback, }: { error: unknown; fallback?: stri
 ### userFacingErrorText
 ```ts
 function userFacingErrorText({ error, fallback, }: { error: unknown; fallback?: string; }): string
-```
-
-### userTypeNeedsAuth
-```ts
-function userTypeNeedsAuth({ userType }: { userType: string | undefined; }): boolean
 ```
 
 ### validateAssertionSet
@@ -4105,11 +3055,6 @@ function validateCapabilityRegistry({ capabilities, }: { capabilities: readonly 
 ### validateSecretIds
 ```ts
 function validateSecretIds({ schema, label, }: { schema: z.ZodTypeAny; label: string; }): void
-```
-
-### versionApiUrl
-```ts
-function versionApiUrl({ url, apiBasePath, }: { url: URL; apiBasePath: string; }): URL
 ```
 
 ### wholeValue
@@ -4135,11 +3080,6 @@ function withoutSystemFilter({ searchParams, }: { searchParams: URLSearchParams;
 ### withoutUnfinishedRules
 ```ts
 function withoutUnfinishedRules({ items, }: { items: AssertionSetInput; }): { items: AssertionSetInput; skipped: SkippedRule[]; }
-```
-
-### worseVerdict
-```ts
-function worseVerdict(a: AssertionVerdict, b: AssertionVerdict): AssertionVerdict
 ```
 
 ### worstStatus
@@ -4172,16 +3112,6 @@ type AppDocSlug = (typeof APP_DOC_SLUGS)[AppDocSlugKey];
 ### AppDocSlugKey
 ```ts
 type AppDocSlugKey = keyof typeof APP_DOC_SLUGS;
-```
-
-### DOCS_BASE_PATH
-```ts
-const DOCS_BASE_PATH: "/checkstack"
-```
-
-### DOCS_SITE_URL
-```ts
-const DOCS_SITE_URL: "https://enyineer.github.io/checkstack"
 ```
 
 ### docsPath

@@ -1,10 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import {
   healthcheckScriptContext,
-  integrationScriptContext,
   _internals,
 } from "./scriptContext";
-import type { JsonSchemaProperty } from "../DynamicForm/types";
 
 describe("healthcheckScriptContext", () => {
   it("emits the global helper + context types, but NOT a bare-name module block", () => {
@@ -199,184 +197,13 @@ describe("healthcheckScriptContext", () => {
   });
 });
 
-describe("integrationScriptContext", () => {
-  it("emits the global helper + context types, but NOT a bare-name module block", () => {
-    const ctx = integrationScriptContext({});
-    // Bare-name `@checkstack/integration` block removed (§6.2/§6.4); the
-    // subpath module resolves from the injected @checkstack/sdk editor bundle.
-    expect(ctx.typeDefinitions).not.toContain('declare module "@checkstack/integration"');
-    expect(ctx.typeDefinitions).not.toContain('declare module "@checkstack/sdk/integration"');
-    expect(ctx.typeDefinitions).not.toContain("declare module");
-    expect(ctx.typeDefinitions).toContain("IntegrationScriptResult");
-    // Global form — analogous to defineHealthCheck.
-    expect(ctx.typeDefinitions).toMatch(/declare function defineIntegration/);
-  });
-
-  it("typed `context.event.payload` reflects the supplied payload schema", () => {
-    const ctx = integrationScriptContext({
-      eventPayloadSchema: {
-        type: "object",
-        properties: {
-          title: { type: "string" },
-          severity: { type: "string", enum: ["low", "high"] },
-        },
-        required: ["title"],
-      },
-    });
-
-    expect(ctx.typeDefinitions).toContain("readonly title: string");
-    // Enum should narrow to the literal union.
-    expect(ctx.typeDefinitions).toContain('"low" | "high"');
-    expect(ctx.typeDefinitions).toContain("declare const context");
-    expect(ctx.typeDefinitions).toContain("eventId");
-  });
-
-  it("types the `defineIntegration` callback parameter from the schema (not `unknown`)", () => {
-    // Regression guard for the screenshot the user sent: typing
-    // `context.event.eventId` inside `defineIntegration(async (context)
-    // => …)` produced "'context' is of type 'unknown'" because the
-    // virtual module declared the param as `unknown`. Must reference
-    // the shared `IntegrationScriptContext` type instead.
-    const ctx = integrationScriptContext({
-      eventPayloadSchema: {
-        type: "object",
-        properties: { title: { type: "string" } },
-        required: ["title"],
-      },
-    });
-    expect(ctx.typeDefinitions).toMatch(
-      /\(ctx:\s*IntegrationScriptContext\)/,
-    );
-    // The shared context type carries the schema-derived payload field.
-    expect(ctx.typeDefinitions).toContain("readonly title: string");
-    // And the always-present event metadata.
-    expect(ctx.typeDefinitions).toContain("readonly eventId: string");
-    expect(ctx.typeDefinitions).toContain("readonly deliveryId: string");
-  });
-
-  it("falls back to `Record<string, unknown>` payload when no schema is given", () => {
-    const ctx = integrationScriptContext({});
-    expect(ctx.typeDefinitions).toContain("declare const context");
-    expect(ctx.typeDefinitions).toContain("IntegrationScriptContext");
-    expect(ctx.typeDefinitions).toContain("Record<string, unknown>");
-  });
-
-  it("flattens nested payload schemas into PAYLOAD_* shell env-var hints", () => {
-    const ctx = integrationScriptContext({
-      eventPayloadSchema: {
-        type: "object",
-        properties: {
-          title: { type: "string", description: "Incident title" },
-          severity: { type: "string" },
-          metadata: {
-            type: "object",
-            properties: {
-              region: { type: "string" },
-              host: { type: "string" },
-            },
-          },
-        },
-      },
-    });
-
-    const names = ctx.shellEnvVars.map((v) => v.name);
-    // Top-level scalars are flattened with the PAYLOAD_ prefix.
-    expect(names).toContain("PAYLOAD_TITLE");
-    expect(names).toContain("PAYLOAD_SEVERITY");
-    // Nested objects are recursively flattened with underscore-joined keys.
-    expect(names).toContain("PAYLOAD_METADATA_REGION");
-    expect(names).toContain("PAYLOAD_METADATA_HOST");
-    // The intermediate object key itself is NOT emitted (only its leaves).
-    expect(names).not.toContain("PAYLOAD_METADATA");
-
-    const title = ctx.shellEnvVars.find((v) => v.name === "PAYLOAD_TITLE");
-    expect(title?.description).toBe("Incident title");
-  });
-
-  it("always includes the platform-injected core integration env vars", () => {
-    const ctx = integrationScriptContext({});
-    const names = ctx.shellEnvVars.map((v) => v.name);
-    expect(names).toContain("EVENT_ID");
-    expect(names).toContain("EVENT_TIMESTAMP");
-    expect(names).toContain("DELIVERY_ID");
-    expect(names).toContain("SUBSCRIPTION_ID");
-    expect(names).toContain("SUBSCRIPTION_NAME");
-    // Safe-vars are also still present.
-    expect(names).toContain("PATH");
-  });
-
-  it("exposes inline TS + shell starters that reference the right variables", () => {
-    const ctx = integrationScriptContext({});
-    expect(ctx.starterTemplates.typescript).toContain("defineIntegration");
-    expect(ctx.starterTemplates.typescript).toContain("context.event.eventId");
-    expect(ctx.starterTemplates.shell).toContain("$EVENT_ID");
-    expect(ctx.starterTemplates.shell).toContain("$PAYLOAD_TITLE");
-  });
-
-  it("falls back gracefully when the payload schema isn't available", () => {
-    const ctx = integrationScriptContext({});
-    // No `PAYLOAD_*` hints yet, but the core vars and starters are usable.
-    const payloadVars = ctx.shellEnvVars.filter((v) =>
-      v.name.startsWith("PAYLOAD_"),
-    );
-    expect(payloadVars).toHaveLength(0);
-    expect(ctx.starterTemplates.typescript).toBeDefined();
-    expect(ctx.starterTemplates.shell).toBeDefined();
-  });
-});
-
-describe("flattenSchemaToEnvVars (internal)", () => {
-  const { flattenSchemaToEnvVars } = _internals;
-
-  it("returns an empty list for non-object schemas", () => {
-    expect(flattenSchemaToEnvVars({ type: "string" })).toEqual([]);
-    expect(flattenSchemaToEnvVars({ type: "number" })).toEqual([]);
-  });
-
-  it("normalizes field names: uppercases and replaces dots/dashes", () => {
-    const schema: JsonSchemaProperty = {
-      type: "object",
-      properties: {
-        "user.email": { type: "string" },
-        "first-name": { type: "string" },
-        "field!with$weird?chars": { type: "string" },
-      },
-    };
-
-    const names = flattenSchemaToEnvVars(schema).map((v) => v.name);
-    expect(names).toContain("PAYLOAD_USER_EMAIL");
-    expect(names).toContain("PAYLOAD_FIRST_NAME");
-    // Special characters are stripped, not preserved.
-    expect(names).toContain("PAYLOAD_FIELDWITHWEIRDCHARS");
-  });
-
-  it("respects a custom prefix for nested flattening", () => {
-    const schema: JsonSchemaProperty = {
-      type: "object",
-      properties: {
-        title: { type: "string" },
-      },
-    };
-
-    const result = flattenSchemaToEnvVars(schema, "EVENT");
-    expect(result[0]?.name).toBe("EVENT_TITLE");
-  });
-
-  it("includes example placeholders sized to the property type", () => {
-    const schema: JsonSchemaProperty = {
-      type: "object",
-      properties: {
-        name: { type: "string" },
-        count: { type: "number" },
-        on: { type: "boolean" },
-      },
-    };
-
-    const byName = Object.fromEntries(
-      flattenSchemaToEnvVars(schema).map((v) => [v.name, v]),
-    );
-    expect(byName.PAYLOAD_NAME?.example).toBe("<string>");
-    expect(byName.PAYLOAD_COUNT?.example).toBe("<number>");
-    expect(byName.PAYLOAD_ON?.example).toBe("<true|false>");
+describe("the SDK's automation script types", () => {
+  it("describe the context the run_script action passes, not a delivered event", () => {
+    const types = _internals.buildIntegrationTypes();
+    for (const field of ["trigger", "artifacts", "var", "repeat?", "automation"]) {
+      expect(types).toContain(`readonly ${field}: `);
+    }
+    expect(types).not.toContain("subscription");
+    expect(types).not.toContain("deliveryId");
   });
 });

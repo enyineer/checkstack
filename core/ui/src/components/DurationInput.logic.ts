@@ -1,16 +1,15 @@
 import {
   DURATION_STORAGE_UNITS,
   DURATION_UNIT_MS,
-  bestDurationUnit,
   formatDuration,
   msToStoredDuration,
   parseDurationLiteral,
-  rangeMessage,
   storedDurationToMs,
   type DurationObject,
   type DurationStorage,
   type DurationStorageUnit,
 } from "@checkstack/common";
+import { bestDurationUnit, rangeMessage } from "@checkstack/common/host";
 
 /**
  * The units a person may type a duration in, for a given storage. A number

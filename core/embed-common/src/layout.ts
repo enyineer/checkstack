@@ -347,27 +347,6 @@ const linkElementSchema = z.object({
   ...elementCommonFields,
 });
 
-/** Every element schema, keyed by its `type`. */
-export const widgetElementSchemas = {
-  stat: statElementSchema,
-  bigNumber: bigNumberElementSchema,
-  badge: badgeElementSchema,
-  statusDot: statusDotElementSchema,
-  icon: iconElementSchema,
-  text: textElementSchema,
-  keyValue: keyValueElementSchema,
-  list: listElementSchema,
-  table: tableElementSchema,
-  progress: progressElementSchema,
-  sparkline: sparklineElementSchema,
-  timeSeries: timeSeriesElementSchema,
-  bar: barElementSchema,
-  heatStrip: heatStripElementSchema,
-  link: linkElementSchema,
-} as const;
-
-export type WidgetElementType = keyof typeof widgetElementSchemas;
-
 const layoutCommonFields = {
   density: widgetDensitySchema.optional(),
   accent: widgetAccentSchema.optional(),
@@ -420,18 +399,6 @@ const dividerNodeSchema = z.object({
   type: z.literal("divider"),
   label: boundedText({ max: WIDGET_DATA_LIMITS.maxLabelLength }).optional(),
 });
-
-/** Every layout primitive schema, keyed by its `type`. */
-export const widgetLayoutPrimitiveSchemas = {
-  stack: stackNodeSchema,
-  row: rowNodeSchema,
-  columns: columnsNodeSchema,
-  grid: gridNodeSchema,
-  section: sectionNodeSchema,
-  divider: dividerNodeSchema,
-} as const;
-
-export type WidgetLayoutPrimitiveType = keyof typeof widgetLayoutPrimitiveSchemas;
 
 /**
  * The recursive layout node schema. Typed as {@link WidgetLayoutNode} so every

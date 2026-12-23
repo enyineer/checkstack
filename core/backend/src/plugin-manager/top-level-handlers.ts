@@ -1,4 +1,4 @@
-import { pluginError } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 /**
  * Top-level `/api/{segment}` HTTP handlers contributed by plugins through
  * `RpcService.registerTopLevelHttpHandler`.

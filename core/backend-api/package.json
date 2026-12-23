@@ -18,11 +18,11 @@
       "import": "./src/sandbox.ts",
       "types": "./src/sandbox.ts"
     },
-    "./recording-proxy": {
+    "./host/recording-proxy": {
       "import": "./src/recording-proxy.ts",
       "types": "./src/recording-proxy.ts"
     },
-    "./dev-state": {
+    "./host/dev-state": {
       "import": "./src/dev-state.ts",
       "types": "./src/dev-state.ts"
     },

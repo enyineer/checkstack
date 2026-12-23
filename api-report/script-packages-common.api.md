@@ -315,11 +315,6 @@ function hostSyncStatusToKind({ status }: { status: HostSyncStatus; }): StatusOr
 function installStatusToKind({ status }: { status: InstallStatus; }): StatusOrNeutral
 ```
 
-### parseSandboxAllowList
-```ts
-function parseSandboxAllowList(allowText: string | undefined): string[]
-```
-
 ### parseSdkTypesPath
 ```ts
 function parseSdkTypesPath(pathnameAfterPrefix: string): { releaseVersion: string; } | undefined

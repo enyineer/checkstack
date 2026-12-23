@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { SHELL_QUERY_META } from "@checkstack/frontend-api";
+import { SHELL_QUERY_META } from "@checkstack/frontend-api/host";
 import {
   freshnessState,
   isFailedPageQuery,

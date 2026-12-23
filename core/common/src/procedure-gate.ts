@@ -346,12 +346,3 @@ export function procedureNeedsSignIn({
 }): boolean {
   return userTypeNeedsAuth({ userType: procedure["~orpc"].meta.userType });
 }
-
-/** Whether a procedure declares no access rule (any caller its user type admits). */
-export function procedureIsRuleless({
-  procedure,
-}: {
-  procedure: ProcedureWithMeta;
-}): boolean {
-  return (procedure["~orpc"].meta.access ?? []).length === 0;
-}

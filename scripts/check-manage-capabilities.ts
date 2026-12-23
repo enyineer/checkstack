@@ -23,13 +23,15 @@
 // Root scripts import workspace code via relative SOURCE paths (there is no
 // `@checkstack/*` symlink at the repo root) - see scripts/generate-sdk.ts.
 import {
+  type ContributedSettingsSection,
+  type SettingsPageDescriptor,
+} from "../core/common/src/index.ts";
+import {
   auditSettingsCapabilities,
   auditSettingsChangeGates,
   isContributedSettingsSection,
   isSettingsPageDescriptor,
-  type ContributedSettingsSection,
-  type SettingsPageDescriptor,
-} from "../core/common/src/index.ts";
+} from "../core/common/src/settings.ts";
 import {
   deriveTeamScopableTypes as deriveTypes,
   type LoadedModule,

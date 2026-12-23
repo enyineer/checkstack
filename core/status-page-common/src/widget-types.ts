@@ -89,6 +89,8 @@ const CATALOG_GROUP = foreignResourceType({ qualified: "catalog.group" });
  * Shared display options of the event-feed widgets (incidents, maintenance):
  * whether to show the update timeline and how many updates, and whether to
  * include recently resolved / completed items within a max age.
+ *
+ * @public A widget that lists events extends its config with it.
  */
 export const EventFeedConfigSchema = z.object({
   /** Render the per-item update timeline. */

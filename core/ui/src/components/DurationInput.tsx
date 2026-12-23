@@ -1,10 +1,10 @@
 import React from "react";
 import {
-  DURATION_UNIT_LABELS,
   DURATION_UNIT_MS,
   formatDuration,
   type DurationStorageUnit,
 } from "@checkstack/common";
+import { DURATION_UNIT_LABELS } from "@checkstack/common/host";
 
 import { cn, focusRing, touchTarget, controlHeightSm } from "../utils";
 import { Input } from "./Input";

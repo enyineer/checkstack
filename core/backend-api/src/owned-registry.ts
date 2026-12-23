@@ -1,4 +1,4 @@
-import { pluginError } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import { assertQualifiedBy, qualifyId } from "@checkstack/common";
 
 /**
@@ -325,14 +325,4 @@ export function unregisterAllRegistriesByOwner({
     if (ids.length > 0) removed.push({ registry: member.name, ids });
   }
   return removed;
-}
-
-/** The names of every live owner-tracking registry (for the uninstall guard test). */
-export function listOwnedRegistryNames(): string[] {
-  const names: string[] = [];
-  for (const ref of roster()) {
-    const member = ref.deref();
-    if (member) names.push(member.name);
-  }
-  return names.toSorted();
 }

@@ -15,12 +15,10 @@
  * named, intentional tightenings below.
  */
 import { describe, expect, it } from "bun:test";
-import { evaluateGate, gateProcedures, type Gate } from "../core/common/src/index.ts";
-import {
-  resolveAppRoute,
-  resolvePluginRoutes,
-  type AppRoute,
-} from "../core/frontend-api/src/index.ts";
+import { evaluateGate, type Gate } from "../core/common/src/index.ts";
+import { gateProcedures } from "../core/common/src/gate.ts";
+import { resolvePluginRoutes, type AppRoute } from "../core/frontend-api/src/index.ts";
+import { resolveAppRoute } from "../core/frontend-api/src/plugin-registry.ts";
 import { loadFrontendPlugins } from "./lib/load-frontend-plugins.ts";
 import { buildMatrixPrincipals } from "./lib/visibility-principals.ts";
 

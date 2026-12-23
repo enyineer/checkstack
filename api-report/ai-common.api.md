@@ -10,16 +10,6 @@
 const AI_MODEL_FAMILIES: readonly ["anthropic", "openai", "generic"]
 ```
 
-### AI_SKILL_TARGET_AI_ANALYZE
-```ts
-const AI_SKILL_TARGET_AI_ANALYZE: "ai_analyze"
-```
-
-### AI_SKILL_TARGET_CHAT
-```ts
-const AI_SKILL_TARGET_CHAT: "chat"
-```
-
 ### AiApi
 ```ts
 const AiApi: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; ...[len=12604 sha1=6f388279a4dd]
@@ -320,11 +310,6 @@ const FindToolsOutputSchema: z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name:
 const FoundToolSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; }, z.core.$strip>
 ```
 
-### GetCapabilitySchemaInputSchema
-```ts
-const GetCapabilitySchemaInputSchema: z.ZodObject<{ context: z.ZodEnum<{ automation: "automation"; healthcheck: "healthcheck"; }>; kind: z.ZodString; }, z.core.$strip>
-```
-
 ### GetCapabilitySchemaOutput
 ```ts
 type GetCapabilitySchemaOutput = z.infer<typeof GetCapabilitySchemaOutputSchema>;
@@ -355,11 +340,6 @@ type GetDocOutput = z.infer<typeof GetDocOutputSchema>;
 const GetDocOutputSchema: z.ZodObject<{ slug: z.ZodString; title: z.ZodString; description: z.ZodOptional<z.ZodString>; content: z.ZodString; offset: z.ZodNumber; nextOffset: z.ZodOptional<z.ZodNumber>; totalChars: z.ZodNumber; truncated: z.ZodBoolean; }, z.core.$strip>
 ```
 
-### GetScriptContextInputSchema
-```ts
-const GetScriptContextInputSchema: z.ZodObject<{ context: z.ZodString; }, z.core.$strip>
-```
-
 ### GetScriptContextOutput
 ```ts
 type GetScriptContextOutput = z.infer<typeof GetScriptContextOutputSchema>;
@@ -373,11 +353,6 @@ const GetScriptContextOutputSchema: z.ZodObject<{ context: z.ZodString; language
 ### JsonSchemaNode
 ```ts
 interface JsonSchemaNode { type?: string | string[]; title?: string; properties?: Record<string, JsonSchemaNode>; items?: JsonSchemaNode; anyOf?: JsonSchemaNode[]; oneOf?: JsonSchemaNode[]; allOf?: JsonSchemaNode[]; additionalProperties?: boolean | JsonSchemaNode; "x-enum-labels"?: Record<string, { label?: unknown; } | string>; "x-secret"?: boolean; "x-resource"?: { type?: string; multiple?: boolean; }; [key: string]: unknown; }
-```
-
-### ListCapabilitiesInputSchema
-```ts
-const ListCapabilitiesInputSchema: z.ZodObject<{ context: z.ZodEnum<{ automation: "automation"; healthcheck: "healthcheck"; }>; }, z.core.$strip>
 ```
 
 ### ListCapabilitiesOutput
@@ -570,11 +545,6 @@ function collectResourceIds({ value, schema, }: { value: unknown; schema: JsonSc
 function computeFieldDiff({ before, after, }: { before: unknown; after: unknown; }): AiFieldDiff[]
 ```
 
-### humanizeKey
-```ts
-function humanizeKey({ key }: { key: string; }): string
-```
-
 ### pluginMetadata
 ```ts
 const pluginMetadata: { pluginId: string; title: string; }
@@ -583,10 +553,5 @@ const pluginMetadata: { pluginId: string; title: string; }
 ### summarizeConfigSchema
 ```ts
 function summarizeConfigSchema({ configSchema, }: { configSchema: unknown; }): CapabilityFieldSummary[] | undefined
-```
-
-### summarizeFieldType
-```ts
-function summarizeFieldType({ property }: { property: unknown; }): string
 ```
 

@@ -1,9 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import {
-  backendEntryFile,
-  pluginCheckstackBlockSchema,
-} from "@checkstack/common";
+import { pluginCheckstackBlockSchema } from "@checkstack/common";
+import { backendEntryFile } from "@checkstack/common/host";
 
 /**
  * The SINGLE source of truth for which plugin packages the satellite loads

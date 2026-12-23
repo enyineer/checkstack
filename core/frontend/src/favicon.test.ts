@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
-import { porcelainTokens } from "@checkstack/ui";
+import { porcelainTokens } from "@checkstack/ui/host";
 
 /**
  * The static favicon (shown before the app boots, and on pages without the

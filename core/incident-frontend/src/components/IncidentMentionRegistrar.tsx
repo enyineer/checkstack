@@ -8,7 +8,7 @@ import {
   usePluginClient,
 } from "@checkstack/frontend-api";
 import { IncidentApi } from "../api";
-import { INCIDENT_MENTION_TYPE } from "../utils/mentions";
+import { incidentMention } from "../utils/mentions";
 
 /**
  * Headless component that installs incident search for the `#` mention picker.
@@ -54,7 +54,7 @@ export const IncidentMentionRegistrar = () => {
     }));
 
     setMentionSearch({
-      type: INCIDENT_MENTION_TYPE,
+      mention: incidentMention,
       search: async ({ query }) => filterMentionCandidates({ candidates, query }),
     });
   }, [data]);
@@ -64,7 +64,7 @@ export const IncidentMentionRegistrar = () => {
   // eslint-disable-next-line checkstack/no-state-seed-in-effect -- this registers a global mention resolver, not editable component state; keep the client dependency so a changed client gets a current resolver.
   useEffect(() => {
     setMentionResolve({
-      type: INCIDENT_MENTION_TYPE,
+      mention: incidentMention,
       resolveRefs: async ({ ids }) => {
         const result = await incidentClient.resolveIncidentRefs.call({ ids });
         return result.incidents.map((incident) => incident.id);

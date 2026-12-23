@@ -18,12 +18,11 @@
  * (pending: move `parseOtlpMetricsJson` to `metricstream-common`).
  */
 
+import { BodyTooLargeError, readCappedBody } from "@checkstack/ingest-utils";
 import {
-  BodyTooLargeError,
   chunkTelemetryBatchItems,
   estimateTelemetryItemBytes,
-  readCappedBody,
-} from "@checkstack/ingest-utils";
+} from "@checkstack/ingest-utils/host";
 import {
   decodeExportMetricsServiceRequest,
   extractIngestToken,

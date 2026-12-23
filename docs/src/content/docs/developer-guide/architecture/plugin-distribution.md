@@ -434,8 +434,8 @@ plugin uses the host's copy at runtime whatever it built against, so a declared
 range that cannot overlap the host's breaks at runtime, not at install.
 `doctor` (the `shared-deps` check) flags such a range and a `vite.config.ts` that
 does not build through `defineFederationRemote`, which would bundle a second
-React. The shared set is declared once in `@checkstack/frontend-api`
-(`FEDERATION_SHARED`); the scaffold's `vite.config.ts` is
+React. The shared set is declared once in
+`core/frontend-api/src/federation-shared.ts`; the scaffold's `vite.config.ts` is
 `export default defineFederationRemote();`. See
 [Plugin federation](/checkstack/developer-guide/frontend/plugin-federation/) and
 [Frontend plugin development](/checkstack/developer-guide/frontend/plugins/#federation).

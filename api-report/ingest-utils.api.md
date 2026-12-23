@@ -140,11 +140,6 @@ class RateLimiter { admit({ key, count, limitPerMinute, now, }: { key: string; c
 interface SourceTokenKit { readonly prefix: string; readonly displayPrefixLength: number; isToken(value: string): boolean; shortId(resourceId: string): string; extractToken(input: { authorization?: string | null; checkstackToken?: string | null; }): string | null; hashToken(secret: string): string; generateToken(input: { resourceId: string; }): GeneratedSourceToken; }
 ```
 
-### TELEMETRY_ITEM_OVERHEAD_BYTES
-```ts
-const TELEMETRY_ITEM_OVERHEAD_BYTES: 16
-```
-
 ### TOKEN_CACHE_TTL_MS
 ```ts
 const TOKEN_CACHE_TTL_MS: 60000
@@ -153,11 +148,6 @@ const TOKEN_CACHE_TTL_MS: 60000
 ### badRequest
 ```ts
 function badRequest(message: string, extra?: Record<string, unknown>): Response
-```
-
-### chunkTelemetryBatchItems
-```ts
-function chunkTelemetryBatchItems<TRecord, TItem>({ streamToken, records, maxPerItem, toItem, }: { streamToken: string; records: readonly TRecord[]; maxPerItem: number; toItem: (input: { streamToken: string; records: TRecord[]; }) => TItem; }): TItem[]
 ```
 
 ### constantTimeHexEqual
@@ -183,11 +173,6 @@ function createIngestTokenCache({ cacheManager, pluginId, }: { cacheManager: Cac
 ### createSourceTokenKit
 ```ts
 function createSourceTokenKit({ prefix, displayPrefixLength, secretBytes, }: { prefix: string; displayPrefixLength?: number; secretBytes?: number; }): SourceTokenKit
-```
-
-### estimateTelemetryItemBytes
-```ts
-function estimateTelemetryItemBytes<TWireRecord>({ streamToken, records, perRecordBytes, }: { streamToken: string; records: readonly TWireRecord[]; perRecordBytes: (record: TWireRecord) => number; }): number
 ```
 
 ### ingestTokenCacheKey

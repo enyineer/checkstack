@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import type { PluginMetadata } from "@checkstack/common";
 import type { SystemHubContributor } from "@checkstack/catalog-backend-api";
 import { createSystemHubRegistry } from "./registry";

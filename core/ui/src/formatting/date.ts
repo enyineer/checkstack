@@ -86,6 +86,9 @@ export function formatDateTime(value: DateInput | null | undefined): string {
  * for run and audit timestamps that must be exact. Renders in the display
  * zone, unlike a raw `date-fns` `format(date, "PPpp")` (which uses the
  * browser zone and ignores the user's preference).
+ *
+ * @public Formats a time that needs its seconds where `DateTimeText` cannot be
+ * rendered.
  */
 export function formatDateTimeSeconds(value: DateInput | null | undefined): string {
   const date = toDate(value);
@@ -102,6 +105,9 @@ export function formatDateTimeSeconds(value: DateInput | null | undefined): stri
  * Like {@link formatDateTimeSeconds} with milliseconds ("Jan 5,
  * 2:30:05.123 PM"), for things that start and end within one second, such as
  * the steps of a trace.
+ *
+ * @public Formats a time that needs its milliseconds where `DateTimeText` cannot be
+ * rendered.
  */
 export function formatDateTimeMilliseconds(value: DateInput | null | undefined): string {
   const date = toDate(value);

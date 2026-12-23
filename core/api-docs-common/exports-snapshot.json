@@ -3,7 +3,6 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "API_KEY_ENV_VAR": "const",
       "API_OVERVIEW_SECTIONS": "const",
       "ApiDocsApi": "const",
       "ApiOverview": "type",
@@ -34,7 +33,6 @@
       "apiDocsRoutes": "const",
       "apiDocsSettingsPage": "const",
       "buildRequestExamples": "function",
-      "encodeQueryPairs": "function",
       "encodeQueryString": "function",
       "endpointAvailability": "function",
       "pluginMetadata": "const",

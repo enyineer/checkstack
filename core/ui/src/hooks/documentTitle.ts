@@ -98,6 +98,8 @@ export function setDocumentStatusPrefix({
  * Name the browser tab after the current page ("Secrets · Checkstack"). The
  * most recently mounted page wins; the title is released on unmount. Pages
  * built on `PageLayout` get this for free.
+ *
+ * @public Names the browser tab for a page that does not use `PageLayout`.
  */
 export function usePageTitle(title: string | undefined): void {
   useEffect(() => {

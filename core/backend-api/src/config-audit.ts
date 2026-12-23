@@ -1,4 +1,4 @@
-import { pluginError } from "@checkstack/common";
+import { pluginError } from "@checkstack/common/host";
 import { z } from "zod";
 
 interface JsonNode {
@@ -88,7 +88,10 @@ function auditNode({
  *
  * @example
  * ```ts
- * expect(auditConfigBounds({ schema: strategy.config.schema })).toEqual([]);
+ * const configSchema = z.object({
+ *   host: z.string().max(253).describe("Host name"),
+ * });
+ * expect(auditConfigBounds({ schema: configSchema })).toEqual([]);
  * ```
  */
 export function auditConfigBounds({

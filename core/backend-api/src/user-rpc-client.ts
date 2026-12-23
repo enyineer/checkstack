@@ -19,10 +19,7 @@
 
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
-import {
-  buildVersionedApiPath,
-  clientDefinitionVersion,
-} from "@checkstack/common";
+import { buildVersionedApiPath, clientDefinitionVersion } from "@checkstack/common/host";
 import { correlationHeaders } from "./correlation-context";
 import { createInstanceFetch } from "./instance-fetch";
 import type { RpcClient } from "./types";

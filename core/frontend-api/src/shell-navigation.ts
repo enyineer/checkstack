@@ -5,7 +5,8 @@
  * layout box until the shell opens the drawer and unfolds the group. The shell
  * provides the context; a feature never imports shell internals.
  */
-import { createContext, useContext } from "react";
+import { createRegisteredContext } from "./registered-context";
+import { useContext } from "react";
 
 /** Prefix of every sidebar anchor (`navAnchor(...)` in `@checkstack/common`). */
 export const NAV_ANCHOR_PREFIX = "nav:";
@@ -53,8 +54,9 @@ const NOT_AVAILABLE: ShellNavigation = {
   },
 };
 
-export const ShellNavigationContext =
-  createContext<ShellNavigation>(NOT_AVAILABLE);
+export const ShellNavigationContext = createRegisteredContext<ShellNavigation>(
+  "frontend-api.ShellNavigationContext",
+  NOT_AVAILABLE);
 
 /** The shell's navigation reveal capability. */
 export function useShellNavigation(): ShellNavigation {

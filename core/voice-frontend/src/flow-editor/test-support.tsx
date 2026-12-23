@@ -1,4 +1,5 @@
-import { createFrontendPlugin, pluginRegistry } from "@checkstack/frontend-api";
+import { createFrontendPlugin } from "@checkstack/frontend-api";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
 import {
   SAMPLE_VARIABLES,
   VOICE_NODE_CONFIG_SCHEMAS,
@@ -111,8 +112,8 @@ export function mockFlowEditorRpcs({
 
 /** Put the voice plugin's own editors into the slot, like the app does when it loads the plugin. */
 export function registerBuiltInEditors(): void {
-  pluginRegistry.reset();
-  pluginRegistry.register(
+  hostPluginRegistry.reset();
+  hostPluginRegistry.register(
     createFrontendPlugin({
       metadata: pluginMetadata,
       extensions: [...builtInFlowNodeEditors],

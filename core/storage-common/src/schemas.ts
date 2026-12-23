@@ -35,12 +35,6 @@ export const StorageNamespaceIdSchema = z
   .regex(/^[a-z][a-z0-9-]{0,62}$/, "Use lower-case letters, digits and hyphens")
   .describe("Storage namespace id of a feature, e.g. script-packages.");
 
-/** Lower-case hex SHA-256 of an object's bytes: its identity inside a namespace. */
-export const Sha256Schema = z
-  .string()
-  .regex(/^[0-9a-f]{64}$/, "Expected a lower-case hex SHA-256")
-  .describe("SHA-256 of the object, lower-case hex.");
-
 /**
  * An adapter id is qualified with the plugin that contributes the adapter
  * (`<pluginId>.<localId>`), so two plugins can both ship an `s3` and none can

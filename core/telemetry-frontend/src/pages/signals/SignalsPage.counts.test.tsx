@@ -10,9 +10,9 @@ import {
   createFrontendPlugin,
   createSlotExtension,
   GlobalScopeContext,
-  pluginRegistry,
   type GlobalScopeController,
 } from "@checkstack/frontend-api";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
 import {
   SignalsExplorerTabSlot,
   type SignalsTabCount,
@@ -29,7 +29,7 @@ import { SignalsPage } from "./SignalsPage";
 
 afterEach(() => {
   cleanup();
-  pluginRegistry.reset();
+  hostPluginRegistry.reset();
   localStorage.removeItem(REDUCE_MOTION_STORAGE_KEY);
 });
 
@@ -81,7 +81,7 @@ function registerTabs({
       },
     });
   });
-  pluginRegistry.register(
+  hostPluginRegistry.register(
     createFrontendPlugin({
       metadata: testPluginMetadata({ pluginId: "signals-count-test" }),
       extensions: tabs,

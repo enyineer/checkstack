@@ -1,5 +1,5 @@
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { BACKEND_PLUGIN_TYPES } from "@checkstack/common";
+import { BACKEND_PLUGIN_TYPES } from "@checkstack/common/host";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { plugins } from "../schema";
 

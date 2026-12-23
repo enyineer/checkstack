@@ -14,14 +14,16 @@ import {
 } from "@checkstack/backend-api/host";
 import {
   extractErrorMessage,
-  isFirstPartyPackage,
-  parseApiRouterKey,
-  pluginError,
   pluginErrorCodeOf,
   type PluginErrorCode,
   type PluginIdentity,
   type Hook,
 } from "@checkstack/common";
+import {
+  isFirstPartyPackage,
+  parseApiRouterKey,
+  pluginError,
+} from "@checkstack/common/host";
 import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 import type { AnyContractRouter } from "@orpc/contract";
 import type { PoolClient } from "pg";

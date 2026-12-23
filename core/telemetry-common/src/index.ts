@@ -11,7 +11,9 @@ export { telemetrySettingsPage } from "./settings";
 
 // Signal model (logs/metrics/traces) + normalized records
 export * from "./signal-model";
-export * from "./activity-rate";
+export {
+  currentRatePerMinute,
+} from "./activity-rate";
 export * from "./records";
 
 // Source instance / source type schemas
@@ -23,7 +25,36 @@ export * from "./signals";
 
 // Satellite pull-capability wire contracts (shared by the core handler and the
 // satellite-side scheduler; browser-safe pure zod + converters)
-export * from "./satellite/pull-capability";
+export {
+  TELEMETRY_PULL_ADVERTISED_CAPABILITY,
+  TELEMETRY_PULL_CAPABILITY_KIND,
+  type TelemetryPullBatchEntry,
+  TelemetryPullBatchEntrySchema,
+  TelemetryPullBatchSchema,
+  type TelemetryPullConfig,
+  TelemetryPullConfigSchema,
+  type TelemetryPullInstanceConfig,
+  TelemetryPullInstanceConfigSchema,
+  type TelemetryPullSecretRequest,
+  TelemetryPullSecretRequestSchema,
+  type TelemetryPullSecretResponse,
+  TelemetryPullSecretResponseSchema,
+  type TelemetryPullStatus,
+  TelemetryPullStatusEntrySchema,
+  TelemetryPullStatusSchema,
+  type WireExemplar,
+  WireExemplarSchema,
+  type WireLogRecord,
+  WireLogRecordSchema,
+  type WireMetricPoint,
+  WireMetricPointSchema,
+  type WirePullRecords,
+  WirePullRecordsSchema,
+  type WireSpan,
+  WireSpanSchema,
+  countWireRecords,
+  wirePullRecordsToNormalized,
+} from "./satellite/pull-capability";
 
 // Built-in derive source type ids (shared by the platform backend registration
 // and the source descriptors)
@@ -41,10 +72,56 @@ export * from "./status-kind";
 
 // Multi-stream reads (Signals explorer): shared scope schema + the pure,
 // handler-enforced read authorization decision.
-export * from "./multi-stream";
+export {
+  type AuthorizedStreamScope,
+  CountAcrossStreamsResultSchema,
+  CountAcrossStreamsSchema,
+  MAX_COUNTED_STREAMS,
+  MAX_SCOPE_IDS,
+  MULTI_STREAM_ACCESS_NOTE,
+  MULTI_STREAM_COUNT_ACCESS_NOTE,
+  type ScopeCandidateStream,
+  type ScopedStream,
+  ScopedStreamSchema,
+  StreamCountEntrySchema,
+  type StreamScopeInput,
+  StreamScopeInputSchema,
+  type StreamScopeResult,
+  StreamScopeResultSchema,
+  authorizeStreamScope,
+  filterStreamsByEnvironment,
+  resolveStreamScopeCandidates,
+  scopeResult,
+} from "./multi-stream";
 
 // Signals explorer (/signals/:kind): tab slot + URL filter codec.
-export * from "./signals-explorer";
+export {
+  SIGNALS_EXPLORER_GATE,
+  SIGNALS_FILTER_KEYS,
+  SIGNALS_FILTER_LABELS,
+  type SignalsExplorerTabContext,
+  type SignalsExplorerTabMetadata,
+  SignalsExplorerTabSlot,
+  type SignalsFilterKey,
+  type SignalsFilterOption,
+  type SignalsFilterOptions,
+  type SignalsFilters,
+  type SignalsFiltersPatch,
+  SignalsFiltersSchema,
+  type SignalsOpenAsQuery,
+  type SignalsTabCount,
+  type SignalsTabCountArgs,
+  applySignalsFiltersPatch,
+  buildSignalsHref,
+  buildSignalsStreamScope,
+  emptySignalsFilters,
+  mergeStreamOptions,
+  needsFilterOptions,
+  readSignalsFilters,
+  resolveSignalsTab,
+  toSignalsTabCount,
+  writeSignalsFilters,
+} from "./signals-explorer";
 export * from "./tour";
 
 // Problems: "Telemetry source failing" kind + its follow target and alert type.

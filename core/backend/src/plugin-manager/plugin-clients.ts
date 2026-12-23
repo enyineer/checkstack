@@ -1,10 +1,6 @@
-import { pluginError } from "@checkstack/common";
-import {
-  clientDefinitionOf,
-  isOptionalClient,
-  type ClientsSpec,
-  type RpcClient,
-} from "@checkstack/backend-api";
+import { pluginError } from "@checkstack/common/host";
+import { type ClientsSpec, type RpcClient } from "@checkstack/backend-api";
+import { clientDefinitionOf, isOptionalClient } from "@checkstack/backend-api/host";
 
 /**
  * One ordering edge a plugin's `registerInit({ clients })` asks for: the

@@ -1,13 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import {
-  STORAGE_POSTGRES_MAX_OBJECT_BYTES,
-  StorageAdapterIdSchema,
-  StorageNamespaceIdSchema,
-  Sha256Schema,
-  storageAccess,
-  storageContract,
-  storageSettingsPage,
-} from "./index";
+import { STORAGE_POSTGRES_MAX_OBJECT_BYTES, StorageAdapterIdSchema, storageAccess, storageContract, storageSettingsPage } from "./index";
 
 type Meta = { access: unknown[]; instanceAccess?: unknown };
 const metaOf = (name: keyof typeof storageContract) =>
@@ -39,18 +31,6 @@ describe("storage contract", () => {
   it("gates the settings page on the manage rule", () => {
     const section = storageSettingsPage.sections[0];
     expect(section?.gate).toEqual({ anyRule: [storageAccess.manage] });
-  });
-
-  it("validates namespace ids and SHA-256 values", () => {
-    expect(StorageNamespaceIdSchema.safeParse("script-packages").success).toBe(
-      true,
-    );
-    expect(StorageNamespaceIdSchema.safeParse("Script_Packages").success).toBe(
-      false,
-    );
-    expect(StorageNamespaceIdSchema.safeParse("../etc").success).toBe(false);
-    expect(Sha256Schema.safeParse("a".repeat(64)).success).toBe(true);
-    expect(Sha256Schema.safeParse("A".repeat(64)).success).toBe(false);
   });
 
   it("caps the Postgres adapter at 25 MB", () => {

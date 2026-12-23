@@ -52,13 +52,6 @@ export function subscribeNow({
   };
 }
 
-/** Number of live timers (for tests). */
-export function activeNowTickerCount(): number {
-  let count = 0;
-  for (const t of tickers.values()) if (t.timer !== undefined) count += 1;
-  return count;
-}
-
 /** Current time, re-rendering every `intervalMs` on a shared timer. */
 export function useNow({ intervalMs }: { intervalMs: number }): Date {
   const subscribe = useCallback(

@@ -11,7 +11,7 @@ import { afterAll, describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Glob } from "bun";
-import { buildVersionedApiPath } from "../core/common/src/index";
+import { buildVersionedApiPath } from "../core/common/src/api-version";
 import {
   coreServices,
   implementContract,
