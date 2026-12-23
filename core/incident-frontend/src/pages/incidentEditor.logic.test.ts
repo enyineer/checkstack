@@ -12,6 +12,7 @@ import {
   systemsSectionSummary,
   updateIncidentInput,
   whatSectionSummary,
+  systemPickAction,
 } from "./incidentEditor.logic";
 
 const empty = createDraftFromPreset({ preset: {} });
@@ -234,5 +235,18 @@ describe("whatSectionSummary", () => {
     const text = whatSectionSummary({ severityLabel: "Major", title: "  " });
     expect(text).toBe("Major incident, no title yet");
     expect(text.toLowerCase()).not.toContain("untitled");
+  });
+});
+
+describe("systemPickAction", () => {
+  it("offers a team responder the systems the save accepts", () => {
+    // `createIncident` checks Respond on each system, `updateIncident` Manage.
+    expect(systemPickAction({ mode: "create", allowGlobal: false })).toBe("operate");
+    expect(systemPickAction({ mode: "edit", allowGlobal: false })).toBe("manage");
+  });
+
+  it("offers every readable system with the global rule", () => {
+    expect(systemPickAction({ mode: "create", allowGlobal: true })).toBe("read");
+    expect(systemPickAction({ mode: "edit", allowGlobal: true })).toBe("read");
   });
 });

@@ -4913,6 +4913,7 @@
           "action": {
             "enum": [
               "read",
+              "operate",
               "manage"
             ],
             "type": "string"

@@ -394,7 +394,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
       });
     });
 
-    it("uses the legacy /search endpoint on data center and honours `total`", async () => {
+    it("uses the legacy /search endpoint on data center and honors `total`", async () => {
       jira.setHandler(() => json({ total: 7, issues: [{ key: "DC-1", fields: {} }] }));
       const result = await action("search_issues").execute({
         ...makeCtx({ authMode: "datacenter" }),

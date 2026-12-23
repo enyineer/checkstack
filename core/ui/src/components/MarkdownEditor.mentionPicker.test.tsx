@@ -13,7 +13,7 @@ import { MarkdownEditor, type MarkdownMentionOption } from "./MarkdownEditor";
  * ArrowDown. The cause was the pointer. The picker opens as a popover, and it
  * can appear UNDER a cursor the author never moved (they left it on the button
  * that opened the form). The browser delivers `mouseenter` for the option that
- * lands under that stationary pointer, and the picker honoured it - so the
+ * lands under that stationary pointer, and the picker honored it - so the
  * highlight jumped onto a record the author never pointed at, and the next
  * ArrowDown/Enter then acted on the wrong row.
  *

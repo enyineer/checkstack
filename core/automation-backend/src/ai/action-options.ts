@@ -4,7 +4,7 @@
  * (e.g. Jira `projectKey` / `issueTypeId` / `priorityId`). The UI resolves these
  * against the live provider so the operator can only pick valid values; these
  * helpers let the AI tool and propose-time validation do the SAME, for ANY
- * provider's resolver fields, honouring each field's declared dependencies.
+ * provider's resolver fields, honoring each field's declared dependencies.
  *
  * Pure (no I/O) and dependency-light so they are unit-testable in isolation; the
  * actual resolution RPC is layered on top by the callers.

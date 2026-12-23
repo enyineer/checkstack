@@ -9,7 +9,7 @@
  *
  * The job is a validated {@link DispatchJob}; the handler routes on `reason`:
  *   - `"trigger"` → start fresh run(s) for the matched automation
- *     (`startRunsForAutomationEvent`, which honours the trigger config gate,
+ *     (`startRunsForAutomationEvent`, which honors the trigger config gate,
  *     filter, dwell, and concurrency mode).
  *   - `"wake"`    → resume the suspended `wait_until` (`checkWaitUntil`,
  *     which re-enriches scope, re-evaluates, and resumes or fails-on-timeout;

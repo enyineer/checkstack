@@ -422,7 +422,7 @@ export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
         },
       });
 
-      // Bound the whole run. The system `ping` already honours the per-reply
+      // Bound the whole run. The system `ping` already honors the per-reply
       // wait, but macOS `ping6` has no such flag. SIGINT makes ping print the
       // statistics it collected so far instead of dying silently.
       const deadline = setTimeout(

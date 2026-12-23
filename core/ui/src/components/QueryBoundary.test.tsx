@@ -218,7 +218,7 @@ describe("QueryBoundary", () => {
     expect(fn.getByText("visible")).toBeDefined();
   });
 
-  it("renders a custom empty node and honours isEmpty", () => {
+  it("renders a custom empty node and honors isEmpty", () => {
     const view = render(
       <QueryBoundary
         query={staticRead<{ items: string[] }>({ state: "ready", data: { items: [] } })}

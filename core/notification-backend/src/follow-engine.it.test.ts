@@ -220,7 +220,7 @@ describe.skipIf(!isIntegrationEnabled())("follow engine (real Postgres)", () => 
       ]);
     });
 
-    it("ignores follows for other alert types and honours excludeUserIds", async () => {
+    it("ignores follows for other alert types and honors excludeUserIds", async () => {
       await follow({ userId: "other-alerts", ref: sys("system-1"), alertTypeIds: ["health.status"] });
       await follow({ userId: "these-alerts", ref: sys("system-1"), alertTypeIds: [ALERTS] });
       await follow({ userId: "excluded", ref: sys("system-1") });

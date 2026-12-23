@@ -15,7 +15,7 @@ describe("devStatePaths", () => {
     expect(paths.root.startsWith("/work/checkstack")).toBe(false);
   });
 
-  it("honours XDG_CACHE_HOME", () => {
+  it("honors XDG_CACHE_HOME", () => {
     const paths = devStatePaths({
       ...base,
       namespace: "",

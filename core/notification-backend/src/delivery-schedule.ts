@@ -261,10 +261,10 @@ export function decideDelivery({
     return { kind: "send" };
   }
 
-  const honoursQuiet = channel.respectQuietHours && quiet.quietHoursEnabled;
+  const honorsQuiet = channel.respectQuietHours && quiet.quietHoursEnabled;
 
   if (channel.mode === "instant") {
-    if (honoursQuiet && isWithinQuietHours({ at: now, settings: quiet })) {
+    if (honorsQuiet && isWithinQuietHours({ at: now, settings: quiet })) {
       return {
         kind: "hold",
         heldBy: "quiet-hours",
@@ -283,7 +283,7 @@ export function decideDelivery({
           dailyAt: channel.dailyAt,
         });
   const releaseAt =
-    honoursQuiet && isWithinQuietHours({ at: boundary, settings: quiet })
+    honorsQuiet && isWithinQuietHours({ at: boundary, settings: quiet })
       ? quietHoursEnd({ at: boundary, settings: quiet })
       : boundary;
   return { kind: "hold", heldBy: channel.mode, releaseAt };

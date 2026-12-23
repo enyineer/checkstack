@@ -109,7 +109,7 @@ describe("isClientRejection", () => {
     expect(isClientRejection(undefined)).toBe(false);
   });
 
-  test("an explicit 4xx status on a custom code is honoured", () => {
+  test("an explicit 4xx status on a custom code is honored", () => {
     expect(
       isClientRejection(new ORPCError("PAYMENT_REQUIRED", { status: 402 })),
     ).toBe(true);

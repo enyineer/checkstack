@@ -142,7 +142,7 @@ describe("filterMentionCandidates", () => {
     expect(labels(results).slice(0, 2)).toEqual(["Live one", "Live two"]);
   });
 
-  it("honours an explicit limit", () => {
+  it("honors an explicit limit", () => {
     const results = filterMentionCandidates({
       candidates: [suggestion("A", true), suggestion("B", true)],
       query: "",

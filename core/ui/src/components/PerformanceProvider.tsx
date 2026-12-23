@@ -64,7 +64,7 @@ const readPrefersReducedMotion = (): boolean =>
 /**
  * PerformanceProvider - holds the "Reduce motion" preference and the OS-level
  * reduced-motion setting. The preference is read synchronously from its
- * localStorage cache so the first paint already honours it; for signed-in
+ * localStorage cache so the first paint already honors it; for signed-in
  * users the theme plugin then applies the server-stored value via
  * `setReduceMotion`.
  */

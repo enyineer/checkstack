@@ -15,7 +15,7 @@
  *      fold a compact snapshot into `scope.outcomes[<key>]`.
  *   2. Sync verdict (`inspectOutcomeCondition` in
  *      `outcome-condition-inspect.ts`): `any` / `all` over the snapshot,
- *      honouring `for`. The evaluator and the explainer both call it.
+ *      honoring `for`. The evaluator and the explainer both call it.
  *
  * State and scale: nothing here is cached or kept in process memory. Every
  * resolution reads through the target providers and each entity kind's

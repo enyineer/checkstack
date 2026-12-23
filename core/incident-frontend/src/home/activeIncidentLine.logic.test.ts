@@ -48,7 +48,7 @@ describe("incidentLineView", () => {
     expect(line.updateText).toBe("no update for 45 min");
   });
 
-  it("honours a custom cadence", () => {
+  it("honors a custom cadence", () => {
     const line = incidentLineView({
       incident: incident(),
       lastUpdateAt: ago(10),

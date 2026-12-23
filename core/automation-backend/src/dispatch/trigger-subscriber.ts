@@ -861,7 +861,7 @@ async function maybeStartRun(rawInput: MaybeStartRunArgs): Promise<void> {
 
 /**
  * Evaluate the automation's pre-run conditions (against freshly-enriched
- * scope) and, if they pass, dispatch a run honouring the concurrency
+ * scope) and, if they pass, dispatch a run honoring the concurrency
  * mode. Shared by the immediate trigger path and the dwell-fire path
  * (so a dwell re-checks conditions at expiry, not at arm time).
  */

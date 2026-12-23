@@ -270,7 +270,7 @@ export const VariablesActionBody: React.FC<{
       />
       <p className="text-xs text-muted-foreground">
         Values parsed as JSON when possible; otherwise treated as a string
-        / template. Disabled state from the parent card is honoured.
+        / template. Disabled state from the parent card is honored.
       </p>
       {disabled && (
         <p className="text-xs italic text-muted-foreground">

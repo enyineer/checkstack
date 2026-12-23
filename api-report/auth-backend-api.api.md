@@ -80,6 +80,11 @@ type LinkCodeFailureCode = "unknown-channel" | "not-configured" | "delivery-fail
 interface LinkCodeMessage { title: Text; body: Text; action: { label: Text; url: string; }; }
 ```
 
+### SignInRefusedError
+```ts
+class SignInRefusedError { cause?: unknown; constructor(message: string | undefined); constructor(message: string | undefined, options: ErrorOptions | undefined); constructor(message: string | undefined, options: ErrorOptions | undefined); message: string; readonly name: "SignInRefusedError"; stack?: string | undefined; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static captureStackTrace(targetObject: object, constructorOpt?: Function): void; static isError(error: unknown): error is Error; static isError(value: unknown): value is Error; static prepareStackTrace(err: Error, stackTraces: NodeJS.CallSite[]): any; static stackTraceLimit: number }
+```
+
 ### TRUSTED_PROXY_HOPS_ENV
 ```ts
 const TRUSTED_PROXY_HOPS_ENV: "CHECKSTACK_TRUSTED_PROXY_HOPS"
@@ -158,6 +163,11 @@ function resolveClientIp({ headers, trustedProxyHops, }: { headers: Headers; tru
 ### runStrategyTest
 ```ts
 function runStrategyTest({ strategy, draft, stored, now, }: { strategy: Pick<AuthStrategy<unknown>, "config" | "testConnection">; draft: Record<string, unknown> | undefined; stored: Record<string, unknown> | undefined; now?: () => number; }): Promise<ConnectionTestResult>
+```
+
+### signInErrorMessage
+```ts
+function signInErrorMessage({ error, fallback, }: { error: unknown; fallback: string; }): string
 ```
 
 ### trustedProxyHopsFromEnv

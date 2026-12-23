@@ -300,7 +300,7 @@ describe("restrictions", () => {
     ]);
   });
 
-  test("two restrictions on one day are both honoured", () => {
+  test("two restrictions on one day are both honored", () => {
     const windows = restrictionWindows({
       restrictions: [
         { days: [1], start: "08:00", end: "10:00" },

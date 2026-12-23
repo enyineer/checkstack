@@ -36,7 +36,7 @@ export const runFacetIds = [RUN_FACET_ID.status, RUN_FACET_ID.source, RUN_FACET_
  * Status values a link can carry. `healthy`, `degraded` and `unhealthy` are
  * stored statuses; `failed` (a rule failed) and `transport` (the probe could
  * not complete) split `unhealthy` by verdict; `failing` is the pre-1.0 coarse
- * "anything not green" bucket, still honoured so old links keep working.
+ * "anything not green" bucket, still honored so old links keep working.
  */
 export const RunStatusFilterSchema = z.enum([
   "healthy",

@@ -66,7 +66,7 @@ const EDITOR_FRAME = cn(
 
 /**
  * Placeholder shown while the Monaco chunk loads. A plain `Skeleton` block
- * (which already honours `usePerformance` / `isLowPower`) sized to the editor's
+ * (which already honors `usePerformance` / `isLowPower`) sized to the editor's
  * height, so the layout doesn't jump and low-power devices avoid a heavy
  * spinner.
  */
