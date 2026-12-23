@@ -8,7 +8,7 @@ export function buildNotificationGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "delivery-schedule",
-      title: "Notifications: quiet hours, digests and chat accounts",
+      label: "Notifications: quiet hours, digests and chat accounts",
       body: [
         "Quiet hours and digests only affect EXTERNAL channels (email, Slack, Discord, Telegram, ...). The in-app inbox always receives everything at once.",
         "Read first with {{tool:notification.getMyDeliverySchedule}}: it returns the quiet-hours window (`enabled`, `timeZone`, `start`, `end`, `criticalBypass`) and one row per enabled channel (`mode` instant, hourly or daily; `dailyAt`; `respectQuietHours`; `pendingCount` of held notifications). Then change only what the user asked with {{tool:notification.setMyDeliverySchedule}}; omitted parts stay as they are.",
@@ -27,7 +27,7 @@ export function buildNotificationGuidance(): AiGuidanceSection[] {
     },
     {
       id: "team-channels",
-      title: "Notifications: team channels",
+      label: "Notifications: team channels",
       body: [
         "A team channel is a shared destination of a TEAM (a Slack or Discord channel, a mailing list, a webhook, a Telegram group, a Backstage group) that receives the alerts the team follows. Only managers of the team and notification admins can set it up; check with {{tool:notification.getTeamChannelAccess}} and find the teams the user manages with {{tool:auth.getMyManagingTeams}}.",
         "Tool chain: discover the channel types this instance offers and their address fields with {{tool:notification.listTeamChannelStrategies}} (some can search destinations with {{tool:notification.searchTeamDestinations}}), then draft and propose with {{tool:notification.proposeTeamChannel}}. The draft is validated as a whole and rejected with every problem listed; fix them all and propose again. Never invent a webhook URL or chat id: ask the user for it.",
@@ -49,7 +49,7 @@ export function buildNotificationGuidance(): AiGuidanceSection[] {
     },
     {
       id: "personal-channels",
-      title: "Notifications: connecting a personal channel (Backstage, ...)",
+      label: "Notifications: connecting a personal channel (Backstage, ...)",
       body: [
         "Some channels reach a person at their own address in another system (their Backstage user, for example). Nothing is sent there until the person connected it. Read the state with {{tool:notification.getMyChannelIdentities}}: per channel `status` is `none`, `active` (connected, `address`), `suggested` (a directory match waiting for an answer, in `suggestion`) or `paused` (the directory no longer confirms it; `reason` says why).",
         "Answering a suggestion (Turn on, Not me, Later) is the person's own decision and happens in the browser under Settings > Notifications > Your channels; point them there. Unless an admin vouched for the mapping, the person confirms with a code sent to that inbox, which they type there. An agent cannot type the code or sign in for them.",

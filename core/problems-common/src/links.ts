@@ -9,7 +9,7 @@ import type { ProblemGate } from "./kind";
  * both sides.
  */
 export interface ProblemLinkType {
-  readonly linkTypeId: string;
+  readonly id: string;
   readonly ownerPluginId: string;
   readonly label: Text;
   /** Who may read the linked object; `gateId` is the object id itself. */
@@ -41,7 +41,7 @@ export function defineProblemLinkType(
   }
   const href = input.href;
   return {
-    linkTypeId: `${pluginMetadata.pluginId}.${input.id}`,
+    id: `${pluginMetadata.pluginId}.${input.id}`,
     ownerPluginId: pluginMetadata.pluginId,
     label: input.label,
     gate: input.gate,

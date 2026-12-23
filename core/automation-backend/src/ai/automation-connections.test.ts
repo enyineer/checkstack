@@ -98,7 +98,7 @@ function fakeRpcClient({
 describe("automation.listConnections tool", () => {
   test("declares read effect gated by the automation read rule", () => {
     const tool = createAutomationListConnectionsTool();
-    expect(tool.name).toBe("automation.listConnections");
+    expect(tool.id).toBe("automation.listConnections");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules).toEqual(["automation.automation.read"]);
     expect(tool.dryRun).toBeUndefined();

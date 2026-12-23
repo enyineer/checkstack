@@ -58,7 +58,7 @@ export function buildGitopsGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "writing-files",
-      title: "Writing GitOps files",
+      label: "Writing GitOps files",
       body: WRITING_GITOPS_FILES_INSTRUCTION,
       tools: WRITING_GITOPS_FILES_TOOLS,
     },

@@ -169,7 +169,7 @@ describe("incident.create links problems (fromProblemIds)", () => {
       ...context,
       config: { ...baseConfig, fromProblemIds: ["p1", "p2"] } as never,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(h.resolveRunPrincipal).toHaveBeenCalledWith({ runAs: "app-bot" });
     expect(h.assertReadable.mock.calls[0]![0]).toEqual({ problemIds: ["p1", "p2"], actor: SERVICE_ACCOUNT });
     expect(h.order).toEqual(["assertReadable", "createIncident", "link:p1", "link:p2", "addUpdate:internal"]);
@@ -195,7 +195,7 @@ describe("incident.create links problems (fromProblemIds)", () => {
       ...context,
       config: { ...baseConfig, fromProblemIds: ["p1", "p-secret"] } as never,
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("p-secret");
     expect(h.createIncident).not.toHaveBeenCalled();
     expect(h.link).not.toHaveBeenCalled();
@@ -210,7 +210,7 @@ describe("incident.create links problems (fromProblemIds)", () => {
         runAs,
         config: { ...baseConfig, fromProblemIds: ["p1"] } as never,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(h.assertReadable).not.toHaveBeenCalled();
       expect(h.createIncident).not.toHaveBeenCalled();
     }
@@ -225,7 +225,7 @@ describe("incident.create links problems (fromProblemIds)", () => {
       ...context,
       config: { ...baseConfig, fromProblemIds: ["p1"] } as never,
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toMatch(/Problems are not available/);
     expect(createIncident).not.toHaveBeenCalled();
   });
@@ -236,7 +236,7 @@ describe("incident.create links problems (fromProblemIds)", () => {
       ...context,
       config: { ...baseConfig, dedupe_open_for_system: true, fromProblemIds: ["p1"] } as never,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.externalId).toBe("inc-open");
     expect(h.order).toEqual(["assertReadable", "reuse", "link:p1", "addUpdate:internal"]);
     expect(h.addUpdate.mock.calls[0]![0].message).toContain("Linked");
@@ -245,7 +245,7 @@ describe("incident.create links problems (fromProblemIds)", () => {
   it("does nothing problem-related without problem ids", async () => {
     const h = harness({ readable: [] });
     const result = await h.action.execute({ ...context, config: baseConfig as never });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(h.resolveRunPrincipal).not.toHaveBeenCalled();
     expect(h.assertReadable).not.toHaveBeenCalled();
     expect(h.addUpdate).not.toHaveBeenCalled();
@@ -272,7 +272,7 @@ describe("incident.create dry run with fromProblemIds", () => {
       ...context,
       config: { ...baseConfig, fromProblemIds: ["p1", "p-secret"] } as never,
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("p-secret");
     expect(h.createIncident).not.toHaveBeenCalled();
     expect(h.link).not.toHaveBeenCalled();
@@ -284,7 +284,7 @@ describe("incident.create dry run with fromProblemIds", () => {
       ...context,
       config: { ...baseConfig, fromProblemIds: ["p1", "p2"] } as never,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.dryRun?.summary).toContain("link 2 problem(s) in an internal update");
     expect(result.dryRun?.payload).toMatchObject({ problemIds: ["p1", "p2"] });
     expect(h.createIncident).not.toHaveBeenCalled();

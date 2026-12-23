@@ -266,7 +266,7 @@ export function createCatalogActions(
       const existing = await deps.entityService.getSystem(config.systemId);
       if (!existing) {
         return {
-          success: false,
+          ok: false,
           error: SYSTEM_GONE_MESSAGE,
         };
       }
@@ -324,7 +324,7 @@ export function createCatalogActions(
       const updated = captured.row;
       if (!updated) {
         return {
-          success: false,
+          ok: false,
           error: `System ${config.systemId} disappeared mid-update`,
         };
       }
@@ -335,7 +335,7 @@ export function createCatalogActions(
         `Automation updated metadata on system ${updated.id} (${config.strategy})`,
       );
       return {
-        success: true,
+        ok: true,
         externalId: updated.id,
         artifact: {
           systemId: updated.id,

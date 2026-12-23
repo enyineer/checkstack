@@ -367,7 +367,7 @@ export const healthCheckContract = {
       idempotent: false,
     },
     ai: {
-      title: "Run a health check now",
+      label: "Run a health check now",
       effect: "read",
       description:
         "Test a drafted health check now: run it once against its target and return the verdict, which rules passed or failed and the raw response. Nothing is saved. Use it to check a draft from {{tool:healthcheck.propose}} before proposing, or to debug a failing check.",
@@ -390,7 +390,7 @@ export const healthCheckContract = {
    */
   getRunCaptures: proc({
     ai: {
-      title: "Get health check run captures",
+      label: "Get health check run captures",
       effect: "read",
       callAssistant: true,
       description:
@@ -414,10 +414,10 @@ export const healthCheckContract = {
 
   getConfigurations: proc({
     ai: {
-      title: "List health checks",
+      label: "List health checks",
       effect: "read",
       callAssistant: true,
-      name: "healthcheck.status",
+      id: "healthcheck.status",
       description:
         "List the health checks and their current status, including which are failing or unhealthy. Use this when asked what is down, failing or unhealthy.",
       core: true,
@@ -456,7 +456,7 @@ export const healthCheckContract = {
       idempotent: true,
     },
     ai: {
-      title: "Get health check",
+      label: "Get health check",
       effect: "read",
       callAssistant: true,
       description:
@@ -520,7 +520,7 @@ export const healthCheckContract = {
    */
   validateConfiguration: proc({
     ai: {
-      title: "Validate health check",
+      label: "Validate health check",
       effect: "read",
       callAssistant: true,
       description:
@@ -614,9 +614,9 @@ export const healthCheckContract = {
       idempotent: true,
     },
     ai: {
-      title: "Delete health check",
+      label: "Delete health check",
       effect: "destructive",
-      name: "healthcheck.delete",
+      id: "healthcheck.delete",
       description: "Delete a health-check configuration by id. Destructive and cannot be undone: it also removes the check's system assignments. Succeeds even when the id does not exist, so read it first ({{tool:healthcheck.getConfiguration}} returns null when missing) if you need to know. Find the id with the health-check read tools first.",
       preview: {
         summary: "Delete health check \"{current.name}\" (strategy {current.strategyId}). This is permanent and also removes its system assignments.",
@@ -655,7 +655,7 @@ export const healthCheckContract = {
       idempotent: true,
     },
     ai: {
-      title: "Pause health check",
+      label: "Pause health check",
       effect: "mutate",
       description:
         "Pause a health check so it stops running on every system it is assigned to; its assignments are kept. Resume it with {{tool:healthcheck.resumeConfiguration}}. Find the id with {{tool:healthcheck.status}}.",
@@ -684,7 +684,7 @@ export const healthCheckContract = {
       idempotent: true,
     },
     ai: {
-      title: "Resume health check",
+      label: "Resume health check",
       effect: "mutate",
       description:
         "Resume a paused health check so it runs again on its assigned systems. Find the id with {{tool:healthcheck.status}}.",
@@ -704,10 +704,10 @@ export const healthCheckContract = {
 
   getSystemConfigurations: proc({
     ai: {
-      title: "List health checks for system",
+      label: "List health checks for system",
       effect: "read",
       callAssistant: true,
-      name: "healthcheck.listSystemChecks",
+      id: "healthcheck.listSystemChecks",
       description:
         "List the health checks assigned to one system, given its systemId (resolve a system name to its id with {{tool:catalog.listSystems}}). Returns each assigned check's id, name, strategy, interval, collectors, assertions and paused state. Use this to answer which checks monitor a system, or to attribute a failing check to a system; {{tool:healthcheck.status}} lists all checks without the system mapping.",
     },
@@ -721,7 +721,7 @@ export const healthCheckContract = {
 
   getSystemAssociations: proc({
     ai: {
-      title: "Get system health check associations",
+      label: "Get system health check associations",
       effect: "read",
       callAssistant: true,
       description:
@@ -787,7 +787,7 @@ export const healthCheckContract = {
    */
   getBulkAssignedHealthCheckCounts: proc({
     ai: {
-      title: "Get assigned health check counts",
+      label: "Get assigned health check counts",
       effect: "read",
       callAssistant: true,
       description:
@@ -823,7 +823,7 @@ export const healthCheckContract = {
    */
   getConfigurationAssignments: proc({
     ai: {
-      title: "Get health check assignments",
+      label: "Get health check assignments",
       effect: "read",
       callAssistant: true,
       description:
@@ -906,7 +906,7 @@ export const healthCheckContract = {
    */
   resolveEnqueueEnvironments: proc({
     ai: {
-      title: "Resolve health check environments",
+      label: "Resolve health check environments",
       effect: "read",
       callAssistant: true,
       description:
@@ -941,7 +941,7 @@ export const healthCheckContract = {
       idempotent: true,
     },
     ai: {
-      title: "Assign health check to system",
+      label: "Assign health check to system",
       effect: "mutate",
       description:
         "Assign an existing health check to a system, or update an existing assignment's settings, and schedule it. Find the check id with {{tool:healthcheck.status}} and the system id with {{tool:catalog.listSystems}}. To create and assign a new check in one step use {{tool:healthcheck.propose}}.",
@@ -1039,7 +1039,7 @@ export const healthCheckContract = {
       idempotent: true,
     },
     ai: {
-      title: "Unassign health check from system",
+      label: "Unassign health check from system",
       effect: "destructive",
       description:
         "Remove a health check's assignment from a system so the check no longer runs there. The check itself is kept. Succeeds even when no such assignment exists, so read {{tool:healthcheck.getSystemAssociations}} first if you need to know. Find ids with {{tool:healthcheck.getSystemAssociations}}.",
@@ -1064,7 +1064,7 @@ export const healthCheckContract = {
 
   getRetentionConfig: proc({
     ai: {
-      title: "Get health check retention",
+      label: "Get health check retention",
       effect: "read",
       callAssistant: true,
       description:
@@ -1100,7 +1100,7 @@ export const healthCheckContract = {
       idempotent: true,
     },
     ai: {
-      title: "Update health check retention",
+      label: "Update health check retention",
       effect: "mutate",
       description:
         "Set or clear the run-data retention settings for one check on one system. Shorter retention lets older run data be pruned; pass null to return to the defaults.",
@@ -1127,10 +1127,10 @@ export const healthCheckContract = {
 
   getHistory: proc({
     ai: {
-      title: "Get health check history",
+      label: "Get health check history",
       effect: "read",
       callAssistant: true,
-      name: "healthcheck.runHistory",
+      id: "healthcheck.runHistory",
       description:
         "List individual historical health-check runs for a small window or a few specific failures. Filter by systemId, a startDate and endDate window, and statusFilter (for example unhealthy or degraded), and keep limit small because each run is a row. For a wide window or questions about how often, how much downtime or uptime over the last days, use {{tool:healthcheck.runStats}} instead, which returns counts and latency stats rather than thousands of rows. Use {{tool:healthcheck.status}} for the current state.",
       projectResult: projectRunHistoryForModel,
@@ -1186,10 +1186,10 @@ export const healthCheckContract = {
 
   getRunStats: proc({
     ai: {
-      title: "Get health check run statistics",
+      label: "Get health check run statistics",
       effect: "read",
       callAssistant: true,
-      name: "healthcheck.runStats",
+      id: "healthcheck.runStats",
       description:
         "Summarize health-check runs over a window: total and per-bucket counts by status, uptime percentage and latency stats (average, min, max, p95). Prefer this over {{tool:healthcheck.runHistory}} for any question about how often, how much downtime, uptime or latency trend over the last hours or days, because it returns compact aggregates instead of raw rows. Filter by systemId, configurationId, startDate, endDate and statusFilter, and set maxBuckets for the time-series resolution (default 24).",
     },
@@ -1245,7 +1245,7 @@ export const healthCheckContract = {
    */
   getBulkRunStats: proc({
     ai: {
-      title: "Get bulk health check run statistics",
+      label: "Get bulk health check run statistics",
       effect: "read",
       callAssistant: true,
       description:
@@ -1284,7 +1284,7 @@ export const healthCheckContract = {
    */
   getSystemCheckHeartbeats: proc({
     ai: {
-      title: "Get system check heartbeats",
+      label: "Get system check heartbeats",
       effect: "read",
       callAssistant: true,
       description:
@@ -1322,7 +1322,7 @@ export const healthCheckContract = {
    */
   getDetailedHistory: proc({
     ai: {
-      title: "Get detailed health check history",
+      label: "Get detailed health check history",
       effect: "read",
       callAssistant: true,
       description:
@@ -1414,7 +1414,7 @@ export const healthCheckContract = {
    */
   getRunById: proc({
     ai: {
-      title: "Get health check run",
+      label: "Get health check run",
       effect: "read",
       callAssistant: true,
       description:
@@ -1432,7 +1432,7 @@ export const healthCheckContract = {
 
   getAggregatedHistory: proc({
     ai: {
-      title: "Get aggregated health check history",
+      label: "Get aggregated health check history",
       effect: "read",
       callAssistant: true,
       description:
@@ -1496,7 +1496,7 @@ export const healthCheckContract = {
    */
   getDetailedAggregatedHistory: proc({
     ai: {
-      title: "Get detailed aggregated health check history",
+      label: "Get detailed aggregated health check history",
       effect: "read",
       callAssistant: true,
       description:
@@ -1533,7 +1533,7 @@ export const healthCheckContract = {
 
   getSystemHealthStatus: proc({
     ai: {
-      title: "Get system health status",
+      label: "Get system health status",
       effect: "read",
       callAssistant: true,
       description:
@@ -1549,7 +1549,7 @@ export const healthCheckContract = {
 
   getBulkSystemHealthStatus: proc({
     ai: {
-      title: "Get bulk system health status",
+      label: "Get bulk system health status",
       effect: "read",
       callAssistant: true,
       description:
@@ -1581,7 +1581,7 @@ export const healthCheckContract = {
 
   getBulkSystemHeartbeat: proc({
     ai: {
-      title: "Get bulk system heartbeat",
+      label: "Get bulk system heartbeat",
       effect: "read",
       callAssistant: true,
       description:
@@ -1598,7 +1598,7 @@ export const healthCheckContract = {
 
   getBulkSystemHealthMatrix: proc({
     ai: {
-      title: "Get bulk system health matrix",
+      label: "Get bulk system health matrix",
       effect: "read",
       callAssistant: true,
       description:
@@ -1644,7 +1644,7 @@ export const healthCheckContract = {
 
   getSystemHealthOverview: proc({
     ai: {
-      title: "Get system health overview",
+      label: "Get system health overview",
       effect: "read",
       callAssistant: true,
       description:

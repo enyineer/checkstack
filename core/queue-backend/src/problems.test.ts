@@ -59,7 +59,7 @@ describe("Queue lag problem", () => {
     await checkAt(150);
     expect(sim.problems()[0]!.state).toBe("open");
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.alertTypeId).toBe(queueLagAlertType.alertTypeId);
+    expect(sent[0]!.alertTypeId).toBe(queueLagAlertType.id);
     expect(sent[0]!.title).toBe("Queue lag: 150 jobs waiting");
     expect(sent[0]!.importance).toBe("warning");
     expect(sent[0]!.defaultFollowerUserIds).toEqual(["admin-1"]);

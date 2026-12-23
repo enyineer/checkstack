@@ -38,7 +38,7 @@ function fakeAutomationRpcClient(): RpcClient {
 describe("automation.getScriptContext tool", () => {
   test("declares read effect gated by the automation manage rule", () => {
     const tool = createAutomationGetScriptContextTool();
-    expect(tool.name).toBe("automation.getScriptContext");
+    expect(tool.id).toBe("automation.getScriptContext");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules).toEqual(["automation.automation.manage"]);
     // read tools never define a dryRun
@@ -78,7 +78,7 @@ describe("automation.getScriptContext tool", () => {
 describe("automation.testScript tool", () => {
   test("declares read effect gated by the automation manage rule", () => {
     const tool = createAutomationTestScriptTool();
-    expect(tool.name).toBe("automation.testScript");
+    expect(tool.id).toBe("automation.testScript");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules).toEqual(["automation.automation.manage"]);
     expect(tool.dryRun).toBeUndefined();

@@ -18,7 +18,7 @@ function registry() {
 
 const onboarding: AiGuidanceSection = {
   id: "healthcheck.onboarding",
-  title: "Monitoring setup",
+  label: "Monitoring setup",
   body: "Create the system with {{tool:catalog.createSystem}}, then {{tool:healthcheck.propose}}.",
   tools: ["healthcheck.propose", "catalog.createSystem"],
 };
@@ -29,13 +29,13 @@ describe("guidance registry", () => {
     guidance.register(onboarding);
     guidance.register({
       id: "automation.building",
-      title: "Automations",
+      label: "Automations",
       body: "Use {{tool:automation.propose}}.",
       tools: ["automation.propose"],
     });
 
     const sections = guidance.buildGuidanceSections({
-      principalTools: [{ name: "catalog_createSystem" }],
+      principalTools: [{ id: "catalog_createSystem" }],
     });
 
     expect(sections.map((s) => s.id)).toEqual(["healthcheck.onboarding"]);
@@ -48,7 +48,7 @@ describe("guidance registry", () => {
     const guidance = registry();
     guidance.register(onboarding);
     const [section] = guidance.buildGuidanceSections({
-      principalTools: [{ name: "healthcheck_propose" }],
+      principalTools: [{ id: "healthcheck_propose" }],
     });
     expect(section?.body).toBe(
       "Create the system with catalog_createSystem, then healthcheck_propose.",

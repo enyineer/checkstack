@@ -253,7 +253,7 @@ export const notificationSendAction = defineAction({
         `Automation sent notification to ${config.userId} (${result.deliveredCount} delivered)`,
       );
       return {
-        success: result.deliveredCount > 0,
+        ok: result.deliveredCount > 0,
         // No single externalId — but recording the user keeps the
         // run-detail UI useful when there are several send steps.
         externalId: config.userId,
@@ -266,7 +266,7 @@ export const notificationSendAction = defineAction({
     } catch (error) {
       const message = extractErrorMessage(error);
       logger.error(`Notification send failed: ${message}`);
-      return { success: false, error: message };
+      return { ok: false, error: message };
     }
   },
 });

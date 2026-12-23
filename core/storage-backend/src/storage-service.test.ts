@@ -27,12 +27,12 @@ function setup() {
   const s3 = createMemoryAdapter({ id: "s3" });
   const harness = createHarness({ adapters: [pg.adapter, s3.adapter] });
   harness.service.registerNamespace({
-    id: "storage-small", title: "Test title",
+    id: "storage-small", label: "Test title",
     sizeClass: "small",
     description: "small",
   });
   harness.service.registerNamespace({
-    id: "storage-large", title: "Test title",
+    id: "storage-large", label: "Test title",
     sizeClass: "large",
     description: "large",
   });
@@ -235,7 +235,7 @@ describe("storage service", () => {
     const s3 = createMemoryAdapter({ id: "s3", connectCalls: calls });
     const harness = createHarness({ adapters: [s3.adapter] });
     harness.service.registerNamespace({
-      id: "storage-large", title: "Test title",
+      id: "storage-large", label: "Test title",
       sizeClass: "large",
       description: "large",
     });
@@ -268,7 +268,7 @@ describe("storage service", () => {
     const s3 = createMemoryAdapter({ id: "s3", connectCalls: calls });
     const harness = createHarness({ adapters: [s3.adapter] });
     harness.service.registerNamespace({
-      id: "storage-large", title: "Test title",
+      id: "storage-large", label: "Test title",
       sizeClass: "large",
       description: "large",
     });

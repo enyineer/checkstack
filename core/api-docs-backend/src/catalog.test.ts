@@ -18,7 +18,7 @@ const contract = {
     userType: "authenticated",
     docs: { summary: "List the things" },
     access: [listRule],
-    ai: { title: "Test tool", effect: "read", description: "List the things. Use {{tool:demo.getThing}} for one." },
+    ai: { label: "Test tool", effect: "read", description: "List the things. Use {{tool:demo.getThing}} for one." },
   })
     .input(z.object({ limit: z.number().int().min(1).max(100).default(20), offset: z.number().int().min(0).default(0) }))
     .output(z.object({ items: z.array(z.object({ id: z.string().uuid() })), total: z.number(), limit: z.number(), offset: z.number() })),

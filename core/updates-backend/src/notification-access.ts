@@ -17,7 +17,7 @@ export function createUpdatesNotificationAccessResolver({
   authClient: RuleGatedAuthClient;
 }): NotificationResourceAccessResolver {
   return createRuleGatedAccessResolver({
-    targetTypeIds: [updatesTarget.targetTypeId],
+    targetTypeIds: [updatesTarget.id],
     readRule: updatesAccess.settings,
     authClient,
   });

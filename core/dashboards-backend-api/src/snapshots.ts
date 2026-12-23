@@ -31,7 +31,7 @@ import type { DataFrame, DataSourceQuery } from "@checkstack/dashboards-common";
  * spec); dashboards-backend imports no data source plugin.
  */
 export interface DashboardSnapshotReadArgs<Q extends DataSourceQuery> {
-  /** The stored query, parsed with the data source spec's `querySchema`. */
+  /** The stored query, parsed with the data source spec's `query` schema. */
   query: Q;
   /** The catalog system the query reads (the panel's or the dashboard's). */
   systemId: string;

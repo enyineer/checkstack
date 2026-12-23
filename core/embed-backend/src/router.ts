@@ -12,7 +12,7 @@ import {
   type WidgetSurface,
 } from "@checkstack/embed-common";
 
-import { resolveText, type Text } from "@checkstack/common";
+import { resolveText } from "@checkstack/common";
 import type {
   EmbedWidgetPrincipal,
   EntityLinkProvider,
@@ -254,7 +254,7 @@ export function createEmbedRouter({
       registry.list().map((widget) => ({
         id: widget.qualifiedId,
         surface: widget.surface,
-        title: resolveText(widget.title as Text),
+        title: resolveText(widget.label),
         ownerPluginId: widget.ownerPluginId,
       })),
   );

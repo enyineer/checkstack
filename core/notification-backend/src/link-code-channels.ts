@@ -268,7 +268,7 @@ export function createLinkCodeChannelProvider({
       };
       try {
         const result = await strategy.send(sendContext);
-        return result.success
+        return result.ok
           ? { ok: true }
           : {
               ok: false,

@@ -414,7 +414,7 @@ export default createBackendPlugin({
           .getExtensionPoint(usageMetricsExtensionPoint)
           .register({
             kind: "counter",
-            name: "runs_started",
+            id: "runs_started",
             label: "Automation runs started",
             description: "How many automation runs started (a count, no content).",
             unit: "runs",
@@ -879,7 +879,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "list",
-              title: "Manage automations",
+              label: "Manage automations",
               subtitle: "View, edit, enable, or disable automations",
               iconName: "Workflow",
               shortcuts: ["meta+shift+a", "ctrl+shift+a"],
@@ -888,7 +888,7 @@ export default createBackendPlugin({
             },
             {
               id: "create",
-              title: "Create automation",
+              label: "Create automation",
               subtitle: "Build a new automation from triggers and actions",
               iconName: "Plus",
               route: resolveRoute(automationRoutes.routes.create),
@@ -896,7 +896,7 @@ export default createBackendPlugin({
             },
             {
               id: "runs",
-              title: "Automation runs",
+              label: "Automation runs",
               subtitle: "Every automation run, newest first, filterable by outcome",
               iconName: "ListChecks",
               route: resolveRoute(automationRoutes.routes.allRuns),
@@ -904,7 +904,7 @@ export default createBackendPlugin({
             },
             {
               id: "playground",
-              title: "Template playground",
+              label: "Template playground",
               subtitle: "Test automation templates against a sample payload",
               iconName: "Beaker",
               route: resolveRoute(automationRoutes.routes.playground),

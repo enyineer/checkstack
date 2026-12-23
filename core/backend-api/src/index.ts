@@ -135,6 +135,7 @@ export type {
   SecretResolverService,
   SecretsService,
 } from "./secrets-service";
+export { EMPTY_MASKING_CONTEXT } from "./secrets-service";
 export type { RegisterSettingsOptions } from "./settings-router";
 export * from "./like-pattern";
 export * from "./late-bound-hook";

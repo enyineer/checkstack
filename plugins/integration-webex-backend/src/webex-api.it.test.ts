@@ -100,7 +100,7 @@ describeItInProcess("integration-webex: Webex REST contract (stub)", () => {
       json({ message: "The access token is invalid.", errors: [{ description: "The access token is invalid." }], trackingId: "ROUTER_1" }, 401),
     );
     const result = await postMessage().execute({ ...ctx(), config: config as never });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("Webex API error (401)");
     expect(result.error).toContain("The access token is invalid.");
   });
@@ -108,7 +108,7 @@ describeItInProcess("integration-webex: Webex REST contract (stub)", () => {
   it("reports a 429 with Webex's body (no automatic retry hint is implemented)", async () => {
     stub.setHandler(() => json({ message: "Too many requests" }, 429, { "Retry-After": "15" }));
     const result = await postMessage().execute({ ...ctx(), config: config as never });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("Webex API error (429)");
     expect(result.retryAfterMs).toBeUndefined();
   });
@@ -121,7 +121,7 @@ describeItInProcess("integration-webex: Webex REST contract (stub)", () => {
     redirect.routes["https://webexapis.com"] = deadUrl;
     try {
       const result = await postMessage().execute({ ...ctx(), config: config as never });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
     } finally {
       redirect.routes["https://webexapis.com"] = live!;
     }

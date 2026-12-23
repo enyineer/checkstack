@@ -28,7 +28,7 @@ export function buildApiDocsGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "building-integrations",
-      title: "Building integrations against the REST API",
+      label: "Building integrations against the REST API",
       body: API_INTEGRATION_INSTRUCTION,
       tools: [
         "api-docs.getOverview",

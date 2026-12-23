@@ -71,9 +71,12 @@ export interface SearchProviderDefinition {
   /** Local id; stored as `<pluginId>.<id>`. */
   id: string;
   /** Display name of the provider. */
-  name: Text;
-  /** Higher priority = appears first (default 0; commands use 80, entities 100). */
-  priority?: number;
+  label: Text;
+  /**
+   * Position of the provider's group in the palette, lower first (default 100;
+   * entities use 0, commands 20).
+   */
+  order?: number;
   /**
    * Extra id namespaces this provider's results may use (ids that predate the
    * plugin owning them). Without it a dotted result id must be prefixed by the
@@ -95,7 +98,7 @@ export interface SearchProviderDefinition {
 export interface CommandDefinition {
   /** Local command id (stored as `<pluginId>.<id>`). */
   id: string;
-  title: Text;
+  label: Text;
   subtitle?: Text;
   /** Icon name (Lucide PascalCase, e.g., 'AlertCircle') */
   iconName?: LucideIconName;

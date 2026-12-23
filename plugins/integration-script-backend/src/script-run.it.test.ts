@@ -46,7 +46,7 @@ describeItInProcess("integration-script: real script execution", () => {
   describe("run_shell", () => {
     it("captures stdout and stderr and succeeds on exit code 0", async () => {
       const result = await runShell({ script: 'echo "hello out"; echo "hello err" >&2' });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(result.artifact).toMatchObject({
         exitCode: 0,
         stdout: "hello out",
@@ -58,7 +58,7 @@ describeItInProcess("integration-script: real script execution", () => {
 
     it("fails with the exit code and a stderr snippet on a non-zero exit", async () => {
       const result = await runShell({ script: 'echo "boom" >&2; exit 3' });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toBe("Shell script exited with code 3: boom");
       expect(result.artifact).toMatchObject({ exitCode: 3, stderr: "boom", timedOut: false });
     });
@@ -68,7 +68,7 @@ describeItInProcess("integration-script: real script execution", () => {
         script: 'printf "%s|%s|%s" "$CHECKSTACK_TRIGGER_PAYLOAD_TITLE" "$CHECKSTACK_TRIGGER_PAYLOAD_SEVERITY" "$MY_VAR"',
         env: { MY_VAR: "custom" },
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect((result.artifact as { stdout: string }).stdout).toBe("Checkout down|critical|custom");
     });
 
@@ -76,7 +76,7 @@ describeItInProcess("integration-script: real script execution", () => {
       const started = Date.now();
       const result = await runShell({ script: "sleep 30", timeout: 1000 });
       expect(Date.now() - started).toBeLessThan(8000);
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toBe("Shell script execution timed out");
       expect(result.artifact).toMatchObject({ timedOut: true, exitCode: -1 });
     });
@@ -90,7 +90,7 @@ describeItInProcess("integration-script: real script execution", () => {
           return { id: "ext-" + context.automation.runId, severity: context.trigger.payload.severity };
         };`,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(result.externalId).toBe("ext-run-1");
       expect(result.artifact).toMatchObject({
         result: { id: "ext-run-1", severity: "critical" },
@@ -103,14 +103,14 @@ describeItInProcess("integration-script: real script execution", () => {
       const result = await runScript({
         script: `export default async () => { throw new Error("upstream said no"); };`,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("Script error:");
       expect(result.error).toContain("upstream said no");
     });
 
     it("fails on a syntax error instead of reporting success", async () => {
       const result = await runScript({ script: "export default async ( => {" });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
     });
 
     it("stops a script that exceeds its timeout", async () => {
@@ -118,7 +118,7 @@ describeItInProcess("integration-script: real script execution", () => {
         script: `export default async () => { await new Promise((r) => setTimeout(r, 30000)); return {}; };`,
         timeout: 1000,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toBe("Script execution timed out");
       expect(result.artifact).toMatchObject({ timedOut: true });
     });

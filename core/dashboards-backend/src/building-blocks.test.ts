@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
+import { z } from "zod";
 import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { migrationChain, Versioned } from "@checkstack/common";
 import {
   createBuildingBlocksRegistry,
   stampPanelDocuments,
@@ -8,8 +10,8 @@ import { createSnapshotReaderRegistry } from "./snapshots";
 import { testRegistry } from "./ai/test-fixtures";
 
 const widget = {
-  widgetId: "demo.panel",
-  title: "Panel",
+  id: "demo.panel",
+  label: "Panel",
   description: "A panel",
   defaultSize: { w: 6, h: 6 },
 };
@@ -36,7 +38,7 @@ describe("building blocks registry", () => {
 
   it("accepts a declared alias namespace only for the declaring owner", () => {
     const registry = createBuildingBlocksRegistry();
-    const core = { ...widget, widgetId: "dashboard.welcome" };
+    const core = { ...widget, id: "dashboard.welcome" };
     expect(() =>
       registry.registerWidget(core, { owner: { pluginId: "dashboards" } }),
     ).toThrow();
@@ -52,7 +54,7 @@ describe("building blocks registry", () => {
     const readers = createSnapshotReaderRegistry();
     registry.registerWidget(widget, { owner: { pluginId: "demo" } });
     registry.registerWidget(
-      { ...widget, widgetId: "other.panel" },
+      { ...widget, id: "other.panel" },
       { owner: { pluginId: "other" } },
     );
     readers.register({
@@ -87,10 +89,22 @@ describe("stampPanelDocuments", () => {
     options,
   });
 
+  const step = (fromVersion: number) => ({
+    fromVersion,
+    toVersion: fromVersion + 1,
+    description: "no change",
+    migrate: (document: Record<string, unknown>) => document,
+  });
+  const queryAtVersion3 = new Versioned({
+    version: 3,
+    schema: z.record(z.string(), z.unknown()),
+    migrations: migrationChain<Record<string, unknown>>().step(step(1)).step(step(2)),
+  });
+
   it("stamps unversioned queries and builtin options with the current version", () => {
     const [stamped] = stampPanelDocuments({
       panels: [panel({ a: 1 }, {})],
-      getDataSource: () => ({ queryVersion: 3 }),
+      getDataSource: () => ({ query: queryAtVersion3 }),
     });
     expect(stamped?.queries[0]?.query).toEqual({ a: 1, $v: 3 });
     expect(stamped?.options).toEqual({ $v: 1 });
@@ -99,7 +113,7 @@ describe("stampPanelDocuments", () => {
   it("keeps an existing stamp and skips unknown data sources", () => {
     const [kept] = stampPanelDocuments({
       panels: [panel({ $v: 2 }, { $v: 1 })],
-      getDataSource: () => ({ queryVersion: 3 }),
+      getDataSource: () => ({ query: queryAtVersion3 }),
     });
     expect(kept?.queries[0]?.query).toEqual({ $v: 2 });
     const [unknown] = stampPanelDocuments({

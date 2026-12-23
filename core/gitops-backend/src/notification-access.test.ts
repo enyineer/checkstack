@@ -20,12 +20,12 @@ describe("createGitopsNotificationAccessResolver", () => {
   });
 
   it("governs the gitopsProviderTarget target", () => {
-    expect(resolver.targetTypeIds).toEqual([gitopsProviderTarget.targetTypeId]);
+    expect(resolver.targetTypeIds).toEqual([gitopsProviderTarget.id]);
   });
 
   it("allows the global rule holder and a vouched team, denies everyone else", async () => {
     const result = await resolver.filterReadable({
-      targetTypeId: gitopsProviderTarget.targetTypeId,
+      targetTypeId: gitopsProviderTarget.id,
       principals: [
         { kind: "user", userId: "known", userType: "user", accessRules: [rule.qualifiedId] },
         { kind: "user", userId: "role-holder", userType: "user" },

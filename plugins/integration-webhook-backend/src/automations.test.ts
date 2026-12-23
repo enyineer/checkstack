@@ -131,8 +131,8 @@ describe("webhook.send", () => {
       consumedArtifacts: {},
       config: { ...baseConfig, body: '{"x":1}' },
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     const artifact = result.artifact as {
       url: string;
       status: number;
@@ -225,8 +225,8 @@ describe("webhook.send", () => {
       consumedArtifacts: {},
       config: { ...baseConfig, retryOnStatus: [429, 503] },
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.retryAfterMs).toBe(5_000);
     expect(result.error).toMatch(/429/);
   });
@@ -240,8 +240,8 @@ describe("webhook.send", () => {
       consumedArtifacts: {},
       config: { ...baseConfig, retryOnStatus: [503] },
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.retryAfterMs).toBe(30_000);
   });
 
@@ -254,8 +254,8 @@ describe("webhook.send", () => {
       consumedArtifacts: {},
       config: { ...baseConfig },
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/HTTP 500/);
     expect(result.retryAfterMs).toBeUndefined();
   });
@@ -269,8 +269,8 @@ describe("webhook.send", () => {
       consumedArtifacts: {},
       config: { ...baseConfig },
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.retryAfterMs).toBe(30_000);
   });
 
@@ -283,8 +283,8 @@ describe("webhook.send", () => {
       consumedArtifacts: {},
       config: { ...baseConfig },
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.retryAfterMs).toBeUndefined();
   });
 
@@ -297,8 +297,8 @@ describe("webhook.send", () => {
       consumedArtifacts: {},
       config: { ...baseConfig },
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBeUndefined();
     const artifact = result.artifact as { responseBody: string };
     expect(artifact.responseBody).toBe("ok");
@@ -312,8 +312,8 @@ describe("webhook.send", () => {
       consumedArtifacts: {},
       config: { ...baseConfig },
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     const artifact = result.artifact as { responseBody: string };
     expect(artifact.responseBody.length).toBe(1_000);
   });
@@ -340,8 +340,8 @@ describe("webhook.send SSRF guard", () => {
       consumedArtifacts: {},
       config: { ...baseConfig, url: "http://metadata.evil.test/latest/meta-data" },
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/denied egress range/);
     expect(fetchFixture.calls).toHaveLength(0);
   });
@@ -353,7 +353,7 @@ describe("webhook.send SSRF guard", () => {
       consumedArtifacts: {},
       config: { ...baseConfig, url: "http://[::ffff:169.254.169.254]/" },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(fetchFixture.calls).toHaveLength(0);
   });
 
@@ -364,7 +364,7 @@ describe("webhook.send SSRF guard", () => {
       consumedArtifacts: {},
       config: { ...baseConfig, url: "http://internal.corp/hook" },
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(fetchFixture.calls).toHaveLength(1);
   });
 
@@ -382,7 +382,7 @@ describe("webhook.send SSRF guard", () => {
       consumedArtifacts: {},
       config: { ...baseConfig },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     // Only the first (allowed) hop was ever issued.
     expect(fetchFixture.calls.map((c) => c.url)).toEqual([
       "https://example.com/hook",
@@ -403,7 +403,7 @@ describe("webhook.send SSRF guard", () => {
       consumedArtifacts: {},
       config: { ...baseConfig, authType: "bearer", bearerToken: "fixture-token" },
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(fetchFixture.calls.map((c) => c.url)).toEqual([
       "https://example.com/hook",
       "https://other.example/hook",

@@ -16,12 +16,12 @@ export function canAssignResponder({
   facts,
   row,
 }: {
-  kinds: ReadonlyArray<{ kindId: string; gate: ProblemGate }>;
+  kinds: ReadonlyArray<{ id: string; gate: ProblemGate }>;
   facts: ProblemGateFacts;
   row: { kindId: string; gateId: string };
 }): boolean {
   const clauses = buildProblemScopeClauses({
-    kinds: kinds.map((kind) => ({ kindId: kind.kindId, gate: kind.gate })),
+    kinds: kinds.map((kind) => ({ id: kind.id, gate: kind.gate })),
     facts,
   });
   return scopeClausesAllow({ clauses, row });

@@ -96,7 +96,7 @@ export function createAiToolRegistry(): AiToolRegistry {
   const store = createOwnedRegistry<RegisteredAiTool>({
     name: "ai.tool",
     idMode: "global", notNamespaced: "tool names are checked against the plugin by the extension point",
-    idOf: (tool) => tool.name,
+    idOf: (tool) => tool.id,
     onRemoved: (entry) => {
       const name = mintToolName(entry.id);
       rawDescriptions.delete(name);
@@ -125,10 +125,10 @@ export function createAiToolRegistry(): AiToolRegistry {
       // Map to the provider-safe name (e.g. `incident.list` -> `incident_list`)
       // and key the registry on it, so the name sent to the model and the name
       // it echoes back both match this entry. Throws on an illegal name.
-      const name = toProviderToolName(tool.name);
+      const name = toProviderToolName(tool.id);
       store.register({
         owner: options?.owner ?? PLATFORM_OWNER,
-        definition: name === tool.name ? tool : { ...tool, name },
+        definition: name === tool.id ? tool : { ...tool, id: name },
       });
       rawDescriptions.set(name, tool.description);
       for (const alias of options?.aliases ?? []) {

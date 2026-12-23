@@ -54,7 +54,7 @@ function fakeRpcClient(overrides: Record<string, ReturnType<typeof mock>>): {
 describe("healthcheck.update tool", () => {
   test("declares mutate effect + the manage rule", () => {
     const tool = createHealthcheckUpdateTool();
-    expect(tool.name).toBe("healthcheck.update");
+    expect(tool.id).toBe("healthcheck.update");
     expect(tool.effect).toBe("mutate");
     expect(tool.requiredAccessRules).toEqual(["healthcheck.healthcheck.manage"]);
   });

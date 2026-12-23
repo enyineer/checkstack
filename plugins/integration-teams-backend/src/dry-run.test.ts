@@ -62,7 +62,7 @@ describe("teams post_message dryRun", () => {
           body: "hello",
         },
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(result.dryRun?.summary).toContain(
         "Nothing was sent".replace("Nothing was sent", "sent"),
       );
@@ -102,7 +102,7 @@ describe("teams post_message dryRun", () => {
         connectionId: "nope",
       },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("connection not found: nope");
   });
 
@@ -117,7 +117,7 @@ describe("teams post_message dryRun", () => {
         body: "hello",
       },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("not a");
   });
 });

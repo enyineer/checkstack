@@ -25,7 +25,7 @@ export function incompatiblePluginsNotice({
     id: "installed-plugins-incompatible",
     since: "1.0.0",
     kind: "action",
-    title: "A plugin you installed does not work with this release",
+    label: "A plugin you installed does not work with this release",
     body: "It was not loaded, and its data is kept. Install a version of the plugin that was built for this release. The plugin events name each plugin and the reason.",
     link: { label: "Plugin events", href: resolveRoute(pluginManagerRoutes.routes.events) },
     applies: async () => hasIncompatiblePlugins(),

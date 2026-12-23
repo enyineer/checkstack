@@ -194,7 +194,7 @@ export function createScheduleProviderRegistry({
       test: ({ connectionId }) =>
         runConnectionTest({
           test: async () =>
-            definition.test({ config: await configOf({ connectionId }) }),
+            definition.testConnection({ config: await configOf({ connectionId }) }),
         }),
       listSchedules: async ({ connectionId }) => {
         const { listSchedules } = definition;
@@ -311,7 +311,7 @@ export function createNativeScheduleProvider({
     kind: "builtin",
     capabilities: { shifts: true, alerts: false },
     config: new Versioned({ version: 1, schema: z.object({}) }),
-    test: async () => ({
+    testConnection: async () => ({
       ok: true,
       message: "Checkstack schedules need no connection.",
     }),

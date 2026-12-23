@@ -453,7 +453,7 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
     target: "/api/auth-saml/saml/login",
   },
   // Reads the IdP metadata (or the manual certificate) and reports its expiry.
-  test: ({ config }) => testSamlConfig({ config }),
+  testConnection: ({ config }) => testSamlConfig({ config }),
   // The ACS and SP metadata URLs, built where the real sign-in builds them.
   setup: ({ baseUrl }) => ({ urls: samlSetupUrls({ baseUrl }) }),
   adminInstructions: `

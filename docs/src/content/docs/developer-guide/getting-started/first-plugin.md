@@ -152,7 +152,7 @@ countItems: proc({
   instanceAccess: { by: "global" },
   docs: { summary: "Count the widget items." },
   ai: {
-    title: "Count widget items",
+    label: "Count widget items",
     effect: "read",
     description: "Count how many widget items exist.",
   },

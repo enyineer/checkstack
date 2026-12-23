@@ -449,7 +449,7 @@ async function postCard({
   {
     if (!strategyConfig.clientId || !strategyConfig.clientSecret) {
       return {
-        success: false,
+        ok: false,
         failure: "permanent",
         error: "Microsoft Teams OAuth not configured",
       };
@@ -463,7 +463,7 @@ async function postCard({
 
     if (!oauthContext.accessToken) {
       return {
-        success: false,
+        ok: false,
         failure: "permanent",
         error: "User has not connected their Microsoft account",
       };
@@ -471,7 +471,7 @@ async function postCard({
 
     if (!oauthContext.externalId) {
       return {
-        success: false,
+        ok: false,
         failure: "permanent",
         error: "Could not determine user's Microsoft ID",
       };
@@ -505,7 +505,7 @@ async function postCard({
           error: errorText.slice(0, 500),
         });
         return {
-          success: false,
+          ok: false,
           failure: failureOfStatus({ status: chatResponse.status }),
           error: `Failed to create Teams chat: ${chatResponse.status}`,
           ...(chatResponse.status === 429
@@ -556,7 +556,7 @@ async function postCard({
           error: errorText.slice(0, 500),
         });
         return {
-          success: false,
+          ok: false,
           failure: failureOfStatus({ status: messageResponse.status }),
           error: `Failed to send Teams message: ${messageResponse.status}`,
           ...(messageResponse.status === 429
@@ -574,14 +574,14 @@ async function postCard({
       const messageData = (await messageResponse.json()) as { id: string };
 
       return {
-        success: true,
+        ok: true,
         externalId: messageData.id,
       };
     } catch (error) {
       const message = egressErrorText({ error });
       logger.error("Teams notification error", { error: message });
       return {
-        success: false,
+        ok: false,
         error: `Failed to send Teams notification: ${message}`,
       };
     }

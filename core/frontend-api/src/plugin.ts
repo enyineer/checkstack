@@ -380,7 +380,7 @@ export type PluginRoute = PluginRouteBase &
  */
 export type PluginMention = Pick<
   MentionProvider,
-  "type" | "displayName" | "toRoute"
+  "type" | "label" | "toRoute"
 >;
 
 /**

@@ -48,7 +48,7 @@ export interface NotificationTarget<TResource, TId extends string = string> {
    * resource shape (an alert type's `about()` rejects a target it is not
    * about at compile time).
    */
-  readonly targetTypeId: TId;
+  readonly id: TId;
   readonly ownerPlugin: string;
   readonly localId: string;
   readonly resourceKind: string;
@@ -102,7 +102,7 @@ export function defineNotificationTarget<TResource, const TLocal extends string>
   }
   const targetTypeId: `${string}.${TLocal}` = `${input.plugin.pluginId}.${input.id}`;
   return {
-    targetTypeId,
+    id: targetTypeId,
     ownerPlugin: input.plugin.pluginId,
     localId: input.id,
     resourceKind: input.resourceKind,
@@ -155,7 +155,7 @@ export function targetToRegistration<TResource>(
   target: NotificationTarget<TResource>,
 ): RegisteredNotificationTargetRecord {
   return {
-    targetTypeId: target.targetTypeId,
+    targetTypeId: target.id,
     ownerPlugin: target.ownerPlugin,
     resourceKind: target.resourceKind,
     parentTargetTypeId: target.parents?.targetTypeId,

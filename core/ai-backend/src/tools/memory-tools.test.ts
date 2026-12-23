@@ -70,7 +70,7 @@ function fakeResolver(allowed: string[]): ScopedSystemAccessResolver {
 
 function tools(store: AiMemoryStore, resolver: ScopedSystemAccessResolver) {
   const list = createMemoryTools({ store, resolver });
-  const byName = (n: string) => list.find((t) => t.name === n)!;
+  const byName = (n: string) => list.find((t) => t.id === n)!;
   return {
     search: byName("ai.searchMemory"),
     save: byName("ai.saveMemory"),

@@ -71,7 +71,7 @@ export const myContract = {
     userType: "authenticated",
     access: [myAccess.thing.read],
     ai: {
-      title: "List things", // REQUIRED human name of the tool
+      label: "List things", // REQUIRED human name of the tool
       effect: "read",
       description:
         "List things with their status. Use {{tool:catalog.listSystems}} first to resolve a system name to its id.",
@@ -107,7 +107,7 @@ A create that mints a credential (an application secret, a satellite token, a so
 ```ts
 createApplication: proc({
   ai: {
-    title: "Create application",
+    label: "Create application",
     effect: "mutate",
     description: "Create an application. The secret is redacted; the operator reveals it in the admin UI.",
     projectResult: (out) => ({ ...(out as object), secret: "[redacted]" }),

@@ -41,8 +41,8 @@ function engine({
   const e: TtsEngine & { calls: () => number } = {
     id,
     libraryEntryId: `entry-${id}`,
-    displayName: id,
-    priority,
+    label: id,
+    precedence: priority,
     ...rest,
     calls: () => calls,
     checkAvailable: async () =>
@@ -242,8 +242,8 @@ function chunkedEngine({
   } = {
     id,
     libraryEntryId: `entry-${id}`,
-    displayName: id,
-    priority: 10,
+    label: id,
+    precedence: 10,
     chunked: true,
     requested,
     finished,

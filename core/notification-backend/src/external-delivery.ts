@@ -576,7 +576,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     result: NotificationDeliveryResult;
     hadRoot: boolean;
   }): Promise<void> => {
-    if (!threadKey || !result.success) return;
+    if (!threadKey || !result.ok) return;
     try {
       if (result.threadRoot) {
         await threads.saveRoot({
@@ -716,7 +716,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
             })
           : strategy.send(sendContext),
     });
-    return result.success
+    return result.ok
       ? { outcome: "delivered" }
       : {
           outcome: "failed",

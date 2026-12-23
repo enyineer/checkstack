@@ -17,7 +17,7 @@ describe("subscribeSystemHubChangeHooks", () => {
         {
           pluginId: "incident",
           contributor: {
-            sourceId: "incident",
+            id: "incident",
             access: { kind: "delegated" },
             changeHooks: [
               systemHubChangeHook({
@@ -66,7 +66,7 @@ describe("subscribeSystemHubChangeHooks", () => {
         {
           pluginId: "x",
           contributor: {
-            sourceId: "x",
+            id: "x",
             access: { kind: "delegated" },
             changeHooks: [
               systemHubChangeHook({ hook, systemIds: (p) => [p.systemId] }),

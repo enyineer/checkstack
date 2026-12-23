@@ -154,7 +154,7 @@ describeItInProcess("integration-teams: Entra ID + Graph contract (stub)", () =>
       json({ error: "invalid_client", error_description: "AADSTS7000215: Invalid client secret provided." }, 401),
     );
     const result = await postMessage().execute({ ...ctx(), config: config as never });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("Authentication failed: Token request failed (401)");
     expect(result.error).toContain("invalid_client");
     expect(stub.requests).toHaveLength(1);
@@ -168,7 +168,7 @@ describeItInProcess("integration-teams: Entra ID + Graph contract (stub)", () =>
       }),
     );
     const result = await postMessage().execute({ ...ctx(), config: config as never });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("Graph API error (429)");
     expect(result.error).toContain("TooManyRequests");
     // The action does not read Retry-After (documented gap): no retryAfterMs is returned.

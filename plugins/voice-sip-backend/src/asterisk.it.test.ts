@@ -458,9 +458,9 @@ describeItService(
 
     it("test() probes the trunk with OPTIONS and places a short test call", async () => {
       const provider = createSipVoiceProvider({ pool: new EndpointPool() });
-      const probe = await provider.test!({ config: config({}), to: "" });
+      const probe = await provider.testConnection!({ config: config({}), to: "" });
       expect(probe.ok).toBe(true);
-      const call = await provider.test!({
+      const call = await provider.testConnection!({
         config: config({}),
         to: target({ prefix: "hld" }),
       });

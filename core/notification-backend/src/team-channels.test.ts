@@ -96,7 +96,7 @@ function hookStrategy({
   sent,
   digestsSent,
   listMode = "none",
-  sendResult = () => ({ success: true, threadRoot: { externalId: "root-1" } }),
+  sendResult = () => ({ ok: true, threadRoot: { externalId: "root-1" } }),
 }: {
   sent: ErasedNotificationSendContext[];
   digestsSent: string[][];
@@ -134,7 +134,7 @@ function hookStrategy({
     },
     async sendDigest(context) {
       digestsSent.push(context.digest.items.map((item) => item.title));
-      return { success: true };
+      return { ok: true };
     },
     interactions: {
       handle: async () => ({
@@ -512,7 +512,7 @@ describe("team channel delivery", () => {
     const { service, sent, retries } = await setup({
       rows,
       sendResult: (call) =>
-        call === 2 ? { success: true } : { success: false, failure: "retryable", error: "503" },
+        call === 2 ? { ok: true } : { ok: false, failure: "retryable", error: "503" },
     });
     const args = {
       alertTypeId: "healthcheck.status",

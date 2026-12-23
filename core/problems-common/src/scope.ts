@@ -89,7 +89,7 @@ export function buildProblemScopeClauses({
   kinds,
   facts,
 }: {
-  kinds: ReadonlyArray<{ kindId: string; gate: ProblemGate }>;
+  kinds: ReadonlyArray<{ id: string; gate: ProblemGate }>;
   facts: ProblemGateFacts;
 }): ProblemScopeClause[] {
   const byAdmission = new Map<string, ProblemScopeClause>();
@@ -98,8 +98,8 @@ export function buildProblemScopeClauses({
     if (admission.kind === "none") continue;
     const signature = JSON.stringify(admission.scopes);
     const existing = byAdmission.get(signature);
-    if (existing) existing.kindIds.push(kind.kindId);
-    else byAdmission.set(signature, { kindIds: [kind.kindId], scopes: admission.scopes });
+    if (existing) existing.kindIds.push(kind.id);
+    else byAdmission.set(signature, { kindIds: [kind.id], scopes: admission.scopes });
   }
   return [...byAdmission.values()];
 }

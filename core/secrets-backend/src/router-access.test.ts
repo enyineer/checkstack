@@ -135,8 +135,8 @@ function contributorFor({
   fail?: boolean;
 }): SecretReferenceContributor {
   return {
-    sourceId,
-    kindLabel: "Check",
+    id: sourceId,
+    label: "Check",
     access: {
       pluginMetadata: { pluginId: "healthcheck" },
       rule: { qualifiedId: "healthcheck.configuration.read", resource: "healthcheck", level: "read" },

@@ -23,7 +23,7 @@ describe("usage metrics registry", () => {
     const counter = handleFor({
       registry,
       pluginId: meta.pluginId,
-    }).register({ kind: "counter", ...d, name: "incidents_opened" });
+    }).register({ kind: "counter", ...d, id: "incidents_opened" });
     expect(() => counter.increment()).not.toThrow();
     const seen: Array<{ key: string; by: number }> = [];
     registry.attachSink((event) => seen.push(event));
@@ -40,7 +40,7 @@ describe("usage metrics registry", () => {
     const counter = handleFor({
       registry,
       pluginId: "ai",
-    }).register({ kind: "counter", ...d, name: "tool_calls" });
+    }).register({ kind: "counter", ...d, id: "tool_calls" });
     const seen: string[] = [];
     registry.attachSink(({ key }) => seen.push(key));
     counter.increment({ label: "a user typed this sentence" });
@@ -54,7 +54,7 @@ describe("usage metrics registry", () => {
     const counter = handleFor({
       registry,
       pluginId: meta.pluginId,
-    }).register({ kind: "counter", ...d, name: "x" });
+    }).register({ kind: "counter", ...d, id: "x" });
     registry.attachSink(() => {
       throw new Error("db down");
     });
@@ -64,9 +64,9 @@ describe("usage metrics registry", () => {
   it("prefixes sizes and gauges with the plugin id and rejects duplicates", () => {
     const registry = createUsageMetricsRegistry();
     const catalog = handleFor({ registry, pluginId: "catalog" });
-    catalog.register({ kind: "size", ...d, name: "systems", collect: async () => 1 });
+    catalog.register({ kind: "size", ...d, id: "systems", collect: async () => 1 });
     handleFor({ registry, pluginId: "healthcheck" }).register({ kind: "gauge", ...d,
-      name: "by_strategy",
+      id: "by_strategy",
       collect: async () => ({}),
     });
     expect(registry.sizes().map((s) => s.key)).toEqual(["catalog.systems"]);
@@ -74,16 +74,16 @@ describe("usage metrics registry", () => {
       "healthcheck.by_strategy",
     ]);
     expect(() =>
-      catalog.register({ kind: "size", ...d, name: "systems", collect: async () => 1 }),
+      catalog.register({ kind: "size", ...d, id: "systems", collect: async () => 1 }),
     ).toThrow(/Duplicate usage-reporting\.size "catalog\.systems"/);
     expect(() =>
       handleFor({ registry, pluginId: "healthcheck" }).register({
         kind: "gauge", ...d,
-        name: "by_strategy",
+        id: "by_strategy",
         collect: async () => ({}),
       }),
     ).toThrow(/Duplicate usage-reporting\.gauge "healthcheck\.by_strategy"/);
-    const counterDef = { kind: "counter", ...d, name: "dup" } as const;
+    const counterDef = { kind: "counter", ...d, id: "dup" } as const;
     catalog.register(counterDef);
     expect(() => catalog.register(counterDef)).toThrow(
       /Duplicate usage-reporting\.counter "catalog\.dup"/,
@@ -94,20 +94,20 @@ describe("usage metrics registry", () => {
     const registry = createUsageMetricsRegistry();
     const gone = handleFor({ registry, pluginId: "metrics-uninstalled" });
     const kept = handleFor({ registry, pluginId: "metrics-kept" });
-    gone.register({ kind: "size", ...d, name: "things", collect: async () => 1 });
+    gone.register({ kind: "size", ...d, id: "things", collect: async () => 1 });
     gone.register({
       kind: "gauge", ...d,
-      name: "by_kind",
+      id: "by_kind",
       collect: async () => ({}),
       pluginScopedLabels: { foldInto: "other" },
     });
     const goneCounter = gone.register({
       kind: "counter", ...d,
-      name: "clicks",
+      id: "clicks",
       pluginScopedLabels: { foldInto: "other" },
     });
-    kept.register({ kind: "size", ...d, name: "stuff", collect: async () => 2 });
-    const keptCounter = kept.register({ kind: "counter", ...d, name: "taps" });
+    kept.register({ kind: "size", ...d, id: "stuff", collect: async () => 2 });
+    const keptCounter = kept.register({ kind: "counter", ...d, id: "taps" });
     const seen: string[] = [];
     registry.attachSink(({ key }) => seen.push(key));
 
@@ -127,7 +127,7 @@ describe("usage metrics registry", () => {
       handleFor({
         registry,
         pluginId: meta.pluginId,
-      }).register({ kind: "size", ...d, name: "my systems!", collect: async () => 1 }),
+      }).register({ kind: "size", ...d, id: "my systems!", collect: async () => 1 }),
     ).toThrow();
   });
 
@@ -135,22 +135,22 @@ describe("usage metrics registry", () => {
     const registry = createUsageMetricsRegistry();
     const ai = handleFor({ registry, pluginId: "ai" });
     ai.register({ kind: "counter", ...d,
-      name: "tool_calls",
+      id: "tool_calls",
       pluginScopedLabels: { foldInto: "third_party" },
     });
     handleFor({ registry, pluginId: "healthcheck" }).register({ kind: "gauge", ...d,
-      name: "by_strategy",
+      id: "by_strategy",
       collect: async () => ({}),
       pluginScopedLabels: { foldInto: "other" },
     });
-    ai.register({ kind: "counter", ...d, name: "plain" });
+    ai.register({ kind: "counter", ...d, id: "plain" });
     expect(Object.fromEntries(registry.labelFolds())).toEqual({
       "ai.tool_calls": "third_party",
       "healthcheck.by_strategy": "other",
     });
     expect(() =>
       ai.register({ kind: "counter", ...d,
-        name: "bad",
+        id: "bad",
         pluginScopedLabels: { foldInto: "not valid!" },
       }),
     ).toThrow();
@@ -159,10 +159,10 @@ describe("usage metrics registry", () => {
   it("declares a consent level, defaulting sizes to basic and the rest to usage", () => {
     const registry = createUsageMetricsRegistry();
     const h = handleFor({ registry, pluginId: "lvl" });
-    h.register({ kind: "size", ...d, name: "a", collect: async () => 1 });
-    h.register({ kind: "size", ...d, name: "b", level: "usage", collect: async () => 1 });
-    h.register({ kind: "gauge", ...d, name: "g", collect: async () => ({}) });
-    h.register({ kind: "counter", ...d, name: "c", unit: "clicks" });
+    h.register({ kind: "size", ...d, id: "a", collect: async () => 1 });
+    h.register({ kind: "size", ...d, id: "b", level: "usage", collect: async () => 1 });
+    h.register({ kind: "gauge", ...d, id: "g", collect: async () => ({}) });
+    h.register({ kind: "counter", ...d, id: "c", unit: "clicks" });
     expect(
       registry.metrics().map((m) => `${m.key}:${m.kind}:${m.level}`),
     ).toEqual(["lvl.a:size:basic", "lvl.b:size:usage", "lvl.c:counter:usage", "lvl.g:gauge:usage"]);
@@ -172,7 +172,7 @@ describe("usage metrics registry", () => {
   it("removes an uninstalled plugin's metric descriptions with it", () => {
     const registry = createUsageMetricsRegistry();
     handleFor({ registry, pluginId: "info-gone" }).register({
-      kind: "size", ...d, name: "x", collect: async () => 1,
+      kind: "size", ...d, id: "x", collect: async () => 1,
     });
     unregisterAllRegistriesByOwner({ pluginId: "info-gone" });
     expect(registry.metrics()).toEqual([]);
@@ -181,8 +181,8 @@ describe("usage metrics registry", () => {
   it("drops counter labels outside the declared allow-list or pattern", () => {
     const registry = createUsageMetricsRegistry();
     const h = handleFor({ registry, pluginId: "lab" });
-    const list = h.register({ kind: "counter", ...d, name: "l", labels: ["http", "tcp"] });
-    const pattern = h.register({ kind: "counter", ...d, name: "p", labels: /^lab_/ });
+    const list = h.register({ kind: "counter", ...d, id: "l", labels: ["http", "tcp"] });
+    const pattern = h.register({ kind: "counter", ...d, id: "p", labels: /^lab_/ });
     const seen: string[] = [];
     registry.attachSink(({ key }) => seen.push(key));
     list.increment({ label: "http" });
@@ -195,7 +195,7 @@ describe("usage metrics registry", () => {
   it("filters gauge keys through the declared allow-list", () => {
     const registry = createUsageMetricsRegistry();
     handleFor({ registry, pluginId: "gl" }).register({
-      kind: "gauge", ...d, name: "g", labels: ["ok"], collect: async () => ({}),
+      kind: "gauge", ...d, id: "g", labels: ["ok"], collect: async () => ({}),
     });
     const [gauge] = registry.gauges();
     expect(gauge?.allows("ok")).toBe(true);

@@ -73,7 +73,7 @@ describe("the upgrade summary", () => {
     qualifiedId: `demo.${id}`,
     since: "1.0.0",
     kind: "changed" as const,
-    title: id,
+    label: id,
     body: "b",
     ...extra,
   });
@@ -132,7 +132,7 @@ describe("the upgrade summary", () => {
 describe("createUpgradeNoticeRegistry", () => {
   it("drops the entries of an uninstalled plugin, leaving others", () => {
     const registry = createUpgradeNoticeRegistry();
-    const notice: UpgradeNotice = { id: "moved", since: "1.0.0", kind: "changed", title: "t", body: "b" };
+    const notice: UpgradeNotice = { id: "moved", since: "1.0.0", kind: "changed", label: "t", body: "b" };
     registry.forOwner({ plugin: testPluginMetadata({ pluginId: "gone-notices" }) }).register(notice);
     registry.forOwner({ plugin: testPluginMetadata({ pluginId: "kept-notices" }) }).register(notice);
     unregisterAllRegistriesByOwner({ pluginId: "gone-notices" });

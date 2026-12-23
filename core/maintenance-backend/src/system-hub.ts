@@ -127,7 +127,7 @@ export function createMaintenanceHubContributor({
   ) => Promise<MaintenanceWithSystems[]>;
 }): SystemHubContributor {
   return {
-    sourceId: MAINTENANCE_HUB_SOURCE_ID,
+    id: MAINTENANCE_HUB_SOURCE_ID,
     access: { kind: "system", rule: maintenanceAccess.maintenance.read },
     readSituation: async ({ systemId, user, auth }) => ({
       accessible: true,

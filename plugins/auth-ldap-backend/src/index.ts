@@ -535,7 +535,7 @@ const ldapStrategy: AuthStrategy<LdapConfig> = {
   // form with a `linkIntent`).
   supportsLinkIntent: true,
   // Binds with the service account and runs the user search (a count only).
-  test: ({ config }) => testLdapConfig({ config }),
+  testConnection: ({ config }) => testLdapConfig({ config }),
   clientFlow: {
     type: "form",
     target: "/api/auth-ldap/ldap/login",

@@ -47,7 +47,7 @@ export const scriptPackagesContract = {
 
   listPackages: proc({
     ai: {
-      title: "List packages",
+      label: "List packages",
       effect: "read",
       description:
         "List the npm packages allowed for use in scripts, with pinned versions and enabled state.",
@@ -58,7 +58,7 @@ export const scriptPackagesContract = {
 
   addPackage: proc({
     ai: {
-      title: "Add package",
+      label: "Add package",
       effect: "mutate",
       description:
         "Add an npm package at a pinned version to the script allowlist. It becomes available to scripts after {{tool:script-packages.installNow}} runs.",
@@ -76,7 +76,7 @@ export const scriptPackagesContract = {
 
   removePackage: proc({
     ai: {
-      title: "Remove package",
+      label: "Remove package",
       effect: "destructive",
       description:
         "Remove a package from the script allowlist. Scripts that import it will fail. Find names with {{tool:script-packages.listPackages}}.",
@@ -90,7 +90,7 @@ export const scriptPackagesContract = {
 
   setPackageEnabled: proc({
     ai: {
-      title: "Set package enabled",
+      label: "Set package enabled",
       effect: "mutate",
       description:
         "Enable or disable an allowlisted package without removing it. Find names with {{tool:script-packages.listPackages}}.",
@@ -116,7 +116,7 @@ export const scriptPackagesContract = {
    */
   searchPackages: proc({
     ai: {
-      title: "Search packages",
+      label: "Search packages",
       effect: "read",
       description:
         "Search the configured npm registry for package names to add to the allowlist.",
@@ -134,7 +134,7 @@ export const scriptPackagesContract = {
    */
   getPackageVersions: proc({
     ai: {
-      title: "Get package versions",
+      label: "Get package versions",
       effect: "read",
       description:
         "List the published versions and dist-tags of a package from the configured registry, newest first. Use this to choose a version for {{tool:script-packages.addPackage}}.",
@@ -149,7 +149,7 @@ export const scriptPackagesContract = {
 
   getRegistryConfig: proc({
     ai: {
-      title: "Get registry config",
+      label: "Get registry config",
       effect: "read",
       description:
         "Get the npm registry settings (URL, scoped registries, ignore-scripts). Reports only whether an auth token is set, never its value.",
@@ -160,7 +160,7 @@ export const scriptPackagesContract = {
 
   setRegistryConfig: proc({
     ai: {
-      title: "Set registry config",
+      label: "Set registry config",
       effect: "mutate",
       description:
         "Change the npm registry URL, scoped registries, ignore-scripts toggle or auth token (write-only). Read {{tool:script-packages.getRegistryConfig}} first.",
@@ -179,7 +179,7 @@ export const scriptPackagesContract = {
    */
   installNow: proc({
     ai: {
-      title: "Install now",
+      label: "Install now",
       effect: "mutate",
       description:
         "Install the pinned allowlist now and publish the result to all hosts. Runs package resolution on the server.",
@@ -196,7 +196,7 @@ export const scriptPackagesContract = {
 
   getSizeCapConfig: proc({
     ai: {
-      title: "Get size cap config",
+      label: "Get size cap config",
       effect: "read",
       description:
         "Get the size limits applied to installed script packages.",
@@ -207,7 +207,7 @@ export const scriptPackagesContract = {
 
   setSizeCapConfig: proc({
     ai: {
-      title: "Set size cap config",
+      label: "Set size cap config",
       effect: "mutate",
       description:
         "Change the size limits applied to installed script packages. Read {{tool:script-packages.getSizeCapConfig}} first.",
@@ -227,7 +227,7 @@ export const scriptPackagesContract = {
    */
   getAuditState: proc({
     ai: {
-      title: "Get audit state",
+      label: "Get audit state",
       effect: "read",
       description:
         "Get the current vulnerability findings for installed script packages and the last audit summary.",
@@ -246,7 +246,7 @@ export const scriptPackagesContract = {
    */
   auditNow: proc({
     ai: {
-      title: "Audit now",
+      label: "Audit now",
       effect: "mutate",
       description:
         "Run a vulnerability audit of the installed packages now. Stores the findings and may notify admins about new or escalated advisories.",
@@ -259,7 +259,7 @@ export const scriptPackagesContract = {
 
   listSatelliteSyncState: proc({
     ai: {
-      title: "List satellite sync state",
+      label: "List satellite sync state",
       effect: "read",
       description:
         "List which package lockfile each satellite has synced and whether it is pending, syncing, ready or in error.",
@@ -316,7 +316,7 @@ export const scriptPackagesContract = {
    */
   getSandboxPolicy: proc({
     ai: {
-      title: "Get sandbox policy",
+      label: "Get sandbox policy",
       effect: "read",
       description:
         "Get the global script sandbox policy (network egress, filesystem and privilege rules) that every script runner enforces.",
@@ -334,7 +334,7 @@ export const scriptPackagesContract = {
    */
   setSandboxPolicy: proc({
     ai: {
-      title: "Set sandbox policy",
+      label: "Set sandbox policy",
       effect: "mutate",
       description:
         "Change the global script sandbox policy. A layer or field you leave out keeps its value; the policy in force is returned. Loosening it widens what scripts may do; read {{tool:script-packages.getSandboxPolicy}} first.",
@@ -349,7 +349,7 @@ export const scriptPackagesContract = {
 
   getInstallState: proc({
     ai: {
-      title: "Get install state",
+      label: "Get install state",
       effect: "read",
       description:
         "Get the installed script package inventory (names, versions and lockfile hash).",
@@ -367,7 +367,7 @@ export const scriptPackagesContract = {
   /** Manifest for a given lockfile hash - used by reconcilers for delta diffing. */
   getManifest: proc({
     ai: {
-      title: "Get manifest",
+      label: "Get manifest",
       effect: "read",
       description:
         "Get the package manifest entries for a lockfile hash. Mostly used by hosts reconciling their installed packages.",

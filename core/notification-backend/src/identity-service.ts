@@ -622,7 +622,7 @@ export function createIdentityService(deps: IdentityServiceDeps) {
         layoutConfig: undefined,
         logger,
       });
-      if (!result.success) {
+      if (!result.ok) {
         return {
           status: "send-failed",
           message: `${label} did not accept the code: ${result.error ?? "unknown error"}`,

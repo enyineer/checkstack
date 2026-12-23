@@ -49,7 +49,7 @@ export function createFakeVoiceProvider({
   const calls: FakeCall[] = [];
   return {
     id: "fake",
-    displayName: "Fake (tests and development)",
+    label: "Fake (tests and development)",
     config: fakeConfig,
     capabilities: { dtmf: true },
     calls,
@@ -85,7 +85,7 @@ export function createFakeVoiceProvider({
       });
       await emit({ type: "completed" });
     },
-    async test() {
+    async testConnection() {
       return { ok: true, message: "The fake provider is always available." };
     },
   };

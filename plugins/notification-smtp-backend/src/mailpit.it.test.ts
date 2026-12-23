@@ -112,7 +112,7 @@ describeItService("mailpit", "notification-smtp against Mailpit", () => {
         subjects: [{ kind: "catalog.system", id: "s1", name: "Checkout", url: "https://checkstack.example.test/systems/s1" }],
       },
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     const { message, headers } = await waitForMail({ subject });
 
     expect(message.From.Address).toBe("checkstack@example.test");
@@ -138,7 +138,7 @@ describeItService("mailpit", "notification-smtp against Mailpit", () => {
 
   it("escapes HTML in the title and body", async () => {
     const subject = unique("<script>alert(1)</script>");
-    expect((await send({ notification: { title: subject, body: "<img src=x onerror=alert(1)>", importance: "info", type: "t" } })).success).toBe(true);
+    expect((await send({ notification: { title: subject, body: "<img src=x onerror=alert(1)>", importance: "info", type: "t" } })).ok).toBe(true);
     const { message } = await waitForMail({ subject });
     expect(message.HTML).not.toContain("<script>alert(1)</script>");
     expect(message.HTML).not.toContain("<img src=x");
@@ -149,7 +149,7 @@ describeItService("mailpit", "notification-smtp against Mailpit", () => {
     const result = await send({
       notification: { title: `${marker}\r\nBcc: evil@example.test`, importance: "info", type: "t" },
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     const subject = `${marker} Bcc: evil@example.test`;
     const { message, headers } = await waitForMail({ subject });
     expect(message.Subject).toBe(subject);
@@ -161,14 +161,14 @@ describeItService("mailpit", "notification-smtp against Mailpit", () => {
     const start = await send({
       notification: { title: subject, importance: "warning", type: "incident", thread: { event: "start", key: "incident.1" } },
     });
-    expect(start.success).toBe(true);
+    expect(start.ok).toBe(true);
     expect(start.threadRoot?.externalId).toBe(start.externalId);
     const root = start.threadRoot!;
 
     const update = await send({
       notification: { title: subject, body: "Update 1", importance: "warning", type: "incident", thread: { event: "update", key: "incident.1", root } },
     });
-    expect(update.success).toBe(true);
+    expect(update.ok).toBe(true);
     expect(update.threadRoot).toBeUndefined();
 
     const mails = await waitFor({
@@ -214,7 +214,7 @@ describeItService("mailpit", "notification-smtp against Mailpit", () => {
       layoutConfig: undefined,
       logger,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     const subject = "Digest: 2 notifications";
     const { message } = await waitFor({
       check: async () => {
@@ -241,7 +241,7 @@ describeItService("mailpit", "notification-smtp against Mailpit", () => {
       notification: { title: subject, importance: "info", type: "t" },
       config: { ...baseConfig, username: "mailer", password: "pw" },
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     const { message } = await waitForMail({ subject });
     expect(message.Subject).toBe(subject);
   });
@@ -252,7 +252,7 @@ describeItService("mailpit", "notification-smtp against Mailpit", () => {
       notification: { title: "unreachable", importance: "info", type: "t" },
       config: { ...baseConfig, port },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toMatch(/ECONNREFUSED|connect/i);
   });
 
@@ -261,7 +261,7 @@ describeItService("mailpit", "notification-smtp against Mailpit", () => {
       notification: { title: "x", importance: "info", type: "t" },
       config: { ...baseConfig, host: "" },
     });
-    expect(result).toEqual({ success: false, error: "Email is not set up yet. An admin needs to enter the mail server and the from address.", failure: "permanent" });
+    expect(result).toEqual({ ok: false, error: "Email is not set up yet. An admin needs to enter the mail server and the from address.", failure: "permanent" });
   });
 
 });
@@ -323,7 +323,7 @@ describeItService("mailpit", "notification-smtp TLS against Mailpit (STARTTLS, t
   it("delivers over STARTTLS when the certificate chains to a trusted CA", async () => {
     const subject = unique("starttls trusted");
     const result = await sendWith({ strategy: trustingStrategy, config: tlsConfig, subject });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     const summary = await waitFor({
       check: async () => {
         const response = await fetch(`${tls.apiUrl}/api/v1/search?query=${encodeURIComponent(`subject:"${subject}"`)}`);
@@ -339,7 +339,7 @@ describeItService("mailpit", "notification-smtp TLS against Mailpit (STARTTLS, t
 
   it("refuses the server's certificate when it is not trusted (default transport)", async () => {
     const result = await sendWith({ strategy: smtpStrategy, config: tlsConfig, subject: unique("starttls untrusted") });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toMatch(/self[- ]signed|unable to verify|certificate/i);
   });
 
@@ -349,6 +349,6 @@ describeItService("mailpit", "notification-smtp TLS against Mailpit (STARTTLS, t
       config: { ...tlsConfig, secure: true },
       subject: unique("implicit tls on starttls port"),
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
   });
 });

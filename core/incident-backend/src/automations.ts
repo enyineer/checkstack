@@ -680,7 +680,7 @@ export function createIncidentActions(
           problemLinks,
           resolveRunPrincipal,
         });
-        if (!verdict.ok) return { success: false, error: verdict.error };
+        if (!verdict.ok) return { ok: false, error: verdict.error };
         authorized = verdict;
       }
 
@@ -743,7 +743,7 @@ export function createIncidentActions(
         }
         await linkStepProblems({ authorized, incident, problemIds, reused });
         return {
-          success: true,
+          ok: true,
           externalId: incident.id,
           artifact: {
             incidentId: incident.id,
@@ -778,7 +778,7 @@ export function createIncidentActions(
       logger.info(`Automation created incident ${incident.id}`);
       await linkStepProblems({ authorized, incident, problemIds, reused: false });
       return {
-        success: true,
+        ok: true,
         externalId: incident.id,
         artifact: {
           incidentId: incident.id,
@@ -826,7 +826,7 @@ export function createIncidentActions(
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) {
         return {
-          success: false,
+          ok: false,
           error: NO_INCIDENT_ERROR,
         };
       }
@@ -835,7 +835,7 @@ export function createIncidentActions(
       const before = await service.getIncident(incidentId);
       if (!before) {
         return {
-          success: false,
+          ok: false,
           error: `Incident ${incidentId} not found`,
         };
       }
@@ -874,13 +874,13 @@ export function createIncidentActions(
       const incident = captured.incident;
       if (!incident) {
         return {
-          success: false,
+          ok: false,
           error: `Incident ${incidentId} not found`,
         };
       }
       logger.info(`Automation resolved incident ${incident.id}`);
       return {
-        success: true,
+        ok: true,
         externalId: incident.id,
       };
     },
@@ -922,7 +922,7 @@ export function createIncidentActions(
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) {
         return {
-          success: false,
+          ok: false,
           error: NO_INCIDENT_ERROR,
         };
       }
@@ -965,7 +965,7 @@ export function createIncidentActions(
       const update = captured.update;
       if (!update) {
         return {
-          success: false,
+          ok: false,
           error: `Incident ${incidentId} not found`,
         };
       }
@@ -973,7 +973,7 @@ export function createIncidentActions(
         `Automation added update ${update.id} to incident ${incidentId}`,
       );
       return {
-        success: true,
+        ok: true,
         externalId: update.id,
       };
     },
@@ -1012,7 +1012,7 @@ export function createIncidentActions(
       const incidentId = resolveIncidentId(config.incidentId, consumedArtifacts);
       if (!incidentId) {
         return {
-          success: false,
+          ok: false,
           error: NO_INCIDENT_ERROR,
         };
       }
@@ -1054,7 +1054,7 @@ export function createIncidentActions(
       const update = captured.update;
       if (!update) {
         return {
-          success: false,
+          ok: false,
           error: `Incident ${incidentId} not found`,
         };
       }
@@ -1062,7 +1062,7 @@ export function createIncidentActions(
         `Automation set incident ${incidentId} status → ${config.status}`,
       );
       return {
-        success: true,
+        ok: true,
         externalId: update.id,
       };
     },

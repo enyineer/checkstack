@@ -184,7 +184,7 @@ export function createDashboardWallView(
     if (!reader || !spec) return UNSUPPORTED_STATE;
     const systemId = querySystemId({ query, dashboard });
     if (!systemId || !readableSystems.has(systemId)) return RESTRICTED_STATE;
-    const parsed = spec.querySchema.safeParse(
+    const parsed = spec.query.schema.safeParse(
       parseStoredQuery({ spec, query: query.query }),
     );
     if (!parsed.success) {
@@ -316,7 +316,7 @@ export function createDashboardWallView(
   }
 
   return {
-    view: DASHBOARD_WALL_VIEW,
+    id: DASHBOARD_WALL_VIEW,
 
     async authorizeCreate({ principal, scope: rawScope, environmentId }) {
       const parsed = DashboardWallScopeSchema.safeParse(rawScope);

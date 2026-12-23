@@ -130,11 +130,11 @@ interface AiExposedToolBase {
    * and tool pickers, and sent as the MCP title. The platform never derives it
    * from the tool id: the plugin that owns the tool names it.
    */
-  title: Text;
+  label: Text;
   /** Model-facing description: what it does, when to use it, how to get the ids it needs. May use `{{tool:<name>}}` placeholders. */
   description: string;
   /** Optional tool-name override; default `<pluginId>.<procedureKey>`. The default stays resolvable as an alias. */
-  name?: string;
+  id?: string;
   /** Optional transport restriction; default all transports. */
   transports?: AiTransport[];
   /** Always offered to chat/headless agents without discovery (keep this set small). */

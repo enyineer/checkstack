@@ -133,8 +133,8 @@ export interface DispatchAttemptHookSink {
  * every external delivery path.
  *
  * `strategy.send` may either:
- *   - resolve with `{ success: true }` -> persisted as a `"success"` row.
- *   - resolve with `{ success: false, error }` -> persisted as a
+ *   - resolve with `{ ok: true }` -> persisted as a `"success"` row.
+ *   - resolve with `{ ok: false, error }` -> persisted as a
  *     `"failure"` row using the strategy's own (already-sanitised)
  *     error string.
  *   - throw -> persisted as a `"failure"` row using
@@ -242,7 +242,7 @@ export const dispatchWithAttempt = async ({
       result,
     );
     await settle(
-      result.success
+      result.ok
         ? { status: "success", errorMessage: null, durationMs }
         : {
             status: "failure",
@@ -266,9 +266,9 @@ export const dispatchWithAttempt = async ({
     await settle({
       status: "failure",
       errorMessage: failureReason(sanitisedMessage),
-      willRetry: retries({ success: false }),
+      willRetry: retries({ ok: false }),
       durationMs,
     });
-    return { success: false, error: sanitisedMessage };
+    return { ok: false, error: sanitisedMessage };
   }
 };

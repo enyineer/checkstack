@@ -151,7 +151,7 @@ export interface SynthesizeArgs {
 export interface TtsEngine {
   /** Local id, unique within your plugin; stored as `<pluginId>.<id>`. */
   id: string;
-  displayName: Text;
+  label: Text;
   description?: Text;
   /**
    * The id of the speech-library entry this engine belongs to (the administrator
@@ -160,7 +160,7 @@ export interface TtsEngine {
    */
   libraryEntryId?: string;
   /** Higher wins when several engines are available. The default is 0. */
-  priority?: number;
+  precedence?: number;
   /**
    * True for a model that is slow enough that a prompt is spoken in short
    * chunks (a few words each): the platform synthesizes chunk by chunk, so the
@@ -292,7 +292,7 @@ export interface PlaceCallArgs<TConfig = unknown> {
 export interface VoiceProvider<TConfig = unknown> {
   /** Local id, unique within your plugin (`"sip"`); stored as `<pluginId>.<id>` (`voice-sip.sip`). */
   id: string;
-  displayName: Text;
+  label: Text;
   description?: Text;
   /** Link to the provider's documentation (an absolute https URL or a docs path). */
   docsUrl?: string;
@@ -316,7 +316,7 @@ export interface VoiceProvider<TConfig = unknown> {
    * platform measures the time and turns a throw into a failed outcome (see
    * `runConnectionTest` in `@checkstack/common`).
    */
-  test?(args: { config: TConfig; to: string }): Promise<ConnectionTestOutcome>;
+  testConnection?(args: { config: TConfig; to: string }): Promise<ConnectionTestOutcome>;
 }
 
 export interface VoiceProviderExtensionPoint {
@@ -377,12 +377,12 @@ export interface SpeechTranscript {
 export interface SpeechToTextEngine {
   /** Local id, unique within your plugin; stored as `<pluginId>.<id>`. */
   id: string;
-  displayName: Text;
+  label: Text;
   description?: Text;
   /** The id of the speech-library entry this engine belongs to (see {@link TtsEngine.libraryEntryId}). */
   libraryEntryId?: string;
   /** Higher wins when several engines are available. The default is 0. */
-  priority?: number;
+  precedence?: number;
   /** BCP-47 languages the engine understands. Absent: any language. */
   locales?: readonly string[];
   /** The audio formats `transcribe` accepts. Absent: only {@link DEFAULT_AUDIO_FORMAT}. */
@@ -462,7 +462,7 @@ export interface CallConversationConnection {
 export interface CallConversationEngine {
   id: string;
   /** Name people read for the assistant engine. */
-  displayName: Text;
+  label: Text;
   /**
    * False when the engine cannot run right now: no connection chosen, or the
    * chosen one is gone. `connectionId` is the voice setting; the engine never

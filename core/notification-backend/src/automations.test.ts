@@ -144,8 +144,8 @@ describe("notification.send", () => {
       } as never,
     });
 
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("user-1");
     const artifact = result.artifact as {
       userId: string;
@@ -188,8 +188,8 @@ describe("notification.send", () => {
       } as never,
     });
 
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     const artifact = result.artifact as { deliveredCount: number };
     expect(artifact.deliveredCount).toBe(0);
   });
@@ -266,8 +266,8 @@ describe("notification.send", () => {
       } as never,
     });
 
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/rpc unreachable/);
   });
 });
@@ -300,7 +300,7 @@ describe("notification.send dry run", () => {
         actionUrl: "https://x/y",
       },
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.dryRun?.payload).toEqual({
       userId: "u-1",
       notification: {
@@ -319,7 +319,7 @@ describe("notification.send dry run", () => {
       consumedArtifacts: {},
       config: { userId: " ", title: "t", body: "b", actionLabel: "Open" },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("No recipient");
     expect(result.error).toContain("actionLabel and actionUrl");
   });

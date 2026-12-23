@@ -22,7 +22,7 @@ export const widgetContract = {
     instanceAccess: { by: "global" },
     docs: { summary: "List widget items, newest first." },
     ai: {
-      title: "List widget items",
+      label: "List widget items",
       effect: "read",
       description: "List widget items, newest first. Use limit and offset to page through them.",
     },
@@ -41,7 +41,7 @@ export const widgetContract = {
     instanceAccess: { by: "global" },
     docs: { summary: "Create a widget item." },
     ai: {
-      title: "Create widget item",
+      label: "Create widget item",
       effect: "mutate",
       description: "Create a widget item with a name.",
     },

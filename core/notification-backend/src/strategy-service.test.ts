@@ -104,7 +104,7 @@ function createMockRegistry(): NotificationStrategyRegistry & {
     messageFormat: markdownMessageFormat,
     capabilities: NO_CAPABILITIES,
     config: testStrategyConfig,
-    send: async () => ({ success: true }),
+    send: async () => ({ ok: true }),
   } satisfies RegisteredNotificationStrategy);
 
   strategies.set("test-plugin.sms", {
@@ -119,7 +119,7 @@ function createMockRegistry(): NotificationStrategyRegistry & {
     capabilities: NO_CAPABILITIES,
     config: testStrategyConfig,
     userConfig: testUserConfig,
-    send: async () => ({ success: true }),
+    send: async () => ({ ok: true }),
   } satisfies RegisteredNotificationStrategy);
 
   return {
@@ -427,7 +427,7 @@ describe("StrategyService", () => {
           version: 1,
           schema: z.object({ username: z.string().default("Checkstack") }),
         }),
-            send: async () => ({ success: true }),
+            send: async () => ({ ok: true }),
       } satisfies RegisteredNotificationStrategy);
 
       const config = await strategyService.getStrategyConfig({ strategy: strategyRef("test-plugin.discord") });

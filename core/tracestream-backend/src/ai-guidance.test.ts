@@ -30,10 +30,10 @@ describe("trace stream guidance", () => {
     expect(guidance.validate()).toEqual([]);
     expect(guidance.getSections().map((s) => s.id)).toEqual(["traces"]);
     expect(
-      guidance.buildGuidanceSections({ principalTools: [{ name: "tracestream_listStreams" }] }),
+      guidance.buildGuidanceSections({ principalTools: [{ id: "tracestream_listStreams" }] }),
     ).toHaveLength(1);
     expect(
-      guidance.buildGuidanceSections({ principalTools: [{ name: "catalog_listSystems" }] }),
+      guidance.buildGuidanceSections({ principalTools: [{ id: "catalog_listSystems" }] }),
     ).toEqual([]);
   });
 

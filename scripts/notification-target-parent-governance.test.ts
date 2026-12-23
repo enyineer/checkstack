@@ -55,7 +55,7 @@ const PARENT_GOVERNED = [
 
 /** The catalog resolver as a team sees it: team t_grant reads system "a" only. */
 const catalogResolver: NotificationResourceAccessResolver = {
-  targetTypeIds: [catalogSystemTarget.targetTypeId],
+  targetTypeIds: [catalogSystemTarget.id],
   filterReadable: async ({ principals, resourceKeys }) =>
     new Map(
       principals.map((p) => [
@@ -82,7 +82,7 @@ async function deliveredTo({
     recipients: new Map(teamIds.map((teamId) => [teamId, [subject]])),
     graph: graphOf(subject),
     resolverFor: (targetTypeId) =>
-      targetTypeId === catalogSystemTarget.targetTypeId ? catalogResolver : undefined,
+      targetTypeId === catalogSystemTarget.id ? catalogResolver : undefined,
     onError: () => {},
   });
 }
@@ -90,14 +90,14 @@ async function deliveredTo({
 describe("parent-governed notification targets", () => {
   for (const { name, target, subject } of PARENT_GOVERNED) {
     it(`${name}: the target's parent type is the catalog system`, () => {
-      expect(target.parents?.targetTypeId).toBe(catalogSystemTarget.targetTypeId);
+      expect(target.parents?.targetTypeId).toBe(catalogSystemTarget.id);
     });
 
     it(`${name}: the dispatched subject carries its system as a parent`, () => {
       const built = subject(["a"]);
-      expect(built.targetTypeId).toBe(target.targetTypeId);
+      expect(built.targetTypeId).toBe(target.id);
       expect(built.parents).toEqual([
-        { targetTypeId: catalogSystemTarget.targetTypeId, resourceKey: "a" },
+        { targetTypeId: catalogSystemTarget.id, resourceKey: "a" },
       ]);
     });
 

@@ -109,8 +109,8 @@ export function createLinkedStreamTriageSource({
   notifier?: TriageChangeNotifier;
 }): TriageIssueSource {
   return {
-    sourceId,
-    title,
+    id: sourceId,
+    label: title,
     kinds: [kind],
     accessRule,
     resourceType,

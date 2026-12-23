@@ -8,7 +8,7 @@ import {
 } from "./explore-query";
 
 const logsSource = {
-  dataSourceId: "logstream.logs",
+  id: "logstream.logs",
   label: "Logs",
   produces: ["logs", "timeseries"] as ("logs" | "timeseries")[],
   normalizeQuery: (query: Record<string, unknown>) => ({
@@ -20,7 +20,7 @@ const logsSource = {
 
 const visualizations = [
   {
-    visualizationId: "dashboards.text",
+    id: "dashboards.text",
     accepts: [],
     acceptsQueries: false,
     defaultOptions: {},
@@ -28,7 +28,7 @@ const visualizations = [
     order: 0,
   },
   {
-    visualizationId: "dashboards.timeseries",
+    id: "dashboards.timeseries",
     accepts: ["timeseries" as const],
     acceptsQueries: true,
     defaultOptions: { style: "line" },
@@ -36,7 +36,7 @@ const visualizations = [
     order: 1,
   },
   {
-    visualizationId: "dashboards.logs",
+    id: "dashboards.logs",
     accepts: ["logs" as const],
     acceptsQueries: true,
     defaultOptions: {},
@@ -52,7 +52,7 @@ describe("pickVisualization", () => {
         dataSource: logsSource,
         query: { mode: "events" },
         visualizations,
-      })?.visualizationId,
+      })?.id,
     ).toBe("dashboards.logs");
   });
 
@@ -62,7 +62,7 @@ describe("pickVisualization", () => {
         dataSource: logsSource,
         query: { mode: "volume" },
         visualizations,
-      })?.visualizationId,
+      })?.id,
     ).toBe("dashboards.timeseries");
   });
 });

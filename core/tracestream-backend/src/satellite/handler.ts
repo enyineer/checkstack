@@ -33,6 +33,8 @@
  * stream to charge, so its loss is only logged.
  */
 
+import type { z } from "zod";
+import { Versioned } from "@checkstack/common";
 import type { Logger } from "@checkstack/backend-api";
 import type {
   IngestAuthResult,
@@ -75,7 +77,7 @@ export function createTracestreamSatelliteCapabilityHandler({
   recordSeen?: (tokenId: string) => void;
   logger: Logger;
   now?: () => Date;
-}): SatelliteCapabilityHandler {
+}): SatelliteCapabilityHandler<z.infer<typeof SatelliteTraceBatchSchema>> {
   /**
    * Record one stream's satellite in-transit drops (best-effort: a bookkeeping
    * write must never fail an accepted batch, so its failure is caught + logged).
@@ -97,7 +99,7 @@ export function createTracestreamSatelliteCapabilityHandler({
   }
 
   return {
-    kind: TRACESTREAM_CAPABILITY_KIND,
+    id: TRACESTREAM_CAPABILITY_KIND,
     preVersioningKind: "tracestream",
     advertises: [
       {
@@ -108,17 +110,8 @@ export function createTracestreamSatelliteCapabilityHandler({
         order: 30,
       },
     ],
-    payloadVersion: 1,
+    payload: new Versioned({ version: 1, schema: SatelliteTraceBatchSchema }),
     async handleTelemetryBatch({ satelliteId, payload, droppedByGroup }) {
-      const parsed = SatelliteTraceBatchSchema.safeParse(payload);
-      if (!parsed.success) {
-        // A malformed payload can never become valid on resend -> terminal.
-        logger.warn(
-          `tracestream: malformed satellite trace batch from ${satelliteId}; dropping`,
-        );
-        return { accepted: 0, rejected: 0, retryable: false };
-      }
-
       let accepted = 0;
       let rejected = 0;
       let sawAccept = false;
@@ -146,7 +139,7 @@ export function createTracestreamSatelliteCapabilityHandler({
       // last-seen once each after the batch (throttled inside the verifier).
       const seenTokenIds = new Set<string>();
 
-      for (const item of parsed.data) {
+      for (const item of payload) {
         if (item.spans.length === 0) continue;
         const verdict = await verify(item.streamToken);
         if (!verdict.ok) {

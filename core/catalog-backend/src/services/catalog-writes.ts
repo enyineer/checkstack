@@ -239,11 +239,11 @@ export function createCatalogWriteService({
       const parents = groups
         .filter((g) => g.systemIds?.includes(systemId))
         .map((g) => ({
-          parentTargetTypeId: catalogGroupTarget.targetTypeId,
+          parentTargetTypeId: catalogGroupTarget.id,
           parentResourceKey: g.id,
         }));
       await notificationClient.setNotificationResourceParents({
-        childTargetTypeId: catalogSystemTarget.targetTypeId,
+        childTargetTypeId: catalogSystemTarget.id,
         childResourceKey: systemId,
         parents,
       });
@@ -350,7 +350,7 @@ export function createCatalogWriteService({
     }
 
     await upsertResource({
-      targetTypeId: catalogSystemTarget.targetTypeId,
+      targetTypeId: catalogSystemTarget.id,
       id: result.id,
       name: result.name,
       label: "system",
@@ -431,7 +431,7 @@ export function createCatalogWriteService({
     // Refresh the display label in notification-backend on rename.
     if (data.name !== undefined) {
       await upsertResource({
-        targetTypeId: catalogSystemTarget.targetTypeId,
+        targetTypeId: catalogSystemTarget.id,
         id: result.id,
         name: result.name,
         label: "system",
@@ -476,7 +476,7 @@ export function createCatalogWriteService({
         }),
     });
     await removeResource({
-      targetTypeId: catalogSystemTarget.targetTypeId,
+      targetTypeId: catalogSystemTarget.id,
       id,
       label: "system",
     });
@@ -525,7 +525,7 @@ export function createCatalogWriteService({
         }),
     });
     await upsertResource({
-      targetTypeId: catalogGroupTarget.targetTypeId,
+      targetTypeId: catalogGroupTarget.id,
       id: result.id,
       name: result.name,
       label: "catalog group",
@@ -596,7 +596,7 @@ export function createCatalogWriteService({
     await cache.invalidateTopology();
     if (data.name !== undefined) {
       await upsertResource({
-        targetTypeId: catalogGroupTarget.targetTypeId,
+        targetTypeId: catalogGroupTarget.id,
         id: fullGroup.id,
         name: fullGroup.name,
         label: "catalog group",
@@ -638,7 +638,7 @@ export function createCatalogWriteService({
         }),
     });
     await removeResource({
-      targetTypeId: catalogGroupTarget.targetTypeId,
+      targetTypeId: catalogGroupTarget.id,
       id,
       label: "catalog group",
     });

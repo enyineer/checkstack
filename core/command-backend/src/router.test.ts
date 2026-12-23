@@ -75,15 +75,15 @@ function setup() {
     plugin: { pluginId: "incident", title: "Incidents" },
     contribution: {
       commands: [
-        { id: "list", title: "Incidents", route: "/i", gate: { procedure: contract.list } },
-        { id: "create", title: "Create incident", route: "/i/new", gate: { procedure: contract.create } },
-        { id: "manage", title: "Manage incidents", route: "/i", gate: { procedure: contract.update } },
-        { id: "mine", title: "My incident settings", route: "/me" },
+        { id: "list", label: "Incidents", route: "/i", gate: { procedure: contract.list } },
+        { id: "create", label: "Create incident", route: "/i/new", gate: { procedure: contract.create } },
+        { id: "manage", label: "Manage incidents", route: "/i", gate: { procedure: contract.update } },
+        { id: "mine", label: "My incident settings", route: "/me" },
       ],
       providers: [
         {
           id: "incidents",
-          name: "Incidents",
+          label: "Incidents",
           search: async ({ context }) => {
             const visible = await context.filterAccessibleIds({
               pluginMetadata: { pluginId: "incident" },

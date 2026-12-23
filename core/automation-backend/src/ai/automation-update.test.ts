@@ -40,7 +40,7 @@ function fakeRpcClient(overrides: Record<string, ReturnType<typeof mock>>): {
 describe("automation.update tool", () => {
   test("declares mutate effect + the manage rule", () => {
     const tool = createAutomationUpdateTool();
-    expect(tool.name).toBe("automation.update");
+    expect(tool.id).toBe("automation.update");
     expect(tool.effect).toBe("mutate");
     expect(tool.requiredAccessRules).toEqual(["automation.automation.manage"]);
   });

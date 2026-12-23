@@ -71,7 +71,7 @@ const sloBudgetWidget = defineEmbedWidget({
   plugin: pluginMetadata,
   id: "budget",
   surface: "entity-section",
-  title: "SLO budget",
+  label: "SLO budget",
   description: "The tightest error budget across the systems this entity links to.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: {
@@ -111,7 +111,7 @@ const sloBudgetHome = defineEmbedWidget({
   plugin: pluginMetadata,
   id: "budgetHome",
   surface: "home",
-  title: "SLO budget",
+  label: "SLO budget",
   description: "The tightest error budget across the systems you can read.",
   appliesTo: {},
   dataSource: {
@@ -247,7 +247,7 @@ const sloBudgetOverview = defineEmbedWidget({
   id: "budgetOverview",
   surface: "home",
   scope: "instance",
-  title: "SLO budgets",
+  label: "SLO budgets",
   description: "The error budget of every objective on the systems you can read, tightest first.",
   appliesTo: {},
   dataSource: {
@@ -400,7 +400,7 @@ const sloBurnWidget = defineEmbedWidget({
   plugin: pluginMetadata,
   id: "burn",
   surface: "entity-section",
-  title: "SLO burn",
+  label: "SLO burn",
   description: "How fast the objectives on the systems this entity links to burn their error budget.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: {

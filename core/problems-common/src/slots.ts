@@ -80,10 +80,10 @@ export function defineProblemEvidenceRenderer<
     if (!parsed.success) return null;
     return createElement(Renderer, { evidence: parsed.data, moment });
   };
-  Parsed.displayName = `ProblemEvidence(${kind.kindId})`;
+  Parsed.displayName = `ProblemEvidence(${kind.id})`;
   return scope.slot(ProblemEvidenceSlot, {
-    id: `problem-evidence.${kind.kindId}`,
-    metadata: { kindId: kind.kindId },
+    id: `problem-evidence.${kind.id}`,
+    metadata: { kindId: kind.id },
     component: Parsed,
   });
 }

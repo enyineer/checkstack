@@ -42,5 +42,5 @@ export async function readAckParams({
     version: stored.paramsVersion,
     data: stored.params,
   });
-  return parsed.success ? { ok: true, params: parsed.data } : { ok: false };
+  return parsed.ok ? { ok: true, params: parsed.data } : { ok: false };
 }

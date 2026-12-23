@@ -37,7 +37,7 @@ export function buildAnomalyGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "tuning",
-      title: "Investigating and tuning anomaly detection",
+      label: "Investigating and tuning anomaly detection",
       body: ANOMALY_TUNING_INSTRUCTION,
       tools: ANOMALY_TUNING_TOOLS,
     },

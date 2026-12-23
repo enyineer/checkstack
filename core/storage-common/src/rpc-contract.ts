@@ -26,7 +26,7 @@ export const storageContract = {
     userType: "user",
     access: [storageAccess.read],
     ai: {
-      title: "Get storage overview",
+      label: "Get storage overview",
       effect: "read",
       description:
         "Get where files are stored: the adapter of each size class, every available adapter with its requirements, usage per feature, running moves and whether every instance sees a shared folder.",
@@ -79,7 +79,7 @@ export const storageContract = {
     userType: "user",
     access: [storageAccess.manage],
     ai: {
-      title: "Select storage adapter",
+      label: "Select storage adapter",
       effect: "mutate",
       description:
         "Choose the adapter that stores NEW files of a size class (small or large). Existing files stay readable where they are; use {{tool:storage.startMove}} to move them. A large class can be left without an adapter by passing null once no file that a feature still uses is stored in it (files nothing references are cleaned up first). The adapter must be saved and tested first in Settings > Storage.",
@@ -100,7 +100,7 @@ export const storageContract = {
     userType: "user",
     access: [storageAccess.manage],
     ai: {
-      title: "Start storage move",
+      label: "Start storage move",
       effect: "mutate",
       description:
         "Move every file of a size class that is not on its chosen adapter onto it, verifying each by SHA-256 before the old copy is removed. Runs in the background; read progress with {{tool:storage.getOverview}}.",
@@ -122,7 +122,7 @@ export const storageContract = {
     userType: "user",
     access: [storageAccess.manage],
     ai: {
-      title: "Run storage garbage collection",
+      label: "Run storage garbage collection",
       effect: "destructive",
       description:
         "Delete stored files that no feature references any more and that are older than the grace period. Without a namespace every namespace is cleaned. Find namespaces with {{tool:storage.getOverview}}.",

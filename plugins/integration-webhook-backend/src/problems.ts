@@ -42,7 +42,7 @@ export function buildWebhookProblemDispatch({
         "You will hear once they stayed healthy."
       : (problem.summary ?? `Webhook deliveries to **${endpoint}** keep failing.`);
   return {
-    alertTypeId: webhookDeliveryAlertType.alertTypeId,
+    alertTypeId: webhookDeliveryAlertType.id,
     about: [],
     subjects: [createWebhookEndpointSubject({ id: endpoint, name: endpoint, url: problem.href })],
     title,

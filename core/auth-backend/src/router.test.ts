@@ -299,7 +299,7 @@ describe("Auth Router", () => {
               password: secret().optional(),
             }),
           }),
-          test: testHook,
+          testConnection: testHook,
           setup: ({ baseUrl }) => ({
             urls: [{ id: "callback", label: "Callback", url: `${baseUrl}/cb` }],
           }),

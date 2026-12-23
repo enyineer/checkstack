@@ -82,7 +82,7 @@ const ContributedSections: React.FC<{ context: SystemSettingsSectionContext }> =
             <ExtensionComponent extension={extension} context={context} />
           </SettingsSection>
         );
-        const gate = extension.metadata?.readGate;
+        const gate = extension.metadata?.gate;
         return gate ? (
           <GatedSettingsSection key={extension.id} gate={gate}>
             {section}

@@ -107,7 +107,7 @@ export default createBackendPlugin({
             adminUserIds,
           }) => {
             await notification.notifyFollowers({
-              alertTypeId: updatesAvailableAlertType.alertTypeId,
+              alertTypeId: updatesAvailableAlertType.id,
               about: [
                 updatesAvailableAlertType.about(
                   updatesTarget,

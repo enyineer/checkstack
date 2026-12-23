@@ -156,8 +156,8 @@ export function createAutomationTriageSource({
 }): TriageIssueSource {
   return {
     subscribe: notifier ? (listener) => notifier.subscribe(listener) : undefined,
-    sourceId: AUTOMATION_TRIAGE_SOURCE_ID,
-    title: "Automation runs",
+    id: AUTOMATION_TRIAGE_SOURCE_ID,
+    label: "Automation runs",
     kinds: [AUTOMATION_TRIAGE_KIND],
     accessRule: automationAccess.read,
     resourceType: automationResourceTypes.automation,
@@ -236,8 +236,8 @@ export function createAutomationTaskSource({
   now?: () => Date;
 }): TriageTaskSource {
   return {
-    sourceId: AUTOMATION_TASK_SOURCE_ID,
-    title: "Automation runs",
+    id: AUTOMATION_TASK_SOURCE_ID,
+    label: "Automation runs",
     kinds: [AUTOMATION_FAILED_TASK_KIND],
     readForPrincipal: async ({ principal, systemIds }) => {
       const candidates = deriveAutomationFailedTasks({

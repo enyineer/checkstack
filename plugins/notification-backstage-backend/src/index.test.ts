@@ -112,7 +112,7 @@ describe("topics and scope", () => {
         thread: { event: "start", key: "healthcheck.system-health.sys_1" },
       }),
     );
-    expect(result).toMatchObject({ success: true, externalId: "n1", threadRoot: { externalId: "n1" } });
+    expect(result).toMatchObject({ ok: true, externalId: "n1", threadRoot: { externalId: "n1" } });
     expect(bodies[0].url).toBe("https://bs.example.com/api/notifications/notifications");
     expect(bodies[0].body).toMatchObject({
       recipients: { type: "entity", entityRef: "user:default/u1" },
@@ -128,7 +128,7 @@ describe("topics and scope", () => {
     const { strategy, bodies } = capturing();
     const ctx = makeContext("https://bs.example.com");
     const result = await strategy.send({ ...ctx, contact: "not a ref!" });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(bodies).toHaveLength(0);
   });
 });
@@ -215,7 +215,7 @@ describe("Backstage SSRF hardening", () => {
     const fetchSpy = spyOn(globalThis, "fetch");
     try {
       const result = await backstageStrategy.send(makeContext("http://169.254.169.254"));
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {
       fetchSpy.mockRestore();
@@ -236,7 +236,7 @@ describe("Backstage SSRF hardening", () => {
       },
     });
     const result = await strategy.send(makeContext("https://93.184.216.34"));
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("redirect");
     expect(requested).toHaveLength(1);
     expect(requested[0]).toContain("93.184.216.34");
@@ -259,7 +259,7 @@ describe("Backstage SSRF hardening", () => {
       },
     });
     const result = await strategy.send(makeContext("https://rebind.example"));
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(delivered).toBe(false);
     expect(lookups).toBe(2);
   });

@@ -51,7 +51,7 @@ const mySystemsWidget = defineEmbedWidget({
   plugin: pluginMetadata,
   id: "mySystems",
   surface: "home",
-  title: "My systems",
+  label: "My systems",
   description: "The systems linked to components your groups own, that you can read.",
   appliesTo: {},
   dataSource: { procedure: "catalog.listSystems", inputMapping: { systemIds: "systemIds" } },

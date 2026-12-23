@@ -127,7 +127,7 @@ export function buildSloBreachProblemDispatch({
     systemId: problem.key.systemId,
   });
   return {
-    alertTypeId: sloBreachAlertType.alertTypeId,
+    alertTypeId: sloBreachAlertType.id,
     about: [sloBreachAlertType.about(catalogSystemTarget, problem.key.systemId)],
     title,
     body,

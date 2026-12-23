@@ -5,8 +5,8 @@ import { describeMcpTool } from "./tool-descriptor";
 
 function tool({ title }: { title: string }): RegisteredAiTool {
   return {
-    name: "catalog_listSystems",
-    title,
+    id: "catalog_listSystems",
+    label: title,
     description: "List the systems.",
     effect: "read",
     input: z.object({}),

@@ -156,7 +156,7 @@ function FollowRow({ follow, titleOf }: { follow: MyFollow; titleOf: Map<string,
         <FollowButton everything compact />
       ) : (
         <FollowButton
-          target={{ targetTypeId: follow.targetTypeId }}
+          target={{ id: follow.targetTypeId }}
           resourceKey={follow.resourceKey}
           label={follow.label}
           compact

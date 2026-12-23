@@ -41,9 +41,9 @@ export function createRemoteTtsEngine({
 }: RemoteEngineOptions): TtsEngine {
   return {
     id: `${entryId}-tts`,
-    displayName,
+    label: displayName,
     libraryEntryId: entryId,
-    priority: REMOTE_PRIORITY,
+    precedence: REMOTE_PRIORITY,
     checkAvailable: () => availability({ connection }),
     async synthesize({ text, voice }) {
       const config = await connection();
@@ -67,9 +67,9 @@ export function createRemoteSttEngine({
 }: RemoteEngineOptions): SpeechToTextEngine {
   return {
     id: `${entryId}-stt`,
-    displayName,
+    label: displayName,
     libraryEntryId: entryId,
-    priority: REMOTE_PRIORITY,
+    precedence: REMOTE_PRIORITY,
     checkAvailable: () => availability({ connection }),
     async transcribe({ audio, format, locale, hints, signal }) {
       const config = await connection();

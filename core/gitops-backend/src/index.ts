@@ -228,7 +228,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "home",
-              title: "GitOps",
+              label: "GitOps",
               subtitle: "Manage Git providers and sync status",
               iconName: "GitBranch",
               route: resolveRoute(gitopsRoutes.routes.home),
@@ -236,7 +236,7 @@ export default createBackendPlugin({
             },
             {
               id: "kinds",
-              title: "Kind registry",
+              label: "Kind registry",
               subtitle: "Browse entity kind definitions and schemas",
               iconName: "Blocks",
               route: resolveRoute(gitopsRoutes.routes.kinds),

@@ -63,7 +63,7 @@ export function useDataSources(): ReadonlyMap<string, RegisteredDataSource> {
         load: ext.load,
       });
       if (!Editor) continue;
-      entries.push([ext.metadata.dataSourceId, { metadata: ext.metadata, Editor }]);
+      entries.push([ext.metadata.id, { metadata: ext.metadata, Editor }]);
     }
     entries.sort((a, b) => resolveText(a[1].metadata.label).localeCompare(
         resolveText(b[1].metadata.label),
@@ -85,7 +85,7 @@ export function useVisualizations(): ReadonlyMap<string, RegisteredVisualization
         load: ext.load,
       });
       if (!Component) continue;
-      entries.push([ext.metadata.visualizationId, { metadata: ext.metadata, Component }]);
+      entries.push([ext.metadata.id, { metadata: ext.metadata, Component }]);
     }
     entries.sort(
       (a, b) =>

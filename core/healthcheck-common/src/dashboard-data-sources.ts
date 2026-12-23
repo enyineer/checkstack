@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
 import { healthcheckCapabilities } from "./capabilities";
@@ -40,7 +41,7 @@ export const healthMetricsDataSourceSpec =
     description:
       "Latency, success rate and run counts of the system's health checks over time",
     produces: ["timeseries"],
-    querySchema: HealthMetricsQuerySchema,
+    query: new Versioned({ version: 1, schema: HealthMetricsQuerySchema }),
     requiredFields: [],
     requiredCapabilities: [healthcheckCapabilities.viewStatus.id],
     ai: {
@@ -69,7 +70,7 @@ export const healthStatusDataSourceSpec =
     label: "Health check status",
     description: "Current health of the system and each of its checks",
     produces: ["table"],
-    querySchema: HealthStatusQuerySchema,
+    query: new Versioned({ version: 1, schema: HealthStatusQuerySchema }),
     requiredFields: [],
     requiredCapabilities: [healthcheckCapabilities.viewStatus.id],
     ai: {

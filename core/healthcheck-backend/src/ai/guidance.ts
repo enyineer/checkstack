@@ -91,7 +91,7 @@ export function buildHealthcheckGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "onboarding",
-      title: "Setting up monitoring",
+      label: "Setting up monitoring",
       body: ONBOARDING_INSTRUCTION,
       tools: ONBOARDING_TOOLS,
     },

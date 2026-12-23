@@ -38,7 +38,7 @@ export function createFakeProvider({
   const canRead = (id: string) => readable === undefined || readable.has(id);
   return {
     calls,
-    dimension,
+    id: dimension,
     label: dimension,
     search: async ({ query, limit }) => {
       calls.push("search");
@@ -86,7 +86,7 @@ export function createFakeProvider({
 export function lookupOf(
   providers: ReadonlyArray<AutomationTargetProvider>,
 ): TargetProviderLookup {
-  const byDimension = new Map(providers.map((p) => [p.dimension, p]));
+  const byDimension = new Map(providers.map((p) => [p.id, p]));
   return { getProvider: (dimension) => byDimension.get(dimension) };
 }
 

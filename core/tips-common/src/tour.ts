@@ -111,7 +111,7 @@ export interface TourChapterDef {
   /** `<pluginId>.<key>` */
   id: TourChapterId;
   pluginId: string;
-  title: Text;
+  label: Text;
   /** Default card line (levels may override it). */
   promise: Text;
   /** Lower first in lists and on the welcome card. */
@@ -188,7 +188,7 @@ const EM_DASH = "—";
 export function defineTourChapter({
   plugin,
   id: localId,
-  title,
+  label,
   promise,
   order,
   after,
@@ -201,7 +201,7 @@ export function defineTourChapter({
   plugin: Pick<PluginMetadata, "pluginId">;
   /** Id within the plugin (kebab-case); the chapter id is `<pluginId>.<id>`. */
   id: string;
-  title: Text;
+  label: Text;
   promise: Text;
   order: number;
   after?: TourChapterId;
@@ -275,7 +275,7 @@ export function defineTourChapter({
   return {
     id,
     pluginId: plugin.pluginId,
-    title,
+    label,
     promise,
     order,
     ...(after === undefined ? {} : { after }),
@@ -307,13 +307,13 @@ function assertStepText({
 
 /**
  * Define a chapter whose steps other plugins contribute. The platform owns the
- * chapter (id, title, order), so it survives any one plugin being disabled;
+ * chapter (id, label, order), so it survives any one plugin being disabled;
  * each plugin adds its own step with {@link defineTourStepContribution}.
  */
 export function defineContributedTourChapter({
   plugin,
   id: localId,
-  title,
+  label,
   promise,
   levelPromise = promise,
   level = "edit",
@@ -324,7 +324,7 @@ export function defineContributedTourChapter({
   plugin: Pick<PluginMetadata, "pluginId">;
   /** Id within the plugin (kebab-case); the chapter id is `<pluginId>.<id>`. */
   id: string;
-  title: Text;
+  label: Text;
   promise: Text;
   /** The card line once the chapter is assembled (defaults to `promise`). */
   levelPromise?: Text;
@@ -341,7 +341,7 @@ export function defineContributedTourChapter({
   return {
     id,
     pluginId: plugin.pluginId,
-    title,
+    label,
     promise,
     order,
     version,

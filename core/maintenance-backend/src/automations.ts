@@ -628,7 +628,7 @@ export function createMaintenanceActions(
       const artifact = toArtifact(created);
       logger.info(`Automation scheduled maintenance ${created.id}`);
       return {
-        success: true,
+        ok: true,
         externalId: created.id,
         artifact,
       };
@@ -683,7 +683,7 @@ export function createMaintenanceActions(
       const exists = await deps.service.getMaintenance(config.maintenanceId);
       if (!exists) {
         return {
-          success: false,
+          ok: false,
           error: `Maintenance not found: ${config.maintenanceId}`,
         };
       }
@@ -715,7 +715,7 @@ export function createMaintenanceActions(
       });
       const artifact = toArtifact(updated);
       logger.info(`Automation updated maintenance ${updated.id}`);
-      return { success: true, externalId: updated.id, artifact };
+      return { ok: true, externalId: updated.id, artifact };
     },
   });
 
@@ -783,7 +783,7 @@ export function createMaintenanceActions(
       });
       if (!refreshed) {
         return {
-          success: false,
+          ok: false,
           error: `Maintenance ${config.maintenanceId} not found after update`,
         };
       }
@@ -794,7 +794,7 @@ export function createMaintenanceActions(
       });
       const artifact = toArtifact(refreshed);
       logger.info(`Automation added update to maintenance ${refreshed.id}`);
-      return { success: true, externalId: refreshed.id, artifact };
+      return { ok: true, externalId: refreshed.id, artifact };
     },
   });
 
@@ -848,7 +848,7 @@ export function createMaintenanceActions(
       logger.info(
         `Automation parked system ${config.systemId} via maintenance ${created.id}`,
       );
-      return { success: true, externalId: created.id, artifact };
+      return { ok: true, externalId: created.id, artifact };
     },
   });
 
@@ -914,7 +914,7 @@ export function createMaintenanceActions(
         `Automation cleared maintenance for system ${config.systemId} (${closedIds.length} window(s))`,
       );
       return {
-        success: true,
+        ok: true,
         externalId: config.systemId,
         artifact: { systemId: config.systemId, closedMaintenanceIds: closedIds },
       };

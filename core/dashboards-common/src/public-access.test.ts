@@ -59,7 +59,7 @@ describe("resolveDataSourceRequirement", () => {
     expect(
       resolveDataSourceRequirement({
         spec: {
-          dataSourceId: "metricstream.metric",
+          id: "metricstream.metric",
           label: "Metrics",
           requiredCapabilities: ["metricstream.view"],
         },
@@ -71,7 +71,7 @@ describe("resolveDataSourceRequirement", () => {
     });
     expect(
       resolveDataSourceRequirement({
-        spec: { dataSourceId: "x.y", label: "X", requiredCapabilities: [] },
+        spec: { id: "x.y", label: "X", requiredCapabilities: [] },
       }).capabilityIds,
     ).toEqual([]);
   });
@@ -81,14 +81,14 @@ describe("findPublicAccessGaps", () => {
   const requirements = [
     resolveDataSourceRequirement({
       spec: {
-        dataSourceId: "metricstream.metric",
+        id: "metricstream.metric",
         label: "Metrics",
         requiredCapabilities: ["metricstream.view"],
       },
     }),
     resolveDataSourceRequirement({
       spec: {
-        dataSourceId: "healthcheck.metrics",
+        id: "healthcheck.metrics",
         label: "Health checks",
         requiredCapabilities: ["healthcheck.viewStatus"],
       },

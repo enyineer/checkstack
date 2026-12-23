@@ -43,7 +43,7 @@ function chapter({
   return defineTourChapter({
     plugin,
     id: key,
-    title: "Things",
+    label: "Things",
     promise: "Use things.",
     order,
     version,
@@ -76,7 +76,7 @@ describe("defineTourChapter", () => {
       defineTourChapter({
         plugin,
         id: "one-step",
-        title: "t",
+        label: "t",
         promise: "p",
         order: 1,
         since: "1",
@@ -89,7 +89,7 @@ describe("defineTourChapter", () => {
       defineTourChapter({
         plugin,
         id: "dash",
-        title: "t",
+        label: "t",
         promise: "p",
         order: 1,
         since: "1",
@@ -138,7 +138,7 @@ describe("pickWelcomeChapters", () => {
       chapter: defineTourChapter({
         plugin: definePluginMetadata(testPluginMetadata({ pluginId: "tips" })),
         id: "first-steps",
-        title: "First steps",
+        label: "First steps",
         promise: "p",
         order: 99,
         since: "1",
@@ -277,8 +277,8 @@ describe("buildTourSearch", () => {
 describe("platform-owned chapters with contributed steps", () => {
   const base = defineContributedTourChapter({
     plugin: definePluginMetadata(testPluginMetadata({ pluginId: "tips" })),
-    key: "start",
-    title: "Start",
+    id: "start",
+    label: "Start",
     promise: "p",
     order: 1,
     since: "1",
@@ -367,7 +367,7 @@ describe("cumulative levels", () => {
   const two = defineTourChapter({
     plugin,
     id: "cumulative",
-    title: "Cumulative",
+    label: "Cumulative",
     promise: "p",
     order: 1,
     since: "1",
@@ -403,7 +403,7 @@ describe("cumulative levels", () => {
       defineTourChapter({
         plugin,
         id: "flat",
-        title: "Flat",
+        label: "Flat",
         promise: "p",
         order: 1,
         since: "1",

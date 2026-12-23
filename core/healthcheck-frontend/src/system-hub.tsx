@@ -128,7 +128,7 @@ export const healthCheckSystemHubExtensions = [
       tabId: SystemTabIds.checks,
       order: 10,
       width: "full",
-      readGate: { procedure: healthCheckContract.getSystemHealthOverview },
+      gate: { procedure: healthCheckContract.getSystemHealthOverview },
     },
   }),
   addCheckAction,

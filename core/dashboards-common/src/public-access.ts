@@ -27,11 +27,11 @@ export function resolveDataSourceRequirement({
 }: {
   spec: Pick<
     DashboardDataSourceSpec,
-    "dataSourceId" | "label" | "requiredCapabilities"
+    "id" | "label" | "requiredCapabilities"
   >;
 }): DataSourceRequirement {
   return {
-    dataSourceId: spec.dataSourceId,
+    dataSourceId: spec.id,
     label: resolveText(spec.label),
     capabilityIds: [...spec.requiredCapabilities],
   };

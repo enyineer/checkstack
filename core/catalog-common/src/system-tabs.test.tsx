@@ -134,7 +134,7 @@ describe("defineSystemTab / defineSystemTabSection", () => {
 
   it("derives readGate from the source procedure, not a hand-typed rule", () => {
     const ext = tab();
-    expect(ext.metadata?.readGate).toEqual({ procedure: listWidgets });
+    expect(ext.metadata?.gate).toEqual({ procedure: listWidgets });
     expect(ext.metadata?.label).toBe("Widgets");
   });
 
@@ -150,7 +150,7 @@ describe("defineSystemTab / defineSystemTabSection", () => {
     });
     expect(ext.metadata?.tabId).toBe("signals");
     expect(ext.metadata?.title).toBe("Widgets");
-    expect(ext.metadata?.readGate).toEqual({ procedure: listWidgets });
+    expect(ext.metadata?.gate).toEqual({ procedure: listWidgets });
   });
 
   it("generated state hook maps data, defaults visible to count > 0, and forwards loading", () => {

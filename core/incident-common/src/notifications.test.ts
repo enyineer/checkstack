@@ -14,8 +14,8 @@ describe("incidentFollowSubject", () => {
       targetTypeId: "incident.incident",
       resourceKey: "x-1",
       parents: [
-        { targetTypeId: catalogSystemTarget.targetTypeId, resourceKey: "s-a" },
-        { targetTypeId: catalogSystemTarget.targetTypeId, resourceKey: "s-b" },
+        { targetTypeId: catalogSystemTarget.id, resourceKey: "s-a" },
+        { targetTypeId: catalogSystemTarget.id, resourceKey: "s-b" },
       ],
     });
   });
@@ -28,7 +28,7 @@ describe("incidentFollowSubject", () => {
 
   it("is about the incident target, which hangs under catalog systems", () => {
     expect(incidentTarget.parents?.targetTypeId).toBe(
-      catalogSystemTarget.targetTypeId,
+      catalogSystemTarget.id,
     );
     expect(incidentAlertType.aboutTargets).toEqual([incidentTarget]);
   });

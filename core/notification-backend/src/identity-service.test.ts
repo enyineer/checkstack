@@ -65,7 +65,7 @@ function harness(options: Options = {}) {
     contactResolution: { type: "identity" },
     send: async (ctx: NotificationSendContext<unknown, unknown, unknown>) => {
       sends.push(ctx);
-      return options.sendFails ? { success: false, error: "boom" } : { success: true };
+      return options.sendFails ? { ok: false, error: "boom" } : { ok: true };
     },
     personal: {
       address: AddressSchema,

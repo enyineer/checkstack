@@ -53,7 +53,7 @@ describe("Metric scrape failing problem", () => {
     const result = await health({});
     expect(result.state).toBe("open");
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.alertTypeId).toBe(metricstreamAlertType.alertTypeId);
+    expect(sent[0]!.alertTypeId).toBe(metricstreamAlertType.id);
     expect(sent[0]!.about.map((a) => a.resourceKey)).toEqual(["sys-1"]);
     expect(sent[0]!.originEnvironmentId).toBe("prod");
     expect(sent[0]!.action.url).toBe(result.href!);

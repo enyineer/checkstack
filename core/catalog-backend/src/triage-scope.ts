@@ -95,7 +95,7 @@ export function createTeamsTriageScope({
   authClient: Pick<TriageAuthClient, "listObjectsForTeams">;
 }): TriageScopeProvider {
   return {
-    scope: "catalog.teams",
+    id: "catalog.teams",
     label: "My teams",
     summary: "Showing systems owned by your teams",
     emptyText:

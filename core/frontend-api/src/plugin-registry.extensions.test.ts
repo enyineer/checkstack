@@ -361,7 +361,7 @@ describe("mention providers and settings page ids", () => {
     pluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "owner" }),
-        mentions: [{ type: "owner.thing", displayName: "Things", toRoute }],
+        mentions: [{ type: "owner.thing", label: "Things", toRoute }],
       }),
     );
     expect(getMentionProvider({ type: "owner.thing" })).toBeDefined();
@@ -371,7 +371,7 @@ describe("mention providers and settings page ids", () => {
     pluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "owner" }),
-        mentions: [{ type: "owner.thing", displayName: "Things", toRoute }],
+        mentions: [{ type: "owner.thing", label: "Things", toRoute }],
       }),
     );
     pluginRegistry.reset();
@@ -382,14 +382,14 @@ describe("mention providers and settings page ids", () => {
     pluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "one" }),
-        mentions: [{ type: "thing", displayName: "Things", toRoute }],
+        mentions: [{ type: "thing", label: "Things", toRoute }],
       }),
     );
     expect(() =>
       pluginRegistry.register(
         createFrontendPlugin({
           metadata: testPluginMetadata({ pluginId: "two" }),
-          mentions: [{ type: "thing", displayName: "Things", toRoute }],
+          mentions: [{ type: "thing", label: "Things", toRoute }],
         }),
       ),
     ).toThrow(/"thing" is declared by both plugin "one" and plugin "two"/);
@@ -397,7 +397,7 @@ describe("mention providers and settings page ids", () => {
       pluginRegistry.register(
         createFrontendPlugin({
           metadata: testPluginMetadata({ pluginId: "acme", firstParty: false }),
-          mentions: [{ type: "gadget", displayName: "Gadgets", toRoute }],
+          mentions: [{ type: "gadget", label: "Gadgets", toRoute }],
         }),
       ),
     ).toThrow(/must start with "acme\."/);

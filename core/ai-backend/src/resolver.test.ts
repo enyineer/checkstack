@@ -27,8 +27,8 @@ function tool(
   requiredAccessRules: string[],
 ): RegisteredAiTool {
   return {
-    name,
-    title: "Test tool",
+    id: name,
+    label: "Test tool",
     description: name,
     effect: "read",
     input: z.object({}),
@@ -51,7 +51,7 @@ describe("createAiToolResolver.resolveTools", () => {
     const resolver = createAiToolResolver({ registry });
 
     const principal = userWith(["incident.incident.read"]);
-    const names = resolver.resolveTools(principal).map((t) => t.name);
+    const names = resolver.resolveTools(principal).map((t) => t.id);
 
     expect(names).toEqual(["incident_list"]);
     expect(names).not.toContain("automation_propose");
@@ -67,7 +67,7 @@ describe("createAiToolResolver.resolveTools", () => {
 
     const names = resolver
       .resolveTools(userWith(["*"]))
-      .map((t) => t.name)
+      .map((t) => t.id)
       .sort();
 
     expect(names).toEqual(["automation_propose", "incident_list"]);
@@ -97,7 +97,7 @@ describe("createAiToolResolver.resolveTools", () => {
         .resolveTools(
           userWith(["incident.incident.read", "catalog.system.read"]),
         )
-        .map((t) => t.name),
+        .map((t) => t.id),
     ).toEqual(["multi"]);
   });
 });
@@ -162,8 +162,8 @@ describe("isAllowed mirrors autoAuthMiddleware's global-rule check", () => {
     const full = userWith(["a.read", "b.read", "c.manage"]);
     const narrowed = userWith(["a.read"]); // a narrowed token: strict subset
 
-    const fullNames = new Set(resolver.resolveTools(full).map((t) => t.name));
-    const narrowedNames = resolver.resolveTools(narrowed).map((t) => t.name);
+    const fullNames = new Set(resolver.resolveTools(full).map((t) => t.id));
+    const narrowedNames = resolver.resolveTools(narrowed).map((t) => t.id);
 
     // Every tool the narrowed principal sees is also seen by the full
     // principal — narrowing only ever removes tools.
@@ -204,7 +204,7 @@ describe("team-grant aware tool visibility", () => {
   test("a team-only manager (no global rule) is offered the tool", async () => {
     const { resolver } = build({ grants: ["healthcheck.healthcheck:manage"] });
     const names = (await resolver.resolveToolsAsync(userWith([]))).map(
-      (t) => t.name,
+      (t) => t.id,
     );
     expect(names).toEqual(["healthcheck_update"]);
   });
@@ -230,7 +230,7 @@ describe("team-grant aware tool visibility", () => {
     // A Responder (operate) is offered it; a Viewer-only team (read) is not.
     expect(
       (await resolverFor(["incident.incident:operate"]).resolveToolsAsync(userWith([]))).map(
-        (t) => t.name,
+        (t) => t.id,
       ),
     ).toEqual(["incident_resolve"]);
     expect(
@@ -246,7 +246,7 @@ describe("team-grant aware tool visibility", () => {
   test("the global-only tool is never opened by a team grant", async () => {
     const { resolver } = build({ grants: ["auth.roles:read"] });
     const names = (await resolver.resolveToolsAsync(userWith([]))).map(
-      (t) => t.name,
+      (t) => t.id,
     );
     expect(names).not.toContain("auth_getRoles");
   });
@@ -257,7 +257,7 @@ describe("team-grant aware tool visibility", () => {
       await resolver.resolveToolsAsync(
         userWith(["healthcheck.healthcheck.manage"]),
       )
-    ).map((t) => t.name);
+    ).map((t) => t.id);
     expect(names).toEqual(["healthcheck_update"]);
     expect(calls).toEqual([]);
   });

@@ -33,7 +33,7 @@ export const {{pluginNameCamel}}Contract = {
     instanceAccess: { by: "global" },
     docs: { summary: "List {{pluginBaseName}} items, newest first." },
     ai: {
-      title: "List {{pluginBaseName}} items",
+      label: "List {{pluginBaseName}} items",
       effect: "read",
       description:
         "List {{pluginBaseName}} items, newest first. Use limit/offset to page through them.",
@@ -54,7 +54,7 @@ export const {{pluginNameCamel}}Contract = {
     instanceAccess: { by: "global" },
     docs: { summary: "Get one {{pluginBaseName}} item by id." },
     ai: {
-      title: "Get {{pluginBaseName}} item",
+      label: "Get {{pluginBaseName}} item",
       effect: "read",
       description:
         "Get one {{pluginBaseName}} item by id. Find the id with \{{tool:{{pluginBaseName}}.listItems}}.",
@@ -87,7 +87,7 @@ export const {{pluginNameCamel}}Contract = {
     instanceAccess: { by: "global" },
     docs: { summary: "Create a {{pluginBaseName}} item." },
     ai: {
-      title: "Create {{pluginBaseName}} item",
+      label: "Create {{pluginBaseName}} item",
       effect: "mutate",
       description: "Create a {{pluginBaseName}} item with a name and an optional description.",
     },
@@ -102,7 +102,7 @@ export const {{pluginNameCamel}}Contract = {
     instanceAccess: { by: "global" },
     docs: { summary: "Update a {{pluginBaseName}} item." },
     ai: {
-      title: "Update {{pluginBaseName}} item",
+      label: "Update {{pluginBaseName}} item",
       effect: "mutate",
       description:
         "Rename or re-describe a {{pluginBaseName}} item. Find the id with \{{tool:{{pluginBaseName}}.listItems}}.",
@@ -123,7 +123,7 @@ export const {{pluginNameCamel}}Contract = {
     instanceAccess: { by: "global" },
     docs: { summary: "Delete a {{pluginBaseName}} item." },
     ai: {
-      title: "Delete {{pluginBaseName}} item",
+      label: "Delete {{pluginBaseName}} item",
       effect: "destructive",
       description:
         "Permanently delete a {{pluginBaseName}} item. Find the id with \{{tool:{{pluginBaseName}}.listItems}}.",

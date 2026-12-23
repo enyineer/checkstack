@@ -24,12 +24,15 @@ import {
   unregisterSettingsByPluginId,
 } from "./settings-registry";
 
+/** Where a provider without an `order` sits: after entities (0) and commands (20). */
+const DEFAULT_PROVIDER_ORDER = 100;
+
 /** A provider as the registry stores it: results already resolved to wire form. */
 export interface RegisteredSearchProvider {
   /** Qualified id (`<pluginId>.<providerId>`). */
   id: string;
   name: string;
-  priority: number;
+  order: number;
   search(args: {
     query: string;
     context: SearchContext;
@@ -113,7 +116,7 @@ function commandProvider({
       result: {
         id: command.id,
         type: "command",
-        title: command.title,
+        title: command.label,
         subtitle: command.subtitle,
         iconName: command.iconName,
         // One glossary group for every command, never the plugin id.
@@ -127,7 +130,7 @@ function commandProvider({
   return {
     id: qualifyId({ pluginId: plugin.pluginId, localId: "commands" }),
     name: `${plugin.pluginId} commands`,
-    priority: 80,
+    order: 20,
     search: async ({ query }) => {
       const q = query.toLowerCase();
       if (!q) return searchable;
@@ -150,8 +153,8 @@ function wrapProvider({
 }): RegisteredSearchProvider {
   return {
     id: qualifyId({ pluginId: plugin.pluginId, localId: provider.id }),
-    name: resolveText(provider.name),
-    priority: provider.priority ?? 0,
+    name: resolveText(provider.label),
+    order: provider.order ?? DEFAULT_PROVIDER_ORDER,
     search: async ({ query, context }) => {
       const results = await provider.search({ query, context });
       return results.map((result) =>
@@ -214,9 +217,9 @@ export function createCommandRegistry() {
       unregisterSettingsByPluginId(pluginId);
       return providers.unregisterByOwner({ pluginId }).length;
     },
-    /** Every provider, highest priority first. */
+    /** Every provider, lowest `order` first. */
     list(): RegisteredSearchProvider[] {
-      return providers.list().toSorted((a, b) => b.priority - a.priority);
+      return providers.list().toSorted((a, b) => a.order - b.order);
     },
   };
 }

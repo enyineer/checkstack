@@ -107,7 +107,7 @@ const maintenanceSection = defineEmbedWidget({
   plugin: pluginMetadata,
   id: "forEntity",
   surface: "entity-section",
-  title: "Maintenance",
+  label: "Maintenance",
   description: "The maintenance windows on the systems this entity links to.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: {
@@ -138,7 +138,7 @@ const upcomingMaintenanceHome = defineEmbedWidget({
   plugin: pluginMetadata,
   id: "upcomingHome",
   surface: "home",
-  title: "Upcoming maintenance",
+  label: "Upcoming maintenance",
   description: "The maintenance windows on the systems you can read.",
   appliesTo: {},
   dataSource: {
@@ -252,7 +252,7 @@ const maintenanceOverview = defineEmbedWidget({
   id: "overview",
   surface: "home",
   scope: "instance",
-  title: "Maintenance",
+  label: "Maintenance",
   description: "The maintenance windows in progress or planned on the systems you can read.",
   appliesTo: {},
   dataSource: {

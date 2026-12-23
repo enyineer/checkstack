@@ -267,7 +267,7 @@ export type NotificationFailureKind =
  */
 export interface NotificationDeliveryResult {
   /** Whether the notification was sent successfully */
-  success: boolean;
+  ok: boolean;
   /** Strategy-specific external message ID for tracking */
   externalId?: string;
   /**

@@ -381,7 +381,7 @@ function standInActions({
             config,
             contextKey: ctx.contextKey,
           });
-          return { success: true, artifact: result?.(config) };
+          return { ok: true, artifact: result?.(config) };
         },
       }),
     };
@@ -402,7 +402,7 @@ function standInActions({
         const config = ctx.config;
         calls.push({ action: "incident.create", config, contextKey: ctx.contextKey });
         return {
-          success: true,
+          ok: true,
           artifact: {
             incidentId: `inc-${++incidents}`,
             status: "investigating",

@@ -130,11 +130,11 @@ export const LEAK_MATRIX_SYSTEM = "system-s";
 export const leakMatrixCallers: Array<{ caller: FixtureCaller; expected: string[] }> = [
   {
     caller: { name: "system reader without the anomaly rule", rules: [fixtureSystemRead] },
-    expected: [fixtureHealthKind.kindId],
+    expected: [fixtureHealthKind.id],
   },
   {
     caller: { name: "system reader with the anomaly rule", rules: [fixtureSystemRead, fixtureAnomalyRule] },
-    expected: [fixtureHealthKind.kindId, fixtureAnomalyKind.kindId],
+    expected: [fixtureHealthKind.id, fixtureAnomalyKind.id],
   },
   {
     caller: {
@@ -142,12 +142,12 @@ export const leakMatrixCallers: Array<{ caller: FixtureCaller; expected: string[
       rules: [fixtureAnomalyRule],
       teamSystemIds: [LEAK_MATRIX_SYSTEM],
     },
-    expected: [fixtureHealthKind.kindId, fixtureAnomalyKind.kindId],
+    expected: [fixtureHealthKind.id, fixtureAnomalyKind.id],
   },
   { caller: { name: "neither", rules: [] }, expected: [] },
   {
     caller: { name: "service principal", isService: true, rules: [] },
-    expected: [fixtureHealthKind.kindId, fixtureAnomalyKind.kindId],
+    expected: [fixtureHealthKind.id, fixtureAnomalyKind.id],
   },
 ];
 

@@ -55,8 +55,8 @@ export function createGitOpsSecretReferenceContributor({
   getDb: () => SafeDatabase<typeof schema> | undefined;
 }): SecretReferenceContributor {
   return {
-    sourceId: "gitops",
-    kindLabel: "GitOps",
+    id: "gitops",
+    label: "GitOps",
     access: { pluginMetadata, rule: gitopsAccess.provider.read },
     async listReferences({ secretNames }) {
       const db = getDb();

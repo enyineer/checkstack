@@ -205,7 +205,7 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
       valueCache.clear();
     },
 
-    async test() {
+    async testConnection() {
       try {
         const { client: c } = await buildClient();
         // Force a fresh login so a bad credential is reported clearly.
@@ -254,7 +254,7 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
         };
       },
 
-      async testDraft({ values }) {
+      async testConnection({ values }) {
         return checkLogin(await mergeConfig({ values }));
       },
     },

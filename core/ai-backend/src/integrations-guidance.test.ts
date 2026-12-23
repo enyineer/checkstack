@@ -17,11 +17,11 @@ describe("integration connections guidance", () => {
     expect(guidance.validate()).toEqual([]);
     expect(
       guidance.buildGuidanceSections({
-        principalTools: [{ name: "integration_listProviders" }],
+        principalTools: [{ id: "integration_listProviders" }],
       }),
     ).toHaveLength(1);
     expect(
-      guidance.buildGuidanceSections({ principalTools: [{ name: "integration_getConnection" }] }),
+      guidance.buildGuidanceSections({ principalTools: [{ id: "integration_getConnection" }] }),
     ).toEqual([]);
   });
 

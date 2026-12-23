@@ -39,13 +39,13 @@ describe("dry-run helpers", () => {
   it("builds a successful plan and a failing problems report", () => {
     const ok = dryRunPlan({ summary: "s", payload: { a: 1 }, externalId: "e" });
     expect(ok).toEqual({
-      success: true,
+      ok: true,
       dryRun: { summary: "s", payload: { a: 1 } },
       externalId: "e",
       artifact: undefined,
     });
     const bad = dryRunProblems({ problems: ["a.", "b."] });
-    expect(bad.success).toBe(false);
+    expect(bad.ok).toBe(false);
     expect(bad.error).toBe("a. b.");
     expect(bad.dryRun?.payload).toEqual({ problems: ["a.", "b."] });
   });

@@ -1,7 +1,11 @@
 import { registerSandboxPolicyProvider } from "@checkstack/backend-api/sandbox";
 import type { SatelliteAssignment } from "@checkstack/satellite-common";
 
-import { resolveScriptPackagesDir } from "@checkstack/script-packages-backend";
+import { scriptPackageRootRef } from "@checkstack/script-packages-backend-api";
+import {
+  createScriptPackageRootService,
+  resolveScriptPackagesDir,
+} from "@checkstack/script-packages-backend";
 import { SatelliteClient } from "./satellite-client";
 import { SatelliteSandboxPolicyCache } from "./sandbox-policy-cache";
 import { Scheduler } from "./scheduler";

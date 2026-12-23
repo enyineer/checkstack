@@ -47,11 +47,11 @@ function recordingStrategy() {
         user: userConfig,
         layout: layoutConfig,
       });
-      return { success: true };
+      return { ok: true };
     },
     sendDigest: async ({ strategyConfig }) => {
       seen.push({ config: strategyConfig });
-      return { success: true };
+      return { ok: true };
     },
     interactions: {
       isEnabled: ({ strategyConfig }) => strategyConfig.token.startsWith("x"),
@@ -206,7 +206,7 @@ describe("defineNotificationStrategy", () => {
       }: {
         strategyConfig: { apiKey: number };
       }) => ({
-        success: strategyConfig.apiKey > 0,
+        ok: strategyConfig.apiKey > 0,
       }),
     });
 
@@ -219,7 +219,7 @@ describe("defineNotificationStrategy", () => {
       send: async ({ strategyConfig }) => {
         // @ts-expect-error a field the config schema does not declare is a compile error.
         void strategyConfig.apiKey;
-        return { success: true };
+        return { ok: true };
       },
     };
     expect(defineNotificationStrategy(typed).id).toBe("typed");
@@ -276,7 +276,7 @@ describe("defineNotificationStrategy", () => {
                 : undefined,
           },
         },
-        send: async () => ({ success: true }),
+        send: async () => ({ ok: true }),
       };
       return { strategy, calls };
     }
@@ -351,7 +351,7 @@ describe("defineNotificationStrategy", () => {
           contact: ({ address }) => address.ref,
           parseInput: () => undefined,
         },
-        send: async () => ({ success: true }),
+        send: async () => ({ ok: true }),
       };
       expect(strategy.id).toBe("typed-address");
     });
@@ -365,14 +365,14 @@ describe("defineNotificationStrategy: declared capabilities", () => {
     messageFormat: markdownMessageFormat,
     contactResolution: { type: "auth-email" },
     config: new Versioned({ version: 1, schema: configSchema }),
-    send: async () => ({ success: true }),
+    send: async () => ({ ok: true }),
   } satisfies NotificationStrategy<Config>;
 
   it("rejects an implemented member whose flag is not declared", () => {
     expect(() =>
       defineNotificationStrategy({
         ...base,
-        sendDigest: async () => ({ success: true }),
+        sendDigest: async () => ({ ok: true }),
       }),
     ).toThrow(/capabilities\.digest/);
   });
@@ -496,7 +496,7 @@ describe("defineNotificationStrategy: team destinations", () => {
       contactResolution: { type: "user-config", field: "handle" },
       config: new Versioned({ version: 1, schema: configSchema }),
       userConfig: new Versioned({ version: 1, schema: userConfigSchema }),
-      send: async () => ({ success: true }),
+      send: async () => ({ ok: true }),
       team: {
         address: new Versioned({ version: 1, schema: addressSchema }),
         describe: ({ address }) => `#${address.room}`,

@@ -119,7 +119,7 @@ describe("logstream satellite capability handler", () => {
     });
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1", version: 1,
+      satelliteId: "sat-1",
       payload: [item(GOOD, [line(), line({ body: "world" })])],
     });
 
@@ -147,7 +147,7 @@ describe("logstream satellite capability handler", () => {
     });
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1", version: 1,
+      satelliteId: "sat-1",
       payload: [item(REVOKED, [line(), line()])],
     });
 
@@ -166,7 +166,7 @@ describe("logstream satellite capability handler", () => {
     });
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1", version: 1,
+      satelliteId: "sat-1",
       payload: [item("ckls_s1_bogus", [line()])],
     });
 
@@ -188,7 +188,7 @@ describe("logstream satellite capability handler", () => {
 
     // 1h in the future per the satellite -> clamped back to core now + 2min skew.
     await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1", version: 1,
+      satelliteId: "sat-1",
       payload: [item(GOOD, [line({ ts: "2026-07-13T13:00:00.000Z" })])],
     });
 
@@ -214,7 +214,7 @@ describe("logstream satellite capability handler", () => {
     });
 
     await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1", version: 1,
+      satelliteId: "sat-1",
       payload: [
         item(GOOD, [line({ band: "warn", severityText: "WARNING" })]),
       ],
@@ -242,7 +242,7 @@ describe("logstream satellite capability handler", () => {
     });
 
     await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1", version: 1,
+      satelliteId: "sat-1",
       payload: [item(GOOD, [line()]), item(GOOD, [line()])],
     });
 
@@ -260,7 +260,7 @@ describe("logstream satellite capability handler", () => {
     });
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1", version: 1,
+      satelliteId: "sat-1",
       payload: [item(GOOD, [line(), line(), line()])],
     });
 
@@ -285,15 +285,15 @@ describe("logstream satellite capability handler", () => {
     });
 
     const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1", version: 1,
+      satelliteId: "sat-1",
       payload: [item("ckls_a", [line()]), item("ckls_b", [line(), line()])],
     });
 
     expect(outcome).toEqual({ accepted: 1, rejected: 2, retryable: false });
   });
 
-  it("drops a malformed payload terminally", async () => {
-    const { pipeline, ingest } = pipelineReturning(accepted(0));
+  it("declares the batch shape, so the platform refuses a malformed one", async () => {
+    const { pipeline } = pipelineReturning(accepted(0));
     const handler = createLogstreamSatelliteCapabilityHandler({
       db: stubDb(),
       auth: auth(),
@@ -302,13 +302,8 @@ describe("logstream satellite capability handler", () => {
       logger: createMockLogger(),
     });
 
-    const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1", version: 1,
-      payload: { not: "an array" },
-    });
-
-    expect(outcome).toEqual({ accepted: 0, rejected: 0, retryable: false });
-    expect(ingest).not.toHaveBeenCalled();
+    const read = await handler.payload.safeParse({ version: 1, data: { not: "an array" } });
+    expect(read.ok).toBe(false);
   });
 
   it("records a group's in-transit drops against its resolved stream", async () => {
@@ -323,7 +318,7 @@ describe("logstream satellite capability handler", () => {
     });
 
     await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1", version: 1,
+      satelliteId: "sat-1",
       payload: [item(GOOD, [line()])],
       droppedByGroup: { [GOOD]: 4 },
     });
@@ -346,7 +341,7 @@ describe("logstream satellite capability handler", () => {
     // A batch spanning two streams with DIFFERENT per-group drop counts: each
     // stream must be charged its own count (3 and 7), never the sum on both.
     await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1", version: 1,
+      satelliteId: "sat-1",
       payload: [item(GOOD, [line()]), item(GOOD2, [line()])],
       droppedByGroup: { [GOOD]: 3, [GOOD2]: 7 },
     });
@@ -370,7 +365,7 @@ describe("logstream satellite capability handler", () => {
     // GOOD2 lost lines in transit but has no items in THIS batch; it must still
     // be resolved and charged to its stream.
     await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1", version: 1,
+      satelliteId: "sat-1",
       payload: [item(GOOD, [line()])],
       droppedByGroup: { [GOOD2]: 5 },
     });
@@ -390,7 +385,7 @@ describe("logstream satellite capability handler", () => {
     });
 
     await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1", version: 1,
+      satelliteId: "sat-1",
       payload: [item(GOOD, [line()])],
       droppedByGroup: { [GOOD]: 0 },
     });
@@ -410,7 +405,7 @@ describe("logstream satellite capability handler", () => {
     });
 
     await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1", version: 1,
+      satelliteId: "sat-1",
       payload: [item(REVOKED, [line()])],
       droppedByGroup: { [REVOKED]: 4 },
     });

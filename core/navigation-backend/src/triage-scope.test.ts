@@ -65,7 +65,7 @@ describe("starred triage scope", () => {
     await star({ store, userId: "b", target: system("s2") });
 
     const scope = createStarredTriageScope({ store });
-    expect(scope.scope).toBe("navigation.starred");
+    expect(scope.id).toBe("navigation.starred");
     expect(scope.aliases).toEqual(["starred"]);
     expect(
       await scope.resolveSystemIds({ principal: { type: "user", id: "a" } }),

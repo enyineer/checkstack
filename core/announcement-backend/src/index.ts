@@ -46,7 +46,7 @@ export default createBackendPlugin({
             plugin: pluginMetadata,
             // Qualified by the helper: `announcement.dashboard.cards`.
             id: "dashboard.cards",
-            title: "Announcements",
+            label: "Announcements",
             description:
               "Active announcements for the organization. Renders nothing when there are none, so it suits the top of a home dashboard.",
             defaultSize: { w: 24, h: 4 },
@@ -76,7 +76,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "create",
-              title: "Create announcement",
+              label: "Create announcement",
               subtitle: "Create a new portal announcement",
               iconName: "Megaphone",
               route:
@@ -86,7 +86,7 @@ export default createBackendPlugin({
             },
             {
               id: "manage",
-              title: "Manage announcements",
+              label: "Manage announcements",
               subtitle: "View and manage portal announcements",
               iconName: "Megaphone",
               // No shortcut: Shift+Cmd+A belongs to automations (a palette

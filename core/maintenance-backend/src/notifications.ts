@@ -108,7 +108,7 @@ export async function notifyAffectedSystems(props: {
 
   try {
     await notificationClient.notifyFollowers({
-      alertTypeId: maintenanceAlertType.alertTypeId,
+      alertTypeId: maintenanceAlertType.id,
       about: buildMaintenanceAbout({
         maintenanceId,
         systemIds: uniqueSystemIds,
@@ -163,7 +163,7 @@ export async function removeMaintenanceFollowResource({
 }): Promise<void> {
   try {
     await notificationClient.removeNotificationResource({
-      targetTypeId: maintenanceTarget.targetTypeId,
+      targetTypeId: maintenanceTarget.id,
       resourceKey: maintenanceId,
     });
   } catch (error) {
@@ -191,7 +191,7 @@ export async function upsertMaintenanceFollowResource({
 }): Promise<void> {
   try {
     await notificationClient.upsertNotificationResource({
-      targetTypeId: maintenanceTarget.targetTypeId,
+      targetTypeId: maintenanceTarget.id,
       resource: {
         resourceKey: maintenanceTarget.keyOf({ maintenanceId, title }),
         displayLabel: maintenanceTarget.labelOf({ maintenanceId, title }),

@@ -120,7 +120,7 @@ export interface ProblemKindInput<TKey extends ProblemKey, TEvidence extends Pro
  * the backend `problemsExtensionPoint` and report with the returned handle.
  */
 export interface ProblemKind<TKey extends ProblemKey, TEvidence extends ProblemEvidence> {
-  readonly kindId: string;
+  readonly id: string;
   readonly ownerPluginId: string;
   readonly localId: string;
   readonly label: Text;
@@ -202,7 +202,7 @@ export function defineProblemKind<TKey extends ProblemKey, TEvidence extends Pro
   const environmentIdOf = input.environmentId;
   const dedupeKeyOf = input.dedupeKey;
   return {
-    kindId: `${pluginMetadata.pluginId}.${input.id}`,
+    id: `${pluginMetadata.pluginId}.${input.id}`,
     ownerPluginId: pluginMetadata.pluginId,
     localId: input.id,
     label: input.label,
@@ -232,7 +232,7 @@ export function defineProblemKind<TKey extends ProblemKey, TEvidence extends Pro
  * own schema first, so erasing the type drops no check.
  */
 export interface ErasedProblemKind {
-  readonly kindId: string;
+  readonly id: string;
   readonly ownerPluginId: string;
   readonly label: Text;
   readonly description: Text;
@@ -272,12 +272,12 @@ export function eraseProblemKind<TKey extends ProblemKey, TEvidence extends Prob
   const parseKey = (key: unknown): TKey => {
     const parsed = kind.key.safeValidate(key);
     if (!parsed.success) {
-      throw new Error(`Invalid key for problem kind ${kind.kindId}: ${parsed.error.message}`);
+      throw new Error(`Invalid key for problem kind ${kind.id}: ${parsed.error.message}`);
     }
     return parsed.data;
   };
   return {
-    kindId: kind.kindId,
+    id: kind.id,
     ownerPluginId: kind.ownerPluginId,
     label: kind.label,
     description: kind.description,
@@ -300,7 +300,7 @@ export function eraseProblemKind<TKey extends ProblemKey, TEvidence extends Prob
       const parsed = kind.evidence.safeValidate(evidence);
       if (!parsed.success) {
         throw new Error(
-          `Invalid evidence for problem kind ${kind.kindId}: ${parsed.error.message}`,
+          `Invalid evidence for problem kind ${kind.id}: ${parsed.error.message}`,
         );
       }
       return parsed.data;

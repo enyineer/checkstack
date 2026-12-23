@@ -606,9 +606,9 @@ export const incidentContract = {
     userType: "public",
     access: [incidentAccess.incident.read],
     ai: {
-      title: "List incidents", // REQUIRED human name, never derived from the tool id
+      label: "List incidents", // REQUIRED human name, never derived from the tool id
       effect: "read", // "read" | "mutate" | "destructive", never inferred
-      name: "incident.list", // optional, default `<pluginId>.<procedureKey>`
+      id: "incident.list", // optional, default `<pluginId>.<procedureKey>`
       description:
         "List incidents, optionally filtered by status or system. Find ids for {{tool:incident.get}} here.",
       core: true, // always offered without discovery, keep this set small
@@ -646,7 +646,7 @@ updateSystem: proc({
   access: [catalogAccess.system.manage],
   instanceAccess: { by: "id", idParam: "id" },
   ai: {
-    title: "Update system",
+    label: "Update system",
     effect: "mutate",
     description: "Rename or re-describe a system. Find the id with {{tool:catalog.listSystems}}.",
     preview: {

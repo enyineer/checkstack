@@ -1,7 +1,6 @@
 import { pluginMetadata } from "@checkstack/satellite-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
-import type { Text } from "@checkstack/common";
-import type { z } from "zod";
+import type { Text, Versioned } from "@checkstack/common";
 
 /**
  * One capability id the satellite AGENT advertises when it authenticates
@@ -33,20 +32,21 @@ export interface AdvertisedCapability {
  * handler registered for their `kind`, and pushes `capability_config` built by
  * the handler - all without knowing what any `kind` means.
  *
- * `kind` is QUALIFIED by the owning plugin (`<pluginId>.<id>`, e.g.
- * `logstream.forward`): the registry verifies the prefix is the registering
- * plugin's id, so a third party can neither squat nor shadow another plugin's
- * kind. The agent tags each batch/status with it and the core routes on it. The
- * `payload` is opaque to the platform; the handler declares its `payloadVersion`
- * and (optionally) the `payloadSchema` the platform validates inbound payloads
- * against, because core and agent are deployed independently.
+ * The handler's `id` is that `kind` on the wire, QUALIFIED by the owning plugin
+ * (`<pluginId>.<id>`, e.g. `logstream.forward`): the registry verifies the
+ * prefix is the registering plugin's id, so a third party can neither squat nor
+ * shadow another plugin's kind. The agent tags each batch/status with it and the
+ * core routes on it. The payload is opaque to the platform; the handler declares
+ * it as one {@link Versioned}, because core and agent are deployed
+ * independently.
  */
-export interface SatelliteCapabilityHandler {
+export interface SatelliteCapabilityHandler<TPayload = unknown> {
   /**
-   * The capability kind this handler owns, qualified by the registering plugin
-   * (`logstream.forward`). Spoken on the satellite wire; never persisted.
+   * The capability this handler owns, qualified by the registering plugin
+   * (`logstream.forward`). It is the `kind` on the
+   * satellite wire; never persisted.
    */
-  kind: string;
+  id: string;
   /**
    * The unqualified kind agents released before 1.0 speak for this capability
    * (`logstream`). The platform accepts it on inbound messages and uses it for
@@ -60,19 +60,16 @@ export interface SatelliteCapabilityHandler {
    */
   advertises?: readonly AdvertisedCapability[];
   /**
-   * The newest payload version this handler understands (the version of the
-   * shapes it sends in `capability_config` / `capability_secret_response` and
-   * accepts in batches, statuses and secret requests). Inbound payloads stamped
-   * with a NEWER version are refused (terminally) instead of being misread; an
-   * OLDER one is passed through with its version so the handler can migrate it.
-   * Bump it, and keep migrating the older shapes, when a payload shape changes.
+   * What satellites send this handler (batch, status, secret request): schema,
+   * version and migrations. The platform brings a payload an OLDER agent sent
+   * to this version and validates it, so the methods below only ever see the
+   * current shape; a payload stamped NEWER is refused (terminally) instead of
+   * being misread. The version is also stamped on what the handler sends
+   * (`capability_config`). Raise it with a migration step when a shape changes.
+   * A handler whose messages have different shapes declares a `z.union` of them,
+   * or `z.unknown()` and validates each itself.
    */
-  payloadVersion: number;
-  /**
-   * Validates inbound `payload`s (batch, status, secret request) before the
-   * handler sees them. Optional: absent means the handler validates itself.
-   */
-  payloadSchema?: z.ZodType<unknown>;
+  payload: Versioned<TPayload>;
   /**
    * Ingest one forwarded telemetry batch. Return the per-item outcome. Set
    * `retryable: true` for a TRANSIENT failure (sink hiccup) so the agent
@@ -82,9 +79,7 @@ export interface SatelliteCapabilityHandler {
    */
   handleTelemetryBatch?(ctx: {
     satelliteId: string;
-    /** The version the satellite stamped on `payload` (1 when it sent none). */
-    version: number;
-    payload: unknown;
+    payload: TPayload;
     /**
      * Telemetry the SATELLITE dropped from its bounded in-memory buffer since
      * the last batch of this kind (a disconnect / slow-consumer episode - a
@@ -111,9 +106,7 @@ export interface SatelliteCapabilityHandler {
   /** Handle a fire-and-forget status update from a satellite (no ack). */
   handleCapabilityStatus?(ctx: {
     satelliteId: string;
-    /** The version the satellite stamped on `payload` (1 when it sent none). */
-    version: number;
-    payload: unknown;
+    payload: TPayload;
   }): Promise<void>;
   /**
    * Resolve a just-in-time secret for a `capability_secret_request` (e.g. a
@@ -128,9 +121,7 @@ export interface SatelliteCapabilityHandler {
    */
   resolveSecret?(ctx: {
     satelliteId: string;
-    /** The version the satellite stamped on `payload` (1 when it sent none). */
-    version: number;
-    payload: unknown;
+    payload: TPayload;
   }): Promise<{ payload?: unknown; error?: string }>;
 }
 
@@ -141,7 +132,7 @@ export interface SatelliteCapabilityHandler {
  * nothing of the registry behind it.
  */
 export interface SatelliteCapabilityRegistry {
-  register(handler: SatelliteCapabilityHandler): void;
+  register<TPayload>(handler: SatelliteCapabilityHandler<TPayload>): void;
   /**
    * Ask the core to rebuild + push `capability_config` for `kind` to the given
    * satellite (or to all connected satellites when `satelliteId` is omitted).
@@ -166,7 +157,7 @@ export const satelliteCapabilityExtensionPoint =
   createExtensionPoint<SatelliteCapabilityRegistry>({
     plugin: pluginMetadata,
     id: "capability",
-    contributions: { register: { ids: "qualified", idAt: "kind" }, notifyCapabilityConfigChanged: "call" },
+    contributions: { register: { ids: "qualified", idAt: "id" }, notifyCapabilityConfigChanged: "call" },
     description:
       "Contribute a satellite capability handler: ingest the telemetry a satellite forwards for one qualified kind and build the config pushed back to it.",
     since: "1.0.0",

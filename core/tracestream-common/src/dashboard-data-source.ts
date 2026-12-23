@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
 import { tracestreamCapabilities } from "./capabilities";
@@ -46,7 +47,7 @@ export const tracesDataSourceSpec = defineDashboardDataSourceSpec<TracesQuery>({
   description:
     "Throughput, errors, error rate, latency or a trace list from a linked trace stream",
   produces: ["timeseries", "table"],
-  querySchema: TracesQuerySchema,
+  query: new Versioned({ version: 1, schema: TracesQuerySchema }),
   requiredFields: ["streamId"],
   requiredCapabilities: [tracestreamCapabilities.view.id],
   ai: {

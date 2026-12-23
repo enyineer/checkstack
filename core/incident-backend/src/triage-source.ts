@@ -122,8 +122,8 @@ export function createIncidentTriageSource({
   notifier?: TriageChangeNotifier;
 }): TriageIssueSource {
   return {
-    sourceId: INCIDENT_TRIAGE_SOURCE_ID,
-    title: "Incidents",
+    id: INCIDENT_TRIAGE_SOURCE_ID,
+    label: "Incidents",
     kinds: [INCIDENT_TRIAGE_KIND],
     accessRule: incidentAccess.incident.read,
     readAll: async () =>
@@ -203,8 +203,8 @@ export function createIncidentTaskSource({
   now?: () => Date;
 }): TriageTaskSource {
   return {
-    sourceId: INCIDENT_TASK_SOURCE_ID,
-    title: "Incidents",
+    id: INCIDENT_TASK_SOURCE_ID,
+    label: "Incidents",
     kinds: [INCIDENT_NEEDS_UPDATE_TASK_KIND],
     readForPrincipal: async ({ principal, systemIds }) => {
       const candidates = deriveStaleIncidentTasks({

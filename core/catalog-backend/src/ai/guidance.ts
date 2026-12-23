@@ -38,7 +38,7 @@ export function buildCatalogGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "investigating-a-system",
-      title: "Investigating one system",
+      label: "Investigating one system",
       body: INVESTIGATING_A_SYSTEM_INSTRUCTION,
       tools: INVESTIGATING_A_SYSTEM_TOOLS,
     },

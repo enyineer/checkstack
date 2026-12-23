@@ -43,7 +43,7 @@ export interface PluginScopedLabels {
 /** What every metric declares so the consent preview can describe it. */
 export interface MetricDescription {
   /** The local metric name; reported as `<pluginId>.<name>`. */
-  name: string;
+  id: string;
   /** Short human name shown in the consent preview. */
   label: Text;
   /** What is counted and why it is not personal data. */

@@ -142,7 +142,7 @@ describe("createHealthcheckTriageSource", () => {
       sinceReader: noStreaks,
       notifier,
     });
-    expect(source.sourceId).toBe(HEALTHCHECK_TRIAGE_SOURCE_ID);
+    expect(source.id).toBe(HEALTHCHECK_TRIAGE_SOURCE_ID);
     expect((await source.readAll()).map((d) => d.systemId)).toEqual(["s1"]);
     expect(readBulk).toHaveBeenCalledWith(["s1"]);
 

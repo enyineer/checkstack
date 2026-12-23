@@ -11,7 +11,7 @@ export const tracestreamTourContribution = defineTourContribution({
   defineTourChapter({
     plugin: pluginMetadata,
     id: "traces",
-    title: "Traces",
+    label: "Traces",
     promise: "Follow a request across services to see where time goes.",
     order: 72,
     since: "1.0.0",

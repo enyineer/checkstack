@@ -119,7 +119,7 @@ export interface WallLinkTargetPickerProps {
 /** Metadata of a {@link WallLinkViewSlot} extension. */
 export interface WallLinkViewMetadata extends SlotOrdering {
   /** The wall-link view this extension handles: the qualified id, e.g. `dashboards.dashboard`. */
-  view: WallLinkView;
+  viewId: WallLinkView;
   /** Sentence-case label of the choice in the create dialog ("Dashboard"). */
   label: Text;
   /**

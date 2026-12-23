@@ -21,7 +21,7 @@ export function createAutomationNotificationAccessResolver({
   authClient: ResourceGatedAuthClient;
 }): NotificationResourceAccessResolver {
   return createResourceGatedAccessResolver({
-    targetTypeIds: [automationTarget.targetTypeId],
+    targetTypeIds: [automationTarget.id],
     objectType: automationResourceTypes.automation,
     readRule: automationAccess.read,
     authClient,

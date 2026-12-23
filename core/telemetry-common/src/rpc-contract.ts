@@ -48,7 +48,7 @@ export const telemetryContract = {
    */
   listSourceTypes: proc({
     ai: {
-      title: "List source types",
+      label: "List source types",
       effect: "read",
       description:
         "List the available telemetry source types (pull, webhook, push, derive and listener types) with the config fields each needs, optionally filtered by signal (logs, metrics, traces). Use this to choose a sourceTypeId and learn its config before {{tool:telemetry.createSource}}.",
@@ -73,7 +73,7 @@ export const telemetryContract = {
    */
   createSource: proc({
     ai: {
-      title: "Create source",
+      label: "Create source",
       effect: "mutate",
       description:
         "Create a telemetry source that ingests data into one or more streams. Give a sourceTypeId from {{tool:telemetry.listSourceTypes}}, its config and bindings to stream ids from {{tool:telemetry.listBindableStreams}}. Any webhook secret or push token generated is redacted from the result; the operator can rotate and reveal it in the UI.",
@@ -94,7 +94,7 @@ export const telemetryContract = {
 
   updateSource: proc({
     ai: {
-      title: "Update source",
+      label: "Update source",
       effect: "mutate",
       description:
         "Update a telemetry source's name, config, bindings, interval or enabled flag by id. Omitted secret config keys keep their stored value. Find source ids with {{tool:telemetry.listSources}}.",
@@ -109,7 +109,7 @@ export const telemetryContract = {
 
   deleteSource: proc({
     ai: {
-      title: "Delete source",
+      label: "Delete source",
       effect: "destructive",
       description:
         "Delete a telemetry source by id and stop its ingestion. Already ingested data stays in its streams. Find source ids with {{tool:telemetry.listSources}}.",
@@ -126,7 +126,7 @@ export const telemetryContract = {
   /** Read a single source, authorized against the caller's grant on its id. */
   getSource: proc({
     ai: {
-      title: "Get source",
+      label: "Get source",
       effect: "read",
       description:
         "Get one telemetry source by id with its config (secret values are never returned, only which secret fields are stored), bindings and status. Find source ids with {{tool:telemetry.listSources}}.",
@@ -145,7 +145,7 @@ export const telemetryContract = {
    */
   listSources: proc({
     ai: {
-      title: "List sources",
+      label: "List sources",
       effect: "read",
       description:
         "List the telemetry sources you can read, optionally filtered by streamId, signal or sourceTypeId. Use this to see what feeds a stream or to find a source id.",
@@ -178,7 +178,7 @@ export const telemetryContract = {
    */
   listBindableStreams: proc({
     ai: {
-      title: "List bindable streams",
+      label: "List bindable streams",
       effect: "read",
       description:
         "List the streams a source can be bound to for one signal (logs, metrics or traces), as id and name. Use the ids as bindings in {{tool:telemetry.createSource}}.",
@@ -271,7 +271,7 @@ export const telemetryContract = {
    */
   testSourceConfig: proc({
     ai: {
-      title: "Test source config",
+      label: "Test source config",
       effect: "read",
       description:
         "Test a candidate source type and config by trying to reach the source, without saving anything. Use it before {{tool:telemetry.createSource}} to validate credentials and endpoints.",
@@ -297,7 +297,7 @@ export const telemetryContract = {
    */
   testExistingSource: proc({
     ai: {
-      title: "Test existing source",
+      label: "Test existing source",
       effect: "read",
       description:
         "Test an existing telemetry source's saved config (stored secrets included) without changing it. Find source ids with {{tool:telemetry.listSources}}.",

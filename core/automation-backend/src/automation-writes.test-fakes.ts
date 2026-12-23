@@ -162,7 +162,7 @@ export function permissiveRegistries({
       label: "Anything",
       category: "Test",
       config: new Versioned({ version: 1, schema: open }),
-      execute: async () => ({ success: true }),
+      execute: async () => ({ ok: true }),
     }),
     owner,
   );

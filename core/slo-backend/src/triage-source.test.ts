@@ -78,7 +78,7 @@ describe("createSloTriageSource", () => {
       service: { listObjectives: async () => [objective] },
       engine: { computeStatus: async () => status({ isBreaching: true }) },
     });
-    expect(source.sourceId).toBe("slo.issues");
+    expect(source.id).toBe("slo.issues");
     expect((await source.readAll()).map((d) => d.dedupeKey)).toEqual([
       "obj-1",
     ]);

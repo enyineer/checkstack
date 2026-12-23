@@ -22,7 +22,7 @@ export const dependencyContract = {
   /** Get all dependencies for a system (both directions) */
   listSystemDependencies: proc({
     ai: {
-      title: "List system dependencies",
+      label: "List system dependencies",
       effect: "read",
       callAssistant: true,
       description:
@@ -63,10 +63,10 @@ export const dependencyContract = {
    */
   listDependencies: proc({
     ai: {
-      title: "List dependencies",
+      label: "List dependencies",
       effect: "read",
       callAssistant: true,
-      name: "dependency.list",
+      id: "dependency.list",
       description:
         "List all cross-system dependencies (the dependency graph) between catalog systems.",
     },
@@ -84,7 +84,7 @@ export const dependencyContract = {
   /** Bulk-fetch derived warnings for multiple systems (for dashboard badges) */
   getBulkWarnings: proc({
     ai: {
-      title: "Get bulk warnings",
+      label: "Get bulk warnings",
       effect: "read",
       callAssistant: true,
       description:
@@ -116,7 +116,7 @@ export const dependencyContract = {
   /** Get dependency warnings for a single system */
   getWarningsForSystem: proc({
     ai: {
-      title: "Get warnings for system",
+      label: "Get warnings for system",
       effect: "read",
       callAssistant: true,
       description:
@@ -156,7 +156,7 @@ export const dependencyContract = {
       idempotent: false,
     },
     ai: {
-      title: "Create dependency",
+      label: "Create dependency",
       effect: "mutate",
       description:
         "Declare that a source system depends on a target system. Rejects edges that would create a cycle. System ids come from {{tool:catalog.listSystems}}.",
@@ -223,7 +223,7 @@ export const dependencyContract = {
       idempotent: true,
     },
     ai: {
-      title: "Update dependency",
+      label: "Update dependency",
       effect: "mutate",
       description:
         "Change an existing dependency edge. Get the dependency id and its source system id from {{tool:dependency.listSystemDependencies}}.",
@@ -283,7 +283,7 @@ export const dependencyContract = {
       idempotent: true,
     },
     ai: {
-      title: "Delete dependency",
+      label: "Delete dependency",
       effect: "destructive",
       description:
         "Delete a dependency edge. Get the dependency id and its source system id from {{tool:dependency.listSystemDependencies}}.",

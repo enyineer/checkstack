@@ -37,7 +37,7 @@ export const healthCheckTarget = defineNotificationTarget({
   resourceKind: "health-check",
   keyOf: ({ configurationId }: { configurationId: string; name: string }) => configurationId,
   labelOf: ({ name }: { configurationId: string; name: string }) => name,
-  parents: { targetTypeId: catalogSystemTarget.targetTypeId },
+  parents: { targetTypeId: catalogSystemTarget.id },
   linkOf: (configId) => resolveRoute(healthcheckRoutes.routes.edit, { configId }),
 });
 

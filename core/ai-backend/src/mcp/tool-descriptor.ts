@@ -39,7 +39,7 @@ export function describeMcpTool({
 }: {
   tool: RegisteredAiTool;
 }): McpToolDescriptor {
-  const title = resolveText(tool.title);
+  const title = resolveText(tool.label);
   const annotations: McpToolAnnotations =
     tool.effect === "read"
       ? {
@@ -55,7 +55,7 @@ export function describeMcpTool({
           openWorldHint: false,
         };
   return {
-    name: tool.name,
+    name: tool.id,
     title,
     description: tool.description,
     inputSchema: toInputJsonSchema(tool.input),

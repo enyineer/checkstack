@@ -42,14 +42,14 @@ export function chunkIds({
 function catalogTargetAccess(targetTypeId: string):
   | { readRule: CatalogReadRule; manageRuleId: string; objectType: string }
   | undefined {
-  if (targetTypeId === catalogSystemTarget.targetTypeId) {
+  if (targetTypeId === catalogSystemTarget.id) {
     return {
       readRule: catalogAccess.system.read,
       manageRuleId: catalogAccess.system.manage.qualifiedId,
       objectType: catalogResourceTypes.system,
     };
   }
-  if (targetTypeId === catalogGroupTarget.targetTypeId) {
+  if (targetTypeId === catalogGroupTarget.id) {
     return {
       readRule: catalogAccess.group.read,
       manageRuleId: catalogAccess.group.manage.qualifiedId,
@@ -81,8 +81,8 @@ export function createCatalogNotificationAccessResolver({
 }): NotificationResourceAccessResolver {
   return {
     targetTypeIds: [
-      catalogSystemTarget.targetTypeId,
-      catalogGroupTarget.targetTypeId,
+      catalogSystemTarget.id,
+      catalogGroupTarget.id,
     ],
     async filterReadable({ targetTypeId, principals, resourceKeys }) {
       const result = new Map<string, Set<string>>();

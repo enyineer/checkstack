@@ -37,7 +37,7 @@ export const secretsContract = {
   /** List secrets as metadata only (names, descriptions, rotation state). */
   listSecrets: proc({
     ai: {
-      title: "List secrets",
+      label: "List secrets",
       effect: "read",
       description:
         "List secrets as metadata only: name, description, backend, whether a value is stored, and the rotation policy and status (none, ok, due, overdue, unknown). Never returns values.",
@@ -53,7 +53,7 @@ export const secretsContract = {
    */
   listSecretNames: proc({
     ai: {
-      title: "List secret names",
+      label: "List secret names",
       effect: "read",
       description:
         "List just the names of the secrets, for use in secret references. Never returns values.",
@@ -70,7 +70,7 @@ export const secretsContract = {
    */
   getSecretUsage: proc({
     ai: {
-      title: "Get secret usage",
+      label: "Get secret usage",
       effect: "read",
       description:
         "List where secrets are used: health checks, automations, integrations, telemetry sources and GitOps entities that reference each secret name with ${{ secrets.NAME }}. Check this before rotating or deleting a secret. Omit secretNames for every secret. References in objects you cannot see are only counted in hiddenCounts.",
@@ -112,7 +112,7 @@ export const secretsContract = {
       idempotent: false,
     },
     ai: {
-      title: "Create secret",
+      label: "Create secret",
       effect: "mutate",
       description:
         "Create a new secret, optionally owned by a team (teamId) and with a rotation policy (rotateEveryDays). Fails if the name exists; rotate an existing secret with {{tool:secrets.setSecret}}. The value is stored encrypted and is never returned by any tool.",
@@ -162,7 +162,7 @@ export const secretsContract = {
       idempotent: true,
     },
     ai: {
-      title: "Set secret",
+      label: "Set secret",
       effect: "mutate",
       description:
         "Rotate a secret's value (or, with global secret management, create it if the name does not exist). Check {{tool:secrets.getSecretUsage}} first to know what the rotation affects. The value is stored encrypted and is never returned by any tool.",
@@ -199,7 +199,7 @@ export const secretsContract = {
       idempotent: true,
     },
     ai: {
-      title: "Update secret policy",
+      label: "Update secret policy",
       effect: "mutate",
       description:
         "Set or clear a secret's rotation policy (rotateEveryDays, null to clear). Never touches the value. Find names with {{tool:secrets.listSecrets}}.",
@@ -239,7 +239,7 @@ export const secretsContract = {
       idempotent: false,
     },
     ai: {
-      title: "Mark secret rotated",
+      label: "Mark secret rotated",
       effect: "mutate",
       description:
         "Record that a secret was rotated outside Checkstack (for example directly in an external secret store), resetting its rotation clock. Use only after the value was actually changed in the external store.",
@@ -271,7 +271,7 @@ export const secretsContract = {
       idempotent: true,
     },
     ai: {
-      title: "Delete secret",
+      label: "Delete secret",
       effect: "destructive",
       description:
         "Delete a secret by name. Refused while anything still references it (see {{tool:secrets.getSecretUsage}}) unless force is true; with force, everything referencing it fails to resolve. Find names with {{tool:secrets.listSecretNames}}.",
@@ -299,7 +299,7 @@ export const secretsContract = {
    */
   getBackendConfig: proc({
     ai: {
-      title: "Get backend config",
+      label: "Get backend config",
       effect: "read",
       description:
         "Get which secrets backend is active, every available backend with the JSON Schema of its connection config, whether secrets are writable, the stored connection values (managers only, never credentials) and the result of the last connectivity check.",
@@ -330,7 +330,7 @@ export const secretsContract = {
       idempotent: true,
     },
     ai: {
-      title: "Set backend config",
+      label: "Set backend config",
       effect: "mutate",
       description:
         "Select the active secrets backend and set its connection config. Read the backends, their config schema and the current setup with {{tool:secrets.getBackendConfig}} first, and check a draft with {{tool:secrets.testBackend}}. Credentials are write-only.",
@@ -363,7 +363,7 @@ export const secretsContract = {
       idempotent: true,
     },
     ai: {
-      title: "Test backend",
+      label: "Test backend",
       effect: "read",
       description:
         "Check connectivity and authentication for a secrets backend (the active one by default). Returns status only and records it as the last check. Pass a draft `config` to validate and test it before saving with {{tool:secrets.setBackendConfig}}.",

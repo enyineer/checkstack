@@ -100,7 +100,7 @@ export interface AiTool<
   TRpc = unknown,
 > {
   /** Auto-qualified by plugin id on registration, e.g. "automation.propose". */
-  name: string;
+  id: string;
   /** Model-facing description (becomes the OpenAI / MCP tool description). */
   description: string;
   /** zod input; serialized to JSON Schema via `toJsonSchema()` for both transports. */
@@ -146,7 +146,7 @@ export interface AiTool<
    * Shown in the chat status line, the approval / propose UI and tool pickers.
    * Never derived from `name`.
    */
-  title: Text;
+  label: Text;
   /** Group the tool is listed under in pickers and approval UI. */
   category?: Text;
   /** Icon shown next to the title. */

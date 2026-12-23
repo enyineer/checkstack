@@ -43,7 +43,7 @@ describe("defineAction typing", () => {
       config,
       produces: windowArtifactType,
       execute: async ({ config: c }) => ({
-        success: true,
+        ok: true,
         artifact: { maintenanceId: c.systemId, title: "t" },
       }),
     });
@@ -62,7 +62,7 @@ describe("defineAction typing", () => {
       // The bug that motivated the rule: a different shape than declared.
       // @ts-expect-error -- `closedMaintenanceIds` is not a window artifact
       execute: async ({ config: c }) => ({
-        success: true,
+        ok: true,
         artifact: { systemId: c.systemId, closedMaintenanceIds: ["m-1"] },
       }),
     });
@@ -88,7 +88,7 @@ describe("defineAction typing", () => {
       execute: async ({ config: c }) => {
         // @ts-expect-error -- `incidentId` is not in the config schema
         void c.incidentId;
-        return { success: true };
+        return { ok: true };
       },
     });
     expect(true).toBe(true);
@@ -98,7 +98,7 @@ describe("defineAction typing", () => {
     const registry = createActionRegistry();
     registry.register(
       // @ts-expect-error -- only a `defineAction` result is accepted
-      { id: "raw", label: "Raw", config, execute: async () => ({ success: true }) },
+      { id: "raw", label: "Raw", config, execute: async () => ({ ok: true }) },
       { pluginId: "typing" },
     );
     expect(registry.hasAction("typing.raw")).toBe(true);

@@ -42,7 +42,7 @@ function setup({ failing = false }: { failing?: boolean } = {}) {
     docsUrl: "https://docs.test/goalert",
     capabilities: { shifts: true, alerts: true },
     config: new Versioned({ version: 1, schema: z.object({}) }),
-    test: async () => {
+    testConnection: async () => {
       if (failing) throw new Error("GoAlert rejected the API key (HTTP 401).");
       return { ok: true, message: "Connected." };
     },

@@ -493,7 +493,7 @@ async function sendBatchedNotifications({
 
     try {
       await notificationClient.notifyFollowers({
-        alertTypeId: dependencyAlertType.alertTypeId,
+        alertTypeId: dependencyAlertType.id,
         about: [dependencyAlertType.about(catalogSystemTarget, entry.systemId)],
         title,
         body,

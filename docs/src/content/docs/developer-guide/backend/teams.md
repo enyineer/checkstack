@@ -684,7 +684,7 @@ export const catalogContract = {
     access: [catalogAccess.system.read],
     instanceAccess: { by: "id", idParam: "systemId" },
     docs: { summary: "Get one system." },
-    ai: { title: "Get system", effect: "read", description: "Get one system." },
+    ai: { label: "Get system", effect: "read", description: "Get one system." },
   })
     .input(z.object({ systemId: ResourceIdSchema }))
     .output(SystemSchema.nullable()),
@@ -695,7 +695,7 @@ export const catalogContract = {
     access: [catalogAccess.system.read],
     instanceAccess: { by: "listFilter" },
     docs: { summary: "List systems." },
-    ai: { title: "List systems", effect: "read", description: "List systems." },
+    ai: { label: "List systems", effect: "read", description: "List systems." },
   })
     .output(z.object({ systems: z.array(SystemSchema) })),
 };
@@ -1176,7 +1176,7 @@ export const myPluginContract = {
     access: [myPluginAccess.item.read],
     instanceAccess: { by: "id", idParam: "id" },
     docs: { summary: "Get one item." },
-    ai: { title: "Get item", effect: "read", description: "Get one item." },
+    ai: { label: "Get item", effect: "read", description: "Get one item." },
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(ItemSchema),
@@ -1186,7 +1186,7 @@ export const myPluginContract = {
     access: [myPluginAccess.item.read],
     instanceAccess: { by: "listFilter" },
     docs: { summary: "List items." },
-    ai: { title: "List items", effect: "read", description: "List items." },
+    ai: { label: "List items", effect: "read", description: "List items." },
   })
     .output(z.object({ items: z.array(ItemSchema) })),
 };

@@ -139,7 +139,7 @@ function fakeAutomationRpcClient({
 describe("automation.listCapabilities tool", () => {
   test("declares read effect gated by the automation read rule", () => {
     const tool = createAutomationListCapabilitiesTool();
-    expect(tool.name).toBe("automation.listCapabilities");
+    expect(tool.id).toBe("automation.listCapabilities");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules).toEqual(["automation.automation.read"]);
     // read tools never define a dryRun
@@ -181,7 +181,7 @@ describe("automation.listCapabilities tool", () => {
 describe("automation.getCapabilitySchema tool", () => {
   test("declares read effect gated by the automation read rule", () => {
     const tool = createAutomationGetCapabilitySchemaTool();
-    expect(tool.name).toBe("automation.getCapabilitySchema");
+    expect(tool.id).toBe("automation.getCapabilitySchema");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules).toEqual(["automation.automation.read"]);
     expect(tool.dryRun).toBeUndefined();

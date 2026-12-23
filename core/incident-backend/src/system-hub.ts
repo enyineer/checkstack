@@ -156,7 +156,7 @@ export function createIncidentHubContributor({
   getIncidentsForSystem: (systemId: string) => Promise<IncidentWithSystems[]>;
 }): SystemHubContributor {
   return {
-    sourceId: INCIDENT_HUB_SOURCE_ID,
+    id: INCIDENT_HUB_SOURCE_ID,
     access: { kind: "system", rule: incidentAccess.incident.read },
     readSituation: async ({ systemId, user, auth }) => {
       // Private incidents stay hidden from callers who cannot read them.

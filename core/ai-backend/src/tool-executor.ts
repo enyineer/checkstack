@@ -124,11 +124,11 @@ export async function executeTool({
   if (tool.transports && !tool.transports.includes(transport)) {
     throw new ToolExecutionError(
       "transport_not_allowed",
-      `Tool "${tool.name}" is not available over ${transport}.`,
+      `Tool "${tool.id}" is not available over ${transport}.`,
     );
   }
   if (!(await resolver.isAllowedAsync({ principal, tool, transport }))) {
-    throw new ToolExecutionError("forbidden", `Forbidden: ${tool.name}`);
+    throw new ToolExecutionError("forbidden", `Forbidden: ${tool.id}`);
   }
 
   let validInput = input;
@@ -136,7 +136,7 @@ export async function executeTool({
     const validated = validateToolInput({ schema: tool.input, input });
     if (!validated.success) {
       throw new ToolValidationError({
-        message: `Invalid arguments for ${tool.name}.`,
+        message: `Invalid arguments for ${tool.id}.`,
         issues: validated.issues,
       });
     }
@@ -145,7 +145,7 @@ export async function executeTool({
 
   // Opt-in usage reporting: the tool NAME only (a closed vocabulary), never
   // the arguments or the result.
-  aiToolCallsCounter.current?.increment({ label: tool.name });
+  aiToolCallsCounter.current?.increment({ label: tool.id });
   const output = await tool.execute({
     input: validInput,
     principal,

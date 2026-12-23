@@ -70,7 +70,7 @@ export function testScope({
   defaultCandidate?: boolean;
 }): TriageScopeProvider {
   return {
-    scope,
+    id: scope,
     label: scope,
     summary: `Showing ${scope}`,
     defaultCandidate,

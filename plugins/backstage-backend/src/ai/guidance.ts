@@ -46,7 +46,7 @@ export function buildBackstageGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "links",
-      title: "Links",
+      label: "Links",
       body: `${BACKSTAGE_LINK_INSTRUCTION}\n\n${BACKSTAGE_IMPORT_INSTRUCTION}\n\n${BACKSTAGE_SETUP_INSTRUCTION}`,
       tools: BACKSTAGE_LINK_TOOLS,
     },

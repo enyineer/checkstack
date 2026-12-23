@@ -93,8 +93,11 @@ export interface EmbedWidgetDefinition extends Omit<
   WidgetDeclaration,
   "title" | "description"
 > {
-  /** Display title; a `Text` so it can be translated. */
-  title: Text;
+  /**
+   * Display name; a `Text` so it can be translated. Hosts receive it resolved,
+   * as the declaration's `title`.
+   */
+  label: Text;
   description?: Text;
   /** The public output shape (the allow-list) `resolve` returns. */
   dtoSchema: z.ZodType<unknown>;
@@ -129,7 +132,7 @@ export interface EmbedWidgetSpec<TDto> {
   /** Id within the plugin; the widget id is `<pluginId>.<id>`. */
   id: string;
   surface: WidgetSurface;
-  title: Text;
+  label: Text;
   description?: Text;
   /** Which host entities the widget applies to (kinds and an optional ref glob). */
   appliesTo: WidgetDeclaration["appliesTo"];
@@ -163,7 +166,7 @@ export interface EmbedWidgetSpec<TDto> {
  *   plugin: pluginMetadata,
  *   id: "health", // -> "healthcheck.health"
  *   surface: "entity-card",
- *   title: "Health",
+ *   label: "Health",
  *   appliesTo: { entityKinds: ["component"] },
  *   layout: { version: 1, root: { type: "statusDot", tone: "success" } },
  *   dtoSchema: z.object({ status: z.string() }),
@@ -180,9 +183,10 @@ export function defineEmbedWidget<TDto>(
     id: declaredId({ plugin, id, what: "defineEmbedWidget" }),
   };
   // The serializable declaration must satisfy the frozen contract.
+  const { label, ...served } = declaration;
   widgetDeclarationSchema.parse({
-    ...declaration,
-    title: resolveText(declaration.title),
+    ...served,
+    title: resolveText(label),
     ...(declaration.description === undefined
       ? {}
       : { description: resolveText(declaration.description) }),

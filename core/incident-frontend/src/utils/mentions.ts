@@ -21,7 +21,7 @@ export { INCIDENT_MENTION_TYPE } from "@checkstack/incident-common";
  */
 export const incidentMention: PluginMention = {
   type: INCIDENT_MENTION_TYPE,
-  displayName: "Incidents",
+  label: "Incidents",
   toRoute: ({ id }) =>
     resolveRoute(incidentRoutes.routes.detail, { incidentId: id }),
 };

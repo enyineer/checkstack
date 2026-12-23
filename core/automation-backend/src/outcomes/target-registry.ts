@@ -60,7 +60,7 @@ export function createTargetProviderRegistry(): TargetProviderRegistry {
       providers.register({
         owner: pluginMetadata,
         definition: {
-          dimension: provider.dimension,
+          dimension: provider.id,
           ownerPluginId: pluginMetadata.pluginId,
           provider,
         },

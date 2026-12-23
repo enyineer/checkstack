@@ -2,7 +2,11 @@ import { testPluginMetadata } from "@checkstack/common";
 import { defineAction, defineArtifactType, type DefinedActionOf } from "@checkstack/automation-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned, createServiceRef } from "@checkstack/backend-api";
+import {
+  Versioned,
+  coreServices,
+  createServiceRef,
+} from "@checkstack/backend-api";
 // Deep import: the ServiceRegistry is a tiny, side-effect-free class. We use
 // the REAL one (not a stub) so this test proves the production resolution
 // path — `registry.get(ref, { pluginId })` — actually hands a registered
@@ -106,7 +110,7 @@ function makeProviderAction(opts?: { storeRefId?: string }): {
         );
         const token = String(conn?.config.token ?? "");
         resolved.push(token);
-        return { success: true, artifact: { token } };
+        return { ok: true, artifact: { token } };
       },
     }),
     resolved,

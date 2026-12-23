@@ -493,7 +493,7 @@ export function createSecretsRouter({
       // Nothing is saved and the last check is not recorded.
       const backend = requireBackend(id);
       const { connection, values } = parseConfigFor({ backend, config: input.config });
-      const { testDraft } = connection;
+      const { testConnection: testDraft } = connection;
       if (!testDraft) {
         return {
           ok: true,
@@ -506,7 +506,7 @@ export function createSecretsRouter({
       return { ok: false, message: `Backend "${id}" is not registered.` };
     }
     const backend = backends.get(id);
-    const { test } = backend;
+    const { testConnection: test } = backend;
     // A backend with no external connectivity (e.g. local) is always ok.
     const result = await runConnectionTest({
       test: () =>

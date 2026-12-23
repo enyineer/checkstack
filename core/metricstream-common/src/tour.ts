@@ -11,7 +11,7 @@ export const metricstreamTourContribution = defineTourContribution({
   defineTourChapter({
     plugin: pluginMetadata,
     id: "metrics",
-    title: "Metrics",
+    label: "Metrics",
     promise: "Explore the numbers your systems report over time.",
     order: 71,
     since: "1.0.0",

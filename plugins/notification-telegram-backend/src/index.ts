@@ -262,7 +262,7 @@ async function deliver({
   const establishesRoot =
     thread !== undefined && (!canReply || rootReplaced);
   return {
-    success: true,
+    ok: true,
     externalId: String(sent.message_id),
     ...(establishesRoot
       ? { threadRoot: { externalId: String(sent.message_id) } }
@@ -353,7 +353,7 @@ function createTelegramStrategy({
 
       if (!strategyConfig.botToken) {
         return {
-          success: false,
+          ok: false,
           failure: "permanent",
           error: "Telegram bot token not configured",
         };
@@ -361,7 +361,7 @@ function createTelegramStrategy({
 
       if (!userConfig?.chatId) {
         return {
-          success: false,
+          ok: false,
           failure: "permanent",
           error: "User has not configured their Telegram chat ID",
         };
@@ -379,7 +379,7 @@ function createTelegramStrategy({
       } catch (error) {
         const message = egressErrorText({ error });
         return {
-          success: false,
+          ok: false,
           error: `Failed to send Telegram message: ${message}`,
           failure: telegramFailure({ error }),
           retryAfterMs: telegramRetryAfterMs({ error }),
@@ -392,11 +392,11 @@ function createTelegramStrategy({
     ): Promise<NotificationDeliveryResult> {
       const { userConfig, digest, strategyConfig } = context;
       if (!strategyConfig.botToken) {
-        return { success: false, failure: "permanent", error: "Telegram bot token not configured" };
+        return { ok: false, failure: "permanent", error: "Telegram bot token not configured" };
       }
       if (!userConfig?.chatId) {
         return {
-          success: false,
+          ok: false,
           failure: "permanent",
           error: "User has not configured their Telegram chat ID",
         };
@@ -412,7 +412,7 @@ function createTelegramStrategy({
       } catch (error) {
         const message = egressErrorText({ error });
         return {
-          success: false,
+          ok: false,
           error: `Failed to send Telegram digest: ${message}`,
           failure: telegramFailure({ error }),
           retryAfterMs: telegramRetryAfterMs({ error }),

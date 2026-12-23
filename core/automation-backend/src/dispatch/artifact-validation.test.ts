@@ -35,7 +35,7 @@ function producingAction(artifact: unknown): DefinedAction {
       schema: z.object({}),
     }),
     produces: ticketType,
-    execute: async () => ({ success: true, artifact }),
+    execute: async () => ({ ok: true, artifact }),
   });
 }
 

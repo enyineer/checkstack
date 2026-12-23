@@ -65,7 +65,7 @@ export const logAction = defineAction({
     }),
   execute: async ({ config, logger }) => {
     logger[config.level](`[automation.log] ${config.message}`);
-    return { success: true };
+    return { ok: true };
   },
 });
 
@@ -193,7 +193,7 @@ export const notifyUserAction = defineAction({
         `notify_user → ${config.userId} (${result.deliveredCount} delivered)`,
       );
       return {
-        success: result.deliveredCount > 0,
+        ok: result.deliveredCount > 0,
         externalId: config.userId,
         artifact: {
           userId: config.userId,
@@ -204,7 +204,7 @@ export const notifyUserAction = defineAction({
     } catch (error) {
       const message = extractErrorMessage(error);
       logger.error(`notify_user failed: ${message}`);
-      return { success: false, error: message };
+      return { ok: false, error: message };
     }
   },
 });

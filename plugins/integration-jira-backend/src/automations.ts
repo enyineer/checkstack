@@ -586,7 +586,7 @@ export function createJiraActions(): DefinedAction[] {
         logger,
       );
       if ("error" in loaded) {
-        return { success: false, error: loaded.error };
+        return { ok: false, error: loaded.error };
       }
       const { client, config: connConfig } = loaded;
       try {
@@ -608,7 +608,7 @@ export function createJiraActions(): DefinedAction[] {
           });
           if (coerced.errors.length > 0) {
             return {
-              success: false,
+              ok: false,
               error: `Invalid additional field(s): ${coerced.errors.join(" ")}`,
             };
           }
@@ -628,7 +628,7 @@ export function createJiraActions(): DefinedAction[] {
         const issueUrl = `${connConfig.baseUrl.replace(/\/$/, "")}/browse/${result.key}`;
         logger.info(`Automation created Jira issue ${result.key}`);
         return {
-          success: true,
+          ok: true,
           externalId: result.key,
           artifact: {
             issueKey: result.key,
@@ -644,13 +644,13 @@ export function createJiraActions(): DefinedAction[] {
           message.toLowerCase().includes("rate limit")
         ) {
           return {
-            success: false,
+            ok: false,
             error: `Rate limited by Jira: ${message}`,
             retryAfterMs: 60_000,
           };
         }
         return {
-          success: false,
+          ok: false,
           error: `Failed to create Jira issue: ${message}`,
         };
       }
@@ -704,7 +704,7 @@ export function createJiraActions(): DefinedAction[] {
       const issueKey = resolveIssueKey(config.issueKey, consumedArtifacts);
       if (!issueKey) {
         return {
-          success: false,
+          ok: false,
           error: MISSING_ISSUE_KEY,
         };
       }
@@ -715,7 +715,7 @@ export function createJiraActions(): DefinedAction[] {
         logger,
       );
       if ("error" in loaded) {
-        return { success: false, error: loaded.error };
+        return { ok: false, error: loaded.error };
       }
       const { client, config: connConfig } = loaded;
       try {
@@ -732,7 +732,7 @@ export function createJiraActions(): DefinedAction[] {
         );
         const issueUrl = `${connConfig.baseUrl.replace(/\/$/, "")}/browse/${issueKey}`;
         return {
-          success: true,
+          ok: true,
           externalId: issueKey,
           artifact: {
             issueKey,
@@ -745,7 +745,7 @@ export function createJiraActions(): DefinedAction[] {
       } catch (error) {
         const message = extractErrorMessage(error, "Unknown error");
         return {
-          success: false,
+          ok: false,
           error: `Failed to transition Jira issue: ${message}`,
         };
       }
@@ -795,7 +795,7 @@ export function createJiraActions(): DefinedAction[] {
       const issueKey = resolveIssueKey(config.issueKey, consumedArtifacts);
       if (!issueKey) {
         return {
-          success: false,
+          ok: false,
           error: MISSING_ISSUE_KEY,
         };
       }
@@ -806,7 +806,7 @@ export function createJiraActions(): DefinedAction[] {
         logger,
       );
       if ("error" in loaded) {
-        return { success: false, error: loaded.error };
+        return { ok: false, error: loaded.error };
       }
       const { client } = loaded;
       try {
@@ -814,11 +814,11 @@ export function createJiraActions(): DefinedAction[] {
         logger.info(`Posted Jira comment ${result.id} on ${issueKey}`);
         // No `produces`: the comment id travels as `externalId` (the engine
         // discards an artifact from an action that declares none).
-        return { success: true, externalId: result.id };
+        return { ok: true, externalId: result.id };
       } catch (error) {
         const message = extractErrorMessage(error, "Unknown error");
         return {
-          success: false,
+          ok: false,
           error: `Failed to add Jira comment: ${message}`,
         };
       }
@@ -883,7 +883,7 @@ export function createJiraActions(): DefinedAction[] {
         logger,
       );
       if ("error" in loaded) {
-        return { success: false, error: loaded.error };
+        return { ok: false, error: loaded.error };
       }
       const { client } = loaded;
       // Empty-filter guard: a filter the operator CONFIGURED but whose template
@@ -893,7 +893,7 @@ export function createJiraActions(): DefinedAction[] {
       // arbitrary unrelated issue. Fail loudly instead of broadening the search.
       const emptyFilter = findEmptySearchFilter(config);
       if (emptyFilter) {
-        return { success: false, error: emptySearchFilterMessage(emptyFilter) };
+        return { ok: false, error: emptySearchFilterMessage(emptyFilter) };
       }
       try {
         const result = await client.searchIssues({
@@ -909,7 +909,7 @@ export function createJiraActions(): DefinedAction[] {
             (result.firstIssueKey ? ` (first: ${result.firstIssueKey})` : ""),
         );
         return {
-          success: true,
+          ok: true,
           artifact: {
             found: result.found,
             count: result.count,
@@ -924,13 +924,13 @@ export function createJiraActions(): DefinedAction[] {
           message.toLowerCase().includes("rate limit")
         ) {
           return {
-            success: false,
+            ok: false,
             error: `Rate limited by Jira: ${message}`,
             retryAfterMs: 60_000,
           };
         }
         return {
-          success: false,
+          ok: false,
           error: `Failed to search Jira issues: ${message}`,
         };
       }

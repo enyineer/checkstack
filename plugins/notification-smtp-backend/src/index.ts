@@ -290,7 +290,7 @@ async function deliverMail({
 }): Promise<NotificationDeliveryResult> {
   if (!strategyConfig.host || !strategyConfig.fromAddress) {
     return {
-      success: false,
+      ok: false,
       failure: "permanent",
       error: "Email is not set up yet. An admin needs to enter the mail server and the from address.",
     };
@@ -321,7 +321,7 @@ async function deliverMail({
       ...reply,
     });
     return {
-      success: true,
+      ok: true,
       externalId: result.messageId ?? messageId,
       // A message that is not a reply (a start, or an update whose root is
       // gone or malformed) becomes the new thread root.
@@ -329,7 +329,7 @@ async function deliverMail({
     };
   } catch (error) {
     return {
-      success: false,
+      ok: false,
       failure: smtpFailure({ error }),
       error: egressErrorText({ error, host: strategyConfig.host }),
     };

@@ -205,7 +205,7 @@ export function createWebexActions(): DefinedAction[] {
       });
       if (!connection) {
         return {
-          success: false,
+          ok: false,
           error: `Webex connection not found: ${config.connectionId}`,
         };
       }
@@ -216,11 +216,11 @@ export function createWebexActions(): DefinedAction[] {
         logger,
       });
       if (!result.success) {
-        return { success: false, error: result.error };
+        return { ok: false, error: result.error };
       }
       logger.info(`Posted Webex message ${result.messageId}`);
       return {
-        success: true,
+        ok: true,
         externalId: result.messageId,
         artifact: { messageId: result.messageId, roomId: config.roomId },
       };

@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
 import { metricstreamCapabilities } from "./capabilities";
@@ -54,7 +55,7 @@ export const metricDataSourceSpec = defineDashboardDataSourceSpec<MetricQuery>({
   label: "Metrics",
   description: "Time series from a metric stream linked to this system",
   produces: ["timeseries"],
-  querySchema: MetricQuerySchema,
+  query: new Versioned({ version: 1, schema: MetricQuerySchema }),
   requiredFields: ["streamId", "metricName"],
   requiredCapabilities: [metricstreamCapabilities.view.id],
   ai: {

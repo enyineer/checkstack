@@ -96,7 +96,7 @@ export const sloSystemHubExtensions = [
       order: 20,
       // The SLO cards bring their own two-column grid.
       width: "full",
-      readGate: { procedure: sloContract.getObjectivesForSystem },
+      gate: { procedure: sloContract.getObjectivesForSystem },
     },
   }),
   addSloAction,

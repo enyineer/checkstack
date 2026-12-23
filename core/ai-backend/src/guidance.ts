@@ -42,7 +42,7 @@ export interface GuidanceRegistry {
    * `tools` among `principalTools`, bodies with placeholders resolved.
    */
   buildGuidanceSections(args: {
-    principalTools: ReadonlyArray<Pick<RegisteredAiTool, "name">>;
+    principalTools: ReadonlyArray<Pick<RegisteredAiTool, "id">>;
   }): ResolvedGuidanceSection[];
   /** Check every section against the live tool registry. Never throws. */
   validate(): GuidanceProblem[];
@@ -113,7 +113,7 @@ export function createGuidanceRegistry({
     getSections,
 
     buildGuidanceSections({ principalTools }) {
-      const available = new Set(principalTools.map((tool) => tool.name));
+      const available = new Set(principalTools.map((tool) => tool.id));
       const out: ResolvedGuidanceSection[] = [];
       for (const section of getSections()) {
         const relevant = section.tools.some((tool) => {
@@ -123,7 +123,7 @@ export function createGuidanceRegistry({
         if (!relevant) continue;
         out.push({
           id: section.id,
-          title: resolveText(section.title),
+          title: resolveText(section.label),
           body: resolveAiToolPlaceholders({
             text: section.body,
             resolve: resolveName,

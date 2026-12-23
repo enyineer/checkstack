@@ -60,7 +60,7 @@ function user({ accessRules }: { accessRules: string[] }): AuthUser {
 describe("automation.listServiceAccounts tool", () => {
   test("declares read effect gated by the automation read rule", () => {
     const tool = createAutomationListServiceAccountsTool();
-    expect(tool.name).toBe("automation.listServiceAccounts");
+    expect(tool.id).toBe("automation.listServiceAccounts");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules).toEqual(["automation.automation.read"]);
     expect(tool.dryRun).toBeUndefined();

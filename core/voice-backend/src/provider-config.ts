@@ -203,7 +203,7 @@ export function createProviderConfigService({
       const defaults = provider.config.safeValidate({});
       if (defaults.success) return defaults.data;
       throw new ORPCError("PRECONDITION_FAILED", {
-        message: `The ${resolveText(provider.displayName)} provider is not configured yet.`,
+        message: `The ${resolveText(provider.label)} provider is not configured yet.`,
       });
     },
 
@@ -216,7 +216,7 @@ export function createProviderConfigService({
       const schema = toJsonSchema(provider.config.schema);
       return {
         providerId,
-        displayName: resolveText(provider.displayName),
+        displayName: resolveText(provider.label),
         schema,
         ...(redacted ? { config: redacted as Record<string, unknown> } : {}),
         storedSecretFields: storedSecretFieldsOf({

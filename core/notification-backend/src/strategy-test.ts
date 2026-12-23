@@ -22,7 +22,7 @@ export interface TestableStrategy {
   config: { readonly schema: z.ZodType };
   send(
     context: ErasedNotificationSendContext,
-  ): Promise<{ success: boolean; error?: string }>;
+  ): Promise<{ ok: boolean; error?: string }>;
   /** Present for a channel that declares `capabilities.connectionTest`. */
   capabilities?: { connectionTest: boolean };
   testConnection?(args: {
@@ -187,7 +187,7 @@ export async function testStrategyDraft({
       logger,
     });
     const durationMs = Math.max(0, now() - started);
-    if (result.success) {
+    if (result.ok) {
       return {
         ok: true,
         message: `Sent a test message to your ${channelLabel} address. Check that it arrived.`,

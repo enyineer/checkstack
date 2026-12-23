@@ -1603,7 +1603,7 @@ export const createNotificationRouter = ({
           const result = await strategy.send(sendContext);
           results.push({
             strategyId: strategy.qualifiedId,
-            success: result.success,
+            success: result.ok,
             error: result.error,
           });
         } catch (error) {
@@ -1688,7 +1688,7 @@ export const createNotificationRouter = ({
           const result = await strategy.send(sendContext);
           results.push({
             strategyId: strategy.qualifiedId,
-            success: result.success,
+            success: result.ok,
             error: result.error,
           });
         } catch (error) {
@@ -2377,7 +2377,7 @@ export const createNotificationRouter = ({
         // Send via strategy
         try {
           const result = await strategy.send(sendContext);
-          return { success: result.success, error: result.error };
+          return { success: result.ok, error: result.error };
         } catch (error) {
           return {
             success: false,

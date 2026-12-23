@@ -45,7 +45,7 @@ const publicRule = defineAccessRule({
 });
 
 const createWidget = proc({
-  ai: { title: "Test tool", effect: "mutate", description: "Create a widget." },
+  ai: { label: "Test tool", effect: "mutate", description: "Create a widget." },
   userType: "authenticated",
   access: [widget.rules.manage],
   instanceAccess: { by: "create" },

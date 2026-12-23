@@ -184,7 +184,7 @@ export default createBackendPlugin({
           id: "s3-variables-unused",
           since: "1.0.0",
           kind: "changed",
-          title: "Script package archives moved out of your S3 bucket",
+          label: "Script package archives moved out of your S3 bucket",
           body:
             "The archives were copied into Checkstack's own file storage, and the CHECKSTACK_SCRIPT_PACKAGES_S3_* variables are only read to do that. You can remove them. To keep files in S3, connect the bucket under Storage and move them there.",
           link: { label: "Storage", href: resolveRoute(storageRoutes.routes.home) },
@@ -220,7 +220,7 @@ export default createBackendPlugin({
         storage.registerNamespace({
           id: SCRIPT_PACKAGES_NAMESPACE,
           sizeClass: "small",
-          title: "Script packages",
+          label: "Script packages",
           description: "Package archives that scripts import (one per package version).",
           listReferenced: async () => {
             const current = await installState.load();
@@ -433,7 +433,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "settings",
-              title: "Script packages",
+              label: "Script packages",
               subtitle: "Manage the package allowlist, registry and size limits",
               iconName: "Package",
               route: resolveRoute(scriptPackagesRoutes.routes.settings),
@@ -441,7 +441,7 @@ export default createBackendPlugin({
             },
             {
               id: "sandbox",
-              title: "Script sandbox",
+              label: "Script sandbox",
               subtitle: "Edit the global script-sandbox policy",
               iconName: "ShieldCheck",
               route: resolveRoute(scriptPackagesRoutes.routes.sandbox),

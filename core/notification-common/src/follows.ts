@@ -187,7 +187,7 @@ export interface AlertTypeDisplay {
  * one of those targets (a compile error otherwise).
  */
 export interface AlertType<TAbout extends AnyNotificationTarget = AnyNotificationTarget> {
-  readonly alertTypeId: string;
+  readonly id: string;
   readonly ownerPlugin: string;
   readonly localId: string;
   readonly display: AlertTypeDisplay;
@@ -236,7 +236,7 @@ export function defineAlertType<TAbout extends AnyNotificationTarget>(
     );
   }
   return {
-    alertTypeId: `${pluginId}.${input.id}`,
+    id: `${pluginId}.${input.id}`,
     ownerPlugin: pluginId,
     localId: input.id,
     display: input.display,
@@ -244,7 +244,7 @@ export function defineAlertType<TAbout extends AnyNotificationTarget>(
     replacesSpecLocalIds: input.replacesSpecLocalIds,
     readRuleIds: (input.readRules ?? []).map((rule) => rule.qualifiedId),
     about: (target, resourceKey, options) => ({
-      targetTypeId: target.targetTypeId,
+      targetTypeId: target.id,
       resourceKey,
       ...(options?.parents ? { parents: [...options.parents] } : {}),
     }),
@@ -253,13 +253,13 @@ export function defineAlertType<TAbout extends AnyNotificationTarget>(
 
 export function alertTypeToRecord(alertType: AlertType): AlertTypeRecord {
   return {
-    alertTypeId: alertType.alertTypeId,
+    alertTypeId: alertType.id,
     ownerPlugin: alertType.ownerPlugin,
     localId: alertType.localId,
     title: alertType.display.title,
     description: alertType.display.description,
     iconName: alertType.display.iconName,
-    aboutTargetTypeIds: alertType.aboutTargets.map((t) => t.targetTypeId),
+    aboutTargetTypeIds: alertType.aboutTargets.map((t) => t.id),
     replacesSpecLocalIds: alertType.replacesSpecLocalIds
       ? [...alertType.replacesSpecLocalIds]
       : undefined,
@@ -274,7 +274,7 @@ export function followRef<TResource>(
   target: NotificationTarget<TResource>,
   resourceKey: string,
 ): FollowRef {
-  return { targetTypeId: target.targetTypeId, resourceKey };
+  return { targetTypeId: target.id, resourceKey };
 }
 
 // ---------------------------------------------------------------------------

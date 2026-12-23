@@ -33,9 +33,9 @@ export interface SecretReferenceContributor {
    * than one kind of reference (for example `healthcheck` or `healthcheck.run`).
    * The registry rejects an id outside the contributing plugin's namespace.
    */
-  sourceId: string;
+  id: string;
   /** Name of the referencing kind people read, e.g. "Check". */
-  kindLabel: Text;
+  label: Text;
   /** The read rule guarding the referencing objects (by `objectId`). */
   access: {
     pluginMetadata: Pick<PluginMetadata, "pluginId">;

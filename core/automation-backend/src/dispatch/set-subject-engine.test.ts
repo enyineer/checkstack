@@ -42,7 +42,7 @@ const openIncident = defineAction({ category: "Test",
   }),
   produces: incidentArtifact,
   execute: async (ctx) => ({
-    success: true,
+    ok: true,
     artifact: { id: "inc-1", systemIds: ctx.config.systems.split(",") },
   }),
 });

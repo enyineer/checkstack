@@ -15,7 +15,7 @@ export interface AiGuidanceSection {
    */
   id: string;
   /** Short heading rendered above the body. */
-  title: Text;
+  label: Text;
   /**
    * The prose. Refer to tools with `{{tool:<plugin>.<name>}}` placeholders; they
    * resolve to the provider-safe name the model actually sees.

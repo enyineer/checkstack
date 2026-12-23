@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { migrationChain, Versioned } from "@checkstack/common";
 import { describe, it, expect, mock, beforeEach } from "bun:test";
 import {
   SatelliteWsHandler,
@@ -14,6 +16,20 @@ import {
   SATELLITE_PROTOCOL_VERSION,
   type SatelliteWithStatus,
 } from "@checkstack/satellite-common";
+
+/** An opaque payload type at `version`; the steps leave the data alone. */
+function payloadAt(version: number): Versioned<unknown> {
+  let migrations = migrationChain<unknown>();
+  for (let from = 1; from < version; from++) {
+    migrations = migrations.step({
+      fromVersion: from,
+      toVersion: from + 1,
+      description: "no change",
+      migrate: (data) => data,
+    });
+  }
+  return new Versioned({ version, schema: z.unknown(), migrations });
+}
 
 const MOCK_SATELLITE: SatelliteWithStatus = {
   id: "sat-1",
@@ -941,12 +957,12 @@ describe("SatelliteWsHandler", () => {
 
   describe("telemetry + capability routing", () => {
     async function authedWithRouter(
-      handlerDef: Partial<SatelliteCapabilityHandler> & { kind: string },
+      handlerDef: Partial<SatelliteCapabilityHandler> & { id: string },
     ) {
       const registry = new SatelliteCapabilityRegistryImpl();
       registry.register({
-        handler: { payloadVersion: 1, ...handlerDef },
-        plugin: { pluginId: handlerDef.kind.split(".")[0] } as never,
+        handler: { payload: payloadAt(1), ...handlerDef },
+        plugin: { pluginId: handlerDef.id.split(".")[0] } as never,
       });
       const h = new SatelliteWsHandler(
         service,
@@ -981,7 +997,7 @@ describe("SatelliteWsHandler", () => {
     }
 
     it("persists advertised capabilities on authenticate", async () => {
-      await authedWithRouter({ kind: "telemetry.pull" });
+      await authedWithRouter({ id: "telemetry.pull" });
       expect(service.updateCapabilities).toHaveBeenCalledWith("sat-1", [
         "telemetry",
       ]);
@@ -989,8 +1005,8 @@ describe("SatelliteWsHandler", () => {
 
     it("stamps the protocol version on authenticated and the payload version on capability_config", async () => {
       const { ws } = await authedWithRouter({
-        kind: "logstream.forward",
-        payloadVersion: 3,
+        id: "logstream.forward",
+        payload: payloadAt(3),
         buildCapabilityConfig: async () => ({ targets: [] }),
       });
       expect(lastMessageOfType(ws, "authenticated")).toMatchObject({
@@ -1005,7 +1021,7 @@ describe("SatelliteWsHandler", () => {
     it("keeps an agent released before 1.0 working: its kinds in, its kinds out", async () => {
       const handleTelemetryBatch = mock(async () => ({ accepted: 1, rejected: 0 }));
       const { ws, onMessage } = await authedWithRouter({
-        kind: "logstream.forward",
+        id: "logstream.forward",
         preVersioningKind: "logstream",
         handleTelemetryBatch,
         buildCapabilityConfig: async () => ({ targets: [] }),
@@ -1027,8 +1043,8 @@ describe("SatelliteWsHandler", () => {
     it("refuses a telemetry batch stamped newer than the handler understands (terminal, handler never runs)", async () => {
       const handleTelemetryBatch = mock(async () => ({ accepted: 1, rejected: 0 }));
       const { ws, onMessage } = await authedWithRouter({
-        kind: "logstream.forward",
-        payloadVersion: 1,
+        id: "logstream.forward",
+        payload: payloadAt(1),
         handleTelemetryBatch,
       });
       ws.messages.length = 0;
@@ -1052,8 +1068,8 @@ describe("SatelliteWsHandler", () => {
     it("hands the handler the version an older agent stamped so it can migrate", async () => {
       const handleTelemetryBatch = mock(async () => ({ accepted: 1, rejected: 0 }));
       const { onMessage } = await authedWithRouter({
-        kind: "logstream.forward",
-        payloadVersion: 2,
+        id: "logstream.forward",
+        payload: payloadAt(2),
         handleTelemetryBatch,
       });
       await onMessage(
@@ -1075,7 +1091,7 @@ describe("SatelliteWsHandler", () => {
         rejected: 1,
       }));
       const { ws, onMessage } = await authedWithRouter({
-        kind: "logstream.forward",
+        id: "logstream.forward",
         handleTelemetryBatch,
       });
       ws.messages.length = 0;
@@ -1103,7 +1119,7 @@ describe("SatelliteWsHandler", () => {
         rejected: 0,
       }));
       const { ws, onMessage } = await authedWithRouter({
-        kind: "logstream.forward",
+        id: "logstream.forward",
         handleTelemetryBatch,
       });
       const send = () =>
@@ -1136,7 +1152,7 @@ describe("SatelliteWsHandler", () => {
         return { accepted: 3, rejected: 0 };
       });
       const { ws, onMessage } = await authedWithRouter({
-        kind: "logstream.forward",
+        id: "logstream.forward",
         handleTelemetryBatch,
       });
       ws.messages.length = 0;
@@ -1169,7 +1185,7 @@ describe("SatelliteWsHandler", () => {
           : { accepted: 2, rejected: 0 };
       });
       const { ws, onMessage } = await authedWithRouter({
-        kind: "logstream.forward",
+        id: "logstream.forward",
         handleTelemetryBatch,
       });
       ws.messages.length = 0;
@@ -1190,7 +1206,7 @@ describe("SatelliteWsHandler", () => {
     });
 
     it("acks a non-retryable drop when no handler is registered for the kind", async () => {
-      const { ws, onMessage } = await authedWithRouter({ kind: "logstream.forward" });
+      const { ws, onMessage } = await authedWithRouter({ id: "logstream.forward" });
       ws.messages.length = 0;
       await onMessage(
         JSON.stringify({
@@ -1206,7 +1222,7 @@ describe("SatelliteWsHandler", () => {
 
     it("acks retryable when the handler throws (transient failure)", async () => {
       const { ws, onMessage } = await authedWithRouter({
-        kind: "logstream.forward",
+        id: "logstream.forward",
         handleTelemetryBatch: mock(async () => {
           throw new Error("sink down");
         }),
@@ -1227,7 +1243,7 @@ describe("SatelliteWsHandler", () => {
     it("routes a capability_status to its handler (no ack)", async () => {
       const handleCapabilityStatus = mock(async () => {});
       const { ws, onMessage } = await authedWithRouter({
-        kind: "telemetry.pull",
+        id: "telemetry.pull",
         handleCapabilityStatus,
       });
       ws.messages.length = 0;
@@ -1248,7 +1264,7 @@ describe("SatelliteWsHandler", () => {
 
     it("pushes capability_config right after authenticated", async () => {
       const { ws } = await authedWithRouter({
-        kind: "telemetry.pull",
+        id: "telemetry.pull",
         buildCapabilityConfig: mock(async () => ({ targets: ["t1"] })),
       });
       const cfg = lastMessageOfType(ws, "capability_config");
@@ -1261,7 +1277,7 @@ describe("SatelliteWsHandler", () => {
     it("re-pushes capability_config via pushCapabilityConfig", async () => {
       const build = mock(async () => ({ targets: ["t2"] }));
       const { h, ws } = await authedWithRouter({
-        kind: "telemetry.pull",
+        id: "telemetry.pull",
         buildCapabilityConfig: build,
       });
       ws.messages.length = 0;
@@ -1275,7 +1291,7 @@ describe("SatelliteWsHandler", () => {
         payload: { bearerToken: "tok-123" },
       }));
       const { ws, onMessage } = await authedWithRouter({
-        kind: "telemetry.pull",
+        id: "telemetry.pull",
         resolveSecret,
       });
       ws.messages.length = 0;
@@ -1302,7 +1318,7 @@ describe("SatelliteWsHandler", () => {
 
     it("replies with the resolver's error (e.g. binding mismatch) and no payload", async () => {
       const { ws, onMessage } = await authedWithRouter({
-        kind: "telemetry.pull",
+        id: "telemetry.pull",
         resolveSecret: mock(async () => ({ error: "not bound to this satellite" })),
       });
       ws.messages.length = 0;
@@ -1320,7 +1336,7 @@ describe("SatelliteWsHandler", () => {
     });
 
     it("errors a capability_secret_request when the kind has no resolveSecret", async () => {
-      const { ws, onMessage } = await authedWithRouter({ kind: "telemetry.pull" });
+      const { ws, onMessage } = await authedWithRouter({ id: "telemetry.pull" });
       ws.messages.length = 0;
       await onMessage(
         JSON.stringify({
@@ -1338,7 +1354,7 @@ describe("SatelliteWsHandler", () => {
 
     it("replies with an error when resolveSecret throws (never leaks the throw)", async () => {
       const { ws, onMessage } = await authedWithRouter({
-        kind: "telemetry.pull",
+        id: "telemetry.pull",
         resolveSecret: mock(async () => {
           throw new Error("resolver exploded");
         }),

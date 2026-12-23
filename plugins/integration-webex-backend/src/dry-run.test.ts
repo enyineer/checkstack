@@ -56,7 +56,7 @@ describe("webex post_message dryRun", () => {
         ...ctx({ providerId: WEBEX_PROVIDER_QUALIFIED_ID }),
         config: { connectionId: "conn-1", roomId: "room-9", markdown: "hello" },
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(result.dryRun?.summary).toContain(
         "Nothing was sent".replace("Nothing was sent", "sent"),
       );
@@ -88,7 +88,7 @@ describe("webex post_message dryRun", () => {
         connectionId: "nope",
       },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("connection not found: nope");
   });
 
@@ -97,7 +97,7 @@ describe("webex post_message dryRun", () => {
       ...ctx({ providerId: "other.provider" }),
       config: { connectionId: "conn-1", roomId: "room-9", markdown: "hello" },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("not a");
   });
 });

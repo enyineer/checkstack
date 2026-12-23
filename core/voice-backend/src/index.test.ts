@@ -123,7 +123,7 @@ describe("voice backend", () => {
     const contributor = (pluginId: string) => ({ pluginId }) as never;
     const engine = {
       id: "dup-engine",
-      displayName: "Dup",
+      label: "Dup",
       checkAvailable: async () => ({ available: true as const }),
       synthesize: async () => ({
         audio: new Uint8Array(),
@@ -150,7 +150,7 @@ describe("voice backend", () => {
 
     const assistant = {
       id: "assistant",
-      displayName: "Assistant",
+      label: "Assistant",
       isAvailable: async () => true,
       listConnections: async () => [],
       compose: async () => ({ text: "" }),

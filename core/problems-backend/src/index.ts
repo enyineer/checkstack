@@ -280,10 +280,10 @@ export default createBackendPlugin({
         // Boot guard: every gate names rules and types that exist here.
         const issues = findGateProblems({
           gates: [
-            ...registry.kinds().map(({ kind }) => ({ id: kind.kindId, gate: kind.gate })),
+            ...registry.kinds().map(({ kind }) => ({ id: kind.id, gate: kind.gate })),
             ...registry
               .linkTypes()
-              .map(({ linkType }) => ({ id: linkType.linkTypeId, gate: linkType.gate })),
+              .map(({ linkType }) => ({ id: linkType.id, gate: linkType.gate })),
           ],
           registeredRuleIds: new Set(pluginIntrospection.getAllAccessRules().map((rule) => rule.id)),
           registeredResourceTypes: new Set(

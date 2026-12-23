@@ -85,11 +85,11 @@ describe("createPluginEnv", () => {
   });
 
   it("refuses a resource of another plugin", async () => {
-    const theirs = defineResource({ plugin: testPluginMetadata({ pluginId: "theirs" }), id: "thing", ...{
+    const theirs = defineResource({ plugin: testPluginMetadata({ pluginId: "theirs" }), id: "thing",
       label: "Thing",
       labelPlural: "Things",
       levels: { read: { description: "See." }, manage: { description: "Edit." } },
-    } as never });
+    } as never);
     await expect(
       envAfter({ register: (env) => void env.registerResource({ resource: theirs }) }),
     ).rejects.toThrow("owned by 'theirs'");

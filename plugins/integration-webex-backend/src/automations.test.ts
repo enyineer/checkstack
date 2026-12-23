@@ -148,8 +148,8 @@ describe("webex.post_message", () => {
         markdown: "**hello**",
       } as never,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("msg-42");
     const artifact = result.artifact as { messageId: string; roomId: string };
     expect(artifact.messageId).toBe("msg-42");
@@ -179,8 +179,8 @@ describe("webex.post_message", () => {
         markdown: "x",
       } as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/connection not found/i);
   });
 
@@ -199,8 +199,8 @@ describe("webex.post_message", () => {
         markdown: "x",
       } as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/Webex API error \(400\)/);
     expect(result.error).toMatch(/bad request/);
   });

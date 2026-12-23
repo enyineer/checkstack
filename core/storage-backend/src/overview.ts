@@ -90,9 +90,9 @@ export async function buildOverview({
       return {
         id: definition.id,
         title:
-          definition.title === undefined
+          definition.label === undefined
             ? humanizeNamespaceId({ id: definition.id })
-            : resolveText(definition.title),
+            : resolveText(definition.label),
         sizeClass: definition.sizeClass,
         description: resolveText(definition.description),
         activeAdapterId: activeByClass.get(definition.sizeClass) ?? null,

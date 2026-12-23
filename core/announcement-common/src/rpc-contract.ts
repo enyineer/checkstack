@@ -24,7 +24,7 @@ export const announcementContract = {
    */
   getActiveAnnouncements: proc({
     ai: {
-      title: "Get active announcements",
+      label: "Get active announcements",
       effect: "read",
       description:
         "List the announcements currently shown to users (active and within their schedule). Dismissed ones are hidden unless includeDismissed is set.",
@@ -55,7 +55,7 @@ export const announcementContract = {
    */
   dismissAnnouncement: proc({
     ai: {
-      title: "Dismiss announcement",
+      label: "Dismiss announcement",
       effect: "mutate",
       description:
         "Dismiss an announcement for the calling user so it is no longer shown to them. Find the id with {{tool:announcement.getActiveAnnouncements}}.",
@@ -77,7 +77,7 @@ export const announcementContract = {
   /** List all announcements regardless of active/temporal state (admin view). */
   listAllAnnouncements: proc({
     ai: {
-      title: "List all announcements",
+      label: "List all announcements",
       effect: "read",
       description:
         "List every announcement regardless of whether it is active or scheduled, including its display order. Use this to find an announcement id for editing or deleting.",
@@ -89,7 +89,7 @@ export const announcementContract = {
   /** Create a new announcement. */
   createAnnouncement: proc({
     ai: {
-      title: "Create announcement",
+      label: "Create announcement",
       effect: "mutate",
       description:
         "Create an announcement that is shown to users, optionally scheduled and styled. It is visible to users once active.",
@@ -110,7 +110,7 @@ export const announcementContract = {
   /** Update an existing announcement. */
   updateAnnouncement: proc({
     ai: {
-      title: "Update announcement",
+      label: "Update announcement",
       effect: "mutate",
       description:
         "Update an existing announcement's content, style or schedule. Find the id with {{tool:announcement.listAllAnnouncements}}.",
@@ -132,7 +132,7 @@ export const announcementContract = {
   /** Delete an announcement permanently. */
   deleteAnnouncement: proc({
     ai: {
-      title: "Delete announcement",
+      label: "Delete announcement",
       effect: "destructive",
       description:
         "Permanently delete an announcement. Find the id with {{tool:announcement.listAllAnnouncements}}.",
@@ -155,7 +155,7 @@ export const announcementContract = {
    */
   reorderAnnouncements: proc({
     ai: {
-      title: "Reorder announcements",
+      label: "Reorder announcements",
       effect: "mutate",
       description:
         "Set the display order of announcements by passing the complete list of announcement ids in the desired order. Get the ids with {{tool:announcement.listAllAnnouncements}}.",

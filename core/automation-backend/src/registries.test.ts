@@ -267,7 +267,7 @@ describe("ActionRegistry", () => {
       label: "Issue",
       schema: z.unknown(),
     }),
-    execute: async () => ({ success: true }),
+    execute: async () => ({ ok: true }),
   });
 
   it("registers an action with namespaced id and qualifies its produces", () => {
@@ -311,7 +311,7 @@ describe("ActionRegistry", () => {
         label: "Create incident",
         category: "Incident",
         config: new Versioned({ version: 1, schema: z.object({}) }),
-        execute: async () => ({ success: true }),
+        execute: async () => ({ ok: true }),
       }),
       testPlugin,
     );
@@ -331,7 +331,7 @@ describe("ActionRegistry", () => {
         config: new Versioned({ version: 1, schema: jiraConfig }),
         execute: async (ctx) => {
           captured = ctx;
-          return { success: true };
+          return { ok: true };
         },
       }),
       testPlugin,
@@ -356,7 +356,7 @@ describe("ActionRegistry", () => {
       rpcClient: createMockRpcClient(),
     });
 
-    expect(result?.success).toBe(true);
+    expect(result?.ok).toBe(true);
     expect(captured?.config.projectKey).toBe("PROJ");
   });
 });

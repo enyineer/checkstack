@@ -70,7 +70,7 @@ export async function buildSpeechStorage({
     owner: { pluginId: "voice" },
   });
   service.registerNamespace({
-    id: target.namespace, title: "Test title",
+    id: target.namespace, label: "Test title",
     sizeClass: "large",
     description: "Speech engines and models (smoke test)",
     listReferenced: async () => [],

@@ -326,7 +326,7 @@ export interface StrategyTemplate {
    * across every strategy). Absent: the template is listed only under "More
    * types".
    */
-  featured?: number;
+  featuredOrder?: number;
   /** Starting strategy config, merged over the config schema's defaults. */
   config?: Record<string, unknown>;
   /**

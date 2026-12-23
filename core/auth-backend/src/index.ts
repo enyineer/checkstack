@@ -519,7 +519,7 @@ export default createBackendPlugin({
         }
 
         usageMetrics.register({ kind: "size",
-            name: "users",
+            id: "users",
             label: "Users",
             description: "Number of user accounts (bucketed, no identities).",
             collect: async () => {
@@ -531,7 +531,7 @@ export default createBackendPlugin({
           },
         );
         usageMetrics.register({ kind: "size",
-            name: "teams",
+            id: "teams",
             label: "Teams",
             description: "Number of teams (bucketed).",
             collect: async () => {
@@ -1216,7 +1216,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "users",
-              title: "Manage users",
+              label: "Manage users",
               subtitle: "View and manage platform users",
               iconName: "Users",
               shortcuts: ["meta+shift+u", "ctrl+shift+u"],
@@ -1225,7 +1225,7 @@ export default createBackendPlugin({
             },
             {
               id: "createUser",
-              title: "Create user",
+              label: "Create user",
               subtitle: "Create a new user account",
               iconName: "UserPlus",
               route:
@@ -1235,7 +1235,7 @@ export default createBackendPlugin({
             },
             {
               id: "roles",
-              title: "Manage roles",
+              label: "Manage roles",
               subtitle: "Manage roles and access rules",
               iconName: "Shield",
               route: resolveRoute(authRoutes.routes.accessSection, { section: "roles" }),
@@ -1243,7 +1243,7 @@ export default createBackendPlugin({
             },
             {
               id: "mcpServer",
-              title: "MCP server settings",
+              label: "MCP server settings",
               subtitle: "Enable the MCP server and client registration",
               iconName: "Bot",
               route: resolveRoute(authRoutes.routes.signInSection, { section: "mcp" }),
@@ -1251,7 +1251,7 @@ export default createBackendPlugin({
             },
             {
               id: "applications",
-              title: "Manage applications",
+              label: "Manage applications",
               subtitle: "Manage external API applications",
               iconName: "Key",
               route:

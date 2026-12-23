@@ -45,8 +45,8 @@ export function createIntegrationSecretReferenceContributor({
   listRawConnectionConfigs: () => Promise<RawConnectionConfig[]>;
 }): SecretReferenceContributor {
   return {
-    sourceId: "integration",
-    kindLabel: "Integration connection",
+    id: "integration",
+    label: "Integration connection",
     access: { pluginMetadata, rule: integrationAccess.read },
     async listReferences({ secretNames }) {
       const connections = await listRawConnectionConfigs();

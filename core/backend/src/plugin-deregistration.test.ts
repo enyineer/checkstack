@@ -67,14 +67,14 @@ function widget({ onCleanup }: { onCleanup: (reason: string) => void }): Backend
       env.registerService({ ref: service, impl: { ping: () => "pong" } });
       env.registerExtensionPoint({ ref: things, create: () => ({ register: () => {} }) });
       env.registerResource({
-        resource: defineResource({ plugin: metadata, id: "gadget", ...{
+        resource: defineResource({ plugin: metadata, id: "gadget",
           label: "Gadget",
           labelPlural: "Gadgets",
           levels: {
             read: { description: "See gadgets." },
             manage: { description: "Edit gadgets." },
           },
-        } as never }),
+        } as never),
       });
       env.registerCapabilities(
         Object.values(

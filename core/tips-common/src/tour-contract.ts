@@ -70,9 +70,9 @@ export const tourContract = {
 
   listMyChapters: proc({
     ai: {
-      title: "List my tour chapters",
+      label: "List my tour chapters",
       effect: "read",
-      name: "tour.listMyChapters",
+      id: "tour.listMyChapters",
       description:
         "List the welcome-tour chapters the current user can use, in the words for their access level, with their progress. Use it when someone asks what they can do, where something lives or how a feature works, then give them the openLink so the tour panel opens at that chapter. Includes access that comes from team roles.",
     },
@@ -82,9 +82,9 @@ export const tourContract = {
 
   markChapter: proc({
     ai: {
-      title: "Mark tour chapter",
+      label: "Mark tour chapter",
       effect: "mutate",
-      name: "tour.markChapter",
+      id: "tour.markChapter",
       description:
         "Record the current user's progress on a tour chapter: seen, done, later (snooze a few days) or mute (never prompt again). Find ids with {{tool:tour.listMyChapters}}. Only changes the caller's own progress.",
     },
@@ -131,9 +131,9 @@ export const tourContract = {
 
   resetTour: proc({
     ai: {
-      title: "Reset welcome tour",
+      label: "Reset welcome tour",
       effect: "mutate",
-      name: "tour.resetTour",
+      id: "tour.resetTour",
       description:
         "Restart the welcome tour for the current user: clear their progress so the welcome card and all chapters show again.",
     },

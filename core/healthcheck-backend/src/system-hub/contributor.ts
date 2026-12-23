@@ -38,7 +38,7 @@ export function createHealthcheckHubContributor({
   ) => Promise<{ checks: OverviewCheck[] }>;
 }): SystemHubContributor {
   return {
-    sourceId: HEALTHCHECK_HUB_SOURCE_ID,
+    id: HEALTHCHECK_HUB_SOURCE_ID,
     access: { kind: "system", rule: healthCheckAccess.status },
     readSituation: async ({ systemId, environmentId }) => {
       const transitions = schema.healthCheckStateTransitions;

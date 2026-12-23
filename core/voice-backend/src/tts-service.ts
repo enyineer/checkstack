@@ -154,7 +154,7 @@ export function createTtsService({
   /** The engines in the order they are tried: those that speak the language first, the chosen entry's engine before the rest. */
   const ranked = async ({ locale }: { locale: string }) => {
     const byPriority = engines().toSorted(
-      (a, b) => (b.priority ?? 0) - (a.priority ?? 0),
+      (a, b) => (b.precedence ?? 0) - (a.precedence ?? 0),
     );
     const speaking = byPriority.filter((engine) =>
       supportsLocale({ declared: engine.locales, locale }),

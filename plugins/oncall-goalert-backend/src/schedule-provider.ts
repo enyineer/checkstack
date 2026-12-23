@@ -47,7 +47,7 @@ export function createGoAlertScheduleProvider({
     kind: "external",
     capabilities: { shifts: true, alerts: true },
     config: GOALERT_CONNECTION_CONFIG,
-    test: async ({ config }) => {
+    testConnection: async ({ config }) => {
       try {
         const schedules = await createGoAlertClient({
           config,

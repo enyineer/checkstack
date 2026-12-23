@@ -29,7 +29,7 @@ describe("canAssignResponder (per principal kind)", () => {
         canAssignResponder({
           kinds,
           facts,
-          row: { kindId: fixtureHealthKind.kindId, gateId: LEAK_MATRIX_SYSTEM },
+          row: { kindId: fixtureHealthKind.id, gateId: LEAK_MATRIX_SYSTEM },
         }),
       ).toBe(want.health);
       expect(
@@ -37,7 +37,7 @@ describe("canAssignResponder (per principal kind)", () => {
           kinds,
           facts,
           row: {
-            kindId: fixtureAnomalyKind.kindId,
+            kindId: fixtureAnomalyKind.id,
             gateId: LEAK_MATRIX_SYSTEM,
           },
         }),
@@ -51,7 +51,7 @@ describe("canAssignResponder (per principal kind)", () => {
       canAssignResponder({
         kinds,
         facts,
-        row: { kindId: fixtureHealthKind.kindId, gateId: "other" },
+        row: { kindId: fixtureHealthKind.id, gateId: "other" },
       }),
     ).toBe(false);
   });

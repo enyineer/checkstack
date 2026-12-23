@@ -260,7 +260,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "map",
-              title: "Dependency map",
+              label: "Dependency map",
               subtitle: "View the full system-topology graph",
               iconName: "GitBranch",
               route: resolveRoute(dependencyRoutes.routes.map),

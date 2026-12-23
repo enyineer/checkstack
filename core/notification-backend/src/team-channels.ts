@@ -770,7 +770,7 @@ export function createTeamChannelService({
           type: "notification.team-channel-verification",
         },
       });
-      if (!result.success) {
+      if (!result.ok) {
         return { status: "failed", error: extractErrorMessage(result.error ?? "Delivery failed") };
       }
     } catch (error) {
@@ -1296,9 +1296,9 @@ export function createTeamChannelService({
     try {
       result = await sendToChannel({ row, teamName: row.name, payload: retry.payload });
     } catch (error) {
-      result = { success: false, error: extractErrorMessage(error) };
+      result = { ok: false, error: extractErrorMessage(error) };
     }
-    const errorMessage = result.success
+    const errorMessage = result.ok
       ? undefined
       : extractErrorMessage(result.error ?? "Delivery failed");
     const { threadRoot } = result;
@@ -1444,9 +1444,9 @@ export function createTeamChannelService({
             logger,
           });
     } catch (error) {
-      result = { success: false, error: extractErrorMessage(error) };
+      result = { ok: false, error: extractErrorMessage(error) };
     }
-    const errorMessage = result.success
+    const errorMessage = result.ok
       ? undefined
       : extractErrorMessage(result.error ?? "Delivery failed");
     await database

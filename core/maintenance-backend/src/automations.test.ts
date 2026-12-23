@@ -195,8 +195,8 @@ describe("maintenance.create", () => {
       } as never,
     });
 
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(entityHandle.mutates).toHaveLength(1);
     // The entity is keyed on the server-generated id (the create's `prev`
     // snapshot reads it as absent); the action's `externalId` echoes that
@@ -226,8 +226,8 @@ describe("maintenance.update", () => {
       config: { maintenanceId: "missing", title: "x" } as never,
     });
 
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/not found/i);
     expect(entityHandle.mutates).toHaveLength(0);
   });
@@ -247,7 +247,7 @@ describe("maintenance.update", () => {
       config: { maintenanceId: "m-1", title: "Deploy v2" } as never,
     });
 
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(entityHandle.mutates).toHaveLength(1);
     expect(entityHandle.mutates[0]!.next.status).toBe("in_progress");
   });
@@ -271,7 +271,7 @@ describe("maintenance.add_update", () => {
       } as never,
     });
 
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(entityHandle.mutates).toHaveLength(1);
     expect(entityHandle.mutates[0]!.next.status).toBe("completed");
   });
@@ -287,8 +287,8 @@ describe("maintenance.add_update", () => {
       config: { maintenanceId: "m-1", message: "x" } as never,
     });
 
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/not found/i);
     expect(entityHandle.mutates).toHaveLength(0);
   });
@@ -348,7 +348,7 @@ describe("maintenance.clear_system", () => {
       config: { systemId: "sys-1" } as never,
     });
 
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     // The artifact conforms to the type the action declares in `produces`
     // (the engine rejects anything else).
     expect(clearSystem.produces?.id).toBe(clearedWindowsArtifactType.id);
@@ -374,8 +374,8 @@ describe("maintenance.clear_system", () => {
       config: { systemId: "sys-1" } as never,
     });
 
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     const artifact = result.artifact as { closedMaintenanceIds: string[] };
     expect(artifact.closedMaintenanceIds).toEqual([]);
     expect(entityHandle.mutates).toHaveLength(0);
@@ -520,7 +520,7 @@ describe("maintenance dry runs", () => {
         endAt: "2026-06-02T12:00:00Z",
       } as never,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.dryRun?.payload).toMatchObject({
       title: "Deploy",
       systemIds: ["sys-1"],
@@ -544,7 +544,7 @@ describe("maintenance dry runs", () => {
         endAt: "2026-06-02T11:00:00Z",
       } as never,
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("endAt must be after startAt");
     expect(result.error).toContain("System ghost");
     expect(service.createMock).not.toHaveBeenCalled();
@@ -572,7 +572,7 @@ describe("maintenance dry runs", () => {
         consumedArtifacts: {},
         config: { maintenanceId: "gone", message: "x" } as never,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("Maintenance not found: gone");
     }
     expect(service.updateMock).not.toHaveBeenCalled();
@@ -621,7 +621,7 @@ describe("maintenance dry runs", () => {
       consumedArtifacts: {},
       config: { systemId: "ghost", durationMinutes: 5 } as never,
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
   });
 
   it("clear_system lists the windows it would close without closing", async () => {

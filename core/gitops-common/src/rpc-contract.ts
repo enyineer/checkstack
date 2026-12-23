@@ -35,7 +35,7 @@ export const gitopsContract = {
   /** Check if an entity is GitOps-managed. Used by frontends to lock editors. */
   getProvenance: proc({
     ai: {
-      title: "Get GitOps provenance",
+      label: "Get GitOps provenance",
       effect: "read",
       description:
         "Check whether one entity is managed from a repository, and if so which provider and file own it. Edits to managed entities are locked. Look up by kind plus entity name or entity id.",
@@ -71,7 +71,7 @@ export const gitopsContract = {
   /** List provenance entries (paginated), optionally filtered by status, provider or kind. */
   listProvenance: proc({
     ai: {
-      title: "List GitOps provenance",
+      label: "List GitOps provenance",
       effect: "read",
       description:
         "List the entities managed from a repository, optionally filtered by sync status or provider id.",
@@ -141,7 +141,7 @@ export const gitopsContract = {
    */
   listProvenanceEvents: proc({
     ai: {
-      title: "List GitOps provenance events",
+      label: "List GitOps provenance events",
       effect: "read",
       description:
         "List the sync history of one entity managed from a repository, newest first: when it was created, updated or deleted from the repository and which syncs failed, with the content hash. Look up by kind (for example System or HealthCheck) and entity id. Use {{tool:gitops.getProvenance}} for the current sync state.",
@@ -174,7 +174,7 @@ export const gitopsContract = {
   /** The repository provider types this instance supports, with their config forms. */
   listProviderTypes: proc({
     ai: {
-      title: "List GitOps provider types",
+      label: "List GitOps provider types",
       effect: "read",
       description:
         "List the repository provider types (for example GitHub, GitLab) available on this instance, each with the JSON Schema of its config. Read it before {{tool:gitops.createProvider}} to know which fields a provider needs.",
@@ -186,7 +186,7 @@ export const gitopsContract = {
   /** List all configured providers. */
   listProviders: proc({
     ai: {
-      title: "List GitOps providers",
+      label: "List GitOps providers",
       effect: "read",
       description:
         "List the configured repository sync providers with their type, target, path pattern, sync interval, deletion policy and last sync result.",
@@ -226,7 +226,7 @@ export const gitopsContract = {
    */
   previewProviderSync: proc({
     ai: {
-      title: "Preview GitOps provider sync",
+      label: "Preview GitOps provider sync",
       effect: "read",
       description:
         "Preview what a repository sync would do without writing anything: read the provider's source and return a create / update / orphan plan. Find a provider id with {{tool:gitops.listProviders}}; check a draft provider config with {{tool:gitops.validateManifest}} for Git manifests.",
@@ -256,7 +256,7 @@ export const gitopsContract = {
   /** Create a new GitOps provider. */
   createProvider: proc({
     ai: {
-      title: "Create GitOps provider",
+      label: "Create GitOps provider",
       effect: "mutate",
       description:
         "Create a repository sync provider that reconciles entities from a repository. Pick the type and read its config fields with {{tool:gitops.listProviderTypes}}. An access token in the config is stored encrypted and never returned.",
@@ -284,7 +284,7 @@ export const gitopsContract = {
   /** Update an existing provider. */
   updateProvider: proc({
     ai: {
-      title: "Update GitOps provider",
+      label: "Update GitOps provider",
       effect: "mutate",
       description:
         "Replace a repository sync provider's config (target, path pattern, base URL, interval, deletion policy). Send the whole config: an omitted optional field is cleared, except authToken, which is kept when omitted. Find ids with {{tool:gitops.listProviders}} and the fields with {{tool:gitops.listProviderTypes}}.",
@@ -326,7 +326,7 @@ export const gitopsContract = {
   /** Delete a provider and all its provenance entries. */
   deleteProvider: proc({
     ai: {
-      title: "Delete GitOps provider",
+      label: "Delete GitOps provider",
       effect: "destructive",
       description:
         "Delete a repository sync provider together with all of its provenance entries. Find ids with {{tool:gitops.listProviders}}.",
@@ -341,7 +341,7 @@ export const gitopsContract = {
   /** Trigger a manual sync for a provider. */
   triggerSync: proc({
     ai: {
-      title: "Trigger GitOps sync",
+      label: "Trigger GitOps sync",
       effect: "mutate",
       description:
         "Trigger an immediate sync for a provider instead of waiting for its interval. Find provider ids with {{tool:gitops.listProviders}}.",
@@ -355,7 +355,7 @@ export const gitopsContract = {
   /** Confirm deletion of an orphaned entity. */
   confirmOrphanDeletion: proc({
     ai: {
-      title: "Confirm GitOps orphan deletion",
+      label: "Confirm GitOps orphan deletion",
       effect: "destructive",
       description:
         "Confirm deletion of an entity whose source file disappeared from the repository; the entity itself is deleted. Find provenance ids with {{tool:gitops.listProvenance}} (status orphaned).",
@@ -369,7 +369,7 @@ export const gitopsContract = {
   /** Dismiss orphan status (keep entity, remove provenance tracking). */
   dismissOrphan: proc({
     ai: {
-      title: "Dismiss GitOps orphan",
+      label: "Dismiss GitOps orphan",
       effect: "mutate",
       description:
         "Dismiss an orphaned entity: keep the entity and stop tracking its provenance. Find provenance ids with {{tool:gitops.listProvenance}} (status orphaned).",
@@ -432,7 +432,7 @@ export const gitopsContract = {
   /** List all registered entity kinds with their docs, spec schemas and extensions. */
   listKinds: proc({
     ai: {
-      title: "List GitOps kinds",
+      label: "List GitOps kinds",
       effect: "read",
       description:
         "List the entity kinds that can be written in a GitOps manifest (System, Healthcheck, SLO, ...): one short row per kind with the plugin that owns it, a one-line summary, the kinds it depends on and the extension namespaces it accepts. This is the first step of writing a manifest; read a kind in full with {{tool:gitops.getKind}}, then check the draft with {{tool:gitops.validateManifest}}.",
@@ -445,7 +445,7 @@ export const gitopsContract = {
   /** One kind in full: docs, examples, JSON Schemas, extensions. */
   getKind: proc({
     ai: {
-      title: "Get GitOps kind",
+      label: "Get GitOps kind",
       effect: "read",
       description:
         "Read one GitOps kind in full: what it represents, when to use it, a complete and a minimal example manifest, the JSON Schema of metadata, spec and each extension namespace, how its references to other kinds resolve, which kinds must exist first, how secrets are referenced and what a sync does with it. Pass the kind name from {{tool:gitops.listKinds}}. Polymorphic fields (a strategy config, an action config) list their variants here; read one with {{tool:gitops.getKindVariant}}. Check a draft with {{tool:gitops.validateManifest}}.",
@@ -469,7 +469,7 @@ export const gitopsContract = {
   /** The JSON Schema of one variant of a polymorphic field of a kind. */
   getKindVariant: proc({
     ai: {
-      title: "Get GitOps kind variant",
+      label: "Get GitOps kind variant",
       effect: "read",
       description:
         "Read the JSON Schema of one variant of a polymorphic field of a GitOps kind, for example the config of one health check strategy (fieldPath config) or of one automation action (fieldPath actions[].config). Get the fieldPath and variantId values from the variants list of {{tool:gitops.getKind}}.",
@@ -497,7 +497,7 @@ export const gitopsContract = {
   /** Validate manifest text against the live registry. Read-only. */
   validateManifest: proc({
     ai: {
-      title: "Validate GitOps manifest",
+      label: "Validate GitOps manifest",
       effect: "read",
       description:
         "Check GitOps manifest YAML (one or more documents separated by ---) with the same rules a real sync applies, without writing anything. Returns EVERY problem at once, each with the document, the path, a message and a fix, plus what a sync would do per document (create, update, unchanged), which references resolve, which secrets exist and the order documents are applied in. Always call this on a draft before committing it; draft from {{tool:gitops.getKind}}.",

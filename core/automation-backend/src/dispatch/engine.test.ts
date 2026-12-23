@@ -192,7 +192,7 @@ describe("dispatch engine — action primitive", () => {
         consumes: [recordedArtifactType],
         execute: async (ctx) => {
           consumed.push(ctx.consumedArtifacts);
-          return { success: true };
+          return { ok: true };
         },
       }),
       testPlugin,

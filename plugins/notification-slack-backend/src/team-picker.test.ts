@@ -127,11 +127,11 @@ describe("slack team channel addressed by channel only", () => {
       logger,
     };
     const sent = await strategy.send({ ...base, strategyConfig: { botToken: "xoxb-1" } });
-    expect(sent.success).toBe(true);
+    expect(sent.ok).toBe(true);
     expect(slack.calls[0]?.body?.channel).toBe("C9");
     const failed = await strategy.send({ ...base, strategyConfig: {} });
     expect(failed).toEqual({
-      success: false,
+      ok: false,
       failure: "permanent",
       error: "This Slack channel needs the bot token in the Slack settings (or a webhook URL)",
     });
@@ -156,7 +156,7 @@ describe("slack team channel addressed by channel only", () => {
       layoutConfig: undefined,
       logger,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(slack.calls[0]?.url).toContain("chat.postMessage");
     expect(slack.calls[0]?.body?.channel).toBe("C9");
   });

@@ -272,7 +272,7 @@ export function createTriageService({
         systemIds && source.readForSystems
           ? source.readForSystems({ systemIds })
           : cache.read({
-              sourceId: source.sourceId,
+              sourceId: source.id,
               ttlMs: source.cacheTtlMs ?? SOURCE_CACHE_TTL_MS,
               load: () => source.readAll(),
             }),
@@ -284,15 +284,15 @@ export function createTriageService({
       const source = sources[index];
       if (result.status === "fulfilled") {
         ok.push({
-          sourceId: source.sourceId,
+          sourceId: source.id,
           kinds: source.kinds,
           drafts: result.value,
           source,
         });
       } else {
-        failed.push(source.sourceId);
+        failed.push(source.id);
         logger.warn(
-          `[triage] source ${source.sourceId} failed: ${extractErrorMessage(result.reason)}`,
+          `[triage] source ${source.id} failed: ${extractErrorMessage(result.reason)}`,
         );
       }
     }
@@ -303,7 +303,7 @@ export function createTriageService({
   const labelSources = (sourceIds: readonly string[]): Record<string, string> => {
     const titles = new Map<string, string>([[FOLLOW_UP_SOURCE_ID, "Follow-ups"]]);
     for (const source of [...registry.tasks, ...registry.sources]) {
-      if (source.title) titles.set(source.sourceId, resolveText(source.title));
+      if (source.label) titles.set(source.id, resolveText(source.label));
     }
     return Object.fromEntries(
       [...new Set(sourceIds)].map((id) => [
@@ -414,7 +414,7 @@ export function createTriageService({
   const scopeOptionsOf = (): TriageScopeOption[] =>
     [
       ...[...registry.scopes.values()].map((provider) => ({
-        id: provider.scope,
+        id: provider.id,
         label: resolveText(provider.label),
         order: provider.order ?? DEFAULT_SCOPE_ORDER,
       })),
@@ -527,15 +527,15 @@ export function createTriageService({
       .toSorted(
         (a, b) =>
           (a.order ?? DEFAULT_SCOPE_ORDER) - (b.order ?? DEFAULT_SCOPE_ORDER) ||
-          a.scope.localeCompare(b.scope),
+          a.id.localeCompare(b.id),
       )) {
-      const resolution = await tryScope(provider.scope);
+      const resolution = await tryScope(provider.id);
       if (resolution?.kind === "systems" && resolution.systemIds.length > 0) {
         return {
-          scope: provider.scope,
+          scope: provider.id,
           systemIds: new Set(resolution.systemIds),
           availableScopes,
-          info: await scopeInfoOf({ scope: provider.scope, principal }),
+          info: await scopeInfoOf({ scope: provider.id, principal }),
         };
       }
     }
@@ -634,7 +634,7 @@ export function createTriageService({
       sources.map(async (source) => {
         const early = source.earlySignals!;
         const drafts = await cache.read({
-          sourceId: earlyCacheKey({ sourceId: source.sourceId }),
+          sourceId: earlyCacheKey({ sourceId: source.id }),
           ttlMs: source.cacheTtlMs ?? SOURCE_CACHE_TTL_MS,
           load: () => early.readAll(),
         });
@@ -643,7 +643,7 @@ export function createTriageService({
           resolver,
           inputs: [
             {
-              sourceId: source.sourceId,
+              sourceId: source.id,
               drafts: [...drafts],
               accessRule: source.accessRule,
               resourceType: source.resourceType,
@@ -665,7 +665,7 @@ export function createTriageService({
     for (const [index, result] of settled.entries()) {
       if (result.status === "rejected") {
         logger.warn(
-          `[triage] early signals of ${sources[index].sourceId} failed: ${extractErrorMessage(result.reason)}`,
+          `[triage] early signals of ${sources[index].id} failed: ${extractErrorMessage(result.reason)}`,
         );
         continue;
       }
@@ -1069,7 +1069,7 @@ export function createTriageService({
       if (result.status === "fulfilled") return result.value;
       failed = true;
       logger.warn(
-        `[triage] timeline ${registry.timelines[index].sourceId} failed: ${extractErrorMessage(result.reason)}`,
+        `[triage] timeline ${registry.timelines[index].id} failed: ${extractErrorMessage(result.reason)}`,
       );
       return {};
     });
@@ -1411,7 +1411,7 @@ export function createTriageService({
       const inaccessibleSources: string[] = [];
       const failedSources: string[] = [];
       for (const [index, result] of settled.entries()) {
-        const { sourceId } = registry.tasks[index];
+        const { id: sourceId } = registry.tasks[index];
         if (result.status !== "fulfilled") {
           failedSources.push(sourceId);
           logger.warn(
@@ -1439,7 +1439,7 @@ export function createTriageService({
             sourceId,
             kind: kind.id,
             kindLabel: resolveText(kind.label),
-            rank: kind.rank ?? DEFAULT_TASK_RANK,
+            rank: kind.order ?? DEFAULT_TASK_RANK,
             title: draft.title,
           };
           if (kind.actionLabel !== undefined) {

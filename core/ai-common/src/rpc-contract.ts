@@ -391,7 +391,7 @@ export const aiContract = {
    */
   listMemories: proc({
     ai: {
-      title: "List memories",
+      label: "List memories",
       effect: "read",
       description:
         "List the saved memories you can see: your own preferences plus memories about systems you can read, optionally narrowed to one system with systemId. Returns each memory's id, scope, recallHint, content and whether it is always injected into the prompt. Use {{tool:ai.searchMemory}} to recall memories relevant to a topic; use this to review or audit everything that is saved.",
@@ -440,7 +440,7 @@ export const aiContract = {
    */
   setMemoryAlwaysInject: proc({
     ai: {
-      title: "Pin memory to every chat",
+      label: "Pin memory to every chat",
       effect: "mutate",
       description:
         "Change whether a saved memory is always injected into the system prompt (an always-apply preference such as tone or formatting) or only recalled on demand. Find the memory id with {{tool:ai.listMemories}} or {{tool:ai.searchMemory}}. Needs the same permission as deleting the memory.",
@@ -467,7 +467,7 @@ export const aiContract = {
    */
   listSkills: proc({
     ai: {
-      title: "List skills",
+      label: "List skills",
       effect: "read",
       description:
         "List the AI skills (reusable prompt templates) you can use: built-in skills plus the global skills operators published. Optionally narrow by target surface. Returns each skill's id, name, description and prompt.",
@@ -481,7 +481,7 @@ export const aiContract = {
   /** Publish a new global user skill. Gated by the dedicated create permission. */
   createSkill: proc({
     ai: {
-      title: "Create skill",
+      label: "Create skill",
       effect: "mutate",
       description:
         "Publish a new global skill, a reusable prompt template that appears in the chat skill picker and the AI analyze action. Check {{tool:ai.listSkills}} first so you do not duplicate an existing one.",
@@ -495,7 +495,7 @@ export const aiContract = {
   /** Edit an existing user skill (author only; builtins are immutable). */
   updateSkill: proc({
     ai: {
-      title: "Update skill",
+      label: "Update skill",
       effect: "mutate",
       description:
         "Edit a skill you authored, by id. Built-in skills cannot be changed. Find the id with {{tool:ai.listSkills}}.",
@@ -509,7 +509,7 @@ export const aiContract = {
   /** Delete a user skill (author only; builtins cannot be deleted). */
   deleteSkill: proc({
     ai: {
-      title: "Delete skill",
+      label: "Delete skill",
       effect: "destructive",
       description:
         "Delete a skill you authored, by id. This cannot be undone and built-in skills cannot be deleted. Find the id with {{tool:ai.listSkills}}.",

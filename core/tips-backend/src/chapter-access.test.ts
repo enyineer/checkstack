@@ -38,7 +38,7 @@ const step = (id: string) => ({ id, title: id, text: "Do it." });
 const chapter: TourChapterDef = defineTourChapter({
   plugin,
   id: "widgets",
-  title: "Widgets",
+  label: "Widgets",
   promise: "p",
   order: 1,
   since: "1",
@@ -126,8 +126,8 @@ describe("First steps: steps contributed by other plugins, gated per step", () =
   };
   const base = defineContributedTourChapter({
     plugin,
-    key: "first-steps",
-    title: "First steps",
+    id: "first-steps",
+    label: "First steps",
     promise: "p",
     order: 1,
     since: "1",

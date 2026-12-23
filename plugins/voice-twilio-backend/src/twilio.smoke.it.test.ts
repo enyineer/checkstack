@@ -70,12 +70,12 @@ describe.skipIf(!smokeConfigured)("Twilio smoke (real account)", () => {
   });
 
   it("accepts the credentials without placing a call", async () => {
-    const result = await provider.test!({ config: config(), to: "" });
+    const result = await provider.testConnection!({ config: config(), to: "" });
     expect(result).toMatchObject({ ok: true });
   });
 
   it("places the one-sentence test call to your phone", async () => {
-    const result = await provider.test!({
+    const result = await provider.testConnection!({
       config: config(),
       to: env("TWILIO_TO_NUMBER"),
     });

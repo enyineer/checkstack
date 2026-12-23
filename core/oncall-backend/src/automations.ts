@@ -238,9 +238,9 @@ export function createOncallActions(): DefinedAction[] {
         logger.info(
           `Automation paged on-call: page ${out.pageId} (${out.created ? "new" : "existing"})`,
         );
-        return { success: true, externalId: out.pageId };
+        return { ok: true, externalId: out.pageId };
       } catch (error) {
-        return { success: false, error: extractErrorMessage(error) };
+        return { ok: false, error: extractErrorMessage(error) };
       }
     },
   });
@@ -291,7 +291,7 @@ export function createOncallActions(): DefinedAction[] {
           .getProblem({ id: config.problemId });
         if (!problem.systemId) {
           return {
-            success: false,
+            ok: false,
             error: "The problem is not about a system.",
           };
         }
@@ -301,7 +301,7 @@ export function createOncallActions(): DefinedAction[] {
         const person = firstOnCallUser({ current: answer.current });
         if (!person) {
           return {
-            success: false,
+            ok: false,
             error:
               answer.unknownReason ??
               "Nobody is on call for the problem's system.",
@@ -314,9 +314,9 @@ export function createOncallActions(): DefinedAction[] {
         logger.info(
           `Automation assigned problem ${config.problemId} to ${person.userId}`,
         );
-        return { success: true, externalId: person.userId };
+        return { ok: true, externalId: person.userId };
       } catch (error) {
-        return { success: false, error: extractErrorMessage(error) };
+        return { ok: false, error: extractErrorMessage(error) };
       }
     },
   });

@@ -19,7 +19,7 @@ const result = { patternId: "p1", mute: null, referencingChecks: [] };
 describe("logstream.setPatternMuted tool", () => {
   test("is a mutate tool gated on the stream operate rule", () => {
     const tool = createSetPatternMutedTool();
-    expect(tool.name).toBe("logstream.setPatternMuted");
+    expect(tool.id).toBe("logstream.setPatternMuted");
     expect(tool.effect).toBe("mutate");
     expect(tool.requiredAccessRules).toEqual(["logstream.stream.operate"]);
     expect(typeof tool.dryRun).toBe("function");

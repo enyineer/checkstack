@@ -91,7 +91,7 @@ export const tipsContract = {
   /** List tip IDs the current user has dismissed. */
   listDismissed: proc({
     ai: {
-      title: "List dismissed tips",
+      label: "List dismissed tips",
       effect: "read",
       description:
         "List the onboarding tips the current user has dismissed.",
@@ -107,7 +107,7 @@ export const tipsContract = {
   /** Mark a tip as dismissed for the current user. Idempotent. */
   dismiss: proc({
     ai: {
-      title: "Dismiss a tip",
+      label: "Dismiss a tip",
       effect: "mutate",
       description:
         "Dismiss an onboarding tip for the current user. Tip ids look like pluginId.localTipId; see {{tool:tips.listDismissed}} for dismissed ones.",
@@ -132,7 +132,7 @@ export const tipsContract = {
    */
   reset: proc({
     ai: {
-      title: "Reset tips",
+      label: "Reset tips",
       effect: "mutate",
       description:
         "Bring back dismissed tips for the current user: the given tip ids, or all of them when none are given (replays onboarding, including the welcome tour).",

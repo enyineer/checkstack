@@ -29,12 +29,12 @@ describe("createTelemetrySourceNotificationAccessResolver", () => {
   });
 
   it("governs the telemetrySourceTarget target", () => {
-    expect(resolver.targetTypeIds).toEqual([telemetrySourceTarget.targetTypeId]);
+    expect(resolver.targetTypeIds).toEqual([telemetrySourceTarget.id]);
   });
 
   it("allows global rule holders, grantees and granted teams; denies the rest", async () => {
     const result = await resolver.filterReadable({
-      targetTypeId: telemetrySourceTarget.targetTypeId,
+      targetTypeId: telemetrySourceTarget.id,
       principals: [
         { kind: "user", userId: "known", userType: "user", accessRules: [rule.qualifiedId] },
         { kind: "user", userId: "role-holder", userType: "user" },

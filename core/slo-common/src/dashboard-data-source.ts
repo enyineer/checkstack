@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
 import { sloCapabilities } from "./capabilities";
@@ -33,7 +34,7 @@ export const sloObjectivesDataSourceSpec =
     description:
       "Status, availability and error budget of the system's service-level objectives",
     produces: ["table", "timeseries"],
-    querySchema: SloObjectivesQuerySchema,
+    query: new Versioned({ version: 1, schema: SloObjectivesQuerySchema }),
     requiredFields: [],
     requiredCapabilities: [sloCapabilities.viewSlos.id],
     ai: {

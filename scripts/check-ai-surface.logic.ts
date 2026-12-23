@@ -660,14 +660,14 @@ export function buildToolNameSnapshot({
   tools,
   aliases,
 }: {
-  tools: ReadonlyArray<{ name: string; effect: string }>;
+  tools: ReadonlyArray<{ id: string; effect: string }>;
   aliases: ReadonlyMap<string, string>;
 }): ToolNameSnapshot {
-  const sortedTools = tools.toSorted((a, b) => a.name.localeCompare(b.name));
+  const sortedTools = tools.toSorted((a, b) => a.id.localeCompare(b.id));
   const sortedAliases = [...aliases].toSorted(([a], [b]) => a.localeCompare(b));
   return {
     tools: Object.fromEntries(
-      sortedTools.map((tool) => [tool.name, { effect: tool.effect }]),
+      sortedTools.map((tool) => [tool.id, { effect: tool.effect }]),
     ),
     aliases: Object.fromEntries(sortedAliases),
   };

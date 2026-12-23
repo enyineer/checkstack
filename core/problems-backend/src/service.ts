@@ -125,7 +125,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
       return {
         mute,
         link: source.linkType
-          ? { mute, linkTypeId: source.linkType.linkTypeId, label: found.label ?? null }
+          ? { mute, linkTypeId: source.linkType.id, label: found.label ?? null }
           : null,
       };
     }
@@ -231,7 +231,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
 
   const clausesFor = (facts: ProblemGateFacts) =>
     buildProblemScopeClauses({
-      kinds: registry.kinds().map((k) => ({ kindId: k.kind.kindId, gate: k.kind.gate })),
+      kinds: registry.kinds().map((k) => ({ id: k.kind.id, gate: k.kind.gate })),
       facts,
     });
 
@@ -303,7 +303,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
           const evidence = kind.evidence.validate(input.evidence);
           const story = input.story ? normalizeStory({ story: input.story }) : undefined;
           const identity = {
-            kindId: kind.kindId,
+            kindId: kind.id,
             dedupeKey: kind.dedupeKey(key),
             key,
             keyVersion: kind.key.version,
@@ -314,7 +314,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
           const resolved =
             input.condition === "bad"
               ? await resolveMute({
-                  kindId: kind.kindId,
+                  kindId: kind.id,
                   systemId: identity.systemId,
                   environmentId: identity.environmentId,
                 })
@@ -355,13 +355,13 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
         },
         deleteForSubject: async (match) => {
           const runtime = await runtimeReady;
-          return runtime.store.deleteForSubject({ kindId: kind.kindId, match });
+          return runtime.store.deleteForSubject({ kindId: kind.id, match });
         },
         findActive: async (rawKey) => {
           const runtime = await runtimeReady;
           const key = kind.key.validate(rawKey);
           const row = await runtime.store.findActive({
-            kindId: kind.kindId,
+            kindId: kind.id,
             dedupeKey: kind.dedupeKey(key),
           });
           return row ? rowToSummary({ row, labels }) : null;
@@ -372,7 +372,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
             kind.dedupeKey(kind.key.validate(rawKey)),
           );
           const rows = await runtime.store.findActiveMany({
-            kindId: kind.kindId,
+            kindId: kind.id,
             dedupeKeys: [...new Set(dedupeKeys)],
           });
           const byKey = new Map(rows.map((row) => [row.dedupeKey, row]));
@@ -396,7 +396,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
           const runtime = await runtimeReady;
           await runtime.store.link({
             problemId,
-            linkTypeId: linkType.linkTypeId,
+            linkTypeId: linkType.id,
             objectId,
             label: label ?? null,
             now: runtime.now(),
@@ -404,7 +404,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
         },
         unlink: async ({ problemId, objectId }) => {
           const runtime = await runtimeReady;
-          await runtime.store.unlink({ problemId, linkTypeId: linkType.linkTypeId, objectId });
+          await runtime.store.unlink({ problemId, linkTypeId: linkType.id, objectId });
         },
         assertReadable: async ({ problemIds, actor }) => {
           const unique = [...new Set(problemIds)];
@@ -420,7 +420,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
         listLinked: async ({ objectId, actor }) => {
           const runtime = await runtimeReady;
           const ids = await runtime.store.linkedProblemIds({
-            linkTypeId: linkType.linkTypeId,
+            linkTypeId: linkType.id,
             objectId,
           });
           const { readable } = await readableRows({ problemIds: ids, actor });
@@ -430,7 +430,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
         },
         deleteForObject: async ({ objectId }) => {
           const runtime = await runtimeReady;
-          await runtime.store.deleteLinksForObject({ linkTypeId: linkType.linkTypeId, objectId });
+          await runtime.store.deleteLinksForObject({ linkTypeId: linkType.id, objectId });
         },
       };
     },
@@ -629,7 +629,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
       return registry
         .kinds()
         .map(({ kind }) => ({
-          kindId: kind.kindId,
+          kindId: kind.id,
           ownerPluginId: kind.ownerPluginId,
           label: resolveText(kind.label),
           description: resolveText(kind.description),

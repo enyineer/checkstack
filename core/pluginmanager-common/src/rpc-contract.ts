@@ -46,7 +46,7 @@ export const pluginManagerContract = {
    */
   listExtensionPoints: proc({
     ai: {
-      title: "List extension points",
+      label: "List extension points",
       effect: "read",
       description:
         "List the extension points of this instance (health check strategies, automation actions, status page widgets, integration providers, and so on) with the plugin that offers each and every definition registered on it. Use it to see which parts are available on THIS instance instead of guessing.",
@@ -64,7 +64,7 @@ export const pluginManagerContract = {
    */
   getPluginTitles: proc({
     ai: {
-      title: "Get plugin titles",
+      label: "Get plugin titles",
       effect: "read",
       description:
         "Look up the display names of plugins by plugin id (for example `integration-jira` is shown as \"Jira integration\"). Ids that are not loaded are omitted.",
@@ -82,7 +82,7 @@ export const pluginManagerContract = {
    */
   listInstallSources: proc({
     ai: {
-      title: "List install sources",
+      label: "List install sources",
       effect: "read",
       description:
         "List the sources a plugin can be installed from on this instance (npm, tarball upload, GitHub release, and any contributed by plugins) with the fields each one takes. Use it to build the `source` for {{tool:pluginmanager.previewInstall}}.",
@@ -98,7 +98,7 @@ export const pluginManagerContract = {
    */
   list: proc({
     ai: {
-      title: "List installed plugins",
+      label: "List installed plugins",
       effect: "read",
       description:
         "List all installed plugins, both built in and runtime-installed, with their versions and state.",
@@ -116,7 +116,7 @@ export const pluginManagerContract = {
    */
   previewInstall: proc({
     ai: {
-      title: "Preview plugin install",
+      label: "Preview plugin install",
       effect: "read",
       description:
         "Resolve a plugin source to its bundle metadata and compatibility issues without installing anything. Run this before {{tool:pluginmanager.install}}.",
@@ -139,7 +139,7 @@ export const pluginManagerContract = {
    */
   install: proc({
     ai: {
-      title: "Install plugin",
+      label: "Install plugin",
       effect: "mutate",
       description:
         "Install a plugin or bundle from a source and load it on all instances, or upgrade or downgrade the installed version of it in place (its data is kept). When the new version does not start, the call fails and the old version keeps running. This runs third-party code on the platform and requires the typed confirmation phrase from the user; preview with {{tool:pluginmanager.previewInstall}} first.",
@@ -182,7 +182,7 @@ export const pluginManagerContract = {
    */
   previewUninstall: proc({
     ai: {
-      title: "Preview plugin uninstall",
+      label: "Preview plugin uninstall",
       effect: "read",
       description:
         "Show what uninstalling a plugin would affect: bundle siblings, dependents and data that would be deleted. Run before {{tool:pluginmanager.uninstall}}.",
@@ -199,7 +199,7 @@ export const pluginManagerContract = {
    */
   uninstall: proc({
     ai: {
-      title: "Uninstall plugin",
+      label: "Uninstall plugin",
       effect: "destructive",
       description:
         "Uninstall a plugin and its bundle siblings, optionally deleting its database schema and configuration, and optionally cascading to dependents. Data deletion cannot be undone; preview with {{tool:pluginmanager.previewUninstall}} first.",
@@ -237,7 +237,7 @@ export const pluginManagerContract = {
    */
   listDataConflicts: proc({
     ai: {
-      title: "List plugin data conflicts",
+      label: "List plugin data conflicts",
       effect: "read",
       description:
         "List the plugins that were renamed and hold data under both their old and their new id, so an administrator has to choose which data the plugin uses. Usually empty. Decide one with {{tool:pluginmanager.resolveDataConflict}}.",
@@ -251,7 +251,7 @@ export const pluginManagerContract = {
   /** Choose which data a renamed plugin uses. The other data is kept. */
   resolveDataConflict: proc({
     ai: {
-      title: "Choose a renamed plugin's data",
+      label: "Choose a renamed plugin's data",
       effect: "mutate",
       description:
         "Choose which data a renamed plugin uses when both its old and its new id hold some. It takes effect at once on every pod. The data that is not chosen stays in the database. Get the ids from {{tool:pluginmanager.listDataConflicts}}, and ask the user which data they want.",
@@ -279,7 +279,7 @@ export const pluginManagerContract = {
    */
   listEvents: proc({
     ai: {
-      title: "List plugin events",
+      label: "List plugin events",
       effect: "read",
       description:
         "List the plugin install and uninstall audit events, including partial failures, optionally for one plugin name. Use this to diagnose a failed install.",

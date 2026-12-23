@@ -23,7 +23,7 @@ export const maintenanceTarget = defineNotificationTarget({
   resourceKind: "maintenance",
   keyOf: ({ maintenanceId }: { maintenanceId: string; title: string }) => maintenanceId,
   labelOf: ({ title }: { maintenanceId: string; title: string }) => title,
-  parents: { targetTypeId: catalogSystemTarget.targetTypeId },
+  parents: { targetTypeId: catalogSystemTarget.id },
   linkOf: (maintenanceId) => resolveRoute(maintenanceRoutes.routes.detail, { maintenanceId }),
 });
 

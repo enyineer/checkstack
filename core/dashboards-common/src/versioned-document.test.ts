@@ -1,15 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { migrationChain } from "@checkstack/common";
+import { migrationChain, Versioned } from "@checkstack/common";
 import {
-  assertDocumentVersioning,
   documentVersionOf,
   migrateStoredDocument,
   stampDocumentVersion,
 } from "./versioned-document";
-import {
-  defineDashboardDataSourceSpec,
-  defineDashboardWidgetSpec,
-} from "./building-blocks";
+import { defineDashboardWidgetSpec } from "./building-blocks";
 import { z } from "zod";
 
 const chain = migrationChain<Record<string, unknown>>()
@@ -26,6 +22,12 @@ const chain = migrationChain<Record<string, unknown>>()
     migrate: (doc) => ({ unit: "ms", ...doc }),
   });
 
+const versioned = new Versioned({
+  version: 3,
+  schema: z.record(z.string(), z.unknown()),
+  migrations: chain,
+});
+
 describe("stored dashboard documents", () => {
   it("reads an unstamped document as version 1", () => {
     expect(documentVersionOf({ document: { metric: "x" } })).toBe(1);
@@ -40,7 +42,7 @@ describe("stored dashboard documents", () => {
   it("migrates an old document forward and strips the stamp", () => {
     const migrated = migrateStoredDocument({
       document: { metric: "latency" },
-      versioning: { version: 3, migrations: chain },
+      versioned,
     });
     expect(migrated).toEqual({ metricName: "latency", unit: "ms" });
   });
@@ -48,7 +50,7 @@ describe("stored dashboard documents", () => {
   it("only runs the steps after the stored version", () => {
     const migrated = migrateStoredDocument({
       document: { $v: 2, metricName: "latency" },
-      versioning: { version: 3, migrations: chain },
+      versioned,
     });
     expect(migrated).toEqual({ metricName: "latency", unit: "ms" });
   });
@@ -57,29 +59,25 @@ describe("stored dashboard documents", () => {
     expect(
       migrateStoredDocument({
         document: { $v: 5, keep: true },
-        versioning: { version: 3, migrations: chain },
+        versioned,
       }),
     ).toEqual({ keep: true });
   });
 
-  it("rejects a version above 1 without a complete chain", () => {
-    expect(() =>
-      assertDocumentVersioning({ versioning: { version: 2 }, what: "x" }),
-    ).toThrow(/x: Migration chain incomplete/);
-    expect(() =>
-      defineDashboardDataSourceSpec({
-        plugin: { pluginId: "demo" },
-        id: "src",
-        queryVersion: 2,
-        label: "L",
-        description: "D",
-        produces: [],
-        querySchema: z.object({}),
-        requiredFields: [],
-        requiredCapabilities: [],
-        ai: { useFor: "", howToFill: "", exampleQuery: {}, visualizations: [] },
+  it("refuses an asynchronous step: the browser reads panels while it renders", () => {
+    const asynchronous = new Versioned({
+      version: 2,
+      schema: z.record(z.string(), z.unknown()),
+      migrations: migrationChain<Record<string, unknown>>().step({
+        fromVersion: 1,
+        toVersion: 2,
+        description: "async",
+        migrate: async (document) => document,
       }),
-    ).toThrow(/demo.src query/);
+    });
+    expect(() =>
+      migrateStoredDocument({ document: {}, versioned: asynchronous }),
+    ).toThrow(/must be synchronous/);
   });
 });
 
@@ -88,10 +86,10 @@ describe("defineDashboardWidgetSpec", () => {
     const spec = defineDashboardWidgetSpec({
       plugin: { pluginId: "demo" },
       id: "dashboard.cards",
-      title: "T",
+      label: "T",
       description: "D",
       defaultSize: { w: 1, h: 1 },
     });
-    expect(spec.widgetId).toBe("demo.dashboard.cards");
+    expect(spec.id).toBe("demo.dashboard.cards");
   });
 });

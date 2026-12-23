@@ -75,7 +75,7 @@ describe("computePublicAccessGaps", () => {
       dataSourceIds: ["x.y"],
       getDataSource: () => ({
         ...registry.getDataSource("metricstream.metric")!,
-        dataSourceId: "x.y",
+        id: "x.y",
         requiredCapabilities: [],
       }),
       capabilities,

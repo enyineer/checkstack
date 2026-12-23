@@ -26,7 +26,7 @@ const step = (id: string) => ({ id, title: id, text: "Do it." });
 const chapter = defineTourChapter({
   plugin,
   id: "one",
-  title: "One",
+  label: "One",
   promise: "p",
   order: 1,
   since: "1",
@@ -43,7 +43,7 @@ describe("tour registry", () => {
       owner: plugin,
       contribution: defineTourContribution({ chapters: [chapter] }),
     });
-    expect(registry.get("demo.one")?.title).toBe("One");
+    expect(registry.get("demo.one")?.label).toBe("One");
     expect(() =>
       registry.register({
         owner: plugin,
@@ -130,7 +130,7 @@ describe("tour registry", () => {
     const goneChapter = defineTourChapter({
       plugin: gone,
       id: "one",
-      title: "Gone",
+      label: "Gone",
       promise: "p",
       order: 2,
       since: "1",
@@ -167,7 +167,7 @@ describe("tour registry", () => {
     const late = defineTourChapter({
       plugin: other,
       id: "late",
-      title: "Late",
+      label: "Late",
       promise: "p",
       order: 99,
       after: chapter.id,

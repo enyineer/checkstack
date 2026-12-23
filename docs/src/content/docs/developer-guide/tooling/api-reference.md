@@ -22,7 +22,7 @@ Each procedure declares an optional structured `docs` block in its `meta`. The s
 incidentCreate: proc({
   userType: "authenticated",
   access: [incidentAccess.incident.manage],
-  ai: { title: "Open incident", effect: "mutate", description: "Open a new incident for one or more systems." },
+  ai: { label: "Open incident", effect: "mutate", description: "Open a new incident for one or more systems." },
   docs: {
     summary: "Open a new incident for one or more systems",
     description:

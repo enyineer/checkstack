@@ -218,10 +218,10 @@ export function createWhisperEngine({
   };
   return {
     id: "whisper.cpp",
-    displayName: "whisper.cpp (English)",
+    label: "whisper.cpp (English)",
     libraryEntryId: WHISPER_ENTRY_ID,
     locales: ["en"],
-    priority: 0,
+    precedence: 0,
     async checkAvailable() {
       if (!runtime.locate())
         return { available: false as const, reason: WHISPER_MISSING_REASON };

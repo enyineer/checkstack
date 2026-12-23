@@ -40,7 +40,7 @@ describe("GitOps sync failing problem", () => {
     await report({ providerId: "prov-1", error: "401 Bad credentials" });
     expect(sim.problems()[0]!.state).toBe("open");
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.alertTypeId).toBe(gitopsSyncHealthAlertType.alertTypeId);
+    expect(sent[0]!.alertTypeId).toBe(gitopsSyncHealthAlertType.id);
     expect(sent[0]!.title).toBe("GitOps sync failing: GitHub acme/infra");
     expect(sent[0]!.body).toContain("401 Bad credentials");
     expect(sent[0]!.defaultFollowerUserIds).toEqual(["admin-1"]);

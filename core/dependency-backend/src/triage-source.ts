@@ -216,8 +216,8 @@ export function createDependencyTriageSource({
   }
 
   return {
-    sourceId: DEPENDENCY_TRIAGE_SOURCE_ID,
-    title: "Dependency problems",
+    id: DEPENDENCY_TRIAGE_SOURCE_ID,
+    label: "Dependency problems",
     kinds: [DEPENDENCY_TRIAGE_KIND],
     accessRule: dependencyAccess.dependency.read,
     readAll: async () =>

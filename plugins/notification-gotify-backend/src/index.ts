@@ -159,7 +159,7 @@ function createGotifyStrategy({
 
       if (!strategyConfig.serverUrl) {
         return {
-          success: false,
+          ok: false,
           failure: "permanent",
           error: "Gotify server URL not configured",
         };
@@ -167,7 +167,7 @@ function createGotifyStrategy({
 
       if (!userConfig?.appToken) {
         return {
-          success: false,
+          ok: false,
           failure: "permanent",
           error: "User has not configured their Gotify app token",
         };
@@ -204,7 +204,7 @@ function createGotifyStrategy({
       });
       if (!validation.ok) {
         logger.warn(`Blocked Gotify delivery to ${serverUrl}: ${validation.error}`);
-        return { success: false, error: validation.error };
+        return { ok: false, error: validation.error };
       }
 
       // Send to Gotify
@@ -223,11 +223,11 @@ function createGotifyStrategy({
         logger,
       });
       if (!result.ok) {
-        return { success: false, error: result.error, failure: result.failure, retryAfterMs: result.retryAfterMs };
+        return { ok: false, error: result.error, failure: result.failure, retryAfterMs: result.retryAfterMs };
       }
       const body = (await result.response.json()) as { id?: number };
       return {
-        success: true,
+        ok: true,
         externalId: body.id ? String(body.id) : undefined,
       };
     },

@@ -38,7 +38,7 @@ function fakeHealthcheckRpcClient(): RpcClient {
 describe("healthcheck.getScriptContext tool", () => {
   test("declares read effect + healthcheck manage gate, no dryRun", () => {
     const tool = createHealthcheckGetScriptContextTool();
-    expect(tool.name).toBe("healthcheck.getScriptContext");
+    expect(tool.id).toBe("healthcheck.getScriptContext");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules).toEqual([
       "healthcheck.healthcheck.manage",
@@ -62,7 +62,7 @@ describe("healthcheck.getScriptContext tool", () => {
 describe("healthcheck.testScript tool", () => {
   test("declares read effect + healthcheck manage gate, no dryRun", () => {
     const tool = createHealthcheckTestScriptTool();
-    expect(tool.name).toBe("healthcheck.testScript");
+    expect(tool.id).toBe("healthcheck.testScript");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules).toEqual([
       "healthcheck.healthcheck.manage",

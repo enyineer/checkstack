@@ -184,7 +184,7 @@ export function createAiRouter({
       const titles: Record<string, string> = {};
       for (const name of input.names) {
         const tool = registry.findTool(name);
-        if (tool) titles[name] = resolveText(tool.title);
+        if (tool) titles[name] = resolveText(tool.label);
       }
       return { titles };
     }),

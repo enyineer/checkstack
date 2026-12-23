@@ -52,7 +52,7 @@ describe("Telegram 429 mapping", () => {
 
   it("send returns retryAfterMs from flood control", async () => {
     const result = await strategy(floodControl({ retryAfter: 7 })).send(context);
-    expect(result).toMatchObject({ success: false, retryAfterMs: 7000 });
+    expect(result).toMatchObject({ ok: false, retryAfterMs: 7000 });
   });
   it("a generic failure carries no retryAfterMs", async () => {
     expect((await strategy(new Error("boom")).send(context)).retryAfterMs).toBeUndefined();

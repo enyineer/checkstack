@@ -141,7 +141,7 @@ export function buildHealthProblemNotification({
   const systemDetailPath = resolveRoute(catalogRoutes.routes.systemDetail, { systemId });
 
   return {
-    alertTypeId: healthStatusAlertType.alertTypeId,
+    alertTypeId: healthStatusAlertType.id,
     about: healthCheckProblemAbout({ systemId, configurationId }),
     title,
     body,

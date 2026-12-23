@@ -276,7 +276,7 @@ export const createCommandRouter = ({
   /**
    * Search across all registered search providers.
    * Results are aggregated from all providers, filtered by access rules,
-   * and returned in priority order.
+   * and returned in provider order.
    */
   const search = os.search.handler(async ({ input, context }) => {
     const providers = registry.list();

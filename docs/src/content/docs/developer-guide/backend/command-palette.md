@@ -102,7 +102,7 @@ env.getExtensionPoint(searchProviderExtensionPoint).register({
     {
       id: "items",
       name: "Items",
-      priority: 100, // Higher = appears first (default: 0, commands use 80)
+      order: 0, // Lower = appears first (default: 100, commands use 20)
       // One typed object: the query and a context that can grow.
       search: async ({ query, context: { filterAccessibleIds, limit, signal } }) => {
         const db = getDatabase(); // Your database access
@@ -271,7 +271,7 @@ export default createBackendPlugin({
 2. The command backend aggregates all providers
 3. When a search query comes in:
    - All providers are queried in parallel
-   - Results are flattened and sorted by priority
+   - Results are flattened and sorted by provider `order`, then by score
    - Each provider narrows its entity results to what the caller may read
      (`filterAccessibleIds`)
    - Commands are filtered by their `gate`

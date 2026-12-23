@@ -33,7 +33,7 @@ export const outboundProxyContract = {
   planDownload: proc({
     ...adminOnly,
     ai: {
-      title: "Plan download",
+      label: "Plan download",
       effect: "read",
       description:
         "Show which URLs a download of the given URL would try (mirror first, then the original when fallback is allowed), without fetching anything.",
@@ -46,7 +46,7 @@ export const outboundProxyContract = {
     ...adminOnly,
     operationType: "mutation",
     ai: {
-      title: "Test download",
+      label: "Test download",
       effect: "read",
       description:
         "Probe a download URL with a HEAD request on every URL of its plan (mirror, then original), through the proxy and trusted certificates, and report each outcome.",
@@ -59,7 +59,7 @@ export const outboundProxyContract = {
     ...adminOnly,
     operationType: "mutation",
     ai: {
-      title: "Test mirror rule",
+      label: "Test mirror rule",
       effect: "read",
       description:
         "Test a saved mirror rule: rewrite a sample URL with it and send a HEAD request to the mirror through the proxy and trusted certificates (with the rule's credentials).",
@@ -78,7 +78,7 @@ export const outboundProxyContract = {
     ...adminOnly,
     operationType: "mutation",
     ai: {
-      title: "Test TLS host",
+      label: "Test TLS host",
       effect: "read",
       description:
         "Connect to host:port over TLS and report the certificate chain it presents and whether it validates with the current trusted certificates.",
@@ -96,7 +96,7 @@ export const outboundProxyContract = {
     ...adminOnly,
     operationType: "mutation",
     ai: {
-      title: "Inspect certificates",
+      label: "Inspect certificates",
       effect: "read",
       description:
         "Parse pasted PEM text and describe its certificates (subject, issuer, fingerprint, validity). Refuses private keys. Stores nothing.",
@@ -108,7 +108,7 @@ export const outboundProxyContract = {
   describeTrustedCertificates: proc({
     ...adminOnly,
     ai: {
-      title: "Describe trusted certificates",
+      label: "Describe trusted certificates",
       effect: "read",
       description:
         "List the trusted certificates with subject, issuer, fingerprint and validity (expired and expiring-soon are flagged).",
@@ -118,7 +118,7 @@ export const outboundProxyContract = {
   listOfflineArtifacts: proc({
     ...adminOnly,
     ai: {
-      title: "List offline artifacts",
+      label: "List offline artifacts",
       effect: "read",
       description:
         "List the pinned artifacts features download (URL, SHA-256, size, license) and the URL the platform requests for each with the current mirror rules.",
@@ -129,7 +129,7 @@ export const outboundProxyContract = {
     ...adminOnly,
     operationType: "mutation",
     ai: {
-      title: "Export offline bundle",
+      label: "Export offline bundle",
       effect: "read",
       description:
         "Export the offline bundle: a JSON manifest of the pinned artifacts and a shell script that downloads and verifies them, to seed a mirror for an air-gapped install.",

@@ -148,7 +148,7 @@ export interface SystemTabMetadataBase extends SlotOrdering {
   /** "end" pins the tab to the right edge (Settings). */
   pinned?: "end";
   /** Coarse read gate; the tab is hidden for a caller who fails it. */
-  readGate?: Gate;
+  gate?: Gate;
   /**
    * Shown to a manager of the system even when empty (with an empty-state
    * call to action). Read-only viewers never see an empty tab.
@@ -194,7 +194,7 @@ export interface SystemTabSectionMetadata extends SlotOrdering {
   tabId: SystemTabId;
   order: number;
   title?: Text;
-  readGate?: Gate;
+  gate?: Gate;
   /** Same contract as `useTabState`; counts are summed into the tab badge. */
   useSectionState: (input: SystemTabStateInput) => SystemTabState;
 }
@@ -230,7 +230,7 @@ export interface SystemOverviewCardMetadata extends SlotOrdering {
    * Read gate of the card, usually `{ procedure }` of the query it renders.
    * A team grant on the SYSTEM also opens it (see `useHubReadAccess`).
    */
-  readGate?: Gate;
+  gate?: Gate;
 }
 
 /**
@@ -292,7 +292,7 @@ export interface SystemSettingsSectionContext {
  */
 export const SystemSettingsSectionsSlot = createSlot<
   SystemSettingsSectionContext,
-  SlotOrdering & { order: number; title: Text; readGate?: Gate }
+  SlotOrdering & { order: number; title: Text; gate?: Gate }
 >({ plugin: pluginMetadata, id: "system-settings-sections" });
 
 /** Extra right-rail sections (e.g. a future on-call integration). */
@@ -575,7 +575,7 @@ type SectionBody = NonNullable<Extension<typeof SystemTabSectionsSlot>["load"]>;
  * });
  * ```
  */
-type SystemTabDeclaration = Omit<SystemTabMetadataBase, "readGate"> &
+type SystemTabDeclaration = Omit<SystemTabMetadataBase, "gate"> &
   ExtensionReads & {
     scope: ExtensionScope;
     /** Local extension id (the scope adds the plugin prefix). */
@@ -613,7 +613,7 @@ export function defineSystemTab({
     optionalReads,
     metadata: {
       ...metadata,
-      readGate: sourceGate(source),
+      gate: sourceGate(source),
       useTabState: buildStateHook({ source }),
     },
   });
@@ -665,7 +665,7 @@ export function defineSystemTabSection({
     optionalReads,
     metadata: {
       ...metadata,
-      readGate: sourceGate(source),
+      gate: sourceGate(source),
       useSectionState: buildStateHook({ source }),
     },
   });

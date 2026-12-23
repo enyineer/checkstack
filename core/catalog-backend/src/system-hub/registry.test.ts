@@ -7,7 +7,7 @@ import { createSystemHubRegistry } from "./registry";
 const plugin = (pluginId: string) =>
   ({ pluginId }) as unknown as PluginMetadata;
 const contributor = (sourceId: string): SystemHubContributor => ({
-  sourceId,
+  id: sourceId,
   access: { kind: "delegated" },
 });
 
@@ -33,7 +33,7 @@ describe("system hub registry", () => {
       .extensionPoint({ plugin: plugin("hub-keep") } as never)
       .register(contributor("hub-keep.k"));
     unregisterAllRegistriesByOwner({ pluginId: "hub-gone" });
-    expect(registry.list().map((entry) => entry.contributor.sourceId)).toEqual([
+    expect(registry.list().map((entry) => entry.contributor.id)).toEqual([
       "hub-keep.k",
     ]);
   });

@@ -507,12 +507,12 @@ describe("GoAlert provider declaration", () => {
           },
         },
       });
-    expect(await provider.test({ config: apiKeyConfig() })).toEqual({
+    expect(await provider.testConnection({ config: apiKeyConfig() })).toEqual({
       ok: true,
       message: "Connected. 1 schedule visible.",
     });
     graphql = () => new Response("unauthorized", { status: 401 });
-    const failed = await provider.test({ config: apiKeyConfig() });
+    const failed = await provider.testConnection({ config: apiKeyConfig() });
     expect(failed.ok).toBe(false);
     expect(failed.message).not.toContain("KEY-1");
   });

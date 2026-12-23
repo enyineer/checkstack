@@ -12,7 +12,7 @@ export const incidentTourContribution = defineTourContribution({
   defineTourChapter({
     plugin: pluginMetadata,
     id: "respond",
-    title: incidentMessages.tourTitle,
+    label: incidentMessages.tourTitle,
     promise: "Incidents tell everyone what is broken and what you are doing about it.",
     order: 40,
     since: "1.0.0",

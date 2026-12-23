@@ -24,6 +24,8 @@
  * and returns the resolved value over the channel only.
  */
 
+import { z } from "zod";
+import { Versioned } from "@checkstack/common";
 import { eq, inArray } from "drizzle-orm";
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 import {
@@ -538,7 +540,7 @@ export function createTelemetryPullCapabilityHandler({
   }
 
   return {
-    kind: TELEMETRY_PULL_CAPABILITY_KIND,
+    id: TELEMETRY_PULL_CAPABILITY_KIND,
     preVersioningKind: "telemetry-pull",
     advertises: [
       {
@@ -549,7 +551,8 @@ export function createTelemetryPullCapabilityHandler({
         order: 10,
       },
     ],
-    payloadVersion: 1,
+    // Batch, status and secret request have three shapes, each read above.
+    payload: new Versioned({ version: 1, schema: z.unknown() }),
     buildCapabilityConfig,
     resolveSecret,
     handleTelemetryBatch,

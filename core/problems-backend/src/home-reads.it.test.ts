@@ -204,7 +204,7 @@ describe.skipIf(!isIntegrationEnabled())("problems Home reads (Postgres)", () =>
         const sawSystemS = page.problems.some((p) => p.systemId === "system-s");
         expect({ caller: caller.name, sawSystemS }).toEqual({
           caller: caller.name,
-          sawSystemS: expected.includes(fixtureHealthKind.kindId),
+          sawSystemS: expected.includes(fixtureHealthKind.id),
         });
         const sawOther = page.problems.some((p) => p.systemId === "other");
         expect({ caller: caller.name, sawOther }).toEqual({
@@ -258,7 +258,7 @@ describe.skipIf(!isIntegrationEnabled())("problems Home reads (Postgres)", () =>
   });
 
   describe("listRecurringProblems", () => {
-    const kindId = fixtureHealthKind.kindId;
+    const kindId = fixtureHealthKind.id;
     const seedKey = async ({
       dedupeKey,
       systemId,

@@ -7,8 +7,8 @@ import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 function tool(overrides: Partial<RegisteredAiTool> = {}): RegisteredAiTool {
   return {
-    name: "incident.list",
-    title: "Test tool",
+    id: "incident.list",
+    label: "Test tool",
     description: "List incidents.",
     effect: "read",
     input: z.object({}),
@@ -29,11 +29,11 @@ describe("createAiToolRegistry", () => {
 
   test("uninstalling a plugin removes its tools and their aliases", () => {
     const registry = createAiToolRegistry();
-    registry.register(tool({ name: "gone.thing" }), {
+    registry.register(tool({ id: "gone.thing" }), {
       owner: { pluginId: "gone-tools" },
       aliases: ["gone.alias"],
     });
-    registry.register(tool({ name: "keep.thing" }), {
+    registry.register(tool({ id: "keep.thing" }), {
       owner: { pluginId: "keep-tools" },
     });
     unregisterAllRegistriesByOwner({ pluginId: "gone-tools" });
@@ -44,7 +44,7 @@ describe("createAiToolRegistry", () => {
 
   test("unregister removes the tool and its aliases", () => {
     const registry = createAiToolRegistry();
-    registry.register(tool({ name: "incident.list" }), {
+    registry.register(tool({ id: "incident.list" }), {
       aliases: ["incident.listIncidents"],
     });
     expect(registry.resolveName("incident.listIncidents")).toBe(mintToolName("incident_list"));
@@ -57,7 +57,7 @@ describe("createAiToolRegistry", () => {
 
   test("resolveName accepts dotted, provider-safe and aliased spellings", () => {
     const registry = createAiToolRegistry();
-    registry.register(tool({ name: "incident.list" }), {
+    registry.register(tool({ id: "incident.list" }), {
       aliases: ["incident.listIncidents"],
     });
     expect(registry.resolveName("incident.list")).toBe(mintToolName("incident_list"));
@@ -69,10 +69,10 @@ describe("createAiToolRegistry", () => {
   test("a real tool name outranks an alias spelled the same", () => {
     const registry = createAiToolRegistry();
     // Registered alias first, the real tool afterwards: order must not matter.
-    registry.register(tool({ name: "logstream.listStreamDetails" }), {
+    registry.register(tool({ id: "logstream.listStreamDetails" }), {
       aliases: ["logstream.listStreams"],
     });
-    registry.register(tool({ name: "logstream.listStreams" }));
+    registry.register(tool({ id: "logstream.listStreams" }));
     expect(registry.resolveName("logstream.listStreams")).toBe(
       mintToolName("logstream_listStreams"),
     );
@@ -83,8 +83,8 @@ describe("createAiToolRegistry", () => {
 
   test("addAlias adds a spelling for a tool but never over a real name", () => {
     const registry = createAiToolRegistry();
-    registry.register(tool({ name: "automation.propose" }));
-    registry.register(tool({ name: "automation.other" }));
+    registry.register(tool({ id: "automation.propose" }));
+    registry.register(tool({ id: "automation.other" }));
     expect(
       registry.addAlias({ alias: "automation.createAutomation", target: "automation.propose" }),
     ).toBe(true);
@@ -101,10 +101,10 @@ describe("createAiToolRegistry", () => {
 
   test("finalizeDescriptions resolves placeholders and reports unresolved ones", () => {
     const registry = createAiToolRegistry();
-    registry.register(tool({ name: "incident.list" }));
+    registry.register(tool({ id: "incident.list" }));
     registry.register(
       tool({
-        name: "incident.get",
+        id: "incident.get",
         description: "Get one incident. Ids come from {{tool:incident.list}} and {{tool:ghost.tool}}.",
       }),
     );
@@ -122,11 +122,11 @@ describe("createAiToolRegistry", () => {
   test("finalizeDescriptions re-resolves from the registered text after the tool set changes", () => {
     const registry = createAiToolRegistry();
     registry.register(
-      tool({ name: "incident.get", description: "Ids: {{tool:incident.list}}." }),
+      tool({ id: "incident.get", description: "Ids: {{tool:incident.list}}." }),
     );
     expect(registry.finalizeDescriptions()).toHaveLength(1);
 
-    registry.register(tool({ name: "incident.list" }));
+    registry.register(tool({ id: "incident.list" }));
     expect(registry.finalizeDescriptions()).toEqual([]);
     expect(registry.findTool("incident_get")?.description).toBe(
       "Ids: incident_list.",

@@ -372,8 +372,8 @@ describe("checkSettingsAiTools", () => {
 describe("checkToolNameStability", () => {
   const baseline = buildToolNameSnapshot({
     tools: [
-      { name: "incident_create", effect: "mutate" },
-      { name: "incident_list", effect: "read" },
+      { id: "incident_create", effect: "mutate" },
+      { id: "incident_list", effect: "read" },
     ],
     aliases: new Map([["incident.createIncident", "incident_create"]]),
   });
@@ -381,9 +381,9 @@ describe("checkToolNameStability", () => {
   test("accepts additions", () => {
     const current = buildToolNameSnapshot({
       tools: [
-        { name: "incident_create", effect: "mutate" },
-        { name: "incident_list", effect: "read" },
-        { name: "incident_new", effect: "read" },
+        { id: "incident_create", effect: "mutate" },
+        { id: "incident_list", effect: "read" },
+        { id: "incident_new", effect: "read" },
       ],
       aliases: new Map([
         ["incident.createIncident", "incident_create"],
@@ -395,7 +395,7 @@ describe("checkToolNameStability", () => {
 
   test("flags a removed tool, a changed effect and a re-pointed alias", () => {
     const current = buildToolNameSnapshot({
-      tools: [{ name: "incident_create", effect: "destructive" }],
+      tools: [{ id: "incident_create", effect: "destructive" }],
       aliases: new Map([["incident.createIncident", "incident_other"]]),
     });
     const problems = checkToolNameStability({ baseline, current });

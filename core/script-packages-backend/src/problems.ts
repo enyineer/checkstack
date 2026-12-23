@@ -217,7 +217,7 @@ export function buildVulnerabilityProblemDispatch({
     ? `The audit no longer finds **${advisory}** in **${evidence.packageName}**.`
     : (problem.summary ?? `**${evidence.packageName}** has a security advisory: ${advisory}.`);
   return {
-    alertTypeId: scriptPackageVulnerabilityAlertType.alertTypeId,
+    alertTypeId: scriptPackageVulnerabilityAlertType.id,
     about: [
       scriptPackageVulnerabilityAlertType.about(scriptPackagesTarget, SCRIPT_PACKAGES_TREE_SCOPE),
     ],

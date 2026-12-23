@@ -75,7 +75,7 @@ export interface SecretBackendConnection {
    * `values` uses the stored one). Optional: without it a draft is only
    * validated.
    */
-  testDraft?(input: {
+  testConnection?(input: {
     values: Record<string, unknown>;
   }): Promise<ConnectionTestOutcome>;
 }
@@ -137,7 +137,7 @@ export interface SecretBackend<TConfig = unknown> extends RegistryDefinition<
    * value. Optional: a backend that needs no external connectivity (local) is
    * treated as always ok.
    */
-  test?(): Promise<ConnectionTestOutcome>;
+  testConnection?(): Promise<ConnectionTestOutcome>;
 
   /**
    * The connection config of an externally-configured backend. Omitted by a

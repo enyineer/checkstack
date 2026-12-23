@@ -121,8 +121,8 @@ export default createBackendPlugin({
             resolve: async ({ ids }) => {
               const names = new Map<string, string>();
               for (const id of ids) {
-                const title = registry.get(id)?.title;
-                names.set(id, title === undefined ? id : resolveText(title));
+                const label = registry.get(id)?.label;
+                names.set(id, label === undefined ? id : resolveText(label));
               }
               return namesToResources({ names: names });
             },
@@ -131,7 +131,7 @@ export default createBackendPlugin({
                 .list()
                 .map((widget) => ({
                   id: widget.qualifiedId,
-                  name: resolveText(widget.title),
+                  name: resolveText(widget.label),
                 }))
                 .filter((widget) =>
                   widget.name.toLowerCase().includes(query.toLowerCase()),

@@ -23,7 +23,7 @@ export const incidentTarget = defineNotificationTarget({
   resourceKind: "incident",
   keyOf: ({ incidentId }: { incidentId: string; title: string }) => incidentId,
   labelOf: ({ title }: { incidentId: string; title: string }) => title,
-  parents: { targetTypeId: catalogSystemTarget.targetTypeId },
+  parents: { targetTypeId: catalogSystemTarget.id },
   linkOf: (incidentId) => resolveRoute(incidentRoutes.routes.detail, { incidentId }),
 });
 

@@ -161,7 +161,7 @@ export default createBackendPlugin({
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
           .register(systemRecordArtifactType);
         usageMetrics.register({ kind: "size",
-            name: "systems",
+            id: "systems",
             label: "Systems",
             description: "Number of catalog systems (bucketed).",
             collect: async () => {
@@ -466,8 +466,8 @@ export default createBackendPlugin({
           providers: [
             {
               id: "systems",
-              name: "Systems",
-              priority: 100, // High priority - systems are primary search target
+              label: "Systems",
+              order: 0, // First: systems are the primary search target
               search: async ({ query, context: { filterAccessibleIds } }) =>
                 searchCatalogSystems({
                   systems: await typedDb.select().from(schema.systems),
@@ -479,7 +479,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "create",
-              title: "Create system",
+              label: "Create system",
               subtitle: "Add a new system to the catalog",
               iconName: "Activity",
               route: catalogConfigureHref({ create: true }),
@@ -487,7 +487,7 @@ export default createBackendPlugin({
             },
             {
               id: "manage",
-              title: "Manage systems",
+              label: "Manage systems",
               subtitle: "Manage systems in the catalog",
               iconName: "Activity",
               shortcuts: ["meta+shift+s", "ctrl+shift+s"],
@@ -612,7 +612,7 @@ async function bootstrapNotificationTargets(
 
     if (systems.length > 0) {
       await notificationClient.upsertNotificationResources({
-        targetTypeId: catalogSystemTarget.targetTypeId,
+        targetTypeId: catalogSystemTarget.id,
         resources: systems.map((s) => ({
           resourceKey: s.id,
           displayLabel: s.name,
@@ -622,7 +622,7 @@ async function bootstrapNotificationTargets(
 
     if (groups.length > 0) {
       await notificationClient.upsertNotificationResources({
-        targetTypeId: catalogGroupTarget.targetTypeId,
+        targetTypeId: catalogGroupTarget.id,
         resources: groups.map((g) => ({
           resourceKey: g.id,
           displayLabel: g.name,
@@ -642,10 +642,10 @@ async function bootstrapNotificationTargets(
     }
     for (const [systemId, parentGroupIds] of parentsBySystem) {
       await notificationClient.setNotificationResourceParents({
-        childTargetTypeId: catalogSystemTarget.targetTypeId,
+        childTargetTypeId: catalogSystemTarget.id,
         childResourceKey: systemId,
         parents: parentGroupIds.map((groupId) => ({
-          parentTargetTypeId: catalogGroupTarget.targetTypeId,
+          parentTargetTypeId: catalogGroupTarget.id,
           parentResourceKey: groupId,
         })),
       });

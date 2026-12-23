@@ -15,7 +15,7 @@ export interface UpgradeNotice {
    */
   kind: "changed" | "action";
   /** What is different, in one short sentence. */
-  title: Text;
+  label: Text;
   /** What it means for this instance and, for an `action`, the exact fix. */
   body: Text;
   /** Where to look at it or change it. */

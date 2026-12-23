@@ -311,8 +311,8 @@ export function createAnomalyTriageSource({
     href: earlySignalsHref,
   };
   return {
-    sourceId: ANOMALY_TRIAGE_SOURCE_ID,
-    title: "Anomalies",
+    id: ANOMALY_TRIAGE_SOURCE_ID,
+    label: "Anomalies",
     kinds: [ANOMALY_TRIAGE_KIND],
     accessRule: anomalyAccess.feed.read,
     resourceType: catalogResourceTypes.system,

@@ -16,7 +16,7 @@ const logAction = defineAction({
   label: "Log",
   category: "Test",
   config: new Versioned({ version: 1, schema: z.object({ message: z.string().max(1000).describe("Message") }) }),
-  execute: async () => ({ success: true }),
+  execute: async () => ({ ok: true }),
 });
 
 const degradedHook = defineHook({ plugin: { pluginId: "core" }, id: "system-degraded", payload: z.custom<{ systemId: string }>() });

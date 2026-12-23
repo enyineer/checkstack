@@ -54,7 +54,7 @@ function toCard({
   const record = model.progress.get(chapter.id);
   return {
     id: chapter.id,
-    title: resolveText(chapter.title),
+    title: resolveText(chapter.label),
     promise: chapterPromise({ chapter, level }),
     level,
     viewOnly: isViewOnly({ chapter, level }),

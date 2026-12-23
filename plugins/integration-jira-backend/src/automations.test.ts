@@ -179,7 +179,7 @@ describe("jira automation actions", () => {
           summary: "Auto-filed issue",
         } as never,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect((result.artifact as { issueKey: string }).issueKey).toBe("PROJ-1");
       expect((result.artifact as { issueUrl: string }).issueUrl).toBe(
         "https://mycompany.atlassian.net/browse/PROJ-1",
@@ -199,7 +199,7 @@ describe("jira automation actions", () => {
           summary: "x",
         } as never,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toMatch(/connection not found/i);
     });
   });
@@ -249,7 +249,7 @@ describe("jira automation actions", () => {
           transitionId: "31",
         } as never,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect((result.artifact as { issueKey: string }).issueKey).toBe("PROJ-1");
       expect((result.artifact as { status?: string }).status).toBe("Done");
     });
@@ -265,7 +265,7 @@ describe("jira automation actions", () => {
           transitionId: "31",
         } as never,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toMatch(/issueKey/i);
     });
   });
@@ -288,7 +288,7 @@ describe("jira automation actions", () => {
         },
         config: { connectionId: "conn-1", body: "Resolved" } as never,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(result.externalId).toBe("5001");
     });
   });
@@ -323,7 +323,7 @@ describe("jira automation actions", () => {
           statusCategory: "indeterminate",
         } as never,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       const artifact = result.artifact as {
         found: boolean;
         count: number;
@@ -359,7 +359,7 @@ describe("jira automation actions", () => {
           status: "Open",
         } as never,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       const artifact = result.artifact as {
         found: boolean;
         count: number;
@@ -380,7 +380,7 @@ describe("jira automation actions", () => {
         consumedArtifacts: {},
         config: { connectionId: "missing", projectKey: "PROJ" } as never,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toMatch(/connection not found/i);
     });
 
@@ -401,7 +401,7 @@ describe("jira automation actions", () => {
           labels: "   ",
         } as never,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toMatch(/labels.*rendered to an empty value/i);
       // It must NOT have hit the Jira search endpoint.
       expect(fetchFixture.calls).toHaveLength(0);

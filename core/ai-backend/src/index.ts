@@ -249,7 +249,7 @@ export default createBackendPlugin({
         aiToolCallsCounter.current = env
           .getExtensionPoint(usageMetricsExtensionPoint)
           .register({ kind: "counter",
-              name: "tool_calls",
+              id: "tool_calls",
               label: "AI tool calls",
               description: "How often each AI tool is called, by tool name (third-party tools are folded into third_party).",
               unit: "calls",

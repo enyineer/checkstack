@@ -45,7 +45,7 @@ export interface MentionProvider {
    */
   type: string;
   /** Plural noun shown as the suggestion group heading, e.g. "Incidents". */
-  displayName: Text;
+  label: Text;
   /**
    * Find records matching what the author has typed so far.
    *
@@ -109,7 +109,7 @@ function registry(): Map<string, MentionProvider> {
 /** Every registered provider, ordered by display name for a stable UI. */
 function listMentionProviders(): MentionProvider[] {
   return [...registry().values()].toSorted((a, b) =>
-    resolveText(a.displayName).localeCompare(resolveText(b.displayName)),
+    resolveText(a.label).localeCompare(resolveText(b.label)),
   );
 }
 
@@ -153,7 +153,7 @@ export async function searchMentions({
         return results.slice(0, limitPerType).map((suggestion) => ({
           ...suggestion,
           type: provider.type,
-          displayName: resolveText(provider.displayName),
+          displayName: resolveText(provider.label),
         }));
       } catch {
         return [];
@@ -267,13 +267,13 @@ export function unregisterMentionRoutes({ type }: { type: string }): void {
  */
 export function registerMentionRoutes({
   type,
-  displayName,
+  label: displayName,
   toRoute,
-}: Pick<MentionProvider, "type" | "displayName" | "toRoute">): void {
+}: Pick<MentionProvider, "type" | "label" | "toRoute">): void {
   const existing = registry().get(type);
   registry().set(type, {
     type,
-    displayName,
+    label: displayName,
     toRoute,
     search: existing?.search ?? (async () => []),
     ...(existing?.resolveRefs ? { resolveRefs: existing.resolveRefs } : {}),

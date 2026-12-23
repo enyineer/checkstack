@@ -188,7 +188,7 @@ export interface TargetSystemsResolution {
  * dimension has at most one provider per instance.
  */
 export interface AutomationTargetProvider {
-  dimension: TargetDimension;
+  id: TargetDimension;
   /** Sentence-case label, e.g. "Groups". */
   label: Text;
   /** Lucide icon the editor shows next to the dimension. */

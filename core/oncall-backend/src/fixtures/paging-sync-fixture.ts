@@ -52,7 +52,7 @@ export function createFixtureSyncProvider({
     icon: "Siren",
     config: new Versioned({ version: 1, schema: configSchema }),
     capabilities: { inbound, services: true },
-    test: async ({ config }) => ({
+    testConnection: async ({ config }) => ({
       ok: config.baseUrl.startsWith("https://"),
       message: config.baseUrl.startsWith("https://")
         ? "Reachable"

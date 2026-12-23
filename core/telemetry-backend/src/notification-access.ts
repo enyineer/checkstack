@@ -20,7 +20,7 @@ export function createTelemetrySourceNotificationAccessResolver({
   authClient: ResourceGatedAuthClient;
 }): NotificationResourceAccessResolver {
   return createResourceGatedAccessResolver({
-    targetTypeIds: [telemetrySourceTarget.targetTypeId],
+    targetTypeIds: [telemetrySourceTarget.id],
     objectType: telemetrySourceResource.type,
     readRule: telemetrySourceResource.rules.read,
     authClient,

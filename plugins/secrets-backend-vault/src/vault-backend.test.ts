@@ -180,7 +180,7 @@ describe("VaultBackend.test", () => {
       configStore: fakeConfigStore(tokenConfig),
       fetchImpl,
     });
-    expect(await backend.test!()).toEqual({
+    expect(await backend.testConnection!()).toEqual({
       ok: true,
       message: "Vault authentication succeeded.",
     });
@@ -196,7 +196,7 @@ describe("VaultBackend.test", () => {
       configStore: fakeConfigStore({ ...tokenConfig, credential: "WRONG" }),
       fetchImpl,
     });
-    const result = await backend.test!();
+    const result = await backend.testConnection!();
     expect(result.ok).toBe(false);
     expect(result.message).toMatch(/lookup failed/);
   });
@@ -208,7 +208,7 @@ describe("VaultBackend.test", () => {
       configStore: fakeConfigStore(undefined),
       fetchImpl,
     });
-    const result = await backend.test!();
+    const result = await backend.testConnection!();
     expect(result.ok).toBe(false);
     expect(result.message).toMatch(/not configured/);
   });
@@ -290,11 +290,11 @@ describe("VaultBackend config (form, configure, load, testDraft)", () => {
         validToken: "s.real-token",
       }).fetchImpl,
     });
-    const kept = await backend.connection!.testDraft!({
+    const kept = await backend.connection!.testConnection!({
       values: { address: ADDRESS, mount: "other", authMethod: "token" },
     });
     expect(kept.ok).toBe(true);
-    const wrong = await backend.connection!.testDraft!({
+    const wrong = await backend.connection!.testConnection!({
       values: { address: ADDRESS, authMethod: "token", credential: "s.wrong" },
     });
     expect(wrong.ok).toBe(false);

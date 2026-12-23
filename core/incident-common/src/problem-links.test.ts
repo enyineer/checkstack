@@ -12,7 +12,7 @@ import { incidentAccess, incidentResource } from "./access";
 
 describe("incidentProblemLink", () => {
   it("is gated on reading the incident itself (link type id incident.incident)", () => {
-    expect(incidentProblemLink.linkTypeId).toBe("incident.incident");
+    expect(incidentProblemLink.id).toBe("incident.incident");
     expect(incidentProblemLink.gate).toEqual({
       by: "resource",
       resourceType: incidentResource.type,

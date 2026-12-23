@@ -179,7 +179,7 @@ describe("defineAlertType", () => {
   });
 
   it("namespaces the id and builds typed subjects", () => {
-    expect(alert.alertTypeId).toBe("incident.incidents");
+    expect(alert.id).toBe("incident.incidents");
     expect(alert.about(systemTarget, "a", { parents: [grp("g")] })).toEqual({
       targetTypeId: "catalog.system",
       resourceKey: "a",

@@ -53,7 +53,7 @@ function makeProbeAction(): {
           rpcClient.forPlugin as unknown as () => { __appId: string }
         )();
         seen.push(tag.__appId);
-        return { success: true };
+        return { ok: true };
       },
     }),
   };
@@ -162,7 +162,7 @@ describe("action requiredAccessRules enforced against runAs", () => {
         requiredAccessRules: [thingManageRule],
         execute: async () => {
           ran.value = true;
-          return { success: true };
+          return { ok: true };
         },
       }),
     };

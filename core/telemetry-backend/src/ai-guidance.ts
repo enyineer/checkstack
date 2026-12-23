@@ -54,7 +54,7 @@ export function buildTelemetryGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "sources",
-      title: "Adding telemetry sources",
+      label: "Adding telemetry sources",
       body: TELEMETRY_SOURCE_INSTRUCTION,
       tools: TELEMETRY_SOURCE_TOOLS,
     },

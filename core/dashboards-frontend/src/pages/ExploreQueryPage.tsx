@@ -81,7 +81,7 @@ export function ExploreQueryPage(): React.ReactElement {
     setDraft({
       panel: seedPanel({
         seed: seed ?? {
-          dataSourceId: registered.metadata.dataSourceId,
+          dataSourceId: registered.metadata.id,
           query: {},
         },
         dataSource: registered.metadata,
@@ -206,8 +206,8 @@ export function ExploreQueryPage(): React.ReactElement {
               <SelectContent>
                 {queryVisualizations.map(({ metadata }) => (
                   <SelectItem
-                    key={metadata.visualizationId}
-                    value={metadata.visualizationId}
+                    key={metadata.id}
+                    value={metadata.id}
                   >
                     {resolveText(metadata.label)}
                   </SelectItem>

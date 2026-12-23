@@ -962,7 +962,7 @@ export function makeRecordingAction(opts?: { produces?: boolean }): {
           consumedArtifacts: ctx.consumedArtifacts,
         });
         return {
-          success: true,
+          ok: true,
           artifact: { recorded: ctx.config.value },
         };
       },
@@ -983,7 +983,7 @@ export function makeFailingAction(): DefinedActionOf<{ reason: string }, never> 
       schema: z.object({ reason: z.string().max(1000).describe("Reason") }),
     }),
     execute: async (ctx) => ({
-      success: false,
+      ok: false,
       error: ctx.config.reason,
     }),
   });

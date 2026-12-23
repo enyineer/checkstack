@@ -129,7 +129,7 @@ export interface SystemHubContributor {
    * be the contributing plugin's id or start with `<pluginId>.` (verified at
    * registration, so a plugin can never squat another's source).
    */
-  sourceId: string;
+  id: string;
   /** How the hub gates this source (see {@link SystemHubSourceAccess}). */
   access: SystemHubSourceAccess;
   /**

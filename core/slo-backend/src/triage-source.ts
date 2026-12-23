@@ -85,8 +85,8 @@ export function createSloTriageSource({
   notifier?: TriageChangeNotifier;
 }): TriageIssueSource {
   return {
-    sourceId: SLO_TRIAGE_SOURCE_ID,
-    title: "SLOs",
+    id: SLO_TRIAGE_SOURCE_ID,
+    label: "SLOs",
     kinds: [SLO_TRIAGE_KIND],
     accessRule: sloAccess.slo.read,
     readAll: async () => {

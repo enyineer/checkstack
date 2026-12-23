@@ -80,8 +80,8 @@ export function followDetails({
   component: FollowDetailsComponent;
 }): FollowDetailsMetadata {
   return {
-    alertTypeId: alertType.alertTypeId,
-    targetTypeId: target.targetTypeId,
+    alertTypeId: alertType.id,
+    targetTypeId: target.id,
     component,
   };
 }

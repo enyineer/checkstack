@@ -129,7 +129,7 @@ describe.skipIf(!isIntegrationEnabled())("migration 0025: recovery time (real Po
     );
     for (const { state_thresholds } of result.rows) {
       const parsed = await stateThresholds.safeParse(state_thresholds);
-      expect(parsed.success).toBe(true);
+      expect(parsed.ok).toBe(true);
     }
   });
 });

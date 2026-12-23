@@ -24,7 +24,7 @@ function createStrategy(
     messageFormat: markdownMessageFormat,
     contactResolution: { type: "auth-email" },
     config: new Versioned({ version: 1, schema: z.object({}) }),
-    send: async () => ({ success: true }),
+    send: async () => ({ ok: true }),
     ...extra,
   };
   return defineNotificationStrategy(strategy);

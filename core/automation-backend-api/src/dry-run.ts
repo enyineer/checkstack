@@ -55,7 +55,7 @@ export function dryRunPlan<TArtifact = never>({
   artifact?: TArtifact;
 }): ActionResult<TArtifact> {
   return {
-    success: true,
+    ok: true,
     dryRun: payload === undefined ? { summary } : { summary, payload },
     externalId,
     artifact,
@@ -72,7 +72,7 @@ export function dryRunProblems<TArtifact = never>({
   problems: string[];
 }): ActionResult<TArtifact> {
   return {
-    success: false,
+    ok: false,
     error: problems.join(" "),
     dryRun: {
       summary: "This step would fail if it ran now.",

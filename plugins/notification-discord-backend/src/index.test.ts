@@ -329,7 +329,7 @@ describe("Discord Notification Strategy", () => {
         const result = await discordStrategy.send(
           makeContext("http://169.254.169.254/latest/meta-data"),
         );
-        expect(result.success).toBe(false);
+        expect(result.ok).toBe(false);
         // The SSRF pre-flight must fail closed: no request is ever dispatched.
         expect(fetchSpy).not.toHaveBeenCalled();
       } finally {
@@ -352,7 +352,7 @@ describe("Discord Notification Strategy", () => {
       });
       // A public IP literal passes the pre-flight (no DNS, not in a denied range).
       const result = await strategy.send(makeContext("https://93.184.216.34/hook"));
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("redirect");
       // Only the original target was requested; the Location was never followed.
       expect(requested).toHaveLength(1);
@@ -379,7 +379,7 @@ describe("Discord Notification Strategy", () => {
       const result = await strategy.send(
         makeContext("https://rebind.example/hook"),
       );
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(delivered).toBe(false);
       expect(lookups).toBe(2);
     });
@@ -398,7 +398,7 @@ describe("Discord Notification Strategy", () => {
       const result = await strategy.send(
         makeContext("https://hooks.example.com/hook"),
       );
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(method).toBe("POST");
     });
   });

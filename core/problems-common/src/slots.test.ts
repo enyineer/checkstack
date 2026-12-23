@@ -12,8 +12,8 @@ describe("defineProblemEvidenceRenderer", () => {
     });
     expect(extension.slot).toBe(ProblemEvidenceSlot);
     expect(extension.id).toBe(
-      `acme.problem-evidence.${fixtureHealthKind.kindId}`,
+      `acme.problem-evidence.${fixtureHealthKind.id}`,
     );
-    expect(extension.metadata?.kindId).toBe(fixtureHealthKind.kindId);
+    expect(extension.metadata?.kindId).toBe(fixtureHealthKind.id);
   });
 });

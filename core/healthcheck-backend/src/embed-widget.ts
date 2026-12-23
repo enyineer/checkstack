@@ -174,7 +174,7 @@ const healthCardWidget = defineEmbedWidget({
   plugin: pluginMetadata,
   id: "health",
   surface: "entity-card",
-  title: "Health",
+  label: "Health",
   description: "The status of the Checkstack system this entity links to.",
   appliesTo: { entityKinds: ["component"] },
   dataSource: {
@@ -205,7 +205,7 @@ const healthSectionWidget = defineEmbedWidget({
   plugin: pluginMetadata,
   id: "healthSection",
   surface: "entity-section",
-  title: "Health",
+  label: "Health",
   description: "The status of the systems this entity links to, and their checks summary.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: {
@@ -266,7 +266,7 @@ const checksWidget = defineEmbedWidget({
   plugin: pluginMetadata,
   id: "checks",
   surface: "entity-section",
-  title: "Health checks",
+  label: "Health checks",
   description: "Each check of the linked systems, with its human result and last run.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: {
@@ -323,7 +323,7 @@ const recentRunsWidget = defineEmbedWidget({
   plugin: pluginMetadata,
   id: "recentRuns",
   surface: "home",
-  title: "Recent runs",
+  label: "Recent runs",
   description: "The latest health-check runs across the systems you can read.",
   appliesTo: {},
   dataSource: {
@@ -466,7 +466,7 @@ const fleetHealthWidget = defineEmbedWidget({
   id: "fleetHealth",
   surface: "home",
   scope: "instance",
-  title: "Fleet health",
+  label: "Fleet health",
   description: "How many of the systems you can read are healthy, degraded or down.",
   appliesTo: {},
   dataSource: {
@@ -558,7 +558,7 @@ const systemsOverviewWidget = defineEmbedWidget({
   id: "systemsOverview",
   surface: "home",
   scope: "instance",
-  title: "Systems",
+  label: "Systems",
   description: "The systems you can read with their health status, worst first.",
   appliesTo: {},
   dataSource: {
@@ -677,7 +677,7 @@ const checkHistoryWidget = defineEmbedWidget({
   plugin: pluginMetadata,
   id: "checkHistory",
   surface: "entity-section",
-  title: "Check history",
+  label: "Check history",
   description: "The recent runs of each check on the systems this entity links to.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: { procedure: "healthcheck.getHistory", inputMapping: { systemIds: "systemIds" } },

@@ -17,22 +17,16 @@ import {
 
 /**
  * A stored query brought to the data source's CURRENT shape (its `$v` version
- * migrated forward); feed the result to `spec.querySchema`.
+ * migrated forward); feed the result to `spec.query.schema`.
  */
 export function parseStoredQuery({
   spec,
   query,
 }: {
-  spec: Pick<DashboardDataSourceSpec, "queryVersion" | "queryMigrations">;
+  spec: Pick<DashboardDataSourceSpec, "query">;
   query: Record<string, unknown>;
 }): Record<string, unknown> {
-  return migrateStoredDocument({
-    document: query,
-    versioning: {
-      version: spec.queryVersion,
-      migrations: spec.queryMigrations,
-    },
-  });
+  return migrateStoredDocument({ document: query, versioned: spec.query });
 }
 
 /** A data source block erased for the registries (see {@link eraseDataSourceBlock}). */
@@ -44,7 +38,7 @@ export interface ErasedDataSourceBlock {
 /**
  * Erase a data source block's query type for the registries, keeping every
  * part of it checked against `Q` up to here. The erased snapshot reader parses
- * the stored query with the block's own `querySchema` before calling the typed
+ * the stored query with the block's own `query` schema before calling the typed
  * reader, so the reader only ever sees a `Q`.
  */
 export function eraseDataSourceBlock<Q extends DataSourceQuery>(
@@ -54,14 +48,14 @@ export function eraseDataSourceBlock<Q extends DataSourceQuery>(
     snapshot,
     kind: _kind,
     aliasNamespaces: _aliasNamespaces,
-    querySchema,
+    query: queryType,
     requiredFields,
     ai,
     ...rest
   } = block;
   const spec: DashboardDataSourceSpec = {
     ...rest,
-    querySchema,
+    query: queryType,
     requiredFields: [...requiredFields],
     ai,
   };
@@ -70,7 +64,7 @@ export function eraseDataSourceBlock<Q extends DataSourceQuery>(
     read: ({ query, ...args }) =>
       snapshot.read({
         ...args,
-        query: querySchema.parse(parseStoredQuery({ spec, query })),
+        query: queryType.schema.parse(parseStoredQuery({ spec, query })),
       }),
   };
   return { spec, reader };
@@ -124,12 +118,12 @@ export function createBuildingBlocksRegistry(): BuildingBlocksRegistry {
   const dataSources = createOwnedRegistry<DashboardDataSourceSpec>({
     name: "dashboards.data-source",
     idMode: "verify",
-    idOf: (spec) => spec.dataSourceId,
+    idOf: (spec) => spec.id,
     validate: ({ definition }) => {
       const problems = checkDataSourceSpec({ spec: definition });
       if (problems.length > 0) {
         throw new Error(
-          `Dashboard data source ${definition.dataSourceId} is inconsistent: ${problems.join("; ")}`,
+          `Dashboard data source ${definition.id} is inconsistent: ${problems.join("; ")}`,
         );
       }
     },
@@ -137,19 +131,19 @@ export function createBuildingBlocksRegistry(): BuildingBlocksRegistry {
   const widgets = createOwnedRegistry<DashboardWidgetSpec>({
     name: "dashboards.widget",
     idMode: "verify",
-    idOf: (spec) => spec.widgetId,
+    idOf: (spec) => spec.id,
   });
   return {
     registerDataSource(spec, options) {
       dataSources.register({
-        owner: ownerOf({ id: spec.dataSourceId, options }),
+        owner: ownerOf({ id: spec.id, options }),
         definition: spec,
         allowedNamespaces: options?.allowedNamespaces,
       });
     },
     registerWidget(spec, options) {
       widgets.register({
-        owner: ownerOf({ id: spec.widgetId, options }),
+        owner: ownerOf({ id: spec.id, options }),
         definition: spec,
         allowedNamespaces: options?.allowedNamespaces,
       });
@@ -169,22 +163,22 @@ export function createBuildingBlocksRegistry(): BuildingBlocksRegistry {
  */
 export const CORE_DASHBOARD_WIDGETS: DashboardWidgetSpec[] = [
   {
-    widgetId: "dashboard.welcome",
-    title: "Welcome",
+    id: "dashboard.welcome",
+    label: "Welcome",
     description:
       "Welcome tip for new users. Best as the first, full-width row of a global dashboard. The queue-lag alert and the guest sign-in card are always at the top of Home, not in this widget.",
     defaultSize: { w: 24, h: 6 },
   },
   {
-    widgetId: "dashboard.system-health",
-    title: "System health",
+    id: "dashboard.system-health",
+    label: "System health",
     description:
       "Fleet health overview of every system the viewer can see, with the systems that need attention. Suits a global overview dashboard.",
     defaultSize: { w: 24, h: 14 },
   },
   {
-    widgetId: "dashboard.recent-activity",
-    title: "Recent activity",
+    id: "dashboard.recent-activity",
+    label: "Recent activity",
     description: "Live feed of health-check runs as they complete.",
     defaultSize: { w: 24, h: 11 },
   },
@@ -202,12 +196,12 @@ export function stampPanelDocuments({
   getDataSource,
 }: {
   panels: Panel[];
-  getDataSource: (id: string) => Pick<DashboardDataSourceSpec, "queryVersion"> | undefined;
+  getDataSource: (id: string) => Pick<DashboardDataSourceSpec, "query"> | undefined;
 }): Panel[] {
   const builtin = new Map<string, number>(
     Object.values(BUILTIN_VISUALIZATION_SPECS).map((viz) => [
-      viz.visualizationId,
-      viz.optionsVersion,
+      viz.id,
+      viz.options.version,
     ]),
   );
   return panels.map((panel) => {
@@ -221,7 +215,7 @@ export function stampPanelDocuments({
           ...query,
           query: stampDocumentVersion({
             document: query.query,
-            version: spec.queryVersion,
+            version: spec.query.version,
           }),
         };
       }),

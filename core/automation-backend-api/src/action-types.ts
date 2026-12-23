@@ -548,7 +548,7 @@ export interface DryRunReport {
  * - `retryAfterMs` is honoured by the queue when set.
  */
 export interface ActionResult<TArtifact = unknown> {
-  success: boolean;
+  ok: boolean;
   /**
    * Only set by an action's `dryRun`: a readable summary of what `execute`
    * would do plus the exact payload/request/diff it would send. Surfaced by the

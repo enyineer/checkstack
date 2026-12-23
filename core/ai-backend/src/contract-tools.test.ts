@@ -17,7 +17,7 @@ const listIncidents = proc({
   userType: "authenticated",
   docs: { summary: "Test procedure" },
   access: [incidentRead],
-  ai: { title: "Test tool", effect: "read", description: "List incidents.", name: "incident.list" },
+  ai: { label: "Test tool", effect: "read", description: "List incidents.", id: "incident.list" },
 }).input(z.object({}));
 
 const getIncident = proc({
@@ -25,7 +25,7 @@ const getIncident = proc({
   docs: { summary: "Test procedure" },
   access: [incidentRead],
   ai: {
-    title: "Test tool",
+    label: "Test tool",
     effect: "read",
     description: "Get one incident. Ids come from {{tool:incident.list}}.",
   },
@@ -35,13 +35,13 @@ const deleteIncident = proc({
   userType: "authenticated",
   docs: { summary: "Test procedure" },
   access: [incidentRead],
-  ai: { title: "Test tool", effect: "destructive", description: "Delete an incident." },
+  ai: { label: "Test tool", effect: "destructive", description: "Delete an incident." },
 }).input(z.object({ id: z.string() }));
 
 function handAuthored(name: string): RegisteredAiTool {
   return {
-    name,
-    title: "Test tool",
+    id: name,
+    label: "Test tool",
     description: "hand-authored",
     effect: "mutate",
     input: z.object({}),
@@ -66,7 +66,7 @@ const listRuns = proc({
   userType: "authenticated",
   docs: { summary: "Test procedure" },
   access: [incidentRead],
-  ai: { title: "Test tool", effect: "read", description: "List runs." },
+  ai: { label: "Test tool", effect: "read", description: "List runs." },
 })
   .input(
     z.object({
@@ -148,7 +148,7 @@ describe("createContractToolSync", () => {
     access: [],
         userType: "user",
         docs: { summary: "Test procedure" },
-        ai: { title: "Test tool", effect: "read", description: "List invoices." },
+        ai: { label: "Test tool", effect: "read", description: "List invoices." },
       }),
     });
     expect(sync.sync().registered).toEqual(["billing_listInvoices"]);
@@ -170,7 +170,7 @@ describe("createContractToolSync", () => {
     access: [],
       userType: "authenticated",
       docs: { summary: "Test procedure" },
-      ai: { title: "Test tool", effect: "read", description: "New text.", name: "incident.list" },
+      ai: { label: "Test tool", effect: "read", description: "New text.", id: "incident.list" },
     });
     contracts.set("incident", { listIncidents: reloaded });
     const report = sync.sync();
@@ -238,7 +238,7 @@ describe("createContractToolSync", () => {
       userType: "authenticated",
       docs: { summary: "Test procedure" },
       ai: {
-        title: "Test tool",
+        label: "Test tool",
         effect: "read",
         description: "Use {{tool:automation.createAutomation}} to write.",
       },
@@ -281,7 +281,7 @@ describe("createContractToolSync", () => {
     access: [],
       userType: "authenticated",
       docs: { summary: "Test procedure" },
-      ai: { title: "Test tool", effect: "read", description: "See {{tool:ghost.tool}}." },
+      ai: { label: "Test tool", effect: "read", description: "See {{tool:ghost.tool}}." },
     });
     const { sync, errors } = setup({ incident: { broken } });
     expect(sync.sync().unresolvedPlaceholders).toEqual([

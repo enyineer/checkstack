@@ -7,7 +7,7 @@ import { createProviderRegistry } from "./provider-registry";
 
 const provider = (id: string): VoiceProvider => ({
   id,
-  displayName: id,
+  label: id,
   config: new Versioned({ version: 1, schema: z.object({}) }),
   placeCall: async () => {},
 });

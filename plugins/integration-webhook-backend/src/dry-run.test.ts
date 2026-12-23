@@ -45,7 +45,7 @@ describe("webhook.send dryRun", () => {
         customHeaders: [{ name: "X-Trace", value: "t1" }],
       },
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.dryRun?.summary).toContain("POST https://example.com/hook");
     expect(result.dryRun?.payload).toEqual({
       method: "POST",
@@ -77,7 +77,7 @@ describe("webhook.send dryRun", () => {
       },
     ]) {
       const result = await action.dryRun!({ ...ctx, config });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       const text = JSON.stringify(result.dryRun);
       expect(text).not.toContain("tok-secret");
       expect(text).not.toContain("pw-secret");
@@ -91,7 +91,7 @@ describe("webhook.send dryRun", () => {
       ...ctx,
       config: { ...base, url: "not a url", authType: "bearer" },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("not valid");
     expect(result.error).toContain("bearer token");
     expect(fetchCalls).toBe(0);

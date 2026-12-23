@@ -165,7 +165,7 @@ describe("consumed artifacts (consumes)", () => {
       consumes: [recordedArtifactType],
       execute: async (ctx) => {
         consumed.push(ctx.consumedArtifacts);
-        return { success: true };
+        return { ok: true };
       },
     });
     actions.register(consumer, testPlugin);

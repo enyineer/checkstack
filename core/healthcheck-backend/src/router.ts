@@ -171,7 +171,7 @@ function strategyTemplates({
     label: resolveText(template.label),
     description: resolveOptionalText(template.description),
     icon: template.icon,
-    featured: template.featured,
+    featured: template.featuredOrder,
     config: template.config,
     collectors: template.collectors.map((collector) => ({
       collectorId: collector.collectorId,

@@ -84,7 +84,7 @@ describe("backstage team destination", () => {
       layoutConfig: undefined,
       logger,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(bodies[0]).toMatchObject({
       recipients: { type: "entity", entityRef: "group:default/payments" },
       payload: {

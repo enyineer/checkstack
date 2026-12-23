@@ -102,7 +102,7 @@ export default createBackendPlugin({
           // The change subscription returns its unsubscribe; the registry calls
           // it when the contributing plugin is uninstalled.
           const unsubscribe = source.subscribe?.(({ systemIds }) =>
-            onSourceChanged?.({ sourceId: source.sourceId, systemIds }),
+            onSourceChanged?.({ sourceId: source.id, systemIds }),
           );
           registry.addSource({ source, owner: plugin, unsubscribe });
         },

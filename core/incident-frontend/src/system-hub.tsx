@@ -126,7 +126,7 @@ export const incidentSystemHubExtensions = [
       tabId: SystemTabIds.incidents,
       order: 30,
       width: "half",
-      readGate: { procedure: incidentContract.getIncidentsForSystem },
+      gate: { procedure: incidentContract.getIncidentsForSystem },
     },
   }),
   ext.metadata(SystemActionsSlot, {

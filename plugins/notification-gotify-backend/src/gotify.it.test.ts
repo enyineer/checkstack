@@ -86,7 +86,7 @@ describeItService("gotify", "notification-gotify against Gotify", () => {
         source: "Incidents",
       },
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     const stored = (await messages()).find((m) => m.title === title)!;
     expect(stored).toBeDefined();
     expect(result.externalId).toBe(String(stored.id));
@@ -106,7 +106,7 @@ describeItService("gotify", "notification-gotify against Gotify", () => {
     ["critical", 10],
   ] as const)("maps importance %s to Gotify priority %d", async (importance, priority) => {
     const title = `prio-${importance}-${Date.now()}`;
-    expect((await send({ notification: { title, importance, type: "t" } })).success).toBe(true);
+    expect((await send({ notification: { title, importance, type: "t" } })).ok).toBe(true);
     expect((await messages()).find((m) => m.title === title)?.priority).toBe(priority);
   });
 
@@ -121,7 +121,7 @@ describeItService("gotify", "notification-gotify against Gotify", () => {
 
   it("truncates an oversized title to Gotify-safe bounds and still delivers", async () => {
     const result = await send({ notification: { title: "T".repeat(600), body: "b".repeat(9000), importance: "info", type: "t" } });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     const latest = (await messages())[0]!;
     expect(latest.title.length).toBeLessThanOrEqual(250);
     expect(latest.message.length).toBeLessThanOrEqual(4000);
@@ -129,13 +129,13 @@ describeItService("gotify", "notification-gotify against Gotify", () => {
 
   it("reports an error for an invalid application token (401 from Gotify)", async () => {
     const result = await send({ notification: { title: "nope", importance: "info", type: "t" }, token: "A-not-a-token" });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("401");
   });
 
   it("reports an error when the server is unreachable", async () => {
     const result = await send({ notification: { title: "nope", importance: "info", type: "t" }, serverUrl: `http://${GOTIFY_NAME}:1` });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("Gotify");
   });
 
@@ -150,7 +150,7 @@ describeItService("gotify", "notification-gotify against Gotify", () => {
       layoutConfig: undefined,
       logger,
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("private/internal/reserved");
   });
 });

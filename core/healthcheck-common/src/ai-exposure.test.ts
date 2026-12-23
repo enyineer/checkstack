@@ -16,7 +16,7 @@ function exposureOf(key: string) {
   return (procedures[key]["~orpc"].meta as { ai?: unknown }).ai as
     | {
         effect: string;
-        name?: string;
+        id?: string;
         description: string;
         core?: boolean;
       }
@@ -28,7 +28,7 @@ describe("healthcheck-common AI exposure", () => {
     it(`${key} is exposed as the read tool ${name}`, () => {
       const ai = exposureOf(key);
       expect(ai?.effect).toBe("read");
-      expect(ai?.name).toBe(name);
+      expect(ai?.id).toBe(name);
       expect(Boolean(ai?.core)).toBe(core);
       expect(ai?.description.trim().length).toBeGreaterThan(0);
       // Calm prose: no "Read-only." suffix (annotations carry that).
@@ -44,7 +44,7 @@ describe("healthcheck-common AI exposure", () => {
 interface Exposure {
   effect?: string;
   description?: string;
-  handTool?: { name: string };
+  handTool?: { id: string };
   exclude?: string;
   core?: boolean;
 }
@@ -97,7 +97,7 @@ describe("healthcheck-common AI exposure coverage", () => {
 
   it("every handTool target is a listed hand-authored tool", () => {
     const covered = Object.keys(allProcedures).flatMap((key) => {
-      const target = allExposure(key)?.handTool?.name;
+      const target = allExposure(key)?.handTool?.id;
       return target ? [{ key, target }] : [];
     });
     expect(covered.length).toBeGreaterThan(0);

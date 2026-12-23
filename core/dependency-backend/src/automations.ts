@@ -356,7 +356,7 @@ export function createDependencyActions(
         });
         logger.info(`Automation created dependency ${created.id}`);
         return {
-          success: true,
+          ok: true,
           externalId: created.id,
           artifact: {
             dependencyId: created.id,
@@ -368,7 +368,7 @@ export function createDependencyActions(
       } catch (error) {
         // Both duplicate-edge and cycle detection throw — surface the
         // user-facing message so the run-detail UI shows the reason.
-        return { success: false, error: extractErrorMessage(error) };
+        return { ok: false, error: extractErrorMessage(error) };
       }
     },
   });
@@ -411,7 +411,7 @@ export function createDependencyActions(
       const existing = await deps.service.getDependencyById(config.dependencyId);
       if (!existing) {
         return {
-          success: false,
+          ok: false,
           error: `Dependency not found: ${config.dependencyId}`,
         };
       }
@@ -423,13 +423,13 @@ export function createDependencyActions(
       });
       if (!removed) {
         return {
-          success: false,
+          ok: false,
           error: `Dependency ${config.dependencyId} disappeared mid-delete`,
         };
       }
       logger.info(`Automation removed dependency ${existing.id}`);
       return {
-        success: true,
+        ok: true,
         externalId: existing.id,
         artifact: {
           dependencyId: existing.id,

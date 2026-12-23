@@ -192,7 +192,7 @@ export function buildAnomalyProblemDispatch({
       : (problem.summary ?? `**${label}** is anomalous.`);
   const systemUrl = resolveRoute(catalogRoutes.routes.systemDetail, { systemId });
   return {
-    alertTypeId: anomalyAlertType.alertTypeId,
+    alertTypeId: anomalyAlertType.id,
     about: [anomalyAlertType.about(catalogSystemTarget, systemId)],
     excludeUserIds: [...mutedUserIds],
     ...(environmentId ? { originEnvironmentId: environmentId } : {}),

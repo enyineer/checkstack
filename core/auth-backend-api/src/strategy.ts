@@ -181,7 +181,7 @@ export interface AuthStrategy<
    * an expected failure. Omit for a strategy with nothing to check: the sign-in
    * method setup page then shows no Test section.
    */
-  test?(args: {
+  testConnection?(args: {
     config: Config;
     signal?: AbortSignal;
   }): Promise<ConnectionTestOutcome>;

@@ -73,7 +73,7 @@ function setup() {
   );
   registry.addSource({
     source: {
-      sourceId: "test.issues", title: "Test title",
+      id: "test.issues", label: "Test title",
       kinds: [testKind("test.check")],
       accessRule: rule,
       readAll,
@@ -176,7 +176,7 @@ describe("responders from several providers", () => {
     const { service, registry } = setup();
     registry.addResponderProvider({
       provider: {
-        priority: 50,
+        order: 50,
         respondersOf: async () =>
           new Map([["s1", [{ userId: "grace", name: "Grace" }]]]),
       },
@@ -184,7 +184,7 @@ describe("responders from several providers", () => {
     });
     registry.addResponderProvider({
       provider: {
-        priority: 10,
+        order: 10,
         respondersOf: async () =>
           new Map([
             [
@@ -216,13 +216,13 @@ describe("task kinds", () => {
     const warn = mock((_: string) => {});
     registry.addTaskSource({
       source: {
-        sourceId: "test.tasks", title: "Test title",
+        id: "test.tasks", label: "Test title",
         kinds: [
           {
             id: "test.soon",
             label: "Soon",
             actionLabel: "Open it",
-            rank: 1,
+            order: 1,
             dueNoun: "Window",
           },
         ],

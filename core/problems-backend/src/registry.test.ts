@@ -116,7 +116,7 @@ describe("problems registry", () => {
     unregisterAllRegistriesByOwner({ pluginId: "fakehealth" });
 
     expect(registry.kind("fakehealth.system-health")).toBeUndefined();
-    expect(registry.kind(fixtureSatelliteKind.kindId)).toBeDefined();
+    expect(registry.kind(fixtureSatelliteKind.id)).toBeDefined();
     expect(registry.linkTypes()).toHaveLength(0);
     expect(registry.muteSources()).toHaveLength(0);
   });
@@ -157,14 +157,14 @@ describe("problems registry", () => {
         },
       },
     });
-    await registry.kind(kind.kindId)!.notify!({
+    await registry.kind(kind.id)!.notify!({
       message: "opened",
       idempotencyKey: "k",
       flapSummary: null,
       defaultFollowerUserIds: [],
       problem: {
         id: "p1",
-        kindId: kind.kindId,
+        kindId: kind.id,
         key: { systemId: "s1" },
         keyVersion: 1,
         evidenceVersion: 1,

@@ -244,7 +244,7 @@ describe("docs tools registration + resolution", () => {
 
     const names = resolver
       .resolveTools(userWith(["ai.chat.read"]))
-      .map((t) => t.name)
+      .map((t) => t.id)
       .sort();
     expect(names).toEqual(["ai_getDoc", "ai_listDocs", "ai_searchDocs"]);
   });
@@ -260,7 +260,7 @@ describe("docs tools registration + resolution", () => {
 
     const names = resolver
       .resolveTools(userWith(["incident.incident.read"]))
-      .map((t) => t.name);
+      .map((t) => t.id);
     expect(names).toEqual([]);
   });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
+import { Versioned } from "@checkstack/common";
 import {
   BUILTIN_VISUALIZATION_SPECS,
   checkDataSourceSpec,
@@ -16,7 +17,7 @@ const valid = defineDashboardDataSourceSpec<z.infer<typeof Query>>({
   label: "Things",
   description: "Demo data source",
   produces: ["timeseries"],
-  querySchema: Query,
+  query: new Versioned({ version: 1, schema: Query }),
   requiredFields: ["streamId"],
   requiredCapabilities: ["demo.view"],
   ai: {
@@ -54,7 +55,7 @@ describe("type level: shapes are checked against their schema", () => {
       label: "Things",
       description: "Demo data source",
       produces: ["timeseries"],
-      querySchema: Query,
+      query: new Versioned({ version: 1, schema: Query }),
       requiredFields: ["streamId"],
       requiredCapabilities: [],
       ai: {
@@ -70,14 +71,17 @@ describe("type level: shapes are checked against their schema", () => {
 
   it("rejects visualization default options the options schema does not accept", () => {
     const base = {
+      plugin: { pluginId: "demo" },
       id: "notes",
-      visualizationId: "demo.notes",
       label: "Notes",
       description: "Notes",
       acceptsQueries: false,
       accepts: [],
       defaultSize: { w: 4, h: 4 },
-      optionsSchema: z.object({ markdown: z.string().default("") }),
+      options: new Versioned({
+        version: 1,
+        schema: z.object({ markdown: z.string().default("") }),
+      }),
       useFor: "notes",
     };
     expect(defineVisualizationSpec({ ...base, defaultOptions: {} }).defaultOptions).toEqual({});
@@ -89,7 +93,7 @@ describe("type level: shapes are checked against their schema", () => {
 
   it("every built-in visualization's default options parse with its schema", () => {
     for (const spec of Object.values(BUILTIN_VISUALIZATION_SPECS)) {
-      expect(spec.optionsSchema.safeParse(spec.defaultOptions).success).toBe(true);
+      expect(spec.options.schema.safeParse(spec.defaultOptions).success).toBe(true);
     }
   });
 });

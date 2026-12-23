@@ -65,7 +65,7 @@ function makeDeps() {
             .describe("Level"),
         }),
       }),
-      execute: async () => ({ success: true }),
+      execute: async () => ({ ok: true }),
     }),
     meta,
   );
@@ -88,7 +88,7 @@ function makeProducerDeps() {
       label: "Create Thing",
       config: new Versioned({ version: 1, schema: z.object({}) }),
       produces: thingType,
-      execute: async () => ({ success: true, artifact: { ok: true } }),
+      execute: async () => ({ ok: true, artifact: { ok: true } }),
     }),
     meta,
   );
@@ -113,7 +113,7 @@ function makeConnectionDeps() {
       }),
       connectionProviderId: "integration-jira.jira",
       produces: issueType,
-      execute: async () => ({ success: true, artifact: { key: "X-1" } }),
+      execute: async () => ({ ok: true, artifact: { key: "X-1" } }),
     }),
     meta,
   );

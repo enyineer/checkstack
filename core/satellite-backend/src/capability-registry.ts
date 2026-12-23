@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@checkstack/common";
 import { createOwnedRegistry } from "@checkstack/backend-api";
 import type { Logger, PluginMetadata } from "@checkstack/common";
 import {
@@ -33,17 +34,7 @@ export class SatelliteCapabilityRegistryImpl
   private readonly handlers = createOwnedRegistry<SatelliteCapabilityHandler>({
     name: "satellite.capability",
     idMode: "verify",
-    idOf: (handler) => handler.kind,
-    validate: ({ definition, owner }) => {
-      if (
-        !Number.isInteger(definition.payloadVersion) ||
-        definition.payloadVersion < 1
-      ) {
-        throw new Error(
-          `satellite.capability "${definition.kind}" (plugin ${owner.pluginId}) must declare payloadVersion as an integer >= 1.`,
-        );
-      }
-    },
+    idOf: (handler) => handler.id,
   });
   private emitConfigChanged?: (input: {
     kind: string;
@@ -77,7 +68,7 @@ export class SatelliteCapabilityRegistryImpl
       definition: handler,
     });
     this.logger?.debug(
-      `Registered satellite capability "${handler.kind}" (plugin ${plugin.pluginId})`,
+      `Registered satellite capability "${handler.id}" (plugin ${plugin.pluginId})`,
     );
   }
 
@@ -124,42 +115,38 @@ export class SatelliteCapabilityRegistryImpl
   }
 }
 
-/** The outcome of checking one inbound capability payload against its handler. */
-export type CapabilityPayloadCheck =
-  | { ok: true; version: number }
+/** The outcome of reading one inbound capability payload for its handler. */
+export type CapabilityPayloadRead =
+  | { ok: true; payload: unknown }
   | { ok: false; reason: string };
 
 /**
- * Check an inbound capability payload before the handler sees it: a payload
- * stamped with a version NEWER than the handler understands is refused (the
- * agent is ahead of this core and must not be misread), and a payload that does
- * not match the handler's declared schema is refused. An unstamped payload is
- * version 1. Pure, so the WS handler and tests share it.
+ * Read an inbound capability payload before the handler sees it: bring one an
+ * older agent sent to the handler's version and validate it. A payload stamped
+ * with a version NEWER than the handler understands is refused (the agent is
+ * ahead of this core and must not be misread), and so is one that does not match
+ * the schema. An unstamped payload is version 1.
  */
-export function checkCapabilityPayload({
+export async function readCapabilityPayload({
   handler,
-  version,
+  version = 1,
   payload,
 }: {
-  handler: Pick<SatelliteCapabilityHandler, "kind" | "payloadVersion" | "payloadSchema">;
+  handler: Pick<SatelliteCapabilityHandler, "id" | "payload">;
   version: number | undefined;
   payload: unknown;
-}): CapabilityPayloadCheck {
-  const effective = version ?? 1;
-  if (effective > handler.payloadVersion) {
+}): Promise<CapabilityPayloadRead> {
+  if (version > handler.payload.version) {
     return {
       ok: false,
-      reason: `"${handler.kind}" payload version ${effective} is newer than the version ${handler.payloadVersion} this core understands (upgrade the core or downgrade the agent)`,
+      reason: `"${handler.id}" payload version ${version} is newer than the version ${handler.payload.version} this core understands (upgrade the core or downgrade the agent)`,
     };
   }
-  if (handler.payloadSchema) {
-    const parsed = handler.payloadSchema.safeParse(payload);
-    if (!parsed.success) {
-      return {
+  const parsed = await handler.payload.safeParse({ version, data: payload });
+  return parsed.ok
+    ? { ok: true, payload: parsed.data }
+    : {
         ok: false,
-        reason: `"${handler.kind}" payload (version ${effective}) does not match its schema: ${parsed.error.issues[0]?.message ?? "invalid"}`,
+        reason: `"${handler.id}" payload (version ${version}) does not match its schema: ${extractErrorMessage(parsed.error)}`,
       };
-    }
-  }
-  return { ok: true, version: effective };
 }

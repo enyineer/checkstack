@@ -11,7 +11,7 @@ import { EXTENDING_GUIDANCE } from "./extending-guidance";
  */
 export const SETTINGS_GUIDANCE: AiGuidanceSection = {
   id: "settings.finding-settings",
-  title: "Finding a setting",
+  label: "Finding a setting",
   body:
     "When someone asks where to change something (\"where do I set the " +
     "Vault address\", \"how do I create an API token\"), call " +
@@ -27,7 +27,7 @@ export const SETTINGS_GUIDANCE: AiGuidanceSection = {
 
 export const SECRETS_GUIDANCE: AiGuidanceSection = {
   id: "secrets.managing-secrets",
-  title: "Managing secrets",
+  label: "Managing secrets",
   body:
     "Secrets hold credentials that health checks, automations, integrations, " +
     "telemetry sources and GitOps reference as ${{ secrets.NAME }}. You never " +
@@ -55,7 +55,7 @@ export const SECRETS_GUIDANCE: AiGuidanceSection = {
 
 export const USAGE_REPORTING_GUIDANCE: AiGuidanceSection = {
   id: "usage-reporting.usage-reporting",
-  title: "Usage reporting",
+  label: "Usage reporting",
   body:
     "Usage reporting is opt-in, anonymous product usage data this instance " +
     "can send to the Checkstack maintainers (it is not the OpenTelemetry " +
@@ -87,7 +87,7 @@ export const USAGE_REPORTING_GUIDANCE: AiGuidanceSection = {
  */
 export const INTEGRATIONS_GUIDANCE: AiGuidanceSection = {
   id: "integration.connections",
-  title: "Connecting services",
+  label: "Connecting services",
   body:
     "An integration connection holds the site-wide credentials for one external " +
     "service (Jira, Teams, a webhook endpoint and so on); automations and " +

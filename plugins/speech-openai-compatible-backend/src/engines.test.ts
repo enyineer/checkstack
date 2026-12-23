@@ -29,11 +29,11 @@ describe("the remote engines", () => {
       "openai-audio",
       "openai-audio",
     ]);
-    expect([tts.displayName, stt.displayName]).toEqual([
+    expect([tts.label, stt.label]).toEqual([
       "OpenAI audio API",
       "OpenAI audio API",
     ]);
-    expect([tts.priority, stt.priority]).toEqual([10, 10]);
+    expect([tts.precedence, stt.precedence]).toEqual([10, 10]);
   });
 
   it("are unavailable, with the reason, until a connection is saved, and refuse to run", async () => {

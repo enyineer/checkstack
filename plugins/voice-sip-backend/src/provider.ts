@@ -99,7 +99,7 @@ export function createSipVoiceProvider({
     }
   };
 
-  const test: VoiceProvider["test"] = async (args: {
+  const test: VoiceProvider["testConnection"] = async (args: {
     config: unknown;
     to: string;
     tts?: TtsSynthesizer;
@@ -109,7 +109,7 @@ export function createSipVoiceProvider({
 
   return {
     id: "sip",
-    displayName: "SIP trunk (direct)",
+    label: "SIP trunk (direct)",
     capabilities: {
       usesPlatformSpeech: true,
       dtmf: true,
@@ -118,7 +118,7 @@ export function createSipVoiceProvider({
     },
     config: new Versioned({ version: 1, schema: sipConfigSchema }),
     placeCall,
-    test,
+    testConnection: test,
   };
 }
 

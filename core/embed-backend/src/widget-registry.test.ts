@@ -16,7 +16,7 @@ const health = defineEmbedWidget({
   plugin: { pluginId: "demo" },
   id: "health",
   surface: "entity-card",
-  title: "Health",
+  label: "Health",
   appliesTo: { entityKinds: ["component"] },
   dataSource: {
     procedure: "demo.getBulkSystemHealthStatus",
@@ -43,7 +43,7 @@ describe("defineEmbedWidget", () => {
         id: "bad",
         // @ts-expect-error - "sidebar" is not a WidgetSurface.
         surface: "sidebar",
-        title: "Bad",
+        label: "Bad",
         appliesTo: {},
         dataSource: { procedure: "x.y", inputMapping: {} },
         layout: { version: 1, root: { type: "text", markdown: "hi" } },

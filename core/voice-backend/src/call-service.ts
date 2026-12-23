@@ -267,7 +267,7 @@ export function createCallService(deps: CallServiceDeps) {
         !(await deps.providerConfig.isConfigured({ providerId: provider.id }))
       ) {
         throw new ORPCError("PRECONDITION_FAILED", {
-          message: `The ${resolveText(provider.displayName)} provider is not configured yet.`,
+          message: `The ${resolveText(provider.label)} provider is not configured yet.`,
         });
       }
       const locale = input.locale ?? "en";

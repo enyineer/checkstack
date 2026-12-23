@@ -96,7 +96,7 @@ const sampleAction = defineAction({
   }),
   // The registry qualifies the artifact id to `test.thing`.
   produces: sampleArtifactType,
-  execute: async () => ({ success: true, artifact: { id: "x" } }),
+  execute: async () => ({ ok: true, artifact: { id: "x" } }),
 });
 
 

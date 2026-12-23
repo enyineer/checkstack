@@ -92,7 +92,7 @@ function externalWithConfig(stored?: Record<string, unknown>) {
       },
       load: async () =>
         stored ? { values: stored, storedSecretFields: ["credential"] } : undefined,
-      testDraft: async ({ values }) => ({
+      testConnection: async ({ values }) => ({
         ok: values.address === "https://reachable.example",
         message: "checked",
       }),
@@ -259,11 +259,11 @@ describe("testBackend — dry run of a draft config", () => {
 });
 
 describe("testBackend - active backend check", () => {
-  function routerWith({ test }: { test?: SecretBackend["test"] }) {
+  function routerWith({ test }: { test?: SecretBackend["testConnection"] }) {
     const saved: unknown[] = [];
     const registry = createSecretBackendRegistry();
     registry.register({
-      backend: { ...vaultBackend(), ...(test ? { test } : {}) },
+      backend: { ...vaultBackend(), ...(test ? { testConnection: test } : {}) },
       owner: { pluginId: TEST_PLUGIN_ID },
     });
     const router = createSecretsRouter({

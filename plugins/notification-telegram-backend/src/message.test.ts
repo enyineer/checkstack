@@ -227,7 +227,7 @@ describe("Telegram strategy send", () => {
     };
     const strategy = createTelegramStrategy({ createBot: () => bot });
     const result = await strategy.send(context());
-    expect(result).toEqual({ success: true, externalId: "7" });
+    expect(result).toEqual({ ok: true, externalId: "7" });
     expect(calls).toHaveLength(1);
     expect(calls[0]!.chatId).toBe("42");
     expect(calls[0]!.options.parse_mode).toBe("HTML");
@@ -249,13 +249,13 @@ describe("Telegram strategy send", () => {
       }),
     });
     const result = await strategy.send(context());
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("chat not found");
   });
 
   it("fails fast without a token or chat id", async () => {
     const strategy = createTelegramStrategy({ createBot: () => { throw new Error("must not be called"); } });
-    expect((await strategy.send(context({ strategyConfig: { botToken: "" } }))).success).toBe(false);
-    expect((await strategy.send(context({ userConfig: undefined }))).success).toBe(false);
+    expect((await strategy.send(context({ strategyConfig: { botToken: "" } }))).ok).toBe(false);
+    expect((await strategy.send(context({ userConfig: undefined }))).ok).toBe(false);
   });
 });

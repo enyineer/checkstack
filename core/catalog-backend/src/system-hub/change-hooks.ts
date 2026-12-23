@@ -42,7 +42,7 @@ export function subscribeSystemHubChangeHooks({
                   signal: SYSTEM_SITUATION_CHANGED,
                   payload: {
                     systemId,
-                    sourceId: contributor.sourceId,
+                    sourceId: contributor.id,
                   },
                 });
               } catch (error) {
@@ -54,7 +54,7 @@ export function subscribeSystemHubChangeHooks({
           },
           options: {
             mode: "work-queue",
-            workerGroup: `system-hub.${contributor.sourceId}.${index}`,
+            workerGroup: `system-hub.${contributor.id}.${index}`,
             staleAfterSeconds: "never",
             maxRetries: 0,
           },

@@ -106,7 +106,7 @@ export function createPagingSyncProviderRegistry({
       test: ({ connectionId }) =>
         runConnectionTest({
           test: async () =>
-            definition.test({ config: await configOf({ connectionId }) }),
+            definition.testConnection({ config: await configOf({ connectionId }) }),
         }),
       listServices: async ({ connectionId }) => {
         const { listServices } = definition;

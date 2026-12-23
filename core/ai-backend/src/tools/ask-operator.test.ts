@@ -9,7 +9,7 @@ const rpcClient = createMockRpcClient();
 describe("ai.askOperator tool", () => {
   test("is a read tool gated by a chat-use access rule", () => {
     const tool = createAskOperatorTool();
-    expect(tool.name).toBe("askOperator");
+    expect(tool.id).toBe("askOperator");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules.length).toBeGreaterThan(0);
     expect(typeof tool.description).toBe("string");

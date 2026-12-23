@@ -454,7 +454,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "create-slo",
-              title: "New SLO",
+              label: "New SLO",
               subtitle: "Define a new Service Level Objective",
               iconName: "Target",
               route: resolveRoute(sloRoutes.routes.create),
@@ -462,7 +462,7 @@ export default createBackendPlugin({
             },
             {
               id: "manage-slos",
-              title: "Manage SLOs",
+              label: "Manage SLOs",
               subtitle: "View and configure Service Level Objectives",
               iconName: "Target",
               shortcuts: ["meta+shift+l", "ctrl+shift+l"],
@@ -905,7 +905,7 @@ export default createBackendPlugin({
             targetToRegistration(sloDigestTarget),
           );
           await notificationClient.upsertNotificationResources({
-            targetTypeId: sloDigestTarget.targetTypeId,
+            targetTypeId: sloDigestTarget.id,
             resources: [
               {
                 resourceKey: SLO_DIGEST_RESOURCE.key,

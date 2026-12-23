@@ -223,15 +223,15 @@ export function createCallAssistant(
 
     const sdkTools: Record<string, Tool> = {};
     for (const registered of offered) {
-      sdkTools[registered.name] = aiTool({
+      sdkTools[registered.id] = aiTool({
         description: registered.description,
         inputSchema: toModelSchema(registered.input as z.ZodType),
         toModelOutput: ({ output }) =>
-          toUntrustedModelOutput({ toolName: registered.name, output }),
+          toUntrustedModelOutput({ toolName: registered.id, output }),
         execute: async (input: unknown) => {
           // Re-checked at the moment of the call: nothing but a read-only tool runs.
           if (!isCallAssistantTool({ tool: registered })) {
-            throw new Error(`${registered.name} is not available on a call.`);
+            throw new Error(`${registered.id} is not available on a call.`);
           }
           try {
             await deps
@@ -253,7 +253,7 @@ export function createCallAssistant(
             await deps
               .recordToolCall?.({
                 principal,
-                toolName: registered.name,
+                toolName: registered.id,
                 input,
                 ok: true,
               })
@@ -263,7 +263,7 @@ export function createCallAssistant(
             await deps
               .recordToolCall?.({
                 principal,
-                toolName: registered.name,
+                toolName: registered.id,
                 input,
                 ok: false,
                 error: extractErrorMessage(error),
@@ -275,7 +275,7 @@ export function createCallAssistant(
       });
     }
 
-    const availableNames = new Set(offered.map((t) => t.name));
+    const availableNames = new Set(offered.map((t) => t.id));
     const used: CallAssistantUsage = { inputTokens: 0, outputTokens: 0 };
     let reported = false;
     const addUsage = (usage: LanguageModelUsage | undefined) => {
@@ -299,7 +299,7 @@ export function createCallAssistant(
         },
         prepareStep: createActivationPrepareStep({
           maxSteps,
-          coreNames: offered.filter((t) => t.core).map((t) => t.name),
+          coreNames: offered.filter((t) => t.core).map((t) => t.id),
           persistedNames: [],
           availableNames,
         }),
@@ -324,7 +324,7 @@ export function createCallAssistant(
 
   return {
     id: "ai-call-assistant",
-    displayName: "AI call assistant",
+    label: "AI call assistant",
 
     async isAvailable({ connectionId }) {
       if (connectionId === undefined) return false;

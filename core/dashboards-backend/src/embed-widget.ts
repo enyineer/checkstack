@@ -44,7 +44,7 @@ const savedDashboardsWidget = defineEmbedWidget({
   plugin: pluginMetadata,
   id: "saved",
   surface: "home",
-  title: "Your dashboards",
+  label: "Your dashboards",
   description: "The saved dashboards you can open, as a host widget.",
   appliesTo: {},
   dataSource: { procedure: "dashboards.listDashboards", inputMapping: {} },

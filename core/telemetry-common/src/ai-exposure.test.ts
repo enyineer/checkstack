@@ -7,7 +7,7 @@ function exposureOf(key: string) {
   return (procedures[key]["~orpc"].meta as { ai?: unknown }).ai as
     | {
         effect?: string;
-        name?: string;
+        id?: string;
         description?: string;
         exclude?: string;
       }
@@ -39,7 +39,7 @@ describe("telemetry-common AI exposure completeness", () => {
       expect(ai.description).not.toContain("Read-only");
       expect(ai.description).not.toMatch(/[A-Z]{5,}/);
       extractAiToolPlaceholders({ text: ai.description });
-      const name = ai.name ?? `telemetry.${key}`;
+      const name = ai.id ?? `telemetry.${key}`;
       expect(names.has(name), name).toBe(false);
       names.add(name);
     }

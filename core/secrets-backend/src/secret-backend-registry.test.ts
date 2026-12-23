@@ -216,8 +216,8 @@ describe("createSecretBackendRegistry", () => {
 
 describe("createSecretReferenceRegistry", () => {
   const contributor = (sourceId: string) => ({
-    sourceId,
-    kindLabel: sourceId,
+    id: sourceId,
+    label: sourceId,
     access: {
       pluginMetadata: { pluginId: sourceId },
       rule: {
@@ -263,7 +263,7 @@ describe("createSecretReferenceRegistry", () => {
       contributor: contributor("alpha.runs"),
       owner: { pluginId: "alpha" },
     });
-    expect(registry.list().map((c) => c.sourceId)).toEqual([
+    expect(registry.list().map((c) => c.id)).toEqual([
       "alpha",
       "alpha.runs",
     ]);
@@ -280,6 +280,6 @@ describe("createSecretReferenceRegistry", () => {
       owner: { pluginId: "beta" },
     });
     unregisterAllRegistriesByOwner({ pluginId: "alpha" });
-    expect(registry.list().map((c) => c.sourceId)).toEqual(["beta"]);
+    expect(registry.list().map((c) => c.id)).toEqual(["beta"]);
   });
 });

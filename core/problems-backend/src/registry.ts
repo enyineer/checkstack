@@ -63,12 +63,12 @@ export function createProblemsRegistry() {
   const kinds = createOwnedRegistry<RegisteredKind>({
     name: "problems.kind",
     idMode: "verify",
-    idOf: ({ kind }) => kind.kindId,
+    idOf: ({ kind }) => kind.id,
   });
   const linkTypes = createOwnedRegistry<RegisteredLinkType>({
     name: "problems.linkType",
     idMode: "verify",
-    idOf: ({ linkType }) => linkType.linkTypeId,
+    idOf: ({ linkType }) => linkType.id,
   });
   const muteSources = createOwnedRegistry<RegisteredMuteSource & { id: string }>({
     name: "problems.muteSource",
@@ -136,7 +136,7 @@ export function createProblemsRegistry() {
     addMuteSource({ source, pluginId }: { source: ProblemMuteSource; pluginId: string }): string {
       if (source.linkType && source.linkType.ownerPluginId !== pluginId) {
         throw new Error(
-          `Plugin ${pluginId} cannot link muted problems with link type ${source.linkType.linkTypeId} (owned by ${source.linkType.ownerPluginId})`,
+          `Plugin ${pluginId} cannot link muted problems with link type ${source.linkType.id} (owned by ${source.linkType.ownerPluginId})`,
         );
       }
       return muteSources.register({

@@ -110,7 +110,7 @@ export default createBackendPlugin({
         const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
 
         usageMetrics.register({ kind: "size",
-            name: "status_pages",
+            id: "status_pages",
             label: "Status pages",
             description: "Number of status pages (bucketed).",
             collect: async () => {
@@ -298,7 +298,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "list",
-              title: "Status pages",
+              label: "Status pages",
               subtitle: "View and manage public status pages",
               iconName: "MonitorCheck",
               route: resolveRoute(statusPageRoutes.routes.list),

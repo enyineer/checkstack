@@ -417,7 +417,7 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
       label: "Website or API",
       description: "Request a URL and check the status code, response time and content.",
       icon: "Globe",
-      featured: 1,
+      featuredOrder: 1,
       collectors: [{ collectorId: "healthcheck-http.request" }],
     },
   ];

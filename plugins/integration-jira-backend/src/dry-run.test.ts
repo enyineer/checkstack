@@ -96,7 +96,7 @@ describe("jira.create_issue dryRun", () => {
     const result = await withNoNetwork(() =>
       action("create_issue").dryRun({ ...ctx(), config }),
     );
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.dryRun?.summary).toContain("OPS");
     const payload = result.dryRun?.payload as {
       method: string;
@@ -131,7 +131,7 @@ describe("jira.create_issue dryRun", () => {
       ...ctx(),
       config: { ...config, connectionId: "nope" },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("Jira connection not found: nope");
   });
 
@@ -161,7 +161,7 @@ describe("jira.transition_issue dryRun", () => {
     const result = await withNoNetwork(() =>
       action("transition_issue").dryRun({ ...ctx(), config }),
     );
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     const payload = result.dryRun?.payload as {
       url: string;
       headers: Record<string, string>;
@@ -185,7 +185,7 @@ describe("jira.transition_issue dryRun", () => {
         } }),
       config: { ...config, issueKey: undefined },
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.dryRun?.summary).toContain("OPS-7");
   });
 
@@ -194,7 +194,7 @@ describe("jira.transition_issue dryRun", () => {
       ...ctx(),
       config: { ...config, issueKey: undefined, connectionId: "nope" },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("No issueKey");
     expect(result.error).toContain("connection not found");
   });
@@ -207,7 +207,7 @@ describe("jira.add_comment dryRun", () => {
     const result = await withNoNetwork(() =>
       action("add_comment").dryRun({ ...ctx(), config }),
     );
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     const payload = result.dryRun?.payload as {
       url: string;
       headers: Record<string, string>;
@@ -223,7 +223,7 @@ describe("jira.add_comment dryRun", () => {
       ...ctx(),
       config: { ...config, issueKey: undefined, connectionId: "nope" },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("No issueKey");
     expect(result.error).toContain("connection not found");
   });
@@ -241,7 +241,7 @@ describe("jira.search_issues dryRun", () => {
         },
       }),
     );
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     const payload = result.dryRun?.payload as {
       jql: string;
       url: string;
@@ -259,7 +259,7 @@ describe("jira.search_issues dryRun", () => {
       ...ctx(),
       config: { connectionId: "nope", projectKey: "OPS", labels: "  " },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain('"labels" rendered to an empty value');
     expect(result.error).toContain("connection not found");
   });

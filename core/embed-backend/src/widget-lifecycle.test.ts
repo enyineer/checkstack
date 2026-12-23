@@ -34,7 +34,7 @@ const widget = defineEmbedWidget({
   plugin: { pluginId: "demo" },
   id: "health",
   surface: "entity-card",
-  title: "Health",
+  label: "Health",
   appliesTo: { entityKinds: ["component"] },
   dataSource: { procedure: "demo.get", inputMapping: { systemIds: "systemIds" } },
   layout: { version: 1, root: { type: "statusDot", tone: "success" } },

@@ -277,14 +277,14 @@ export function createTeamsActions(): DefinedAction[] {
       });
       if (!connection) {
         return {
-          success: false,
+          ok: false,
           error: `Teams connection not found: ${config.connectionId}`,
         };
       }
       const tokenResult = await getAppToken(connection.config);
       if (!tokenResult.success) {
         return {
-          success: false,
+          ok: false,
           error: `Authentication failed: ${tokenResult.error}`,
         };
       }
@@ -300,11 +300,11 @@ export function createTeamsActions(): DefinedAction[] {
         logger,
       });
       if (!result.success) {
-        return { success: false, error: result.error };
+        return { ok: false, error: result.error };
       }
       logger.info(`Posted Teams message ${result.messageId}`);
       return {
-        success: true,
+        ok: true,
         externalId: result.messageId,
         artifact: {
           messageId: result.messageId,

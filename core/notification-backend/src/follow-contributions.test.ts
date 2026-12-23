@@ -128,6 +128,6 @@ describe("createFollowContributions", () => {
     await expect(attempt()).rejects.toThrow("1 follow target(s) and alert type(s) are left");
     down = false;
     await attempt();
-    expect(persisted).toEqual([target.targetTypeId]);
+    expect(persisted).toEqual([target.id]);
   });
 });

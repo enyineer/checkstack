@@ -247,8 +247,8 @@ export function createHealthcheckTriageSource({
   now?: () => Date;
 }): TriageIssueSource {
   return {
-    sourceId: HEALTHCHECK_TRIAGE_SOURCE_ID,
-    title: "Health checks",
+    id: HEALTHCHECK_TRIAGE_SOURCE_ID,
+    label: "Health checks",
     kinds: [CHECK_TRIAGE_KIND],
     accessRule: healthCheckAccess.status,
     // Status is system-attached data with no grants of its own: a caller

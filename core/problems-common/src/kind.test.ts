@@ -7,7 +7,7 @@ import { fixtureHealthKind, fixtureSatelliteKind, fixtureSystemRead, fixtureSyst
 
 describe("defineProblemKind", () => {
   it("qualifies the kind id with the plugin id", () => {
-    expect(fixtureHealthKind.kindId).toBe("fakehealth.system-health");
+    expect(fixtureHealthKind.id).toBe("fakehealth.system-health");
   });
 
   it("rejects a dotted local id", () => {

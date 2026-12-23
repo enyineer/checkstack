@@ -46,7 +46,7 @@ describe("webhook.send timeout retry", () => {
       }) as unknown as typeof fetch,
     });
     const result = await action.execute({ ...ctx, config: config as never });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.retryAfterMs).toBeUndefined();
   });
 });

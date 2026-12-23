@@ -136,7 +136,7 @@ export class BrowserHealthCheckStrategy extends HealthCheckStrategyBase<
       description:
         "Open a page in a real browser, click through a flow and check what it shows.",
       icon: "AppWindow",
-      featured: 3,
+      featuredOrder: 3,
       collectors: [{ collectorId: "healthcheck-browser.flow" }],
     },
   ];

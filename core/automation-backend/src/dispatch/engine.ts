@@ -1389,7 +1389,7 @@ async function executeProviderAction(
     return { kind: "failed", error: message };
   }
 
-  if (!result.success) {
+  if (!result.ok) {
     const message =
       actionErrorMessage({ error: result.error }) ??
       "action returned success=false";

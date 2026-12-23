@@ -350,7 +350,7 @@ describe("sip VoiceProvider", () => {
 
   describe("test()", () => {
     it("rejects an invalid config readably", async () => {
-      const result = await newProvider().test!({
+      const result = await newProvider().testConnection!({
         config: { host: "" },
         to: "",
       });
@@ -362,7 +362,7 @@ describe("sip VoiceProvider", () => {
       const active = await trunk(({ request: req, reply }) => {
         if (req.method === "OPTIONS") reply({ status: 200 });
       });
-      const result = await newProvider().test!({
+      const result = await newProvider().testConnection!({
         config: testConfig({ port: active.sipPort }),
         to: "",
       });
@@ -377,7 +377,7 @@ describe("sip VoiceProvider", () => {
       });
       expect(
         (
-          await newProvider().test!({
+          await newProvider().testConnection!({
             config: testConfig({ port: authRequired.sipPort }),
             to: "",
           })
@@ -386,7 +386,7 @@ describe("sip VoiceProvider", () => {
       const silent = await trunk(() => {});
       const pool = new EndpointPool({ t1Ms: 20, t2Ms: 40 });
       const quick = createSipVoiceProvider({ pool });
-      const result = await quick.test!({
+      const result = await quick.testConnection!({
         config: testConfig({ port: silent.sipPort }),
         to: "",
       });
@@ -397,7 +397,7 @@ describe("sip VoiceProvider", () => {
     it("places a short test call that plays a chime, or speaks when a synthesizer is given", async () => {
       let active!: FakeTrunk;
       active = await trunk(answering(() => active));
-      const chime = await newProvider().test!({
+      const chime = await newProvider().testConnection!({
         config: testConfig({ port: active.sipPort }),
         to: "+4915112345678",
       });
@@ -407,7 +407,7 @@ describe("sip VoiceProvider", () => {
 
       let spoken = "";
       const speaking = await (
-        newProvider().test as unknown as (
+        newProvider().testConnection as unknown as (
           args: unknown,
         ) => Promise<{ ok: boolean; message: string }>
       )({
@@ -432,7 +432,7 @@ describe("sip VoiceProvider", () => {
       const active = await trunk(({ request: req, reply }) => {
         if (req.method === "INVITE") reply({ status: 486 });
       });
-      const result = await newProvider().test!({
+      const result = await newProvider().testConnection!({
         config: testConfig({ port: active.sipPort }),
         to: "100",
       });

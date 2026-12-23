@@ -263,12 +263,12 @@ export function createVoiceRouter(
         providers: await Promise.all(
           providers.list().map(async (provider) => ({
             id: provider.id,
-            displayName: resolveText(provider.displayName),
+            displayName: resolveText(provider.label),
             active: provider.id === activeId,
             configured: await providerConfig.isConfigured({
               providerId: provider.id,
             }),
-            supportsTest: provider.test !== undefined,
+            supportsTest: provider.testConnection !== undefined,
             usesPlatformSpeech:
               provider.capabilities?.usesPlatformSpeech === true,
           })),
@@ -312,10 +312,10 @@ export function createVoiceRouter(
           throw new ORPCError("NOT_FOUND", {
             message: `Voice provider "${input.providerId}" is not installed.`,
           });
-        const { test } = provider;
+        const { testConnection: test } = provider;
         if (!test)
           throw new ORPCError("BAD_REQUEST", {
-            message: `${resolveText(provider.displayName)} has no connection check.`,
+            message: `${resolveText(provider.label)} has no connection check.`,
           });
         return runConnectionTest({
           test: async () =>

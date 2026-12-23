@@ -54,7 +54,7 @@ const hookAction = defineAction({
   label: "Hook",
   category: "Test",
   config: new Versioned({ version: 1, schema: hookConfig }),
-  execute: async () => ({ success: true }),
+  execute: async () => ({ ok: true }),
 });
 
 function definition({

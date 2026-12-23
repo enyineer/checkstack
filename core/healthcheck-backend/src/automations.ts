@@ -554,7 +554,7 @@ export function createHealthCheckActions(
         `Automation enqueued ${environmentIds.length} run(s) for ${config.systemId}:${config.configurationId}`,
       );
       return {
-        success: true,
+        ok: true,
         externalId: `${config.systemId}:${config.configurationId}`,
         artifact: {
           systemId: config.systemId,
@@ -597,7 +597,7 @@ export function createHealthCheckActions(
       );
       if (!updated) {
         return {
-          success: false,
+          ok: false,
           error: `Assignment not found: ${config.systemId} ↔ ${config.configurationId}`,
         };
       }
@@ -612,7 +612,7 @@ export function createHealthCheckActions(
         `Automation enabled assignment ${config.systemId}:${config.configurationId}`,
       );
       return {
-        success: true,
+        ok: true,
         externalId: `${config.systemId}:${config.configurationId}`,
         artifact: {
           systemId: config.systemId,
@@ -655,7 +655,7 @@ export function createHealthCheckActions(
       );
       if (!updated) {
         return {
-          success: false,
+          ok: false,
           error: `Assignment not found: ${config.systemId} ↔ ${config.configurationId}`,
         };
       }
@@ -670,7 +670,7 @@ export function createHealthCheckActions(
         `Automation disabled assignment ${config.systemId}:${config.configurationId}`,
       );
       return {
-        success: true,
+        ok: true,
         externalId: `${config.systemId}:${config.configurationId}`,
         artifact: {
           systemId: config.systemId,

@@ -83,13 +83,13 @@ function clients(
 function registered(
   contributor: SystemHubContributor,
 ): RegisteredSystemHubContributor {
-  return { contributor, pluginId: contributor.sourceId };
+  return { contributor, pluginId: contributor.id };
 }
 
 const featureRule = defineAccessRule({ plugin: { pluginId: "feature" }, label: "Feature", labelPlural: "Features", resource: "feature", level: "read", description: "Read the feature" });
 
 const healthcheck: SystemHubContributor = {
-  sourceId: "healthcheck",
+  id: "healthcheck",
   access: { kind: "system", rule: featureRule },
   readSituation: async () => ({
     accessible: true,
@@ -120,7 +120,7 @@ const healthcheck: SystemHubContributor = {
 };
 
 const gatedDependency: SystemHubContributor = {
-  sourceId: "dependency",
+  id: "dependency",
   access: {
     kind: "system",
     rule: defineAccessRule({ plugin: { pluginId: "dependency" }, label: "Dependency", labelPlural: "Dependencies", resource: "dependency", level: "read", description: "Read" }),
@@ -218,7 +218,7 @@ describe("system hub service: situation", () => {
 
   it("a failing or slow contributor lands in failedSources, the rest still answers", async () => {
     const broken: SystemHubContributor = {
-      sourceId: "slo",
+      id: "slo",
       access: { kind: "system", rule: featureRule },
       readSituation: () => new Promise(() => {}),
     };
@@ -341,7 +341,7 @@ describe("system hub service: situation", () => {
 
   describe("downstream carries the one system status", () => {
     const downstreamContributor: SystemHubContributor = {
-      sourceId: "dependency",
+      id: "dependency",
       access: { kind: "system", rule: featureRule },
       readSituation: async () => ({
         accessible: true,
@@ -437,7 +437,7 @@ describe("system hub service: situation", () => {
   it("passes the environment scope to contributors", async () => {
     let seen: string | null | undefined;
     const spy: SystemHubContributor = {
-      sourceId: "healthcheck",
+      id: "healthcheck",
       access: { kind: "system", rule: featureRule },
       readSituation: async ({ environmentId }) => {
         seen = environmentId;

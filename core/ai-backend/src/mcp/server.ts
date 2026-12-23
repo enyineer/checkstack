@@ -412,7 +412,7 @@ export function createMcpRequestHandler({
   }): ResolvedGuidanceSection[] =>
     withWorkingRulesGuide({
       sections: getGuidanceSections?.({ principalTools }) ?? [],
-      availableNames: new Set(principalTools.map((tool) => tool.name)),
+      availableNames: new Set(principalTools.map((tool) => tool.id)),
       resolveName: (name) => registry.resolveName(name),
     });
 
@@ -565,7 +565,7 @@ export function createMcpRequestHandler({
     // Re-parse for the typed value (validateToolInput returns `unknown`).
     const call = CallToolInputSchema.parse(validated.data);
     const target = registry.findTool(call.name);
-    const targetName = target?.name ?? call.name;
+    const targetName = target?.id ?? call.name;
     if (!target) {
       return jsonResponse(
         rpcResult(
@@ -832,7 +832,7 @@ export function createMcpRequestHandler({
         const policy = await readPolicy(principal);
         const principalTools = await listableTools({ principal, policy });
         const instructions = buildMcpInstructions({
-          availableNames: new Set(principalTools.map((tool) => tool.name)),
+          availableNames: new Set(principalTools.map((tool) => tool.id)),
           guidanceSections: guidanceFor({ principalTools }),
           resolveName: (name) => registry.resolveName(name),
           writeTools: policy,

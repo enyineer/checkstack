@@ -10,9 +10,9 @@ describe("catalogFollowRefs", () => {
     expect(
       catalogFollowRefs({ systemIds: ["s1", "s2"], groupIds: ["g1"] }),
     ).toEqual([
-      { targetTypeId: catalogSystemTarget.targetTypeId, resourceKey: "s1" },
-      { targetTypeId: catalogSystemTarget.targetTypeId, resourceKey: "s2" },
-      { targetTypeId: catalogGroupTarget.targetTypeId, resourceKey: "g1" },
+      { targetTypeId: catalogSystemTarget.id, resourceKey: "s1" },
+      { targetTypeId: catalogSystemTarget.id, resourceKey: "s2" },
+      { targetTypeId: catalogGroupTarget.id, resourceKey: "g1" },
     ]);
   });
 

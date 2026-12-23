@@ -144,7 +144,7 @@ export default createBackendPlugin({
             plugin: pluginMetadata,
             // Qualified by the helper: `maintenance.dashboard.upcoming`.
             id: "dashboard.upcoming",
-            title: "Upcoming maintenance",
+            label: "Upcoming maintenance",
             description:
               "Scheduled maintenance windows coming up. Renders nothing when none are scheduled.",
             defaultSize: { w: 24, h: 6 },
@@ -361,7 +361,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "create",
-              title: "Schedule maintenance",
+              label: "Schedule maintenance",
               subtitle: "Plan a maintenance window",
               iconName: "Wrench",
               route: resolveRoute(maintenanceRoutes.routes.create),
@@ -369,7 +369,7 @@ export default createBackendPlugin({
             },
             {
               id: "manage",
-              title: "Manage maintenance",
+              label: "Manage maintenance",
               subtitle: "Manage maintenance windows",
               iconName: "Wrench",
               shortcuts: ["meta+shift+m", "ctrl+shift+m"],

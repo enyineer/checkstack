@@ -127,7 +127,7 @@ export default createFrontendPlugin({
       // renderer reads none, so it must not be gated on the list.
       optionalReads: [dashboardsContract.listDashboards],
       metadata: {
-        view: DASHBOARD_WALL_VIEW,
+        viewId: DASHBOARD_WALL_VIEW,
         label: "Dashboard",
         order: 10,
         scopeOf: ({ targetId }) => ({ kind: "dashboard", dashboardId: targetId }),

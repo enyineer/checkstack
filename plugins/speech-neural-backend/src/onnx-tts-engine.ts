@@ -311,10 +311,10 @@ export function createOnnxTtsEngine({
 
   return {
     id: spec.id,
-    displayName: spec.displayName,
+    label: spec.displayName,
     libraryEntryId: spec.id,
     locales: ["en"],
-    priority: spec.priority,
+    precedence: spec.priority,
     chunked: true,
     pronunciations: DEFAULT_PRONUNCIATIONS,
     async checkAvailable() {

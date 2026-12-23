@@ -89,7 +89,7 @@ export const logstreamContract = {
    * the created `id`. */
   createStream: proc({
     ai: {
-      title: "Create log stream",
+      label: "Create log stream",
       effect: "mutate",
       description:
         "Create a log stream (a named container that log lines are ingested into). Give it a name and optional description, retention settings and an environmentId (the id of an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; omit it to show the stream in all environments). Add an ingestion source for it with {{tool:telemetry.createSource}}.",
@@ -103,7 +103,7 @@ export const logstreamContract = {
 
   updateStream: proc({
     ai: {
-      title: "Update log stream",
+      label: "Update log stream",
       effect: "mutate",
       description:
         "Update a log stream's name, description, environment (environmentId: must be an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; null clears it so the stream shows in all environments) or settings by id. Find the stream id with {{tool:logstream.listStreams}}.",
@@ -118,7 +118,7 @@ export const logstreamContract = {
 
   deleteStream: proc({
     ai: {
-      title: "Delete log stream",
+      label: "Delete log stream",
       effect: "destructive",
       description:
         "Delete a log stream by id together with all of its stored lines and patterns. This cannot be undone. Find the stream id with {{tool:logstream.listStreams}}.",
@@ -135,10 +135,10 @@ export const logstreamContract = {
   /** List streams the caller may read (post-filtered by grant). */
   listStreams: proc({
     ai: {
-      title: "List log streams",
+      label: "List log streams",
       effect: "read",
       callAssistant: true,
-      name: "logstream.listStreamDetails",
+      id: "logstream.listStreamDetails",
       description:
         "List the log streams you can read with their full configuration (retention, limits and settings). For a compact id and name list to resolve a stream name use {{tool:logstream.listStreams}}; for activity per stream use {{tool:logstream.listStreamSummaries}}.",
     },
@@ -155,7 +155,7 @@ export const logstreamContract = {
    */
   listStreamSummaries: proc({
     ai: {
-      title: "List log stream summaries",
+      label: "List log stream summaries",
       effect: "read",
       callAssistant: true,
       description:
@@ -169,7 +169,7 @@ export const logstreamContract = {
   /** Read a single stream, authorized against the caller's grant on its id. */
   getStream: proc({
     ai: {
-      title: "Get log stream",
+      label: "Get log stream",
       effect: "read",
       callAssistant: true,
       description:
@@ -191,10 +191,10 @@ export const logstreamContract = {
    */
   listStreamsForPicker: proc({
     ai: {
-      title: "List log streams for picker",
+      label: "List log streams for picker",
       effect: "read",
       callAssistant: true,
-      name: "logstream.listStreams",
+      id: "logstream.listStreams",
       description:
         "List the log streams you can access as compact { id, name } entries. Use this first to resolve a stream name to the streamId that {{tool:logstream.searchLogs}} and {{tool:logstream.severityStats}} require.",
     },
@@ -215,7 +215,7 @@ export const logstreamContract = {
   /** Systems this stream is explicitly linked to. */
   listSystemLinks: proc({
     ai: {
-      title: "List log stream system links",
+      label: "List log stream system links",
       effect: "read",
       callAssistant: true,
       description:
@@ -238,7 +238,7 @@ export const logstreamContract = {
    */
   setSystemLinks: proc({
     ai: {
-      title: "Set log stream system links",
+      label: "Set log stream system links",
       effect: "mutate",
       description:
         "Replace the set of catalog systems a log stream is linked to, by streamId. The list you send becomes the full set, so include the links you want to keep. You can only add systems you can read.",
@@ -263,7 +263,7 @@ export const logstreamContract = {
    */
   listStreamsForSystem: proc({
     ai: {
-      title: "List log streams for system",
+      label: "List log streams for system",
       effect: "read",
       callAssistant: true,
       description:
@@ -283,7 +283,7 @@ export const logstreamContract = {
    */
   listLinkedStreamStatuses: proc({
     ai: {
-      title: "List linked log stream statuses",
+      label: "List linked log stream statuses",
       effect: "read",
       callAssistant: true,
       description:
@@ -303,7 +303,7 @@ export const logstreamContract = {
    */
   listServiceNames: proc({
     ai: {
-      title: "List log service names",
+      label: "List log service names",
       effect: "read",
       callAssistant: true,
       description:
@@ -322,10 +322,10 @@ export const logstreamContract = {
 
   searchEvents: proc({
     ai: {
-      title: "Search log events",
+      label: "Search log events",
       effect: "read",
       callAssistant: true,
-      name: "logstream.searchLogs",
+      id: "logstream.searchLogs",
       description:
         "Search a log stream's raw lines by streamId, filtering by text (substring), severityBands, patternId, traceId and a from/to time window. Keep limit small because each line is a row. Resolve a stream name to its id with {{tool:logstream.listStreams}} first. For questions about how often, how many errors or volume over a window, prefer {{tool:logstream.severityStats}}, which returns compact counts instead of raw lines.",
       projectResult: projectLogEventsForModel,
@@ -345,7 +345,7 @@ export const logstreamContract = {
    */
   findEventsByTraceId: proc({
     ai: {
-      title: "Find log events by trace ID",
+      label: "Find log events by trace ID",
       effect: "read",
       callAssistant: true,
       description:
@@ -361,10 +361,10 @@ export const logstreamContract = {
 
   getSeverityBuckets: proc({
     ai: {
-      title: "Get log severity buckets",
+      label: "Get log severity buckets",
       effect: "read",
       callAssistant: true,
-      name: "logstream.severityStats",
+      id: "logstream.severityStats",
       description:
         "Summarize a log stream's volume over a from/to window as per-bucket counts by severity band (trace, debug, info, warn, error, fatal). Prefer this over {{tool:logstream.searchLogs}} for questions about how many errors, how much log volume or the error trend over the last hours or days, because it returns compact aggregates rather than raw rows. Resolve a stream name to its id with {{tool:logstream.listStreams}} first.",
     },
@@ -377,7 +377,7 @@ export const logstreamContract = {
 
   getPatternBuckets: proc({
     ai: {
-      title: "Get log pattern buckets",
+      label: "Get log pattern buckets",
       effect: "read",
       callAssistant: true,
       description:
@@ -392,7 +392,7 @@ export const logstreamContract = {
 
   listPatterns: proc({
     ai: {
-      title: "List log patterns",
+      label: "List log patterns",
       effect: "read",
       callAssistant: true,
       description:
@@ -413,7 +413,7 @@ export const logstreamContract = {
    */
   listPatternAlerts: proc({
     ai: {
-      title: "List log pattern alerts",
+      label: "List log pattern alerts",
       effect: "read",
       callAssistant: true,
       description:
@@ -440,10 +440,10 @@ export const logstreamContract = {
 
   searchEventsAcrossStreams: proc({
     ai: {
-      title: "Search log events across log streams",
+      label: "Search log events across log streams",
       effect: "read",
       callAssistant: true,
-      name: "logstream.searchLogsAcrossStreams",
+      id: "logstream.searchLogsAcrossStreams",
       description:
         "Search raw log lines across several log streams at once: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call). Filter by text, severityBands, patternId, traceId and a required from/to window; results are newest first and each line names its streamId. Keep limit small. For counts prefer {{tool:logstream.severityStatsAcrossStreams}}.",
       projectResult: projectMultiStreamLogEventsForModel,
@@ -458,10 +458,10 @@ export const logstreamContract = {
 
   getSeverityBucketsAcrossStreams: proc({
     ai: {
-      title: "Get log severity buckets across log streams",
+      label: "Get log severity buckets across log streams",
       effect: "read",
       callAssistant: true,
-      name: "logstream.severityStatsAcrossStreams",
+      id: "logstream.severityStatsAcrossStreams",
       description:
         "Summarize log volume by severity band over a from/to window, summed across several log streams: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call). Use this to see whether a system's logs show errors right now without picking a stream first.",
     },
@@ -475,10 +475,10 @@ export const logstreamContract = {
 
   countLogsAcrossStreams: proc({
     ai: {
-      title: "Count logs across log streams",
+      label: "Count logs across log streams",
       effect: "read",
       callAssistant: true,
-      name: "logstream.countLogsAcrossStreams",
+      id: "logstream.countLogsAcrossStreams",
       description:
         "Count the log lines received over a from/to window across several log streams in one call (the number on the Signals Logs tab): the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of one environmentId (streams without an environment always count). Returns the total, how many were error or fatal lines (problems) and the per-stream totals. Cheap: read it before searching raw lines with {{tool:logstream.searchLogsAcrossStreams}}.",
     },
@@ -492,10 +492,10 @@ export const logstreamContract = {
 
   listPatternsAcrossStreams: proc({
     ai: {
-      title: "List log patterns across log streams",
+      label: "List log patterns across log streams",
       effect: "read",
       callAssistant: true,
-      name: "logstream.listPatternsAcrossStreams",
+      id: "logstream.listPatternsAcrossStreams",
       description:
         "List the noisiest log patterns (message templates) across several log streams, by volume: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call). Each pattern names its streamId, worst severity and a sample line. Optionally restrict to severity bands.",
     },
@@ -519,7 +519,7 @@ export const logstreamContract = {
    */
   createPattern: proc({
     ai: {
-      title: "Create log pattern",
+      label: "Create log pattern",
       effect: "mutate",
       description:
         "Create a user-authored log pattern (a message template with wildcards) on a stream. Matching lines are then grouped under it. The pattern exists immediately, even if no line has matched yet, so use this to alert on an error that has not happened yet: create the pattern, then reference the returned id as patternId in a pattern-occurrence health check. Build the template with {{tool:logstream.maskLine}} and check it with {{tool:logstream.testPattern}} first.",
@@ -538,7 +538,7 @@ export const logstreamContract = {
    */
   deletePattern: proc({
     ai: {
-      title: "Delete log pattern",
+      label: "Delete log pattern",
       effect: "destructive",
       description:
         "Delete a user-authored log pattern from a stream. Mined patterns cannot be deleted; hide them with {{tool:logstream.setPatternHidden}} instead. Find pattern ids with {{tool:logstream.listPatterns}}.",
@@ -559,7 +559,7 @@ export const logstreamContract = {
    */
   setPatternHidden: proc({
     ai: {
-      title: "Hide or show log pattern",
+      label: "Hide or show log pattern",
       effect: "mutate",
       description:
         "Hide or unhide a log pattern. A hidden pattern still counts in aggregates but its raw lines are no longer stored and it leaves the default listings. Find pattern ids with {{tool:logstream.listPatterns}}.",
@@ -610,7 +610,7 @@ export const logstreamContract = {
    */
   testPattern: proc({
     ai: {
-      title: "Test log pattern",
+      label: "Test log pattern",
       effect: "read",
       description:
         "Dry-run a candidate pattern template against the newest raw lines of a stream and return the match count plus up to three sample lines. Persists nothing; use it before {{tool:logstream.createPattern}}. A match count of 0 is expected for a message that has not happened yet.",
@@ -630,7 +630,7 @@ export const logstreamContract = {
    */
   maskLine: proc({
     ai: {
-      title: "Mask log line",
+      label: "Mask log line",
       effect: "read",
       callAssistant: true,
       description:
@@ -651,7 +651,7 @@ export const logstreamContract = {
    */
   listPatternVariables: proc({
     ai: {
-      title: "List log pattern variables",
+      label: "List log pattern variables",
       effect: "read",
       callAssistant: true,
       description:
@@ -666,7 +666,7 @@ export const logstreamContract = {
 
   listImportantEvents: proc({
     ai: {
-      title: "List important log events",
+      label: "List important log events",
       effect: "read",
       callAssistant: true,
       description:
@@ -681,7 +681,7 @@ export const logstreamContract = {
 
   getStreamOverview: proc({
     ai: {
-      title: "Get log stream overview",
+      label: "Get log stream overview",
       effect: "read",
       callAssistant: true,
       description:

@@ -48,7 +48,7 @@ const keyedAction = defineAction({ category: "Test",
   }),
   produces: recordedArtifactType,
   execute: async (ctx) => ({
-    success: true,
+    ok: true,
     artifact: { recorded: ctx.config.value },
     artifactKey: ctx.config.key,
   }),

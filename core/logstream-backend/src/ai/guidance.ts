@@ -91,13 +91,13 @@ export function buildLogstreamGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "log-pattern-alerts",
-      title: "Alerting on log messages",
+      label: "Alerting on log messages",
       body: LOG_PATTERN_ALERT_INSTRUCTION,
       tools: LOG_PATTERN_ALERT_TOOLS,
     },
     {
       id: "signals",
-      title: "Investigating signals",
+      label: "Investigating signals",
       body: INVESTIGATING_SIGNALS_INSTRUCTION,
       tools: INVESTIGATING_SIGNALS_TOOLS,
     },

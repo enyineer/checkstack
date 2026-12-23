@@ -95,7 +95,7 @@ function createIncidentPlugin() {
       };
       incidents.push(incident);
       return {
-        success: true,
+        ok: true,
         artifact: {
           incidentId: incident.id,
           status: incident.status,
@@ -119,9 +119,9 @@ function createIncidentPlugin() {
     }),
     execute: async ({ config }) => {
       const incident = byId(config.incidentId);
-      if (!incident) return { success: false, error: `Incident ${config.incidentId} not found` };
+      if (!incident) return { ok: false, error: `Incident ${config.incidentId} not found` };
       incident.updates.push(config.message);
-      return { success: true };
+      return { ok: true };
     },
   });
 
@@ -138,10 +138,10 @@ function createIncidentPlugin() {
     }),
     execute: async ({ config }) => {
       const incident = byId(config.incidentId);
-      if (!incident) return { success: false, error: `Incident ${config.incidentId} not found` };
+      if (!incident) return { ok: false, error: `Incident ${config.incidentId} not found` };
       incident.status = "resolved";
       if (config.message) incident.updates.push(config.message);
-      return { success: true };
+      return { ok: true };
     },
   });
 

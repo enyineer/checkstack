@@ -38,12 +38,12 @@ export interface TriageIssueSource {
    * squat it. Part of every issue id and of the stored acknowledgement
    * fingerprints.
    */
-  sourceId: string;
+  id: string;
   /**
    * Human title of the source ("Health checks", "Dependency problems"), shown
    * when the caller cannot read it ("Not checked: Dependency problems").
    */
-  title: Text;
+  label: Text;
   /**
    * The kinds this source reports (from `defineTriageIssueKind`): their words
    * and how they interact with other kinds on a system (`demotes`, `absorbs`).
@@ -151,7 +151,7 @@ export type TriageScopeResolution =
  */
 export interface TriageScopeProvider {
   /** Qualified id, `<pluginId>.<scope>`. */
-  scope: string;
+  id: string;
   /** Switch label ("My teams"). */
   label: Text;
   /** Sentence under the Home title, e.g. "Showing your starred systems". */
@@ -300,7 +300,7 @@ export interface TriageResponderProvider {
    * shows the FIRST as the responder; every further distinct user counts as one
    * of "others".
    */
-  priority?: number;
+  order?: number;
   /** The responders of each system, most relevant first. */
   respondersOf(args: {
     systemIds: string[];
@@ -366,9 +366,9 @@ export interface TriageTimeline {
  */
 export interface TriageTimelineProvider {
   /** Qualified id (`healthcheck.timeline`), verified against the contributing plugin. */
-  sourceId: string;
+  id: string;
   /** Human title of the strip source ("Health checks"), shown when a caller cannot read it. */
-  title: Text;
+  label: Text;
   accessRule: AccessRule;
   /** Team-scoped type the gate checks system ids against (default: from `accessRule`). */
   resourceType?: string;
@@ -409,7 +409,7 @@ export interface TriageTaskKindDefinition {
   /** Call to action when the task links somewhere ("Post an update"). */
   actionLabel?: Text;
   /** Strip order, lower first (default 100; ties keep the source's order). */
-  rank?: number;
+  order?: number;
   /**
    * Noun of the countdown a task with `dueAt` shows ("Maintenance" reads
    * "Maintenance in 2h"). Omit for a task that shows only its label.
@@ -437,9 +437,9 @@ export interface TriageTaskDraft {
  */
 export interface TriageTaskSource {
   /** Qualified id (`maintenance.tasks`), verified against the contributing plugin. */
-  sourceId: string;
+  id: string;
   /** Human title of the task source. */
-  title: Text;
+  label: Text;
   /** The task kinds this source reports; a draft naming any other kind is dropped. */
   kinds: readonly [TriageTaskKindDefinition, ...TriageTaskKindDefinition[]];
   readForPrincipal(args: {
@@ -516,7 +516,7 @@ export interface TriageWallViewProvider {
    * (`dashboards.dashboard`), verified against the contributing plugin. Stored
    * on every wall link of the view.
    */
-  view: WallLinkView;
+  id: WallLinkView;
   /**
    * May `principal` freeze `scope` into a link of this view? Called at create
    * time, after triage has checked that the principal is an interactive user.

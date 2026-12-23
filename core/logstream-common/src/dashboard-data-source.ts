@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
 import { logstreamCapabilities } from "./capabilities";
@@ -39,7 +40,7 @@ export const logsDataSourceSpec = defineDashboardDataSourceSpec<LogsQuery>({
   description:
     "Log lines, volume by severity, or volume by pattern from a linked log stream",
   produces: ["logs", "timeseries"],
-  querySchema: LogsQuerySchema,
+  query: new Versioned({ version: 1, schema: LogsQuerySchema }),
   requiredFields: ["streamId"],
   requiredCapabilities: [logstreamCapabilities.view.id],
   ai: {

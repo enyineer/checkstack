@@ -31,12 +31,12 @@ export async function runStrategyTest({
   stored,
   now = () => performance.now(),
 }: {
-  strategy: Pick<AuthStrategy<unknown>, "config" | "test">;
+  strategy: Pick<AuthStrategy<unknown>, "config" | "testConnection">;
   draft: Record<string, unknown> | undefined;
   stored: Record<string, unknown> | undefined;
   now?: () => number;
 }): Promise<ConnectionTestResult> {
-  const test = strategy.test;
+  const test = strategy.testConnection;
   if (!test) {
     return { ok: false, message: "This sign-in method has no connection test.", durationMs: 0 };
   }

@@ -133,7 +133,7 @@ export function buildScrapeFailingDispatch({
     ? `Scrape target **${sourceName}** scrapes again.` + (flapSummary ? ` It ${flapSummary}.` : "")
     : (problem.summary ?? title);
   return {
-    alertTypeId: metricstreamAlertType.alertTypeId,
+    alertTypeId: metricstreamAlertType.id,
     about: systemIds.map((systemId) => metricstreamAlertType.about(catalogSystemTarget, systemId)),
     ...(problem.environmentId ? { originEnvironmentId: problem.environmentId } : {}),
     subjects: [

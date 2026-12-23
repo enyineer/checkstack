@@ -164,8 +164,8 @@ export function createOnCallTaskSource({
   now?: () => Date;
 }): TriageTaskSource {
   return {
-    sourceId: ONCALL_TASK_SOURCE_ID,
-    title: "On-call",
+    id: ONCALL_TASK_SOURCE_ID,
+    label: "On-call",
     kinds: [ON_CALL_TASK_KIND],
     readForPrincipal: async ({ principal, systemIds }) => {
       if (principal.type !== "user") return { accessible: true, tasks: [] };

@@ -31,18 +31,18 @@ export function createRegistryExtensionPoints({
     plugin,
   }) => ({
     register: ({ tool, aliases }) => {
-      if (tool.name.includes(".")) {
+      if (tool.id.includes(".")) {
         assertQualifiedBy({
-          id: tool.name,
+          id: tool.id,
           pluginId: plugin.pluginId,
           kind: "AI tool",
         });
       }
-      const qualifiedName = tool.name.includes(".")
-        ? tool.name
-        : `${plugin.pluginId}.${tool.name}`;
+      const qualifiedName = tool.id.includes(".")
+        ? tool.id
+        : `${plugin.pluginId}.${tool.id}`;
       registry.register(
-        { ...tool, name: qualifiedName },
+        { ...tool, id: qualifiedName },
         {
           aliases: aliases ? [...aliases] : undefined,
           owner: { pluginId: plugin.pluginId },

@@ -105,9 +105,9 @@ describe("createRoutes", () => {
 
   it("rejects a mount outside the default and the reserved nouns", () => {
     expect(() =>
-      // @ts-expect-error only /<pluginId> or a reserved noun is allowed
       createRoutes({
         plugin: { pluginId: "thirdparty" },
+        // @ts-expect-error only /<pluginId> or a reserved noun is allowed
         mount: "/elsewhere",
         routes: { list: { path: "/", ia: OPEN } },
       }),

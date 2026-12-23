@@ -84,7 +84,7 @@ describeItInProcess("notification-webhook: real HTTP receiver", () => {
 
   it("POSTs the versioned JSON envelope with JSON content type and user agent", async () => {
     const result = await send({ notification });
-    expect(result).toEqual({ success: true });
+    expect(result).toEqual({ ok: true });
     const req = receiver.requests[0]!;
     expect(req.method).toBe("POST");
     expect(req.path).toBe("/hook");
@@ -122,20 +122,20 @@ describeItInProcess("notification-webhook: real HTTP receiver", () => {
 
   it("treats any 2xx as delivered", async () => {
     receiver.setHandler(() => new Response(null, { status: 204 }));
-    expect((await send({ notification })).success).toBe(true);
+    expect((await send({ notification })).ok).toBe(true);
   });
 
   it("fails with the status on 4xx/5xx and does not retry", async () => {
     receiver.setHandler(() => new Response("bad gateway", { status: 502 }));
     const result = await send({ notification });
-    expect(result).toEqual({ success: false, failure: "retryable", error: "Failed to send Webhook message: 502" });
+    expect(result).toEqual({ ok: false, failure: "retryable", error: "Failed to send Webhook message: 502" });
     expect(receiver.requests).toHaveLength(1);
   });
 
   it("refuses to follow a redirect (fails closed)", async () => {
     receiver.setHandler(() => new Response(null, { status: 302, headers: { Location: "http://169.254.169.254/" } }));
     const result = await send({ notification });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("redirect");
     expect(receiver.requests).toHaveLength(1);
   });
@@ -148,13 +148,13 @@ describeItInProcess("notification-webhook: real HTTP receiver", () => {
     const started = Date.now();
     const result = await send({ notification, timeoutSeconds: 1 });
     expect(Date.now() - started).toBeLessThan(3500);
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("Webhook");
   });
 
   it("reports an unreachable receiver as a delivery error", async () => {
     const result = await send({ notification, url: `http://${RECEIVER_NAME}:1/hook` });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("Webhook");
   });
 
@@ -170,7 +170,7 @@ describeItInProcess("notification-webhook: real HTTP receiver", () => {
         layoutConfig: undefined,
         logger,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("private/internal/reserved");
     }
     expect(receiver.requests).toHaveLength(0);
@@ -186,6 +186,6 @@ describeItInProcess("notification-webhook: real HTTP receiver", () => {
       layoutConfig: undefined,
       logger,
     });
-    expect(result).toEqual({ success: false, error: "No webhook URL configured.", failure: "permanent" });
+    expect(result).toEqual({ ok: false, error: "No webhook URL configured.", failure: "permanent" });
   });
 });

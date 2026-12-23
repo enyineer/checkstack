@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import type { AuthUser } from "@checkstack/backend-api";
@@ -79,7 +80,7 @@ const query = (refId: string, dataSourceId = "src.ok", systemId = "sys-1") => ({
 });
 
 const spec = {
-  querySchema: z.object({ n: z.number() }),
+  query: new Versioned({ version: 1, schema: z.object({ n: z.number() }) }),
 } as unknown as DashboardDataSourceSpec;
 
 interface Harness {

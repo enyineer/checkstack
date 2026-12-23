@@ -69,7 +69,7 @@ function chapterFor({ anchor }: { anchor?: string }) {
   return defineTourChapter({
     plugin: metadata,
     id: "things",
-    title: "Things",
+    label: "Things",
     promise: "Things.",
     order: 1,
     since: "1.0.0",
@@ -186,8 +186,8 @@ describe("auditTour: contributed steps", () => {
   const platform = definePluginMetadata(testPluginMetadata({ pluginId: "tips" }));
   const base = defineContributedTourChapter({
     plugin: platform,
-    key: "first-steps",
-    title: "First steps",
+    id: "first-steps",
+    label: "First steps",
     promise: "p",
     order: 1,
     since: "1.0.0",

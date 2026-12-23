@@ -30,7 +30,7 @@ function entityProvider({
 }) {
   return {
     id: "things",
-    name: "Things",
+    label: "Things",
     aliasNamespaces,
     search: () => [
       {
@@ -75,7 +75,7 @@ describe("command registry", () => {
 
   it("throws on duplicate command ids within a plugin", () => {
     const registry = createCommandRegistry();
-    const command = { id: "go", title: "Go", route: "/go" };
+    const command = { id: "go", label: "Go", route: "/go" };
     expect(() =>
       registry.register({
         plugin: plugin("dup-b"),
@@ -168,7 +168,7 @@ describe("command registry", () => {
       plugin: plugin("third"),
       contribution: {
         providers: [entityProvider({ resultId: "1", gate })],
-        commands: [{ id: "open", title: "Open", route: "/o", gate }],
+        commands: [{ id: "open", label: "Open", route: "/o", gate }],
       },
     });
     const [entity] = await searchOne({ registry, id: "third.things" });
@@ -189,7 +189,7 @@ describe("command registry", () => {
       registry.register({
         plugin: plugin("empty"),
         contribution: {
-          commands: [{ id: "open", title: "Open", route: "/o", gate: { any: [] } }],
+          commands: [{ id: "open", label: "Open", route: "/o", gate: { any: [] } }],
         },
       }),
     ).toThrow(/empty { any } gate/);
@@ -200,11 +200,32 @@ describe("command registry", () => {
     registry.register({
       plugin: plugin("text"),
       contribution: {
-        commands: [{ id: "x", title: "X", subtitle: "sub", route: "/x" }],
+        commands: [{ id: "x", label: "X", subtitle: "sub", route: "/x" }],
       },
     });
     const [command] = await searchOne({ registry, id: "text.commands" });
     expect(command?.result.title).toBe("X");
     expect(command?.result.subtitle).toBe("sub");
+  });
+});
+
+describe("provider order", () => {
+  it("lists the lowest `order` first: entities, commands, then unordered providers", () => {
+    const registry = createCommandRegistry();
+    registry.register({
+      plugin: plugin("order-a"),
+      contribution: {
+        providers: [
+          { ...entityProvider({ resultId: "1" }), id: "unordered" },
+          { ...entityProvider({ resultId: "2" }), id: "first", order: 0 },
+        ],
+        commands: [{ id: "go", label: "Go", route: "/go" }],
+      },
+    });
+    expect(registry.list().map((p) => p.id)).toEqual([
+      "order-a.first",
+      "order-a.commands",
+      "order-a.unordered",
+    ]);
   });
 });

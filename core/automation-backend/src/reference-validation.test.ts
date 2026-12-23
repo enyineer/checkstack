@@ -99,7 +99,7 @@ function registries() {
             .describe("Script"),
         }),
       }),
-      execute: async () => ({ success: true }),
+      execute: async () => ({ ok: true }),
     }),
     plugin,
   );

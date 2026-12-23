@@ -38,11 +38,11 @@ export function planRetry({
   result,
   sent,
 }: {
-  result: Pick<NotificationDeliveryResult, "success" | "failure" | "retryAfterMs">;
+  result: Pick<NotificationDeliveryResult, "ok" | "failure" | "retryAfterMs">;
   /** Sends so far, the failed one included. */
   sent: number;
 }): { delaySeconds: number } | undefined {
-  if (result.success) return undefined;
+  if (result.ok) return undefined;
   if ((result.failure ?? "retryable") !== "retryable") return undefined;
   const backoff = RETRY_DELAYS_SECONDS[sent - 1];
   if (backoff === undefined) return undefined;

@@ -198,7 +198,7 @@ export function buildGitopsSyncProblemDispatch({
         "You will hear once it stayed healthy."
       : (problem.summary ?? `GitOps provider **${label}** is failing to sync.`);
   return {
-    alertTypeId: gitopsSyncHealthAlertType.alertTypeId,
+    alertTypeId: gitopsSyncHealthAlertType.id,
     about: [gitopsSyncHealthAlertType.about(gitopsProviderTarget, problem.key.providerId)],
     subjects: [createGitopsProviderSubject({ id: problem.key.providerId, name: label })],
     title,

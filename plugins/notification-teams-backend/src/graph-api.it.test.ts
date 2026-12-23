@@ -79,7 +79,7 @@ describeItInProcess("notification-teams: Microsoft Graph contract (stub)", () =>
   it("creates the 1:1 chat bound to the user's object id, then posts an Adaptive Card to it", async () => {
     graph();
     const result = await send();
-    expect(result).toEqual({ success: true, externalId: "1700000000001" });
+    expect(result).toEqual({ ok: true, externalId: "1700000000001" });
 
     const [chat, message] = stub.requests;
     expect(redirect.intended).toEqual([
@@ -141,21 +141,21 @@ describeItInProcess("notification-teams: Microsoft Graph contract (stub)", () =>
       accessToken: "user-access-token",
       externalId: "oid-1",
     } as never);
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(stub.requests.map((r) => r.path)).toEqual(["/v1.0/chats", "/v1.0/chats/19:chat-1@unq.gbl.spaces/messages"]);
     expect(JSON.stringify(stub.requests[1]!.json)).toContain("Held one");
   });
 
   it("fails with the Graph status when the chat cannot be created (403 missing Chat.ReadWrite)", async () => {
     graph({ chat: () => json({ error: { code: "Forbidden" } }, 403) });
-    expect(await send()).toEqual({ success: false, failure: "permanent", error: "Failed to create Teams chat: 403" });
+    expect(await send()).toEqual({ ok: false, failure: "permanent", error: "Failed to create Teams chat: 403" });
     expect(stub.requests).toHaveLength(1);
   });
 
   it("fails with the Graph status when the message is rejected (429 throttled) and honors Retry-After", async () => {
     graph({ message: () => json({ error: { code: "TooManyRequests" } }, 429, { "Retry-After": "10" }) });
     const result = await send();
-    expect(result).toEqual({ success: false, failure: "retryable", error: "Failed to send Teams message: 429", retryAfterMs: 10_000 });
+    expect(result).toEqual({ ok: false, failure: "retryable", error: "Failed to send Teams message: 429", retryAfterMs: 10_000 });
   });
 
   it("reports a transport failure when Graph is unreachable", async () => {
@@ -166,7 +166,7 @@ describeItInProcess("notification-teams: Microsoft Graph contract (stub)", () =>
     redirect.routes["https://graph.microsoft.com"] = deadUrl;
     try {
       const result = await send();
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("Failed to send Teams notification");
     } finally {
       redirect.routes["https://graph.microsoft.com"] = live!;

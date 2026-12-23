@@ -240,8 +240,8 @@ describe("dependency.create", () => {
       } as never,
     });
 
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("dep-1");
     expect((result.artifact as { dependencyId: string }).dependencyId).toBe("dep-1");
     // The old `dependencyCreated` hook emission was replaced by driving the
@@ -284,8 +284,8 @@ describe("dependency.create", () => {
       } as never,
     });
 
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/circular chain/);
     expect(emitHook).not.toHaveBeenCalled();
   });
@@ -325,8 +325,8 @@ describe("dependency.remove", () => {
       config: { dependencyId: "dep-1" } as never,
     });
 
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("dep-1");
     // The old `dependencyDeleted` hook emission was replaced by driving the
     // tombstone through the reactive `dependency-edge` entity via
@@ -347,8 +347,8 @@ describe("dependency.remove", () => {
       config: { dependencyId: "missing" } as never,
     });
 
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/not found/i);
     expect(emitHook).not.toHaveBeenCalled();
   });
@@ -374,8 +374,8 @@ describe("dependency.remove", () => {
       config: { dependencyId: "dep-1" } as never,
     });
 
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/disappeared mid-delete/);
     expect(emitHook).not.toHaveBeenCalled();
   });
@@ -426,7 +426,7 @@ describe("dependency.create dry run", () => {
       consumedArtifacts: {},
       config: createConfig,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.dryRun?.summary).toContain("sys-b depends on sys-a");
     expect(result.dryRun?.payload).toEqual({
       sourceSystemId: "sys-a",
@@ -449,7 +449,7 @@ describe("dependency.create dry run", () => {
       consumedArtifacts: {},
       config: createConfig,
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("Source system sys-a");
     expect(result.error).toContain("Target system sys-b");
     expect(createDependency).not.toHaveBeenCalled();
@@ -503,7 +503,7 @@ describe("dependency.remove dry run", () => {
       consumedArtifacts: {},
       config: { dependencyId: "dep-1" } as never,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.dryRun?.payload).toEqual({
       before: {
         dependencyId: "dep-1",
@@ -526,7 +526,7 @@ describe("dependency.remove dry run", () => {
       consumedArtifacts: {},
       config: { dependencyId: "nope" } as never,
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("Dependency not found: nope");
     expect(deleteDependency).not.toHaveBeenCalled();
   });

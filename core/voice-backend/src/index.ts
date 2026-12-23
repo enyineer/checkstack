@@ -476,7 +476,7 @@ export default createBackendPlugin({
         storage.registerNamespace({
           id: TTS_CLIPS_NAMESPACE,
           sizeClass: "small",
-          title: "Voice: prompt clips",
+          label: "Voice: prompt clips",
           description:
             "Prepared speech of call prompts (a few words each), shared with every server.",
           listReferenced: () => clips.referencedSha256(),
@@ -509,7 +509,7 @@ export default createBackendPlugin({
           },
           providerNameOf: ({ providerId }) => {
             const provider = providers.get(providerId);
-            return provider ? resolveText(provider.displayName) : undefined;
+            return provider ? resolveText(provider.label) : undefined;
           },
           testerOf: ({ entryId }) => entryHooks.get(entryId)?.testConnection,
           storage: createLibraryStoragePort({ storage }),

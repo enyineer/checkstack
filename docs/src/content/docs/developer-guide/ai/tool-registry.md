@@ -86,7 +86,7 @@ listIncidents: proc({
   userType: "authenticated",
   access: [incidentAccess.incident.read],
   ai: {
-    title: "List incidents",
+    label: "List incidents",
     effect: "read",
     description: "List incidents with optional status/system filters. Read-only.",
   },

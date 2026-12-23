@@ -65,8 +65,8 @@ function draftError({ preview }: { preview: PreviewRoleChangeOutput }): ToolVali
  */
 export function createProposeRoleTool(): RegisteredAiTool<ProposeRoleInput, { id: string }> {
   return {
-    name: "auth.proposeRole",
-    title: "Propose a role",
+    id: "auth.proposeRole",
+    label: "Propose a role",
     description:
       "Create a custom role, or edit one (pass roleId), from a drafted set of capabilities. First read {{tool:auth.getCapabilities}} for the capabilities, presets and guest presets on this instance, and {{tool:auth.getRoles}} for existing roles (never invent capability ids). The draft is validated (known capabilities and rules, removals that a kept capability still requires, guest-safe capabilities for the Anonymous role) and an invalid draft is rejected with every problem listed. The preview shows the capabilities gained and lost and how many users are affected. You can only grant capabilities you hold yourself.",
     effect: "mutate",

@@ -161,7 +161,7 @@ describe("confirmedLinkCodeChannels", () => {
 });
 
 describe("createLinkCodeChannelProvider (the auth contract)", () => {
-  const strategy = (send: () => Promise<{ success: boolean; error?: string }>) =>
+  const strategy = (send: () => Promise<{ ok: boolean; error?: string }>) =>
     ({
       qualifiedId: "smtp.email",
       label: "Email",
@@ -173,7 +173,7 @@ describe("createLinkCodeChannelProvider (the auth contract)", () => {
     send,
     configured = true,
   }: {
-    send: () => Promise<{ success: boolean; error?: string }>;
+    send: () => Promise<{ ok: boolean; error?: string }>;
     configured?: boolean;
   }) =>
     createLinkCodeChannelProvider({
@@ -192,7 +192,7 @@ describe("createLinkCodeChannelProvider (the auth contract)", () => {
   const message = { title: "Code", body: "123 456", action: { label: "Not me", url: "https://x" } };
 
   it("has a stable id and marks the email channel as backed by the verified address", async () => {
-    const provider = providerFor({ send: async () => ({ success: true }) });
+    const provider = providerFor({ send: async () => ({ ok: true }) });
     expect(provider.id).toBe("notification");
     expect(
       await provider.listChannels({ userId: "u", verifiedEmail: "jane@acme.com" }),
@@ -209,20 +209,20 @@ describe("createLinkCodeChannelProvider (the auth contract)", () => {
   it("answers with structured failure codes, never a free-text error", async () => {
     const base = { userId: "u", verifiedEmail: "jane@acme.com", message };
     expect(
-      await providerFor({ send: async () => ({ success: true }) }).deliver({
+      await providerFor({ send: async () => ({ ok: true }) }).deliver({
         ...base,
         channelId: "email:smtp.email",
       }),
     ).toEqual({ ok: true });
     expect(
-      await providerFor({ send: async () => ({ success: true }) }).deliver({
+      await providerFor({ send: async () => ({ ok: true }) }).deliver({
         ...base,
         channelId: "email:nope",
       }),
     ).toEqual({ ok: false, code: "unknown-channel" });
     expect(
       await providerFor({
-        send: async () => ({ success: false, error: "550 mailbox full" }),
+        send: async () => ({ ok: false, error: "550 mailbox full" }),
       }).deliver({ ...base, channelId: "email:smtp.email" }),
     ).toEqual({ ok: false, code: "delivery-failed", message: "550 mailbox full" });
     expect(

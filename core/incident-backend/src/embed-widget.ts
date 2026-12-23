@@ -50,7 +50,7 @@ const incidentsWidget = defineEmbedWidget({
   plugin: pluginMetadata,
   id: "open",
   surface: "entity-section",
-  title: "Incidents",
+  label: "Incidents",
   description: "The open incidents on the systems this entity links to.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: {
@@ -174,7 +174,7 @@ const incidentsOverviewWidget = defineEmbedWidget({
   id: "activeOverview",
   surface: "home",
   scope: "instance",
-  title: "Active incidents",
+  label: "Active incidents",
   description: "The unresolved incidents on the systems you can read.",
   appliesTo: {},
   dataSource: {

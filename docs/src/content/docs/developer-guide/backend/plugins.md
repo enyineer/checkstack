@@ -279,7 +279,7 @@ export const myfeatureContract = {
     access: [myfeatureAccess.read],
     instanceAccess: { by: "global" },
     docs: { summary: "List items, newest first." },
-    ai: { title: "List items", effect: "read", description: "List items, newest first." },
+    ai: { label: "List items", effect: "read", description: "List items, newest first." },
   })
     .input(z.object({ limit: z.number().int().min(1).max(200).default(50) }))
     .output(z.array(ItemSchema)),
@@ -290,7 +290,7 @@ export const myfeatureContract = {
     instanceAccess: { by: "global" },
     docs: { summary: "Delete an item." },
     ai: {
-      title: "Delete item",
+      label: "Delete item",
       effect: "destructive",
       description: "Permanently delete an item. Find the id with {{tool:myfeature.listItems}}.",
     },

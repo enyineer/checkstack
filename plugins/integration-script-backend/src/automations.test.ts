@@ -140,8 +140,8 @@ describe("integration-script.run_shell", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("hello world");
     const artifact = result.artifact as ShellResultArtifact;
     expect(artifact.exitCode).toBe(0);
@@ -219,8 +219,8 @@ describe("integration-script.run_shell", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/exited with code 2/);
     expect(result.error).toMatch(/boom/);
     const artifact = result.artifact as ShellResultArtifact;
@@ -241,8 +241,8 @@ describe("integration-script.run_shell", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/useful stdout error/);
   });
 
@@ -260,8 +260,8 @@ describe("integration-script.run_shell", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toBeDefined();
     expect(result.error).toMatch(/exited with code 1/);
     expect(String(result.error).length).toBeLessThanOrEqual(
@@ -282,8 +282,8 @@ describe("integration-script.run_shell", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/timed out/i);
     const artifact = result.artifact as ShellResultArtifact;
     expect(artifact.timedOut).toBe(true);
@@ -298,8 +298,8 @@ describe("integration-script.run_shell", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/Execution error/);
     expect(result.error).toMatch(/spawn failed/);
     expect(result.artifact).toBeUndefined();
@@ -318,8 +318,8 @@ describe("integration-script.run_shell", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBeUndefined();
   });
 
@@ -337,8 +337,8 @@ describe("integration-script.run_shell", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe(long.slice(0, 100));
   });
 });
@@ -398,8 +398,8 @@ describe("integration-script.run_script", () => {
       consumedArtifacts: {},
       config: scriptBaseConfig,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("ext-42");
     const artifact = result.artifact as ScriptResultArtifact;
     expect(artifact.result).toEqual({ id: "ext-42", extra: "info" });
@@ -451,8 +451,8 @@ describe("integration-script.run_script", () => {
       consumedArtifacts: {},
       config: scriptBaseConfig,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("17");
   });
 
@@ -469,8 +469,8 @@ describe("integration-script.run_script", () => {
       consumedArtifacts: {},
       config: scriptBaseConfig,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBeUndefined();
   });
 
@@ -511,8 +511,8 @@ describe("integration-script.run_script", () => {
       consumedArtifacts: {},
       config: scriptBaseConfig,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/Script error/);
     expect(result.error).toMatch(/TypeError/);
     const artifact = result.artifact as ScriptResultArtifact;
@@ -532,8 +532,8 @@ describe("integration-script.run_script", () => {
       consumedArtifacts: {},
       config: scriptBaseConfig,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/timed out/i);
     const artifact = result.artifact as ScriptResultArtifact;
     expect(artifact.timedOut).toBe(true);
@@ -547,8 +547,8 @@ describe("integration-script.run_script", () => {
       consumedArtifacts: {},
       config: scriptBaseConfig,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/Execution error/);
     expect(result.error).toMatch(/subprocess crashed/);
     expect(result.artifact).toBeUndefined();
@@ -573,8 +573,8 @@ describe("script-action secret env injection + masking (leak guard)", () => {
         secretEnv: { API_TOKEN: "${{ secrets.jira_token }}" },
       },
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     // Only the declared secret was injected into the runner env.
     expect(runner.runMock).toHaveBeenCalledTimes(1);
     const runArgs = runner.runMock.mock.calls[0][0] as EsmScriptRunOptions;
@@ -604,8 +604,8 @@ describe("script-action secret env injection + masking (leak guard)", () => {
         secretEnv: { DB_PASSWORD: "${{ secrets.db_pass }}" },
       },
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     const runArgs = runner.runMock.mock.calls[0][0] as ShellScriptRunOptions;
     expect(runArgs.env?.DB_PASSWORD).toBe("db-password-456");
     const artifact = result.artifact as ShellResultArtifact;
@@ -629,8 +629,8 @@ describe("script-action secret env injection + masking (leak guard)", () => {
       consumedArtifacts: {},
       config: shellBaseConfig,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     const runArgs = runner.runMock.mock.calls[0][0] as ShellScriptRunOptions;
     expect(runArgs.env?.DB_PASSWORD).toBeUndefined();
     const artifact = result.artifact as ShellResultArtifact;
@@ -654,8 +654,8 @@ describe("script-action secret env injection + masking (leak guard)", () => {
         secretEnv: { DB_PASSWORD: "${{ secrets.missing }}" },
       },
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/Secret error/);
     expect(runner.runMock).not.toHaveBeenCalled();
   });

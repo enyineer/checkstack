@@ -106,14 +106,14 @@ export function listWidgets({
         isTruncated: _isTruncated,
         qualifiedId: _qualifiedId,
         ownerPluginId: _ownerPluginId,
-        title,
+        label,
         description,
         ...declaration
       } = widget;
       return {
         ...declaration,
         id: widget.qualifiedId,
-        title: resolveText(title),
+        title: resolveText(label),
         ...(description === undefined ? {} : { description: resolveText(description) }),
         environment,
       };

@@ -61,8 +61,8 @@ export function createProposeTeamChannelTool({
   teamChannels: Pick<TeamChannelService, "validateDraft" | "withKeptSecrets">;
 }): RegisteredAiTool<ProposeTeamChannelInput, ProposeTeamChannelResult> {
   return {
-    name: notificationTeamAiTools.proposeTeamChannel.name,
-    title: "Propose a team notification channel",
+    id: notificationTeamAiTools.proposeTeamChannel.id,
+    label: "Propose a team notification channel",
     description:
       "Add a shared channel to a team (a Slack or Discord channel, a mailing list, a webhook, a Telegram group) so the alerts the team follows go there, or edit one (pass channelId). Find teams with {{tool:auth.getMyManagingTeams}} and channel types and their address fields with {{tool:notification.listTeamChannelStrategies}}. The draft is validated (the caller manages the team, the channel type is enabled and serves teams, the address matches its schema and passes the outbound URL guard) and rejected with every problem listed. Applying sends a 6-digit code to the channel (on an edit only when the address changed); the user confirms it with {{tool:notification.confirmTeamChannel}}. On an edit, leave secret address fields (webhook URLs, tokens) empty to keep the stored ones. Team channels get only what the team can read, on their schedule: instant, or an hourly / daily digest with optional quiet hours.",
     effect: "mutate",

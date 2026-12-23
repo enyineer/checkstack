@@ -58,7 +58,7 @@ function metaText(
 function tourLines(): string[] {
   const lines: string[] = [];
   for (const chapter of triageTourContribution.chapters) {
-    lines.push(String(chapter.title), String(chapter.promise));
+    lines.push(String(chapter.label), String(chapter.promise));
     for (const level of chapter.levels) {
       lines.push(String(level.promise));
       for (const step of level.steps) {

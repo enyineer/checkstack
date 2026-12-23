@@ -97,8 +97,8 @@ export function createEspeakEngine({
   }
   return {
     id: "espeak-ng",
-    displayName: "eSpeak NG",
-    priority: 0,
+    label: "eSpeak NG",
+    precedence: 0,
     libraryEntryId: "espeak-ng",
     async checkAvailable() {
       return (await resolve())

@@ -183,13 +183,13 @@ describe.skipIf(!enabled)(
       folder = await mkdtemp(path.join(tmpdir(), "checkstack-storage-it-"));
       h = build();
       h.service.registerNamespace({
-        id: "storage-documents", title: "Test title",
+        id: "storage-documents", label: "Test title",
         sizeClass: "small",
         description: "small things",
         listReferenced: async () => referencedDocuments,
       });
       h.service.registerNamespace({
-        id: "storage-models", title: "Test title",
+        id: "storage-models", label: "Test title",
         sizeClass: "large",
         description: "big things",
         listReferenced: async () => [],
@@ -530,7 +530,7 @@ describe.skipIf(!enabled)(
         );
         try {
           h.forPlugin({ pluginId: "script-packages" }).registerNamespace({
-            id: SCRIPT_PACKAGES_NAMESPACE, title: "Test title",
+            id: SCRIPT_PACKAGES_NAMESPACE, label: "Test title",
             sizeClass: "small",
             description: "Package archives",
           });

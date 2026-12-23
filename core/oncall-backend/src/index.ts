@@ -666,7 +666,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "schedules",
-              title: "On-call schedules",
+              label: "On-call schedules",
               subtitle: "Who is on call, rotations and overrides",
               iconName: "PhoneCall",
               route: resolveRoute(oncallRoutes.routes.schedules),
@@ -674,7 +674,7 @@ export default createBackendPlugin({
             },
             {
               id: "create-schedule",
-              title: "New on-call schedule",
+              label: "New on-call schedule",
               subtitle: "Build a rotation",
               iconName: "PhoneCall",
               route: resolveRoute(oncallRoutes.routes.scheduleCreate),

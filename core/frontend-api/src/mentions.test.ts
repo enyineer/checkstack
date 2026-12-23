@@ -21,7 +21,7 @@ afterEach(clearRegistry);
 const registerType = (type: string) =>
   registerMentionRoutes({
     type,
-    displayName: type,
+    label: type,
     toRoute: ({ id }) => `/${type}/${id}`,
   });
 

@@ -160,7 +160,7 @@ export function buildSatelliteProblemDispatch({
         "You will hear once it stayed connected."
       : (problem.summary ?? `Satellite **${where}** is offline.`);
   return {
-    alertTypeId: satelliteAlertType.alertTypeId,
+    alertTypeId: satelliteAlertType.id,
     about: [satelliteAlertType.about(satelliteTarget, problem.key.satelliteId)],
     subjects: [
       createSatelliteSubject({

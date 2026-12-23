@@ -21,7 +21,7 @@ export function createScriptPackagesNotificationAccessResolver({
   authClient: RuleGatedAuthClient;
 }): NotificationResourceAccessResolver {
   return createRuleGatedAccessResolver({
-    targetTypeIds: [scriptPackagesTarget.targetTypeId],
+    targetTypeIds: [scriptPackagesTarget.id],
     readRule: scriptPackagesAccess.read,
     authClient,
   });

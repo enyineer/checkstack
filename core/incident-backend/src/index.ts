@@ -127,7 +127,7 @@ export default createBackendPlugin({
           .getExtensionPoint(usageMetricsExtensionPoint)
           .register({
             kind: "counter",
-            name: "incidents_opened",
+            id: "incidents_opened",
             label: "Incidents opened",
             description: "How many incidents were opened (a count, no content).",
             unit: "incidents",
@@ -359,7 +359,7 @@ export default createBackendPlugin({
           commands: [
             {
               id: "create",
-              title: "Create incident",
+              label: "Create incident",
               subtitle: "Report a new incident affecting systems",
               iconName: "CircleExclamationPoint",
               route: resolveRoute(incidentRoutes.routes.create),
@@ -367,7 +367,7 @@ export default createBackendPlugin({
             },
             {
               id: "manage",
-              title: "Manage incidents",
+              label: "Manage incidents",
               subtitle: "Manage incidents affecting systems",
               iconName: "CircleExclamationPoint",
               shortcuts: ["meta+shift+i", "ctrl+shift+i"],

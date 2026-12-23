@@ -1,8 +1,4 @@
-import {
-  assertMigrationChainFromV1,
-  extractErrorMessage,
-  type MigrationChain,
-} from "@checkstack/common";
+import type { Versioned } from "@checkstack/common";
 
 /**
  * Stored query documents (`panel.queries[].query`) and visualization options
@@ -19,14 +15,6 @@ export const DOCUMENT_VERSION_KEY = "$v";
 
 /** A plain stored document. */
 export type StoredDocument = Record<string, unknown>;
-
-/** What a spec declares to evolve its stored documents. */
-export interface DocumentVersioning {
-  /** The current schema version of the document (default 1). */
-  version: number;
-  /** The typed v1 -> `version` chain; required when `version > 1`. */
-  migrations?: MigrationChain<unknown>;
-}
 
 /** The version a stored document was written at (1 when unstamped). */
 export function documentVersionOf({
@@ -63,27 +51,6 @@ export function stripDocumentVersion({
   return rest;
 }
 
-/** Throws unless `versioning` declares a complete v1 -> version chain. */
-export function assertDocumentVersioning({
-  versioning,
-  what,
-}: {
-  versioning: DocumentVersioning;
-  what: string;
-}): void {
-  if (!Number.isInteger(versioning.version) || versioning.version < 1) {
-    throw new Error(`${what}: version must be an integer >= 1`);
-  }
-  try {
-    assertMigrationChainFromV1({
-      version: versioning.version,
-      migrations: versioning.migrations?.steps ?? [],
-    });
-  } catch (error) {
-    throw new Error(`${what}: ${extractErrorMessage(error)}`);
-  }
-}
-
 /**
  * Bring a stored document to the spec's current version, SYNCHRONOUSLY (the
  * browser reads panels during render). Returns the document without its
@@ -92,15 +59,16 @@ export function assertDocumentVersioning({
  */
 export function migrateStoredDocument({
   document,
-  versioning,
+  versioned,
 }: {
   document: StoredDocument;
-  versioning: DocumentVersioning;
+  /** The spec's `query` or `options`. */
+  versioned: Pick<Versioned<StoredDocument>, "version" | "migrations">;
 }): StoredDocument {
   const from = documentVersionOf({ document });
   let current: unknown = stripDocumentVersion({ document });
-  if (from >= versioning.version) return current as StoredDocument;
-  const steps = (versioning.migrations?.steps ?? [])
+  if (from >= versioned.version) return current as StoredDocument;
+  const steps = versioned.migrations
     .filter((step) => step.fromVersion >= from)
     .toSorted((a, b) => a.fromVersion - b.fromVersion);
   for (const step of steps) {

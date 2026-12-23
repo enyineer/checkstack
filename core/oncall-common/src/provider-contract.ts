@@ -83,7 +83,7 @@ export const oncallProviderProcedures = {
         "The schedule providers that are installed (native and external).",
     },
     ai: {
-      title: "List schedule providers",
+      label: "List schedule providers",
       effect: "read",
       callAssistant: true,
       description:
@@ -104,7 +104,7 @@ export const oncallProviderProcedures = {
         "Names and ids only; secrets never leave the integration platform. Connections are managed under Integrations.",
     },
     ai: {
-      title: "List provider connections",
+      label: "List provider connections",
       effect: "read",
       callAssistant: true,
       description:
@@ -126,7 +126,7 @@ export const oncallProviderProcedures = {
         "Runs the provider's own connection test. A completed check that fails answers ok: false with the reason; the result never contains a secret.",
     },
     ai: {
-      title: "Test schedule provider",
+      label: "Test schedule provider",
       effect: "read",
       description:
         "Test the connection of an external schedule provider (for example GoAlert) and report why it fails. Find connections with {{tool:oncall.listProviderConnections}}.",
@@ -150,7 +150,7 @@ export const oncallProviderProcedures = {
         "Asks the provider live (for example GoAlert), so an unreachable provider answers with an error naming the cause.",
     },
     ai: {
-      title: "List provider schedules",
+      label: "List provider schedules",
       effect: "read",
       callAssistant: true,
       description:
@@ -174,7 +174,7 @@ export const oncallProviderProcedures = {
         "The people on an external schedule in the next 30 days, and who they map to.",
     },
     ai: {
-      title: "List external people",
+      label: "List external people",
       effect: "read",
       callAssistant: true,
       description:
@@ -198,7 +198,7 @@ export const oncallProviderProcedures = {
         "A mapping applies to every schedule that reads through the same provider connection. A manual mapping wins over the verified-email match. Needs the global manage rule.",
     },
     ai: {
-      title: "Set external user mapping",
+      label: "Set external user mapping",
       effect: "mutate",
       description:
         "Map an external on-call person (by their provider id) to a Checkstack user, or pass userId null to clear it. Find people with {{tool:oncall.listExternalPeople}} and users with {{tool:auth.searchUsers}}.",

@@ -144,7 +144,7 @@ describe("createFrontendPlugin", () => {
     pluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "demo" }),
-        mentions: [{ type: "demo.thing", displayName: "Things", toRoute }],
+        mentions: [{ type: "demo.thing", label: "Things", toRoute }],
       }),
     );
     expect(getMentionProvider({ type: "demo.thing" })?.toRoute({ id: "7" })).toBe(
