@@ -27,9 +27,9 @@ The sidebar has six areas and **Settings** at the bottom. The area you are in ex
 
 The sidebar is either docked (a list with the open area expanded) or a labeled rail; the **Collapse** / **Expand** button at the bottom, or the `[` key, switches between them. In the rail, hover or focus an area to see its pages in a flyout. The area holding the page you are on is always open. **Settings** appears only if there is at least one settings page you can change something on.
 
-Open **Settings** and the left column shows **Search settings** and the three sections (**Personal**, **Organization**, **Platform**, each labeled with who it is for: you, managers, admins), listing every settings page you can change something on. Organization and Platform pages you can only read are hidden (see [Settings pages](/checkstack/user-guide/reference/settings/)). An **About Checkstack** link sits below the list. Old URLs from earlier versions (such as `/catalog/` or `/healthcheck/config`) still work: they redirect to the new address and keep any query string. The search box in the top bar (`Cmd/Ctrl+K`) jumps to any page or command. The user guide opens from **Help > Documentation** in the account menu.
+Open **Settings** and the left column shows **Search settings** and the sections (**Personal**, **Organization**, **Platform**, each labeled with who it is for: you, managers, admins, then **Installation**), listing every settings page you can change something on. Organization and Platform pages you can only read are hidden (see [Settings pages](/checkstack/user-guide/reference/settings/)). **About this installation** is the last entry. Old URLs from earlier versions (such as `/catalog/` or `/healthcheck/config`) still work: they redirect to the new address and keep any query string. The search box in the top bar (`Cmd/Ctrl+K`) jumps to any page or command. The user guide opens from **Help > Documentation** in the account menu.
 
-**Starred** and **Recent** sit at the top of the sidebar; systems show their current status before the name, and you can reorder Starred by dragging a row by its handle (or focus the handle, press Space and use the arrow keys). Recent also leads the search palette when you open it. Items you can no longer read disappear from both lists. The top bar holds search, the freshness marker, the **Environment** picker, the time range (on pages that show data over time), the Assistant toggle (only if you may use the assistant; on narrow screens it opens as a sheet), the notification bell and the account menu (Settings, Help, About Checkstack, Sign out; the header links to your profile). See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/).
+**Starred** and **Recent** sit at the top of the sidebar; systems show their current status before the name, and you can reorder Starred by dragging a row by its handle (or focus the handle, press Space and use the arrow keys). Recent also leads the search palette when you open it. Items you can no longer read disappear from both lists. The top bar holds search, the freshness marker, the **Environment** picker, the time range (on pages that show data over time), the Assistant toggle (only if you may use the assistant; on narrow screens it opens as a sheet), the notification bell and the account menu (Settings, Help, About this installation, Sign out; the header links to your profile). See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/).
 
 Each feature has a single entry and a single page. **Systems**, **Incidents**, **Maintenance** and **SLOs** list everything you may read and add the management controls (create, edit, resolve, bulk actions) when you are allowed to manage them.
 
@@ -77,7 +77,7 @@ The visual graph of every dependency between systems (`/systems/map`). Click a s
 
 ### Health checks
 
-The index of every health check configuration (`/health-checks`), with tabs: **Checks** (every check with its status, schedule and the systems it runs on) and **Runs** (every run across checks, `/health-checks/runs`). The platform notification defaults are in **Settings > Platform > Health checks** (`/settings/health-checks`, admins only). **New health check** opens the health check editor for a new check at `/health-checks/new`, starting with the check type.
+The index of every health check configuration (`/health-checks`), with tabs: **Checks** (every check with its status, schedule and the systems it runs on) and **Runs** (every run across checks, `/health-checks/runs`). The platform notification defaults are in **Settings > Platform > Health check settings** (`/settings/health-checks`, admins only). **New health check** opens the health check editor for a new check at `/health-checks/new`, starting with the check type.
 
 ### Health check editor
 
@@ -142,7 +142,7 @@ The bell in the top bar opens your notifications; the full inbox is at `/notific
 
 ### Your notification settings
 
-**Settings > Personal > Notifications** (`/settings/notifications`): your delivery channels (email, Slack, Teams, ...) and the **Following** section, which lists everything you follow or muted. You follow things with the **Follow** button on their pages. Each available channel type comes from an installed `notification-*` plugin.
+**Settings > Personal > Notification settings** (`/settings/notifications`): your delivery channels (email, Slack, Teams, ...) and the **Following** section, which lists everything you follow or muted. You follow things with the **Follow** button on their pages. Each available channel type comes from an installed `notification-*` plugin.
 
 ### Delivery attempts
 
@@ -150,7 +150,7 @@ The bell in the top bar opens your notifications; the full inbox is at `/notific
 
 ## Settings
 
-Settings collects everything you configure rather than operate, in three sections. [Settings pages](/checkstack/user-guide/reference/settings/) lists every page with its address. A few pages worth knowing:
+Settings collects everything you configure rather than operate, in three groups (Personal, Organization, Platform) and one page about the installation. [Settings pages](/checkstack/user-guide/reference/settings/) lists every page with its address. A few pages worth knowing:
 
 ### Profile
 
@@ -170,7 +170,7 @@ Settings collects everything you configure rather than operate, in three section
 
 ### Integrations
 
-**Settings > Organization > Integrations** (`/settings/integrations`): one row per installed integration provider (Jira, webhooks, Teams, Webex, ...). Open a provider (`/settings/integrations/<providerId>`) to manage its connections: a single provider can power several connections, each with its own credentials and target.
+**Settings > Organization > Integrations** (`/settings/integrations`): one row per installed integration provider (Jira, webhooks, Teams, Webex, ...). Open a provider (`/settings/integrations/provider/<providerId>`) to manage its connections: a single provider can power several connections, each with its own credentials and target.
 
 ### GitOps
 
@@ -190,13 +190,13 @@ Settings collects everything you configure rather than operate, in three section
 
 ### Usage reports and search statistics
 
-**Settings > Platform > Health checks** (`/settings/health-checks`): the defaults every health check uses unless it sets its own. You change the notification defaults here; the built-in status thresholds (Degraded after 2 failed runs in a row, Down after 5) and run history retention (every run for 7 days, hourly summaries for 30 days, daily summaries for 365 days) are shown read-only, and a check sets its own in the check editor. Admins only.
+**Settings > Platform > Health check settings** (`/settings/health-checks`): the defaults every health check uses unless it sets its own. You change the notification defaults here; the built-in status thresholds (Degraded after 2 failed runs in a row, Down after 5) and run history retention (every run for 7 days, hourly summaries for 30 days, daily summaries for 365 days) are shown read-only, and a check sets its own in the check editor. Admins only.
 
-**Settings > Platform > Usage reporting** (`/settings/usage-reporting`): choose what anonymous usage data this instance shares (`off`, `basic`, `usage` or `errors`) and preview exactly what the next report would contain. See [Usage reporting](/checkstack/user-guide/reference/usage-reporting/). **Settings > Platform > Findability** (`/settings/findability`) is the opt-in, aggregate counter of how people find pages; it stays on this instance (see [Findability telemetry](/checkstack/user-guide/reference/findability-telemetry/)).
+The **Usage reports** tab of **Settings > About this installation** (`/settings/about/usage-reports`): choose what anonymous usage data this installation shares (`off`, `basic`, `usage` or `errors`) and preview exactly what the next report would contain. See [Usage reporting](/checkstack/user-guide/reference/usage-reporting/). **Settings > Platform > Findability** (`/settings/findability`) is the opt-in, aggregate counter of how people find pages; it stays on this instance (see [Findability telemetry](/checkstack/user-guide/reference/findability-telemetry/)).
 
 ### About
 
-**About** (`/settings/about`, also **About Checkstack** in the account menu) shows two version numbers and every loaded plugin with its version. Use this when filing bugs - it is the fastest way to confirm what is actually running.
+**About** (`/settings/about`, also **About this installation** in the account menu) shows two version numbers and every loaded plugin with its version. Use this when filing bugs - it is the fastest way to confirm what is actually running.
 
 The two numbers are different on purpose:
 

@@ -106,7 +106,7 @@ Unverified emails and directory placeholders (for example `jane@ldap.local`) are
 
 ## Connect your Backstage user (everyone)
 
-Open **Settings > Personal > Notifications > Your channels** and find **Backstage**:
+Open **Settings > Personal > Notification settings > Your channels** and find **Backstage**:
 
 - **We found you in Backstage as `user:default/jane.doe`**: choose **Turn on** (you get a 6-digit code in your Backstage inbox; type it in Checkstack), **Not me**, or **Later**.
 - **Sign in with Backstage**: one click, then you are connected.

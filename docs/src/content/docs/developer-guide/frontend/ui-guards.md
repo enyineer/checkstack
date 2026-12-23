@@ -13,6 +13,7 @@ The Porcelain redesign comes with a set of automated guards so the UI stays flat
 | Storybook render and accessibility | `bun run storybook:test` in `core/ui` | Storybook |
 | Docs UI locations | `bun run check:docs-ui-paths` | Repository checks |
 | UI kit consistency | `bun run check:ui-kit` (also `bun run test scripts/ui-kit-consistency.guard.test.ts`) | Repository checks, Unit tests |
+| Page frame | `bun run test scripts/page-frame.test.ts` | Unit tests |
 | No false all-clear | `bun run test scripts/no-false-all-clear.test.ts` | Unit tests |
 | Gated query usage | `bun run test scripts/gated-query-usage.test.ts` | Unit tests |
 | Slot reads | `bun run test scripts/slot-reads.test.ts` | Unit tests |
@@ -111,6 +112,22 @@ A spot that must stay raw (a diff renderer's `<pre>`, a canvas node) carries a c
 ```
 
 A package that has finished its migration has no baseline file left.
+
+## Page frame
+
+`scripts/page-frame.test.ts` keeps every page in the frame of [the UI kit](/checkstack/developer-guide/frontend/ui-kit/#the-page-frame). An exception names a file and a reason, and an exception that no longer applies fails too.
+
+| Rule | Do this instead |
+|---|---|
+| A detail page reports no name | Call `useBreadcrumbLabel` with the object's name |
+| Two pages of the menu share a label | Give each its own `ia.label` ("Notifications" and "Notification settings") |
+| A page writes "Settings > ..." as text | `SettingsLink` with the page definition |
+| A "New x" button outside the header | `createAction`, or `usePageCreateAction` in a tab. An empty state may carry it with `ownsCreateAction`. |
+| A detail page without `status` | Pass `status` to `PageLayout` |
+| A page draws its own `<button>` or a card inside a settings section | `Button`, `SettingsSection` |
+| A scrolling box above the page keeps the shell's top offset | Set `[--shell-top-offset:0px]` on it |
+
+`core/e2e/tests/page-frame.spec.ts` checks in a browser that no route is wider than 390 or 320 px, that the title is the first thing under the top bar, and that the open settings entry is on the screen. Its routes come from the route baseline, so a new page is covered at once. `bun run check:ia` fails when a page's address hides a section of a settings page, and names both.
 
 ## Story coverage
 

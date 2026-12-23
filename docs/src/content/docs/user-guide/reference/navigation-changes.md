@@ -7,7 +7,7 @@ The redesigned navigation gives every page one place in a fixed tree and a short
 
 ## The new sidebar
 
-The sidebar has six areas and **Settings** at the bottom. Settings has three sections, by audience, and shows only the pages where you can change something.
+The sidebar has six areas and **Settings** at the bottom. Settings has three groups, by audience, plus **About this installation**, and shows only the pages where you can change something.
 
 | Area | Pages |
 | --- | --- |
@@ -17,11 +17,11 @@ The sidebar has six areas and **Settings** at the bottom. Settings has three sec
 | **Incidents** | Incidents, Maintenance, Status pages |
 | **Explore** | Dashboards, Signals |
 | **Automations** | Automations, Assistant memory, Assistant skills |
-| **Settings > Personal** | Profile, Notifications, Appearance, API tokens, Developer tools |
+| **Settings > Personal** | Profile, Notification settings, Appearance, API tokens, Developer tools |
 | **Settings > Organization** | Teams and access, Sign-in, Announcements, Notification routing, Secrets, Integrations, GitOps, Telemetry, Wall links |
-| **Settings > Platform** | Queue and cache, Plugins, Satellites, Script packages, Findability, Usage reporting |
+| **Settings > Platform** | Queue and cache, Plugins, Satellites, Script packages, Findability |
 
-The assistant is not a sidebar entry: open it from the top bar (`Ctrl+J` / `Cmd+J`) or go to `/assistant`. **About Checkstack** is in the account menu and at `/settings/about`. The user guide opens from **Help > Documentation** in the account menu. See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/) for the top bar, Starred and Recent.
+The assistant is not a sidebar entry: open it from the top bar (`Ctrl+J` / `Cmd+J`) or go to `/assistant`. **About this installation** (version, updates and usage reports) is in the account menu and at `/settings/about`. The user guide opens from **Help > Documentation** in the account menu. See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/) for the top bar, Starred and Recent.
 
 ## Old sidebar groups
 
@@ -42,7 +42,7 @@ The old sidebar had the groups **Workspace**, **Reliability**, **Automation**, *
 | Reliability: Log streams, Metric streams, Trace streams, Sources | Searching: **Explore > Signals**. Stream setup: **Settings > Organization > Telemetry** |
 | Automation: Automations | **Automations** |
 | Settings: Auth settings, Teams | **Settings > Organization > Teams and access** and **Sign-in** |
-| Settings: Notification settings, Subscriptions | **Settings > Personal > Notifications** (Subscriptions is now the **Following** section) |
+| Settings: Notification settings, Subscriptions | **Settings > Personal > Notification settings** (Subscriptions is now the **Following** section) |
 | Settings: Secrets | **Settings > Organization > Secrets** |
 | Platform: GitOps, Integrations | **Settings > Organization > GitOps** and **Integrations** |
 | Platform: Plugin Manager, Infrastructure | **Settings > Platform > Plugins** and **Queue and cache** |
@@ -139,7 +139,7 @@ Published status pages keep their public addresses (`/statuspage/view/<slug>` an
 /announcement/manage                                        ->  /settings/announcements
 /secrets                                                    ->  /settings/secrets
 /integration                                                ->  /settings/integrations
-/integration/connections/<providerId>                       ->  /settings/integrations/<providerId>
+/integration/connections/<providerId>                       ->  /settings/integrations/provider/<providerId>
 /gitops                                                     ->  /settings/gitops
 /gitops/providers                                           ->  /settings/gitops/providers
 /gitops/status                                              ->  /settings/gitops/status

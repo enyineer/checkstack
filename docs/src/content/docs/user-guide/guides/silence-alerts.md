@@ -77,7 +77,7 @@ The two flags above silence at the system level, for everyone who follows it. If
    - Turn off alert types you do not need, or raise the minimum importance to **Warnings+** or **Critical**.
    - **Unfollow** removes a follow you set on this thing. If the button says **Following via `<name>`**, the follow is on a parent: mute here, or change the follow on the parent.
 
-**Settings > Personal > Notifications > Following** (`/settings/notifications/subscriptions`) lists everything you follow or muted, with **Unfollow** and **Unmute** on each row.
+**Settings > Personal > Notification settings > Following** (`/settings/notifications/subscriptions`) lists everything you follow or muted, with **Unfollow** and **Unmute** on each row.
 
 This is per-user; it does not affect anyone else's deliveries on the same system.
 

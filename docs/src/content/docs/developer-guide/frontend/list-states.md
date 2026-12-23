@@ -88,7 +88,7 @@ A list page offers "Create X" ONCE. Put the header action in `PageLayout`'s `cre
 </PageLayout>
 ```
 
-A "no results match your filters" state does NOT own the create action (its actions are not "Create X"), so leave `ownsCreateAction` off there. A section with its own header (a tab of a manage page) uses `useCreateActionScope()` and `CreateActionOwnerContext` to get the same behavior. `SettingsPageLayout` forwards `createAction` to `PageLayout` too, so settings list pages use the same mechanism. Guard: call `expectNoDuplicateActions(container)` (`@checkstack/test-utils-frontend`) in the page's unit test; the pristine-DB E2E project (`list-actions.empty.spec.ts`) runs the same check on the list routes at 375 and 1440 px. It fails when two controls in one landmark (`main`, `section`, `tr`, `li`, dialog) share an accessible name or an href.
+A "no results match your filters" state does NOT own the create action (its actions are not "Create X"), so leave `ownsCreateAction` off there. A tab of a page reports its button with `usePageCreateAction(<Button>New team</Button>)`: it appears in the page header and leaves with the tab. `SettingsPageLayout` forwards `createAction` to `PageLayout` too, so settings list pages use the same mechanism. Guard: call `expectNoDuplicateActions(container)` (`@checkstack/test-utils-frontend`) in the page's unit test; the pristine-DB E2E project (`list-actions.empty.spec.ts`) runs the same check on the list routes at 375 and 1440 px. It fails when two controls in one landmark (`main`, `section`, `tr`, `li`, dialog) share an accessible name or an href.
 
 ## `QueryErrorState`
 
