@@ -16,6 +16,7 @@ BREAKING CHANGES:
 - `DynamicForm`, `PluginConfigForm`, `SchemaFormSections` and the `form` of `ConnectorSetupLayout` require `onDefaultsFilled`. Apply the function it passes to the draft and to the saved copy.
 - `showInlineErrors` is removed. Use `revealAllErrors`.
 - `FormRow` has no `help`. Use `hint` for one sentence and `more` for the rest.
-- `LabelWithHelp`, `resolveSchemaAnchor`, `schemaAnchorChain`, `shouldRevealIssues`, `formatSecondsShort` and `formatTestDuration` are removed. Use `FormRow` with `more`, the `fieldId` of a problem, `formatDuration` from `@checkstack/common` and `testDurationNote`.
+- `LabelWithHelp`, `resolveSchemaAnchor`, `schemaAnchorChain`, `shouldRevealIssues`, `nextRadioIndex`, `tabStopIndex`, `formatSecondsShort` and `formatTestDuration` are removed. Use `FormRow` with `more`, the `fieldId` of a problem, `formatDuration` from `@checkstack/common` and `testDurationNote`.
 - `DynamicForm` renders nothing for a schema without fields. Say so on the page if it matters.
 - The switch text of `ConnectorSetupLayout` is your `status.label`; there is no default.
+- The save button of `EditorSaveBar` in edit mode says "Save changes" unless you pass `saveLabel`. Update tests that look for it by name.
