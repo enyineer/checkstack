@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import React from "react";
 import {
   SettingsPageLayout,
@@ -35,7 +36,7 @@ export function OutboundProxySettingsPage(): React.ReactElement {
   const { secretNames } = useSecretNames();
   const save = client.updateOutboundProxySettings.useMutation({
     toast: {
-      ok: "Outbound network settings saved",
+      ok: CHANGES_SAVED,
       fail: "Could not save the settings",
     },
   });

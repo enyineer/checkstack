@@ -4,7 +4,7 @@
  * channels, which must never receive an alert about an object the team cannot
  * read.
  *
- * Pure decisions, so the leak matrix is pinned by behavioural tests
+ * Pure decisions, so the leak matrix is pinned by behavioral tests
  * (`team-principal.test.ts`); the router only loads the facts.
  */
 

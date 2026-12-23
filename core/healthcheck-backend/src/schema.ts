@@ -292,7 +292,7 @@ export const healthCheckRuns = pgTable(
     /**
      * Idempotency key of a run recorded by a push plugin (a received ping, a
      * missed call): a retry of the same logical run carries the same key and
-     * is recognised instead of recorded twice. null for every pulled run.
+     * is recognized instead of recorded twice. null for every pulled run.
      */
     idempotencyKey: text("idempotency_key"),
   },

@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the Webex automation action.
+ * Behavior tests for the Webex automation action.
  *
  * The ConnectionStore is faked; fetch is stubbed in-process so we can
  * exercise the full action.execute flow including the connection

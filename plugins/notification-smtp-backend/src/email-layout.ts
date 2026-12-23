@@ -66,7 +66,7 @@ export interface EmailLayoutOptions {
 }
 
 /**
- * Porcelain colours for email chrome. Email clients cannot read CSS
+ * Porcelain colors for email chrome. Email clients cannot read CSS
  * variables, so these are the literal light-theme token values (mirroring
  * `porcelainTokens` in `@checkstack/ui`, which `backend-api` cannot import).
  * The header is ink, so its accents use the DARK-theme values, which are the
@@ -94,7 +94,7 @@ export const EMAIL_COLORS = {
 
 /**
  * Importance badge in the header: an outlined label, never a filled pill.
- * `info` is neutral (Porcelain never colours info), warning reads as degraded
+ * `info` is neutral (Porcelain never colors info), warning reads as degraded
  * and critical as down.
  */
 export const EMAIL_IMPORTANCE_BADGES = {

@@ -1,11 +1,11 @@
 import type { StatusOrNeutral } from "@checkstack/common";
 
 /**
- * Tailwind classes per status kind. `text` is the AA-safe text colour (the
+ * Tailwind classes per status kind. `text` is the AA-safe text color (the
  * `-text` token variant, >= 4.5:1 on surface/ground/inset); `fill` and
  * `border` use the graphic token (>= 3:1). There is deliberately no tinted
  * background: status is carried by the glyph shape plus the word, never by a
- * coloured chip.
+ * colored chip.
  */
 export const statusKindStyles: Record<
   StatusOrNeutral,

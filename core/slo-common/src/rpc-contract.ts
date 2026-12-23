@@ -167,7 +167,7 @@ export const sloContract = {
    * Create a new SLO objective.
    *
    * Opts in to create-mode team ownership: `instanceAccess.create` tells
-   * autoAuthMiddleware to (a) honour an optional `teamId` input field as the
+   * autoAuthMiddleware to (a) honor an optional `teamId` input field as the
    * requested owning team, and (b) write a team-scoped grant for the newly
    * created objective using the `id` returned in the response.
    * Grants are keyed `slo.slo / <objective.id>`, matching the idParam used by

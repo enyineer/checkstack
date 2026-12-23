@@ -14,7 +14,7 @@ Each maintenance carries:
 - A **status** that progresses automatically as the window opens and closes.
 - A list of **affected systems**.
 - A timeline of **status updates** for human-readable progress notes.
-- Optional **hotlinks** (change ticket, runbook, chat thread).
+- Optional **links** (change ticket, runbook, chat thread).
 - A **suppress notifications** toggle.
 
 Maintenances live under **Incidents > Maintenance** in the sidebar (`/maintenance`).
@@ -105,7 +105,7 @@ A maintenance is visible from several places depending on its status:
 
 ## Links
 
-Standard hotlink slots, identical to incidents: free-form URL labels for change tickets, runbooks, chat threads, or anything else worth attaching. The maintenance page has a **Links** section for managing them; each change saves immediately.
+Standard link slots, identical to incidents: free-form URL labels for change tickets, runbooks, chat threads, or anything else worth attaching. The maintenance page has a **Links** section for managing them; each change saves immediately.
 
 ## Maintenances and integrations
 
@@ -134,7 +134,7 @@ qualified (already completed/canceled, deleted, or not yours to manage).
 | **Home** | Active windows in the system's row, and windows starting within a day under **Your tasks**. The **Upcoming maintenance** dashboard widget lists the soonest scheduled ones. |
 | **Maintenance** (`/maintenance`) | One list for everyone: status, title, systems and the window with its length. Filter by status, show completed windows, or add `?system=<id>` to list one system's windows. If you may manage maintenance you also get **Create maintenance**, the row actions and the checkboxes for mass complete / mass delete. The old `/maintenance/config` URL redirects here. |
 | **Schedule maintenance** (`/maintenance/new`) | Create one on the editor page. Pick the time window, attach systems, decide on suppression. |
-| **Maintenance page** (`/maintenance/<id>`) | Complete, post updates, manage hotlinks, and restrict team access - all self-persisting. **Edit** opens the editor page (`/maintenance/<id>/edit`) for the fields that save together (title, schedule, affected systems, suppression). |
+| **Maintenance page** (`/maintenance/<id>`) | Complete, post updates, manage links, and restrict team access - all self-persisting. **Edit** opens the editor page (`/maintenance/<id>/edit`) for the fields that save together (title, schedule, affected systems, suppression). |
 | **System page, Incidents tab** | See the upcoming and active maintenances for this system. **Schedule maintenance** in the system's header menu creates one with the system preselected. |
 
 ## Where to go next

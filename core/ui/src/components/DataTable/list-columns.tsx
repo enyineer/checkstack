@@ -1,5 +1,6 @@
 import * as React from "react";
 import type { StatusOrNeutral } from "@checkstack/common";
+import { NoValue } from "../NoValue";
 import type { DateInput } from "../../formatting";
 import { DateTimeText, type DateTimeTextMode } from "../DateTimeText";
 import type { RowActionSet } from "../RowActions";
@@ -179,7 +180,7 @@ export function timeColumn<TData>({
     cell: (row) => {
       const at = value(row);
       return at === null || at === undefined ? (
-        <span className="text-muted-foreground">{empty}</span>
+        <NoValue word={empty} />
       ) : (
         <DateTimeText value={at} mode={mode} className="text-muted-foreground" />
       );

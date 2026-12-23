@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import {
   readyData,
   usePluginClient,
@@ -119,7 +120,7 @@ function SignalBindingRow({
               isLoading
                 ? "Loading streams..."
                 : failed
-                  ? "Streams could not be loaded"
+                  ? loadErrorText({ thing: "the streams" })
                   : empty
                   ? "No streams you can bind"
                   : "Not routed"

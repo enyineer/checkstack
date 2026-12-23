@@ -285,7 +285,7 @@ describe("registryConfig markers", () => {
         if (hint.typeField) setPath(input, hint.typeField.split("."), FIXTURE_PART);
         if (hint.typeKey) setPath(input, [...configPath.slice(0, -1), hint.typeKey], FIXTURE_PART);
         // One wrong type and one unknown field (and, unless patching, a missing one).
-        setPath(input, configPath, { url: 5, colour: "red" });
+        setPath(input, configPath, { url: 5, color: "red" });
       }
       const at = `${spec.pluginId}.${spec.procedureKey}`;
       const error = await Promise.resolve()
@@ -311,7 +311,7 @@ describe("registryConfig markers", () => {
             .map((issue) => issue.path.join("."))
             .filter((issuePath) => issuePath.startsWith(`${prefix}.`)),
         );
-        const expected = [`${prefix}.url`, `${prefix}.colour`];
+        const expected = [`${prefix}.url`, `${prefix}.color`];
         if (hint.mode !== "patch") expected.push(`${prefix}.retries`);
         const missing = expected.filter((issuePath) => !reported.has(issuePath));
         if (missing.length > 0) {

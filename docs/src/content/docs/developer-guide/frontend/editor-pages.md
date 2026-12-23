@@ -159,7 +159,7 @@ export function ChannelSetupPage() {
         disabledReason: "Fix the settings above before testing.",
       }}
       status={{ label: "Send alerts through this channel", enabled, onEnabledChange: setEnabled }}
-      saveBar={{ dirty: true, pending: false, createLabel: "Add channel", onSave: save }}
+      saveBar={{ dirty: true, pending: false, createLabel: "Create channel", onSave: save }}
     />
   );
 }

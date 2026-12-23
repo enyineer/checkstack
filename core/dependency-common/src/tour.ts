@@ -44,7 +44,7 @@ export const dependencyTourContribution = defineTourContribution({
       steps: [
 {
         id: "link",
-        title: "Add a dependency",
+        title: "Create a dependency",
         text: "Connect a system to the one it relies on. Impact then flows downstream, and SLO attribution can use it.",
         anchor: navAnchor(dependencyRoutes.routes.map),
       },

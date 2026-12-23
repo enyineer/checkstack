@@ -23,7 +23,7 @@ function markdownFiles(dir: string): string[] {
 
 /**
  * "degraded after N" / "unhealthy after N" anywhere, and "down after N" only
- * when it is about failed runs (or closes a parenthesised threshold list), so
+ * when it is about failed runs (or closes a parenthesized threshold list), so
  * "shuts down after 30 seconds" is not read as a threshold.
  */
 const QUOTE =

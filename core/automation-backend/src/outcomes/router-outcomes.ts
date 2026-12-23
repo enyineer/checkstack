@@ -1,7 +1,7 @@
 /**
  * Router glue for outcomes and targets, kept out of `router.ts` so it is
  * testable with fakes: the save-time target RLAC gate of create / update, the
- * `listOutcomes` catalogue, and the outcome checks of `checkEvent`.
+ * `listOutcomes` catalog, and the outcome checks of `checkEvent`.
  */
 import { ORPCError } from "@orpc/server";
 import { resolveOptionalText, resolveText } from "@checkstack/common";
@@ -71,7 +71,7 @@ export async function assertTargetsReadable({
   });
 }
 
-/** One outcome as the `listOutcomes` catalogue serves it. */
+/** One outcome as the `listOutcomes` catalog serves it. */
 export function toOutcomeInfo({
   outcome,
   hasTrigger,

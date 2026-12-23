@@ -55,7 +55,7 @@
  * path is preferred when privileged anyway.
  *
  * Everything below is PURE string/argv construction so it is fully testable
- * without a real `slirp4netns` (the end-to-end behaviour is gated behind
+ * without a real `slirp4netns` (the end-to-end behavior is gated behind
  * `CHECKSTACK_IT`).
  */
 

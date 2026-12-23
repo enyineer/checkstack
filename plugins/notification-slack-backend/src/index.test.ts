@@ -110,7 +110,7 @@ describe("Slack Notification Strategy", () => {
       expect(payload.attachments[0]!.color).toBe("#575C64");
     });
 
-    it("uses the severity colours", () => {
+    it("uses the severity colors", () => {
       expect(payloadOf({ importance: "warning" }).attachments[0]!.color).toBe("#B56A00");
       expect(payloadOf({ importance: "critical" }).attachments[0]!.color).toBe("#C42A1C");
     });

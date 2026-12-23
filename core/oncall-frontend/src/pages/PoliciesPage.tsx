@@ -8,7 +8,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { countLabel, resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute, doneText } from "@checkstack/common";
 import {
   oncallAccess,
   oncallResourceTypes,
@@ -48,14 +48,14 @@ const PoliciesPageContent: React.FC = () => {
   });
 
   const remove = client.deletePolicy.useMutation({
-    toast: { ok: "Policy deleted", fail: "Failed to delete the policy" },
+    toast: { ok: doneText({ thing: "Policy", done: "deleted" }), fail: "Could not delete the policy" },
   });
   const requestDelete = async (policy: EscalationPolicy) => {
-    const ok = await confirm({
-      title: "Delete escalation policy",
-      description: `Delete "${policy.name}"? Systems, groups and teams that use it keep their schedule and fall back to one level. This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const ok = await confirm.confirmDelete({
+      type: "escalation policy",
+      name: policy.name,
+      loses:
+        "Systems, groups and teams that use it keep their schedule and fall back to one step.",
     });
     if (ok) remove.mutate({ id: policy.id });
   };
@@ -114,7 +114,7 @@ const PoliciesPageContent: React.FC = () => {
   return (
     <PageLayout
       title="Escalation policies"
-      subtitle="Who is reached, in which order, when nobody answers"
+      subtitle="Who is reached, in which order, when nobody answers."
       actions={
         canCreate && !listEmpty ? (
           <Button onClick={() => void navigate(createHref)}>

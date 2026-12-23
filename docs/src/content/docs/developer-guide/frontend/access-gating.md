@@ -362,7 +362,7 @@ const { canAccess } = accessApi.useResourceAccess({
 
 > [!IMPORTANT]
 > These hooks gate VISIBILITY only. The backend still enforces authorization on
-> every mutation via `autoAuthMiddleware`, so a hidden button is defence in
+> every mutation via `autoAuthMiddleware`, so a hidden button is defense in
 > depth, not the security boundary. Never move an access decision that the
 > backend owns into the frontend.
 

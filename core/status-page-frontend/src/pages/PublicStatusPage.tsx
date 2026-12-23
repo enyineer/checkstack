@@ -415,8 +415,8 @@ export const PublicStatusPageView: React.FC<{
     );
   }
 
-  // Per-page brand colour = the page's link colour (links, focus ring). It
-  // never repaints `--primary` (ink) or any status colour.
+  // Per-page brand color = the page's link color (links, focus ring). It
+  // never repaints `--primary` (ink) or any status color.
   const style: React.CSSProperties & Record<string, string> = brandColorStyle({
     brandColorHsl: data.theme.brandColorHsl,
   });

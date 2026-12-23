@@ -280,7 +280,7 @@ describe("call assistant: compose", () => {
     expect(captured[0]!.prompt).toContain(
       '<untrusted_data source="call.variables">',
     );
-    // The closing tag inside the data is neutralised, so it cannot end the block early.
+    // The closing tag inside the data is neutralized, so it cannot end the block early.
     expect(captured[0]!.prompt.match(/<\/untrusted_data>/g)).toHaveLength(1);
   });
 

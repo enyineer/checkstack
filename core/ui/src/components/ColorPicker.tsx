@@ -9,7 +9,7 @@ interface ColorPickerProps {
   className?: string;
 }
 
-// eslint-disable-next-line checkstack/porcelain-visual-rules -- user-chosen colour DATA (the native color input requires a #rrggbb value), not styling
+// eslint-disable-next-line checkstack/porcelain-visual-rules -- user-chosen color DATA (the native color input requires a #rrggbb value), not styling
 const DEFAULT_COLOR = "#000000";
 
 export const ColorPicker: React.FC<ColorPickerProps> = ({

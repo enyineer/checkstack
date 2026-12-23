@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React from "react";
 import {
   Popover,
@@ -62,7 +63,7 @@ const TeamMemberList: React.FC<{ teamId: string; teamName: string }> = ({
         {teamName}
       </div>
       {team.state === "error" ? (
-        <FormError className="pl-4 text-xs">Couldn&apos;t load members.</FormError>
+        <FormError className="pl-4 text-xs">{loadErrorText({ thing: "the members" })}</FormError>
       ) : team.state === "denied" ? (
         <p className="pl-4 text-xs italic text-muted-foreground">
           You can&apos;t see this team&apos;s members.

@@ -155,7 +155,7 @@ export function createTriageRegistry(): TriageRegistry {
     idMode: "verify",
   });
   // One system directory for the whole instance (the extension point is
-  // single-owner; this registry is the second line of defence).
+  // single-owner; this registry is the second line of defense).
   const directories = createOwnedRegistry<{
     id: string;
     directory: TriageSystemDirectory;

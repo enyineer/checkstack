@@ -50,7 +50,7 @@ const EDGE_TEXT: Record<NonNullable<OutcomeCheckLike["edge"]>["verdict"], { text
 };
 
 /**
- * The outcome gate as ordered steps: Target -> Outcome edge -> Behaviour.
+ * The outcome gate as ordered steps: Target -> Outcome edge -> Behavior.
  * Filter and conditions follow in the generic explanation items.
  */
 export function outcomeCheckSteps(check: OutcomeCheckLike): OutcomeCheckStep[] {

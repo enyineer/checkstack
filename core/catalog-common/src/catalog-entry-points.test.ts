@@ -33,7 +33,7 @@ describe("resolveCatalogEntryActions", () => {
     ).toEqual({ showManage: true, showCreate: false });
   });
 
-  test("a creator gets both Manage and Add system", () => {
+  test("a creator gets both Manage and New system", () => {
     expect(
       resolveCatalogEntryActions({
         canAccessManagement: true,

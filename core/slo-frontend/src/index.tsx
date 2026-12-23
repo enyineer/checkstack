@@ -137,7 +137,7 @@ export default createFrontendPlugin({
       // Wraps the browse tree: it must render its children for everyone.
       optionalReads: [sloContract.getBulkObjectivesForSystems],
     }),
-    // System hub: SLOs tab, Overview card and "Add SLO".
+    // System hub: SLOs tab, Overview card and "New SLO".
     ...sloSystemHubExtensions,
   ],
 });

@@ -1,6 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
-import { userFacingErrorText } from "@checkstack/common";
+import { userFacingErrorText, loadErrorText } from "@checkstack/common";
 
 import { cn, focusRing, touchTargetHeight } from "../utils";
 import { Chip } from "./Chip";
@@ -64,7 +64,7 @@ interface ResourcePickerBaseProps {
   search: (args: { query: string; offset: number }) => Promise<ResourcePage>;
   /**
    * Resolve the current selection for display. A selected resource the person
-   * can no longer pick stays visible, labelled "No longer accessible".
+   * can no longer pick stays visible, labeled "No longer accessible".
    */
   resolveSelected: (ids: string[]) => Promise<SelectedResource[]>;
   /** Singular noun for the empty state and placeholder, e.g. "system". */
@@ -362,7 +362,7 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = (props) => {
           )}
           {error && (
             <p role="alert" className="px-2 py-1.5 text-sm text-destructive">
-              Could not load the list: {error}
+              {loadErrorText({ thing: "the list" })} {error}
             </p>
           )}
           {loading && <p className="px-2 py-1.5 text-sm text-muted-foreground">Loading…</p>}

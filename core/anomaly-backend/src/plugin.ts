@@ -278,7 +278,7 @@ export const plugin = createBackendPlugin({
           kind: "changed",
           label: "Anomaly alerts reach only people who may view anomalies",
           body:
-            "Following a system is not enough any more. The Viewer role includes View anomalies; add it to a custom role whose members should keep getting anomaly alerts.",
+            "Following a system is not enough anymore. The Viewer role includes View anomalies; add it to a custom role whose members should keep getting anomaly alerts.",
           link: {
             label: "Roles",
             href: resolveRoute(authRoutes.routes.accessSection, { section: "roles" }),

@@ -47,7 +47,7 @@ Dashboards you pin show below the list on Home. See [system dashboards](/checkst
 
 ### Systems
 
-Every system you can read in one table, worst status first (`/systems`). Search, filter by group, tag or status, switch between **Table** and **Grouped** views, and open the **Preview** drawer for a system's current status, owners and shortcuts into its tabs without leaving the list. Managers click **Configure** to edit, clone, delete and bulk-assign systems in place, and **Add system** to create one.
+Every system you can read in one table, worst status first (`/systems`). Search, filter by group, tag or status, switch between **Table** and **Grouped** views, and open the **Preview** drawer for a system's current status, owners and shortcuts into its tabs without leaving the list. Managers click **Configure** to edit, clone, delete and bulk-assign systems in place, and **New system** to create one.
 
 ### System page
 
@@ -63,7 +63,7 @@ Opens when you click any system (`/systems/<id>`). A status banner at the top sa
 - **Dashboards** - dashboards built for this system.
 - **Settings** - about, contacts, links, groups, ownership and access, notifications, assistant memory, and delete.
 
-The header's **...** menu collects actions such as **Add health check**, **Add SLO**, **Declare incident** and **Schedule maintenance**. See [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/#the-system-page).
+The header's **...** menu collects actions such as **New health check**, **New SLO**, **Declare incident** and **Schedule maintenance**. See [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/#the-system-page).
 
 ### Dependency map
 
@@ -186,7 +186,7 @@ Settings collects everything you configure rather than operate, in three groups 
 
 ### Satellites
 
-**Settings > Platform > Satellites** (`/settings/satellites`): every registered satellite agent with whether it is connected, its last heartbeat and its capabilities. **Add satellite** issues a new client id and token pair that you paste into a satellite container's `CHECKSTACK_SATELLITE_CLIENT_ID` and `CHECKSTACK_SATELLITE_TOKEN` env vars.
+**Settings > Platform > Satellites** (`/settings/satellites`): every registered satellite agent with whether it is connected, its last heartbeat and its capabilities. **New satellite** issues a new client id and token pair that you paste into a satellite container's `CHECKSTACK_SATELLITE_CLIENT_ID` and `CHECKSTACK_SATELLITE_TOKEN` env vars.
 
 ### Usage reports and search statistics
 

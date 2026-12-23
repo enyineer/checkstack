@@ -88,7 +88,7 @@ export const NotificationBell = () => {
 
   const handleMarkAllAsRead = async () => {
     await withToast(toast, markAsReadMutation.mutateAsync({}), {
-      fail: "Failed to mark all as read",
+      fail: "Could not mark all as read",
     });
   };
 

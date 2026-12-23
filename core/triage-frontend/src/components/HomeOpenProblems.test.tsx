@@ -185,7 +185,7 @@ describe("Home open problems section (no triage rule)", () => {
         }),
       ],
     });
-    expect(await view.findByText("Problems could not be loaded.")).toBeTruthy();
+    expect(await view.findByText("Could not load the problems.")).toBeTruthy();
     expect(view.queryByText(/No open problems/)).toBeNull();
   });
 

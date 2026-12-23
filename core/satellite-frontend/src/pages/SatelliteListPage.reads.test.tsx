@@ -61,7 +61,7 @@ describe("SatelliteListPage reads", () => {
     expect(await view.findByText("Run checks from another network")).toBeTruthy();
   });
 
-  it("offers Add satellite once while empty, in the empty state and not the header", async () => {
+  it("offers New satellite once while empty, in the empty state and not the header", async () => {
     const view = await renderPlugin({
       ui: <SatelliteListPage />,
       overrides: [signedOutSession],
@@ -69,7 +69,7 @@ describe("SatelliteListPage reads", () => {
       apis: [mockApi(SatelliteApi, { listSatellites: async () => ({ satellites: [] }) })],
     });
     await view.findByText("Run checks from another network");
-    expect(view.getAllByRole("button", { name: /Add satellite/ })).toHaveLength(1);
+    expect(view.getAllByRole("button", { name: /New satellite/ })).toHaveLength(1);
     expectNoDuplicateActions(view.container);
   });
 

@@ -739,7 +739,7 @@ describe("template: open an incident when a system stays down", () => {
     expect(s.actionsCalled()).toEqual([]);
   });
 
-  it("skips a system in maintenance, but not its neighbour in the same group", async () => {
+  it("skips a system in maintenance, but not its neighbor in the same group", async () => {
     const s = scenario(openIncidentOnSustainedOutage);
     seedHealth(s, [API, DB]);
     await s.maintenance("win-api", "in_progress", [API]);
@@ -917,7 +917,7 @@ describe("template: warn me when an SLO has little downtime left", () => {
 // ─── Jira: AI triage and file a bug / close it on recovery ───────────────
 
 describe("template: AI triage and file Jira bug", () => {
-  it("files a labelled bug when a system in the target degrades", async () => {
+  it("files a labeled bug when a system in the target degrades", async () => {
     const s = scenario(aiTriageFileJiraBug);
     seedHealth(s, [API]);
     await s.health(API, "degraded");

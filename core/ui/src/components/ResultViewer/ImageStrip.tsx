@@ -7,7 +7,7 @@ import { formatBytes } from "../../formatting";
 import { pictureCount, stepPicture, type StripImage } from "./image-strip.logic";
 
 /**
- * Captured pictures (per-step screenshots) as a strip of labelled thumbnails.
+ * Captured pictures (per-step screenshots) as a strip of labeled thumbnails.
  * A click opens the picture in a lightbox with previous and next (also on the
  * arrow keys). Thumbnails have a fixed height and load lazily, so a dozen
  * screenshots never stretch the page; the lightbox picture scales to the

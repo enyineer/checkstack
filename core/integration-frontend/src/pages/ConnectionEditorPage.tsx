@@ -6,6 +6,9 @@ import {
   resolveRoute,
   simpleTestEnvelope,
   type ConnectionTestResult,
+  doneText,
+  CHANGES_SAVED,
+  editorTitle,
 } from "@checkstack/common";
 import {
   accessApiRef,
@@ -100,7 +103,7 @@ export const ConnectionEditorPage: React.FC = () => {
   useBreadcrumbLabel({ routeId: "integration.connections", label: provider?.displayName });
   useBreadcrumbLabel({ routeId: "integration.connectionEdit", label: connection?.name });
 
-  const title = mode === "create" ? "New connection" : "Edit connection";
+  const title = editorTitle({ kind: "connection", mode, name: connection?.name });
   const failedRead =
     providersRead.state === "error"
       ? providersRead
@@ -220,14 +223,7 @@ const ConnectionEditorForm: React.FC<{
     initial: { name: "", config: initial.config },
     value: { name: "", config },
   });
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: "You have unsaved changes to this connection. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
 
   const backToList = () => void navigate(connectionsPath(provider.qualifiedId));
   const onSaved = () => {
@@ -245,12 +241,12 @@ const ConnectionEditorForm: React.FC<{
     setFormError(message);
   };
   const createMutation = client.createConnection.useGatedMutation({
-    toast: { ok: "Connection created" },
+    toast: { ok: doneText({ thing: "Connection", done: "created" }) },
     onSuccess: onSaved,
     onError: onFailed,
   });
   const updateMutation = client.updateConnection.useGatedMutation({
-    toast: { ok: "Connection updated" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: onSaved,
     onError: onFailed,
   });
@@ -317,7 +313,7 @@ const ConnectionEditorForm: React.FC<{
   const status = presentConnectionStatus({ testResult });
   return (
     <PageLayout
-      title={mode === "create" ? `New ${providerName} connection` : (connection?.name ?? "Edit connection")}
+      title={editorTitle({ kind: mode === "create" ? `${providerName} connection` : "connection", mode, name: connection?.name })}
       subtitle={
         mode === "create"
           ? `Credentials and base settings Checkstack uses to talk to ${providerName}.`

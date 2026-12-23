@@ -1,3 +1,4 @@
+import { NO_VALUE } from "@checkstack/ui";
 import {
   problemOpenedVerb,
   type ProblemEventType,
@@ -207,9 +208,9 @@ export function flattenEvidence({
 }
 
 function formatScalar({ value }: { value: unknown }): string {
-  if (value === null || value === undefined) return "-";
+  if (value === null || value === undefined) return NO_VALUE;
   if (Array.isArray(value)) {
-    return value.length === 0 ? "none" : value.map((item) => formatScalar({ value: item })).join(", ");
+    return value.length === 0 ? NO_VALUE : value.map((item) => formatScalar({ value: item })).join(", ");
   }
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);

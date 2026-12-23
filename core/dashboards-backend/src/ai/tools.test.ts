@@ -304,11 +304,11 @@ describe("dashboards guidance", () => {
   });
 });
 
-describe("building blocks colour vocabulary", () => {
-  it("explains threshold colours as statuses, with a valid example", () => {
+describe("building blocks color vocabulary", () => {
+  it("explains threshold colors as statuses, with a valid example", () => {
     const blocks = describeBuildingBlocks({ registry: testRegistry() });
-    expect(blocks.thresholds?.colours).toContain("ok = up");
-    expect(blocks.thresholds?.colours).not.toMatch(/gradient|primary|brand/i);
+    expect(blocks.thresholds?.colors).toContain("ok = up");
+    expect(blocks.thresholds?.colors).not.toMatch(/gradient|primary|brand/i);
     expect(blocks.thresholds?.example.base).toBe("ok");
   });
 

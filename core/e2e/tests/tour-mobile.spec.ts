@@ -134,7 +134,7 @@ for (const viewport of VIEWPORTS) {
       const ring = page.getByTestId("tour-highlight");
       await expect(ring).toBeVisible({ timeout: 10_000 });
       // Wait for the ring to settle on the sidebar entry before measuring:
-      // poll until it is fully on screen with its centre on a sidebar entry
+      // poll until it is fully on screen with its center on a sidebar entry
       // (not on the step's earlier ring, which a tablet already shows for
       // the first step, nor mid-slide of a phone drawer), instead of guessing
       // a duration.

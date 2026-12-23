@@ -1,5 +1,5 @@
 /**
- * Pure colour helpers for the Porcelain token pipeline: hex parsing, the
+ * Pure color helpers for the Porcelain token pipeline: hex parsing, the
  * HSL triple format the CSS variables use (`H S% L%`, consumed as
  * `hsl(var(--x))` so Tailwind alpha modifiers keep working), alpha blending
  * for solid tints, and the WCAG 2.x contrast ratio used by the contrast test.
@@ -108,7 +108,7 @@ export function hslTripleToHex({ triple }: { triple: string }): string {
   });
 }
 
-/** Solid colour of `top` painted at `alpha` over `bottom`. */
+/** Solid color of `top` painted at `alpha` over `bottom`. */
 export function blendHex({
   top,
   bottom,
@@ -140,7 +140,7 @@ function relativeLuminance({ hex }: { hex: string }): number {
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
 
-/** WCAG 2.x contrast ratio between two `#RRGGBB` colours (1..21). */
+/** WCAG 2.x contrast ratio between two `#RRGGBB` colors (1..21). */
 export function contrastRatio({ fg, bg }: { fg: string; bg: string }): number {
   const l1 = relativeLuminance({ hex: fg });
   const l2 = relativeLuminance({ hex: bg });

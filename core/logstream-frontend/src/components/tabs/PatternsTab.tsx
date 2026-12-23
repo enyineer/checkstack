@@ -22,7 +22,7 @@ import {
   cn,
   type DataTableColumn,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText } from "@checkstack/common";
 import {
   logSeverityToKind,
   LogstreamApi,
@@ -96,7 +96,7 @@ export function PatternsTab({
 
   const deleteMutation = client.deletePattern.useGatedMutation({
     gateInput: { streamId },
-    toast: { ok: "Pattern deleted" },
+    toast: { ok: doneText({ thing: "Pattern", done: "deleted" }) },
     // A pattern still referenced by a check returns a friendly 409 - surface the
     // server's message verbatim so the operator knows which checks to detach.
     onError: (err) => toast.error(extractErrorMessage(err)),
@@ -107,8 +107,8 @@ export function PatternsTab({
     toast: {
       ok: (pattern) =>
         pattern.hidden
-          ? "Pattern hidden - its lines keep counting, but raw lines are no longer stored"
-          : "Pattern visible again - raw lines are stored from now on",
+          ? "Pattern hidden - its lines keep counting, but raw lines are no longer stored."
+          : "Pattern visible again - raw lines are stored from now on.",
     },
     onError: (err) => toast.error(extractErrorMessage(err)),
   });
@@ -119,7 +119,7 @@ export function PatternsTab({
       setMuteTarget(null);
       if (!result.mute) {
         toast.success(
-          "Pattern unmuted - its lines count toward alerting again from now on",
+          "Pattern unmuted - its lines count toward alerting again from now on.",
         );
         return;
       }
@@ -137,19 +137,12 @@ export function PatternsTab({
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const confirm = useConfirm();
   const requestDelete = async (pattern: LogPattern) => {
-    const confirmed = await confirm({
-      title: "Delete pattern",
-      description: (
-        <>
-          This permanently deletes the user pattern{" "}
-          <code className="font-mono text-xs">{pattern.template}</code>. Lines
-          already classified into it keep their label; new lines will be
-          re-mined. A pattern still referenced by a health check cannot be
-          deleted.
-        </>
-      ),
-      confirmLabel: "Delete pattern",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "pattern",
+      name: "this pattern",
+      loses:
+        "Lines that already belong to it keep their label. New lines are sorted into patterns again. A pattern that a health check still uses cannot be deleted.",
+      details: <code className="font-mono text-xs [overflow-wrap:anywhere]">{pattern.template}</code>,
     });
     if (confirmed) {
       deleteMutation.mutate({ streamId, patternId: pattern.id });

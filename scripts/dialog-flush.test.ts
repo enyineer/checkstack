@@ -37,7 +37,7 @@ describe("unpadded dialogs use the flush option", () => {
     expect(offenders({ pattern: UNPADDED })).toEqual([]);
   });
 
-  it("recognises the pattern", () => {
+  it("recognizes the pattern", () => {
     expect(UNPADDED.test('<DialogContent size="xl" className="p-0">')).toBe(true);
     expect(UNPADDED.test('<DialogContent size="xl" flush>')).toBe(false);
   });
@@ -48,7 +48,7 @@ describe("the space above dialog buttons comes from the dialog", () => {
     expect(offenders({ pattern: FOOTER_GAP })).toEqual([]);
   });
 
-  it("recognises the pattern", () => {
+  it("recognizes the pattern", () => {
     expect(FOOTER_GAP.test('<DialogFooter className="mt-4">')).toBe(true);
     expect(FOOTER_GAP.test('<DialogFooter className="sm:justify-between pt-2">')).toBe(true);
     expect(FOOTER_GAP.test('<DialogFooter className="sm:justify-between">')).toBe(false);
@@ -60,7 +60,7 @@ describe("discarding edits keeps staying as the main answer", () => {
     expect(offenders({ pattern: FREE_DISCARD })).toEqual([]);
   });
 
-  it("recognises the pattern", () => {
+  it("recognizes the pattern", () => {
     expect(FREE_DISCARD.test('await confirm({\n  title: "Discard changes?",')).toBe(true);
     expect(FREE_DISCARD.test("await confirm.confirmDiscard()")).toBe(false);
   });
@@ -71,11 +71,10 @@ describe("only the dialog asks to type a name", () => {
     const own = offenders({ pattern: OWN_TYPE_TO_CONFIRM }).filter(
       (file) => !file.startsWith("core/ui/") && !file.endsWith(".test.tsx"),
     );
-    // The label of its one field, handed to the dialog (`confirmPhraseLabel`).
-    expect(own).toEqual(["core/telemetry-frontend/src/components/StreamDangerZone.tsx"]);
+    expect(own).toEqual([]);
   });
 
-  it("recognises the pattern", () => {
+  it("recognizes the pattern", () => {
     expect(OWN_TYPE_TO_CONFIRM.test("Type <code>{name}</code> to confirm.")).toBe(true);
   });
 });

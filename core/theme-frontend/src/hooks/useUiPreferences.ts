@@ -93,7 +93,7 @@ export const useUiPreferences = (): UseUiPreferencesResult => {
       }
       mutateAsync(changes).catch((error: unknown) => {
         toast.error(
-          extractErrorMessage(error, "Failed to save interface preferences"),
+          extractErrorMessage(error, "Could not save the interface preferences"),
         );
         apply(previous);
       });

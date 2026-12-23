@@ -89,7 +89,7 @@ actions:
 
 The engine records each outage in a durable window log and counts the rows within the trailing window, per system. Only the edge from healthy to not healthy counts, so a system that moves between degraded and unhealthy while already down does not add to the count. `refire: once` opens an incident on the crossing edge (the 3rd outage) and re-arms as old outages age out, so a flapping system pages once rather than on every subsequent flip. The threshold lives next to the automation that reacts to it - there is no per-check policy to keep in sync. Flapping is per-SYSTEM (the aggregated health), not per-check.
 
-## Customising
+## Customizing
 
 Open **Automations** and build or edit these like any other automation:
 

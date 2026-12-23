@@ -10,7 +10,7 @@ import {
   usePluginQueryInvalidation,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import {
   IncidentSeverityEnum,
   incidentAccess,
@@ -79,7 +79,7 @@ import {
  * "Open incident"), `/incidents/:incidentId/edit` changes one. One scrolling
  * page, sections in the order a responder decides them, one Save.
  *
- * Status updates, hotlinks and team access are living data that save as you
+ * Status updates, links and team access are living data that save as you
  * go on the incident page; this editor holds only the deferred-save fields.
  */
 const IncidentEditorPageContent: React.FC = () => {
@@ -117,14 +117,14 @@ function EditIncident({ incidentId }: { incidentId: string }) {
   if (isObjectMissing(read)) return notFound;
   if (read.state === "loading" || read.state === "idle") {
     return (
-      <PageLayout title="Edit incident" loading>
+      <PageLayout title={editorTitle({ kind: "incident", mode: "edit" })} loading>
         <div />
       </PageLayout>
     );
   }
   if (read.state === "error") {
     return (
-      <PageLayout title="Edit incident">
+      <PageLayout title={editorTitle({ kind: "incident", mode: "edit" })}>
         <QueryErrorState error={read.error} onRetry={() => void read.refetch()} resource="incident" />
       </PageLayout>
     );
@@ -196,16 +196,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
   );
 
   const dirty = isIncidentDraftDirty({ baseline, draft });
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard changes?",
-      description: "You have unsaved changes. Are you sure you want to discard them?",
-      confirmLabel: "Discard",
-      cancelLabel: "Keep editing",
-      tone: "warning",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
 
   // An override feeds healthcheck's derived system health (another plugin's
   // data), so it is invalidated explicitly; linked problems show the incident.
@@ -217,7 +208,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
   };
 
   const createMutation = incidentClient.createIncident.useGatedMutation({
-    toast: { ok: "Incident reported", fail: "Failed to report incident" },
+    toast: { ok: "Incident reported.", fail: "Could not report the incident" },
     onSuccess: (created) => {
       // Saved: no "Discard changes?" on the way to the new incident.
       guard.markSaved();
@@ -234,7 +225,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
   });
   const updateMutation = incidentClient.updateIncident.useGatedMutation({
     gateInput: { id: incidentId ?? "" },
-    toast: { ok: "Incident updated", fail: "Failed to update incident" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not update the incident" },
     onSuccess: () => {
       guard.markSaved();
       invalidateOtherPlugins();
@@ -299,7 +290,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
 
   return (
     <PageLayout
-      title={mode === "edit" ? "Edit incident" : "Report incident"}
+      title={mode === "edit" ? editorTitle({ kind: "incident", mode, name: baseline.title }) : "Report incident"}
       subtitle={
         mode === "edit"
           ? "Change what happened, which systems it affects and how it alerts."
@@ -328,7 +319,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
         )}
         {mode === "edit" && incidentId && (
           <p className="text-sm text-muted-foreground">
-            Status updates, hotlinks and team access save as you go on the{" "}
+            Status updates, links and team access save as you go on the{" "}
             <Link
               to={detailHref(incidentId)}
               className={linkClass}

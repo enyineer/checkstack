@@ -1,3 +1,4 @@
+import { countLabel } from "@checkstack/common";
 import React, { useState } from "react";
 import { Check, X } from "lucide-react";
 import {
@@ -82,7 +83,7 @@ export const LinkRequestsTab: React.FC = () => {
     {
       toast: {
         ok: ({ results }) => decisionToastText({ results }),
-        fail: "Failed to decide link requests",
+        fail: "Could not decide the link requests",
       },
     },
   );
@@ -100,10 +101,12 @@ export const LinkRequestsTab: React.FC = () => {
   }) => {
     if (ids.length === 0) return;
     if (decision === "approve") {
-      const confirmed = await confirm({
-        title: "Approve link request",
-        description:
-          "Approving lets this external account sign in as the target user. Only approve when you know it belongs to that person: a matching email is not proof.",
+      const confirmed = await confirm.confirmAction({
+        action: "approve",
+        type: ids.length === 1 ? "link request" : "link requests",
+        name: ids.length === 1 ? "this link request" : countLabel({ count: ids.length, singular: "link request" }),
+        effect:
+          "The external account can then sign in as this person. Only approve when you know it belongs to them: a matching email is not proof.",
       });
       if (!confirmed) return;
     }

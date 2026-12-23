@@ -140,7 +140,7 @@ export function splitVersionedApiPath({
 }
 
 /**
- * Normalise a versioned API path to its unversioned form:
+ * Normalize a versioned API path to its unversioned form:
  * `/api/statuspage/v1/getPublishedStatusPage` -> `/api/statuspage/getPublishedStatusPage`.
  * Unversioned paths are returned unchanged. Allow-lists keyed on
  * `/api/<pluginId>/<procedure>` (the public-host allow-list) use this so they

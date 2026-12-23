@@ -13,7 +13,7 @@ describe("buildAssistantPrompt", () => {
     expect(buildAssistantPrompt({ prompt: "  Hello  " })).toBe("Hello");
   });
 
-  it("appends labelled fenced context blocks and skips empty ones", () => {
+  it("appends labeled fenced context blocks and skips empty ones", () => {
     const text = buildAssistantPrompt({
       prompt: "Change it",
       context: [

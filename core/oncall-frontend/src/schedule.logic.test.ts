@@ -65,7 +65,7 @@ describe("deriveScheduleErrors", () => {
       draft,
     }).map((i) => i.message);
     expect(messages).toEqual([
-      "Give the schedule a name.",
+      "Enter a name.",
       "Primary needs at least one person.",
     ]);
   });
@@ -267,7 +267,7 @@ describe("overrides", () => {
 
   test("overrideIssue says what is missing", () => {
     expect(overrideIssue({ userId: undefined, start: now, end: now })).toBe(
-      "Pick who covers.",
+      "Choose who covers.",
     );
     expect(
       overrideIssue({ userId: "a", start: undefined, end: now }),

@@ -21,7 +21,7 @@ const renderInRouter = (node: React.ReactElement) =>
   render(<MemoryRouter>{node}</MemoryRouter>);
 
 describe("SectionCard", () => {
-  it("is an opaque bordered frame labelled by its title", () => {
+  it("is an opaque bordered frame labeled by its title", () => {
     const view = renderInRouter(
       <SectionCard title="Reliability">body</SectionCard>,
     );

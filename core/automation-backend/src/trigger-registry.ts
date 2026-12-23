@@ -46,7 +46,7 @@ export function createTriggerRegistry(): TriggerRegistry {
   return {
     register(definition: DefinedTrigger, pluginMetadata: PluginIdentity): void {
       const qualifiedId = `${pluginMetadata.pluginId}.${definition.id}`;
-      // Defence in depth: a trigger must be reachable somehow.
+      // Defense in depth: a trigger must be reachable somehow.
       if (!definition.hook && !definition.setup) {
         throw new Error(
           `Trigger ${qualifiedId} has neither a hook nor a setup callback; it cannot fire.`,

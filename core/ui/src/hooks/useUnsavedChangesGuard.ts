@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useConfirm, type ConfirmOptions } from "../components/ConfirmProvider";
+import type { ConfirmActionOptions } from "../components/confirmActions.logic";
+import { useConfirm } from "../components/ConfirmProvider";
 import { useUnsavedChanges } from "./useUnsavedChanges";
 
 export interface UseUnsavedChangesGuardOptions {
   /** Whether the guarded form has unsaved changes (an editor's `dirty`). */
   dirty: boolean;
   /**
-   * Other words for the discard prompt. Whatever they are, staying is the main
-   * button with the focus and leaving is outlined in red.
+   * Set while everything is saved but a last step is open, for example a code
+   * that must be confirmed. Leaving then asks "Leave without {name}?", because
+   * "Discard changes?" would be untrue.
    */
-  prompt?: Partial<ConfirmOptions>;
+  unfinished?: Pick<ConfirmActionOptions, "name" | "effect">;
 }
 
 export interface UnsavedChangesGuard {
@@ -29,14 +31,6 @@ export interface UnsavedChangesGuard {
   markSaved: () => void;
 }
 
-const DEFAULT_PROMPT: ConfirmOptions = {
-  title: "Discard changes?",
-  description: "Your changes are not saved.",
-  confirmLabel: "Discard changes",
-  cancelLabel: "Keep editing",
-  tone: "warning",
-};
-
 /**
  * `useUnsavedChangesGuard` - the one discard-changes guard for editors. It
  * installs the `beforeunload` guard while `dirty`, holds an in-app navigation
@@ -47,9 +41,17 @@ const DEFAULT_PROMPT: ConfirmOptions = {
  */
 export function useUnsavedChangesGuard({
   dirty,
-  prompt,
+  unfinished,
 }: UseUnsavedChangesGuardOptions): UnsavedChangesGuard {
-  const confirm = useConfirm();
+  const { confirmAction, confirmDiscard: askToDiscard } = useConfirm();
+  const { name, effect } = unfinished ?? {};
+  const ask = useCallback(
+    () =>
+      name !== undefined && effect !== undefined
+        ? confirmAction({ action: "leaveUnfinished", name, effect })
+        : askToDiscard(),
+    [confirmAction, askToDiscard, name, effect],
+  );
   const {
     isBlocked,
     confirmDiscard: proceed,
@@ -62,22 +64,6 @@ export function useUnsavedChangesGuard({
   useEffect(() => {
     if (!dirty) savedRef.current = false;
   }, [dirty]);
-
-  const options: ConfirmOptions = { ...DEFAULT_PROMPT, ...prompt };
-  const { title, description, confirmLabel, cancelLabel, tone } = options;
-
-  const ask = useCallback(
-    () =>
-      confirm({
-        title,
-        description,
-        confirmLabel,
-        cancelLabel,
-        tone,
-        mainAction: "cancel",
-      }),
-    [confirm, title, description, confirmLabel, cancelLabel, tone],
-  );
 
   useEffect(() => {
     if (!isBlocked) return;

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText } from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -152,7 +152,7 @@ function VisibilityIcon({
  * within the PERSISTED order, and the number is what makes that visible.
  *
  * While a filter hides rows the controls are disabled outright - "move down"
- * would swap with a neighbour the operator cannot see, so the row would appear
+ * would swap with a neighbor the operator cannot see, so the row would appear
  * not to move at all. Same rule as the catalog's Groups tab.
  */
 function ReorderControls({
@@ -219,14 +219,14 @@ const AnnouncementManageContent: React.FC = () => {
   const announcementsData = readyData(announcementsQuery);
 
   const deleteMutation = announcementClient.deleteAnnouncement.useMutation({
-    toast: { ok: "Announcement deleted", fail: "Failed to delete announcement" },
+    toast: { ok: doneText({ thing: "Announcement", done: "deleted" }), fail: "Could not delete the announcement" },
     onSuccess: () => {
       void refetch();
     },
   });
 
   const reorderMutation = announcementClient.reorderAnnouncements.useMutation({
-    toast: { fail: "Failed to reorder announcements" },
+    toast: { fail: "Could not reorder the announcements" },
     onError: () => {
       // Revert the optimistic order back to the server's source of truth.
       void refetch();
@@ -265,7 +265,7 @@ const AnnouncementManageContent: React.FC = () => {
   // itself; the page only needs to READ the state, to gate reordering.
   const filters = useDataTableFilters({ facetIds: announcementFacetIds });
 
-  // A filter makes "move up/down" ambiguous - the neighbour being swapped with
+  // A filter makes "move up/down" ambiguous - the neighbor being swapped with
   // may be off-screen - so reordering is held until the filters are cleared.
   // Same rule as the catalog's Groups tab.
   const reorderDisabled = reorderMutation.isPending || filters.active;
@@ -280,12 +280,10 @@ const AnnouncementManageContent: React.FC = () => {
     );
 
   const handleDelete = async (id: string) => {
-    const confirmed = await confirm({
-      title: "Delete announcement",
-      description:
-        "Are you sure you want to delete this announcement? This action cannot be undone.",
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "announcement",
+      name: announcements.find((entry) => entry.id === id)?.title ?? "this announcement",
+      loses: "Nobody sees it anymore.",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };

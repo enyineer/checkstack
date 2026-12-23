@@ -157,11 +157,11 @@ export const PanelFirstSteps: Story = {
         {[
           {
             id: "add-system",
-            title: "Add a system",
+            title: "Create a system",
             text: "Register the first service you want to monitor. Everything else attaches to it.",
             canOpen: false,
             hasAnchor: true,
-            action: { label: "Add a system" },
+            action: { label: "New system" },
             done: true,
           },
           {

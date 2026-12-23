@@ -341,7 +341,7 @@ describe("buildOverviewRows – last successful run", () => {
  * satellite therefore has a live env slice (local) alongside a null slice that
  * is still being written to (the satellite). The old rule called the null slice
  * orphaned on the structural test alone, so the freshest data on the page was
- * labelled "Old checks" the instant the satellite first reported.
+ * labeled "Old checks" the instant the satellite first reported.
  */
 describe("buildOverviewRows – env-less slice that is still being written", () => {
   const NOW = new Date("2026-07-03T12:00:00.000Z");

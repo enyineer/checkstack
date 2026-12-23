@@ -3,7 +3,7 @@ import { automationAccess, automationResourceTypes, automationTarget } from "@ch
 import { createAutomationNotificationAccessResolver } from "./notification-access";
 
 /**
- * Behaviour: Automations are team-scoped. A person reads one with the global read
+ * Behavior: Automations are team-scoped. A person reads one with the global read
  * rule (or a higher level) or a grant on it; a team channel reads one the team
  * holds a grant on; nobody else reads any.
  */

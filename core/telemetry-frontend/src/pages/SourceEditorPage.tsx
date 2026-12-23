@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import { useMemo, useReducer, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
@@ -170,7 +170,7 @@ export function SourceCreatePage() {
 
   if (typesRead.state === "error") {
     return (
-      <PageLayout title="New source">
+      <PageLayout title={editorTitle({ kind: "source", mode: "create" })}>
         <QueryErrorState
           error={typesRead.error}
           resource="source types"
@@ -180,19 +180,19 @@ export function SourceCreatePage() {
     );
   }
   if (typesRead.state === "denied") {
-    return <PageLayout title="New source" loading={false} allowed={false}>{null}</PageLayout>;
+    return <PageLayout title={editorTitle({ kind: "source", mode: "create" })} loading={false} allowed={false}>{null}</PageLayout>;
   }
   const types = readyData(typesRead)?.sourceTypes;
   if (!types) {
-    return <PageLayout title="New source" loading>{null}</PageLayout>;
+    return <PageLayout title={editorTitle({ kind: "source", mode: "create" })} loading>{null}</PageLayout>;
   }
   if (types.length === 0) {
     return (
-      <PageLayout title="New source">
+      <PageLayout title={editorTitle({ kind: "source", mode: "create" })}>
         <EmptyState
           icon={<Cable className="h-8 w-8" />}
           title="No source types installed"
-          description="Install a plugin that contributes a telemetry source type, then come back to add a source."
+          description="Install a plugin that contributes a telemetry source type, then come back to create a source."
         />
       </PageLayout>
     );
@@ -226,7 +226,7 @@ export function SourceEditPage() {
     sourceRead.state === "error" ? sourceRead : typesRead.state === "error" ? typesRead : undefined;
   if (failed && failed.state === "error") {
     return (
-      <PageLayout title="Edit source">
+      <PageLayout title={editorTitle({ kind: "source", mode: "edit" })}>
         <QueryErrorState
           error={failed.error}
           resource="source"
@@ -239,12 +239,12 @@ export function SourceEditPage() {
     );
   }
   if (typesRead.state === "denied") {
-    return <PageLayout title="Edit source" loading={false} allowed={false}>{null}</PageLayout>;
+    return <PageLayout title={editorTitle({ kind: "source", mode: "edit" })} loading={false} allowed={false}>{null}</PageLayout>;
   }
   const source = readyData(sourceRead);
   const types = readyData(typesRead)?.sourceTypes;
   if (!source || !types) {
-    return <PageLayout title="Edit source" loading>{null}</PageLayout>;
+    return <PageLayout title={editorTitle({ kind: "source", mode: "edit" })} loading>{null}</PageLayout>;
   }
   const descriptor = types.find((type) => type.id === source.sourceTypeId);
   if (!descriptor) {
@@ -352,17 +352,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
     showErrors && descriptor ? validateSourceEditor({ descriptor, values, configValid }) : {};
 
   const dirty = mode === "create" ? descriptor !== null || values.name.trim() !== "" : !isDeepEqual(values, seed);
-  const guard = useUnsavedChangesGuard({
-    dirty: dirty && reveal.reveal === null,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description:
-        mode === "create"
-          ? "This source has not been created yet. Leaving now discards it."
-          : "You have unsaved changes to this source. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty: dirty && reveal.reveal === null });
 
   const leave = () => {
     guard.markSaved();
@@ -370,7 +360,12 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
   };
 
   const createMutation = client.createSource.useGatedMutation({
-    toast: { ok: (created) => `Created ${created.name}`, fail: "Failed to create source" },
+    toast: {
+      // A new secret or token opens its own dialog: no toast on top of it.
+      ok: (created) =>
+        created.webhook || created.push ? undefined : doneText({ thing: created.name, done: "created" }),
+      fail: "Could not create the source",
+    },
     onSuccess: (created) => {
       guard.markSaved();
       if (created.webhook) {
@@ -392,7 +387,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
     },
   });
   const updateMutation = client.updateSource.useGatedMutation({
-    toast: { ok: "Source updated", fail: "Failed to update source" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not update the source" },
     gateInput: { id: source?.id ?? "" },
     onSuccess: () => leave(),
   });
@@ -489,7 +484,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
   }
 
   const title =
-    mode === "edit" ? (source?.name ?? "Source") : descriptor ? `New ${descriptor.displayName} source` : "New source";
+    editorTitle({ kind: mode === "create" && descriptor ? `${descriptor.displayName} source` : "source", mode, name: source?.name });
   const subtitle =
     mode === "edit" && descriptor
       ? `${descriptor.displayName} source. ${ingestModeText(descriptor)}.`

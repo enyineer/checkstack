@@ -17,8 +17,8 @@ import { listRow } from "./support/lists";
  *
  * Selectors come from the real component source (`MarkdownEditor`,
  * `ReferencedItems`, `IncidentUpdateForm`, `MaintenanceEditor`, `SystemEditor`)
- * - the editor's tablist is labelled "Editor mode", its toolbar buttons carry
- * aria-labels, and the mention popover is a listbox labelled "Mention
+ * - the editor's tablist is labeled "Editor mode", its toolbar buttons carry
+ * aria-labels, and the mention popover is a listbox labeled "Mention
  * suggestions".
  */
 test.describe.configure({ mode: "serial" });
@@ -62,7 +62,7 @@ test.describe("markdown editor", () => {
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV });
 
-    // The page header's "Add system" opens the full-page "New system" editor.
+    // The page header's "New system" opens the full-page "New system" editor.
     await createSystemViaEditor({ page, name: SYSTEM_NAME });
 
     // Resolve the system's id from the browse view.
@@ -147,7 +147,7 @@ test.describe("markdown editor", () => {
     ).toBeVisible({ timeout: NAV });
 
     // Retry the switch: a click right after navigation can land before the
-    // handler is live. Retrying proves the behaviour without pinning the test
+    // handler is live. Retrying proves the behavior without pinning the test
     // to timing.
     const previewTab = editor
       .getByRole("tablist", { name: "Editor mode" })
@@ -241,13 +241,13 @@ test.describe("markdown editor", () => {
     await openIncidentDetail(page);
 
     const message = await openUpdateForm(page);
-    await message.fill("emphasise me");
+    await message.fill("emphasize me");
     // Select everything, then apply Bold - the transform wraps the SELECTION,
     // it does not append a placeholder.
     await message.press("ControlOrMeta+a");
     await page.getByRole("button", { name: "Bold", exact: true }).click();
 
-    await expect(message).toHaveValue("**emphasise me**");
+    await expect(message).toHaveValue("**emphasize me**");
   });
 
   test("typing # offers mentions and inserts one as a markdown link", async ({
@@ -384,7 +384,7 @@ test.describe("markdown editor", () => {
     // The picker must START on the first suggestion. The popover can open UNDER
     // a cursor the author has not moved (they left it on the button that opened
     // the form), and the browser fires `mouseenter` on the option that lands
-    // under it. Honouring that `mouseenter` moved the highlight onto a record
+    // under it. Honoring that `mouseenter` moved the highlight onto a record
     // nobody pointed at, so ArrowDown then stepped from there and Enter inserted
     // the wrong record - which is exactly how this test failed about one run in
     // three under load. The stationary-pointer case itself is pinned
@@ -432,7 +432,7 @@ test.describe("markdown editor", () => {
 
     const message = await openUpdateForm(page);
     // Capture the SETTLED state. The popover fades in over 150ms and the option
-    // rows transition their colour, so a screenshot taken mid-flight shows the
+    // rows transition their color, so a screenshot taken mid-flight shows the
     // page bleeding through the list with the highlight still in transit (and
     // Playwright's screenshot does not fast-forward either). This is a capture
     // concern only - the assertions below run against the real component.

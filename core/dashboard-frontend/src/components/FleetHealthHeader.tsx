@@ -11,7 +11,7 @@ interface BarSegment {
   key: string;
   label: string;
   count: number;
-  /** Status kind: the bar fill and the legend glyph share its colour. */
+  /** Status kind: the bar fill and the legend glyph share its color. */
   status: StatusOrNeutral;
 }
 
@@ -102,7 +102,7 @@ export const FleetHealthHeader: React.FC<FleetHealthHeaderProps> = ({
         )}
       </p>
 
-      {/* Proportional composition bar: worst-first, colour only on signal;
+      {/* Proportional composition bar: worst-first, color only on signal;
           the legend below names every segment with its glyph and word. */}
       {barTotal > 0 && (
         <div

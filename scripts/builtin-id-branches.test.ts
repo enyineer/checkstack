@@ -8,9 +8,9 @@ import { findBuiltinIdBranches } from "./check-builtin-id-branches.logic.ts";
  * Guard 4 (critic-3 section 5): no frontend code branches over a plugin
  * registry's built-in ids (`switch`/`case`/`===`/`!==` over
  * `BUILTIN_*_IDS.*`) to choose a part's default config, its editor or its
- * behaviour. Defaults come from the part's schema (`schema.parse({})`, served
+ * behavior. Defaults come from the part's schema (`schema.parse({})`, served
  * as `defaultConfig`), editors from the schema plus contributed editor slots,
- * differences in behaviour from metadata the part declares. Strict: zero
+ * differences in behavior from metadata the part declares. Strict: zero
  * findings, no baseline.
  */
 

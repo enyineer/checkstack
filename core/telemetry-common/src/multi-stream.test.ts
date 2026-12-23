@@ -9,7 +9,7 @@ import {
 } from "./multi-stream";
 
 /**
- * Behavioural drift guard for the multi-stream read authorization (rlac.md:
+ * Behavioral drift guard for the multi-stream read authorization (rlac.md:
  * "behavioral tests are the drift guard"). The middleware resolves the
  * caller's read scope per principal kind: a global read rule is "all" (minus
  * private streams without a grant), a team grant is the granted ids, neither

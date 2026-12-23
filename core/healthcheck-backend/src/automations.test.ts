@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the healthcheck automation triggers + actions.
+ * Behavior tests for the healthcheck automation triggers + actions.
  */
 import { triggerPayloadSchema } from "@checkstack/automation-backend-api";
 import { describe, expect, it, mock } from "bun:test";

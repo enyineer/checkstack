@@ -6,7 +6,7 @@ import {
 } from "./brandColorStyle";
 
 describe("brandColorStyle", () => {
-  it("maps the brand colour to the link and focus-ring tokens", () => {
+  it("maps the brand color to the link and focus-ring tokens", () => {
     expect(brandColorStyle({ brandColorHsl: "262 83% 58%" })).toEqual({
       "--link": "262 83% 58%",
       "--ring": "262 83% 58%",
@@ -19,13 +19,13 @@ describe("brandColorStyle", () => {
     expect(keys.some((key) => key.startsWith("--status"))).toBe(false);
   });
 
-  it("sets nothing without a brand colour", () => {
+  it("sets nothing without a brand color", () => {
     expect(brandColorStyle({})).toEqual({});
     expect(brandColorStyle({ brandColorHsl: "" })).toEqual({});
   });
 });
 
-describe("brand colour as hex (UX critic M8)", () => {
+describe("brand color as hex (UX critic M8)", () => {
   it("stores a picked hex as the schema's integer HSL triple", () => {
     expect(brandHslFromHex({ hex: "#24409e" })).toBe("226 63% 38%");
     expect(brandHslFromHex({ hex: "24409E" })).toBe("226 63% 38%");

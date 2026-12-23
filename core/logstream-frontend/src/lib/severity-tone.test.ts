@@ -50,7 +50,7 @@ describe("severityBandIcon / severityBandLabel", () => {
     }
   });
 
-  it("capitalises the band label", () => {
+  it("capitalizes the band label", () => {
     const cases: Record<SeverityBand, string> = {
       trace: "Trace",
       debug: "Debug",

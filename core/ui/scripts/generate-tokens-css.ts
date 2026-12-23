@@ -1,6 +1,6 @@
 /**
  * Regenerate the Porcelain token block in `src/themes.css` from
- * `src/tokens/porcelain.ts` (the single source of the colour values).
+ * `src/tokens/porcelain.ts` (the single source of the color values).
  *
  *   bun run --filter '@checkstack/ui' generate:tokens
  *

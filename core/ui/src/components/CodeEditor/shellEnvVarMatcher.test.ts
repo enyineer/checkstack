@@ -15,7 +15,7 @@ describe("matchShellEnvVarTrigger", () => {
     expect(matchShellEnvVarTrigger("echo ${FOO} bar")).toBeNull();
   });
 
-  it("recognises a bare `$` with no query yet", () => {
+  it("recognizes a bare `$` with no query yet", () => {
     expect(matchShellEnvVarTrigger("echo $")).toEqual({
       form: "bare",
       query: "",
@@ -23,7 +23,7 @@ describe("matchShellEnvVarTrigger", () => {
     });
   });
 
-  it("recognises a bare reference with a partial name", () => {
+  it("recognizes a bare reference with a partial name", () => {
     expect(matchShellEnvVarTrigger("echo $EV")).toEqual({
       form: "bare",
       query: "EV",
@@ -39,7 +39,7 @@ describe("matchShellEnvVarTrigger", () => {
     });
   });
 
-  it("recognises a braced `${` with no query yet", () => {
+  it("recognizes a braced `${` with no query yet", () => {
     expect(matchShellEnvVarTrigger("echo ${")).toEqual({
       form: "braced",
       query: "",
@@ -47,7 +47,7 @@ describe("matchShellEnvVarTrigger", () => {
     });
   });
 
-  it("recognises a braced reference with a partial name", () => {
+  it("recognizes a braced reference with a partial name", () => {
     expect(matchShellEnvVarTrigger("echo ${PAY")).toEqual({
       form: "braced",
       query: "PAY",

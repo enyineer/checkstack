@@ -121,7 +121,7 @@ function Page() {
     expect(check(source)).toEqual([]);
   });
 
-  test("honours the safe marker, and only with a reason", () => {
+  test("honors the safe marker, and only with a reason", () => {
     const marked = `function E() {
   // false-all-clear-safe: the parent renders this only for a ready read
   const read = client.list.useGatedQuery({});

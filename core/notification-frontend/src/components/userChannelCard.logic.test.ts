@@ -52,7 +52,7 @@ describe("deriveTestRejectionMessage", () => {
 
   it("falls back to a generic message for an opaque rejection", () => {
     expect(deriveTestRejectionMessage({ weird: true })).toBe(
-      "Failed to send the test notification.",
+      "Could not send the test notification.",
     );
   });
 });

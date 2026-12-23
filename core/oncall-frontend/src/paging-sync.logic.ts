@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import type {
   PagingSyncProviderInfo,
   PagingSyncTarget,
@@ -23,10 +24,10 @@ export const emptyTargetDraft = (): TargetDraft => ({
 export function targetDraftIssues({ draft }: { draft: TargetDraft }): string[] {
   const issues: string[] = [];
   if (!draft.providerId)
-    issues.push("Pick the incident tool to mirror pages to.");
+    issues.push("Choose the incident tool to mirror pages to.");
   else if (!draft.connectionId)
-    issues.push("Pick the connection to sign in with.");
-  if (draft.name.trim().length === 0) issues.push("Give the target a name.");
+    issues.push("Choose the connection to sign in with.");
+  if (draft.name.trim().length === 0) issues.push(requiredMessage({ field: "name" }));
   return issues;
 }
 

@@ -36,7 +36,7 @@ import {
   cn,
 } from "@checkstack/ui";
 import { Link, useNavigate } from "react-router";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, loadErrorText } from "@checkstack/common";
 import { integrationRoutes } from "@checkstack/integration-common";
 import { inAppQueryLink } from "../in-app-link";
 import {
@@ -478,7 +478,7 @@ export function AssistantConversation({
   const conversationsError =
     conversationsQuery.state === "error" ? (
       <p className="px-2 py-1 text-xs text-muted-foreground">
-        Your chats could not be loaded.{" "}
+        {loadErrorText({ thing: "your chats" })}{" "}
         <Button
           variant="link"
           size="sm"
@@ -524,13 +524,10 @@ export function AssistantConversation({
   // Delete = soft archive: the row is retained server-side for abuse
   // introspection but disappears from the list. Labeled "Delete".
   const requestDelete = async (target: { id: string; title: string | null }) => {
-    const confirmed = await confirm({
-      title: "Delete chat",
-      description: `Delete "${
-        target.title ?? "Untitled chat"
-      }"? This removes it from your list.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "chat",
+      name: target.title ?? "Untitled chat",
+      loses: "It disappears from your list.",
     });
     if (!confirmed) return;
     await archiveConversation.mutateAsync({ id: target.id });
@@ -935,7 +932,7 @@ export function AssistantConversation({
               <Send className="h-4 w-4" />
             </Button>
             {/* Skill picker lives WITH the composer (a per-message choice);
-                opens a browsable catalogue so each skill's description is
+                opens a browsable catalog so each skill's description is
                 visible BEFORE choosing. */}
             {chatSkills.length > 0 && (
               <Button
@@ -962,7 +959,7 @@ export function AssistantConversation({
         ) : null}
         {skillsQuery.state === "error" ? (
           <p className="text-xs text-muted-foreground">
-            Skills could not be loaded.
+            {loadErrorText({ thing: "the skills" })}
           </p>
         ) : null}
       </div>
@@ -1088,7 +1085,7 @@ export function AssistantConversation({
         </div>
       )}
 
-      {/* Skill catalogue: browse every available chat skill WITH its
+      {/* Skill catalog: browse every available chat skill WITH its
           description before choosing. */}
       <Dialog open={skillBrowserOpen} onOpenChange={setSkillBrowserOpen}>
         <DialogContent className="max-w-2xl">

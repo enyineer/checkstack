@@ -2,7 +2,7 @@
  * Pure sizing of the editor's bottom test drawer (below 1536px wide). At a
  * 13-inch laptop height (900px) a fixed 45vh drawer left about 100px for the
  * result and hid the editor behind it (final UX critique H4), so the drawer is
- * resizable, can be maximised, and never grows over the page header or
+ * resizable, can be maximized, and never grows over the page header or
  * shrinks below its own controls.
  *
  * The default leaves a USABLE result area: 40% of the viewport, but at least
@@ -14,8 +14,8 @@
 
 /** Smallest height: header, one control row and a few result lines. */
 export const MIN_DRAWER_PX = 220;
-/** Room kept above a maximised drawer (app header and the page title). */
-export const MAXIMISED_GAP_PX = 96;
+/** Room kept above a maximized drawer (app header and the page title). */
+export const MAXIMIZED_GAP_PX = 96;
 /** Default share of the viewport. */
 export const DEFAULT_DRAWER_SHARE = 0.4;
 /**
@@ -32,7 +32,7 @@ export const DRAWER_KEY_STEP_PX = 40;
 
 /** The tallest the drawer may be in this viewport. */
 export function maxDrawerHeight({ viewportHeight }: { viewportHeight: number }): number {
-  return Math.max(MIN_DRAWER_PX, Math.floor(viewportHeight - MAXIMISED_GAP_PX));
+  return Math.max(MIN_DRAWER_PX, Math.floor(viewportHeight - MAXIMIZED_GAP_PX));
 }
 
 /** Clamp a requested height into the allowed range. */

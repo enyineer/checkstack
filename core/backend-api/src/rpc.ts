@@ -88,7 +88,7 @@ export interface RpcContext {
   emitHook: EmitHookFn;
   /**
    * Broadcast a realtime signal to every connected client. Used by the
-   * framework to honour a procedure's `meta.emits`; handlers declare `emits`
+   * framework to honor a procedure's `meta.emits`; handlers declare `emits`
    * instead of calling this. Absent in contexts without a signal service
    * (some tests, scheduled jobs).
    */
@@ -1224,7 +1224,7 @@ export const autoAuthMiddleware = os.middleware(
 /**
  * Per-request observability middleware.
  *
- * Behaviour:
+ * Behavior:
  * - Reads `x-correlation-id` from `context.requestHeaders` (populated by the
  *   `/api/*` and `/rest/*` Hono handlers in `core/backend`).
  * - Generates a fresh UUID v4 via `crypto.randomUUID()` if absent. This is

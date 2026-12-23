@@ -70,7 +70,7 @@ export interface ScopeHealthNamespace {
  * Map a wire `HealthStateResponse` (Date fields, camelCase) into the
  * snake_case, ISO-string shape templates read. ISO strings (not Date
  * objects) so the duration filters (`older_than`, `duration_since`)
- * receive parseable values and snapshots serialise cleanly.
+ * receive parseable values and snapshots serialize cleanly.
  */
 function toScopeState(state: {
   status: string;

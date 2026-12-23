@@ -388,7 +388,7 @@ export const AcknowledgeSystemInputSchema = z.object({
     .string()
     .max(280)
     .optional()
-    .describe("Optional short note shown next to the acknowledgement."),
+    .describe("Optional short note shown next to who is handling it."),
 });
 export const AcknowledgeSystemOutputSchema = z.object({
   acknowledgement: TriageAcknowledgementSchema,

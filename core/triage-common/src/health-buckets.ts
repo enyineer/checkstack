@@ -4,13 +4,13 @@ import { severityToTone } from "./severity";
 import { resolveSystemStatus } from "./system-status";
 
 /**
- * The health buckets a list of problem systems is summarised in: Down,
+ * The health buckets a list of problem systems is summarized in: Down,
  * Degraded and Watch (a system's WORST severity as a tone), plus the healthy
  * systems of the scope. Home's summary strip and the `dashboard.system-health`
  * widget read the same buckets, so a system counts the same on both.
  */
 export interface TriageToneBucket {
-  /** Status kind for the glyph / colour. `neutral` draws no glyph. */
+  /** Status kind for the glyph / color. `neutral` draws no glyph. */
   status: StatusOrNeutral;
   /** Sentence-case word ("Down"). */
   label: string;

@@ -9,7 +9,7 @@ import { computeFieldDiff } from "@checkstack/ai-common";
 import { validateLayoutConfigs } from "../layout-validation";
 import type { WidgetTypeRegistry } from "../widget-registry";
 
-/** The AI-facing name of the widget catalogue tool, as the model calls it. */
+/** The AI-facing name of the widget catalog tool, as the model calls it. */
 export const LIST_WIDGET_TYPES_TOOL = "statuspage_listWidgetTypes";
 
 /** One problem (or warning) of a status page draft: where, what, and how to fix it. */

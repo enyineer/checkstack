@@ -3,7 +3,7 @@ import { countLabel } from "@checkstack/common";
 import { cn } from "../../utils";
 import { summarizeCategories, type CategoryCell } from "./chart-math";
 import { ChartNoData } from "./ChartNoData";
-import { barSlots, groupNeighbours } from "./series-marks";
+import { barSlots, groupNeighbors } from "./series-marks";
 import { useBarBudget } from "./use-bar-budget";
 
 export interface CategoryRibbonProps {
@@ -29,7 +29,7 @@ export interface CategoryRibbonProps {
 const MAX_BAR_PX = 24;
 const RADIUS = 1.5;
 
-/** One drawn cell: a run of neighbours when there is no room for each. */
+/** One drawn cell: a run of neighbors when there is no room for each. */
 export interface RibbonGroup {
   id: string;
   /** True when every cell in the group has the expected category. */
@@ -38,7 +38,7 @@ export interface RibbonGroup {
 }
 
 /**
- * Merge neighbouring cells down to `max`. A changed value always wins its
+ * Merge neighboring cells down to `max`. A changed value always wins its
  * group, and the title names every value inside, so nothing is dropped.
  */
 export function mergeCategoryCells({
@@ -50,7 +50,7 @@ export function mergeCategoryCells({
   expected: string | undefined;
   max: number;
 }): RibbonGroup[] {
-  return groupNeighbours({ items: cells, max }).flatMap(({ items }) => {
+  return groupNeighbors({ items: cells, max }).flatMap(({ items }) => {
     const first = items[0];
     if (first === undefined) return [];
     const last = items.at(-1) ?? first;

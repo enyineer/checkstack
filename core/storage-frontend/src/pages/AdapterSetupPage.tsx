@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { CheckCircle2, CircleExclamationPoint } from "lucide-react";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, CHANGES_SAVED } from "@checkstack/common";
 import { readyData, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
 import {
   StorageApi,
@@ -195,18 +195,10 @@ const AdapterSetupForm: React.FC<{
   });
 
   const dirty = withForm && settingsDirty({ initial, value });
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description:
-        "You have unsaved changes to this adapter. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
 
   const saveMutation = client.saveAdapterConfig.useGatedMutation({
-    toast: { ok: "Adapter settings saved" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: () => {
       guard.markSaved();
       setInitial(value);
@@ -224,7 +216,7 @@ const AdapterSetupForm: React.FC<{
   });
   const testMutation = client.testAdapter.useGatedMutation();
   const selectMutation = client.selectAdapter.useGatedMutation({
-    toast: { ok: "Storage choice saved" },
+    toast: { ok: CHANGES_SAVED },
   });
 
   const prepare = () =>

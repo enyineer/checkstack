@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, CHANGES_SAVED } from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -159,14 +159,7 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
   const draftDirty = strategyDraftDirty({ initial, value: { enabled, config } });
   // A method that was never saved has defaults to save even when untouched.
   const dirty = draftDirty || (hasSettings && !configured);
-  const guard = useUnsavedChangesGuard({
-    dirty: draftDirty,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: `You have unsaved changes to ${strategy.label}. Leaving now discards them.`,
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty: draftDirty });
 
   const onSaved = () => {
     guard.markSaved();
@@ -194,7 +187,7 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
     setFormError(message);
   };
   const updateMutation = client.updateStrategy.useGatedMutation({
-    toast: { ok: "Sign-in updated" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: onSaved,
     onError: onFailed,
   });

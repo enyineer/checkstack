@@ -33,7 +33,7 @@ describe("connectionEditorIssues", () => {
       ["settings", "ic-field-baseUrl"],
       ["settings", "ic-field-apiToken"],
     ]);
-    expect(issues[0]!.message).toBe("Enter a connection name");
+    expect(issues[0]!.message).toBe("Enter a connection name.");
     expect(issues[1]!.message).toContain("Base URL");
   });
 

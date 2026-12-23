@@ -16,7 +16,7 @@ export {
   type FilterAccessibleIds,
 } from "./search-access";
 
-/** Who is searching. Providers use it to personalise, never to authorize. */
+/** Who is searching. Providers use it to personalize, never to authorize. */
 export type SearchPrincipal =
   | { kind: "anonymous" }
   | { kind: "user" | "application" | "service"; id: string };

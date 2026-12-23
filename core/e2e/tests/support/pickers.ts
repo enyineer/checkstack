@@ -40,7 +40,7 @@ export async function pickResource({
 }
 
 /**
- * Fill a `DateTimePicker` inside the field group labelled `label` (an
+ * Fill a `DateTimePicker` inside the field group labeled `label` (an
  * incident/maintenance editor's "Start" / "End"). The picker has no single
  * input: it is Month / Day / Year text inputs plus Hour / Minute, found by
  * their accessible names (the visual order follows the browser locale, so

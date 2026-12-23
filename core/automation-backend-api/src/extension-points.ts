@@ -102,11 +102,11 @@ export interface FilterArgument {
 export interface FilterDefinition {
   /** Local id, e.g. `older_than`; the registry qualifies it with the plugin id. */
   id: string;
-  /** Sentence-case name for the editor's catalogue. */
+  /** Sentence-case name for the editor's catalog. */
   label: Text;
   /** The pure transform. */
   filter(args: { value: unknown; args: readonly unknown[] }): unknown;
-  /** One-line description for the autocomplete catalogue. */
+  /** One-line description for the autocomplete catalog. */
   description?: Text;
   /** Documented arguments after the piped value. */
   args?: readonly FilterArgument[];
@@ -114,7 +114,7 @@ export interface FilterDefinition {
   returns?: string;
   /** Example call, e.g. `value | my-plugin.older_than(1000)`. */
   example?: string;
-  /** Open grouping label for the catalogue (`"time"`, `"text"`). */
+  /** Open grouping label for the catalog (`"time"`, `"text"`). */
   category?: string;
   /** Former local ids that still resolve to this filter. */
   aliases?: readonly string[];

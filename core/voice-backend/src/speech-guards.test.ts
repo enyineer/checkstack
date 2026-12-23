@@ -220,7 +220,7 @@ describe("guard: the platform core ships no engine and names none", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("the guard itself recognises an engine name as an id and in a sentence, and lets the protocol name pass", () => {
+  it("the guard itself recognizes an engine name as an id and in a sentence, and lets the protocol name pass", () => {
     expect(engineNameIn({ literal: "flite" })).toBe("flite");
     expect(engineNameIn({ literal: "whisper-base.en" })).toBe("whisper");
     expect(engineNameIn({ literal: "twilio-native" })).toBe("twilio-native");

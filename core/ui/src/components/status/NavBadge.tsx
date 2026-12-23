@@ -7,7 +7,7 @@ import { statusKindStyles } from "./status-styles";
 export interface NavBadgeProps {
   /** How many things need attention. Nothing renders at zero. */
   count: number;
-  /** Worst status of what is counted: drives the glyph and colour. */
+  /** Worst status of what is counted: drives the glyph and color. */
   status: StatusOrNeutral;
   /** Accessible name, e.g. "3 open incidents". */
   label: string;
@@ -17,7 +17,7 @@ export interface NavBadgeProps {
 
 /**
  * The one sidebar count badge (UX critic L8): status glyph plus a monospace
- * count in the status colour; a lone glyph on the rail. Every IA nav badge
+ * count in the status color; a lone glyph on the rail. Every IA nav badge
  * renders through it, so Home and Incidents look alike.
  */
 export const NavBadge: React.FC<NavBadgeProps> = ({ count, status, label, mode }) => {

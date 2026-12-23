@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import { useMemo, useState } from "react";
 import { ChevronDown, Layers } from "lucide-react";
 import {
@@ -57,7 +58,7 @@ export function EnvironmentScopePicker() {
       void refreshPlugin(NavigationApi);
     },
     toast: {
-      ok: "Default environment saved",
+      ok: CHANGES_SAVED,
       fail: "Could not save the default",
     },
   });

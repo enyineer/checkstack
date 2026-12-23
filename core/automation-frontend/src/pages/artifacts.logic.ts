@@ -1,3 +1,4 @@
+import { NO_VALUE } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import {
   ArtifactStateFilterSchema,
@@ -272,8 +273,8 @@ function schemaProperty({
 }
 
 function formatScalar(value: unknown): string {
-  if (value === null || value === undefined) return "-";
-  if (typeof value === "string") return value === "" ? "-" : value;
+  if (value === null || value === undefined) return NO_VALUE;
+  if (typeof value === "string") return value === "" ? NO_VALUE : value;
   if (typeof value === "number" || typeof value === "boolean") {
     return String(value);
   }
@@ -333,7 +334,7 @@ export function artifactDataEntries({
       if (Array.isArray(child)) {
         text =
           child.length === 0
-            ? "-"
+            ? NO_VALUE
             : child.every((item) => isScalar(item))
               ? child.map((item) => formatScalar(item)).join(", ")
               : JSON.stringify(child);

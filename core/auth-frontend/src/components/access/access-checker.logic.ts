@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import type {
   ExplainAccessInput,
   ExplainAccessOutput,
@@ -102,15 +103,15 @@ export function buildExplainInput({
 }): CheckerRequest {
   const missing: string[] = [];
   if (form.principalType !== "guest" && form.principalId === "") {
-    missing.push(`Pick ${CHECKER_PRINCIPAL_LABELS[form.principalType].toLowerCase()}.`);
+    missing.push(`Choose ${CHECKER_PRINCIPAL_LABELS[form.principalType].toLowerCase()}.`);
   }
   let target: ExplainTarget | undefined;
   if (form.targetKind === "capability") {
-    if (form.capabilityId === "") missing.push("Pick a capability.");
+    if (form.capabilityId === "") missing.push(requiredMessage({ field: "capability", verb: "choose" }));
     else target = { capabilityId: form.capabilityId };
   } else {
-    if (form.objectType === "") missing.push("Pick a type of object.");
-    if (form.objectId === "") missing.push("Pick the object.");
+    if (form.objectType === "") missing.push(requiredMessage({ field: "type of object", verb: "choose" }));
+    if (form.objectId === "") missing.push(requiredMessage({ field: "the object", verb: "choose" }));
     if (form.objectType !== "" && form.objectId !== "") {
       target = {
         objectType: form.objectType,

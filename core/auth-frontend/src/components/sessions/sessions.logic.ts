@@ -1,5 +1,5 @@
 import type { AccountSession } from "@checkstack/auth-common";
-import { formatDate, formatRelativeTime } from "@checkstack/ui";
+import { formatDate, formatRelativeTime, type ConfirmActionOptions } from "@checkstack/ui";
 
 /** Split an account's sign-ins into the two groups the UI shows. */
 export function groupAccountSessions({
@@ -63,15 +63,24 @@ export function describeSessionExpiry({
 }
 
 /** Confirmation copy for revoking one sign-in. */
-export function revokeConfirmationMessage({
+export function endSessionQuestion({
   session,
 }: {
   session: AccountSession;
-}): string {
+}): ConfirmActionOptions {
   if (session.kind === "oauth-client") {
-    return `"${session.label}" loses access immediately: its access and refresh tokens stop working and it must ask for permission again to reconnect.`;
+    return {
+      action: "disconnect",
+      type: "app",
+      name: session.label,
+      effect: "It loses access at once and must ask for permission again to connect.",
+    };
   }
-  return session.current
-    ? "This signs you out of this browser."
-    : `The ${session.label} session is signed out immediately.`;
+  return {
+    action: "signOut",
+    name: session.current ? "of this browser" : session.label,
+    effect: session.current
+      ? "You have to sign in again to use Checkstack here."
+      : "This browser is signed out at once.",
+  };
 }

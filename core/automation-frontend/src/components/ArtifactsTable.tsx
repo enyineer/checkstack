@@ -14,6 +14,7 @@ import {
   IconButton,
   Panel,
   linkClass,
+  NoValue,
 } from "@checkstack/ui";
 import type { ArtifactKeyDisplay, ArtifactRow } from "../pages/artifacts.logic";
 import { ArtifactDataView } from "./ArtifactDataView";
@@ -33,7 +34,7 @@ const KeyCell: React.FC<{ display: ArtifactKeyDisplay }> = ({ display }) => {
   if (display.kind === "text") {
     return <span className="[overflow-wrap:anywhere] font-mono text-xs">{display.text}</span>;
   }
-  return <span className="text-muted-foreground">-</span>;
+  return <NoValue />;
 };
 
 const StateCell: React.FC<{ row: ArtifactRow }> = ({ row }) => (

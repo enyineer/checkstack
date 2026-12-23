@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
-import { extractErrorMessage, lucideIconSchema, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, lucideIconSchema, resolveRoute, CHANGES_SAVED } from "@checkstack/common";
 import { readyData, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
 import {
   applySchemaDefaults,
@@ -214,7 +214,7 @@ export function TeamChannelSetupForm({
   // Name the team the channel belongs to (the page never says which one otherwise).
   const teamRead = usePluginClient(AuthApi).getTeam.useGatedQuery({ teamId });
   const teamName = readyData(teamRead)?.name;
-  const createTitle = teamName ? `Add channel for ${teamName}` : "Add team channel";
+  const createTitle = teamName ? `New channel for ${teamName}` : "New team channel";
   useBreadcrumbLabel({ routeId: "notification.teamChannelNew", label: createTitle });
 
   // --- Leaving -------------------------------------------------------------
@@ -230,18 +230,13 @@ export function TeamChannelSetupForm({
   const waitingForCode = mode === "create" && progress.created && !progress.verified;
   const guard = useUnsavedChangesGuard({
     dirty,
-    prompt: waitingForCode
+    unfinished: waitingForCode
       ? {
-          title: "Leave without confirming?",
-          description:
-            "The channel was added, but it receives nothing until you confirm its code. Finish later with its Edit button on the team page.",
-          confirmLabel: "Leave",
+          name: "confirming the channel",
+          effect:
+            "It was created, but it receives nothing until you confirm its code. You can finish later with its Edit button on the team page.",
         }
-      : {
-          title: "Discard unsaved changes?",
-          description: "You have unsaved changes to this channel. Leaving now discards them.",
-          confirmLabel: "Discard changes",
-        },
+      : undefined,
   });
   const back = () => void navigate(teamPagePath({ teamId }));
   const leave = async () => {
@@ -250,11 +245,11 @@ export function TeamChannelSetupForm({
 
   // --- Mutations ------------------------------------------------------------
   const create = client.createTeamChannel.useGatedMutation({
-    toast: { fail: "Could not add the channel" },
+    toast: { fail: "Could not create the channel" },
   });
   const update = client.updateTeamChannel.useGatedMutation({
     ...(channelId ? { gateInput: { id: channelId } } : {}),
-    toast: { ok: "Channel saved", fail: "Could not change the channel" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not change the channel" },
   });
   const sendCode = client.sendTeamChannelCode.useGatedMutation({
     ...(channelId ? { gateInput: { id: channelId } } : {}),

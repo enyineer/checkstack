@@ -119,7 +119,7 @@ export const kindPluginSchema = z.object({
 export type KindPlugin = z.infer<typeof kindPluginSchema>;
 
 /**
- * Behaviour shared by every kind. Used as the fallback for the parts a kind
+ * Behavior shared by every kind. Used as the fallback for the parts a kind
  * does not document itself, and rendered on the registry overview.
  */
 export const DEFAULT_APPLY_DOCS: Required<KindApplyDocs> = {

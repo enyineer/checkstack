@@ -113,7 +113,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
       href={profileHref}
       onClick={() => setIsOpen(false)}
       className={cn(
-        // No grey fill: the header is a link to the profile, but a filled
+        // No gray fill: the header is a link to the profile, but a filled
         // block reads as a hovered/selected menu item. The name underlines.
         "group/profile col-span-full block px-4 py-2 rounded-sm",
         focusRing, "focus-visible:ring-offset-1",

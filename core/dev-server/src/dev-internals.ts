@@ -238,7 +238,7 @@ export function resolveBackendEntry({
  * A plugin of the three-package form has ONE primary, the package whose
  * `checkstack.bundle` lists the others; it is what an instance installs. Run
  * from `widget-frontend` or `widget-common`, the dev server therefore runs the
- * neighbour that bundles it, so the page has its API. Any other package runs
+ * neighbor that bundles it, so the page has its API. Any other package runs
  * itself.
  */
 export function resolveDevTarget({

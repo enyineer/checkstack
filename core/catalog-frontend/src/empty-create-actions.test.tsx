@@ -30,7 +30,7 @@ describe("empty catalog lists offer Add once", () => {
       ],
     });
     await view.findByText("No systems yet");
-    expect(view.getAllByRole("link", { name: "Add system" })).toHaveLength(1);
+    expect(view.getAllByRole("link", { name: "New system" })).toHaveLength(1);
     expectNoDuplicateActions(view.container);
   });
 
@@ -57,7 +57,7 @@ describe("empty catalog lists offer Add once", () => {
       apis: [mockApi(CatalogApi, {})],
     });
     await view.findByText("No groups yet");
-    expect(view.getAllByRole("button", { name: /Add group/ })).toHaveLength(1);
+    expect(view.getAllByRole("button", { name: /New group/ })).toHaveLength(1);
     expectNoDuplicateActions(view.container);
   });
 
@@ -84,7 +84,7 @@ describe("empty catalog lists offer Add once", () => {
     });
     await view.findByText("No environments yet");
     expect(
-      view.getAllByRole("button", { name: /Add environment/ }),
+      view.getAllByRole("button", { name: /New environment/ }),
     ).toHaveLength(1);
     expectNoDuplicateActions(view.container);
   });

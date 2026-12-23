@@ -149,12 +149,13 @@ test.describe("Storage settings", () => {
     ).toBeVisible();
 
     await page.getByRole("button", { name: /^Save/ }).first().click();
-    await expect(page.getByText("Adapter settings saved")).toBeVisible({
+    await expect(page.getByText("Changes saved.")).toBeVisible({
       timeout: NAV_TIMEOUT,
     });
 
     await page.getByRole("button", { name: "Use for large files" }).click();
-    await expect(page.getByText("Storage choice saved")).toBeVisible({
+    // The adapter's own save says the same, so wait for the button to go.
+    await expect(page.getByRole("button", { name: "Use for large files" })).toHaveCount(0, {
       timeout: NAV_TIMEOUT,
     });
 

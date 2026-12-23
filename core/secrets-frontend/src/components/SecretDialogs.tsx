@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import React from "react";
 import {
   Button,
@@ -74,7 +75,7 @@ export function AddSecretDialog({
           while the dialog is open. */}
       <DialogContent size="md" anchor="top">
         <DialogHeader>
-          <DialogTitle>Add secret</DialogTitle>
+          <DialogTitle>New secret</DialogTitle>
           <DialogDescription>
             Pick it by name wherever a secret is needed. The value is stored
             encrypted and is never shown again.
@@ -169,7 +170,7 @@ export function AddSecretDialog({
               disabled={saving}
             >Cancel</DialogCancel>
             <Button type="submit" disabled={saving}>
-              {saving ? "Adding..." : "Add secret"}
+              {saving ? "Creating..." : "Create secret"}
             </Button>
           </DialogFooter>
         </form>
@@ -202,7 +203,7 @@ export function RotateSecretDialog({
     setSubmitAttempted(false);
   });
   const valueError =
-    submitAttempted && value === "" ? "Enter the new value." : undefined;
+    submitAttempted && value === "" ? requiredMessage({ field: "the new value" }) : undefined;
 
   return (
     <Dialog
@@ -230,7 +231,7 @@ export function RotateSecretDialog({
           }}
         >
           {/* One line is always reserved for the error, so showing it moves
-              nothing and the centred dialog keeps still. */}
+              nothing and the centered dialog keeps still. */}
           <FormRow label="New value" htmlFor="rotate-value">
             <Input
               id="rotate-value"
@@ -368,11 +369,11 @@ export function DeleteSecretDialog({
     >
       <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle>Delete {name ?? ""}</DialogTitle>
+          <DialogTitle>{`Delete ${name ?? "this secret"}?`}</DialogTitle>
           <DialogDescription>
             {inUse
-              ? "This secret is still in use. Everything below fails to resolve it after the delete."
-              : "Nothing references this secret. The value is removed permanently."}
+              ? "It is still in use, and everything below fails without it. This cannot be undone."
+              : "Nothing uses it. This cannot be undone."}
           </DialogDescription>
         </DialogHeader>
         {references.length > 0 && (
@@ -404,7 +405,7 @@ export function DeleteSecretDialog({
             disabled={deleting}
             onClick={() => onDelete(inUse)}
           >
-            {inUse ? "Delete anyway" : "Delete"}
+            {inUse ? "Delete anyway" : "Delete secret"}
           </Button>
         </DialogFooter>
       </DialogContent>

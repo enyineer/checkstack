@@ -27,6 +27,7 @@ import {
 import {
   extractErrorMessage,
   formatDuration,
+  CHANGES_SAVED,
 } from "@checkstack/common";
 import { OFFLINE_THRESHOLD_MS } from "@checkstack/satellite-common";
 import { CapabilityExplainer } from "./CapabilityExplainer";
@@ -80,7 +81,7 @@ export const EditSatelliteDialog: React.FC<Props> = ({
 
   const updateMutation = satelliteClient.updateSatellite.useMutation({
     // A failed save is shown inline in the dialog.
-    toast: { ok: "Satellite updated" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: () => {
       onUpdated();
       onClose();

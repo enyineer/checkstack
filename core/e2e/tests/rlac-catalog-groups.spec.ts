@@ -12,7 +12,7 @@ import { listOf } from "./support/lists";
  * `create.alsoAcceptCreatorOf` sibling gate:
  *
  *  - reach `/systems?configure=1` (create capability unlocks the surface);
- *  - see and use "Add group" / "Add environment" (the create verdict is true for a
+ *  - see and use "New group" / "New environment" (the create verdict is true for a
  *    system creator, even with no group/environment grant of its own);
  *  - create a group and an environment, owned by their team (single-team members
  *    auto-own on the backend);
@@ -64,15 +64,15 @@ async function createGroup(page: Page, name: string): Promise<void> {
   ).toBeVisible({ timeout: NAV });
   await page.goto("/systems/groups");
 
-  // The empty list's CTA and the header action are the same ONE "Add group".
-  await page.getByRole("button", { name: "Add group" }).click();
+  // The empty list's CTA and the header action are the same ONE "New group".
+  await page.getByRole("button", { name: "New group" }).click();
 
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Add group" }),
+    dialog.getByRole("heading", { name: "New group" }),
   ).toBeVisible();
   await dialog.getByLabel("Name").fill(name);
-  await dialog.getByRole("button", { name: "Add group" }).click();
+  await dialog.getByRole("button", { name: "Create group" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: NAV });
   await expect(listOf(page).getByText(name)).toBeVisible({
     timeout: NAV,
@@ -129,7 +129,7 @@ test("a system-creator team may also create & manage its own groups and environm
     ).toBeVisible({ timeout: NAV });
 
     // Create a GROUP as the member (single-team owner auto-assigns on the
-    // backend). "Add group" is offered purely via the sibling create gate.
+    // backend). "New group" is offered purely via the sibling create gate.
     await createGroup(memberPage, MEMBER_GROUP);
 
     // Manage-scope: the member owns MEMBER_GROUP (delete offered) but NOT
@@ -151,7 +151,7 @@ test("a system-creator team may also create & manage its own groups and environm
 
     // Create an ENVIRONMENT as the member via the same sibling gate.
     await memberPage.goto("/systems/environments");
-    await memberPage.getByRole("button", { name: "Add environment" }).click();
+    await memberPage.getByRole("button", { name: "New environment" }).click();
     // The full-page environment editor; saving returns to the list.
     const envEditor = memberPage.getByRole("main");
     await expect(
@@ -159,7 +159,7 @@ test("a system-creator team may also create & manage its own groups and environm
     ).toBeVisible({ timeout: NAV });
     await envEditor.locator("#environment-name").fill(MEMBER_ENV);
     await envEditor
-      .getByRole("button", { name: "Add environment" })
+      .getByRole("button", { name: "Create environment" })
       .click();
     await expect(memberPage).toHaveURL(/\/systems\/environments$/, {
       timeout: NAV,

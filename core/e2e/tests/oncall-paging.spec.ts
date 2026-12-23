@@ -137,7 +137,7 @@ test("a failing check on a system with on-call opens a page that shows in Pages"
 
   await page.getByText(systemName).first().click();
   await expect(
-    page.getByText(/Waiting for acknowledgement|Open/i).first(),
+    page.getByText(/Not acknowledged yet|Open/i).first(),
   ).toBeVisible({ timeout: NAV });
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/page-detail-1440.png` });
 });

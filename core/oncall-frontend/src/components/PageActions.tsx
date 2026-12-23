@@ -1,3 +1,4 @@
+import { doneText } from "@checkstack/common";
 import React from "react";
 import { Check, CircleCheck } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -17,11 +18,11 @@ export const PageActions: React.FC<{
   const client = usePluginClient(OncallApi);
   const acknowledge = client.acknowledgePage.useGatedMutation({
     gateInput: { systemId: page.systemId },
-    toast: { ok: "Page acknowledged", fail: "Failed to acknowledge the page" },
+    toast: { ok: "Page acknowledged.", fail: "Could not acknowledge the page" },
   });
   const resolve = client.resolvePage.useGatedMutation({
     gateInput: { systemId: page.systemId },
-    toast: { ok: "Page resolved", fail: "Failed to resolve the page" },
+    toast: { ok: doneText({ thing: "Page", done: "resolved" }), fail: "Could not resolve the page" },
   });
   const canAcknowledge =
     page.status === "open" && !acknowledge.accessLoading && acknowledge.allowed;

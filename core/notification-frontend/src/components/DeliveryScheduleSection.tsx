@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import { useMemo } from "react";
 import {
   Alert,
@@ -67,7 +68,7 @@ export function DeliveryScheduleSection() {
   const draft = editor.isSeeded ? editor.form : undefined;
 
   const save = client.setMyDeliverySchedule.useMutation({
-    toast: { ok: "Delivery schedule saved", fail: "Could not save the delivery schedule" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the delivery schedule" },
   });
 
   const zones = useMemo(

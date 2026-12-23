@@ -28,7 +28,7 @@ import {
   SettingsSection,
   SegmentedControl,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText, loadErrorText } from "@checkstack/common";
 import {
   teamCreateErrorMessage,
   useResourcesManagedBy,
@@ -113,7 +113,7 @@ const SettingsContent: React.FC = () => {
   const [conflict, setConflict] = React.useState<string | null>(null);
 
   const createMutation = client.createSecret.useGatedMutation({
-    toast: { ok: ({ name }) => `Added ${name}` },
+    toast: { ok: ({ name }) => doneText({ thing: name, done: "created" }) },
     onSuccess: () => {
       setAddOpen(false);
     },
@@ -128,19 +128,19 @@ const SettingsContent: React.FC = () => {
   });
   // Rotate and policy failures show inline in their dialog, not as a toast.
   const setMutation = client.setSecret.useMutation({
-    toast: { ok: ({ name }) => `Rotated ${name}` },
+    toast: { ok: ({ name }) => doneText({ thing: name, done: "replaced" }) },
     onSuccess: () => {
       setRotateName(null);
     },
   });
   const markRotated = client.markSecretRotated.useMutation({
-    toast: { ok: "Marked as rotated", fail: "Failed to mark rotated" },
+    toast: { ok: "Marked as replaced.", fail: "Could not mark it as replaced" },
   });
   const policyMutation = client.updateSecretPolicy.useMutation({
     onSuccess: () => setPolicyTarget(null),
   });
   const deleteMutation = client.deleteSecret.useMutation({
-    toast: { fail: "Failed to delete secret" },
+    toast: { fail: "Could not delete the secret" },
     onSuccess: () => {
       setDeleteName(null);
       setConflict(null);
@@ -183,7 +183,7 @@ const SettingsContent: React.FC = () => {
         }}
       >
         <Plus className="h-4 w-4" />
-        Add secret
+        New secret
       </Button>
     ) : undefined;
 
@@ -239,7 +239,7 @@ const SettingsContent: React.FC = () => {
             )}
             {usageQuery.state === "error" && (
               <p className="mb-3 text-sm text-muted-foreground">
-                Usage could not be loaded, so Used by is incomplete.{" "}
+                {loadErrorText({ thing: "the usage" })} Used by is incomplete.{" "}
                 <Button
                   type="button"
                   variant="link"

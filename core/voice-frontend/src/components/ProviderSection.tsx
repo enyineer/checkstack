@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import React from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -40,14 +41,14 @@ function ProviderForm({
   const [value, setValue] = React.useState<Record<string, unknown>>();
   const save = client.setProviderConfig.useGatedMutation({
     toast: {
-      ok: "Provider settings saved",
-      fail: "Failed to save the provider settings",
+      ok: CHANGES_SAVED,
+      fail: "Could not save the provider settings",
     },
   });
   const activate = client.setActiveProvider.useGatedMutation({
     toast: {
-      ok: `${provider.displayName} places calls now`,
-      fail: "Failed to choose the provider",
+      ok: `${provider.displayName} places calls now.`,
+      fail: "Could not choose the provider",
     },
   });
 

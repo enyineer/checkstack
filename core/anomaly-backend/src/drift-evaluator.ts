@@ -38,7 +38,7 @@ export type AnomalyRow = typeof schema.anomalies.$inferSelect;
  * {@link evaluateDrift} as `existingDriftRows`, so the per-field drift lookup is
  * an in-memory map read instead of an N+1 SELECT per field. Each field maps to a
  * distinct fieldPath (and thus a distinct row), so a preloaded snapshot is
- * behaviourally identical to a fresh per-field query.
+ * behaviorally identical to a fresh per-field query.
  */
 export async function loadExistingDriftRows({
   db,

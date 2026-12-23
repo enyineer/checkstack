@@ -1,6 +1,6 @@
 /**
  * Integration test against a REAL Postgres: the missed-window claim is a single
- * atomic statement, so any number of sweepers (modelled as independent pools,
+ * atomic statement, so any number of sweepers (modeled as independent pools,
  * i.e. pods) produce exactly ONE missed run per deadline, and no plaintext
  * token is ever stored. A mocked database cannot prove either.
  *

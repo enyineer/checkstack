@@ -1,3 +1,4 @@
+import { countLabel, doneText } from "@checkstack/common";
 import React, { useState } from "react";
 import {
   Card,
@@ -20,6 +21,7 @@ import {
   useConfirm,
   useToast,
   Label,
+  NoValue,
 } from "@checkstack/ui";
 import {
   BadgeCheck,
@@ -84,11 +86,11 @@ export const UsersTab: React.FC<UsersTabProps> = ({
 
   // Mutations
   const deleteUserMutation = authClient.deleteUser.useGatedMutation({
-    toast: { ok: "User deleted successfully", fail: "Failed to delete user" },
+    toast: { ok: doneText({ thing: "User", done: "deleted" }), fail: "Could not delete the user" },
   });
 
   const updateRolesMutation = authClient.updateUserRoles.useGatedMutation({
-    toast: { fail: "Failed to update roles" },
+    toast: { fail: "Could not update the roles" },
     onSuccess: () => {},
   });
 
@@ -96,9 +98,9 @@ export const UsersTab: React.FC<UsersTabProps> = ({
     toast: {
       ok: ({ results }) => {
         const verified = results.filter((r) => r.outcome === "verified").length;
-        return `${verified} email address${verified === 1 ? "" : "es"} marked verified`;
+        return `${verified} email address${verified === 1 ? "" : "es"} marked as verified.`;
       },
-      fail: "Failed to mark email verified",
+      fail: "Could not mark the email as verified",
     },
   });
   const canMarkVerified = markVerifiedMutation.allowed;
@@ -114,12 +116,16 @@ export const UsersTab: React.FC<UsersTabProps> = ({
     });
 
   const handleMarkVerified = async (userIds: string[]) => {
-    const confirmed = await confirm({
-      title: "Mark email verified",
-      description:
+    const confirmed = await confirm.confirmAction({
+      action: "markVerified",
+      name:
+        userIds.length === 1
+          ? (users.find((entry) => entry.id === userIds[0])?.email ?? "this email address")
+          : countLabel({ count: userIds.length, singular: "email address", plural: "email addresses" }),
+      effect:
         userIds.length === 1
           ? "Only do this if you trust the address, for example because it comes from your company directory. It is recorded in the identity audit log."
-          : `Mark ${userIds.length} email addresses verified? Only do this if you trust them, for example because they come from your company directory. Each change is recorded in the identity audit log.`,
+          : "Only do this if you trust the addresses, for example because they come from your company directory. Each change is recorded in the identity audit log.",
     });
     if (!confirmed) return;
     markVerifiedMutation.mutate(
@@ -138,10 +144,11 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   const canManageRoles = updateRolesMutation.allowed;
 
   const handleDeleteUser = async (id: string) => {
-    const confirmed = await confirm({
-      title: "Delete user",
-      description:
-        "Are you sure you want to delete this user? This action cannot be undone.",
+    const user = users.find((entry) => entry.id === id);
+    const confirmed = await confirm.confirmDelete({
+      type: "user",
+      name: user?.name || user?.email || "this user",
+      loses: "They are signed out and can no longer sign in with this account.",
     });
     if (confirmed) deleteUserMutation.mutate({ id });
   };
@@ -177,8 +184,8 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         await updateRolesMutation.mutateAsync({ userId, roles: roleIds });
         toast.success(
           roleIds.length > 0
-            ? "User created with roles assigned"
-            : "User created without roles",
+            ? "User created with roles assigned."
+            : "User created without roles.",
         );
       } catch {
         // updateRolesMutation.onError already surfaced a toast; the user
@@ -188,7 +195,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         );
       }
     } else {
-      toast.success("User created with the Viewer role");
+      toast.success("User created with the Viewer role.");
     }
 
   };
@@ -226,7 +233,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
             {deriveInitial(user)}
           </span>
           <div className="flex min-w-0 flex-col">
-            <span className="text-sm font-medium">{user.name || "N/A"}</span>
+            <span className="text-sm font-medium">{user.name || <NoValue ariaLabel="No name" />}</span>
             <span className="flex items-center gap-2 text-xs text-muted-foreground">
               {user.email}
               <EmailVerifiedPill
@@ -291,7 +298,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
             {canCreateUsers && hasCredentialStrategy && (
               <Button onClick={() => setCreateUserDialogOpen(true)} size="sm">
                 <Plus className="h-4 w-4 mr-2" />
-                Add user
+                New user
               </Button>
             )}
           </CardHeaderRow>
@@ -332,7 +339,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                         </span>
                         <div className="flex min-w-0 flex-col">
                           <span className="truncate text-sm font-medium">
-                            {user.name || "N/A"}
+                            {user.name || <NoValue ariaLabel="No name" />}
                           </span>
                           <span className="truncate text-xs text-muted-foreground">
                             {user.email}

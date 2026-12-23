@@ -58,7 +58,7 @@ describe("RuleEditor", () => {
     expect(html).not.toContain(">Unhealthy<");
   });
 
-  it("shows live verdicts against the sample, greyed when stale", () => {
+  it("shows live verdicts against the sample, grayed when stale", () => {
     const value: AssertionItemInput[] = [{ id: "a", field: "statusCode", operator: "equals", value: 200 }];
     const fresh = render({ value, sample: { values: { statusCode: 503 }, stale: false } });
     expect(fresh).toContain('data-verdict="fail"');

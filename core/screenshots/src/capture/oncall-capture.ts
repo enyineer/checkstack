@@ -190,7 +190,7 @@ const SHOTS: readonly OncallShot[] = [
     route: () => resolveRoute(oncallRoutes.routes.pages),
     ready: async (page) => {
       await waitVisible(text(page, ESCALATED_PAGE.title));
-      await waitVisible(text(page, "Needs acknowledgement"));
+      await waitVisible(text(page, "Not acknowledged yet"));
     },
     variants: ["light", "dark", "mobile"],
   },

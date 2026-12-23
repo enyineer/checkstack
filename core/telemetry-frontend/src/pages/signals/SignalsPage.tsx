@@ -240,7 +240,7 @@ export function SignalsPage(): React.ReactElement {
   return (
     <PageLayout
       title="Signals"
-      subtitle="Logs, metrics and traces across every stream you can read"
+      subtitle="Logs, metrics and traces across every stream you can read."
       actions={
         openAsQueryLink ? (
           <Button variant="secondary" asChild>

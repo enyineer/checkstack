@@ -33,7 +33,7 @@ export function TestCallPanel({
   const [ended, setEnded] = React.useState(false);
 
   const place = client.testCall.useGatedMutation({
-    toast: { ok: "Calling you now", fail: "Could not place the test call" },
+    toast: { ok: "Calling you now.", fail: "Could not place the test call" },
     onSuccess: ({ callId: id }) => {
       setCallId(id);
       setEnded(false);

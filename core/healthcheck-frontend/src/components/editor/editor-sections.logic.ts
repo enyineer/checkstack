@@ -3,6 +3,7 @@
  * and the Save blockers, each anchored to the section and field that holds
  * it. Pure; see `editor-sections.logic.test.ts`.
  */
+import { requiredMessage } from "@checkstack/common";
 import { thresholdCountsValid } from "../assignments/assignment-editor.logic";
 import type { AssignmentDefaults } from "@checkstack/healthcheck-common";
 import { healthCheckEditorSectionAnchor } from "@checkstack/healthcheck-common";
@@ -108,28 +109,28 @@ export function editorIssues({
   const issues: EditorIssue[] = [];
   const what = sectionAnchor("what");
   if (mode === "create" && !draft.strategyId) {
-    issues.push({ section: "what", anchor: what, message: "Choose what to check" });
+    issues.push({ section: "what", anchor: what, message: "Choose what to check." });
     return issues;
   }
   if (strategyMissing) {
     issues.push({
       section: "what",
       anchor: what,
-      message: `The "${draft.strategyId}" check type is not installed; this check cannot be changed until it is`,
+      message: `The "${draft.strategyId}" check type is not installed; this check cannot be changed until it is.`,
     });
   }
   if (!draft.name.trim()) {
-    issues.push({ section: "what", anchor: "hc-name-name", message: "Enter a name" });
+    issues.push({ section: "what", anchor: "hc-name-name", message: requiredMessage({ field: "name" }) });
   }
   if (!strategyConfigValid) {
-    issues.push({ section: "what", anchor: "hc-strategy-config", message: "Fix the check settings" });
+    issues.push({ section: "what", anchor: "hc-strategy-config", message: "Fix the check settings." });
   }
   for (const entry of draft.collectors) {
     if (missingItemIds.includes(entry.id)) {
       issues.push({
         section: "what",
         anchor: `hc-item-${entry.id}`,
-        message: `The "${entry.collectorId}" check item is not installed; remove it or install its plugin`,
+        message: `The "${entry.collectorId}" check item is not installed; remove it or install its plugin.`,
       });
       continue;
     }
@@ -143,24 +144,24 @@ export function editorIssues({
     }
   }
   if (!Number.isInteger(draft.intervalSeconds) || draft.intervalSeconds < 1 || draft.intervalSeconds > 30 * 86_400) {
-    issues.push({ section: "where", anchor: "hc-schedule-intervalSeconds", message: "Enter how often it runs (1 second to 30 days)" });
+    issues.push({ section: "where", anchor: "hc-schedule-intervalSeconds", message: "Enter how often it runs (1 second to 30 days)." });
   }
   const defaults = draft.assignmentDefaults;
   if (defaults.includeLocal === false && (defaults.satelliteIds?.length ?? 0) === 0) {
-    issues.push({ section: "where", anchor: "hc-defaults-locations", message: "Choose at least one location" });
+    issues.push({ section: "where", anchor: "hc-defaults-locations", message: requiredMessage({ field: "at least one location", verb: "choose" }) });
   }
   if (defaults.stateThresholds && !thresholdCountsValid({ thresholds: defaults.stateThresholds })) {
     issues.push({
       section: "alerting",
       anchor: "hc-defaults-thresholds-degraded",
-      message: "Fix the failed-run counts",
+      message: "Fix the failed-run counts.",
     });
   }
   if (needsManagedSystem) {
     issues.push({
       section: "where",
       anchor: "hc-systems",
-      message: "Assign a system you manage: you can create checks only for your systems",
+      message: "Assign a system you manage: you can create checks only for your systems.",
     });
   }
   return issues;

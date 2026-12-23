@@ -41,7 +41,7 @@ export const Section: React.FC<{
 /**
  * Card for an ACTIVE event (incident / maintenance item): a flat opaque
  * surface. The status pill inside (glyph + word) carries the severity or
- * lifecycle; there is no coloured stripe.
+ * lifecycle; there is no colored stripe.
  */
 export const ActiveEventCard: React.FC<{
   children: React.ReactNode;

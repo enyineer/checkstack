@@ -640,7 +640,7 @@ export default createBackendPlugin({
         env.registerJob(createRetentionJob({ db: database }));
 
         // The hardcoded auto-incident open/close path was removed — auto-
-        // incident behaviour is now built entirely by user automations
+        // incident behavior is now built entirely by user automations
         // (e.g. `healthcheck.system_degraded` + `for:` → `incident.create`).
         // Flapping is detected by the automation engine's windowed-count gate
         // on the `system_health_changed` trigger — healthcheck emits only the
@@ -874,7 +874,7 @@ export default createBackendPlugin({
         // No cross-pod status-cache broadcast: the status cache runs on the
         // platform CacheManager, so a distributed backend (Redis) makes every
         // eviction visible to all pods through the shared store. The prior
-        // per-pod-cache + broadcast layer was removed in favour of that.
+        // per-pod-cache + broadcast layer was removed in favor of that.
 
         // Converge the per-environment recurring job set at boot (schedule
         // desired (config, system, env) jobs, cancel orphans incl. old-format

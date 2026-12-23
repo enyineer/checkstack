@@ -30,7 +30,7 @@ import {
  * A widget is DATA, not code: a layout is a JSON tree of layout primitives and
  * elements, validated by this schema, served by Checkstack and rendered by the
  * host with its own components. There is deliberately no raw CSS, HTML or JS,
- * and no colour literal: every visual choice is a semantic token
+ * and no color literal: every visual choice is a semantic token
  * ({@link ./tokens}). Bindings point at the widget's own data source, resolved
  * server-side and bounded by the widget's DTO allow-list.
  *
@@ -251,7 +251,7 @@ const iconElementSchema = z.object({
 const textElementSchema = z.object({
   type: z.literal("text"),
   markdown: boundedText({ max: WIDGET_DATA_LIMITS.maxMarkdownLength }).describe(
-    "Sanitised markdown (no raw HTML).",
+    "Sanitized markdown (no raw HTML).",
   ),
   ...elementCommonFields,
 });

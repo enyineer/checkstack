@@ -1,7 +1,7 @@
 /**
  * Integration test (real Postgres) of migration `0009_outcome_cards_terminal` on
  * an ALREADY-POPULATED database (migrated to 0008 first): an outcome card has no
- * `done` output any more, so what followed it (Say cards, a Hang up card) is
+ * `done` output anymore, so what followed it (Say cards, a Hang up card) is
  * folded into its confirmation text where that is exact, and the tail is dropped
  * where it is not. Gated behind `CHECKSTACK_IT=1`.
  */

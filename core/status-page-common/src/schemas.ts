@@ -23,9 +23,9 @@ export const StatusPageVisibilitySchema = z.enum(["public", "authenticated"]);
 export type StatusPageVisibility = z.infer<typeof StatusPageVisibilitySchema>;
 
 /**
- * Per-page branding. Colours are HSL triples ("226 63% 38%") to match the
- * design tokens. The brand colour is the page's LINK colour (links and the
- * focus ring); it never repaints the filled button (ink) or status colours.
+ * Per-page branding. Colors are HSL triples ("226 63% 38%") to match the
+ * design tokens. The brand color is the page's LINK color (links and the
+ * focus ring); it never repaints the filled button (ink) or status colors.
  */
 export const StatusPageThemeSchema = z.object({
   brandColorHsl: z
@@ -160,7 +160,7 @@ export const CustomDomainSchema = z
   .max(253)
   .regex(
     /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/i,
-    "Enter a domain like status.example.com (no scheme, port or path)",
+    "Enter a domain like status.example.com (no scheme, port or path).",
   );
 
 /** Custom-domain state surfaced to the builder. */
@@ -273,7 +273,7 @@ export const SubscriberEmailSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .email("Enter a valid email address")
+  .email("Enter a valid email address.")
   .max(254);
 
 /** Admin-facing subscriber row (never exposes the raw tokens). */

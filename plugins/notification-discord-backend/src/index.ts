@@ -356,7 +356,7 @@ const MIN_DESCRIPTION_BUDGET = 400;
 /** Break mention syntax in markdown that Discord renders as-is (the body). */
 function neutralizeMentions({ text }: { text: string }): string {
   // `@everyone`, `@here`, `<@id>` and `<@&role>` all start with `@`; a
-  // zero-width space after it stops Discord recognising them (the message's
+  // zero-width space after it stops Discord recognizing them (the message's
   // `allowed_mentions` already suppresses pings, this keeps the text inert too).
   return text.replaceAll("@", "@\u200B");
 }
@@ -389,7 +389,7 @@ function subjectLines({
 }
 
 /**
- * Build the Discord embed for a notification: severity colour, a title that
+ * Build the Discord embed for a notification: severity color, a title that
  * links to the item, structured fields, an "Affected" list, a source footer and
  * the event timestamp. Every user-controlled string is escaped, and every
  * documented Discord length limit is enforced (the API rejects the whole

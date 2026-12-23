@@ -97,7 +97,7 @@ export const RecoverySecondsSchema = z
  * per (system, configuration) — different checks on the same system
  * are fully independent.
  *
- * The schema strips unknown keys (zod's default object behaviour), so
+ * The schema strips unknown keys (zod's default object behavior), so
  * rows persisted before the legacy auto-incident fields were removed
  * (`autoOpenIncidentOnUnhealthy`, `useNotificationSuppression`,
  * `skipDuringMaintenance`, `sustainedUnhealthyTrigger`,

@@ -88,7 +88,7 @@ export interface WallLinkEnvironmentPickerProps {
   /** The picked environment id; `null` = all environments. */
   value: string | null;
   onChange: (environmentId: string | null) => void;
-  /** Id of the element labelling the control (accessibility). */
+  /** Id of the element labeling the control (accessibility). */
   labelledBy?: string;
 }
 

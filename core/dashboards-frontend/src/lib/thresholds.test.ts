@@ -32,7 +32,7 @@ describe("pickThresholdColor", () => {
   });
 });
 
-describe("threshold colours", () => {
+describe("threshold colors", () => {
   it("render on the Porcelain status scale, never a blue or brand hue", () => {
     expect(THRESHOLD_CSS.ok).toBe("hsl(var(--status-up))");
     expect(THRESHOLD_CSS.warn).toBe("hsl(var(--status-degraded))");
@@ -41,7 +41,7 @@ describe("threshold colours", () => {
     expect(THRESHOLD_CSS.primary).toBe("hsl(var(--foreground))");
   });
 
-  it("are labelled by status", () => {
+  it("are labeled by status", () => {
     expect(THRESHOLD_LABELS).toEqual({
       ok: "Up",
       warn: "Degraded",

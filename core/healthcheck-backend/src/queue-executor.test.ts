@@ -445,7 +445,7 @@ describe("Queue-Based Health Check Executor", () => {
       // `persistRunAndReact` needs the full insert/aggregate/entity chain, which
       // this file's mock database does not provide - so the call throws HERE and
       // not in production, where it is the same function every successful run
-      // goes through. That is a mock limit, not the behaviour under test: what
+      // goes through. That is a mock limit, not the behavior under test: what
       // this pins is that the executor took the RECORD path instead of the
       // silent one. What gets recorded is pinned separately and purely by
       // `buildUnobservableRun` in `satellite-liveness.test.ts`.
@@ -505,7 +505,7 @@ describe("Queue-Based Health Check Executor", () => {
     });
 
     it("stays silent when no liveness resolver is wired at all", async () => {
-      // Pre-existing behaviour for a deployment without the resolver: the core
+      // Pre-existing behavior for a deployment without the resolver: the core
       // says nothing and lets the satellites report.
       const { capturedHandler, mockLogger } = await setupSatelliteOnlyWorker({});
 
@@ -524,7 +524,7 @@ describe("Queue-Based Health Check Executor", () => {
     it("records nothing when the satellites are removed from the assignment", async () => {
       const { capturedHandler, mockLogger } = await setupSatelliteOnlyWorker({
         // No satellite is online at all - but the assignment no longer names
-        // any, so this check is simply not satellite-only any more.
+        // any, so this check is simply not satellite-only anymore.
         getOnlineSatelliteIds: async () => [],
         configRow: { satelliteIds: [] },
       });

@@ -63,7 +63,7 @@ export interface BaseHealthResultMeta {
   /**
    * Keep this ephemeral field OUT of the run capture shown in the runs viewer.
    * For fields that only exist so rules can read them (a flow's raw per-step
-   * responses, which the collector already summarises in a masked, size-capped
+   * responses, which the collector already summarizes in a masked, size-capped
    * trace field).
    */
   "x-uncaptured"?: boolean;

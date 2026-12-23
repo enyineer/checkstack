@@ -63,8 +63,23 @@ be read (request id, token, plugin id in dev tools) goes through `<IdText>` or
 Fields must line up by construction, never by tuning pixels. Use `Label` /
 `FormRow` for every label (NEVER a raw `<label>`), put side-by-side fields in
 `FormGrid` with `FormRow` children (NEVER a hand-rolled `grid-cols-N` / `flex`
-row of labelled controls), and NEVER put an `h-*` class on a control: every
+row of labeled controls), and NEVER put an `h-*` class on a control: every
 single-line control shares one height (`controlHeight`), and `controlSize="sm"`
 is the dense variant. No native `<datalist>` / `list=`: use `Select`,
 `ResourcePicker` or `SuggestInput`. Enforced by `scripts/form-layout.test.ts`;
 see `docs/src/content/docs/developer-guide/frontend/form-layout.md`.
+
+# Words
+
+One pair of words for everything Checkstack creates: **New X** opens the
+editor (page button, empty state, title) and **Create X** saves it. **Add X**
+only puts a thing that already exists on a list, or adds a row to the form in
+front of you. The submit of an edit says **Save changes**, and an editor is
+titled with the name of the thing it edits (`editorTitle`).
+`scripts/create-verbs.test.ts` enforces this.
+
+A sentence many pages say comes from its helper, never from a hand-written
+copy: `loadErrorText`, `requiredMessage`, `doneText`, `CHANGES_SAVED`
+(`@checkstack/common`), `NoValue` and the questions of `useConfirm()`
+(`@checkstack/ui`). `scripts/shared-sentences.test.ts` enforces this. Write
+American English, in comments and names too.

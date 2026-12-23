@@ -7,7 +7,7 @@ import {
   usePluginClient,
   type HomeSectionContext,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, CHANGES_SAVED, loadErrorText } from "@checkstack/common";
 import {
   DashboardsApi,
   dashboardsRoutes,
@@ -163,7 +163,7 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
             <SectionCardAction onClick={() => void home.refetch()}>Retry</SectionCardAction>
           }
         >
-          Could not load your dashboards
+          {loadErrorText({ thing: "your dashboards" })}
         </SectionCardMessage>
       </SectionCard>
     );
@@ -181,18 +181,18 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
 
   const pin = async (picked: string[]) => {
     await home.saveMine(addPins({ ids, add: picked }));
-    toastSuccess(toast, picked.length > 1 ? "Dashboards pinned to your Home" : "Dashboard pinned to your Home");
+    toastSuccess(toast, picked.length > 1 ? "Dashboards pinned to your Home." : "Dashboard pinned to your Home.");
   };
   const unpin = async (dashboard: DashboardSummary) => {
     await home.saveMine(removePin({ ids, id: dashboard.id }));
-    toastSuccess(toast, `"${dashboard.title}" unpinned from your Home`);
+    toastSuccess(toast, `"${dashboard.title}" unpinned from your Home.`);
   };
   const move = async (id: string, delta: -1 | 1) => {
     await home.saveMine(movePin({ ids, id, delta }));
   };
   const reset = async () => {
     await home.resetMine();
-    toastSuccess(toast, "Your Home shows the default dashboards again");
+    toastSuccess(toast, "Your Home shows the default dashboards again.");
   };
 
   const showAdd = editable && canBrowse && canAddPins({ ids });
@@ -250,7 +250,7 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
               </SectionCardAction>
             }
           >
-            Dashboards could not be loaded.
+            {loadErrorText({ thing: "the dashboards" })}
           </SectionCardMessage>
         ) : noneExist ? (
           <SectionCardMessage
@@ -317,7 +317,7 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
           pending={home.pending}
           onSave={async (next) => {
             await home.saveGlobal(next);
-            toastSuccess(toast, "Pins for everyone saved");
+            toastSuccess(toast, CHANGES_SAVED);
           }}
         />
       )}

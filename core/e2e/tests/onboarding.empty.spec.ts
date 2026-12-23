@@ -36,9 +36,9 @@ test.describe("Catalog (empty state)", () => {
     // Onboarding empty state for a brand-new, system-less catalog.
     await expect(page.getByText("No systems yet")).toBeVisible();
 
-    // The empty state offers the ONE "Add system" CTA, straight into the
+    // The empty state offers the ONE "New system" CTA, straight into the
     // "New system" page; the header does not repeat it.
-    const addFirst = page.getByRole("link", { name: "Add system", exact: true });
+    const addFirst = page.getByRole("link", { name: "New system", exact: true });
     await expect(addFirst).toHaveCount(1);
     await expect(addFirst).toBeVisible();
     await expect(addFirst).toHaveAttribute("href", "/systems/new");
@@ -62,11 +62,11 @@ test.describe("Catalog (empty state)", () => {
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible();
 
-    // The Systems tab (default) starts empty; "Add system" lives once, in
+    // The Systems tab (default) starts empty; "New system" lives once, in
     // the page header.
     await expect(page.getByText("No systems yet")).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Add system", exact: true }),
+      page.getByRole("link", { name: "New system", exact: true }),
     ).toHaveCount(1);
 
     // The Groups tab starts empty too.
@@ -124,11 +124,11 @@ test.describe("Secrets (empty state)", () => {
       page.getByRole("heading", { name: "Secrets", level: 1 }).first(),
     ).toBeVisible({ timeout: 30_000 });
 
-    // The empty state carries the page's one "Add secret" action (the header
+    // The empty state carries the page's one "New secret" action (the header
     // does not repeat it), and it opens the add dialog (local backend is
     // writable).
     await expect(
-      page.getByRole("button", { name: "Add secret" }),
+      page.getByRole("button", { name: "New secret" }),
     ).toBeVisible();
 
     // Empty-state copy for a writable backend.
@@ -254,13 +254,13 @@ test.describe("Satellites (empty state)", () => {
       ),
     ).toBeVisible();
 
-    // The empty list shows ONE "Add satellite" button: the empty state's
+    // The empty list shows ONE "New satellite" button: the empty state's
     // call to action (the header action is hidden while the list is empty).
     await expect(
-      page.getByRole("button", { name: "Add satellite", exact: true }),
+      page.getByRole("button", { name: "New satellite", exact: true }),
     ).toHaveCount(1);
     await expect(
-      page.getByRole("button", { name: "Add satellite", exact: true }),
+      page.getByRole("button", { name: "New satellite", exact: true }),
     ).toBeVisible();
 
     // We must NOT be on the catch-all 404.
@@ -284,7 +284,7 @@ test.describe("Satellites (empty state)", () => {
 
     // The numbered onboarding steps render as a list.
     await expect(
-      page.getByText("Add a satellite to get a setup key."),
+      page.getByText("Create a satellite to get a setup key."),
     ).toBeVisible();
     await expect(
       page.getByText(
@@ -295,16 +295,16 @@ test.describe("Satellites (empty state)", () => {
       page.getByText("Choose which health checks run there."),
     ).toBeVisible();
 
-    // The empty state offers the "Add satellite" CTA (inside the
+    // The empty state offers the "New satellite" CTA (inside the
     // "Registered satellites" region) since the admin has manage access, and it is the ONLY one on the
     // page: the header action is hidden while the list is empty.
     await expect(
       page
         .getByLabel("Registered satellites", { exact: true })
-        .getByRole("button", { name: "Add satellite", exact: true }),
+        .getByRole("button", { name: "New satellite", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Add satellite", exact: true }),
+      page.getByRole("button", { name: "New satellite", exact: true }),
     ).toHaveCount(1);
   });
 });

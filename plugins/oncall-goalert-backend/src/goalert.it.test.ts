@@ -351,7 +351,7 @@ describeItService("goalert", "oncall-goalert provider (real GoAlert)", () => {
 
   beforeAll(async () => {
     fixture = await buildFixture();
-    // GoAlert's engine initialises a new rotation's state within a cycle or two;
+    // GoAlert's engine initializes a new rotation's state within a cycle or two;
     // until then the shift in progress is missing, or names a different person
     // than the rotation's active user. Wait until GoAlert agrees with itself,
     // and keeps agreeing over consecutive checks, before asserting on it.
@@ -723,7 +723,7 @@ describeItService("goalert", "oncall-goalert provider (real GoAlert)", () => {
         },
       });
       await waitFor({
-        // The engine initialises a new rotation within one cycle: until then the
+        // The engine initializes a new rotation within one cycle: until then the
         // shift in progress (Alice, from now) is missing from GoAlert's answer.
         description:
           "GoAlert to compute the schedule's shifts with the overrides",

@@ -7,7 +7,7 @@ import { contrastRatio, hslTripleToHex } from "./tokens/color";
  * WCAG guard over the SHIPPED css (`themes.css`), not the palette source:
  * every status text token must reach 4.5:1 (1.4.3) on every surface token
  * a word can sit on, in both modes, and `border-strong` must reach 3:1
- * (1.4.11). The base `--status-*` tokens are glyph/fill colours and are
+ * (1.4.11). The base `--status-*` tokens are glyph/fill colors and are
  * covered at 3:1 by `tokens/porcelain.contrast.test.ts`.
  */
 

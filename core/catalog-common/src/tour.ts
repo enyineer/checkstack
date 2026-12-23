@@ -50,11 +50,11 @@ export const catalogTourContribution = defineTourContribution({
       steps: [
 {
         id: "add",
-        title: "Add a system",
+        title: "Create a system",
         text: "Register a service you want to monitor. A name is enough to start; owners, links and contacts can come later.",
         anchor: navAnchor(IaNodes.systems),
         route: catalogRoutes.routes.home,
-        action: { label: "Add a system", gate: catalogContract.createSystem, href: catalogCreateSystemHref() },
+        action: { label: "New system", gate: catalogContract.createSystem, href: catalogCreateSystemHref() },
       },
 {
         id: "environments",
@@ -74,12 +74,12 @@ export const catalogTourContribution = defineTourContribution({
       order: 10,
       step: {
         id: "add-system",
-        title: "Add a system",
+        title: "Create a system",
         text: "Register the first service you want to monitor. Everything else attaches to it.",
         anchor: navAnchor(IaNodes.systems),
         gate: catalogContract.createSystem,
         action: {
-          label: "Add a system",
+          label: "New system",
           gate: catalogContract.createSystem,
           href: catalogCreateSystemHref(),
         },

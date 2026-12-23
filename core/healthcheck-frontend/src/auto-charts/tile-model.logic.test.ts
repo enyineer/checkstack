@@ -145,7 +145,7 @@ describe("buildTileModels: number tiles", () => {
       baselines: [],
       instanceKey: INSTANCE,
     });
-    expect(tile.latestText).toBe("—");
+    expect(tile.latestText).toBe("-");
     expect(tile.expandable).toBe(false);
   });
 });
@@ -470,7 +470,7 @@ describe("buildAssertionTileModels", () => {
     // Configured-but-no-data-yet tile leads with an em-dash.
     expect(tiles[0]).toMatchObject({
       assertionKey: KEY,
-      latestText: "—",
+      latestText: "-",
       tone: "neutral",
       configured: true,
     });

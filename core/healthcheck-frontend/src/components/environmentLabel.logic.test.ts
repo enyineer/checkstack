@@ -50,7 +50,7 @@ describe("resolveRunEnvironmentLabel", () => {
 
   test("with an EMPTY list every environment reads as removed", () => {
     // Regression (@stuajnht): the history page passed no labels at all, so the
-    // table saw an empty list and labelled every live environment "Removed
+    // table saw an empty list and labeled every live environment "Removed
     // environment". The lookup is behaving correctly here - which is why the
     // real fix is that the prop is now required, so a page cannot forget it.
     expect(

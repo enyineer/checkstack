@@ -10,8 +10,8 @@ import { listRow } from "./support/lists";
  * the per-item detail pages, asserting the RENDERED DOM - the layer the logic
  * tests cannot reach:
  *
- *  - #3 update status changes render COLOURED (a status-tone class, not the muted
- *    grey) and on their OWN line, on the block AND the detail page.
+ *  - #3 update status changes render COLORED (a status-tone class, not the muted
+ *    gray) and on their OWN line, on the block AND the detail page.
  *  - #4 update messages + descriptions render sanitized MARKDOWN (a real link),
  *    not the raw `[text](url)` source.
  *  - #5 the summary BLOCK caps the timeline (maxUpdates), while the DETAIL page
@@ -235,7 +235,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     });
   });
 
-  test("the summary block caps updates and colours the status change (#3/#5)", async ({
+  test("the summary block caps updates and colors the status change (#3/#5)", async ({
     page,
   }) => {
     await page.goto(`/statuspage/view/${PAGE_SLUG}`, {
@@ -250,9 +250,9 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await expect(page.getByText(UPDATE_ONE)).toHaveCount(0);
 
     // #3: the status-change label is on its own line (a block above the
-    // message). Its colour follows the lifecycle tone: "Monitoring" maps to the
+    // message). Its color follows the lifecycle tone: "Monitoring" maps to the
     // `info` tone, which Porcelain renders neutral (decision D7: `info` ->
-    // neutral), so only the line placement is asserted here. A coloured
+    // neutral), so only the line placement is asserted here. A colored
     // lifecycle status (`Identified` -> warn) is asserted on the detail page.
     const statusLabel = page
       .locator("span.block.font-semibold")
@@ -292,8 +292,8 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     );
     await expect(page.getByText(`[${INCIDENT_DESC_LINK}]`)).toHaveCount(0);
 
-    // #3: a coloured lifecycle status (`Identified` -> warn) carries its status
-    // colour in the update timeline (the title pill shows the CURRENT status,
+    // #3: a colored lifecycle status (`Identified` -> warn) carries its status
+    // color in the update timeline (the title pill shows the CURRENT status,
     // `Monitoring`, which Porcelain renders neutral).
     await expect(
       page

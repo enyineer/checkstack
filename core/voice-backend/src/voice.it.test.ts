@@ -508,7 +508,7 @@ describe.skipIf(!isIntegrationEnabled())(
     }
 
     describe("a call that waited while no instance ran", () => {
-      it("is not placed any more, and the record says why", async () => {
+      it("is not placed anymore, and the record says why", async () => {
         await useFakeProvider({ script: "1" });
         await strategy!.send(sendContext({ notificationId: "n-late", ackActionId: "handle-late" }));
         const worker = plugin.workers.find((entry) => entry.definition.id === "place-call")!;

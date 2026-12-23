@@ -129,7 +129,7 @@ export const AllDownAndAllNoData: Story = {
   ),
 };
 
-/** 1 000 buckets in 480 px: dense strips must not overflow or blur into one colour. */
+/** 1 000 buckets in 480 px: dense strips must not overflow or blur into one color. */
 export const VeryManyBuckets: Story = {
   render: () => (
     <div className="w-full max-w-[480px]">

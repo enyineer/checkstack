@@ -251,7 +251,7 @@ export function useExampleScope(): {
  *   - `variableNodes` for `VariablePicker`'s hierarchical tree.
  *
  * Re-runs whenever the definition or path changes — small enough that
- * memoising is a clarity win, not a perf necessity.
+ * memoizing is a clarity win, not a perf necessity.
  */
 export function useVariableScope(args: {
   definition: AutomationDefinition;

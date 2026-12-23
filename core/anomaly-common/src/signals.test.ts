@@ -40,7 +40,7 @@ describe("deriveAnomalySignals", () => {
     });
   });
 
-  test("normalises startedAt to an ISO string in `since`", () => {
+  test("normalizes startedAt to an ISO string in `since`", () => {
     const map = deriveAnomalySignals({
       rows: [row({ startedAt: "2026-06-07T10:00:00Z" })],
     });

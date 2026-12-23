@@ -18,7 +18,7 @@ export interface CapabilityBadgesProps {
 /**
  * Compact, wrapping row of capability tags for the satellite list and mobile
  * card. Known capabilities carry a Tooltip explainer (accessible, keyboard
- * focusable); unrecognised ids render as a dashed outline tag so version skew
+ * focusable); unrecognized ids render as a dashed outline tag so version skew
  * degrades gracefully. Purely presentational - the id -> label/description
  * mapping lives in `../lib/capabilities`.
  */

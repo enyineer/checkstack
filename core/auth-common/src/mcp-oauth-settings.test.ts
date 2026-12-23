@@ -42,7 +42,7 @@ describe("mcpOAuthSettingsSchema", () => {
     }
   });
 
-  it("serves the form hints: durations, labelled enum and sections", () => {
+  it("serves the form hints: durations, labeled enum and sections", () => {
     expect(props.dcrRateLimitWindowSeconds["x-duration"]).toMatchObject({ storedAs: "s" });
     expect(Object.keys(props.writeTools["x-enum-labels"] as object)).toEqual([
       ...MCP_WRITE_TOOLS_POLICIES,
@@ -81,7 +81,7 @@ describe("write-tools level scopes", () => {
     expect(writeToolsLevelFromScopes(scopes)).toBe(level);
   });
 
-  test("a token with no level scope reads as all (its previous behaviour)", () => {
+  test("a token with no level scope reads as all (its previous behavior)", () => {
     // A token issued before the per-connection choice existed: it has the write
     // scope but no marker, and the MCP server caps it at the ceiling.
     expect(writeToolsLevelFromScopes(["checkstack:read", "checkstack:write"])).toBe(

@@ -1,4 +1,4 @@
-import { countLabel, resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute, loadErrorText } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
 import {
   useApi,
@@ -17,6 +17,7 @@ import {
   formatRelativeTime,
   type DataTableColumn,
   QueryBoundary,
+  NoValue,
 } from "@checkstack/ui";
 import { Waypoints, Plus } from "lucide-react";
 import {
@@ -87,9 +88,9 @@ export function TraceStreamListPage() {
       return (
         <span
           className="text-sm text-muted-foreground"
-          title="Activity could not be loaded"
+          title={loadErrorText({ thing: "the activity" })}
         >
-          -
+          <NoValue ariaLabel="Not known" />
         </span>
       );
     }
@@ -133,7 +134,7 @@ export function TraceStreamListPage() {
           <span className="text-sm text-muted-foreground tabular-nums">
             {summary.lastReceivedAt
               ? formatRelativeTime(summary.lastReceivedAt)
-              : "Never"}
+              : <NoValue word="Never" />}
           </span>
         )),
     },
@@ -162,7 +163,7 @@ export function TraceStreamListPage() {
               label={countLabel({ count: summary.errorTraces24h, singular: "error" })}
             />
           ) : (
-            <span className="text-sm text-muted-foreground">-</span>
+            <NoValue className="text-sm" />
           ),
         ),
     },
@@ -207,7 +208,7 @@ export function TraceStreamListPage() {
           description="Stream distributed traces into Checkstack over OTLP. We tail-sample the interesting traces (errors, slow, and a baseline), keep windowed per-operation aggregates, and let you search traces and inspect their waterfalls."
           steps={[
             "Create a stream to get an ingest endpoint.",
-            "Add a source and point your tracing tool at it.",
+            "Create a source and point your tracing tool at it.",
             "Point your OpenTelemetry exporter at the stream.",
             "Search traces and open a waterfall to inspect spans.",
           ]}

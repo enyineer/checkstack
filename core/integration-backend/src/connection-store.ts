@@ -338,7 +338,7 @@ export function createConnectionStore(
    * markers can only be read via the current schema. A credential field DROPPED
    * from the schema WITHOUT a migration therefore can't be scanned and its
    * internal secret orphans - a known limitation, still strictly better than the
-   * prior behaviour of orphaning every secret on delete.
+   * prior behavior of orphaning every secret on delete.
    */
   async function deleteConnectionData(
     providerId: string,

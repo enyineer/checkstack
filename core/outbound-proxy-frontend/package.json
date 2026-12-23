@@ -17,6 +17,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/outbound-proxy-common": "workspace:*",
     "@checkstack/secrets-frontend": "workspace:*",

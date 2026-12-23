@@ -19,7 +19,7 @@ export interface StepBadgeProps {
 }
 
 /**
- * A step's last run at a glance: status (glyph and word, never colour alone),
+ * A step's last run at a glance: status (glyph and word, never color alone),
  * duration and the number of extracted variables. Put it in a step card's
  * header (`ActionCard`'s `trailing`).
  */

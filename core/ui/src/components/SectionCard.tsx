@@ -87,7 +87,7 @@ const headerClasses = ({ variant }: { variant: SectionCardVariant }): string =>
   cn(HEADER_CLASSES, variant === "card" ? "border-b border-border" : "border-b border-border px-1");
 
 /**
- * The frame. Renders a labelled `<section>`; see the file comment for the
+ * The frame. Renders a labeled `<section>`; see the file comment for the
  * pattern.
  */
 export const SectionCard: React.FC<SectionCardProps> = ({
@@ -401,7 +401,7 @@ export type SectionCardActionProps = SectionCardActionBaseProps &
     | ({ to?: undefined } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children" | "className">)
   );
 
-/** The ONE action style: a link-coloured text action, never a boxed button. */
+/** The ONE action style: a link-colored text action, never a boxed button. */
 const ACTION_CLASSES = cn(
   linkClass, "inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-sm px-1 text-sm font-medium disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-3.5",
   focusRing,

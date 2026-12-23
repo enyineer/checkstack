@@ -248,7 +248,7 @@ export function bandPath({
   return parts.join("");
 }
 
-/** One bar: a centre x, a width and the pixel y of its top and bottom. */
+/** One bar: a center x, a width and the pixel y of its top and bottom. */
 export interface PixelBar {
   cx: number;
   width: number;

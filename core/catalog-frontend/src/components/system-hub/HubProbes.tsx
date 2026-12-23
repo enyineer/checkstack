@@ -13,7 +13,7 @@ import { useHubReadAccess } from "./hubReadGate";
  * Headless probes. A tab's (or section's, or action's) state hook lives in
  * static slot metadata; calling it from a loop would break the rules of
  * hooks, so every hook runs inside its OWN probe component that renders
- * nothing and reports the result upward. Probes are memoised and take stable
+ * nothing and reports the result upward. Probes are memoized and take stable
  * inputs, so a page re-render does not re-run them (performance.md).
  */
 

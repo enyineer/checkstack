@@ -2,8 +2,8 @@
  * Selection must never change a control's box size.
  *
  * A selection-style control (segmented control, tabs, filter pills, duration
- * presets, stepper titles) marks the selected option with colour, fill, an
- * underline or a border COLOUR - never with a utility that changes the box:
+ * presets, stepper titles) marks the selected option with color, fill, an
+ * underline or a border COLOR - never with a utility that changes the box:
  * font weight (bold text is wider), padding, margin, border WIDTH, text size,
  * an explicit size, gap, tracking or leading. Otherwise the control's width
  * depends on WHICH option is selected, and any wrapping layout around it
@@ -23,7 +23,7 @@ const SIZE_AFFECTING_PATTERNS: readonly RegExp[] = [
   // Padding and margin (any side, including logical start/end).
   /^-?[pm][xytrblse]?-/,
   // Border WIDTH (`border`, `border-2`, `border-b-2`, `border-l`); a border
-  // COLOUR (`border-link`, `border-transparent`) is fine.
+  // COLOR (`border-link`, `border-transparent`) is fine.
   /^border(-[xytrblse])?(-(\d+|\[[^\]]+\]))?$/,
   // Explicit sizes.
   /^(w|h|size|min-w|min-h|max-w|max-h)-/,

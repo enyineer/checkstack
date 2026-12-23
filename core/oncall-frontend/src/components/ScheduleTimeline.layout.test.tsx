@@ -40,7 +40,7 @@ describe("ScheduleTimeline header and grid share one width", () => {
     expect(gutters[0]!.className).toContain("w-12");
   });
 
-  it("is wide enough that neighbouring day labels do not collide", () => {
+  it("is wide enough that neighboring day labels do not collide", () => {
     const { getByTestId } = renderTimeline();
     expect(getByTestId("schedule-timeline-content").className).toContain("min-w-[52rem]");
   });

@@ -513,7 +513,7 @@ export const createCatalogRouter = ({
     },
   );
 
-  // System Links handlers (free-form URL hotlinks attached to a system)
+  // System Links handlers (free-form links attached to a system)
   const listSystemLinks = os.listSystemLinks.handler(async ({ input }) =>
     cache.wrapLinks(input.systemId, async () =>
       entityService.getLinksForSystem(input.systemId),

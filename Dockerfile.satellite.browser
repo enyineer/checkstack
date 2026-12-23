@@ -5,7 +5,7 @@
 # The normal satellite image is unchanged and ships no browser. See
 # `Dockerfile.browser` for why the browser images are Debian based (Alpine's
 # Chromium crashes under Chromium's own sandbox) and for the sandbox and
-# licence notes. Chromium (BSD-3-Clause, with bundled MPL/Apache/MIT parts and
+# license notes. Chromium (BSD-3-Clause, with bundled MPL/Apache/MIT parts and
 # LGPL components such as FFmpeg built LGPL-only) is a separate subprocess, not
 # linked into the agent; guarded by scripts/browser-images-license.test.ts.
 #

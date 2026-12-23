@@ -12,7 +12,7 @@ const toastVariants = cva(
     variants: {
       tone: {
         // Porcelain: every toast is the same floating surface; the icon
-        // carries the status colour. No coloured fills, glows or stripes.
+        // carries the status color. No colored fills, glows or stripes.
         neutral: "bg-card border border-border text-card-foreground shadow-float",
         muted: "bg-card border border-border text-card-foreground shadow-float",
         success: "bg-card border border-border text-card-foreground shadow-float",

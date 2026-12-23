@@ -59,7 +59,7 @@ export function emitHookOf({
 /**
  * Which top-level incident fields differ between two snapshots, plus any
  * `extra` field the caller knows changed but a snapshot cannot show (the
- * timeline `updates`, the hotlinks `links`). An empty result means the write
+ * timeline `updates`, the `links`). An empty result means the write
  * changed nothing observable and must emit nothing.
  */
 export function incidentChangedFields({
@@ -204,7 +204,7 @@ export type InIncidentTransaction = (args: {
  * - `created` / `deleted` announce the snapshot as is.
  * - `updated` announces the fields that differ from `before` (the incident as
  *   it was, read by the caller before the write) plus `extra` (fields a
- *   snapshot cannot show, e.g. the timeline `updates`, the hotlinks `links`);
+ *   snapshot cannot show, e.g. the timeline `updates`, the `links`);
  *   without a `before` it announces `extra` alone. A write that changed
  *   nothing records nothing.
  */

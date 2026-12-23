@@ -12,7 +12,7 @@ export function clampPercent(value: number | null | undefined): number | null {
 export interface GraduatedScaleProps {
   /** Filled share, 0..100 (clamped). `null` draws the ruler with no bar. */
   percent: number | null;
-  /** Colours the bar. Never the accent: a scale shows a status, not a brand. */
+  /** Colors the bar. Never the accent: a scale shows a status, not a brand. */
   status: StatusOrNeutral;
   /** Tick positions in percent. Defaults to 25 / 50 / 75. */
   ticks?: readonly number[];
@@ -24,7 +24,7 @@ export interface GraduatedScaleProps {
 
 /**
  * A graduated ruler: a 14px track with a bottom rule, 10px tick marks and a
- * 6px bar in the status colour. The flat replacement for the radial gauge:
+ * 6px bar in the status color. The flat replacement for the radial gauge:
  * a linear scale is easier to compare and reads at any width.
  */
 export const GraduatedScale: React.FC<GraduatedScaleProps> = ({
@@ -39,7 +39,7 @@ export const GraduatedScale: React.FC<GraduatedScaleProps> = ({
   return (
     <div
       // A meter needs aria-valuenow; with no data there is no value, so the
-      // empty scale is a labelled image instead.
+      // empty scale is a labeled image instead.
       {...(value === null || value === undefined
         ? { role: "img" }
         : {

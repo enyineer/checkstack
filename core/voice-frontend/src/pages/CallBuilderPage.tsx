@@ -9,7 +9,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED, requiredMessage, editorTitle } from "@checkstack/common";
 import {
   FALLBACK_LOCALE,
   ensurePositions,
@@ -109,7 +109,7 @@ const CallBuilderContent: React.FC = () => {
     routeId: voiceRoutes.routes.editFlow.id,
     label: flow?.name,
   });
-  const title = flowId ? "Edit call flow" : "New call flow";
+  const title = editorTitle({ kind: "call flow", mode: flowId ? "edit" : "create", name: flow?.name });
 
   if (typesRead.state === "error") {
     return (
@@ -147,14 +147,14 @@ const CallBuilderContent: React.FC = () => {
   if (isObjectMissing(flowRead)) return notFound;
   if (flowRead.state === "loading") {
     return (
-      <PageLayout title="Edit call flow" loading>
+      <PageLayout title={title} loading>
         <div />
       </PageLayout>
     );
   }
   if (flowRead.state === "error") {
     return (
-      <PageLayout title="Edit call flow">
+      <PageLayout title={title}>
         <QueryErrorState
           error={flowRead.error}
           resource="the call flow"
@@ -209,7 +209,7 @@ function CallBuilderForm({
   );
 
   const createMutation = client.createCallFlow.useGatedMutation({
-    toast: { ok: "Call flow created", fail: "Failed to create the call flow" },
+    toast: { ok: doneText({ thing: "Call flow", done: "created" }), fail: "Could not create the call flow" },
     onSuccess: () => {
       guard.markSaved();
       void navigate(home(), { replace: true });
@@ -220,7 +220,7 @@ function CallBuilderForm({
     },
   });
   const updateMutation = client.updateCallFlow.useGatedMutation({
-    toast: { ok: "Call flow saved", fail: "Failed to save the call flow" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the call flow" },
     gateInput: { id: flow?.id ?? "" },
     onSuccess: () => {
       guard.markSaved();
@@ -242,17 +242,7 @@ function CallBuilderForm({
   });
 
   const dirty = isFlowDraftDirty({ draft, baseline });
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard changes?",
-      description:
-        "You have unsaved changes. If you leave now, they will be lost.",
-      confirmLabel: "Discard",
-      cancelLabel: "Keep editing",
-      tone: "warning",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
   const saving = createMutation.isPending || updateMutation.isPending;
 
   const save = () => {
@@ -314,17 +304,13 @@ function CallBuilderForm({
       : undefined;
   const nameError =
     submitAttempted && draft.name.trim() === ""
-      ? "Give the flow a name"
+      ? requiredMessage({ field: "name" })
       : undefined;
 
   return (
     <PageLayout
-      title={mode === "create" ? "New call flow" : "Edit call flow"}
-      subtitle={
-        mode === "create"
-          ? "What a call says and what each key does."
-          : flow?.name
-      }
+      title={editorTitle({ kind: "call flow", mode, name: flow?.name })}
+      subtitle="What a call says and what each key does."
       maxWidth="full"
       allowed={gate.allowed}
       loading={gate.accessLoading}

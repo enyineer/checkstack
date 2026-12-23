@@ -40,7 +40,7 @@ const jobState = (page: Page, name: string) =>
  * with the default in-memory queue. They never assert volatile job counts or
  * timing. On a fresh boot the platform self-registers recurring system jobs, so
  * the Scheduled listing is POPULATED (not empty) while Active / Recent failed have
- * no jobs and surface their empty-states — this matches the runtime behaviour
+ * no jobs and surface their empty-states — this matches the runtime behavior
  * the sibling `infrastructure.empty.spec.ts` already relies on.
  *
  * Empty-state variant (`*.empty.spec.ts`): the suite boots the backend ONCE and

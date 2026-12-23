@@ -13,7 +13,7 @@ const admin = {
 };
 const plain = { kind: "user" as const, userId: "u", accessRules: ["catalog.system.read"] };
 
-describe("canManageTeamChannels (behavioural drift guard for the accessNote)", () => {
+describe("canManageTeamChannels (behavioral drift guard for the accessNote)", () => {
   it("a current manager of the team may", () => {
     expect(canManageTeamChannels({ caller: plain, isManager: true, teamExists: true })).toBe(
       "allowed",
@@ -58,7 +58,7 @@ describe("canManageTeamChannels (behavioural drift guard for the accessNote)", (
   });
 });
 
-describe("canViewTeamChannels (read-only for members, behavioural drift guard)", () => {
+describe("canViewTeamChannels (read-only for members, behavioral drift guard)", () => {
   const view = (args: {
     caller: Parameters<typeof canViewTeamChannels>[0]["caller"];
     isManager?: boolean;

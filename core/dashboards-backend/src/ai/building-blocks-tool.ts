@@ -130,7 +130,7 @@ export function describeBuildingBlockDetails({
 /**
  * What a dashboard can be built from on THIS instance, as a compact overview:
  * the grid, every panel type with its option names, every data source and
- * every widget. It must reach a model whole: the full catalogue with every
+ * every widget. It must reach a model whole: the full catalog with every
  * schema was larger than the per-result budget and got cut, so the schemas come
  * from {@link describeBuildingBlockDetails}. Pure, so it is tested directly.
  */
@@ -156,7 +156,7 @@ export function describeBuildingBlocks({
         "gridPos {x,y,w,h}: x+w <= 24, panels must not overlap, y grows downward. Common widths: 24 (full), 12 (half), 8 (third), 6 (quarter).",
     },
     thresholds: {
-      colours:
+      colors:
         "Threshold colors are statuses: ok = up, warn = degraded, down = down, muted = neutral (no status). info and the other values also render neutral.",
       example: {
         mode: "absolute",

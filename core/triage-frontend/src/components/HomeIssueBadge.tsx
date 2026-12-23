@@ -10,7 +10,7 @@ import { useIssueCount } from "../hooks/useIssueCount";
 /**
  * The Home entry's sidebar badge: how many systems have problems nobody has
  * acknowledged yet, in the user's chosen scope (snoozed ones excluded). The
- * glyph and colour follow the worst visible status. Renders nothing at zero.
+ * glyph and color follow the worst visible status. Renders nothing at zero.
  */
 export const HomeIssueBadge: React.FC<SlotContext<typeof IaBadgeSlot>> = ({
   mode,

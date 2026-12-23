@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import React from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { VoiceApi, type AssistantSettings } from "@checkstack/voice-common";
@@ -103,7 +104,7 @@ export function AssistantSection(): React.ReactElement {
   const status = client.getAssistantSettings.useGatedQuery({}, { gcTime: 0 });
   const save = client.setAssistantSettings.useGatedMutation({
     toast: {
-      ok: "AI connection for calls saved",
+      ok: CHANGES_SAVED,
       fail: "Could not save the AI connection",
     },
   });

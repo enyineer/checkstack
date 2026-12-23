@@ -11,7 +11,7 @@ export const DIGEST_CLAIM_LEASE_MS = 5 * 60_000;
 /** Failed deliveries are retried this many times in all, then given up on. */
 export const DIGEST_MAX_ATTEMPTS = 3;
 
-/** A held message this much later than it was to be released is not sent any more. */
+/** A held message this much later than it was to be released is not sent anymore. */
 export const DIGEST_STALE_AFTER_SECONDS = 24 * 60 * 60;
 
 export interface DigestFlushResult {

@@ -38,3 +38,33 @@ export function docsProseOf({ source }: { source: string }): string[] {
   }
   return lines;
 }
+
+/** Words that end in -ise in American English too. */
+const ISE_WORDS =
+  /^(?:.*(?:promise|raise|noise|rise|wise|precise|concise|premise|disguise|clockwise)|advertise|exercise|enterprise|comprise|surprise|supervise|revise|advise|improvise|devise|franchise|expertise|demise|excise|incise|imprecise|merchandise|televise|otherwise|likewise|poise|praise|cruise|bruise|despise|treatise|heise|chise|vise)$/;
+
+const ISE = /^([a-z]*[a-z])is(?:e|es|ed|er|ers|ing|ation|ations|able)$/;
+const BRITISH_STEM = /(?:colour|behaviour|honour|flavour|neighbour|favour|labour|humour|endeavour|armour|rigour)/;
+
+/** The words of a text or an identifier: "normaliseScriptReturn" is three of them. */
+function wordsOf({ text }: { text: string }): string[] {
+  return text
+    .replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replaceAll(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+    .toLowerCase()
+    .split(/[^a-z]+/);
+}
+
+/**
+ * A British -ise/-isation or -our word anywhere in a source line: comments,
+ * identifiers and copy alike. Unlike {@link britishIn} it needs no word list
+ * for the -ise family, so a verb nobody thought of is caught too.
+ */
+export function britishSpellingIn({ line }: { line: string }): string | undefined {
+  return wordsOf({ text: line }).find((word) => {
+    if (BRITISH_STEM.test(word)) return true;
+    const stem = ISE.exec(word)?.[1];
+    if (stem === undefined || stem.length < 3) return false;
+    return !ISE_WORDS.test(`${stem}ise`) && !/(?:list|reg|adm|perm|comm|em|dism|publ|van|fin|pun|dem|ra|pra|bas|cris|bru|cru)$/.test(stem);
+  });
+}

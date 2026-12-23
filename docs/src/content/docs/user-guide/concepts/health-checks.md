@@ -85,7 +85,7 @@ section: open a check from the Health checks list and the section lists every
 system it runs on, with the settings each system overrides. **Add a system**
 assigns the check to another system; select a row to override its settings in
 a side panel. From the system side, the system page's **Checks** tab lists the
-checks assigned to it, and **Add health check** in its header menu starts a new
+checks assigned to it, and **New health check** in its header menu starts a new
 one. On the Systems page in **Configure** mode, each system row offers a **View
 health checks** action that opens the Health checks list pre-filtered to that
 system - it is a wayfinding link, not a separate management surface. To assign
@@ -120,7 +120,7 @@ opens that section and scrolls to it. A link to a section
 
 The footer sums up what Save will do, including the runs a day over every
 system's environments and locations and what each added or changed system sets
-for itself. Save is never greyed out for a problem in the draft: pressing it
+for itself. Save is never grayed out for a problem in the draft: pressing it
 lists every problem, each a link to the field to fix. A rule you just added
 counts as a problem only once you leave it or press Save or Test. On a new
 check Save reads **Save without running** until you add a system, and **Save
@@ -341,7 +341,7 @@ assertion over time so you can see how a specific check has been behaving.
 
 ## Test a draft before saving
 
-**Test now** in the editor's test panel runs the draft once, against the system and environment you pick under **Test as**, from the location you pick (the core or an online satellite), and shows the result in the result viewer. The panel sits next to the sections from 1536 px wide and steps aside while you edit code. Narrower, **Test** in the footer opens it along the bottom of the page without covering the editor, so you see a picked rule land. It starts at 40% of the window, taller on a short screen so the result always has room to read: drag its top edge (or focus the edge and use the arrow keys) to resize it, or maximize it to read a long result. The **Add rule** popover of a value near the bottom opens above the value. `Ctrl`/`Cmd` + `Enter` runs it. It is the one place to try a check, scripts included. Nothing is stored: no run, no capture, no state change, no notification. Use it to see the exact response a rule will be checked against before you save. A rule you have not finished yet (for example the empty rule **Add group** starts with) does not block the test: the test runs without it and says which rule it skipped, so you can finish it by picking a value from the result.
+**Test now** in the editor's test panel runs the draft once, against the system and environment you pick under **Test as**, from the location you pick (the core or an online satellite), and shows the result in the result viewer. The panel sits next to the sections from 1536 px wide and steps aside while you edit code. Narrower, **Test** in the footer opens it along the bottom of the page without covering the editor, so you see a picked rule land. It starts at 40% of the window, taller on a short screen so the result always has room to read: drag its top edge (or focus the edge and use the arrow keys) to resize it, or maximize it to read a long result. The **Add rule** popover of a value near the bottom opens above the value. `Ctrl`/`Cmd` + `Enter` runs it. It is the one place to try a check, scripts included. Nothing is stored: no run, no capture, no state change, no notification. Use it to see the exact response a rule will be checked against before you save. A rule you have not finished yet (for example the empty rule **New group** starts with) does not block the test: the test runs without it and says which rule it skipped, so you can finish it by picking a value from the result.
 
 - The draft is validated first, with every issue listed at once.
 - Editing an existing check reuses its stored secrets, so masked fields still work. Every secret value is masked in the result.
@@ -485,7 +485,7 @@ Each check item has its own rules, edited in the health check editor's **Rules**
 - **Compare as**: under **More**, compare the value as text, a number or true / false. The default, **Any**, treats `200` and `"200"` as equal.
 - **Reorder** with the arrow buttons or Alt+Up / Alt+Down; a rule moves into a group from **More**, and out of one by moving it past the group's first or last rule. A deleted rule can be restored with **Undo**.
 
-After you run **Test now**, every rule shows its verdict against that sample, with what the sample held: **Passes**, **Fails** (`got 503`), **Skipped** (an optional rule whose field is missing) or **Rule error** (the rule itself is broken, for example an invalid pattern). Verdicts update as you edit the rules. When you change what the check does, or where you test from, the verdicts are greyed and marked stale until you test again. In the test result, click a value to see the suggested rule and add it, or Shift+click to add it directly. A measurement (a duration, a size, a percentage or any number with a unit) is suggested as a bound with headroom, for example `Execution time is less than 60 ms` for a 22 ms reading, because equality with one reading would fail the next run. Status codes, text, true / false and lists are suggested as they are.
+After you run **Test now**, every rule shows its verdict against that sample, with what the sample held: **Passes**, **Fails** (`got 503`), **Skipped** (an optional rule whose field is missing) or **Rule error** (the rule itself is broken, for example an invalid pattern). Verdicts update as you edit the rules. When you change what the check does, or where you test from, the verdicts are grayed and marked stale until you test again. In the test result, click a value to see the suggested rule and add it, or Shift+click to add it directly. A measurement (a duration, a size, a percentage or any number with a unit) is suggested as a bound with headroom, for example `Execution time is less than 60 ms` for a 22 ms reading, because equality with one reading would fail the next run. Status codes, text, true / false and lists are suggested as they are.
 
 Mistakes are shown without getting in your way: nothing turns red while you type, a format problem (an invalid JSONPath, pattern or number) shows once you leave the field, and after the first Save or Test every issue shows and updates live. A rule or group you add after that stays neutral (not counted in the section and Save issues) until you leave its fields or try to save or test again. The server checks the same rules on save.
 

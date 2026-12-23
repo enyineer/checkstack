@@ -409,7 +409,7 @@ describe("EntityKindRegistry", () => {
         reconcile: async () => ({ entityId: "test-id" }),
       });
 
-      // A mutable source the provider reads — modelling a registry that is
+      // A mutable source the provider reads — modeling a registry that is
       // populated AFTER the provider is registered.
       const source: Array<{ id: string }> = [];
       registry.registerSpecSchemaDocumentationProvider(() =>

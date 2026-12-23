@@ -1,3 +1,4 @@
+import { NO_VALUE } from "@checkstack/ui";
 import { resolveText, type IaPlacement } from "@checkstack/common";
 import { HOME_ROUTE_ID } from "./findability.logic";
 
@@ -29,7 +30,7 @@ export function routeLabel({
 
 /** Compact duration for the report ("850 ms", "12 s", "3.5 min"). Pure. */
 export function formatReachTime(ms: number | null): string {
-  if (ms === null) return "-";
+  if (ms === null) return NO_VALUE;
   if (ms < 1000) return `${ms} ms`;
   if (ms < 60_000) return `${Math.round(ms / 1000)} s`;
   return `${(ms / 60_000).toFixed(1)} min`;

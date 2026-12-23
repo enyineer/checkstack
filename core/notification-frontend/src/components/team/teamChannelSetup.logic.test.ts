@@ -121,7 +121,7 @@ describe("setupIssues", () => {
       { section: "destination" as const, anchor: "tc-address-channelId", message: "Channel id is required" },
     ];
     expect(setupIssues({ ...base, progress: p, action, name: " ", addressIssues }).map((i) => i.message)).toEqual([
-      "Give the channel a name",
+      "Enter a name.",
       "Channel id is required",
     ]);
     expect(setupIssues({ ...base, progress: p, action })).toEqual([]);
@@ -130,7 +130,7 @@ describe("setupIssues", () => {
   it("the code blocks Confirm channel only while it is empty", () => {
     const p = progress({ typeChosen: true, created: true, codeSent: true });
     const action = primaryAction({ progress: p, draftDirty: false, addressTouched: false });
-    expect(setupIssues({ ...base, progress: p, action }).map((i) => i.message)).toEqual(["Enter the code"]);
+    expect(setupIssues({ ...base, progress: p, action }).map((i) => i.message)).toEqual(["Enter the code."]);
     expect(setupIssues({ ...base, progress: p, action, code: "123456" })).toEqual([]);
   });
 

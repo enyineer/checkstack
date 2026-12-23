@@ -114,13 +114,13 @@ test.describe("maintenance windows", () => {
     // 1. Title required: Save with everything blank lists the blocker (inline
     // and in the save bar's "Fix before saving") instead of saving.
     await save.click();
-    await expect(editor.getByText("Title is required").first()).toBeVisible();
+    await expect(editor.getByText("Enter a title.").first()).toBeVisible();
 
     // 2. System required: provide a title but pick no system.
     await editor.getByLabel("Title").fill(WINDOW_TITLE);
     await save.click();
     await expect(
-      editor.getByText("At least one system must be selected").first(),
+      editor.getByText("Choose at least one system.").first(),
     ).toBeVisible();
 
     // 3. End-before-start: pick the system, then set end earlier than start.
@@ -138,7 +138,7 @@ test.describe("maintenance windows", () => {
 
     await save.click();
     await expect(
-      editor.getByText("End date must be after start date").first(),
+      editor.getByText("Enter an end date after the start date.").first(),
     ).toBeVisible();
 
     // The editor stays put after a validation failure.
@@ -150,7 +150,7 @@ test.describe("maintenance windows", () => {
     await editor.getByRole("button", { name: "Cancel", exact: true }).click();
     const discard = page.getByRole("dialog", { name: "Discard changes?" });
     await expect(discard).toBeVisible();
-    await discard.getByRole("button", { name: "Discard" }).click();
+    await discard.getByRole("button", { name: "Discard changes" }).click();
     // Back on the list it was opened from.
     await expect(
       page.getByRole("heading", { name: "Maintenance", exact: true }),
@@ -262,7 +262,7 @@ test.describe("maintenance windows", () => {
     await expect(page).toHaveURL(/\/maintenance\/[^/]+\/edit(\?|$)/);
     const editor = page.locator("#main-content");
     await expect(
-      editor.getByRole("heading", { name: "Edit maintenance", level: 1 }),
+      editor.getByRole("heading", { name: WINDOW_TITLE, level: 1 }),
     ).toBeVisible({ timeout: 30_000 });
 
     const titleInput = editor.getByLabel("Title");
@@ -299,7 +299,9 @@ test.describe("maintenance windows", () => {
     // The delete action is the last ghost button in the row's Actions cell.
     await row.getByRole("button").last().click();
 
-    const confirm = page.getByRole("dialog", { name: "Delete Maintenance" });
+    const confirm = page.getByRole("dialog", {
+      name: `Delete ${WINDOW_TITLE_EDITED}?`,
+    });
     await expect(confirm).toBeVisible();
     await confirm.getByRole("button", { name: "Delete" }).click();
 

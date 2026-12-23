@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, loadErrorText } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
 import {
   useApi,
@@ -17,6 +17,7 @@ import {
   cn,
   type DataTableColumn,
   QueryBoundary,
+  NoValue,
 } from "@checkstack/ui";
 import { ScrollText, Plus } from "lucide-react";
 import {
@@ -83,9 +84,9 @@ export function LogStreamListPage() {
       return (
         <span
           className="text-sm text-muted-foreground"
-          title="Activity could not be loaded"
+          title={loadErrorText({ thing: "the activity" })}
         >
-          -
+          <NoValue ariaLabel="Not known" />
         </span>
       );
     }
@@ -129,7 +130,7 @@ export function LogStreamListPage() {
           <span className="text-sm text-muted-foreground tabular-nums">
             {summary.lastReceivedAt
               ? formatRelativeTime(summary.lastReceivedAt)
-              : "Never"}
+              : <NoValue word="Never" />}
           </span>
         )),
     },
@@ -211,7 +212,7 @@ export function LogStreamListPage() {
           description="Stream logs into Checkstack over OTLP, native JSON or syslog. We group them into patterns, keep windowed aggregates, and let you assert on log-derived metrics, like 'more than 5 errors in 5 minutes' or 'no logs for 10 minutes', right alongside your other health checks."
           steps={[
             "Create a stream to get an ingest endpoint.",
-            "Add a source and point your logging tool at it.",
+            "Create a source and point your logging tool at it.",
             "Add a Log Stream health check and assert on the metrics.",
           ]}
           ownsCreateAction

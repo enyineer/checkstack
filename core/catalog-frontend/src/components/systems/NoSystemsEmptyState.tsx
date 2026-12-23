@@ -26,7 +26,7 @@ export function NoSystemsEmptyState({
       title={emptyStateTitle({ resource: "systems", scope })}
       description="Systems are the things Checkstack keeps an eye on, such as services, hosts, jobs and databases. Health checks, SLOs and incidents all hang off a system."
       steps={[
-        "Add your first system.",
+        "Create your first system.",
         "Attach a health check so its status reflects reality.",
         "Group related systems by team, product area or environment.",
       ]}

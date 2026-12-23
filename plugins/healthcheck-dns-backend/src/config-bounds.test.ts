@@ -60,10 +60,10 @@ describe("DNS config bounds", () => {
 });
 
 /**
- * The labelled enums the editor renders and the dry run (`validateConfiguration`)
+ * The labeled enums the editor renders and the dry run (`validateConfiguration`)
  * checks: a value outside the enum is rejected, and every value has a label.
  */
-describe("labelled enums", () => {
+describe("labeled enums", () => {
   test("lookup: recordType rejects a value outside the enum and labels every value", () => {
     expectRejected({ role: "lookup", base: { hostname: "example.com" }, patch: { recordType: "DNSKEY" } });
     const schema = schemas["lookup"];

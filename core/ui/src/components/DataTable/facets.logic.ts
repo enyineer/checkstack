@@ -39,11 +39,11 @@ export interface DataTableFacetOption {
    * Reserved for a dimension that genuinely IS a status: on a health surface,
    * green "Healthy" and red "Failing" are the product's vocabulary, and a
    * selected "Failing" that looks identical to a selected "Healthy" throws that
-   * away. The hand-rolled pill group this replaced carried exactly this colour,
+   * away. The hand-rolled pill group this replaced carried exactly this color,
    * and a shared control that cannot express it is one a team forks again.
    *
    * Leave it unset everywhere else - a neutral selected state is correct for a
-   * dimension like "enabled/disabled" or a run's trigger, and colouring those
+   * dimension like "enabled/disabled" or a run's trigger, and coloring those
    * would dilute the statuses that mean something.
    */
   status?: StatusKind;
@@ -139,7 +139,7 @@ export interface DataTableColumnFilter<TData> {
   filterValue?: (row: TData) => string;
   /**
    * The options to offer. Omit and they are DERIVED from the distinct values
-   * present in the data, labelled by the raw value and sorted.
+   * present in the data, labeled by the raw value and sorted.
    *
    * Declare them when the raw values are not what a person should read
    * (`authenticated` -> "Authenticated only"), when the order carries meaning
@@ -161,7 +161,7 @@ export interface DataTableColumnFilter<TData> {
 
 /**
  * The distinct values a column's accessor yields over the given rows, sorted
- * and labelled by the raw value.
+ * and labeled by the raw value.
  *
  * Derived from the FULL row set the table was handed, never from what is
  * currently visible: reading them off the filtered rows would let selecting one
@@ -239,7 +239,7 @@ export const EMPTY_TABLE_FILTERS: DataTableFilterState = {
   facets: {},
 };
 
-/** The selection for a facet, normalised to the sentinel when unset. */
+/** The selection for a facet, normalized to the sentinel when unset. */
 export function selectedFacetValue(
   state: DataTableFilterState,
   facetId: string,
@@ -264,7 +264,7 @@ export function hasActiveTableFilters(state: DataTableFilterState): boolean {
 /**
  * Set one facet's selection. Choosing the unconstrained sentinel REMOVES the
  * key rather than storing it, so an unconstrained state always deep-equals
- * {@link EMPTY_TABLE_FILTERS} and serialises to no URL parameter at all.
+ * {@link EMPTY_TABLE_FILTERS} and serializes to no URL parameter at all.
  */
 export function withFacetValue(
   state: DataTableFilterState,
@@ -329,7 +329,7 @@ export function parsedFacetValue<TValue>({
  * selection, it does not silently widen one that arrived on a shared link.
  *
  * Returns the SAME array reference when nothing is constrained, so a table with
- * idle filters does not invalidate downstream memoisation on every render.
+ * idle filters does not invalidate downstream memoization on every render.
  */
 export function applyTableFilters<TData>({
   rows,

@@ -21,7 +21,7 @@ describe("formatMaintenanceWindow", () => {
 
   test("renders both ends in UTC with an explicit zone", () => {
     // The zone suffix is not decoration: recipients span timezones and the
-    // pipeline has no per-recipient zone, so an unlabelled time is unreadable.
+    // pipeline has no per-recipient zone, so an unlabeled time is unreadable.
     expect(formatMaintenanceWindow(WINDOW)).toBe(
       "Aug 1, 2026, 10:00 PM - Aug 2, 2026, 2:30 AM UTC",
     );
@@ -73,7 +73,7 @@ describe("buildMaintenanceNotificationBody", () => {
   });
 
   test("degrades to the original one-liner when there is nothing extra", () => {
-    // The pre-existing behaviour must survive for a maintenance with no
+    // The pre-existing behavior must survive for a maintenance with no
     // description and no usable window.
     const body = buildMaintenanceNotificationBody({
       maintenanceTitle: "Quick restart",

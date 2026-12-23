@@ -7,7 +7,7 @@ import {
   usePluginClient,
   readyData,
 } from "@checkstack/frontend-api";
-import { STATUS_WORD, resolveRoute } from "@checkstack/common";
+import { STATUS_WORD, resolveRoute, loadErrorText } from "@checkstack/common";
 import {
   CatalogApi,
   catalogAccess,
@@ -95,7 +95,7 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
       {tabs.probes}
       {situationRead.state === "error" && (
         <p className="text-sm text-muted-foreground">
-          The system status could not be loaded.
+          {loadErrorText({ thing: "the system status" })}
         </p>
       )}
       {situationRead.state === "loading" ? (

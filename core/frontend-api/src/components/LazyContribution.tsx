@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React, {
   Suspense,
   createContext,
@@ -47,7 +48,7 @@ function DefaultContributionFallback() {
       role="alert"
       className="flex items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive"
     >
-      <span>This section failed to load.</span>
+      <span>{loadErrorText({ thing: "this section" })}</span>
       <button
         type="button"
         onClick={() => globalThis.location.reload()}
@@ -158,7 +159,7 @@ const lazyComponentByLoad = new WeakMap<
 
 /**
  * Return a stable component that lazily loads `load` and renders it inside a
- * Suspense + error boundary. Safe to call on every render: memoised by `id`
+ * Suspense + error boundary. Safe to call on every render: memoized by `id`
  * while `load` is the same function, rebuilt when it changes. Calls that pass
  * the SAME `load` function (under any id) share one component, so React keeps
  * the rendered page when navigation moves between their routes; the first

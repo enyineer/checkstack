@@ -14,6 +14,7 @@ import {
   type AssertionItem,
   type AssertionSet,
   type GroupMemberRule,
+  requiredMessage,
 } from "@checkstack/common";
 import {
   isGroupInput,
@@ -130,12 +131,12 @@ export function collectRuleIssues({
       for (const [member, rule] of item.rules.entries()) {
         if (rule.field.trim() === "") {
           emptyField.add(locationKey({ index, member }));
-          push({ index, member }, "field", "Pick a field to check.");
+          push({ index, member }, "field", requiredMessage({ field: "field to check", verb: "choose" }));
         }
       }
     } else if (item.field.trim() === "") {
       emptyField.add(locationKey({ index }));
-      push({ index }, "field", "Pick a field to check.");
+      push({ index }, "field", requiredMessage({ field: "field to check", verb: "choose" }));
     }
   }
   const issues = validateAssertionSet({ set: toCheckableSet(items), assertable });

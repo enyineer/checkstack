@@ -57,7 +57,7 @@ export interface MainOptions {
   args: string[];
   env: Record<string, string | undefined>;
   log?: (message: string) => void;
-  /** The catalogue to resolve installed entries against (default: the entries of the engine plugins listed in {@link PREFETCH_ENTRIES}). */
+  /** The catalog to resolve installed entries against (default: the entries of the engine plugins listed in {@link PREFETCH_ENTRIES}). */
   entries?: readonly SpeechLibraryEntry[];
   /** The artifact platform to install for (default: this process). */
   platform?: SpeechPlatform;

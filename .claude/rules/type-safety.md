@@ -3,7 +3,7 @@
 When one value's shape is declared by a schema or a definition object, the code
 that produces or consumes that value must be TYPED FROM that declaration, so a
 mismatch is a compile error, not a runtime surprise. A runtime check is the
-second line of defence (for data the compiler cannot see), never the only one.
+second line of defense (for data the compiler cannot see), never the only one.
 
 The bug that made this a rule: an automation action declared
 `produces: maintenanceArtifactType` (one window) but returned

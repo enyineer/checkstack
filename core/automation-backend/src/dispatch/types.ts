@@ -157,7 +157,7 @@ export interface DispatchDeps {
    */
   withConcurrencyLock?: <T>(key: string, fn: () => Promise<T>) => Promise<T>;
   /**
-   * Outcome-trigger runtime (target membership, edge, behaviour, latches).
+   * Outcome-trigger runtime (target membership, edge, behavior, latches).
    * Optional so harnesses without outcomes omit it; outcome triggers then
    * never fire.
    */

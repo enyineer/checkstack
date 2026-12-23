@@ -339,7 +339,7 @@ export function Tabs<TId extends string = string>({
               // deliberate flash in `selectTab` replaces it, and keyboard
               // focus (focus-visible) is unaffected.
               onMouseDown={(e: React.MouseEvent) => {
-                // Links keep their native mouse behaviour (middle-click etc.).
+                // Links keep their native mouse behavior (middle-click etc.).
                 if (item.href === undefined) e.preventDefault();
               }}
               onKeyDown={(e) => handleKeyDown(e, index)}

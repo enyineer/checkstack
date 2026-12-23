@@ -20,8 +20,8 @@ import {
   type ConfirmWording,
 } from "./confirmActions.logic";
 
-/** What a free-form {@link useConfirm} call asks the user. */
-export interface ConfirmOptions {
+/** What the dialog shows. Only the helpers below fill it, so no page writes its own question. */
+interface ConfirmOptions {
   title: string;
   /** The explanation under the title; name what is lost for a destructive one. */
   description?: React.ReactNode;
@@ -40,8 +40,6 @@ export interface ConfirmOptions {
    * actions. See {@link ConfirmationModalProps.confirmPhrase}.
    */
   confirmPhrase?: string;
-  confirmPhraseLabel?: React.ReactNode;
-  confirmPhrasePlaceholder?: string;
   /** See `run` of {@link ConfirmDeleteOptions}. */
   run?: () => Promise<unknown>;
 }
@@ -57,9 +55,7 @@ export interface ConfirmDiscardOptions {
  * user confirmed (and `run`, if given, succeeded) and `false` on cancel,
  * Escape or a click outside.
  */
-export interface ConfirmFn {
-  /** Free-form question. Prefer the helpers, which bring the wording. */
-  (options: ConfirmOptions): Promise<boolean>;
+export interface ConfirmHelpers {
   /** "Delete Payments?" / what is lost / "Delete team". */
   confirmDelete: (options: ConfirmDeleteOptions) => Promise<boolean>;
   /** The same shape for the other actions that ask: revoke, replace, resolve, ... */
@@ -73,13 +69,13 @@ export interface ConfirmFn {
 
 // Registered (singleton) so a runtime plugin's `useConfirm()` reaches the
 // host's provider even though @checkstack/ui is bundled per consumer.
-const ConfirmContext = createRegisteredContext<ConfirmFn | undefined>(
+const ConfirmContext = createRegisteredContext<ConfirmHelpers | undefined>(
   "checkstack.ui.confirm",
 );
 
 /**
  * `useConfirm()` - the question before something is lost or other people
- * notice. The helpers take facts and write the texts, so every question reads
+ * notice. Its helpers take facts and write the texts, so every question reads
  * the same: "Verb name?", one sentence, the same verb on the button.
  *
  * ```tsx
@@ -96,7 +92,7 @@ const ConfirmContext = createRegisteredContext<ConfirmFn | undefined>(
  * One dialog is mounted once by {@link ConfirmProvider}; there is no per-page
  * `[deleteId, setDeleteId]` state and no per-page `<ConfirmationModal>`.
  */
-export const useConfirm = (): ConfirmFn => {
+export const useConfirm = (): ConfirmHelpers => {
   const confirm = useContext(ConfirmContext);
   if (!confirm) {
     throw new Error("useConfirm must be used within a ConfirmProvider");
@@ -128,7 +124,10 @@ function toOptions({
     ),
     confirmLabel: wording.button,
     pendingLabel: wording.running,
-    tone: wording.tone === "danger" ? "danger" : "info",
+    tone: wording.tone === "neutral" ? "info" : wording.tone,
+    ...(wording.stay === undefined
+      ? {}
+      : { cancelLabel: wording.stay, mainAction: "cancel" as const }),
     confirmPhrase: subject.typeToConfirm ? subject.name : undefined,
     run: subject.run,
   };
@@ -165,9 +164,8 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({
     });
   }, []);
 
-  const api = useMemo<ConfirmFn>(
-    () =>
-      Object.assign((next: ConfirmOptions) => ask(next), {
+  const api = useMemo<ConfirmHelpers>(
+    () => ({
         confirmDelete: (subject: ConfirmDeleteOptions) =>
           ask(toOptions({ wording: deleteWording(subject), subject })),
         confirmAction: (subject: ConfirmActionOptions) =>
@@ -238,8 +236,6 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({
           error={error}
           mainAction={options.mainAction}
           confirmPhrase={options.confirmPhrase}
-          confirmPhraseLabel={options.confirmPhraseLabel}
-          confirmPhrasePlaceholder={options.confirmPhrasePlaceholder}
         />
       ) : undefined}
     </ConfirmContext.Provider>

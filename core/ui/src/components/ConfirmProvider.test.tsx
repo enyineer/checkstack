@@ -1,13 +1,13 @@
 import "@checkstack/test-dom-setup";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
-import { ConfirmProvider, useConfirm, type ConfirmFn } from "./ConfirmProvider";
+import { ConfirmProvider, useConfirm, type ConfirmHelpers } from "./ConfirmProvider";
 
 afterEach(cleanup);
 
 /** Mount a provider and hand back the live `confirm` function. */
 function mountConfirm() {
-  let current: ConfirmFn | undefined;
+  let current: ConfirmHelpers | undefined;
   const Probe = () => {
     current = useConfirm();
     return null;
@@ -27,19 +27,16 @@ function mountConfirm() {
 }
 
 describe("useConfirm", () => {
+  const revoke = (name: string) =>
+    ({ action: "revoke", name, effect: "It stops working." }) as const;
+
   it("resolves true when the user confirms", async () => {
     const { confirm, view } = mountConfirm();
     let result: Promise<boolean> | undefined;
     act(() => {
-      result = confirm()({
-        title: "Delete check?",
-        description: "This cannot be undone.",
-        confirmLabel: "Delete",
-      });
+      result = confirm().confirmAction(revoke("CI"));
     });
-    expect(view.getByText("Delete check?")).toBeDefined();
-    expect(view.getByText("This cannot be undone.")).toBeDefined();
-    fireEvent.click(view.getByRole("button", { name: "Delete" }));
+    fireEvent.click(view.getByRole("button", { name: "Revoke" }));
     expect(await result).toBe(true);
   });
 
@@ -47,7 +44,7 @@ describe("useConfirm", () => {
     const { confirm, view } = mountConfirm();
     let result: Promise<boolean> | undefined;
     act(() => {
-      result = confirm()({ title: "Archive?" });
+      result = confirm().confirmAction(revoke("CI"));
     });
     fireEvent.click(view.getByRole("button", { name: "Cancel" }));
     expect(await result).toBe(false);
@@ -58,29 +55,20 @@ describe("useConfirm", () => {
     let first: Promise<boolean> | undefined;
     let second: Promise<boolean> | undefined;
     act(() => {
-      first = confirm()({ title: "First" });
-      second = confirm()({ title: "Second", confirmLabel: "Yes" });
+      first = confirm().confirmAction(revoke("First"));
+      second = confirm().confirmAction(revoke("Second"));
     });
     expect(await first).toBe(false);
-    fireEvent.click(view.getByRole("button", { name: "Yes" }));
+    expect(view.getByRole("dialog", { name: "Revoke Second?" })).toBeTruthy();
+    fireEvent.click(view.getByRole("button", { name: "Revoke" }));
     expect(await second).toBe(true);
   });
 
-  it("passes a typed-phrase gate through to the dialog", async () => {
-    const { confirm, view } = mountConfirm();
-    let result: Promise<boolean> | undefined;
-    act(() => {
-      result = confirm()({
-        title: "Uninstall?",
-        confirmLabel: "Uninstall",
-        confirmPhrase: "uninstall",
-      });
-    });
-    const button = view.getByRole("button", { name: "Uninstall" });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
-    expect(view.getByRole("textbox")).toBeDefined();
-    fireEvent.click(view.getByRole("button", { name: "Cancel" }));
-    expect(await result).toBe(false);
+  it("offers no free-form question", () => {
+    const { confirm } = mountConfirm();
+    // @ts-expect-error every question comes from a helper, which brings the wording
+    const typeCheck = () => confirm()({ title: "Sure?" });
+    expect(typeCheck).toThrow();
   });
 
   it("throws outside a provider", () => {
@@ -171,7 +159,7 @@ describe("useConfirm helpers", () => {
     fireEvent.keyDown(view.getByRole("dialog"), { key: "Escape" });
     expect(view.getByRole("dialog")).toBeTruthy();
     // A second question must not take the dialog away from a running action.
-    expect(await confirm()({ title: "Other?" })).toBe(false);
+    expect(await confirm().confirmDiscard()).toBe(false);
     await act(async () => finish());
     expect(await result).toBe(true);
     expect(run).toHaveBeenCalledTimes(1);
@@ -197,6 +185,19 @@ describe("useConfirm helpers", () => {
     expect((await view.findByRole("alert")).textContent).toBe("The team still owns 2 systems.");
     fireEvent.click(view.getByRole("button", { name: "Delete team" }));
     expect(await result).toBe(true);
+  });
+
+  it("keeps the focus on staying when a value was not copied", () => {
+    const { confirm, view } = mountConfirm();
+    act(() => {
+      void confirm().confirmAction({
+        action: "closeUncopied",
+        name: "the token",
+        effect: "You will not see it again.",
+      });
+    });
+    expect(view.getByRole("dialog", { name: "Close without copying the token?" })).toBeTruthy();
+    expect(document.activeElement).toBe(view.getByRole("button", { name: "Go back" }));
   });
 
   it("confirmDiscard makes staying the main, focused answer", async () => {

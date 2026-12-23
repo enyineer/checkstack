@@ -56,7 +56,7 @@ export const Default: Story = {
 export const NothingResolved: Story = {
   name: "Nothing resolved (renders nothing)",
   parameters: {
-    rendersNothing: "None of the mentioned records exists any more, so there is nothing to list.",
+    rendersNothing: "None of the mentioned records exists anymore, so there is nothing to list.",
   },
   args: {
     documents,

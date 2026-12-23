@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { STATUS_WORD, type LucideIconName } from "@checkstack/common";
+import { STATUS_WORD, type LucideIconName, doneText } from "@checkstack/common";
 import {
   accessApiRef,
   emptyStateTitle,
@@ -46,7 +46,7 @@ import { RotateSecretDialog } from "../components/RotateSecretDialog";
 
 /**
  * Global Sources page: every telemetry source instance the caller may read,
- * across all streams and signals, in one table. "Add source" opens the source
+ * across all streams and signals, in one table. "New source" opens the source
  * editor page with no preset binding, so the multi-signal binding editor drives
  * routing; a row's edit action opens that source in the editor. Per-row management (enable, edit, rotate, delete) is gated on the
  * caller's manage grant for that instance.
@@ -87,22 +87,16 @@ export function SourcesPage() {
   });
 
   const toggleMutation = client.updateSource.useMutation({
-    toast: { fail: "Failed to update source" },
+    toast: { fail: "Could not update the source" },
   });
   const deleteMutation = client.deleteSource.useMutation({
-    toast: { ok: "Source deleted", fail: "Failed to delete source" },
+    toast: { ok: doneText({ thing: "Source", done: "deleted" }), fail: "Could not delete the source" },
   });
   const requestDelete = async (source: TelemetrySource) => {
-    const confirmed = await confirm({
-      title: "Delete source",
-      description: (
-        <>
-          Delete <strong>{source.name}</strong>? Checkstack will stop ingesting
-          telemetry from it. This cannot be undone.
-        </>
-      ),
-      confirmLabel: "Delete source",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "source",
+      name: source.name,
+      loses: "Checkstack stops receiving data from it.",
     });
     if (confirmed) deleteMutation.mutate({ id: source.id });
   };
@@ -110,7 +104,7 @@ export function SourcesPage() {
   const createButton = canCreate ? (
     <Button onClick={() => void navigate(sourceCreateHref())}>
       <Plus className="h-4 w-4" />
-      Add source
+      New source
     </Button>
   ) : undefined;
 
@@ -309,7 +303,7 @@ export function SourcesPage() {
             sourceTypes.length === 0
               ? [
                   "Install a plugin that contributes a telemetry source type.",
-                  "Add a source and point it at your system.",
+                  "Create a source and point it at your system.",
                   "Route each signal it emits into a stream you manage.",
                 ]
               : undefined

@@ -6,7 +6,7 @@ import {
   usePluginClient,
   useSlotExtensions,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute, resolveText } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, resolveText, doneText } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   TriageApi,
@@ -54,6 +54,7 @@ import {
   useIsMobile,
   useLocalResourceSource,
   DialogCancel,
+  NoValue,
 } from "@checkstack/ui";
 import { useWallLinkSystemSource } from "../components/useWallLinkSystemSource";
 import {
@@ -197,7 +198,7 @@ function CreateWallLinkDialog({
   return (
     <Dialog open={open} onOpenChange={close}>
       {/* Top-anchored: the system list and environment picker load after the
-          dialog opens, and a centred dialog would re-centre under the pointer
+          dialog opens, and a centered dialog would re-center under the pointer
           mid-click (the Home/Dashboard segment click was swallowed). */}
       <DialogContent size="md" anchor="top">
         <DialogHeader>
@@ -505,10 +506,10 @@ function WallLinkTable({
                 <StatusBadge status={status.status} size="sm" label={status.label} />
               </TableCell>
               <TableCell className="text-muted-foreground">
-                {link.lastUsedAt ? formatRelativeTime(link.lastUsedAt) : "Never"}
+                {link.lastUsedAt ? formatRelativeTime(link.lastUsedAt) : <NoValue word="Never" />}
               </TableCell>
               <TableCell className="text-right text-muted-foreground">
-                {link.expiresAt ? formatDate(link.expiresAt) : "Never"}
+                {link.expiresAt ? formatDate(link.expiresAt) : <NoValue word="Never" />}
               </TableCell>
               <TableCell>
                 {link.status === "active" && (
@@ -549,14 +550,14 @@ export function WallLinksSettingsPage(): React.ReactElement {
   );
   const linksRead = client.listWallLinks.useGatedQuery({});
   const revokeMutation = client.revokeWallLink.useMutation({
-    toast: { ok: "Wall link revoked", fail: "Could not revoke the wall link" },
+    toast: { ok: doneText({ thing: "Wall link", done: "revoked" }), fail: "Could not revoke the wall link" },
   });
   const requestRevoke = async (link: WallLink) => {
-    const confirmed = await confirm({
-      title: "Revoke this wall link?",
-      description: `The screen using "${link.name}" stops updating within a minute. This cannot be undone.`,
-      confirmLabel: "Revoke link",
-      tone: "danger",
+    const confirmed = await confirm.confirmAction({
+      action: "revoke",
+      type: "wall link",
+      name: link.name,
+      effect: "The screen that uses it stops updating within a minute. This cannot be undone.",
     });
     if (confirmed) revokeMutation.mutate({ id: link.id });
   };

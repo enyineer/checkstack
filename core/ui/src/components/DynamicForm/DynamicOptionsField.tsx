@@ -34,7 +34,7 @@ import {
   coerceNumberInput,
   selectPlaceholder,
 } from "./utils";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, loadErrorText } from "@checkstack/common";
 
 /**
  * Field component for dynamically resolved options.
@@ -148,7 +148,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
       })
       .catch((error_) => {
         if (!cancelled) {
-          const message = extractErrorMessage(error_, "Failed to load options");
+          const message = extractErrorMessage(error_, loadErrorText({ thing: "the options" }));
           setError(message);
           setLoading(false);
           onOptionsLoadedRef.current?.({ options: [], error: message });
@@ -215,7 +215,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
         setNextCursor(page.nextCursor);
       })
       .catch((error_) =>
-        setError(extractErrorMessage(error_, "Failed to load more options")),
+        setError(extractErrorMessage(error_, loadErrorText({ thing: "more options" }))),
       )
       .finally(() => setLoadingMore(false));
   }, [resolverName, nextCursor, searchQuery]);

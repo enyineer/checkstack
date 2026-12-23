@@ -3,7 +3,7 @@ import { extendTailwindMerge } from "tailwind-merge";
 
 /**
  * tailwind-merge taught the Porcelain preset's custom scale names, so
- * `text-kpi` is merged as a font SIZE (not mistaken for a text colour that
+ * `text-kpi` is merged as a font SIZE (not mistaken for a text color that
  * would evict `text-ink`), and `shadow-float` as a shadow.
  */
 const twMerge = extendTailwindMerge({

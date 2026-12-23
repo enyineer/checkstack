@@ -116,7 +116,7 @@ describe("New system page", () => {
     await view.findByRole("heading", { name: "New system" });
     // An untouched form lists no blocker; Save lists it and jumps to it.
     expect(view.queryAllByText("Enter a name.")).toHaveLength(0);
-    fireEvent.click(view.getByRole("button", { name: "Add system" }));
+    fireEvent.click(view.getByRole("button", { name: "Create system" }));
     await settle();
     expect(view.getAllByText("Enter a name.").length).toBeGreaterThan(0);
     expect(calls({ view, procedure: "createSystem" })).toEqual([]);
@@ -135,7 +135,7 @@ describe("New system page", () => {
     });
     await view.findByRole("heading", { name: "New system" });
     typeInto({ element: view.getByLabelText(/^Name/), value: " Payments " });
-    fireEvent.click(view.getByRole("button", { name: "Add system" }));
+    fireEvent.click(view.getByRole("button", { name: "Create system" }));
     await waitFor(() =>
       expect(view.getByTestId("landed").textContent).toBe(
         "/systems?configure=1&created=sys-new",
@@ -212,7 +212,7 @@ describe("Environment editor page", () => {
       apis: [mockApi(CatalogApi, { createEnvironment: async () => environment })],
     });
     await view.findByRole("heading", { name: "New environment" });
-    fireEvent.click(view.getByRole("button", { name: "Add environment" }));
+    fireEvent.click(view.getByRole("button", { name: "Create environment" }));
     await settle();
     expect(calls({ view, procedure: "createEnvironment" })).toEqual([]);
   });

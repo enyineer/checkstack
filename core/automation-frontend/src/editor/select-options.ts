@@ -3,7 +3,7 @@ import { STATUS_WORD } from "@checkstack/common";
  * Human labels for every fixed-choice `Select` in the automation editor, so a
  * picker never shows a raw stored value (`for_each`, `context_key`). Each map
  * is keyed by the schema's own value union, so a new value fails to compile
- * until it is labelled. Pure data (no React / `@checkstack/ui`) so it can be
+ * until it is labeled. Pure data (no React / `@checkstack/ui`) so it can be
  * unit-tested under bun.
  */
 import type {
@@ -17,7 +17,7 @@ export interface SelectOptionLabel {
   description?: string;
 }
 
-/** A labelled option list, in the declared key order. */
+/** A labeled option list, in the declared key order. */
 export function optionsOf<K extends string>(
   labels: Readonly<Record<K, SelectOptionLabel>>,
 ): Array<{ value: K } & SelectOptionLabel> {

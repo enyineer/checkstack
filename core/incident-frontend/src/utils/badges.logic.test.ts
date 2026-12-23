@@ -23,10 +23,10 @@ describe("presentIncidentStatus", () => {
   });
 
   test("carries NO status kind: severity owns the row's hue", () => {
-    // An incident shows severity AND status; colouring both puts two competing
+    // An incident shows severity AND status; coloring both puts two competing
     // scales on one line (a red "Investigating" beside an amber "Major" reads
     // as a contradiction). A status returned here would be unused weight that
-    // invites re-colouring the status later.
+    // invites re-coloring the status later.
     for (const [status] of cases) {
       expect(presentIncidentStatus(status)).not.toHaveProperty("status");
     }

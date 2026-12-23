@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { Plus,} from "lucide-react";
 import {
   isObjectMissing,
@@ -10,7 +10,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import {
   oncallAccess,
   oncallRoutes,
@@ -121,7 +121,7 @@ const ScheduleEditorPageContent: React.FC = () => {
   if (!scheduleId) return <ScheduleEditorForm mode="create" />;
   if (read.state === "loading") {
     return (
-      <PageLayout title="Schedule" loading>
+      <PageLayout title={editorTitle({ kind: "on-call schedule", mode: "edit" })} loading>
         <div />
       </PageLayout>
     );
@@ -135,7 +135,7 @@ const ScheduleEditorPageContent: React.FC = () => {
   if (isObjectMissing(read)) return notFound;
   if (read.state === "error") {
     return (
-      <PageLayout title="Schedule">
+      <PageLayout title={editorTitle({ kind: "on-call schedule", mode: "edit" })}>
         <QueryErrorState
           error={read.error}
           resource="the schedule"
@@ -245,7 +245,7 @@ function ScheduleEditorForm({
   );
 
   const createMutation = client.createSchedule.useGatedMutation({
-    toast: { ok: "Schedule created", fail: "Failed to create the schedule" },
+    toast: { ok: doneText({ thing: "Schedule", done: "created" }), fail: "Could not create the schedule" },
     onSuccess: (created) => {
       guard.markSaved();
       void navigate(
@@ -261,7 +261,7 @@ function ScheduleEditorForm({
     },
   });
   const updateMutation = client.updateSchedule.useGatedMutation({
-    toast: { ok: "Schedule saved", fail: "Failed to save the schedule" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the schedule" },
     gateInput: { id: schedule?.id ?? "" },
     onSuccess: () => {
       guard.markSaved();
@@ -329,17 +329,7 @@ function ScheduleEditorForm({
       : source.providerId !== baselineSource.providerId ||
         source.connectionId !== baselineSource.connectionId ||
         source.externalScheduleId !== baselineSource.externalScheduleId);
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard changes?",
-      description:
-        "You have unsaved changes. If you leave now, they will be lost.",
-      confirmLabel: "Discard",
-      cancelLabel: "Keep editing",
-      tone: "warning",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
 
   const showError = <T,>(value: T | undefined): T | undefined =>
     touched || submitAttempted ? value : undefined;
@@ -424,12 +414,8 @@ function ScheduleEditorForm({
 
   return (
     <PageLayout
-      title={mode === "create" ? "New on-call schedule" : "On-call schedule"}
-      subtitle={
-        mode === "create"
-          ? "Build a rotation, see who it puts on call, then attach it to systems and teams."
-          : schedule?.name
-      }
+      title={editorTitle({ kind: "on-call schedule", mode, name: schedule?.name })}
+      subtitle="Build a rotation, see who it puts on call, then attach it to systems and teams."
       maxWidth="full"
       allowed={gate.allowed}
       loading={gate.accessLoading}
@@ -688,13 +674,6 @@ function ScheduleEditorForm({
           onCancel={() => void cancel()}
           onJump={editor.jumpTo}
         />
-        {mode === "edit" && (
-          <p className="text-sm text-muted-foreground">
-            <Link to={listHref} className="underline underline-offset-2">
-              Back to all schedules
-            </Link>
-          </p>
-        )}
       </EditorBody>
     </PageLayout>
   );

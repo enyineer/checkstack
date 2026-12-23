@@ -1,4 +1,4 @@
-import { type ResolvedTimeRange, type TimeRange } from "@checkstack/common";
+import { type ResolvedTimeRange, type TimeRange, loadErrorText } from "@checkstack/common";
 import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -174,7 +174,7 @@ const PanelBody: React.FC<{
     return (
       <PanelMessage
         icon={<AlertTriangle className="h-6 w-6" />}
-        title="Could not load this panel"
+        title={loadErrorText({ thing: "this panel" })}
         description={body.problems
           .map((p) => (several ? `${p.refId}: ${p.message}` : p.message))
           .join("\n")}

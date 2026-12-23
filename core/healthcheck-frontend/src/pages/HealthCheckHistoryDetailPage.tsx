@@ -565,7 +565,7 @@ const HealthCheckHistoryDetailPageContent = () => {
             <SheetHeader>
               <SheetTitle>Run detail</SheetTitle>
               <SheetDescription className="sr-only">
-                Details for the selected health check run
+                Details for the selected health check run.
               </SheetDescription>
             </SheetHeader>
             <SheetBody>

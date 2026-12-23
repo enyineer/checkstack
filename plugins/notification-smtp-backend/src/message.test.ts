@@ -155,7 +155,7 @@ describe("message ids and thread headers", () => {
     ).toBe("<abc@example.com>");
   });
 
-  it("sanitises the domain and falls back", () => {
+  it("sanitizes the domain and falls back", () => {
     expect(
       generateMessageId({ fromAddress: "a@ex ample>.com\r\nBcc: x", uuid: "u" }),
     ).toMatch(/^<u@[\w.-]+>$/);

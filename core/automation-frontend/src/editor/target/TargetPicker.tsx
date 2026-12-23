@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React from "react";
 import { Crosshair } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -575,7 +576,7 @@ export const TargetPicker: React.FC<TargetPickerProps> = ({
             : (searchData?.available ?? true),
         message:
           search.state === "error"
-            ? `Options could not be loaded: ${search.error.message}`
+            ? `${loadErrorText({ thing: "the options" })} ${search.error.message}`
             : search.state === "denied"
               ? "You are not allowed to search these targets."
               : searchData?.message,

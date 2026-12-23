@@ -11,7 +11,7 @@
  * what the author wrote.
  */
 
-/** Tailwind's built-in colour palette names (v3 + v4). Any of them is raw. */
+/** Tailwind's built-in color palette names (v3 + v4). Any of them is raw. */
 export const PALETTE_HUES = [
   "slate",
   "gray",
@@ -37,7 +37,7 @@ export const PALETTE_HUES = [
   "rose",
 ];
 
-/** Utility prefixes that take a colour value. */
+/** Utility prefixes that take a color value. */
 const COLOR_UTILITIES = [
   "bg",
   "text",
@@ -66,13 +66,13 @@ const BLACK_WHITE_REGEX = new RegExp(`^${COLOR_UTILITY_SOURCE}-(white|black)$`);
 
 /** `bg-gradient-to-r`, `bg-linear-to-r` (v4), `bg-radial`, `bg-conic-*`. */
 const GRADIENT_BG_REGEX = /^bg-(?:gradient|linear|radial|conic)(?:-|$)/;
-/** Gradient colour stops: `from-*`, `via-*`, `to-*` (and their `%` positions). */
+/** Gradient color stops: `from-*`, `via-*`, `to-*` (and their `%` positions). */
 const GRADIENT_STOP_REGEX = /^(?:from|via|to)-/;
 
 const SHADOW_REGEX = /^(?:drop-)?shadow(?:-|$)/;
 const BLUR_REGEX = /^(?:backdrop-)?blur(?:-|$)/;
 
-/** Arbitrary colour values: `bg-[#123]`, `text-[rgb(0_0_0)]`, `fill-[hsl(10,5%,5%)]`. */
+/** Arbitrary color values: `bg-[#123]`, `text-[rgb(0_0_0)]`, `fill-[hsl(10,5%,5%)]`. */
 const ARBITRARY_COLOR_REGEX =
   /\[(?:#[\da-f]{3,8}\b|(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\((?!\s*var\())/i;
 
@@ -193,7 +193,7 @@ export function suggestTokenForHue(hue) {
     case "purple":
     case "fuchsia":
     case "pink": {
-      return "text-link for links / selection, or a neutral token (ink, muted-foreground); colour is reserved for status";
+      return "text-link for links / selection, or a neutral token (ink, muted-foreground); color is reserved for status";
     }
     case "white": {
       return "bg-surface, or the matching *-foreground token on a solid fill";
@@ -500,7 +500,7 @@ const PREFIX_SOURCE = UTILITY_PREFIXES.join("|");
 const UTILITY_REGEX = new RegExp(
   String.raw`^(?:${PREFIX_SOURCE})-[\w./%#()\[\]:,-]+$`,
 );
-/** `from-*` / `via-*` / `to-*` only count with a colour or a position value. */
+/** `from-*` / `via-*` / `to-*` only count with a color or a position value. */
 const GRADIENT_STOP_STRICT_REGEX = new RegExp(
   String.raw`^(?:from|via|to)-(?:\[[^\]]+\]|\d+%|(?:${PALETTE_HUES.join("|")})-\d+(?:/\d+)?|(?:primary|secondary|surface|ink|background|foreground|card|muted|accent|border)(?:-[a-z]+)*(?:/\d+)?)$`,
 );
@@ -539,14 +539,14 @@ export function looksLikeClassString(value) {
   if (tokens.length === 1) {
     return trimmed.includes("-") && looksLikeClassToken(trimmed);
   }
-  // Prose ends sentences with punctuation and capitalises: class strings do not.
+  // Prose ends sentences with punctuation and capitalizes: class strings do not.
   if (/[.!?]$/.test(trimmed)) return false;
   const matching = tokens.filter((token) => looksLikeClassToken(token)).length;
   return matching >= 2 && matching / tokens.length >= 0.6;
 }
 
 // ---------------------------------------------------------------------------
-// Emoji and hard-coded hex colours in plain strings
+// Emoji and hard-coded hex colors in plain strings
 // ---------------------------------------------------------------------------
 
 const EMOJI_REGEX =
@@ -563,14 +563,14 @@ export function findEmoji(value) {
 }
 
 const HEX_WHOLE_REGEX = /^#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{4}|[\da-f]{3})$/i;
-/** A colour-bearing CSS property name (also custom props like `--brand-color`). */
+/** A color-bearing CSS property name (also custom props like `--brand-color`). */
 const COLOR_PROPERTY_REGEX =
   /(?:color|background|fill|stroke|border|shadow|outline)/i;
-/** A hex colour inside a declaration value. */
+/** A hex color inside a declaration value. */
 const HEX_IN_VALUE_REGEX = /#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3})\b/i;
 
 /**
- * The hex colour in an inline style string (`color: #7c3aed; padding: 4px`),
+ * The hex color in an inline style string (`color: #7c3aed; padding: 4px`),
  * as the last 12 characters of `prop: ...#hex`. Splits into declarations and
  * tests each with simple, non-nested patterns so the scan is linear (one
  * unanchored regex over the whole string backtracked polynomially on
@@ -596,7 +596,7 @@ const COLOR_FUNCTION_WHOLE_REGEX =
   /^(?:rgba?|hsla?|oklch|oklab|lab|lch)\((?!\s*var\()/i;
 
 /**
- * Is this plain string a hard-coded colour value used for styling: a whole
+ * Is this plain string a hard-coded color value used for styling: a whole
  * `#rrggbb` / `#rgb` / `rgb(...)` value, or a CSS declaration containing one?
  * @param {string} value
  * @returns {string | undefined} the offending snippet

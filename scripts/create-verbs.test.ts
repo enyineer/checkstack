@@ -1,16 +1,15 @@
 /**
- * Guard (UX critic M16 / L3): the button that starts a create, the dialog it
- * opens and the dialog's submit use ONE verb. "Report incident" opening a
- * "Create incident" dialog with a "Create" button read as three actions.
+ * Guard: the button that starts a create, the page or dialog it opens and the
+ * button that saves use one pair of words, for everything Checkstack creates:
  *
- * The verbs: "New <thing>" for things you build (health check, automation,
- * dashboard, status page, SLO, role, team, token; their submit says
- * "Create"), "Add" for inventory (system, group, environment, user), and the
- * domain verbs "Report incident" and "Schedule maintenance".
+ * - "New <thing>" OPENS: the button with the plus icon, the empty state's call
+ *   to action, the title of the dialog or page.
+ * - "Create <thing>" SAVES: the submit button.
+ * - "Add" only puts a thing that exists on a list (a user in a team, a system
+ *   in a group), or adds a row to the form in front of you.
+ * - Two set phrases stay: "Report incident" and "Schedule maintenance".
  *
- * Repo-wide (UX re-check L3): "Create ..." is a SUBMIT word only. It never
- * labels the button that opens a create flow (a button with a plus icon, an
- * empty state's call to action) and never titles the dialog or page it opens.
+ * The rule for people is in `.claude/rules/code-style-guide.md`.
  */
 import { Glob } from "bun";
 import { describe, expect, it } from "bun:test";
@@ -93,12 +92,12 @@ const FLOWS: ReadonlyArray<{ verb: string; files: string[]; never: RegExp }> = [
     never: /"Create maintenance"|Create maintenance\n|: "Create"\}/,
   },
   {
-    verb: "Add system",
+    verb: "New system",
     files: [
       "core/catalog-frontend/src/components/systems/SystemsPage.tsx",
       "core/catalog-frontend/src/pages/SystemCreatePage.tsx",
     ],
-    never: /"Create system"/,
+    never: /Add system/,
   },
   {
     verb: "New health check",
@@ -109,7 +108,6 @@ const FLOWS: ReadonlyArray<{ verb: string; files: string[]; never: RegExp }> = [
     verb: "New SLO",
     files: [
       "core/slo-frontend/src/pages/SlosPage.tsx",
-      "core/slo-frontend/src/pages/SloEditorPage.tsx",
       "core/slo-backend/src/index.ts",
     ],
     // The dialog's submit may say "Create SLO": "New" opens, "Create" saves.
@@ -179,5 +177,48 @@ describe("Create is a submit word only (UX re-check L3)", () => {
     ).toBe(true);
     // A submit may say Create.
     expect(plusButtonLabels('<Button type="submit">{pending ? "Creating..." : "Create user"}</Button>')).toEqual([]);
+  });
+});
+
+/** Things Checkstack creates: they are never "added". */
+const CREATED_THINGS =
+  "announcement|application|automation|call flow|connection|dashboard|environment|escalation policy|group|health check|incident|policy|pronunciation|provider|role|satellite|schedule|secret|service account|skill|SLO|source|status page|stream|sync target|team|team channel|token|user|wall link";
+const ADD_CREATED = new RegExp(`(?:^|["'\`>{(?:]\\s*|\\n\\s*)Add (?:an? |your first |another )?(?:new )?(?:${CREATED_THINGS})(?=\\s*(?:["'\`<\\n]|$))`);
+
+/**
+ * Places where the thing exists and is only put on a list, or is a row or a
+ * block of the form in front of you. Per file, with the reason.
+ */
+const ADDS_EXISTING: Readonly<Record<string, string>> = {
+  "core/auth-frontend/src/components/TeamAccessEditor.tsx": "gives an existing team access",
+  "core/catalog-frontend/src/components/ContactsEditor.tsx": "makes an existing user a contact",
+  "core/dashboards-frontend/src/components/PinnedDashboardsSection.tsx": "pins an existing dashboard to home",
+  "core/healthcheck-frontend/src/components/rules/RuleEditor.tsx": "adds a group of rules to the rules on screen",
+  "core/ui/src/components/DynamicForm/SecretEnvEditor.tsx": "maps an existing secret to a variable",
+};
+
+describe("Add never means create", () => {
+  it("does not say Add for a thing Checkstack creates", () => {
+    const offenders = frontendSources().flatMap(({ file, source }) => {
+      const hit = file in ADDS_EXISTING ? null : ADD_CREATED.exec(source);
+      return hit ? [`${file}:${lineOf(source, hit.index + 1)} ${hit[0].trim()}`] : [];
+    });
+    expect(offenders).toEqual([]);
+  });
+
+  it("catches the old labels", () => {
+    for (const source of ['title="Add user"', "<Button>\n  Add satellite\n</Button>", 'createLabel={"Add provider"}'])
+      expect(ADD_CREATED.test(source)).toBe(true);
+    for (const source of ["<span>Add rule</span>", 'placeholder="Add a user by name or email"', '"Added user"'])
+      expect(ADD_CREATED.test(source)).toBe(false);
+  });
+});
+
+describe("Create names what it creates", () => {
+  it("has no bare Create on a submit button", () => {
+    const offenders = frontendSources().flatMap(({ file, source }) =>
+      [...source.matchAll(/: "Create"\}|>\s*Create\s*<\/Button>/g)].map(({ index }) => `${file}:${lineOf(source, index)}`),
+    );
+    expect(offenders).toEqual([]);
   });
 });

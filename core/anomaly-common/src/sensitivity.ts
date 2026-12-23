@@ -103,7 +103,7 @@ export function sensitivityLevelOf(multiplier: AnomalySensitivityMultiplier): An
 }
 
 /**
- * The `sensitivity` field of a field override: a labelled level. A number
+ * The `sensitivity` field of a field override: a labeled level. A number
  * (the pre-1.0 multiplier) is still accepted and converted to its level, so
  * older API clients and existing GitOps YAML (`sensitivity: 2`) keep working.
  */

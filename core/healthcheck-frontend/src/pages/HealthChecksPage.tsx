@@ -63,7 +63,7 @@ import { healthCheckContract } from "@checkstack/healthcheck-common";
 
 /**
  * In-app deep-link to the Health checks concept page (same-origin Starlight
- * build served at `/checkstack/*`). Slug is centralised in `APP_DOC_SLUGS` and
+ * build served at `/checkstack/*`). Slug is centralized in `APP_DOC_SLUGS` and
  * guarded against renames by `docs-links.test.ts`.
  */
 const DOCS_HEALTH_CHECKS = docsPath({ slug: APP_DOC_SLUGS.healthChecks });
@@ -226,7 +226,7 @@ const HealthChecksPageContent = ({
         (configPlaneReader && configurations.length > 0) || systemFilterActive,
     },
   );
-  // Memoised because it feeds the facet-control memo below: a fresh `[]` on
+  // Memoized because it feeds the facet-control memo below: a fresh `[]` on
   // every render would rebuild the controls (and so the whole bar) each time.
   const systemsData = readyData(systemsQuery);
   const systems = useMemo(() => systemsData?.systems ?? [], [systemsData]);
@@ -317,7 +317,7 @@ const HealthChecksPageContent = ({
 
   // Mutations
   const deleteMutation = healthCheckClient.deleteConfiguration.useMutation({
-    toast: { fail: "Failed to delete health check" },
+    toast: { fail: "Could not delete the health check" },
   });
 
   // Mutation: Pause configuration — optimistic.
@@ -329,7 +329,7 @@ const HealthChecksPageContent = ({
   // 3. onSettled invalidates so server truth settles in either branch.
   // 4. No success toast — the row's pause badge IS the feedback.
   const pauseMutation = healthCheckClient.pauseConfiguration.useMutation({
-    toast: { fail: "Failed to pause health check" },
+    toast: { fail: "Could not pause the health check" },
     onMutate: async ({ id }) => ({ undo: await patchPaused({ id, paused: true }) }),
     onError: (_error, _vars, ctx) => ctx?.undo(),
     onSettled: () => void cachedConfigurations.invalidate(),
@@ -338,7 +338,7 @@ const HealthChecksPageContent = ({
   // Mutation: Resume configuration — optimistic. Mirror of `pause`
   // with `paused: false`. See `pauseMutation` above for the contract.
   const resumeMutation = healthCheckClient.resumeConfiguration.useMutation({
-    toast: { fail: "Failed to resume health check" },
+    toast: { fail: "Could not resume the health check" },
     onMutate: async ({ id }) => ({ undo: await patchPaused({ id, paused: false }) }),
     onError: (_error, _vars, ctx) => ctx?.undo(),
     onSettled: () => void cachedConfigurations.invalidate(),
@@ -363,11 +363,10 @@ const HealthChecksPageContent = ({
         : systemCount === 0
           ? "no systems"
           : `${systemCount} ${systemCount === 1 ? "system" : "systems"}`;
-    const confirmed = await confirm({
-      title: target ? `Delete "${target.name}"?` : "Delete health check",
-      description: `It stops running on ${stopsOn}. Its past runs are deleted too. This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "health check",
+      name: target?.name ?? "this health check",
+      loses: `It stops running on ${stopsOn}. Its past runs are deleted too.`,
     });
     if (confirmed) deleteMutation.mutate({ id });
   };
@@ -382,7 +381,7 @@ const HealthChecksPageContent = ({
   return (
     <PageLayout
       title="Health checks"
-      subtitle="Scheduled probes that decide whether your systems are up"
+      subtitle="Scheduled probes that decide whether your systems are up."
       loading={accessLoading}
       allowed={canRead || canManageSurface}
       actions={<FollowButton everything alertType={healthStatusAlertType} />}

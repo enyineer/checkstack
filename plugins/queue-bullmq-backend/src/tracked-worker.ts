@@ -8,7 +8,7 @@ import {
 import type { Logger } from "@checkstack/common";
 import { SECOND } from "./timings";
 
-/** How long BullMQ may take to close a worker that runs nothing any more. */
+/** How long BullMQ may take to close a worker that runs nothing anymore. */
 const CLOSE_GRACE_MS = 5 * SECOND;
 const CLOSE_POLL_MS = 50;
 

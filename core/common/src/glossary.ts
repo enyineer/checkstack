@@ -180,14 +180,20 @@ export function midSentence({ text }: { text: string }): string {
 }
 
 /**
+ * A single sentence without its full stop, for a link or a line of several
+ * problems. Text of more than one sentence stays as it is.
+ */
+export function withoutFullStop({ text }: { text: string }): string {
+  return /[.!?]\s/.test(text) ? text : text.replace(/\.$/, "");
+}
+
+/**
  * A problem with the place it is in, as one line: "Step 2, URL: enter a full
  * URL". Without a place the message stands alone, unchanged.
  */
 export function issueText({ place, message }: { place?: string; message: string }): string {
   if (!place) return message;
-  const text = midSentence({ text: message });
-  const oneSentence = !/[.!?]\s/.test(text);
-  return `${place}: ${oneSentence ? text.replace(/\.$/, "") : text}`;
+  return `${place}: ${withoutFullStop({ text: midSentence({ text: message }) })}`;
 }
 
 /** A thing that starts with its own article or pronoun needs no "the". */
@@ -202,4 +208,50 @@ export function resourceThing({ resource }: { resource: string }): string {
 /** What to say when something could not be loaded: "Could not load the jobs." */
 export function loadErrorText({ thing }: { thing: string }): string {
   return `Could not load ${thing}.`;
+}
+
+/** What a saved change to something that exists says. */
+export const CHANGES_SAVED = "Changes saved.";
+
+/** What can have happened to one thing, for {@link doneText}. */
+export type DoneVerb =
+  | "added"
+  | "completed"
+  | "created"
+  | "deleted"
+  | "disconnected"
+  | "removed"
+  | "replaced"
+  | "resolved"
+  | "revoked"
+  | "uninstalled";
+
+/**
+ * What to say when something is done: "Team created." Write the thing as it is
+ * shown: its kind with a capital letter, or its name ("checkout-api created.").
+ * A saved change says {@link CHANGES_SAVED}.
+ */
+export function doneText({ thing, done }: { thing: string; done: DoneVerb }): string {
+  return `${thing} ${done}.`;
+}
+
+/**
+ * The title of an editor page: the name of the thing it edits, and "New
+ * schedule" while there is none yet. The breadcrumb already says what kind of
+ * thing it is, so the title never says "Edit". Without a name (still loading,
+ * failed to load) it is the kind.
+ */
+export function editorTitle({
+  kind,
+  mode,
+  name,
+}: {
+  /** The thing in lowercase: "on-call schedule". */
+  kind: string;
+  mode: "create" | "edit";
+  /** The saved name of the thing. */
+  name?: string | null;
+}): string {
+  if (mode === "create") return `New ${kind}`;
+  return name?.trim() || kind.charAt(0).toUpperCase() + kind.slice(1);
 }

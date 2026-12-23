@@ -9,13 +9,13 @@ export interface UseBarBudgetResult {
   ref: (el: HTMLDivElement | null) => void;
   /** Measured width in px, null until the first measurement. */
   width: number | null;
-  /** The most bars that fit: one per 3 px. Merge neighbours down to this. */
+  /** The most bars that fit: one per 3 px. Merge neighbors down to this. */
   maxBars: number;
 }
 
 /**
  * How many bars fit into an element. A strip with more buckets than this must
- * merge neighbours; otherwise the gaps eat the width and nothing is drawn.
+ * merge neighbors; otherwise the gaps eat the width and nothing is drawn.
  */
 export function useBarBudget(): UseBarBudgetResult {
   const { ref, width } = useMeasuredWidth();

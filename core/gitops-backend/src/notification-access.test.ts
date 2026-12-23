@@ -3,7 +3,7 @@ import { gitopsAccess, gitopsProviderTarget } from "@checkstack/gitops-common";
 import { createGitopsNotificationAccessResolver } from "./notification-access";
 
 /**
- * Behaviour: a person reads GitOps sync-health notifications with the provider read rule (or a higher
+ * Behavior: a person reads GitOps sync-health notifications with the provider read rule (or a higher
  * level), a team channel only while a current manager holds that rule, and
  * nobody else. There are no per-object grants to consult.
  */

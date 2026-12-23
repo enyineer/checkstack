@@ -510,7 +510,7 @@ function camelCase({ noun }: { noun: string }): string {
  * Editor presets) without any hand-written capability.
  *
  * Levels map `read` to `view`, `operate` to `operate` and `manage` to `edit`
- * (configuration changes; `admin` needs a judgement call, so declare your own
+ * (configuration changes; `admin` needs a judgment call, so declare your own
  * capability for delete / publish / settings). A public `read` rule makes the
  * view capability `publicSafe`.
  *

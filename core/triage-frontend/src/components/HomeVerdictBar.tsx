@@ -39,7 +39,7 @@ const BucketMark: React.FC<{ status: StatusOrNeutral }> = ({ status }) =>
 const ITEM_CLASSES =
   "inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-/** What the bar shows: a skeleton, "Couldn't check", or the verdict. */
+/** What the bar shows: a skeleton, "Could not check", or the verdict. */
 export type HomeVerdictBarProps =
   | { state: "loading" }
   | { state: "error"; onRetry: () => void }
@@ -68,7 +68,7 @@ export const HomeVerdictBar: React.FC<HomeVerdictBarProps> = (props) => {
       <VerdictFrame>
         <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
           <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
-          <span className="font-medium">Couldn&apos;t check</span>
+          <span className="font-medium">Could not check</span>
           <span aria-hidden className="text-muted-foreground">
             ·
           </span>

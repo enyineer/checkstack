@@ -9,7 +9,7 @@ export const PAGE_STATUS_LABELS: Record<
   (typeof PAGE_STATUSES)[number],
   string
 > = {
-  open: "Waiting for acknowledgement",
+  open: "Not acknowledged yet",
   acknowledged: "Acknowledged",
   resolved: "Resolved",
   expired: "Expired, nobody answered",

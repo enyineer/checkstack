@@ -4,7 +4,7 @@ import { z } from "zod";
  * Targets for outcome triggers and outcome conditions.
  *
  * A target names WHICH systems an outcome is about, by id, along four
- * dimensions. Nothing is materialised: the backend resolves a target to a set
+ * dimensions. Nothing is materialized: the backend resolves a target to a set
  * of systems at dispatch time (and in `previewTarget`) through the target
  * providers a plugin registers (`automationTargetProviderExtensionPoint`).
  *

@@ -73,10 +73,10 @@ async function renderAdd({
 }
 
 describe("AddSecretDialog", () => {
-  it("keeps Add secret enabled and shows what is missing inline", async () => {
+  it("keeps New secret enabled and shows what is missing inline", async () => {
     const submitted: AddInput[] = [];
     const view = await renderAdd({ onSubmit: (input) => submitted.push(input) });
-    const add = view.getByRole("button", { name: "Add secret" });
+    const add = view.getByRole("button", { name: "Create secret" });
     expect(add.hasAttribute("disabled")).toBe(false);
     click(add);
     await waitFor(() => expect(view.getByText("Enter a name.")).toBeTruthy());

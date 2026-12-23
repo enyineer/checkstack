@@ -1,4 +1,4 @@
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, requiredMessage } from "@checkstack/common";
 import { teamCreateErrorMessage } from "@checkstack/auth-frontend";
 import { hasDuplicateKeys, type CustomFieldRow } from "./environment-fields.logic";
 
@@ -21,7 +21,7 @@ export function deriveCatalogEditorErrors({
   fields?: ReadonlyArray<CustomFieldRow>;
 }): CatalogEditorErrors {
   return {
-    ...(name.trim() === "" ? { name: "Enter a name." } : {}),
+    ...(name.trim() === "" ? { name: requiredMessage({ field: "name" }) } : {}),
     ...(fields && hasDuplicateKeys(fields)
       ? { fields: "Each custom field key can appear once. Rename or remove the repeated key." }
       : {}),

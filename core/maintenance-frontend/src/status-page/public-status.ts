@@ -10,11 +10,11 @@ import { presentMaintenanceStatus } from "../utils/badges";
  *
  * The public DTO carries the status as a plain string (the page may be served
  * by a newer or older backend than this bundle), so these accept any string and
- * fall back to the grey `nodata` status for one this build does not know. For a
+ * fall back to the gray `nodata` status for one this build does not know. For a
  * known status the mapping IS the app's canonical one
  * (`presentMaintenanceStatus`), so a window reads the same on the public page
  * as everywhere else. Maintenance carries no severity, so its lifecycle is the
- * one dimension that gets the hue (see the "at most one coloured dimension per
+ * one dimension that gets the hue (see the "at most one colored dimension per
  * row" rule on `StatusBadge`).
  */
 
@@ -31,14 +31,14 @@ export function maintenanceStatusKind(status: string): StatusOrNeutral {
 
 /**
  * Resolves a maintenance status to its display label. Falls back to the raw
- * value so an unrecognised status still reads as something rather than blank.
+ * value so an unrecognized status still reads as something rather than blank.
  */
 export function maintenanceStatusLabel(status: string): string {
   const value = known(status);
   return value ? presentMaintenanceStatus(value).label : status.replace("_", " ");
 }
 
-/** The update timeline's mapping of a raw `statusChange` to colour and label. */
+/** The update timeline's mapping of a raw `statusChange` to color and label. */
 export const MAINTENANCE_STATUS_PRESENTER = {
   kind: maintenanceStatusKind,
   label: maintenanceStatusLabel,

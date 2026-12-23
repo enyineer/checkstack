@@ -30,7 +30,7 @@ export const isExternalSource = ({
 /**
  * A provider's display name: the label the provider declared, else (provider
  * list not loaded yet, or the provider was uninstalled) the local part of its
- * qualified id, capitalised.
+ * qualified id, capitalized.
  */
 export function providerLabel({
   providerId,
@@ -71,12 +71,12 @@ export function externalSourceIssues({
   if (!source.connectionId) {
     issues.push({
       anchor: externalSourceAnchors.connection,
-      message: `Pick the ${label} connection to read from.`,
+      message: `Choose the ${label} connection to read from.`,
     });
   } else if (!source.externalScheduleId) {
     issues.push({
       anchor: externalSourceAnchors.schedule,
-      message: `Pick the ${label} schedule this one mirrors.`,
+      message: `Choose the ${label} schedule this one mirrors.`,
     });
   }
   return issues;

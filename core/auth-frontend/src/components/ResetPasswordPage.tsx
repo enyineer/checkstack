@@ -95,14 +95,14 @@ export const ResetPasswordPage = () => {
 
       if (response.error) {
         setError(
-          userFacingErrorText({ error: response.error, fallback: "Failed to reset password" }),
+          userFacingErrorText({ error: response.error, fallback: "Could not reset the password." }),
         );
       } else {
         setSuccess(true);
       }
     } catch (error_) {
       setError(
-        userFacingErrorText({ error: error_, fallback: "Failed to reset password" })
+        userFacingErrorText({ error: error_, fallback: "Could not reset the password." })
       );
     } finally {
       setLoading(false);
@@ -234,7 +234,7 @@ export const ResetPasswordPage = () => {
               />
               <FormError>{formErrors.errorOf("confirmPassword")}</FormError>
               {confirmPassword && password !== confirmPassword && (
-                <FormError>Passwords do not match</FormError>
+                <FormError>The passwords do not match.</FormError>
               )}
             </div>
 

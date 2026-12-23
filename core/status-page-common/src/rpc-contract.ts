@@ -319,7 +319,7 @@ export const statusPageContract = {
     .input(z.object({ id: ResourceIdSchema }))
     .output(StatusPageSchema),
 
-  /** Widget catalogue for the builder (built-ins + plugin-contributed types). */
+  /** Widget catalog for the builder (built-ins + plugin-contributed types). */
   listWidgetTypes: proc({
     ai: {
       label: "List status page widget types",
@@ -329,7 +329,7 @@ export const statusPageContract = {
     },
     userType: "authenticated",
     access: [statusPageAccess.page.read],
-    // A no-instance editor catalogue: a team-scoped page editor reaches it too.
+    // A no-instance editor catalog: a team-scoped page editor reaches it too.
     instanceAccess: { by: "type" },
   })
     .input(z.object({}).optional())

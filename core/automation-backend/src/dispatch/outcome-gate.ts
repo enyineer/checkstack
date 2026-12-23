@@ -5,7 +5,7 @@
  *
  *   anchor -> membership (environment scope, exclude, run-as readability)
  *     -> edge (`!holds(prev) && holds(next)` or `matches`)
- *     -> behaviour (`each` passes; `first` / `all` through the durable latch).
+ *     -> behavior (`each` passes; `first` / `all` through the durable latch).
  *
  * Membership and readability are resolved through the target providers on
  * every call (nothing cached across jobs), and aggregates through the entity

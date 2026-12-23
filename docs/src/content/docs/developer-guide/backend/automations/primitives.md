@@ -421,7 +421,7 @@ A single automation covers ALL systems: the count is bucketed per partition key 
 
 #### partitionBy
 
-`partitionBy` overrides the dimension the count is bucketed by. It is a bare expression (same flavour as `filter` - no `{{ }}`) evaluated against the trigger scope; the result is coerced to a string and used as the partition key.
+`partitionBy` overrides the dimension the count is bucketed by. It is a bare expression (same flavor as `filter` - no `{{ }}`) evaluated against the trigger scope; the result is coerced to a string and used as the partition key.
 
 ```yaml
 triggers:

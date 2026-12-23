@@ -116,7 +116,7 @@ test("the outbound proxy section configures a proxy", async ({ page }) => {
 
   // Wait for the save to land before reloading (a reload would abort an
   // in-flight mutation and the round-trip assertion would race).
-  await expect(page.getByText("Outbound network settings saved")).toBeVisible({
+  await expect(page.getByText("Changes saved.")).toBeVisible({
     timeout: NAV,
   });
 

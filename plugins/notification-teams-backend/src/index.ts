@@ -214,7 +214,7 @@ function threadTitlePrefix({
 }
 
 /**
- * Build the Adaptive Card (schema 1.4) for a notification: a severity-coloured
+ * Build the Adaptive Card (schema 1.4) for a notification: a severity-colored
  * header container with the title and a severity / source / local-time line,
  * the markdown body, a FactSet of fields, the affected list, an optional image
  * and a link button. Titles, field values and names are markdown-escaped, only

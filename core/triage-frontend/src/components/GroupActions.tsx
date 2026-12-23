@@ -31,7 +31,7 @@ export const AcknowledgeButton: React.FC<{
     gateInput: { systemId },
   });
   const unacknowledge = client.unacknowledgeSystem.useGatedMutation({
-    toast: { fail: "Could not remove the acknowledgement" },
+    toast: { fail: "Could not take it back" },
     gateInput: { systemId },
   });
 

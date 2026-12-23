@@ -303,7 +303,7 @@ export function createAiMemoryStore({ db }: { db: AiDatabase }): AiMemoryStore {
         .from(schema.aiMemory)
         .where(visibilityClause(ownerId, readableSystemIds))
         .orderBy(desc(schema.aiMemory.updatedAt));
-      // Final authoritative gate (defence-in-depth over the SQL clause).
+      // Final authoritative gate (defense-in-depth over the SQL clause).
       return rows.filter((row) =>
         isMemoryVisibleTo(row, { ownerId, readableSystemIds }),
       );
@@ -330,7 +330,7 @@ export function createAiMemoryStore({ db }: { db: AiDatabase }): AiMemoryStore {
           ),
         )
         .orderBy(desc(schema.aiMemory.updatedAt));
-      // Authoritative gate again (defence-in-depth over the SQL clause).
+      // Authoritative gate again (defense-in-depth over the SQL clause).
       return rows.filter((row) =>
         isMemoryVisibleTo(row, { ownerId, readableSystemIds }),
       );

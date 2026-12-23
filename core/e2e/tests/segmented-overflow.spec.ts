@@ -250,7 +250,7 @@ const PAGES: readonly GuardedPage[] = [
     ready: heading,
     prepare: async (page) => {
       await page
-        .getByRole("button", { name: "Add satellite", exact: true })
+        .getByRole("button", { name: "New satellite", exact: true })
         .first()
         .click();
       const dialog = page.getByRole("dialog");
@@ -259,7 +259,7 @@ const PAGES: readonly GuardedPage[] = [
       await dialog.getByLabel("Name").fill(`Overflow ${NS}-${crypto.randomUUID().slice(0, 4)}`);
       await dialog.getByLabel("Region").fill("eu-west-1");
       await dialog
-        .getByRole("button", { name: "Add satellite", exact: true })
+        .getByRole("button", { name: "Create satellite", exact: true })
         .click();
       await expect(
         dialog.getByRole("heading", { name: "Satellite created" }),

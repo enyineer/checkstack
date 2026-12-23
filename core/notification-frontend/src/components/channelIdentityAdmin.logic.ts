@@ -2,6 +2,7 @@
  * Pure helpers behind the admin Identity block of a personal channel: the
  * sign-in status sentence, the coverage line, and the discovery form draft.
  */
+import { requiredMessage } from "@checkstack/common";
 import type {
   ChannelIdentityAdmin,
   IdentityDiscovery,
@@ -101,7 +102,7 @@ export function discoveryFromDraft({
   if (draft.field === CUSTOM_FIELD) {
     const key = draft.customKey.trim();
     if (!admin.customField || key.length === 0) {
-      return { ok: false, error: "Enter the annotation to match on." };
+      return { ok: false, error: requiredMessage({ field: "the annotation to match on" }) };
     }
     directoryField = `${admin.customField.prefix}${key}`;
   }

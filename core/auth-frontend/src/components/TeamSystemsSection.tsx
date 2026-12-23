@@ -71,13 +71,13 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
   const canShare = (id: string): boolean => isAdmin || shareableIds.has(id);
 
   const writeRole = authClient.writeRelation.useMutation({
-    toast: { fail: "Failed to change the role" },
+    toast: { fail: "Could not change the role" },
   });
   const removeRole = authClient.removeRelation.useMutation({
-    toast: { ok: "System removed from the team", fail: "Failed to remove the system" },
+    toast: { ok: "System removed from the team.", fail: "Could not remove the system" },
   });
   const addSystem = authClient.writeRelation.useMutation({
-    toast: { ok: "System added to the team", fail: "Failed to add the system" },
+    toast: { ok: "System added to the team.", fail: "Could not add the system" },
   });
 
   const changeRole = async ({ row, role }: { row: TeamSystemRow; role: TeamRole }) => {
@@ -89,11 +89,11 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
       (roleCan({ role: row.role, action: "manage" }) &&
         !roleCan({ role, action: "manage" }));
     if (callerInTeam && !isAdmin && lowers) {
-      const confirmed = await confirm({
-        title: "Lower your own team's role?",
-        description: `You belong to this team. If you set ${row.name} to ${teamRoleLabel({ role })} you may no longer be able to ${roleCan({ role, action: "manage" }) ? "share it" : "change it"}, and you cannot restore the role yourself. An administrator or another Owner would have to.`,
-        confirmLabel: "Lower role",
-        tone: "warning",
+      const confirmed = await confirm.confirmAction({
+        action: "lower",
+        type: "role",
+        name: "your own team's role",
+        effect: `You belong to this team. If you set ${row.name} to ${teamRoleLabel({ role })} you may no longer be able to ${roleCan({ role, action: "manage" }) ? "share it" : "change it"}, and you cannot restore the role yourself. An administrator or another Owner would have to.`,
       });
       if (!confirmed) return;
     }

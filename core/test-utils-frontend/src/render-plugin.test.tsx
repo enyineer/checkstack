@@ -102,7 +102,7 @@ function WidgetsPage() {
             <button
               type="button"
               onClick={async () => {
-                if (await confirm({ title: `Delete ${widget.name}?` })) {
+                if (await confirm.confirmDelete({ type: "widget", name: widget.name, loses: "Its data is deleted." })) {
                   remove.mutate({ id: widget.id });
                 }
               }}
@@ -222,7 +222,7 @@ describe("renderPlugin", () => {
       apis: [listApi],
     });
     fireEvent.click(await view.findByText("Delete Alpha"));
-    fireEvent.click(await view.findByRole("button", { name: "Confirm" }));
+    fireEvent.click(await view.findByRole("button", { name: "Delete widget" }));
 
     await view.findByText("Alpha");
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -259,11 +259,11 @@ describe("renderPlugin", () => {
   it("mounts any element under the same providers", async () => {
     function Probe() {
       const confirm = useConfirm();
-      return <button onClick={() => void confirm({ title: "Sure?" })}>ask</button>;
+      return <button onClick={() => void confirm.confirmDiscard()}>ask</button>;
     }
     const view = await renderPlugin({ ui: <Probe /> });
     fireEvent.click(view.getByText("ask"));
-    expect(await view.findByText("Sure?")).toBeTruthy();
+    expect(await view.findByText("Discard changes?")).toBeTruthy();
   });
 
   it("rejects an ambiguous or incomplete mount", async () => {

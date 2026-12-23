@@ -17,7 +17,7 @@ import type {
  * history; retention prunes them (see retention-job.ts).
  *
  * Secrets never enter the log: diffs are built from REDACTED configurations
- * (x-secret fields blanked by the strategy/collector schema) and, as defence in
+ * (x-secret fields blanked by the strategy/collector schema) and, as defense in
  * depth, any path whose key looks secret is masked by {@link buildConfigDiff}.
  */
 

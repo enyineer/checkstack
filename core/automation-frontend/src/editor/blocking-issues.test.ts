@@ -44,7 +44,7 @@ describe("summarizeBlockingIssues", () => {
       ],
     });
     expect(blockers).toEqual([
-      { message: "Trigger 1: Kind is required.", target: { kind: "definition" } },
+      { message: "Trigger 1: Kind: enter a value.", target: { kind: "definition" } },
     ]);
   });
 

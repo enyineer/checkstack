@@ -9,7 +9,7 @@ export interface SelectedResource {
   id: string;
   /** `null` when the person may not read it (shown by id). */
   name: string | null;
-  /** The person may still pick it (false: kept visible, labelled). */
+  /** The person may still pick it (false: kept visible, labeled). */
   accessible: boolean;
 }
 

@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import type { CreateHealthCheckConfiguration } from "@checkstack/healthcheck-common";
 import {
   LOGSTREAM_QUALIFIED_STRATEGY_ID,
@@ -69,7 +70,7 @@ export function validateAlertForm({
     errors.windowMinutes = `Enter a whole number of minutes between 1 and ${MAX_WINDOW_MINUTES}.`;
   }
   if (systemId.length === 0) {
-    errors.systemId = "Choose the system this alert belongs to.";
+    errors.systemId = requiredMessage({ field: "the system this alert belongs to", verb: "choose" });
   }
   return errors;
 }

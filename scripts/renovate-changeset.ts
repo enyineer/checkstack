@@ -86,7 +86,7 @@ export const CHANGESET_STAMPED_PACKAGES = new Set<string>([
  * - only the image, which is built `--frozen-lockfile`. Charging every reachable
  * owner would republish ~100 packages with identical code per refresh for zero
  * consumer benefit; a fixed anchor set representing the deployable (server + web)
- * is the minimal honest trigger. The changed dependencies are still itemised in
+ * is the minimal honest trigger. The changed dependencies are still itemized in
  * the changeset BODY as the audit trail - they just land in these anchors'
  * changelogs instead of a hundred. The owner-attribution graph below is retained
  * ONLY as the shippability gate: "does any changed dep reach a PUBLIC PROD

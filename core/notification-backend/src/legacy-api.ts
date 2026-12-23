@@ -236,7 +236,7 @@ export const legacyApi: LegacyApi = {
   },
   getGroups: legacyGone({
     message:
-      "notification.getGroups was removed in Checkstack 1.0: there is no list of notification groups any more. A person follows a system or a group directly (notification.setFollow, notification.listMyFollows); subscribe and unsubscribe still accept the old group ids.",
+      "notification.getGroups was removed in Checkstack 1.0: there is no list of notification groups anymore. A person follows a system or a group directly (notification.setFollow, notification.listMyFollows); subscribe and unsubscribe still accept the old group ids.",
   }),
   resolveSubscriptionInheritance: legacyGone({
     message:

@@ -12,19 +12,19 @@ Four small primitives replace the boilerplate that every frontend plugin used to
 ```tsx
 const remove = client.deleteSecret.useMutation({
   toast: {
-    ok: (_result, { name }) => `Deleted ${name}`,
-    fail: "Failed to delete secret",
+    ok: (_result, { name }) => doneText({ thing: name, done: "deleted" }),
+    fail: "Could not delete the secret",
   },
 });
 ```
 
-Omit `ok` when the UI change is the feedback (an optimistic row flip).
+Omit `ok` when the UI change is the feedback (an optimistic row flip). An `ok` function that returns `undefined` shows no toast either, for a result that says something else on the page.
 
 Omit `fail` when the caller reports the failure itself (an inline field error). A flow that is several awaits, or a non-oRPC call, uses `withToast`, which awaits the promise, shows the same `"{fail}: {message}"` toast and resolves `{ ok, value }` or `{ ok: false, error }` without throwing. `suppress` skips the toast for an error you show inline.
 
 ```tsx
 const created = await withToast(toast, createThenAssign(), {
-  ok: "Check created",
+  ok: "Health check created.",
   fail: "Could not create the health check",
   suppress: (error) => Boolean(teamCreateErrorMessage(error)),
 });
@@ -44,7 +44,6 @@ Ask only when something is lost or other people notice. For everything else, do 
 | Delete something | `confirm.confirmDelete({ type, name, loses })` | Red, "Delete team" |
 | Do something else with a consequence | `confirm.confirmAction({ action, type?, name, effect })` | Red when something is lost, dark otherwise |
 | Leave unsaved edits | `confirm.confirmDiscard()`, or `useUnsavedChangesGuard` for an editor | "Keep editing" |
-| Ask anything else | `confirm({ title, description, ... })` | You decide |
 
 The helpers write the texts. You pass facts: the title is always "Verb name?", one sentence says what happens, and the button repeats the verb of the title.
 
@@ -77,7 +76,8 @@ const onRevoke = (token: { id: string; name: string }) =>
 - `run` does the work inside the dialog: the button shows a spinner and "Deleting...", nothing closes the dialog, and a failure is shown in place so the user can try again. Leave out the mutation's `toast.fail` then, or the error appears twice. Without `run`, do the work after the promise resolves `true`.
 - `typeToConfirm: true` makes the user type the name in the dialog, for something that takes a lot with it. Never ask for the name on the page as well.
 - `details` adds content below the sentence, such as what still uses the thing.
-- `action` is one of a fixed list (`CONFIRM_ACTIONS`): `revoke`, `remove`, `replace`, `disconnect`, `uninstall`, `cleanUp`, `stopStoring`, `signOut`, `takeOffline`, `makeAdministrator`, `alertOnCall`, `resolve`, `complete`, `install`, `update`, `apply`, `publish`, `send`, `move` and `run`. It decides the verb, the running text and the color.
+- `action` is one of a fixed list (`CONFIRM_ACTIONS`): `revoke`, `remove`, `replace`, `disconnect`, `uninstall`, `cleanUp`, `stopStoring`, `signOut`, `takeOffline`, `makeAdministrator`, `alertOnCall`, `resolve`, `complete`, `approve`, `link`, `invite`, `lower`, `stopTrusting`, `markVerified`, `pause`, `leaveUnfinished`, `closeUncopied`, `install`, `upgrade`, `downgrade`, `reinstall`, `update`, `apply`, `publish`, `send`, `sendDestructive`, `move` and `run`. It decides the verb, the running text and the color. There is no free-form question: an action that is missing is one new line in that list.
+- Pick the verb by what happens. **Delete**: the thing is gone. **Remove**: it leaves a list and still exists. **Revoke**: a token or link stops working. **Disconnect**: the link to another service ends.
 
 ```ts
 interface ConfirmDeleteOptions {
@@ -115,7 +115,7 @@ const editor = useEditorForm({
   initial: { pluginId: "", config: {} },
 });
 const save = client.updateConfiguration.useMutation({
-  toast: { ok: "Configuration saved", fail: "Failed to save configuration" },
+  toast: { ok: CHANGES_SAVED, fail: "Could not save the configuration" },
 });
 
 <Button
@@ -136,7 +136,7 @@ const save = client.updateConfiguration.useMutation({
 
 ## Unsaved changes
 
-`useUnsavedChangesGuard({ dirty, prompt? })` asks before a dirty editor is left. It arms the native `beforeunload` prompt and resolves router blockers through the shared confirm. `confirmDiscard()` is for your own Cancel or close button: it resolves `true` at once when clean, otherwise after the user confirms.
+`useUnsavedChangesGuard({ dirty, unfinished? })` asks before a dirty editor is left. It arms the native `beforeunload` prompt and resolves router blockers through the shared confirm. `confirmDiscard()` is for your own Cancel or close button: it resolves `true` at once when clean, otherwise after the user confirms.
 
 ```tsx
 const guard = useUnsavedChangesGuard({ dirty: editor.dirty });
@@ -145,7 +145,30 @@ const close = async () => {
 };
 ```
 
-Override the copy with `prompt: { title, description, confirmLabel, cancelLabel, variant }`. Whatever the words are, "Keep editing" is the filled button with the focus and leaving is outlined in red. The editor must render inside a `ConfirmProvider`.
+The question is the same in every editor: "Discard changes?", "Your changes are not saved.". "Keep editing" is the filled button with the focus and leaving is outlined in red. When everything is saved but a last step is open, pass `unfinished: { name, effect }`; the question is then "Leave without {name}?". The editor must render inside a `ConfirmProvider`.
+
+## Sentences that repeat
+
+A sentence that many pages say comes from one helper in `@checkstack/common`, so it reads the same everywhere. `scripts/shared-sentences.test.ts` fails on a hand-written copy.
+
+| You want to say | Use | It reads |
+| --- | --- | --- |
+| An existing thing was saved | `CHANGES_SAVED` | "Changes saved." |
+| Something was created, deleted, removed, ... | `doneText({ thing: "Team", done: "created" })` | "Team created." |
+| Something did not load | `loadErrorText({ thing: "the teams" })` | "Could not load the teams." |
+| A required field is empty | `requiredMessage({ field: "name" })`, `requiredMessage({ field: "system", verb: "choose" })` | "Enter a name.", "Choose a system." |
+| A value is out of range | `rangeMessage({ min: "1", max: "10" })` | "Enter a number from 1 to 10." |
+| The title of an editor | `editorTitle({ kind: "team", mode, name })` | "New team", then the team's name |
+| There is no value | `<NoValue />` from `@checkstack/ui`, `NO_VALUE` in plain text | "-" |
+
+```ts
+import { requiredMessage } from "@checkstack/common";
+import { z } from "zod";
+
+const teamSchema = z.object({
+  name: z.string().min(1, requiredMessage({ field: "name" })),
+});
+```
 
 ## Query states
 

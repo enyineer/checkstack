@@ -1,3 +1,4 @@
+import { requiredMessage } from "@checkstack/common";
 import type { StatusOrNeutral } from "@checkstack/common";
 import {
   isHomeWallLinkScope,
@@ -90,15 +91,15 @@ export function validateWallLinkDraft({
 }): { name?: string; scope?: string } {
   const errors: { name?: string; scope?: string } = {};
   const trimmed = name.trim();
-  if (trimmed === "") errors.name = "Give the link a name, e.g. the screen it runs on.";
+  if (trimmed === "") errors.name = "Enter a name, e.g. the screen it runs on.";
   else if (trimmed.length > 100) errors.name = "Use at most 100 characters.";
   if (selectedIds.length === 0) {
     errors.scope =
       kind === "systems"
-        ? "Pick at least one system."
+        ? requiredMessage({ field: "at least one system", verb: "choose" })
         : kind === "teams"
-          ? "Pick at least one team."
-          : `Pick a ${kind}.`;
+          ? requiredMessage({ field: "at least one team", verb: "choose" })
+          : requiredMessage({ field: kind, verb: "choose" });
   }
   return errors;
 }

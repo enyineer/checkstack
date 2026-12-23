@@ -182,7 +182,7 @@ export function ownerCell({
     owner: model.kind === "none" ? null : ownerText({ model }),
     responder: group.responder ? responderText({ responder: group.responder }) : null,
     acknowledged: group.acknowledgement
-      ? `Acked by ${group.acknowledgement.byName}`
+      ? `${group.acknowledgement.byName} is handling it`
       : null,
   };
 }

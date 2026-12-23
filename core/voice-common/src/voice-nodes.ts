@@ -11,7 +11,7 @@ import {
   MAX_TEXT_LENGTH,
   type CompiledFlowNode,
 } from "./call-flow";
-import { toJsonSchema } from "@checkstack/common";
+import { toJsonSchema, requiredMessage } from "@checkstack/common";
 import {
   FlowNodeTypeInfoSchema,
   type FlowNodeTypeInfo,
@@ -142,7 +142,7 @@ export const SayConfigSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["text"],
-        message: "The English text is required",
+        message: requiredMessage({ field: "the English text" }),
       });
     }
     if (node.source === "assistant") {
@@ -150,14 +150,14 @@ export const SayConfigSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["instruction"],
-          message: "The English instruction is required",
+          message: requiredMessage({ field: "the English instruction" }),
         });
       }
       if (!hasEnglish(node.fallback)) {
         ctx.addIssue({
           code: "custom",
           path: ["fallback"],
-          message: "A fallback text is required",
+          message: requiredMessage({ field: "fallback text" }),
         });
       }
     }

@@ -38,7 +38,7 @@ const provider = {
 };
 
 /**
- * The "Add provider" tip reads the session through the auth api (`auth.api`);
+ * The "New provider" tip reads the session through the auth api (`auth.api`);
  * signed out here, so it never reads the dismissed tips.
  */
 const sessionRef = createApiRef<{
@@ -97,7 +97,7 @@ describe("ProviderList: deleting asks for confirmation first", () => {
     const view = await renderList({ rules: [MANAGE] });
     fireEvent.click((await view.findAllByLabelText("Delete provider"))[0]!);
     expect(deleteCalls(view)).toHaveLength(0);
-    fireEvent.click(await view.findByRole("button", { name: "Delete" }));
+    fireEvent.click(await view.findByRole("button", { name: "Delete provider" }));
     await waitFor(() =>
       expect(deleteCalls(view)).toEqual([
         { pluginId: "gitops", procedure: "deleteProvider", input: { id: "p1" } },
@@ -109,7 +109,7 @@ describe("ProviderList: deleting asks for confirmation first", () => {
     const view = await renderList({ rules: [MANAGE] });
     fireEvent.click((await view.findAllByLabelText("Delete provider"))[0]!);
     fireEvent.click(await view.findByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(view.queryByRole("button", { name: "Delete" })).toBeNull());
+    await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
     expect(deleteCalls(view)).toHaveLength(0);
   });
 });
@@ -161,9 +161,9 @@ describe("ProviderList: the editor is a page", () => {
       apis: [mockApi(GitOpsApi, { listProviders: async () => [provider] })],
     });
 
-  it("opens the create page from Add provider", async () => {
+  it("opens the create page from New provider", async () => {
     const view = await render();
-    fireEvent.click(await view.findByRole("button", { name: /Add provider/ }));
+    fireEvent.click(await view.findByRole("button", { name: /New provider/ }));
     expect(await view.findByText("New provider page")).toBeTruthy();
   });
 

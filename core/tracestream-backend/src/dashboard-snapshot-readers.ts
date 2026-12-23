@@ -22,7 +22,7 @@ import {
  *   (`getOpBuckets`), served exactly as the signed-in panel draws them.
  * - `traces` (a list of trace ids): the recent traces grouped by service and
  *   operation with counts, error counts and durations
- *   (`tracesToWallSummaryFrame`), labelled as a summary.
+ *   (`tracesToWallSummaryFrame`), labeled as a summary.
  *
  * Access: the stream id is gated with the creator's global
  * `tracestream.stream.read` rule or a team grant on that stream BEFORE any

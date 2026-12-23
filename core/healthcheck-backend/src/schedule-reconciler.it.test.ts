@@ -10,7 +10,7 @@
  * reschedule, and prefix-scoped orphan cancellation actually removing the right
  * schedulers from Redis.
  *
- * To honour the dependency direction (healthcheck-backend must not depend on a
+ * To honor the dependency direction (healthcheck-backend must not depend on a
  * queue *implementation* plugin), this drives raw `bullmq` primitives through a
  * thin shim that mirrors the `BullMQQueue` adapter's recurring methods
  * EXACTLY - `upsertJobScheduler` / `getJobSchedulers` / `removeJobScheduler`.

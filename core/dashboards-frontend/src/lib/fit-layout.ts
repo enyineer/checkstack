@@ -22,7 +22,7 @@ function desiredRows({
  * overlap. Each band takes the height its tallest member needs (a fitted
  * widget's content rows, or a regular panel's stored height); panels that
  * reached the band's bottom in the stored layout are stretched to the new
- * bottom, so neighbours stay aligned; and every later band moves up or down
+ * bottom, so neighbors stay aligned; and every later band moves up or down
  * by the change. A band whose members are all empty widgets collapses to zero
  * rows. Horizontal placement is never changed.
  *

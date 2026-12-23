@@ -89,7 +89,7 @@ export function ChannelIdentityPanel({ identity }: ChannelIdentityPanelProps) {
     },
   });
   const disconnect = client.disconnectChannelIdentity.useMutation({
-    toast: { ok: `Disconnected from ${channel}`, fail: "Failed to disconnect" },
+    toast: { ok: `Disconnected from ${channel}.`, fail: "Could not disconnect" },
   });
 
   const view = identityView({ identity });

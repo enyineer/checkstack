@@ -60,7 +60,7 @@ export const IncidentsRenderer: React.FC<RendererProps<IncidentsDto>> = ({
                   <Subheading headingLevel={4}>{inc.title}</Subheading>
                 </MaybeLink>
                 {/* Severity carries the hue; the lifecycle is neutral - one
-                    coloured dimension per row (see `StatusBadge`). */}
+                    colored dimension per row (see `StatusBadge`). */}
                 <StatusBadge
                   status={severityStatus(inc.severity)}
                   size="sm"

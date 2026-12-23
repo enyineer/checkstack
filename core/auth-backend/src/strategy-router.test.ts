@@ -13,7 +13,7 @@ import {
 /**
  * The strategy surface of the auth router: what the login page and the admin
  * pages are told, how enabled state and ownership are decided. Nothing here
- * depends on a strategy's id; every behaviour is a declared one.
+ * depends on a strategy's id; every behavior is a declared one.
  */
 
 const admin = {

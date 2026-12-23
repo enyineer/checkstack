@@ -40,7 +40,7 @@ ck_a1b2c3d4-e5f6-7890-abcd-ef1234567890_f8k2mN9xZpW3qR7vL5tY
 
 ## Rotation
 
-Use the **Regenerate secret** button on the Applications table to rotate a key. The old secret stops working immediately when the new one is generated, so update consumers before regenerating.
+Use the **Replace secret** button on the Applications table to replace a key. The old secret stops working immediately when the new one is generated, so update consumers before replacing it.
 
 ## Team assignments
 
@@ -51,7 +51,7 @@ The same Teams page that manages user assignments handles applications - add the
 ## Security best practices
 
 1. **Store secrets securely** - Use environment variables or secret managers.
-2. **Rotate secrets periodically** - Use the **Regenerate secret** button in the UI.
+2. **Rotate secrets periodically** - Use the **Replace secret** button in the UI.
 3. **Apply least privilege** - Assign only the roles/access rules needed.
 4. **Monitor usage** - Check the **Last used** column for inactive applications.
 5. **Delete unused applications** - Expired keys stop working immediately.

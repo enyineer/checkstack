@@ -25,7 +25,7 @@ export interface StreamSettingsSchemaFormProps<C extends object, CIn> {
 
 /**
  * The settings form of a log, metric or trace stream, rendered by the shared
- * `SchemaForm` from the stream kind's form definition: sections, labelled
+ * `SchemaForm` from the stream kind's form definition: sections, labeled
  * fields, durations in the stored unit, inline errors and the save bar. The
  * form is seeded once per stream id, so a background refetch never overwrites
  * edits in progress.

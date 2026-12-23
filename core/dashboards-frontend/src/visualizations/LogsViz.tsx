@@ -1,7 +1,7 @@
 import React, { useId, useMemo, useState } from "react";
 import { ScrollText } from "lucide-react";
 import type { LogEntry, VisualizationProps } from "@checkstack/dashboards-common";
-import { RowButton, StatusGlyph, cn, statusKindStyles, getDisplayIntlZone, IdText, formatTime } from "@checkstack/ui";
+import { RowButton, StatusGlyph, cn, statusKindStyles, getDisplayIntlZone, IdText, formatTime, NoValue } from "@checkstack/ui";
 import { LOG_LEVEL_STATUS } from "../lib/palette";
 import { LogsOptionsSchema, parseOptions } from "../lib/viz-options";
 import { PanelMessage } from "../components/option-fields";
@@ -41,7 +41,7 @@ const LogRow: React.FC<{ entry: LogEntry; showTime: boolean; wrap: boolean }> = 
         <span
           className={cn("w-10 shrink-0 uppercase", statusKindStyles[levelStatus].text)}
         >
-          {entry.level === "unknown" ? "—" : entry.level}
+          {entry.level === "unknown" ? <NoValue /> : entry.level}
         </span>
         <span className={cn("min-w-0 flex-1 text-foreground", wrap ? "whitespace-pre-wrap break-words" : "truncate")}>
           {entry.message}

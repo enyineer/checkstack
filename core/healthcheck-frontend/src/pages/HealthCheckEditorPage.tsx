@@ -10,7 +10,7 @@ import {
   useBreadcrumbLabel,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, formatDuration, resolveRoute, type ResultEnvelope } from "@checkstack/common";
+import { extractErrorMessage, formatDuration, resolveRoute, type ResultEnvelope, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import {
   checkTypeLabel,
   describeHealthCheckDraft,
@@ -270,10 +270,10 @@ const HealthCheckEditorPageContent = () => {
   const disassociateSystem = healthCheckClient.disassociateSystem.useMutation();
   const updateRetention = healthCheckClient.updateRetentionConfig.useMutation();
   const pauseConfiguration = healthCheckClient.pauseConfiguration.useMutation({
-    toast: { ok: "Check paused", fail: "Could not pause the check" },
+    toast: { ok: "Check paused.", fail: "Could not pause the check" },
   });
   const resumeConfiguration = healthCheckClient.resumeConfiguration.useMutation({
-    toast: { ok: "Check resumed", fail: "Could not resume the check" },
+    toast: { ok: "Check resumed.", fail: "Could not resume the check" },
   });
   const testNow = healthCheckClient.testNow.useGatedMutation();
   const canCreateConfig = createConfiguration.allowed;
@@ -739,14 +739,7 @@ const HealthCheckEditorPageContent = () => {
     Object.keys(staged.rows).length > 0 ||
     staged.removed.length > 0 ||
     editorParts.dirty.length > 0;
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: "You have unsaved changes to this health check. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
 
   /** Expand the anchor's section first, then scroll once that is committed. */
   const jumpTo = React.useCallback(
@@ -876,7 +869,7 @@ const HealthCheckEditorPageContent = () => {
       };
       setStaged(remaining);
       const failed = outcome.results.filter((result) => !result.ok);
-      if (failed.length === 0) toast.success(mode === "create" ? "Health check created" : "Health check saved");
+      if (failed.length === 0) toast.success(mode === "create" ? doneText({ thing: "Health check", done: "created" }) : CHANGES_SAVED);
       const newId = outcome.configurationId;
       if (!routeConfigId && newId) {
         setCreatedId(newId);
@@ -942,11 +935,11 @@ const HealthCheckEditorPageContent = () => {
       resumeConfiguration.mutate({ id: routeConfigId });
       return;
     }
-    const ok = await confirm({
-      title: "Pause this check now?",
-      description: "It stops running on every system right away. Unsaved changes on this page stay unsaved.",
-      confirmLabel: "Pause now",
-      tone: "warning",
+    const ok = await confirm.confirmAction({
+      action: "pause",
+      type: "health check",
+      name: savedConfig?.name ?? "this health check",
+      effect: "It stops running on every system right away. Unsaved changes on this page stay unsaved.",
     });
     if (ok) pauseConfiguration.mutate({ id: routeConfigId });
   };
@@ -991,7 +984,7 @@ const HealthCheckEditorPageContent = () => {
   );
   if (mode === "edit" && editor.isLoading) {
     return (
-      <PageLayout title="Edit health check" loading>
+      <PageLayout title={editorTitle({ kind: "health check", mode: "edit" })} loading>
         <div />
       </PageLayout>
     );
@@ -999,7 +992,7 @@ const HealthCheckEditorPageContent = () => {
   if (mode === "edit" && editor.isError && isRefusal(editor.error)) return notFound;
   if (mode === "edit" && editor.isError) {
     return (
-      <PageLayout title="Edit health check">
+      <PageLayout title={editorTitle({ kind: "health check", mode: "edit" })}>
         <QueryErrorState error={editor.error} onRetry={editor.refetch} resource="health check" />
       </PageLayout>
     );
@@ -1227,7 +1220,7 @@ const HealthCheckEditorPageContent = () => {
 
   return (
     <PageLayout
-      title={mode === "edit" ? draft.name || "Health check" : "New health check"}
+      title={editorTitle({ kind: "health check", mode: mode === "edit" ? "edit" : "create", name: draft.name })}
       subtitle={typeLabel ?? "Choose what to check, where it runs and when it alerts."}
       maxWidth="full"
       actions={

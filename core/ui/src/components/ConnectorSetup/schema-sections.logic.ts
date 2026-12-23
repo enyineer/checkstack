@@ -9,7 +9,7 @@ import type { JsonSchema, JsonSchemaProperty } from "../DynamicForm/types";
 /**
  * Pure rules of the connector setup kit: cutting a config schema into the
  * editor-page sections it declares (`x-sections`), merging one section's form
- * value back, summarising a section on one line and turning validation
+ * value back, summarizing a section on one line and turning validation
  * problems into save-bar issues. See `schema-sections.logic.test.ts`.
  */
 

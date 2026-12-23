@@ -207,7 +207,7 @@ export const metricstreamContract = {
    * Metric names across several streams (the Signals explorer). Handler-
    * enforced authorization: the handler narrows the scope to the caller's
    * readable streams with the `listFilter` read-visibility hook BEFORE it queries
-   * (pure decision + behavioural test in telemetry-common `multi-stream.ts`).
+   * (pure decision + behavioral test in telemetry-common `multi-stream.ts`).
    */
   listMetricNamesAcrossStreams: proc({
     ai: {

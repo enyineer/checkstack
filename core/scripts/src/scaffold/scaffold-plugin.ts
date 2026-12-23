@@ -28,7 +28,7 @@ import {
  * the same code runs both in-monorepo (`create`) and from a standalone
  * bootstrapper (`create-checkstack-plugin`, Phase 2).
  *
- * Mode-specific behaviour:
+ * Mode-specific behavior:
  *   - `monorepo`: writes into `<rootDir>/<location>/<name>`, keeps the
  *     template's `workspace:*` ranges verbatim, and refreshes the root
  *     TypeScript project references afterwards.
@@ -222,7 +222,7 @@ async function rewriteRenderedPackageJson({
 /**
  * Render one plugin package type into the mode-appropriate target dir.
  *
- * Behaviour-preserving for the in-monorepo `create` command: same target
+ * Behavior-preserving for the in-monorepo `create` command: same target
  * layout, same `copyTemplate`, same references refresh. Standalone mode
  * additionally rewrites `workspace:*` ranges to concrete versions.
  */

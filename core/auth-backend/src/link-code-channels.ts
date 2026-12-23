@@ -35,7 +35,7 @@ export function maskEmail({ email }: { email: string }): string {
 
 /**
  * The channels to offer. A channel that `requiresVerifiedEmail` survives only
- * when the account has a verified, non-placeholder address (defence in depth: a
+ * when the account has a verified, non-placeholder address (defense in depth: a
  * provider must not invent one), and its label is rebuilt from that address,
  * masked. Duplicate ids keep the first.
  */

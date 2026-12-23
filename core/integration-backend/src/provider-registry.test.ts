@@ -1,6 +1,6 @@
 import { testPluginMetadata, Versioned, secret } from "@checkstack/common";
 /**
- * Provider registry behaviour tests — scoped to connection-management
+ * Provider registry behavior tests — scoped to connection-management
  * after the Automation Platform migration. Subscription / delivery
  * concerns moved to the trigger / action registries on the automation
  * side; the integration registry now only owns connection schemas.

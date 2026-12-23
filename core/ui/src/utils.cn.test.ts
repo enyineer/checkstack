@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { cn } from "./utils";
 
 describe("cn with the Porcelain scale", () => {
-  it("keeps a text colour next to the custom kpi size", () => {
+  it("keeps a text color next to the custom kpi size", () => {
     expect(cn("text-ink", "text-kpi")).toBe("text-ink text-kpi");
   });
 

@@ -16,7 +16,7 @@ const READY_SIGNAL = `printf '%s\\n' "$$" >&9`;
 describe("buildRootlessInnerScript — fail-closed filter ordering", () => {
   const inner = buildRootlessInnerScript({ nftRulesetPath: "/run/egress.nft" });
 
-  it("loads the nft filter BEFORE signalling readiness or exec'ing", () => {
+  it("loads the nft filter BEFORE signaling readiness or exec'ing", () => {
     const nftIdx = inner.indexOf("nft -f");
     const readyIdx = inner.indexOf(READY_SIGNAL);
     const execIdx = inner.indexOf('exec "$@"');

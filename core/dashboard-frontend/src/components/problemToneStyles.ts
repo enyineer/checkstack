@@ -4,7 +4,7 @@ import { TRIAGE_TONE_BUCKETS } from "@checkstack/triage-common";
 
 /**
  * How a system's worst signal tone reads on the dashboard: the Porcelain
- * status kind (glyph + colour, rendered by `StatusBadge` / `StatusGlyph`) and
+ * status kind (glyph + color, rendered by `StatusBadge` / `StatusGlyph`) and
  * the word shown next to it. Mirrors catalog's `signalStatusKind`: error ->
  * down, warn -> degraded, info -> neutral (no glyph, D7). The labels match the
  * fleet header's filter vocabulary.

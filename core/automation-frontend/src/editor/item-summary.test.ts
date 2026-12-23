@@ -243,7 +243,7 @@ describe("summarizeTrigger outcome", () => {
     );
   });
 
-  it("defaults the behaviour to each and keeps plain triggers unchanged", () => {
+  it("defaults the behavior to each and keeps plain triggers unchanged", () => {
     expect(
       summarizeTrigger(
         { event: "healthcheck.system_unhealthy", target: { systems: ["a", "b"] } },

@@ -52,7 +52,7 @@ function itemLine({ item }: { item: RichDigestItem }): string {
 /**
  * Build the Slack Block Kit digest: a header, a context line (why it was held
  * and the window), the items packed into sections under Slack's 3000 character
- * limit, a "+N more" context line and an inbox button, in a severity-coloured
+ * limit, a "+N more" context line and an inbox button, in a severity-colored
  * attachment. Untrusted text is entity-escaped.
  */
 export function buildSlackDigestPayload({

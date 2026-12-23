@@ -1,4 +1,4 @@
-import { REFRESH_INTERVALS } from "@checkstack/common";
+import { REFRESH_INTERVALS, requiredMessage } from "@checkstack/common";
 import React, { useId, useMemo, useState } from "react";
 import { Download, Trash } from "lucide-react";
 import {
@@ -69,7 +69,7 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
   const [refresh, setRefresh] = useState(String(dashboard.settings.refreshSeconds));
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const titleError =
-    submitAttempted && title.trim() === "" ? "Enter a title." : undefined;
+    submitAttempted && title.trim() === "" ? requiredMessage({ field: "title" }) : undefined;
   const [sharing, setSharing] = useState({
     visibility: dashboard.visibility,
     visibleRoleIds: dashboard.visibleRoleIds,

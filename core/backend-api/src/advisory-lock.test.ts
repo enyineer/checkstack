@@ -7,7 +7,7 @@ import {
 
 /**
  * Faithful fake of a `pg.Pool` that models Postgres' per-connection
- * advisory-lock semantics for BOTH lock flavours:
+ * advisory-lock semantics for BOTH lock flavors:
  *
  * SESSION locks (`tryAcquire`):
  *   - A key can be held by at most one connection at a time.
@@ -21,7 +21,7 @@ import {
  *   - `pg_advisory_xact_lock` BLOCKS until the key is free, then binds it to
  *     the acquiring connection's transaction.
  *   - `COMMIT` / `ROLLBACK` release every xact lock held by that connection
- *     and wake the next blocked waiter (FIFO) — modelling auto-release and
+ *     and wake the next blocked waiter (FIFO) — modeling auto-release and
  *     the serialization guarantee.
  *
  * This lets the tests prove the service keeps acquire + release on ONE

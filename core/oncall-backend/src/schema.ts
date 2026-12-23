@@ -341,7 +341,7 @@ export const pageExternalLinks = pgTable(
     targetId: text("target_id")
       .notNull()
       .references(() => pagingSyncTargets.id, { onDelete: "cascade" }),
-    /** Denormalised from the target: inbound callbacks find a link by provider and external id. */
+    /** Denormalized from the target: inbound callbacks find a link by provider and external id. */
     providerId: text("provider_id").notNull(),
     externalId: text("external_id").notNull(),
     externalUrl: text("external_url"),

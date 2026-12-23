@@ -328,7 +328,7 @@ export function createScopedDb<TSchema extends Record<string, unknown>>(
             }
 
             // Execute the query inside a transaction with search_path set,
-            // timing the standalone-query wall-clock (labelled by operation).
+            // timing the standalone-query wall-clock (labeled by operation).
             recordScopedQuery();
             const promise = timeScopedQuery(chainInfo.method, () =>
               baseDb.transaction(async (tx) => {

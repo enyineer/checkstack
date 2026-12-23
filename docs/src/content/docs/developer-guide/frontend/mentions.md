@@ -100,7 +100,7 @@ declares a `mentionType` without a `detailKind` never links.
 ### Notification bodies flatten mentions
 
 `checkstack:` is an internal scheme, and notification channels do not
-understand it: the email sanitiser drops the href and leaves a dead anchor,
+understand it: the email sanitizer drops the href and leaves a dead anchor,
 while Slack's mrkdwn emits `<checkstack:incident/123|Label>` and shows the
 internal URI to the recipient. So `sanitizeUpdateMessage` removes the link and
 keeps only the label, at the one point every channel's body flows through.

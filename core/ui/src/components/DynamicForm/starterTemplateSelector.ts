@@ -27,7 +27,7 @@ export function starterChoicesFor({
 
 /**
  * Pure decision function powering the "seed empty editor with a starter
- * template" behaviour in `MultiTypeEditorField`. Returns the starter
+ * template" behavior in `MultiTypeEditorField`. Returns the starter
  * content to install (the FIRST choice of the language), or `undefined` if
  * the field shouldn't be touched.
  *

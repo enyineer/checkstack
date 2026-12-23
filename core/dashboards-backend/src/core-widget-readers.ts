@@ -106,7 +106,7 @@ export const systemHealthWidgetReader: DashboardWidgetSnapshotReader = {
       readable.length === 0
         ? []
         : await readIssueGroups({ readIssues, systemIds: readable });
-    // Defence in depth: keep only systems the creator may read.
+    // Defense in depth: keep only systems the creator may read.
     const groups = answered.filter((group) => readableSet.has(group.systemId));
     const { title, frame } = buildSystemHealthFrame({
       groups,

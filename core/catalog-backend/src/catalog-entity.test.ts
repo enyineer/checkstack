@@ -123,7 +123,7 @@ describe("catalogSystemChangeToPayload — payloadSchema parity", () => {
 });
 
 describe("toCatalogSystemState / toCatalogGroupState", () => {
-  it("projects a system, normalising null description + metadata", () => {
+  it("projects a system, normalizing null description + metadata", () => {
     expect(
       toCatalogSystemState({
         name: "API",
@@ -133,7 +133,7 @@ describe("toCatalogSystemState / toCatalogGroupState", () => {
     ).toEqual({ name: "API", description: null, metadata: {} });
   });
 
-  it("projects a group, normalising null metadata", () => {
+  it("projects a group, normalizing null metadata", () => {
     expect(
       toCatalogGroupState({ name: "Team A", metadata: null }),
     ).toEqual({ name: "Team A", metadata: {} });

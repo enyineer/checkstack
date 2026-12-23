@@ -111,36 +111,36 @@ describe("issue_updated", () => {
 
 describe("lifecycle: issue_matched / issue_unmatched", () => {
   const plain = snapshot({ components: ["API"] });
-  const labelled = { ...plain, labels: ["checkstack"] };
+  const labeled = { ...plain, labels: ["checkstack"] };
 
   it("matched: created already matching", () => {
-    expect(isIssueMatched(payload({ current: labelled }), lifecycleFilter)).toBe(true);
+    expect(isIssueMatched(payload({ current: labeled }), lifecycleFilter)).toBe(true);
   });
 
   it("matched: the keyword (label) is added later", () => {
-    const p = payload({ previous: plain, current: labelled });
+    const p = payload({ previous: plain, current: labeled });
     expect(isIssueMatched(p, lifecycleFilter)).toBe(true);
     expect(isIssueUnmatched(p, lifecycleFilter)).toBe(false);
   });
 
   it("matched: does not re-fire while the issue keeps matching", () => {
-    const p = payload({ previous: labelled, current: { ...labelled, summary: "edited" } });
+    const p = payload({ previous: labeled, current: { ...labeled, summary: "edited" } });
     expect(isIssueMatched(p, lifecycleFilter)).toBe(false);
     expect(isIssueUnmatched(p, lifecycleFilter)).toBe(false);
   });
 
   it("unmatched: the keyword (label) is removed", () => {
-    const p = payload({ previous: labelled, current: plain });
+    const p = payload({ previous: labeled, current: plain });
     expect(isIssueUnmatched(p, lifecycleFilter)).toBe(true);
     expect(isIssueMatched(p, lifecycleFilter)).toBe(false);
   });
 
   it("unmatched: the issue is closed (excludeDone)", () => {
-    const closed = { ...labelled, status: "Done", statusCategory: "done" as const };
-    expect(isIssueUnmatched(payload({ previous: labelled, current: closed }), lifecycleFilter)).toBe(true);
+    const closed = { ...labeled, status: "Done", statusCategory: "done" as const };
+    expect(isIssueUnmatched(payload({ previous: labeled, current: closed }), lifecycleFilter)).toBe(true);
     // Without excludeDone, closing keeps it matching.
     expect(
-      isIssueUnmatched(payload({ previous: labelled, current: closed }), {
+      isIssueUnmatched(payload({ previous: labeled, current: closed }), {
         ...lifecycleFilter,
         excludeDone: false,
       }),
@@ -148,12 +148,12 @@ describe("lifecycle: issue_matched / issue_unmatched", () => {
   });
 
   it("matched: a closed issue is reopened (excludeDone)", () => {
-    const closed = { ...labelled, status: "Done", statusCategory: "done" as const };
-    expect(isIssueMatched(payload({ previous: closed, current: labelled }), lifecycleFilter)).toBe(true);
+    const closed = { ...labeled, status: "Done", statusCategory: "done" as const };
+    expect(isIssueMatched(payload({ previous: closed, current: labeled }), lifecycleFilter)).toBe(true);
   });
 
   it("unmatched: the component is removed", () => {
-    const p = payload({ previous: labelled, current: { ...labelled, components: [] } });
+    const p = payload({ previous: labeled, current: { ...labeled, components: [] } });
     expect(isIssueUnmatched(p, lifecycleFilter)).toBe(true);
   });
 
@@ -166,8 +166,8 @@ describe("lifecycle: issue_matched / issue_unmatched", () => {
 });
 
 describe("deletion", () => {
-  const labelled = snapshot({ components: ["API"], labels: ["checkstack"] });
-  const gone = payload({ previous: labelled, current: labelled, deleted: true });
+  const labeled = snapshot({ components: ["API"], labels: ["checkstack"] });
+  const gone = payload({ previous: labeled, current: labeled, deleted: true });
 
   it("a deleted matching issue stops matching and fires issue_deleted", () => {
     expect(isIssueUnmatched(gone, lifecycleFilter)).toBe(true);
@@ -193,29 +193,29 @@ describe("deletion", () => {
 
 describe("issue_lifecycle phase", () => {
   const plain = snapshot({ components: ["API"] });
-  const labelled = { ...plain, labels: ["checkstack"] };
+  const labeled = { ...plain, labels: ["checkstack"] };
 
   it("maps each change to exactly one phase for this automation's filter", () => {
-    expect(issueLifecyclePhase(payload({ current: labelled }), lifecycleFilter)).toBe("opened");
-    expect(issueLifecyclePhase(payload({ previous: plain, current: labelled }), lifecycleFilter)).toBe("opened");
+    expect(issueLifecyclePhase(payload({ current: labeled }), lifecycleFilter)).toBe("opened");
+    expect(issueLifecyclePhase(payload({ previous: plain, current: labeled }), lifecycleFilter)).toBe("opened");
     expect(
-      issueLifecyclePhase(payload({ previous: labelled, current: { ...labelled, summary: "x" } }), lifecycleFilter),
+      issueLifecyclePhase(payload({ previous: labeled, current: { ...labeled, summary: "x" } }), lifecycleFilter),
     ).toBe("updated");
-    expect(issueLifecyclePhase(payload({ previous: labelled, current: plain }), lifecycleFilter)).toBe("closed");
+    expect(issueLifecyclePhase(payload({ previous: labeled, current: plain }), lifecycleFilter)).toBe("closed");
     expect(
-      issueLifecyclePhase(payload({ previous: labelled, current: labelled, deleted: true }), lifecycleFilter),
+      issueLifecyclePhase(payload({ previous: labeled, current: labeled, deleted: true }), lifecycleFilter),
     ).toBe("closed");
   });
 
   it("is undefined for changes outside the filter", () => {
     const other = snapshot({ components: ["Web"] });
     expect(issueLifecyclePhase(payload({ previous: other, current: { ...other, summary: "y" } }), lifecycleFilter)).toBeUndefined();
-    expect(issueLifecyclePhase(payload({ current: labelled }), { connectionId: "nope", projectKey: "OPS" })).toBeUndefined();
+    expect(issueLifecyclePhase(payload({ current: labeled }), { connectionId: "nope", projectKey: "OPS" })).toBeUndefined();
   });
 
   it("projects the phase into the payload for the run", async () => {
     const lifecycle = createJiraIssueTriggers().find((t) => t.id === "issue_lifecycle")!;
-    const p = payload({ previous: labelled, current: plain });
+    const p = payload({ previous: labeled, current: plain });
     expect(await lifecycle.evaluateConfig?.({ payload: p, config: lifecycleFilter })).toBe(true);
     expect(await lifecycle.projectPayload?.({ payload: p, config: lifecycleFilter })).toMatchObject({ lifecycle: "closed", issueKey: "OPS-1" });
   });

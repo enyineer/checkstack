@@ -145,7 +145,7 @@ describe("RoleEditorPage: routes", () => {
 
   it("opens a custom role for editing, with nothing to save until it changes", async () => {
     renderPage({ path: "/settings/access/role/oncall" });
-    expectPresent(await screen().findByRole("heading", { name: "Edit On-call", level: 1 }));
+    expectPresent(await screen().findByRole("heading", { name: "On-call", level: 1 }));
     expectDisabled(screen().getByRole("button", { name: "No changes" }));
     fireEvent.click(screen().getByLabelText("Manage incidents"));
     expectEnabled(screen().getByRole("button", { name: "Review changes" }));
@@ -251,7 +251,7 @@ describe("RoleEditorPage: saving", () => {
   it("jumps to a missing name instead of saving", async () => {
     renderPage({ path: "/settings/access/role/new" });
     fireEvent.click(await screen().findByRole("button", { name: "Review and create" }));
-    expect((await screen().findAllByText("Give the role a name.")).length).toBeGreaterThan(0);
+    expect((await screen().findAllByText("Enter a name.")).length).toBeGreaterThan(0);
     expect(screen().getByLabelText(/^Name/).getAttribute("aria-invalid")).toBe("true");
     expect(screen().queryByText(/Create ".*"\?/)).toBeNull();
     expect(harness.calls).toHaveLength(0);

@@ -26,11 +26,11 @@ describe("decisionToastText", () => {
         ],
       }),
     ).toBe(
-      "2 approved, 1 skipped (expired, already decided, already connected elsewhere or the user has more access than you)",
+      "2 approved, 1 skipped (expired, already decided, already connected elsewhere or the user has more access than you).",
     );
     expect(decisionToastText({ results: [{ outcome: "denied" }] })).toBe(
-      "1 denied",
+      "1 denied.",
     );
-    expect(decisionToastText({ results: [] })).toBe("Nothing to decide");
+    expect(decisionToastText({ results: [] })).toBe("Nothing to decide.");
   });
 });

@@ -114,11 +114,11 @@ export function MirrorsSection({
   };
 
   const remove = async (rule: MirrorRule) => {
-    const ok = await confirm({
-      title: `Remove the rule "${rule.name || rule.match || "unnamed"}"?`,
-      description:
-        "Downloads it covered go to their original URL (if direct fallback is allowed).",
-      confirmLabel: "Remove rule",
+    const ok = await confirm.confirmAction({
+      action: "remove",
+      type: "rule",
+      name: rule.name || rule.match || "the rule without a name",
+      effect: "Downloads it covered go to their original URL (if direct fallback is allowed).",
     });
     if (ok)
       setRules((current) => current.filter((entry) => entry.id !== rule.id));
@@ -384,7 +384,7 @@ export function MirrorsSection({
                 Unsaved changes
               </span>
               <Button variant="ghost" onClick={() => setRules([...baseline])}>
-                Discard
+                Discard changes
               </Button>
             </>
           )}

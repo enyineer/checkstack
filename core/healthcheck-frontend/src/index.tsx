@@ -246,7 +246,7 @@ export default createFrontendPlugin({
           default: m.CatalogBrowseHealthFiller,
         })),
     }),
-    // System hub: Checks tab, Overview card and "Add health check".
+    // System hub: Checks tab, Overview card and "New health check".
     ...healthCheckSystemHubExtensions,
     ext.slot(CatalogSystemActionsSlot, {
       id: "catalog.system-actions",

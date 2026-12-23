@@ -236,7 +236,7 @@ export async function fireDwell(args: FireDwellArgs): Promise<WorkOutcome> {
 
   if (late && !(await isConfirmedNow({ deps, dwell }))) {
     deps.logger.info(
-      `Dwell ${dwell.id} of automation ${dwell.automationId} was due at ${dwell.fireAt.toISOString()} and what it waited on cannot be checked any more; not firing`,
+      `Dwell ${dwell.id} of automation ${dwell.automationId} was due at ${dwell.fireAt.toISOString()} and what it waited on cannot be checked anymore; not firing`,
     );
     return "stale";
   }

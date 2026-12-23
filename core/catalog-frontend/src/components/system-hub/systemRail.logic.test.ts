@@ -41,7 +41,7 @@ describe("railContacts", () => {
     ]);
   });
 
-  it("a contact labelled on-call is not treated specially (schedules decide who is on call)", () => {
+  it("a contact labeled on-call is not treated specially (schedules decide who is on call)", () => {
     const contacts: SystemContact[] = [
       { id: "x", systemId: "s", type: "mailbox", email: "x@example.com", label: "Callback list", createdAt },
       { id: "y", systemId: "s", type: "mailbox", email: "y@example.com", label: "On-call", createdAt },

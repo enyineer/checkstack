@@ -39,7 +39,7 @@ try {
     target: input.target,
   });
   // Warm up, THEN measure. The first read through a freshly built storage service
-  // makes the runtime initialise ~69 MB of heap and external memory once (code,
+  // makes the runtime initialize ~69 MB of heap and external memory once (code,
   // client state; measured: constant whatever the object size, no resident-memory
   // growth, and it lands before the first byte is read). Whether that happens
   // before or after the baseline is a race, so an unlucky run counted it as

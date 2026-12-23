@@ -109,7 +109,7 @@ describe("rules", () => {
   test("spin-outside-spinner", () => {
     expect(count({ rule: "spin-outside-spinner", source: `"size-4 animate-spin"` })).toBe(1);
   });
-  test("field-error-p needs a small size AND the destructive colour on a p/span/div", () => {
+  test("field-error-p needs a small size AND the destructive color on a p/span/div", () => {
     const source = `<p className="text-xs text-destructive">a</p>\n<span className="text-sm text-status-down-text">b</span>\n<p className="text-sm text-muted-foreground">c</p>\n<p className="text-destructive">d</p>`;
     expect(count({ rule: "field-error-p", source })).toBe(2);
   });

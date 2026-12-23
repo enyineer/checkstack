@@ -47,7 +47,7 @@ export {
   barBudget,
   barSlots,
   breakAtGaps,
-  groupNeighbours,
+  groupNeighbors,
   pointMarks,
   usualGap,
 } from "./series-marks";

@@ -8,7 +8,7 @@
  * dynamic `import()`, an `import.meta.glob`) is invisible to it. This scans the
  * non-test sources of every platform package, the host shell (`core/frontend`,
  * `core/backend`) and the foundation packages and fails on:
- *  - a specifier naming a DOMAIN package (`@checkstack/<domain>-<flavour>` or a
+ *  - a specifier naming a DOMAIN package (`@checkstack/<domain>-<flavor>` or a
  *    package under `plugins/`), whatever the import form, and
  *  - a relative specifier that climbs out of its own package (`../../x-common`).
  * The sets are derived (`DOMAIN_PLUGINS`, the `plugins/` folder), and a stale
@@ -26,12 +26,12 @@ import {
 } from "../core/scripts/src/doctor/dependency-direction.logic";
 
 const ROOT = path.join(import.meta.dir, "..");
-const FLAVOURS = ["common", "backend", "frontend", "backend-api"] as const;
+const FLAVORS = ["common", "backend", "frontend", "backend-api"] as const;
 
 function packageNames(): { domain: Set<string>; dirs: string[] } {
   const domain = new Set<string>();
   for (const stem of DOMAIN_PLUGINS) {
-    for (const flavour of FLAVOURS) domain.add(`@checkstack/${stem}-${flavour}`);
+    for (const flavor of FLAVORS) domain.add(`@checkstack/${stem}-${flavor}`);
   }
   for (const manifest of new Glob("plugins/*/package.json").scanSync({ cwd: ROOT })) {
     const json = JSON.parse(readFileSync(path.join(ROOT, manifest), "utf8")) as {
@@ -41,7 +41,7 @@ function packageNames(): { domain: Set<string>; dirs: string[] } {
   }
   const dirs = ["core/frontend", "core/backend"];
   for (const stem of PLATFORM_PLUGINS) {
-    for (const flavour of FLAVOURS) dirs.push(`core/${stem}-${flavour}`);
+    for (const flavor of FLAVORS) dirs.push(`core/${stem}-${flavor}`);
   }
   for (const name of FOUNDATION_PACKAGES) dirs.push(`core/${name.replace("@checkstack/", "")}`);
   return {

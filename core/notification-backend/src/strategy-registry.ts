@@ -149,7 +149,7 @@ export function createNotificationStrategyRegistry({
 
     getStrategiesForUser({ accessRules }) {
       // Admins carry the `"*"` wildcard (enriched users collapse the admin
-      // role to it) - honour it like every other access-rule check.
+      // role to it) - honor it like every other access-rule check.
       return [...derived.values()]
         .map((d) => d.registered)
         .filter(

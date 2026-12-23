@@ -86,7 +86,7 @@ describe("reconcileActiveRow / rowTabIndex", () => {
 });
 
 describe("isTypingTarget", () => {
-  it("recognises form fields and editable content", () => {
+  it("recognizes form fields and editable content", () => {
     expect(isTypingTarget({ tagName: "INPUT", isContentEditable: false })).toBe(true);
     expect(isTypingTarget({ tagName: "TEXTAREA", isContentEditable: false })).toBe(true);
     expect(isTypingTarget({ tagName: "DIV", isContentEditable: true })).toBe(true);

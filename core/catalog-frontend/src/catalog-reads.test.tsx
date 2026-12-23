@@ -104,7 +104,7 @@ describe("System hub rail", () => {
       apis: [mockApi(CatalogApi, { getSystemActivity: backendDown })],
     });
     expect(
-      await view.findByText("Recent changes could not be loaded."),
+      await view.findByText("Could not load the recent changes."),
     ).toBeTruthy();
     expect(view.queryByText("No recent changes")).toBeNull();
   });
@@ -131,7 +131,7 @@ describe("System hub rail", () => {
       ],
     });
     expect(
-      await view.findByText("Downstream systems could not be loaded."),
+      await view.findByText("Could not load the downstream systems."),
     ).toBeTruthy();
     expect(view.queryByText("Nothing depends on this system")).toBeNull();
   });

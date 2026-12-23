@@ -29,11 +29,11 @@ const RECORDING = readFileSync(
 test.describe("browser check editor", () => {
   test("a stored secret exists to bind the recorded password to", async ({ page }) => {
     await page.goto("/settings/secrets", { waitUntil: "domcontentloaded" });
-    await page.getByRole("button", { name: "Add secret" }).click();
+    await page.getByRole("button", { name: "New secret" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel(/^Name/).fill(SECRET_NAME);
     await dialog.getByLabel(/^Value/).fill(`pw-${NS}`);
-    await dialog.getByRole("button", { name: "Add secret" }).click();
+    await dialog.getByRole("button", { name: "Create secret" }).click();
     await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
   });
 

@@ -11,7 +11,7 @@ import type { StatusKind } from "@checkstack/common";
  * - unknown / unmapped                             -> `nodata`
  *
  * The same status feeds the access badge (glyph + word), the user-type icon
- * colour and the filter buttons, so the signal never rests on hue alone.
+ * color and the filter buttons, so the signal never rests on hue alone.
  */
 
 export type AccessKind = Extract<StatusKind, "up" | "degraded" | "nodata">;

@@ -257,7 +257,7 @@ describe("wait_until — lost-wakeup arm-window guard (§17)", () => {
   it("resumes inline (no stall) when the condition becomes true between arming the lock and the re-eval", async () => {
     // The fast path sees `unhealthy` (call 1, at dispatch start), arms the
     // wait lock + wake-index, THEN the arm-window re-eval (call 2) sees the
-    // system flip to `healthy` — modelling an ENTITY_CHANGED that landed
+    // system flip to `healthy` — modeling an ENTITY_CHANGED that landed
     // during the arm window and was NOT routed to a wake job. Without the
     // re-evaluate-on-registration guard this NO-TIMEOUT wait would stall
     // forever (the sweeper only re-checks locks with a timeout).

@@ -1,6 +1,6 @@
 # Datadog and Honeycomb: information architecture and navigation
 
-Research date: 2026-12-07. Dates are given wherever sources state them. Anything older than about 12 months is labelled historical.
+Research date: 2026-12-07. Dates are given wherever sources state them. Anything older than about 12 months is labeled historical.
 
 ## Datadog: how navigation is organized, how it scales to 20+ products, and what the redesigns claimed to solve
 
@@ -92,7 +92,7 @@ Reviewers praise Datadog's breadth but repeatedly describe the UI as cluttered a
 - **G2 summary.** G2's aggregate summary flags a crowded interface and features that are hard to locate across screens. One review also calls the UI elements small. — [G2 pros and cons](https://www.g2.com/products/datadog/reviews?qs=pros-and-cons) (page returned 403 to direct fetch; claims taken from search-result summaries, so treat as secondary)
 - **Mixed experience.** Some reviewers call the UI easy to use, so the complaint is not universal. — [AWS Marketplace reviews](https://aws.amazon.com/marketplace/reviews/reviews-list/prodview-ba2nz3vsyg46a?page=31); [TrustRadius, "Steep learning curve but totally worth it"](https://www.trustradius.com/reviews/datadog-2025-11-25-08-03-28)
 - **Critique of per-signal silos (2026-05).** Brownfield.dev argues Datadog is a "product per signal", each "its own little world with its own UI". Cross-signal correlation exists but has to be sought out deliberately. Per-product cost splits mean nobody owns the bill, which lets the footprint grow unreviewed. — [Brownfield.dev](https://brownfield.dev/post/2026-05-17-honeycomb-vs-datadog/)
-- **Pricing.** Pricing analysts count 40+ independent per-product meters, and capabilities turned on during an evaluation and never scoped back are a common cost leak. — [usagepricing.com](https://www.usagepricing.com/blueprint/datadog); [criticalcloud.ai](https://criticalcloud.ai/blog/datadog-pricing-cost-optimisation/)
+- **Pricing.** Pricing analysts count 40+ independent per-product meters, and capabilities turned on during an evaluation and never scoped back are a common cost leak. — [usagepricing.com](https://www.usagepricing.com/blueprint/datadog); [criticalcloud.ai](https://criticalcloud.ai/blog/datadog-pricing-cost-optimization/)
 - **Multi-product adoption.** About 83% of customers used 2+ products and about half used 4+ by end of 2024. This is a third-party competitive analysis, so it is secondary. — [Spyglass CI](https://www.spyglassci.com/blog/why-datadog-won-monitoring-market)
 - **Navigating by goal.** A DEV Community explainer suggests choosing Datadog tools by *goal* rather than product name. It implies the product-named nav does not map to users' mental models. — [DEV Community](https://dev.to/k4ji_dev/datadog-reframed-a-simple-way-to-think-about-dashboards-monitors-log-explorer-and-beyond-1nj7)
 

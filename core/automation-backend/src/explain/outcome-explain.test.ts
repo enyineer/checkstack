@@ -34,7 +34,7 @@ async function explain({
 const titles = (items: Array<{ title: string }>) => items.map((i) => i.title);
 
 describe("explainOutcomeTrigger", () => {
-  it("each: walks target -> edge -> behaviour with the membership reason", async () => {
+  it("each: walks target -> edge -> behavior with the membership reason", async () => {
     const h = makeOutcomeHarness();
     h.setState("s1", "unhealthy");
     const result = await explain({
@@ -123,7 +123,7 @@ describe("buildMemberChange", () => {
 });
 
 describe("explainOutcomeFiring", () => {
-  it("names target, edge and behaviour from the run payload", () => {
+  it("names target, edge and behavior from the run payload", () => {
     const items = explainOutcomeFiring({
       trigger: { event: HEALTH_OUTCOME_ID, target: { groups: ["g_pay"] }, behavior: "all" },
       payload: { systemId: "s1", outcome: { id: HEALTH_OUTCOME_ID, holding: 3, total: 3 } },

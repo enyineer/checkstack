@@ -132,7 +132,7 @@ interface DataTableBaseProps<TData, TView extends string> {
   /** Called when a row is clicked (e.g. to open a detail drawer). */
   onRowClick?: (row: TData) => void;
   /**
-   * Per-row presentation and behaviour. Return `selected` for the selected
+   * Per-row presentation and behavior. Return `selected` for the selected
    * highlight, plus any standard row attributes (`className`, `role`,
    * `tabIndex`, `aria-current`, `onKeyDown`, ...) - these are spread onto the
    * `<tr>`, so an interactive master-detail table keeps full keyboard/ARIA

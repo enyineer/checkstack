@@ -37,7 +37,7 @@ test.describe("SLOs", () => {
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    // "Add system" is always offered once (the empty state's CTA on an empty
+    // "New system" is always offered once (the empty state's CTA on an empty
     // catalog, the header link otherwise).
     await createSystemViaEditor({ page, name: SYSTEM_NAME });
 
@@ -66,7 +66,7 @@ test.describe("SLOs", () => {
     // EDGE: no system picked.
     await createButton.click();
     await expect(
-      page.getByRole("button", { name: "Choose a system." }),
+      page.getByRole("button", { name: "Choose a system" }),
     ).toBeVisible();
     await expect(systemField).toHaveAttribute("aria-invalid", "true");
     await expect(page).toHaveURL(/\/slos\/new/);
@@ -85,7 +85,7 @@ test.describe("SLOs", () => {
     await targetInput.fill("150");
     await targetInput.blur();
     await expect(
-      page.getByRole("button", { name: "Enter a number from 0 to 100%." }),
+      page.getByRole("button", { name: "Enter a number from 0 to 100%" }),
     ).toBeVisible();
     await expect(targetInput).toHaveAttribute("aria-invalid", "true");
 
@@ -93,7 +93,7 @@ test.describe("SLOs", () => {
     await targetInput.fill("-5");
     await targetInput.blur();
     await expect(
-      page.getByRole("button", { name: "Enter a number from 0 to 100%." }),
+      page.getByRole("button", { name: "Enter a number from 0 to 100%" }),
     ).toBeVisible();
     await expect(targetInput).toHaveAttribute("aria-invalid", "true");
 
@@ -105,7 +105,7 @@ test.describe("SLOs", () => {
     await windowInput.fill("0");
     await windowInput.blur();
     await expect(
-      page.getByRole("button", { name: "Enter a time from 1 day to 3650 days." }),
+      page.getByRole("button", { name: "Enter a time from 1 day to 3650 days" }),
     ).toBeVisible();
     await expect(windowInput).toHaveAttribute("aria-invalid", "true");
 
@@ -178,7 +178,7 @@ test.describe("SLOs", () => {
     await page.getByRole("button", { name: "Edit SLO" }).click();
     await expect(page).toHaveURL(/\/slos\/[^/]+\/edit$/);
     await expect(
-      page.getByRole("heading", { name: "Edit SLO", level: 1 }),
+      page.getByRole("heading", { name: new RegExp(SYSTEM_NAME), level: 1 }),
     ).toBeVisible();
     // The scope is fixed: shown, not editable.
     await expect(

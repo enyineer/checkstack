@@ -37,7 +37,7 @@ export const telemetryTourContribution = defineTourContribution({
       },
       {
         id: "create",
-        title: "Add a source",
+        title: "Create a source",
         text: "Choose a source type, fill in its connection and test it before you save. Derived sources can turn logs into metrics or traces.",
         anchor: navAnchor(IaNodes.settings),
         action: { label: "Open telemetry settings", gate: telemetryContract.createSource, href: resolveRoute(telemetryRoutes.routes.sources) },

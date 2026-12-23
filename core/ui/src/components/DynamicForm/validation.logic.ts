@@ -50,7 +50,7 @@ export type ServerValidationData = z.infer<typeof serverValidationDataSchema>;
  * Parse an unknown error payload (typically `error.data` from an oRPC
  * `ORPCError`) into the structured connection-config validation shape.
  * Returns `undefined` when the payload is not structured config-validation
- * data, signalling the caller to fall back to a toast/banner.
+ * data, signaling the caller to fall back to a toast/banner.
  */
 export function parseServerValidationData(
   data: unknown,

@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   defaultEsmScriptRunner,
-  normaliseUserScript,
+  normalizeUserScript,
   rewriteHelperImports,
   scrubScratchPaths,
 } from "./esm-script-runner";
@@ -50,7 +50,7 @@ function useDefaultSandboxPolicy(): void {
  * The shared ESM-script runner applies two text transforms to user
  * source before writing it to a temp `.mjs` file:
  *
- *  1. `normaliseUserScript` — wraps legacy `return X;` style scripts in
+ *  1. `normalizeUserScript` — wraps legacy `return X;` style scripts in
  *     an async IIFE so they're valid as a module's default export,
  *     while leaving real ESM modules (those with top-level
  *     `import`/`export`) untouched.
@@ -64,54 +64,54 @@ function useDefaultSandboxPolicy(): void {
  * whether user scripts run at all. Keep this suite tight.
  *
  * These were previously tested under
- * `plugins/healthcheck-script-backend/src/inline-script-normaliser.test.ts`;
+ * `plugins/healthcheck-script-backend/src/inline-script-normalizer.test.ts`;
  * the utilities now live in `@checkstack/backend-api` and are shared by
  * both healthcheck (inline-script-collector) and integration
  * (script-provider).
  */
 
-describe("normaliseUserScript", () => {
+describe("normalizeUserScript", () => {
   it("wraps a bare `return` body in an async IIFE default export", () => {
-    const out = normaliseUserScript("return { success: true };");
+    const out = normalizeUserScript("return { success: true };");
     expect(out).toContain("export default await (async () => {");
     expect(out).toContain("return { success: true };");
     expect(out).toContain("})();");
   });
 
   it("wraps a no-return body (side-effect script) the same way", () => {
-    const out = normaliseUserScript("console.log('hi');");
+    const out = normalizeUserScript("console.log('hi');");
     expect(out).toContain("export default await (async () => {");
     expect(out).toContain("console.log('hi');");
   });
 
   it("leaves a real ESM module (with top-level `import`) untouched", () => {
     const src = `import { loadavg } from "node:os";\nexport default { success: true };`;
-    expect(normaliseUserScript(src)).toBe(src);
+    expect(normalizeUserScript(src)).toBe(src);
   });
 
   it("leaves a module with only `export default` (no import) untouched", () => {
     const src = `export default { success: true };`;
-    expect(normaliseUserScript(src)).toBe(src);
+    expect(normalizeUserScript(src)).toBe(src);
   });
 
   it("leaves a script with `export` after leading whitespace untouched", () => {
     // Top-level matters regardless of leading whitespace — the regex is
     // anchored with `^\s*` per-line via the `m` flag.
     const src = `   export default 42;`;
-    expect(normaliseUserScript(src)).toBe(src);
+    expect(normalizeUserScript(src)).toBe(src);
   });
 
   it("treats indented `return`-style scripts as legacy (wraps them)", () => {
-    // Per current behaviour: only top-of-line `export`/`import` qualifies
+    // Per current behavior: only top-of-line `export`/`import` qualifies
     // as ESM. Anything else gets wrapped. This is intentional — a script
     // that contains the substring "import" inside a comment shouldn't be
     // misclassified as ESM and have its `return` left dangling.
     const src = `  // imports are great\n  return true;`;
-    expect(normaliseUserScript(src)).toContain("export default await");
+    expect(normalizeUserScript(src)).toContain("export default await");
   });
 
   it("appends a trailing newline before `})` so a trailing `//` comment doesn't swallow the brace", () => {
-    const out = normaliseUserScript("return true; // trailing comment");
+    const out = normalizeUserScript("return true; // trailing comment");
     // Confirm the wrapper structure didn't get clobbered by the comment.
     expect(out).toMatch(/return true; \/\/ trailing comment\s*\n\}\)\(\)/);
   });
@@ -186,7 +186,7 @@ describe("rewriteHelperImports", () => {
     ).toBe(src);
   });
 
-  it("rewrites the integration helper module too (regex is parameterised)", () => {
+  it("rewrites the integration helper module too (regex is parameterized)", () => {
     // The shared runner is used by both healthcheck and integration
     // plugins; the regex is built from the supplied `helperModuleName`.
     // Sanity check that the integration variant works.
@@ -199,7 +199,7 @@ describe("rewriteHelperImports", () => {
   });
 
   it("escapes regex metacharacters in the helper module name", () => {
-    // Defence-in-depth: if someone ever passes a name with special
+    // Defense-in-depth: if someone ever passes a name with special
     // chars, we don't want it interpreted as a regex.
     const out = rewriteHelperImports({
       userScript: `import x from "weird.pkg+name";`,

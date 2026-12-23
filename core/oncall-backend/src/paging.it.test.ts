@@ -402,7 +402,7 @@ describe.skipIf(!isIntegrationEnabled())(
       ).toBe("b");
     });
 
-    it("deleting a user anonymises, never deletes, the page history", async () => {
+    it("deleting a user anonymizes, never deletes, the page history", async () => {
       const result = await open({ openedByUserId: "ghost" });
       if (result.kind !== "opened") throw new Error("expected opened");
       await service.acknowledge({

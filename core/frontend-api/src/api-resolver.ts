@@ -143,7 +143,7 @@ export function createApiResolver(): {
           console.error(`❌ Failed to build api "${id}":`, error);
         }
       }
-      // Drop instances of refs that no plugin provides any more.
+      // Drop instances of refs that no plugin provides anymore.
       for (const id of cache.keys()) if (!providers.has(id)) cache.delete(id);
 
       const registry: ApiRegistry = new Map(host);

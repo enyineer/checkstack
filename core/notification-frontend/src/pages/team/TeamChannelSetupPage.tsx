@@ -17,7 +17,7 @@ import { TeamChannelSetupForm, teamPagePath } from "../../components/team/TeamCh
 export const TeamChannelSetupPage: React.FC = () => {
   const { teamId = "", channelId } = useParams<{ teamId: string; channelId: string }>();
   const mode: "create" | "edit" = channelId ? "edit" : "create";
-  const title = mode === "create" ? "Add team channel" : "Edit team channel";
+  const title = mode === "create" ? "New team channel" : "Edit team channel";
   const client = usePluginClient(NotificationApi);
 
   const accessRead = client.getTeamChannelAccess.useGatedQuery({ teamId });

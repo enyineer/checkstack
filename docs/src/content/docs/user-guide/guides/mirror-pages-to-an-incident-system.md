@@ -17,12 +17,12 @@ This is separate from mirroring a *schedule*: [Connect GoAlert schedules to on-c
 
 Open **Settings > Integrations**, choose your incident system and add a connection. Use **Test connection**: a good result says it reached the system; a bad key or an unreachable system each give their own message.
 
-## 2. Add a target
+## 2. Create a sync target
 
 1. Open **Incidents > Paging sync**.
 2. Under **Mirror pages to an incident system**, pick the **incident system** and the **connection**.
 3. If the system lists services, pick the **service** the incidents are raised on, or keep **The provider's default**.
-4. Give the target a name and choose **Add target**. **Test connection** checks it first.
+4. Give the target a name and choose **Create sync target**. **Test connection** checks it first.
 
 From now on every page that opens is mirrored to this target. Use the **Mirroring** checkbox in the list to pause a target without losing it; pages that open while it is paused are not sent, and deliveries that were still waiting are skipped.
 

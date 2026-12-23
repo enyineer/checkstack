@@ -635,7 +635,7 @@ describe("round trip: step -> text -> step", () => {
           `reparse failed for ${printed.text}: ${parsed.error.message} at ${parsed.error.column}`,
         );
       }
-      // Normalise key order by JSON round trip.
+      // Normalize key order by JSON round trip.
       expect(JSON.parse(JSON.stringify(parsed.check))).toEqual(
         JSON.parse(JSON.stringify(check)),
       );

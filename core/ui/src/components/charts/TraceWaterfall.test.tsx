@@ -49,7 +49,7 @@ afterEach(() => {
 });
 
 // happy-dom has no layout engine, so the row virtualizer mounts no rows; the
-// tree/flatten/collapse/click behaviour is covered exhaustively in
+// tree/flatten/collapse/click behavior is covered exhaustively in
 // `TraceWaterfall.logic.test.ts`. Here we only assert the non-virtualized
 // chrome (span-count summary, collapse toggle, empty state) renders.
 describe("TraceWaterfall", () => {

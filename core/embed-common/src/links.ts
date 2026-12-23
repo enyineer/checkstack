@@ -7,7 +7,7 @@ import { WIDGET_DATA_LIMITS } from "./limits";
  *
  * A widget's link and its DTO `openUrl` are rendered by a HOST frontend the
  * server does not control, so the server enforces a scheme ALLOW-LIST rather
- * than relying on the host to sanitise. `javascript:`, `data:`, `vbscript:`
+ * than relying on the host to sanitize. `javascript:`, `data:`, `vbscript:`
  * and any other scheme are rejected before the value leaves Checkstack.
  */
 

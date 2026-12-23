@@ -185,11 +185,11 @@ describe.skipIf(!IMAGE)("browser check editor in the browser image", () => {
         .click({ timeout: 15_000 })
         .catch(() => {});
       await page.getByRole("heading", { name: "Secrets", level: 1 }).first().waitFor();
-      await page.getByRole("button", { name: "Add secret" }).click();
+      await page.getByRole("button", { name: "New secret" }).click();
       const dialog = page.getByRole("dialog");
       await dialog.getByLabel(/^Name/).fill("test_app_password");
       await dialog.getByLabel(/^Value/).fill(TEST_APP_PASSWORD);
-      await dialog.getByRole("button", { name: "Add secret" }).click();
+      await dialog.getByRole("button", { name: "Create secret" }).click();
       await pw(dialog).toBeHidden();
 
       // --- import ----------------------------------------------------------------

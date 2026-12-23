@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   type QueuePluginDto,
@@ -51,8 +52,8 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
   });
   const updateConfigMutation = queueClient.updateConfiguration.useMutation({
     toast: {
-      ok: "Configuration saved successfully!",
-      fail: "Failed to save queue configuration",
+      ok: CHANGES_SAVED,
+      fail: "Could not save the queue configuration",
     },
   });
   const { pluginId: selectedPluginId, config } = editor.form;

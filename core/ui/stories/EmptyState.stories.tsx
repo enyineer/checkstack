@@ -15,7 +15,7 @@ type Story = StoryObj<typeof EmptyState>;
 export const Simple: Story = {
   args: {
     title: "No systems yet",
-    description: "Add your first system to start monitoring it.",
+    description: "Create your first system to start monitoring it.",
     icon: <Inbox className="size-8" />,
   },
 };

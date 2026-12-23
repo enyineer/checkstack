@@ -155,7 +155,7 @@ export const NARROW_WIDTH = 320;
 
 /**
  * Stories still too wide for a phone, by the start of their id, with the batch
- * that owns the component. The runner fails on an entry that is not needed any more.
+ * that owns the component. The runner fails on an entry that is not needed anymore.
  */
 export const NARROW_PENDING: Readonly<Record<string, string>> = {};
 

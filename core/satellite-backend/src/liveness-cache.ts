@@ -68,7 +68,7 @@ export function createSatelliteLivenessCache({
         if (cached) return cached;
       } catch {
         // Fall through and compute: an unreachable cache must degrade to the
-        // uncached behaviour, not to an error.
+        // uncached behavior, not to an error.
       }
 
       const fresh = await compute();

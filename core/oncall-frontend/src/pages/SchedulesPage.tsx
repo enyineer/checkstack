@@ -9,7 +9,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText } from "@checkstack/common";
 import {
   oncallAccess,
   oncallResourceTypes,
@@ -52,14 +52,14 @@ const SchedulesPageContent: React.FC = () => {
   });
 
   const remove = client.deleteSchedule.useMutation({
-    toast: { ok: "Schedule deleted", fail: "Failed to delete the schedule" },
+    toast: { ok: doneText({ thing: "Schedule", done: "deleted" }), fail: "Could not delete the schedule" },
   });
   const requestDelete = async (schedule: ScheduleSummary) => {
-    const ok = await confirm({
-      title: "Delete schedule",
-      description: `Delete "${schedule.name}"? Systems, groups and teams attached to it have nobody on call afterwards, and escalation levels that name it lose that target. This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const ok = await confirm.confirmDelete({
+      type: "schedule",
+      name: schedule.name,
+      loses:
+        "Systems, groups and teams attached to it have nobody on call afterwards, and escalation steps that name it lose that target.",
     });
     if (ok) remove.mutate({ id: schedule.id });
   };
@@ -125,7 +125,7 @@ const SchedulesPageContent: React.FC = () => {
   return (
     <PageLayout
       title="On-call"
-      subtitle="Who answers for your systems, and when"
+      subtitle="Who answers for your systems, and when."
       actions={
         canCreate && !listEmpty ? (
           <Button onClick={() => void navigate(createHref)}>

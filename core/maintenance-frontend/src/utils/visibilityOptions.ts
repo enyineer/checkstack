@@ -2,7 +2,7 @@ import { visibilityLabel } from "@checkstack/ui";
 import type { MaintenanceVisibility } from "@checkstack/maintenance-common";
 
 /**
- * Audience options offered for a maintenance update or hotlink in the editor.
+ * Audience options offered for a maintenance update or link in the editor.
  * Mirrors the `MaintenanceVisibilityEnum` values; the labels are the user-facing
  * copy.
  */

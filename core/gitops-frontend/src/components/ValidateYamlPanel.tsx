@@ -206,7 +206,7 @@ export function ValidateYamlPanel({
             <XCircle className="size-4" aria-hidden />
           </AlertIcon>
           <AlertContent>
-            <AlertTitle>Validation failed to run</AlertTitle>
+            <AlertTitle>Could not check the YAML</AlertTitle>
             <AlertDescription>{errorMessage}</AlertDescription>
           </AlertContent>
         </Alert>

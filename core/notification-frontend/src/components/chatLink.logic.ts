@@ -30,7 +30,7 @@ export function chatLinkResultMessage({
       return "This link was sent for another Checkstack account. Sign in as the person the alert was sent to.";
     }
     case "linked-to-other-user": {
-      return "This chat account is already linked to another Checkstack user. Ask them to unlink it first.";
+      return "This chat account is already linked to another Checkstack user. Ask them to disconnect it first.";
     }
     case "expired": {
       return "This code expired. Click the button in chat again for a new one.";

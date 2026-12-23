@@ -30,7 +30,7 @@ export interface ConnectorTypePickerProps {
   /** DOM id of the group, so a save-bar issue can jump to it. */
   id?: string;
   /**
-   * The type cannot be chosen any more (editing an existing item): render a
+   * The type cannot be chosen anymore (editing an existing item): render a
    * compact read-only summary row instead of the cards.
    */
   fixed?: boolean;

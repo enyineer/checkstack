@@ -90,7 +90,7 @@ function variantsOf(schema: Json): Json[] | undefined {
  * Whether every value `from` describes is also described by `to`
  * (`from` is a subset of `to`). Conservative: when the shapes cannot be
  * compared structurally it falls back to canonical equality, so an
- * unrecognised change is reported rather than missed.
+ * unrecognized change is reported rather than missed.
  */
 export function isSubset({
   from,

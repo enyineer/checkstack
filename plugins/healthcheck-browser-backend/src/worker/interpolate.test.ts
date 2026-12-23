@@ -78,7 +78,7 @@ describe("domain blocklist", () => {
     expect(isBlockedHost({ hostname: "google-analytics.com.evil.test", blocked })).toBe(false);
   });
 
-  it("normalises wildcards, schemes, paths and ports; refuses junk", () => {
+  it("normalizes wildcards, schemes, paths and ports; refuses junk", () => {
     expect(normalizeBlockEntry({ entry: "*.DoubleClick.net" })).toBe("doubleclick.net");
     expect(normalizeBlockEntry({ entry: "https://ads.example.com:8443/x" })).toBe("ads.example.com");
     expect(normalizeBlockEntry({ entry: "localhost" })).toBeUndefined();

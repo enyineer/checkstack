@@ -1,3 +1,4 @@
+import { doneText } from "@checkstack/common";
 import React, { useMemo, useState } from "react";
 import {
   readyData,
@@ -34,6 +35,7 @@ import {
   SettingsSection,
   formatRelativeTime,
   QueryBoundary,
+  NoValue,
 } from "@checkstack/ui";
 import { Plus, Satellite, Trash, MapPin, KeyRound, Pencil } from "lucide-react";
 import { SatelliteStatusBadge } from "../components/SatelliteStatusBadge";
@@ -81,18 +83,17 @@ const SatelliteListPageContent: React.FC = () => {
   const satellites = readyData(satellitesQuery);
 
   const deleteMutation = satelliteClient.deleteSatellite.useMutation({
-    toast: { ok: "Satellite deleted", fail: "Failed to delete satellite" },
+    toast: { ok: doneText({ thing: "Satellite", done: "deleted" }), fail: "Could not delete the satellite" },
     onSuccess: () => {
       void refetch();
     },
   });
 
   const handleDelete = async (satellite: SatelliteWithStatus) => {
-    const confirmed = await confirm({
-      title: "Delete satellite",
-      description: `Are you sure you want to delete satellite "${satellite.name}"? This will remove all satellite assignments from health checks.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "satellite",
+      name: satellite.name,
+      loses: "It is taken out of every health check that runs on it.",
     });
     if (confirmed) deleteMutation.mutate({ id: satellite.id });
   };
@@ -165,7 +166,7 @@ const SatelliteListPageContent: React.FC = () => {
       searchValue: (sat) => sat.version ?? "",
       cell: (sat) => (
         <span className="text-sm text-muted-foreground font-mono tabular-nums">
-          {sat.version ?? "—"}
+          {sat.version ?? <NoValue />}
         </span>
       ),
     },
@@ -250,7 +251,7 @@ const SatelliteListPageContent: React.FC = () => {
     >
       <Button onClick={() => setCreateOpen(true)}>
         <Plus className="h-4 w-4 mr-2" />
-        Add satellite
+        New satellite
       </Button>
     </Tip>
   );
@@ -291,7 +292,7 @@ const SatelliteListPageContent: React.FC = () => {
               title="Run checks from another network"
               description="A satellite is a small Checkstack agent you install where this server cannot reach, such as another region or a customer site. It runs checks there and reports back."
               steps={[
-                "Add a satellite to get a setup key.",
+                "Create a satellite to get a setup key.",
                 "Start the satellite on the other machine with that key.",
                 "Choose which health checks run there.",
               ]}

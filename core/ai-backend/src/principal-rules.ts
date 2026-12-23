@@ -6,7 +6,7 @@ import type { AuthUser } from "@checkstack/backend-api";
  *
  * Service principals are trusted backend-to-backend callers - the RPC
  * middleware (`autoAuthMiddleware`) skips access-rule checks for them entirely -
- * so they are treated here as holding the wildcard `*`, matching that behaviour.
+ * so they are treated here as holding the wildcard `*`, matching that behavior.
  * Real users and applications carry their own `accessRules`.
  */
 export function principalGrantedRuleIds(

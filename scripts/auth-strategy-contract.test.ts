@@ -107,7 +107,7 @@ describe("sign-in strategy contract", () => {
         });
         for (const hit of hits) {
           findings.push(
-            `${path.relative(ROOT, file)}: ${hit} (declare the behaviour on the strategy: kind, defaultEnabled, supportsLinkIntent, ...)`,
+            `${path.relative(ROOT, file)}: ${hit} (declare the behavior on the strategy: kind, defaultEnabled, supportsLinkIntent, ...)`,
           );
         }
       }

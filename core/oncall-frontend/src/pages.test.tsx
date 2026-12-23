@@ -91,7 +91,7 @@ describe("pages list", () => {
     expect(
       (await view.findAllByText("Checkout is failing")).length,
     ).toBeGreaterThan(0);
-    expect(view.container.textContent).toContain("Needs acknowledgement");
+    expect(view.container.textContent).toContain("Not acknowledged yet");
     expect(view.container.textContent).toContain("Level 2");
     expect(view.container.textContent).toContain("Escalates in");
   });

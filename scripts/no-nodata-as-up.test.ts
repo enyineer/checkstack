@@ -21,7 +21,7 @@ const SOURCES = [
   "plugins/*/src/**/*.{ts,tsx}",
 ];
 // Also `operational` (the dependency map's own vocabulary) and a status
-// variable initialised to up (`let selfStatus = "operational"`, which the
+// variable initialized to up (`let selfStatus = "operational"`, which the
 // dependency map used until every system without a health check read "Up").
 const DEFAULT_TO_UP =
   /(?:\?\?|\|\|)\s*"(?:up|healthy|operational)"|let\s+\w*[sS]tatus\w*(?::[^=]+)?=\s*"(?:up|healthy|operational)"/;

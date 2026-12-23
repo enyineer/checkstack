@@ -48,7 +48,7 @@ export function createDirectAcknowledge({
         ) {
           return {
             status: "expired",
-            message: "This acknowledgement has expired.",
+            message: "This button has expired.",
           };
         }
         const action = acknowledgeActions.get(handle.actionId);

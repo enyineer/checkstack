@@ -1,4 +1,4 @@
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, doneText } from "@checkstack/common";
 import { useState } from "react";
 import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
 import { teamCreateErrorMessage } from "@checkstack/auth-frontend";
@@ -36,7 +36,7 @@ export function CreateStreamDialog({
   const { allowed: allowGlobal } = accessApi.useAccess(metricstreamAccess.manage);
 
   const createMutation = client.createStream.useGatedMutation({
-    toast: { ok: (stream) => `Created ${stream.name}` },
+    toast: { ok: (stream) => doneText({ thing: stream.name, done: "created" }) },
     onSuccess: (stream) => {
       onOpenChange(false);
       navigate(resolveRoute(metricstreamRoutes.routes.detail, { streamId: stream.id }));
@@ -61,7 +61,7 @@ export function CreateStreamDialog({
         onOpenChange(next);
       }}
       kind="metric"
-      description="Collects metrics from your apps and servers. After you create it, add a source to start sending metrics."
+      description="Collects metrics from your apps and servers. After you create it, create a source to start sending metrics."
       form={metricStreamCreateForm}
       idPrefix="metricstream-create"
       allowGlobal={allowGlobal}

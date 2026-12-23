@@ -1,5 +1,5 @@
 /**
- * Behavioural authorization of the alert hand-off service key: naming a secret
+ * Behavioral authorization of the alert hand-off service key: naming a secret
  * on an attachment is USING it, so a team manager may not send an arbitrary
  * secret to an external alert API. The pure decision is pinned per principal
  * kind; the router tests below prove every attach handler calls it.

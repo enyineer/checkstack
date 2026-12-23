@@ -45,7 +45,7 @@ export interface CatalogCache {
   /** Drop one system's contact cache. */
   invalidateContacts: (systemId: string) => Promise<void>;
 
-  /** Drop one system's hotlink cache. */
+  /** Drop one system's link cache. */
   invalidateLinks: (systemId: string) => Promise<void>;
 
   scope: CachedScope;

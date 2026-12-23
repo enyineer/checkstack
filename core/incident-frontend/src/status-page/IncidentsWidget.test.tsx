@@ -52,7 +52,7 @@ describe("incidents renderer", () => {
   it("renders an active incident with severity, lifecycle and affected systems", () => {
     const q = renderIncidents({});
     expect(q.getByText("Checkout errors")).toBeTruthy();
-    // The pill shows the owner-supplied label, else the raw severity (CSS capitalises it).
+    // The pill shows the owner-supplied label, else the raw severity (CSS capitalizes it).
     expect(q.getByText("major")).toBeTruthy();
     expect(q.getByText("Monitoring")).toBeTruthy();
     expect(q.getByText("Affected: Payments")).toBeTruthy();

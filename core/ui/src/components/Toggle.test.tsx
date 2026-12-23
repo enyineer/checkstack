@@ -16,8 +16,8 @@ describe("Toggle accessible name", () => {
     const html = renderToStaticMarkup(<Toggle ariaLabel="Run on Shop" checked onCheckedChange={noop} />);
     expect(html).toContain('role="switch"');
     expect(html).toContain('aria-label="Run on Shop"');
-    const labelled = renderToStaticMarkup(<Toggle ariaLabelledBy="hint" checked={false} onCheckedChange={noop} />);
-    expect(labelled).toContain('aria-labelledby="hint"');
+    const labeled = renderToStaticMarkup(<Toggle ariaLabelledBy="hint" checked={false} onCheckedChange={noop} />);
+    expect(labeled).toContain('aria-labelledby="hint"');
   });
 
   it("refuses a nameless switch at compile time", () => {

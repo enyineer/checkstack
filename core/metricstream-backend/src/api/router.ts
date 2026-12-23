@@ -101,7 +101,7 @@ export function createMetricstreamRouter({
 
     // Multi-stream read (Signals explorer). Handler-enforced:
     // `authorizeStreamScope` narrows the requested scope to the caller's
-    // readable streams (pure decision + behavioural tests in telemetry-common
+    // readable streams (pure decision + behavioral tests in telemetry-common
     // `multi-stream.test.ts` and `router.rlac.test.ts`) BEFORE the query.
     listMetricNamesAcrossStreams: os.listMetricNamesAcrossStreams.handler(
       async ({ input, context }) => {

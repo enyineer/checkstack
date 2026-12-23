@@ -10,7 +10,7 @@
 import { createCrossDomainImportsRule } from "./cross-domain-imports.mjs";
 
 export const noCrossDomainFrontendImports = createCrossDomainImportsRule({
-  flavour: "frontend",
+  flavor: "frontend",
   description:
     "A domain plugin's *-frontend must not import another domain plugin's *-frontend",
   advice:

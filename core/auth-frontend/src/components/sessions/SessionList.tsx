@@ -75,9 +75,11 @@ const SessionRow: React.FC<{
         size="sm"
         onClick={() => onRevoke(session)}
         disabled={revoking}
-        aria-label={`Revoke ${session.label}`}
+        aria-label={session.kind === "oauth-client" ? `Disconnect ${session.label}` : `Sign out ${session.label}`}
       >
-        {revoking ? "Revoking..." : session.current ? "Sign out" : "Revoke"}
+        {session.kind === "oauth-client"
+          ? revoking ? "Disconnecting..." : "Disconnect"
+          : revoking ? "Signing out..." : "Sign out"}
       </Button>
     </li>
   );
@@ -127,7 +129,7 @@ const SessionGroup: React.FC<{
 
 /**
  * Browser sessions and connected OAuth / MCP apps of one account, each with a
- * Revoke action. Shared by the profile page and the admin user view.
+ * button that ends it. Shared by the profile page and the admin user view.
  */
 export const SessionList: React.FC<SessionListProps> = ({
   read,

@@ -42,7 +42,7 @@ The ESLint rule `checkstack/porcelain-visual-rules` flags Tailwind classes that 
 | Emoji | any emoji in JSX text or a string literal | a lucide icon, `StatusGlyph` or plain words |
 | Hard-coded colors in strings | `"#7c3aed"`, `"rgb(...)"`, `"color: #fff"` in a plain string or SVG prop | a token class or `hsl(var(--token))` |
 
-The rule reads JSX `className` values, the arguments of `cn`, `clsx`, `cva`, `twMerge`, `twJoin`, `classNames` and `tv`, and the initialisers of variables and properties named like class containers (`*Class`, `*ClassName`, `*Classes`, `*Styles`, `*Chip`, `*Pill`, `*Variants`, `*Tone`). It also checks any other string whose tokens look like Tailwind utilities, whatever the variable is called, so a constant such as `toolCardShell` is covered. A string counts as a class string when it is not a URL or path and at least 60% of its tokens are utility-shaped. Prose, URLs, ids and plain words such as `blur` never match. Emoji and hard-coded colors are checked in every string and in JSX text.
+The rule reads JSX `className` values, the arguments of `cn`, `clsx`, `cva`, `twMerge`, `twJoin`, `classNames` and `tv`, and the initializers of variables and properties named like class containers (`*Class`, `*ClassName`, `*Classes`, `*Styles`, `*Chip`, `*Pill`, `*Variants`, `*Tone`). It also checks any other string whose tokens look like Tailwind utilities, whatever the variable is called, so a constant such as `toolCardShell` is covered. A string counts as a class string when it is not a URL or path and at least 60% of its tokens are utility-shaped. Prose, URLs, ids and plain words such as `blur` never match. Emoji and hard-coded colors are checked in every string and in JSX text.
 
 Token-definition files (the theme source and the code editor's syntax palette) may hold raw hex values: set the rule option `allowHardcodedColors: true` for those files in `eslint.config.mjs`. A color value that is user data (a color input's default) takes a targeted disable with a reason.
 
@@ -171,7 +171,7 @@ The Storybook CI job builds the static Storybook of `@checkstack/ui` and renders
 - Every story opens once more on an emulated phone, where each control must give a finger 44 by 44 px (`touch-target`). A small control with an invisible hit area around it passes, and so does a link or button inside a sentence. Stories whose controls are still too small are listed in `TOUCH_PENDING` (`storybook-a11y.logic.ts`); an entry that is no longer needed fails.
 - A story shows what its name says (see [Stories that show their state](#stories-that-show-their-state)).
 - On a 320px wide phone no story may be wider than the window (`story-too-wide`). Components that do not fit yet are listed in `NARROW_PENDING` (`story-state.logic.ts`); an entry that is no longer needed fails.
-- A story that fails is checked once more with a longer settle time before it counts, because async content (Monaco, virtualised lists) can make single axe runs differ.
+- A story that fails is checked once more with a longer settle time before it counts, because async content (Monaco, virtualized lists) can make single axe runs differ.
 
 Run it locally from `core/ui`:
 

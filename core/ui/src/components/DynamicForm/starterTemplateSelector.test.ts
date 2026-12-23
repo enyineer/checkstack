@@ -39,7 +39,7 @@ describe("named starter choices", () => {
     expect(starterChoicesFor({ selectedType: "shell" })).toEqual([]);
   });
 
-  it("recognises an unchanged starter, ignoring surrounding whitespace", () => {
+  it("recognizes an unchanged starter, ignoring surrounding whitespace", () => {
     expect(matchingStarterId({ value: `  ${CHOICES[1]!.content}  `, choices: CHOICES })).toBe("fetch");
     expect(matchingStarterId({ value: "edited", choices: CHOICES })).toBeUndefined();
   });
@@ -82,7 +82,7 @@ describe("named starter choices", () => {
 });
 
 /**
- * Regression suite for the starter-template seeding behaviour in
+ * Regression suite for the starter-template seeding behavior in
  * `MultiTypeEditorField`.
  *
  * The previous implementation gated seeding behind an `isInitialMount`

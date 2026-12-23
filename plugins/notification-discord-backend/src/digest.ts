@@ -67,7 +67,7 @@ function itemField({ item }: { item: RichDigestItem }): DiscordDigestField {
 /**
  * Build the Discord digest: up to 3 embeds of up to 10 item fields each (the
  * first carries the title, reason and inbox link), a "+N more" footer, all
- * under Discord's 6000 character total and with every mention neutralised.
+ * under Discord's 6000 character total and with every mention neutralized.
  */
 export function buildDiscordDigestMessage({
   digest,

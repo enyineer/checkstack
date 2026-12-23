@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { usePluginClient, useSlotExtensions } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, loadErrorText } from "@checkstack/common";
 import {
   TriageApi,
   triageRoutes,
@@ -102,7 +102,7 @@ const PublicWallBody: React.FC = () => {
     return (
       <WallMessage
         title="Wall unavailable"
-        detail="The wall could not load. It retries on the next refresh."
+        detail={`${loadErrorText({ thing: "the wall" })} It retries on the next refresh.`}
       />
     );
   }

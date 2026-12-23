@@ -180,7 +180,7 @@ export function edgeLabelOf({
   return `${portLabel ?? "Output"} of ${nodeLabelOf({ graph, id: source, locale, nodeTypes })} to ${nodeLabelOf({ graph, id: target, locale, nodeTypes })}`;
 }
 
-/** The nodes an output can lead to, labelled so two nodes of one kind are told apart. */
+/** The nodes an output can lead to, labeled so two nodes of one kind are told apart. */
 export function nodeOptions({
   graph,
   locale,

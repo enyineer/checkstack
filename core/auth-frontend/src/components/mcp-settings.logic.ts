@@ -49,7 +49,7 @@ export type McpServerState =
   | "enabled"
   | "enabled-open-registration";
 
-/** Summarise the SAVED settings for the status badge. */
+/** Summarize the SAVED settings for the status badge. */
 export function describeMcpServerState({
   settings,
 }: {

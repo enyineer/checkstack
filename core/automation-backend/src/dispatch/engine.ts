@@ -439,7 +439,7 @@ export async function dispatchTrigger(
     ctx,
   );
 
-  return await finaliseRun(ctx, outcome);
+  return await finalizeRun(ctx, outcome);
 }
 
 export interface ResumeRunArgs {
@@ -582,7 +582,7 @@ export async function resumeRun(
       { resumeRemainder: remainder },
     );
 
-    return await finaliseRun(ctx, outcome);
+    return await finalizeRun(ctx, outcome);
   } finally {
     await lock.release();
   }
@@ -668,7 +668,7 @@ export async function recoverStalledRun(
       ["actions"],
       ctx,
     );
-    return await finaliseRun(ctx, outcome);
+    return await finalizeRun(ctx, outcome);
   }
 
   const lastDone = parseActionPath(persisted.lastActionPath);
@@ -700,7 +700,7 @@ export async function recoverStalledRun(
     ctx,
     { resumeRemainder: remainder },
   );
-  return await finaliseRun(ctx, outcome);
+  return await finalizeRun(ctx, outcome);
 }
 
 /**
@@ -923,9 +923,9 @@ export async function checkWaitUntil(
   return "still-waiting";
 }
 
-// ─── Run finalisation ─────────────────────────────────────────────────────
+// ─── Run finalization ─────────────────────────────────────────────────────
 
-async function finaliseRun(
+async function finalizeRun(
   ctx: DispatchContext,
   outcome: SequenceOutcome,
 ): Promise<{ runId: string; status: string }> {
@@ -1171,7 +1171,7 @@ function templateContext(ctx: DispatchContext): TemplateContext {
 
 /**
  * Project the dispatch scope into the {@link ActionRunScope} handed to an
- * action's `execute`. The internal `variables` key is normalised to the
+ * action's `execute`. The internal `variables` key is normalized to the
  * public contract name `vars`, and the trigger identity (`id`, `event`,
  * `actor`) is projected so scripts can branch on which trigger fired and who
  * caused it.
@@ -1700,7 +1700,7 @@ async function executeParallel(
     status: outcomes.some((o) => o.kind === "suspended") ? "waiting" : "running",
     resultPayload: { branchOutcomes },
   });
-  return await finaliseParallel(action, ctx, stepId, branchOutcomes, path);
+  return await finalizeParallel(action, ctx, stepId, branchOutcomes, path);
 }
 
 async function resumeParallel(
@@ -1775,7 +1775,7 @@ async function resumeParallel(
     resultPayload: { branchOutcomes },
   });
 
-  return await finaliseParallel(action, ctx, stepId, branchOutcomes, path);
+  return await finalizeParallel(action, ctx, stepId, branchOutcomes, path);
 }
 
 /**
@@ -1784,7 +1784,7 @@ async function resumeParallel(
  * suspended; any failure (without `continue_on_error`) fails it; else
  * it completes.
  */
-async function finaliseParallel(
+async function finalizeParallel(
   action: ParallelInput,
   ctx: DispatchContext,
   stepId: string,
@@ -2712,7 +2712,7 @@ async function executeWaitUntil(
   // armed: any change that landed during the window is now observable. If the
   // condition already holds, drop the lock (its wake-index rows cascade) and
   // continue the current walk inline. Idempotent: the lock delete + the
-  // per-run advisory lock taken by any concurrent wake/resume path serialise
+  // per-run advisory lock taken by any concurrent wake/resume path serialize
   // this with a racing Stage-2 wake (whichever deletes the lock first wins;
   // the loser sees `gone`).
   let armedSatisfied = false;

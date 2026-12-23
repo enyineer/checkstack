@@ -36,7 +36,7 @@ import type { SystemSituation } from "./system-situation";
  *   no extra request on a warm cache and never fans out per item.
  * - A tab is visible when it has content OR (the caller can manage the system
  *   AND the tab is configurable). Overview and Settings are always visible.
- * - Counts: `count` is the grey total, `problemCount` the red numerator.
+ * - Counts: `count` is the gray total, `problemCount` the red numerator.
  */
 
 /** URL-safe tab id; becomes `/systems/:systemId/:tab`. */
@@ -81,7 +81,7 @@ export interface SystemTabStateInput {
 export interface SystemTabState {
   /** false = no content and nothing to configure for this caller: hidden. */
   visible: boolean;
-  /** Grey total, e.g. 4 checks. Omit for no count. */
+  /** Gray total, e.g. 4 checks. Omit for no count. */
   count?: number;
   /** Red outlined numerator ("1/4"); 0 or omitted renders the total only. */
   problemCount?: number;
@@ -220,7 +220,7 @@ export interface SystemOverviewCardContext {
 
 /** Metadata of a {@link SystemOverviewCardsSlot} contribution. */
 export interface SystemOverviewCardMetadata extends SlotOrdering {
-  /** The tab the card summarises (its header links there). */
+  /** The tab the card summarizes (its header links there). */
   tabId: SystemTabId;
   width: "full" | "half";
   /**
@@ -268,7 +268,7 @@ export interface SystemActionMetadata extends SlotOrdering {
 
 /**
  * Header overflow actions and banner primary candidates ("Declare incident",
- * "Open INC-208", "Add health check", ...). Headless: the page renders the
+ * "Open INC-208", "New health check", ...). Headless: the page renders the
  * menu from the metadata, the component is not mounted.
  */
 export const SystemActionsSlot = createSlot<

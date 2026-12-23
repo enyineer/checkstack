@@ -241,24 +241,24 @@ test("team page: the Channels card shows the channel and the Following card the 
   // No error / access states anywhere on the page.
   await expect(page.getByText("The app hit an unexpected error")).toHaveCount(0);
   await expect(page.getByText("Access denied")).toHaveCount(0);
-  await expect(page.getByText(/could not be loaded/i)).toHaveCount(0);
+  await expect(page.getByText(/could not load/i)).toHaveCount(0);
 
   await channelsCard.scrollIntoViewIfNeeded();
   await shot({ page, name: "channels-01-team-channels-and-following" });
 });
 
-test("team page: Add channel opens the full-page setup, whose steps wait for each other", async ({
+test("team page: New channel opens the full-page setup, whose steps wait for each other", async ({
   page,
 }) => {
   await gotoTeam({ page, teamName: TEAM_NAME });
-  await page.getByRole("button", { name: "Add channel" }).click();
+  await page.getByRole("button", { name: "New channel" }).click();
 
   await expect(page).toHaveURL(
     new RegExp(`/notifications/teams/${teamId}/channels/new`),
     { timeout: NAV },
   );
   await expect(
-    page.getByRole("heading", { name: `Add channel for ${TEAM_NAME}`, level: 1 }),
+    page.getByRole("heading", { name: `New channel for ${TEAM_NAME}`, level: 1 }),
   ).toBeVisible({ timeout: NAV });
 
   // Type first: the later steps show a hint instead of their form.

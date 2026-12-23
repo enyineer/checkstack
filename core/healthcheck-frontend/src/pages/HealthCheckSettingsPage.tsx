@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import {
   FactList,
   SettingsForm,
@@ -44,8 +45,8 @@ function NotificationDefaultsSection() {
   );
   const save = client.setPlatformNotificationDefaults.useGatedMutation({
     toast: {
-      ok: "Notification default saved",
-      fail: "Failed to save the notification default",
+      ok: CHANGES_SAVED,
+      fail: "Could not save the notification default",
     },
   });
   return (

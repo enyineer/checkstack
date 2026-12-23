@@ -47,7 +47,7 @@ describe("healthCheckFacets", () => {
     expect(HEALTHCHECK_FACET_ID.system).toBe("system");
   });
 
-  test("strategy options come from the registry, labelled for a reader", () => {
+  test("strategy options come from the registry, labeled for a reader", () => {
     // A row carries an opaque strategy id, so deriving the options from the
     // data would offer "http" / "tcp" rather than their display names.
     expect(strategyFilterOptions({ strategies })).toEqual([
@@ -110,7 +110,7 @@ describe("selectedSystemId", () => {
 });
 
 describe("URL round-trip", () => {
-  test("a populated state survives serialise -> parse", () => {
+  test("a populated state survives serialize -> parse", () => {
     const state: DataTableFilterState = {
       query: "api",
       facets: { strategy: "http", status: "paused", system: "sys-1" },

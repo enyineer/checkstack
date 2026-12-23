@@ -22,7 +22,7 @@ export async function createTeamAndOpen({
     createDialog.getByRole("heading", { name: "New team" }),
   ).toBeVisible();
   await createDialog.getByLabel("Name").fill(teamName);
-  await createDialog.getByRole("button", { name: "Create", exact: true }).click();
+  await createDialog.getByRole("button", { name: "Create team", exact: true }).click();
   // The dialog closes only in the create mutation's onSuccess, so waiting for
   // it proves the POST completed (a reload below must not cancel it).
   await expect(createDialog).toBeHidden({ timeout: NAV });

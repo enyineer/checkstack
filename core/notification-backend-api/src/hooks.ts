@@ -55,7 +55,7 @@ export const notificationHooks = {
   /**
    * Emitted when a delivery attempt failed (either the strategy
    * returned `success: false` or `.send(...)` threw). `errorMessage`
-   * is the same already-sanitised string written to the attempt row.
+   * is the same already-sanitized string written to the attempt row.
    */
   failed: defineHook({
     plugin: pluginMetadata,

@@ -179,7 +179,7 @@ describe("StreamSourcesSection: add and edit open the source editor page", () =>
 
   it("presets this stream's binding and returns here", async () => {
     const view = await renderPlugin({ ui: section, as: userPersona({ rules: [MANAGE] }), apis });
-    fireEvent.click(await view.findByRole("button", { name: /Add source/ }));
+    fireEvent.click(await view.findByRole("button", { name: /New source/ }));
     await waitFor(() =>
       expect(view.getByTestId("location").textContent).toBe(
         "/settings/telemetry/source/new?signal=metrics&stream=stream-1&returnTo=%2F",

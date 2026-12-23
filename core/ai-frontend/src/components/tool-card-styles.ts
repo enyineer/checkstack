@@ -11,11 +11,11 @@ import { statusKindStyles } from "@checkstack/ui";
 export type ToolCardTone = "ok" | "warn" | "down";
 
 interface ToolCardToneClasses {
-  /** Status word colour (pill and leading icon). */
+  /** Status word color (pill and leading icon). */
   text: string;
   /** Leading dot fill. */
   dot: string;
-  /** Left rule of the card: a neutral hairline (Porcelain has no coloured stripes). */
+  /** Left rule of the card: a neutral hairline (Porcelain has no colored stripes). */
   accent: string;
 }
 

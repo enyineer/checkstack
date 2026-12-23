@@ -66,6 +66,6 @@ export function writeTipHeightHint({
       JSON.stringify({ ...all, [tipId]: rounded }),
     );
   } catch {
-    // Storage full or blocked: the hint is only an optimisation.
+    // Storage full or blocked: the hint is only an optimization.
   }
 }

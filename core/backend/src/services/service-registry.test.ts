@@ -12,7 +12,7 @@ describe("ServiceRegistry resolution precedence", () => {
     const registry = new ServiceRegistry();
     registry.register(ref, "instance");
     registry.registerFactory(ref, () => "factory");
-    // get() tries factories first — this is the long-standing behaviour the
+    // get() tries factories first — this is the long-standing behavior the
     // dev-auth fix relies on (see below).
     expect(await registry.get(ref, metadata)).toBe("factory");
   });

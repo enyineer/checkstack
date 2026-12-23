@@ -30,7 +30,7 @@ const ext = extensionScope({ plugin: pluginMetadata });
 
 
 /**
- * "Add dependency": the call to action of the Dependencies tab's empty state.
+ * "New dependency": the call to action of the Dependencies tab's empty state.
  * Shown to who may create a dependency (the create procedure's own verdict).
  */
 function useAddDependencyAction({
@@ -45,7 +45,7 @@ function useAddDependencyAction({
   );
   return {
     visible: allowed,
-    label: "Add dependency",
+    label: "New dependency",
     href: addDependencyHref({ systemId: system.id }),
   };
 }
@@ -77,7 +77,7 @@ export const dependencySystemHubExtensions = [
         "Dependencies say which systems this one relies on, so an outage upstream shows up here and downstream. Add the first one to map its impact.",
       action: addDependencyAction,
     },
-    // Enrichment of the body (neighbour names, live dots, the manager's
+    // Enrichment of the body (neighbor names, live dots, the manager's
     // editor: GitOps locks, the target picker, scope options). Each falls back
     // to a neutral value, so the tab renders without them.
     optionalReads: [

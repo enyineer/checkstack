@@ -1,6 +1,7 @@
 import {
   buildClonedName,
   type CapabilityDefinition,
+  requiredMessage,
 } from "@checkstack/common";
 import {
   normalizeRoleCapabilityDraft,
@@ -157,7 +158,7 @@ export function toCapabilityDraft({
 /** Whether the name is acceptable (the server requires 1-100 characters). */
 export function validateRoleName({ name }: { name: string }): string | undefined {
   const trimmed = name.trim();
-  if (trimmed === "") return "Give the role a name.";
+  if (trimmed === "") return requiredMessage({ field: "name" });
   if (trimmed.length > 100) return "Use at most 100 characters.";
   return undefined;
 }

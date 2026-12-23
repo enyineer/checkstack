@@ -11,6 +11,7 @@ import {
   useCreateActionScope,
   RowAction,
   RowActions,
+  NoValue,
 } from "@checkstack/ui";
 import {
   useProvenanceLocks,
@@ -74,7 +75,7 @@ export function EnvironmentsTab(
   // edited or deleted (the backend `enforceNotGitOpsLocked` rejects both).
   const { getLock } = useProvenanceLocks();
 
-  // `Add environment` is gated on the create verdict (true for env creators AND,
+  // `New environment` is gated on the create verdict (true for env creators AND,
   // via `alsoAcceptCreatorOf`, system creators); per-row edit/delete are gated on
   // a manage grant for THAT environment. Resolved once for the whole tab.
   const accessApi = useApi(accessApiRef);
@@ -165,7 +166,7 @@ export function EnvironmentsTab(
       {canCreate && createScope.visible && (
         <Button size="sm" onClick={onAddEnvironment}>
           <Plus className="mr-2 h-4 w-4" />
-          Add environment
+          New environment
         </Button>
       )}
     </div>
@@ -256,7 +257,7 @@ export function EnvironmentsTab(
       // Fields withheld by the server (caller cannot attach) are not "0".
       cell: (environment) =>
         environment.fieldsHidden ? (
-          <span title="You can view fields once you manage a system">-</span>
+          <span title="You can view fields once you manage a system"><NoValue ariaLabel="Hidden" /></span>
         ) : (
           Object.keys(environment.metadata ?? {}).length
         ),
@@ -295,7 +296,7 @@ export function EnvironmentsTab(
             canCreate ? (
               <Button onClick={onAddEnvironment}>
                 <Plus className="mr-2 h-4 w-4" />
-                Add environment
+                New environment
               </Button>
             ) : undefined
           }

@@ -84,7 +84,7 @@ describe("PluginManager", () => {
       const testEPRef = createExtensionPoint<TestExtensionPoint>({ plugin: { pluginId: "test" }, id: "ep" });
       const seen: string[] = [];
 
-      // 1. A contributor (initialised first) takes its handle and uses it.
+      // 1. A contributor (initialized first) takes its handle and uses it.
       const ep = pluginManager.getExtensionPoint({
         ref: testEPRef,
         plugin: contributor,

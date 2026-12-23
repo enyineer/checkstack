@@ -552,7 +552,7 @@ interface MutationResult<TInput, TOutput, TContext = unknown> { mutate: (...args
 
 ### MutationToast
 ```ts
-interface MutationToast<TData, TVariables> { ok?: string | ((data: TData, variables: TVariables) => string); fail?: string | ((variables: TVariables) => string); }
+interface MutationToast<TData, TVariables> { ok?: string | ((data: TData, variables: TVariables) => string | undefined); fail?: string | ((variables: TVariables) => string); }
 ```
 
 ### NAVIGATION_SOURCE_MAX_AGE_MS

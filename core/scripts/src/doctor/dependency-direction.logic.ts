@@ -12,7 +12,7 @@ import { APP_DOC_SLUGS, docsUrl } from "@checkstack/common/docs-links";
  * Dependencies flow from the specific to the general: a PLATFORM package (the
  * cross-cutting mechanisms other plugins plug INTO) must never depend on a
  * DOMAIN package (a concrete capability: catalog, healthcheck, incident, ...),
- * in any of its three flavours (`-common`, `-backend`, `-frontend`). The fix for
+ * in any of its three flavors (`-common`, `-backend`, `-frontend`). The fix for
  * a violation is never an allowlist entry: invert it with an extension point /
  * slot that the domain plugin fills.
  *
@@ -32,7 +32,7 @@ import { APP_DOC_SLUGS, docsUrl } from "@checkstack/common/docs-links";
  *
  * Fifth rule (the foundation layer): the packages every plugin compiles against
  * (`backend-api`, `frontend-api`, `common`, `ui`) sit BELOW every plugin and
- * must not depend on any DOMAIN package, in any flavour. They carry no domain
+ * must not depend on any DOMAIN package, in any flavor. They carry no domain
  * vocabulary: a domain contract (health-check strategies, say) lives in the
  * owning plugin's `*-backend-api` / `*-common`, never in the foundation. Plugin
  * stems in these packages' names do not need the name pattern: the foundation
@@ -95,7 +95,7 @@ export const PLATFORM_PLUGINS: readonly string[] = [
 
 /**
  * The foundation layer: packages every plugin (platform and domain alike)
- * compiles against. They have no `<stem>-<flavour>` name, so the plugin lists
+ * compiles against. They have no `<stem>-<flavor>` name, so the plugin lists
  * cannot see them; this explicit list is what makes the guard see them. A
  * foundation package must not depend on a DOMAIN package (see
  * {@link findFoundationViolations}).
@@ -183,8 +183,8 @@ export interface DependencyViolation {
 const PLUGIN_PACKAGE =
   /^@checkstack\/(.+)-(common|backend-api|backend|frontend)$/;
 
-/** The flavours a plugin ships its packages in. */
-export type PluginFlavour = "common" | "backend-api" | "backend" | "frontend";
+/** The flavors a plugin ships its packages in. */
+export type PluginFlavor = "common" | "backend-api" | "backend" | "frontend";
 
 /**
  * The plugin stem of a package name, or `undefined` if it is not a plugin
@@ -195,19 +195,19 @@ export function pluginStem({ name }: { name: string }): string | undefined {
   return PLUGIN_PACKAGE.exec(name)?.[1];
 }
 
-/** Which flavour of a plugin `name` is, or `undefined` if it is not a plugin package. */
-export function pluginFlavour({
+/** Which flavor of a plugin `name` is, or `undefined` if it is not a plugin package. */
+export function pluginFlavor({
   name,
 }: {
   name: string;
-}): PluginFlavour | undefined {
-  const flavour = PLUGIN_PACKAGE.exec(name)?.[2];
-  return flavour === undefined ? undefined : (flavour as PluginFlavour);
+}): PluginFlavor | undefined {
+  const flavor = PLUGIN_PACKAGE.exec(name)?.[2];
+  return flavor === undefined ? undefined : (flavor as PluginFlavor);
 }
 
 /** Whether `name` is a backend contract package (`*-backend-api`). */
 export function isContractPackage({ name }: { name: string }): boolean {
-  return pluginFlavour({ name }) === "backend-api";
+  return pluginFlavor({ name }) === "backend-api";
 }
 
 /** Every platform -> domain dependency in `packages`, sorted for stable output. */
@@ -295,8 +295,8 @@ export function isDomainPackage({
 }
 
 /**
- * Every domain `<flavour>` -> OTHER domain `<flavour>` dependency in `packages`
- * (flavour `frontend` or `backend`), sorted for stable output. Depending on a
+ * Every domain `<flavor>` -> OTHER domain `<flavor>` dependency in `packages`
+ * (flavor `frontend` or `backend`), sorted for stable output. Depending on a
  * domain plugin's `*-common` or `*-backend-api`, a platform package or a
  * foundation package is fine.
  */
@@ -382,8 +382,8 @@ export function findContractViolations({
   for (const pkg of packages) {
     if (!isContractPackage({ name: pkg.name })) continue;
     for (const dependency of pkg.dependencies) {
-      const flavour = pluginFlavour({ name: dependency });
-      if (flavour === "backend" || flavour === "frontend") {
+      const flavor = pluginFlavor({ name: dependency });
+      if (flavor === "backend" || flavor === "frontend") {
         violations.push({ from: pkg.name, to: dependency });
       }
     }
@@ -413,7 +413,7 @@ const SINGLE_PACKAGE_PART = /^(@[^/]+)\/([^/]+)\/(backend|frontend)(?:\/.*)?$/;
 interface ParsedPackage {
   scope: string | undefined;
   stem: string;
-  flavour: PluginFlavour;
+  flavor: PluginFlavor;
 }
 
 function parseAnyScopePackage({
@@ -429,7 +429,7 @@ function parseAnyScopePackage({
     return {
       scope: match[1],
       stem: match[2]!,
-      flavour: match[3] as PluginFlavour,
+      flavor: match[3] as PluginFlavor,
     };
   }
   // A part of a single-package plugin: the specifier names the part.
@@ -438,7 +438,7 @@ function parseAnyScopePackage({
     return {
       scope: single[1],
       stem: single[2]!,
-      flavour: single[3] as PluginFlavour,
+      flavor: single[3] as PluginFlavor,
     };
   }
   return undefined;
@@ -449,10 +449,10 @@ function partsOf({
   pkg,
 }: {
   pkg: PackageManifest;
-}): readonly PluginFlavour[] {
+}): readonly PluginFlavor[] {
   if (pkg.type === "plugin") return ["backend", "frontend"];
   const parsed = parseAnyScopePackage({ name: pkg.name });
-  return parsed ? [parsed.flavour] : [];
+  return parsed ? [parsed.flavor] : [];
 }
 
 /**
@@ -503,12 +503,12 @@ export function findExternalPluginViolations({
       for (const part of parts) {
         if (
           part === "backend-api" &&
-          (to.flavour === "backend" || to.flavour === "frontend")
+          (to.flavor === "backend" || to.flavor === "frontend")
         ) {
           violations.push({ from: pkg.name, to: dependency, rule: "contract" });
         } else if (
           (part === "backend" || part === "frontend") &&
-          to.flavour === part &&
+          to.flavor === part &&
           !isPlatform(dependency)
         ) {
           violations.push({ from: pkg.name, to: dependency, rule: part });

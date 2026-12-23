@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React from "react";
 import { useGlobalScope, usePluginClient } from "@checkstack/frontend-api";
 import { TriageApi } from "@checkstack/triage-common";
@@ -51,7 +52,7 @@ export const SignedInWall: React.FC = () => {
     ) : (
       <WallMessage
         title="Wall unavailable"
-        detail="The wall could not load. It retries on the next refresh."
+        detail={`${loadErrorText({ thing: "the wall" })} It retries on the next refresh.`}
       />
     );
   }

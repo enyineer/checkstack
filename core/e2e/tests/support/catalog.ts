@@ -6,7 +6,7 @@ const NAV = 30_000;
 
 /**
  * Create a system through the full-page "New system" editor, starting from
- * the page header's "Add system" link (the one create entry point). The page
+ * the page header's "New system" link (the one create entry point). The page
  * must already show that link (the Systems page). Saving returns to the
  * Systems management mode (`?configure=1&created=<id>`), where the new row
  * is listed.
@@ -20,7 +20,7 @@ export async function createSystemViaEditor({
   name: string;
   description?: string;
 }): Promise<void> {
-  await page.getByRole("link", { name: "Add system", exact: true }).click();
+  await page.getByRole("link", { name: "New system", exact: true }).click();
   const editor = page.getByRole("main");
   await expect(editor.getByRole("heading", { name: "New system" })).toBeVisible({
     timeout: NAV,
@@ -29,7 +29,7 @@ export async function createSystemViaEditor({
   if (description !== undefined) {
     await editor.locator("#system-description").fill(description);
   }
-  await editor.getByRole("button", { name: "Add system" }).click();
+  await editor.getByRole("button", { name: "Create system" }).click();
   // Generous: the create round-trip plus the list refetch, under parallel
   // workers against the one shared backend.
   await expect(page).toHaveURL(/\/systems\?configure=1&created=/, { timeout: NAV });

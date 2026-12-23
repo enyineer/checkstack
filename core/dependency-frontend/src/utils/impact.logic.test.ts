@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { presentDependencyImpact } from "./impact.logic";
 
 describe("presentDependencyImpact", () => {
-  const names = { systemName: "Checkout", neighbourName: "Payments" };
+  const names = { systemName: "Checkout", neighborName: "Payments" };
 
   it("labels the edge as an impact classification, not a status", () => {
     expect(
@@ -52,25 +52,25 @@ describe("presentDependencyImpact", () => {
     ).toBe("informational");
   });
 
-  it("for 'depends-on', the neighbour is the cause and this system suffers", () => {
+  it("for 'depends-on', the neighbor is the cause and this system suffers", () => {
     const { description } = presentDependencyImpact({
       impactType: "critical",
       direction: "depends-on",
       ...names,
     });
-    // Payments (neighbour/upstream) going down takes Checkout (this system) down.
+    // Payments (neighbor/upstream) going down takes Checkout (this system) down.
     expect(description).toBe(
       "Critical dependency. If Payments goes down, Checkout is treated as down.",
     );
   });
 
-  it("for 'depended-on-by', this system is the cause and the neighbour suffers", () => {
+  it("for 'depended-on-by', this system is the cause and the neighbor suffers", () => {
     const { description } = presentDependencyImpact({
       impactType: "critical",
       direction: "depended-on-by",
       ...names,
     });
-    // Checkout (this system/upstream) going down takes Payments (neighbour) down.
+    // Checkout (this system/upstream) going down takes Payments (neighbor) down.
     expect(description).toBe(
       "Critical dependency. If Checkout goes down, Payments is treated as down.",
     );

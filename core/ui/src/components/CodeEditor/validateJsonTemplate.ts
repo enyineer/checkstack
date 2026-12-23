@@ -1,6 +1,6 @@
 // Template-aware JSON validation. See templateValidation.ts for the approach.
 // The real VS Code JSON service still provides highlighting + completion; only
-// its built-in (raw-text) validation is turned off in favour of this, so `{{ }}`
+// its built-in (raw-text) validation is turned off in favor of this, so `{{ }}`
 // is tolerated in any position (including unquoted, e.g. a numeric value).
 import { parse, printParseErrorCode, type ParseError } from "jsonc-parser";
 import {

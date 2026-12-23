@@ -308,7 +308,7 @@ export default createBackendPlugin({
 
         // AI skills: user-authored skills (DB) + builtin skills (registry),
         // merged by the resolver. Exposed as a service so automation-backend's
-        // `ai_analyze` action + its option resolver can read the catalogue.
+        // `ai_analyze` action + its option resolver can read the catalog.
         const skillStore = createAiSkillStore({ db });
         const skillResolver = createAiSkillResolver({
           registry: skillRegistry,
@@ -714,7 +714,7 @@ export default createBackendPlugin({
         });
         const reconcile = (): void => {
           const report = contractSync?.sync();
-          // Production behaviour is to LOG a broken guidance section (the
+          // Production behavior is to LOG a broken guidance section (the
           // contributing plugin's tests assert it); a bad section must never
           // take the platform down.
           for (const problem of guidance.validate()) {

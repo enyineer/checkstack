@@ -94,7 +94,7 @@ describe("AnomalyFieldConfigSchema", () => {
     void notAStep;
   });
 
-  it("serves the level as a labelled enum to forms and agents", () => {
+  it("serves the level as a labeled enum to forms and agents", () => {
     const json = toJsonSchema(AnomalyFieldConfigSchema) as {
       properties: Record<string, Record<string, unknown>>;
     };

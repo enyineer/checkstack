@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
@@ -117,7 +118,7 @@ export const DashboardSystemHealthSection: React.FC = () => {
             </SectionCardAction>
           }
         >
-          Couldn&apos;t load system health
+          {loadErrorText({ thing: "the system health" })}
         </SectionCardMessage>
       </SectionCard>
     );
@@ -138,12 +139,12 @@ export const DashboardSystemHealthSection: React.FC = () => {
               <SectionCardAction
                 onClick={() => navigate(catalogManageHref({ intent: "create" }))}
               >
-                Add your first system
+                New system
               </SectionCardAction>
             ) : undefined
           }
         >
-          Nothing to show on the dashboard yet. Add the systems you want to monitor
+          Nothing to show on the dashboard yet. Create the systems you want to monitor
           and attach health checks; anything that needs attention surfaces here.
         </SectionCardMessage>
       </SectionCard>

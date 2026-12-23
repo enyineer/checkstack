@@ -70,7 +70,7 @@ export function assertNoDefinitionIdLeak({
   for (const exempt of clone.querySelectorAll("[data-id-display]:not([data-id-display='key'])")) {
     exempt.remove();
   }
-  // Text nodes joined by a newline: `textContent` glues neighbouring elements
+  // Text nodes joined by a newline: `textContent` glues neighboring elements
   // ("healthcheck-http.request" + "Status code"), which hides an id behind the
   // text that follows it.
   const text = visibleTextNodes({ root: clone }).join("\n");

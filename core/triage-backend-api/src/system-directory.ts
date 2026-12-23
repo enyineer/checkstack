@@ -41,7 +41,7 @@ export interface TriageSystemDirectory {
   /**
    * Ids of the systems that exist in `environmentId`: those assigned to it plus
    * systems assigned to no environment (they apply everywhere, like an
-   * environment-less issue). Lets the "My tasks" strip honour the top-bar
+   * environment-less issue). Lets the "My tasks" strip honor the top-bar
    * environment. Leave unset when the directory has no environments.
    */
   listSystemIdsInEnvironment?(args: {

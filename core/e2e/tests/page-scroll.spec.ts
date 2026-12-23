@@ -180,7 +180,7 @@ test.describe("page scrolling below lg (390x844)", () => {
     // Opaque: content scrolls under it, so a translucent bar would show through.
     expect(style.background).not.toMatch(/rgba\(.*,\s*0(\.\d+)?\)$/);
     expect(style.background).not.toBe("transparent");
-    // The element under the bar's centre is the bar, not scrolled content.
+    // The element under the bar's center is the bar, not scrolled content.
     const covered = await page.evaluate(
       () =>
         document

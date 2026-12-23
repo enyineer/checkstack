@@ -75,7 +75,7 @@ export interface EvaluatingPage {
 
 /**
  * Runs inside the browser. Self-contained (no closure over module scope):
- * Playwright serialises the function source.
+ * Playwright serializes the function source.
  */
 function collectLeaks({
   pattern,
@@ -117,8 +117,8 @@ function collectLeaks({
     return parts.join(" > ");
   };
 
-  // Must stay inside: Playwright serialises this function into the browser.
-  // eslint-disable-next-line unicorn/consistent-function-scoping -- serialised into the page
+  // Must stay inside: Playwright serializes this function into the browser.
+  // eslint-disable-next-line unicorn/consistent-function-scoping -- serialized into the page
   const isVisible = (element: Element): boolean => {
     const check = (
       element as Element & {

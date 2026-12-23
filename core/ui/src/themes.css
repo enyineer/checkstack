@@ -1,5 +1,5 @@
 /*
- * Porcelain theme. Colour values are defined ONCE in
+ * Porcelain theme. Color values are defined ONCE in
  * core/ui/src/tokens/porcelain.ts and rendered into the generated block
  * below (HSL triples consumed as `hsl(var(--x))`, so Tailwind alpha
  * modifiers such as `bg-ink/40` keep working). Tokens apply globally:

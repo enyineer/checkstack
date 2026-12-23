@@ -12,7 +12,7 @@
 > locked (§6); the build (§8) proceeds against them.
 
 Self-contained handoff. Every current-state claim carries a `file:line` anchor so
-the implementer never has to guess. The plan honours `.claude/rules/*` — no `any`,
+the implementer never has to guess. The plan honors `.claude/rules/*` — no `any`,
 zod for validation, typed object args, `isLowPower` guards on every animation
 (`performance.md`), look-and-feel parity with sibling pages
 (`code-style-guide.md`, the global frontend rules), per-package beta-minor
@@ -160,7 +160,7 @@ same-PR docs + a changeset per the platform-contract rules (§9, §10).
 | `Input` | `Input.tsx:4` | Search box |
 | `Select` (Radix) | `Select.tsx:7-` | Group / health / sort filters |
 | `Badge` (`success/warning/destructive/…`) | `Badge.tsx` | Group health rollup pill |
-| `HealthBadge` (`healthy/degraded/unhealthy`, `compact/full`) — health colour tokens | `HealthBadge.tsx:5-57` | Reference tokens; rendered via the slot |
+| `HealthBadge` (`healthy/degraded/unhealthy`, `compact/full`) — health color tokens | `HealthBadge.tsx:5-57` | Reference tokens; rendered via the slot |
 | `Tabs` (keyboard arrow nav built in) | `Tabs.tsx:3-` | Optional density/scope segmented control |
 | `Accordion` | `Accordion.tsx` | Collapsible group sections |
 | `Card`/`CardHeader`/`CardContent`/`CardTitle` | `Card.tsx` | Group + system cards |
@@ -181,7 +181,7 @@ not unilaterally add a shared hook this PR per `code-style-guide.md`).
 
 The catalog answers three operator questions at scale: *what exists*, *where is a
 specific thing*, and *what is its rolling-up health*. The IA is **group-first**:
-the primary spatial organiser is the group, because that is how operators already
+the primary spatial organizer is the group, because that is how operators already
 think (teams / products / environments — the framing in the management page's own
 group `Tip`, `CatalogConfigPage.tsx:415-417`) and it is the only structure the
 data model gives us (`Group.systemIds`).
@@ -302,7 +302,7 @@ Three `Select` dropdowns, all reflected in URL state:
   health data (healthcheck absent or no checks wired).
 - **Tag/metadata** — `?tag=` over `System.metadata` keys/values. Metadata is
   free-form `Record<string, unknown>`; surface only string-valued entries as
-  filter chips (see §4.3 metadata rendering — same normaliser).
+  filter chips (see §4.3 metadata rendering — same normalizer).
 
 Filters compose (AND). When the composed result is empty, render `ListEmptyState`
 (`resource="systems"`, an action to clear filters) rather than the first-run
@@ -346,7 +346,7 @@ file-hygiene rule — small, single-purpose modules):
 | `CatalogBrowseToolbar` | Search `Input` + 3 `Select` filters + density control; pure controlled component (state lifted to page) | `Input`, `Select`, `Tabs`/`Toggle`, lucide `Search` |
 | `CatalogGroupSection` | One collapsible group: header (name, count, health rollup `Badge`) + member rows; open state from URL | `Accordion`/`Card`, `SectionHeader`, `Badge` |
 | `CatalogSystemRow` | One system: name link, `SystemStateBadgesSlot`, description (density-aware), optional manager edit affordance | `ExtensionSlot`, `Link`, `Tooltip` |
-| `useCatalogBrowseState` (hook) | Parse/serialise `?q/group/health/tag/density/open` URL state; debounced query; derive filtered+grouped model | `useSearchParams`, local `useDebouncedValue` |
+| `useCatalogBrowseState` (hook) | Parse/serialize `?q/group/health/tag/density/open` URL state; debounced query; derive filtered+grouped model | `useSearchParams`, local `useDebouncedValue` |
 | `useDebouncedValue` (hook, copied) | tiny debounce | copy from `script-packages-frontend/src/hooks/useDebouncedValue.ts` |
 
 Shared toolbar reuse: `CatalogConfigPage` imports `CatalogBrowseToolbar` and the
@@ -415,7 +415,7 @@ catalog is empty (`:64-82`). Use `icon={Layers}` (the stub's current icon,
   - **This slot is the one genuinely new platform contract in this plan and MUST
     be documented (§9) and changeset-flagged.**
 
-### 4.3 Readable metadata rendering (shared normaliser)
+### 4.3 Readable metadata rendering (shared normalizer)
 
 Replace the `<pre>JSON.stringify</pre>` (`SystemDetailPage.tsx:279-281`) with a
 key/value list: a `normalizeMetadata(meta: Record<string, unknown>)` helper that
@@ -423,7 +423,7 @@ maps each entry to `{ key, displayValue }` — primitives shown inline, objects/
 arrays shown as a compact `JSON.stringify` *value* inside a `<code>` (so structure
 survives without a raw blob). Render as a definition list (`<dl>`) styled like the
 existing "About/Contacts/Groups" sections (`SystemDetailPage.tsx:142-267`). The
-same normaliser feeds the browse tag filter (§3.2). Validate the metadata shape
+same normalizer feeds the browse tag filter (§3.2). Validate the metadata shape
 with a small zod schema (`z.record(z.string(), z.unknown())`, matching the
 contract at `rpc-contract.ts:18`).
 
@@ -451,7 +451,7 @@ Per the project rule, answer the three questions for every stateful piece:
 2. **Same answer on every pod?** Yes — all reads are oRPC queries against the
    shared DB; no pod-local state. URL/localStorage state is per-browser, not
    server state, so horizontal scale is irrelevant to it.
-3. **Duplicated anywhere?** No new materialised copy. The group rollup is computed
+3. **Duplicated anywhere?** No new materialized copy. The group rollup is computed
    on the client from already-fetched statuses; health is NOT re-stored in
    catalog. **No new backend table, no new current-state store.**
 
@@ -554,9 +554,9 @@ rejected alternatives retained as the record.
   sortable coordinate getter so assignment is keyboard-operable, and ensure the
   existing "use the assign button" alternative (`CatalogConfigPage.tsx:360-362`)
   stays as the non-DnD path.
-- **Health colour:** never rely on colour alone — `HealthBadge` already pairs
-  colour with an icon + label (`HealthBadge.tsx:35-56`); group rollup `Badge`s
-  must include a text count ("1 degraded"), not just a colour.
+- **Health color:** never rely on color alone — `HealthBadge` already pairs
+  color with an icon + label (`HealthBadge.tsx:35-56`); group rollup `Badge`s
+  must include a text count ("1 degraded"), not just a color.
 - **`isLowPower` (`performance.md`):** any expand/collapse or
   search-highlight transition must be guarded by `usePerformance().isLowPower`
   (jump to end-state when low-power), matching `NotFound`'s pattern
@@ -615,7 +615,7 @@ rejected alternatives retained as the record.
   | render: empty catalog | first-run `EmptyState` (manager sees create CTA, read-only does not) |
   | render: populated | groups render with counts; collapsed all-healthy vs expanded; ungrouped section present |
   | render: filtered-empty | `ListEmptyState` with clear-filters action |
-  | a11y | search/filters labelled; group header is a button with `aria-expanded` |
+  | a11y | search/filters labeled; group header is a button with `aria-expanded` |
 
 - **Changeset:** `@checkstack/catalog-frontend` minor (beta), "feat: …".
 
@@ -663,7 +663,7 @@ rejected alternatives retained as the record.
   | rollup logic | group rollup = worst member status derived from `SystemBadgeDataProvider` status data (NOT slot render output); all-healthy → success; mixed → warning/destructive with counts |
   | no-healthcheck path | slot unfilled → headers show counts only, no crash; absent provider data treated as "unknown", not "healthy" |
   | health filter | filtering by `degraded` hides healthy rows; "unknown" matches no-data systems |
-  | a11y | rollup `Badge` carries text count, not colour alone |
+  | a11y | rollup `Badge` carries text count, not color alone |
 
 - **Changeset:** `@checkstack/catalog-common` + `@checkstack/catalog-frontend` +
   `@checkstack/healthcheck-frontend` minor (beta). Because the new slot is a

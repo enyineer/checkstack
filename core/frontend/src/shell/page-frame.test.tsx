@@ -152,7 +152,7 @@ describe("the freshness marker", () => {
     const view = await renderMarker({
       children: <PageRead queryKey="a" fail={() => (calls++, true)} />,
     });
-    expect(view.getByRole("status").textContent).toContain("Some data could not be loaded");
+    expect(view.getByRole("status").textContent).toContain("Could not load some data");
     const before = calls;
     await act(async () => {
       fireEvent.click(view.getByRole("button", { name: "Try again" }));
@@ -165,6 +165,6 @@ describe("the freshness marker", () => {
     const view = await renderMarker({
       children: <PageRead queryKey="b" shell fail={() => true} />,
     });
-    expect(view.queryByText("Some data could not be loaded")).toBeNull();
+    expect(view.queryByText("Could not load some data")).toBeNull();
   });
 });

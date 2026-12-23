@@ -32,7 +32,7 @@ import type { AdapterRegistry } from "./adapter-registry";
 const SELECTION_ID = "selection";
 
 // An id is read leniently: a stored choice that names an adapter nobody installs
-// any more must surface as "missing adapter" on the page, not fail the whole read.
+// anymore must surface as "missing adapter" on the page, not fail the whole read.
 const selectionSchema = z.object({
   small: z.string().max(MAX_QUALIFIED_ID_CHARS).nullable().default(null),
   large: z.string().max(MAX_QUALIFIED_ID_CHARS).nullable().default(null),

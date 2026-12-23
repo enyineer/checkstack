@@ -230,7 +230,7 @@ export default tseslint.config(
   },
   // Porcelain visual rules: flat opaque
   // surfaces and design tokens only - no gradients, resting shadows, blurs,
-  // glows, raw palette colours, pills or status stripes. The rule ships in the
+  // glows, raw palette colors, pills or status stripes. The rule ships in the
   // published `@checkstack/eslint-plugin` so third-party plugins run the same
   // check. Every package is at zero, so the rule is an `error`: CI fails on any
   // new violation. Stories are excluded like `no-unguarded-animation`.

@@ -48,7 +48,7 @@ export interface CatalogBrowseToolbarProps {
  *
  * Density rides in the bar rather than beside it because that is where it has
  * always sat visually — but it goes through `children`, not `facets`, because
- * it narrows NOTHING: it changes how surviving rows are drawn. Modelling it as
+ * it narrows NOTHING: it changes how surviving rows are drawn. Modeling it as
  * a facet would put it behind Clear and count it as an active filter, so
  * "clear filters" would silently reset the reader's row height too.
  *

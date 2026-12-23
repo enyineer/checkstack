@@ -5,8 +5,8 @@ import { cn, focusRing } from "../utils";
 /**
  * Porcelain badge: a 4px-radius 12px label. `default`/`secondary` are an inset
  * fill with ink text, `outline` a hairline box and `destructive` a hairline
- * box with the down text colour. For anything that is a status use
- * `StatusBadge` (glyph + word), which never reads by colour alone.
+ * box with the down text color. For anything that is a status use
+ * `StatusBadge` (glyph + word), which never reads by color alone.
  * It is a `span`, so it fits into a sentence and a `<p>`.
  */
 const badgeVariants = cva(
@@ -43,7 +43,7 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   /** Set the label in the mono face (ids, versions, hosts, methods). */
   mono?: boolean;
   /**
-   * Shrink and ellipsise a long label (the full text becomes the tooltip when
+   * Shrink and ellipsize a long label (the full text becomes the tooltip when
    * `children` is a string and no `title` is given).
    */
   truncate?: boolean;

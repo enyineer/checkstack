@@ -19,7 +19,7 @@ export interface AutomationNameFieldProps {
 }
 
 /**
- * Name input of the automation editor. The "Name is required" error stays
+ * Name input of the automation editor. The "Enter a name." error stays
  * hidden until the user edited the field and left it, or tried to save, so a
  * pristine draft shows only the example placeholder.
  */

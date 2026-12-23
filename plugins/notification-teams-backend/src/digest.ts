@@ -16,7 +16,7 @@ const CONTAINER_STYLE = {
 } as const;
 
 /**
- * Build ONE Adaptive Card (schema 1.4) for a digest: a severity-coloured header
+ * Build ONE Adaptive Card (schema 1.4) for a digest: a severity-colored header
  * (count, reason, window), one row per held notification (emoji, linked title,
  * one-line snippet), a "+N more" line and an `Action.OpenUrl` to the inbox.
  * Every text is markdown-escaped and only http(s) links survive (the rich

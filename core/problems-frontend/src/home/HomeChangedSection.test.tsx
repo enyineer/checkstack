@@ -157,7 +157,7 @@ describe("Home changed section", () => {
         }),
       ],
     });
-    await view.findByText("Couldn't load Changed");
+    await view.findByText("Could not load the changes.");
     expect(view.getByText("Retry")).toBeTruthy();
   });
 

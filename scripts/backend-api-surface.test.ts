@@ -85,7 +85,7 @@ function mayImportHost({ packageDir }: { packageDir: string }): boolean {
   }
   const stem = pluginStem({ name: `@checkstack/${directory}` });
   if (stem !== undefined) return PLATFORM_PLUGINS.includes(stem);
-  // Unsuffixed platform neighbours (`secrets-backend-local`, `voice-speech-prefetch`).
+  // Unsuffixed platform neighbors (`secrets-backend-local`, `voice-speech-prefetch`).
   if (
     DOMAIN_PLUGINS.some(
       (domain) => directory === domain || directory.startsWith(`${domain}-`),

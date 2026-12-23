@@ -18,7 +18,7 @@ export type TeamChannelVerdict = "allowed" | "forbidden" | "team-not-found";
  * someone who could not manage them anyway.
  *
  * Pure: `isManager` and `teamExists` are looked up by the caller (auth
- * `isManagerOfTeam`). The behavioural test pins every principal kind.
+ * `isManagerOfTeam`). The behavioral test pins every principal kind.
  */
 export function canManageTeamChannels({
   caller,
@@ -44,7 +44,7 @@ export function canManageTeamChannels({
  * Who may SEE a team's channels and follows (read-only): everyone who may
  * manage them, plus every current member of the team. Applications and
  * anonymous callers may not. Pure, pinned per principal kind by the
- * behavioural test like {@link canManageTeamChannels}.
+ * behavioral test like {@link canManageTeamChannels}.
  */
 export function canViewTeamChannels({
   caller,

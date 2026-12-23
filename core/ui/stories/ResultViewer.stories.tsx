@@ -430,7 +430,7 @@ const screenshot = ({ id, label, accent }: { id: string; label: string; accent: 
 
 /**
  * A browser check's per-step screenshots (captured image sections) show as ONE
- * strip of labelled thumbnails. Click a thumbnail for the lightbox.
+ * strip of labeled thumbnails. Click a thumbnail for the lightbox.
  */
 export const ScreenshotStrip: Story = {
   render: () => (
@@ -451,7 +451,7 @@ export const ScreenshotStrip: Story = {
   ),
 };
 
-/** The strip on its own: labelled thumbnails of fixed height, a lightbox on click. */
+/** The strip on its own: labeled thumbnails of fixed height, a lightbox on click. */
 export const ImageStripOnly: Story = {
   render: () => (
     <div className="max-w-2xl">

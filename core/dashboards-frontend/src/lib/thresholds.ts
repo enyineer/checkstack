@@ -11,7 +11,7 @@ export {
 } from "@checkstack/dashboards-common";
 
 /**
- * Graphic CSS colour (theme token) of a threshold colour: bar, arc and area
+ * Graphic CSS color (theme token) of a threshold color: bar, arc and area
  * fills (3:1 on surface). The stored enum values are kept; they render on the
  * Porcelain status scale: ok = up, warn = degraded, down = down, info =
  * neutral, primary = ink, muted = muted ink.
@@ -26,8 +26,8 @@ export const THRESHOLD_CSS: Record<ThresholdColor, string> = {
 };
 
 /**
- * Text CSS colour of a threshold colour: the AA-safe `-text` variants (4.5:1),
- * for values written in the threshold colour.
+ * Text CSS color of a threshold color: the AA-safe `-text` variants (4.5:1),
+ * for values written in the threshold color.
  */
 export const THRESHOLD_TEXT_CSS: Record<ThresholdColor, string> = {
   ok: "hsl(var(--status-up-text))",
@@ -38,7 +38,7 @@ export const THRESHOLD_TEXT_CSS: Record<ThresholdColor, string> = {
   muted: "hsl(var(--muted-foreground))",
 };
 
-/** Text colour on a solid {@link THRESHOLD_CSS} fill (Stat background mode). */
+/** Text color on a solid {@link THRESHOLD_CSS} fill (Stat background mode). */
 export const THRESHOLD_ON_FILL_CSS: Record<ThresholdColor, string> = {
   ok: "hsl(var(--status-up-foreground))",
   warn: "hsl(var(--status-degraded-foreground))",
@@ -48,7 +48,7 @@ export const THRESHOLD_ON_FILL_CSS: Record<ThresholdColor, string> = {
   muted: "hsl(var(--status-neutral-foreground))",
 };
 
-/** Editor labels: the status a colour stands for, not a hue name. */
+/** Editor labels: the status a color stands for, not a hue name. */
 export const THRESHOLD_LABELS: Record<ThresholdColor, string> = {
   ok: "Up",
   warn: "Degraded",
@@ -87,7 +87,7 @@ export interface ThresholdBand {
 
 /**
  * The threshold bands across `min..max` (fractions where each band starts and
- * ends, with its colour). Empty when thresholds are off or the range is empty.
+ * ends, with its color). Empty when thresholds are off or the range is empty.
  */
 export function thresholdBands({
   thresholds,
@@ -117,8 +117,8 @@ export function thresholdBands({
 /**
  * The solid segments of a "segmented" bar gauge (stored display mode
  * `gradient`) filled up to `fraction`: each threshold band the fill crosses
- * becomes one flat segment in that band's colour. Without thresholds the bar
- * is a single segment in `fallback` (a series colour). No colour blending.
+ * becomes one flat segment in that band's color. Without thresholds the bar
+ * is a single segment in `fallback` (a series color). No color blending.
  */
 export function segmentedBarFill({
   fraction,

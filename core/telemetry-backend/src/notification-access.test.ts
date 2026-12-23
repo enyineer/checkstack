@@ -3,7 +3,7 @@ import { telemetrySourceResource, telemetrySourceTarget } from "@checkstack/tele
 import { createTelemetrySourceNotificationAccessResolver } from "./notification-access";
 
 /**
- * Behaviour: Telemetry sources are team-scoped. A person reads one with the global read
+ * Behavior: Telemetry sources are team-scoped. A person reads one with the global read
  * rule (or a higher level) or a grant on it; a team channel reads one the team
  * holds a grant on; nobody else reads any.
  */

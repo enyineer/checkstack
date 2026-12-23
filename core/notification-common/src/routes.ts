@@ -35,7 +35,7 @@ export const notificationRoutes = mergeRoutes(
       // this package needs no dependency on auth-common).
       teamChannelNew: {
         path: "/teams/:teamId/channels/new",
-        ia: { parentRoute: { id: "auth.teams" }, label: "Add team channel" },
+        ia: { parentRoute: { id: "auth.teams" }, label: "New team channel" },
       },
       teamChannelEdit: {
         path: "/teams/:teamId/channels/:channelId",

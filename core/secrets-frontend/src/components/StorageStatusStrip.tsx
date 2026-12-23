@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, loadErrorText } from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -45,7 +45,7 @@ export const StorageStatusStrip: React.FC<{
       <section id="section-storage" aria-label="Storage" className={STRIP_CLASS}>
         <StatusGlyph status="nodata" size={10} />
         <span>
-          <strong>Storage:</strong> the storage status could not be loaded.
+          <strong>Storage:</strong> {loadErrorText({ thing: "the storage status" })}
         </span>
         <div className="flex-1" />
         <Button

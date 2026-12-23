@@ -143,7 +143,7 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
           {totalCount}
         </span>
       </h2>
-      {/* "Add system" lives once, in the page header (UX critic M5). */}
+      {/* "New system" lives once, in the page header (UX critic M5). */}
     </div>
   );
 

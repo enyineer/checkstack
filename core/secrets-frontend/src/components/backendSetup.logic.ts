@@ -174,7 +174,7 @@ export function switchPlan({
     `Secrets are not copied between backends. ${held} in ${fromLabel}, untouched, but Checkstack stops reading them: everything that uses a secret now looks it up in ${toLabel}.`,
     to?.writable === false
       ? `${toLabel} keeps its values outside Checkstack. A secret is only found when a secret with that name already exists in ${toLabel}. Values are managed there, and Checkstack lists only their names.`
-      : `A reference fails until a secret with that name exists in ${toLabel}. Add the secrets you still need after you switch.`,
+      : `A reference fails until a secret with that name exists in ${toLabel}. Create the secrets you still need after you switch.`,
     `Switching back to ${fromLabel} makes its secrets available again.`,
   ];
   return {
@@ -199,7 +199,7 @@ export function switchIssues({
     {
       section: BACKEND_SWITCH_SECTION,
       anchor: BACKEND_SWITCH_ANCHOR,
-      message: "Confirm the switch",
+      message: "Confirm the switch.",
     },
   ];
 }

@@ -14,6 +14,8 @@ import {
   type DataTableColumn,
   linkClass,
   cn,
+  NoValue,
+  NO_VALUE,
 } from "@checkstack/ui";
 
 interface AnomalyRulesTableProps {
@@ -35,7 +37,7 @@ function exceptionText({
   rule: AnomalyRule;
   systemNames: ReadonlyMap<string, string>;
 }): string {
-  if (rule.exceptions.length === 0) return "None";
+  if (rule.exceptions.length === 0) return NO_VALUE;
   const names = rule.exceptions.map(
     (exception) => systemNames.get(exception.systemId) ?? "Unknown system",
   );
@@ -105,7 +107,7 @@ export const AnomalyRulesTable: React.FC<AnomalyRulesTableProps> = ({
       header: "Open anomalies",
       cell: (rule) =>
         rule.activeAnomalyCount === 0 ? (
-          <span className="text-sm text-muted-foreground">None</span>
+          <NoValue className="text-sm" />
         ) : (
           <Link
             to={`${resolveRoute(anomalyRoutes.routes.index)}?view=open`}

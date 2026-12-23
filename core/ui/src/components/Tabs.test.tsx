@@ -50,7 +50,7 @@ describe("Tabs", () => {
     // Drive the flash timer with fake timers instead of waiting on the real
     // 250ms setTimeout. A real-timer `waitFor` flaked under the parallel suite:
     // scheduler starvation could push the clear callback past the poll window.
-    // Advancing fake time is deterministic and asserts the exact same behaviour.
+    // Advancing fake time is deterministic and asserts the exact same behavior.
     jest.useFakeTimers();
     try {
       const { getByRole } = render(

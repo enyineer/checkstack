@@ -142,7 +142,7 @@ export const DeliveryAttemptSchema = z.object({
   strategyQualifiedId: z.string(),
   attemptedAt: z.coerce.date(),
   status: DeliveryAttemptStatusSchema,
-  /** Sanitised via `extractErrorMessage` on the backend before persistence. */
+  /** Sanitized via `extractErrorMessage` on the backend before persistence. */
   errorMessage: z.string().nullable(),
   /** Wall-clock duration of the `send()` call in milliseconds. */
   durationMs: z.number().int().min(0),

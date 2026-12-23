@@ -61,7 +61,7 @@ describe("parseStoredTheme", () => {
     expect(parseStoredTheme({ value: null, fallback: "system" })).toBe("system");
   });
 
-  test("falls back on an unrecognised value rather than trusting it", () => {
+  test("falls back on an unrecognized value rather than trusting it", () => {
     // localStorage is user-writable; a bogus value must not reach the <html>
     // class list.
     expect(parseStoredTheme({ value: "neon", fallback: "system" })).toBe(

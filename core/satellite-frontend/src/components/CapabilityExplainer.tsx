@@ -12,7 +12,7 @@ export interface CapabilityExplainerProps {
 /**
  * Read-only "what each capability enables" list for the satellite detail /
  * edit surface. Renders a label + one-line explainer per advertised
- * capability; unrecognised ids show their raw id with a generic note so the
+ * capability; unrecognized ids show their raw id with a generic note so the
  * surface never hides a capability the agent advertised.
  */
 export const CapabilityExplainer: React.FC<CapabilityExplainerProps> = ({

@@ -391,7 +391,7 @@ describe("duplicate guard is atomic and covers updates", () => {
           }) => {
             seen?.push(existingConfigurationId);
             // Read the state, then yield (a real lookup is a round-trip), so
-            // an unserialised second request reads the same stale state.
+            // an unserialized second request reads the same stale state.
             const exists = captured.some(
               (entry) => entry.values.name === "Log alert",
             );

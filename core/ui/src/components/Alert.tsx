@@ -5,9 +5,9 @@ import type { Tone } from "./tone";
 
 /**
  * The single, shared alert/callout for the platform. One component, one look:
- * Porcelain: a flat opaque surface with a 1px border in the status colour and
- * a coloured icon, driven by `tone`. No gradient, no left stripe, no tinted
- * fill. Body text stays in the foreground so the colour lands on the signal
+ * Porcelain: a flat opaque surface with a 1px border in the status color and
+ * a colored icon, driven by `tone`. No gradient, no left stripe, no tinted
+ * fill. Body text stays in the foreground so the color lands on the signal
  * (border + icon), not the whole block. Compose with `AlertIcon` / `AlertContent` / `AlertTitle` /
  * `AlertDescription`.
  */

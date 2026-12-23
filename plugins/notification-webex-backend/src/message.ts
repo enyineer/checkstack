@@ -9,7 +9,7 @@ import { SUBJECT_STATUS_EMOJI } from "@checkstack/notification-common";
 
 /** Webex rejects a markdown message above 7439 bytes. */
 export const WEBEX_MAX_MARKDOWN_BYTES = 7439;
-/** Characters of key/value fields kept (the rest is summarised). */
+/** Characters of key/value fields kept (the rest is summarized). */
 const FIELDS_BUDGET = 1500;
 /** Headroom for multi-byte characters when truncating by characters. */
 const BODY_START_BUDGET = 3500;

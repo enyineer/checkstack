@@ -104,6 +104,17 @@ describe("wrapped useMutation toast option", () => {
     expect(order).toEqual(["onSuccess after 1 toast"]);
   });
 
+  it("shows no toast when ok returns undefined", async () => {
+    const { wrapper, shown, invalidated } = harness();
+    const doIt = makeMutationHook({ run: async () => ({ done: true }) });
+    const { result } = renderHook(() => doIt.useMutation({ toast: { ok: () => undefined } }), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ id: "1" });
+    });
+    expect(shown).toEqual([]);
+    expect(invalidated).toHaveLength(1);
+  });
+
   it("shows '{fail}: {error}' on failure and still runs the caller's onError", async () => {
     const { wrapper, shown } = harness();
     let onErrorCalls = 0;

@@ -36,8 +36,8 @@ describe("Settings > Secrets", () => {
     expect(await view.findByText("Could not load the secrets.")).toBeTruthy();
     expect(view.queryByText(/No secrets yet/)).toBeNull();
     expect(view.queryByText(/No indexed secrets/)).toBeNull();
-    expect(await view.findByText(/storage status could not be loaded/)).toBeTruthy();
-    expect(view.getByText(/Usage could not be loaded/)).toBeTruthy();
+    expect(await view.findByText(/Could not load the storage status/)).toBeTruthy();
+    expect(view.getByText(/Could not load the usage/)).toBeTruthy();
   });
 
   it("calls nothing and claims nothing for a caller who may not read secrets", async () => {
@@ -51,7 +51,7 @@ describe("Settings > Secrets", () => {
     expect(view.calls.filter((call) => call.pluginId === "secrets")).toEqual([]);
   });
 
-  it("offers Add secret once while the list is empty, and in the header once it has a row", async () => {
+  it("offers New secret once while the list is empty, and in the header once it has a row", async () => {
     const view = await renderPlugin({
       ui: <SecretsSettingsPage />,
       apis: [
@@ -67,9 +67,9 @@ describe("Settings > Secrets", () => {
       ],
     });
     expect(await view.findByText("No secrets yet")).toBeTruthy();
-    // The empty state owns the create action: a second primary "Add secret"
+    // The empty state owns the create action: a second primary "New secret"
     // in the page header made every locator for it ambiguous.
-    expect(view.getAllByRole("button", { name: "Add secret" })).toHaveLength(1);
+    expect(view.getAllByRole("button", { name: "New secret" })).toHaveLength(1);
   });
 
   it("shows a failed rotate or policy save inside its dialog, not as a toast", async () => {

@@ -13,7 +13,7 @@ const run = (channels: unknown[]) =>
   savedNumber({ rpcClientAsUser: clientWith({ channels }), userId: "alice" });
 
 describe("savedNumber (the only destination of a test call)", () => {
-  it("dials the number as saved, normalised to international form", async () => {
+  it("dials the number as saved, normalized to international form", async () => {
     expect(
       await run([
         {

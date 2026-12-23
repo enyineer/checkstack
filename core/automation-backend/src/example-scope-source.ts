@@ -10,7 +10,7 @@
  * example: only the automation's own runs are ever usable.
  */
 import {
-  normaliseRunSubject,
+  normalizeRunSubject,
   type ExampleScopeResult,
   type RunSubject,
 } from "@checkstack/automation-common";
@@ -63,7 +63,7 @@ export function resolveExampleScope({
       source: requestedRunId ? "run" : "last-run",
       runId: run.id,
       runStatus: run.status,
-      ...(run.subject ? { subject: normaliseRunSubject(run.subject) } : {}),
+      ...(run.subject ? { subject: normalizeRunSubject(run.subject) } : {}),
     };
   }
   const fallback: ExampleScopeResult =

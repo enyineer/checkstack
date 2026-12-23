@@ -60,7 +60,7 @@ describe("coverageNotes", () => {
     });
     expect(notes).toEqual([
       { kind: "hidden", text: "Anomalies are hidden by your role", action: "ask-admin" },
-      { kind: "failed", text: "Trace couldn't be checked", action: "retry" },
+      { kind: "failed", text: "Trace could not be checked", action: "retry" },
     ]);
   });
 

@@ -20,7 +20,7 @@ import {
 import { humanizeKey } from "../../logic/problem-story.logic";
 import { flattenEvidence } from "../../logic/problem-display.logic";
 
-/** The labelled fallback for a kind with no renderer: field names read as labels, never raw paths. */
+/** The labeled fallback for a kind with no renderer: field names read as labels, never raw paths. */
 export const EvidenceTable: React.FC<{ evidence: Record<string, unknown> }> = ({ evidence }) => {
   const rows = flattenEvidence({ evidence });
   return (
@@ -37,7 +37,7 @@ export const EvidenceTable: React.FC<{ evidence: Record<string, unknown> }> = ({
   );
 };
 
-/** One moment's evidence: the kind's own renderer when it ships one, else the labelled table. */
+/** One moment's evidence: the kind's own renderer when it ships one, else the labeled table. */
 export const EvidencePanel: React.FC<{
   title: string;
   kindId: string;

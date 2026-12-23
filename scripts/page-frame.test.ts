@@ -92,12 +92,12 @@ describe("the name of the object is in the breadcrumb (GH-59)", () => {
   /** The parameter is a section, a tab or a kind of the same page, not an object. */
   const SAME_PAGE = new Set([":section", ":tab", ":kind"]);
 
-  const labelled = new Set<string>();
+  const labeled = new Set<string>();
   for (const { text } of sources) {
     for (const [, id, key] of text.matchAll(
       /routeId:\s*(?:"([\w.-]+)"|\w+\.routes\.(\w+)\.id)/g,
     )) {
-      labelled.add(id ?? `*.${key}`);
+      labeled.add(id ?? `*.${key}`);
     }
   }
   const detail = routes.filter((route) => {
@@ -115,7 +115,7 @@ describe("the name of the object is in the breadcrumb (GH-59)", () => {
       .filter((id) => {
         const key = id.slice(id.indexOf(".") + 1);
         // The automation pages share one hook that labels all their routes.
-        return !labelled.has(id) && !labelled.has(`*.${key}`) && !(id in NO_NAME);
+        return !labeled.has(id) && !labeled.has(`*.${key}`) && !(id in NO_NAME);
       });
     expect(missing).toEqual([]);
   });
@@ -195,6 +195,8 @@ describe("the create button has one place (X-3)", () => {
     "core/auth-frontend/src/components/RolesTab.tsx": "W2-O",
     "core/auth-frontend/src/components/TeamsTab.tsx": "W2-O",
     "core/auth-frontend/src/components/UsersTab.tsx": "W2-O",
+    "core/catalog-frontend/src/components/manage/EnvironmentsTab.tsx": "W2-B",
+    "core/catalog-frontend/src/components/manage/GroupsTab.tsx": "W2-B",
     "core/gitops-frontend/src/components/ProviderList.tsx": "W2-L",
     "core/oncall-frontend/src/pages/PoliciesPage.tsx": "W2-M",
     "core/oncall-frontend/src/pages/SchedulesPage.tsx": "W2-M",
@@ -216,7 +218,7 @@ describe("the create button has one place (X-3)", () => {
   };
 
   const isEmptyState = (node: ts.Node): boolean =>
-    ["EmptyState", "ListEmptyState"].includes(tagName(node) ?? "");
+    ["EmptyState", "ListEmptyState", "NoSystemsEmptyState"].includes(tagName(node) ?? "");
 
   /** Names of the components and constants a file hands to an allowed place. */
   function handedOver({ tree }: Source): Set<string> {

@@ -54,7 +54,7 @@ export function TipsSettingsSection(): React.ReactElement {
             disabled={isResetting}
             onClick={() => {
               resetAll();
-              toast.success("Tips will show again");
+              toast.success("Tips will show again.");
             }}
           >
             <RotateCcw className="h-4 w-4" />

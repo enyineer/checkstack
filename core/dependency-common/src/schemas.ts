@@ -70,7 +70,7 @@ export type DerivedState = z.infer<typeof DerivedStateSchema>;
  * When a dependency has ANY cells, ONLY those slices are watched (they replace
  * the whole-system watch). With NO cells, the edge watches the target's overall
  * rollup at the edge's own `impactType` - the default "depend on any check in
- * any environment" behaviour.
+ * any environment" behavior.
  *
  * NOTE: named `HealthCheckRule` / `healthCheckRules` on the wire and in GitOps
  * manifests; conceptually it is a scope cell.

@@ -64,7 +64,7 @@ export const JobsTableBody = ({
     state === "waiting";
 
   // total may be null for backends that can't compute it cheaply; in that
-  // case we synthesise totalPages from hasMore so the next button stays usable.
+  // case we synthesize totalPages from hasMore so the next button stays usable.
   const totalPages =
     data.total === null
       ? data.hasMore
@@ -206,7 +206,7 @@ export const JobsTableBody = ({
             className={cn(
               "rounded-lg border bg-card p-[var(--d-pad)]",
               // The failed-jobs list marks each card with the down border:
-              // colour reserved for the one signal that needs it.
+              // color reserved for the one signal that needs it.
               showError ? "border-status-down" : "border-border",
             )}
           >

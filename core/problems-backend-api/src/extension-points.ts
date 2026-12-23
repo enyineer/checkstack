@@ -268,7 +268,7 @@ export interface ProblemMuteHandle {
    * Something about a mute changed (window closed, incident resolved,
    * suppression turned off, systems removed). Call it AFTER the change is
    * committed: every open problem it silenced is asked again, and one that no
-   * mute covers any more sends one "still-open" (a problem another mute still
+   * mute covers anymore sends one "still-open" (a problem another mute still
    * covers stays silent). Problems the same mute still covers are untouched,
    * so calling it on any change is safe. A minutely sweep does the same for
    * changes nobody reported.

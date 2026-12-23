@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import {
   LoadingSpinner,
   QueryBoundary,
@@ -72,7 +73,7 @@ function RetentionSection() {
     { gcTime: 0 },
   );
   const save = notificationClient.setRetentionSettings.useMutation({
-    toast: { ok: "Retention saved", fail: "Failed to save retention" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the retention" },
   });
 
   return (

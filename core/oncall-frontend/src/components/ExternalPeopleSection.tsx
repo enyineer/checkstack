@@ -1,6 +1,6 @@
 import React from "react";
 import { X } from "lucide-react";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, CHANGES_SAVED } from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -43,7 +43,7 @@ export const ExternalPeopleSection: React.FC<{
   const unmapped = people.filter((p) => p.userId === null).length;
 
   const mapMutation = client.setExternalUserMapping.useGatedMutation({
-    toast: { ok: "Mapping saved", fail: "Failed to save the mapping" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the mapping" },
   });
   const map = ({
     person,

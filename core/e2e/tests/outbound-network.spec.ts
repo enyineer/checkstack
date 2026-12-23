@@ -133,7 +133,7 @@ test("a certificate is checked, trusted, makes the TLS test validate, and can be
   await expect(page.getByText(material.fingerprint256).first()).toBeVisible();
   await shot({ page, name: "outbound-network-certificate-preview" });
   await page.getByRole("button", { name: "Trust this certificate" }).click();
-  await expect(page.getByText("Outbound network settings saved")).toBeVisible({
+  await expect(page.getByText("Changes saved.")).toBeVisible({
     timeout: NAV,
   });
   await expect(
@@ -179,7 +179,7 @@ test("a mirror rule saves, tests against the mirror, and shows in the download U
     .getByLabel("Use this mirror prefix instead")
     .fill(`${mirrorBase}/m`);
   await page.getByRole("button", { name: "Save mirror rules" }).click();
-  await expect(page.getByText("Outbound network settings saved")).toBeVisible({
+  await expect(page.getByText("Changes saved.")).toBeVisible({
     timeout: NAV,
   });
 
@@ -257,5 +257,5 @@ test("the page fits a phone without sideways scrolling", async ({ page }) => {
   );
   expect(overflow).toBeLessThanOrEqual(1);
   // Discard the unsaved rule.
-  await page.getByRole("button", { name: "Discard" }).click();
+  await page.getByRole("button", { name: "Discard changes" }).click();
 });

@@ -93,7 +93,7 @@ describe("deriveWidgetExampleConfig", () => {
 });
 
 describe("placeholders", () => {
-  test("are recognised and located wherever they are left", () => {
+  test("are recognized and located wherever they are left", () => {
     expect(isResourceIdPlaceholder("<catalog.system id>")).toBe(true);
     expect(isResourceIdPlaceholder("3f2a-system")).toBe(false);
     expect(

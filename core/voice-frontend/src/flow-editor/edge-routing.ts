@@ -281,7 +281,7 @@ function pointBlocked({
   return blocked;
 }
 
-/** A step to a neighbouring grid point is blocked when it ends inside, or runs through, a node. */
+/** A step to a neighboring grid point is blocked when it ends inside, or runs through, a node. */
 function stepBlocked({
   ctx,
   i,

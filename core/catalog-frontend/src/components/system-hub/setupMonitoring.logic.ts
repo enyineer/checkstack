@@ -9,11 +9,11 @@ export interface SetupShortcut {
 }
 
 const SHORTCUTS: readonly SetupShortcut[] = [
-  { id: "check", label: "Add a health check", tabId: SystemTabIds.checks },
-  { id: "slo", label: "Add an SLO", tabId: SystemTabIds.slos },
+  { id: "check", label: "New health check", tabId: SystemTabIds.checks },
+  { id: "slo", label: "New SLO", tabId: SystemTabIds.slos },
   {
     id: "dependency",
-    label: "Add a dependency",
+    label: "New dependency",
     tabId: SystemTabIds.dependencies,
     search: "?action=add",
   },

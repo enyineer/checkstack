@@ -205,7 +205,7 @@ export function createPagingSyncInbound({
 
 /**
  * The inbound callbacks of a provider, available the moment the provider
- * registers (its plugin may initialise before on-call's own `init` has built
+ * registers (its plugin may initialize before on-call's own `init` has built
  * the page services). Calls made before that fail loudly instead of being lost.
  */
 export function createLateBoundInbound({

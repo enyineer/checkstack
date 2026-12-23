@@ -9,7 +9,7 @@ import {
 const NOW = new Date("2025-01-01T12:00:00Z");
 
 describe("describeEndpointState", () => {
-  it("names every state in words and colours failures", () => {
+  it("names every state in words and colors failures", () => {
     expect(describeEndpointState({ state: "ok" })).toEqual({ label: "Last call succeeded", status: "up" });
     expect(describeEndpointState({ state: "failed" }).status).toBe("down");
     expect(describeEndpointState({ state: "late" }).status).toBe("down");

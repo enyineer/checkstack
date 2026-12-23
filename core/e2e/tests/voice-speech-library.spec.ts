@@ -467,7 +467,7 @@ test("pronunciations: add, reject a duplicate, edit, hear, delete", async ({
   const row = page.getByTestId(`pronunciation-${word.toLowerCase()}`);
   await section.getByLabel("Word").fill(word);
   await section.getByLabel("How it sounds").fill("zorb if eye");
-  await section.getByRole("button", { name: "Add pronunciation" }).click();
+  await section.getByRole("button", { name: "Create pronunciation" }).click();
   await expect(row).toBeVisible({ timeout: NAV });
   await expect(row).toContainText("Sounds like (plain spelling)");
   await expect(row).toContainText("zorb if eye");
@@ -475,7 +475,7 @@ test("pronunciations: add, reject a duplicate, edit, hear, delete", async ({
   // The same word again (any case) is refused with a message.
   await section.getByLabel("Word").fill(word.toUpperCase());
   await section.getByLabel("How it sounds").fill("other");
-  await section.getByRole("button", { name: "Add pronunciation" }).click();
+  await section.getByRole("button", { name: "Create pronunciation" }).click();
   await expect(section.getByTestId("pronunciation-error")).toContainText(
     "already has a pronunciation",
   );
@@ -500,7 +500,7 @@ test("pronunciations: add, reject a duplicate, edit, hear, delete", async ({
   }
 
   await row.getByRole("button", { name: `Delete ${word}` }).click();
-  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("button", { name: "Delete pronunciation", exact: true }).click();
   await expect(row).toHaveCount(0, { timeout: NAV });
 });
 
@@ -604,7 +604,7 @@ test("the installed engines can be chosen as the default, then uninstalled", asy
   for (const id of [FIXTURE_PERMISSIVE_ID, FIXTURE_GPL_ID]) {
     const card = page.getByTestId(`entry-${id}`);
     await card.getByRole("button", { name: "Uninstall" }).click();
-    await page.getByRole("button", { name: "Remove", exact: true }).click();
+    await page.getByRole("button", { name: "Uninstall speech provider", exact: true }).click();
     await expect(
       card.getByRole("button", { name: "Install", exact: true }),
     ).toBeVisible({ timeout: NAV });
@@ -733,7 +733,7 @@ test.describe("install without internet access (upload the pinned files)", () =>
     // Uninstall again. Large-file storage stays configured for the next test; afterAll turns it off (the
     // uploaded file is unreferenced by then, so the platform cleans it up as part of turning the class off).
     await card.getByRole("button", { name: "Uninstall" }).click();
-    await page.getByRole("button", { name: "Remove", exact: true }).click();
+    await page.getByRole("button", { name: "Uninstall speech provider", exact: true }).click();
     await expect(
       card.getByRole("button", { name: "Install", exact: true }),
     ).toBeVisible({ timeout: NAV });

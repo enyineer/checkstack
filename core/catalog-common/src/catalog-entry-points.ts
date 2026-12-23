@@ -18,7 +18,7 @@ export const catalogManageHref = ({
 export interface CatalogEntryActions {
   /** Show the "Manage catalog" entry (management page reachable). */
   showManage: boolean;
-  /** Show the "Add system" entry (caller may create systems). */
+  /** Show the "New system" entry (caller may create systems). */
   showCreate: boolean;
 }
 

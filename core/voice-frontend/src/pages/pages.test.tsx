@@ -108,7 +108,7 @@ describe("call builder page", () => {
     fireEvent.click(
       await view.findByRole("button", { name: /create call flow/i }),
     );
-    expect(view.getAllByText("Give the flow a name").length).toBeGreaterThan(0);
+    expect(view.getAllByText("Enter a name.").length).toBeGreaterThan(0);
     expect(view.calls.some((call) => call.procedure === "createCallFlow")).toBe(
       false,
     );
@@ -145,7 +145,7 @@ describe("call builder page", () => {
       view.getByRole("button", { name: "Add step: Ask for a key" }),
     );
     expect(
-      (await view.findAllByText(/English text is required/)).length,
+      (await view.findAllByText(/enter the English text/i)).length,
     ).toBeGreaterThan(0);
     // The new node is also unreachable and has unconnected outputs; the list says so.
     expect(view.getAllByText(/can never be reached/).length).toBeGreaterThan(0);
@@ -168,7 +168,7 @@ describe("call builder page", () => {
     expect(view.getByLabelText(/Fallback text/)).toBeTruthy();
     // The node type's own schema (on the backend) says the fallback is required.
     expect(
-      (await view.findAllByText(/fallback text is required/i)).length,
+      (await view.findAllByText(/enter a fallback text/i)).length,
     ).toBeGreaterThan(0);
   });
 

@@ -48,6 +48,7 @@ import {
   Skeleton,
   formatPercent,
   HIDDEN_SYSTEM_LABEL,
+  NoValue,
 } from "@checkstack/ui";
 import {
   Clock,
@@ -178,7 +179,7 @@ const SloDetailPageContent: React.FC = () => {
 
   if (objectiveQuery.state === "loading") {
     return (
-      <PageLayout title="SLO Detail">
+      <PageLayout title="SLO">
         <div className="p-12 flex justify-center">
           <LoadingSpinner />
         </div>
@@ -195,7 +196,7 @@ const SloDetailPageContent: React.FC = () => {
   if (isObjectMissing(objectiveQuery)) return notFound;
   if (objectiveQuery.state === "error") {
     return (
-      <PageLayout title="SLO Detail">
+      <PageLayout title="SLO">
         <QueryErrorState
           error={objectiveQuery.error}
           onRetry={() => void objectiveQuery.refetch()}
@@ -222,7 +223,7 @@ const SloDetailPageContent: React.FC = () => {
             ? { kind: "degraded", label: SLO_TIER_WORD.degraded }
             : { kind: "up", label: SLO_TIER_WORD.healthy }
       }
-      subtitle={`Reliability target for ${systemName}`}
+      subtitle={`Reliability target for ${systemName}.`}
       actions={
         !manageLoading && canManageSlo(objective.id) ? (
           <Button
@@ -266,7 +267,7 @@ const SloDetailPageContent: React.FC = () => {
           <CardContent>
             <div className="text-3xl font-bold">
               {status.currentAvailability === null
-                ? "—"
+                ? <NoValue />
                 : formatPercent(status.currentAvailability, {
                     alreadyPercent: true,
                     fractionDigits: 2,

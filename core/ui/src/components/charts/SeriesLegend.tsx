@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { countLabel } from "@checkstack/common";
+import { NoValue } from "../NoValue";
 import { cn, focusRing, linkClass } from "../../utils";
 import { TableScroller } from "../TableScroller";
 import { Popover, PopoverContent, PopoverTrigger } from "../Popover";
@@ -10,7 +11,7 @@ import { SeriesSwatch } from "./SeriesSwatch";
 export interface SeriesLegendItem {
   id: string;
   label: string;
-  /** CSS colour of the series. */
+  /** CSS color of the series. */
   color: string;
   /** SVG `stroke-dasharray` of the series line (undefined = solid). */
   dash?: string;
@@ -179,7 +180,7 @@ const LegendTable: React.FC<
                           : "text-muted-foreground",
                       )}
                     >
-                      {item.values?.[i] ?? "–"}
+                      {item.values?.[i] ?? <NoValue />}
                     </td>
                   ))}
               </tr>
@@ -192,7 +193,7 @@ const LegendTable: React.FC<
 };
 
 /**
- * The shared series legend: a colour/dash swatch and name per series, with
+ * The shared series legend: a color/dash swatch and name per series, with
  * optional value columns. Every entry is a real button (`aria-pressed` = the
  * series is shown), so the legend is operable by keyboard and screen reader:
  * Enter / Space shows only that series, Shift+Enter (or Ctrl/Command-click)

@@ -12,7 +12,7 @@
  *   `Textarea`-like controls. Every control shares one height; pass
  *   `controlSize="sm"` for the dense variant.
  * - `hand-rolled-form-row`: a grid / flex container whose direct children
- *   hold two or more labelled controls. Use `FormGrid` with `FormRow`
+ *   hold two or more labeled controls. Use `FormGrid` with `FormRow`
  *   children so labels, controls and help share row tracks (subgrid).
  */
 
@@ -210,7 +210,7 @@ function isRowContainer({ node }: { node: JsxNode }): boolean {
 /**
  * A child that lays its own label and control out on ONE line (`flex
  * items-center gap-2`: a checkbox or switch with its caption). It has no
- * label line above a control, so it cannot misalign with a neighbour's.
+ * label line above a control, so it cannot misalign with a neighbor's.
  */
 function isInlinePair({ node }: { node: JsxNode }): boolean {
   const tokens = classAttribute({ tagText: node.tag.text });
@@ -248,13 +248,13 @@ export function auditFormLayout({ source }: { source: string }): FormLayoutFindi
 
   for (const node of walk({ nodes: buildTree({ tags }) })) {
     if (!isRowContainer({ node })) continue;
-    const labelled = node.children.filter(
+    const labeled = node.children.filter(
       (child) =>
         !isInlinePair({ node: child }) &&
         subtreeHas({ node: child, names: LABEL_TAGS }) &&
         subtreeHas({ node: child, names: CONTROL_TAGS }),
     );
-    if (labelled.length >= 2) add({ rule: "hand-rolled-form-row", index: node.tag.start });
+    if (labeled.length >= 2) add({ rule: "hand-rolled-form-row", index: node.tag.start });
   }
   return findings;
 }

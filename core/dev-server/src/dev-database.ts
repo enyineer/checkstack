@@ -243,7 +243,7 @@ function createLogTail({ limit = 8 }: { limit?: number } = {}) {
 }
 
 /**
- * Start (and on the first run initialise) a real Postgres 16 in `dataDir`,
+ * Start (and on the first run initialize) a real Postgres 16 in `dataDir`,
  * bound to 127.0.0.1 on a free port. `embedded-postgres` ships the genuine
  * server binaries, so the platform's multi-connection pool, schemas, advisory
  * locks and migrations behave exactly as on the production database.
@@ -281,7 +281,7 @@ export async function startEmbeddedPostgres({
 
   try {
     if (!fs.existsSync(path.join(dataDir, "PG_VERSION"))) {
-      // Initialise next to the final place and move it there when complete: a
+      // Initialize next to the final place and move it there when complete: a
       // first run stopped half-way must not leave a directory that looks ready.
       const staging = `${dataDir}.init`;
       fs.rmSync(staging, { recursive: true, force: true });

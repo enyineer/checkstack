@@ -1,6 +1,6 @@
 /**
  * Porcelain Tailwind theme (no plugins, no content): the ONE mapping from
- * Tailwind utility names to the `@checkstack/ui` CSS variables. Colour VALUES
+ * Tailwind utility names to the `@checkstack/ui` CSS variables. Color VALUES
  * live in `src/tokens/porcelain.ts` (rendered into `src/themes.css`); this file
  * only names them.
  *

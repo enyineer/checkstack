@@ -6,7 +6,7 @@ import {
 } from "@checkstack/script-packages-common";
 
 /**
- * Parse `bun audit --json` stdout into a normalised, deterministically-sorted
+ * Parse `bun audit --json` stdout into a normalized, deterministically-sorted
  * advisory list.
  *
  * `bun audit --json` writes an object keyed by package name, each value an
@@ -31,7 +31,7 @@ const KNOWN_SEVERITIES = new Set<AuditSeverity>([
   "critical",
 ]);
 
-function normaliseSeverity(value: unknown): AuditSeverity {
+function normalizeSeverity(value: unknown): AuditSeverity {
   if (typeof value === "string") {
     const lower = value.toLowerCase();
     // npm/GitHub sometimes use "medium" as a synonym for "moderate".
@@ -70,7 +70,7 @@ export interface ParseAuditResult {
 }
 
 /**
- * Compare advisories deterministically so equal sets serialise identically:
+ * Compare advisories deterministically so equal sets serialize identically:
  * package name, then advisory id.
  */
 function compareAdvisories(a: AuditAdvisory, b: AuditAdvisory): number {
@@ -111,7 +111,7 @@ export function parseBunAudit(stdout: string): ParseAuditResult {
         packageName,
         advisoryId,
         title: raw.title ?? "",
-        severity: normaliseSeverity(raw.severity),
+        severity: normalizeSeverity(raw.severity),
         vulnerableVersions: raw.vulnerable_versions ?? "",
         url: raw.url ?? null,
         cvssScore:

@@ -25,7 +25,7 @@ import {
 } from "../core/scripts/src/doctor/dependency-direction.logic";
 
 const ROOT = path.join(import.meta.dir, "..");
-const FLAVOURS = ["common", "backend", "frontend", "backend-api"] as const;
+const FLAVORS = ["common", "backend", "frontend", "backend-api"] as const;
 
 function pluginIdOf({ dir }: { dir: string }): string | undefined {
   for (const file of ["plugin-metadata.ts", "pluginMetadata.ts"]) {
@@ -40,8 +40,8 @@ function pluginIdOf({ dir }: { dir: string }): string | undefined {
 function domainPluginIds(): Set<string> {
   const ids = new Set<string>();
   for (const stem of DOMAIN_PLUGINS) {
-    for (const flavour of FLAVOURS) {
-      const id = pluginIdOf({ dir: `core/${stem}-${flavour}` });
+    for (const flavor of FLAVORS) {
+      const id = pluginIdOf({ dir: `core/${stem}-${flavor}` });
       if (id) ids.add(id);
     }
   }
@@ -55,7 +55,7 @@ function domainPluginIds(): Set<string> {
 function platformPackageDirs(): string[] {
   const dirs = ["core/frontend", "core/backend"];
   for (const stem of PLATFORM_PLUGINS) {
-    for (const flavour of FLAVOURS) dirs.push(`core/${stem}-${flavour}`);
+    for (const flavor of FLAVORS) dirs.push(`core/${stem}-${flavor}`);
   }
   for (const name of FOUNDATION_PACKAGES) {
     dirs.push(`core/${name.replace("@checkstack/", "")}`);
@@ -77,7 +77,7 @@ function stripLocalIds({ text }: { text: string }): string {
 
 /** `<file>` -> the `<pluginId>.` prefixes it may name, and why that is not coupling. */
 const ALLOWED: ReadonlyArray<{ file: string; reason: string }> = [
-  // ---- data, not behaviour: historic ids being UPGRADED ----
+  // ---- data, not behavior: historic ids being UPGRADED ----
   ...[
     "core/automation-backend/src/migration/flapping-to-window.ts",
     "core/automation-backend/src/migration/moved-trigger-ids.ts",
@@ -128,7 +128,7 @@ const ALLOWED: ReadonlyArray<{ file: string; reason: string }> = [
   ].map((file) => ({
     file,
     reason:
-      "`catalog.system` is the universal PARENT resource type (systems are what everything hangs off): platforms name it as a foreign resource type string (`foreignResourceType`) instead of importing catalog, which dependencies.md prescribes. Nothing branches on a contributor's behaviour.",
+      "`catalog.system` is the universal PARENT resource type (systems are what everything hangs off): platforms name it as a foreign resource type string (`foreignResourceType`) instead of importing catalog, which dependencies.md prescribes. Nothing branches on a contributor's behavior.",
   })),
   {
     file: "core/auth-frontend/src/lib/team-page.logic.ts",

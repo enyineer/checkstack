@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React from "react";
 import {
   readyData,
@@ -58,7 +59,7 @@ const SEVERITY_LABELS: Record<Announcement["severity"], string> = {
 
 /**
  * One announcement as an expandable row of the section frame. Severity reads
- * from the leading icon (in its status colour) and a `StatusBadge` (glyph +
+ * from the leading icon (in its status color) and a `StatusBadge` (glyph +
  * word).
  */
 export function AnnouncementCard({ announcement }: { announcement: Announcement }) {
@@ -165,7 +166,7 @@ export const DashboardAnnouncements: React.FC<{
             </SectionCardAction>
           }
         >
-          Could not load announcements
+          {loadErrorText({ thing: "the announcements" })}
         </SectionCardMessage>
       </SectionCard>
     );

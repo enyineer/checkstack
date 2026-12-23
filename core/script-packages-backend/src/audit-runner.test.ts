@@ -191,7 +191,7 @@ describe("createAuditRunner", () => {
     expect([...h.rows.keys()]).toEqual(["hash-2"]);
   });
 
-  it("clears every open problem when nothing is installed any more", async () => {
+  it("clears every open problem when nothing is installed anymore", async () => {
     const h = makeHarness({ lockfileHash: "hash-1", scanResult: [adv("lodash", "1", "high")] });
     await h.run();
     h.setScan({ lockfileHash: null, advisories: [] });

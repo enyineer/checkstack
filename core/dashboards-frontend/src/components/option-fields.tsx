@@ -96,7 +96,7 @@ export const ToggleField: React.FC<{
   </FormRow>
 );
 
-/** A labelled number option; blank clears it when `optional`. */
+/** A labeled number option; blank clears it when `optional`. */
 export const NumberField: React.FC<{
   label: string;
   value: number | undefined;

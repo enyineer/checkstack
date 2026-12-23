@@ -13,16 +13,16 @@ const providers = [{ id: "oncall-pagerduty.pagerduty", label: "PagerDuty" }];
 describe("paging-sync target draft", () => {
   test("asks for the provider, then the connection, then a name", () => {
     expect(targetDraftIssues({ draft: emptyTargetDraft() })).toEqual([
-      "Pick the incident tool to mirror pages to.",
-      "Give the target a name.",
+      "Choose the incident tool to mirror pages to.",
+      "Enter a name.",
     ]);
     const withProvider = changeDraftProvider({
       draft: emptyTargetDraft(),
       providerId: "oncall-pagerduty.pagerduty",
     });
     expect(targetDraftIssues({ draft: withProvider })).toEqual([
-      "Pick the connection to sign in with.",
-      "Give the target a name.",
+      "Choose the connection to sign in with.",
+      "Enter a name.",
     ]);
     const ready = {
       ...changeDraftConnection({ draft: withProvider, connectionId: "c1" }),
@@ -30,7 +30,7 @@ describe("paging-sync target draft", () => {
     };
     expect(targetDraftIssues({ draft: ready })).toEqual([]);
     expect(targetDraftIssues({ draft: { ...ready, name: "   " } })).toEqual([
-      "Give the target a name.",
+      "Enter a name.",
     ]);
   });
 

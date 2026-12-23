@@ -129,7 +129,7 @@ export class WebhookRedirectError extends Error {
  *   then connect to loopback / cloud metadata (DNS rebinding).
  * - Redirects are never followed: ANY 3xx rejects with a
  *   {@link WebhookRedirectError}, matching the previous `redirect: "error"`
- *   behaviour (the failure surfaces through `postJson`'s error mapping).
+ *   behavior (the failure surfaces through `postJson`'s error mapping).
  * - When an `HTTP(S)_PROXY` env var applies to the target, the guarded fetch
  *   uses native `fetch` through the proxy (pre-flight validated), so proxied
  *   deployments keep working.

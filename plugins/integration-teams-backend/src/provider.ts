@@ -272,7 +272,7 @@ export const teamsProvider: IntegrationProvider<TeamsConnectionConfig> = {
       }
       return {
         ok: true,
-        message: `Connected successfully. Found ${teamsResult.teams.length} team(s).`,
+        message: `Connected. Found ${teamsResult.teams.length} team(s).`,
       };
     } catch (error) {
       return {

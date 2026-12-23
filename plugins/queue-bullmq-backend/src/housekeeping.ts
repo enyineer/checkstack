@@ -53,7 +53,7 @@ export class QueueHousekeeping {
     this.open.set(name, (this.open.get(name) ?? 0) + 1);
   }
 
-  /** Resolves to true when no queue is open any more. */
+  /** Resolves to true when no queue is open anymore. */
   closed({ name }: { name: string }): boolean {
     const handles = (this.open.get(name) ?? 1) - 1;
     if (handles > 0) this.open.set(name, handles);

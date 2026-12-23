@@ -18,9 +18,9 @@ describe("maintenanceStatusKind", () => {
     }
   });
 
-  it("does NOT render a live window as the grey nodata status (regression)", () => {
+  it("does NOT render a live window as the gray nodata status (regression)", () => {
     // The public surfaces hardcoded `status-unknown` for EVERY status, so a
-    // scheduled window read grey publicly.
+    // scheduled window read gray publicly.
     expect(maintenanceStatusKind("scheduled")).not.toBe("nodata");
     expect(maintenanceStatusKind("in_progress")).not.toBe("nodata");
   });

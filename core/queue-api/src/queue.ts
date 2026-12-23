@@ -297,7 +297,7 @@ export interface Queue<T = unknown> {
    *
    * Implementations MUST:
    * - Return summaries only (no payloads).
-   * - Honour `opts.offset` and `opts.limit`.
+   * - Honor `opts.offset` and `opts.limit`.
    * - For `completed` / `failed`: return the most recent first.
    * - For `active` / `waiting` / `delayed`: return the oldest first
    *   (FIFO order — what users typically want to see).

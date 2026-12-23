@@ -27,7 +27,7 @@ export interface HubSectionReport {
 export interface HubTabBarItem {
   id: string;
   label: string;
-  /** Grey total and red numerator; omitted when the tab reports no count. */
+  /** Gray total and red numerator; omitted when the tab reports no count. */
   count?: { problems?: number; total?: number };
   align?: "end";
 }

@@ -3,7 +3,7 @@ import type { AnyContractRouter } from "@orpc/contract";
 /**
  * Read-only view of the live plugin contract map (pluginId -> contract router).
  *
- * Platform plugins that derive behaviour from every plugin's contract (for
+ * Platform plugins that derive behavior from every plugin's contract (for
  * example ai-backend projecting procedures into AI tools) read this instead of
  * importing any plugin's `*-common` package. The map reflects plugins that are
  * registered or removed at runtime; subscribe with `onChange` to re-sync.

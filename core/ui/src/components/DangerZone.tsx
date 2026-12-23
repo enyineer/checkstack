@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useConfirm, type ConfirmOptions } from "./ConfirmProvider";
+import { useConfirm } from "./ConfirmProvider";
 import type { ConfirmDeleteOptions } from "./confirmActions.logic";
 import { Button } from "./Button";
 import { SettingsSection } from "./SettingsPageLayout";
@@ -16,19 +16,13 @@ export interface DangerZoneProps {
   /** A small icon before the action text. */
   actionIcon?: React.ReactNode;
   /**
-   * The question the action opens. For a delete pass the facts
-   * (`type`, `name`, `loses`; `typeToConfirm` to make the user type the name):
-   * the texts then come from `confirmDelete`.
+   * The facts of the delete (`type`, `name`, `loses`; `typeToConfirm` to make
+   * the user type the name). `confirmDelete` writes the question from them.
    */
-  confirm:
-    | Omit<ConfirmDeleteOptions, "run">
-    | Pick<
-        ConfirmOptions,
-        "title" | "description" | "confirmLabel" | "confirmPhrase" | "confirmPhraseLabel"
-      >;
+  confirm: Omit<ConfirmDeleteOptions, "run">;
   /**
-   * Runs after the user confirms. With delete facts, a returned promise keeps
-   * the dialog open ("Deleting...") until it settles.
+   * Runs after the user confirms. A returned promise keeps the dialog open
+   * ("Deleting...") until it settles.
    */
   onConfirm: () => void | Promise<unknown>;
   /** The action is in flight: the button is disabled. */
@@ -54,15 +48,8 @@ export function DangerZone({
   pending = false,
   disabled = false,
 }: DangerZoneProps): React.ReactElement {
-  const requestConfirm = useConfirm();
-  const run = async () => {
-    if ("loses" in confirm) {
-      await requestConfirm.confirmDelete({ ...confirm, run: async () => onConfirm() });
-      return;
-    }
-    const confirmed = await requestConfirm({ tone: "danger", ...confirm });
-    if (confirmed) void onConfirm();
-  };
+  const { confirmDelete } = useConfirm();
+  const run = () => confirmDelete({ ...confirm, run: async () => onConfirm() });
   return (
     <SettingsSection
       id={id}

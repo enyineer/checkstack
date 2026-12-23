@@ -55,7 +55,7 @@ New/extended: `cache-manager.test.ts` (default by `isDefault`, stored id resolve
 
 ## Considered and accepted
 
-- **Ids stay unqualified** (`memory`, `bullmq`, `redis`; registries `idMode: "global"`). The active-backend pointer AND the backend's config row are keyed by that id, and the brief allows keeping ids. Qualifying would need a config-store data migration and buys nothing: the platform no longer recognises backends by id. The `// WP5: qualify` comments are replaced by this explanation.
+- **Ids stay unqualified** (`memory`, `bullmq`, `redis`; registries `idMode: "global"`). The active-backend pointer AND the backend's config row are keyed by that id, and the brief allows keeping ids. Qualifying would need a config-store data migration and buys nothing: the platform no longer recognizes backends by id. The `// WP5: qualify` comments are replaced by this explanation.
 - **No queue/cache scaffolder templates exist** (`core/scripts/src/templates` has only generic backend/frontend/common templates, none mentions queue or cache signatures), so there was nothing to update.
 - **`CacheProvider.getMany/setMany/getOrSet/namespaces` (F36)**: additive after 1.0 (the audit marks it additive); `CachedScope.wrap/wrapMany/wrapManyBatched` already cover read-through and bulk reads.
 - **The cache backend stays selectable only by one active provider** (no per-plugin cache backend): unchanged design.
@@ -70,4 +70,4 @@ New/extended: `cache-manager.test.ts` (default by `isDefault`, stored id resolve
 
 ## Not done
 
-Nothing in scope. Cross-scope notes for the lead: (1) an AI-reachable `queue.testConnection` / `cache.testConnection` were added to the contracts, so the AI tool catalogue changes with them; (2) `bun.lock` gained `@checkstack/test-utils-backend` and `zod` as dev deps of `@checkstack/cache-backend` (router test).
+Nothing in scope. Cross-scope notes for the lead: (1) an AI-reachable `queue.testConnection` / `cache.testConnection` were added to the contracts, so the AI tool catalog changes with them; (2) `bun.lock` gained `@checkstack/test-utils-backend` and `zod` as dev deps of `@checkstack/cache-backend` (router test).

@@ -21,6 +21,7 @@ import {
   TableHeader,
   TableRow,
   useIsMobile,
+  NoValue,
 } from "@checkstack/ui";
 import type { SystemsTableRow } from "./systemsTable.logic";
 
@@ -187,12 +188,12 @@ export const SystemsTable: React.FC<{
                     ))}
                   </ul>
                 ) : (
-                  "-"
+                  <NoValue />
                 )}
               </TableCell>
               {ownership.canReadTeams && (
                 <TableCell className="text-sm text-muted-foreground">
-                  {teamsOf(system.id) || "-"}
+                  {teamsOf(system.id) || <NoValue />}
                 </TableCell>
               )}
               <TableCell>

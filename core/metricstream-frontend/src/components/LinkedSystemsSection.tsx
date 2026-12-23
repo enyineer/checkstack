@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import { useMemo } from "react";
 import {
   usePluginClient,
@@ -38,7 +39,7 @@ export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
     useServiceNameSuggestions(streamId);
 
   const saveMutation = client.setSystemLinks.useGatedMutation({
-    toast: { ok: "Linked systems saved", fail: "Failed to save linked systems" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the linked systems" },
     gateInput: { streamId },
   });
 

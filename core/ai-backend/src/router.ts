@@ -89,7 +89,7 @@ interface AiRouterDeps {
   systemAccessResolver: ScopedSystemAccessResolver;
   /** User-skill persistence (create/update/delete). */
   skillStore: AiSkillStore;
-  /** Merged builtin + user skill catalogue (for listSkills). */
+  /** Merged builtin + user skill catalog (for listSkills). */
   skillResolver: AiSkillResolver;
   integrations: ChatIntegrationLister;
   /** Loopback base URL for the user-scoped RPC client (re-enters `/api`). */
@@ -441,7 +441,7 @@ export function createAiRouter({
     // ─── Skills (reusable prompt templates) ───────────────────────────────
 
     listSkills: os.listSkills.handler(async ({ input }) => {
-      // Skills are GLOBAL: everyone who can read skills sees the same catalogue
+      // Skills are GLOBAL: everyone who can read skills sees the same catalog
       // (no per-viewer scoping). Filtered to a target surface when requested.
       const skills = await skillResolver.list(input?.target);
       return { skills };

@@ -63,7 +63,7 @@ async function createUserThatFails() {
       }),
     ],
   });
-  fireEvent.click(await screen().findByRole("button", { name: "Add user" }));
+  fireEvent.click(await screen().findByRole("button", { name: "New user" }));
   typeInto(screen().getByLabelText(/^Name/), "Ana");
   typeInto(screen().getByLabelText(/^Email/), "ana@example.com");
   // Built at runtime so no credential-shaped literal sits in the source.

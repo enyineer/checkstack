@@ -238,7 +238,7 @@ async function deleteVia({ h, via, id }: { h: Harness; via: Via; id: string }) {
   await h.kind.delete!({ entityName: "hook", entityId: id, context: gitopsContext() });
 }
 
-/** What a lifecycle (create -> update -> delete) left behind, ids normalised. */
+/** What a lifecycle (create -> update -> delete) left behind, ids normalized. */
 async function lifecycle(via: Via) {
   const h = harness();
   const id = await createVia({ h, via, def: definition({ token: "first" }) });
@@ -283,12 +283,12 @@ describe("Automation writes: router and GitOps share one path", () => {
 
     const viaGitOps = await lifecycle("gitops");
     // Marker ids embed the row id; compare their shape, not the id.
-    const normalise = (r: typeof viaRouter) => ({
+    const normalize = (r: typeof viaRouter) => ({
       ...r,
       afterCreate: { ...r.afterCreate, storedToken: r.afterCreate.storedToken.split(":")[0] },
       afterUpdate: { ...r.afterUpdate, storedToken: r.afterUpdate.storedToken.split(":")[0] },
     });
-    expect(normalise(viaGitOps)).toEqual(normalise(viaRouter));
+    expect(normalize(viaGitOps)).toEqual(normalize(viaRouter));
   });
 
   for (const via of ["router", "gitops"] as const) {

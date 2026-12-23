@@ -26,7 +26,7 @@ export function statusPresentation({
   switch (status) {
     case "open": {
       return {
-        label: "Needs acknowledgement",
+        label: "Not acknowledged yet",
         glyph: "down",
         tone: "attention",
       };
@@ -164,7 +164,7 @@ export function describeEvent({ event }: { event: PageTimelineEvent }): string {
     }
     case "acknowledged": {
       // The backend stores the raw `via` as the event detail; word it exactly
-      // like the pages list and drop anything we do not recognise.
+      // like the pages list and drop anything we do not recognize.
       const via = event.detail ? knownViaLabel({ via: event.detail }) : null;
       return `${who ?? "Someone"} acknowledged${via ? ` ${via}` : ""}`;
     }

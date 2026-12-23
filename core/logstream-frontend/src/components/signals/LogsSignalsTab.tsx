@@ -31,7 +31,7 @@ import {
   type SignalsFilterOptions,
 } from "@checkstack/telemetry-common";
 import { NoStreamsState, SignalsScopeNotice } from "@checkstack/telemetry-frontend";
-import { countLabel } from "@checkstack/common";
+import { countLabel, loadErrorText } from "@checkstack/common";
 import { BellPlus, ScrollText } from "lucide-react";
 import { mergeOlderEvents } from "../../lib/explore-filters";
 import {
@@ -385,7 +385,7 @@ export function LogsSignalsTab({
 
       {patterns.state === "error" && !filters.pattern && (
         <p className="text-sm text-muted-foreground">
-          Top patterns could not be loaded.
+          {loadErrorText({ thing: "the top patterns" })}
         </p>
       )}
       {patternRows.length > 0 && !filters.pattern && (

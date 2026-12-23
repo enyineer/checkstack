@@ -60,7 +60,7 @@ const B = (over: Partial<SystemStatus> = {}): SystemStatus => ({
   ...over,
 });
 
-describe("default behaviour (no scope cells)", () => {
+describe("default behavior (no scope cells)", () => {
   it("no warning when the target is operational", () => {
     expect(evalA(edge(), B())).toBeUndefined();
   });

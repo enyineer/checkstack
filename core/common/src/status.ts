@@ -21,7 +21,7 @@ import { z } from "zod";
  *
  * A value that carries no status at all (a lifecycle word such as an
  * incident's "investigating") maps to {@link NEUTRAL_STATUS}: it is shown as
- * a word only, with no glyph and no colour.
+ * a word only, with no glyph and no color.
  */
 export const statusKindSchema = z.enum([
   "up",
@@ -33,7 +33,7 @@ export const statusKindSchema = z.enum([
 ]);
 export type StatusKind = z.infer<typeof statusKindSchema>;
 
-/** Marker for "no status": a word with no glyph and no colour. */
+/** Marker for "no status": a word with no glyph and no color. */
 export const NEUTRAL_STATUS = "neutral" as const;
 export type NeutralStatus = typeof NEUTRAL_STATUS;
 

@@ -161,7 +161,7 @@ metadata:
   name: jira-on-incident
   title: Open a Jira ticket on incident
   labels:
-    group: Incidents # optional: organises the automations list into sections
+    group: Incidents # optional: organizes the automations list into sections
 spec:
   triggers:
     - event: incident.created

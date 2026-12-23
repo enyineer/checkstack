@@ -19,7 +19,7 @@ export const DEFAULT_ROLE_ID = VIEWER_ROLE_ID;
 
 /**
  * The id of the pre-1.0 default role ("Users"). Only the one-time conversion to
- * the preset model reads it; nothing creates this role any more.
+ * the preset model reads it; nothing creates this role anymore.
  */
 export const LEGACY_USERS_ROLE_ID = "users";
 

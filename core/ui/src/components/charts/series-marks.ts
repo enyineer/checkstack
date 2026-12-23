@@ -10,7 +10,7 @@ import type { SeriesPoint } from "./chart-math";
 /** A line breaks where a gap is longer than this many usual distances. */
 export const GAP_FACTOR = 3;
 
-/** Radius in px of the dot drawn for a point without neighbours. */
+/** Radius in px of the dot drawn for a point without neighbors. */
 export const POINT_MARK_RADIUS = 3;
 
 /** The least room one bar needs, gap included, in px. */
@@ -22,7 +22,7 @@ function isReal(point: SeriesPoint): point is SeriesPoint & { y: number } {
 
 /**
  * The usual distance between two values of a series in ms: the median distance
- * of neighbouring real points. A metric that reports every five minutes has a
+ * of neighboring real points. A metric that reports every five minutes has a
  * usual distance of five minutes however fine the grid it is stored on.
  * Undefined with fewer than two values.
  */
@@ -73,7 +73,7 @@ export function breakAtGaps({
 
 /**
  * The value of a gap-broken series (see {@link breakAtGaps}) at any `x`: on a
- * straight line between its two neighbours, null inside a gap and outside the
+ * straight line between its two neighbors, null inside a gap and outside the
  * series. `xs` must ascend; one value is returned per x.
  */
 export function valuesAtXs({
@@ -131,7 +131,7 @@ export function readingNear({
 }
 
 /**
- * Points without a neighbour on either side: a line has nothing to draw there,
+ * Points without a neighbor on either side: a line has nothing to draw there,
  * so each gets a dot. The one place that decides which points are lone.
  */
 export function pointMarks<P extends { cx: number }>({
@@ -182,8 +182,8 @@ export function barSlots({
   return { xOf: (i) => i * slot, slot, bar, inset: Math.max(0, (slot - bar) / 2) };
 }
 
-/** Split `items` into at most `max` runs of neighbours, sizes as even as possible. */
-export function groupNeighbours<T>({
+/** Split `items` into at most `max` runs of neighbors, sizes as even as possible. */
+export function groupNeighbors<T>({
   items,
   max,
 }: {

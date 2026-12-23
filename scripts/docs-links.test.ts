@@ -129,7 +129,7 @@ describe("docs links", () => {
     expect(broken).toEqual([]);
   });
 
-  it("recognises the patterns", () => {
+  it("recognizes the patterns", () => {
     const slugs = new Set(["", "guide/intro"]);
     const check = (target: string) =>
       linkProblem({

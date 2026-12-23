@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import { useRef } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -108,7 +109,7 @@ export function SeverityRulesSection({
   const patterns = readyData(patternsRead);
 
   const updateMutation = client.updateStream.useGatedMutation({
-    toast: { ok: "Severity rules saved", fail: "Failed to save severity rules" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the severity rules" },
     gateInput: { id: stream.id },
   });
 
