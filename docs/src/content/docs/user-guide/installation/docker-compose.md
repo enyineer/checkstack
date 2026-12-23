@@ -106,7 +106,7 @@ The satellite image bundles the same file: `docker run --rm ghcr.io/enyineer/che
 > [!NOTE]
 > A non-empty network allow list for scripts (**Settings > Platform > Script packages > Sandbox**) is plumbed with `slirp4netns`, which needs the TUN device. Add it to the service when you allow script egress:
 >
-> ```yaml
+> ```yaml partial
 >     devices:
 >       - /dev/net/tun
 > ```

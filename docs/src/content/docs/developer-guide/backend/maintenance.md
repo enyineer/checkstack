@@ -76,3 +76,26 @@ onHook({
   options: { mode: "work-queue", workerGroup: "my-plugin-window-ended", staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS },
 });
 ```
+
+## Test a subscriber
+
+```ts
+import { maintenanceHooks } from "@checkstack/maintenance-common";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+
+const t = createTestPlugin({ plugin });
+await t.boot();
+await t.fireHook({
+  hook: maintenanceHooks.windowEnded,
+  payload: {
+    maintenanceId: "maintenance-1",
+    systemIds: ["system-1"],
+    startAt: "2026-07-01T22:00:00.000Z",
+    endAt: "2026-07-01T23:00:00.000Z",
+    status: "completed",
+    endedEarly: false,
+  },
+});
+```
+
+`fireHook` runs the listeners your plugin subscribed with `onHook`. See [Backend utilities](/checkstack/developer-guide/testing/backend-utilities/).

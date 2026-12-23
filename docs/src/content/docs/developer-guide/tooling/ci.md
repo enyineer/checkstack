@@ -154,7 +154,7 @@ enforces them with zizmor (config in `.github/zizmor.yml`).
 - Pin container images by digest, and mark tool versions that no built-in
   Renovate manager sees with a `# renovate:` comment on the line above:
 
-  ```yaml
+  ```yaml partial
   # renovate: datasource=docker depName=rhysd/actionlint
   ACTIONLINT_IMAGE: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
   ```

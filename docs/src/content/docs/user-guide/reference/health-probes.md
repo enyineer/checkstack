@@ -1,6 +1,6 @@
 ---
 title: "Health & Readiness Probes"
-description: "The Checkstack backend exposes two HTTP probes that mirror the Kubernetes liveness/readiness model. Both endpoints bypass the init gate so orchestrators can poll the process even before plugins fin…"
+description: The liveness and readiness endpoints of the Checkstack backend, what each one checks, and how to wire them into Kubernetes or Docker.
 ---
 
 The Checkstack backend exposes two HTTP probes that mirror the

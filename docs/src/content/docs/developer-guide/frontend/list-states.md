@@ -189,7 +189,7 @@ const create = healthCheckClient.create.useMutation({
 
 For a flow that is not one mutation (several awaits, a non-oRPC call) use
 `withToast(toast, promise, { ok, fail })`; `toastSuccess` / `toastError` remain
-for clipboard feedback and validation messages.
+for clipboard feedback.
 
 > [!IMPORTANT]
 > There is intentionally **no** toast factory, DSL, or key-based
@@ -407,7 +407,7 @@ const { isLowPower } = usePerformance();
   className={`h-5 w-5 ${isLowPower ? "" : "transition-transform group-hover:scale-110"}`}
 />;
 
-// `cn` form — preferred when there are several class fragments
+// `cn` form, preferred when there are several class fragments
 <div
   className={cn(
     "rounded-lg border bg-card",

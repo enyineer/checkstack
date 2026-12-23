@@ -4,6 +4,7 @@ import starlight from "@astrojs/starlight";
 import mermaid from "astro-mermaid";
 import remarkGithubAdmonitions from "remark-github-admonitions-to-directives";
 import starlightLlmsTxt from "starlight-llms-txt";
+import { movedPages } from "./redirects.mjs";
 
 // Guidance an AI agent reads at the top of /llms.txt before it installs or
 // operates Checkstack for someone. Keep it short and factual; the linked doc
@@ -24,6 +25,10 @@ Notes for AI agents installing Checkstack for a user:
 export default defineConfig({
   site: "https://enyineer.github.io",
   base: "/checkstack",
+  // Astro adds the base to the old address, not to the new one.
+  redirects: Object.fromEntries(
+    Object.entries(movedPages).map(([from, to]) => [`/${from}`, `/checkstack/${to}/`]),
+  ),
   // Convert GitHub-style alerts (`> [!NOTE]`, `> [!TIP]`, …) into Starlight's
   // `:::note` directives, so they render as Starlight `<Aside>` callouts
   // instead of literal blockquotes with a `[!TIP]` prefix.
@@ -162,6 +167,7 @@ export default defineConfig({
             { label: "Tooling",  collapsed: true, items: [{ autogenerate: { directory: "developer-guide/tooling" } }] },
             { label: "Reference", collapsed: true, items: [{ autogenerate: { directory: "developer-guide/reference" } }] },
             { label: "Examples", collapsed: true, items: [{ autogenerate: { directory: "developer-guide/examples" } }] },
+            { label: "Internals", collapsed: true, items: [{ autogenerate: { directory: "developer-guide/internals" } }] },
           ],
         },
         {

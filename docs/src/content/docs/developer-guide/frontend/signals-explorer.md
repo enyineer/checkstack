@@ -56,12 +56,11 @@ export const SignalsExplorerTabSlot = createSlot<
 >({ plugin: pluginMetadata, id: "signals-explorer.tab" });
 ```
 
-- **`access`** gates the tab with `useCanAccessType`: the global rule OR any team grant on `objectType`. Use your stream type's read rule and resource type; the multi-stream reads are `listKey`-scoped, so a team grant on one stream is enough.
+- **`gate`** decides who sees the tab. Name the procedure of your tab's main read over many streams. Declare that procedure `instanceAccess: { by: "listFilter" }`, so a team grant on one stream is enough.
 - **`supportedFilters`** limits the chips the page shows and offers for your tab. The keys are `system`, `stream`, `service`, `level`, `q`, `pattern`, `trace`, `metric` and `status`.
 - **`reportFilterOptions`** gives the page the choices and labels for your keys (stream names, system names, services). Pass a memoized object; the page uses it for chip labels and the **Add filter** lists.
 - **`setOpenAsQuery`** enables **Open as query**. Build the href with `buildExploreQueryHref` from `@checkstack/dashboards-common`, or pass `undefined` when the view cannot be one dashboard query.
 - **`buildHref`** links to another explorer view while keeping the current time range and environment.
-
 - **`useTabCount`** is optional. It receives `{ filters, from, to, environmentId }` and returns what the tab shows in the selected range: `total` plus an optional `problems` (the red "1/4" look). The page calls the hook for every readable tab as soon as it loads, not only for the open tab, so every tab shows its number up front. That is why it must be ONE cheap set-based COUNT, the plugin's `count*AcrossStreams`, never a row read. Build the scope with `buildSignalsStreamScope({ filters, environmentId })` and map the result with `toSignalsTabCount`.
 - **`pickerKey`** is the filter key the user is choosing a value for in **Add filter**. Load option lists lazily with `needsFilterOptions({ filters, pickerKey, filterKey })`: it is true only while that key is being picked, or when the URL already holds a value of that key (the chip needs its label). The default view loads neither the stream list nor the catalog system list. Stream names for chips and table cells come free from the `streams` of the reads you already made (`mergeStreamOptions({ listed, covered })`).
 
@@ -92,6 +91,7 @@ Tabs read through procedures that take a **stream scope** instead of one stream 
 export const StreamScopeInputSchema = z.object({
   streamIds: z.array(z.string()).max(MAX_SCOPE_IDS).optional(),
   systemIds: z.array(z.string()).max(MAX_SCOPE_IDS).optional(),
+  environmentId: z.string().optional(),
 });
 // Every result carries the scope it covered:
 // { streams: { id, name }[], deniedStreamIds: string[], truncated: boolean }
@@ -170,6 +170,53 @@ export function ProfilesSignalsTab({
 ```
 
 The reference fillers are `LogsSignalsTab`, `MetricsSignalsTab` and `TracesSignalsTab` under each stream plugin's `src/components/signals/`, with their pure input and link builders in `src/lib/signals-tab.logic.ts`.
+
+### Test the filler
+
+Render your tab with a filter set and check what it asks for:
+
+```tsx
+import "@checkstack/test-utils-frontend/setup";
+import { expect, it } from "bun:test";
+import { mockApi, renderPlugin } from "@checkstack/test-utils-frontend";
+import {
+  emptySignalsFilters,
+  type SignalsExplorerTabContext,
+} from "@checkstack/telemetry-common";
+import { MyApi } from "@acme/my-common";
+import plugin from "./index";
+
+const context: SignalsExplorerTabContext = {
+  kind: "profiles",
+  filters: { ...emptySignalsFilters(), stream: ["s1"] },
+  from: "2026-01-01T00:00:00.000Z",
+  to: "2026-01-01T01:00:00.000Z",
+  live: false,
+  refreshSeconds: 0,
+  setFilters: () => {},
+  reportFilterOptions: () => {},
+  setOpenAsQuery: () => {},
+  buildHref: ({ kind }) => `/signals/${kind}`,
+};
+
+it("asks only for the streams in the filter", async () => {
+  const view = await renderPlugin({
+    plugin,
+    extension: "my.signals-tab",
+    extensionProps: { ...context },
+    apis: [
+      mockApi(MyApi, {
+        searchProfilesAcrossStreams: async () => ({
+          streams: [{ id: "s1", name: "Payments" }],
+          deniedStreamIds: [],
+          truncated: false,
+        }),
+      }),
+    ],
+  });
+  expect(view.calls[0]).toMatchObject({ input: { streamIds: ["s1"] } });
+});
+```
 
 ## Environment scope
 

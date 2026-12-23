@@ -1,6 +1,6 @@
 ---
 title: "Plugin UX hooks"
-description: "The mutation toast option, useConfirm, useEditorForm, QueryBoundary and defineSystemTab: the building blocks every frontend plugin uses for feedback, confirmation, editors and lists."
+description: "Mutation toasts, useConfirm, useEditorForm, QueryBoundary and defineSystemTab: the building blocks for feedback, confirmation, editors and lists."
 ---
 
 Four small primitives replace the boilerplate that every frontend plugin used to copy: the toast after a mutation, the delete confirmation, the editor page's load-seed-save lifecycle and the loading/error/empty ladder of a list. A fifth, `defineSystemTab`, declares a tab on the system page. Use them instead of hand-wiring `useState`, `toastError`, `ConfirmationModal` or `useTabState`.
@@ -31,7 +31,7 @@ const created = await withToast(toast, createThenAssign(), {
 if (created.ok) onClose();
 ```
 
-`toastError` remains for validation messages that are not the outcome of a promise.
+Show a validation problem under its field with `FormError`, never in a toast.
 
 ## Confirmations
 

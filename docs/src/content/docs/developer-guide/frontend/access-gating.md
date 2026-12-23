@@ -17,6 +17,15 @@ NOT hand-pick a check and restate the object type. **Derive the gate from the
 procedure.** The `accessApi` (from `@checkstack/frontend-api`, resolved with
 `useApi(accessApiRef)`) plus the gate-fused client hooks give you this.
 
+| What you gate | Use |
+| --- | --- |
+| A route and its sidebar entry | `gate: { procedure }` on the route |
+| A page | `useSurfaceAccess` with the procedure that lists the page's data, for `PageLayout`'s `allowed` |
+| A read | `client.proc.useGatedQuery(input)` |
+| A create, save or delete button | `client.proc.useGatedMutation({ gateInput })` |
+| Buttons in the rows of a list | `useResourceAccess({ accessRule, objectType, resourceIds })` |
+| A picker of resources | `ScopedResourcePicker` |
+
 ## The `Gate`: one value for every visibility decision
 
 Routes, sidebar entries, settings pages and sections and the command palette all answer "may this caller see it?" with ONE serializable value, a `Gate` from `@checkstack/common`. A gate is data, so the shell, the palette, the command backend and AI tools evaluate the same thing with `evaluateGate` without running plugin code.
@@ -55,7 +64,7 @@ Rules of thumb:
 - A route or section that calls a procedure of a team-scopable type gates on that procedure, never on the bare rule, or team-scoped users never see it.
 - A gate has no negation, so a gate satisfied by the facts loaded so far is final even while the rest is loading.
 - A guest (the Anonymous role holding a rule) does not pass a `{ procedure }` gate whose `userType` is `authenticated`: the backend would reject the call. Add `{ anyRule }` inside an `any` when a rule-holding guest must pass.
-- `bun run check:manage-capabilities` audits every route and settings gate (`auditGateCapabilities`): a bare manage rule of a team-scopable resource with no procedure gate fails.
+- A bare manage rule of a team-scopable resource with no procedure gate is a mistake: `bun run doctor` reports it in your plugin, and `bun run check:manage-capabilities` in this repository.
 
 In React, evaluate a gate with the access API:
 
@@ -69,9 +78,6 @@ const visible = entries.filter((entry) => evaluateGate({ gate: entry.gate, princ
 ```
 
 `useGateAccess` shares one principal query (rules plus manageable types), so calling it with different gates costs no extra requests.
-
-> [!IMPORTANT]
-> The shell renders before the auth plugin registers, so the access API starts as a hook-free placeholder and is then replaced by the real one, which calls hooks. The host registers that placeholder with `placeholderApi(...)` and renders `<PlaceholderApiBoundary>` inside its `<ApiProvider>`, which remounts the whole app once on the swap, so no component ever calls the access API hooks of both implementations. The admin shell mounts its chrome only behind `AccessApiReady` (`core/frontend/src/shell/AccessApiReady.tsx`), which shows the boot loader until the swap has happened, so that remount discards nothing: before it, an already-open command palette closed itself when the auth plugin registered a moment after the click. The same gate also waits for every bundled plugin to have registered and for the caller's access facts to arrive, so the sidebar is complete in the first frame instead of growing entry by entry; runtime remote plugins are not waited for and stream in. Register any other hook-free host default the same way, and never call `useApi(<placeholder ref>)` in a provider above the boundary. `scripts/placeholder-api-boundary.test.ts` checks every frontend for these rules.
 
 ## Prefer gate-fused hooks: the gate IS the call
 
@@ -207,14 +213,14 @@ contract procedure - still no hand-picked check, no restated object type:
 ```tsx
 const { allowed, loading } = accessApi.useProcedureAccess(
   AutomationApi.contract.updateAutomation,
-  { id: automationId }, // input for per-instance (idParam) gates; omit for create/global
+  { id: automationId }, // input for a per-instance gate (`by: "id"`); omit for create/global
 );
 ```
 
 `useProcedureAccess` reads the procedure's declared `instanceAccess` and
 dispatches to the right check automatically: `global` -> the global rule;
 `id` -> a per-instance grant on the resolved id; `create` -> create
-capability (incl. global-or-team manage on a `create.parent`); `type` ->
+capability (incl. a role on a declared `parent`); `type` ->
 global-or-any-team-grant of the type; `parent` -> the parent grant;
 `record`/`bulk` -> open (the server filters); a `listFilter` call -> the own rule held globally OR any team grant of the type (the server filters the rows, but a caller with neither gets a categorical 403, so the call gate is record-scoped: `resolveCallGate`); a `parentRecord` bulk read (e.g. incidents for many systems) -> the own rule held globally OR a team grant on at least one parent object at the own rule's team action (the `recordScoped` gate, answered by `auth.myTeamGrantTypes`), so `useGatedQuery` returns `denied` (and never fires) for a caller the server would answer with FORBIDDEN, instead of rendering an error state. Because the
 mode is derived, a call site can no longer gate on the wrong thing.
@@ -251,6 +257,11 @@ Some gates are genuinely not tied to a single procedure call - keep these:
 All of these OR the global rule with team-derived grants, so a user holding the
 global manage rule always sees everything.
 
+- `useIsAuthenticated()` - whether someone is signed in: `{ loading,
+  isAuthenticated }`.
+- `useUsableAccess(procedure)` - whether the caller has anything the procedure
+  could return, for a link to a page that would otherwise be empty.
+
 For anonymous callers the team-derived path is skipped entirely: the backing
 procedures (`canCreate`, `myTeamGrantTypes`, `listMyAccessibleResources`) are
 authenticated-only and a guest holds no team grants, so the hooks resolve from
@@ -261,7 +272,8 @@ only fail with 401 "Authentication required".
 
 `objectType` and `parentType` are typed `ResourceType` values, not raw strings.
 Each `*-common` package exports plugin-qualified constants taken from the `type`
-of its `defineResource(...)` declaration (the only place a `ResourceType` is minted):
+of its `defineResource(...)` declaration. A type of a plugin you do not depend on comes from
+`foreignResourceType({ qualified: "catalog.system" })`:
 
 ```ts
 // e.g. catalog-common/src/access.ts
@@ -285,7 +297,7 @@ Import and use the constant (`catalogResourceTypes.system`,
 `incidentResourceTypes.incident`, ...) at every capability call site. A raw
 `"catalog.system"` string is NOT assignable to `ResourceType`, so a typo fails
 typecheck. `parentType` mirrors your backend contract's
-`instanceAccess.create.parent.resourceType` when the type is created "for" a
+`instanceAccess.parent.type` when the type is created "for" a
 parent (an incident/maintenance/SLO is created for a `catalog.system`); omit it
 for top-level types.
 
@@ -293,8 +305,8 @@ for top-level types.
 
 Gate a create button on the create procedure - either its fused mutation, or
 `useProcedureAccess` on the create proc. Both derive the create capability
-(global manage OR a team `creator` grant OR global-or-team manage on a
-`create.parent`) straight from the contract; there is no hand-passed object type
+(the global rule, a team create grant, or a team role on the declared `parent`
+that is strong enough for the rule's level) straight from the contract; there is no hand-passed object type
 or parent type to drift.
 
 ```tsx
@@ -309,13 +321,11 @@ const create = client.createIncident.useGatedMutation({
   onSuccess: () => toast.success("Incident opened"),
 });
 
-// Or, if you only need the verdict (no mutation here):
-const { allowed: canCreate, loading } = accessApi.useProcedureAccess(
-  IncidentApi.contract.createIncident,
-);
+// The page itself is open to everyone who may list, not only to creators.
+const page = accessApi.useSurfaceAccess(IncidentApi.contract.listIncidents);
 
 return (
-  <PageLayout allowed={create.allowed} loading={create.accessLoading} createAction={
+  <PageLayout allowed={page.allowed} loading={page.loading} createAction={
     create.allowed ? <Button onClick={openEditor}>Report incident</Button> : undefined
   }>
     {/* ... */}
@@ -375,7 +385,7 @@ when `canAccess(id)` is true, and derive the select-all set from those ids so a
 row the backend would reject is never selectable.
 
 ```tsx
-// pure helpers keep the gating testable (see incidentConfig.logic.ts)
+// pure helpers keep the gating testable (put them in a `*.logic.ts` file)
 const selectableIds = selectableIncidentIds({ incidents, canAccess });
 // of the selection, the subset still eligible for the "resolve" action:
 const resolvableSelected = resolvableIncidentIds({ selectedIds, incidents, canAccess });
@@ -425,9 +435,8 @@ When a form lets the user SELECT resources to act on (an incident's affected
 systems, an SLO's target system, a group's members), offer only the resources
 the backend will accept. Match the filter to the backend's actual authorization:
 
-- If the mutation requires MANAGE on every referenced resource (incident and
-  maintenance require manage on every system; a dependency needs manage on its
-  target), use `ScopedResourcePicker` from `@checkstack/auth-frontend` with
+- If the mutation requires MANAGE on every referenced resource (a
+  maintenance needs manage on every system, a dependency on its target), use `ScopedResourcePicker` from `@checkstack/auth-frontend` with
   `action="manage"`. It searches `auth.pickResources`, which scopes the results
   to the caller on the server, so the page never loads every resource to filter
   it client-side. Pass `excludeIds` for what the form rules out (the edited
@@ -480,6 +489,45 @@ that specific flag: only a true global-manage holder may create a globally-owned
 resource, whereas the derived create gate is also true for team-scoped creators.
 Gate the picker's `allowGlobal` on `useAccess`, and the button/page on the create
 procedure's fused mutation (`useGatedMutation`) or `useProcedureAccess`.
+
+## Test it
+
+Pin which persona may open which page, and render the page as a team member:
+
+```tsx
+import "@checkstack/test-utils-frontend/setup";
+import { expect, it } from "bun:test";
+import {
+  expectGateMatrix,
+  mockApi,
+  renderPlugin,
+  teamPersona,
+} from "@checkstack/test-utils-frontend";
+
+it("pins who may open the page", () => {
+  expectGateMatrix({
+    plugin: widgetsPlugin,
+    expected: { [widgetsRoutes.routes.home.id]: ["admin", "editor", "viewer"] },
+  });
+});
+
+it("offers Delete only for the granted widget", async () => {
+  const view = await renderPlugin({
+    plugin: widgetsPlugin,
+    route: widgetsRoutes.routes.home,
+    as: teamPersona({
+      rules: [widgetResource.rules.read.qualifiedId],
+      roles: { [widgetResource.type]: "editor" },
+      accessibleIds: { [widgetResource.type]: ["w1"] },
+    }),
+    apis: [mockApi(WidgetsApi, { listWidgets: async () => widgets })],
+  });
+  await view.findByText("Alpha");
+  expect(view.queryByText("Delete Beta")).toBeNull();
+});
+```
+
+See [Frontend testing](/checkstack/developer-guide/testing/frontend-testing/).
 
 ## Enforcement: keep fusion the default
 

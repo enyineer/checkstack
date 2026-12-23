@@ -64,7 +64,7 @@ onHook({
 });
 ```
 
-A transition to `resolved` announces `incident.incident.resolved` and `core.resource.updated` (with `status` in `changedFields`); it does not also announce `incident.incident.updated`. Use `work-queue` delivery and a worker group per hook (a group is unique within a plugin). SLO downtime reconciliation, on-call page resolution and the problem mute check subscribe this way.
+A transition to `resolved` announces `incident.incident.resolved` and `core.resource.updated` (with `status` in `changedFields`); it does not also announce `incident.incident.updated`. Use `work-queue` delivery and a worker group per hook (a group is unique within a plugin).
 
 ### Automation triggers
 
@@ -72,13 +72,31 @@ The reactive `incident` entity already declares the `incident.created`, `inciden
 
 ## SLO hooks
 
-The two public SLO hooks are declared in `@checkstack/slo-common` as `sloHooks`. Both are registered as automation triggers (`slo.achievement.unlocked` and `slo.weekly.digest`; the persisted trigger ids did not change when the weekly hook was renamed) and as integration events.
+The two public SLO hooks are declared in `@checkstack/slo-common` as `sloHooks`. Both are registered as automation triggers (`slo.achievement.unlocked` and `slo.weekly.digest`).
 
 | Hook id | Payload | Fires when |
 | --- | --- | --- |
 | `slo.achievement.unlocked` | `{ systemId, achievement }` | A system unlocks a new reliability achievement, evaluated when the system recovers. |
-| `slo.weekly-digest.generated` | the digest: objective counts and the top and worst performers | The Monday digest job produced the weekly digest. Formerly `slo.weekly.digest`, kept as a legacy id so queued deliveries still drain. |
+| `slo.weekly-digest.generated` | the digest: objective counts and the top and worst performers | The Monday digest job produced the weekly digest. |
 
 ## Health-check configuration hooks
 
-Health-check configurations announce only through `core.resource.*` (see the table above). Every write goes through `config-mutations.ts`, which the RPC router, the GitOps `Healthcheck` kind and its `System.healthchecks` extension share, so the paths cannot drift. The per-run hooks (`healthcheck.check.failed` and friends) are separate and unchanged.
+Health-check configurations announce only through `core.resource.*` (see the table above). Every write goes through `config-mutations.ts`, which the RPC router, the GitOps `Healthcheck` kind and its `System.healthchecks` extension share, so the paths cannot drift. The per-run hooks (`healthcheck.check.failed` and the others) are separate; see [Hooks](/checkstack/developer-guide/backend/hooks/).
+
+## Test a subscriber
+
+`fireHook` of `createTestPlugin` hands an event to your listener:
+
+```ts
+import { incidentHooks } from "@checkstack/incident-common";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+
+const t = createTestPlugin({ plugin });
+await t.boot();
+await t.fireHook({
+  hook: incidentHooks.resolved,
+  payload: { incidentId: "incident-1", systemIds: ["system-1"], status: "resolved", severity: "major" },
+});
+```
+
+Delivery is at least once, so fire the event twice and assert that the second run changes nothing. See [Backend utilities](/checkstack/developer-guide/testing/backend-utilities/).

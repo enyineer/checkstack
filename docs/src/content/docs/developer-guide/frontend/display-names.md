@@ -17,7 +17,7 @@ A user never reads `metricstream.metric-window` or `healthcheck-http.http`. Ever
 
 ## Owning a namespace
 
-The plugin that owns a kind of definition registers ONE namespace for it. Lookups are batched per namespace and deduplicated by react-query. A second plugin registering the same namespace throws at startup.
+The plugin that owns a kind of definition registers ONE namespace for it. Lookups are batched per namespace and deduplicated by react-query. A second plugin registering the same namespace throws at startup, so start a namespace of your own with your plugin id (`"acme-widgets.widgetType"`). Leave an id you cannot resolve out of the result: the UI then says "Unknown trigger".
 
 ```ts
 export default createFrontendPlugin({
@@ -58,7 +58,11 @@ Render the name anywhere an id would have been shown:
 | `authProvider` | auth-frontend | a sign-in provider id to its label |
 | `resourceType` | auth-frontend | a qualified resource type to its noun ("System") |
 | `accessRule` | auth-frontend | a qualified access rule id to its description |
-| `collector` | healthcheck-frontend | health-check collector ids |
+| `collector` | healthcheck-frontend | a qualified collector id to its name |
+| `healthCheckStrategy` | healthcheck-frontend | a qualified strategy id to its name |
+| `resultField` | healthcheck-frontend | a field of a collector's result to its label |
+| `problemKind` | problems-frontend | a problem kind id to its name |
+| `telemetrySourceType` | telemetry-frontend | a telemetry source type id to its name |
 
 Every `plugin`-typed owner badge goes through the `plugin` namespace, resolved by the `pluginmanager.getPluginTitles` procedure (which needs no access rule: titles are not sensitive).
 

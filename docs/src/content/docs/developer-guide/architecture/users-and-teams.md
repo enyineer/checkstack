@@ -1,6 +1,6 @@
 ---
 title: "Users & Teams"
-description: "How users, roles, and teams compose access control in Checkstack: RealUser vs ApplicationUser vs ServiceUser, how relation-tuple team grants flow through resource access checks, and the S2S endpoints other plugins should use to honor them."
+description: How users, roles and teams decide access, the kinds of principal a handler can meet, and the service procedures your plugin calls to respect team grants.
 ---
 
 

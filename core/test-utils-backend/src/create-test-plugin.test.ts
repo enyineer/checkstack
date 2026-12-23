@@ -245,18 +245,36 @@ describe("createTestPlugin", () => {
       metadata: testPluginMetadata({ pluginId: "needs-secrets" }),
       register(env) {
         env.registerInit({
-          deps: { cache: coreServices.cacheManager },
-          init: async ({ cache }) => {
-            cache.getPlugins();
+          deps: { locks: coreServices.advisoryLock },
+          init: async ({ locks }) => {
+            await locks.tryAcquire("k");
           },
         });
       },
     });
     const strict = createTestPlugin({ plugin });
-    await expect(strict.init()).rejects.toThrow(/did not provide core\.cacheManager/);
+    await expect(strict.init()).rejects.toThrow(/did not provide core\.advisoryLock/);
 
     const lenient = createTestPlugin({ plugin, unprovidedServices: "record" });
     await expect(lenient.init()).resolves.toBeUndefined();
+  });
+
+  it("gives the plugin a working cache", async () => {
+    let read: unknown;
+    const plugin = createBackendPlugin({
+      metadata: testPluginMetadata({ pluginId: "uses-cache" }),
+      register(env) {
+        env.registerInit({
+          deps: { cache: coreServices.cacheManager },
+          init: async ({ cache }) => {
+            await cache.getProvider().set({ key: "a", value: 1 });
+            read = await cache.getProvider().get({ key: "a" });
+          },
+        });
+      },
+    });
+    await createTestPlugin({ plugin }).init();
+    expect(read).toBe(1);
   });
 
   it("hands a plugin that declares a schema its database, like the host", async () => {

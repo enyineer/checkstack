@@ -1,6 +1,6 @@
 ---
 title: Assistant memory
-description: Durable, scoped notes the AI assistant saves and recalls across conversations, with per-user and per-system access gating and a data-not-instructions safety stance.
+description: Durable notes the assistant saves and recalls across conversations, with access checks per user and system, and why notes are data, not instructions.
 ---
 
 The assistant can save durable memories and recall them in later conversations, so it stops re-asking, re-deriving, and forgetting operator preferences and hard-won facts about a system. Memory holds only knowledge the platform does not otherwise store; live state (health runs, incidents, SLOs) is always queried live, never cached as memory.

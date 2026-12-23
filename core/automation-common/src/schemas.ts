@@ -328,7 +328,7 @@ export const OutcomeConditionSchema = z.object({
       .string()
       .min(1)
       .max(REF_MAX)
-      .describe("Qualified outcome id, e.g. maintenance.system_in_maintenance."),
+      .describe("Qualified outcome id, e.g. maintenance.maintenance_starts."),
     target: TargetSchema,
     config: z
       .record(z.string(), z.unknown())
@@ -909,7 +909,7 @@ export const WaitForTriggerActionSchema = z.object({
 /**
  * 11. Wait until — suspend the run until a CONDITION becomes true, with an
  * optional timeout. Unlike `wait_for_trigger` (wait for an *event*), this
- * polls the condition on an interval, re-resolving live state each tick.
+ * is woken by changes of the entities the condition reads.
  *
  * `continue_on_timeout` defaults to true (HA's `wait_template` semantics):
  * on timeout the run continues rather than failing.
@@ -931,7 +931,7 @@ export const WaitUntilActionSchema: z.ZodType<WaitUntilInput> = z.lazy(() =>
 );
 
 /**
- * The discriminated union of all 9 action primitives. Discrimination is by
+ * The discriminated union of all action primitives. Discrimination is by
  * presence of a key (action / choose / parallel / etc.), matching the
  * YAML-friendly authoring style.
  *

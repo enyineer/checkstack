@@ -7,7 +7,7 @@ Every list in Checkstack renders through one component: `DataTable` from `@check
 
 ## When to use it
 
-Use `DataTable` for any homogeneous list of records shown as aligned columns - systems, health checks, users, runs, providers, and so on. It replaces the older pattern of hand-composing the `Table` primitives with a separate mobile card list. For card galleries, pickers, editors, and stat strips (heterogeneous or form-like surfaces), keep the purpose-built layout - a grid adds no value there.
+Use `DataTable` for any homogeneous list of records shown as aligned columns - systems, health checks, users, runs, providers, and so on. For card galleries, pickers, editors, and stat strips (heterogeneous or form-like surfaces), keep the purpose-built layout - a grid adds no value there.
 
 ## Columns by meaning
 
@@ -150,7 +150,7 @@ A list becomes cards instead of scrolling (see above). A raw `Table`, and a tabl
 - The scroll area is a named, focusable region while it overflows, so keyboard users scroll it with the arrow keys.
 - A solid edge line shows that more columns are hidden to the left or right.
 
-Name the region with `scrollAriaLabel` on `Table`. Wrap a raw `<table>` (for example rendered markdown) in `TableScroller` yourself:
+`DataTable` names its own region. When you use the plain `Table`, name the region with its `scrollAriaLabel`. Wrap a raw `<table>` (for example rendered markdown) in `TableScroller` yourself:
 
 ```tsx
 import { TableScroller } from "@checkstack/ui";

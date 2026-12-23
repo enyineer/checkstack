@@ -45,7 +45,7 @@ Each run returns:
 - `valueType` - the SNMP type name (`Integer`, `Counter64`, `OctetString`, ...) or an exception sentinel (`noSuchObject`, `noSuchInstance`, `endOfMibView`).
 - `responseTimeMs` - the GET round-trip time.
 
-Write assertions against these fields, for example `value greater-than 0` or `valueType equals Integer`.
+Write assertions against these fields, for example `value greaterThan 0` or `valueType equals Integer`.
 
 ## Transport failure versus assertable metric
 

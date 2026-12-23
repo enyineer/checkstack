@@ -95,7 +95,6 @@ export type HttpCheckConfig = z.infer<typeof httpCheckConfigSchema>;
 ### 2. Create a versioned type
 
 ```typescript
-
 export const httpCheckConfig = new Versioned({
   version: 1,
   schema: httpCheckConfigSchema,
@@ -178,7 +177,6 @@ export type ConfigV2 = z.infer<typeof configV2>;
 ### Add the migration and bump the version
 
 ```typescript
-
 export const httpCheckConfig = new Versioned({
   version: 2,
   schema: configV2,
@@ -569,7 +567,7 @@ Always:
 2. Keep backups before upgrading
 3. Validate migrated data
 
-## Next Steps
+## Next steps
 
 - [Backend Plugin Development](/checkstack/developer-guide/backend/plugins/)
 - [Health Check System](/checkstack/developer-guide/backend/healthchecks/data-management/)

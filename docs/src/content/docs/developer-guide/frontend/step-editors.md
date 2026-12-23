@@ -1,6 +1,6 @@
 ---
 title: "Step editors"
-description: "Build an ordered step editor (HTTP flow, browser steps) from the shared step list, type picker, panel, badge and variables components, and plug it into a config form as a field editor."
+description: Build an ordered step editor from the shared step list, type picker, panel, badge and variables, and use it as a field editor in a config form.
 ---
 
 A step editor edits an ordered list of steps: the actions of an automation, the requests of an HTTP flow, the clicks of a browser check. `@checkstack/ui` ships the generic pieces, so every step editor reorders, adds, tests and completes templates the same way, and works with a keyboard and on a phone. The pieces know nothing about automations or health checks: you pass step data and render props.

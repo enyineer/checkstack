@@ -1,6 +1,6 @@
 ---
 title: Capability catalog tools
-description: Per-plugin read-only AI tools that let the chat assistant discover the available health-check and automation kinds and pull one kind's full config schema on demand.
+description: Read-only AI tools that list the health-check and automation kinds of an instance and load the full config schema of one kind on demand.
 ---
 
 The chat assistant needs to know which strategies, collectors, triggers, actions, and artifact types exist before it can help you configure one. Per-plugin read-only tools surface that information from the platform's own registry-introspection RPCs, the same source the editor UI pickers read. The design is two-level: a broad, compact catalog plus a precise, full schema pulled on demand, so the model keeps a small context while still getting accurate field shapes when it matters.
@@ -36,7 +36,7 @@ Each tool is gated directly by its context's read rule at the resolver, so it is
 - `healthcheck.listCapabilities` and `healthcheck.getCapabilitySchema` require `healthcheck.healthcheck.read`.
 - `automation.listCapabilities` and `automation.getCapabilitySchema` require `automation.automation.read`.
 
-Because the tools are split per plugin, each one lives entirely inside a single context. The per-tool resolver gate decides what is offered. The catalog read in `execute` runs through the per-call user-scoped `rpcClient`, so it re-enters the router as the originating user and the same rule is re-enforced handler-side - the tool can never read a catalog as anyone but the human who asked.
+Because the tools are split per plugin, each one lives entirely inside a single context. There is no cross-context read to guard against: the per-tool resolver gate decides what is offered. The catalog read in `execute` runs through the per-call user-scoped `rpcClient`, so it re-enters the router as the originating user and the same rule is re-enforced handler-side - the tool can never read a catalog as anyone but the human who asked.
 
 ## Output shapes
 

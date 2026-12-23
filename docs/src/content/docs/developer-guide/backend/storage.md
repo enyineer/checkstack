@@ -1,11 +1,11 @@
 ---
 title: "Storage platform"
-description: "The platform blob storage contract: namespaces, size classes, the streamed content-addressed StorageService, adapters, moves, clean-up and the guards that keep big files out of Postgres."
+description: "Store files from your plugin: namespaces, size classes, the streamed StorageService, storage adapters, clean-up, and the guards for big files."
 ---
 
 Checkstack keeps feature files (script package archives, speech models, engine binaries, offline bundles) in one place: the storage platform. A feature asks for a **namespace**, stores objects by the **SHA-256 of their bytes**, and never knows which adapter holds them. An administrator picks the adapter per **size class** in **Settings > Platform > Storage**; the platform streams every byte, verifies it while writing, moves objects between adapters and cleans up what no feature references.
 
-Four packages make the platform, and each adapter is a plugin of its own:
+Four packages make the platform, and each of the three shipped adapters is a plugin of its own:
 
 | Package | Role |
 | --- | --- |
@@ -29,7 +29,7 @@ Storage is a **platform** plugin: feature plugins depend on `storage-backend-api
 Each class has **one active adapter** (stored in Postgres, shared by every instance). Small files default to the Postgres adapter so a fresh install works with no setup. Large files have **no default**: until an administrator chooses an adapter, a feature that needs large storage gets a clear state ("No large-file storage is configured") instead of a failure it cannot explain.
 
 > [!IMPORTANT]
-> The Postgres adapter declares `sizeClasses: ["small"]` and a hard 25 MB cap per object. A `large` namespace can never resolve to it: the class selection reports it unusable and `put` refuses. A repository test (`scripts/storage-guards.test.ts`) fails if any adapter that cannot hold large files claims the class.
+> The Postgres adapter declares `sizeClasses: ["small"]` and a hard 25 MB cap per object. A `large` namespace can never resolve to it: the class selection reports it unusable and `put` refuses.
 
 ## Use storage from a feature
 
@@ -37,19 +37,14 @@ Depend on the service, declare your namespace in `init`, then store and read by 
 
 ```ts
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
-import {
-  storageServiceRef,
-  StorageNotConfiguredError,
-  bytesToStream,
-  sha256Hex,
-} from "@checkstack/storage-backend-api";
+import { storageServiceRef } from "@checkstack/storage-backend-api";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     env.registerInit({
-      deps: { logger: coreServices.logger, storage: storageServiceRef },
-      init: async ({ storage, logger }) => {
+      deps: { logger: coreServices.logger, rpc: coreServices.rpc, storage: storageServiceRef },
+      init: async ({ storage, logger, rpc }) => {
         storage.registerNamespace({
           id: "speech-models", // this plugin's id is "speech", so "speech-" is its namespace
           label: "Speech models",
@@ -61,24 +56,34 @@ export default createBackendPlugin({
             (await listModelRows({ signal })).map((row) => row.sha256),
         });
 
-        const state = await storage.getNamespaceState({ namespace: "speech-models" });
-        if (state.state === "unconfigured") {
-          logger.info(state.message); // "No large-file storage is configured. ..."
-          return;
-        }
-
-        // Stream a download straight into storage: nothing is buffered whole.
-        await storage.put({
-          namespace: "speech-models",
-          sha256: pinnedSha256,
-          size: pinnedSize,
-          contentType: "application/octet-stream",
-          body: response.body, // ReadableStream<Uint8Array>
+        rpc.registerRouter({
+          contract: speechContract,
+          router: createSpeechRouter({ storage, logger }),
         });
       },
     });
   },
 });
+```
+
+Store and read in the feature's own calls. Check first whether an administrator has set up storage of the size you need:
+
+```ts
+async function saveModel({ storage, sha256, size, response }: SaveModelArgs) {
+  const state = await storage.getNamespaceState({ namespace: "speech-models" });
+  if (state.state === "unconfigured") {
+    return { ok: false, message: state.message }; // "No large-file storage is configured. ..."
+  }
+  // Stream a download straight into storage: nothing is buffered whole.
+  await storage.put({
+    namespace: "speech-models",
+    sha256,
+    size,
+    contentType: "application/octet-stream",
+    body: response.body, // ReadableStream<Uint8Array>
+  });
+  return { ok: true };
+}
 ```
 
 The platform hashes the bytes while writing. If the size or SHA-256 differs from what you declared, `put` rejects with `StorageIntegrityError` and **nothing is kept** (the temp file is removed, the multipart upload is aborted). Storing an object that already exists is a no-op.
@@ -112,6 +117,7 @@ export interface StorageService {
 export interface StorageNamespaceDefinition {
   id: string; // lower-case letters, digits, hyphens. PERSISTED, never rename.
   sizeClass: "small" | "large";
+  label: Text;
   description: Text; // a plain string or a message reference
   listReferenced?: (args: { signal: AbortSignal; namespace: string }) => Promise<Iterable<string>> | AsyncIterable<string>;
   gcGraceMs?: number; // default 24 hours
@@ -163,8 +169,8 @@ import {
 } from "@checkstack/storage-backend-api";
 
 const configSchema = z.object({
-  bucket: configString({}).min(3).describe("Bucket name"),
-  accessKey: secret({}).describe("Access key"), // encrypted at rest, never returned
+  bucket: configString({}).min(3).max(63).describe("Bucket name"),
+  accessKey: secret({}).max(4096).describe("Access key"), // encrypted at rest, never returned
 });
 
 async function connectMyStore({ config }: { config: z.infer<typeof configSchema> }): Promise<StorageBackend> {
@@ -260,13 +266,30 @@ Every instance writes a marker into the shared folder every 30 seconds and repor
 
 ## Access and scale
 
-Persisted adapter ids changed from `postgres`, `local` and `s3` to the qualified ids above. The `storage` migration `0001_qualify_adapter_ids` rewrites the plugin's own tables (the object index, an in-flight move, pod reports). The saved settings (the class selection and the `adapter.<id>` rows) live in the platform config table, which a plugin migration cannot reach, so the plugin renames them when it starts, once every adapter plugin has registered (`migrateLegacyIds`). Both steps are idempotent and safe on every pod at once, so existing objects and settings keep resolving. The migration is checked on a populated database by `scripts/qualified-adapter-ids-migration.it.test.ts`.
-
 Storage is cluster-wide infrastructure: every procedure is **global** (no team scoping, no per-object grants). `storage.storage.read` shows adapters, status and usage; `storage.storage.manage` changes them. Every piece of state lives in Postgres (the object index, the move progress, the clean-up result, pod reports, the adapter settings), so any pod answers the same. Adapters and namespaces are code, registered identically on every pod.
 
-## Tests and guards
+## Test it
 
-- `StorageService` is tested over in-memory adapters (integrity, idempotence, lost objects, per-object caps, large class without adapter).
-- Moves, clean-up and visibility are tested with in-memory stores, including a crashed move resumed by exactly one pod.
-- A 700 MB stream generated on the fly is written through the local adapter, and a 300 MB stream through the S3 adapter against MinIO, asserting bounded memory.
-- `scripts/storage-guards.test.ts` fails when code outside the Postgres adapter writes blobs to Postgres (large objects, `bytea`, base64 text), when a package defines its own blob store, when an adapter depends on anything but the contract packages, or when an adapter that cannot hold large files claims the large class. Each guard is proven against a deliberately broken fixture.
+Give your plugin an in-memory storage service, and assert what it stored:
+
+```ts
+import { createTestPlugin, provideService } from "@checkstack/test-utils-backend";
+import { storageServiceRef, type StorageService } from "@checkstack/storage-backend-api";
+
+const stored = new Map<string, Uint8Array>();
+const storage: Partial<StorageService> = {
+  registerNamespace: () => {},
+  getNamespaceState: async () => ({
+    state: "ready",
+    sizeClass: "large",
+    adapterId: "storage-local.local",
+  }),
+  has: async ({ sha256 }) => stored.has(sha256),
+};
+const t = createTestPlugin({
+  plugin,
+  services: [provideService(storageServiceRef, storage as StorageService)],
+});
+```
+
+Test an adapter against the real store it talks to: an interrupted write, a wrong SHA-256 and a missing object are the cases to cover.

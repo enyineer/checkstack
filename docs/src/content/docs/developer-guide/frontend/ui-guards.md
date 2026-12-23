@@ -96,24 +96,14 @@ export default [checkstack.configs.recommended];
 
 `unmarked-link`, `raw-enum-text`, `break-all` and `disclosure-without-chevron` also hold for `core/ui` itself (`KIT_RULES`); the kit is otherwise free to write raw elements.
 
-Violations that predate a rule are tolerated through ratchet baselines, one file per package: `scripts/ui-kit-allowlist/<package>.json`, shaped `rule -> file -> count`. A baseline only goes down:
+Every violation fails.
 
-- a file whose count is HIGHER than its baseline, or a file with no baseline, fails;
-- a baseline HIGHER than the real count fails as stale, so the list shrinks as code is migrated.
-
-```bash
-# After migrating a file to the kit, lower the baselines (never raises one):
-bun run ui-kit:update
-```
-
-A spot that must stay raw (a diff renderer's `<pre>`, a canvas node) carries a comment on its line or the line above instead of a baseline entry. The reason is required:
+A spot that must stay raw (a diff renderer's `<pre>`, a canvas node) carries a comment on its line or the line above. The reason is required:
 
 ```tsx
 {/* ui-kit-allow: raw-pre side-by-side diff rendering, one row per line */}
 <pre className="...">{line}</pre>
 ```
-
-A package that has finished its migration has no baseline file left.
 
 ## UI kit prop names
 
@@ -148,7 +138,7 @@ bun run test scripts/ui-prop-names.test.ts
 Stories are typechecked with the rest of the code: every package that ships a `stories/` folder lists it in its tsconfig `include` (`core/ui` also lists `.storybook`), so `bun run typecheck` fails when a story uses a prop, variant or export that no longer exists. `scripts/stories-typechecked.test.ts` fails when a package leaves its stories out. For a new component, write the story:
 
 ```tsx
-// core/ui/stories/StatusGlyph.stories.tsx
+// core/ui/stories/status/StatusGlyph.stories.tsx
 import type { Meta, StoryObj } from "@storybook/react";
 import { StatusGlyph } from "../src/components/StatusGlyph";
 

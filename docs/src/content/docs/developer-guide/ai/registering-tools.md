@@ -1,6 +1,6 @@
 ---
 title: Registering AI tools from a plugin
-description: How any plugin (first- or third-party) contributes AI assistant tools without ai-backend depending on it, via the tool and guidance extension points, or by declaring `ai` metadata on a contract procedure.
+description: "Add AI assistant tools from any plugin, through the tool and guidance extension points or with `ai` metadata on a contract procedure."
 ---
 
 AI tools are owned by the plugins whose domain they act on, not by `ai-backend`. A plugin contributes tools by registering them through `ai-backend`'s extension points from its own `init`. The dependency direction is always plugin -> `@checkstack/ai-backend-api`; `ai-backend` never depends on a capability plugin's `*-common`. This is the contract an external plugin author follows, and it is exactly how the first-party health-check and automation tools are wired.

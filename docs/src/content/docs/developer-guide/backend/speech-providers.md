@@ -113,32 +113,6 @@ Checkstack is Elastic-2.0. The library enforces it in three places:
 
 An administrator acknowledges a restrictive license before installing; `speech_installs.license_acknowledged_by/at` records it.
 
-## Desired state and the reconciler
-
-State lives in Postgres: `speech_installs` (one row per installed or configured entry, with the frozen pins), `speech_pod_installs` (what each pod reports) and `speech_download_leases`. Installing in the UI writes the row and broadcasts `voiceHooks.speechLibraryChanged`. Every app pod (never a satellite) runs `reconcileSpeechEngines` at boot, on that hook, and every minute.
-
-For each desired entry the pod compares the stamp of `<CHECKSTACK_DATA_DIR>/voice/engines/<entry>/.installed.json` with the pins. When it differs it gets each artifact:
-
-1. from the storage namespace `voice-speech` (large size class) when a large adapter is configured and holds the file;
-2. otherwise from upstream through `outboundNetworkRef.fetchVerified` (mirrors, proxy, trusted CAs, SHA-256 and size). With a large adapter, one pod holds a database lease (a compare-and-set row, no pod-local lock), downloads, stores the file for the others, and releases. The others wait and then pull from storage.
-
-Archives are parsed in-process (`archive.ts`): no `tar` subprocess, no root, nothing executed. Paths with `..`, absolute paths, device nodes and links that leave the destination are refused; setuid bits are dropped. Files extract to a staging directory that is renamed into place. An entry that is no longer desired is deleted from the volume, and `listReferenced` lets the storage clean-up drop the objects.
-
-## Gating call jobs
-
-The place-call worker defers a job on a pod whose engines are not ready (`decideCallClaim`): it re-enqueues the call under a new job id after 5 seconds, up to 18 times, so a ready pod can take it. Only providers with `usesPlatformSpeech: true` (SIP) are gated; Twilio does its own speech. `runCall` claims the call row, so a call is never placed twice.
-
-## Requiring a voice before activation
-
-No engine is vendored in the image, so a voice is always installed or connected. `evaluateSpeechReadiness` (`@checkstack/voice-common`, `speech-readiness.ts`) is the one decision the backend and the UI share. It returns `ready_local` (a tts or both entry, installed, Ready on at least one server), `ready_remote` (a saved self-hosted or cloud connection), `installing`, `failed` or `no_engine`, and a message.
-
-```ts
-const readiness = evaluateSpeechReadiness({ entries: (await library.list()).entries });
-if (!readiness.canActivate) throw new ORPCError("BAD_REQUEST", { message: readiness.message });
-```
-
-`setActiveProvider` applies it to providers with `usesPlatformSpeech: true` (SIP); a provider with its own speech (Twilio) is not gated. `uninstallSpeechEntry` applies `evaluateSpeechUninstall`: removing the last ready engine while such a provider is active is refused (removing a failed, installing or recognition entry is always allowed). `listProviders` exposes `usesPlatformSpeech` so the settings page shows the **Install a voice** step only where it matters.
-
 ## Speech to text
 
 A speech-to-text engine registers through `speechToTextEngineExtensionPoint` with the same `libraryEntryId` rule. `transcribe` takes a `TranscribeRequest` (audio, format, locale, hints) and returns a `SpeechTranscript`: `text` and `confidence` are required, `language`, `segments` and `alternatives` are optional and additive. The platform's `SpeechTranscriber` (what a provider calls) takes and returns the same two types. An engine declares `inputFormats` and `locales`; the platform skips an engine that does not understand the call's language and never hands it a format it did not declare.
@@ -162,27 +136,6 @@ const modelsEntry: SpeechLibraryEntry = {
 };
 ```
 
-## Upload and prefetch
+## Inside the platform
 
-Two more ways to get bytes onto a pod, both through the same reconciler:
-
-- **Upload** (`PUT /api/voice/speech-upload/<entryId>/<sha256>`, `library/upload-route.ts`). The body is STREAMED into the `voice-speech` namespace; the storage platform hashes and counts while writing and stores nothing on a mismatch. It needs the voice provider manage rule and a large-file adapter. The route opts into a larger body with `rpc.registerHttpHandler({ handler, path, maxBodyBytes })`; every other route keeps the 128 MiB default (`DEFAULT_MAX_REQUEST_BODY_BYTES`), and the host ceiling is `CHECKSTACK_MAX_UPLOAD_BYTES` (default 2 GiB). A handler that uses it must stream `req.body`.
-- **Prefetch** (`core/voice-speech-prefetch`, `bun run core/voice-speech-prefetch/src/main.ts`). A one-shot init-container command. It builds the app's infrastructure from the database: `createNetworkService` over the saved outbound settings (read read-only by `createDatabaseConfigReader`, decrypted with `ENCRYPTION_MASTER_KEY`), `createHeadlessStorageService` over the same object index and adapters, and the database lease, then runs `reconcileSpeechEngines` for every installed entry. See the [user guide](/checkstack/user-guide/guides/choose-speech-providers-for-voice-calls/) for the Kubernetes snippet.
-
-The lease compares `expires_at` (a `timestamp` without time zone holding UTC) with a bound `Date`, never SQL `now()`, which follows the session time zone; `lease.it.test.ts` runs it against Postgres in `Europe/Berlin` and `scripts/sql-now-comparison.test.ts` forbids the pattern repo-wide.
-
-## Offline bundle
-
-Every artifact of every entry is registered with `pinnedArtifactExtensionPoint`, so the Outbound network page lists it with its license.
-
-## Neural voices: runtime notes
-
-Kokoro and Kitten TTS run on `onnxruntime-web` (WebAssembly) because the native `onnxruntime-node` binary does not load on musl (the Alpine image). The model loads once per pod on first use and stays in memory (about 1.2 GB RSS); inference runs one text at a time with `min(4, cores)` threads (`CHECKSTACK_VOICE_TTS_THREADS`). Phonemes come from `misaki-js` (Apache-2.0, own lexicons, no eSpeak): the American dictionary for the `af_*`/`am_*` voices and the British one (`gb`) for `bf_*`/`bm_*`, chosen from the voice language. Other languages (Spanish, French, Italian, Brazilian Portuguese, Hindi) are Kokoro's **Multilingual** variant: the text goes through the `espeak-ng -q --ipa -v <language>` program of the eSpeak entry, run as a separate process (`espeak-phonemizer.ts`, argument array, never linked), and the IPA is passed to the model, which drops symbols it does not know. eSpeak NG is GPL-3.0: it is downloaded on request from the Alpine mirror by the eSpeak entry and never vendored (`scripts/kokoro-espeak-not-vendored.test.ts` and `scripts/dockerfile-no-gpl-speech.test.ts` guard this). Japanese and Mandarin voices exist in Kokoro but need misaki's own G2P (not eSpeak), so they are not offered. Engine `locales` stay `["en"]`: calls choose an engine by language, so non-English voices are used by previews today and by flows once flows pick a voice per language. A guard test (`scripts/no-gpl-phonemizer.test.ts`) fails when a GPL phonemizer (`phonemizer`, `kokoro-js`, `piper-phonemize`, ...) appears in any `package.json` or `bun.lock`.
-
-## Real round trip
-
-`scripts/speech-roundtrip.it.test.ts` runs the reconciler code path inside an Alpine container (the whisper-cli of the `whisper-build` stage, built with runtime CPU dispatch so it is portable and fast): it installs Flite and the whisper tiny model, synthesizes "Press one to acknowledge", transcribes it with `whisper-cli` and asserts the transcript.
-
-```bash
-CHECKSTACK_IT=1 CHECKSTACK_E2E_NETWORK=1 bun test scripts/speech-roundtrip.it.test.ts
-```
+To change the platform itself, read [Speech library internals](/checkstack/developer-guide/internals/speech-providers/).

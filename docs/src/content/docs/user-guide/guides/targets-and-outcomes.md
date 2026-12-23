@@ -82,13 +82,15 @@ Every run has a subject, the set of systems it is about:
 
 ```yaml
 triggers:
-  - event: jira.issue_created
+  - event: integration-jira.issue_created
+    config: { connectionId: "<connection id>", projectKey: OPS }
 actions:
   - id: mirror
     action: incident.create
     config:
       title: "{{ trigger.payload.summary }}"
-      systemIds: ["{{ trigger.payload.systemId }}"]
+      severity: major
+      systemIds: ["<system id>"]
   - set_subject:
       from: "{{ artifacts.mirror.incident }}"
   - condition:

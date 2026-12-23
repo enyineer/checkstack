@@ -32,6 +32,7 @@ const [message, setMessage] = useState("");
 | `value` / `onValueChange` | required | Controlled value. `onValueChange` receives the string, not an event. |
 | `rows` | `4` | Visible rows. Both panes share a height derived from this. |
 | `showToolbar` | `true` | Formatting toolbar (bold, italic, link, code, lists, quote). |
+| `onMentionSearch` | - | Offers records to link when the author types `#`. See [Mentions](/checkstack/developer-guide/frontend/mentions/). |
 | `placeholder`, `id`, `disabled`, `className` | - | As on a plain textarea. |
 
 ## The preview renders through the real pipeline

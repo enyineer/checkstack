@@ -1,6 +1,6 @@
 ---
 title: Context tools
-description: Read-only assistant tools that ground answers in Checkstack's own docs and give the model a script's SDK symbols plus sandboxed testing before it proposes a change.
+description: Read-only tools that ground answers in the Checkstack docs and let the model look up script symbols and test a script before it proposes a change.
 ---
 
 The chat assistant can read live platform data, but on its own it cannot ground a how-to answer in Checkstack's own documentation, nor does it know a script's API, so it would otherwise guess. The context tools close that gap. They are all read-only, so they auto-run in chat and never change platform state: documentation grounding (`ai.searchDocs` / `ai.getDoc`) stays in `ai-backend`, while script authoring is split per plugin into `healthcheck.getScriptContext` / `healthcheck.testScript` (in healthcheck-backend) and `automation.getScriptContext` / `automation.testScript` (in automation-backend), each owned and registered by its plugin through `aiToolExtensionPoint`. A third grounding tool, `ai.probeUrl`, lets the assistant inspect what a URL actually returns before drafting a check.

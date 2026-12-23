@@ -1,6 +1,6 @@
 ---
 title: "Real-protocol integration tests"
-description: "How the docker-compose-it.yml stack, the it helpers in test-utils-backend and the protocol-integration CI job let strategies and providers be tested against real servers."
+description: Test strategies and providers against real servers with docker-compose-it.yml, the helpers in test-utils-backend and the protocol-integration CI job.
 ---
 
 Mocked unit tests prove that your code calls a client library; they cannot prove it speaks the protocol correctly. The real-protocol lane runs a stack of real servers (MySQL, SSH, DNS, SNMP, SMTP, LDAP, Keycloak, ...) and lets a strategy or provider talk to them. This page covers the stack, the helpers, the environment variables, and how to run the lane locally and in CI. It builds on the [integration test lane](/checkstack/developer-guide/testing/integration-lane/), which covers Postgres and Redis.

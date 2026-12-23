@@ -36,7 +36,7 @@ export const httpProbeSchema = z.object({
     section: "request",
   }).default(10_000),
   headers: field.keyValue({ label: "Headers", keyLabel: "Header", valueLabel: "Value", advanced: true }),
-  apiToken: field.secret({ label: "API token", allowReference: true, advanced: true }).optional(),
+  apiToken: field.secret({ label: "API token", allowReference: true, section: "auth" }).optional(),
   systemId: field.resource({ type: catalogResourceTypes.system, action: "read", label: "System" }),
 });
 ```
@@ -237,7 +237,7 @@ ext.slot(FieldRendererSlot, {
 }),
 ```
 
-`FieldRendererSlot` is ranked: when two plugins render the same kind, the higher `rank` wins. A renderer that throws is caught and the field falls back to the kind's `fallback` input with a notice, so one broken renderer never takes the form down. A renderer also receives `issues`, the validation problems inside its value with paths relative to the field, and a kind with no renderer shows a validating JSON/YAML text editor. For list editors see [Step editors](/checkstack/developer-guide/frontend/step-editors/). The built-in `resource` kind is rendered by auth-frontend this way.
+`FieldRendererSlot` is ranked: when two plugins render the same kind, the higher `precedence` wins. A renderer that throws is caught and the field falls back to the kind's `fallback` input with a notice, so one broken renderer never takes the form down. A renderer also receives `issues`, the validation problems inside its value with paths relative to the field, and a kind with no renderer shows a validating JSON/YAML text editor. For list editors see [Step editors](/checkstack/developer-guide/frontend/step-editors/). The built-in `resource` kind is rendered by auth-frontend this way.
 
 ## Opaque plugin configs in contracts: `registryConfig`
 
@@ -329,7 +329,7 @@ Some surfaces stay hand-built (a builder canvas, a dependency graph editor). The
 - **Errors.** Validation never goes in a toast: pass it to `FormRow` as `error`, revealed on the first submit (`useFormErrors` does that for simple forms, `requiredMessage` from `@checkstack/common` words an empty field), and show save errors with a `FormError` above the footer.
 - **No branching on built-in ids.** A frontend never switches or compares over `BUILTIN_*_IDS`. Derive defaults (`schema.parse({})`), editors and behavior from the part's schema or its declared metadata.
 
-Plugin field kinds in use today: `telemetry.sample-rate` (a fraction from 0 to 1 edited as a percentage) and `tracestream.sampling-policy` (the trace tail-sampling policy). Status page widgets declare editor parts for keys the shared form cannot draw: `defineWidgetEditorPart({ id, schema })` in the owning `*-common`, attached with `withWidgetEditorParts(schema, [part])`, and a renderer contributed with `defineStatusWidgetEditorPart({ id, part, component })`.
+Plugin field kinds in use today: `telemetry.sample-rate` (a fraction from 0 to 1 edited as a percentage) and `tracestream.sampling-policy` (the trace tail-sampling policy). Status page widgets declare editor parts for keys the shared form cannot draw: `defineWidgetEditorPart({ id, schema })` in the owning `*-common`, attached with `withWidgetEditorParts(schema, [part])`, and a renderer contributed with `defineStatusWidgetEditorPart({ scope: ext, id, part, component })`.
 
 ## GitOps kinds from the same form
 
@@ -348,9 +348,31 @@ export const sloSpec = toGitOpsSpec({
 });
 ```
 
+## Test a form
+
+The schema is the form, so most of it is tested without a browser:
+
+```ts
+import { expect, it } from "bun:test";
+import { httpProbeForm } from "./probe-form";
+
+it("asks for a full URL", () => {
+  const result = httpProbeForm.schema.safeParse({ url: "example.com" });
+  expect(result.success).toBe(false);
+});
+
+it("serves the token as a secret", () => {
+  expect(httpProbeForm.toJsonSchema()).toMatchObject({
+    properties: { apiToken: { "x-secret": true } },
+  });
+});
+```
+
+To click through the form, render the page with `renderPlugin` (see [Frontend testing](/checkstack/developer-guide/testing/frontend-testing/)).
+
 ## Guards
 
-`bun run test:forms` runs the repo-wide guards (they also run in `bun run test`). All of them are strict: there is no baseline, so any finding fails.
+In this repository, `bun run test:forms` runs the repo-wide guards (they also run in `bun run test`). All of them are strict: there is no baseline, so any finding fails.
 
 | Guard | Fails when |
 | --- | --- |

@@ -1,6 +1,6 @@
 ---
 title: "Catalog, dependency, dashboard and embed hooks"
-description: "The core.resource.created, updated and deleted announcements the catalog, dependency, dashboards and embed plugins emit, and the dependency.impact.propagated hook."
+description: The core.resource announcements the catalog, dependency, dashboards and embed plugins emit, and the dependency.impact.propagated hook.
 ---
 
 Plugins that own team-scopable resources announce every create, update and delete with `emitResourceLifecycle` from `@checkstack/backend-api`. It emits `core.resource.created`, `core.resource.updated` or `core.resource.deleted` with the payload `{ resourceType, ids, changedFields? }`. The payload carries ids only, never record data: listeners re-read the record through the owner's API with their own access.
@@ -42,7 +42,7 @@ The `catalog.system.update_metadata` automation action announces `updated` with 
 
 `dependency.dependency` is announced from the dependency lifecycle (RPC, the GitOps `System.dependencies` extension and the create and remove automation actions). Deleting a catalog system also removes the edges that touch it; those edge ids are announced as `deleted` too. An update lists the fields the caller set (`impactType`, `transitive`, `label`, `healthCheckRules`).
 
-The hook `dependency.impact.propagated` (formerly `dependency.impact_propagated`, kept as a legacy id so queued deliveries still drain) is declared in `@checkstack/dependency-common` as `dependencyHooks.impactPropagated`. It fires once per upstream health change that moved at least one downstream derived state.
+The hook `dependency.impact.propagated` is declared in `@checkstack/dependency-common` as `dependencyHooks.impactPropagated`. It fires once per upstream health change that moved at least one downstream derived state.
 
 ```ts
 import { dependencyHooks } from "@checkstack/dependency-common";
@@ -56,7 +56,7 @@ onHook({
 });
 ```
 
-The automation trigger `dependency.impact_propagated` is sourced from this hook; its persisted trigger id is unchanged.
+The automation trigger `dependency.impact_propagated` is sourced from this hook.
 
 ## Dashboards
 
@@ -65,3 +65,23 @@ The automation trigger `dependency.impact_propagated` is sourced from this hook;
 ## Embed widgets
 
 `embed.widget` is a code-registered definition, so its lifecycle is registration. `created` is announced when a plugin registers a widget (at every boot, once the hook emitter exists), `deleted` when the contributing plugin is uninstalled, and `updated` when an admin changes the per-surface toggles (`changedFields` names the surfaces, `ids` the widgets switched on or off).
+
+## Test a subscriber
+
+`createTestPlugin` hands an event to the listeners your plugin subscribed with `onHook`:
+
+```ts
+import { coreHooks } from "@checkstack/backend-api";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+
+const t = createTestPlugin({ plugin });
+await t.boot();
+await t.fireHook({
+  hook: coreHooks.resourceDeleted,
+  payload: { resourceType: catalogResourceTypes.system, ids: ["system-1"] },
+});
+// Now assert that your rows for "system-1" are gone.
+```
+
+Fire the same event twice: delivery is at least once, so the second run must change nothing. See [Backend utilities](/checkstack/developer-guide/testing/backend-utilities/).

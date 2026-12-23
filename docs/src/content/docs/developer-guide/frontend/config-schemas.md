@@ -1,41 +1,56 @@
 ---
-title: "Sending Configuration Schemas to Frontend"
-description: "This guide documents the required pattern for exposing plugin configuration schemas to the frontend to enable dynamic form rendering with proper secret field handling."
+title: "Config schema markers"
+description: "Reference for the x- markers a config schema carries, and how generated forms render them and keep secrets out of the browser."
 ---
 
-This guide documents the required pattern for exposing plugin configuration schemas to the frontend to enable dynamic form rendering with proper secret field handling.
+This is the reference for the `x-` markers a config schema carries. To declare a form, start with [Forms and fields](/checkstack/developer-guide/frontend/forms-and-fields/): `field.*` sets these markers for you.
 
-## Overview
-
-When building admin UIs for plugins, configuration schemas must be converted to JSON Schema format and sent to the frontend. The **critical requirement** is to use the custom `toJsonSchema()` utility from `@checkstack/backend-api` instead of Zod's native `toJSONSchema()` method.
-
-## The Problem
-
-The `DynamicForm` component in `@checkstack/ui` automatically renders password input fields (with show/hide toggles) for fields marked as secrets. However, it relies on the `x-secret` metadata in the JSON Schema to identify these fields.
-
-**Zod's native method does NOT add this metadata:**
-```typescript
-// ❌ WRONG: Missing x-secret metadata
-import { z } from "zod";
-const jsonSchema = mySchema.toJSONSchema();
-// Result: Secret fields render as regular text inputs
-```
-
-## The Solution
-
-Use the custom `toJsonSchema()` function from `@checkstack/backend-api`:
+A served schema MUST go through `toJsonSchema()` from `@checkstack/common`. Zod's own `toJSONSchema()` drops the markers, so a secret would render as plain text:
 
 ```typescript
-// ✅ CORRECT: Adds x-secret metadata
-const jsonSchema = toJsonSchema(mySchema);
-// Result: Secret fields render as password inputs with show/hide toggle
+import { toJsonSchema } from "@checkstack/common";
+
+const jsonSchema = toJsonSchema(mySchema); // carries x-secret and every other marker
 ```
 
-## Complete Implementation Pattern
+## All markers
 
-### 1. Backend Router
+The types are in [`ConfigMeta`](https://github.com/enyineer/checkstack/blob/main/core/common/src/zod-config.ts). The markers with a section below have more to say.
 
-When exposing plugin/strategy metadata to the frontend:
+| Marker | Set with | Meaning |
+| --- | --- | --- |
+| `x-secret` | `secret()`, `field.secret` | Encrypted at rest and never returned |
+| `x-secret-reference` | `field.secret({ allowReference: true })` | The secret may also be a `${{ secrets.NAME }}` reference |
+| `x-secret-env` | `withConfigMeta` on a record | Maps environment variable names to secrets |
+| `x-templatable` | `configString` | `{{ ... }}` is rendered at run time |
+| `x-destination` | `configString`, `configNumber` | Says where credentials are sent |
+| `x-options-resolver`, `x-depends-on`, `x-searchable` | `field.options` | A dropdown filled at run time |
+| `x-options-style` | `configString` | `select` (default) or `catalog`: a dialog that shows each option's description |
+| `x-resource` | `field.resource` | A picker over systems, checks, streams and other objects |
+| `x-hidden` | `configString` | Not shown in the form |
+| `x-hidden-when` | `hiddenWhen` hint | `{ authMode: ["none"] }` hides the field while `authMode` is `none` |
+| `x-section` | `section` hint | The form section the field is in |
+| `x-advanced` | `advanced` hint | Under **More options** |
+| `x-order` | `order` hint | Position in its section, lower first |
+| `x-placeholder` | `placeholder` hint | Example text in an empty input |
+| `x-width` | `width` hint | `sm`, `md` or `full` |
+| `x-help` | `help` hint | The text behind the **i** button |
+| `x-enum-labels`, `x-enum-style` | `field.enum` | A label per value; select, segmented control or cards |
+| `x-unit` | `field.number({ unit })` | The unit next to the number |
+| `x-multiline` | `field.textarea` | A text area |
+| `x-duration` | `field.duration` | A number with a time unit |
+| `x-key-value` | `field.keyValue` | Labels of a key-value editor |
+| `x-color` | `field.color` | A color picker |
+| `x-editor-types`, `x-script-testable` | `field.code` | A code editor, with a test panel |
+| `x-field-kind`, `x-field-options` | `field.custom` | A field your plugin draws itself |
+| `x-secret-id` | `secret({ id })` | The key a stored secret is kept under |
+| `x-sections` | `defineForm({ sections })` | The sections of the form: id, title and description |
+| `x-messages` | `Text` labels and hints | The message ids behind the texts, for translation |
+| `x-registry-config` | `registryConfig()` | The object holds the config of a registered item, such as a strategy |
+
+## From the schema to the form
+
+### 1. Serve the schema
 
 ```typescript
 import { implementContract } from "@checkstack/backend-api";
@@ -68,12 +83,11 @@ export const createMyPluginRouter = ({ registry }: { registry: ProviderRegistry 
 };
 ```
 
-### 2. Plugin/Strategy Schema Definition
-
-Use factory functions for fields that need specialized handling:
+### 2. Declare the schema
 
 ```typescript
 import { z } from "zod";
+import { configNumber, configString, secret } from "@checkstack/common";
 
 const configSchema = z.object({
   host: configString({}).default("localhost").describe("API host"),
@@ -84,17 +98,16 @@ const configSchema = z.object({
 });
 ```
 
-### 3. Frontend Consumption
+### 3. Render it
 
-The frontend automatically handles the password fields:
+`PluginConfigForm` is the picker of one plugin plus its form. For one schema without a picker use `SchemaForm`.
 
 ```tsx
 import { PluginConfigForm } from "@checkstack/ui";
 
-// The configSchema from the backend already has x-secret metadata
 <PluginConfigForm
-  label="Queue type"
-  plugins={plugins} // Contains schemas with x-secret metadata
+  label="Queue provider"
+  plugins={plugins} // { id, label, description?, configSchema }[]
   selectedPluginId={selectedPluginId}
   onPluginChange={selectPlugin}
   config={config}
@@ -105,58 +118,17 @@ import { PluginConfigForm } from "@checkstack/ui";
 />
 ```
 
-## How It Works
-
-### Backend: Schema Conversion Process
-
-The `toJsonSchema()` function in [`schema-utils.ts`](https://github.com/enyineer/checkstack/blob/main/core/common/src/schema-utils.ts):
-
-1. Calls Zod's native `toJSONSchema()` to get the base JSON Schema
-2. Traverses the Zod schema to identify fields created with branded types (`secret()`, `color()`)
-3. Adds `x-secret: true` or `x-color: true` metadata to those fields
-4. Returns the enhanced JSON Schema
-
-```typescript
-// Simplified implementation
-function toJsonSchema(zodSchema: z.ZodTypeAny): Record<string, unknown> {
-  const jsonSchema = zodSchema.toJSONSchema();
-  addSchemaMetadata(zodSchema, jsonSchema);  // Adds x-secret, x-color
-  return jsonSchema;
-}
-```
+## Input or output schema
 
 `toJsonSchema(schema, { io })` defaults to zod's output mode, which lists every field that has a `.default()` under `required`. For a schema that describes what a caller SENDS (an AI tool or MCP input), use `toInputJsonSchema(schema)` instead, so defaulted fields stay optional.
 
-### Frontend: Specialized Field Rendering
-
-The `DynamicForm` component in [`DynamicForm.tsx`](https://github.com/enyineer/checkstack/blob/main/core/ui/src/components/DynamicForm/DynamicForm.tsx) detects branded fields:
-
-```tsx
-// Detect secret fields from x-secret metadata
-const isSecret = propSchema["x-secret"];
-if (isSecret) {
-  // Render password input with show/hide toggle
-  return <Input type={showPassword ? "text" : "password"} value={value} onChange={onChange} />;
-}
-
-// Detect color fields from x-color metadata
-const isColor = propSchema["x-color"];
-if (isColor) {
-  // Render color picker with swatch and text input
-  return <ColorPicker value={value} onValueChange={onChange} />;
-}
-```
-
-## Factory Functions Reference
-
-The platform provides factory functions for creating Zod schemas with specialized metadata:
+## The markers in detail
 
 ### `secret()` - Sensitive data
 
 Use for passwords, API keys, tokens, and other sensitive data:
 
 ```typescript
-
 const schema = z.object({
   apiKey: secret().max(4096).describe("API authentication key"),
   password: secret().max(4096).optional().describe("Optional password"),
@@ -170,12 +142,11 @@ const schema = z.object({
 
 A plain `z.string()` gives you none of this: the credential is stored and returned as it is.
 
-### `configString({ "x-templatable": true })` - Templatable Fields
+### `configString({ "x-templatable": true })` - Templatable fields
 
 Use for string fields whose value is rendered through the template engine at execute time, so authors can reference per-run values like an environment's custom fields:
 
 ```typescript
-
 const schema = z.object({
   // Rendered against { environment, check, system } per run, e.g.
   // "{{ environment.baseUrl }}/healthz". Validation that inspects the
@@ -195,7 +166,7 @@ const schema = z.object({
 - **Must not** be combined with `x-secret` / `x-secret-env` on the same field. Secrets and templating are resolved in separate ordered passes (secrets first), and `assertNoSecretTemplatableConflict` rejects a both-marked field when the plugin loads.
 
 > [!IMPORTANT]
-> Because a templatable field's stored value can contain `{{ }}`, schema validation that inspects the concrete value (e.g. `z.string().url()`, `.min(1)`) cannot run at store time. Store the field as a plain `configString`, then re-validate the **rendered** value where it is consumed: a collector re-validates in `execute()` and returns a `CollectorResult` with a populated `error` (the HTTP collector re-parses its rendered `url` and returns "Rendered URL is invalid"); a strategy re-validates its rendered connection fields (host, database, user, base URL) in `createClient()` and THROWS on an empty / invalid render. Both map to a transport failure, so an empty render never reads as healthy. Optional fields (SNI, DNS nameserver) are marked templatable but left un-guarded, since an empty render is a legitimate "unset".
+> Because a templatable field's stored value can contain `{{ }}`, schema validation that inspects the concrete value (e.g. `z.string().url()`, `.min(1)`) cannot run at store time. Store the field as a plain `configString`, then re-validate the **rendered** value where it is consumed: a collector re-validates in `execute()` and returns a `CollectorResult` with a populated `error` (the HTTP collector re-parses its rendered `url` and returns "Rendered URL is invalid"); a strategy re-validates its rendered connection fields (host, database, user, base URL) in `connect()` and THROWS on an empty / invalid render. Both map to a transport failure, so an empty render never reads as healthy. Optional fields (SNI, DNS nameserver) are marked templatable but left un-guarded, since an empty render is a legitimate "unset".
 
 ### `{ "x-help": { ... } }` - Rich field help
 
@@ -247,7 +218,6 @@ Automation actions use the same mechanism for their config fields, so the action
 Mark every field that defines where a probe connects or sends credentials (host, URL, base URL, port, proxy URL) in a strategy or collector config schema that also has `x-secret` fields. The marker is pure metadata and combines with any other key, including `x-templatable`:
 
 ```typescript
-
 const schema = z.object({
   host: configString({ "x-templatable": true, "x-destination": true }),
   port: configNumber({ "x-destination": true }).int().default(22),
@@ -256,12 +226,11 @@ const schema = z.object({
 
 A health-check update that changes a destination field while keeping a stored secret requires the caller to re-enter that secret unless they may use secrets. See [kept secrets and destination changes](/checkstack/developer-guide/backend/secrets/#kept-secrets-and-destination-changes).
 
-### `configString({ "x-color": true })` - Hex Colors
+### `configString({ "x-color": true })` - Hex colors
 
 Use for hex color values (e.g., brand colors, theme colors):
 
 ```typescript
-
 const schema = z.object({
   // With default value
   primaryColor: configString({ "x-color": true }).default("#3b82f6").describe("Primary brand color"),
@@ -272,15 +241,14 @@ const schema = z.object({
 
 **Features:**
 - Renders as color picker with swatch + text input
-- Validates hex format (`#RGB` or `#RRGGBB`)
+- Shows a picker for `#RGB` or `#RRGGBB` values. The schema itself is a plain string: add a `.regex()` when a wrong value must be refused
 - Supports optional default values
 
-### `configString({ "x-options-resolver": ... })` - Dynamic Dropdowns
+### `configString({ "x-options-resolver": ... })` - Dynamic dropdowns
 
 Use for fields that need to fetch options dynamically from the backend:
 
 ```typescript
-
 const schema = z.object({
   // Basic options resolver
   projectKey: configString({
@@ -322,7 +290,6 @@ number against its string option), so the saved config passes the backend's
 `z.number()` schema:
 
 ```typescript
-
 const schema = z.object({
   variableIndex: configNumber({
     "x-options-resolver": "logstreamVariableIndex",
@@ -335,7 +302,7 @@ const schema = z.object({
 ```
 
 **Implementation requirements:**
-The provider must implement `getConnectionOptions()` to handle resolver calls. See [Integration Providers](/checkstack/developer-guide/backend/integrations/providers/#connection-based-providers-with-dynamic-options) for details.
+The provider must implement `getConnectionOptions()` to handle resolver calls. See [Integration Providers](/checkstack/developer-guide/backend/integrations/providers/#dynamic-options-for-action-config-forms) for details.
 
 #### Pickers over platform entities
 
@@ -366,12 +333,11 @@ In a form that templates values (the automation editor), every picker renders as
 
 A form labels a field with its `title` (zod `.meta({ title })`) when set. Otherwise the key is humanized: `connectionId` becomes "Connection ID", `dedupe_open_for_system` becomes "Dedupe open for system", `baseUrl` becomes "Base URL". Set a `title` when the humanized key is not the clearest name (`systemIds` reads better as "Affected systems"). A field with a `.default()` is not marked required, because the operator never has to fill it in.
 
-### `configString({ "x-hidden": true })` - Auto-populated Fields
+### `configString({ "x-hidden": true })` - Auto-populated fields
 
 Use for fields that are auto-populated and should not be shown in the form:
 
 ```typescript
-
 const schema = z.object({
   // Hidden field (auto-populated)
   connectionId: configString({ "x-hidden": true }).describe("Connection ID (auto-populated)"),
@@ -386,12 +352,11 @@ const schema = z.object({
 - Value is typically set programmatically
 - Useful for connection IDs or other auto-populated values
 
-### `configString({ "x-editor-types": [...] })` - Multi-Type Editor
+### `configString({ "x-editor-types": [...] })` - Multi-type editor
 
 Use for string fields that support multiple input formats with dynamic editing modes:
 
 ```typescript
-
 const schema = z.object({
   // HTTP request body with multiple format options
   body: configString({
@@ -439,20 +404,20 @@ Native-code editors (NOT template-able):
 ### How a field accesses run context
 
 There is exactly **one** context-access mechanism per field kind. They
-never overlap, because {% raw %}`{{ }}`{% endraw %} template text is not
+never overlap, because `{{ }}` template text is not
 valid TypeScript and Monaco can't type it:
 
 | Field kind | Mechanism | Driven by |
 | --- | --- | --- |
-| Plain single-line string | {% raw %}`{{ … }}`{% endraw %} templates | `templateCompletionProvider` |
-| Text / markup editor (`raw`, `json`, `yaml`, `xml`, `markdown`, `formdata`) | {% raw %}`{{ … }}`{% endraw %} templates | `templateProperties` |
+| Plain single-line string | `{{ … }}` templates | `templateCompletionProvider` |
+| Text / markup editor (`raw`, `json`, `yaml`, `xml`, `markdown`, `formdata`) | `{{ … }}` templates | `templateProperties` |
 | `typescript` / `javascript` editor | a typed `context` object | `typeDefinitions` |
 | `shell` editor | `$`-prefixed env vars | `shellEnvVars` |
 
 > [!IMPORTANT]
 > Code editors (`typescript` / `javascript` / `shell`) deliberately do
-> **not** offer {% raw %}`{{ }}`{% endraw %} autocomplete and their
-> {% raw %}`{{ }}`{% endraw %} markers are left un-rendered at run time.
+> **not** offer `{{ }}` autocomplete and their
+> `{{ }}` markers are left un-rendered at run time.
 > Use the native mechanism instead: a `context` object for TS/JS, `$ENV`
 > vars for shell. This keeps a single, unambiguous way to read context in
 > each editor.
@@ -467,7 +432,6 @@ context and see the return value, stdout, stderr, exit code, and duration
 without dispatching a whole automation.
 
 ```typescript
-
 const schema = z.object({
   // A testable TypeScript action script
   script: configString({
@@ -523,7 +487,7 @@ only context source for collector tests.
 
 **Template autocomplete (text/markup fields).** When the parent
 `DynamicForm` receives `templateProperties`, the text/markup editor types
-show suggestions when typing {% raw %}`{{`{% endraw %}:
+show suggestions when typing `{{`:
 
 ```tsx
 <DynamicForm
@@ -542,15 +506,15 @@ show suggestions when typing {% raw %}`{{`{% endraw %}:
 string fields render a bare input by default. Pass a
 `templateCompletionProvider` to render them as a `TemplateValueInput`
 with staged field / comparator / value / filter completion inside
-{% raw %}`{{ … }}`{% endraw %} blocks (the automation editor uses this for
+`{{ … }}` blocks (the automation editor uses this for
 fields like a log action's `message`). The prop is opt-in, so other
 consumers are unaffected.
 
 #### Template namespaces and reference syntax
 
-Inside {% raw %}`{{ … }}`{% endraw %} blocks the top-level namespaces are
+Inside `{{ … }}` blocks the top-level namespaces are
 **plural**: `artifacts`, `variables`, plus `trigger`, `repeat`, and
-`now`. The autocomplete (`{% raw %}{{{% endraw %}` typeahead) and the `fx`
+`now`. The autocomplete (`{{` typeahead) and the `fx`
 variable picker insert the runtime-parseable form for you, so you rarely
 hand-write these, but the rules matter when editing existing templates:
 
@@ -558,18 +522,18 @@ hand-write these, but the rules matter when editing existing templates:
   identifier, switch to bracket notation:
 
   ```text
-  {% raw %}{{ variables.myVar }}{% endraw %}
-  {% raw %}{{ variables["weird-name"] }}{% endraw %}
+  {{ variables.myVar }}
+  {{ variables["weird-name"] }}
   ```
 
 - **Artifacts** are referenced by the producing action's `id`, then by the
   artifact's local name:
-  {% raw %}`{{ artifacts.<actionId>.<artifactName>.<field> }}`{% endraw %}.
+  `{{ artifacts.<actionId>.<artifactName>.<field> }}`.
   For example, an action with `id: open_jira` that produces the
   `integration-jira.issue` artifact (local name `issue`) is referenced as:
 
   ```text
-  {% raw %}{{ artifacts.open_jira.issue.issueKey }}{% endraw %}
+  {{ artifacts.open_jira.issue.issueKey }}
   ```
 
   Action ids are identifiers (letters, digits, underscore - no dots or
@@ -582,13 +546,13 @@ hand-write these, but the rules matter when editing existing templates:
   index. Arrays of arrays work too:
 
   ```text
-  {% raw %}{{ artifacts.open_jira.issue.tags }}{% endraw %}
-  {% raw %}{{ artifacts.open_jira.issue.tags[0] }}{% endraw %}
-  {% raw %}{{ artifacts.open_jira.issue.comments[0].author }}{% endraw %}
+  {{ artifacts.open_jira.issue.tags }}
+  {{ artifacts.open_jira.issue.tags[0] }}
+  {{ artifacts.open_jira.issue.comments[0].author }}
   ```
 
 > [!IMPORTANT]
-> These {% raw %}`{{ }}`{% endraw %} namespaces apply only to text/markup
+> These `{{ }}` namespaces apply only to text/markup
 > fields. They share the same keying as the typed `context` object used by
 > TS/JS script actions (`context.artifacts.open_jira.issue`,
 > `context.var`, ...) and the `$CHECKSTACK_*` env vars used by shell
@@ -607,9 +571,9 @@ and the shell editor autocompletes them after `$`. The automation editor
 derives these from the run scope with the shared `toShellEnvKey` rule, so
 the names match the `$CHECKSTACK_*` vars the backend injects at run time.
 
-## Secret Handling Best Practices
+## Handle secrets
 
-### 1. Marking Fields as Secrets
+### Mark every credential
 
 Use `secret()` for any sensitive data:
 - Passwords
@@ -619,7 +583,6 @@ Use `secret()` for any sensitive data:
 - Database connection strings with credentials
 
 ```typescript
-
 const schema = z.object({
   // Regular field
   timeout: configNumber({}).default(5000),
@@ -629,7 +592,7 @@ const schema = z.object({
 });
 ```
 
-### 2. Optional vs Required Secrets
+### Optional and required secrets
 
 A secret is required unless you make it optional. Never give it a default:
 
@@ -643,7 +606,7 @@ const schema = z.object({
 });
 ```
 
-### 3. Configuration Retrieval Security
+### Return a stored config without its secrets
 
 When returning current configuration to the frontend for editing:
 
@@ -670,58 +633,19 @@ Verify schema conversion includes secret metadata:
 
 ```typescript
 import { describe, test, expect } from "bun:test";
+import { toJsonSchema } from "@checkstack/common";
 import { myPluginConfigSchema } from "./schema";
 
 describe("Plugin Config Schema", () => {
   test("should mark password field as secret", () => {
     const jsonSchema = toJsonSchema(myPluginConfigSchema);
     
-    expect(jsonSchema.properties.password["x-secret"]).toBe(true);
+    expect(jsonSchema).toMatchObject({
+      properties: { password: { "x-secret": true } },
+    });
   });
 });
 ```
-
-## Common Mistakes
-
-### ❌ Using Native Zod Method
-```typescript
-// WRONG: No x-secret metadata
-import { z } from "zod";
-configSchema: z.toJSONSchema(p.config.schema)
-```
-
-### ❌ Forgetting to Import
-```typescript
-// WRONG: zod is not re-exported from @checkstack/backend-api
-// import { z } from "@checkstack/backend-api";
-
-// RIGHT: import zod itself, and the converter from backend-api
-import { z } from "zod";
-configSchema: toJsonSchema(p.config.schema)
-```
-
-### ❌ Not Using secret() Helper
-```typescript
-// WRONG: Regular string field for sensitive data
-password: z.string().describe("Password")
-```
-
-### ✅ Correct Pattern
-```typescript
-
-// In schema
-password: secret().max(4096).describe("Password")
-
-// In router
-configSchema: toJsonSchema(p.config.schema)
-```
-
-## Reference Implementations
-
-**Good examples to follow:**
-- [`auth-backend/router.ts`](https://github.com/enyineer/checkstack/blob/main/core/auth-backend/src/router.ts) - Uses `toJsonSchema` and `getRedacted`
-- [`queue-backend/router.ts`](https://github.com/enyineer/checkstack/blob/main/core/queue-backend/src/router.ts) - Uses `toJsonSchema`
-- [`auth-ldap-backend/index.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/auth-ldap-backend/src/index.ts) - Uses `secret()` helper
 
 ## Inline validation errors
 
@@ -767,7 +691,7 @@ if (!result.success) {
 ```
 
 The frontend parses that payload with the pure helpers exported from
-`@checkstack/ui` and falls back to a toast for anything not field-mappable:
+`@checkstack/ui`. An issue that belongs to no field stays visible above the form:
 
 ```typescript
 import {
@@ -782,7 +706,7 @@ if (parsed) {
     issues: parsed.issues,
     schema,
   });
-  // `mapped` -> DynamicForm `fieldErrors`; surface `unmapped` via a toast.
+  // `mapped` -> DynamicForm `fieldErrors`; show `unmapped` in a `FormError`.
 }
 ```
 
@@ -797,17 +721,3 @@ const config = omitKeepExistingSecrets({
   keepExistingSecretFields: view.storedSecretFields,
 });
 ```
-
-## Summary
-
-**Always follow these rules when exposing config schemas to the frontend:**
-
-1. ✅ Use `toJsonSchema()` from `@checkstack/backend-api`, not Zod's native method
-2. ✅ Mark sensitive fields with `secret()` in your schemas
-3. ✅ Use `ConfigService.getRedacted()` when returning current config to frontend
-4. ✅ Test that secret fields have `x-secret: true` metadata
-
-This ensures:
-- Password fields render correctly with show/hide toggles
-- Secrets never leak to the frontend
-- Consistent security behavior across all plugins

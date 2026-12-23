@@ -136,7 +136,7 @@ docker compose up -d
 
 > [!TIP]
 > You can also pin to a specific version by editing the `image:` line in `docker-compose.yml`:
-> ```yaml
+> ```yaml partial
 > image: ghcr.io/enyineer/checkstack:<version>
 > ```
 

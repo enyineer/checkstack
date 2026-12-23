@@ -1,13 +1,11 @@
 ---
-title: "Drizzle Schema Isolation"
+title: "Drizzle schema isolation"
 description: "Per-plugin Postgres schema isolation, how the loader sets search_path, and how to define tables in your plugin."
 ---
 
-## Overview
+Each plugin has its own database schema, for example `plugin_catalog`. You define tables without a prefix, generate migrations, and the platform applies them to your schema when your plugin starts.
 
-Each plugin in Checkstack has its own isolated database schema (e.g., `plugin_catalog`, `plugin_auth`). This ensures plugins don't conflict with each other and allows for clean separation of concerns.
-
-## How It Works
+## Define tables
 
 Plugins define tables using Drizzle's `pgTable()` function. At runtime, the plugin loader sets `search_path` on each plugin's database connection to route queries to the correct schema.
 
@@ -25,7 +23,7 @@ export const items = pgTable("items", {
 });
 ```
 
-## Generated Migrations
+## Generate migrations
 
 When you run `bun run generate` (which runs `checkstack-migrate-generate`, one shared drizzle config for every backend, so a package has no `drizzle.config.ts` of its own), Drizzle produces **schema-agnostic** migrations:
 
@@ -53,75 +51,6 @@ on the shared pool) for the same connection-affinity reason that applies to
 inside a transaction that the pool may service on a different physical
 connection than a session-level `SET` ran on.
 
-### Relocating legacy `public` objects
-
-Some databases predate per-plugin schema isolation and have a plugin's tables
-and enums sitting in `public` (runtime kept working because the scoped-db
-search_path falls back to `public`). A strict migration search_path would not
-find them, so before migrating, the loader **moves** any of the plugin's
-objects still in `public` into `plugin_{id}` with fully-qualified
-`ALTER ... SET SCHEMA` statements. The move is by-OID (columns, foreign keys,
-enum references, and owned sequences keep working) and idempotent (an object is
-moved only if it is in `public` and not already in the plugin schema), so fresh
-and already-migrated installs are no-ops.
-
-The set of objects to relocate is the **union of every Drizzle snapshot** under
-the plugin's `drizzle/meta/`, not just the latest - so a table an early
-migration created and a later one drops is moved into the plugin schema first,
-letting its unqualified `DROP TABLE` resolve under the strict search_path.
-
-> [!WARNING]
-> Do not reintroduce a `public` fallback in the migration `search_path` to
-> "fix" an object that lives in `public`. That lets a future `CREATE TABLE`
-> silently land in `public` whenever the plugin schema is missing or empty.
-> Relocate the stray object into the plugin schema instead.
-
-### Online index builds
-
-Drizzle runs a plugin's pending migrations in one transaction, so a plain `CREATE INDEX` on an existing table would block writes for the whole build. Write the migration as normal drizzle-generated SQL; the runner builds the index online for you. Before the migrator starts, `runPluginMigrations` (see `core/backend/src/utils/online-index-builds.ts`):
-
-1. Reads the plugin's `__drizzle_migrations` table and lists the **pending** migrations with drizzle's own rule (journal `when` newer than the latest applied `created_at`).
-2. Selects each plain `CREATE [UNIQUE] INDEX` whose table already exists. An index on a table created in the same pending batch is skipped, because that table is new and empty.
-3. When the index covers a column that a pending `ALTER TABLE ... ADD COLUMN` adds to that existing table (in the same migration or an earlier pending one), runs that statement first as `ADD COLUMN IF NOT EXISTS`. Adding a column is a quick catalog change, so the column exists before the index is built.
-4. Runs `CREATE [UNIQUE] INDEX CONCURRENTLY IF NOT EXISTS ...` outside any transaction, logging the index, table and duration. An `INVALID` leftover from an interrupted attempt (`pg_index.indisvalid = false`) is dropped with `DROP INDEX CONCURRENTLY` and rebuilt.
-5. Rewrites every statement it ran (the index and any column added early) to its `IF NOT EXISTS` form in the runtime copy of the migrations folder, so the transactional migration is a no-op for them.
-
-```sql
--- committed migration (never edited)
-CREATE INDEX "health_check_runs_system_time_idx" ON "health_check_runs" USING btree ("system_id","timestamp");
-
--- what the migrator runs after the online build
-CREATE INDEX IF NOT EXISTS "health_check_runs_system_time_idx" ON "health_check_runs" USING btree ("system_id","timestamp");
-```
-
-An index on a column the batch adds is built online too:
-
-```sql
--- committed migration (never edited)
-ALTER TABLE "notifications" ADD COLUMN "idempotency_key" text;
-CREATE UNIQUE INDEX "notifications_user_idempotency_uq" ON "notifications" USING btree ("user_id","idempotency_key") WHERE idempotency_key IS NOT NULL;
-
--- run before the migrator, outside a transaction
-ALTER TABLE "notifications" ADD COLUMN IF NOT EXISTS "idempotency_key" text;
-CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "notifications_user_idempotency_uq" ON "notifications" USING btree ("user_id","idempotency_key") WHERE idempotency_key IS NOT NULL;
-
--- what the migrator runs afterwards
-ALTER TABLE "notifications" ADD COLUMN IF NOT EXISTS "idempotency_key" text;
-CREATE UNIQUE INDEX IF NOT EXISTS "notifications_user_idempotency_uq" ON "notifications" USING btree ("user_id","idempotency_key") WHERE idempotency_key IS NOT NULL;
-```
-
-Statements between the `ADD COLUMN` and the index (a backfill `UPDATE`, an `ALTER COLUMN ... SET NOT NULL`) still run inside the migration, in order. Only a single-action `ADD COLUMN` is run early. The index is left to the migration, with an info log and no warning, when:
-
-- the `ADD COLUMN` cannot run yet, for example because its type or a referenced table is created by the same batch,
-- an earlier pending `ALTER TABLE` of that table drops or renames the column, or adds it twice,
-- the online build reports that an object it needs does not exist yet (a column added by a multi-action `ALTER TABLE`, a type, a function).
-
-If an online build fails for another reason (most often a `UNIQUE` index over duplicate rows), the runner removes any invalid index, logs a warning and leaves that statement untouched, so the migration builds it in its transaction as before and fails the same way. No data is lost. A column added early stays in place; its statement is idempotent in the migration, so the next start runs the same steps again.
-
-The rewrite only touches the temporary copy, never the committed files. Drizzle decides what is pending by comparing the journal's `when` with the latest applied `created_at`; it stores a content hash but never compares it, so a rewritten statement does not affect already-applied databases or later runs.
-
-The whole pass for a plugin runs under a session advisory lock (one key per plugin schema), so when several pods start at once only one builds and the others find nothing pending. Waiters poll `pg_try_advisory_lock` rather than block: a blocked lock request holds a snapshot, and `CREATE INDEX CONCURRENTLY` waits for all older snapshots, which would deadlock with the builder.
-
 ## Change a schema after its first migration
 
 > [!CAUTION]
@@ -139,7 +68,7 @@ The whole pass for a plugin runs under a session advisory lock (one key per plug
 
 4. Try it against a database at the previous version, not only an empty one. `bun run dev` keeps its database between runs, so it is one.
 
-## Migration Tracking
+## Migration tracking
 
 > [!IMPORTANT]
 > Each plugin's migrations are tracked in its own `plugin_{id}.__drizzle_migrations` table. This is configured automatically by the plugin loader using the `migrationsSchema` option.
@@ -201,7 +130,7 @@ Backend plugins with database schemas need:
 
 A scaffolded plugin has them. `checkstack-migrate-generate` comes from `@checkstack/drizzle-helper` and brings the drizzle configuration.
 
-## Schema Naming Convention
+## Schema names
 
 Schema names follow the pattern `plugin_{pluginId}`:
 
@@ -211,7 +140,7 @@ Schema names follow the pattern `plugin_{pluginId}`:
 
 > **Note**: A dash stays a dash, so quote the name in SQL you type yourself: `SELECT * FROM "plugin_my-feature"."items"`.
 
-## SafeDatabase Type
+## The SafeDatabase type
 
 Plugin database interactions should use `SafeDatabase<S>` instead of `NodePgDatabase<S>`:
 
@@ -222,35 +151,13 @@ import type * as schema from "./schema";
 type Db = SafeDatabase<typeof schema>;
 ```
 
-**Why SafeDatabase?**
-
-Drizzle's `NodePgDatabase` includes a `query` property for the [Relational Query API](https://orm.drizzle.team/docs/rqb). However, this API bypasses PostgreSQL's `search_path` mechanism and can access tables in other schemas, which breaks plugin isolation.
-
-The platform's scoped database proxy **blocks relational queries at runtime** and throws an error. `SafeDatabase` prevents this at **compile-time** by omitting the `query` property:
+The [relational query API](https://orm.drizzle.team/docs/rqb) (`db.query.*`) names tables of the wrong schema, so the scoped database throws when you use it. `SafeDatabase` leaves it out, which makes the mistake a type error:
 
 ```typescript
-// SafeDatabase is just NodePgDatabase without 'query'
+// NodePgDatabase without `query`
 type SafeDatabase<S> = Omit<NodePgDatabase<S>, "query">;
-```
 
-**Blocked API:**
-
-```typescript
-// ❌ This will fail at runtime (blocked by scoped database proxy)
-const config = await db.query.items.findFirst({
-  where: eq(items.id, id),
-});
-```
-
-**Recommended Pattern:**
-
-```typescript
-// ✅ Use standard select queries
-const [config] = await db
-  .select()
-  .from(items)
-  .where(eq(items.id, id))
-  .limit(1);
+const [item] = await db.select().from(items).where(eq(items.id, id)).limit(1);
 ```
 
 ## Batching queries with `withScopedTransaction`
@@ -309,7 +216,8 @@ dedicated client from a **separate lock pool** (NOT the shared admin pool),
 acquires the session lock on it, and returns a handle whose `release()` runs
 the unlock on the SAME client before returning it to the pool. Use it for
 locks held for a long time (e.g. an election held across a slow background
-job), where a long-open transaction would be unacceptable:
+job), where a long-open transaction would be unacceptable. Take it in a job,
+never in `init`, which every other plugin waits for:
 
 ```typescript
 import { coreServices } from "@checkstack/backend-api";
@@ -317,13 +225,21 @@ import { coreServices } from "@checkstack/backend-api";
 env.registerInit({
   deps: { advisoryLock: coreServices.advisoryLock },
   init: async ({ advisoryLock }) => {
-    const lock = await advisoryLock.tryAcquire("my-plugin.some-election");
-    if (!lock) return; // another instance holds it
-    try {
-      await doTheLongRunningWork();
-    } finally {
-      await lock.release();
-    }
+    env.registerJob({
+      id: "rebuild-index",
+      label: "Rebuild the search index",
+      cron: "17 3 * * *",
+      run: async () => {
+        // A manual rebuild takes the same lock.
+        const lock = await advisoryLock.tryAcquire("my-plugin.rebuild-index");
+        if (!lock) return; // it is running already
+        try {
+          await doTheLongRunningWork();
+        } finally {
+          await lock.release();
+        }
+      },
+    });
   },
 });
 ```
@@ -394,7 +310,11 @@ forever. Tunable env vars: `DATABASE_POOL_MAX` (default 20),
 `DATABASE_LOCK_POOL_MAX` (default 10), `DATABASE_POOL_IDLE_TIMEOUT_MS`
 (default 30s).
 
-## See Also
+## Next steps
 
-- [Backend Plugins](/checkstack/developer-guide/backend/plugins/)
-- [Plugin Templates](/checkstack/developer-guide/examples/plugin-templates/)
+- [Backend plugins](/checkstack/developer-guide/backend/plugins/)
+- [Plugin templates](/checkstack/developer-guide/examples/plugin-templates/)
+
+## Inside the platform
+
+To change the platform itself, read [Migration runner internals](/checkstack/developer-guide/internals/drizzle-schema/).

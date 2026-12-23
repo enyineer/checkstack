@@ -1,6 +1,6 @@
 ---
-title: Dashboard data sources and visualizations
-description: How the dashboards plugin is built and how your plugin contributes a data source, visualization or widget to dashboards.
+title: "Dashboard data sources and visualizations"
+description: "How the dashboards plugin is built and how your plugin contributes a data source, visualization or widget to dashboards."
 ---
 
 Dashboards are extended entirely through two frontend slots in `@checkstack/dashboards-common`: a **data source** slot (where panel data comes from) and a **visualization** slot (how a panel draws it). The dashboards plugin owns neither your data nor your charts, so a domain plugin adds both without the dashboards plugin importing it, keeping dependencies pointed from the specific plugin to the general one (see [packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/)).
@@ -12,11 +12,11 @@ Dashboards are extended entirely through two frontend slots in `@checkstack/dash
 - Built-in visualizations (time series, stat, gauge, bar gauge, table, logs, status, text) register through the same slot third-party plugins use.
 - A dashboard either belongs to a catalog system or is **global** (`systemId: null`). The backend deletes a system's dashboards when the system is deleted (an `onEntityChanged` subscription on the catalog system entity).
 - On a global dashboard each query names its own system (`PanelQuery.systemId`). The panel resolves the query context's `systemId` from the query first, then the dashboard, so data sources keep receiving one system id.
-- Home shows the caller's pinned dashboards below the triage list (see [triage](/checkstack/developer-guide/backend/triage/)): the plugin fills `HomeSectionSlot` with the `pinned-dashboards` section (order 100), which renders each pin inline with `DashboardView` in the `pinned` variant. Guests see nothing from it. There is no built-in home layout: Home shows no dashboard until the user (or an admin, for everyone) pins one.
+- Home shows the caller's pinned dashboards below the triage list (see [triage](/checkstack/developer-guide/backend/triage/)): the plugin fills `HomeSectionSlot` with the `pinned-dashboards` section (order 520 in the lower band), which renders each pin inline with `DashboardView` in the `pinned` variant. Guests see nothing from it. Home shows no dashboard until the user (or an admin, for everyone) pins one.
 
 ## Widgets
 
-Every `DashboardSlot` section (the start page's welcome, system health, announcements, upcoming maintenance, recent activity, and any section your plugin adds) is also a **widget**: a panel of type `dashboards.widget` with `options.widgetId` set to the slot extension id. Widgets take no queries and load their own data. The System health widget makes one read, `triage.getIssues({ scope: "all" })`, and renders the groups as returned. Describe your section with `title`, `description`, `icon` and `defaultSize` in its `DashboardSlot` metadata to label it in the widget picker (see [extension points](/checkstack/developer-guide/frontend/extension-points/)).
+Every `DashboardSlot` section (welcome, system health, announcements, upcoming maintenance, recent activity, and any section your plugin adds) is also a **widget**: a panel of type `dashboards.widget` with `options.widgetId` set to the slot extension id. Widgets take no queries and load their own data. The System health widget makes one read, `triage.getIssues({ scope: "all" })`, and renders the groups as returned. Describe your section with `title`, `description`, `icon` and `defaultSize` in its `DashboardSlot` metadata to label it in the widget picker (see [extension points](/checkstack/developer-guide/frontend/extension-points/)).
 
 In view mode a widget is chromeless. Its height is `options.height`: `auto` (the default) sizes the cell to the content, keeping side-by-side panels aligned row by row, and a widget that renders nothing takes no space; `fixed` keeps the height the user resized it to and scrolls inside. Resizing a widget's height in edit mode switches it to `fixed`; the **Fit** / **Fixed** toggle in its edit header switches back. In edit mode it is a dashed card with a drag handle at its stored size. Widgets can be resized down to 4 of the 24 columns.
 
@@ -160,6 +160,7 @@ The browser, the wall-screen reader and AI draft validation all migrate a stored
 Put the result of `defineDashboardDataSource` in your frontend plugin's `extensions`:
 
 ```ts
+import { extensionScope } from "@checkstack/frontend-api";
 import { defineDashboardDataSource } from "@checkstack/dashboards-common";
 import { fooDataSourceSpec, type FooQuery } from "@acme/foo-common";
 
@@ -258,14 +259,40 @@ Build an `OptionsEditor` from the shared `@checkstack/ui` primitives the built-i
 </FieldGroup>
 ```
 
-The component gets `VisualizationProps`: `{ frames, options, width, height, timeRange, onTimeRangeChange?, title?, description? }`. `title` and `description` are the panel's own, for visualizations that draw them themselves.
+The component gets `VisualizationProps`: `{ frames, options, width, height, timeRange, onTimeRangeChange?, title?, description? }`. `title` and `description` are the panel's own, for visualizations that draw them themselves. Call `onTimeRangeChange` to let the user zoom the dashboard from your chart. Give every field of the `options` schema a default, so old or partial panels keep rendering.
 
 Two optional metadata fields shape the panel around it:
 
 - `minSize: { w, h }`: the smallest grid size it can be resized to (default 2 x 2).
-- `chrome: "none"`: render without the bordered card and title header, straight onto the dashboard. Use it for layout elements; the built-in **Section header** (`dashboards.section`) and **Divider** (`dashboards.divider`) do, drawing the panel title themselves. In edit mode a chromeless panel gets a dashed outline and is dragged by its whole body. The panel editor only swaps a chromeless visualization with other chromeless ones. Call `onTimeRangeChange` to let the user zoom the dashboard from your chart. Parse `options` with a zod schema whose fields all have defaults, so old or partial panels keep rendering.
+- `chrome: "none"`: render without the bordered card and title header, straight onto the dashboard. Use it for layout elements; the built-in **Section header** (`dashboards.section`) and **Divider** (`dashboards.divider`) do, drawing the panel title themselves. In edit mode a chromeless panel gets a dashed outline and is dragged by its whole body. The panel editor only swaps a chromeless visualization with other chromeless ones.
 
 Visualizations must follow the [performance rules](/checkstack/developer-guide/frontend/performance/): check `usePerformance().isLowPower` and drop animations and transitions when it is true. Use the theme tokens (`hsl(var(--chart-1))` and friends) rather than fixed colors. For a multi-series chart, build on `MultiSeriesChart` and `SeriesLegend` from `@checkstack/ui` (the built-in time series panel does) instead of a charting library.
+
+## Test it
+
+The example query is what the editor and the AI start from, so prove that it parses. Then render your visualization with frames you write by hand:
+
+```tsx
+import "@checkstack/test-utils-frontend/setup";
+import { expect, it } from "bun:test";
+import { renderPlugin } from "@checkstack/test-utils-frontend";
+import { fooDataSourceSpec } from "@acme/foo-common";
+import { TopologyPanel } from "./TopologyPanel";
+import fooPlugin from "./index";
+
+it("accepts its own example query", () => {
+  const { schema } = fooDataSourceSpec.query;
+  expect(schema.safeParse(fooDataSourceSpec.ai.exampleQuery).success).toBe(true);
+});
+
+it("says so when there is no data", async () => {
+  const view = await renderPlugin({
+    plugin: fooPlugin,
+    ui: <TopologyPanel frames={[]} options={{ columns: 2 }} width={400} height={300} timeRange={range} />,
+  });
+  await view.findByText("No data");
+});
+```
 
 ## AI agents
 
@@ -282,6 +309,7 @@ Register your data source spec and any widget from your backend's `init`:
 
 ```ts
 import { dashboardBlockExtensionPoint } from "@checkstack/dashboards-backend-api";
+import { defineDashboardWidgetSpec } from "@checkstack/dashboards-common";
 import { fooDataSourceSpec } from "@acme/foo-common";
 import { fooSnapshotReader } from "./dashboard-snapshot-readers";
 

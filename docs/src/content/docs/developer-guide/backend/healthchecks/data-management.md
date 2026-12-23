@@ -1,13 +1,11 @@
 ---
-title: "Health Check Data Management"
+title: "Health check data"
 description: "Tiered storage model, retention defaults, and aggregation pipeline that power health check history and trends."
 ---
 
-## Overview
+Check runs are stored raw for a few days and as hourly and daily summaries after that. For a strategy or collector you need two parts of this page: [Aggregation process](#aggregation-process) and [Handle missing data](#handle-missing-data). The rest explains how the platform stores runs.
 
-The health check platform handles high-volume execution data through a tiered storage model with automated aggregation. This ensures both deep diagnostic capabilities for recent data and long-term trending for historical analysis.
-
-## Tiered storage architecture
+## Three tiers
 
 Data flows through three distinct tiers, each optimized for different use cases:
 
@@ -27,66 +25,9 @@ The platform automatically calculates these metrics for each bucket:
 - **Success rate**: Calculated as `healthyCount / runCount`
 - **Latency Statistics**: `avgLatencyMs`, `minLatencyMs`, `maxLatencyMs`, `p95LatencyMs`
 
-### Strategy-specific aggregation
+### Your own metrics
 
-A strategy (and every collector) contributes its own aggregated data through two required members:
-
-- `aggregatedResult` declares the fields stored in `health_check_aggregates.aggregatedResult`. Each `aggregated*` helper bundles the chart metadata, the stored merge state and how two states combine.
-- `mergeResult({ existing, run })` folds one run into a bucket. The platform calls it after every run and during retention, so no raw runs are kept in memory.
-
-```typescript
-import {
-  VersionedAggregated,
-  aggregatedAverage,
-  aggregatedRate,
-  mergeAverage,
-  mergeRate,
-  type HealthCheckMergeResultParams,
-  type InferAggregatedResult,
-} from "@checkstack/healthcheck-backend-api";
-
-const httpAggregatedFields = {
-  responseTime: aggregatedAverage({
-    "x-chart-type": "line",
-    "x-chart-label": "Avg response time",
-    "x-chart-unit": "ms",
-    "x-anomaly-enabled": false,
-  }),
-  successRate: aggregatedRate({
-    "x-chart-type": "gauge",
-    "x-chart-label": "Success rate",
-    "x-chart-unit": "%",
-    "x-anomaly-enabled": false,
-  }),
-};
-type HttpAggregatedResult = InferAggregatedResult<typeof httpAggregatedFields>;
-
-export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
-  HttpConfig,
-  HttpTransportClient,
-  HttpResult,
-  typeof httpAggregatedFields
-> {
-  aggregatedResult = new VersionedAggregated({ version: 1, fields: httpAggregatedFields });
-
-  mergeResult({
-    existing,
-    run,
-  }: HealthCheckMergeResultParams<HttpAggregatedResult, HttpResult>): HttpAggregatedResult {
-    return {
-      responseTime: mergeAverage({ existing: existing?.responseTime, value: run.latencyMs }),
-      successRate: mergeRate({
-        existing: existing?.successRate,
-        success: run.status === "healthy",
-      }),
-    };
-  }
-
-  // ... id, label, category, config, transport and connect
-}
-```
-
-`existing` is `undefined` for the first run of a bucket. See [health check strategies](/checkstack/developer-guide/backend/healthchecks/strategies/#complete-example) for a whole strategy.
+Each run is merged into the current bucket with `mergeResult({ existing, run })`. The fields it fills come from `aggregatedResult`. Both are part of the interface, so a strategy or collector without them does not compile. [Health check strategies](/checkstack/developer-guide/backend/healthchecks/strategies/) shows how to declare the fields and write the merge.
 
 > [!NOTE]
 > The `merge*` helpers take one object: `mergeAverage({ existing, value })`, `mergeRate({ existing, success })`, `mergeCounter({ existing, increment })`, `mergeMinMax({ existing, value })`. When buckets are combined, the platform calls `aggregatedResult.mergeAggregatedStates({ a, b })`, which uses the state mergers (`mergeAverageStates({ a, b })` and so on) of your fields.
@@ -101,10 +42,6 @@ A daily background job manages the data lifecycle:
 2. For each run, calls `strategy.mergeResult({ existing, run })` to incrementally aggregate
 3. Upserts into `health_check_aggregates` with `bucketSize: 'hourly'`
 4. Deletes processed raw runs
-
-> [!TIP]
-> The mergeResult pattern enables real-time aggregation during execution,
-> not just during retention processing.
 
 ### Stage 2: Hourly → Daily
 
@@ -126,7 +63,7 @@ A daily background job manages the data lifecycle:
 > [Assertion outcomes and analytics](/checkstack/developer-guide/backend/healthchecks/collectors/#assertion-outcomes-and-analytics)
 > for the shape.
 
-### Stage 3: Expired Cleanup
+### Stage 3: Expired cleanup
 
 Deletes daily aggregates older than `dailyRetentionDays`.
 
@@ -216,14 +153,14 @@ const RetentionConfigSchema = z.object({
 > [!IMPORTANT]
 > The platform enforces a strict hierarchy: `rawRetentionDays < hourlyRetentionDays < dailyRetentionDays`. Violations result in a `BAD_REQUEST` error.
 
-### RPC Endpoints
+### Procedures
 
 | Endpoint | Description |
 |----------|-------------|
 | `getRetentionConfig` | Get current retention settings for an assignment |
 | `updateRetentionConfig` | Update retention settings (pass `null` to reset to defaults) |
 
-## On-the-Fly Aggregation
+## On-the-fly aggregation
 
 For unified chart rendering, the system uses cross-tier aggregation to query from raw, hourly, and daily storage, merging with priority:
 
@@ -276,7 +213,7 @@ type HeartbeatOutput = {
 - Results are cached per system on the shared platform cache (`heartbeat:<systemId>:...`, 30 s) and evicted whenever the system's status cache is reconciled or invalidated, so every pod serves the same strip.
 - Access: `healthcheck.status` read; the result is filtered to the systems the caller can read (`parentRecord` on `catalog.system`, key `heartbeats`).
 
-## Access model
+## Access
 
 Aggregated data access follows the same tiered access model as raw data:
 
@@ -285,36 +222,16 @@ Aggregated data access follows the same tiered access model as raw data:
 | `getAggregatedHistory` | `healthcheck.status` (global), or a team grant on the system; a team-private check also needs a grant on the check | Core metrics only (`AggregatedBucketBase`) |
 | `getDetailedAggregatedHistory` | Health check manage, globally or through a team grant on the check or the system | Core metrics + `aggregatedResult` |
 
-## Best practices
+## Keep aggregated results small
 
-### 1. Always Implement `mergeResult`
+`aggregatedResult` is stored as JSONB for every hour of every check. Store summaries (`{ "200": 95, "500": 5 }`), never a list of all values.
 
-Every strategy **must** provide a `mergeResult` implementation. Without it, long-term historical views will lack strategy-specific insights.
+## Handle missing data
 
-### 2. Keep Aggregated Results Compact
-
-The `aggregatedResult` is stored as JSONB. Design it to capture essential trends without replicating all raw data:
-
-```typescript
-// Good: summary statistics
-const compact = {
-  statusCodeDistribution: { "200": 95, "500": 5 },
-  errorRate: 0.05,
-};
-
-// Bad: every run again
-const tooDetailed = {
-  allStatusCodes: [200, 200, 500, 200 /* ... */],
-  allErrors: [{ timestamp: "2026-01-01T00:00:00Z", message: "timeout" } /* ... */],
-};
-```
-
-### 3. Handle Missing Data Gracefully
-
-During daily rollup, `aggregatedResult` is dropped. Strategy diagrams should handle `undefined` aggregated results for very old data.
+The daily rollup drops `aggregatedResult`. A diagram must handle `undefined` for old data.
 
 ## Next steps
 
-- [Custom Chart Components](/checkstack/developer-guide/frontend/healthcheck-charts/) - Build strategy-specific visualizations
-- [Extension Points](/checkstack/developer-guide/frontend/extension-points/) - General extension system
-- [Queue System](/checkstack/developer-guide/backend/queue-system/) - Background job infrastructure
+- [Custom charts](/checkstack/developer-guide/frontend/healthcheck-charts/) - Build strategy-specific visualizations
+- [Extension points](/checkstack/developer-guide/frontend/extension-points/) - The general slot system
+- [Queue system](/checkstack/developer-guide/backend/queue-system/) - Background job infrastructure

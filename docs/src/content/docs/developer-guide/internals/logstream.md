@@ -3,6 +3,8 @@ title: Log streams backend
 description: Architecture of the log-stream ingestion pipeline, Drain pattern engine, health integration, retention jobs, and RLAC model.
 ---
 
+This page is for people who change the logstream plugin. To send logs into a stream from a plugin, read [Telemetry sources](/checkstack/developer-guide/backend/telemetry-sources/).
+
 The log-stream plugin ingests high-volume logs, aggregates them into per-minute counters, groups lines into Drain patterns, keeps a capped sample of raw lines, and exposes each stream as a health-check strategy. It lives in three packages: `logstream-common` (contracts, schemas, access rules, severity and token helpers), `logstream-backend` (ingestion, storage, Drain, health, API), and `logstream-frontend`. This page documents the backend design and the invariants that keep it correct under horizontal scale.
 
 The controlling design decision is that health is never evaluated per line. Ingestion is event-driven and cheap; health evaluation is a periodic read of pre-aggregated counters that emits one ordinary health-check run per tick, so the existing assertion, status, anomaly, incident, and status-page pipeline works unchanged. For the user-facing model see [Log streams](/checkstack/user-guide/concepts/log-streams/).
@@ -15,7 +17,7 @@ The backend plugin is thin orchestration (`src/index.ts`): it builds the shared 
 - `src/drain/` is the pattern engine (masking, the fixed-depth parse tree, persistence sync).
 - `src/ingest/` owns the raw HTTP handlers, token auth, the per-pod buffer and flush worker, and the syslog listener source type.
 - `src/health/` registers the strategy and collectors, the fast-path hook, the silence detector, and the retention/rollup jobs.
-- `src/api/` is the oRPC router and service (stream CRUD, viewer reads) plus the ingest-token-cache convention. Ingest tokens are no longer a logstream resource: they are platform-minted [push-source](/checkstack/developer-guide/backend/telemetry-sources/#push-sources) tokens.
+- `src/api/` is the oRPC router and service (stream CRUD, viewer reads) plus the ingest-token-cache convention. Ingest tokens are not a logstream resource: they are platform-minted [push-source](/checkstack/developer-guide/backend/telemetry-sources/#push-sources) tokens.
 
 ## Ingestion pipeline
 
@@ -90,7 +92,7 @@ CHECKSTACK_IT_LOAD_MS=3000 bun run test:load
 
 ## State and scale
 
-The platform runs as N pods sharing one database. The pipeline's answers to the three [state-and-scale](https://github.com/enyineer/checkstack/blob/main/.claude/rules/state-and-scale.md) questions:
+The platform runs as N pods sharing one database. Three questions decide whether that is safe:
 
 1. **Where does the current state live?** All durable state is in the plugin's Postgres tables: severity and pattern buckets (minute and hourly), raw `log_events`, `log_patterns`, `log_important_events`, and the one-row-per-stream `log_stream_activity`. The in-memory structures (the write buffer, the raw sampler's per-minute counters, the rate limiter, the token-use tracker, the per-pod ingest counters, and the Drain parse tree) are short-lived pod-local bookkeeping and a write buffer, never a queryable source of truth.
 
@@ -179,19 +181,20 @@ The resource type and both access rules use the same noun, `stream`, so grants k
 - `listStreams` and `listStreamSummaries` use `listFilter` (the handler applies the caller's read scope to the stream query, so pages and totals count only readable streams).
 - The viewer reads (`searchEvents`, `getSeverityBuckets`, `getPatternBuckets`, `listPatterns`, `listImportantEvents`, `getStreamOverview`) use `by: "id"` under the `read` rule.
 - The multi-stream reads behind the Signals explorer (`searchEventsAcrossStreams`, `getSeverityBucketsAcrossStreams`, `listPatternsAcrossStreams`) take a stream scope instead of one id. They declare `{ by: "listFilter" }` and authorize in the handler: `authorizeStreamScope` from `@checkstack/telemetry-common` keeps the readable streams before any data is read, caps them at 20 and reports denied explicit ids. Each carries `accessNote: MULTI_STREAM_ACCESS_NOTE`; the behavior is pinned in `router.rlac.test.ts`. Search is one keyset query over `log_events_stream_ts_idx`. `countLogsAcrossStreams` backs the tab count (`countLinesForStreams`: one grouped query per tier over the severity buckets, no per-stream loop). A log stream has a nullable `environmentId` (`log_streams.environment_id`, a bare catalog environment id with no foreign key, set on `createStream` and `updateStream`, where `null` clears it). The environment must exist in the catalog: `createStream` and `updateStream` reject an unknown id with a BAD_REQUEST (`createEnvironmentValidator` from `@checkstack/telemetry-backend-api`, backed by the catalog `getEnvironment` read). The catalog emits the `core.resource.deleted` hook (`coreHooks.resourceDeleted`, resource type `catalog.environment`) when an environment is deleted, from the admin API and from GitOps; the plugin subscribes in work-queue mode and sets `environment_id` to null on affected streams (`clearDeletedEnvironment`, idempotent). `resolveStreamScope` returns it so every multi-stream read honors the scope's `environmentId`. See [Signals explorer tabs](/checkstack/developer-guide/frontend/signals-explorer/).
-- The pattern writes (`createPattern`, `deletePattern`, `setPatternHidden`, `setPatternMuted`) use `idParam` on the owning `streamId` under the `manage` rule.
+- The pattern writes (`createPattern`, `deletePattern`, `setPatternHidden`, `setPatternMuted`) use `by: "id"` on the owning `streamId` under the `manage` rule.
 - `listPatternAlerts` uses `by: "id"` on the stream id under the `read` rule and a handler-enforced, caller-scoped healthcheck read (`accessNote`; pinned in `pattern-alerts.test.ts`).
 - `listStreamsForPicker` uses `by: "type"`, so a team-scoped stream manager can populate the health-strategy stream dropdown without holding the global rule.
 
-The backend registers a `resourceResolverRegistry` entry under `logstream.stream` so the Teams UI can render grant names. Push-source tokens are a separate ingest-only authorization (platform-minted) and are never RBAC principals.
+The backend gives `env.registerResource` a resolver for `logstream.stream` so the Teams UI can render grant names. Push-source tokens are a separate ingest-only authorization (platform-minted) and are never RBAC principals.
 
 ## Lifecycle events
 
-Every committed write to a log stream announces the generic `core.resource.created`, `core.resource.updated` or `core.resource.deleted` hook with `resourceType: logstreamResourceTypes.stream` and the affected ids (ids only; a listener re-reads the record through the API). The handlers call `emitResourceLifecycle` from `@checkstack/backend-api` after the service call returns, so a failed write emits nothing.
+Every committed write to a log stream announces the generic `core.resource.created`, `core.resource.updated` or `core.resource.deleted` hook with `resourceType: logstreamResourceTypes.stream` and the affected ids (ids only; a listener re-reads the record through the API). The service calls `emitResourceLifecycle` from `@checkstack/backend-api` with the transaction of the write (`tx`), so the event commits or rolls back with it.
 
 ```ts
 await emitResourceLifecycle({
-  emitHook: context.emitHook,
+  tx,
+  emitHook,
   event: "updated",
   resourceType: logstreamResourceTypes.stream,
   ids: [stream.id],
@@ -207,4 +210,4 @@ await emitResourceLifecycle({
 
 The ingest auth path builds a plugin-scoped cache with `createIngestTokenCache` and keys token verdicts with `ingestTokenCacheKey(tokenHash)` (`ingest-token:<sha256hex>`). Using the API-owned builder guarantees the platform's push-token invalidation converges the exact scope and key this path caches under: the pod subscribes to the `telemetry.push-token.invalidated` hook (broadcast mode, filtered to `logstream.push`) and, on each event, deletes the affected positive key + miss marker (`revoked`) or clears the negative entry (`minted`). This is event-driven and cross-pod (the cache is the shared platform cache), so a rotated or revoked token stops authenticating on the next HTTP request. The 60 second TTL is only a backstop for a lost event, not the revocation mechanism. Do not hand-roll a different key or a raw provider key that would miss the scope prefix.
 
-One narrow window remains TTL-bounded because it lives in pod-local memory that a shared-cache invalidation cannot reach: the per-pod negative cache for unknown token hashes expires within 30 seconds (only relevant to a token minted moments after its hash was probed, which the `minted` event also clears from the shared miss marker). The syslog path no longer holds token verdicts at all - the core syslog listener authorizes by stream binding, not a per-message token.
+One narrow window remains TTL-bounded because it lives in pod-local memory that a shared-cache invalidation cannot reach: the per-pod negative cache for unknown token hashes expires within 30 seconds (only relevant to a token minted moments after its hash was probed, which the `minted` event also clears from the shared miss marker). The syslog path holds no token verdicts at all - the core syslog listener authorizes by stream binding, not a per-message token.

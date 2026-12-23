@@ -86,7 +86,7 @@ At boot the host does this, in order:
 1. Loads every plugin module and calls `register()`. A runtime-installed plugin whose `checkstack.engines` excludes this host is dropped before this step (see [Host compatibility](/checkstack/developer-guide/architecture/plugin-distribution/#host-compatibility-checkstackengines)).
 2. Sorts plugins topologically from the `deps`, `clients` and registered services, then runs every plugin's migrations.
 3. Calls each plugin's `init` in that order.
-4. Validates that every access rule a contract uses is registered.
+4. Validates every contract: its access rules are registered, each procedure has a valid `instanceAccess`, and every input field is bounded. All problems are listed at once and the boot stops.
 5. Calls each plugin's `afterPluginsReady`, then emits the instance-local `pluginsReady` hook.
 
 ## The `env` registration API
@@ -445,6 +445,7 @@ register(env) {
   });
 
   env.registerInit({
+    schema,
     deps: { logger: coreServices.logger },
     init: async ({ database }) => {
       const service = new IncidentService(database);
@@ -672,7 +673,7 @@ Every emitted hook carries the actor that caused it (`user`, `application`, `ser
 | `pluginsReady` | none | Instance-local: every plugin's `afterPluginsReady` completed at boot |
 | `pluginInstallationRequested` | `{ packageName, pluginPath }` | Install broadcast; `packageName` is the npm package name |
 | `pluginInstalling` | `{ packageName }` | Instance-local: loading on this instance |
-| `pluginInstalled` | `{ packageName, hasFrontendRemote? }` | A package is installed and loaded on this pod; `packageName` is the npm package name and `hasFrontendRemote` is true for a `frontend` or single-package `plugin` runtime package (it drives the browser signal) |
+| `pluginInstalled` | `{ packageName, version, hasFrontendRemote? }` | A package is installed and loaded on this pod; `packageName` is the npm package name and `hasFrontendRemote` is true for a `frontend` or single-package `plugin` runtime package (it drives the browser signal) |
 | `pluginDeregistrationRequested` | `{ packageName, deleteSchema }` | Deregistration broadcast; `packageName` is the npm package name of the `plugins` row |
 | `pluginDeregistering` | `{ packageName, metadataPluginId?, reason }` | Instance-local: cleanup on this instance, before the teardown. `metadataPluginId` is the id the package registered under (absent for a `common` or `frontend` package) |
 | `pluginDeregistered` | `{ packageName, metadataPluginId?, hasFrontendRemote? }` | A package is fully removed. `metadataPluginId` is the `metadata.pluginId` its access rules (`<id>.*`), schema (`plugin_<id>`) and settings are keyed by, absent for a package without a backend part. `hasFrontendRemote` is read from the shared `plugins` row before teardown |
@@ -825,14 +826,14 @@ There is no `drizzle.config.ts` to write. Every backend generates migrations wit
 ```bash
 bun run generate            # in the package: writes the next migration into drizzle/
 bun run migrate:generate    # from the repo root: every package
-bun run check:migrations    # fails when a schema is ahead of its migrations
+bun run check:migrations    # in this repository: fails when a schema is ahead of its migrations
 ```
 
 Migrations are append-only and applied automatically when the plugin loads. Never edit, rename or delete an existing migration; to change the schema, change `schema.ts` and generate a new one. See [Drizzle schema isolation](/checkstack/developer-guide/backend/drizzle-schema/).
 
 ## AI parity
 
-Anything a user can do in the UI, an AI agent must be able to do with the same permissions. For a backend plugin that means: every procedure declares `meta.ai` (`bun run check:ai-exposure`), the pluggable parts you offer are listed by a read tool instead of prose, and non-trivial creation goes through a `mutate` tool whose dry run validates the whole draft. Contribute a guidance section through `aiGuidanceExtensionPoint` (as above) that says how to use your tools well, and register a plugin that adds hand-authored tools or guidance in `HAND_AUTHORED_SOURCES` in `scripts/check-ai-surface.logic.ts`. See [Registering AI tools](/checkstack/developer-guide/ai/registering-tools/).
+Anything a user can do in the UI, an AI agent must be able to do with the same permissions. For a backend plugin that means: every procedure declares `meta.ai` (`bun run doctor` checks it in your plugin, `bun run check:ai-exposure` in this repository), the pluggable parts you offer are listed by a read tool instead of prose, and non-trivial creation goes through a `mutate` tool whose dry run validates the whole draft. Contribute a guidance section through `aiGuidanceExtensionPoint` (as above) that says how to use your tools well. A plugin in this repository that adds hand-authored tools or guidance also goes into `HAND_AUTHORED_SOURCES` in `scripts/check-ai-surface.ts`. See [Registering AI tools](/checkstack/developer-guide/ai/registering-tools/).
 
 ## Testing
 
@@ -863,7 +864,7 @@ describe("myfeature backend", () => {
 
     const error = await callRouterError({
       procedure: router.listItems,
-      input: { limit: 10, offset: 0 },
+      input: { limit: 10 },
       as: userPrincipal({ id: "nobody", rules: [] }),
     });
 

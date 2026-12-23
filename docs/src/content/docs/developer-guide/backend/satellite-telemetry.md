@@ -33,8 +33,8 @@ telemetry PLATFORM (`telemetry-backend`), which contributes its handler the same
 way a domain plugin does.
 
 The agent obeys the same rule. The pure parsers a receiver needs (OTLP logs and
-metrics decode, Prometheus text parse, syslog framing, native JSON) were
-relocated out of any `*-backend` into leaf packages the agent may import:
+metrics decode, Prometheus text parse, syslog framing, native JSON) live in
+leaf packages the agent may import:
 
 - `@checkstack/logstream-common`, `@checkstack/metricstream-common` and
   `@checkstack/tracestream-common` carry the per-domain parsers and
@@ -42,18 +42,19 @@ relocated out of any `*-backend` into leaf packages the agent may import:
   contract (`SatelliteTraceBatchSchema`, `fromWireSpan`, and `toWireSpan` in the
   `/host` entry for the agent) and the
   span-timestamp clamp, so both the agent and the core handler share one shape.
-- `@checkstack/otlp-wire` is a new zero-node-builtin leaf holding the shared OTLP
+- `@checkstack/otlp-wire` is a leaf without node built-ins that holds the shared OTLP
   wire decode, so both domains and the agent depend on one implementation without
   pulling in a backend.
 
-The result is that `@checkstack/satellite` (the agent) depends only on `*-common`
-packages, `otlp-wire`, and `backend-api` - never on a `*-backend`. The same
-direction that keeps the core clean keeps the agent shippable.
+The agent (`@checkstack/satellite`) imports no domain backend. Besides
+`*-common` packages it uses `backend-api`, `otlp-wire`, `ingest-utils`,
+`healthcheck-backend-api`, `healthcheck-execution` and, to keep script packages
+in sync, `script-packages-backend`.
 
 ## The capability extension point
 
-`satellite-backend` defines
-[`satelliteCapabilityExtensionPoint`](https://github.com/enyineer/checkstack/blob/main/core/satellite-backend/src/capability-registry.ts).
+`@checkstack/satellite-backend-api` exports
+[`satelliteCapabilityExtensionPoint`](https://github.com/enyineer/checkstack/blob/main/core/satellite-backend-api/src/capability.ts).
 A domain plugin registers a `SatelliteCapabilityHandler` against it; the platform
 buffers registrations, so load order does not matter. The handler is the complete
 contract between a domain and the telemetry channel:
@@ -152,7 +153,7 @@ Every method is optional: a forward-only domain implements
 `payload` is opaque to `satellite-backend` and validated by the handler, which is
 what lets `satellite-common` stay a leaf with no dependency on any domain schema.
 
-The owning plugin contributes in its `init` by resolving the extension
+The owning plugin contributes in `init` by resolving the extension
 point and registering its handler:
 
 ```ts
@@ -254,8 +255,7 @@ core verifies the token and re-clamps the spans (see below).
 ## Pull execution
 
 Beyond forwarding pushed telemetry, a satellite can EXECUTE satellite-capable
-pull telemetry sources at the edge. This is the generic replacement for the old
-private `metric-scrape` capability: it runs any pull source type that ships a
+pull telemetry sources at the edge. It runs any pull source type that ships a
 statically-linked executor, not just Prometheus scraping.
 
 | Capability flag | Advertised capability | Wire kind | Owner |

@@ -31,11 +31,9 @@ metadata:
     team: payments
   tags:                       # optional string tags
     - tier-1
-spec:
-  # fields defined by the kind. The System kind has no REQUIRED spec, but
-  # accepts optional spec.fields (free-form custom fields surfaced to
-  # templating as {{ system.metadata.<key> }}), and plugins can extend it
-  # (healthcheck assignments, dependencies, ...)
+spec:                         # the fields of the kind; {} when you set none
+  fields:                     # your own fields, {{ system.metadata.tier }} in templates
+    tier: "1"
 ```
 
 You write one descriptor per resource. They can live in one big file, in per-resource files, in per-team subdirectories, whatever shape your repo prefers. The reconciler walks every YAML file it finds.
@@ -105,7 +103,7 @@ Deletions work the same way: removing a descriptor from the repo flags the corre
 
 Sensitive values do not live in YAML. Use the `${{ secrets.NAME }}` template syntax to reference a secret stored in Checkstack's secret store:
 
-```yaml
+```yaml partial
 spec:
   config:
     password: "${{ secrets.payment-db-password }}"
@@ -138,7 +136,7 @@ Use Kubernetes-style structured references to link descriptors together:
 
 ```yaml
 spec:
-  healthcheck:
+  healthchecks:
     - ref:
         kind: Healthcheck
         name: payment-db-check

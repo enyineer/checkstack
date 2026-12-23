@@ -1,6 +1,6 @@
 ---
 title: "Monitor containers"
-description: "Monitor a Docker or Podman container's state, health, and resource usage from Checkstack without ever exposing the raw container socket, by running a read-only socket-proxy next to your core instance or a satellite."
+description: Monitor the state, health and resource use of Docker or Podman containers through a read-only socket proxy, without exposing the container socket.
 ---
 
 The **Container** health check watches a single Docker or Podman container: whether it exists, whether it is running, its healthcheck status, exit code, restart count, and CPU/memory usage. It is built for containers that expose no external service of their own, so there is nothing for an HTTP or TCP probe to hit.

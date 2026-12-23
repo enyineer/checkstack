@@ -13,7 +13,7 @@ This page is the operator reference for the entity kinds Checkstack ships out of
 All YAML descriptors follow the Kubernetes-inspired envelope format:
 
 ```yaml
-apiVersion: checkstack.io/v1    # Required. Must match a registered kind.
+apiVersion: checkstack.io/v1    # Required. The only value.
 kind: System                           # Required. The entity kind name.
 metadata:                              # Required. Common fields.
   name: my-system                      # Required. URL-safe identifier (lowercase, hyphens).
@@ -23,8 +23,9 @@ metadata:                              # Required. Common fields.
     team: platform
   tags:                                # Optional. String tags.
     - production
-spec:                                  # Kind-specific configuration.
-  # ... fields defined by the kind's specSchema
+spec:                                  # Required. The fields of the kind.
+  fields:                              # `fields` is one of the System kind.
+    tier: "1"
 ```
 
 ## Omitting a field clears it
@@ -37,7 +38,7 @@ Use Kubernetes-style structured references to create dependencies between entiti
 
 ```yaml
 spec:
-  healthcheck:
+  healthchecks:
     - ref:
         kind: Healthcheck        # The kind of the referenced entity
         name: payment-db-check   # The metadata.name of the referenced entity
@@ -51,7 +52,7 @@ Each object belongs to one GitOps provider. A document whose kind and name anoth
 
 Use `${{ secrets.NAME }}` template syntax for sensitive values that should be resolved from the GitOps secret store. Secrets are only resolved in fields the registering plugin marks as secret in its config schema, so secrets never leak through display fields like `metadata.title`.
 
-```yaml
+```yaml partial
 spec:
   config:
     password: "${{ secrets.my-database-password }}"
@@ -162,6 +163,7 @@ metadata:
   title: Open a Jira ticket on incident
   labels:
     group: Incidents # optional: organizes the automations list into sections
+    run-as: "<service account id>" # required to run: the application it acts as
 spec:
   triggers:
     - event: incident.created
@@ -182,7 +184,7 @@ The `spec` accepts every automation field: `triggers` (with optional `for:` dwel
 
 #### Conditions
 
-`conditions` is an array; every entry must pass (logical AND across the array) before the actions run. Each entry is one of: a template string, an `and` / `or` / `not` combinator, or a structured variant (`numeric_state`, `time`, `state`).
+`conditions` is an array; every entry must pass (logical AND across the array) before the actions run. Each entry is one of: a template string, an `and` / `or` / `not` combinator, or a structured variant (`numeric_state`, `time`, `state`, `outcome`).
 
 ```yaml
 conditions:
@@ -270,7 +272,14 @@ apiVersion: checkstack.io/v1
 kind: Healthcheck
 metadata: { name: payment-db-check }
 spec:
-  # …strategy / intervalSeconds / config…
+  strategy: healthcheck-postgres.postgres
+  intervalSeconds: 60
+  config:
+    host: db.internal
+    port: 5432
+    database: payments
+    user: monitor
+    password: "${{ secrets.payment-db-password }}"
   anomaly:
     enabled: true
     baselineWindow: "7d"
@@ -316,7 +325,7 @@ default, then the platform default.
 severe (unhealthy to degraded) but is still open.
 
 > [!NOTE]
-> Flapping thresholds are no longer part of `notificationPolicy`. Flapping is
+> Flapping thresholds are not part of `notificationPolicy`. Flapping is
 > detected in the automation engine by the trigger `window:` rate gate over
 > the `healthcheck.system_health_changed` event (`count` / `minutes`), so the
 > threshold lives next to the automation that reacts to it. See
@@ -336,7 +345,14 @@ apiVersion: checkstack.io/v1
 kind: Healthcheck
 metadata: { name: payment-db-check }
 spec:
-  # ...strategy / intervalSeconds / config...
+  strategy: healthcheck-postgres.postgres
+  intervalSeconds: 60
+  config:
+    host: db.internal
+    port: 5432
+    database: payments
+    user: monitor
+    password: "${{ secrets.payment-db-password }}"
   assignmentDefaults:
     stateThresholds:
       mode: consecutive

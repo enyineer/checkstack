@@ -1,7 +1,9 @@
 ---
-title: "Health Check Execution & Scheduling"
-description: "Per-environment recurring jobs, the convergence reconciler, the event-driven rollup, and the slow-check bulkhead that keep health-check execution scale-correct."
+title: "Health check execution and scheduling"
+description: "How the platform runs health checks: one job per environment, a reconciler, the system rollup and a separate lane for slow checks."
 ---
+
+You do not need this page to write a plugin. It explains how the platform runs checks.
 
 Health checks run as recurring queue jobs. This page describes how those jobs
 are scheduled, how the per-system rollup is kept up to date, and how the
@@ -45,7 +47,7 @@ A stored configuration whose strategy is no longer registered is not skipped. Ea
 
 ```ts
 // core/healthcheck-backend/src/missing-strategy.ts
-buildMissingStrategyRun({ environmentId: null, strategyId: "healthcheck-tcp" });
+buildMissingStrategyRun({ environmentId: null, strategyId: "healthcheck-tcp.tcp" });
 // { status: "unhealthy", result: { metadata: { strategyMissing: true, ... } }, ... }
 ```
 
@@ -65,8 +67,7 @@ planReconcile({ desired, current }); // -> { toSchedule, toCancel, toReschedule 
 
 - **Full reconcile** (boot): takes the `health:reconcile` advisory lock so only
   one pod converges at a time, then schedules missing slices, reschedules
-  interval changes, and **cancels orphans** (jobs whose slice no longer exists,
-  including old-format env-less jobs from before this change).
+  interval changes, and **cancels orphans** (jobs whose slice no longer exists).
 - **System-scoped reconcile**: after an assignment edit or a GitOps sync, only
   the affected system's slices are added or updated (no global orphan sweep).
 
@@ -130,24 +131,6 @@ runs are slow can never have its timeout shrunk below what it needs:
 Deferral records *nothing* (no synthetic unhealthy run) so the bulkhead never
 manufactures a health signal; it only decides *whether* a suspect probe runs
 this tick.
-
-### Measured effect
-
-Scale harness (`scripts/healthcheck-scale-harness.ts`, `BULKHEAD=1`), 240
-checks, 20% unreachable, concurrency 10, 5s timeout, over 35s:
-
-| Metric                         | Bulkhead off       | Bulkhead on (lane cap 3) |
-| ------------------------------ | ------------------ | ------------------------ |
-| Final queue backlog            | 774 (climbing)     | 0 (bounded, draining)    |
-| Completions                    | 288                | 862 (~3x)                |
-| Slot-pinning timeouts          | 60                 | 12                       |
-| Suspect runs deferred          | -                  | 207                      |
-| p50 / p99 latency              | 4ms / 5014ms       | 4ms / 5005ms             |
-
-With the bulkhead off the 60 slow checks pin slots and the backlog grows without
-bound; with it on the backlog stays bounded, throughput roughly triples, and the
-slow checks are deferred instead of starving the healthy ones. Healthy-check
-latency is unchanged.
 
 ## Scale correctness
 

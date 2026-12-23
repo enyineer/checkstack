@@ -88,7 +88,7 @@ const [range, setRange] = useState<"day" | "week">("day");
 
 ## Buttons and actions
 
-`Button` gains `size="inline"`: no box, inherits the font size, wraps with the surrounding text. Combine it with `variant="link"` for a text action inside a sentence.
+`Button` has `size="inline"`: no box, inherits the font size, wraps with the surrounding text. Combine it with `variant="link"` for a text action inside a sentence.
 
 ```tsx
 <p className="text-xs text-muted-foreground">
@@ -232,7 +232,7 @@ A value that is shown once goes into [`ShownOnceDialog`](/checkstack/developer-g
 
 `ProgressBar` is a `role="progressbar"` meter; give `ariaLabel` and show the value as text next to it, because tone alone is not a signal. A stacked bar is `DistributionBar`.
 
-`Badge` takes `size="sm"`, `mono` and `truncate`. It renders a `span`, so it can stand inside a sentence. `KpiValue` gains `size="lg"` (30px).
+`Badge` takes `size="sm"`, `mono` and `truncate`. It renders a `span`, so it can stand inside a sentence. `KpiValue` has `size="lg"` (30px).
 
 ## The page frame
 

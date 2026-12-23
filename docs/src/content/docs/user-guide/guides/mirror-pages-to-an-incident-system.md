@@ -1,6 +1,6 @@
 ---
 title: "Send on-call alerts to another tool"
-description: "Open an incident in PagerDuty, Opsgenie or another system whenever a page opens, keep both in step and let an acknowledgement in either place stop the escalation."
+description: Open an incident in PagerDuty, Opsgenie or another system when a page opens, keep both in step, and acknowledge in either place.
 ---
 
 If your team tracks incidents in another tool, Checkstack can **mirror every on-call page** to it. When a page opens, Checkstack opens an incident there; when somebody acknowledges, resolves or lets it expire in Checkstack, the incident follows. When somebody acknowledges or resolves the incident in the other tool, the page follows, and the escalation stops.

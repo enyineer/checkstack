@@ -84,7 +84,7 @@ export const MAINTENANCE_TRIAGE_KIND = defineTriageIssueKind({
 });
 ```
 
-Every served issue carries `kindLabel`, `kindReason` and, when its kind declares one, `primaryActionLabel`, so the frontend keeps no per-kind table. A draft may set another declared kind id; an undeclared id gets the plain `Other` / `Issue` words. `scripts/triage-kinds-contributed.test.ts` fails when triage source compares an issue kind to a contributed id or keys a map by kind.
+Every served issue carries `kindLabel`, `kindReason` and, when its kind declares one, `primaryActionLabel`, so the frontend keeps no per-kind table. A draft may set another declared kind id; an undeclared id gets the plain `Other` / `Issue` words.
 
 A draft carries the system, a stable `dedupeKey` (an incident id, a check `configurationId:environmentId`, an objective id), a `severity` (`critical` | `error` | `warn` | `info`, where `info` is what every screen calls "Watch"), a `title`, and optionally `kind`, `status` (a Porcelain `StatusKind`), `detail`, `since`, `environmentId`, `foldedCount` / `foldedUnit`, `href` and `problemHref` with the qualified `accessRule` their target needs, `relatedIncidentId`, `causedBySystemId` and `gateResourceId`.
 
@@ -140,17 +140,6 @@ Telemetry stream plugins build their source with `createLinkedStreamTriageSource
 
 A group's status is the issue verdict of its system. `resolveSystemStatus` (`@checkstack/triage-common`) combines that verdict with the system's measured health into the ONE status every surface shows; see [Status model and glyphs](/checkstack/developer-guide/frontend/status-model/#one-status-per-system). A minor incident is neutral (no status), so it never changes a system's status.
 
-## Aggregation rules
-
-`computeSystemIssues` (pure, in `aggregate.ts`) turns the gated drafts into per-system issue lists:
-
-1. **Merge**: drafts with the same issue id collapse into one (worst severity, summed `foldedCount`).
-2. **Folding**: for each kind that `absorbs` others (an open incident absorbs check issues), issues of the absorbed kinds fold into the worst issue of the absorbing kind (`foldedIssueIds`, `foldedCount` adds up, unit `alerts`). An issue worse than the target is not folded, so a minor incident never hides a down check. Kinds nobody absorbs (SLO, anomaly, streams) stay separate rows.
-3. **Downstream folding**: a system whose only issues name an upstream cause (`causedBySystemId`, set by the dependency source) caused by upstream systems that are in the list with a problem of their own is listed under the first such upstream's `downstreamSystemIds` instead of as its own group. In a cycle where both sides only have dependency issues, neither is a root, so nothing is hidden.
-4. **Expected issues**: while an issue of a kind that `demotes` others is on the system (an in-progress maintenance demotes check issues), the demoted issues become `info` with status `maintenance` and `expectedDuringMaintenance: true`. They are still shown, never hidden.
-
-Groups sort unacknowledged first, then by worst severity, issue count, oldest `since` and name.
-
 ## Scopes and the system directory
 
 Home offers the scopes plugins contribute, plus the built-in `all`. A scope id is qualified by its plugin (`navigation.starred`, `catalog.teams`) and is what a user's saved Home preference stores; `getIssues` returns `availableScopes` (`{ id, label, order }`) and `scopeInfo` (`{ id, label, summary, emptyText? }`), so the frontend names no scope.
@@ -170,23 +159,6 @@ interface TriageScopeProvider {
 // { kind: "systems", systemIds } | { kind: "all" } | { kind: "unavailable" }
 
 env.getExtensionPoint(triageScopeExtensionPoint).register(provider);
-```
-
-The system directory has its own SINGLE-OWNER extension point, `triageSystemDirectoryExtensionPoint`: a second contributing plugin fails its boot, naming both. A deleted system is announced by the generic `coreHooks.resourceDeleted` hook, not by the directory.
-
-```ts
-interface TriageSystemDirectory {
-  describeSystems(args: { systemIds: string[] }): Promise<
-    Array<{ id: string; name: string; href: string | null; ownerTeam: { id: string; name: string } | null }>
-  >;
-  countReadableSystems?(args: { principal: AuthUser }): Promise<number | null>;
-  /** Every system id the principal can read (all for a service; null = unknown). */
-  listReadableSystemIds?(args: { principal: AuthUser }): Promise<string[] | null>;
-  /** Systems the given teams own or edit (resolves a wall link's teams scope). */
-  listSystemIdsForTeams?(args: { teamIds: string[] }): Promise<string[]>;
-}
-
-env.getExtensionPoint(triageSystemDirectoryExtensionPoint).register(directory);
 ```
 
 The catalog contributes the `catalog.teams` scope (systems the principal's teams own or edit, through auth's S2S `listObjectsForTeams`; `unavailable` for a principal with no teams) and the directory (names, the system route, the owning team through `getObjectOwners`, and the readable-system count). The navigation plugin contributes `navigation.starred`: the systems the user starred in the sidebar (`catalog.system` resource targets of their `star` items, in star order). It is `unavailable` for non-user principals and an empty `systems` list for a user with no stars, so an empty Starred scope stays Starred instead of falling back to All. When no scope is requested, Home uses the first default candidate (the catalog's teams scope) that resolves to at least one system, otherwise `all`. Passing `systemId` or `systemIds` ignores the scope.
@@ -236,42 +208,14 @@ A task source declares the kinds it reports (`kinds: [{ id, label, actionLabel?,
 
 | Source | Task kind | Who sees it |
 | --- | --- | --- |
-| maintenance | `maintenance_soon` (starts within 24 h) | `maintenance.maintenance.manage` holders or team managers of the window |
-| maintenance | `maintenance_upcoming` (next 3 windows within 7 days) | anyone who can read an affected system (`catalog.system.read` or a team grant); windows already shown as `maintenance_soon` are skipped |
-| incident | `incident_needs_update` (no update for 1 h) | `incident.incident.manage` holders or team managers of the incident |
-| automation | `automation_failed` (failed run in 24 h) | `automation.automation.manage` holders or team managers of the automation |
-| catalog | `on_call` (the user is a user contact of the system labeled "On-Call") | users who can read the system (global rule or team grant) |
-| triage | `follow_up` (systems the user acknowledged or snoozed) | the user themselves; built in, not an extension-point source |
+| maintenance | `maintenance.soon` (starts within 24 h) | `maintenance.maintenance.manage` holders or team managers of the window |
+| maintenance | `maintenance.upcoming` (next 3 windows within 7 days) | anyone who can read an affected system (`catalog.system.read` or a team grant); windows already shown as `maintenance.soon` are skipped |
+| incident | `incident.needs-update` (no update for 1 h) | `incident.incident.operate` holders, or a team with the Responder role or higher on the incident |
+| automation | `automation.failed` (failed run in 24 h) | `automation.automation.manage` holders or team managers of the automation |
+| on-call | `oncall.on-call` (the user is on call for the system now) | users who can read the system (global rule or team grant) |
+| triage | `triage.follow-up` (systems the user acknowledged or snoozed) | the user themselves; built in, not an extension-point source |
 
-`getMyTasks({ scope, environmentId })` resolves the Home scope like `getIssues`. With an environment, the directory's optional `listSystemIdsInEnvironment` (the catalog: systems assigned to it plus systems assigned to none) is intersected with the scope, and the result is handed to every source as `systemIds` (`null` = all) together with `environmentId`. Windows and on-call contacts have no environment of their own, so they follow their systems. The follow-ups come from the durable acknowledgement and snooze tables, so every pod answers the same. The frontend orders the strip follow-ups, maintenance, on-call, then the rest (`orderTasks`).
-
-## Private systems and honest counts
-
-`getIssues`, `getIssueCount` and `getMyTasks` intersect every result with the systems the caller can read, and a system name is returned only for a readable system. The catalog directory failing closes the view (nothing is shown) rather than opening it. `healthy.count` is the number of readable systems in scope with no problem in ANY source, including sources the caller cannot read; it is `null` when a source failed or a hidden problem cannot be attributed to a system. `getIssues` and `getMyTasks` also return `sourceLabels`, a source id to title map, so the UI can name a source the caller may not read.
-
-## Team members without the issues rule
-
-`getIssues`, `getIssueCount` and `getWall` declare `instanceAccess: { by: "parentRecord", type: catalog.system, action: "read", key: "systemStatuses" }`, and `getMyTasks` the same with `key: "systemTaskCounts"` (tasks per system id). The issues rule (`triage.issues.read`) is held globally, OR a user or application satisfies it through a team grant on a system. Such a caller is admitted and sees issues only for the systems its team grants let it read; a caller with neither the rule nor a team grant on any system is refused. Two halves enforce the same rule:
-
-- The middleware strips every `systemStatuses` key (system id to issue verdict) whose system the caller may not read this way, and returns 403 to a caller with no team grant on any system.
-- The handler narrows the groups, counts and healthy total, the wall tiles, and the tasks and follow-ups that name a system the same way (`issueScopeSystemIds` in `issue-scope.ts`, pinned per caller kind by `issue-scope.test.ts`, `service.test.ts` and `router-access.test.ts`). A task without a system (a failed automation run) is gated by its own source only. A caller that reads a system only through a global catalog rule, without the issues rule, does not see that system's issues.
-
-Every per-source gate below still applies on top. The frontend gates every issue read with `useProcedureAccess(triageContract.getIssues)` (a `recordScoped` gate), never `useAccess(triageAccess.issues)`, so Home's "Needs attention", the system page header, the Systems list and the Home badge work for a team member with no global rules. `scripts/team-scoped-read-gates.test.ts` fails when a frontend gates a `parentRecord` read on its own rule held globally. The task strip (`getMyTasks`), the signed-in wall (`getWall`) and snooze follow the same gate, so a team member without the rule gets the queue, the task strip, the kiosk wall and snooze for the systems its teams can read.
-
-```ts
-// A team member with a viewer grant on system s1 and no global rules:
-const out = await triageClient.getIssues({});
-// out.groups and out.systemStatuses list s1 only.
-```
-
-## Guests
-
-`getIssues` and `getIssueCount` are `public` procedures. An anonymous visitor passes when the Anonymous role holds `triage.issues.read` (capability "View problems", public-safe), and is served the guest view: the handler builds a guest principal from the Anonymous role's rules (`createGuestPrincipal`), so the normal gate applies with no team grants. Concretely:
-
-- A source is read only when the Anonymous role holds that source's own rule (healthcheck status, incident read, and so on); a source it lacks is listed in `inaccessibleSources`.
-- Systems are narrowed to the ones the Anonymous role may read that are not team-private (the directory's `listReadableSystemIds` answers it for a guest; without a directory a guest sees nothing).
-- The scope is always `all`. Issue `detail` text, owner teams, acknowledgements (who is on it) and snoozes are removed from the answer.
-- Everything personal stays signed-in only: `getMyTasks`, snooze, Home preferences and acknowledge.
+`getMyTasks({ scope, environmentId })` resolves the Home scope like `getIssues`. With an environment, the directory's optional `listSystemIdsInEnvironment` (the catalog: systems assigned to it plus systems assigned to none) is intersected with the scope, and the result is handed to every source as `systemIds` (`null` = all) together with `environmentId`. Windows and on-call shifts have no environment of their own, so they follow their systems. The follow-ups come from the durable acknowledgement and snooze tables, so every pod answers the same. The frontend orders the strip follow-ups, maintenance, on-call, then the rest (`orderTasks`).
 
 ## Acknowledge and snooze
 
@@ -280,7 +224,7 @@ When a source reports a change (`notifyChanged`), triage re-reads the global sou
 - **Acknowledge** (`acknowledgeSystem` / `unacknowledgeSystem`) is shared and per system. Acknowledging is acting on a problem, so it is an OPERATE action: the caller needs the `triage.issues.operate` rule (capability "Acknowledge problems", Responder level) and READ access to the system (`parent` mode on `catalog.system`). A team editor or owner of the system passes through the team grant. It stores the system's GLOBAL issue fingerprint and clears itself when the system recovers or escalates (a new source or a worse severity).
 - **Snooze** (`snoozeSystem` / `unsnoozeSystem`) is personal, at most 7 days ahead, and also ends early on escalation. It only changes the caller's own Home, so it stays on the read rule (`triage.issues.read`), not on operate, and is decided per system like acknowledge (`parent` mode on `catalog.system`): the rule held globally or through a team grant on the system, plus read access to the system.
 
-Both are rows in triage's own tables (`triage_acknowledgements`, `triage_snoozes`). Expired or stale rows are also swept by a recurring queue job (`triage-state-sweep`, every 15 minutes, one pod per tick through `scheduleRecurring`; see `sweep.ts`). The sweep deletes expired snoozes and the acknowledgements of systems that recovered or escalated, but only when every source read succeeded, so a failing source never wipes an acknowledgement. A deleted user's snoozes are removed on `core.user.deleted`. A deleted system's acknowledgement and snoozes are removed by a `coreHooks.resourceDeleted` subscription (work-queue delivery, durable, once per cluster; `onHook` unsubscribes it when triage is uninstalled).
+Both are rows in triage's own tables (`triage_acknowledgements`, `triage_snoozes`). Expired or stale rows are also swept by a recurring queue job (`triage-state-sweep`, every 15 minutes, one pod per tick through `scheduleRecurring`; see `sweep.ts`). The sweep deletes expired snoozes and the acknowledgements of systems that recovered or escalated, but only when every source read succeeded, so a failing source never wipes an acknowledgement. A deleted user's snoozes are removed through `env.onUserDeleted`. A deleted system's acknowledgement and snoozes are removed by a `coreHooks.resourceDeleted` subscription (work-queue delivery, durable, once per cluster; `onHook` unsubscribes it when triage is uninstalled).
 
 ### Acknowledge on behalf of a user
 
@@ -362,33 +306,6 @@ const issues = client.getIssues.useGatedQuery(
 // A failed read is an error state, never "Nothing needs attention".
 ```
 
-## Home preferences
-
-The triage scope is saved per user, so it follows the user across browsers and the badge and favicon agree on every device. Home has no saved view: it stacks every `HomeSectionSlot` section.
-
-```ts
-// getHomePreferences (query) and setHomePreferences (mutation)
-interface HomePreferences {
-  scope: string | null;                         // `all` or a contributed id such as `catalog.teams`; null = the default applies
-  hiddenSections: string[];                     // lower-band Home sections the user hid
-  lastVisitAt: string | null;                   // ISO; stamped by recordHomeVisit
-}
-// getHomePreferences also returns `saved: boolean`; false = no scope chosen yet
-// setHomePreferences input: every field optional, at least one required
-interface SetHomePreferencesInput {
-  scope?: string;
-  hiddenSections?: string[];
-}
-// recordHomeVisit (mutation, no input) -> { previousVisitAt: string | null }
-```
-
-- Both procedures are `userType: "user"` with no access rule: every signed-in user reads and writes exactly their own row (keyed on the caller's id, never on input). The behavior is pinned by `home-preferences.test.ts` (own versus another user, non-user callers).
-- Storage is `triage_home_preferences` (one Postgres row per user: nullable `scope`, `hidden_sections` jsonb, nullable `last_visit_at`), removed with the user (`userDeleted`).
-- `recordHomeVisit` stamps `lastVisitAt` on the server and returns the visit before it (`planHomeVisit`). A visit within a minute of the stored one counts as the same visit (a reload does not shrink the "since your last visit" window). `hiddenSections` ids of top-band sections are ignored by the shell.
-- Precedence on Home is a valid `?scope=` for that visit, else the saved value, else the default (`resolveEffectiveHomePreferences`). Only the scope switch saves; a link never does.
-- The first signed-in load imports the old `checkstack.home.scope` localStorage value once when the server has nothing saved (`planHomePreferencesImport`, flag `checkstack.home.preferences-imported`), then removes it. localStorage is not read afterwards.
-- Anonymous visitors have no saved preference; their choice lives in the URL.
-
 ## Wall screen and timelines
 
 `triage.getWall` returns a wall snapshot for the signed-in caller: the same issues as `getIssues`, plus one tile per system in scope (problems first, at most 200) with a status strip of the last 6 hours (36 buckets of 10 minutes, the window aligned to 10 minutes so the shared cache stays warm). The frontend renders it when Home runs in kiosk mode (`/?kiosk`).
@@ -436,46 +353,6 @@ env.getExtensionPoint(triageTimelineExtensionPoint).register(provider);
 
 Health checks contribute the run strip (from `getBulkSystemHeartbeat`, see [data management](/checkstack/developer-guide/backend/healthchecks/data-management/)); maintenances contribute the hatched windows and the next maintenance within 24 hours. Triage merges them per bucket: a bucket a provider flags `explains` (maintenance does, its hatch explains a dip other providers report) wins, otherwise the worst status, otherwise no data. A provider that fails marks the snapshot `incomplete` instead of failing the wall.
 
-## Wall links
+## Inside the platform
 
-A wall link is an anonymous, read-only, revocable URL that shows the wall for a FROZEN scope. It is a credential, so the design keeps its blast radius small:
-
-| Procedure | Caller | Notes |
-| --- | --- | --- |
-| `createWallLink` | user with `triage.wall-link.manage` | Returns the token ONCE. AI-excluded: agents never mint credentials. |
-| `listWallLinks` | same rule | Metadata only, never the secret or its hash. |
-| `revokeWallLink` | same rule | Irreversible. |
-| `getWallLinkSnapshot` | public (`triage.wall.read`, default + public) | `POST`; the token travels in the body. |
-
-- **Token.** `ckwall_<linkId>_<secret>`. Only a SHA-256 hash of the secret is stored and compared in constant time. The frontend puts the token in the URL fragment (`/triage/wall#<token>`), so it never reaches access logs or a `Referer` header.
-- **Frozen scope, authorized at create time.** `authorizeWallLinkScope` admits only an interactive user (not an application, a personal access token or an OAuth token). A `systems` scope must be a subset of the systems the creator can read (`directory.listReadableSystemIds`); a `teams` scope must be a subset of the creator's own teams. Every rejected id is reported at once.
-- **Trusted reader.** `getTrustedWall` reads the frozen scope as the triage service principal and builds the snapshot with `revealIds: false`: tiles carry opaque keys and only names, statuses, durations, counts and strips. Issue titles, incident text, ids and team names never leave the server. The output is parsed through `WallSnapshotSchema`.
-- **Creator re-validation at read time.** The scope is frozen, the creator's access is not. Each read resolves the creator's CURRENT view through `auth.enrichUserPrincipal` (a service-to-service procedure that returns roles, access rules and teams; the verdict is cached 60 s on the shared platform cache, key `wall-creator:<userId>`) and applies the pure `decideWallLinkAudience`: a `systems` scope is narrowed to what the creator can still read, a `teams` scope to the creator's teams that still exist and to readable systems. When nothing is left, or the creator is gone, the link is revoked and answers `unavailable`. When the readable set cannot be resolved, the read fails closed for that request without revoking.
-- **Per-client limit on `unavailable`.** The link's own counter only covers links that exist, so the public endpoint also counts `unavailable` answers per client. The client key is a SHA-256 of the address resolved by `resolveClientIp` (same trusted-proxy setting as the rest of the platform). The count lives in `triage_wall_link_probes` (one row per hashed client and minute, one atomic upsert), so it holds across pods. Above `WALL_LINK_UNAVAILABLE_LIMIT_PER_MINUTE` (20) the endpoint answers `rate_limited` before it looks the token up. A recurring sweep deletes the rows after an hour.
-- **Uniform failure.** A malformed token, an unknown id, a wrong secret, a revoked or an expired link all return `{ state: "unavailable" }`, so the endpoint does not reveal which links exist.
-- **Rate limit and last use.** Each successful lookup runs one atomic `UPDATE` that rolls a fixed 60 s window, increments the count and sets `last_used_at`. Above `WALL_LINK_RATE_LIMIT_PER_MINUTE` (30) the read returns `{ state: "rate_limited", retryAfterSeconds }`.
-- **Lifecycle.** Optional expiry (1 to 365 days); at most 100 active links per instance; a deleted user's links are revoked on `core.user.deleted`.
-
-The system picker of the create dialog reads `searchWallLinkSystems` (a search and a page of the caller's readable systems, name-sorted; the catalog implements `searchSystemNames` on the directory seam, with an in-memory fallback). It is not capped at the wall's 200 systems.
-
-Incident issues carry the incident's `reference` (`INC-<n>`) on the issue, and a wall tile carries `incidentReference` (the most severe incident's reference, a public-safe field). Check issues get their `since` from one bulk query over the run history in `healthcheck-backend`.
-
-Authorization that a mode cannot express (the scope subset check, the creator re-validation and the token check) is enforced in the handler, pinned by behavior tests in `wall-links.test.ts`, and documented with `accessNote` on `createWallLink` and `getWallLinkSnapshot`.
-
-### Non-Home views
-
-A wall link has a `view`: `home`, or the qualified id of a contributed view (`dashboards.dashboard`). Triage owns the token, expiry, limits, creator re-validation and the anonymous endpoint for every view, and imports no domain plugin. Contributed views register through `triageWallViewExtensionPoint`; the view owns the shape of its scope (the contract carries it as an open `{ kind, ... }` object) and its provider gives `authorizeCreate` (may this principal create a link for this scope and environment) and `read` (the payload, or `unavailable` with a `revoke` decision). The anonymous endpoint answers `{ state: "view", view: { view, title, generatedAt, payload } }`. See [dashboard wall snapshots](/checkstack/developer-guide/backend/dashboard-wall-snapshots/).
-
-## Persisted ids
-
-Every id a plugin contributes to triage is qualified `<pluginId>.<id>`: source ids, issue and task kinds, scopes, wall views, coverage gaps and timeline providers. The registries verify the prefix at registration, so a plugin cannot squat another plugin's id, and a duplicate throws naming both plugins. Three of them are stored: source ids inside the acknowledgement and snooze fingerprints, scope ids in the Home preferences, and wall-view ids on wall links. Migration `0006_qualify_persisted_ids.sql` rewrote the pre-1.0 values (for example `healthcheck` to `healthcheck.issues`, `teams` to `catalog.teams`, `dashboard` to `dashboards.dashboard`); it is idempotent. `scripts/triage-ids-qualified.test.ts` fails on an unqualified literal in a contributing plugin.
-
-## State and scale
-
-- Issues are derived on read from each owning plugin's durable tables. The per-source global result is cached on the SHARED platform cache (`createCachedScope`, key `source:<id>`, 15 s) and evicted on change, so every pod returns the same answer.
-- Acknowledgements and snoozes live in Postgres.
-- Home preferences live in `triage_home_preferences` (Postgres, one row per user), so every pod and every device returns the same answer.
-- The per-client probe counters live in `triage_wall_link_probes` (Postgres), the creator verdict on the shared platform cache; nothing is pod-local.
-- Wall links live in `triage_wall_links`. The per-link rate-limit window and `last_used_at` are updated in ONE atomic `UPDATE ... RETURNING` on that row, so the limit holds across every pod.
-- Heartbeat strips are cached on the shared platform cache by healthcheck-backend (30 s, evicted with the system's status cache).
-- The source registry and the 1 s signal debounce are pod-local, but they are derived at boot or pure timing, never a source of truth.
+To change the platform itself, read [Triage internals](/checkstack/developer-guide/internals/triage/).

@@ -1,9 +1,71 @@
 ---
 title: "App shell"
-description: "The Porcelain app shell: sidebar, top bar, scrolling contract, breadcrumbs, global scope, page context, kiosk mode, Starred and Recent, and the slots plugins fill."
+description: "The app shell: sidebar, top bar, scrolling, breadcrumbs, global scope, page context, kiosk mode and the slots plugins fill."
 ---
 
 The app shell is the chrome around every `chrome: "app"` page: the sidebar, the top bar, the breadcrumb row and an optional right-hand panel. It lives in `core/frontend` and knows no domain plugin. Plugins fill it through slots defined in `@checkstack/frontend-api`, and pages talk to it through a few hooks: `useGlobalScope()`, `useBreadcrumbLabel()`, `usePageContext()` and `useKioskMode()`.
+
+## Shell slots
+
+| Slot | Context / metadata | Use it for |
+|---|---|---|
+| `ShellHeadlessSlot` | none | Headless components mounted once (synchronizers, guards, mention registrars). Also mounted in kiosk mode. |
+| `AppBannerSlot` | none | Global banners above the whole app chrome (the announcement plugin fills it with the announcement banner; a maintenance-mode or license notice would too). The shell imports no plugin. |
+| `TopBarSearchSlot` | none | The command palette trigger. |
+| `TopBarScopeSlot` | metadata `{ kind: string }` (open; `"environment"` is the built-in) | Global scope controls a domain plugin owns (catalog's environment picker). |
+| `TopBarActionsSlot` | metadata `{ position: "notifications" \| "account", order? }` | The bell and the account menu. |
+| `ShellRightPanelSlot` | context `{ onClose, presentation, collapsed, setCollapsed }`, metadata `{ id, label, shortcut?, hideToggle?, gate?, keepParams?, mobilePresentation? }` | Page-aware right-hand panels. |
+| `PaletteResultsSlot` | context `{ query, onResults }` | Headless client-side sources of command palette rows (the navigation plugin's Recent items). Rows lead while the query is empty. |
+| `SidebarTopBandSlot` | context `{ mode, onNavigate? }` | The band above the level-1 entries. |
+| `SidebarModeSlot` | context `{ mode: "docked" \| "drawer", onNavigate?, backTo }`, metadata `{ pathPrefix, label }` | A sidebar mode: while the URL is under `pathPrefix` the filler replaces the app sidebar's contents. It renders its own "Back to" link using `backTo`. The settings plugin fills it for `/settings`. |
+| `IaBadgeSlot` | context `{ mode }`, metadata `{ node }` | A live badge on a level-1 entry. The triage plugin fills it for Home (unacknowledged systems in the user's scope). |
+| `AppStatusSlot` | context `{ reportStatus }` | Headless: report the worst status the user can see; drives the live favicon. The triage plugin reports `getIssueCount().worstStatus`. |
+| `HomeSectionSlot` | context `{ collapsed, setCollapsed }`, metadata `{ id, title, order?, gate?, band?, hideable?, pageTitle?, fallback? }` | A section of Home (`/`), in the top band or the collapsible lower band. See [extension points](/checkstack/developer-guide/frontend/extension-points/). |
+| `HomeTopSlot` | metadata `{ order? }` | A one-time card right under Home's title (the welcome tour). |
+| `HomeAttentionInsertSlot` | metadata `{ order? }` | One compact line between Home's verdict and "Needs attention". |
+| `HomeVerdictWarningSlot` | metadata `{ order? }` | A warning chip in Home's verdict bar. |
+| `UserMenuItemsSlot` | metadata `{ order? }` | An entry of the account menu. See [extension points](/checkstack/developer-guide/frontend/extension-points/). |
+| `ForeignSignalsSlot` | metadata `{ signals }` | Refresh your queries when another plugin's signal fires. See [query invalidation](/checkstack/developer-guide/frontend/query-invalidation/). |
+| `NavItemDecoratorSlot` | context `{ resourceType, resourceId, siblingIds }`, metadata `{ resourceType }` | A status glyph before a Starred / Recent resource. `siblingIds` lists every item of that type in the band, so a decorator issues one shared bulk read instead of one per row. The health-check plugin fills it for `catalog.system`. |
+| `PageActionsSlot` | none | Small actions next to the page title. |
+| `IaLandingStatSlot` | context `{ routeId }`, metadata `{ routeIds }` | A count on a landing page card. |
+
+```tsx
+// extensions: [ ... ] of createFrontendPlugin; the id becomes "myplugin.shell.synchronizer"
+ext.headless({
+  id: "shell.synchronizer",
+  component: MySynchronizer,
+})
+```
+
+## Route options the shell reads
+
+```ts
+{
+  route: myRoutes.routes.view,
+  load: () => import("./ViewPage").then((m) => ({ default: m.ViewPage })),
+  // Which global scope controls the page uses. Default: environment on, time off.
+  scope: { time: true },
+  // `?kiosk` renders the page in wall mode.
+  kiosk: true,
+  // Starrable, and visits land in Recent. A resource route names its type
+  // and id param so the label follows renames; `true` stores the page itself.
+  recent: { resourceType: myResourceTypes.widget, idParam: "widgetId" },
+}
+```
+
+Settings pages never show the time range.
+
+## Page context and breadcrumbs
+
+```tsx
+useBreadcrumbLabel({
+  routeId: catalogRoutes.routes.systemDetail.id,
+  label: system?.name,
+});
+```
+
+The static `ia.label` shows until the runtime label is known. `useBreadcrumbInsert({ crumbs })` adds crumbs between the IA trail and the current page; the system page uses it for Systems > group > system, naming the first of the system's groups by browse order. Inserted crumbs sit right after the root crumb, also on deeper routes. A crumb can carry `more` (label and target pairs), which the shell renders as a "+N" popover; the group crumb links to the Systems list filtered with `?group=<id>` and lists the other groups there. `usePageContext()` returns the current route id, params and breadcrumb trail; `useDeclarePageSubjects()` names the objects a page shows (each may carry a short `summary` line such as "down since 13:48 · INC-208 investigating"), for page-aware features such as the Assistant, which sends the whole page context with each chat turn (see [Internal chat](/checkstack/developer-guide/ai/chat/#the-assistant-panel-sends-the-current-page)). `useCrossAreaLink()` builds link props that make the target page offer "Back to <this page>".
 
 ## Layout
 
@@ -13,7 +75,7 @@ The app shell is the chrome around every `chrome: "app"` page: the sidebar, the 
 - **Top bar.** The same on every app page: search (`TopBarSearchSlot`), the freshness marker, the environment picker (`TopBarScopeSlot`), the time range (only where the route uses it), one toggle per right-hand panel, then notifications and the account menu (`TopBarActionsSlot`).
 - **Breadcrumb row.** Built from the IA tree, never from history. It shows from the third level on, and on a narrow screen it folds to one link to the page above. A page at the first or second level has no row. A link that crosses areas can carry a "Back to" origin in history state.
 - **Page actions.** `PageActionsSlot` adds small actions next to the page title (the star toggle). It is empty on a page without an object: not found, access denied, an error.
-- **Right panel.** `ShellRightPanelSlot` panels (the Assistant) open in a column beside the page from `md` up and as a modal sheet over the page below `md`; the open panel is kept in the URL as `?panel=<id>`. The shell carries the open panel (and any params the panel lists in `keepParams`, such as the tour's `chapter`) to the next page until the user closes it, so navigating does not close a panel; Back and Forward restore history as it was, and closing removes the panel's own params too. A panel that talks ABOUT the page (the tour) declares `mobilePresentation: "bottom-dock"`: below `lg` the shell shows it as an opaque, non-modal card docked to the bottom edge (no backdrop, at most 45% of the viewport, clear of the safe area, page padded by `--shell-bottom-dock` so nothing hides behind it), with a header that collapses it to one row. The panel stays mounted and receives `presentation`, `collapsed` and `setCollapsed` in its context, and renders only a one-line summary while collapsed. The default `"sheet"` keeps the modal sheet. Features ask the shell to show a sidebar entry through `useShellNavigation().revealNavEntry({ anchor })` (opens the mobile drawer, unfolds the group); the shell implements it in `App.tsx` and `Sidebar.tsx`. A panel that declares `accessRule` in its metadata gets its toggle, shortcut and body only for users who hold the rule (checked through the `AccessApi`).
+- **Right panel.** `ShellRightPanelSlot` panels (the Assistant) open in a column beside the page from `md` up and as a modal sheet over the page below `md`; the open panel is kept in the URL as `?panel=<id>`. The shell carries the open panel (and any params the panel lists in `keepParams`, such as the tour's `chapter`) to the next page until the user closes it, so navigating does not close a panel; Back and Forward restore history as it was, and closing removes the panel's own params too. A panel that talks ABOUT the page (the tour) declares `mobilePresentation: "bottom-dock"`: below `lg` the shell shows it as an opaque, non-modal card docked to the bottom edge (no backdrop, at most 45% of the viewport, clear of the safe area, page padded by `--shell-bottom-dock` so nothing hides behind it), with a header that collapses it to one row. The panel stays mounted and receives `presentation`, `collapsed` and `setCollapsed` in its context, and renders only a one-line summary while collapsed. The default `"sheet"` keeps the modal sheet. Features ask the shell to show a sidebar entry through `useShellNavigation().revealNavEntry({ anchor })` (opens the mobile drawer, unfolds the group); the shell implements it in `App.tsx` and `Sidebar.tsx`. A panel that declares a `gate` in its metadata gets its toggle, shortcut and body only for users who pass it.
 - **Landing pages.** `/monitors`, `/explore` and `/settings` are shell pages that list the child pages the user can open, with counts from `IaLandingStatSlot` where a plugin contributes a cheap one.
 
 The chrome starts with a **Skip to content** link to the focusable `<main>` (`MAIN_CONTENT_ID`). `PageHeader` renders the page title as the page's only `h1` (sections are `h2`, and Markdown demotes a content `#` heading to `h2`); a page outside `PageLayout`, such as a minimal-chrome auth card, passes `as="h1"` to `CardTitle`. `scripts/single-page-h1.test.ts` and `core/frontend/src/skip-link.test.ts` guard both.
@@ -88,52 +150,6 @@ Size every full-height surface (a page backdrop, a drawer, a dialog or panel max
 
 `EditorPage`'s save footer, toasts, `SheetContent` and the Test drawer already do this. The boot loader (`boot-shell.ts`) mirrors the same split so the hand-off to the real shell does not jump.
 
-## Shell slots
-
-| Slot | Context / metadata | Use it for |
-|---|---|---|
-| `ShellHeadlessSlot` | none | Headless components mounted once (synchronizers, guards, mention registrars). Also mounted in kiosk mode. |
-| `AppBannerSlot` | none | Global banners above the whole app chrome (the announcement plugin fills it with the announcement banner; a maintenance-mode or license notice would too). The shell imports no plugin. |
-| `TopBarSearchSlot` | none | The command palette trigger. |
-| `TopBarScopeSlot` | metadata `{ kind: string }` (open; `"environment"` is the built-in) | Global scope controls a domain plugin owns (catalog's environment picker). |
-| `TopBarActionsSlot` | metadata `{ position: "notifications" \| "account", order? }` | The bell and the account menu. |
-| `ShellRightPanelSlot` | context `{ onClose, presentation, collapsed, setCollapsed }`, metadata `{ id, label, shortcut?, gate?, keepParams?, mobilePresentation? }` | Page-aware right-hand panels. |
-| `PaletteResultsSlot` | context `{ query, onResults }` | Headless client-side sources of command palette rows (the navigation plugin's Recent items). Rows lead while the query is empty. |
-| `SidebarTopBandSlot` | context `{ mode, onNavigate? }` | The band above the level-1 entries. |
-| `SidebarModeSlot` | context `{ mode: "docked" \| "drawer", onNavigate?, backTo }`, metadata `{ pathPrefix, label }` | A sidebar mode: while the URL is under `pathPrefix` the filler replaces the app sidebar's contents. It renders its own "Back to" link using `backTo`. The settings plugin fills it for `/settings`. |
-| `IaBadgeSlot` | context `{ mode }`, metadata `{ node }` | A live badge on a level-1 entry. The triage plugin fills it for Home (unacknowledged systems in the user's scope). |
-| `AppStatusSlot` | context `{ reportStatus }` | Headless: report the worst status the user can see; drives the live favicon. The triage plugin reports `getIssueCount().worstStatus`. |
-| `HomeSectionSlot` | context `{ collapsed, expand }`, metadata `{ id, order?, gate?, band?, title?, hideable? }` | A section of Home (`/`), in the top band or the collapsible lower band. See [extension points](/checkstack/developer-guide/frontend/extension-points/). |
-| `NavItemDecoratorSlot` | context `{ resourceType, resourceId, siblingIds }`, metadata `{ resourceType }` | A status glyph before a Starred / Recent resource. `siblingIds` lists every item of that type in the band, so a decorator issues one shared bulk read instead of one per row. The health-check plugin fills it for `catalog.system`. |
-| `PageActionsSlot` | none | Small actions next to the page title. |
-| `IaLandingStatSlot` | context `{ routeId }`, metadata `{ routeIds }` | A count on a landing page card. |
-
-```tsx
-// extensions: [ ... ] of createFrontendPlugin; the id becomes "myplugin.shell.synchronizer"
-ext.headless({
-  id: "shell.synchronizer",
-  component: MySynchronizer,
-})
-```
-
-## Route options the shell reads
-
-```ts
-{
-  route: myRoutes.routes.view,
-  load: () => import("./ViewPage").then((m) => ({ default: m.ViewPage })),
-  // Which global scope controls the page uses. Default: environment on, time off.
-  scope: { time: true },
-  // `?kiosk` renders the page in wall mode.
-  kiosk: true,
-  // Starrable, and visits land in Recent. A resource route names its type
-  // and id param so the label follows renames; `true` stores the page itself.
-  recent: { resourceType: myResourceTypes.widget, idParam: "widgetId" },
-}
-```
-
-Settings pages never show the time range.
-
 ## Global scope
 
 `useGlobalScope()` returns the environment and time range every page shares. Both live in the URL (`env`, `from`, `to`, `refresh`), so links are shareable, and they are sticky: a value you chose carries onto the next page that uses that control and whose URL has none.
@@ -155,17 +171,6 @@ const stats = client.getStats.useGatedQuery({
 ## Freshness marker
 
 The marker in the top bar says when the data of the page was last read ("Live", "Updated 2 min ago"). It looks only at queries the open page uses now. Queries of the shell itself, such as the notification count, are left out: the shell renders its parts inside `ShellQueries`, which marks them. When the last read of a query failed, the marker says so and offers a retry. A refused read (no access, not found) is an answer, not a failure. A page without content shows no marker.
-
-## Page context and breadcrumbs
-
-```tsx
-useBreadcrumbLabel({
-  routeId: catalogRoutes.routes.systemDetail.id,
-  label: system?.name,
-});
-```
-
-The static `ia.label` shows until the runtime label is known. `useBreadcrumbInsert({ crumbs })` adds crumbs between the IA trail and the current page; the system page uses it for Systems > group > system, naming the first of the system's groups by browse order. Inserted crumbs sit right after the root crumb, also on deeper routes. A crumb can carry `more` (label and target pairs), which the shell renders as a "+N" popover; the group crumb links to the Systems list filtered with `?group=<id>` and lists the other groups there. `usePageContext()` returns the current route id, params and breadcrumb trail; `useDeclarePageSubjects()` names the objects a page shows (each may carry a short `summary` line such as "down since 13:48 · INC-208 investigating"), for page-aware features such as the Assistant, which sends the whole page context with each chat turn (see [Internal chat](/checkstack/developer-guide/ai/chat/#the-assistant-panel-sends-the-current-page)). `useCrossAreaLink()` builds link props that make the target page offer "Back to <this page>".
 
 ## Kiosk mode
 

@@ -1,11 +1,13 @@
 ---
 title: Writing a paging-sync provider
-description: How to mirror on-call pages to an external incident system such as PagerDuty or Opsgenie, with durable delivery, retries, inbound acknowledgements and a fixture plugin as the worked example.
+description: Mirror on-call pages to an external incident system with durable delivery, retries and inbound acknowledgements, with a fixture plugin as the example.
 ---
 
 A paging-sync provider mirrors the life of an on-call page (opened, escalated, acknowledged, resolved, expired) to an external incident system and takes acknowledgements and resolutions back. It is a different extension point from a [schedule provider](/checkstack/developer-guide/backend/oncall-schedule-providers/): a schedule provider tells on-call WHO is on call, a paging-sync provider tells an outside system WHAT happened to a page. Read [On-call](/checkstack/developer-guide/backend/oncall/) first for the page lifecycle.
 
 ## The shape of a provider plugin
+
+The PagerDuty names on this page are an example; no such plugin ships.
 
 A provider plugin depends only on `@checkstack/backend-api`, `@checkstack/common`, `@checkstack/oncall-backend-api` and, for its connection, `@checkstack/integration-backend-api`. It never imports `oncall-backend`. It registers two things, like a schedule provider:
 

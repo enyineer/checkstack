@@ -1,6 +1,6 @@
 ---
 title: Trace correlation
-description: How logs, traces, and health-check runs link to each other - trace-id extraction, cross-stream lookups, correlation slots, and the HTTP probe's traceparent header.
+description: "How logs, traces and health-check runs link to each other: trace id extraction, cross-stream lookups, slots and the traceparent header."
 ---
 
 Checkstack correlates its three signals through W3C trace context: log

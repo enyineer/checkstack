@@ -1,68 +1,27 @@
 ---
-title: "Teams and Resource-Level Access Control"
-description: "Group users into teams, grant resource-level access, and combine team-based RLAC with role-based access control."
+title: "Teams and resource-level access control"
+description: "Group users into teams, grant resource-level access, and combine team access with role-based access control."
 ---
 
-## Overview
+A caller may act on an object for one of two reasons: a global access rule from their role, or a role their team holds on that object. You declare how each procedure is scoped, and the platform decides both. This page explains the declaration, how teams pass their access on from a system, and how to test it.
 
-Checkstack provides a comprehensive **Teams** system for organizing users and controlling access to resources. Teams enable:
+> [!TIP]
+> In a hurry? Read [Make a resource team-scoped](#make-a-resource-team-scoped) first, then pick a mode from [the table](#access-check-modes).
 
-- **Group Management**: Organize users into logical groups (e.g., "Platform Team", "API Developers")
-- **Resource-Level Access Control (RLAC)**: Grant teams specific access on individual resources
-- **Granular Access Rules**: Support for read, manage, and exclusive access modes
-
-This system complements the existing role-based access control (RBAC) by adding resource-level granularity.
-
-## Architecture
-
-### Core Concepts
+## Concepts
 
 | Concept | Description |
 |---------|-------------|
-| **Team** | A named group of users with optional description |
-| **Team Member** | A user belonging to a team |
-| **Team Manager** | A user who can manage team membership and settings |
-| **Resource Grant** | An access entry linking a team to a specific resource |
+| **Team** | A named group of users, and of API applications |
+| **Team member** | A user who belongs to a team |
+| **Team manager** | A user who may change the team's members and settings |
+| **Team role** | What a team may do with one object: Viewer, Responder, Editor or Owner |
+| **Private marker** | Closes the way through global rules for one object: only team roles count |
+| **Creator** | A team that may create objects of a type |
 
-### Database Schema
+Every team role and private marker is one row of a single table in the auth plugin, `relation_tuple`: "`<subject>` has `<relation>` on `<object type>:<object id>`". Your plugin never reads or writes it.
 
-Team membership lives in `team` / `userTeam` / `applicationTeam` / `teamManager`.
-All resource access lives in one table, `relation_tuple`.
-
-```text
-┌──────────────┐     ┌──────────────┐     ┌──────────────────────────────┐
-│    team      │     │   userTeam   │     │        relation_tuple        │
-├──────────────┤     ├──────────────┤     ├──────────────────────────────┤
-│ id (PK)      │────▶│ teamId (FK)  │     │ object_type   (PK)           │
-│ name         │     │ userId (FK)  │     │ object_id     (PK)  ("*"=type)│
-│ description  │     └──────────────┘     │ relation      (PK)           │
-└──────────────┘     ┌──────────────┐     │ subject_type  (PK)  team|public│
-                     │ teamManager  │     │ subject_id    (PK)  teamId|"*" │
-┌──────────────────┐ ├──────────────┤     └──────────────────────────────┘
-│ applicationTeam  │ │ teamId (FK)  │
-├──────────────────┤ │ userId (FK)  │   relation ∈ viewer | responder | editor | owner | creator
-│ applicationId    │ └──────────────┘   (owner ⊃ editor ⊃ responder ⊃ viewer)
-│ teamId (FK)      │
-└──────────────────┘
-```
-
-One row means **"`<subject>` has `<relation>` on `<object>`"**:
-
-- A **team** subject with `viewer` (read), `responder` (read+operate), `editor`
-  (read+operate+manage), or `owner` (editor, and may share) on a concrete object
-  `{objectType}:{objectId}`.
-- A **team** with `creator` on the type-level object `{objectType}:*` - the
-  authority to create resources of that type.
-- The special **`public:*`** subject with a `private` relation is the **privacy
-  marker**: its *presence* closes the global RBAC path for that object, so only
-  team roles open it; its *absence* (the default) keeps the object globally
-  readable. Privacy is an explicit marker, so a private object with zero team
-  grants denies everyone.
-
-> [!NOTE]
-> An object has at most one `owner` (a partial unique index). `subject_id` is
-> polymorphic, so the table has no foreign key: deleting a team clears its tuples
-> explicitly.
+An object without any row is not private, so global rules decide alone. That is the normal case. A private object without a team role denies everyone.
 
 ### Team roles and the actions they satisfy
 
@@ -81,39 +40,47 @@ granting other teams access. The pure mapping lives in
 A procedure's rule level picks the action: an `operate` rule is checked at
 `operate` (a team Responder passes), a `manage` rule at `manage`. Every
 `instanceAccess` mode, `auth.check`, `auth.listAccessibleObjectIds` and
-`auth.hasAnyTypeGrant` accept `operate`. `writeRelation`, `removeRelation` and
-`setObjectPublic` are gated on `share`. One owning team per object: making a team
+`auth.hasAnyTypeGrant` accept `operate`. One owning team per object: making a team
 `owner` demotes the previous owner to `editor`.
 
 ### Inheriting access through a system
 
 Teams own systems, and the things attached to a system follow the team's role on
-it. A **domain plugin** that owns such a type (incidents, maintenances, health
-check assignments, SLOs, streams, automations, ...) registers one **inheritance
-edge**. The auth backend stays free of domain imports: it only consults the
-registry while deciding access.
+it. A plugin that owns such a type (incidents, maintenances, health
+check assignments, SLOs, streams, ...) says so once, where it registers the
+resource:
 
 ```ts
-import { incidentResourceTypes } from "@checkstack/incident-common";
+register(env) {
+  const incidents = env.registerResource({
+    resource: incidentResource,
+    // operational: a role on ANY linked system covers read, operate and manage.
+    // configuration: read needs any linked system, operate and manage need EVERY one.
+    inherits: { parent: catalogSystemResource, kind: "operational" },
+  });
 
-// in the plugin's init, with `resourceResolverRegistry` from coreServices
-resourceResolverRegistry.inheritance.register({
-  childType: incidentResourceTypes.incident, // "incident.incident"
-  parentType: "catalog.system",
-  // operational: any linked system covers read, operate and manage.
-  // configuration: read needs any linked system, operate/manage need every one.
-  kind: "operational",
-  // ONE set-based query each, over the plugin's own link table.
-  parentsOf: ({ childIds }) => service.listSystemIdsByIncident(childIds),
-  childrenOf: ({ parentIds }) => service.listIncidentIdsBySystems(parentIds),
-});
-
-// After EVERY committed change to a child's links (create with links, edit the
-// links, delete), tell the registry so derived data is dropped on every pod:
-await resourceResolverRegistry.inheritance.linksChanged({
-  childType: incidentResourceTypes.incident,
-});
+  env.registerInit({
+    schema,
+    deps: {},
+    init: async ({ database }) => {
+      const service = new IncidentService(database);
+      incidents.provide({
+        // ONE set-based query each, over your own link table.
+        links: {
+          parentsOf: ({ childIds }) => service.listSystemIdsByIncident(childIds),
+          childrenOf: ({ parentIds }) => service.listIncidentIdsBySystems(parentIds),
+        },
+      });
+      // After EVERY committed change to an incident's links:
+      // await incidents.linksChanged();
+    },
+  });
+}
 ```
+
+`catalogSystemResource` comes from `@checkstack/catalog-common`. Call
+`linksChanged` after a create with links, an edit of the links and a delete, so
+that every instance drops what it derived from them.
 
 The decision, one function (`evaluateAccess` in `@checkstack/common`), for a
 child with linked systems:
@@ -138,16 +105,9 @@ privacy filter's per-type private-id set (shared cache, key per type); it
 includes children of private systems, and `linksChanged` (or a change of the
 parent's privacy marker) invalidates it cluster-wide.
 
-Queries per call, for N children of one type: `check` is 1 read of the child's
-tuples plus the plugin's `parentsOf` plus 1 read of the parents' tuples;
-`listAccessibleObjectIds` is the same three for the whole batch (not N);
-`hasAnyTypeGrant` is 1; `listObjectsForTeams` with `inheritedAction` adds the
-teams' roles on systems plus `childrenOf` (and `parentsOf` for configuration
-write actions).
-
 Checklist when making a type inherit:
 
-1. Register the edge (above) and call `linksChanged` from every link mutation.
+1. Declare `inherits` (above) and call `linksChanged` from every link mutation.
 2. Give the write procedures the right level: `operate` for what a Responder
    does (acknowledge, post updates, resolve), `manage` for configuration. A
    `create.parent` on `catalog.system` is checked at the create rule's level.
@@ -156,9 +116,7 @@ Checklist when making a type inherit:
 4. For a create, the owning team is optional: the creator's team role on the
    system already applies. Keep the optional `TeamOwnershipPicker`.
 5. Test it end to end: a fake auth built on `evaluateAccess` driven through the
-   real router (see `core/incident-backend/src/team-inheritance.test.ts`, or
-   build the world with `createInheritanceWorld` from
-   `@checkstack/test-utils-backend`).
+   real router (see [Test access](#test-access)).
 6. Make `parentsOf` / `childrenOf` ONE set-based query each, and clean links to a
    deleted system (an orphan link would make the child need a role on a system
    that no longer exists).
@@ -199,17 +157,19 @@ application is told to give a role that includes it. The rule ids sit in an
 `auth.teams.read` (team). The delegation rule is pure (`canExplainPrincipal`) and
 pinned by tests.
 
-### User Identity Enrichment
+### Teams of the caller
 
-When a user authenticates, their team memberships are automatically loaded and included in their identity:
+The user on your handler's `context` carries their teams:
 
 ```typescript
 interface RealUser {
   type: "user";
   id: string;
+  email?: string;
+  name?: string;
   accessRules?: string[];
   roles?: string[];
-  teamIds?: string[]; // All teams the user belongs to
+  teamIds?: string[];  // All teams the user belongs to
   credential?:        // Set when a token signed the request in, not the browser session
     | { kind: "personal-access-token"; tokenId: string }
     | { kind: "oauth-token"; scopes: readonly string[] };
@@ -220,421 +180,37 @@ interface ApplicationUser {
   id: string;
   name: string;
   accessRules?: string[];
-  teamIds?: string[]; // Teams the application is assigned to
+  roles?: string[];
+  teamIds?: string[];  // Teams the application is assigned to
 }
 ```
 
-This enrichment happens in:
-- `auth-backend/src/utils/user.ts` → `enrichUser()` for real users
-- `auth-backend/src/index.ts` → Application authentication for API keys
-
-## API Reference
-
-### Team Management Endpoints
-
-All team endpoints require the `auth.teams.manage` access rule unless noted.
-
-#### `getTeams`
-Lists all teams with member count and manager status for the current user.
-
-```typescript
-// Returns
-{
-  id: string;
-  name: string;
-  description: string | null;
-  memberCount: number;
-  isManager: boolean;  // Current user is a manager of this team
-  systemCount: number; // Systems the team looks after, counted in one grouped query
-}[]
-```
-
-#### `getTeamCoverage`
-What a team inherits through the systems it looks after, for the team page's "Also covers" line. Visible to anyone who may see the team.
-
-```typescript
-// Input: { teamId }
-// Returns
-{
-  parentTypes: string[];                          // parent types registered by inheritance edges, e.g. ["catalog.system"]
-  covers: { resourceType: string; count: number }[]; // distinct children per type, zero counts omitted
-}
-```
-
-The parent type comes from the inheritance registry, so the UI never hard-codes "system".
-
-#### `searchShareableResources`
-Type-ahead over resources of one type that the caller may SHARE (admin, the type's global manage rule, or Owner of the instance). Used by the team page's "add a system" picker, because `searchResources` is admin only.
-
-```typescript
-// Input: { resourceType, query, limit? }
-// Returns: { results: { id: string; name: string }[] }
-```
-
-#### `getTeam`
-Gets detailed information about a specific team including members.
-
-```typescript
-// Input
-{ teamId: string }
-
-// Returns
-{
-  id: string;
-  name: string;
-  description: string | null;
-  members: { id: string; name: string; email: string }[];
-  managers: { id: string; name: string; email: string }[];
-} | undefined
-```
-
-#### `createTeam`
-Creates a new team. The creating user is automatically added as a manager.
-
-```typescript
-// Input
-{
-  name: string;
-  description?: string;
-}
-
-// Returns
-{ id: string; name: string }
-```
-
-#### `updateTeam`
-Updates team name or description.
-
-```typescript
-// Input
-{
-  id: string;
-  name?: string;
-  description?: string;
-}
-```
-
-#### `deleteTeam`
-Deletes a team and all associated grants (via database cascade).
-
-```typescript
-// Input
-{ id: string }
-```
-
-### Team Membership Endpoints
-
-> [!NOTE]
-> **Authorization.** The membership and manager mutations (`addUserToTeam`,
-> `removeUserFromTeam`, `addTeamManager`, `removeTeamManager`) and `updateTeam`
-> are gated at the contract level on `auth.teams.read`, and the handler then
-> calls `assertTeamManagementAccess`, which allows the request if the caller
-> holds the global `auth.teams.manage` rule **or** is a manager of that specific
-> team. This is what lets a **team manager** run their own team without global
-> admin. `createTeam` and `deleteTeam` require the global `auth.teams.manage`
-> rule (admin-only). Granting a team access to a resource (`writeRelation`,
-> `setObjectPublic`) and create-capability (`setCreateGrant`) also require
-> `auth.teams.manage`. When you add a new
-> team-management endpoint, gate it on `auth.teams.read` and call
-> `assertTeamManagementAccess` if per-team managers should be able to use it;
-> gate it on `auth.teams.manage` for admin-only operations.
-
-#### `addUserToTeam`
-Adds a user to a team.
-
-```typescript
-// Input
-{ teamId: string; userId: string }
-```
-
-#### `removeUserFromTeam`
-Removes a user from a team.
-
-```typescript
-// Input
-{ teamId: string; userId: string }
-```
-
-#### `addTeamManager`
-Grants manager privileges to a team member.
-
-```typescript
-// Input
-{ teamId: string; userId: string }
-```
-
-#### `removeTeamManager`
-Revokes manager privileges from a team member.
-
-```typescript
-// Input
-{ teamId: string; userId: string }
-```
-
-### Relation-tuple access API
-
-The resource-access layer is the **generic relation-tuple API**. Every procedure addresses an object as
-`{objectType}:{objectId}`, where `objectType` is the qualified
-`{pluginId}.{resource}` and `objectId` is the resource's own id (or `"*"` for a
-type-level `creator` grant). These signatures are transcribed from
-[`core/auth-common/src/rpc-contract.ts`](https://github.com/enyineer/checkstack/blob/main/core/auth-common/src/rpc-contract.ts);
-that contract is the source of truth.
-
-#### Admin UI procedures (`userType: "authenticated"`)
-
-These power the "Who can change this" editor and the Teams page. Read at
-`auth.teams.read`; writes at `auth.teams.manage`.
-
-##### `listObjectRelations`
-Team relations on an object plus its public flag.
-
-```typescript
-// Input
-{ objectType: string; objectId: string }
-
-// Returns
-{
-  teams: { teamId: string; teamName: string; relation: "viewer" | "editor" | "owner" }[];
-  isPublic: boolean;
-}
-```
-
-##### `writeRelation`
-Set a team's access relation on an object, replacing any it already holds there.
-
-```typescript
-// Input
-{
-  objectType: string;
-  objectId: string;
-  teamId: string;
-  relation: "viewer" | "editor";  // read vs read+manage
-}
-```
-
-##### `removeRelation`
-Remove all of a team's access relations on an object.
-
-```typescript
-// Input
-{ objectType: string; objectId: string; teamId: string }
-```
-
-##### `setObjectPublic`
-Toggle the privacy marker. `isPublic:
-true` opens the global RBAC path; `false` closes it (team grants only).
-
-```typescript
-// Input
-{ objectType: string; objectId: string; isPublic: boolean }
-```
-
-##### `listSubjectRelations`
-All concrete-object grants held by a team, for the per-team grant list on the
-Teams page. `objectId` is opaque; resolve
-display names via `resolveResourceNames`.
-
-```typescript
-// Input
-{ teamId: string }
-
-// Returns
-{
-  grants: { objectType: string; objectId: string; relation: "viewer" | "editor" | "owner" }[];
-}
-```
-
-##### `setCreateGrant` / `listTeamCreateGrants`
-Grant or revoke a team's `creator` capability for a resource type, and list the
-types a team may create.
-
-```typescript
-// setCreateGrant: input
-{ objectType: string; teamId: string; allowed: boolean }
-
-// listTeamCreateGrants: input
-{ teamId: string }
-
-// listTeamCreateGrants: returns
-{ resourceTypes: string[] }
-```
-
-##### `canCreate` / `listMyAccessibleResources`
-Frontend-facing capability queries for the CURRENT caller, so the UI can show
-exactly the create and per-resource actions the backend would authorize. Both
-resolve ONLY the team-derived (ReBAC) grants (`hasGlobalAccess: false`); the
-frontend ORs the global RBAC rule on top via `useAccess`. They are the
-authenticated mirrors of the S2S `authorizeCreate` / `listAccessibleObjectIds`.
-
-```typescript
-// canCreate: may the caller create this type via a team grant?
-// True when a team of theirs holds a `creator` grant on `objectType`, OR on any
-// `alsoAcceptCreatorOf` sibling type (see below), OR (when parentType is given)
-// manages at least one object of `parentType`.
-// Input
-{ objectType: string; parentType?: string; alsoAcceptCreatorOf?: string[] }
-
-// Returns
-{ allowed: boolean }
-
-// listMyAccessibleResources: which of these ids may the caller act on?
-// Input
-{ objectType: string; resourceIds: string[]; action: "read" | "manage" }
-
-// Returns
-{ accessibleIds: string[] }
-```
-
-##### `hasCreateCapability` (S2S)
-
-The single, strict definition of "can this caller create this type": true only
-when one of the caller's teams holds a type-level `creator` grant on `objectType`
-(an instance `editor`/`owner` grant does NOT count). It backs the
-`create.alsoAcceptCreatorOf` seam (below) and the `canCreate` verdict, so the
-backend gate and the frontend button agree by construction.
-
-```typescript
-// Input
-{ userId: string; userType: "user" | "application"; objectType: string }
-
-// Returns
-{ hasCapability: boolean }
-```
-
-##### The `create.alsoAcceptCreatorOf` sibling gate
-
-A create procedure normally requires a `creator` grant on its OWN type. Two seams
-widen that without weakening it:
-
-- `create.parent: { resourceType, idParam }` - MANAGE on a parent INSTANCE named
-  in the payload authorizes the create (e.g. an incident "for" a system).
-- `alsoAcceptCreatorOf: [type, ...]` (on `by: "create"`) - a `creator` grant on a SIBLING TYPE
-  authorizes the create, no instance needed. This is "sibling self-service": a
-  caller who may create `catalog.system` may also create `catalog.group` /
-  `catalog.environment`. It is strictly the type-level `creator` grant (an
-  instance manage grant is the `parent` case, not this one); each listed type
-  must itself be team-scoped. The owning team of the new object is still resolved
-  from `teamIdParam` / membership.
-
-```typescript
-// catalog-common: createGroup / createEnvironment declare the sibling gate.
-instanceAccess: {
-  by: "create",
-  teamIdParam: "teamId",
-  idField: "id",
-  alsoAcceptCreatorOf: [catalogResourceTypes.system],
-}
-```
-
-Prefer the contract-derived frontend gates - the gate-fused client hooks
-(`useGatedMutation` / `useGatedQuery`), `useProcedureAccess`, `useSurfaceAccess`,
-and `useResourceAccess` for per-row arrays (see
-[Frontend access gating](/checkstack/developer-guide/frontend/access-gating/)) -
-over calling these procedures directly.
-
-#### S2S procedures (`userType: "service"`)
-
-Called by the auth middleware `implementContract` applies (and create handlers) to enforce access. They
-take the caller's role-based verdict as `hasGlobalAccess` / `hasGlobalManage`
-and resolve it against the object's tuples.
-
-##### `check`
-Decide access to a single object.
-
-```typescript
-// Input
-{
-  userId: string;
-  userType: "user" | "application";
-  objectType: string;
-  objectId: string;
-  action: "read" | "manage";
-  hasGlobalAccess: boolean;
-}
-
-// Returns
-{ hasAccess: boolean }
-```
-
-##### `listAccessibleObjectIds`
-Filter candidate ids of a type to those the caller may access (one query, not an
-N-way fanout).
-
-```typescript
-// Input
-{
-  userId: string;
-  userType: "user" | "application";
-  objectType: string;
-  objectIds: string[];
-  action: "read" | "manage";
-  hasGlobalAccess: boolean;
-}
-
-// Returns
-string[]  // the accessible subset of objectIds
-```
-
-##### `hasAnyTypeGrant`
-Does the caller hold ANY grant of the required level on a concrete object of
-this type? Lets a list/record post-filter return a meaningful `403` to a
-categorically-unauthorized caller instead of a silently-empty `200`.
-
-```typescript
-// Input
-{
-  userId: string;
-  userType: "user" | "application";
-  objectType: string;
-  action: "read" | "manage";
-}
-
-// Returns
-{ hasGrant: boolean }
-```
-
-##### `authorizeCreate`
-Decide whether a caller may create an object of `objectType`, and which team
-owns it. Resolves the create matrix (global manage, a team `creator` grant, or
-an already-authorized parent create) and returns the owning team plus the new
-object's default privacy. Yields `400 OWNER_TEAM_REQUIRED` when a member has
-more than one eligible team, or `403` when unauthorized.
-
-```typescript
-// Input
-{
-  userId: string;
-  userType: "user" | "application";
-  objectType: string;
-  requestedTeamId?: string;
-  hasGlobalManage: boolean;
-  alreadyAuthorized?: boolean;  // skip the per-type creator check (parent-authorized)
-}
-
-// Returns
-{ ownerTeamId: string | null; isPrivate: boolean }
-```
-
-##### `setOwner`
-Record ownership of a freshly-created object: the team gets `owner`, and
-(unless `isPrivate`) the object stays globally readable.
-
-```typescript
-// Input
-{ objectType: string; objectId: string; teamId: string; isPrivate?: boolean }
-```
-
-##### `deleteObjectRelations`
-Drop every tuple for a deleted object.
-
-```typescript
-// Input
-{ objectType: string; objectId: string }
-```
-
-You normally do not call it. A delete procedure declares what it deletes in its
-contract and the RPC middleware releases the grants after the handler succeeds,
-for every caller (users, applications and other plugins) and for bulk deletes:
+Do not decide access from `teamIds` yourself: declare a mode, or call the auth service.
+
+## The auth procedures
+
+The middleware calls these for you. You need them only for a screen of your own about teams, or for authorization that no mode expresses. The input and output of each are on the **API docs** page of your instance and in [`rpc-contract.ts`](https://github.com/enyineer/checkstack/blob/main/core/auth-common/src/rpc-contract.ts).
+
+| Procedure | Who may call it | Purpose |
+|-----------|-----------------|---------|
+| `getTeams`, `getTeam` | Holders of `auth.teams.read` see every team, everyone else their own | Teams, their members and managers |
+| `createTeam`, `deleteTeam` | `auth.teams.manage` | Create or delete a team. Deleting also removes every role it holds |
+| `updateTeam`, `addUserToTeam`, `removeUserFromTeam`, `addTeamManager`, `removeTeamManager` | `auth.teams.manage`, or a manager of that team | Change a team |
+| `listObjectRelations` | Handler decides: `auth.teams.read`, or a stake in the object | Teams with a role on an object, and whether it is public |
+| `writeRelation`, `removeRelation`, `setObjectPublic` | `auth.teams.manage`, or a team with the Owner role on the object | Give or take a role (`viewer`, `responder`, `editor`, `owner`), make an object private |
+| `listSubjectRelations`, `listTeamCreateGrants` | `auth.teams.read`, or a member of the team | What a team can reach and create |
+| `getTeamCoverage` | `auth.teams.read`, or a member of the team | What a team inherits through its systems |
+| `setCreateGrant` | `auth.teams.manage` | Let a team create objects of a type |
+| `searchShareableResources` | Any signed-in user | Type-ahead over the objects the caller may share |
+| `canCreate`, `listMyAccessibleResources` | Any signed-in user | What the caller's teams allow. In a frontend, use the [gates](/checkstack/developer-guide/frontend/access-gating/) instead |
+| `explainAccess` | Any signed-in user about themselves | Why a decision came out as it did |
+
+Services call `check`, `listAccessibleObjectIds`, `hasAnyTypeGrant`, `authorizeCreate`, `hasCreateCapability`, `setOwner` and `deleteObjectRelations`. Reach the first three through `context.auth` in a handler.
+
+### Clean up when an object is deleted
+
+A delete procedure declares what it deletes, and the middleware removes the
+team roles after the handler succeeded, for every caller and for bulk deletes:
 
 ```ts
 deleteIncident: proc({
@@ -651,27 +227,15 @@ bulkDeleteIncidents: proc({
 });
 ```
 
-A test in `instance-access-contract-conformance.test.ts` fails when a delete
-procedure of a team-scoped type forgets the declaration.
+A delete that never passes through a procedure (a cascade, a GitOps
+reconcile) can leave roles on objects that no longer exist. The auth plugin
+sweeps them every six hours. It asks your [resource resolver](#provide-a-resource-resolver)
+which ids it still knows, so a resolver must leave unknown ids out and throw when it
+cannot answer.
 
-##### Orphan grant sweep
-Deletes that never pass through an RPC (a cascade, a GitOps reconcile, data
-from an older release) can leave grants on objects that no longer exist. The
-auth plugin sweeps them at boot and every six hours, under an advisory lock so
-one pod runs it. The sweep is deliberately cautious: it only checks object types
-that have a registered resource resolver, asks the owning plugin (in pages, one
-`resolve` call per page) which ids it still knows, deletes only the ids it
-did not return, never touches type-level `*` grants, skips tuples younger than
-ten minutes, and skips a type whose resolver throws. A second run finds nothing.
-The team page shows a grant it cannot resolve as "Deleted <type>" with a remove
-button, never as a raw id (`resolveResourceNames` returns the unknown ids in
-`missing`).
+## Scope a procedure
 
-## Resource-Level Access Control
-
-### How It Works
-
-The RLAC system uses metadata on RPC procedures to declare how each one is scoped. A procedure names the access rule it needs (`access`) and exactly one `instanceAccess` mode that says how the endpoint identifies its resource(s):
+A procedure names the access rule it needs (`access`) and exactly one `instanceAccess` mode that says how the endpoint identifies its resource(s):
 
 ```typescript
 // In contract definition (e.g., catalog-common/src/rpc-contract.ts)
@@ -702,7 +266,7 @@ export const catalogContract = {
 };
 ```
 
-Resource types are derived from the access rule's `resource` and prefixed with the plugin id by the middleware, so `defineResource({ plugin: pluginMetadata, id: "system", ... })` in the catalog plugin scopes `catalog.system`. See the `rlac` rules in the repository for the keying rule and the full checklist.
+Resource types are derived from the access rule's `resource` and prefixed with the plugin id by the middleware, so `defineResource({ plugin: pluginMetadata, id: "system", ... })` in the catalog plugin scopes `catalog.system`.
 
 ### Access check modes
 
@@ -770,8 +334,7 @@ getBulkIncidentsForSystems: proc({
 ```
 
 `action` defaults to `"read"`; use `"manage"` for mutations that require managing
-the parent (e.g. associating a health check to a system). This is a single-hop,
-fixed delegation - there is no recursive resource hierarchy.
+the parent (e.g. associating a health check to a system).
 
 > [!WARNING]
 > The ids a mode checks must be of the type its grants are keyed on. A record
@@ -786,8 +349,8 @@ fixed delegation - there is no recursive resource hierarchy.
 > `defineAccessRule` rule (such as `healthcheck.status`) names a type no grant
 > is keyed on. An id parameter named after another team-scoped type (a
 > `systemId` under an incident rule) belongs to `parent` / `parentRecord`.
-> Both are enforced by the conformance test in
-> `core/backend/src/plugin-manager/instance-access-contract-conformance.test.ts`.
+> In this repository a conformance test checks both. In your own plugin, test
+> the procedure with a [fake auth service](#test-access).
 
 > [!NOTE]
 > A `parent` / `parentRecord` gate proves the caller may read the SYSTEM, not
@@ -799,8 +362,6 @@ fixed delegation - there is no recursive resource hierarchy.
 > `statusVisibleCheckIds`: a team grant on the check, or the global
 > `healthcheck.status` rule for a check that is not team-private. The system
 > rollup `status` still covers every check on purpose (it names no check).
-> `per-check-visibility.guard.test.ts` fails when a new per-system procedure
-> names checks without that filter.
 
 A read whose parent id is OPTIONAL (a cross-cutting feed such as health check
 `getHistory` / `getRunStats`) fits no mode: `parent` cannot scope a call
@@ -808,8 +369,7 @@ without the id, and `{ by: "global" }` refuses every team-grant holder. Enforce
 it in the handler instead: with the id, decide like `parent`; without it, deny
 a caller with neither the rule nor any grant, and filter rows in SQL before
 `LIMIT` / `OFFSET`. Keep the decision a pure function with a test per
-principal (`decideStatusRunScope` in `status-run-scope.ts`) and document it
-with an `accessNote`.
+principal and document it with an `accessNote`.
 
 #### Paginated lists (`listFilter`)
 
@@ -959,7 +519,7 @@ The middleware then, for each create call:
      of any team;
    - a caller **without** global manage may create only if one of their teams holds a **create-capability
      grant** for this resource type (see below). The owning team is resolved automatically when there is
-     exactly one eligible team, or must be chosen via `requestedTeamId` (otherwise a `400
+     exactly one eligible team, or must be chosen via `teamId` (otherwise a `400
      OWNER_TEAM_REQUIRED` is returned); no eligible team yields `403`. The call returns
      `{ ownerTeamId, isPrivate }`.
 2. **Writes ownership** after the handler succeeds: the resolved team gets the `owner` relation for the
@@ -987,18 +547,18 @@ per-type toggle for it would be redundant and is deliberately excluded.
 ##### Parent-gated creation (e.g. "for a system")
 
 A resource that belongs to a parent (an incident or maintenance is "for" one or more systems) can be
-gated on **manage access to that parent** instead of a per-type create-capability grant. Declare a
+gated on **access to that parent** instead of a per-type create-capability grant. Declare a
 `parent` on the create config:
 
 ```typescript
 createIncident: proc({
   userType: "authenticated",
-  access: [incidentAccess.incident.manage],
+  access: [incidentAccess.incident.operate],
   instanceAccess: {
     by: "create",
     teamIdParam: "teamId",
     idField: "id",
-    // Anyone who can MANAGE the referenced system(s) may create one for them.
+    // Whoever may respond to incidents on the system(s) may create one for them.
     parent: { type: catalogResourceTypes.system, idParam: "systemIds" },
   },
   // ... docs, ai
@@ -1007,14 +567,14 @@ createIncident: proc({
   .output(IncidentWithSystemsSchema),
 ```
 
-When `parent` is set, the middleware authorizes the create if the caller can manage **all** referenced
-parent ids (`idParam` may resolve to a single id or an array), independent of any create-capability
-grant. This implements "only those who manage system X may create incidents/maintenances for X", while
-the result stays globally readable.
+When `parent` is set, the middleware authorizes the create if the caller holds a role on **all** referenced
+parent ids (`idParam` may resolve to a single id or an array) that is strong enough for the level of the
+create rule: an `operate` rule needs a Responder on each system, a `manage` rule an Editor. No
+create-capability grant is needed, and the result stays globally readable.
 
 Because a parent-gated create needs no per-type grant, its type does **not** appear in the **Resource
 creation** toggles (`getResourceKinds` marks it non-create-capable). Grant creation for these types by
-giving the team **manage** access to the parent (e.g. the system), not a create toggle. A type that has
+giving the team that role on the parent (e.g. the system), not a create toggle. A type that has
 BOTH a parent-gated and a parent-less create procedure is still enumerated (the parent-less path needs
 the grant).
 
@@ -1059,34 +619,9 @@ resource type) from one who is **legitimately scoped to an empty set**:
 This means an API key or service account whose scope lacks the resource's read rule receives an
 actionable `403` naming the missing rule, instead of a silently-empty `200`.
 
-### Relations
+### How the decision is made
 
-| Relation | Grants | Notes |
-|----------|--------|-------|
-| `viewer` | read | |
-| `editor` | read + manage | implies `viewer` |
-| `owner` | read + manage | implies `editor`; at most one owning team per object |
-| `creator` | create resources of a type | lives on the type-level object `{type}:*` |
-| `private` marker (`public:*`) | closes the global RBAC path | its presence = private; its absence (the default) = globally readable |
-
-### Access Resolution Logic
-
-`check`/`listAccessibleObjectIds` resolve access over the relation tuples of an
-object (the decision is the pure `evaluateAccess` in
-`auth-backend/src/relation-tuple-store.ts`):
-
-1. Gather the object's tuples. Take the **team grants** (subject = team, relation
-   ∈ viewer/editor/owner) and whether the **private marker** is present.
-2. **Private marker present** → the global path is closed: allow iff the caller
-   is in a team holding a relation that satisfies the action (no team grants
-   denies everyone, the fail-closed invariant).
-3. **Not private, no team grants** → default-open: return the caller's global
-   RBAC verdict (`hasGlobalAccess`). (Most objects have no tuples and behave as
-   before.)
-4. **Not private, team grants present, `hasGlobalAccess`** → allow (the global
-   path is open).
-5. Otherwise **team grants only**: allow iff the caller is in a team holding a
-   relation that satisfies the action (see [Team roles](#team-roles-and-the-actions-they-satisfy)).
+`evaluateAccess` in `@checkstack/common` decides every case. It is the function described under [Inheriting access through a system](#inheriting-access-through-a-system): a private object needs a team role, any other object a global rule or a team role.
 
 #### Anonymous callers and private objects
 
@@ -1108,49 +643,21 @@ Handler-enforced fallbacks (`filterCatalogIdsForCaller`, the command-palette
 filter) call it too, so a private object is hidden from anonymous visitors on
 every read path. Public (non-private) objects stay visible exactly as before.
 
-The per-type set of private ids is cached on the shared platform cache under the
-`auth` scope (key `private-object-ids:<objectType>`). `auth-backend`'s
-`listPrivateObjectIds` S2S handler is its only writer; `setObjectPublic`, a
-private `setOwner`, and `deleteObjectRelations` invalidate it, with a 60s TTL as
-a safety net. The lookup fails closed: if privacy cannot be determined, an
-anonymous caller sees none of the objects.
-
-```typescript
-// Shortened from evaluateAccess in @checkstack/common
-function check({ userTeamIds, tuples, action, hasGlobalAccess }) {
-  const satisfies = {
-    read: ["viewer", "responder", "editor", "owner"],
-    operate: ["responder", "editor", "owner"],
-    manage: ["editor", "owner"],
-    share: ["owner"],
-  };
-  const viaTeam = tuples.some(
-    (t) =>
-      t.subjectType === "team" &&
-      userTeamIds.includes(t.subjectId) &&
-      satisfies[action].includes(t.relation),
-  );
-  const isPrivate = tuples.some((t) => t.subjectType === "public" && t.relation === "private");
-
-  // A team grant only adds access. Only "private" closes the global path.
-  return isPrivate ? viaTeam : hasGlobalAccess || viaTeam;
-}
-```
+The lookup fails closed: if privacy cannot be determined, an anonymous caller
+sees none of the objects.
 
 > [!WARNING]
-> **Privacy belongs to the object a procedure checks.** A system's contacts and
-> links are read through the system (`by: "id"` with
-> `idParam: "systemId"` on `catalog.system`), so they are as private as the
-> system. To hide them, make the system private (`auth.setObjectPublic`), or
-> check them by a resource type of their own.
+> A `parent` read checks the PARENT, not the child. A child with its own private
+> marker is still returned by a read that is gated on its system. Drop private
+> children in the handler with `keepReadableObjects` from `@checkstack/backend-api`.
+> The other direction works by itself: when your type inherits, a child whose
+> systems are all private is private too.
 
-## Integration Guide
+## Make a resource team-scoped
 
-### Enabling RLAC for a Plugin
+### Declare the resource and the modes
 
-#### Step 1: Declare the access rule and the instance mode
-
-Name the access rule's `resource` the same noun you use for the resource type, then give every procedure on that type exactly one `instanceAccess` mode:
+`defineResource` builds the access rules and the resource type from one id, so both always agree. Give every procedure on that type exactly one `instanceAccess` mode:
 
 ```typescript
 // plugins/myplugin-common/src/access.ts
@@ -1189,7 +696,7 @@ export const myPluginContract = {
 };
 ```
 
-#### Step 2: Filter the list in SQL
+### Filter the list in SQL
 
 `listFilter` does not filter your output. Read the scope and apply it before `LIMIT`; a handler that forgets gets a 500, never an unfiltered list:
 
@@ -1201,18 +708,18 @@ listItems: os.listItems.handler(async ({ input, context }) => {
 }),
 ```
 
-#### Step 3: Add TeamAccessEditor to Frontend
+### Show who can change it
 
-```typescript
-// In your editor component
+Add `@checkstack/auth-frontend` to your frontend package and render the editor for an existing item:
+
+```tsx
 import { TeamAccessEditor } from "@checkstack/auth-frontend";
+import { myPluginResourceTypes } from "@acme/myplugin-common";
 
 export const ItemEditor = ({ item }) => {
   return (
     <Dialog>
       {/* ... form fields ... */}
-      
-      {/* Only show for existing items */}
       {item?.id && (
         <TeamAccessEditor
           resourceType={myPluginResourceTypes.item}
@@ -1226,19 +733,7 @@ export const ItemEditor = ({ item }) => {
 };
 ```
 
-### Frontend Dependencies
-
-Add `@checkstack/auth-frontend` to your frontend package:
-
-```json
-{
-  "dependencies": {
-    "@checkstack/auth-frontend": "workspace:*"
-  }
-}
-```
-
-#### Step 4: Provide a resource resolver (for the Teams page)
+### Provide a resource resolver
 
 Team grants are stored as opaque `(resourceType, resourceId)` rows. So the Teams
 admin page can show a team's grants **by name** and offer a search picker to add
@@ -1292,52 +787,10 @@ number of matches when the resolver knows it cheaply (the picker can then say
 its map with `namesToResources({ names })`. The platform sets the resolver's
 `readAccess` (the resource's own read `AccessRule`) from the resource definition.
 
-> [!NOTE]
-> The registry is an in-process singleton; checkstack is a modular monolith, so
-> every pod loads all plugins and builds an identical registry - a lookup is
-> deterministic on every pod. The registration derives the `resourceType` from
-> the resource definition, so the key always matches the one the frontend
-> `TeamAccessEditor` writes. Resolver errors degrade to "show the raw id", never a 5xx.
+A resolver error shows the role as an entry without a name, never as an error
+page.
 
-## Access Rules
-
-The teams system defines these access rules:
-
-| Access Rule ID | Description | Default |
-|---------------|-------------|---------|
-| `auth.teams.read` | View teams and membership | ✓ |
-| `auth.teams.manage` | Create, update, delete teams and manage membership | |
-
-## Best Practices
-
-### Naming resource types
-
-Declare the resource once with `defineResource` and use its `type` everywhere, in the backend and in the frontend. The stored grants, the RPC middleware and the UI then agree by construction, and you never type a qualified id:
-
-```tsx
-// myplugin-common: the plugin id is added for you, the type is "myplugin.item"
-export const itemResource = defineResource({
-  plugin: pluginMetadata,
-  id: "item",
-  label: "Item",
-  labelPlural: "Items",
-  levels: {
-    read: { description: "View items" },
-    manage: { description: "Create, change and delete items" },
-  },
-});
-
-// myplugin-frontend
-<TeamAccessEditor resourceType={itemResource.type} resourceId={itemId} />
-```
-
-Types of other plugins come from their `*-common` package, such as `catalogResourceTypes.system` (`catalog.system`), `healthCheckResourceTypes.configuration` (`healthcheck.healthcheck`), `incidentResourceTypes.incident` (`incident.incident`) or `maintenanceResourceTypes.maintenance` (`maintenance.maintenance`).
-
-### Cascade Deletion
-
-When a team is deleted, all of its `relation_tuple` rows are cleared explicitly in the delete handler (the tuple table has no FK because `subject_id` is polymorphic), removing both its resource grants and its create-capability tuples.
-
-### Testing access control
+## Test access
 
 Call the procedure through `callRouter` as each kind of caller. It runs the real access middleware, so the test fails when the contract declares the wrong mode:
 
@@ -1371,11 +824,13 @@ it("refuses a signed-in user without the rule", async () => {
 });
 ```
 
+For a type that inherits from a system, `createInheritanceWorld` from the same package adds systems and links.
+
 See [Backend test utilities](/checkstack/developer-guide/testing/backend-utilities/) for the other principals.
 
 ## Troubleshooting
 
-### "Access denied" for resources without grants
+### Access denied although no team is listed
 
 Check that:
 1. The user holds the access rule of the procedure, or a team role on the object that covers its level.
@@ -1391,5 +846,5 @@ Verify:
 
 Ensure:
 1. Team exists in the database
-2. User has `auth.teams.manage` access to assign access
-3. The frontend passes the resource's own `type` (see [Naming resource types](#naming-resource-types))
+2. The user holds `auth.teams.manage`, or their team owns the resource
+3. The frontend passes the resource type (`myPluginResourceTypes.item`, that is `myplugin.item`), not just `item`

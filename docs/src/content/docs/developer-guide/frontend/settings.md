@@ -3,6 +3,8 @@ title: "Settings descriptors"
 description: "How a plugin contributes a settings page or section once, for the Settings UI, the command palette and the findSettings agent tool."
 ---
 
+This page describes how a settings page appears in the app. To store and validate the settings themselves, see [Settings storage](/checkstack/developer-guide/backend/settings/).
+
 Settings live under `/settings` in four groups: Personal (every signed-in user), Organization (admins and team managers), Platform (the people who run the servers) and Installation (what this installation is: version, updates, usage reports). A plugin describes its settings page ONCE as data in its `*-common` package. The same descriptor drives the Settings navigation, the command palette's "Settings" results, the `command.findSettings` agent tool and the RLAC audit in `bun run check:manage-capabilities`.
 
 ## Define a page
@@ -110,7 +112,7 @@ A plugin with other routes combines the two with `mergeRoutes(createRoutes(...),
 > [!NOTE]
 > A sub-route starts with a word, never with a lone parameter: `/secret/:name`, not `/:name`. A lone parameter has the shape of a section address, so an item called "storage" would open the section of that name. `defineSettingsPage` rejects it, and a sub-route that equals a section address, with a message that names both. `bun run check:ia` and `checkstack-scripts doctor` find the same collision between a settings section and any other route.
 
-The page route is guarded by the union of its sections' gates (`settingsPageGate`: any section's gate), a dedicated section route by that section's gate, and a sub-route by its own `gate` or, by default, the page's. A settings route therefore always has a gate: a caller who can see no section no longer opens an empty page by URL.
+The page route is guarded by the union of its sections' gates (`settingsPageGate`: any section's gate), a dedicated section route by that section's gate, and a sub-route by its own `gate` or, by default, the page's. A settings route therefore always has a gate.
 
 ## Gates
 
@@ -140,7 +142,7 @@ An Organization or Platform page appears (settings menu, settings search, the co
 
 - A page placed UNDER an Organization or Platform page (`ia: { parentRoute: <a settings route> }`) carries the settings trail in its breadcrumbs, sidebar highlight and palette entry, so it follows the same rule. A page readers open (a stream detail page, for example) belongs under the explore or landing page they reach it from, not under the settings list that configures it.
 
-`bun run check:manage-capabilities` runs `auditSettingsChangeGates` over every descriptor, contributed section and sub-route with its own gate, and `auditSettingsTreeRoutes` over every route whose IA trail passes through Organization or Platform settings. Both judge a gate by its structure (`auditChangeLevelGate`): every alternative of an `any` must be change-level, and an `all` is change-level when one of its clauses is. A clause is change-level when it is an `operate` or `manage` rule, a mutation procedure or a procedure on an `operate`/`manage` rule, or `managesAnyTeam`; a read rule, a read-only query procedure, a procedure with no rule, `inAnyTeam`, `signedIn` and `public` admit readers and fail the check. There is no allowlist. `scripts/settings-visibility.test.ts` evaluates the real descriptors for a global manager, a team-scoped manager, a read-only Viewer, a plain member and an anonymous caller, and `scripts/gate-visibility-matrix.test.ts` pins every route and section gate against the verdicts recorded before the Gate refactor.
+`bun run check:manage-capabilities` runs `auditSettingsChangeGates` over every descriptor, contributed section and sub-route with its own gate, and `auditSettingsTreeRoutes` over every route whose IA trail passes through Organization or Platform settings. Both judge a gate by its structure (`auditChangeLevelGate`): every alternative of an `any` must be change-level, and an `all` is change-level when one of its clauses is. A clause is change-level when it is an `operate` or `manage` rule, a mutation procedure or a procedure on an `operate`/`manage` rule, or `managesAnyTeam`; a read rule, a read-only query procedure, a procedure with no rule, `inAnyTeam`, `signedIn` and `public` admit readers and fail the check. There is no allowlist. `scripts/settings-visibility.test.ts` evaluates the real descriptors for a global manager, a team-scoped manager, a read-only Viewer, a plain member and an anonymous caller, and `scripts/gate-visibility-matrix.test.ts` pins every route and section gate.
 
 > [!IMPORTANT]
 > A section gated on a bare `{ anyRule }` manage rule of a team-scopable type shows nothing to team-scoped managers. Use a `{ procedure }` gate (or add one to an `any`). `bun run check:manage-capabilities` audits every exported descriptor and route (`auditGateCapabilities`) and fails CI on a team-scopable rule with no procedure gate.
@@ -222,7 +224,14 @@ export const gitopsPlugin = createFrontendPlugin({
 });
 ```
 
-A page registration also takes `sectionLoads` (the body of each section that declares `route`, by section id), `subRouteLoads` (the body of each sub-route, by its `path`) and `scope` (the global scope controls its routes show). Secrets, for example, registers `subRouteLoads: { "/secret/:name": SecretDetailPage }`.
+A page registration also takes `sectionLoads` (the body of each section that declares `route`, by section id), `subRouteLoads` (the body of each sub-route, by its `path`) and `scope` (the global scope controls its routes show). Secrets, for example, registers:
+
+```tsx
+subRouteLoads: {
+  "/secret/:name": () =>
+    import("./pages/SecretDetailPage").then((m) => ({ default: m.SecretDetailPage })),
+},
+```
 
 Inside the page, wrap the content in `SettingsPageLayout` (it renders the title, description and section tabs from the descriptor; on a sub-route of the page, such as an editor, the tabs are left out) and render each section only when the shell shows it:
 
@@ -329,6 +338,30 @@ A contributed section is addressed by the target page id, so the contributor nev
 
 Register the contribution on the backend too (`env.getExtensionPoint(searchProviderExtensionPoint).register({ settings: { sections: [...] } })`). The registry drops a section whose page is not registered.
 
+## Test it
+
+`expectGateMatrix` evaluates the gates of every page your plugin serves, for an admin, an editor of the team, a viewer and a guest. Name each page, the synthesized ones too:
+
+```ts
+import "@checkstack/test-utils-frontend/setup";
+import { it } from "bun:test";
+import { expectGateMatrix } from "@checkstack/test-utils-frontend";
+import { secretsRoutes } from "@checkstack/secrets-common";
+import secretsPlugin from "./index";
+
+it("opens for whoever may create a secret", () => {
+  const { home, homeSection, detail } = secretsRoutes.routes;
+  expectGateMatrix({
+    plugin: secretsPlugin,
+    expected: {
+      [home.id]: ["admin", "editor"],
+      [homeSection.id]: ["admin", "editor"],
+      [detail.id]: ["admin", "editor"],
+    },
+  });
+});
+```
+
 ## Old URLs
 
 The settings shell follows these redirects for a name under a settings page that is not one of its sections, so `/settings/secrets/<name>` still opens the secret with its query and hash. An address that is neither a section nor an old address shows the "Page not found" page.
@@ -345,7 +378,6 @@ The settings search doubles as the page picker: focused with an empty query it l
 
 A page whose sections have different gates (Script packages: Packages on `script-packages.script-packages.manage`, Sandbox on `script-packages.script-sandbox.manage`) needs no special route work: the page route's gate is the union of its section gates, so either permission reaches it, and the sidebar entry shows for either. The settings shell then gates each section from the descriptor. Render the body of the section the shell activated (`useSettingsPage().activeSectionId`), or give a section its own `route` and `sectionLoads` entry as Script packages does for Sandbox.
 
-## Sub-route titles and breadcrumbs
+## Breadcrumbs of a sub-route
 
-A sub-route of a settings page (`/settings/plugins/install`, `/settings/integrations/provider/:providerId`) is its own page: `SettingsPageLayout` shows the sub-route's own `title` and `description`, not the parent's. The breadcrumb comes from the sub-route's placement, which the descriptor sets to the page route; call `useBreadcrumbLabel({ routeId, label })` to replace a static crumb label with a runtime name (the integration provider's display name).
-
+The breadcrumb of a sub-route comes from the sub-route's placement, which the descriptor sets to the page route; call `useBreadcrumbLabel({ routeId, label })` to replace a static crumb label with a runtime name (the integration provider's display name).

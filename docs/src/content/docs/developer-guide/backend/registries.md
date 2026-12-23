@@ -44,7 +44,7 @@ interface RegistryDefinition<TConfig> {
   stability?: "stable" | "beta" | "experimental";
   since?: string;
   keywords?: readonly Text[];
-  capabilities?: Readonly<Record<string, boolean | number | string>>;
+  capabilities?: TCapabilities; // flags, numbers or strings, readable without the code
 }
 ```
 
@@ -71,7 +71,7 @@ One concept has one name in every contract, whether you register a definition in
 
 Verbs follow the same idea. You contribute with `register(definition)`, where the argument IS the definition. `register` returns nothing, or a handle that does something for you (the speech library returns where your downloaded files are); a contribution leaves with its plugin, so there is no `dispose` and no `unregister`. A helper that declares something is called `define*` or `create*` and takes one object with `plugin: pluginMetadata`.
 
-`scripts/plugin-contract-names.test.ts` holds every extension point and every slot of this repository to this table, and `scripts/plugin-facing-object-args.test.ts` checks the one-object rule.
+In this repository, `scripts/plugin-contract-names.test.ts` holds every extension point and every slot of this repository to this table, and `scripts/plugin-facing-object-args.test.ts` checks the one-object rule.
 
 A queue backend, for example:
 
@@ -152,7 +152,7 @@ const registry = createOwnedRegistry<MyDefinition>({
 // in the extension point factory: ({ plugin }) => ({ register: (definition) => { registry.register({ owner: plugin, definition }); } })
 ```
 
-`@checkstack/common` has the id helpers: `qualifyId`, `parseQualifiedId`, `isQualifiedBy`, `assertQualifiedBy`, `qualifiedIdSchema`. `scripts/registry-owned.test.ts` fails when a package owns an extension point without an owned registry.
+`@checkstack/common` has the id helpers: `qualifyId`, `parseQualifiedId`, `isQualifiedBy`, `assertQualifiedBy`, `qualifiedIdSchema`. In this repository, `scripts/registry-owned.test.ts` fails when a package owns an extension point without an owned registry.
 
 ### Qualifying persisted ids later
 
@@ -282,7 +282,7 @@ Run your plugin's `register()` and `init()` with `createTestPlugin` in a unit te
 
 The rules are part of the extension point: `createExtensionPoint({ plugin, id, contributions })` says for each method in which form the owner receives the id (`local`, `qualified`, `legacy`, `given`; the contributor writes the local id in every case but `given`) and which configs are audited. In this repository `scripts/extension-point-contributions.test.ts` keeps them in step with the registries.
 
-Add a test with an OLD stored row (an earlier version, a secret written in the old form) and assert it still loads through `config.parse`. `scripts/registry-stored-config-compat.test.ts` does this for every telemetry source and status-page widget, and `scripts/registry-id-stability.test.ts` pins every registered id and config version against a baseline that must never be regenerated.
+Add a test with an OLD stored row (an earlier version, a secret written in the old form) and assert it still loads through `config.parse`. In this repository, `scripts/registry-stored-config-compat.test.ts` does this for every telemetry source and status-page widget, and `scripts/registry-id-stability.test.ts` pins every registered id and config version against a baseline that must never be regenerated.
 
 ## Next steps
 

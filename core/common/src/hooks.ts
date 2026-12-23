@@ -10,8 +10,8 @@ import { declaredId, type DeclaringPlugin } from "./qualified-id";
  * shape (an event picker, a docs page). Emitting and subscribing is done through
  * the backend (`emitHook`, `onHook`); this package only declares.
  *
- * The id is PERSISTED: queued deliveries, consumer groups and integration event
- * ids derive from it. Renaming one strands queued work, so a deliberate rename
+ * The id is PERSISTED: queued deliveries and consumer groups derive
+ * from it. Renaming one strands queued work, so a deliberate rename
  * needs a migration of the queue state.
  */
 export interface Hook<T = unknown> {
@@ -24,7 +24,7 @@ export interface Hook<T = unknown> {
   readonly id: string;
   /**
    * The payload schema: the contract between emitter and subscribers, and what
-   * integration events and automation triggers reuse to describe the payload.
+   * automation triggers reuse to describe the payload.
    */
   readonly payload: z.ZodType<T>;
   /**

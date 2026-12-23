@@ -1008,7 +1008,7 @@ export function createSpeechLibraryService({
         throw new ORPCError("PRECONDITION_FAILED", {
           message:
             state.message ??
-            "Uploading needs large-file storage. Configure an S3-compatible bucket or a shared folder in Settings > Storage first.",
+            "Uploading needs large-file storage. Configure an S3-compatible bucket or a shared folder in Settings > Platform > Storage first.",
         });
       }
       if (await storage.has({ sha256 })) {

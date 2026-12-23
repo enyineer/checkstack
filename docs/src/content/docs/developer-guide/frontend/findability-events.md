@@ -35,6 +35,7 @@ export function useFindabilityPageEvent(
 |-------|-----------|
 | `page.notFound` | `NotFound` in `@checkstack/ui` (the app's catch-all route and any page that renders it for a missing object). |
 | `page.emptyState` | `EmptyState` in `@checkstack/ui`. It only counts as a dead end when the user leaves within 10 seconds. |
+| `page.legacyRedirect` | The app shell and the settings pages, when an old address is redirected. |
 | `search.selected` | The command palette (`command-frontend`), when a result is chosen. |
 | `search.abandoned` | The command palette, when it closes without a choice after a query was typed. |
 

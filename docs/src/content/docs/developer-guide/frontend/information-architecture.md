@@ -53,8 +53,6 @@ Which bundled plugin sits under which noun is pinned by the route baseline (`scr
 
 ## Placement rules
 
-These rules are also in `.claude/rules/ia-placement.md`:
-
 1. Every route declares `ia` (it is required by the type): a node parent, a parent route, or an exemption with a reason. A listed node placement names its Lucide `icon`.
 2. A page users navigate to on its own gets `ia.parent`; detail, create and edit pages get `ia.parentRoute` (a local route key, or the route object of another plugin) so breadcrumbs and active state run through their list page.
 3. Labels are sentence-case glossary names. The same thing has the same name in the sidebar, breadcrumbs and page title.

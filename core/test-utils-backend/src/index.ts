@@ -51,6 +51,10 @@ export {
   type FakeRateLimiter,
 } from "./fake-rate-limiter";
 export {
+  createFakeCacheManager,
+  type FakeCacheManager,
+} from "./fake-cache-manager";
+export {
   createMemoryConfig,
   createTestPlugin,
   provideService,

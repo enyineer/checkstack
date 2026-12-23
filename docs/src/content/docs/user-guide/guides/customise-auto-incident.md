@@ -43,6 +43,7 @@ actions:
   - id: open_incident
     action: incident.create
     config:
+      title: "{{ trigger.payload.systemName }} is down"
       severity: critical
       systemIds: ["{{ trigger.payload.systemId }}"]
       suppressNotifications: true       # silence channel spam while open
@@ -82,6 +83,7 @@ actions:
   - id: open_incident
     action: incident.create
     config:
+      title: "{{ trigger.payload.systemName }} is flapping"
       severity: critical
       systemIds: ["{{ trigger.payload.systemId }}"]
       dedupe_open_for_system: true      # reuse the system's open incident

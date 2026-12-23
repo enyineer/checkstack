@@ -4,17 +4,16 @@ description: "Gate animation and backdrop-blur classes behind usePerformance().i
 ---
 
 Checkstack targets a wide range of devices and users who ask for less motion,
-so expensive visual effects must degrade gracefully. The
-`.claude/rules/performance.md` rule mandates that animations, backdrop blurs,
-and heavy transitions be disabled when `usePerformance().isLowPower` is true.
-The `checkstack/no-unguarded-animation` ESLint rule is the forcing function
-that catches new effects that forget this.
+so expensive visual effects must degrade gracefully. Turn
+animations, backdrop blurs and heavy transitions off when
+`usePerformance().isLowPower` is true. The `checkstack/no-unguarded-animation`
+ESLint rule finds the ones that forget this.
 
 ## When isLowPower is true
 
 `isLowPower` is true when either of these holds:
 
-- The user turned on **Reduce motion** (Settings > Appearance, or the top bar
+- The user turned on **Reduce motion** (**Settings > Personal > Appearance**, or the top bar
   toggle for anonymous visitors). For signed-in users the preference is stored on the
   server through `theme.setUiPreferences` and follows them across devices; see
   [Theming](/checkstack/developer-guide/frontend/theming/).
@@ -31,16 +30,7 @@ const { isLowPower, reduceMotion, prefersReducedMotion } = usePerformance();
 > `setReduceMotion` only changes the local value. To save the preference for a
 > signed-in user, use `useUiPreferences()` from `@checkstack/theme-frontend`.
 
-## What is left to degrade after Porcelain
-
-The Porcelain design has no heavy effects to gate: there is no aurora
-background layer, no glass `backdrop-blur` panel, no glow shadow, gradient fill
-or radial gauge, and overlay scrims are a plain `bg-ink/40` with no blur. The status primitives (`StatusGlyph`,
-`StatusBadge`, `HeartbeatStrip`, `SloScale`, `CountPill`,
-`FreshnessIndicator`) are static by design: no pulse, no spin, no
-interpolation, so they need no fallback.
-
-What still moves, and therefore still needs the guard below:
+## What moves, and needs the guard
 
 - spinners and skeleton shimmer;
 - dialog, sheet, popover and toast enter/exit transitions;

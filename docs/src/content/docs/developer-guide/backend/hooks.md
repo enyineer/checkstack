@@ -30,7 +30,7 @@ export const incidentResolvedHook = defineHook({
 
 Renaming a hook keeps its old id in `legacyIds`; the event bus keeps draining the old queue into the same consumer groups, so deliveries queued across an upgrade are not lost. List the old ids oldest first, and append when you rename again: the queue keeps the name of the first entry. Only undelivered rows of `hook_outbox` hold a hook id in the database.
 
-`scripts/hook-contract.test.ts` enforces the pattern, the version and description, the home package and uniqueness.
+In this repository, `scripts/hook-contract.test.ts` enforces the pattern, the version and description, the home package and uniqueness.
 
 A plugin emits only hooks whose id starts with its own plugin id. To announce that one of your objects was created, changed or deleted, use `emitResourceLifecycle`. The payload is checked when you emit it and parsed again on delivery, so the schema's output must also be a valid input: defaults and `z.coerce.date()` are fine, a `.transform()` to another type is not and does not compile.
 
@@ -148,7 +148,7 @@ onHook({
 - Delivery is at least once and asynchronous (the relay runs every couple of seconds and right after a write). Subscribe in `work-queue` mode so the work runs once per cluster and is retried, and write every listener idempotently: a redelivered id must leave the same result (a search index upsert, a sync that checks the external state first). Ordering across events is not guaranteed; because payloads carry ids only, a listener re-reads the current state, which makes order irrelevant. A plugin that keeps derived state relies on this, so a missed event never silently drifts it.
 - Embed widgets are code-registered, so their lifecycle follows the plugin: installing the plugin that registers a widget announces `created`, a change of the widget's surface toggles announces `updated` and uninstalling the plugin announces `deleted` (`resourceType` is the embed widget type).
 - `emitResourceLifecycle` collapses duplicate ids, ignores an empty list and splits batches over 1000 ids.
-- `scripts/resource-lifecycle-emission.test.ts` fails unless the owner of every team-scoped type emits all three events.
+- In this repository, `scripts/resource-lifecycle-emission.test.ts` fails unless the owner of every team-scoped type emits all three events.
 
 ## Core hooks
 
@@ -240,3 +240,24 @@ These are plumbing inside one plugin, not a plugin contract; they may change wit
 - `signal.broadcast.requested` (`@checkstack/signal-backend`): A realtime broadcast was requested; every pod fans it out.
 - `signal.user-signal.requested` (`@checkstack/signal-backend`): A realtime per-user signal was requested; every pod fans it out.
 - `telemetry.source.reconcile-requested` (`@checkstack/telemetry-backend`): A telemetry source was created, updated or deleted; every pod reconciles the runtime it holds for it.
+
+## Test your hooks
+
+`createTestPlugin` runs your listeners and records what you emit:
+
+```ts
+import { coreHooks } from "@checkstack/backend-api";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+
+const t = createTestPlugin({ plugin });
+await t.boot();
+await t.fireHook({
+  hook: coreHooks.resourceDeleted,
+  payload: { resourceType: catalogResourceTypes.system, ids: ["system-1"] },
+});
+
+t.emittedHooks; // what `afterPluginsReady` emitted: { hook, payload }[]
+```
+
+`fireHook` only delivers to a listener that subscribed to that hook, so assert the effect of the listener. To see what a handler emits, pass your own `emitHook` to `createMockRpcContext`. See [Backend utilities](/checkstack/developer-guide/testing/backend-utilities/).

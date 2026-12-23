@@ -1,6 +1,6 @@
 ---
 title: "HTTP flow checks"
-description: "Run several HTTP requests in order, pass values such as a token from one step to the next, and grade each step. Covers variables, cookies, redirects, credentials and masking."
+description: Run several HTTP requests in order, pass values such as a token from one step to the next, and grade each step.
 ---
 
 An **HTTP flow** (`healthcheck-http.flow`) is a check item that sends several requests in order: log in, take the token from the answer, call an authorized endpoint. Each step has its own assertions, and a value one step extracts is available to the next. Everything an ordinary [HTTP health check](/checkstack/user-guide/reference/http-health-checks/) does applies to every step: the destination guard, the proxy, the trusted certificates and the client certificate.

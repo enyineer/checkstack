@@ -48,6 +48,7 @@ import { createMockDb } from "./mock-db";
 import { createMockEventBus } from "./mock-event-bus";
 import { createMockFetch } from "./mock-fetch";
 import { createMockLogger } from "./mock-logger";
+import { createFakeCacheManager } from "./fake-cache-manager";
 import { createMockQueueManager } from "./mock-queue-factory";
 import { createMockRpcClient, type MockApi } from "./mock-rpc-client";
 import { createMockSignalService } from "./mock-signal-service";
@@ -505,6 +506,7 @@ export function createTestPlugin({
     [coreServices.config.id, config],
     [coreServices.settings.id, createSettingsService({ config })],
     [coreServices.queueManager.id, createMockQueueManager()],
+    [coreServices.cacheManager.id, createFakeCacheManager()],
     [coreServices.eventBus.id, createMockEventBus()],
     [coreServices.signalService.id, createMockSignalService()],
     [coreServices.fetch.id, createMockFetch()],

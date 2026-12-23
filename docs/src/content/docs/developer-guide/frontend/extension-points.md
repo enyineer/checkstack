@@ -1,413 +1,43 @@
 ---
-title: "Extension Points and Strategies"
-description: "Slot-based extension points that let plugins provide pluggable implementations for core functionality via the strategy pattern."
+title: "Extension points (slots)"
+description: "Fill a slot of another plugin or of the app shell with your own UI, and offer slots of your own."
 ---
 
-## Overview
-
-Extension points enable plugins to provide **pluggable implementations** for core functionality. They follow the **Strategy Pattern**, allowing different implementations to be swapped at runtime.
+A **slot** is a named place in the UI that other plugins fill: a card on Home, a tab on the system page, a button in a row. This page shows how you fill one and how you offer one.
 
 > [!TIP]
-> Looking for a specific slot or extension point? The generated [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) lists every frontend slot and backend extension point with its id, owning package, context or interface and a usage example. It is rebuilt from the source with `bun run generate:extension-catalog`, so it never drifts.
+> Looking for a specific slot? The generated [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) lists every slot and backend extension point with its id, package, context and a usage example.
 
-## Core Concepts
+Backend extension points have their own pages:
 
-### Extension Point
+- [Offer or use a backend extension point](/checkstack/developer-guide/backend/plugins/)
+- [Health check strategies](/checkstack/developer-guide/backend/healthchecks/strategies/)
+- [Notification strategies](/checkstack/developer-guide/backend/notifications/strategies/)
+- [Sign-in strategies](/checkstack/developer-guide/security/custom-auth-plugins/)
 
-A backend extension point is a typed reference created with `createExtensionPoint` (or `createSingleOwnerExtensionPoint` when only one plugin may contribute). `T` is the **handle** a contributing plugin gets back from `env.getExtensionPoint(ref)`; the owning plugin builds that handle per contributor, so every method is already bound to the calling plugin. The definition lives in [`core/backend-api/src/extension-point.ts`](https://github.com/enyineer/checkstack/blob/main/core/backend-api/src/extension-point.ts):
+## Where slots live
 
-```typescript
-interface ExtensionPoint<T> {
-  id: string;
-  /** One sentence on what contributing does (listings, the assistant, docs). */
-  description?: string;
-  /** The platform release that introduced the point. */
-  since?: string;
-  /** Set by createSingleOwnerExtensionPoint: a second contributor fails boot. */
-  singleContributor?: boolean;
-  /** Services whose consumers must wait for the contributors. */
-  initBeforeConsumersOf?: ServiceRef<unknown>[];
-  T: T; // phantom type for type safety
-}
+A slot belongs in the owning plugin's `*-common` package (or in `@checkstack/frontend-api` for shell slots), never in a `*-frontend` package: a third-party plugin fills a slot by importing the owner's `*-common`, and a `*-frontend` dependency would bundle the whole owner frontend into its remote. `HealthCheckDiagramSlot` and `defineDiagramExtension` live in `@checkstack/healthcheck-common`, `SubjectKindSlot` and `FollowDetailsSlot` in `@checkstack/notification-common`, `TeamDetailSectionsSlot` and `SignInMethodSlot` in `@checkstack/auth-common`.
 
-function createExtensionPoint<T>(options: {
-  /** The plugin that owns the point (its `pluginMetadata`). */
-  plugin: Pick<PluginMetadata, "pluginId">;
-  /** The local id: the point is `<pluginId>.<id>`. */
-  id: string;
-  description?: string;
-  since?: string;
-  initBeforeConsumersOf?: ServiceRef<unknown>[];
-  /** What each handle method takes, so plugin tests reject what the host rejects. */
-  contributions?: ContributionRules<T>;
-}): ExtensionPoint<T>;
-```
+Every `define*` helper that mints an extension (`defineStatusWidgetRenderer`, `defineStatusWidgetEditorPart`, `defineDashboardDataSource`, `defineDashboardVisualization`, `defineProblemEvidenceRenderer`, `defineFlowNodeEditor`) takes ONE object argument with `scope: extensionScope({ plugin: pluginMetadata })` and a LOCAL id; the scope prefixes it with the contributing plugin id, so extension ids are minted one way and are unique per plugin.
 
-### Strategy
-
-A strategy is one **entry** contributed to an extension point's registry (a health-check strategy, a notification channel, an integration provider, ...). Most registries share the base shape `RegistryDefinition` from `@checkstack/common` ([`core/common/src/registry-definition.ts`](https://github.com/enyineer/checkstack/blob/main/core/common/src/registry-definition.ts)) and extend it with what is specific to their kind:
-
-```typescript
-interface RegistryDefinition<TConfig = unknown> {
-  id: string; // persisted: never change it once shipped
-  label: Text; // sentence-case name people see
-  description?: Text;
-  icon?: PluginIcon; // a Lucide name in PascalCase, or a bundled brand icon
-  config: Versioned<TConfig>; // stored config: schema, version and migrations
-}
-```
-
-The `config` is a `Versioned` from `@checkstack/common` (`new Versioned({ version, schema, migrations? })`); see [Versioned configurations](/checkstack/developer-guide/backend/versioned-configs/). Authentication strategies are the exception and use their own shape, described below.
-
-## Backend Extension Points
-
-### HealthCheckStrategy
-
-A health-check strategy is a kind of check (HTTP, TCP, SQL, ...). It does not decide health itself: it opens a connection (`createClient`) and returns a transport client, and the platform runs the check's collectors and assertions on it. Implement a strategy by extending `HealthCheckStrategyBase` from `@checkstack/healthcheck-backend-api`, which validates the stored config against your `config` schema before your `connect` runs.
-
-#### Interface
-
-The full interface is `HealthCheckStrategy` in [`core/healthcheck-backend-api/src/health-check.ts`](https://github.com/enyineer/checkstack/blob/main/core/healthcheck-backend-api/src/health-check.ts). Its main members:
-
-```typescript
-interface HealthCheckStrategy<
-  TConfig extends BaseStrategyConfig,
-  TClient extends TransportClient<never, unknown>,
-  TResult,
-  TAggregatedFields extends AggregatedResultShape,
->
-  extends RegistryDefinition<TConfig> {
-  // From RegistryDefinition: id, label, description?, icon?, config (Versioned)
-  category: StrategyCategoryId; // REQUIRED: the platform owns the label and order
-  setupInstructions?: Text;
-  templates?: ReadonlyArray<StrategyTemplate>;
-  result?: Versioned<TResult>;
-  aggregatedResult: VersionedAggregated<TAggregatedFields>;
-  createClient(params: {
-    config: unknown;
-    signal?: AbortSignal;
-  }): Promise<ConnectedClient<TClient>>;
-  mergeResult(params: {
-    existing: Record<string, unknown> | undefined;
-    run: HealthCheckRunForAggregation<TResult>;
-  }): Record<string, unknown>;
-}
-```
-
-`category` is required and is one of the well-known `StrategyCategory` ids of `@checkstack/healthcheck-common` (`networking`, `database`, ..., `other`); the health-check plugin owns each category's label and order. `ConnectedClient.close()` is async.
-
-#### Registering a health check strategy
-
-Register strategies (and their collectors) from `init` through `healthCheckStrategyExtensionPoint`:
-
-```typescript
-import { createBackendPlugin } from "@checkstack/backend-api";
-import {
-  healthCheckStrategyExtensionPoint,
-  healthCheckCollectorExtensionPoint,
-} from "@checkstack/healthcheck-backend-api";
-import { TcpHealthCheckStrategy } from "./strategy";
-import { BannerCollector } from "./banner-collector";
-
-export default createBackendPlugin({
-  metadata: pluginMetadata,
-  register(env) {
-    env.registerInit({
-      deps: {},
-      init: async () => {
-        env
-          .getExtensionPoint(healthCheckStrategyExtensionPoint)
-          .register(new TcpHealthCheckStrategy());
-        env
-          .getExtensionPoint(healthCheckCollectorExtensionPoint)
-          .register(new BannerCollector());
-      },
-    });
-  },
+```ts
+defineProblemEvidenceRenderer({
+  scope: extensionScope({ plugin: pluginMetadata }),
+  kind: queueStuckProblem,
+  component: QueueStuckEvidence, // id: "<pluginId>.problem-evidence.<kind id>"
 });
 ```
 
-See [Health check strategy development](/checkstack/developer-guide/backend/healthchecks/strategies/) for a full walkthrough and [`plugins/healthcheck-tcp-backend`](https://github.com/enyineer/checkstack/blob/main/plugins/healthcheck-tcp-backend/src/strategy.ts) for a complete strategy.
+Ordering uses one vocabulary everywhere: `order` (lower first, `SlotOrdering`). `precedence` is reserved for overrides where the HIGHER value wins (`FieldRendererSlot`, `ResultViewerSlot`, the primary `SystemActionsSlot` candidate). `defineFieldRenderer` and `defineOptionsResolverExtension` only build the metadata and component you hand to `ext.slot` / `ext.metadata`, which mint the id, so they are already consistent.
 
-### NotificationStrategy
-
-A notification strategy is a delivery channel (email, Slack, Gotify, ...). It extends `RegistryDefinition` and is registered through `notificationStrategyExtensionPoint`, which is exported by `@checkstack/notification-backend-api` (a channel plugin never depends on `@checkstack/notification-backend`). The registry qualifies the id with your plugin id, so `gotify` in `notification-gotify` becomes `notification-gotify.gotify`.
-
-#### Interface
-
-The full interface is `NotificationStrategy` in [`core/notification-backend-api/src/strategy.ts`](https://github.com/enyineer/checkstack/blob/main/core/notification-backend-api/src/strategy.ts). Its main members:
-
-```typescript
-interface NotificationStrategy<
-  TConfig = unknown,
-  TUserConfig = undefined,
-  TLayoutConfig = undefined,
-  TTeamAddress = undefined,
-  TPersonalAddress = unknown,
-> extends RegistryDefinition<TConfig, NotificationChannelCapabilities> {
-  // From RegistryDefinition: id, label (Text), description?, icon?, config (admin settings)
-  messageFormat: NotificationMessageFormat; // markdown, plain, html or the channel's own
-  capabilities?: NotificationChannelCapabilities; // declared flags, checked against the members
-  userConfig?: Versioned<TUserConfig>; // per-user settings, e.g. an app token
-  layoutConfig?: Versioned<TLayoutConfig>; // admin branding for rich layouts
-  contactResolution: NotificationContactResolution; // "identity" requires `personal`, "oauth-link" requires `oauth`
-  personal?: NotificationPersonalChannel<TConfig, TPersonalAddress>;
-  oauth?: StrategyOAuthConfig<TConfig>; // for contactResolution "oauth-link"
-  team?: NotificationTeamDestination<TConfig, TUserConfig, TTeamAddress>;
-  interactions?: NotificationInteractionHandler<TConfig>;
-  testConnection?(args: { config: TConfig; logger: Logger; signal?: AbortSignal }): Promise<ConnectionTestOutcome>;
-  onConfigChanged?(args: { config: TConfig; logger: Logger }): void | Promise<void>;
-  dispose?(): void | Promise<void>;
-  adminInstructions?: NotificationInstructions; // markdown Text shown on the admin config card
-  userInstructions?: NotificationInstructions; // markdown Text shown on the user channel card
-
-  send(
-    context: NotificationSendContext<TConfig, TUserConfig, TLayoutConfig>,
-  ): Promise<NotificationDeliveryResult>;
-  sendDigest?(
-    context: NotificationDigestSendContext<TConfig, TUserConfig, TLayoutConfig>,
-  ): Promise<NotificationDeliveryResult>;
-}
-
-type NotificationContactResolution =
-  | { type: "auth-email" }
-  | { type: "user-config"; field: string; fallbackToEmail?: boolean }
-  | { type: "oauth-link" }
-  | { type: "identity" }
-  | { type: "custom"; resolve(args: { user: NotificationContactUser; preference: NotificationContactPreference | undefined }): MaybePromise<string | undefined> };
-
-interface NotificationDeliveryResult {
-  ok: boolean;
-  externalId?: string;
-  threadRoot?: NotificationThreadRef;
-  error?: string;
-  /** "retryable" (default), "permanent" or "recipient-gone" */
-  failure?: NotificationFailureKind;
-  retryAfterMs?: number;
-}
-```
-
-`send` receives `{ user, contact, notification, strategyConfig, userConfig, layoutConfig, logger }`. Report a failed delivery by returning `{ ok: false, error }` rather than throwing.
-
-#### Example: Gotify
-
-Condensed from [`plugins/notification-gotify-backend/src/index.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/notification-gotify-backend/src/index.ts). The admin configures the server URL, each user enters their own app token:
-
-```typescript
-import { z } from "zod";
-import { createBackendPlugin } from "@checkstack/backend-api";
-import {
-  notificationStrategyExtensionPoint,
-  plainTextMessageFormat,
-  postJson,
-  createWebhookFetch,
-  validateWebhookUrl,
-  buildPlainTextMessage,
-  type NotificationStrategy,
-} from "@checkstack/notification-backend-api";
-import { pluginMetadata } from "./plugin-metadata";
-
-const gotifyConfigSchema = z.object({
-  serverUrl: configString({}).url().max(2048).describe("Gotify server URL"),
-});
-const gotifyUserConfigSchema = z.object({
-  appToken: secret().max(512).describe("Gotify application token"),
-});
-
-const gotifyStrategy: NotificationStrategy<
-  z.infer<typeof gotifyConfigSchema>,
-  z.infer<typeof gotifyUserConfigSchema>
-> = {
-  id: "gotify",
-  label: "Gotify",
-  description: "Send notifications via Gotify self-hosted server",
-  icon: "Bell",
-  config: new Versioned({ version: 1, schema: gotifyConfigSchema }),
-  messageFormat: plainTextMessageFormat,
-  capabilities: { images: true },
-  contactResolution: { type: "user-config", field: "appToken" },
-  userConfig: new Versioned({ version: 1, schema: gotifyUserConfigSchema }),
-
-  async send({ userConfig, notification, strategyConfig, logger }) {
-    if (!userConfig?.appToken) {
-      return { ok: false, error: "User has not configured their Gotify app token" };
-    }
-    const serverUrl = strategyConfig.serverUrl.replace(/\/$/, "");
-    const url = `${serverUrl}/message?token=${encodeURIComponent(userConfig.appToken)}`;
-
-    // The URL is user-supplied: refuse internal addresses before sending.
-    const validation = await validateWebhookUrl({ url });
-    if (!validation.ok) return { ok: false, error: validation.error };
-
-    const result = await postJson({
-      url,
-      body: {
-        title: notification.title,
-        message: buildPlainTextMessage({ notification }),
-        priority: notification.importance === "critical" ? 10 : 5,
-      },
-      fetchImpl: createWebhookFetch({ logger }),
-      serviceName: "Gotify",
-      logger,
-    });
-    return result.ok ? { ok: true } : { ok: false, error: result.error };
-  },
-};
-
-export default createBackendPlugin({
-  metadata: pluginMetadata,
-  register(env) {
-    env.registerInit({
-      deps: {},
-      init: async () => {
-        env.getExtensionPoint(notificationStrategyExtensionPoint).register(gotifyStrategy);
-      },
-    });
-  },
-});
-```
-
-See [Notification strategies](/checkstack/developer-guide/backend/notifications/strategies/) for contact resolution, OAuth linking, layouts and digests.
-
-### AuthStrategy
-
-An authentication strategy adds a sign-in method (GitHub, LDAP, SAML, any OIDC provider, ...). It is a `RegistryDefinition` (shared `label`, `description`, `icon`, `order`, `category`, `docsUrl`, `keywords`, versioned `config`) plus what is specific to sign-in. Register it through `authStrategyExtensionPoint`, exported by `@checkstack/auth-backend-api`; a strategy plugin never depends on `@checkstack/auth-backend`. At registration the auth plugin rejects a config schema with required fields that have no default and any unbounded or undescribed field, a duplicate id (naming both plugins), an id that is not qualified by the contributing plugin, and a `kind` whose required members are missing. See [Custom auth plugins](/checkstack/developer-guide/security/custom-auth-plugins/) for the full contract.
-
-#### Interface
-
-The full interface is `AuthStrategy` in [`core/auth-backend-api/src/strategy.ts`](https://github.com/enyineer/checkstack/blob/main/core/auth-backend-api/src/strategy.ts):
-
-```typescript
-interface AuthStrategy<Config = unknown> extends RegistryDefinition<Config> {
-  // id (persisted, qualified "<pluginId>.<id>"), label, description, icon,
-  // order, category, docsUrl, keywords, deprecated, stability, config: Versioned
-  kind: "local-credential" | "oauth" | "external";
-  requiresManualRegistration?: boolean; // defaults to kind === "local-credential"
-  defaultEnabled?: boolean; // on for a fresh install; defaults to false
-  supportsLinkIntent?: boolean; // an external method honors Connect from the profile page
-  oauth?: AuthOAuthDefinition<Config>; // required for kind "oauth"
-  clientFlow?: AuthClientFlow<Text>; // required for kind "external"
-  adminInstructions?: Text;
-  setup?(args: { baseUrl: string }): AuthStrategySetup | Promise<AuthStrategySetup>;
-  test?(args: { config: Config; signal?: AbortSignal }): Promise<ConnectionTestOutcome>;
-  onConfigChanged?(args: { config: Config | undefined; enabled: boolean }): void | Promise<void>;
-  dispose?(): void | Promise<void>;
-}
-
-// Declared once in @checkstack/auth-common and served unchanged to the login page.
-type AuthClientFlow<T extends Text | string = string> =
-  | { type: "oauth" } // derived from the strategy's `oauth`, never declared
-  | { type: "redirect"; target: string }
-  | { type: "form"; target: string; fields: AuthFormField<T>[]; submitLabel?: T }
-  | { type: "custom"; slot: string; target?: string }; // rendered by a SignInMethodSlot filler
-```
-
-#### Example: an OIDC provider
-
-An `oauth` strategy describes its config and its provider; the auth plugin runs the sign-in, the callback and Connect from that description:
-
-```typescript
-import { z } from "zod";
-import { createBackendPlugin } from "@checkstack/backend-api";
-import { Versioned, configString, secret } from "@checkstack/common";
-import {
-  authStrategyExtensionPoint,
-  type AuthStrategy,
-} from "@checkstack/auth-backend-api";
-import { pluginMetadata } from "./plugin-metadata"; // pluginId "auth-acme"
-
-const acmeConfigV1 = z.object({
-  issuer: z.url().max(2048).describe("Issuer URL"),
-  clientId: z.string().max(512).describe("Client ID"),
-  clientSecret: secret().max(1024).describe("Client secret"),
-});
-
-const acmeStrategy: AuthStrategy<z.infer<typeof acmeConfigV1>> = {
-  id: "auth-acme.oidc",
-  kind: "oauth",
-  label: "Acme",
-  description: "Sign in with Acme",
-  icon: "KeyRound",
-  category: "social",
-  order: 50,
-  config: new Versioned({ version: 1, schema: acmeConfigV1 }),
-  oauth: {
-    protocol: "generic",
-    describe: ({ config }) => ({
-      clientId: config.clientId,
-      clientSecret: config.clientSecret,
-      discoveryUrl: `${config.issuer}/.well-known/openid-configuration`,
-      scopes: ["openid", "email", "profile"],
-    }),
-  },
-};
-
-export default createBackendPlugin({
-  metadata: pluginMetadata,
-  register(env) {
-    env.registerInit({
-      deps: {},
-      init: async () => {
-        env.getExtensionPoint(authStrategyExtensionPoint).register(acmeStrategy);
-      },
-    });
-  },
-});
-```
-
-#### Strategies that create users themselves
-
-A `form` or `redirect` strategy (LDAP, SAML) authenticates the person in its own HTTP handler and then creates or updates the user through the auth plugin's service procedure `upsertExternalUser`. Never write users yourself: `upsertExternalUser` enforces the platform's registration setting (it refuses with "Registration is disabled" when sign-up is off), links identities safely and syncs directory roles. Declare the auth client in `registerInit` and call it from your handler, as [`plugins/auth-ldap-backend/src/index.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/auth-ldap-backend/src/index.ts) does:
-
-```typescript
-import { coreServices } from "@checkstack/backend-api";
-import { authStrategyExtensionPoint } from "@checkstack/auth-backend-api";
-import { AuthApi } from "@checkstack/auth-common";
-
-env.registerInit({
-  clients: { auth: AuthApi },
-  deps: { rpc: coreServices.rpc, logger: coreServices.logger },
-  init: async ({ clients: { auth: authClient }, rpc }) => {
-    env.getExtensionPoint(authStrategyExtensionPoint).register(ldapStrategy);
-
-    rpc.registerHttpHandler({
-      path: "/ldap/login", // served at /api/auth-ldap/ldap/login, the clientFlow target
-      handler: async (req: Request) => {
-      // ... authenticate against the directory, then:
-      const result = await authClient.upsertExternalUser({
-        email,
-        name,
-        providerId: "ldap", // a strategy your plugin registered
-        accountId: username,
-        password: hashedRandomPassword,
-        autoUpdateUser: true,
-        syncRoles,
-        managedRoleIds,
-        linkIntent,
-        emailIsPlaceholder,
-      });
-      if (result.outcome === "link-pending") {
-        // Unknown identity with an existing user's email: waits for approval.
-      }
-      // ... then mint a session with authClient.createSession(...)
-      return Response.redirect("/");
-    },
-    });
-  },
-});
-```
-
-`upsertExternalUser` and `createSession` are restricted to `auth-*` plugins by service scope. See [Backend service communication](/checkstack/developer-guide/backend/services/) for the RPC client.
-
-## Frontend Extension Points
-
-### Slots
+## Fill a slot
 
 Slots allow plugins to inject UI components into predefined locations. Plugins can either:
 1. Register extensions to **core slots** defined in `@checkstack/frontend-api`
 2. Register extensions to **plugin-defined slots** exported from plugin common packages
 
-#### Core Slots (from `@checkstack/frontend-api`)
+### Core slots (from `@checkstack/frontend-api`)
 
 Core slots are defined using the `createSlot` utility and exported as `SlotDefinition` objects:
 
@@ -426,14 +56,14 @@ through the shell slots listed in
 headless components on `ShellHeadlessSlot` and top bar controls on
 `TopBarActionsSlot`.
 
-##### Start-page sections are dashboard widgets
+### Dashboard widgets
 
-A `DashboardSlot` extension is a section of the start page. The dashboards plugin also offers every such section as a **widget** that users place on any dashboard, including the ones they pin to Home. Describe the section in its metadata so the widget picker can label it; all fields are optional:
+A `DashboardSlot` extension is a **widget** that users place on any dashboard, including the ones they pin to Home. Describe it in its metadata so the widget picker can label it. `title` is required; the other fields are optional:
 
 ```typescript
 ext.dashboardWidget({
   id: "dashboard.queues", // becomes "myplugin.dashboard.queues"; also the saved widget id
-  order: 25, // position in the built-in home layout (lower first)
+  order: 25, // position in the widget picker, and on `/` when no Home section is installed
   title: "Queue backlog",
   description: "Queues with messages waiting",
   icon: ListOrdered,
@@ -445,7 +75,7 @@ ext.dashboardWidget({
 
 A widget is sized to its content on view, so render nothing (return `null`) when there is nothing to show and it takes no space.
 
-##### Home sections
+### Home sections
 
 Home (`/`) is a stack of **sections** in two bands, contributed through `HomeSectionSlot` (`@checkstack/frontend-api`). The **top band** (the default) is always shown, stacked by `order` under the `HomeTopSlot` cards: triage's verdict and "Needs attention" (`triage`, order 0). The **lower band** (`band: "lower"`) follows: the sections fold to ONE line while Home is "red" (any Down or Degraded system, or an active incident) and the user may hide them from Customize home. The dashboards plugin fills it with the dashboards the user pinned (`pinned-dashboards`).
 
@@ -494,7 +124,7 @@ export function OnCallSection({ collapsed, setCollapsed }: HomeSectionContext) {
 }
 ```
 
-`HomeSectionContext` is `{ collapsed: boolean; setCollapsed: (collapsed: boolean) => void }` (`setCollapsed` is referentially stable). A collapsible `SectionCard` folds to its header: the title becomes the one toggle button (a chevron, a real `aria-expanded` and `aria-controls`, focus stays on it), `summary` replaces `meta`, and the `action`, body and footer are gone. Home folds lower sections by default while it is red, but the USER's choice (fold or unfold, through the header toggle) always wins and survives refetches and new attention data. A section still renders nothing when it has nothing to say. Orders in use: Get started 10, triage 0 (top band), coverage gaps 400, announcements 500, welcome tour 510, dashboards 520.
+`HomeSectionContext` is `{ collapsed: boolean; setCollapsed: (collapsed: boolean) => void }` (`setCollapsed` is referentially stable). A collapsible `SectionCard` folds to its header: the title becomes the one toggle button (a chevron, a real `aria-expanded` and `aria-controls`, focus stays on it), `summary` replaces `meta`, and the `action`, body and footer are gone. Home folds lower sections by default while it is red, but the USER's choice (fold or unfold, through the header toggle) always wins and survives refetches and new attention data. A section still renders nothing when it has nothing to say. Orders in use. Top band: triage 0, open problems 1. Lower band: changed 20, reliability 30, coverage gaps 400, announcements 500, dashboards 520.
 
 Home exposes its state through hooks of `@checkstack/frontend-api`, so a section never imports the triage plugin:
 
@@ -526,7 +156,7 @@ A title section is code-split, so Home must not move when its chunk arrives. Dec
 ```tsx
 ext.slot(HomeSectionSlot, {
   id: "home-section",
-  metadata: { id: "triage", order: 0, pageTitle: true },
+  metadata: { id: "triage", title: "Home", order: 0, pageTitle: true },
   load: () => import("./pages/HomeTriagePage").then((m) => ({ default: m.HomeTriagePage })),
 });
 
@@ -539,7 +169,7 @@ ext.slot(HomeSectionSlot, {
 
 To add rows, chips or actions to the triage list itself, use the triage slots and the backend issue sources described in [Triage](/checkstack/developer-guide/backend/triage/).
 
-#### Plugin-Defined Slots
+### Slots of a plugin
 
 Plugins can expose their own slots using the `createSlot` utility from `@checkstack/frontend-api`. This allows other plugins to extend specific areas of your plugin's UI.
 
@@ -578,13 +208,14 @@ export const CatalogSystemActionsSlot = createSlot<{
 > array from each row; because every row passes the same ids, the queries dedupe
 > to a single request rather than fanning out one request per system.
 
-##### Triage Home table slots
+### Triage Home table slots
 
 Home's "Needs attention" table is extended from `@checkstack/triage-common`, so a plugin adds to it without triage importing the plugin:
 
 | Slot | Id | Context | Renders |
 | --- | --- | --- | --- |
 | `TriageSummarySlot` | `triage.home.summary` | `TriageSummaryContext`: `{ scope, environmentId }` | Extra items in the summary strip, after the Critical / Degraded / Watch / Healthy counts. |
+| `TriageOwnerAssignSlot` | `triage.home.owner-assign` | `TriageOwnerAssignContext`: `{ systemId, systemName, visibleSystemIds }` | The "Assign" link next to "No owner". The catalog fills it. |
 | `TriageGroupActionsSlot` | `triage.home.group-actions` | `TriageGroupContext`: `{ group }` | Extra buttons in an EXPANDED row, next to Acknowledge and Snooze. |
 | `TriageGroupDetailSlot` | `triage.home.group-detail` | `TriageGroupContext`: `{ group }` | Extra content at the bottom of an EXPANDED row. |
 
@@ -610,7 +241,7 @@ ext.slot(TriageGroupDetailSlot, {
 
 The row slots mount only for expanded rows and get one memoized context per group, so a filler re-renders only when its group changes. Keep them lean: gate actions on your own contract (`useGatedMutation`) and never fetch per row. To add problems to the table, contribute a backend issue source (`triageIssueSourceExtensionPoint`, see [Triage](/checkstack/developer-guide/backend/triage/)) instead of a slot.
 
-##### `CatalogBrowseHealthSlot` (bulk health rollup)
+### `CatalogBrowseHealthSlot` (bulk health rollup)
 
 The catalog browse view surfaces a group-level health rollup without depending on any health provider. It does this through the optional `CatalogBrowseHealthSlot` contract: catalog only **consumes** the slot, and a health provider plugin **fills** it.
 
@@ -660,7 +291,7 @@ ext.slot(CatalogBrowseHealthSlot, {
 });
 ```
 
-##### `CatalogBrowseDataBoundarySlot` (bulk data for per-row contributions)
+### `CatalogBrowseDataBoundarySlot` (bulk data for per-row contributions)
 
 The catalog browse view AND the catalog management systems table mount small
 contributions on every system row - state badges (`SystemStateBadgesSlot`), a
@@ -728,12 +359,12 @@ ext.slot(CatalogBrowseDataBoundarySlot, {
 });
 ```
 
-##### `OptionsResolverSlot` and `FieldRendererSlot` (form fields)
+### `OptionsResolverSlot` and `FieldRendererSlot` (form fields)
 
 The shared form (`SchemaForm` / `DynamicForm`) renders every config schema generically, and two slots from `@checkstack/frontend-api` let the plugin that owns a field supply what the form cannot know:
 
 - `OptionsResolverSlot`: the options of a `field.options(ref)` field, keyed by the typed `defineOptionsResolver` ref. The resolver gets the form's values, the page's host values (`FormHostProvider`, e.g. the health-check strategy config), the `rpcApi` and the paging request (`query`, `cursor`, `limit`, `signal`), and returns a page: `{ items, nextCursor?, truncated? }`. Set `nextCursor` when more options exist, or `truncated` when the list is cut at `limit` and the resolver filters by `query`: the picker then searches on the server as the user types (debounced, the previous request aborted) and offers "Load more". A resolver over a small fixed set may ignore all of it.
-- `FieldRendererSlot`: the component of a `field.custom(kind)` field, typed by the kind and ranked.
+- `FieldRendererSlot`: the component of a `field.custom(kind)` field, typed by the kind. When several plugins render one kind, the higher `precedence` wins.
 
 ```typescript
 import {
@@ -764,7 +395,7 @@ ext.metadata(OptionsResolverSlot, {
 
 The real contribution lives in [`core/logstream-frontend/src/health-options-resolvers.ts`](https://github.com/enyineer/checkstack/blob/main/core/logstream-frontend/src/health-options-resolvers.ts). Full guide: [Forms and fields](/checkstack/developer-guide/frontend/forms-and-fields/).
 
-##### `HealthCheckEditorSectionSlot` and `AssignmentSettingsSectionSlot` (health check editor)
+### `HealthCheckEditorSectionSlot` and `AssignmentSettingsSectionSlot` (health check editor)
 
 The health check editor is one page with ONE Save. A plugin adds its own settings to it through two typed slots from `@checkstack/healthcheck-common` (the slots live in the common package so peer domain plugins never import `@checkstack/healthcheck-frontend`):
 
@@ -787,12 +418,14 @@ function MyDefaultsSection({ configurationId, readOnly, registerPart }: HealthCh
     toForm: (settings) => settings.config,
     initial: { enabled: false },
   });
-  const save = client.updateMySettings.useMutation();
+  const save = client.updateMySettings.useGatedMutation({ gateInput: { configurationId } });
+  // A new check has no id yet: the editor itself decides who may create one.
+  const locked = readOnly || (configurationId !== undefined && !save.allowed);
   useEditorPartRegistration({
     registerPart,
     id: "my-plugin.defaults",
     label: "My defaults",
-    dirty: editor.dirty && !readOnly,
+    dirty: editor.dirty && !locked,
     save: async ({ configurationId: savedId }) => {
       await save.mutateAsync({ configurationId: savedId, config: editor.form });
       editor.markSaved();
@@ -809,7 +442,7 @@ ext.slot(HealthCheckEditorSectionSlot, {
 
 The anomaly plugin's **Anomaly defaults** and per-system **Anomaly exceptions** are the reference fillers (`core/anomaly-frontend/src/components/AnomalyDefaultsSection.tsx`, `AnomalyExceptionsSection.tsx`).
 
-##### `AboutSectionsSlot` (platform About page)
+### `AboutSectionsSlot` (platform About page)
 
 The **About this installation** page (`@checkstack/about-frontend`) is a general,
 platform-owned surface, so it must not depend on any specific plugin. It exposes
@@ -847,7 +480,7 @@ ext.slot(AboutSectionsSlot, {
 });
 ```
 
-#### Registering extensions to slots
+### Registering extensions to slots
 
 `FrontendPlugin.extensions` accepts only extensions built by your plugin's
 **extension scope** (or the `define*` helpers). A raw `{ id, slot, component }`
@@ -927,7 +560,7 @@ export const MySystemAction: React.FC<Props> = ({ systemId, systemName }) => {
 > [!TIP]
 > Using `SlotContext` and the extension scope ensures compile-time type checking. If the slot definition changes, TypeScript will immediately flag any component prop mismatches.
 
-#### Declaring what a contribution reads
+### Declaring what a contribution reads
 
 Every contribution declares the contract procedures it reads: its component,
 its lazy `load` target and its metadata hooks, transitively (the components
@@ -952,7 +585,7 @@ ext.slot(HomeSectionSlot, {
   id: "home.open-incidents",
   reads: [incidentContract.listIncidents],
   optionalReads: [...resourceManagedByReads],
-  metadata: { id: "open-incidents", order: 40 },
+  metadata: { id: "open-incidents", title: "Open incidents", order: 40 },
   load: () => import("./OpenIncidentsSection").then((m) => ({ default: m.OpenIncidentsSection })),
 });
 ```
@@ -989,6 +622,7 @@ that reads on its own exports a read list; spread it into `reads` or
 | `resourceManagedByReads` | `@checkstack/auth-frontend` | `ResourceManagedBy` |
 | `teamOwnershipPickerReads` | `@checkstack/auth-frontend` | `TeamOwnershipPicker` |
 | `resourceNamesReads` | `@checkstack/auth-frontend` | `useResourceNames` / `ScopedResourcePicker` |
+| `secretPickerReads` | `@checkstack/secrets-frontend` | `SecretPicker` |
 | `systemHealthBadgeDataReads` | `@checkstack/healthcheck-frontend` | `SystemHealthBadgeDataProvider` |
 | `tipReads` | `@checkstack/tips-frontend` | `TipBanner` |
 
@@ -1006,7 +640,7 @@ The [slot-reads guard](/checkstack/developer-guide/frontend/ui-guards/)
 follows every registration to the code it renders and fails when it reads a
 procedure that is in neither list.
 
-#### Keeping slot context stable (per-row slots)
+### Keeping slot context stable (per-row slots)
 
 `ExtensionSlot` memoizes every filler: a filler re-renders only when its
 extension or the slot context changes. The context object is usually built
@@ -1048,7 +682,7 @@ the key, otherwise that value goes stale. The built-in per-row slots
 (`CatalogSystemActionsSlot`, `SystemStateBadgesSlot`, `NavItemDecoratorSlot`)
 declare one; declare one on every new slot that is mounted per row.
 
-#### Eager `component` vs lazy `load`
+### Eager `component` vs lazy `load`
 
 Every extension provides exactly one of `component` or `load`:
 
@@ -1076,7 +710,7 @@ bar) instead of `<ExtensionSlot>`, render each one with the `<ExtensionComponent
 extension={ext} context={...} />` helper so both eager and lazy contributions
 are handled uniformly.
 
-#### Typed Metadata on Extensions
+### Typed metadata on extensions
 
 Some slots need each extension to declare a static descriptor at registration
 time - for example, the system page's Settings tab needs each section's title,
@@ -1085,8 +719,12 @@ argument to `createSlot` to express that contract. `SystemSettingsSectionsSlot`
 in [`core/catalog-common/src/system-tabs.ts`](https://github.com/enyineer/checkstack/blob/main/core/catalog-common/src/system-tabs.ts):
 
 ```typescript
-import { createSlot } from "@checkstack/frontend-api";
-import type { AccessRule } from "@checkstack/common";
+import {
+  createSlot,
+  type SlotHeading,
+  type SlotOrdering,
+} from "@checkstack/frontend-api";
+import type { Gate } from "@checkstack/common";
 
 export interface SystemSettingsSectionContext {
   system: System;
@@ -1130,7 +768,7 @@ consumer just needs to render every extension inline. Reach for
 `useSlotExtensions` only when you need metadata, ordering, or per-extension
 gating logic.
 
-#### Example: User Menu Extension
+### Example: an entry of the user menu
 
 The user menu slot (`UserMenuItemsSlot`) receives a `UserMenuItemsContext`:
 
@@ -1214,9 +852,9 @@ as your component's first child.
 > Keep it that way: a page of your own belongs under Settings, not in this
 > menu. The name and email in the menu header link to the profile.
 
-#### Example: Dashboard Widget
+### Example: a dashboard widget
 
-A dashboard widget is a plain component registered with `ext.dashboardWidget` (see [Start-page sections are dashboard widgets](#start-page-sections-are-dashboard-widgets)). Give the card its own opaque background; `Card` from `@checkstack/ui` already has one:
+A dashboard widget is a plain component registered with `ext.dashboardWidget` (see [Dashboard widgets](#dashboard-widgets)). Give the card its own opaque background; `Card` from `@checkstack/ui` already has one:
 
 ```tsx
 import { Card, CardContent, CardHeader, CardTitle } from "@checkstack/ui";
@@ -1321,82 +959,7 @@ Contributions in the tree, as a reference:
 | `dependency-frontend` | Dependencies tab (inline editor for managers), "Depends on" rail section |
 | `dashboards-frontend` | Dashboards tab |
 
-## Creating Custom Extension Points
-
-> [!IMPORTANT]
-> Every exported `createSlot(...)` / `createExtensionPoint(...)` const needs a JSDoc comment whose first sentence says what the point is for. The [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) is generated from it, and `bun run generate:extension-catalog` (and CI) fails with the file and line of any definition that has none. After adding or changing a definition, run `bun run generate:extension-catalog`, then `bun run generate:docs-index`, and commit the result.
-
-### Backend Extension Point
-
-The owning plugin defines the entry shape and the extension point, and hands each contributor a handle through `env.registerExtensionPoint({ ref, create })`. The factory receives the contributing plugin's metadata, so the owner qualifies ids itself and the contributor never passes its plugin id. This is how `notification-backend` offers `notificationStrategyExtensionPoint` ([`core/notification-backend/src/index.ts`](https://github.com/enyineer/checkstack/blob/main/core/notification-backend/src/index.ts)).
-
-```typescript
-// my-platform-backend: the OWNER
-import type { PluginMetadata, RegistryDefinition } from "@checkstack/common";
-import { createBackendPlugin, createExtensionPoint } from "@checkstack/backend-api";
-
-// 1. The entry shape: extend the shared registry definition.
-export interface ExporterDefinition<TConfig = unknown> extends RegistryDefinition<TConfig> {
-  export(args: { config: TConfig; payload: unknown }): Promise<void>;
-}
-
-// 2. The handle a contributor receives (methods already bound to its plugin).
-export interface ExporterExtensionPoint {
-  register(definition: ExporterDefinition): void;
-}
-
-/** Register an exporter that ships reports to an external system. */
-export const exporterExtensionPoint =
-  createExtensionPoint<ExporterExtensionPoint>({ plugin: pluginMetadata, id: "exporter" });
-
-// 3. A registry keyed by the qualified id `<pluginId>.<id>`.
-function createExporterRegistry() {
-  const entries = new Map<string, ExporterDefinition>();
-  return {
-    register: ({ definition, plugin }: { definition: ExporterDefinition; plugin: PluginMetadata }) => {
-      entries.set(`${plugin.pluginId}.${definition.id}`, definition);
-    },
-    get: (qualifiedId: string) => entries.get(qualifiedId),
-    list: () => [...entries.values()],
-  };
-}
-
-export default createBackendPlugin({
-  metadata: pluginMetadata,
-  register(env) {
-    const registry = createExporterRegistry();
-    // 4. Offer the point from `register`: contributions made before this runs
-    //    are buffered and replayed, so load order does not matter.
-    env.registerExtensionPoint({
-      ref: exporterExtensionPoint,
-      create: ({ plugin }) => ({
-      register: (definition) => registry.register({ definition, plugin }),
-    }),
-    });
-  },
-});
-```
-
-```typescript
-// some-domain-backend: a CONTRIBUTOR, in its own init
-env.registerInit({
-  deps: {},
-  init: async () => {
-    env.getExtensionPoint(exporterExtensionPoint).register({
-      id: "s3",
-      label: "Amazon S3",
-      config: new Versioned({ version: 1, schema: s3ConfigSchema }),
-      async export({ config, payload }) {
-        // ...
-      },
-    });
-  },
-});
-```
-
-When the entry is generic over its config (as `NotificationStrategy` is), give the handle a generic `register` and erase the type at the registry boundary with a typed `defineX` helper (as `defineNotificationStrategy` does), never with a cast. Use `createSingleOwnerExtensionPoint` instead when exactly one plugin may contribute (the active backend of a kind). A platform package defines the point and a domain plugin contributes to it, never the reverse; see [Dependency direction](/checkstack/developer-guide/architecture/dependency-direction/).
-
-### Frontend Extension Point (Slot)
+## Offer a slot
 
 To expose a slot from your plugin that other plugins can extend:
 
@@ -1415,14 +978,15 @@ export * from "./slots";
 ```tsx
 // 3. Use the slot in your plugin's frontend component
 import { ExtensionSlot } from "@checkstack/frontend-api";
+import { Subheading } from "@checkstack/ui";
 import { MyPluginCustomSlot } from "@acme/myplugin-common";
 
 export const MyComponent = ({ itemId }: { itemId: string }) => {
   return (
     <div>
       {/* Your plugin's content */}
-      <h1>My Component</h1>
-      
+      <Subheading>Items</Subheading>
+
       {/* Extension point for other plugins */}
       <ExtensionSlot
         slot={MyPluginCustomSlot}
@@ -1452,9 +1016,14 @@ export default createFrontendPlugin({
 });
 ```
 
+Write a JSDoc comment above every exported `createSlot(...)`. Its first sentence says what the slot is for.
+
+> [!NOTE]
+> In this repository the extension catalog is generated from those comments: run `bun run generate:extension-catalog` and then `bun run generate:docs-index` after you add or change a slot, and commit the result.
+
 ### Slot ids, ordering and fillers
 
-A slot id is permanent: it is the key every filler built against the slot carries inside its own bundle. Use ONE convention, `<pluginId>.<area>[.<name>]` for a slot a plugin owns (`catalog.system-tabs`, `healthcheck.editor.section`) and `core.<area>[.<name>]` for a slot the app shell owns (`core.shell.right-panel`): lowercase kebab-case segments separated by dots, no `plugin.` prefix, no camelCase. `scripts/frontend-contract-ids.test.ts` rejects a slot id that breaks the convention and fails when a committed slot, `FieldKind`, `OptionsResolverRef` or `defineMessages` id is removed, renamed or moved to another package (additions are recorded with `bun run scripts/lib/frontend-contract-ids.ts`). Slot ids are not stored in the database; the ids that are persisted are the EXTENSION ids of dashboard widgets (saved layouts), which never changed.
+A slot id is permanent: it is the key every filler built against the slot carries inside its own bundle. Use ONE convention, `<pluginId>.<area>[.<name>]` for a slot a plugin owns (`catalog.system-tabs`, `healthcheck.editor.section`) and `core.<area>[.<name>]` for a slot the app shell owns (`core.shell.right-panel`): lowercase kebab-case segments separated by dots, no `plugin.` prefix, no camelCase. `scripts/frontend-contract-ids.test.ts` rejects a slot id that breaks the convention and fails when a slot, `FieldKind`, `OptionsResolverRef` or `defineMessages` id is removed, renamed or moved to another package (additions are recorded with `bun run scripts/lib/frontend-contract-ids.ts`). Slot ids are not stored in the database; the ids that are persisted are the EXTENSION ids of dashboard widgets (saved layouts).
 
 `createSlot` gives a slot the metadata type `SlotOrdering` (`{ order?: number }`) unless you pass your own. When EVERY field of a slot's metadata is optional, a filler may omit `metadata` entirely, so adding another optional field to the slot later never breaks an existing filler. A metadata type with a required field makes `metadata` required.
 
@@ -1506,88 +1075,29 @@ export interface MyTabMetadata {
 
 Use `useText()` from `@checkstack/frontend-api` where a translation resolver may be provided. The same holds for field hints: `field.text({ label, description, placeholder, help })` accept `Text`; the served JSON Schema carries the resolved English string, and a message ref also records its key in the `x-messages` hint. Runtime data (an entity name, a series name) is not a label and stays `string`. `scripts/slot-labels-are-text.test.ts` fails when a slot metadata type or a `RegistryDefinition` declares a label-like field as `string`.
 
----
+## Test it
 
-## Best Practices
+Render a contribution on the slot it fills. `as` picks who looks at it:
 
-### 1. Use Descriptive IDs
+```tsx
+import "@checkstack/test-utils-frontend/setup";
+import { it } from "bun:test";
+import { renderPlugin, userPersona } from "@checkstack/test-utils-frontend";
+import plugin from "./index";
 
-```typescript
-// ✅ Good
-id: "http-health-check"
-id: "slack-notification"
-
-// ❌ Bad
-id: "check1"
-id: "notif"
-```
-
-### 2. Provide Clear Descriptions
-
-```typescript
-label: "HTTP",
-description: "Checks if an HTTP endpoint is responding",
-```
-
-### 3. Use Zod Descriptions
-
-```typescript
-const config = z.object({
-  url: z.string().url().max(2048).describe("The URL to check"),
-  timeout: z.number().int().min(100).max(60_000).describe("Request timeout in milliseconds"),
-});
-```
-
-These descriptions are used to generate UI forms automatically. Bound every string, number and array (`.max()`, `.min()`): registries such as the auth and notification strategy registries reject an undescribed or unbounded config field at boot.
-
-### 4. Handle Errors Gracefully
-
-Turn an unknown thrown value into a message with `extractErrorMessage` from `@checkstack/common`, never with an `instanceof Error` check. For example, an integration provider's optional `testConnection`:
-
-```typescript
-import { extractErrorMessage } from "@checkstack/common";
-
-async testConnection(config) {
-  try {
-    await pingService(config);
-    return { ok: true };
-  } catch (error) {
-    return { ok: false, message: extractErrorMessage(error) };
-  }
-}
-```
-
-A health-check strategy is the exception: its `createClient` throws on a transport failure (connection refused, timeout), and the executor records it. See [Collector plugin development](/checkstack/developer-guide/backend/healthchecks/collectors/) for what may and may not fail a run.
-
-### 5. Test Strategies
-
-Inject the transport so a test does not need the network:
-
-```typescript
-import { describe, expect, it } from "bun:test";
-import { TcpHealthCheckStrategy } from "./strategy";
-
-describe("TcpHealthCheckStrategy", () => {
-  it("throws when the connection is refused", async () => {
-    const strategy = new TcpHealthCheckStrategy(() => ({
-      connect: () => Promise.reject(new Error("Connection refused")),
-      read: () => Promise.resolve(undefined),
-      close: () => {},
-    }));
-
-    await expect(
-      strategy.createClient({
-        config: { host: "localhost", port: 12345, timeout: 5000 },
-      }),
-    ).rejects.toThrow("Connection refused");
+it("adds its entry to the user menu", async () => {
+  const view = await renderPlugin({
+    plugin,
+    extension: "myplugin.user-menu.link",
+    as: userPersona(),
   });
+  await view.findByText("About this installation");
 });
 ```
 
-## Next Steps
+## Next steps
 
 - [Extension catalog](/checkstack/developer-guide/reference/extension-catalog/)
-- [Backend Plugin Development](/checkstack/developer-guide/backend/plugins/)
-- [Frontend Plugin Development](/checkstack/developer-guide/frontend/plugins/)
-- [Versioned Configurations](/checkstack/developer-guide/backend/versioned-configs/)
-- [Contributing Guide](/checkstack/developer-guide/getting-started/contributing/)
+- [Frontend plugins](/checkstack/developer-guide/frontend/plugins/)
+- [Access gating](/checkstack/developer-guide/frontend/access-gating/)
+- [Contributing guide](/checkstack/developer-guide/getting-started/contributing/)

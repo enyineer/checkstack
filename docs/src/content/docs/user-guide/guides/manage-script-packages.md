@@ -1,6 +1,6 @@
 ---
 title: "Manage npm packages for scripts"
-description: "Curate a pinned allowlist of npm packages, configure your registry, see where archives are stored, and watch per-host sync so scripts can import them everywhere."
+description: Curate a pinned allowlist of npm packages, configure your registry, see where archives are stored and watch every host sync them.
 ---
 
 Checkstack lets you maintain a global, admin-curated allowlist of npm packages that your TypeScript scripts can `import` in every script editor (automation `run_script` actions and inline-script health-check collectors). The central server is the only host that talks to your registry; it resolves and bundles the packages and distributes them to every core instance and satellite, so a script that imports an allowlisted package runs the same everywhere.

@@ -183,13 +183,13 @@ The component renders only for checks of your plugin's strategies (`ctx.strategy
 
 ### Accessing the data directly
 
-For a bespoke surface outside the slot, `useHealthCheckData` from `@checkstack/healthcheck-frontend` returns a ready-to-use context plus loading and access state.
+For a bespoke surface outside the slot, `useHealthCheckData` from `@checkstack/healthcheck-frontend` returns a ready-to-use context plus loading, error and access state. This is for plugins that ship with the platform: a third-party plugin never depends on `@checkstack/healthcheck-frontend`.
 
 ```tsx
 import { useHealthCheckData } from "@checkstack/healthcheck-frontend";
 
 function MyVisualization({ systemId, configurationId, strategyId, dateRange }) {
-  const { context, loading, hasAccess } = useHealthCheckData({
+  const { context, loading, hasAccess, error, refetch } = useHealthCheckData({
     systemId,
     configurationId,
     strategyId,
@@ -198,6 +198,9 @@ function MyVisualization({ systemId, configurationId, strategyId, dateRange }) {
 
   if (loading) return <Skeleton variant="card" />;
   if (!hasAccess) return <NoAccessBanner />;
+  if (error) {
+    return <QueryErrorState error={error} resource="check history" onRetry={refetch} />;
+  }
   if (!context) return null;
 
   return <MyChart buckets={context.buckets} />;
@@ -222,5 +225,3 @@ For the per-run view (pass/fail rows with expected vs actual), see the Assertion
 - [Health check data management](/checkstack/developer-guide/backend/healthchecks/data-management/) - the tiered storage and aggregation the buckets come from.
 - [Master-detail pattern](/checkstack/developer-guide/frontend/master-detail/) - the run history split view and `RunDetailPanel`.
 - [Extension points](/checkstack/developer-guide/frontend/extension-points/) - the general slot system.
-</content>
-</invoke>

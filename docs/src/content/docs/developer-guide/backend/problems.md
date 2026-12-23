@@ -465,7 +465,7 @@ defineProblemEvidenceRenderer({
 
 Stored evidence that no longer matches the schema (written by an older release) renders nothing and the page falls back to the table. Evidence is stored JSON, so add a new evidence field as `.optional()` and render it only when present; problems opened before the release keep their old evidence.
 
-Every kind needs a renderer, registered in the frontend plugin, and a test next to it (`problem-evidence.test.tsx` beside `problem-evidence.tsx`). `scripts/problem-evidence-renderers.test.ts` fails the build when a kind has no renderer, a renderer is not registered, or a renderer has no test that renders it. `renderProblemEvidence` from `@checkstack/test-utils-frontend` renders a renderer the way the problem page does (stored evidence parsed first, inside a router):
+Every kind needs a renderer, registered in the frontend plugin, and a test next to it (`problem-evidence.test.tsx` beside `problem-evidence.tsx`). In this repository, `scripts/problem-evidence-renderers.test.ts` fails when a kind has no renderer, a renderer is not registered, or a renderer has no test that renders it. `renderProblemEvidence` from `@checkstack/test-utils-frontend` renders a renderer the way the problem page does (stored evidence parsed first, inside a router):
 
 ```tsx
 import "@checkstack/test-utils-frontend/setup";
@@ -602,6 +602,32 @@ muteSources.register({
   });
 ```
 
+## Test a kind
+
+Prove that your source opens and recovers its problems, words its messages and gates reads correctly, without a database:
+
+```ts
+import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
+import { canReadProblemOfKind, staticGateFacts } from "@checkstack/problems-common";
+
+const problems = createInMemoryProblems({
+  kind: queueStuckProblem,
+  notify: async (context) => void sent.push(context),
+});
+await problems.handle.report({ ...input, condition: "bad" });
+await problems.handle.report({ ...input, condition: "clear" });
+await problems.advance(5 * 60_000); // fire the close timer
+expect(problems.messages.map((m) => m.message)).toEqual(["opened", "recovered"]);
+
+// Read leak: a team grant on another system does not reveal it.
+const facts = staticGateFacts({
+  scopes: [{ resourceType: catalogResourceTypes.system, scope: { kind: "ids", ids: ["other"] } }],
+});
+expect(canReadProblemOfKind({ kind: queueStuckProblem, key, facts })).toBe(false);
+```
+
+`createInMemoryProblems` runs the same pure lifecycle as the Postgres store, so flapping, quiet closes and relapses behave as in production. A `story` passed to `report` is normalized and stored the same way, and `problems()` and the notification `context.problem.story` expose it, so you can assert headlines, finding ids and links in a unit test.
+
 ## Test your contribution
 
 `@checkstack/problems-backend/testing` runs the real lifecycle engine, store and outbox on a test database with a clock you control. Use it in an integration test to prove your kind, link type or mute source end to end:
@@ -630,50 +656,23 @@ await env.drain();
 await env.sweepMutes(); // the minutely mute pass
 ```
 
-See `core/incident-backend/src/problem-suppression.it.test.ts` and `core/maintenance-backend/src/problem-suppression.it.test.ts`.
-
-
-## Test a kind
-
-Prove that your source opens and recovers its problems, words its messages and gates reads correctly, without a database:
-
-```ts
-import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
-import { canReadProblemOfKind, staticGateFacts } from "@checkstack/problems-common";
-
-const problems = createInMemoryProblems({
-  kind: queueStuckProblem,
-  notify: async (context) => void sent.push(context),
-});
-await problems.handle.report({ ...input, condition: "bad" });
-await problems.handle.report({ ...input, condition: "clear" });
-await problems.advance(5 * 60_000); // fire the close timer
-expect(problems.messages.map((m) => m.message)).toEqual(["opened", "recovered"]);
-
-// Read leak: a team grant on another system does not reveal it.
-const facts = staticGateFacts({
-  scopes: [{ resourceType: catalogResourceTypes.system, scope: { kind: "ids", ids: ["other"] } }],
-});
-expect(canReadProblemOfKind({ kind: queueStuckProblem, key, facts })).toBe(false);
-```
-
-`createInMemoryProblems` runs the same pure lifecycle as the Postgres store, so flapping, quiet closes and relapses behave as in production. A `story` passed to `report` is normalized and stored the same way, and `problems()` and the notification `context.problem.story` expose it, so you can assert headlines, finding ids and links in a unit test.
-
 ## Kinds that ship
 
 Every kind, with its key, recovery time, gate and default followers, is listed in [Problem kinds](/checkstack/user-guide/reference/problem-kinds/). Each lives in its owning plugin's `*-common/src/problems.ts`, with the reporter and message wording in `*-backend/src/problems.ts`. Automations open their own problems with the `automation.open_problem` and `automation.close_problem` actions (see [Open problems from automations](/checkstack/user-guide/guides/open-problems-from-automations/)).
 
 ## Automation triggers
 
-The outbox also emits one hook of `problemHooks` (`@checkstack/problems-common`) per lifecycle event, and automation-backend turns them into the triggers `automation.problem_opened`, `_escalated`, `_flapping`, `_recovered` and `_resolved` (formerly `_closed`; stored automations were migrated, the old id stays an alias) (`core/automation-backend/src/problem-triggers.ts`). The payload schema is `ProblemTriggerPayloadSchema`; automation marks its `systemId` as a catalog system so a run is about the problem's system.
+The outbox also emits one hook of `problemHooks` (`@checkstack/problems-common`) per lifecycle event, and automation-backend turns them into the triggers `automation.problem_opened`, `_escalated`, `_flapping`, `_recovered` and `_resolved` (`core/automation-backend/src/problem-triggers.ts`). The payload schema is `ProblemTriggerPayloadSchema`; automation marks its `systemId` as a catalog system so a run is about the problem's system.
 
 | Hook | Timeline event | Notes |
 | --- | --- | --- |
 | `problems.problem.opened` | `opened` | |
 | `problems.problem.escalated` | `escalated` | `note` is `"<old> -> <new>"`. |
-| `problems.problem.flapped` | `reopened` | Formerly `problems.problem.flapping` (a `legacyIds` entry); the trigger stays `automation.problem_flapping`. |
+| `problems.problem.flapped` | `reopened` | The trigger is `automation.problem_flapping`. |
 | `problems.problem.recovered` | `recovering` | Only when the problem is `recovering`; a pass while flapping writes no outbox row. |
-| `problems.problem.resolved` | `closed` | Formerly `problems.problem.closed` (a `legacyIds` entry). |
+| `problems.problem.resolved` | `closed` | |
+
+A subscriber ignores event values it does not know: a later release may add hooks and payload values.
 
 The hook is emitted after the kind's `notify` and the link hooks, so a failing notify retries the row without starting automations twice; delivery is at least once (a crash between the emit and the stamp emits it again). Mutes do not apply: a muted problem still fires its triggers. The outbox drains only once every plugin is up (hooks can be emitted from `afterPluginsReady` on); rows written earlier wait for the next dispatch job or the minutely sweep. `createProblemsTestEnv` records every emitted trigger in `env.triggers`.
 
@@ -715,7 +714,7 @@ const result = await problemsClient.setProblemResponder({
 - Access: the `problems.responder.operate` rule (capability "Assign problem responders", level operate) is enforced by the procedure; the handler also applies the problem's kind read gate (`canAssignResponder`, the same decision as `getProblem`), so a caller who cannot read the problem gets `NOT_FOUND`. Trusted services pass the gate. The new responder must be an existing user, otherwise `BAD_REQUEST`.
 - Every change adds a `responder` timeline event ("Responder: Ada", "Responder cleared"); a no-op writes nothing.
 - Reads: `ProblemSummary` carries `responderUserId` and `responderName` (resolved from auth when read).
-- A deleted user is cleared from every problem (`core.user.deleted`, work-queue delivery).
+- A deleted user is cleared from every problem (through `env.onUserDeleted`).
 - Home: problems contributes a `triageResponderExtensionPoint` provider that names the responder of each system's longest-open active problem, so Home shows "Responder: <name>" without triage knowing problems.
 
 ## Storage and retention
@@ -735,7 +734,3 @@ Closed problems, their timelines and links are deleted after the retention set i
 - At boot, every registered kind's gate rules must be registered access rules and its resource types registered resource kinds; otherwise the plugin fails loudly.
 - `mutes.it.test.ts` pins mute links in the same commit, `ended` while the mute still covers, a hand-over to another mute, the sweep, a failing source and that one drain sends every queued message of a problem in order.
 - `problems.it.test.ts` pins the lifecycle, flapping (four messages, one row), `sourceEventId` dedupe, concurrent reports under the advisory lock, crash-safe dispatch with a stable idempotency key, `SKIP LOCKED` claims, the per-kind read leak matrix, deletes, retention, mutes and the index plans (`EXPLAIN`).
-
-## Automation hooks
-
-The outbox emits one hook per lifecycle moment: `problems.problem.opened`, `.recovered`, `.flapping`, `.closed` and `.escalated` (`problemHooks` in `problems-common`). Delivery is at least once. The payload's `key` is the kind's key at the kind's current version. A subscriber ignores event values it does not know: new lifecycle moments are added as new hooks, and a payload enum may gain values in a minor release.

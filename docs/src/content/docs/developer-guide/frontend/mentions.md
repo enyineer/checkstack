@@ -167,9 +167,25 @@ export const IncidentMentionRegistrar = () => {
     });
   }, [items]);
 
+  // Which of these ids may this viewer read? Without this, mentions of the
+  // type always render as plain text.
+  useEffect(() => {
+    setMentionResolve({
+      type: "incident",
+      resolveRefs: async ({ ids }) => {
+        const { incidents } = await client.resolveIncidentRefs.call({ ids });
+        return incidents.map((incident) => incident.id);
+      },
+    });
+  }, [client]);
+
   return <></>;
 };
 ```
+
+Back `resolveRefs` with a batch procedure of your plugin that takes ids and
+returns only the readable ones. Do not derive it from the search list: that list
+is capped, so a record that is missing from it may still be readable.
 
 > [!WARNING]
 > Mount the registrar on `ShellHeadlessSlot` (mounted once by the shell), never on a
@@ -208,7 +224,8 @@ with no lifecycle is not demoted below every other type's live records.
 ## Consuming it
 
 ```tsx
-const { onMentionSearch, resolveMention } = useMentions();
+const { onMentionSearch } = useMentions();
+const { resolveMention } = useMentionResolution({ documents: [description] });
 
 return (
   <>
@@ -217,6 +234,11 @@ return (
   </>
 );
 ```
+
+Use `useMentions` for writing and `useMentionResolution` for rendering. The
+second asks the owning plugins which of the referenced records this viewer may
+read, in one request for all documents of the page, and links only those. Pass
+it every text the page renders (the description and each update).
 
 Pass `onMentionSearch` to every markdown field whose content is rendered with a
 `resolveMention` - descriptions as well as update messages. Omitting it does not
@@ -250,6 +272,37 @@ Derived, not stored, deliberately: a second copy of the relationships would mean
 two writers of the same fact, and an edit that removed a reference would leave
 the stored copy behind. The label comes from the authored link text, so listing
 a reference needs no lookup.
+
+## Test it
+
+Mount your registrar and ask the picker's own search:
+
+```tsx
+import "@checkstack/test-utils-frontend/setup";
+import { waitFor } from "@testing-library/react";
+import { expect, it } from "bun:test";
+import { registerMentionRoutes, searchMentions } from "@checkstack/frontend-api";
+import { mockApi, renderPlugin } from "@checkstack/test-utils-frontend";
+import { WidgetsApi } from "@acme/widgets-common";
+import widgetsPlugin from "./index";
+
+it("suggests a widget by its name", async () => {
+  // The app does this when it registers your plugin.
+  for (const mention of widgetsPlugin.mentions ?? []) registerMentionRoutes(mention);
+  await renderPlugin({
+    plugin: widgetsPlugin,
+    extension: "widgets.mention-registrar",
+    apis: [
+      mockApi(WidgetsApi, {
+        listWidgets: async () => ({ items: [{ id: "w1", name: "Lobby" }], total: 1 }),
+      }),
+    ],
+  });
+  await waitFor(async () => {
+    expect(await searchMentions({ query: "lob" })).toMatchObject([{ label: "Lobby" }]);
+  });
+});
+```
 
 ## Current coverage
 

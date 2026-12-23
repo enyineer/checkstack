@@ -40,6 +40,11 @@ interface EmittedEvent { hook: string; payload: unknown; }
 interface ExtensionPointStub { ref: ExtensionPoint<unknown>; handle: unknown; }
 ```
 
+### FakeCacheManager
+```ts
+type FakeCacheManager = CacheManager & { entries: Map<string, { value: unknown; expiresAt?: number; }>; };
+```
+
 ### FakeRateLimiter
 ```ts
 type FakeRateLimiter = RateLimiterService & { windows: Map<string, { count: number; windowStart: number; }>; };
@@ -253,6 +258,11 @@ function connectSshExecClient({ host, port, username, password, timeout, }: { ho
 ### createCallContext
 ```ts
 function createCallContext({ principal, auth, context, }: { principal: Principal; auth?: RpcContext["auth"]; context?: Partial<RpcContext>; }): RpcContext
+```
+
+### createFakeCacheManager
+```ts
+function createFakeCacheManager({ now, }?: { now?: () => number; }): FakeCacheManager
 ```
 
 ### createFakeRateLimiter

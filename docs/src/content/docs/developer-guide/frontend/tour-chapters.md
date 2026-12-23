@@ -9,7 +9,7 @@ This page shows how to add a chapter. The user-facing description is in [The wel
 
 ## Why chapters live in the tips packages
 
-The tour needs a place that every feature plugin may depend on and that depends on none of them. `@checkstack/tips-common`, `@checkstack/tips-backend-api` (the extension point), `@checkstack/tips-backend` and `@checkstack/tips-frontend` already sit at that spot (they own per-user dismissals), so the tour extends them instead of adding a fourth package family. The tips packages never import a feature plugin: chapters arrive through a frontend slot and a backend extension point, so the dependency runs from the feature to the tour (see the dependency rules in `.claude/rules/dependencies.md`).
+The tour needs a place that every feature plugin may depend on and that depends on none of them. `@checkstack/tips-common`, `@checkstack/tips-backend-api` (the extension point), `@checkstack/tips-backend` and `@checkstack/tips-frontend` already sit at that spot (they own per-user dismissals), so the tour extends them instead of adding a fourth package family. The tips packages never import a feature plugin: chapters arrive through a frontend slot and a backend extension point, so the dependency runs from the feature to the tour (see [Dependency direction](/checkstack/developer-guide/architecture/dependency-direction/)).
 
 ## The shape of a chapter
 
@@ -117,7 +117,7 @@ Pick the procedure that matches the level: a list or read procedure for `view`, 
 
 | Write | Element |
 | --- | --- |
-| `navAnchor(IaNodes.systems)` | A level-1 sidebar entry (`home`, `systems`, `monitors`, `incidents`, `explore`, `automations`, `settings`) |
+| `navAnchor(IaNodes.systems)` | A level-1 sidebar entry (`home`, `systems`, `problems`, `monitors`, `incidents`, `explore`, `automations`, `settings`) |
 | `navAnchor(sloRoutes.routes.overview)` | A listed child page in the sidebar |
 | `navAnchor(secretsSettingsPage)` | A page in the Settings navigation (pass the settings descriptor) |
 
@@ -139,7 +139,7 @@ A step stays readable when its element is not on the page, so an anchor never bl
 
 ## Register the chapter
 
-Frontend: list `defineTourChapters` (from `@checkstack/tips-common`) in the `extensions` of your plugin. It builds the extension (`<pluginId>.tour`) the tips plugin reads from the `TourChaptersSlot`, so there is no id to write. The plugin shape has no tour field: a tour chapter is a contribution to the tips plugin's slot like any other.
+Frontend: list `defineTourChapters` (from `@checkstack/tips-common`) in the `extensions` of your plugin. It builds the extension (`<pluginId>.tour`) the tips plugin reads from the `TourChaptersSlot`, so there is no id to write.
 
 ```tsx
 // core/incident-frontend/src/index.tsx
@@ -207,7 +207,7 @@ export const catalogTourContribution = defineTourContribution({
 });
 ```
 
-Register the contribution on the frontend and the backend exactly like a chapter (`defineTourChapters` and the `register` call). Done detection works the same way, keyed `<chapterId>/<stepId>`:
+Register the contribution on the frontend and the backend exactly like a chapter (`defineTourChapters` and the call in `init`). Done detection works the same way, keyed `<chapterId>/<stepId>`:
 
 ```tsx
 extensions: [
@@ -238,7 +238,7 @@ The tour is an extra on top of the app, so it fails alone:
 
 ## Done detection
 
-Progress should be real, not clicks on Next. A step can report whether it is done through a hook keyed `<chapterId>/<stepId>`, passed as `tour.stepDone`. Keep it on a query the page already makes, return `undefined` while unknown, and omit the hook when there is no honest signal (the person can still mark the chapter done). The "Add a system" step of First steps, contributed by the catalog plugin, is done once the catalog has a system:
+Progress should be real, not clicks on Next. A step can report whether it is done through a hook keyed `<chapterId>/<stepId>`, passed as `stepDone` to `defineTourChapters`. Keep it on a query the page already makes, return `undefined` while unknown, and omit the hook when there is no honest signal (the person can still mark the chapter done). The "Add a system" step of First steps, contributed by the catalog plugin, is done once the catalog has a system:
 
 ```ts
 export function useHasSystem(): boolean | undefined {

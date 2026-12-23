@@ -1,6 +1,6 @@
 ---
 title: Building automations with the assistant
-description: How the chat assistant discovers real platform values, chooses integration actions vs fetch scripts, gates with side-effect-free conditions, and wires artifacts so a proposed automation actually saves and runs.
+description: How the assistant finds real platform values, picks integration actions or scripts, gates steps and wires artifacts, so a proposed automation saves and runs.
 ---
 
 The chat assistant can draft a full automation, but a model that guesses at values it should source from the platform produces automations that fail to save or run. Three failure modes recur: an invented `runAs` that does not exist, a hand-rolled HTTP fetch with a placeholder URL or token instead of a configured connection, and a script return value that is never wired downstream. The platform closes all three with discovery tools the model calls before drafting, propose-time validation that rejects the bad cases with actionable messages, and a guidance section, contributed by the automation plugin and included in the prompt whenever an automation tool is available, that steers the model toward the working pattern.

@@ -184,11 +184,11 @@ export interface AccessApi {
    *
    * Pass the contract procedure (e.g. `AutomationApi.contract.updateAutomation`)
    * and, for per-instance modes, the input about to be sent. The hook reads the
-   * declared mode and dispatches: `global` → `useAccess`, `idParam` →
+   * declared mode and dispatches: `global` → `useAccess`, `id` →
    * per-instance grant on the resolved id, `create` → create capability,
-   * `type-scoped` → global-or-any-team-grant, `listFilter`/`record`/`bulk`
+   * `type` → global-or-any-team-grant, `listFilter`/`record`/`bulk`
    * → open (server post-filters). `parent` (a for-parent read/write) is
-   * normalized to an `idParam`/`open` gate on the parent type + a reconstructed
+   * normalized to an `id`/`open` gate on the parent type + a reconstructed
    * parent rule. Because the mode is derived, a call site can no longer gate on
    * the wrong thing - the drift class the "global-only team-grant" audit
    * surfaced.
