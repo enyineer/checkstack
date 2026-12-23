@@ -128,8 +128,8 @@ describe("SLO editor page", () => {
       save.click();
     });
     // Listed as a blocker in the save bar (a jump link) and inline under the field.
-    expect(view.getByRole("button", { name: "System is required." })).toBeTruthy();
-    expect(view.getAllByText("System is required.").length).toBeGreaterThan(1);
+    expect(view.getByRole("button", { name: "Choose a system." })).toBeTruthy();
+    expect(view.getAllByText("Choose a system.").length).toBeGreaterThan(1);
     expect(created).toEqual([]);
   });
 

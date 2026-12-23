@@ -39,7 +39,7 @@ describe("logStreamSettingsForm", () => {
     expect(logStreamSettingsForm.schema.safeParse(valid).success).toBe(true);
     const tooLong = logStreamSettingsForm.schema.safeParse({ ...valid, rawRetentionDays: 120 });
     expect(tooLong.success).toBe(false);
-    expect(tooLong.error?.issues[0]?.message).toBe("Must be at most 90 days.");
+    expect(tooLong.error?.issues[0]?.message).toBe("Enter a time from 1 day to 90 days.");
     expect(
       logStreamSettingsForm.schema.safeParse({ ...valid, infoSampleRate: 1.5 }).success,
     ).toBe(false);

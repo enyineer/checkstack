@@ -28,7 +28,7 @@ export function withoutComments(source: string): string {
 /** Every opening tag of an element, with its attributes. */
 function openingTags({ source, tag }: { source: string; tag: string }): string[] {
   const tags: string[] = [];
-  for (const match of source.matchAll(new RegExp(`<${tag}(?=[\\s>])`, "g"))) {
+  for (const match of source.matchAll(new RegExp(String.raw`<${tag}(?=[\s>])`, "g"))) {
     let depth = 0;
     let end = match.index;
     while (end < source.length) {

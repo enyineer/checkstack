@@ -119,7 +119,7 @@ describe("sloEditorIssues", () => {
       {
         section: "scope",
         anchor: "slo-systemId",
-        message: "System is required.",
+        message: "Choose a system.",
         path: "systemId",
       },
     ]);
@@ -141,7 +141,8 @@ describe("sloEditorIssues", () => {
       ["objective", "slo-target"],
       ["objective", "slo-windowDays"],
     ]);
-    expect(issues[1]?.message).toBe("Must be at most 100%.");
+    expect(issues[1]?.message).toBe("Enter a number from 0 to 100%.");
+    expect(issues[2]?.message).toBe("Enter a time from 1 day to 3650 days.");
   });
 
   test("edit validates without the fixed scope", () => {
@@ -155,7 +156,7 @@ describe("sloEditorIssues", () => {
 
   test("sloFieldErrors keys the messages by field path", () => {
     const issues = sloEditorIssues({ mode: "create", value: sloEditorInitialValue({}) });
-    expect(sloFieldErrors({ problems: issues })).toEqual({ systemId: "System is required." });
+    expect(sloFieldErrors({ problems: issues })).toEqual({ systemId: "Choose a system." });
   });
 });
 

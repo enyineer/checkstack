@@ -91,10 +91,10 @@ describe("ProviderEditorPage: create", () => {
     const view = await renderEditor({ start: "/settings/gitops/provider/new" });
     await view.findByRole("radio", { name: /GitHub/ });
     // Untouched: no blocker yet. Save lists it and creates nothing.
-    expect(view.queryAllByText("Target is required")).toHaveLength(0);
+    expect(view.queryAllByText("Enter a target.")).toHaveLength(0);
     fireEvent.click(view.getByRole("button", { name: "Add provider" }));
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(view.getAllByText("Target is required").length).toBeGreaterThan(0);
+    expect(view.getAllByText("Enter a target.").length).toBeGreaterThan(0);
     expect(mutationCalls(view, "createProvider")).toHaveLength(0);
   });
 
@@ -102,7 +102,7 @@ describe("ProviderEditorPage: create", () => {
     const view = await renderEditor({ start: "/settings/gitops/provider/new" });
     await view.findByRole("radio", { name: /GitHub/ });
     typeInto(field(view, "target"), "acme/infra");
-    await waitFor(() => expect(view.queryByText("Target is required")).toBeNull());
+    await waitFor(() => expect(view.queryByText("Enter a target.")).toBeNull());
     fireEvent.click(view.getByRole("button", { name: "Add provider" }));
     await view.findByText("Providers list");
     const [call] = mutationCalls(view, "createProvider");
@@ -119,7 +119,7 @@ describe("ProviderEditorPage: edit", () => {
     await waitFor(() => expect(field(view, "target").value).toBe("acme/platform"));
     expect(view.getByRole("radio", { name: /GitLab/ }).hasAttribute("disabled")).toBe(true);
     typeInto(field(view, "target"), "acme/other");
-    fireEvent.click(await view.findByRole("button", { name: "Save" }));
+    fireEvent.click(await view.findByRole("button", { name: "Save changes" }));
     await view.findByText("Providers list");
     const [call] = mutationCalls(view, "updateProvider");
     expect(call?.input).toMatchObject({ id: "p1", config: { target: "acme/other" } });

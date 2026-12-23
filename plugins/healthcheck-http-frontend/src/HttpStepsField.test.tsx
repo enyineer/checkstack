@@ -205,7 +205,7 @@ describe("HttpStepsField: problems", () => {
       />,
     );
     const second = card(container, "Who am I");
-    expect(second.textContent).toContain("Extract 1 variable: Use letters, digits and underscores");
+    expect(second.textContent).toContain("Extract 1 variable: use letters, digits and underscores");
     expect(card(container, "Log in").textContent).not.toContain("Use letters");
     const panel = await openPanel(container, "Who am I");
     expect(within(panel).getByRole("tab", { name: /extract/i }).getAttribute("aria-selected")).toBe("true");

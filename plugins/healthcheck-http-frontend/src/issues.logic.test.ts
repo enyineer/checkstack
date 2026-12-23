@@ -35,7 +35,7 @@ describe("describeIssuePlace and issueLine", () => {
     expect(describeIssuePlace({ path: ["url"] })).toBe("URL");
     expect(describeIssuePlace({ path: ["headers", 1, "value"] })).toBe("Header 2 value");
     expect(describeIssuePlace({ path: ["extract", 0, "expression"] })).toBe("Extract 1 expression");
-    expect(issueLine({ issue: { path: ["url"], message: "Required" } })).toBe("URL: Required");
+    expect(issueLine({ issue: { path: ["url"], message: "Required" } })).toBe("URL: required");
     expect(issueLine({ issue: { path: [], message: "Bad" } })).toBe("Bad");
   });
 });

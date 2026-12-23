@@ -3,6 +3,7 @@ import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { fillStepDefaults } from "./fill-defaults.logic";
 
 const definition = AutomationDefinitionSchema.parse({
+  name: "Notify",
   triggers: [{ event: "a.b", config: {} }],
   conditions: [],
   actions: [
