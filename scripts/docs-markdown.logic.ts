@@ -40,7 +40,19 @@ export interface FenceProblem {
   problem: string;
 }
 
-const FENCE = /^(\s*(?:>\s?)*(?:[-*]\s+|\d+\.\s+)?\s*)(`{3,}|~{3,})(.*)$/;
+/** The fence of a line, also inside a quote or a list item. */
+function readFence(
+  text: string,
+): { prefix: string; marker: string; info: string } | undefined {
+  const start = text.search(/`{3}|~{3}/);
+  if (start === -1) return;
+  const prefix = text.slice(0, start);
+  if (!/^(?:[-*]|\d+\.)?$/.test(prefix.replaceAll(/[\s>]/g, ""))) return;
+  const character = text[start];
+  let end = start;
+  while (text[end] === character) end++;
+  return { prefix, marker: text.slice(start, end), info: text.slice(end) };
+}
 
 /**
  * The code blocks of a page and what is wrong with its fences:
@@ -62,10 +74,10 @@ export function readCodeBlocks({ source }: { source: string }): {
     | undefined;
   for (const [index, text] of source.split("\n").entries()) {
     const line = index + 1;
-    const match = FENCE.exec(text);
+    const match = readFence(text);
     if (!open) {
       if (!match) continue;
-      const [, prefix = "", marker = "", info = ""] = match;
+      const { prefix, marker, info } = match;
       // An info string of a backtick fence cannot contain a backtick: that is inline code.
       if (marker.startsWith("`") && info.includes("`")) continue;
       open = { line, marker, indent: prefix.length, info: info.trim(), code: [] };
@@ -74,9 +86,8 @@ export function readCodeBlocks({ source }: { source: string }): {
       }
       continue;
     }
-    const closing = match?.[2];
-    if (closing && closing[0] === open.marker[0] && closing.length >= open.marker.length) {
-      if ((match[3] ?? "").trim() === "") {
+    if (match && match.marker[0] === open.marker[0] && match.marker.length >= open.marker.length) {
+      if (match.info.trim() === "") {
         const [language = "", ...meta] = open.info.split(/\s+/);
         const { indent } = open;
         blocks.push({

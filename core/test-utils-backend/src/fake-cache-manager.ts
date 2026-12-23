@@ -9,6 +9,10 @@ export type FakeCacheManager = CacheManager & {
   entries: Map<string, { value: unknown; expiresAt?: number }>;
 };
 
+async function noBackends(): Promise<never> {
+  throw new Error("The fake cache manager has no backends to switch to.");
+}
+
 /**
  * In-memory stand-in for `coreServices.cacheManager`: values expire after their
  * TTL and an invalidation removes them, so a test can prove that a write
@@ -45,20 +49,17 @@ export function createFakeCacheManager({
     },
     has: async ({ key }) => live(key) !== undefined,
   };
-  const noBackends = async (): Promise<never> => {
-    throw new Error("The fake cache manager has no backends to switch to.");
-  };
   return {
     entries,
     getProvider: () => provider,
     getActivePlugin: () => "memory",
     getPlugins: () => [],
-    getPlugin: () => undefined,
+    getPlugin: () => {},
     getActiveConfig: () => ({}),
     getConfigView: async () => ({ config: {}, storedSecretFields: [] }),
     setActiveBackend: noBackends,
     testBackend: noBackends,
-    getActiveState: (): CacheActiveState => ({ status: "active" }),
+    getActiveState: (): CacheActiveState => ({ status: "active", pluginId: "memory" }),
     shutdown: async () => {},
   };
 }

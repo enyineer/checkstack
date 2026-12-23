@@ -42,6 +42,12 @@ function scopedTo({
   };
 }
 
+const noop = async () => ({ entityId: "stub" });
+const noDelete = async () => {};
+const unused = () => {
+  throw new Error("service is not available in the docs test");
+};
+
 export function buildKindRegistry({
   strategies = [{ strategy: new HttpHealthCheckStrategy(), owner: httpMetadata }],
   collectors = [{ collector: new RequestCollector(), owner: httpMetadata }],
@@ -50,9 +56,6 @@ export function buildKindRegistry({
   collectors?: ReadonlyArray<Parameters<CollectorRegistryStore["register"]>[0]>;
 } = {}) {
   const kindRegistry = createEntityKindRegistry();
-  const noop = async () => ({ entityId: "stub" });
-  const noDelete = async () => {};
-
   kindRegistry.register(
     {
       ...systemKindStatic,
@@ -93,9 +96,6 @@ export function buildKindRegistry({
   const collectorRegistry = new CollectorRegistryStore();
   for (const entry of collectors) collectorRegistry.register(entry);
 
-  const unused = () => {
-    throw new Error("service is not available in the docs test");
-  };
   registerHealthcheckGitOpsKinds({
     kindRegistry: scopedTo({ registry: kindRegistry, plugin: healthcheckMetadata }),
     createService: unused,
