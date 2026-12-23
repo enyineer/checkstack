@@ -66,7 +66,7 @@ function createHoldingQueueManager() {
       },
     };
   };
-  return { getQueue: queue, groupsOf: (name: string) => [...(queues.get(name)?.keys() ?? [])] };
+  return { getQueue: queue, labelJobs: () => {}, groupsOf: (name: string) => [...(queues.get(name)?.keys() ?? [])] };
 }
 
 describe("events during a switch", () => {

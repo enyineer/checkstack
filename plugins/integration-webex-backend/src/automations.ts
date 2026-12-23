@@ -27,7 +27,7 @@ import {
  * automation. Enforced by the dispatch engine before the action runs.
  */
 export const webexAccess = {
-  postMessage: defineAccessRule(pluginMetadata, { resource: "post_message", label: "Webex message", level: "manage", description: "Post Webex messages from an automation" }),
+  postMessage: defineAccessRule(pluginMetadata, { resource: "post_message", label: "Webex message", labelPlural: "Webex messages", level: "manage", description: "Post Webex messages from an automation" }),
 };
 
 const WEBEX_API_BASE = "https://webexapis.com/v1";

@@ -28,7 +28,7 @@ const kind = defineProblemKind({
   }),
   gate: {
     by: "rule",
-    rule: defineAccessRule(meta, { label: "Queue",
+    rule: defineAccessRule(meta, { label: "Queue", labelPlural: "Queues",
       resource: "queue",
       level: "read",
       description: "Read",

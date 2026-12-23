@@ -8,6 +8,7 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const scheduleResource = defineResource(pluginMetadata, "schedule", {
   label: "Schedule",
+  labelPlural: "Schedules",
   levels: {
     read: { description: "See on-call schedules and who is on call" },
     manage: {
@@ -20,6 +21,7 @@ export const scheduleResource = defineResource(pluginMetadata, "schedule", {
 /** Escalation policies: who is reached, in which order, when nobody answers. */
 export const policyResource = defineResource(pluginMetadata, "policy", {
   label: "Escalation policy",
+  labelPlural: "Escalation policies",
   levels: {
     read: { description: "See escalation policies" },
     manage: { description: "Create, edit and delete escalation policies" },
@@ -35,14 +37,14 @@ export const policyResource = defineResource(pluginMetadata, "policy", {
  */
 export const pageAccess = {
   read: defineAccessRule(pluginMetadata, {
-    resource: "page", label: "Page",
+    resource: "page", label: "On-call alert", labelPlural: "On-call alerts",
     level: "read",
-    description: "See pages and their timeline",
+    description: "See on-call alerts and their timeline",
   }),
   operate: defineAccessRule(pluginMetadata, {
-    resource: "page", label: "Page",
+    resource: "page", label: "On-call alert", labelPlural: "On-call alerts",
     level: "operate",
-    description: "Page on-call and acknowledge or resolve pages",
+    description: "Alert the people on call, and acknowledge or resolve on-call alerts",
   }),
 };
 

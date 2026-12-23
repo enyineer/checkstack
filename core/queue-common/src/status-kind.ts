@@ -11,6 +11,7 @@ const JOB_STATE_KIND: Readonly<Record<JobStateDto, StatusOrNeutral>> = {
   completed: "up",
   failed: "down",
   active: "neutral",
+  scheduled: "neutral",
   waiting: "neutral",
   pending: "neutral",
   delayed: "neutral",

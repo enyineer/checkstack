@@ -7,38 +7,36 @@ import {
 } from "./Alert";
 import { AlertTriangle } from "lucide-react";
 
-/**
- * Warns operators that the metrics being displayed reflect a single process
- * — relevant when the underlying backend is in-memory and the deployment is
- * (or could become) horizontally scaled.
- *
- * Renders nothing when `scope === "cluster"`.
- */
 export interface InstanceScopeBannerProps {
-  scope: "instance" | "cluster";
-  /** What the metrics are about ("Queue" / "Cache"). Used in the title only. */
+  /**
+   * What the numbers cover: this server (`"instance"`) or all of them
+   * (`"cluster"`). Leave it out while it is not known yet.
+   */
+  scope: "instance" | "cluster" | undefined;
+  /** What the servers would share, as it reads in a sentence: "queue", "cache". */
   subject: string;
-  /** Recommendation text — e.g. "switch to a Redis-backed queue". */
-  recommendation: string;
 }
 
+/**
+ * Says that the numbers below come from one server, and what to do about it.
+ * Shown when the queue or the cache lives in the memory of a server. Nothing is
+ * shown when all servers share one, or while that is not known yet.
+ */
 export const InstanceScopeBanner = ({
   scope,
   subject,
-  recommendation,
 }: InstanceScopeBannerProps) => {
-  if (scope === "cluster") return null;
+  if (scope !== "instance") return null;
   return (
     <Alert variant="warning">
       <AlertIcon>
         <AlertTriangle className="h-4 w-4" />
       </AlertIcon>
       <AlertContent>
-        <AlertTitle>{subject}: instance-local metrics</AlertTitle>
+        <AlertTitle>These numbers are from one server</AlertTitle>
         <AlertDescription>
-          These figures reflect this server instance only. In a horizontally
-          scaled deployment, each replica reports its own numbers depending on
-          which one your request hit. {recommendation}
+          If you run several, reloading may show another server&apos;s numbers.
+          Choose Redis so all of them share one {subject}.
         </AlertDescription>
       </AlertContent>
     </Alert>

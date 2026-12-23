@@ -87,6 +87,7 @@ describe("createPluginEnv", () => {
   it("refuses a resource of another plugin", async () => {
     const theirs = defineResource(testPluginMetadata({ pluginId: "theirs" }), "thing", {
       label: "Thing",
+      labelPlural: "Things",
       levels: { read: { description: "See." }, manage: { description: "Edit." } },
     } as never);
     await expect(

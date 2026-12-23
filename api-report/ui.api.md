@@ -602,7 +602,7 @@ interface DataTableProps<TData> { data: TData[]; columns: DataTableColumn<TData>
 
 ### DateFormatters
 ```ts
-interface DateFormatters { date: (value: DateInput | null | undefined) => string; dateTime: (value: DateInput | null | undefined) => string; dateTimeSeconds: (value: DateInput | null | undefined) => string; dateTimeMilliseconds: (value: DateInput | null | undefined) => string; time: (value: DateInput | null | undefined) => string; relative: (value: DateInput | null | undefined) => string; }
+interface DateFormatters { date: (value: DateInput | null | undefined) => string; dateTime: (value: DateInput | null | undefined) => string; dateTimeSeconds: (value: DateInput | null | undefined) => string; dateTimeMilliseconds: (value: DateInput | null | undefined) => string; time: (value: DateInput | null | undefined) => string; relative: typeof formatRelativeTime; }
 ```
 
 ### DateInput
@@ -1117,7 +1117,7 @@ interface FormRowProps { label: string; htmlFor?: string; hint?: React.ReactNode
 
 ### FormatBytesOptions
 ```ts
-interface FormatBytesOptions { binary?: boolean; fractionDigits?: number; }
+interface FormatBytesOptions { fractionDigits?: number; }
 ```
 
 ### FormatMetricUnitValueOptions
@@ -1133,6 +1133,11 @@ interface FormatNumberOptions { minimumFractionDigits?: number; maximumFractionD
 ### FormatPercentOptions
 ```ts
 interface FormatPercentOptions { alreadyPercent?: boolean; fractionDigits?: number; }
+```
+
+### FormatRelativeTimeOptions
+```ts
+interface FormatRelativeTimeOptions { style?: RelativeTimeStyle; now?: Date; }
 ```
 
 ### FreshnessIndicator
@@ -1292,12 +1297,12 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> { inval
 
 ### InstanceScopeBanner
 ```ts
-const InstanceScopeBanner: ({ scope, subject, recommendation, }: InstanceScopeBannerProps) => JSX.Element | null
+const InstanceScopeBanner: ({ scope, subject, }: InstanceScopeBannerProps) => JSX.Element | null
 ```
 
 ### InstanceScopeBannerProps
 ```ts
-interface InstanceScopeBannerProps { scope: "instance" | "cluster"; subject: string; recommendation: string; }
+interface InstanceScopeBannerProps { scope: "instance" | "cluster" | undefined; subject: string; }
 ```
 
 ### JsonSchema
@@ -1527,7 +1532,7 @@ const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps>
 
 ### NO_VALUE
 ```ts
-const NO_VALUE: "–"
+const NO_VALUE: "-"
 ```
 
 ### NavBadge
@@ -1538,6 +1543,16 @@ const NavBadge: React.FC<NavBadgeProps>
 ### NavBadgeProps
 ```ts
 interface NavBadgeProps { count: number; status: StatusOrNeutral; label: string; mode: "docked" | "rail"; }
+```
+
+### NoValue
+```ts
+const NoValue: ({ word, srLabel, className }: NoValueProps) => JSX.Element
+```
+
+### NoValueProps
+```ts
+interface NoValueProps { word?: string; srLabel?: string; className?: string; }
 ```
 
 ### NotFound
@@ -1563,6 +1578,16 @@ const OTHER_SERIES_STYLE: SeriesStyle
 ### OWN_CONTROL_SELECTOR
 ```ts
 const OWN_CONTROL_SELECTOR: "a, button, input, select, textarea, label, summary, [role='button'], [role='menuitem'], [role='checkbox'], [role='switch'], [role='tab'], [role='link'], [data-own-control]"
+```
+
+### OnOffBadge
+```ts
+const OnOffBadge: ({ on, size, className }: OnOffBadgeProps) => JSX.Element
+```
+
+### OnOffBadgeProps
+```ts
+interface OnOffBadgeProps { on: boolean; size?: "sm" | "md"; className?: string; }
 ```
 
 ### OptionCard
@@ -1858,6 +1883,11 @@ function ReferencedItems({ documents, resolve, renderLink, className, }: Referen
 ### ReferencedItemsProps
 ```ts
 interface ReferencedItemsProps { documents: readonly string[]; resolve: (ref: ExtractedMention) => ResolvedReference | undefined; renderLink: (reference: ResolvedReference) => React.ReactNode; className?: string; }
+```
+
+### RelativeTimeStyle
+```ts
+type RelativeTimeStyle = "short" | "long";
 ```
 
 ### RenderResultCustomView
@@ -3695,16 +3725,6 @@ function formatClockParts({ hour, minute, second, twelveHour, }: { hour: number;
 function formatClockTime({ value, timeZone, }: { value: DateInput | null | undefined; timeZone?: string; }): string
 ```
 
-### formatCompactAgo
-```ts
-function formatCompactAgo({ from, now }: { from: Date; now: Date; }): string
-```
-
-### formatCompactSpan
-```ts
-function formatCompactSpan({ from, now }: { from: Date; now: Date; }): string
-```
-
 ### formatDate
 ```ts
 function formatDate(value: DateInput | null | undefined): string
@@ -3725,6 +3745,11 @@ function formatDateTimeMilliseconds(value: DateInput | null | undefined): string
 function formatDateTimeSeconds(value: DateInput | null | undefined): string
 ```
 
+### formatMeasuredValue
+```ts
+function formatMeasuredValue({ value }: { value: MeasuredValue | string; }): string
+```
+
 ### formatMetricUnitValue
 ```ts
 function formatMetricUnitValue({ value, unit, }: FormatMetricUnitValueOptions): string
@@ -3742,7 +3767,7 @@ function formatPercent(value: number, opts?: FormatPercentOptions): string
 
 ### formatRelativeTime
 ```ts
-function formatRelativeTime(value: DateInput | null | undefined): string
+function formatRelativeTime(value: DateInput | null | undefined, { style, now }?: FormatRelativeTimeOptions): string
 ```
 
 ### formatSecondsShort

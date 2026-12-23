@@ -67,13 +67,13 @@ kubectl -n checkstack rollout restart deploy/checkstack
 
 For a deeper troubleshooting guide, see [Installation troubleshooting](/checkstack/user-guide/troubleshooting/).
 
-## After you log in
+## After you sign in
 
 Once you are signed in as the first admin, you land on [Home](/checkstack/user-guide/concepts/home/) (`/`), which is empty. That is expected; nothing in Checkstack is seeded by default. There are no demo systems, no example checks, no fake data.
 
 Walk through the following short list before your first real health check.
 
-### 1. Confirm authentication strategies
+### 1. Check the sign-in methods
 
 Out of the box, the credential auth plugin is the only login method. If your organization uses SSO, configure SAML, OIDC, or LDAP before inviting other users:
 

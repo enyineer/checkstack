@@ -22,17 +22,18 @@ import {
 const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "widgets" });
 const widget = defineResource(pluginMetadata, "widget", {
   label: "Widget",
+  labelPlural: "Widgets",
   levels: {
     read: { description: "View widgets" },
     manage: { description: "Edit widgets" },
   },
 });
-const adminRule = defineAccessRule(pluginMetadata, { label: "Admin",
+const adminRule = defineAccessRule(pluginMetadata, { label: "Admin", labelPlural: "Admins",
   resource: "admin",
   level: "manage",
   description: "Administer widgets",
 });
-const publicRule = defineAccessRule(pluginMetadata, { label: "Board",
+const publicRule = defineAccessRule(pluginMetadata, { label: "Board", labelPlural: "Boards",
   resource: "board",
   level: "read",
   description: "See the public board",

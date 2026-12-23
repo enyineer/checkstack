@@ -50,7 +50,7 @@ describe("buildSloFailing", () => {
       kind: "slo",
       sourceId: "slo",
       name: "99.9% over 30 days (all checks)",
-      lastResult: "Breaching: 0% of the error budget left",
+      lastResult: "Missed: 0% of the error budget left",
       href: "/slos/breach",
     });
     expect(items[1]?.name).toBe("99.9% over 30 days (API)");

@@ -3,7 +3,9 @@ import { z } from "zod";
 import type { Logger } from "@checkstack/backend-api";
 import { resolveJobNames } from "@checkstack/backend-api";
 import {
+  JobLabels,
   isUnrecoverableJobError,
+  type JobLabel,
   type Queue,
   type QueueConsumer,
   type QueueJob,
@@ -112,7 +114,9 @@ function createHarness() {
     return existing;
   };
   const skipped: string[] = [];
+  const labels = new JobLabels();
   const queueManager = {
+    labelJobs: (added: readonly JobLabel[]) => labels.add(added),
     getQueue: (name: string) => queueFor(name).queue,
     recordSkippedJob: ({ consumerGroup }: { consumerGroup: string }) =>
       void skipped.push(consumerGroup),
@@ -130,7 +134,7 @@ function createHarness() {
     queueManager,
     getLogger: async () => logger,
   });
-  return { jobs, queueFor, logger, errors, queues, skipped };
+  return { jobs, queueFor, logger, errors, queues, skipped, labels };
 }
 
 describe("jobs that waited too long", () => {
@@ -140,10 +144,10 @@ describe("jobs that waited too long", () => {
     const ran: string[] = [];
     const payload = z.object({});
     const handler = (id: string) => async () => void ran.push(id);
-    jobs.registerWorker({ id: "tell", staleAfterSeconds: 3600, payload, handler: handler("tell") });
-    jobs.registerWorker({ id: "clean", staleAfterSeconds: "never", payload, handler: handler("clean") });
-    jobs.registerJob({ id: "report", cron: "0 9 * * 1", staleAfterSeconds: 3600, run: handler("report") });
-    jobs.registerJob({ id: "sweep", cron: "0 9 * * 1", run: handler("sweep") });
+    jobs.registerWorker({ id: "tell", label: "Run tell", staleAfterSeconds: 3600, payload, handler: handler("tell") });
+    jobs.registerWorker({ id: "clean", label: "Run clean", staleAfterSeconds: "never", payload, handler: handler("clean") });
+    jobs.registerJob({ id: "report", label: "Run report", cron: "0 9 * * 1", staleAfterSeconds: 3600, run: handler("report") });
+    jobs.registerJob({ id: "sweep", label: "Run sweep", cron: "0 9 * * 1", run: handler("sweep") });
     await jobs.activate();
     for (const id of ["tell", "clean", "report", "sweep"]) {
       const { queue, group } = resolveJobNames({ pluginId: "demo", id });
@@ -153,6 +157,24 @@ describe("jobs that waited too long", () => {
     expect(skipped).toEqual(["demo-tell-worker", "demo-report-worker"]);
     await queueFor("demo-tell").deliver({ group: "demo-tell-worker", data: {} });
     expect(ran.at(-1)).toBe("tell");
+  });
+});
+
+describe("the names of jobs", () => {
+  it("a job and a worker are found by their persisted strings", () => {
+    const { jobs, labels } = createHarness();
+    jobs.registerJob({ id: "gc", label: "Delete unused files", cron: "0 9 * * 1", run: async () => {} });
+    jobs.registerWorker({
+      id: "call",
+      label: "Make a phone call",
+      staleAfterSeconds: "never",
+      payload: z.object({}),
+      handler: async () => {},
+    });
+    expect(labels.labelOf({ queue: "demo-gc", scheduleId: "demo-gc" })).toBe("Delete unused files");
+    expect(labels.labelOf({ queue: "demo-call", consumerGroup: "demo-call-worker" })).toBe(
+      "Make a phone call",
+    );
   });
 });
 
@@ -199,7 +221,7 @@ describe("resolveJobNames", () => {
 describe("registerJob", () => {
   it("consumes in the derived group and schedules under the derived key on activation", async () => {
     const { jobs, queueFor } = createHarness();
-    jobs.registerJob({ id: "sweep", cron: "17 * * * *", run: async () => {} });
+    jobs.registerJob({ id: "sweep", label: "Run sweep", cron: "17 * * * *", run: async () => {} });
 
     expect(queueFor("demo-sweep").recurring.size).toBe(0);
     await jobs.activate();
@@ -215,7 +237,7 @@ describe("registerJob", () => {
 
   it("schedules an interval job with intervalSeconds", async () => {
     const { jobs, queueFor } = createHarness();
-    jobs.registerJob({ id: "tick", intervalSeconds: 60, run: async () => {} });
+    jobs.registerJob({ id: "tick", label: "Run tick", intervalSeconds: 60, run: async () => {} });
     await jobs.activate();
     expect(queueFor("demo-tick").recurring.get("demo-tick")).toMatchObject({
       intervalSeconds: 60,
@@ -228,11 +250,12 @@ describe("registerJob", () => {
       pluginId: "demo",
       queueManager: {
         getQueue: (name: string) => harness.queueFor(name).queue,
+        labelJobs: () => {},
       } as unknown as QueueManager,
       getLogger: async () => harness.logger,
     });
     for (const jobs of [harness.jobs, second]) {
-      jobs.registerJob({ id: "sweep", cron: "* * * * *", run: async () => {} });
+      jobs.registerJob({ id: "sweep", label: "Run sweep", cron: "* * * * *", run: async () => {} });
       await jobs.activate();
       await jobs.activate();
     }
@@ -242,7 +265,7 @@ describe("registerJob", () => {
   it("runs the job when its queue delivers, passing the plugin logger", async () => {
     const { jobs, queueFor, logger } = createHarness();
     const run = mock(async (_context: { logger: Logger }) => {});
-    jobs.registerJob({ id: "sweep", cron: "* * * * *", run });
+    jobs.registerJob({ id: "sweep", label: "Run sweep", cron: "* * * * *", run });
     await jobs.activate();
     await queueFor("demo-sweep").deliver({
       group: "demo-sweep-worker",
@@ -255,7 +278,7 @@ describe("registerJob", () => {
   it("runs a job whose stored schedule predates the dispatch key (empty payload)", async () => {
     const { jobs, queueFor } = createHarness();
     const run = mock(async () => {});
-    jobs.registerJob({ id: "sweep", cron: "* * * * *", run });
+    jobs.registerJob({ id: "sweep", label: "Run sweep", cron: "* * * * *", run });
     await jobs.activate();
     await queueFor("demo-sweep").deliver({
       group: "demo-sweep-worker",
@@ -268,6 +291,7 @@ describe("registerJob", () => {
     const { jobs, queueFor, logger } = createHarness();
     jobs.registerJob({
       id: "sweep",
+      label: "Run sweep",
       cron: "* * * * *",
       run: async () => {
         throw new Error("db down");
@@ -285,6 +309,7 @@ describe("registerJob", () => {
     const { jobs, queueFor, logger } = createHarness();
     jobs.registerJob({
       id: "sweep",
+      label: "Run sweep",
       cron: "* * * * *",
       retries: 2,
       run: async () => {
@@ -313,12 +338,14 @@ describe("registerJob", () => {
     };
     jobs.registerJob({
       id: "decision",
+      label: "Run decision",
       intervalSeconds: 60,
       names: { ...shared, jobId: "demo-decision-minutely" },
       run: decision,
     });
     jobs.registerJob({
       id: "cleanup",
+      label: "Run cleanup",
       intervalSeconds: 86_400,
       names: { ...shared, jobId: "demo-cleanup-daily" },
       run: cleanup,
@@ -351,7 +378,7 @@ describe("registerJob", () => {
     await stale.queue.scheduleRecurring(
       { data: {}, options: { jobId: "demo-sweep-old-key", cronPattern: "* * * * *" } },
     );
-    jobs.registerJob({ id: "sweep", cron: "* * * * *", run: async () => {} });
+    jobs.registerJob({ id: "sweep", label: "Run sweep", cron: "* * * * *", run: async () => {} });
     await jobs.activate();
     expect([...stale.recurring.keys()]).toEqual(["demo-sweep"]);
   });
@@ -362,7 +389,7 @@ describe("registerJob", () => {
     await queue.queue.scheduleRecurring(
       { data: {}, options: { jobId: "somebody-elses-job", cronPattern: "* * * * *" } },
     );
-    jobs.registerJob({ id: "sweep", cron: "* * * * *", run: async () => {} });
+    jobs.registerJob({ id: "sweep", label: "Run sweep", cron: "* * * * *", run: async () => {} });
     await jobs.activate();
     expect(queue.recurring.has("somebody-elses-job")).toBe(true);
   });
@@ -370,19 +397,20 @@ describe("registerJob", () => {
   it("starts a job registered after the first activation", async () => {
     const { jobs, queueFor } = createHarness();
     await jobs.activate();
-    jobs.registerJob({ id: "late", cron: "* * * * *", run: async () => {} });
+    jobs.registerJob({ id: "late", label: "Run late", cron: "* * * * *", run: async () => {} });
     await jobs.activate();
     expect(queueFor("demo-late").recurring.has("demo-late")).toBe(true);
   });
 
   it("rejects the same id twice, two jobs with one key, and a job on a worker queue", () => {
     const { jobs } = createHarness();
-    jobs.registerJob({ id: "a", cron: "* * * * *", run: async () => {} });
+    jobs.registerJob({ id: "a", label: "Run a", cron: "* * * * *", run: async () => {} });
     expect(() =>
-      jobs.registerJob({ id: "a", cron: "* * * * *", run: async () => {} }),
+      jobs.registerJob({ id: "a", label: "Run a", cron: "* * * * *", run: async () => {} }),
     ).toThrow("twice");
     jobs.registerJob({
       id: "b",
+      label: "Run b",
       cron: "* * * * *",
       names: { queue: "demo-a", group: "demo-a-worker", jobId: "demo-a-b" },
       run: async () => {},
@@ -390,15 +418,17 @@ describe("registerJob", () => {
     expect(() =>
       jobs.registerJob({
         id: "c",
+        label: "Run c",
         cron: "* * * * *",
         names: { queue: "demo-a", group: "demo-a-worker" },
         run: async () => {},
       }),
     ).toThrow("same recurring-job key");
-    jobs.registerWorker({ id: "w", staleAfterSeconds: "never", payload: z.object({}), handler: async () => {} });
+    jobs.registerWorker({ id: "w", label: "Run w", staleAfterSeconds: "never", payload: z.object({}), handler: async () => {} });
     expect(() =>
       jobs.registerJob({
         id: "d",
+        label: "Run d",
         cron: "* * * * *",
         names: { queue: "demo-w", group: "demo-w-worker" },
         run: async () => {},
@@ -408,7 +438,7 @@ describe("registerJob", () => {
 
   it("logs and carries on when a queue cannot be started", async () => {
     const { jobs, logger } = createHarness();
-    jobs.registerJob({ id: "ok", cron: "* * * * *", run: async () => {} });
+    jobs.registerJob({ id: "ok", label: "Run ok", cron: "* * * * *", run: async () => {} });
     await expect(jobs.activate()).resolves.toBeUndefined();
     expect(logger.error).not.toHaveBeenCalled();
   });
@@ -421,6 +451,7 @@ describe("registerWorker", () => {
     const { jobs, queueFor } = createHarness();
     const worker = jobs.registerWorker({
       id: "sync",
+      label: "Run sync",
       staleAfterSeconds: "never",
       payload: SyncPayload,
       handler: async () => {},
@@ -432,7 +463,7 @@ describe("registerWorker", () => {
   it("consumes in the derived group with the queue's default retries", async () => {
     const { jobs, queueFor } = createHarness();
     const handler = mock(async (_args: { data: { id: string } }) => {});
-    jobs.registerWorker({ id: "sync", staleAfterSeconds: "never", payload: SyncPayload, handler });
+    jobs.registerWorker({ id: "sync", label: "Run sync", staleAfterSeconds: "never", payload: SyncPayload, handler });
     await jobs.activate();
     const queue = queueFor("demo-sync");
     expect(queue.consumeOptions.get("demo-sync-worker")).toEqual({
@@ -446,6 +477,7 @@ describe("registerWorker", () => {
     const { jobs, queueFor, logger } = createHarness();
     jobs.registerWorker({
       id: "sync",
+      label: "Run sync",
       retries: 5,
       staleAfterSeconds: "never",
       payload: z.object({}),
@@ -464,6 +496,7 @@ describe("registerWorker", () => {
     const { jobs, queueFor } = createHarness();
     const worker = jobs.registerWorker({
       id: "sync",
+      label: "Run sync",
       staleAfterSeconds: "never",
       payload: SyncPayload,
       handler: async () => {},
@@ -473,9 +506,10 @@ describe("registerWorker", () => {
 
   it("reports the persisted strings of everything registered", () => {
     const { jobs } = createHarness();
-    jobs.registerJob({ id: "sweep", cron: "* * * * *", run: async () => {} });
+    jobs.registerJob({ id: "sweep", label: "Run sweep", cron: "* * * * *", run: async () => {} });
     jobs.registerWorker({
       id: "sync",
+      label: "Run sync",
       staleAfterSeconds: "never",
       payload: SyncPayload,
       handler: async () => {},
@@ -505,6 +539,7 @@ describe("registerWorker payload parsing", () => {
     );
     jobs.registerWorker({
       id: "sync",
+      label: "Run sync",
       staleAfterSeconds: "never",
       payload: z.object({ id: z.string(), attempt: z.number().default(1) }),
       handler,
@@ -521,7 +556,7 @@ describe("registerWorker payload parsing", () => {
   it("logs a malformed job with worker, queue and job id and fails it without retry", async () => {
     const { jobs, queueFor, errors } = createHarness();
     const handler = mock(async (_args: { data: { id: string } }) => {});
-    jobs.registerWorker({ id: "sync", staleAfterSeconds: "never", payload: SyncPayload, handler });
+    jobs.registerWorker({ id: "sync", label: "Run sync", staleAfterSeconds: "never", payload: SyncPayload, handler });
     await jobs.activate();
 
     let thrown: unknown;
@@ -548,17 +583,19 @@ describe("registerWorker payload parsing", () => {
     const { jobs } = createHarness();
     jobs.registerWorker({
       id: "typed",
+      label: "Run typed",
       staleAfterSeconds: "never",
       // @ts-expect-error -- the handler expects `count`, the schema yields `id`.
       payload: SyncPayload,
       handler: async (_args: { data: { count: number } }) => {},
     });
     // @ts-expect-error -- `payload` is required on every worker.
-    jobs.registerWorker({ id: "untyped", staleAfterSeconds: "never", handler: async () => {} });
+    jobs.registerWorker({ id: "untyped", label: "Run untyped", staleAfterSeconds: "never", handler: async () => {} });
     // @ts-expect-error -- a worker says how old its jobs may be.
     jobs.registerWorker({ id: "ageless", payload: SyncPayload, handler: async () => {} });
     const handle = jobs.registerWorker({
       id: "enqueue-typed",
+      label: "Run enqueue-typed",
       staleAfterSeconds: "never",
       payload: SyncPayload,
       handler: async () => {},
@@ -571,9 +608,10 @@ describe("registerWorker payload parsing", () => {
 describe("deactivate (plugin uninstalled at runtime)", () => {
   it("cancels the recurring schedules and deletes its consumer groups", async () => {
     const { jobs, queueFor } = createHarness();
-    jobs.registerJob({ id: "sweep", cron: "* * * * *", run: async () => {} });
+    jobs.registerJob({ id: "sweep", label: "Run sweep", cron: "* * * * *", run: async () => {} });
     jobs.registerWorker({
       id: "sync",
+      label: "Run sync",
       staleAfterSeconds: "never",
       payload: z.object({}),
       handler: async () => {},
@@ -590,8 +628,8 @@ describe("deactivate (plugin uninstalled at runtime)", () => {
 
   it("keeps the schedules and the consumer groups for the next version", async () => {
     const { jobs, queueFor } = createHarness();
-    jobs.registerJob({ id: "sweep", cron: "* * * * *", run: async () => {} });
-    jobs.registerJob({ id: "gone", cron: "* * * * *", run: async () => {} });
+    jobs.registerJob({ id: "sweep", label: "Run sweep", cron: "* * * * *", run: async () => {} });
+    jobs.registerJob({ id: "gone", label: "Run gone", cron: "* * * * *", run: async () => {} });
     await jobs.activate();
     const before = jobs.describe();
 
@@ -610,7 +648,7 @@ describe("deactivate (plugin uninstalled at runtime)", () => {
 
   it("does not restart a stopped plugin's schedules on a later activate", async () => {
     const { jobs, queueFor } = createHarness();
-    jobs.registerJob({ id: "sweep", cron: "* * * * *", run: async () => {} });
+    jobs.registerJob({ id: "sweep", label: "Run sweep", cron: "* * * * *", run: async () => {} });
     await jobs.activate();
     await jobs.deactivate({ reason: "uninstall" });
     await jobs.activate();
@@ -620,7 +658,7 @@ describe("deactivate (plugin uninstalled at runtime)", () => {
   it("a reinstall consumes the queue with its own jobs", async () => {
     const harness = createHarness();
     const oldRun = mock(async (_context: { logger: Logger }) => {});
-    harness.jobs.registerJob({ id: "sweep", cron: "* * * * *", run: oldRun });
+    harness.jobs.registerJob({ id: "sweep", label: "Run sweep", cron: "* * * * *", run: oldRun });
     await harness.jobs.activate();
     await harness.jobs.deactivate({ reason: "uninstall" });
 
@@ -628,11 +666,12 @@ describe("deactivate (plugin uninstalled at runtime)", () => {
       pluginId: "demo",
       queueManager: {
         getQueue: (name: string) => harness.queueFor(name).queue,
+        labelJobs: () => {},
       } as unknown as QueueManager,
       getLogger: async () => harness.logger,
     });
     const newRun = mock(async (_context: { logger: Logger }) => {});
-    reinstalled.registerJob({ id: "sweep", cron: "* * * * *", run: newRun });
+    reinstalled.registerJob({ id: "sweep", label: "Run sweep", cron: "* * * * *", run: newRun });
     await reinstalled.activate();
 
     await harness.queueFor("demo-sweep").deliver({
@@ -651,12 +690,14 @@ describe("jobs of several groups on one queue", () => {
     const b = mock(async () => {});
     jobs.registerJob({
       id: "a",
+      label: "Run a",
       cron: "* * * * *",
       run: a,
       names: { queue: "shared", group: "group-a", jobId: "a" },
     });
     jobs.registerJob({
       id: "b",
+      label: "Run b",
       cron: "* * * * *",
       run: b,
       names: { queue: "shared", group: "group-b", jobId: "b" },
@@ -682,7 +723,7 @@ describe("a queue backend that is not up yet", () => {
       if (failures-- > 0) throw new Error("no connection");
       return await schedule(args);
     };
-    jobs.registerJob({ id: "sweep", cron: "* * * * *", run: async () => {} });
+    jobs.registerJob({ id: "sweep", label: "Run sweep", cron: "* * * * *", run: async () => {} });
     await jobs.activate();
     expect(errors).toHaveBeenCalledTimes(1);
     expect(recording.recurring.size).toBe(0);

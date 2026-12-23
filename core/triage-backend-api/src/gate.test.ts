@@ -20,11 +20,11 @@ import {
 
 const hcRule = defineAccessRule(
   { pluginId: "healthcheck" },
-  { label: "Status", resource: "status", level: "read", description: "status" },
+  { label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "status" },
 );
 const logRule = defineAccessRule(
   { pluginId: "logstream" },
-  { label: "Stream", resource: "stream", level: "read", description: "streams" },
+  { label: "Stream", labelPlural: "Streams", resource: "stream", level: "read", description: "streams" },
 );
 
 const d = (systemId: string, gateResourceId?: string): TriageIssueDraft => ({
@@ -289,7 +289,7 @@ describe("gateSources", () => {
 describe("filterAccessibleIds (task-source authz)", () => {
   const manageRule = defineAccessRule(
     { pluginId: "incident" },
-    { label: "Incident", resource: "incident", level: "manage", description: "x" },
+    { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "manage", description: "x" },
   );
   const resolver: SystemAccessResolver = {
     accessibleSystemIds: mock(

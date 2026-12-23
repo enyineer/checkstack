@@ -17,6 +17,7 @@ import {
   type ResultRuleOutcome,
   type ResultVerdict,
   type RuleOutcome,
+  RESULT_VERDICT_WORD,
 } from "@checkstack/common";
 import {
   captureSectionId,
@@ -205,7 +206,7 @@ export function liveTestOutcome({
     const itemVerdict = toResultVerdict(grade.verdict);
     if (SEVERITY_RANK[itemVerdict] > SEVERITY_RANK[verdict]) verdict = itemVerdict;
     if (!grade.rules) {
-      const message = grade.failureMessage ?? "Could not complete";
+      const message = grade.failureMessage ?? RESULT_VERDICT_WORD.transportFailure;
       failedItems.push({ entryId: item.entryId, label: item.label, message });
       firstFailure ??= message;
       continue;

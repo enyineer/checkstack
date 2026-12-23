@@ -114,7 +114,7 @@ In the editor, **Test steps** runs the whole flow with a screenshot per step, an
 
 **Test now** accepts `upToStep` and `snapshot` on the browser flow. It runs the steps up to that step and returns the final screenshot plus a list of the visible elements (role, accessible name, label, test id, text, box, the best locator and how many elements it matches), so an editor can turn a click on the screenshot into a locator. It runs on the core or the satellite you pick, through the normal Test now call. Leave both fields out of a saved check.
 
-## Resources
+## Memory and processor
 
 A running browser uses roughly 300 to 700 MB and one to two cores. Each node runs at most `CHECKSTACK_BROWSER_MAX_CONCURRENCY` browsers at once (default 2); further runs wait up to a third of their timeout for a slot, then fail with a message naming the limit. Size the container memory for `limit x 700 MB` and keep the browser checks' intervals sensible. Every run of a browser check also takes a slot in the slow-check lane, so a check never overlaps with itself on a node; when the lane (`CHECKSTACK_HEALTHCHECK_SLOW_LANE_CAPACITY`, default 3) is full, a run is skipped for that tick.
 

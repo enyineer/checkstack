@@ -1,11 +1,10 @@
 import * as React from "react";
-import { useState } from "react";
 import { cn, focusRing, touchTarget } from "../../utils";
 import { useNow } from "../../hooks/useNow";
 import { StatusGlyph } from "./StatusGlyph";
 import {
   freshnessText,
-  freshnessTickMs,
+  FRESHNESS_TICK_MS,
   type FreshnessMode,
 } from "./FreshnessIndicator.logic";
 
@@ -25,7 +24,7 @@ const markClass: Record<FreshnessMode, string> = {
 };
 
 /**
- * "Live · updated 8s ago" / "Paused at 14:22". A static 6px square marks the
+ * "Live · updated 5 min ago" / "Paused at 14:22". A static 6px square marks the
  * mode (no pulse, so there is nothing to gate on low-power devices); the text
  * re-renders on a shared ticker (`useNow`).
  */
@@ -36,11 +35,7 @@ export const FreshnessIndicator: React.FC<FreshnessIndicatorProps> = ({
   onToggle,
   className,
 }) => {
-  // The tick cadence only needs to be right within one tick, so derive it
-  // from the time this instance first rendered rather than re-subscribing
-  // every second.
-  const [mountedAt] = useState(() => new Date());
-  const now = useNow({ intervalMs: freshnessTickMs({ updatedAt, now: mountedAt }) });
+  const now = useNow({ intervalMs: FRESHNESS_TICK_MS });
   const text = freshnessText({ mode, updatedAt, pausedAt, now });
   const mark =
     mode === "paused" ? (

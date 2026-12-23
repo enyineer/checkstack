@@ -8,7 +8,7 @@
  * proportionate to the magnitude, and compacts large unit-less counts.
  *
  * Pure and locale-independent on purpose: chart labels must be stable and
- * testable, and a "1.2K" / "250ms" style reads the same in every locale.
+ * testable, and a "1.2K" / "250 ms" style reads the same in every locale.
  */
 import { trimCharsEnd } from "@checkstack/common";
 
@@ -21,7 +21,7 @@ export interface FormatMetricUnitValueOptions {
 }
 
 /** Rendered for null / non-finite input so gaps read as "no data", not zero. */
-export const NO_VALUE = "–";
+export const NO_VALUE = "-";
 
 /** Drop trailing zeros of a fixed-decimals string ("1.50" -> "1.5", "2.0" -> "2"). */
 function trimZeros(text: string): string {
@@ -74,13 +74,14 @@ function compactNumber(value: number): string {
 
 function formatMilliseconds(ms: number): string {
   const abs = Math.abs(ms);
-  if (abs === 0) return "0ms";
-  if (abs < 1) return `${trimZeros((ms * 1000).toFixed(0))}µs`;
-  if (abs < 1000) return `${plainNumber(ms)}ms`;
-  if (abs < 60_000) return `${trimZeros((ms / 1000).toFixed(abs < 10_000 ? 2 : 1))}s`;
-  if (abs < 3_600_000) return `${trimZeros((ms / 60_000).toFixed(1))}min`;
-  if (abs < 86_400_000) return `${trimZeros((ms / 3_600_000).toFixed(1))}h`;
-  return `${trimZeros((ms / 86_400_000).toFixed(1))}d`;
+  if (abs === 0) return "0 ms";
+  if (abs < 1) return `${trimZeros((ms * 1000).toFixed(0))} µs`;
+  if (abs < 1000) return `${plainNumber(ms)} ms`;
+  if (abs < 60_000) return `${trimZeros((ms / 1000).toFixed(abs < 10_000 ? 2 : 1))} s`;
+  if (abs < 3_600_000) return `${trimZeros((ms / 60_000).toFixed(1))} min`;
+  if (abs < 86_400_000) return `${trimZeros((ms / 3_600_000).toFixed(1))} h`;
+  const days = trimZeros((ms / 86_400_000).toFixed(1));
+  return `${days} ${days === "1" ? "day" : "days"}`;
 }
 
 function formatByteCount(bytes: number): string {
@@ -96,10 +97,10 @@ function formatByteCount(bytes: number): string {
   return `${sign}${text} ${steps[i]}`;
 }
 
-/** Short symbols (ms, MB, %, /min, x) glue to the number; words get a space. */
+/** Signs (%, /min, x) follow the number directly; every unit made of letters gets a space. */
 function glueUnit({ text, unit }: { text: string; unit: string }): string {
   if (unit === "") return text;
-  return unit.length <= 3 || !/^[a-z]/i.test(unit)
+  return unit === "x" || !/^\p{L}/u.test(unit)
     ? `${text}${unit}`
     : `${text} ${unit}`;
 }
@@ -107,12 +108,12 @@ function glueUnit({ text, unit }: { text: string; unit: string }): string {
 /**
  * Format `value` (expressed in `unit`) for a chart axis, tooltip or tile.
  *
- * - `ms` / `s` scale to µs, ms, s, min, h, d.
+ * - `ms` / `s` scale to µs, ms, s, min, h, days.
  * - `bytes` / `B` scale in 1024 steps (B, KB, MB, GB, ...).
  * - `%` keeps magnitude-proportionate decimals.
- * - Anything else appends the unit (spaced when it is a word, like "days")
+ * - Anything else appends the unit (spaced when it is made of letters, like "MB")
  *   and compacts values from 10 000 up ("12.5K/min").
- * - null / NaN / Infinity render as an en dash.
+ * - null / NaN / Infinity render as a hyphen.
  */
 export function formatMetricUnitValue({
   value,

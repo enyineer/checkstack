@@ -112,7 +112,7 @@ A thing with no linked system gets only the roles granted directly on it. You ca
 > [!NOTE]
 > Inheritance is rolling out type by type. Incidents, maintenances, health checks and SLOs follow their systems today. Dependencies, system dashboards, log, metric and trace streams and status pages follow their systems too. Automations are not linked to a system, so they keep their per-automation grants. Anomalies and triage issues have no grants of their own: a team Responder on a system acknowledges and suppresses its anomalies and issues, a Viewer only sees them.
 
-### Who can access a resource
+### Who has access to one thing
 
 A user has access to a resource when at least one of these is true:
 
@@ -177,7 +177,7 @@ A private system is visible only to teams with a role on it. The privacy carries
 - **The system hub** shows a source (incidents, SLOs, health checks, anomalies and so on) only to a caller who holds that feature's read rule, or has a team role on the system, in addition to being able to read the system. A source the caller may not read is reported as not checked, never as "all clear".
 - **Triage and Home** list only problems on systems the caller can read, and the "healthy" count never includes a system with a problem in a source the caller cannot see. When the count cannot be stated honestly it is not shown.
 
-## How resource access is enforced
+## How access is checked
 
 When a plugin needs to know whether the current user can see or change a particular resource, it does not reimplement team logic. The auth backend exposes service-to-service endpoints that every other plugin uses:
 

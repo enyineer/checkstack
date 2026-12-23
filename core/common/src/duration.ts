@@ -112,18 +112,10 @@ export function bestDurationUnit({
  *
  * - `"words"` (default): prose for sentences, hints and AI summaries:
  *   `"1 min 30 s"`, `"1 hour"`, `"5 minutes"`.
- * - `"compact"`: tables, badges and chips: `"1m 30s"`, `"2h 5m"`, `"30s"`,
- *   `"500ms"`.
+ * - `"compact"`: tables, badges and chips: `"1 min 30 s"`, `"5 min"`,
+ *   `"1 h 20 min"`, `"3 days"`, `"500 ms"`.
  */
 export type DurationStyle = "words" | "compact";
-
-const COMPACT_UNIT_LABEL: Readonly<Record<DurationStorageUnit, string>> = {
-  ms: "ms",
-  s: "s",
-  min: "m",
-  h: "h",
-  d: "d",
-};
 
 const LARGEST_FIRST = ["d", "h", "min", "s", "ms"] as const;
 
@@ -134,12 +126,12 @@ const LARGEST_FIRST = ["d", "h", "min", "s", "ms"] as const;
  * local copy.
  *
  * Whole units, largest first, at most `maxParts` parts (default 2):
- * `90000` -> `"1 min 30 s"` (words) / `"1m 30s"` (compact).
+ * `300000` -> `"5 minutes"` (words) / `"5 min"` (compact).
  *
  * - `smallest` drops units below it: a shorter non-zero duration reads
- *   `"under 1 minute"` / `"<1m"` (e.g. a maintenance window).
+ *   `"under 1 minute"` / `"<1 min"` (e.g. a maintenance window).
  * - `fractional` shows a measured duration under a minute with one decimal
- *   (`"1.4 s"` / `"1.4s"`), and keeps whole milliseconds below a second
+ *   (`"1.4 s"`), and keeps whole milliseconds below a second
  *   (latencies, run times).
  * - A negative duration keeps its sign; a non-finite one is `""`.
  */
@@ -163,12 +155,12 @@ export function formatDuration({
   if (abs === 0) {
     const zeroUnit = smallest === "ms" ? "s" : smallest;
     return style === "compact"
-      ? `0${COMPACT_UNIT_LABEL[zeroUnit]}`
+      ? shortAmount({ amount: 0, unit: zeroUnit })
       : `0 ${DURATION_UNIT_LABELS[zeroUnit].many}`;
   }
   if (abs < smallestSize) {
     return style === "compact"
-      ? `<1${COMPACT_UNIT_LABEL[smallest]}`
+      ? `<${shortAmount({ amount: 1, unit: smallest })}`
       : `under 1 ${DURATION_UNIT_LABELS[smallest].one}`;
   }
   if (fractional && abs < DURATION_UNIT_MS.min) {
@@ -176,9 +168,7 @@ export function formatDuration({
       abs < DURATION_UNIT_MS.s
         ? [String(Math.round(abs)), "ms" as const]
         : [(Math.floor(abs / 100) / 10).toFixed(1), "s" as const];
-    return style === "compact"
-      ? `${sign}${amount}${COMPACT_UNIT_LABEL[unit]}`
-      : `${sign}${amount} ${DURATION_UNIT_LABELS[unit].short}`;
+    return `${sign}${amount} ${DURATION_UNIT_LABELS[unit].short}`;
   }
   const units = LARGEST_FIRST.slice(0, LARGEST_FIRST.indexOf(smallest) + 1);
   const parts: string[] = [];
@@ -213,9 +203,21 @@ function formatAmount({
   /** The only part: words style spells the unit out ("1 hour"). */
   whole: boolean;
 }): string {
-  if (style === "compact") return `${amount}${COMPACT_UNIT_LABEL[unit]}`;
+  if (style === "compact" || !whole) return shortAmount({ amount, unit });
   const labels = DURATION_UNIT_LABELS[unit];
-  if (whole) return `${amount} ${amount === 1 ? labels.one : labels.many}`;
+  return `${amount} ${amount === 1 ? labels.one : labels.many}`;
+}
+
+/** "5 min", "20 h", "3 days": a day has no short form people read easily. */
+function shortAmount({
+  amount,
+  unit,
+}: {
+  amount: number;
+  unit: DurationStorageUnit;
+}): string {
+  const labels = DURATION_UNIT_LABELS[unit];
+  if (unit === "d") return `${amount} ${amount === 1 ? labels.one : labels.many}`;
   return `${amount} ${labels.short}`;
 }
 

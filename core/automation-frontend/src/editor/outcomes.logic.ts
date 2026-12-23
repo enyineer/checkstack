@@ -32,7 +32,7 @@ import type {
   TriggerInfo,
   TriggerOutcomeInfo,
 } from "@checkstack/automation-common";
-import { countLabel } from "@checkstack/common";
+import { storedDurationToMs, formatDuration, countLabel } from "@checkstack/common";
 
 /** Every target dimension, in display order (mirrors `TARGET_DIMENSIONS`). */
 export const TARGET_DIMENSION_ORDER: readonly BuiltinTargetDimension[] = [
@@ -534,10 +534,9 @@ export function summarizeOutcomeTrigger({
 }
 
 function durationPhrase(duration: NonNullable<OutcomeCondition["outcome"]["for"]>): string {
-  if ("hours" in duration) return `${duration.hours}h`;
-  if ("minutes" in duration) return `${duration.minutes}m`;
-  if ("seconds" in duration) return `${duration.seconds}s`;
-  return duration.template;
+  if ("template" in duration) return duration.template;
+  const ms = storedDurationToMs({ value: duration, storedAs: "object" });
+  return formatDuration({ ms: ms ?? 0, style: "compact" });
 }
 
 /**

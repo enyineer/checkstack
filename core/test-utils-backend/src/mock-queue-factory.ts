@@ -187,6 +187,7 @@ export function createMockQueueManager(): QueueManager {
       consumerGroups: 0,
       scope: "instance" as const,
     }),
+    labelJobs: () => {},
     listJobs: async () => ({ items: [], total: 0, hasMore: false }),
     listAllRecurringJobs: async (): Promise<RecurringJobInfo[]> => [],
     startPolling: () => {},

@@ -20,7 +20,7 @@ describe("DateTimeText", () => {
   it("is relative by default, with the exact time on hover", () => {
     const { container } = render(<DateTimeText value={new Date(Date.now() - 5 * 60_000)} />);
     const time = container.querySelector("time")!;
-    expect(time.textContent).toContain("5 minutes ago");
+    expect(time.textContent).toContain("5 min ago");
     expect(time.getAttribute("title")).not.toContain("ago");
   });
 

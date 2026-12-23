@@ -60,7 +60,7 @@ const MAX_SLO_NAMES = 3;
 
 /**
  * One short line on the system's situation for the Assistant ("down since
- * 13:48 · INC-208 investigating · 2 SLOs breaching: Availability, Latency").
+ * 13:48 · INC-208 investigating · 2 SLOs missed: Availability, Latency").
  * It is a hint the page already shows; the Assistant confirms with its tools.
  * `status` is the banner status (triage-first), falling back to the
  * situation's own. Returns undefined while nothing is known yet. Pure.
@@ -104,7 +104,7 @@ export function buildSituationSummary({
         ? ` and ${breaching.length - MAX_SLO_NAMES} more`
         : "";
     parts.push(
-      `${breaching.length} ${breaching.length === 1 ? "SLO" : "SLOs"} breaching: ${names}${more}`,
+      `${breaching.length} ${breaching.length === 1 ? "SLO" : "SLOs"} missed: ${names}${more}`,
     );
   }
   return parts.length > 0 ? parts.join(" · ") : undefined;

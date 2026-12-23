@@ -1,5 +1,5 @@
 import React from "react";
-import { RowButton, cn, formatDateTime } from "@checkstack/ui";
+import { RowButton, cn, formatDateTime, formatRelativeTime } from "@checkstack/ui";
 import { EnvironmentPill, SourcePill } from "./EnvironmentPill";
 import { HealthCheckSparkline } from "./HealthCheckSparkline";
 import { HealthStatusPill } from "./HealthStatusPill";
@@ -70,28 +70,12 @@ export interface HealthCheckOverviewItem {
 }
 
 /**
- * Compact relative time formatter that prevents layout shift.
- * Returns fixed-width strings like "< 1m", "5m", "2h", "3d".
- */
-export function formatCompactTime(date: Date | undefined): string {
-  if (!date) return "—";
-  const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
-  if (seconds < 60) return "< 1m";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  return `${days}d`;
-}
-
-/**
  * Compact "since when has this been failing" label derived from the last
  * successful run. `undefined` timestamp means the row has never succeeded.
  */
 export function formatLastHealthy(date: Date | undefined): string {
   if (!date) return "Never healthy";
-  return `Up until ${formatCompactTime(date)} ago`;
+  return `Up until ${formatRelativeTime(date)}`;
 }
 
 /**
@@ -171,7 +155,7 @@ export const HealthCheckOverviewRow: React.FC<{
           <span className="text-xs tabular-nums text-muted-foreground sm:hidden">
             {healthyCount}/{historyLength} healthy
             {item.lastRunAt
-              ? ` · last run ${formatCompactTime(item.lastRunAt)} ago`
+              ? ` · last run ${formatRelativeTime(item.lastRunAt)}`
               : ""}
           </span>
         )}
@@ -221,12 +205,12 @@ export const HealthCheckOverviewRow: React.FC<{
         className="hidden w-16 shrink-0 text-right tabular-nums md:block"
         title={
           item.lastRunAt
-            ? `Last run ${formatCompactTime(item.lastRunAt)} ago`
+            ? `Last run ${formatRelativeTime(item.lastRunAt)}`
             : "No run yet"
         }
       >
         <span className="block text-xs text-foreground">
-          {item.lastRunAt ? `${formatCompactTime(item.lastRunAt)} ago` : "No run"}
+          {item.lastRunAt ? formatRelativeTime(item.lastRunAt) : "No run"}
         </span>
         <span className="mt-0.5 block text-[10px] text-muted-foreground">last run</span>
       </span>

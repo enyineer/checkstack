@@ -106,6 +106,8 @@ export function createNotificationStrategyRegistry({
         {
           resource: `strategy.${strategy.id}`,
           label: strategy.label,
+          // A channel is one of its kind ("Slack"): its name has no plural.
+          labelPlural: strategy.label,
           level: "manage",
           description:
             strategy.access?.description ??

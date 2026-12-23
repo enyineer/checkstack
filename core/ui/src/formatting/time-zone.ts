@@ -307,7 +307,7 @@ export function formatChartTimestamp({
   return `${formatZonedMonthDay({ t, zone })}, ${formatZonedClock({ t, zone, seconds })} ${zoneAbbreviation({ t, zone })}`;
 }
 
-/** "Jun 15, 10:20 - 10:30 CEST" (or both dates when the span crosses midnight). */
+/** "Jun 15, 10:20 to 10:30 CEST" (or both dates when the span crosses midnight). */
 export function formatChartTimeSpan({
   from,
   to,
@@ -322,8 +322,8 @@ export function formatChartTimeSpan({
   const day = (t: number) => formatZonedMonthDay({ t, zone });
   const clock = (t: number) => formatZonedClock({ t, zone });
   return day(from) === day(to)
-    ? `${day(from)}, ${clock(from)} - ${clock(to)} ${label}`
-    : `${day(from)} ${clock(from)} - ${day(to)} ${clock(to)} ${label}`;
+    ? `${day(from)}, ${clock(from)} to ${clock(to)} ${label}`
+    : `${day(from)}, ${clock(from)} to ${day(to)}, ${clock(to)} ${label}`;
 }
 
 /**

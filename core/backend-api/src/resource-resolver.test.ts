@@ -9,6 +9,7 @@ import {
 const typeOf = (pluginId: string, noun: string) =>
   defineResource({ pluginId }, noun, {
     label: noun,
+    labelPlural: `${noun}s`,
     levels: {
       read: { description: "read" },
       manage: { description: "manage" },

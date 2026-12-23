@@ -5,7 +5,6 @@ import {
   bannerFactLine,
   buildOutageBanner,
   dedupeBannerLinks,
-  formatAgoLong,
   resolveBannerStatus,
 } from "./outageBanner.logic";
 
@@ -67,17 +66,6 @@ function situation(overrides: Partial<SystemSituation> = {}): SystemSituation {
   };
 }
 
-describe("formatAgoLong", () => {
-  it("says just now under a minute and uses the shared compact style after", () => {
-    expect(formatAgoLong({ from: new Date(now.getTime() - 10_000), now })).toBe(
-      "just now",
-    );
-    expect(formatAgoLong({ from: new Date(now.getTime() - 360_000), now })).toBe(
-      "6m ago",
-    );
-  });
-});
-
 describe("resolveBannerStatus", () => {
   it("is the worst of triage and the situation, and the situation alone without triage", () => {
     expect(resolveBannerStatus({ triageStatus: "degraded", situationStatus: "up" })).toBe(
@@ -120,7 +108,7 @@ describe("buildOutageBanner", () => {
         {
           id: "since",
           label: "Down for",
-          lead: "34m",
+          lead: "34 min",
           text: "since 13:48 in production",
         },
         {
@@ -132,7 +120,7 @@ describe("buildOutageBanner", () => {
           id: "response",
           label: "Incident",
           link: { text: "INC-208", href: "/incidents/i1" },
-          text: "Checkout down (Investigating) · updated 6m ago",
+          text: "Checkout down (Investigating) · updated 6 min ago",
         },
         {
           id: "reach",

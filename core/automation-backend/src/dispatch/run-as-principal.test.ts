@@ -146,7 +146,7 @@ describe("automation runs as its `runAs` service account", () => {
  */
 const thingManageRule = defineAccessRule(
   definePluginMetadata(testPluginMetadata({ pluginId: "test" })),
-  { label: "Thing", resource: "thing", level: "manage", description: "Manage things" },
+  { label: "Thing", labelPlural: "Things", resource: "thing", level: "manage", description: "Manage things" },
 );
 
 describe("action requiredAccessRules enforced against runAs", () => {

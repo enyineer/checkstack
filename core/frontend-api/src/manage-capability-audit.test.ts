@@ -17,10 +17,12 @@ const levels = {
 };
 const system = defineResource({ pluginId: "catalog" }, "system", {
   label: "System",
+  labelPlural: "Systems",
   levels,
 }).rules;
 const group = defineResource({ pluginId: "catalog" }, "group", {
   label: "Group",
+  labelPlural: "Groups",
   levels,
 }).rules;
 

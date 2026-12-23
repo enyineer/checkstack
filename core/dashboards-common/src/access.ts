@@ -4,6 +4,7 @@ import { pluginMetadata } from "./plugin-metadata";
 /** Dashboards: a team-scopable resource (grants key on `dashboards.dashboard`). */
 export const dashboardsResource = defineResource(pluginMetadata, "dashboard", {
   label: "Dashboard",
+  labelPlural: "Dashboards",
   levels: {
     read: { description: "View system dashboards" },
     manage: { description: "Create, edit, and delete system dashboards" },
@@ -17,7 +18,7 @@ export const dashboardsResource = defineResource(pluginMetadata, "dashboard", {
  * building (edit). Global-only.
  */
 export const dashboardsHomeRule = defineAccessRule(pluginMetadata, {
-  resource: "home", label: "Home dashboard",
+  resource: "home", label: "Home dashboard", labelPlural: "Home dashboards",
   level: "manage",
   description: "Pin dashboards to Home for everyone",
 });
@@ -29,7 +30,7 @@ export const dashboardsHomeRule = defineAccessRule(pluginMetadata, {
  * handler on top of this.
  */
 export const dashboardsPublishedRule = defineAccessRule(pluginMetadata, {
-  resource: "published", label: "Published dashboard",
+  resource: "published", label: "Published dashboard", labelPlural: "Published dashboards",
   level: "read",
   description: "View public dashboards without signing in",
   isPublic: true,

@@ -9,6 +9,7 @@ import type { WorkerSpec } from "@checkstack/backend-api";
  */
 export const placeCallWorker = {
   id: "place-call",
+  label: "Make a phone call",
   // A late call is recorded as not placed, see `CALL_STALE_AFTER_SECONDS`.
   staleAfterSeconds: "never",
   retries: 0,
@@ -30,6 +31,7 @@ export const PlaceCallPayloadSchema = z.object({
  */
 export const prerenderWorker = {
   id: "prerender-clips",
+  label: "Prepare the speech of call flows",
   staleAfterSeconds: "never",
   retries: 5,
 } satisfies WorkerSpec;
@@ -44,5 +46,6 @@ export const PrerenderPayloadSchema = z.discriminatedUnion("target", [
 /** Drops idle clips and the pins of flows that were deleted. Hourly on one pod. */
 export const tidyClipsJob = {
   id: "tidy-tts-clips",
+  label: "Delete unused speech",
   intervalSeconds: 3600,
 } as const;

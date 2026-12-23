@@ -42,6 +42,7 @@ type Level = (typeof LEVELS)[number];
 
 const widget = defineResource({ pluginId: "demo" }, "widget", {
   label: "Widget",
+  labelPlural: "Widgets",
   levels: {
     read: { description: "r" },
     operate: { description: "o" },
@@ -50,6 +51,7 @@ const widget = defineResource({ pluginId: "demo" }, "widget", {
 });
 const parent = defineResource({ pluginId: "demo" }, "rack", {
   label: "Rack",
+  labelPlural: "Racks",
   levels: {
     read: { description: "r" },
     operate: { description: "o" },

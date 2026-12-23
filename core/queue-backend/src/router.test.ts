@@ -60,6 +60,7 @@ describe("Queue Router", () => {
     listSkippedJobs: mock(() =>
       Promise.resolve([
         {
+          label: "Alert the people on call",
           queue: "problems",
           consumerGroup: "oncall.oncall-problem-opened",
           count: 3,
@@ -200,7 +201,7 @@ describe("Queue Router", () => {
       expect(result.completed).toBe(100);
       expect(result.failed).toBe(2);
       expect(result.skipped).toMatchObject([
-        { consumerGroup: "oncall.oncall-problem-opened", count: 3 },
+        { label: "Alert the people on call", count: 3 },
       ]);
       expect(mockManager.getAggregatedStats).toHaveBeenCalled();
     });

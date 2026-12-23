@@ -181,9 +181,9 @@ time is decided by its assignment.
 > [!NOTE]
 > When a check runs with **no** environment (the **None** assignment mode, or **All environments** with no membership), every `{{ environment.* }}` reference renders to an empty string. For the HTTP URL this produces an invalid URL, and the run fails with a clear "Rendered URL is invalid" config error rather than silently passing.
 
-### Script collectors - `CHECKSTACK_ENV_*` and `context.environment`
+### Scripts: `CHECKSTACK_ENV_*` and `context.environment`
 
-Script collectors receive the resolved environment through two surfaces that mirror the config-templating context:
+Scripts receive the resolved environment through two surfaces that mirror the config-templating context:
 
 **Shell scripts** get one injected variable per custom field, normalized to `UPPER_SNAKE_CASE`:
 

@@ -11,18 +11,18 @@ import {
 import { useTimeZonePreference } from "./useTimeZonePreference";
 
 export interface DateFormatters {
-  /** "Jan 5, 2025" in the display zone. */
+  /** "Jan 5" (with the year when it is not this year) in the display zone. */
   date: (value: DateInput | null | undefined) => string;
-  /** "Jan 5, 2025, 2:30 PM" in the display zone. */
+  /** "Jan 5, 2:30 PM" in the display zone. */
   dateTime: (value: DateInput | null | undefined) => string;
-  /** "Jan 5, 2025, 2:30:05 PM" in the display zone. */
+  /** "Jan 5, 2:30:05 PM" in the display zone. */
   dateTimeSeconds: (value: DateInput | null | undefined) => string;
-  /** "Jan 5, 2025, 2:30:05.123 PM" in the display zone. */
+  /** "Jan 5, 2:30:05.123 PM" in the display zone. */
   dateTimeMilliseconds: (value: DateInput | null | undefined) => string;
   /** "2:30 PM" in the display zone, on the viewer's clock. */
   time: (value: DateInput | null | undefined) => string;
-  /** "5 minutes ago" / "in 2 hours". */
-  relative: (value: DateInput | null | undefined) => string;
+  /** "5 min ago" / "in 2 h"; `style: "long"` for a sentence. */
+  relative: typeof formatRelativeTime;
 }
 
 /**

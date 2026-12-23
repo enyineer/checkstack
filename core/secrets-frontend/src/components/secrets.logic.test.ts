@@ -227,7 +227,7 @@ describe("rotation", () => {
         nextRotationAt: new Date("2026-01-12T12:00:00Z"),
         now,
       }),
-    ).toEqual({ label: "Due in 3d", status: "degraded" });
+    ).toEqual({ label: "Due in 3 days", status: "degraded" });
     expect(
       rotationDisplay({ status: "unknown", nextRotationAt: null, now }).label,
     ).toBe("Never rotated");

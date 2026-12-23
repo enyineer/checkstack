@@ -24,8 +24,8 @@ import { resolution, testKind, testScope } from "./kinds.test-utils";
 
 const meta = testPluginMetadata({ pluginId: "test" });
 const NOW = new Date("2026-12-07T12:00:00Z");
-const hcRule = defineAccessRule(testPluginMetadata({ pluginId: "healthcheck" }), { label: "Status", resource: "status", level: "read", description: "s" });
-const incRule = defineAccessRule(testPluginMetadata({ pluginId: "incident" }), { label: "Incident", resource: "incident", level: "read", description: "i" });
+const hcRule = defineAccessRule(testPluginMetadata({ pluginId: "healthcheck" }), { label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" });
+const incRule = defineAccessRule(testPluginMetadata({ pluginId: "incident" }), { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "i" });
 
 const admin: AuthUser = {
   type: "user",
@@ -362,7 +362,7 @@ describe("TriageService.getIssues: private systems and honest coverage", () => {
         sourceId: "test.dependency",
         title: "Dependency problems",
         kinds: [testKind("test.dependency")],
-        accessRule: defineAccessRule(testPluginMetadata({ pluginId: "dependency" }), { label: "Dependency", resource: "dependency", level: "read", description: "d" }),
+        accessRule: defineAccessRule(testPluginMetadata({ pluginId: "dependency" }), { label: "Dependency", labelPlural: "Dependencies", resource: "dependency", level: "read", description: "d" }),
         readAll: async () => [
           { systemId: "s1", dedupeKey: "d1", severity: "warn", title: "Upstream down" },
         ],

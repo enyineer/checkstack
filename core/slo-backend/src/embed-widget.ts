@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { RpcClient } from "@checkstack/backend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { resolveRoute } from "@checkstack/common";
-import { SloApi, sloRoutes } from "@checkstack/slo-common";
+import { SLO_TIER_WORD, SloApi, sloRoutes } from "@checkstack/slo-common";
 import {
   chunkIds,
   defineEmbedWidget,
@@ -14,7 +14,7 @@ import {
  * The SLO-owned embed widget: the tightest error budget across an entity's
  * systems, as a number and a gauge (distinct from the list/table widgets).
  * Reads only the derived budget numbers, never the objective's internal config,
- * and renders the budget state as a human label ("Breaching" / "Within budget")
+ * and renders the budget state as a human label ("Missed" / "On target")
  * with a tone, never a raw boolean or a bare percentage.
  */
 
@@ -61,8 +61,8 @@ async function resolveBudget(
     remainingPercent: Math.round(remaining * 10) / 10,
     items: [
       breaching
-        ? { title: "Breaching", tone: "danger" }
-        : { title: "Within budget", tone: "success" },
+        ? { title: SLO_TIER_WORD.breaching, tone: "danger" }
+        : { title: SLO_TIER_WORD.healthy, tone: "success" },
     ],
   };
 }
@@ -161,7 +161,7 @@ const overviewSchema = z.object({
         title: z.string().min(1).max(200),
         system: z.string().min(1).max(200).optional(),
         remainingPercent: z.number().min(0).max(100),
-        badge: z.enum(["Breaching", "At risk", "Within budget"]),
+        badge: z.string().min(1).max(40),
         tone: z.enum(["neutral", "info", "success", "warning", "danger"]),
         href: z.string().min(1).max(512),
       }),
@@ -207,11 +207,11 @@ export async function resolveBudgetOverview({
   const rows = all
     .map(({ objective, status }) => {
       const remaining = Math.min(100, Math.max(0, Math.round(status.errorBudgetRemainingPercent * 10) / 10));
-      const badge = status.isBreaching
-        ? ("Breaching" as const)
+      const tier = status.isBreaching
+        ? "breaching"
         : remaining < AT_RISK_BELOW_PERCENT
-          ? ("At risk" as const)
-          : ("Within budget" as const);
+          ? "at-risk"
+          : "healthy";
       const system = names.get(objective.systemId);
       return {
         rank: status.errorBudgetRemainingPercent,
@@ -221,11 +221,11 @@ export async function resolveBudgetOverview({
           }`,
           ...(system ? { system } : {}),
           remainingPercent: remaining,
-          badge,
+          badge: SLO_TIER_WORD[tier],
           tone:
-            badge === "Breaching"
+            tier === "breaching"
               ? ("danger" as const)
-              : badge === "At risk"
+              : tier === "at-risk"
                 ? ("warning" as const)
                 : ("success" as const),
           href: resolveRoute(sloRoutes.routes.detail, { sloId: objective.id }),
@@ -235,7 +235,7 @@ export async function resolveBudgetOverview({
     .toSorted((a, b) => a.rank - b.rank);
   return {
     total: rows.length,
-    breaching: rows.filter((row) => row.value.badge === "Breaching").length,
+    breaching: all.filter(({ status }) => status.isBreaching).length,
     objectives: rows.slice(0, SLO_OVERVIEW_CAP).map((row) => row.value),
   };
 }
@@ -257,7 +257,7 @@ const sloBudgetOverview = defineEmbedWidget({
       type: "section",
       title: "SLO budgets",
       children: [
-        { type: "stat", label: "Breaching", value: { path: "breaching", format: "number" } },
+        { type: "stat", label: SLO_TIER_WORD.breaching, value: { path: "breaching", format: "number" } },
         { type: "list", items: { path: "objectives" }, maxItems: 10 },
       ],
     },

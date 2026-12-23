@@ -13,7 +13,7 @@ import {
   MissingAccessNotice,
   ResourceManagedBy,
 } from "@checkstack/auth-frontend";
-import { sloAccess, sloResourceTypes, sloRoutes } from "@checkstack/slo-common";
+import { SLO_TIER_WORD, sloAccess, sloResourceTypes, sloRoutes } from "@checkstack/slo-common";
 import { resolveRoute } from "@checkstack/common";
 import { SloApi } from "../api";
 import {
@@ -337,11 +337,11 @@ const SloDetailPageContent: React.FC = () => {
             </div>
             <div className="text-sm text-muted-foreground mt-1">
               {status.isBreaching ? (
-                <StatusBadge status="down" label="Breaching" />
+                <StatusBadge status="down" label={SLO_TIER_WORD.breaching} />
               ) : status.hasOpenDowntime ? (
-                <StatusBadge status="degraded" label="Degraded" />
+                <StatusBadge status="degraded" label={SLO_TIER_WORD.degraded} />
               ) : (
-                <StatusBadge status="up" label="Within budget" />
+                <StatusBadge status="up" label={SLO_TIER_WORD.healthy} />
               )}
             </div>
           </CardContent>

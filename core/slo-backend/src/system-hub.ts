@@ -7,6 +7,7 @@ import {
   sloRoutes,
   type SloObjective,
   type SloStatus,
+  SLO_TIER_WORD,
 } from "@checkstack/slo-common";
 
 import { readableObjectiveIds } from "./read-access";
@@ -43,8 +44,8 @@ export function buildSloFailing({
       since: null,
       locations: null,
       lastResult: status.isBreaching
-        ? `Breaching: ${budget}% of the error budget left`
-        : `At risk: ${budget}% of the error budget left`,
+        ? `${SLO_TIER_WORD.breaching}: ${budget}% of the error budget left`
+        : `${SLO_TIER_WORD["at-risk"]}: ${budget}% of the error budget left`,
       lastResultAt: null,
       href: resolveRoute(sloRoutes.routes.detail, { sloId: objective.id }),
     });

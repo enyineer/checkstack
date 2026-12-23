@@ -21,6 +21,7 @@ import { createCommandRouter } from "./router";
  */
 const incident = defineResource({ pluginId: "incident" }, "incident", {
   label: "Incident",
+  labelPlural: "Incidents",
   levels: {
     read: { description: "r" },
     operate: { description: "o" },
@@ -29,6 +30,7 @@ const incident = defineResource({ pluginId: "incident" }, "incident", {
 });
 const system = defineResource({ pluginId: "catalog" }, "system", {
   label: "System",
+  labelPlural: "Systems",
   levels: { read: { description: "r" }, manage: { description: "m" } },
 });
 

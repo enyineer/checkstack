@@ -11,9 +11,9 @@ import {
   type RoleConversionInput,
 } from "./role-conversion";
 
-const postRead = defineAccessRule({ pluginId: "blog" }, { label: "Post", resource: "post", level: "read", description: "Read posts" });
-const postManage = defineAccessRule({ pluginId: "blog" }, { label: "Post", resource: "post", level: "manage", description: "Manage posts" });
-const pubRead = defineAccessRule({ pluginId: "blog" }, { label: "Page", resource: "page", level: "read", description: "Read pages" });
+const postRead = defineAccessRule({ pluginId: "blog" }, { label: "Post", labelPlural: "Posts", resource: "post", level: "read", description: "Read posts" });
+const postManage = defineAccessRule({ pluginId: "blog" }, { label: "Post", labelPlural: "Posts", resource: "post", level: "manage", description: "Manage posts" });
+const pubRead = defineAccessRule({ pluginId: "blog" }, { label: "Page", labelPlural: "Pages", resource: "page", level: "read", description: "Read pages" });
 
 const blog = defineCapabilities(
   testPluginMetadata({ pluginId: "blog" }),

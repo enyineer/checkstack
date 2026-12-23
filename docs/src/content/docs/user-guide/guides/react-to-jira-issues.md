@@ -161,7 +161,7 @@ actions:
 
 `concurrency_scope: context_key` applies the mode per issue, and `queued` makes sure a change is not dropped while an earlier run for the same issue is still running.
 
-## What the trigger payload contains
+## What the event contains
 
 Use these fields in templates (`{{ trigger.payload.issueKey }}`) and conditions (`trigger.payload.changes.labelsAdded`):
 

@@ -29,7 +29,7 @@ For the worked example:
 - End: same day at 04:00 UTC
 - Affected systems: `Payments DB`, `Reporting DB`, `Auth DB`
 
-## 3. Decide whether to suppress notifications
+## 3. Decide whether to send notifications
 
 While the maintenance is `in_progress` (between the start and end times), the affected systems are likely to flip into `degraded` or `unhealthy`. Each flip would normally fire a notification.
 

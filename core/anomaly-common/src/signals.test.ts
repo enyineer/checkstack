@@ -74,6 +74,7 @@ describe("deriveAnomalySignals", () => {
       qualifiedId: "healthcheck.healthcheck.details.read",
       resource: "healthcheck.details",
       resourceLabel: "Test resource",
+      resourceLabelPlural: "Test resources",
       level: "read" as const,
       pluginId: "healthcheck",
       description: "View detailed run data",

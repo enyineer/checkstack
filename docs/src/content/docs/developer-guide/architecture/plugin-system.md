@@ -257,6 +257,7 @@ Access is declared once in a `*-common` package and enforced by the backend and 
 // In incident-common: one noun, rules per level, the team-grant type
 export const incidentResource = defineResource(pluginMetadata, "incident", {
   label: "Incident",
+  labelPlural: "Incidents",
   levels: {
     read: { description: "View incidents" },
     manage: { description: "Manage incidents" },

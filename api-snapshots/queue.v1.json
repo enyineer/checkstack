@@ -282,6 +282,9 @@
                   "maximum": 9007199254740991,
                   "type": "integer"
                 },
+                "label": {
+                  "type": "string"
+                },
                 "lastSkippedAt": {},
                 "oldestDueAt": {},
                 "queue": {
@@ -289,6 +292,7 @@
                 }
               },
               "required": [
+                "label",
                 "queue",
                 "consumerGroup",
                 "count",
@@ -327,6 +331,7 @@
           },
           "state": {
             "enum": [
+              "scheduled",
               "pending",
               "waiting",
               "active",
@@ -369,6 +374,9 @@
                 "id": {
                   "type": "string"
                 },
+                "label": {
+                  "type": "string"
+                },
                 "name": {
                   "type": "string"
                 },
@@ -379,6 +387,7 @@
                 "startedAt": {},
                 "state": {
                   "enum": [
+                    "scheduled",
                     "pending",
                     "waiting",
                     "active",
@@ -391,6 +400,7 @@
               },
               "required": [
                 "id",
+                "label",
                 "state",
                 "enqueuedAt",
                 "attempts"

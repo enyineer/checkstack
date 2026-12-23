@@ -1,5 +1,5 @@
 ---
-title: "Usage reporting"
+title: "Usage reports"
 description: "What opt-in anonymous usage reporting sends to the Checkstack maintainers, what it never sends, how often, and how to change or disable it."
 ---
 

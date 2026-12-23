@@ -25,18 +25,19 @@ const fakeSatellite = { pluginId: "fakesatellite" };
 
 export const fixtureSystemResource = defineResource(fakeCatalog, "system", {
   label: "System",
+  labelPlural: "Systems",
   levels: { read: { description: "Read systems" }, manage: { description: "Manage systems" } },
 });
 export const fixtureSystemType: ResourceType = fixtureSystemResource.type;
 export const fixtureSystemRead: AccessRule = fixtureSystemResource.rules.read;
 
-export const fixtureAnomalyRule = defineAccessRule(fakeAnomaly, { label: "Anomaly feed",
+export const fixtureAnomalyRule = defineAccessRule(fakeAnomaly, { label: "Anomaly feed", labelPlural: "Anomaly feeds",
   resource: "anomaly_feed",
   level: "read",
   description: "Read anomalies",
 });
 
-export const fixtureSatelliteRule = defineAccessRule(fakeSatellite, { label: "Satellite",
+export const fixtureSatelliteRule = defineAccessRule(fakeSatellite, { label: "Satellite", labelPlural: "Satellites",
   resource: "satellite",
   level: "read",
   description: "Read satellites",

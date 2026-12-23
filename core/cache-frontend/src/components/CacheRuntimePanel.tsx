@@ -67,9 +67,8 @@ export const CacheRuntimePanel = () => {
   return (
     <div className="space-y-4">
       <InstanceScopeBanner
-        scope={data?.scope ?? "instance"}
-        subject="Cache"
-        recommendation="Switch to a clustered cache (e.g. Redis) for cluster-wide visibility."
+        scope={data?.scope}
+        subject="cache"
       />
 
       <Card>

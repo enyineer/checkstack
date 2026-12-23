@@ -8,6 +8,7 @@ import {
   SystemStateBadgesSlot,
   systemBadgeOrderClass,
 } from "@checkstack/catalog-common";
+import { SLO_TIER_LABEL } from "@checkstack/slo-common";
 import { SloApi } from "../api";
 import { StatusBadge, type StatusBadgeProps } from "@checkstack/ui";
 import { useSloBadgeDataOptional } from "./SloBadgeDataProvider";
@@ -27,7 +28,7 @@ const SloBadge: React.FC<Pick<StatusBadgeProps, "status" | "label">> = ({
 );
 
 /**
- * Badge displaying if a system's SLO is breaching, degraded, or at risk.
+ * Badge displaying if a system's SLO is missed, losing time now or at risk.
  * Rendered in SystemStateBadgesSlot on the catalog/dashboard.
  *
  * On the catalog browse view a `SloBadgeDataProvider` (installed via
@@ -63,9 +64,9 @@ export const SystemSloBadge: React.FC<Props> = ({ system }) => {
     (item) => item.status.errorBudgetRemainingPercent <= 20,
   );
 
-  if (hasBreaching) return <SloBadge status="down" label="SLO breaching" />;
-  if (hasDegraded) return <SloBadge status="degraded" label="SLO degraded" />;
-  if (hasAtRisk) return <SloBadge status="degraded" label="SLO at risk" />;
+  if (hasBreaching) return <SloBadge status="down" label={SLO_TIER_LABEL.breaching} />;
+  if (hasDegraded) return <SloBadge status="degraded" label={SLO_TIER_LABEL.degraded} />;
+  if (hasAtRisk) return <SloBadge status="degraded" label={SLO_TIER_LABEL["at-risk"]} />;
 
   return;
 };

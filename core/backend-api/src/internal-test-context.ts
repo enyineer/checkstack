@@ -86,6 +86,7 @@ export function createMockRpcContext(
       getActiveConfig: mock(),
       getConfigView: mock(),
       setActiveBackend: mock(),
+      labelJobs: mock(),
       listAllRecurringJobs: mock(),
       startPolling: mock(),
       shutdown: mock(),

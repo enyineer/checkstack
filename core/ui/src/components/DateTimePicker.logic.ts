@@ -1,6 +1,6 @@
 import type { DayPeriod } from "../formatting/clock";
 
-export { uses12Hour, to12Hour, type DayPeriod } from "../formatting/clock";
+export { usesTwelveHourClock, to12Hour, type DayPeriod } from "../formatting/clock";
 
 export type DateField = "day" | "month" | "year";
 

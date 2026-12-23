@@ -26,7 +26,7 @@ const PLUGIN_ID = "automation";
 
 // The `manage` rule for resource "automation" — its qualified type is
 // `automation.automation` (the value the backend keys team grants on).
-const automationAccess = defineResource({ pluginId: PLUGIN_ID }, "automation", { label: "Automation", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
+const automationAccess = defineResource({ pluginId: PLUGIN_ID }, "automation", { label: "Automation", labelPlural: "Automations", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
 
 /**
  * Build a minimal contract-procedure stand-in carrying the given metadata under

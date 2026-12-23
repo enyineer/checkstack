@@ -11,6 +11,7 @@ import type { JobSpec, WorkerSpec } from "@checkstack/backend-api";
  */
 export const pullReconcileJob = {
   id: "reconcile",
+  label: "Update telemetry source schedules",
   intervalSeconds: 60,
   retries: 3,
   names: { group: "telemetry-reconcile" },
@@ -25,6 +26,7 @@ export const pullReconcileJob = {
  */
 export const pullWorker = {
   id: "pull",
+  label: "Collect data from a telemetry source",
   // A pull reads the present; a pile of old ones would only repeat it.
   staleAfterSeconds: 24 * 60 * 60,
   names: { queue: "telemetry-pull", group: "telemetry-pull" },

@@ -10,6 +10,7 @@ import type { JobSpec } from "@checkstack/backend-api";
  */
 export const rateLimitPruneJob = {
   id: "rate-limit-prune",
+  label: "Delete old sign-in limits",
   cron: "0 * * * *",
   names: {
     queue: "auth-rate-limit-prune",
@@ -28,6 +29,7 @@ export const rateLimitPruneJob = {
  */
 export const orphanGrantSweepJob = {
   id: "orphan-grant-sweep",
+  label: "Remove team access to deleted things",
   cron: "23 */6 * * *",
   names: {
     queue: "auth-orphan-grant-sweep",

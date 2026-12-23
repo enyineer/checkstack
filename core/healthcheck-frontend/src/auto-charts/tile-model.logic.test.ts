@@ -76,7 +76,7 @@ describe("buildTileModels: number tiles", () => {
       baselines: [],
       instanceKey: INSTANCE,
     });
-    expect(tile.latestText).toBe("150ms");
+    expect(tile.latestText).toBe("150 ms");
     expect(tile.kind).toBe("number");
     expect(tile.sparkValues).toEqual([100, 120, 150]);
     expect(tile.series?.length).toBe(3);
@@ -99,7 +99,7 @@ describe("buildTileModels: number tiles", () => {
     });
     expect(tile.delta).toEqual({
       direction: "up",
-      text: "+30ms",
+      text: "+30 ms",
       sentiment: "bad",
     });
   });
@@ -332,7 +332,7 @@ describe("buildTileModels: aggregated _type unwrapping", () => {
       baselines: [],
       instanceKey: INSTANCE,
     });
-    expect(tile.latestText).toBe("105ms");
+    expect(tile.latestText).toBe("105 ms");
   });
 });
 
@@ -358,14 +358,14 @@ describe("orderTiles", () => {
 
 describe("formatMetricValue", () => {
   test("whole numbers plain, fractions proportionate to magnitude", () => {
-    expect(formatMetricValue({ value: 150, unit: "ms" })).toBe("150ms");
+    expect(formatMetricValue({ value: 150, unit: "ms" })).toBe("150 ms");
     expect(formatMetricValue({ value: 0.9666, unit: "%" })).toBe("0.97%");
     expect(formatMetricValue({ value: 12.34 })).toBe("12.3");
   });
 
   test("scales time and byte units into a readable magnitude", () => {
-    expect(formatMetricValue({ value: 125_000, unit: "ms" })).toBe("2.1min");
-    expect(formatMetricValue({ value: 1500, unit: "ms" })).toBe("1.5s");
+    expect(formatMetricValue({ value: 125_000, unit: "ms" })).toBe("2.1 min");
+    expect(formatMetricValue({ value: 1500, unit: "ms" })).toBe("1.5 s");
     expect(formatMetricValue({ value: 3_221_225_472, unit: "bytes" })).toBe("3 GB");
     expect(formatMetricValue({ value: 5, unit: "days" })).toBe("5 days");
   });

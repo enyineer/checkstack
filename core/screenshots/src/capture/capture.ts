@@ -183,11 +183,11 @@ async function captureShot({
   // Let charts and layout settle before the frame.
   await page.waitForTimeout(shot.settleMs ?? 900);
 
-  // Hide the "Preview instance" strip the namespaced backend renders (the
+  // Hide the "Preview copy" strip the namespaced backend renders (the
   // namespace only isolates shared redis; it must never appear in a shot).
   await page.evaluate(() => {
     for (const el of document.querySelectorAll('[role="status"]')) {
-      if (el.textContent?.includes("Preview instance:")) {
+      if (el.textContent?.includes("Preview copy:")) {
         el.setAttribute("style", "display: none");
       }
     }

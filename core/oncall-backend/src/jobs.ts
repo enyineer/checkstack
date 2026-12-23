@@ -16,6 +16,7 @@ import type { JobSpec, WorkerSpec } from "@checkstack/backend-api";
  */
 export const pageStepWorker = {
   id: "page-step",
+  label: "Alert the people on call",
   // A page nobody was paged for in time ends, see `PagingService`.
   staleAfterSeconds: "never",
   retries: 5,
@@ -41,12 +42,14 @@ export function pageStepJobId({
 /** Every minute: re-arm the timer of any open page whose delayed job was lost. */
 export const pageSweepJob = {
   id: "page-sweep",
+  label: "Check for on-call alerts that got stuck",
   intervalSeconds: 60,
 } satisfies JobSpec;
 
 /** Every minute: detect handoffs ("who is on call" changed) and emit once per change. */
 export const onCallCheckJob = {
   id: "on-call-check",
+  label: "Check who is on call",
   intervalSeconds: 60,
 } satisfies JobSpec;
 
@@ -61,6 +64,7 @@ export const SWEEP_GRACE_MS = 30_000;
  */
 export const pageSyncWorker = {
   id: "page-sync",
+  label: "Send an on-call alert to another tool",
   // Decided per event: closing an external incident is never too late.
   staleAfterSeconds: "never",
   retries: 5,
@@ -83,5 +87,6 @@ export function pageSyncJobId({
 /** Every minute: re-enqueue the delivery of outbox rows whose job was lost. */
 export const pageSyncSweepJob = {
   id: "page-sync-sweep",
+  label: "Send on-call alerts another tool missed",
   intervalSeconds: 60,
 } satisfies JobSpec;

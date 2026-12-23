@@ -4,7 +4,7 @@ import type { InstanceAccess } from "./access-utils";
 import type { ProcedureWithMeta } from "./procedure-gate";
 import { isUsableGateSatisfied, planUsableGate } from "./usable-gate";
 
-const access = defineResource({ pluginId: "demo" }, "widget", { label: "Widget", levels: { read: { description: "read" }, operate: { description: "operate" }, manage: { description: "manage" } } }).rules;
+const access = defineResource({ pluginId: "demo" }, "widget", { label: "Widget", labelPlural: "Widgets", levels: { read: { description: "read" }, operate: { description: "operate" }, manage: { description: "manage" } } }).rules;
 
 function proc({
   rule,

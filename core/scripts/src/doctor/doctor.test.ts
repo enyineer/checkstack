@@ -606,6 +606,7 @@ import { z } from "zod";
 export const pluginMetadata = definePluginMetadata({ pluginId: "fixture", title: "Fixture" });
 const item = defineResource(pluginMetadata, "item", {
   label: "Item",
+  labelPlural: "Items",
   levels: { read: { description: "See." }, manage: { description: "Edit." } },
 });
 const contract = {

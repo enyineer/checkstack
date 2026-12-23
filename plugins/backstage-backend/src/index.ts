@@ -357,6 +357,7 @@ export default createBackendPlugin({
         const annotationReporter = buildAnnotationReporter({ gitops, store });
         env.registerJob({
           id: "report-links",
+          label: "Update links from Backstage",
           intervalSeconds: 300,
           run: async ({ logger: jobLogger }) => {
             const providers = await gitops.listProviders();

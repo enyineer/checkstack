@@ -26,8 +26,8 @@ const migrationsFolder = resolve(
   "drizzle",
 );
 
-const postRead = defineAccessRule({ pluginId: "blog" }, { label: "Post", resource: "post", level: "read", description: "Read" });
-const postManage = defineAccessRule({ pluginId: "blog" }, { label: "Post", resource: "post", level: "manage", description: "Manage" });
+const postRead = defineAccessRule({ pluginId: "blog" }, { label: "Post", labelPlural: "Posts", resource: "post", level: "read", description: "Read" });
+const postManage = defineAccessRule({ pluginId: "blog" }, { label: "Post", labelPlural: "Posts", resource: "post", level: "manage", description: "Manage" });
 const blog = defineCapabilities(
   testPluginMetadata({ pluginId: "blog" }),
   {

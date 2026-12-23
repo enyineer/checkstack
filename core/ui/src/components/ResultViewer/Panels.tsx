@@ -8,6 +8,7 @@ import {
   type ResultStage,
   type ResultTimings,
   type ResultVerdict,
+  RESULT_VERDICT_WORD,
 } from "@checkstack/common";
 import {
   AlertTriangle,
@@ -34,7 +35,6 @@ import {
   ruleCounts,
   ruleDomId,
   type OutcomePresentation,
-  VERDICT_LABELS,
   verdictSentence,
 } from "./highlights.logic";
 import type { ResultDiff } from "./diff.logic";
@@ -70,7 +70,7 @@ function VerdictIcon({ verdict, className }: { verdict: ResultVerdict; className
 
 function VerdictPill({ verdict }: { verdict: ResultVerdict }) {
   return (
-    <StatusBadge status={VERDICT_STATUS[verdict]} label={VERDICT_LABELS[verdict]} />
+    <StatusBadge status={VERDICT_STATUS[verdict]} label={RESULT_VERDICT_WORD[verdict]} />
   );
 }
 
@@ -518,7 +518,7 @@ export function DiffPanel({ diff, compareLabel }: { diff: ResultDiff; compareLab
       {empty && <p className="text-muted-foreground">No differences.</p>}
       {diff.verdict && (
         <p>
-          Verdict: {VERDICT_LABELS[diff.verdict.before]} → <strong>{VERDICT_LABELS[diff.verdict.after]}</strong>
+          Verdict: {RESULT_VERDICT_WORD[diff.verdict.before]} → <strong>{RESULT_VERDICT_WORD[diff.verdict.after]}</strong>
           {diff.durationDeltaMs !== undefined &&
             ` (duration: ${durationChange({ ms: diff.durationDeltaMs }).replace("No", "no")})`}
         </p>

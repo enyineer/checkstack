@@ -7,7 +7,7 @@ import { createTriageChangeNotifier } from "./extension-points";
 
 const rule = defineAccessRule(
   { pluginId: "incident" },
-  { label: "Incident", resource: "incident", level: "read", description: "x" },
+  { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "x" },
 );
 
 describe("signalToDraft", () => {

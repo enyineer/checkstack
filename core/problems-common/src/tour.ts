@@ -24,7 +24,7 @@ export const problemsTourContribution = defineTourContribution({
             {
               id: "list",
               title: "Open the problems page",
-              text: "Problems lists everything going wrong that you can see: failing checks, anomalies, breached objectives, offline satellites and more. Switch between open and closed ones.",
+              text: "Problems lists everything going wrong that you can see: failing checks, anomalies, missed SLOs, offline satellites and more. Switch between open and closed ones.",
               anchor: navAnchor(problemsRoutes.routes.list),
               route: problemsRoutes.routes.list,
             },

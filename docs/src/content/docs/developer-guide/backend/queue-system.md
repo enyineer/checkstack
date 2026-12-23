@@ -18,9 +18,15 @@ import {
 } from "@checkstack/backend-api";
 
 // jobs.ts: the persisted half, so a test can pin the names
-export const sweepJob = { id: "sweep", cron: "17 * * * *" } satisfies JobSpec;
+export const sweepJob = {
+  id: "sweep",
+  // What it does, in plain words: people read it in the list of jobs.
+  label: "Delete old reports",
+  cron: "17 * * * *",
+} satisfies JobSpec;
 export const exportWorker = {
   id: "export",
+  label: "Create a report",
   retries: 3,
   // Somebody waits for it: not worth much tomorrow.
   staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
@@ -67,6 +73,7 @@ export default createBackendPlugin({
 
 - A job runs **once per tick for the whole cluster**, and a worker handles each job on **one** instance.
 - Jobs and workers start after every plugin has initialized. One that you register in `afterPluginsReady` starts right after it.
+- `label` is required. Settings > Queue and cache shows it for every run, schedule and waiting job, so start with a verb and leave out the name of your plugin. It is not stored with the job: a job that an older release queued shows the new name too, and you can change it at any time.
 - When the queue backend is not reachable at boot, the platform starts anyway and keeps trying until your jobs are scheduled.
 - A schedule of your plugin that no job claims any more is removed when the plugin starts. Uninstalling the plugin removes its schedules and waiting jobs.
 

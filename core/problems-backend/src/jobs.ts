@@ -8,17 +8,17 @@ import type { JobSpec, WorkerSpec } from "@checkstack/backend-api";
  */
 
 /** Every minute: fire missed close timers and drain the outbox. */
-export const sweepJob = { id: "sweep", intervalSeconds: 60 } satisfies JobSpec;
+export const sweepJob = { id: "sweep", label: "Check for problems that are due to close", intervalSeconds: 60 } satisfies JobSpec;
 
 /** Daily: retention of closed problems, old source-event ids and dispatched outbox rows. */
-export const housekeepingJob = { id: "housekeeping", cron: "23 3 * * *" } satisfies JobSpec;
+export const housekeepingJob = { id: "housekeeping", label: "Delete old problems", cron: "23 3 * * *" } satisfies JobSpec;
 
 /** One delayed job per (problem, closeAt): closes the problem when it is due. */
-export const timerWorker = { id: "timer", staleAfterSeconds: "never", retries: 3 } satisfies WorkerSpec;
+export const timerWorker = { id: "timer", label: "Close a problem", staleAfterSeconds: "never", retries: 3 } satisfies WorkerSpec;
 export const TimerPayloadSchema = z.object({ problemId: z.string() });
 
 /** Kicked after a commit that wrote outbox rows; drains every due row. */
-export const dispatchWorker = { id: "dispatch", staleAfterSeconds: "never", retries: 3 } satisfies WorkerSpec;
+export const dispatchWorker = { id: "dispatch", label: "Tell others about a problem", staleAfterSeconds: "never", retries: 3 } satisfies WorkerSpec;
 export const DispatchPayloadSchema = z.object({ problemId: z.string().optional() });
 
 /** Deterministic job ids, so N pods scheduling the same thing keep one job. */

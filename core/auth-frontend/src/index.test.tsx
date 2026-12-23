@@ -119,6 +119,7 @@ const testReadAccess: AccessRule = {
   qualifiedId: "test.test.read",
   resource: "test",
   resourceLabel: "Test resource",
+  resourceLabelPlural: "Test resources",
   level: "read",
   description: "Test read access",
   pluginId: "test",
@@ -129,6 +130,7 @@ const testManageAccess: AccessRule = {
   qualifiedId: "test.test.manage",
   resource: "test",
   resourceLabel: "Test resource",
+  resourceLabelPlural: "Test resources",
   level: "manage",
   description: "Test manage access",
   pluginId: "test",
@@ -139,14 +141,15 @@ const otherAccess: AccessRule = {
   qualifiedId: "other.other.read",
   resource: "other",
   resourceLabel: "Test resource",
+  resourceLabelPlural: "Test resources",
   level: "read",
   description: "Other read access",
   pluginId: "other",
 };
 
 // Typed resource-type constants for the capability hooks (no raw strings).
-const TEST_TYPE = defineResource({ pluginId: "test" }, "test", { label: "Test", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
-const CATALOG_SYSTEM_TYPE = defineResource({ pluginId: "catalog" }, "system", { label: "System", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
+const TEST_TYPE = defineResource({ pluginId: "test" }, "test", { label: "Test", labelPlural: "Tests", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
+const CATALOG_SYSTEM_TYPE = defineResource({ pluginId: "catalog" }, "system", { label: "System", labelPlural: "Systems", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
 
 /**
  * Build a contract-procedure stand-in gated on `testManageAccess` with the given

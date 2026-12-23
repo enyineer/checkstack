@@ -88,13 +88,13 @@ const OverallStatusBanner: React.FC<{ summary: OverallStatusSummary }> = ({
 /**
  * How often the freshness line re-renders so its relative "x ago" wording stays
  * honest between snapshot refetches (the snapshot itself refreshes once a
- * minute). A 10s tick keeps "updated 12s ago" believable without churn.
+ * minute). The text changes once a minute at most.
  */
-const FRESHNESS_TICK_MS = 10_000;
+const FRESHNESS_TICK_MS = 15_000;
 
 /**
  * The "Updated x ago" freshness line. Renders the snapshot's `generatedAt` as
- * RELATIVE time so a visitor reads "updated 12s ago" rather than a static
+ * RELATIVE time so a visitor reads "updated 5 minutes ago" rather than a static
  * absolute timestamp, and ticks periodically so the wording keeps drifting
  * forward. On each successful refetch (`dataUpdatedAt` changes) a brief pulse
  * on the refresh dot signals the data is live.
@@ -127,7 +127,7 @@ const FreshnessLine: React.FC<{
         )}
       />
       <span>
-        Updated {formatRelativeTime(generatedAt)} - auto-updates every minute
+        Updated {formatRelativeTime(generatedAt, { style: "long" })} - auto-updates every minute
       </span>
     </p>
   );

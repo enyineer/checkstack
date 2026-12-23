@@ -10,9 +10,9 @@ describe("runElapsed", () => {
   it("uses the shared compact style with sub-second precision", () => {
     const elapsed = (finishedAt: string) =>
       runElapsed({ startedAt: "2026-01-01T00:00:00.000Z", finishedAt });
-    expect(elapsed("2026-01-01T00:00:00.450Z")).toBe("450ms");
-    expect(elapsed("2026-01-01T00:00:12.300Z")).toBe("12.3s");
-    expect(elapsed("2026-01-01T00:02:30.000Z")).toBe("2m 30s");
+    expect(elapsed("2026-01-01T00:00:00.450Z")).toBe("450 ms");
+    expect(elapsed("2026-01-01T00:00:12.300Z")).toBe("12.3 s");
+    expect(elapsed("2026-01-01T00:02:30.000Z")).toBe("2 min 30 s");
   });
 
   it("accepts Date instances as well as strings", () => {
@@ -21,6 +21,6 @@ describe("runElapsed", () => {
         startedAt: new Date("2026-01-01T00:00:00.000Z"),
         finishedAt: new Date("2026-01-01T00:00:01.000Z"),
       }),
-    ).toBe("1.0s");
+    ).toBe("1.0 s");
   });
 });

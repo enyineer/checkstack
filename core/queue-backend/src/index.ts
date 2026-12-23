@@ -21,7 +21,7 @@ import { buildQueueLagProblemDispatch, createQueueLagChecker } from "./problems"
 import { createQueueNotificationAccessResolver } from "./notification-access";
 
 /** How often the queue lag is checked (one pod per tick). */
-export const queueLagCheckJob = { id: "lag-check", intervalSeconds: 60 } as const;
+export const queueLagCheckJob = { id: "lag-check", label: "Check for waiting jobs", intervalSeconds: 60 } as const;
 
 export default createBackendPlugin({
   metadata: pluginMetadata,

@@ -111,7 +111,7 @@ Some values describe a kind or a lifecycle step, not good or bad. They render as
 | Value | Where | How it is neutral |
 |---|---|---|
 | Plugin `runtime` and `core` | Installed plugins | `StatusBadge status="neutral"` (a kind of origin, not a health state). |
-| Queue job `pending`, `waiting`, `delayed` and `active` | Queue health tiles and job list | `jobStateToKind` returns `neutral`; only `completed` is `up` and `failed` is `down`. |
+| Queue job `scheduled`, `pending`, `waiting`, `delayed` and `active` | Queue health tiles and job list | `jobStateToKind` returns `neutral`; only `completed` is `up` and `failed` is `down`. |
 | Script package audit `moderate` and `low` | Script packages audit summary | `auditSeverityToKind` returns `neutral`; `critical` and `high` carry status. |
 | Announcement `scheduled` and `expired` | Announcements stat strip and list | `statusToKind` returns `neutral`; `active` is `up` and `inactive` is `paused`. The row's lifecycle badge is always neutral. |
 | Announcement severity `info` | Announcements | `announcementSeverityToKind` returns `neutral`, never blue. |
@@ -140,12 +140,14 @@ import { healthStatusToKind } from "@checkstack/healthcheck-common";
 |---|---|
 | `StatusGlyph` | The shape alone. Decorative (`aria-hidden`) unless you pass `label`. `statusGlyphSvg` renders it as an SVG string for non-React targets. |
 | `StatusBadge` | Glyph plus word in the AA text color, with no tinted background. `status` is a `StatusOrNeutral`; `neutral` renders the word alone. |
+| `OnOffBadge` | "On" or "Off" for a thing that can be switched on: a sign-in method, a channel, a token. Never green, because a thing that is on can be broken. |
+| `NoValue` | The place of a value that is not there: a word ("Never", "Nobody"), else a muted hyphen that a screen reader reads as "None". |
 | `HeartbeatStrip` | One tick per time bucket; status is tick HEIGHT (up short, degraded mid, down full, maintenance full and hatched, no data a 1px dot). Buckets that do not fit are merged, the worst status wins. Carries an aria summary such as "24 h: 92 up, 3 degraded, 1 down". |
 | `SloScale` / `GraduatedScale` | A flat graduated ruler with a bar in the status color, never the accent. |
 | `CountPill` | A square mono count: a red outlined "1/4" when there are problems, a muted total otherwise. |
 | `SystemChip` | Glyph, mono system name and a muted environment tag. |
 | `KpiValue` | A big mono number with a muted unit; colored only together with a glyph. |
-| `FreshnessIndicator` | "Live · updated 8s ago" / "Paused at 14:22" with a static mode square, re-rendered on the shared `useNow` ticker. |
+| `FreshnessIndicator` | "Live · updated 8 min ago" / "Paused at 2:22 PM" with a static mode square, re-rendered on the shared `useNow` ticker. |
 
 `statusKindStyles` exposes the `text`, `fill` and `border` classes per kind for custom layouts. `text` is the `-text` token variant (words, at least 4.5:1 on `background`, `card`, `surface` and `surface-inset`); `fill` and `border` use the base token (glyphs, ticks and bars, at least 3:1).
 

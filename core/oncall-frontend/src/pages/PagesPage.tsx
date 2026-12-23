@@ -23,11 +23,11 @@ import {
   formatRelativeTime,
   type DataTableColumn,
   Panel,
+  useNow,
 } from "@checkstack/ui";
 import { OncallApi } from "../api";
 import { PageActions } from "../components/PageActions";
 import { PageStatusBadge } from "../components/PageStatus";
-import { useNow } from "../hooks";
 import {
   PAGES_VIEW_OPTIONS,
   acknowledgementLine,
@@ -44,7 +44,7 @@ export const pageHref = (pageId: string): string =>
 const PagesPageContent: React.FC = () => {
   const client = usePluginClient(OncallApi);
   const [view, setView] = useState<PagesView>("active");
-  const now = useNow();
+  const now = useNow({ intervalMs: 15_000 });
   const read = client.listPages.useGatedQuery(
     { filter: view, limit: 100 },
     { refetchInterval: REFRESH_MS, placeholderData: (previous) => previous },

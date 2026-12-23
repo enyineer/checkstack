@@ -23,6 +23,7 @@ import { createMockRpcClient, mockApi } from "./mock-rpc-client";
 const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "widgets" });
 const widgetResource = defineResource(pluginMetadata, "widget", {
   label: "Widget",
+  labelPlural: "Widgets",
   levels: {
     read: { description: "View widgets" },
     manage: { description: "Edit widgets" },
@@ -97,6 +98,7 @@ const widgetsPlugin = createBackendPlugin({
     env.registerResource({ resource: widgetResource });
     env.registerJob({
       id: "sweep",
+      label: "Run sweep",
       intervalSeconds: 60,
       run: async ({ logger }) => {
         logger.info("sweeping");

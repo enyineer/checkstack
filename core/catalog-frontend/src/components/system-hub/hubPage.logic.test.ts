@@ -132,7 +132,7 @@ describe("buildSituationSummary", () => {
       formatTime,
     });
     expect(summary).toBe(
-      "down since 13:48 · INC-208 investigating · 1 SLO breaching: Availability",
+      "down since 13:48 · INC-208 investigating · 1 SLO missed: Availability",
     );
   });
 
@@ -155,7 +155,7 @@ describe("buildSituationSummary", () => {
       }),
       formatTime,
     });
-    expect(summary).toBe("down · 5 SLOs breaching: a, b, c and 2 more");
+    expect(summary).toBe("down · 5 SLOs missed: a, b, c and 2 more");
   });
 
   it("reads no data in words", () => {

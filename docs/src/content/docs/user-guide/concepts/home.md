@@ -68,7 +68,7 @@ With focus outside a text field, the table works from the keyboard. Press `?` to
 
 The shortcuts do nothing while you type, while a dialog is open, or with Ctrl, Cmd or Alt held (those belong to the command palette). `a` and `s` press the same buttons as the expanded row, so you can only use them where you are allowed to.
 
-## Early signals, owners and systems outside your scope
+## Possible anomalies, owners and systems outside your scope
 
 - An anomaly that is only **suspicious** is not a problem and never notifies, so it does not get a row. Home counts the systems that have one in a line under the table ("3 systems have early signals"); **Review** opens the Anomalies page on them. A **confirmed** anomaly is ONE row per health check and environment, named for the metric ("Response time above normal", or "3 metrics unusual") with "observed 412 ms vs normal 300 ms", and it links to its open problem.
 - A health check's row shows how long it has been failing, and links to the open problem of that check.
@@ -104,7 +104,7 @@ Without a choice, Home starts on **My teams** when your teams own systems, other
 
 The **Environment** picker in the top bar applies too: with an environment selected, Home shows only that environment's issues (and issues that belong to no environment).
 
-## Acknowledge and snooze
+## Acknowledge and remind me later
 
 - **Acknowledge** tells everyone that someone is on it: the row shows "Acked by Nico" (the expanded row adds when) and moves below the unacknowledged ones. It is shared and it does not silence any notification. It clears itself when the system recovers or gets worse (a new kind of problem or a higher severity). Only people with the **Acknowledge problems** capability (the Responder role and above, or an owning team) who can see the system get the button.
 - **Snooze** hides a system from your own Home and badge for 1 hour, 4 hours, 24 hours or until tomorrow at 9:00. Nobody else's Home changes. A snoozed system comes back early if it gets worse. Home tells you how many systems you snoozed and lets you show them again.

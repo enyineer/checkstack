@@ -13,6 +13,7 @@ import {
   resolveJobNames,
 } from "@checkstack/backend-api";
 import type {
+  JobLabel,
   Queue,
   QueueJob,
   QueueManager,
@@ -133,6 +134,8 @@ export function createPluginJobs({
     return queueManager;
   };
 
+  const nameJob = (label: JobLabel) => queueManager?.labelJobs([label]);
+
   const claimId = ({ kind, id }: { kind: string; id: string }) => {
     if (id.length === 0) {
       throw pluginError({ code: "CSP503", message: `Plugin '${pluginId}': a ${kind} needs a non-empty id.` });
@@ -197,6 +200,12 @@ export function createPluginJobs({
       jobId: names.jobId,
       scheduled: false,
     });
+    nameJob({
+      queue: names.queue,
+      consumerGroup: names.group,
+      scheduleId: names.jobId,
+      label: definition.label,
+    });
     if (activated) void activate();
   };
 
@@ -214,6 +223,7 @@ export function createPluginJobs({
       throw pluginError({ code: "CSP504", message: `Plugin '${pluginId}': queue '${queue}' (group '${group}') is already in use; a worker needs its own queue.` });
     }
     binding.worker = eraseWorker({ definition, queue });
+    nameJob({ queue, consumerGroup: group, label: definition.label });
     if (activated) void activate();
     const queueOf = () => requireQueueManager().getQueue<T>(queue);
     return {

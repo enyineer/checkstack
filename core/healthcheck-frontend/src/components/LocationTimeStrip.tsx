@@ -1,6 +1,6 @@
 import React from "react";
 import type { ResultVerdict } from "@checkstack/common";
-import { countLabel } from "@checkstack/common";
+import { countLabel, RESULT_VERDICT_WORD } from "@checkstack/common";
 import { cn, Panel, statusKindStyles, useDateFormatters } from "@checkstack/ui";
 import type { StripRow } from "./run-viewer.logic";
 
@@ -10,14 +10,6 @@ const VERDICT_FILL: Record<ResultVerdict, string> = {
   failed: statusKindStyles.down.fill,
   transportFailure: statusKindStyles.down.fill,
   error: statusKindStyles.down.fill,
-};
-
-const VERDICT_LABEL: Record<ResultVerdict, string> = {
-  passed: "passed",
-  degraded: "degraded",
-  failed: "failed",
-  transportFailure: "transport failure",
-  error: "rule error",
 };
 
 export interface LocationTimeStripProps {
@@ -61,7 +53,7 @@ export const LocationTimeStrip: React.FC<LocationTimeStripProps> = ({
                   key={cell.runId}
                   type="button"
                   onClick={() => onSelectRun({ runId: cell.runId })}
-                  aria-label={`${row.label}, ${formatters.dateTimeSeconds(cell.timestamp)}: ${VERDICT_LABEL[cell.verdict]}`}
+                  aria-label={`${row.label}, ${formatters.dateTimeSeconds(cell.timestamp)}: ${RESULT_VERDICT_WORD[cell.verdict].toLowerCase()}`}
                   aria-pressed={cell.runId === selectedRunId}
                   className={cn(
                     "h-4 w-2 shrink-0 rounded-[1px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

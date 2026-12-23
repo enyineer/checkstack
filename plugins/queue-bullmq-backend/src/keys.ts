@@ -85,6 +85,18 @@ export function deliveryJobId({ inboxJobId }: { inboxJobId: string }): string {
 }
 
 /**
+ * The schedule a delivered job is a run of. BullMQ calls the run of a schedule
+ * `repeat:<schedule>:<time>`, and the delivery keeps that id.
+ */
+export function scheduleIdOf({
+  deliveryId,
+}: {
+  deliveryId: string | undefined;
+}): string | undefined {
+  return /^repeat:(.+):\d+$/.exec(deliveryId ?? "")?.[1];
+}
+
+/**
  * Names the inbox jobs and schedules this version writes. Older releases named
  * them after the queue; the router and the readers tell the two apart by it
  * (the priority numbers mean different things).

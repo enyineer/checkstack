@@ -9,5 +9,5 @@ export const apiDocsAccess = {
    * View API documentation.
    * Enabled for authenticated users by default.
    */
-  view: defineAccessRule(pluginMetadata, { resource: "api-docs", label: "API documentation", level: "read", description: "View API Documentation" }),
+  view: defineAccessRule(pluginMetadata, { resource: "api-docs", label: "API documentation", labelPlural: "API documentation", level: "read", description: "View API Documentation" }),
 };

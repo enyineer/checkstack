@@ -2824,7 +2824,6 @@ export const authContract = {
             .describe("Singular sentence-case name, e.g. \"Health check\"."),
           labelPlural: z
             .string()
-            .optional()
             .describe("Plural of the label, e.g. \"Health checks\"."),
           pluginId: ResourceIdSchema,
           createCapable: z.boolean(),

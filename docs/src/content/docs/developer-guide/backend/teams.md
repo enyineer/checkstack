@@ -1161,6 +1161,7 @@ import { defineResource } from "@checkstack/common";
 
 export const itemResource = defineResource(pluginMetadata, "item", {
   label: "Item",
+  labelPlural: "Items",
   levels: { read: { description: "..." }, manage: { description: "..." } },
 });
 export const myPluginAccess = { item: itemResource.rules };

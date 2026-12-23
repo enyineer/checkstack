@@ -19,7 +19,7 @@ function rule(
 ): AccessRule {
   return defineAccessRule(
     { pluginId },
-    { label: "Test", resource, level, description: `${resource} ${level}` },
+    { label: "Test", labelPlural: "Tests", resource, level, description: `${resource} ${level}` },
   );
 }
 

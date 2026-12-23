@@ -6,6 +6,7 @@ import type { SettingsSectionDescriptor } from "./settings";
 
 const access = defineResource({ pluginId: "x" }, "thing", {
   label: "Thing",
+  labelPlural: "Things",
   levels: { read: { description: "read" }, manage: { description: "manage" } },
 }).rules;
 const section: SettingsSectionDescriptor = {

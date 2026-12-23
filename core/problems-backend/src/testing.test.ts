@@ -17,7 +17,7 @@ const fixtureSatelliteKind = defineProblemKind({
   evidence: new Versioned({ version: 1, schema: z.object({ lastSeenAt: z.string() }) }),
   gate: {
     by: "rule",
-    rule: defineAccessRule(meta, { label: "Satellite", resource: "satellite", level: "read", description: "Read" }),
+    rule: defineAccessRule(meta, { label: "Satellite", labelPlural: "Satellites", resource: "satellite", level: "read", description: "Read" }),
   },
   gateId: (key) => key.satelliteId,
   recovery: { defaultMs: 2 * MIN },

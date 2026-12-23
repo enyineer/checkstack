@@ -16,8 +16,7 @@ const LEVEL_VERB: Record<string, string> = {
 };
 
 function resourceNoun({ rule }: { rule: AccessRule }): string {
-  const plural = rule.resourceLabelPlural ?? `${rule.resourceLabel}s`;
-  return plural.replaceAll(/[-_]/g, " ").toLowerCase();
+  return rule.resourceLabelPlural.replaceAll(/[-_]/g, " ").toLowerCase();
 }
 
 /** "manage secrets": the level verb plus the rule's resource noun. */

@@ -12,6 +12,7 @@ import { readsGate } from "./reads-gate";
 
 const widget = defineResource({ pluginId: "demo" }, "widget", {
   label: "Widget",
+  labelPlural: "Widgets",
   levels: { read: { description: "read" }, manage: { description: "manage" } },
 }).rules;
 

@@ -1,3 +1,4 @@
+import { formatDuration } from "@checkstack/common";
 import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { CacheApi, type CacheEntrySummaryDto } from "@checkstack/cache-common";
@@ -35,13 +36,7 @@ const formatTtl = (expiresAt: Date | null | undefined) => {
   if (!expiresAt) return "—";
   const ms = expiresAt.getTime() - Date.now();
   if (ms <= 0) return "expired";
-  const sec = Math.round(ms / 1000);
-  if (sec < 60) return `${sec}s`;
-  const min = Math.round(sec / 60);
-  if (min < 60) return `${min}m`;
-  const hr = Math.round(min / 60);
-  if (hr < 24) return `${hr}h`;
-  return `${Math.round(hr / 24)}d`;
+  return formatDuration({ ms, style: "compact", smallest: "s", maxParts: 1 });
 };
 
 /** Text-tone classes for the TTL cell, by urgency. */

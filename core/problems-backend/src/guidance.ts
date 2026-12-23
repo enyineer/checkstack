@@ -10,7 +10,7 @@ export function buildProblemsGuidance(): AiGuidanceSection[] {
       id: "problems",
       title: "Problems",
       body: [
-        "A problem is a durable record of one thing going wrong (a failing health check, an anomaly, a breached SLO, a disconnected satellite, ...). It keeps the evidence of what happened after the live data is gone, and every notification links to its permalink.",
+        "A problem is a durable record of one thing going wrong (a failing health check, an anomaly, a missed SLO, a disconnected satellite, ...). It keeps the evidence of what happened after the live data is gone, and every notification links to its permalink.",
         "To answer \"what is wrong\" or \"what happened last night\", call {{tool:problems.listProblems}}. Without arguments it returns the problems that are not over (open, recovering, flapping). For the past, pass states [\"closed\"] (or all four) and a since time. Narrow by kindIds from {{tool:problems.listProblemKinds}} and by systemIds (UUIDs from {{tool:catalog.listSystems}}, never names). An environmentId also includes problems not tied to an environment.",
         "Open one with {{tool:problems.getProblem}}: evidenceAtOpen is what was known when it started, evidenceAtClose when it ended, the events are the timeline, previousOccurrences are earlier problems of the same thing, and links are incidents the caller may read.",
         "A problem with backfilled true was already going on when Checkstack first saw it (for example a check that was already failing before the upgrade): its openedAt is when it was first seen, and it really started earlier at an unknown time. Say \"first seen at\" and \"for at least\", never \"opened at\" or \"started at\", for such a problem.",

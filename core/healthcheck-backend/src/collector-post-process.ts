@@ -145,7 +145,7 @@ export function runMessage({
   errorMessage?: string;
   latencyMs: number;
 }): string {
-  if (verdict === "healthy") return `Completed in ${latencyMs}ms`;
+  if (verdict === "healthy") return `Completed in ${latencyMs.toLocaleString("en-US")} ms`;
   const prefix = verdict === "degraded" ? "Degraded" : "Check failed";
   return errorMessage ? `${prefix}: ${errorMessage}` : prefix;
 }

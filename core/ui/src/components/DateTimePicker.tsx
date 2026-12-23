@@ -9,7 +9,7 @@ import {
   dateFieldOrder,
   from12HourInput,
   to12Hour,
-  uses12Hour,
+  usesTwelveHourClock,
   type DateField,
   type DayPeriod,
 } from "./DateTimePicker.logic";
@@ -79,7 +79,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
   // The clock follows the viewer's locale like every other time in the app:
   // 12-hour with an AM/PM toggle in en-US, 24-hour in de-DE. `fields.hour`
   // always holds the 24-hour value; `hourDraft` is what the user is typing.
-  const twelveHour = React.useMemo(() => uses12Hour(), []);
+  const twelveHour = React.useMemo(() => usesTwelveHourClock(), []);
   const [hourDraft, setHourDraft] = useState<string | null>(null);
   const hour24 = Number.parseInt(fields.hour, 10);
   const clockFace = Number.isNaN(hour24) ? undefined : to12Hour({ hour24 });

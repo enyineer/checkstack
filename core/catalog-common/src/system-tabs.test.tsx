@@ -90,6 +90,7 @@ describe("SystemSituationSchema", () => {
 describe("defineSystemTab / defineSystemTabSection", () => {
   const widgetAccess = defineResource({ pluginId: "widgets" }, "widget", {
     label: "Widget",
+    labelPlural: "Widgets",
     levels: { read: { description: "read" }, manage: { description: "manage" } },
   }).rules;
   const listWidgets = {

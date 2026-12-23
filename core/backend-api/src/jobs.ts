@@ -50,6 +50,12 @@ export type JobSpec = JobSchedule & {
    */
   id: string;
   /**
+   * What the job does, in plain words, for the list of jobs: "Delete unused
+   * files". Starts with a verb, no plugin or package name. Not stored: it can be
+   * changed at any time.
+   */
+  label: string;
+  /**
    * Extra attempts after a failure. Default 0: a failure is logged and the
    * next tick is the retry. With a value above 0 a failing run is logged and
    * rethrown so the queue retries it.
@@ -81,6 +87,12 @@ export type JobDefinition = JobSpec & {
 export interface WorkerSpec {
   /** The worker's id within its plugin. */
   id: string;
+  /**
+   * What one job does, in plain words, for the list of jobs: "Make a phone
+   * call". Starts with a verb, no plugin or package name. Not stored: it can be
+   * changed at any time.
+   */
+  label: string;
   /**
    * Extra attempts after a failure (the queue default, 3, when omitted). A
    * failing handler is logged and rethrown so the queue can retry it.

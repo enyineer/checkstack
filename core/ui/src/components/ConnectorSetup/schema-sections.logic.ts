@@ -1,3 +1,4 @@
+import { formatDuration } from "@checkstack/common";
 import type { EditorIssue } from "../EditorPage";
 import { prepareConfigSubmit } from "../DynamicForm/configSubmit.logic";
 import type { JsonSchema, JsonSchemaProperty } from "../DynamicForm/types";
@@ -98,12 +99,9 @@ export function mergeSectionValue({
   return merged;
 }
 
-/** `300` seconds -> `5m`. */
+/** `300` seconds -> "5 min". */
 export function formatSecondsShort({ seconds }: { seconds: number }): string {
-  if (seconds < 60) return `${seconds}s`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
-  if (seconds % 3600 === 0) return `${seconds / 3600}h`;
-  return `${Math.floor(seconds / 60)}m`;
+  return formatDuration({ ms: seconds * 1000, style: "compact" });
 }
 
 function describeValue({

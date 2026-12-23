@@ -101,8 +101,9 @@ local process); Redis-backed queues/caches report `"cluster"` (state is
 shared across replicas).
 
 When `scope === "instance"`, the runtime panel shows an
-`<InstanceScopeBanner>` above the metrics warning that the figures reflect
-the responding replica only and recommending a clustered backend.
+`<InstanceScopeBanner scope={stats?.scope} subject="queue">` above the numbers.
+It says that they come from one server and that Redis lets all servers share
+one queue. It shows nothing while `scope` is not known yet.
 
 `QueueManager.getAggregatedStats` reduces conservatively: any queue
 reporting `"instance"` causes the aggregate to also report `"instance"`,

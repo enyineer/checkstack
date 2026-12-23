@@ -1,5 +1,5 @@
 ---
-title: "Mirror on-call pages to an incident system"
+title: "Send on-call alerts to another tool"
 description: "Open an incident in PagerDuty, Opsgenie or another system whenever a page opens, keep both in step and let an acknowledgement in either place stop the escalation."
 ---
 

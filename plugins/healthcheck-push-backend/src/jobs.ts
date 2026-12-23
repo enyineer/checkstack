@@ -12,5 +12,6 @@ import type { JobSpec } from "@checkstack/backend-api";
  */
 export const sweepJob = {
   id: "sweep",
+  label: "Check for calls that did not arrive",
   intervalSeconds: 15,
 } satisfies JobSpec;

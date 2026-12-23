@@ -7,7 +7,7 @@ import { createMockRpcContext } from "./internal-test-context";
 
 const adminRule = defineAccessRule(
   { pluginId: "test-plugin" },
-  { label: "Thing", resource: "thing", level: "manage", description: "Manage things" },
+  { label: "Thing", labelPlural: "Things", resource: "thing", level: "manage", description: "Manage things" },
 );
 
 /** One procedure per `userType`, all behind the same output. */

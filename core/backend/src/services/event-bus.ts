@@ -26,6 +26,15 @@ import {
 import { SYSTEM_ACTOR, countLabel, extractErrorMessage, pluginError } from "@checkstack/common";
 
 /**
+ * How the delivery of an event reads in the list of jobs. The first part of a
+ * hook id is the plugin: "incident.incident.created" is "incident created".
+ */
+function eventJobLabel({ hookId }: { hookId: string }): string {
+  const [, ...event] = hookId.split(".");
+  return `Pass on an event: ${event.join(" ").replaceAll("-", " ") || hookId}`;
+}
+
+/**
  * Internal queue envelope. Hooks are enqueued wrapped so event metadata (the
  * acting `actor`) rides alongside the typed payload through the distributed
  * queue. `invokeListener` unwraps it before calling listeners, so subscribers
@@ -281,6 +290,9 @@ export class EventBus implements HostEventBus {
     }
 
     const channel = this.queueChannels.get(hook.id)!;
+    this.queueManager.labelJobs([
+      { queue: hook.queueId, consumerGroup, label: eventJobLabel({ hookId: hook.id }) },
+    ]);
 
     // Register consumer with appropriate group
     const handleJob = async (job: QueueJob<unknown>) => {

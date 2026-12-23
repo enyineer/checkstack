@@ -39,7 +39,7 @@ const jobState = (page: Page, name: string) =>
  * These tests assert only structure that is deterministic on a fresh, empty DB
  * with the default in-memory queue. They never assert volatile job counts or
  * timing. On a fresh boot the platform self-registers recurring system jobs, so
- * the Pending listing is POPULATED (not empty) while Active / Recent failed have
+ * the Scheduled listing is POPULATED (not empty) while Active / Recent failed have
  * no jobs and surface their empty-states — this matches the runtime behaviour
  * the sibling `infrastructure.empty.spec.ts` already relies on.
  *
@@ -105,7 +105,7 @@ test.describe("Queue admin area", () => {
     // InstanceScopeBanner renders (it returns null only for "cluster"). Its
     // title is an <h6> heading naming the subject.
     await expect(
-      page.getByRole("heading", { name: "Queue: instance-local metrics" }),
+      page.getByRole("heading", { name: "These numbers are from one server" }),
     ).toBeVisible();
 
     // Aggregated count tiles (CountTile labels). "Processing", "Completed" and
@@ -127,27 +127,25 @@ test.describe("Queue admin area", () => {
       page.getByRole("heading", { name: "Queue runtime" }),
     ).toBeVisible();
 
-    // Pending is the default sub-tab. The platform self-registers recurring
-    // system jobs on boot, so this listing is populated: the ResponsiveTable
-    // chrome renders. Scope column-header assertions to the table roles —
-    // the ResponsiveTable also emits a display:none MobileCardList that would
-    // duplicate row text and trip strict mode for an unscoped getByText. "Queue"
-    // is also the tab label, so { exact: true } disambiguates the columnheader.
-    await jobState(page, "Pending").click();
+    // Scheduled is the default. The platform registers recurring jobs on boot,
+    // so the list has rows, each with what the job does and when it runs next.
+    await expect(jobState(page, "Scheduled")).toHaveAttribute("aria-checked", "true");
     await expect(
-      page.getByRole("columnheader", { name: "Enqueued" }),
+      page.getByRole("columnheader", { name: "Job", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("columnheader", { name: "Queue", exact: true }),
+      page.getByRole("columnheader", { name: "Next run" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("cell", { name: "Delete unused files" }),
     ).toBeVisible();
 
-    // Active and Recent failed have no jobs on a fresh boot, so they surface the
-    // "No <state> jobs." informational empty-state.
+    // Nothing runs and nothing failed on a fresh boot.
     await jobState(page, "Active").click();
-    await expect(page.getByText("No active jobs.")).toBeVisible();
+    await expect(page.getByText("No jobs are running.")).toBeVisible();
 
     await jobState(page, "Recent failed").click();
-    await expect(page.getByText("No failed jobs.")).toBeVisible();
+    await expect(page.getByText("No jobs have failed.")).toBeVisible();
 
     // Recent completed may or may not have rows depending on boot timing; only
     // assert it is selectable and does not show the error fallback.

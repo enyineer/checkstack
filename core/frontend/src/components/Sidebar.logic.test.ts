@@ -42,7 +42,7 @@ const rule = ({
 }: {
   resource: string;
   level?: "read" | "manage";
-}) => defineAccessRule({ pluginId: "p" }, { label: "Test", resource, level, description: resource });
+}) => defineAccessRule({ pluginId: "p" }, { label: "Test", labelPlural: "Tests", resource, level, description: resource });
 
 const levels = {
   read: { description: "read" },
@@ -157,6 +157,7 @@ describe("selectNavGroups", () => {
   test("a procedure gate shows the entry to a team-scoped user without the global rule", () => {
     const thing = defineResource({ pluginId: "p" }, "thing", {
       label: "Thing",
+      labelPlural: "Things",
       levels,
     });
     const gate: Gate = {

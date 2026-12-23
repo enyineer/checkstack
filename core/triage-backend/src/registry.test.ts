@@ -6,7 +6,7 @@ import { createTriageRegistry } from "./registry";
 
 const rule = defineAccessRule(
   testPluginMetadata({ pluginId: "healthcheck" }),
-  { label: "Status", resource: "status", level: "read", description: "s" },
+  { label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" },
 );
 const kindOf = (pluginId: string) =>
   defineTriageIssueKind({ id: `${pluginId}.thing`, label: "T", reason: "T" });

@@ -1,5 +1,5 @@
-import { formatNumber } from "@checkstack/ui";
-import { STATUS_WORD } from "@checkstack/common";
+import { formatNumber, formatRelativeTime } from "@checkstack/ui";
+import { formatDuration, STATUS_WORD } from "@checkstack/common";
 import type {
   GetIssuesOutput,
   TriageAcknowledgement,
@@ -20,8 +20,6 @@ const SEVERITY_WORD: Readonly<Record<TriageSeverity, string>> = {
 };
 
 const MINUTE_MS = 60_000;
-const HOUR_MS = 60 * MINUTE_MS;
-const DAY_MS = 24 * HOUR_MS;
 
 const elapsedMs = ({ since, now }: { since: string; now: Date }): number | null => {
   const start = Date.parse(since);
@@ -29,7 +27,7 @@ const elapsedMs = ({ since, now }: { since: string; now: Date }): number | null 
   return Math.max(0, now.getTime() - start);
 };
 
-/** Compact age for an issue row: "now", "34m", "3h", "2d". Empty when unknown. */
+/** Compact age for an issue row: "now", "34 min", "3 h", "2 days". Empty when unknown. */
 export function ageText({
   since,
   now,
@@ -41,9 +39,7 @@ export function ageText({
   const ms = elapsedMs({ since, now });
   if (ms === null) return "";
   if (ms < MINUTE_MS) return "now";
-  if (ms < HOUR_MS) return `${Math.floor(ms / MINUTE_MS)}m`;
-  if (ms < 2 * DAY_MS) return `${Math.floor(ms / HOUR_MS)}h`;
-  return `${Math.floor(ms / DAY_MS)}d`;
+  return formatDuration({ ms, style: "compact", smallest: "min", maxParts: 1 });
 }
 
 /** The state word of a group: the status word, or the severity when neutral. */
@@ -103,7 +99,7 @@ export function downstreamText({ group }: { group: TriageGroup }): string {
   return `Also affects ${countWithUnit({ count, unit: "downstream systems" })}`;
 }
 
-/** "Acknowledged by Nico · 12m ago". */
+/** "Acknowledged by Nico · 12 min ago". */
 export function acknowledgementText({
   acknowledgement,
   now,
@@ -111,9 +107,8 @@ export function acknowledgementText({
   acknowledgement: TriageAcknowledgement;
   now: Date;
 }): string {
-  const age = ageText({ since: acknowledgement.at, now });
-  const when = age === "" ? "" : age === "now" ? " · just now" : ` · ${age} ago`;
-  return `Acknowledged by ${acknowledgement.byName}${when}`;
+  const when = formatRelativeTime(acknowledgement.at, { now });
+  return `Acknowledged by ${acknowledgement.byName}${when === "" ? "" : ` · ${when}`}`;
 }
 
 /**
@@ -196,7 +191,7 @@ export function orderTasks<T extends Pick<TriageTask, "rank">>({
 }
 
 /**
- * "Maintenance in 2h" for a task whose kind declares a due noun and that has
+ * "Maintenance in 2 h" for a task whose kind declares a due noun and that has
  * a due time; otherwise the kind's own label ("Incident needs an update").
  */
 export function taskKindText({
@@ -211,9 +206,8 @@ export function taskKindText({
     if (!Number.isNaN(due)) {
       const ms = due - now.getTime();
       if (ms <= 0) return `${task.dueNoun} starting now`;
-      if (ms < HOUR_MS) return `${task.dueNoun} in ${Math.max(1, Math.round(ms / MINUTE_MS))}m`;
-      if (ms < 48 * HOUR_MS) return `${task.dueNoun} in ${Math.round(ms / HOUR_MS)}h`;
-      return `${task.dueNoun} in ${Math.round(ms / (24 * HOUR_MS))}d`;
+      if (ms < MINUTE_MS) return `${task.dueNoun} in under 1 min`;
+      return `${task.dueNoun} ${formatRelativeTime(due, { now })}`;
     }
   }
   return task.kindLabel;

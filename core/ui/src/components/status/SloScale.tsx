@@ -32,8 +32,8 @@ export const SloScale: React.FC<SloScaleProps> = ({
     ariaLabel={
       ariaLabel ??
       (remainingPercent === null
-        ? "Error budget: no data"
-        : `Error budget remaining: ${Math.round(Math.max(0, remainingPercent))}%`)
+        ? "Downtime left: no data"
+        : `Downtime left: ${Math.round(Math.max(0, remainingPercent))}%`)
     }
     // A used-up budget must not read as a pale, empty track that looks fine:
     // outline the track in the down color (the bar stub is drawn by the scale).

@@ -630,7 +630,7 @@ describe("InMemoryQueue Consumer Groups", () => {
       expect(delayed.items).toHaveLength(1);
     });
 
-    it("surfaces recurring (cron) schedules under pending with nextRunAt", async () => {
+    it("lists recurring (cron) schedules as scheduled, not as pending, with nextRunAt", async () => {
       // Use cron pattern: every minute
       await queue.scheduleRecurring({
         data: "payload",
@@ -640,15 +640,14 @@ describe("InMemoryQueue Consumer Groups", () => {
         },
       });
 
-      const pending = await queue.listJobs({
-        state: "pending",
-        offset: 0,
-        limit: 10,
-      });
-      const cronRow = pending.items.find((j) => j.id === "cron-job");
+      const page = { offset: 0, limit: 10 };
+      const pending = await queue.listJobs({ state: "pending", ...page });
+      expect(pending.items).toEqual([]);
+      const scheduled = await queue.listJobs({ state: "scheduled", ...page });
+      const cronRow = scheduled.items.find((j) => j.scheduleId === "cron-job");
       expect(cronRow).toBeDefined();
       expect(cronRow!.recurring).toBe(true);
-      expect(cronRow!.state).toBe("delayed");
+      expect(cronRow!.state).toBe("scheduled");
       expect(cronRow!.nextRunAt).toBeInstanceOf(Date);
       expect(cronRow!.nextRunAt!.getTime()).toBeGreaterThan(Date.now());
     });

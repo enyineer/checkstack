@@ -15,7 +15,7 @@ export const aiTriageCriticalProblem = defineAutomationTemplate({
   id: "ai-triage-critical-problem",
   name: "AI first look at a critical problem",
   description:
-    "When a critical problem opens (any kind: a failing health check, an anomaly, a breached SLO, ...), the AI looks at it and at its system, and sends a responder a one-line summary and a suggested first step with a link to the problem.",
+    "When a critical problem opens (any kind: a failing health check, an anomaly, a missed SLO, ...), the AI looks at it and at its system, and sends a responder a one-line summary and a suggested first step with a link to the problem.",
   category: "Problems",
   icon: "TriangleExclamationPoint",
   definition: {

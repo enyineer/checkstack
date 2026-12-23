@@ -1,4 +1,4 @@
-import { formatDuration } from "@checkstack/common";
+import { formatRelativeTime } from "@checkstack/ui";
 import {
   compareSeverity,
   type ProblemSummary,
@@ -13,14 +13,14 @@ export const CHANGED_ITEMS_PER_GROUP = 5;
 export interface ChangedWindow {
   /** What the read sends as `changedSince`. */
   since: Date;
-  /** "since your last visit 3h ago" or "in the last 24h". */
+  /** "since your last visit 3h ago" or "in the last 24 h". */
   label: string;
 }
 
 /**
  * The window to report on: since the previous Home visit, capped to the last
  * 24 hours. A first visit (no previous time), a clock-skewed future time or a
- * visit older than a day all read "in the last 24h".
+ * visit older than a day all read "in the last 24 h".
  */
 export function changedWindow({
   previousVisitAt,
@@ -32,15 +32,10 @@ export function changedWindow({
   const floor = now.getTime() - CHANGED_WINDOW_MS;
   const previous = previousVisitAt ? new Date(previousVisitAt).getTime() : Number.NaN;
   if (!Number.isFinite(previous) || previous <= floor || previous > now.getTime()) {
-    return { since: new Date(floor), label: "in the last 24h" };
+    return { since: new Date(floor), label: "in the last 24 h" };
   }
-  const ago = formatDuration({
-    ms: now.getTime() - previous,
-    style: "compact",
-    smallest: "min",
-    maxParts: 1,
-  });
-  return { since: new Date(previous), label: `since your last visit ${ago} ago` };
+  const ago = formatRelativeTime(previous, { now });
+  return { since: new Date(previous), label: `since your last visit ${ago}` };
 }
 
 export type ChangedKind = "new" | "recovered" | "escalated";

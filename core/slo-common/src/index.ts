@@ -44,7 +44,6 @@ export { sloRoutes } from "./routes";
 export {
   deriveSloSignal,
   SLO_SIGNAL_SOURCE_ID,
-  SLO_AT_RISK_BUDGET_PERCENT,
   type SloSignalRow,
 } from "./signals";
 

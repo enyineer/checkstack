@@ -79,7 +79,7 @@ Click **Install** on a card. Nothing is downloaded by your browser or by the ser
 - With a large-file storage adapter configured (Settings, Storage), one server downloads each file from the internet and shares it with the others. Without one, every server downloads for itself, and the page says so.
 - Uninstalling removes the setting; every server deletes its copy. The last working voice cannot be removed while a provider that speaks with Checkstack's engines is active.
 
-## GPL licenses and the acknowledgement
+## GPL licenses and what you agree to
 
 Checkstack is licensed Elastic-2.0 and never ships software under an incompatible license. espeak-ng is GPL-3.0, so it is not in the image. You can still install it: the card shows a **license notice** and the **Install** button asks you to tick that you accept the terms. Checkstack records who accepted and when, and shows it on the card. The same applies to the LGPL audio library that Flite and espeak-ng load (alsa-lib), which is why the Flite card shows a notice too.
 

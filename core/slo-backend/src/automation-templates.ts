@@ -24,7 +24,7 @@ export const warnOnLowErrorBudget = defineAutomationTemplate({
   id: "warn-on-low-error-budget",
   name: "Warn me when an SLO's error budget runs low",
   description:
-    "Notifies you as soon as an SLO of the systems you pick drops below 25% of its error budget, so you can slow down risky changes before the objective is breached. Warns once per drop and again only after the budget recovered.",
+    "Notifies you as soon as an SLO of the systems you pick drops below 25% of its error budget, so you can slow down risky changes before the SLO is missed. Warns once per drop and again only after the budget recovered.",
   category: "SLO",
   icon: "Gauge",
   definition: {

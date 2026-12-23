@@ -1,4 +1,5 @@
 import type { AccountSession } from "@checkstack/auth-common";
+import { formatDate, formatRelativeTime } from "@checkstack/ui";
 
 /** Split an account's sign-ins into the two groups the UI shows. */
 export function groupAccountSessions({
@@ -39,30 +40,6 @@ export function visibleSessions({
   return { shown: ordered.slice(0, limit), hiddenCount: ordered.length - limit };
 }
 
-const UNITS: ReadonlyArray<[Intl.RelativeTimeFormatUnit, number]> = [
-  ["year", 365 * 24 * 60 * 60 * 1000],
-  ["month", 30 * 24 * 60 * 60 * 1000],
-  ["day", 24 * 60 * 60 * 1000],
-  ["hour", 60 * 60 * 1000],
-  ["minute", 60 * 1000],
-];
-
-/** "5 minutes ago" / "in 3 days" / "just now", relative to `now`. */
-export function formatRelativeTime({
-  date,
-  now = new Date(),
-}: {
-  date: Date;
-  now?: Date;
-}): string {
-  const diff = date.getTime() - now.getTime();
-  const format = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-  for (const [unit, ms] of UNITS) {
-    if (Math.abs(diff) >= ms) return format.format(Math.round(diff / ms), unit);
-  }
-  return "just now";
-}
-
 /** One-line summary of when a sign-in ends. */
 export function describeSessionExpiry({
   session,
@@ -76,13 +53,13 @@ export function describeSessionExpiry({
       ? "Authorized, no active tokens"
       : "No expiry";
   }
-  const relative = formatRelativeTime({ date: session.expiresAt, now });
   if (session.kind === "oauth-client") {
+    const day = formatDate(session.expiresAt);
     return session.offlineAccess
-      ? `Offline access, renews until ${relative}`
-      : `Signed in until ${relative}`;
+      ? `Offline access, renews until ${day}`
+      : `Signed in until ${day}`;
   }
-  return `Expires ${relative}`;
+  return `Expires ${formatRelativeTime(session.expiresAt, { style: "long", now })}`;
 }
 
 /** Confirmation copy for revoking one sign-in. */

@@ -132,7 +132,7 @@ Each object belongs to exactly one provider. If a second repository declares an 
 
 GitOps writes behave exactly like changes made in the UI or the API: the same validation, automation triggers, notifications and cleanup of dependent data apply.
 
-## Entity references
+## References to other files
 
 Use Kubernetes-style structured references to link descriptors together:
 

@@ -3,22 +3,7 @@
  * previews, inline truncation and section tab labels.
  */
 import type { ResultSection } from "@checkstack/common";
-
-const UNITS = ["B", "KB", "MB", "GB"] as const;
-
-/** Human size: 0 B, 512 B, 184 KB, 18.2 MB (1 KB = 1024 B). */
-export function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return "0 B";
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < UNITS.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  if (unit === 0) return `${value} B`;
-  const rounded = value >= 100 ? Math.round(value) : Math.round(value * 10) / 10;
-  return `${rounded} ${UNITS[unit]}`;
-}
+import { formatBytes } from "../../formatting";
 
 // CSI / OSC escape sequences (colors, cursor moves, hyperlinks).
 const ANSI_PATTERN = new RegExp(

@@ -33,6 +33,7 @@ import {
 const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "widgets" });
 const widgetResource = defineResource(pluginMetadata, "widget", {
   label: "Widget",
+  labelPlural: "Widgets",
   levels: {
     read: { description: "View widgets" },
     manage: { description: "Edit widgets" },

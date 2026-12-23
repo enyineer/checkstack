@@ -126,7 +126,7 @@ export const ACCESS_SCOPE_INSTRUCTION =
  */
 export const INVESTIGATION_INSTRUCTION =
   "When asked whether something is wrong, or what is down, failing or " +
-  "breaching, start with {{tool:system.issues}}: it returns every current " +
+  "missing an SLO, start with {{tool:system.issues}}: it returns every current " +
   "problem across all systems in one call, so you do not stop at the first " +
   "thing you find. If it is unavailable, check health status, SLOs, anomalies " +
   "and open incidents separately (find the tools with {{tool:ai.findTools}}) " +

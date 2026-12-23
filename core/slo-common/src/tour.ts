@@ -32,7 +32,7 @@ export const sloTourContribution = defineTourContribution({
       {
         id: "budget",
         title: "Read the error budget",
-        text: "The error budget is how much downtime a target still allows in its window. When it runs out, the objective is breached.",
+        text: "The error budget is how much downtime a target still allows in its window. When it runs out, the SLO is missed.",
         anchor: navAnchor(sloRoutes.routes.overview),
       },
       ],

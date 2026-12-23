@@ -68,6 +68,7 @@ function widget({ onCleanup }: { onCleanup: (reason: string) => void }): Backend
       env.registerResource({
         resource: defineResource(metadata, "gadget", {
           label: "Gadget",
+          labelPlural: "Gadgets",
           levels: {
             read: { description: "See gadgets." },
             manage: { description: "Edit gadgets." },
@@ -83,7 +84,7 @@ function widget({ onCleanup }: { onCleanup: (reason: string) => void }): Backend
       );
       env.registerCleanup({ name: "widget", run: ({ reason }) => onCleanup(reason) });
       env.registerShutdownHook({ name: "widget", run: async () => {} });
-      env.registerJob({ id: "tick", intervalSeconds: 60, run: async () => {} });
+      env.registerJob({ id: "tick", label: "Run tick", intervalSeconds: 60, run: async () => {} });
       env.registerInit({
         deps: {},
         init: async () => {

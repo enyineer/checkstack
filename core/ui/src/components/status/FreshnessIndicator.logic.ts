@@ -1,15 +1,7 @@
-import { getDisplayIntlZone } from "../../formatting/time-zone";
-import { formatCompactAgo } from "../../formatting/relativeTime";
+import { formatClockTime } from "../../formatting/date";
+import { formatRelativeTime } from "../../formatting/relativeTime";
 
 export type FreshnessMode = "live" | "paused" | "stale";
-
-function formatClock(date: Date): string {
-  return date.toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: getDisplayIntlZone(),
-  });
-}
 
 /** The indicator's text for a mode. */
 export function freshnessText({
@@ -17,7 +9,7 @@ export function freshnessText({
   updatedAt,
   pausedAt,
   now,
-  formatTime = formatClock,
+  formatTime = (value) => formatClockTime({ value }),
 }: {
   mode: FreshnessMode;
   updatedAt?: Date;
@@ -28,7 +20,7 @@ export function freshnessText({
   switch (mode) {
     case "live": {
       return updatedAt
-        ? `Live · updated ${formatCompactAgo({ from: updatedAt, now })}`
+        ? `Live · updated ${formatRelativeTime(updatedAt, { now })}`
         : "Live";
     }
     case "paused": {
@@ -36,20 +28,11 @@ export function freshnessText({
     }
     case "stale": {
       return updatedAt
-        ? `Stale · updated ${formatCompactAgo({ from: updatedAt, now })}`
+        ? `Stale · updated ${formatRelativeTime(updatedAt, { now })}`
         : "Stale";
     }
   }
 }
 
-/** How often the label needs to re-render: every second for the first minute, then every 10s. */
-export function freshnessTickMs({
-  updatedAt,
-  now,
-}: {
-  updatedAt?: Date;
-  now: Date;
-}): number {
-  if (!updatedAt) return 10_000;
-  return now.getTime() - updatedAt.getTime() < 60_000 ? 1000 : 10_000;
-}
+/** How often the label re-renders. Its text only changes once a minute. */
+export const FRESHNESS_TICK_MS = 15_000;

@@ -9,12 +9,12 @@ describe("satelliteOfflineEvidence", () => {
   it("renders the stored evidence", () => {
     const { text, empty } = renderProblemEvidence({
       renderer: satelliteOfflineEvidence,
-      evidence: {"satelliteName": "eu-probe", "region": "eu-central", "lastHeartbeatAt": "2026-03-01T12:00:00.000Z"},
+      evidence: {"satelliteName": "eu-probe", "region": "eu-central", "lastHeartbeatAt": "2025-03-01T12:00:00.000Z"},
     });
     expect(empty).toBe(false);
     expect(text).toContain("eu-probe");
     expect(text).toContain("eu-central");
-    expect(text).toContain("2026");
+    expect(text).toContain("2025");
   });
 
   it("renders the optional and nullable fields' fallbacks", () => {

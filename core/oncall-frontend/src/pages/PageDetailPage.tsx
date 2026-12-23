@@ -22,12 +22,12 @@ import {
   formatRelativeTime,
   useDateFormatters,
   linkClass,
+  useNow,
 } from "@checkstack/ui";
 import { OncallApi } from "../api";
 import { PageActions } from "../components/PageActions";
 import { PageStatusBadge } from "../components/PageStatus";
 import { PageTimeline } from "../components/PageTimeline";
-import { useNow } from "../hooks";
 import {
   acknowledgementLine,
   describeSyncLink,
@@ -36,7 +36,7 @@ import {
 } from "../pages.logic";
 
 const Facts: React.FC<{ page: Page }> = ({ page }) => {
-  const now = useNow();
+  const now = useNow({ intervalMs: 15_000 });
   const { dateTime: stamp } = useDateFormatters();
   const countdown = escalationCountdown({ page, now });
   const ack = acknowledgementLine({ page });

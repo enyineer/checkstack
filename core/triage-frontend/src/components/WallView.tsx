@@ -7,12 +7,10 @@ import {
   Panel,
   StatusGlyph,
   cn,
-  formatCompactAgo,
+  formatRelativeTime,
   TightText,
   useNow,
-  usePerformance,
   formatClockTime,
-  getDisplayIntlZone,
 } from "@checkstack/ui";
 import {
   tileStateLine,
@@ -20,34 +18,31 @@ import {
   wallKpiCells,
 } from "../logic/wall.logic";
 
-/** Clock: second ticks normally, minute ticks on low-power devices. */
+/** Short enough that the minute never looks late. */
+const CLOCK_TICK_MS = 5000;
+
+/** The wall's clock: hours and minutes, so nothing on the wall moves each second. */
 export const WallClock: React.FC = () => {
-  const { isLowPower } = usePerformance();
-  const now = useNow({ intervalMs: isLowPower ? 60_000 : 1000 });
+  const now = useNow({ intervalMs: CLOCK_TICK_MS });
   return (
     <time
       dateTime={now.toISOString()}
       className="font-mono text-wall font-bold leading-none numeric text-foreground"
     >
       <TightText
-        text={now.toLocaleTimeString(undefined, {
-          timeZone: getDisplayIntlZone(),
-          hour: "numeric",
-          minute: "2-digit",
-          ...(isLowPower ? {} : { second: "2-digit" }),
-        })}
+        text={formatClockTime({ value: now })}
       />
     </time>
   );
 };
 
-/** "Updated 3s ago", or "Paused at 14:22" once fresh data stopped. */
+/** "Updated 5 min ago", or "Paused at 14:22" once fresh data stopped. */
 export const WallFreshness: React.FC<{
   lastUpdatedAt: Date | undefined;
   pausedAt: Date | null;
   incomplete: boolean;
 }> = ({ lastUpdatedAt, pausedAt, incomplete }) => {
-  const now = useNow({ intervalMs: 5000 });
+  const now = useNow({ intervalMs: 15_000 });
   return (
     <p
       className={cn(
@@ -59,7 +54,7 @@ export const WallFreshness: React.FC<{
       {pausedAt
         ? `Paused at ${formatClockTime({ value: pausedAt })}: no fresh data`
         : lastUpdatedAt
-          ? `Updated ${formatCompactAgo({ from: lastUpdatedAt, now })}`
+          ? `Updated ${formatRelativeTime(lastUpdatedAt, { now })}`
           : "Loading"}
       {incomplete && " · some sources could not be read"}
     </p>

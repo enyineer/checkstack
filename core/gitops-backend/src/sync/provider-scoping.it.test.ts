@@ -41,6 +41,7 @@ const migrationsFolder = resolve(
 
 const systems = defineResource({ pluginId: "catalog" }, "system", {
   label: "System",
+  labelPlural: "Systems",
   levels: { read: { description: "View systems" }, manage: { description: "Edit" } },
 });
 

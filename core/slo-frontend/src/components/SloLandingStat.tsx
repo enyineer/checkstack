@@ -11,7 +11,7 @@ import { countBreaching, sloLandingLine } from "../pages/sloIndex.logic";
 export const SloLandingStat: React.FC = () => {
   const client = usePluginClient(SloApi);
   const read = client.listObjectives.useGatedQuery({});
-  // Not ready (loading, denied, failed): no count, never "No SLOs breaching".
+  // Not ready (loading, denied, failed): no count, never "No SLO missed".
   if (read.state !== "ready") return <></>;
   const breaching = countBreaching({ objectives: read.data.objectives });
   const line = sloLandingLine({ total: read.data.objectives.length, breaching });

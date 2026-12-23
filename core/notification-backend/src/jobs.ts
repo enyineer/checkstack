@@ -9,6 +9,7 @@ import type { JobSpec, WorkerSpec } from "@checkstack/backend-api";
  */
 export const digestFlushJob = {
   id: "digest-flush",
+  label: "Send notification summaries",
   cron: "* * * * *",
   names: {
     queue: "notification-digest-flush",
@@ -25,6 +26,7 @@ export const digestFlushJob = {
  */
 export const retentionPurgeJob = {
   id: "retention-purge",
+  label: "Delete old notifications",
   cron: "41 3 * * *",
   names: {
     queue: "notification-retention-purge",
@@ -41,6 +43,7 @@ export const retentionPurgeJob = {
  */
 export const identitySyncJob = {
   id: "identity-sync",
+  label: "Update the people of all delivery channels",
   cron: "17 4 * * *",
 } satisfies JobSpec;
 
@@ -49,7 +52,7 @@ export const identitySyncJob = {
  * discovery change, the post-upgrade check). Retried on failure, e.g. when
  * the directory is briefly unreachable.
  */
-export const identitySyncWorker = { id: "identity-sync-run", staleAfterSeconds: "never", retries: 5 } satisfies WorkerSpec;
+export const identitySyncWorker = { id: "identity-sync-run", label: "Update the people of one delivery channel", staleAfterSeconds: "never", retries: 5 } satisfies WorkerSpec;
 export const IdentitySyncPayloadSchema = z.object({ strategyId: z.string() });
 
 /** Dedupe a queued sync per channel and minute (N pods, one job). */

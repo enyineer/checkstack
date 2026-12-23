@@ -15,6 +15,7 @@ export const ISSUE_POLL_INTERVAL_SECONDS = 60;
  */
 export const issuePollJob = {
   id: "issue-poll",
+  label: "Look for changed Jira issues",
   intervalSeconds: ISSUE_POLL_INTERVAL_SECONDS,
   names: { jobId: "integration-jira-issue-poll-tick" },
 } satisfies JobSpec;

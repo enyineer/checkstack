@@ -79,7 +79,7 @@ function createSeqMockDb(selectResults: unknown[][]): SafeDatabase<typeof schema
 
 const silentLogger = { debug: () => {} };
 
-const pubRead = defineAccessRule({ pluginId: "x" }, { label: "Pub", resource: "pub", level: "read", description: "Public read" });
+const pubRead = defineAccessRule({ pluginId: "x" }, { label: "Pub", labelPlural: "Pubs", resource: "pub", level: "read", description: "Public read" });
 const pubCapabilities = defineCapabilities(
   testPluginMetadata({ pluginId: "x" }),
   {

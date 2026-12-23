@@ -106,7 +106,7 @@ A template produces text. An expression produces yes or no. In both, start typin
 > [!IMPORTANT]
 > To check that something exists, use it directly: `trigger.id == 'recovered' && artifacts.open_incident.incident.incidentId`. Do not write `!= null`. A missing value is `undefined`, and `undefined != null` is `true` in automation expressions, so the check would pass even when there is no incident.
 
-## How steps reference each other: artifacts
+## How steps use each other's results
 
 A step that creates something, such as an incident or a Jira ticket, **produces an artifact**: a typed record of what it created. You read it as `artifacts.<step id>.<artifact name>.<field>`:
 
@@ -170,7 +170,7 @@ actions:
 
 Unlike the artifacts from earlier runs for the same context, a find works across contexts and automations and respects whether the work is still open. Use it when the later run is about the same system but not the same context, or when another automation did the earlier work.
 
-### Where to see artifacts
+### Where to see the results
 
 Open an automation and click **Artifacts** to see the records its steps produced, newest first:
 

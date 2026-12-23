@@ -18,6 +18,7 @@ const MAINTENANCE_RETRIES = 3;
 /** Tail-sampling decision pass (minutely). */
 export const decisionMaintenanceJob = {
   id: "decision",
+  label: "Choose which traces to keep",
   intervalSeconds: 60,
   retries: MAINTENANCE_RETRIES,
   names: { ...MAINTENANCE_NAMES, jobId: "tracestream-decision-minutely" },
@@ -26,6 +27,7 @@ export const decisionMaintenanceJob = {
 /** Silence detection (minutely). */
 export const silenceMaintenanceJob = {
   id: "silence",
+  label: "Find trace streams that stopped",
   intervalSeconds: 60,
   retries: MAINTENANCE_RETRIES,
   names: { ...MAINTENANCE_NAMES, jobId: "tracestream-silence-minutely" },
@@ -34,6 +36,7 @@ export const silenceMaintenanceJob = {
 /** Operation-bucket rollup (hourly). */
 export const rollupMaintenanceJob = {
   id: "rollup",
+  label: "Summarize traces",
   intervalSeconds: 60 * 60,
   retries: MAINTENANCE_RETRIES,
   names: { ...MAINTENANCE_NAMES, jobId: "tracestream-rollup-hourly" },
@@ -42,6 +45,7 @@ export const rollupMaintenanceJob = {
 /** Hot span sweep (hourly). */
 export const hotsweepMaintenanceJob = {
   id: "hotsweep",
+  label: "Delete recent traces that are no longer needed",
   intervalSeconds: 60 * 60,
   retries: MAINTENANCE_RETRIES,
   names: { ...MAINTENANCE_NAMES, jobId: "tracestream-hotsweep-hourly" },
@@ -50,6 +54,7 @@ export const hotsweepMaintenanceJob = {
 /** Full retention cleanup (daily). */
 export const cleanupMaintenanceJob = {
   id: "cleanup",
+  label: "Delete old traces",
   intervalSeconds: 24 * 60 * 60,
   retries: MAINTENANCE_RETRIES,
   names: { ...MAINTENANCE_NAMES, jobId: "tracestream-cleanup-daily" },

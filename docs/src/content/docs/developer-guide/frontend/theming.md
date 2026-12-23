@@ -160,7 +160,17 @@ A `TabItem` with an `href` renders as `<a role="tab">`, so the tab can be deep-l
 
 ## Relative time
 
-Use `formatRelativeTime` (date-fns wording, "5 minutes ago") for static text and `formatCompactAgo({ from, now })` ("8s ago") for labels that tick on a shared `useNow` clock. `FreshnessIndicator` uses the compact helper.
+Use `formatRelativeTime` from `@checkstack/ui` for every "x ago" and "in x". It is the only one: `scripts/ago-formatters.test.ts` fails on a second formatter.
+
+```ts
+import { formatRelativeTime } from "@checkstack/ui";
+
+formatRelativeTime(run.startedAt); // "5 min ago": tables, rows, labels
+formatRelativeTime(run.startedAt, { style: "long" }); // "5 minutes ago": sentences
+formatRelativeTime(updatedAt, { now }); // with the time of a shared `useNow` clock
+```
+
+It never counts seconds: below one minute it says "just now". So nothing on a page has to re-render each second, except a countdown.
 
 ## Durations
 
@@ -170,13 +180,45 @@ Every duration in the app, in notifications and in AI summaries goes through ONE
 import { formatDuration } from "@checkstack/common";
 
 formatDuration({ ms: 90_000 }); // "1 min 30 s" (words: sentences, hints, AI text)
-formatDuration({ ms: 90_000, style: "compact" }); // "1m 30s" (tables, badges, chips)
-formatDuration({ ms: 1_449, style: "compact", fractional: true }); // "1.4s" (latencies, run times)
-formatDuration({ ms: 45_000, style: "compact", smallest: "min" }); // "<1m" (windows)
-formatDuration({ ms: 5_400_000, style: "compact", maxParts: 1 }); // "1h"
+formatDuration({ ms: 90_000, style: "compact" }); // "1 min 30 s" (tables, badges, chips)
+formatDuration({ ms: 1_449, style: "compact", fractional: true }); // "1.4 s" (latencies, run times)
+formatDuration({ ms: 45_000, style: "compact", smallest: "min" }); // "<1 min" (windows)
+formatDuration({ ms: 5_400_000, style: "compact", maxParts: 1 }); // "1 h"
 ```
 
 A domain wrapper (for example `formatWindowDuration`) may add a domain rule such as "no chip for zero", but it delegates to `formatDuration`.
+
+## Measured values
+
+A backend that stores a value for a page (a fact of a problem, for example) stores it with its type, not as finished text. Then a time follows the viewer's clock and a number gets its separators and its unit in one way:
+
+```ts
+import { measuredValueText, type MeasuredValue } from "@checkstack/common";
+import { formatMeasuredValue } from "@checkstack/ui";
+
+const waiting: MeasuredValue = { type: "number", value: 1240, unit: "jobs" };
+const lastSeen: MeasuredValue = { type: "time", at: "2026-12-21T14:44:47Z" };
+
+formatMeasuredValue({ value: lastSeen }); // on a page: "Dec 21, 2:44 PM", the viewer's clock
+measuredValueText({ value: lastSeen }); // in a message: "Dec 21, 2026, 2:44 PM UTC"
+measuredValueText({ value: waiting }); // "1,240 jobs"
+```
+
+Both take a plain string too and return it unchanged, so text that was stored earlier still shows.
+
+## Words
+
+One thing has one name on every page. `GLOSSARY` in `@checkstack/common` lists the word to use and the words not to write, and `scripts/ui-glossary.test.ts` reads every label, title, help text, message, AI tool title and user guide heading. Ids, API fields and stored values keep their names; only what people read is checked.
+
+Two sentences that repeat in every form come from a helper:
+
+```ts
+import { loadErrorText, requiredMessage } from "@checkstack/common";
+
+requiredMessage({ field: "name" }); // "Enter a name."
+requiredMessage({ field: "system", verb: "choose" }); // "Choose a system."
+loadErrorText({ thing: "the jobs" }); // "Could not load the jobs."
+```
 
 ## Visual rules
 

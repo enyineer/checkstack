@@ -1,3 +1,4 @@
+import { countLabel } from "@checkstack/common";
 import type { StatusKind } from "@checkstack/common";
 import {
   classifySloStatus,
@@ -115,7 +116,7 @@ export function buildSloCards({
       return {
         id: objective.id,
         name: status.healthCheckConfigurationName ?? "Availability",
-        targetLabel: `target ${objective.target}% over ${objective.windowDays}d`,
+        targetLabel: `target ${objective.target}% over ${countLabel({ count: objective.windowDays, singular: "day" })}`,
         status: sloTierToKind({ tier, hasData }),
         value:
           status.currentAvailability === null

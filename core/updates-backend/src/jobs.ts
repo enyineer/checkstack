@@ -7,6 +7,7 @@ import type { JobSpec } from "@checkstack/backend-api";
  */
 export const dailyCheckJob = {
   id: "daily-check",
+  label: "Look for a new Checkstack version",
   cron: "17 4 * * *",
   // A failed check is retried before the next day's run.
   retries: 2,

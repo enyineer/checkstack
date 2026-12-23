@@ -29,45 +29,60 @@ function zone(): string | undefined {
   return resolveIntlZone({ preference: getTimeZonePreference() });
 }
 
-/** Default options for a short human-readable date (e.g. "Jan 5, 2025"). */
+/** Options for a short human-readable date (e.g. "Jan 5"). */
 const DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
-  year: "numeric",
   month: "short",
   day: "numeric",
 };
 
-/** Default options for a short human-readable date with time of day. */
+/** Options for a short human-readable date with time of day. */
 const DATE_TIME_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
+  ...DATE_FORMAT_OPTIONS,
   hour: "numeric",
   minute: "2-digit",
 };
 
 /**
- * Format a date value as a short, locale-aware date string (e.g. "Jan 5,
- * 2025"). Returns an empty string for absent or invalid input.
+ * The year, only when the date is not in the current year: "Dec 22" this year,
+ * "Dec 22, 2025" for an earlier or later one.
+ */
+function yearIfOther(date: Date): Intl.DateTimeFormatOptions {
+  const year = zonedParts({ t: date.getTime(), zone: zone() }).year;
+  return year === zonedParts({ t: Date.now(), zone: zone() }).year ? {} : { year: "numeric" };
+}
+
+/**
+ * Format a date value as a short, locale-aware date string: "Jan 5", with the
+ * year when it is not this year ("Jan 5, 2025"). Returns an empty string for
+ * absent or invalid input.
  */
 export function formatDate(value: DateInput | null | undefined): string {
   const date = toDate(value);
   if (!date) return "";
-  return date.toLocaleDateString(undefined, { ...DATE_FORMAT_OPTIONS, timeZone: zone() });
+  return date.toLocaleDateString(undefined, {
+    ...DATE_FORMAT_OPTIONS,
+    ...yearIfOther(date),
+    timeZone: zone(),
+  });
 }
 
 /**
- * Format a date value as a short, locale-aware date-and-time string (e.g.
- * "Jan 5, 2025, 02:30 PM"). Returns an empty string for absent or invalid
- * input.
+ * Format a date value as a short, locale-aware date-and-time string: "Jan 5,
+ * 2:30 PM", with the year when it is not this year. Returns an empty string for
+ * absent or invalid input.
  */
 export function formatDateTime(value: DateInput | null | undefined): string {
   const date = toDate(value);
   if (!date) return "";
-  return date.toLocaleString(undefined, { ...DATE_TIME_FORMAT_OPTIONS, timeZone: zone() });
+  return date.toLocaleString(undefined, {
+    ...DATE_TIME_FORMAT_OPTIONS,
+    ...yearIfOther(date),
+    timeZone: zone(),
+  });
 }
 
 /**
- * Like {@link formatDateTime} with the seconds ("Jan 5, 2025, 2:30:05 PM"),
+ * Like {@link formatDateTime} with the seconds ("Jan 5, 2:30:05 PM"),
  * for run and audit timestamps that must be exact. Renders in the display
  * zone, unlike a raw `date-fns` `format(date, "PPpp")` (which uses the
  * browser zone and ignores the user's preference).
@@ -77,13 +92,14 @@ export function formatDateTimeSeconds(value: DateInput | null | undefined): stri
   if (!date) return "";
   return date.toLocaleString(undefined, {
     ...DATE_TIME_FORMAT_OPTIONS,
+    ...yearIfOther(date),
     second: "2-digit",
     timeZone: zone(),
   });
 }
 
 /**
- * Like {@link formatDateTimeSeconds} with milliseconds ("Jan 5, 2025,
+ * Like {@link formatDateTimeSeconds} with milliseconds ("Jan 5,
  * 2:30:05.123 PM"), for things that start and end within one second, such as
  * the steps of a trace.
  */
@@ -92,6 +108,7 @@ export function formatDateTimeMilliseconds(value: DateInput | null | undefined):
   if (!date) return "";
   return date.toLocaleString(undefined, {
     ...DATE_TIME_FORMAT_OPTIONS,
+    ...yearIfOther(date),
     second: "2-digit",
     fractionalSecondDigits: 3,
     timeZone: zone(),

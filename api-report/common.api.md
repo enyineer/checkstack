@@ -52,7 +52,7 @@ interface AccessModeDescriptor<K extends InstanceAccessMode> { by: K; describe(c
 
 ### AccessRule
 ```ts
-interface AccessRule { readonly id: string; readonly resource: string; readonly resourceLabel: string; readonly resourceLabelPlural?: string; readonly pluginId: string; readonly qualifiedId: string; readonly level: AccessLevel; readonly description: string; readonly isPublic?: boolean; readonly teamScopable?: true; }
+interface AccessRule { readonly id: string; readonly resource: string; readonly resourceLabel: string; readonly resourceLabelPlural: string; readonly pluginId: string; readonly qualifiedId: string; readonly level: AccessLevel; readonly description: string; readonly isPublic?: boolean; readonly teamScopable?: true; }
 ```
 
 ### Actor
@@ -720,6 +720,11 @@ interface FormDefinition<S extends z.ZodObject = z.ZodObject> { readonly schema:
 interface FormSection { id: string; title: string; description?: string; }
 ```
 
+### GLOSSARY
+```ts
+const GLOSSARY: readonly [{ readonly use: "Needs attention, Logs and metrics, or Possible anomalies"; readonly not: readonly ["signal"]; }, { readonly use: "Check item"; readonly not: readonly ["collector"]; }, { readonly use: "Check type, Sign-in method or Delivery channel"; readonly not: readonly ["strategy", "strategies"]; }, { readonly use: "Result, or Things it created"; readonly not: readonl ...[len=3906 sha1=376fa11f8c95]
+```
+
 ### GROUP_MODE_WORD
 ```ts
 const GROUP_MODE_WORD: Readonly<Record<"any" | "all" | "none", string>>
@@ -753,6 +758,11 @@ interface GitOpsLockDeclaration { kind: string; idParam: string; }
 ### GithubPluginSource
 ```ts
 type GithubPluginSource = z.infer<typeof githubPluginSourceSchema>;
+```
+
+### GlossaryEntry
+```ts
+interface GlossaryEntry { use: string; not: readonly string[]; except?: string; }
 ```
 
 ### GroupMemberRule
@@ -1013,6 +1023,16 @@ const MENTION_SCHEME: "checkstack:"
 ### MarkdownLink
 ```ts
 interface MarkdownLink { label: string; target: string; }
+```
+
+### MeasuredValue
+```ts
+type MeasuredValue = z.infer<typeof MeasuredValueSchema>;
+```
+
+### MeasuredValueSchema
+```ts
+const MeasuredValueSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodLiteral<"time">; at: z.ZodString; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"number">; value: z.ZodNumber; unit: z.ZodOptional<z.ZodString>; signed: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"duration">; ms: z.ZodNumber; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"text">; text: z.ZodString; }, z.core.$strip>], "type">
 ```
 
 ### MentionRef
@@ -2473,7 +2493,7 @@ function declareClientApiVersion({ pluginId, version, }: { pluginId: string; ver
 
 ### defineAccessRule
 ```ts
-function defineAccessRule(pluginMetadata: Pick<PluginMetadata, "pluginId">, { resource, level, description, isPublic, label, labelPlural, }: { resource: string; level: AccessLevel; description: Text; isPublic?: boolean; label: Text; labelPlural?: Text; }): AccessRule
+function defineAccessRule(pluginMetadata: Pick<PluginMetadata, "pluginId">, { resource, level, description, isPublic, label, labelPlural, }: { resource: string; level: AccessLevel; description: Text; isPublic?: boolean; label: Text; labelPlural: Text; }): AccessRule
 ```
 
 ### defineAiToolRef
@@ -2528,7 +2548,7 @@ function definePluginMetadata<T extends PluginMetadata>(metadata: T): T
 
 ### defineResource
 ```ts
-function defineResource<const Levels extends ResourceLevels>(pluginMetadata: Pick<PluginMetadata, "pluginId">, noun: string, { label, labelPlural, levels, }: { label: Text; labelPlural?: Text; levels: Levels; }): ResourceDefinition<Levels>
+function defineResource<const Levels extends ResourceLevels>(pluginMetadata: Pick<PluginMetadata, "pluginId">, noun: string, { label, labelPlural, levels, }: { label: Text; labelPlural: Text; levels: Levels; }): ResourceDefinition<Levels>
 ```
 
 ### defineResultViewerKind
@@ -2744,6 +2764,11 @@ function flattenAccessRules(record: object): AccessRule[]
 ### flattenAssertionSet
 ```ts
 function flattenAssertionSet(set: AssertionSet): Array<{ rule: GroupMemberRule & { severity?: RuleSeverity; }; group?: AssertionGroup; }>
+```
+
+### forbiddenWordsIn
+```ts
+function forbiddenWordsIn({ text, }: { text: string; }): Array<{ word: string; use: string; }>
 ```
 
 ### foreignResourceType
@@ -3116,9 +3141,19 @@ function listDefinedFieldKinds(): readonly FieldKind[]
 function listDefinedOptionsResolvers(): readonly OptionsResolverRef[]
 ```
 
+### loadErrorText
+```ts
+function loadErrorText({ thing }: { thing: string; }): string
+```
+
 ### lucideIconSchema
 ```ts
 const lucideIconSchema: z.ZodType<IconName, unknown, z.core.$ZodTypeInternals<IconName, unknown>>
+```
+
+### measuredValueText
+```ts
+function measuredValueText({ value, formatTime, }: { value: MeasuredValue | string; formatTime?: (at: Date) => string; }): string
 ```
 
 ### mergePartialUpdate
@@ -3474,6 +3509,11 @@ function replaceMarkdownLinks({ text, replace, }: { text: string; replace: (link
 ### requireDurationLiteral
 ```ts
 function requireDurationLiteral(literal: string): number
+```
+
+### requiredMessage
+```ts
+function requiredMessage({ field, verb, }: { field: string; verb?: "enter" | "choose"; }): string
 ```
 
 ### resolveAiToolPlaceholders

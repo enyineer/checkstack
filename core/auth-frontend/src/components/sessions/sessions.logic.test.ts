@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
+import { formatDate } from "@checkstack/ui";
 import type { AccountSession } from "@checkstack/auth-common";
 import {
   describeSessionExpiry,
-  formatRelativeTime,
   groupAccountSessions,
   revokeConfirmationMessage,
   visibleSessions,
@@ -41,30 +41,20 @@ describe("groupAccountSessions", () => {
   });
 });
 
-describe("formatRelativeTime", () => {
-  it.each([
-    [new Date("2026-12-05T11:55:00Z"), "5 minutes ago"],
-    [new Date("2026-12-08T12:00:00Z"), "in 3 days"],
-    [new Date("2026-12-05T11:59:50Z"), "just now"],
-  ])("formats %s", (date, expected) => {
-    expect(formatRelativeTime({ date, now })).toBe(expected);
-  });
-});
-
 describe("describeSessionExpiry", () => {
   it("describes browser and client expiry", () => {
     expect(describeSessionExpiry({ session: base, now })).toBe(
       "Expires in 3 days",
     );
     expect(describeSessionExpiry({ session: client, now })).toBe(
-      "Offline access, renews until next month",
+      `Offline access, renews until ${formatDate("2027-01-04T12:00:00Z")}`,
     );
     expect(
       describeSessionExpiry({
         session: { ...client, offlineAccess: false },
         now,
       }),
-    ).toBe("Signed in until next month");
+    ).toBe(`Signed in until ${formatDate("2027-01-04T12:00:00Z")}`);
   });
 
   it("explains a client with consent but no live tokens", () => {

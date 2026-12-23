@@ -52,16 +52,16 @@ describe("buildSloStatusFrame", () => {
     expect(frame.columns.find((c) => c.key === "availability")?.unit).toBe("percent");
     expect(frame.rows).toEqual([
       {
-        objective: "99.9% / 30d",
-        status: "On track",
+        objective: "99.9% over 30 days",
+        status: "On target",
         availability: 99.95,
         target: 99.9,
         budgetRemaining: 60,
         burnRate: 0.5,
       },
       {
-        objective: "99.9% / 30d",
-        status: "Breached",
+        objective: "99.9% over 30 days",
+        status: "Missed",
         availability: null,
         target: 99.9,
         budgetRemaining: 60,
@@ -79,21 +79,21 @@ describe("buildSloSeriesFrame", () => {
   const objectives = [
     {
       objectiveId: "a",
-      name: "99.9% / 30d",
+      name: "99.9% over 30 days",
       snapshots: [
         { date: new Date(Date.UTC(2026, 0, 2)), availabilityPercent: 99.5, budgetRemainingPercent: 40 },
         { date: "2026-01-01T00:00:00.000Z", availabilityPercent: 100, budgetRemainingPercent: 70 },
       ],
     },
-    { objectiveId: "b", name: "99% / 7d", snapshots: [] },
+    { objectiveId: "b", name: "99% over 7 days", snapshots: [] },
   ];
 
   it("emits sorted availability series per objective in percent", () => {
     const frame = buildSloSeriesFrame({ objectives, mode: "availability" });
     expect(frame.kind).toBe("timeseries");
     expect(frame.series.map((s) => [s.id, s.name, s.unit])).toEqual([
-      ["a", "99.9% / 30d", "percent"],
-      ["b", "99% / 7d", "percent"],
+      ["a", "99.9% over 30 days", "percent"],
+      ["b", "99% over 7 days", "percent"],
     ]);
     expect(frame.series[0].points).toEqual([
       { t: Date.UTC(2026, 0, 1), v: 100 },
@@ -122,7 +122,7 @@ describe("helpers", () => {
   });
 
   it("labels objectives and describes queries", () => {
-    expect(objectiveLabel({ target: 99, windowDays: 7 })).toBe("99% / 7d");
+    expect(objectiveLabel({ target: 99, windowDays: 7 })).toBe("99% over 7 days");
     const query = SloObjectivesQuerySchema.parse({});
     expect(query).toEqual({ mode: "status", objectiveId: "" });
     expect(describeSloQuery({ query })).toBe("Status - All SLOs");

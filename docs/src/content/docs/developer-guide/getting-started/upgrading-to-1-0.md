@@ -82,6 +82,7 @@ import { defineResource } from "@checkstack/common";
 
 export const widgetResource = defineResource(pluginMetadata, "widget", {
   label: "Widget",
+  labelPlural: "Widgets",
   levels: {
     read: { description: "View widgets" },
     manage: { description: "Edit widgets" },
@@ -92,7 +93,7 @@ export const widgetAccess = widgetResource.rules;
 export const widgetResourceTypes = { widget: widgetResource.type };
 ```
 
-`defineResource` derives the rule ids (`widget.widget.read`), the branded resource type team grants are keyed on, and, in the backend, the resolver and default capabilities. Add an `operate` level between `read` and `manage` when the resource has an "act on it" tier. A rule that guards no team-scopable object (a settings page) is a standalone `defineAccessRule`. See [Capabilities and rule levels](/checkstack/developer-guide/backend/capabilities/) and [Teams](/checkstack/developer-guide/backend/teams/).
+`defineResource` derives the rule ids (`widget.widget.read`), the branded resource type team grants are keyed on, and, in the backend, the resolver and default capabilities. `labelPlural` is required, because no rule finds every English plural. Add an `operate` level between `read` and `manage` when the resource has an "act on it" tier. A rule that guards no team-scopable object (a settings page) is a standalone `defineAccessRule`. See [Capabilities and rule levels](/checkstack/developer-guide/backend/capabilities/) and [Teams](/checkstack/developer-guide/backend/teams/).
 
 ### Routes carry their place in the navigation
 
@@ -254,7 +255,7 @@ Each helper replaces something you would otherwise write by hand:
 - **`env.registerResource({ resource, inherits? })`** registers the rules, the team-access inheritance and (through the returned `registration.provide({ resolver, links })` in `init`) the name resolver Teams uses to show grants.
 - **`registerInit({ clients })`** declares the other plugins you call over RPC, such as `{ catalog: CatalogApi, notifications: optional(NotificationApi) }`. The host initializes them first, hands you typed clients in `init` and `afterPluginsReady`, and tolerates an `optional` plugin being absent.
 - **`env.getExtensionPoint(x)`** returns a handle already bound to your plugin, so `register(def)` takes one argument and never your metadata. Contributions made before the owner is up are buffered and replayed. See the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for every point and the plugin pages for examples.
-- **`env.registerJob({ id, cron | intervalSeconds, run })`** runs once per tick across all pods. **`env.registerWorker({ id, payload, handler })`** parses each job with the `payload` zod schema and returns a typed `enqueue`; a job that does not match is failed without retries. Queue names, consumer groups and schedule keys are derived from your plugin id.
+- **`env.registerJob({ id, label, cron | intervalSeconds, run })`** runs once per tick across all pods. **`env.registerWorker({ id, label, payload, handler })`** parses each job with the `payload` zod schema and returns a typed `enqueue`; a job that does not match is failed without retries. `label` says what the job does in plain words ("Delete unused files") and is what the job list shows. Queue names, consumer groups and schedule keys are derived from your plugin id.
 - **`env.registerSettings({ definition, onChange })`** implements the procedures of a `defineSettings` declaration. Read a value in a handler with `settings.get(def)` from `coreServices.settings`.
 - **`env.onUserDeleted({ handler })`** cleans up after a deleted user in a transaction on your own schema.
 - **`env.registerReadinessCheck({ name, label?, check })`** adds a probe to `/.checkstack/ready`, named after your plugin and removed when it is uninstalled. **`env.registerCleanup({ name, run })`** releases what you hold on uninstall and shutdown.
@@ -424,6 +425,7 @@ export default createFrontendPlugin({
 - **Slots** are filled with `ext.slot(Slot, { id, component })` from an `extensionScope({ pluginId })`, which prefixes your ids. `defineMetadataExtension`, `defineHeadless` and `defineDashboardWidget` cover slots that need no component or a dashboard card. A slot mounted per list row declares a `contextKey` when it is created. See [Frontend extension points](/checkstack/developer-guide/frontend/extension-points/).
 - **`useInitOnceForKey` takes one object:** `useInitOnceForKey({ value, key, onInit })`.
 - **`<Tip>` and `<TipBanner>` require a `gate`.** Name the procedure of what the tip suggests, or `{ open: "<why everybody may see it>" }`.
+- **Times and durations** come from one formatter each: `formatRelativeTime(date)` for "5 min ago" (`{ style: "long" }` in a sentence) and `formatDuration` for a length of time. `formatCompactAgo` and `formatCompactSpan` are gone. `InstanceScopeBanner` takes `{ scope, subject }`. See [Theming and UI](/checkstack/developer-guide/frontend/theming/).
 - **Other fields** are optional and plain: `redirects` for query-aware old URLs, `mentions`, and `apis` (omit it when you provide none).
 
 In components, `usePluginClient(WidgetApi)` gives a typed client. Queries and mutations invalidate your own plugin's queries on success, and a mutation can report its outcome with `useMutation({ toast: { ok, fail } })`. A delete confirmation is `const { confirmDelete } = useConfirm()` and `if (await confirmDelete({ type, name, loses })) ...`. See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/).

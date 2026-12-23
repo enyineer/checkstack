@@ -1,3 +1,4 @@
+import { countLabel } from "@checkstack/common";
 import type {
   DashboardStatus,
   TableColumn,
@@ -38,7 +39,7 @@ export function objectiveLabel({
   target: number;
   windowDays: number;
 }): string {
-  return `${target}% / ${windowDays}d`;
+  return `${target}% over ${countLabel({ count: windowDays, singular: "day" })}`;
 }
 
 /** Keep all objectives for "", else only the selected one. */
@@ -77,15 +78,14 @@ export function sloDashboardStatus({
   }
 }
 
-/** The tier word in a table: a breached objective reads "Breached" (it is over, not "in progress"). */
+/** The tier word in a table. */
 export function sloFrameStatusWord({ status }: { status: SloItem["status"] }): string {
-  const tier = classifySloStatus(status);
-  return tier === "breaching" ? "Breached" : SLO_TIER_WORD[tier];
+  return SLO_TIER_WORD[classifySloStatus(status)];
 }
 
 export const SLO_STATUS_COLUMNS: TableColumn[] = [
   { key: "objective", label: "Objective", type: "string" },
-  // An SLO is met or breached, never "down": the tier word, not the health enum.
+  // An SLO is met or missed, never "down": the tier word, not the health enum.
   { key: "status", label: "Status", type: "string" },
   { key: "availability", label: "Availability", type: "number", unit: "percent" },
   { key: "target", label: "Target", type: "number", unit: "percent" },

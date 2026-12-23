@@ -9,7 +9,7 @@ import { pluginMetadata } from "./plugin-metadata";
  * health problems, the anomaly rule AND system read for anomaly problems.
  */
 export const problemsSettingsAccess = defineAccessRule(pluginMetadata, {
-  resource: "settings", label: "Problem settings",
+  resource: "settings", label: "Problem settings", labelPlural: "Problem settings",
   level: "manage",
   description: "Change instance-wide problem settings such as how long closed problems are kept",
 });
@@ -20,7 +20,7 @@ export const problemsSettingsAccess = defineAccessRule(pluginMetadata, {
  * decision is the problem's kind read gate, enforced in the handler.
  */
 export const problemsResponderAccess = defineAccessRule(pluginMetadata, {
-  resource: "responder", label: "Problem responder",
+  resource: "responder", label: "Problem responder", labelPlural: "Problem responders",
   level: "operate",
   description: "Assign problem responders",
 });

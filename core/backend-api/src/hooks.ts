@@ -43,7 +43,9 @@ const accessRuleWireSchema = z.object({
   id: z.string(),
   resource: z.string(),
   resourceLabel: z.string(),
-  resourceLabelPlural: z.string().optional(),
+  // An event that an earlier release queued may carry none. No consumer shows
+  // it; it must only not stop the event.
+  resourceLabelPlural: z.string().default(""),
   pluginId: z.string(),
   qualifiedId: z.string(),
   level: z.enum(["read", "operate", "manage"]),

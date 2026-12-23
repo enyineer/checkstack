@@ -13,21 +13,21 @@ describe("formatMetricUnitValue", () => {
   });
 
   it("scales milliseconds into readable magnitudes", () => {
-    expect(f(0, "ms")).toBe("0ms");
-    expect(f(0.25, "ms")).toBe("250µs");
-    expect(f(150, "ms")).toBe("150ms");
-    expect(f(12.34, "ms")).toBe("12.3ms");
-    expect(f(1250, "ms")).toBe("1.25s");
-    expect(f(25_000, "ms")).toBe("25s");
-    expect(f(90_000, "ms")).toBe("1.5min");
-    expect(f(7_200_000, "ms")).toBe("2h");
-    expect(f(172_800_000, "ms")).toBe("2d");
+    expect(f(0, "ms")).toBe("0 ms");
+    expect(f(0.25, "ms")).toBe("250 µs");
+    expect(f(150, "ms")).toBe("150 ms");
+    expect(f(12.34, "ms")).toBe("12.3 ms");
+    expect(f(1250, "ms")).toBe("1.25 s");
+    expect(f(25_000, "ms")).toBe("25 s");
+    expect(f(90_000, "ms")).toBe("1.5 min");
+    expect(f(7_200_000, "ms")).toBe("2 h");
+    expect(f(172_800_000, "ms")).toBe("2 days");
   });
 
   it("treats seconds like scaled milliseconds", () => {
-    expect(f(0.5, "s")).toBe("500ms");
-    expect(f(30, "s")).toBe("30s");
-    expect(f(120, "s")).toBe("2min");
+    expect(f(0.5, "s")).toBe("500 ms");
+    expect(f(30, "s")).toBe("30 s");
+    expect(f(120, "s")).toBe("2 min");
   });
 
   it("scales bytes in 1024 steps and keeps the sign", () => {
@@ -46,7 +46,7 @@ describe("formatMetricUnitValue", () => {
   });
 
   it("appends other units, spacing words and gluing symbols", () => {
-    expect(f(512, "MB")).toBe("512MB");
+    expect(f(512, "MB")).toBe("512 MB");
     expect(f(5, "days")).toBe("5 days");
     expect(f(30, "/min")).toBe("30/min");
     expect(f(12.34)).toBe("12.3");
@@ -68,6 +68,6 @@ describe("formatMetricUnitValue", () => {
   it("handles very small and negative values", () => {
     expect(f(0.004)).toBe("0");
     expect(f(-0.5)).toBe("-0.5");
-    expect(f(-1250, "ms")).toBe("-1.25s");
+    expect(f(-1250, "ms")).toBe("-1.25 s");
   });
 });

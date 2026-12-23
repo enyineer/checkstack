@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
-import { SLO_AT_RISK_BUDGET_PERCENT } from "./signals";
 import {
+  SLO_AT_RISK_BUDGET_PERCENT,
+  SLO_TIER_LABEL,
   SLO_TIER_WORD,
   classifySloStatus,
   sloTierToKind,
@@ -58,11 +59,27 @@ describe("sloTierToKind", () => {
       expect(sloTierToKind({ tier: tier as SloStatusTier })).toBe(
         kind as ReturnType<typeof sloTierToKind>,
       );
-      expect(SLO_TIER_WORD[tier as SloStatusTier].length).toBeGreaterThan(0);
     });
   }
 
   it("no availability yet is no data", () => {
     expect(sloTierToKind({ tier: "healthy", hasData: false })).toBe("nodata");
+  });
+});
+
+describe("the words of an SLO", () => {
+  it("names each tier once, in a column and on its own", () => {
+    expect(SLO_TIER_WORD).toEqual({
+      healthy: "On target",
+      "at-risk": "At risk",
+      degraded: "Losing time now",
+      breaching: "Missed",
+    });
+    expect(SLO_TIER_LABEL).toEqual({
+      healthy: "On target",
+      "at-risk": "SLO at risk",
+      degraded: "Losing time now",
+      breaching: "SLO missed",
+    });
   });
 });

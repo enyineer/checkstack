@@ -109,8 +109,8 @@ describe("stripMarkdown links", () => {
 
 describe("formatMetricUnitValue trailing zeros", () => {
   it("drops trailing zeros and a bare dot", () => {
-    expect(formatMetricUnitValue({ value: 1.5, unit: "s" })).toBe("1.5s");
-    expect(formatMetricUnitValue({ value: 2, unit: "s" })).toBe("2s");
+    expect(formatMetricUnitValue({ value: 1.5, unit: "s" })).toBe("1.5 s");
+    expect(formatMetricUnitValue({ value: 2, unit: "s" })).toBe("2 s");
     expect(formatMetricUnitValue({ value: 0.1 })).toBe("0.1");
   });
 });

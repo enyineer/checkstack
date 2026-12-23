@@ -1,6 +1,6 @@
 import { pluginError } from "./plugin-errors";
 import type { PluginMetadata } from "./plugin-metadata";
-import { resolveOptionalText, resolveText, type Text } from "./text";
+import { resolveText, type Text } from "./text";
 
 // =============================================================================
 // UNIFIED ACCESS CONTROL
@@ -105,8 +105,11 @@ export interface AccessRule {
    */
   readonly resourceLabel: string;
 
-  /** Plural of {@link resourceLabel}; defaults to the label plus "s". */
-  readonly resourceLabelPlural?: string;
+  /**
+   * Plural of {@link resourceLabel} ("Escalation policies"). REQUIRED: code
+   * cannot build a plural ("policys", "statuss").
+   */
+  readonly resourceLabelPlural: string;
 
   /**
    * The id of the plugin that OWNS this rule. REQUIRED: granted access-rule ids
@@ -336,7 +339,7 @@ function assertNoun({
  * @example
  * ```typescript
  * export const queueSettingsRead = defineAccessRule(pluginMetadata, {
- *   resource: "queue", label: "Queue setting",
+ *   resource: "queue", label: "Queue setting", labelPlural: "Queue settings",
  *   level: "read",
  *   description: "Read queue settings",
  * });
@@ -361,8 +364,8 @@ export function defineAccessRule(
     isPublic?: boolean;
     /** Singular sentence-case name of the resource type ("Queue setting"), shown in "who can change this" text. REQUIRED. */
     label: Text;
-    /** Plural of `label`; defaults to the label plus "s". */
-    labelPlural?: Text;
+    /** Plural of `label` ("Queue settings"). REQUIRED. */
+    labelPlural: Text;
   },
 ): AccessRule {
   return {
@@ -370,7 +373,7 @@ export function defineAccessRule(
     qualifiedId: `${pluginMetadata.pluginId}.${resource}.${level}`,
     resource,
     resourceLabel: resolveText(label),
-    resourceLabelPlural: resolveOptionalText(labelPlural),
+    resourceLabelPlural: resolveText(labelPlural),
     level,
     description: resolveText(description),
     pluginId: pluginMetadata.pluginId,
@@ -447,6 +450,7 @@ export interface ResourceDefinition<
  * ```typescript
  * export const incident = defineResource(pluginMetadata, "incident", {
  *   label: "Incident",
+ *   labelPlural: "Incidents",
  *   levels: {
  *     read: { description: "View incidents", isPublic: true },
  *     operate: { description: "Respond to incidents" },
@@ -469,14 +473,14 @@ export function defineResource<const Levels extends ResourceLevels>(
   }: {
     /** Singular sentence-case name of the resource type, e.g. "Health check". */
     label: Text;
-    /** Plural of `label`; defaults to the label plus "s". */
-    labelPlural?: Text;
+    /** Plural of `label`, e.g. "Health checks" or "Escalation policies". REQUIRED. */
+    labelPlural: Text;
     levels: Levels;
   },
 ): ResourceDefinition<Levels> {
   const { pluginId } = pluginMetadata;
   assertNoun({ pluginId, noun, what: "resource noun" });
-  const plural = resolveText(labelPlural ?? `${resolveText(label)}s`);
+  const plural = resolveText(labelPlural);
   const make = (
     level: AccessLevel,
     config: ResourceLevelConfig,

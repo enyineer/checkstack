@@ -21,7 +21,7 @@ function proc(meta: {
 describe("collectResourceKinds", () => {
   it("returns nothing for procedures without instanceAccess", () => {
     const contract = {
-      list: proc({ access: [{ pluginId: "catalog", resource: "system" }] }),
+      list: proc({ access: [{ pluginId: "catalog", resource: "system", resourceLabel: "System", resourceLabelPlural: "Systems" }] }),
     };
     expect(collectResourceKinds([contract])).toEqual([]);
   });
@@ -29,7 +29,7 @@ describe("collectResourceKinds", () => {
   it("derives the qualified resource type and a humanized label", () => {
     const contract = {
       get: proc({
-        access: [{ pluginId: "healthcheck", resource: "configuration" }],
+        access: [{ pluginId: "healthcheck", resource: "configuration", resourceLabel: "Configuration", resourceLabelPlural: "Configurations" }],
         instanceAccess: { by: "id", idParam: "id" },
       }),
     };
@@ -47,11 +47,11 @@ describe("collectResourceKinds", () => {
   it("marks a type create-capable when any procedure opts into create mode", () => {
     const contract = {
       list: proc({
-        access: [{ pluginId: "catalog", resource: "system" }],
+        access: [{ pluginId: "catalog", resource: "system", resourceLabel: "System", resourceLabelPlural: "Systems" }],
         instanceAccess: { by: "listFilter" },
       }),
       create: proc({
-        access: [{ pluginId: "catalog", resource: "system" }],
+        access: [{ pluginId: "catalog", resource: "system", resourceLabel: "System", resourceLabelPlural: "Systems" }],
         instanceAccess: { by: "create", idField: "id" },
       }),
     };
@@ -69,11 +69,11 @@ describe("collectResourceKinds", () => {
     // create toggle.
     const contract = {
       list: proc({
-        access: [{ pluginId: "incident", resource: "incident" }],
+        access: [{ pluginId: "incident", resource: "incident", resourceLabel: "Incident", resourceLabelPlural: "Incidents" }],
         instanceAccess: { by: "listFilter" },
       }),
       create: proc({
-        access: [{ pluginId: "incident", resource: "incident" }],
+        access: [{ pluginId: "incident", resource: "incident", resourceLabel: "Incident", resourceLabelPlural: "Incidents" }],
         instanceAccess: { by: "create", idField: "id", parent: { type: "catalog.system", idParam: "systemIds" } },
       }),
     };
@@ -90,11 +90,11 @@ describe("collectResourceKinds", () => {
     // create is still create-capable (the parent-less path needs the grant).
     const contract = {
       createStandalone: proc({
-        access: [{ pluginId: "healthcheck", resource: "healthcheck" }],
+        access: [{ pluginId: "healthcheck", resource: "healthcheck", resourceLabel: "Healthcheck", resourceLabelPlural: "Healthchecks" }],
         instanceAccess: { by: "create", idField: "id" },
       }),
       createForParent: proc({
-        access: [{ pluginId: "healthcheck", resource: "healthcheck" }],
+        access: [{ pluginId: "healthcheck", resource: "healthcheck", resourceLabel: "Healthcheck", resourceLabelPlural: "Healthchecks" }],
         instanceAccess: { by: "create", idField: "id", parent: { type: "catalog.system", idParam: "systemId" } },
       }),
     };
@@ -105,7 +105,7 @@ describe("collectResourceKinds", () => {
     });
   });
 
-  it("uses the access rule's declared label and plural over the humanized noun", () => {
+  it("uses the access rule's declared label and plural", () => {
     const contract = {
       get: proc({
         access: [
@@ -113,6 +113,7 @@ describe("collectResourceKinds", () => {
             pluginId: "healthcheck",
             resource: "healthcheck",
             resourceLabel: "Health check",
+            resourceLabelPlural: "Health checks",
           },
         ],
         instanceAccess: { by: "id", idParam: "id" },
@@ -149,13 +150,13 @@ describe("collectResourceKinds", () => {
   it("dedupes across contracts and sorts by resource type", () => {
     const a = {
       create: proc({
-        access: [{ pluginId: "slo", resource: "slo" }],
+        access: [{ pluginId: "slo", resource: "slo", resourceLabel: "Slo", resourceLabelPlural: "Slos" }],
         instanceAccess: { by: "create" },
       }),
     };
     const b = {
       get: proc({
-        access: [{ pluginId: "catalog", resource: "system" }],
+        access: [{ pluginId: "catalog", resource: "system", resourceLabel: "System", resourceLabelPlural: "Systems" }],
         instanceAccess: { by: "id", idParam: "id" },
       }),
     };
@@ -169,7 +170,7 @@ describe("collectResourceKinds", () => {
     const contract = {
       listForSystem: proc({
         access: [
-          { pluginId: "healthcheck", resource: "healthcheck.status", resourceLabel: "Health check" },
+          { pluginId: "healthcheck", resource: "healthcheck.status", resourceLabel: "Health check", resourceLabelPlural: "Health checks" },
         ],
         instanceAccess: {
           by: "parent",
@@ -179,16 +180,16 @@ describe("collectResourceKinds", () => {
         },
       }),
       settings: proc({
-        access: [{ pluginId: "healthcheck", resource: "settings" }],
+        access: [{ pluginId: "healthcheck", resource: "settings", resourceLabel: "Settings", resourceLabelPlural: "Settingss" }],
         instanceAccess: { by: "global" },
       }),
       get: proc({
-        access: [{ pluginId: "healthcheck", resource: "healthcheck", resourceLabel: "Health check" }],
+        access: [{ pluginId: "healthcheck", resource: "healthcheck", resourceLabel: "Health check", resourceLabelPlural: "Health checks" }],
         instanceAccess: { by: "id", idParam: "id" },
       }),
       statuses: proc({
         access: [
-          { pluginId: "healthcheck", resource: "healthcheck.status", resourceLabel: "Health check" },
+          { pluginId: "healthcheck", resource: "healthcheck.status", resourceLabel: "Health check", resourceLabelPlural: "Health checks" },
         ],
         instanceAccess: { by: "parentRecord", type: "catalog.system", key: "statuses" },
       }),

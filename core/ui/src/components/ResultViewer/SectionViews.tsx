@@ -23,12 +23,12 @@ import { useParsedBody } from "./useParsedBody";
 import { prefersRaw, prettyText, type ParsedBody } from "./tree.logic";
 import {
   base64ToBytes,
-  formatBytes,
   hexPreview,
   stripAnsi,
   toLines,
   truncationNotice,
 } from "./format.logic";
+import { formatBytes } from "../../formatting";
 import {
   filterSummary,
   runFilter,

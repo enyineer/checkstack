@@ -71,6 +71,10 @@ const FORBIDDEN: ReadonlyArray<{ pattern: RegExp; use: string }> = [
     pattern: /(["'`>]\s*|; )(Healthy|Unhealthy)\b/,
     use: "STATUS_WORD (a state: Up / Down) or RESULT_VERDICT_WORD (a run: Passed / Failed)",
   },
+  {
+    pattern: /["'`>]\s*[Tt]ransport failure\b/,
+    use: "RESULT_VERDICT_WORD.transportFailure (Could not complete)",
+  },
   { pattern: /<span>healthy<\/span>|\} healthy`/, use: "STATUS_WORD.up for the count of up systems" },
 ];
 

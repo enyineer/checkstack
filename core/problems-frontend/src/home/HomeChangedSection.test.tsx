@@ -96,7 +96,7 @@ describe("Home changed section", () => {
     await view.findByText("New one");
     // Rendered through the shared Home section frame.
     expect(view.container.querySelector('[data-section-frame="card"]')).not.toBeNull();
-    expect(view.getByText("since your last visit 3h ago")).toBeTruthy();
+    expect(view.getByText("since your last visit 3 h ago")).toBeTruthy();
     expect(view.getByText("Gone now").closest("a")?.getAttribute("href")).toBe("/problems/b");
     for (const label of ["New", "Recovered", "Escalated"]) {
       expect(view.getByText(label)).toBeTruthy();
@@ -114,7 +114,7 @@ describe("Home changed section", () => {
         }),
       ],
     });
-    await view.findByText("in the last 24h");
+    await view.findByText("in the last 24 h");
   });
 
   it("renders the header with the counts when collapsed", async () => {
@@ -132,7 +132,7 @@ describe("Home changed section", () => {
     });
     await view.findByText("2 new");
     expect(view.getByText("Changed")).toBeTruthy();
-    expect(view.queryByText("since your last visit 3h ago")).toBeNull();
+    expect(view.queryByText("since your last visit 3 h ago")).toBeNull();
   });
 
   it("renders nothing when nothing changed", async () => {

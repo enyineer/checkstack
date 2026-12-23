@@ -9,6 +9,7 @@ import type { ProblemEvidenceOf, ProblemKeyOf } from "@checkstack/problems-commo
 import {
   sloBreachAlertType,
   sloBreachCollapseKey,
+  SLO_TIER_LABEL,
   type sloBreachProblem,
 } from "@checkstack/slo-common";
 import { formatPercent, sloBreachProblemStory } from "./problem-story";
@@ -69,7 +70,7 @@ export function sloBreachProblemReport({
     key: { objectiveId: objective.id, systemId: objective.systemId },
     condition: exhausted ? "bad" : "clear",
     severity: "critical",
-    title: `SLO breached: ${systemName} (${slo})`,
+    title: `${SLO_TIER_LABEL.breaching}: ${systemName} (${slo})`,
     summary: breachSentence({
       systemName,
       slo,
@@ -91,7 +92,7 @@ export function sloBreachProblemReport({
 }
 
 /**
- * The `notifyFollowers` input for one "SLO breached" message: the breach
+ * The `notifyFollowers` input for one "SLO missed" message: the breach
  * alert type about the objective's system.
  */
 export function buildSloBreachProblemDispatch({
@@ -106,11 +107,11 @@ export function buildSloBreachProblemDispatch({
   const recovered = message === "recovered";
   const title =
     message === "recovered"
-      ? `SLO recovered: ${systemName} (${slo})`
+      ? `SLO on target again: ${systemName} (${slo})`
       : message === "flapping"
-        ? `SLO breached again: ${systemName} (${slo})`
+        ? `SLO missed again: ${systemName} (${slo})`
         : message === "still-open"
-          ? `SLO still breached: ${systemName} (${slo})`
+          ? `SLO still missed: ${systemName} (${slo})`
           : problem.title;
   const body = recovered
     ? `**${systemName}** has error budget left again (${formatPercent(budgetRemainingPercent)}).` +

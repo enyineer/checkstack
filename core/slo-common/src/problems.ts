@@ -3,9 +3,10 @@ import { z } from "zod";
 import { defineProblemKind } from "@checkstack/problems-common";
 import { pluginMetadata } from "./plugin-metadata";
 import { sloAccess, sloResourceTypes } from "./access";
+import { SLO_TIER_LABEL } from "./status-kind";
 
 /**
- * "SLO breached": an objective's error budget is used up (availability below
+ * "SLO missed": an objective's error budget is used up (availability below
  * the target over its window). Opens when a published budget evaluation is at
  * or below 0 %, recovers once a later one is above it again and stays so for
  * the recovery time (1 h by default, an error budget moves slowly).
@@ -16,8 +17,8 @@ import { sloAccess, sloResourceTypes } from "./access";
 export const sloBreachProblem = defineProblemKind({
   plugin: pluginMetadata,
   localId: "breach",
-  label: "SLO breached",
-  description: "An objective ran out of error budget: availability is below its target.",
+  label: SLO_TIER_LABEL.breaching,
+  description: "An SLO used up its allowed downtime: availability is below its target.",
   icon: "Target",
   key: new Versioned({ version: 1, schema: z.object({ objectiveId: z.string(), systemId: z.string() }) }),
   evidence: new Versioned({ version: 1, schema: z.object({

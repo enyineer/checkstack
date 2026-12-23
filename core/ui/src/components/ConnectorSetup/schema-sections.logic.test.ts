@@ -161,7 +161,7 @@ describe("schemaSectionSummary", () => {
   it("names the set values, enum labels and durations in field order", () => {
     const value = { target: "acme/infra", pathPattern: "*.yaml", syncInterval: 600, mode: "b" };
     expect(schemaSectionSummary({ section: repository!, value })).toBe("acme/infra, *.yaml");
-    expect(schemaSectionSummary({ section: sync!, value })).toBe("every 10m, Mode B");
+    expect(schemaSectionSummary({ section: sync!, value })).toBe("every 10 min, Mode B");
   });
 
   it("never shows a secret, only whether it is set or stored", () => {
@@ -179,9 +179,9 @@ describe("schemaSectionSummary", () => {
 
 describe("formatSecondsShort", () => {
   it("formats seconds as the largest whole unit", () => {
-    expect(formatSecondsShort({ seconds: 30 })).toBe("30s");
-    expect(formatSecondsShort({ seconds: 300 })).toBe("5m");
-    expect(formatSecondsShort({ seconds: 7200 })).toBe("2h");
+    expect(formatSecondsShort({ seconds: 30 })).toBe("30 s");
+    expect(formatSecondsShort({ seconds: 300 })).toBe("5 min");
+    expect(formatSecondsShort({ seconds: 7200 })).toBe("2 h");
   });
 });
 

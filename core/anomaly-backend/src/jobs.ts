@@ -8,6 +8,7 @@ import type { JobSpec } from "@checkstack/backend-api";
  */
 export const baselineAnalyzerJob = {
   id: "baseline-analyzer",
+  label: "Learn what is usual for each value",
   cron: "0 * * * *",
   retries: 3,
   names: {

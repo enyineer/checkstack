@@ -86,6 +86,7 @@ type RecurringJob = {
 
 interface ActiveJob {
   id: string;
+  scheduleId?: string;
   consumerGroup: string;
   enqueuedAt: Date;
   startedAt: Date;
@@ -102,6 +103,8 @@ function decode<T>(json: string | undefined): T {
   // Every consumer parses the data with its payload schema, see `getQueue`.
   return (json === undefined ? undefined : JSON.parse(json)) as T;
 }
+
+const dueTime = (row: JobSummary): number => row.nextRunAt?.getTime() ?? 0;
 
 /** Insert behind every delivery of the same or a higher priority. */
 function insertByPriority({
@@ -386,6 +389,7 @@ export class InMemoryQueue<T> implements Queue<T> {
     const { job } = delivery;
     const active: ActiveJob = {
       id: job.id,
+      ...(job.recurringId === undefined ? {} : { scheduleId: job.recurringId }),
       consumerGroup: group.name,
       enqueuedAt: job.timestamp,
       startedAt: new Date(),
@@ -730,6 +734,7 @@ export class InMemoryQueue<T> implements Queue<T> {
         state: isDelayed ? "delayed" : "waiting",
         enqueuedAt: job.timestamp,
         attempts,
+        ...(job.recurringId === undefined ? {} : { scheduleId: job.recurringId }),
         ...(consumerGroup === undefined ? {} : { consumerGroup }),
         ...(isDelayed ? { nextRunAt: availableAt } : {}),
       });
@@ -746,6 +751,7 @@ export class InMemoryQueue<T> implements Queue<T> {
     for (const job of this.recurringJobs.values()) {
       rows.push({
         id: job.jobId,
+        scheduleId: job.jobId,
         name: this.name,
         state: "delayed",
         // The schedule is current as of now; the run lies in the future.
@@ -783,8 +789,15 @@ export class InMemoryQueue<T> implements Queue<T> {
         .toSorted((a, b) => a.startedAt.getTime() - b.startedAt.getTime())
         .map((job) => ({ ...job, name: this.name, state: "active" as const }));
     }
-    return this.notStarted().filter(
-      (row) => state === "pending" || row.state === state,
+    const rows = this.notStarted();
+    if (state === "scheduled") {
+      return rows
+        .filter((row) => row.recurring)
+        .map((row) => ({ ...row, state }))
+        .toSorted((a, b) => dueTime(a) - dueTime(b));
+    }
+    return rows.filter((row) =>
+      state === "pending" ? !row.recurring : row.state === state,
     );
   }
 

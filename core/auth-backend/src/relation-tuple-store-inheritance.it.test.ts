@@ -30,6 +30,7 @@ const migrationsFolder = resolve(
 const SYSTEM = "catalog.system";
 const INCIDENT = defineResource({ pluginId: "incident" }, "incident", {
   label: "Incident",
+  labelPlural: "Incidents",
   levels: { read: { description: "read" }, manage: { description: "manage" } },
 }).type;
 const TEAM = "team-1";

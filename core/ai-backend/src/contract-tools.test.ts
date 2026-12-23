@@ -8,7 +8,7 @@ import { createContractToolSync } from "./contract-tools";
 import { serializeTool } from "./serializer";
 import { describeMcpTool } from "./mcp/tool-descriptor";
 
-const incidentRead = defineAccessRule({ pluginId: "incident" }, { label: "Incident", resource: "incident", level: "read", description: "View incidents" });
+const incidentRead = defineAccessRule({ pluginId: "incident" }, { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "View incidents" });
 
 const refOf = (name: string) =>
   defineAiToolRef({ pluginId: name.split(".")[0], name: name.split(".")[1] });

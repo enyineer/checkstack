@@ -86,7 +86,7 @@ function registered(
   return { contributor, pluginId: contributor.sourceId };
 }
 
-const featureRule = defineAccessRule({ pluginId: "feature" }, { label: "Feature", resource: "feature", level: "read", description: "Read the feature" });
+const featureRule = defineAccessRule({ pluginId: "feature" }, { label: "Feature", labelPlural: "Features", resource: "feature", level: "read", description: "Read the feature" });
 
 const healthcheck: SystemHubContributor = {
   sourceId: "healthcheck",
@@ -123,7 +123,7 @@ const gatedDependency: SystemHubContributor = {
   sourceId: "dependency",
   access: {
     kind: "system",
-    rule: defineAccessRule({ pluginId: "dependency" }, { label: "Dependency", resource: "dependency", level: "read", description: "Read" }),
+    rule: defineAccessRule({ pluginId: "dependency" }, { label: "Dependency", labelPlural: "Dependencies", resource: "dependency", level: "read", description: "Read" }),
   },
   readSituation: async () => ({
     accessible: true,

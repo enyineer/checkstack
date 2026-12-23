@@ -24,7 +24,7 @@ There are three options for silencing today:
 2. **Maintenance window with suppress-notifications flag** - silence proactively, for a planned, scheduled disruption.
 3. **Personal mute** - stop hearing about one thing yourself, without affecting anyone else.
 
-## 1. Silence with an incident suppress flag
+## 1. Send no notifications for an incident
 
 Use this when something is broken right now and you want to stop the noise immediately.
 

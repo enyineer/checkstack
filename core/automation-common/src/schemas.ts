@@ -244,13 +244,13 @@ export const TimeConditionSchema = z
       after: z
         .string()
         .max(5)
-        .regex(HHMM, "Expected HH:mm (24h)")
+        .regex(HHMM, "Enter a time from 00:00 to 23:59, like 09:30.")
         .optional()
         .describe("Inclusive lower bound, local to `timezone`."),
       before: z
         .string()
         .max(5)
-        .regex(HHMM, "Expected HH:mm (24h)")
+        .regex(HHMM, "Enter a time from 00:00 to 23:59, like 09:30.")
         .optional()
         .describe("Exclusive upper bound, local to `timezone`."),
       weekday: z

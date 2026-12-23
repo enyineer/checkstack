@@ -17,6 +17,7 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const catalogSystemResource = defineResource(pluginMetadata, "system", {
   label: "System",
+  labelPlural: "Systems",
   levels: {
     read: { description: "View systems in catalog" },
     manage: { description: "Create, update, and delete systems" },
@@ -30,6 +31,7 @@ export const catalogSystemResource = defineResource(pluginMetadata, "system", {
  */
 export const catalogGroupResource = defineResource(pluginMetadata, "group", {
   label: "Group",
+  labelPlural: "Groups",
   levels: {
     read: { description: "View groups" },
     manage: { description: "Create, update, and delete groups" },
@@ -48,6 +50,7 @@ export const catalogEnvironmentResource = defineResource(
   "environment",
   {
     label: "Environment",
+    labelPlural: "Environments",
     levels: {
       read: { description: "View environments" },
       manage: { description: "Create, update, and delete environments" },

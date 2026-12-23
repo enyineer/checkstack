@@ -59,6 +59,7 @@ const { createDevAuthService } = await import("./dev-auth");
 
 const widgetResource = defineResource({ pluginId: "widgets" }, "widget", {
   label: "Widget",
+  labelPlural: "Widgets",
   levels: {
     read: { description: "View widgets", isPublic: true },
     manage: { description: "Edit widgets" },
@@ -66,7 +67,7 @@ const widgetResource = defineResource({ pluginId: "widgets" }, "widget", {
 });
 const settingsRule = defineAccessRule(
   { pluginId: "widgets" },
-  { label: "Settings", resource: "settings", level: "manage", description: "Change settings" },
+  { label: "Settings", labelPlural: "Settingses", resource: "settings", level: "manage", description: "Change settings" },
 );
 
 const capabilities = defineCapabilities(

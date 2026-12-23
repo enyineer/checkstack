@@ -1,41 +1,30 @@
-import { countLabel, formatDuration } from "@checkstack/common";
+import { countLabel } from "@checkstack/common";
 import { useState } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   QueueApi,
   jobStateToKind,
   type JobStateDto,
-  type JobSummaryDto,
 } from "@checkstack/queue-common";
 import {
   Alert,
   AlertDescription,
   AlertTitle,
-  cn,
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
   InstanceScopeBanner,
-  Pagination,
-  DataTable,
-  type DataTableColumn,
   SegmentedControl,
   EmptyState,
   QueryErrorState,
   formatRelativeTime,
   QueryBoundary,
-  FormError,
   Spinner,
 } from "@checkstack/ui";
 import { CountTile } from "./CountTile";
-import { JobStatePill } from "./JobStatePill";
-import {
-  hasRetried,
-  humanizeConsumerGroup,
-  humanizeQueueName,
-} from "./jobDisplay.logic";
+import { JobsTableBody, PAGE_SIZE } from "./JobsTable";
 import {
   Activity,
   AlertTriangle,
@@ -46,33 +35,15 @@ import {
 } from "lucide-react";
 
 const REFRESH_INTERVAL_MS = 5000;
-const PAGE_SIZE = 25;
 
-const formatRelative = (date?: Date) =>
-  date ? formatRelativeTime(date) : "—";
-
-/** Elapsed job time in the shared compact style ("450ms", "12.3s", "2m 30s"). */
-const jobElapsed = (start?: Date, end?: Date) => {
-  if (!start) return "—";
-  const finish = end ?? new Date();
-  return formatDuration({
-    ms: finish.getTime() - start.getTime(),
-    style: "compact",
-    fractional: true,
-  });
-};
-
-const formatCountdown = (target?: Date) => {
-  if (!target) return "—";
-  const ms = target.getTime() - Date.now();
-  if (ms <= 0) return "now";
-  const sec = Math.round(ms / 1000);
-  if (sec < 60) return `in ${sec}s`;
-  const min = Math.round(sec / 60);
-  if (min < 60) return `in ${min}m`;
-  const hr = Math.round(min / 60);
-  if (hr < 24) return `in ${hr}h`;
-  return `in ${Math.round(hr / 24)}d`;
+const EMPTY_TITLE: Record<JobStateDto, string> = {
+  scheduled: "No scheduled jobs.",
+  pending: "No jobs are waiting.",
+  waiting: "No jobs are waiting.",
+  delayed: "No jobs are waiting.",
+  active: "No jobs are running.",
+  completed: "No jobs have finished yet.",
+  failed: "No jobs have failed.",
 };
 
 interface JobsTableProps {
@@ -95,7 +66,7 @@ const JobsTable = ({ state }: JobsTableProps) => {
       resource="jobs"
       loading={<Spinner label="Loading…" />}
       isEmpty={(data) => data.items.length === 0}
-      empty={<EmptyState title={`No ${state} jobs.`} />}
+      empty={<EmptyState title={EMPTY_TITLE[state]} />}
     >
       {(data) => (
         <JobsTableBody
@@ -106,250 +77,6 @@ const JobsTable = ({ state }: JobsTableProps) => {
         />
       )}
     </QueryBoundary>
-  );
-};
-
-const JobsTableBody = ({
-  data,
-  state,
-  page,
-  onPageChange: setPage,
-}: {
-  data: Awaited<
-    ReturnType<ReturnType<typeof usePluginClient<typeof QueueApi>>["listJobs"]["call"]>
-  >;
-  state: JobStateDto;
-  page: number;
-  onPageChange: (page: number) => void;
-}) => {
-  const showFinished = state === "completed" || state === "failed";
-  const showError = state === "failed";
-  const showState = state === "pending";
-  const showNextRun =
-    state === "pending" || state === "delayed" || state === "waiting";
-
-  // total may be null for backends that can't compute it cheaply; in that
-  // case we synthesise totalPages from hasMore so the next button stays usable.
-  const totalPages =
-    data.total === null
-      ? data.hasMore
-        ? page + 1
-        : page
-      : Math.max(1, Math.ceil(data.total / PAGE_SIZE));
-
-  const columns: DataTableColumn<JobSummaryDto>[] = [
-    {
-      id: "queue",
-      header: "Queue",
-      sortValue: (job) => humanizeQueueName({ name: job.name }),
-      cell: (job) => humanizeQueueName({ name: job.name }),
-    },
-    {
-      id: "consumer",
-      header: "Consumer",
-      sortValue: (job) => humanizeConsumerGroup({ group: job.consumerGroup }),
-      cell: (job) => (
-        <span title={job.consumerGroup}>
-          {humanizeConsumerGroup({ group: job.consumerGroup })}
-        </span>
-      ),
-    },
-    ...(showState
-      ? [
-          {
-            id: "state",
-            header: "State",
-            sortValue: (job) => (job.recurring ? "Recurring" : job.state),
-            cell: (job) => (
-              <JobStatePill label={job.recurring ? "Recurring" : job.state} />
-            ),
-          } satisfies DataTableColumn<JobSummaryDto>,
-        ]
-      : []),
-    {
-      id: "enqueued",
-      header: "Enqueued",
-      sortValue: (job) => job.enqueuedAt.getTime(),
-      cell: (job) => (
-        <span title={job.enqueuedAt.toString()}>
-          {formatRelative(job.enqueuedAt)}
-        </span>
-      ),
-    },
-    ...(showNextRun
-      ? [
-          {
-            id: "nextRun",
-            header: "Next run",
-            sortValue: (job) => job.nextRunAt?.getTime() ?? null,
-            cell: (job) => (
-              <span title={job.nextRunAt?.toString()}>
-                {formatCountdown(job.nextRunAt)}
-              </span>
-            ),
-          } satisfies DataTableColumn<JobSummaryDto>,
-        ]
-      : []),
-    ...(state === "active"
-      ? [
-          {
-            id: "runningFor",
-            header: "Running for",
-            sortValue: (job) =>
-              job.startedAt ? Date.now() - job.startedAt.getTime() : null,
-            cell: (job) => jobElapsed(job.startedAt),
-          } satisfies DataTableColumn<JobSummaryDto>,
-        ]
-      : []),
-    ...(showFinished
-      ? [
-          {
-            id: "finished",
-            header: "Finished",
-            sortValue: (job) => job.finishedAt?.getTime() ?? null,
-            cell: (job) => (
-              <span title={job.finishedAt?.toString()}>
-                {formatRelative(job.finishedAt)}
-              </span>
-            ),
-          } satisfies DataTableColumn<JobSummaryDto>,
-          {
-            id: "duration",
-            header: "Duration",
-            sortValue: (job) =>
-              job.startedAt && job.finishedAt
-                ? job.finishedAt.getTime() - job.startedAt.getTime()
-                : null,
-            cell: (job) => jobElapsed(job.startedAt, job.finishedAt),
-          } satisfies DataTableColumn<JobSummaryDto>,
-        ]
-      : []),
-    {
-      id: "attempts",
-      header: "Attempts",
-      headClassName: "text-right",
-      cellClassName: "text-right tabular-nums",
-      sortValue: (job) => job.attempts,
-      cell: (job) => (
-        <span
-          className={cn(
-            hasRetried(job.attempts) && "font-medium text-status-degraded-text",
-          )}
-        >
-          {job.attempts}
-        </span>
-      ),
-    },
-    ...(showError
-      ? [
-          {
-            id: "error",
-            header: "Error",
-            cellClassName: "max-w-[280px] text-status-down-text",
-            cell: (job) => (
-              <span className="flex items-center gap-1.5" title={job.failedReason}>
-                <AlertTriangle
-                  className="h-3.5 w-3.5 shrink-0 text-status-down-text"
-                  aria-hidden
-                />
-                <span className="truncate">{job.failedReason ?? "—"}</span>
-              </span>
-            ),
-          } satisfies DataTableColumn<JobSummaryDto>,
-        ]
-      : []),
-  ];
-
-  return (
-    <div className="space-y-3">
-      {/* No own surface: the enclosing QueueRuntimePanel Card provides it. */}
-      <DataTable
-        data={data.items}
-        columns={columns}
-        getRowId={(job) => `${job.name}/${job.consumerGroup ?? ""}/${job.id}`}
-        surface={false}
-        renderMobileCard={(job) => (
-          <div
-            className={cn(
-              "rounded-lg border bg-card p-[var(--d-pad)]",
-              // The failed-jobs list marks each card with the down border:
-              // colour reserved for the one signal that needs it.
-              showError ? "border-status-down" : "border-border",
-            )}
-          >
-            <div>
-              <div className="flex items-start justify-between gap-2">
-                <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
-                  {humanizeQueueName({ name: job.name })}
-                </span>
-                <div className="flex shrink-0 items-center gap-2">
-                  {showState && (
-                    <JobStatePill
-                      label={job.recurring ? "Recurring" : job.state}
-                    />
-                  )}
-                  <span
-                    className={cn(
-                      "text-xs tabular-nums",
-                      hasRetried(job.attempts)
-                        ? "font-medium text-status-degraded-text"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    {job.attempts} attempt{job.attempts === 1 ? "" : "s"}
-                  </span>
-                </div>
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                <span title={job.consumerGroup}>
-                  {humanizeConsumerGroup({ group: job.consumerGroup })}
-                </span>
-                <span title={job.enqueuedAt.toString()}>
-                  Enqueued {formatRelative(job.enqueuedAt)}
-                </span>
-                {showNextRun && (
-                  <span title={job.nextRunAt?.toString()}>
-                    Next {formatCountdown(job.nextRunAt)}
-                  </span>
-                )}
-                {state === "active" && (
-                  <span>Running {jobElapsed(job.startedAt)}</span>
-                )}
-                {showFinished && (
-                  <span title={job.finishedAt?.toString()}>
-                    Finished {formatRelative(job.finishedAt)}
-                  </span>
-                )}
-                {showFinished && (
-                  <span>
-                    Took {jobElapsed(job.startedAt, job.finishedAt)}
-                  </span>
-                )}
-              </div>
-              {showError && job.failedReason && (
-                <FormError
-                  className="mt-1 flex items-start gap-1.5 text-xs"
-                  title={job.failedReason}
-                >
-                  <AlertTriangle
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-down-text"
-                    aria-hidden
-                  />
-                  <span className="break-words">{job.failedReason}</span>
-                </FormError>
-              )}
-            </div>
-          </div>
-        )}
-      />
-      <Pagination
-        page={page}
-        totalPages={totalPages}
-        onPageChange={setPage}
-        total={data.total ?? undefined}
-        showTotal={data.total !== null}
-      />
-    </div>
   );
 };
 
@@ -374,15 +101,15 @@ const SkippedJobsAlert = ({
       </AlertTitle>
       <AlertDescription>
         They waited too long, usually because the platform was not running.
-        Messages, pages and automations about the past are left out; cleanups
+        Messages, on-call alerts and automations about the past are left out; cleanups
         always run.
         <ul className="mt-2 space-y-0.5">
           {skipped.map((entry) => (
             <li key={`${entry.queue}/${entry.consumerGroup}`}>
-              {humanizeConsumerGroup({ group: entry.consumerGroup })}:{" "}
+              {entry.label}:{" "}
               {entry.count} (the oldest from{" "}
               <span title={entry.oldestDueAt.toString()}>
-                {formatRelative(entry.oldestDueAt)}
+                {formatRelativeTime(entry.oldestDueAt)}
               </span>
               )
             </li>
@@ -394,6 +121,7 @@ const SkippedJobsAlert = ({
 };
 
 const SUB_TABS = [
+  { id: "scheduled", label: "Scheduled" },
   { id: "pending", label: "Pending" },
   { id: "active", label: "Active" },
   { id: "failed", label: "Recent failed" },
@@ -412,14 +140,13 @@ export const QueueRuntimePanel = () => {
   });
   const stats = readyData(statsRead);
   const isLoading = statsRead.state === "loading";
-  const [activeSubTab, setActiveSubTab] = useState<JobStateDto>("pending");
+  const [activeSubTab, setActiveSubTab] = useState<JobStateDto>("scheduled");
 
   return (
     <div className="space-y-4">
       <InstanceScopeBanner
-        scope={stats?.scope ?? "instance"}
-        subject="Queue"
-        recommendation="Switch to a Redis-backed queue (e.g. BullMQ) for cluster-wide visibility."
+        scope={stats?.scope}
+        subject="queue"
       />
 
       {stats && stats.skipped.length > 0 && (
@@ -433,8 +160,7 @@ export const QueueRuntimePanel = () => {
             Queue runtime
           </CardTitle>
           <CardDescription>
-            Live aggregated job counts. Refreshes every{" "}
-            {REFRESH_INTERVAL_MS / 1000}s.
+            How many jobs there are right now. Updates every few seconds.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">

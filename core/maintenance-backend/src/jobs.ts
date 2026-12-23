@@ -9,6 +9,7 @@ import type { JobSpec } from "@checkstack/backend-api";
  */
 export const statusTransitionJob = {
   id: "status-transition",
+  label: "Start and end maintenance windows",
   cron: "* * * * *",
   names: {
     queue: "maintenance-status-transitions",

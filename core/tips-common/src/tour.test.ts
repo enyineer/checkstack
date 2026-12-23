@@ -27,7 +27,7 @@ import {
 } from "./tour-logic";
 
 const plugin = definePluginMetadata(testPluginMetadata({ pluginId: "demo" }));
-const access = defineResource({ pluginId: "demo" }, "widget", { label: "Widget", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
+const access = defineResource({ pluginId: "demo" }, "widget", { label: "Widget", labelPlural: "Widgets", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
 const gate = (rule: typeof access.read): ProcedureWithMeta => ({
   "~orpc": {
     meta: { userType: "user", operationType: "query", access: [rule] },

@@ -28,18 +28,18 @@ describe("changedWindow", () => {
   it("starts at the previous visit and says how long ago", () => {
     const window = changedWindow({ previousVisitAt: ago(180).toISOString(), now });
     expect(window.since.getTime()).toBe(ago(180).getTime());
-    expect(window.label).toBe("since your last visit 3h ago");
+    expect(window.label).toBe("since your last visit 3 h ago");
   });
 
   it("caps to 24h when the last visit is older", () => {
     const window = changedWindow({ previousVisitAt: ago(60 * 48).toISOString(), now });
     expect(window.since.getTime()).toBe(ago(60 * 24).getTime());
-    expect(window.label).toBe("in the last 24h");
+    expect(window.label).toBe("in the last 24 h");
   });
 
   it("uses 24h on a first visit, an unparsable time or a future time", () => {
     for (const previousVisitAt of [null, "garbage", new Date(now.getTime() + 60_000).toISOString()]) {
-      expect(changedWindow({ previousVisitAt, now }).label).toBe("in the last 24h");
+      expect(changedWindow({ previousVisitAt, now }).label).toBe("in the last 24 h");
     }
   });
 });

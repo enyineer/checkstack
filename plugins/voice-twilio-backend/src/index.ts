@@ -14,6 +14,7 @@ import { createWebhookHandler } from "./webhook";
 /** Hourly: drop call rows past their retention. */
 export const pruneCallsJob = {
   id: "prune-calls",
+  label: "Delete old Twilio calls",
   intervalSeconds: 3600,
 } as const;
 

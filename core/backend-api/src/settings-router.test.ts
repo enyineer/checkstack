@@ -9,7 +9,7 @@ import type { ConfigService } from "./config-service";
 import { createMockRpcContext } from "./internal-test-context";
 
 const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "demo" });
-const manageRule = defineAccessRule(pluginMetadata, { label: "Demo",
+const manageRule = defineAccessRule(pluginMetadata, { label: "Demo", labelPlural: "Demos",
   resource: "demo",
   level: "manage",
   description: "Manage demo",

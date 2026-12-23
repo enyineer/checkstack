@@ -13,7 +13,7 @@ import {
 import { resolveChapterAccess, type TeamFetchers } from "./chapter-access";
 
 const plugin = definePluginMetadata(testPluginMetadata({ pluginId: "demo" }));
-const access = defineResource({ pluginId: "demo" }, "widget", { label: "Widget", levels: {
+const access = defineResource({ pluginId: "demo" }, "widget", { label: "Widget", labelPlural: "Widgets", levels: {
     read: { description: "r" },
     operate: { description: "o" },
     manage: { description: "m" },
@@ -112,7 +112,7 @@ describe("resolveChapterAccess (server verdict, team-aware)", () => {
 });
 
 describe("First steps: steps contributed by other plugins, gated per step", () => {
-  const other = defineResource({ pluginId: "gadgets" }, "gadget", { label: "Gadget", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
+  const other = defineResource({ pluginId: "gadgets" }, "gadget", { label: "Gadget", labelPlural: "Gadgets", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
   const createWidget = proc(access.manage, {
     by: "create", teamIdParam: "teamId", idField: "id",
   });

@@ -1,5 +1,5 @@
 ---
-title: "Findability telemetry"
+title: "Search and navigation statistics"
 description: "What the opt-in findability telemetry collects, what it never collects, where it is stored, how long it is kept and how to turn it off."
 ---
 

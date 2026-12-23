@@ -1,4 +1,4 @@
-import { formatClockTime } from "@checkstack/ui";
+import { formatClockTime, formatRelativeTime } from "@checkstack/ui";
 import {
   formatDuration,
   type StatusKind,
@@ -6,16 +6,9 @@ import {
 import { resolveSystemStatus } from "@checkstack/triage-common";
 import type { SystemSituation } from "@checkstack/catalog-common";
 
-/** An outage length in the shared compact style: "45s", "34m", "2h 5m". */
+/** An outage length in the shared compact style: "45 s", "34 min", "2 h 5 min". */
 function outageDuration(ms: number): string {
   return formatDuration({ ms: Math.max(0, ms), style: "compact", smallest: "s" });
-}
-
-/** "6 min ago" / "just now". */
-export function formatAgoLong({ from, now }: { from: Date; now: Date }): string {
-  const ms = now.getTime() - from.getTime();
-  if (ms < 60_000) return "just now";
-  return `${outageDuration(ms)} ago`;
 }
 
 /** "identified" -> "Identified" (a fallback; contributors send a label). */
@@ -147,7 +140,7 @@ function responseFact({
     incidents.find((candidate) => candidate.forcesStatus) ?? incidents[0];
   if (!incident) return null;
   const updated = incident.lastUpdateAt
-    ? ` · updated ${formatAgoLong({ from: incident.lastUpdateAt, now })}`
+    ? ` · updated ${formatRelativeTime(incident.lastUpdateAt, { now })}`
     : "";
   const more = incidents.length > 1 ? ` · ${incidents.length - 1} more open` : "";
   return {

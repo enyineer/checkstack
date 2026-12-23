@@ -132,7 +132,7 @@ An automation can link problems too: give the **Create incident** (`incident.cre
       - "0d9c3f5e-7a51-4f0c-9a43-2f1b8f6e2c11"
 ```
 
-## Suppress notifications
+## Send no notifications
 
 Active incidents carry a **suppress notifications** toggle. When enabled, [problems](/checkstack/user-guide/concepts/problems/) on the incident's systems that START while the incident is active are silent for their whole life. The rule is "you hear the end of what you heard the start of":
 
@@ -161,7 +161,7 @@ Severity is a label, not an automation. The platform does not change behavior be
 - **Major**: real customer impact, but not a full outage.
 - **Critical**: full outage or data-loss risk.
 
-## Hotlinks
+## Links
 
 The incident's page has a **Links** section for free-form URL hotlinks. Common uses:
 

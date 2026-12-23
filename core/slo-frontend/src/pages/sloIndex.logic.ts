@@ -70,7 +70,7 @@ export function countBreaching({
 }
 
 
-/** The Monitors landing card line. No SLOs at all is "Not set up yet", never "No SLOs breaching". */
+/** The Monitors landing card line. No SLOs at all is "Not set up yet", never "No SLO missed". */
 export function sloLandingLine({
   total,
   breaching,
@@ -79,9 +79,9 @@ export function sloLandingLine({
   breaching: number;
 }): { text: string; tone: "down" | "neutral" } {
   if (total === 0) return { text: "Not set up yet", tone: "neutral" };
-  if (breaching === 0) return { text: "No SLOs breaching", tone: "neutral" };
+  if (breaching === 0) return { text: "No SLO missed", tone: "neutral" };
   return {
-    text: `${breaching} ${breaching === 1 ? "SLO" : "SLOs"} breaching`,
+    text: `${breaching} ${breaching === 1 ? "SLO" : "SLOs"} missed`,
     tone: "down",
   };
 }

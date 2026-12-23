@@ -13,6 +13,7 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const tracestreamResource = defineResource(pluginMetadata, "stream", {
   label: "Trace stream",
+  labelPlural: "Trace streams",
   levels: {
     read: {
       description: "Read trace streams, traces, spans, service stats and events",

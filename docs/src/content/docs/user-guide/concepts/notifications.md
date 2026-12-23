@@ -99,7 +99,7 @@ The bundled plugins send these alert types:
 
 Pick the ones you want in the Follow menu: "incidents only", "anomalies only", or all of them.
 
-## External strategies
+## Delivery channels
 
 External strategies are notification plugins that deliver the message outside Checkstack. The bundled ones include:
 

@@ -23,6 +23,7 @@ describe("stuck call sweep", () => {
   it("runs once a minute under a stable job id", () => {
     expect(sweepStuckCallsJob).toEqual({
       id: "sweep-stuck-calls",
+      label: "End phone calls that got stuck",
       intervalSeconds: 60,
     });
   });

@@ -52,7 +52,7 @@ import {
 import { useEntityLinks } from "./use-entity-links";
 
 /** Docs section explaining artifacts and where they are shown. */
-const ARTIFACTS_DOCS_HREF = `${docsPath(APP_DOC_SLUGS.automations)}#where-to-see-artifacts`;
+const ARTIFACTS_DOCS_HREF = `${docsPath(APP_DOC_SLUGS.automations)}#where-to-see-the-results`;
 
 /** Select value for "every type" (Radix Select has no empty value). */
 const ALL_TYPES = "__all__";

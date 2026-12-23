@@ -2,6 +2,7 @@ import React from "react";
 import {
   Badge,
   Button,
+  formatRelativeTime,
   LoadingSpinner,
   QueryBoundary,
   Subheading,
@@ -11,7 +12,6 @@ import { Monitor, Plug } from "lucide-react";
 import type { AccountSession } from "@checkstack/auth-common";
 import {
   describeSessionExpiry,
-  formatRelativeTime,
   groupAccountSessions,
   SESSION_PREVIEW_LIMIT,
   visibleSessions,
@@ -39,7 +39,7 @@ const SessionRow: React.FC<{
   const Icon = session.kind === "browser" ? Monitor : Plug;
   const details = [
     session.ipAddress,
-    `Active ${formatRelativeTime({ date: session.lastActiveAt })}`,
+    `Active ${formatRelativeTime(session.lastActiveAt)}`,
     describeSessionExpiry({ session }),
   ].filter(Boolean);
 

@@ -200,7 +200,7 @@ const SHOTS: readonly ReleaseShot[] = [
     name: "10-problems",
     route: () => "/problems",
     ready: async (page) => {
-      await waitVisible(text(page, "SLO breached: checkout-api"));
+      await waitVisible(text(page, "SLO missed: checkout-api"));
     },
     variants: ["light"],
   },
@@ -208,8 +208,8 @@ const SHOTS: readonly ReleaseShot[] = [
     name: "11-problem-detail",
     route: () => "/problems",
     ready: async (page) => {
-      await page.getByText("SLO breached: checkout-api").first().click();
-      await waitVisible(page.getByRole("heading", { name: /SLO breached: checkout-api/ }).first());
+      await page.getByText("SLO missed: checkout-api").first().click();
+      await waitVisible(page.getByRole("heading", { name: /SLO missed: checkout-api/ }).first());
     },
     variants: ["light"],
     tallHeight: 1100,

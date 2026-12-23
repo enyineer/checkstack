@@ -48,6 +48,8 @@ export * from "./components/HoverFlyout";
 export * from "./components/Checkbox";
 export * from "./components/Alert";
 export * from "./components/InstanceScopeBanner";
+export * from "./components/NoValue";
+export * from "./components/OnOffBadge";
 export * from "./components/DynamicForm";
 export * from "./components/PageLayout";
 export * from "./components/EditorPage";

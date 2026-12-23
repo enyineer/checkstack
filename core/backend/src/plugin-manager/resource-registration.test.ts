@@ -14,6 +14,7 @@ const metadata = { pluginId: "widgets", title: "Widgets" };
 
 const widget = defineResource(metadata, "widget", {
   label: "Widget",
+  labelPlural: "Widgets",
   levels: {
     read: { description: "See widgets" },
     manage: { description: "Edit widgets" },
@@ -65,6 +66,7 @@ describe("createResourceRegistrar", () => {
     const { registrar } = setup();
     const foreign = defineResource({ pluginId: "other" }, "thing", {
       label: "Thing",
+      labelPlural: "Things",
       levels: { read: { description: "r" }, manage: { description: "m" } },
     });
     expect(() => registrar.registerResource(foreign)).toThrow(/owned by "other"/);

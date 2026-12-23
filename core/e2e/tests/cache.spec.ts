@@ -85,7 +85,7 @@ test.describe("Cache admin", () => {
     // The default in-memory backend is instance-scoped, so the scope banner
     // for the Cache subject is shown.
     await expect(
-      page.getByText("Cache: instance-local metrics", { exact: true }),
+      page.getByText("These numbers are from one server", { exact: true }),
     ).toBeVisible();
   });
 

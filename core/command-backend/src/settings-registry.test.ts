@@ -17,8 +17,8 @@ import {
   visibleSettingsKeywords,
 } from "./settings-registry";
 
-const secretAccess = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
-const SECRET_TYPE = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
+const secretAccess = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", labelPlural: "Secrets", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
+const SECRET_TYPE = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", labelPlural: "Secrets", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
 
 const secretsPage = defineSettingsPage({
   pluginId: "secrets",

@@ -15,7 +15,7 @@ export type DateTimeTextMode =
 export interface DateTimeTextProps {
   value: DateInput | null | undefined;
   /**
-   * `relative` ("5 minutes ago", full date on hover; the default for table
+   * `relative` ("5 min ago", full date on hover; the default for table
    * cells), `datetime` (the full date and time), `datetime-seconds` (with
    * seconds, for runs and audit rows), `datetime-ms` (with milliseconds, for
    * the steps of a trace), `date` (the date only) or `time` (the

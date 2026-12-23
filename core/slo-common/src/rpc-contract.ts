@@ -37,7 +37,7 @@ export const sloContract = {
       callAssistant: true,
       name: "slo.listObjectives",
       description:
-        "List service-level objectives with their current status and error budget, including which are breaching or at risk. Use this when asked what is breaching or what is wrong. Pass systemIds (ids from {{tool:catalog.listSystems}}) to list only the objectives of those systems.",
+        "List service-level objectives with their current status and error budget, including which are missed or at risk. Use this when asked which SLO is missed or breached, or what is wrong. Pass systemIds (ids from {{tool:catalog.listSystems}}) to list only the objectives of those systems.",
       core: true,
     },
     userType: "public",

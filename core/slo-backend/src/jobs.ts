@@ -10,6 +10,7 @@ import type { JobSpec } from "@checkstack/backend-api";
  */
 export const weeklyDigestJob = {
   id: "weekly-digest",
+  label: "Send the weekly SLO summary",
   cron: "0 9 * * 1",
   // A digest that is days late is not sent; the next one covers its own week.
   staleAfterSeconds: 24 * 60 * 60,
@@ -28,6 +29,7 @@ export const weeklyDigestJob = {
  */
 export const dailySnapshotJob = {
   id: "daily-snapshot",
+  label: "Save the SLO values of the day",
   cron: "0 0 * * *",
   names: {
     queue: "slo-daily-snapshots",
@@ -47,5 +49,6 @@ export const OPEN_DOWNTIME_BUDGET_INTERVAL_SECONDS = 5 * 60;
  */
 export const openDowntimeBudgetJob = {
   id: "open-downtime-budget",
+  label: "Update SLOs during an outage",
   intervalSeconds: OPEN_DOWNTIME_BUDGET_INTERVAL_SECONDS,
 } satisfies JobSpec;

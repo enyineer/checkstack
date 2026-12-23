@@ -781,6 +781,7 @@ function createFakeQueueManager(opts?: {
       consumerGroups: 0,
       scope: "instance" as const,
     }),
+    labelJobs: () => {},
     listJobs: async () => ({ items: [], total: 0, cursor: null }),
     listAllRecurringJobs: async () => [],
     startPolling: () => {},

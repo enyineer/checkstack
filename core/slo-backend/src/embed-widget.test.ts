@@ -28,7 +28,7 @@ const rpcWith = ({
   }) as unknown as RpcClient;
 
 describe("slo embed widgets", () => {
-  it("renders Breaching with a danger tone, never the raw boolean", async () => {
+  it("renders Missed with a danger tone, never the raw boolean", async () => {
     const rpc = rpcWith({
       systems: { sys1: [{ status: { errorBudgetRemainingPercent: 0, isBreaching: true } }] },
     });
@@ -37,20 +37,20 @@ describe("slo embed widgets", () => {
     })) as { remainingPercent: number; items: Array<{ title: string; tone: string }> };
 
     expect(dto.remainingPercent).toBe(0);
-    expect(dto.items[0]?.title).toBe("Breaching");
+    expect(dto.items[0]?.title).toBe("Missed");
     expect(dto.items[0]?.tone).toBe("danger");
     expect(JSON.stringify(dto)).not.toContain("isBreaching");
     expect(JSON.stringify(dto)).not.toContain("breaching");
   });
 
-  it("renders Within budget when no objective is breaching", async () => {
+  it("renders On target when no objective is breaching", async () => {
     const rpc = rpcWith({
       systems: { sys1: [{ status: { errorBudgetRemainingPercent: 82, isBreaching: false } }] },
     });
     const dto = (await widget("slo.budgetHome").resolve({
       context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
     })) as { items: Array<{ title: string; tone: string }> };
-    expect(dto.items[0]?.title).toBe("Within budget");
+    expect(dto.items[0]?.title).toBe("On target");
     expect(dto.items[0]?.tone).toBe("success");
   });
 
@@ -151,7 +151,7 @@ describe("slo.budgetOverview (instance scope)", () => {
     expect(calls).toEqual([["a"]]);
     expect(dto.total).toBe(2);
     expect(dto.breaching).toBe(0);
-    expect(dto.objectives.map((o) => o.badge)).toEqual(["At risk", "Within budget"]);
+    expect(dto.objectives.map((o) => o.badge)).toEqual(["At risk", "On target"]);
     expect(dto.objectives[0]?.system).toBe("Alpha");
     expect(w.dtoSchema.safeParse(dto).success).toBe(true);
   });
@@ -163,7 +163,7 @@ describe("slo.budgetOverview (instance scope)", () => {
       objectives: Array<{ badge: string; remainingPercent: number }>;
     };
     expect(dto.breaching).toBe(1);
-    expect(dto.objectives[0]).toMatchObject({ badge: "Breaching", remainingPercent: 0 });
+    expect(dto.objectives[0]).toMatchObject({ badge: "Missed", remainingPercent: 0 });
   });
 
   it("chunks big id lists", async () => {

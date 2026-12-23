@@ -10,7 +10,7 @@ import { freshnessState, newestDataUpdatedAt } from "./freshness.logic";
 /**
  * Newest `dataUpdatedAt` across the query cache, re-read at most once per
  * `intervalMs` (the cache emits on every fetch; the marker only needs a
- * coarse "updated Ns ago").
+ * coarse "updated 5 min ago").
  */
 function useNewestDataAt({
   intervalMs,
@@ -44,7 +44,7 @@ function useNewestDataAt({
 }
 
 /**
- * The top bar's "Live · updated 8s ago" / "Paused at 14:22" marker. Live
+ * The top bar's "Live · updated 5 min ago" / "Paused at 14:22" marker. Live
  * means the realtime socket is up; "updated" is the newer of the last signal
  * and the last query result. Clicking toggles pause of the global scope.
  */
@@ -54,7 +54,7 @@ export function FreshnessMarker({
   className?: string;
 }): React.ReactElement {
   const { isLowPower } = usePerformance();
-  const intervalMs = isLowPower ? 10_000 : 1000;
+  const intervalMs = isLowPower ? 15_000 : 5000;
   const { isConnected } = useSignalConnection();
   const { lastSignalAt } = useSignalActivity({ throttleMs: intervalMs });
   const lastDataAt = useNewestDataAt({ intervalMs });

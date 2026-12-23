@@ -9,7 +9,7 @@ import { StorageSizeClassSchema } from "@checkstack/storage-common";
  * (`storage-move`). Retries are 0: the move store records the failure and a
  * resume re-derives the remaining work from the object index.
  */
-export const moveWorker = { id: "move", staleAfterSeconds: "never", retries: 0 } satisfies WorkerSpec;
+export const moveWorker = { id: "move", label: "Move files to another storage option", staleAfterSeconds: "never", retries: 0 } satisfies WorkerSpec;
 
 export const MovePayloadSchema = z.object({
   sizeClass: StorageSizeClassSchema,
@@ -19,11 +19,13 @@ export const MovePayloadSchema = z.object({
 /** Daily clean-up of unreferenced objects in every namespace that lists its references. */
 export const gcJob = {
   id: "gc",
+  label: "Delete unused files",
   intervalSeconds: 24 * 60 * 60,
 } satisfies JobSpec;
 
 /** Every minute: resume a move whose pod died (its heartbeat stopped). */
 export const resumeMovesJob = {
   id: "resume-moves",
+  label: "Continue a file move that stopped",
   intervalSeconds: 60,
 } satisfies JobSpec;

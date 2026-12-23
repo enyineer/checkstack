@@ -128,15 +128,6 @@ export interface ResourceKind {
   createCapable: boolean;
 }
 
-/** Title-case a resource segment for display ("system" -> "System"). */
-function humanizeResource(resource: string): string {
-  return resource
-    .split(/[._-]/)
-    .filter(Boolean)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
-}
-
 /**
  * Collect the team-scopable resource kinds from a set of contracts. Pure +
  * exported for unit testing. Dedupes by `resourceType`, OR-ing `createCapable`
@@ -178,17 +169,11 @@ export function collectResourceKinds(
         const existing = kinds.get(resourceType);
         if (existing) {
           existing.createCapable = existing.createCapable || createCapable;
-          if (rule.resourceLabel && existing.label === humanizeResource(rule.resource)) {
-            existing.label = rule.resourceLabel;
-            existing.labelPlural = rule.resourceLabelPlural ?? `${rule.resourceLabel}s`;
-          }
         } else {
           kinds.set(resourceType, {
             resourceType,
-            label: rule.resourceLabel ?? humanizeResource(rule.resource),
-            labelPlural:
-              rule.resourceLabelPlural ??
-              `${rule.resourceLabel ?? humanizeResource(rule.resource)}s`,
+            label: rule.resourceLabel,
+            labelPlural: rule.resourceLabelPlural,
             pluginId: rule.pluginId,
             createCapable,
           });

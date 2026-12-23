@@ -30,7 +30,7 @@ function harness() {
   return { sim, sent, publish };
 }
 
-describe("SLO breached problem", () => {
+describe("SLO missed problem", () => {
   it("records the measured availability as evidence and in the summary", () => {
     const report = sloBreachProblemReport({
       objective,
@@ -71,7 +71,7 @@ describe("SLO breached problem", () => {
       alertTypeId: sloBreachAlertType.alertTypeId,
       about: [{ targetTypeId: "catalog.system", resourceKey: "sys-1" }],
       importance: "critical",
-      title: "SLO breached: Payments API (99.9% over 30 days)",
+      title: "SLO missed: Payments API (99.9% over 30 days)",
       collapseKey: "slo.breach.obj-1",
     });
     expect(sent[0]!.action.url).toBe(result.href!);
@@ -97,8 +97,8 @@ describe("SLO breached problem", () => {
     await sim.advance(1 * MIN);
     expect(sim.problems()[0]!.state).toBe("closed");
     expect(sent.map((s) => s.title)).toEqual([
-      "SLO breached: Payments API (99.9% over 30 days)",
-      "SLO recovered: Payments API (99.9% over 30 days)",
+      "SLO missed: Payments API (99.9% over 30 days)",
+      "SLO on target again: Payments API (99.9% over 30 days)",
     ]);
     expect(sent[1]!.importance).toBe("info");
   });

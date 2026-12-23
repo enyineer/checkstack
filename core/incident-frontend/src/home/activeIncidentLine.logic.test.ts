@@ -21,8 +21,8 @@ describe("incidentLineView", () => {
   it("is fresh when the last update is within the cadence", () => {
     const line = incidentLineView({ incident: incident(), lastUpdateAt: ago(5), now });
     expect(line.stale).toBe(false);
-    expect(line.updateText).toBe("updated 5m ago");
-    expect(line.ageText).toBe("34m");
+    expect(line.updateText).toBe("updated 5 min ago");
+    expect(line.ageText).toBe("34 min");
     expect(line.impactLabel).toBe("Major");
   });
 
@@ -33,7 +33,7 @@ describe("incidentLineView", () => {
       now,
     });
     expect(line.stale).toBe(true);
-    expect(line.updateText).toBe("no update for 1h 1m");
+    expect(line.updateText).toBe("no update for 1 h 1 min");
   });
 
   it("is not stale exactly at the limit, stale one minute past it", () => {
@@ -45,7 +45,7 @@ describe("incidentLineView", () => {
   it("measures an incident without updates from its creation", () => {
     const line = incidentLineView({ incident: incident({ createdAt: ago(45) }), now });
     expect(line.stale).toBe(true);
-    expect(line.updateText).toBe("no update for 45m");
+    expect(line.updateText).toBe("no update for 45 min");
   });
 
   it("honours a custom cadence", () => {

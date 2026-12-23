@@ -17,6 +17,7 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const telemetrySourceResource = defineResource(pluginMetadata, "source", {
   label: "Telemetry source",
+  labelPlural: "Telemetry sources",
   levels: {
     read: {
       description: "Read telemetry source instances and the source-type catalog",
@@ -38,7 +39,7 @@ export const telemetrySourceResource = defineResource(pluginMetadata, "source", 
  * this is an admin permission (global, not team-scoped).
  */
 export const telemetryCredentialManageRule = defineAccessRule(pluginMetadata, {
-  resource: "source-credential", label: "Telemetry source credential",
+  resource: "source-credential", label: "Telemetry source credential", labelPlural: "Telemetry source credentials",
   level: "manage",
   description:
     "Rotate telemetry ingest tokens and webhook secrets (Warning: a rotated credential grants ingest access)",

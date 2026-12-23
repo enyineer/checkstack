@@ -12,7 +12,8 @@ export const maintenanceResource = defineResource(
   pluginMetadata,
   "maintenance",
   {
-    label: maintenanceMessages.maintenance,
+    label: maintenanceMessages.maintenanceWindow,
+    labelPlural: maintenanceMessages.maintenanceWindows,
     levels: {
       read: { description: "View planned maintenances" },
       operate: {
@@ -35,7 +36,7 @@ export const maintenanceResource = defineResource(
  * Enforced in the read handlers (audience grading), not on a procedure.
  */
 export const maintenanceInternalRule = defineAccessRule(pluginMetadata, {
-  resource: "maintenance-internal", label: "Maintenance internals",
+  resource: "maintenance-internal", label: "Maintenance internals", labelPlural: "Maintenance internals",
   level: "read",
   description:
     "View internal maintenance updates, internal links and edit history",

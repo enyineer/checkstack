@@ -15,6 +15,7 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const logstreamResource = defineResource(pluginMetadata, "stream", {
   label: "Log stream",
+  labelPlural: "Log streams",
   levels: {
     read: {
       description: "Read log streams, events, patterns and aggregates",

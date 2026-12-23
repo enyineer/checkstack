@@ -29,51 +29,31 @@ export function formatNumber(value: number, opts: FormatNumberOptions = {}): str
 
 /** Options for {@link formatBytes}. */
 export interface FormatBytesOptions {
-  /**
-   * Use binary (1024-based, KiB/MiB/GiB) units when `true` (the default), or
-   * decimal (1000-based, kB/MB/GB) units when `false`.
-   *
-   * Default is BINARY because the cache runtime panel reports binary sizes.
-   */
-  binary?: boolean;
   /** Maximum fraction digits for the scaled value. Defaults to `1`. */
   fractionDigits?: number;
 }
 
-const BINARY_UNITS = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"] as const;
-const DECIMAL_UNITS = ["B", "kB", "MB", "GB", "TB", "PB"] as const;
+const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB", "PB"] as const;
 
 /**
- * Format a byte count as a human-readable size.
- *
- * Defaults to BINARY units (1024-based: B, KiB, MiB, GiB, ...). Pass
- * `{ binary: false }` for decimal units (1000-based: B, kB, MB, GB, ...).
- * Bytes (the base unit) are always rendered without fraction digits. Negative
- * values keep their sign. Returns an empty string for non-finite input.
+ * THE size formatter: "512 B", "24 KB", "1.5 MB". One step is 1024, written
+ * with the units people know ("KB", never "KiB"). Plain bytes have no fraction
+ * digits. Returns an empty string for non-finite input.
  */
 export function formatBytes(bytes: number, opts: FormatBytesOptions = {}): string {
   if (!Number.isFinite(bytes)) return "";
-  const { binary = true, fractionDigits = 1 } = opts;
-  const base = binary ? 1024 : 1000;
-  const units = binary ? BINARY_UNITS : DECIMAL_UNITS;
-
+  const { fractionDigits = 1 } = opts;
   const sign = bytes < 0 ? "-" : "";
   let value = Math.abs(bytes);
-
-  if (value < base) {
-    return `${sign}${value} ${units[0]}`;
-  }
-
   let unitIndex = 0;
-  while (value >= base && unitIndex < units.length - 1) {
-    value /= base;
+  while (value >= 1024 && unitIndex < BYTE_UNITS.length - 1) {
+    value /= 1024;
     unitIndex += 1;
   }
-
   const formatted = value.toLocaleString(undefined, {
-    maximumFractionDigits: fractionDigits,
+    maximumFractionDigits: unitIndex === 0 ? 0 : fractionDigits,
   });
-  return `${sign}${formatted} ${units[unitIndex]}`;
+  return `${sign}${formatted} ${BYTE_UNITS[unitIndex]}`;
 }
 
 /** Options for {@link formatPercent}. */

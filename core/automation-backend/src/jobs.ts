@@ -17,6 +17,7 @@ import {
 /** Resumes a run suspended by a `delay` action when its scheduled job pops. */
 export const delayResumeWorker = {
   id: "delay-resume",
+  label: "Continue an automation after a wait",
   // A run that is too late to continue is ended, not left waiting.
   staleAfterSeconds: "never",
   retries: 3,
@@ -26,6 +27,7 @@ export const delayResumeWorker = {
 /** Fires a `for:` dwell when its scheduled job pops, after re-confirming state. */
 export const dwellFireWorker = {
   id: "dwell-fire",
+  label: "Start an automation after a set time",
   // Fires late only when what it waited on is true now.
   staleAfterSeconds: "never",
   retries: 3,
@@ -35,6 +37,7 @@ export const dwellFireWorker = {
 /** Applies the timeout policy of a reactive `wait_until` at its deadline. */
 export const waitTimeoutWorker = {
   id: "wait-timeout",
+  label: "End an automation step that waited too long",
   // A run that is too late to continue is ended, not left waiting.
   staleAfterSeconds: "never",
   retries: 3,
@@ -47,6 +50,7 @@ export const waitTimeoutWorker = {
 /** Runs each Stage-2 dispatch job enqueued by Stage-1 routing. */
 export const dispatchRunWorker = {
   id: "dispatch-run",
+  label: "Start an automation",
   // Decides by when the change happened.
   staleAfterSeconds: "never",
   retries: 3,
@@ -64,6 +68,7 @@ export const dispatchRunWorker = {
  */
 export const builtinTriggerWorker = {
   id: "builtin-triggers",
+  label: "Start an automation on its schedule",
   // A tick from when no instance ran starts nothing.
   staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
   retries: 0,
@@ -77,6 +82,7 @@ export const builtinTriggerWorker = {
  */
 export const timeTriggerSchedulesJob = {
   id: "time-trigger-schedules",
+  label: "Update automation schedules",
   intervalSeconds: 60,
 } satisfies JobSpec;
 
@@ -88,5 +94,6 @@ export const timeTriggerSchedulesJob = {
  */
 export const runRetentionJob = {
   id: "run-retention",
+  label: "Delete old automation runs",
   cron: "23 4 * * *",
 } satisfies JobSpec;

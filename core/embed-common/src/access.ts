@@ -14,6 +14,7 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const embedResource = defineResource(pluginMetadata, "widget", {
   label: "Widget",
+  labelPlural: "Widgets",
   levels: {
     read: { description: "Read embed widgets and their resolved data" },
     manage: {

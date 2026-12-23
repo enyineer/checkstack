@@ -11,6 +11,7 @@ import { REPORT_SEND_TIME_UTC } from "@checkstack/usage-reporting-common";
  */
 export const dailyReportJob = {
   id: "daily-report",
+  label: "Send the usage report",
   cron: `${REPORT_SEND_TIME_UTC.minute} ${REPORT_SEND_TIME_UTC.hour} * * *`,
   // A failed send is retried by the queue before the next day's run.
   retries: 2,

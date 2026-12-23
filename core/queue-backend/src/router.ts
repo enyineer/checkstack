@@ -149,6 +149,7 @@ export const createQueueRouter = ({
       return {
         items: result.items.map((s) => ({
           id: s.id,
+          label: s.label,
           name: s.name,
           consumerGroup: s.consumerGroup,
           state: s.state,

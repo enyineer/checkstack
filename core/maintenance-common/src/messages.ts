@@ -8,4 +8,5 @@ import { pluginMetadata } from "./plugin-metadata";
 export const maintenanceMessages = defineMessages(pluginMetadata, {
   maintenance: "Maintenance",
   maintenanceWindow: "Maintenance window",
+  maintenanceWindows: "Maintenance windows",
 });

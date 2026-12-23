@@ -157,7 +157,7 @@ describe("TriageQueue", () => {
     expect(checkout.getByRole("link", { name: "checkout-api" })).toBeTruthy();
     expect(checkout.getByText("HTTP check")).toBeTruthy();
     expect(checkout.getByText("+1 downstream")).toBeTruthy();
-    expect(checkout.getByText("34m")).toBeTruthy();
+    expect(checkout.getByText("34 min")).toBeTruthy();
     expect(checkout.getByText("Payments")).toBeTruthy();
     expect(
       checkout.getByRole("link", { name: "View system: checkout-api" }).getAttribute("href"),

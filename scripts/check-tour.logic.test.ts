@@ -43,7 +43,7 @@ const routes = createRoutes("demo", {
   },
 }, { mount: "/demo" });
 
-const thingRead = defineAccessRule(metadata, { label: "Thing",
+const thingRead = defineAccessRule(metadata, { label: "Thing", labelPlural: "Things",
   resource: "thing",
   level: "read",
   description: "r",

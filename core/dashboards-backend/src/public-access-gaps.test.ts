@@ -3,8 +3,8 @@ import { defineResource, defineCapabilities, testPluginMetadata } from "@checkst
 import { computePublicAccessGaps } from "./public-access-gaps";
 import { testRegistry } from "./ai/test-fixtures";
 
-const dashboardsRules = defineResource({ pluginId: "dashboards" }, "dashboard", { label: "Dashboard", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
-const metricRules = defineResource({ pluginId: "metricstream" }, "stream", { label: "Stream", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
+const dashboardsRules = defineResource({ pluginId: "dashboards" }, "dashboard", { label: "Dashboard", labelPlural: "Dashboards", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
+const metricRules = defineResource({ pluginId: "metricstream" }, "stream", { label: "Stream", labelPlural: "Streams", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
 
 const capabilities = [
   ...Object.values(

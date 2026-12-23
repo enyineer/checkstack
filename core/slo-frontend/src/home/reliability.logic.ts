@@ -1,4 +1,4 @@
-import { formatDuration, type StatusKind } from "@checkstack/common";
+import { countLabel, formatDuration, type StatusKind } from "@checkstack/common";
 import type { SloStatus } from "@checkstack/slo-common";
 import { sloRowView } from "../pages/sloIndex.logic";
 
@@ -101,7 +101,7 @@ export function rankHomeSlos({
       remainingPercent: view.remainingPercent,
       direction: burnDirection({ burnRate: status.burnRate }),
       burnRateText: view.burnRateText,
-      targetText: `${objective.target}% over ${objective.windowDays}d`,
+      targetText: `${objective.target}% over ${countLabel({ count: objective.windowDays, singular: "day" })}`,
     };
   });
   all.sort(
@@ -215,7 +215,7 @@ export function nextMaintenance({
 /**
  * The collapsed row's summary: "1 SLO at risk · 2 recurring", with the
  * parts that are zero left out. With SLOs but nothing to report it says they
- * are on track; with nothing at all it is empty.
+ * are on target; with nothing at all it is empty.
  */
 export function reliabilitySummary({
   atRisk,
@@ -233,7 +233,7 @@ export function reliabilitySummary({
   if (recurring > 0) parts.push(`${recurring} recurring`);
   if (maintenance > 0) parts.push(`${maintenance} upcoming maintenance`);
   if (parts.length === 0 && sloTotal > 0) {
-    parts.push(sloTotal === 1 ? "1 SLO on track" : `${sloTotal} SLOs on track`);
+    parts.push(sloTotal === 1 ? "1 SLO on target" : `${sloTotal} SLOs on target`);
   }
   return parts.join(" · ");
 }

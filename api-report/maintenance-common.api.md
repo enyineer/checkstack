@@ -287,7 +287,7 @@ const maintenanceInternalRule: AccessRule
 
 ### maintenanceMessages
 ```ts
-const maintenanceMessages: { readonly maintenance: MessageRef; readonly maintenanceWindow: MessageRef; }
+const maintenanceMessages: { readonly maintenance: MessageRef; readonly maintenanceWindow: MessageRef; readonly maintenanceWindows: MessageRef; }
 ```
 
 ### maintenanceResource

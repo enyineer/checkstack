@@ -119,7 +119,7 @@ Every status page you may see (`/status-pages`), with its state and audience; op
 
 Every dashboard you can view, grouped by system with global dashboards first (`/dashboards`). Open one at `/dashboards/<id>`; **Query** (`/dashboards/explore`) builds a single panel from a signal query. See [System dashboards](/checkstack/user-guide/concepts/system-dashboards/).
 
-### Signals
+### Logs and metrics
 
 Search logs, metrics and traces across every stream you can read (`/signals`, with **Logs**, **Metrics** and **Traces** tabs). A single stream opens at `/signals/logs/streams/<id>` (or `metrics`, `traces`). See [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/).
 
@@ -188,7 +188,7 @@ Settings collects everything you configure rather than operate, in three section
 
 **Settings > Platform > Satellites** (`/settings/satellites`): every registered satellite agent with whether it is connected, its last heartbeat and its capabilities. **Add satellite** issues a new client id and token pair that you paste into a satellite container's `CHECKSTACK_SATELLITE_CLIENT_ID` and `CHECKSTACK_SATELLITE_TOKEN` env vars.
 
-### Usage reporting and Findability
+### Usage reports and search statistics
 
 **Settings > Platform > Health checks** (`/settings/health-checks`): the defaults every health check uses unless it sets its own. You change the notification defaults here; the built-in status thresholds (Degraded after 2 failed runs in a row, Down after 5) and run history retention (every run for 7 days, hourly summaries for 30 days, daily summaries for 365 days) are shown read-only, and a check sets its own in the check editor. Admins only.
 

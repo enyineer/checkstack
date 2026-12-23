@@ -360,7 +360,7 @@ const GrantGroupRows: React.FC<{
   return (
     <div>
       <p className="text-xs font-medium text-muted-foreground">
-        {kind ? (kind.labelPlural ?? `${kind.label}s`) : "Other resources"}
+        {kind?.labelPlural ?? "Other things"}
       </p>
       <ul>
         {grants.map((grant) => (

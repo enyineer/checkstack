@@ -320,7 +320,7 @@ const SHOTS: readonly OncallShot[] = [
 export async function hidePreviewStrip(page: Page): Promise<void> {
   await page.evaluate(() => {
     for (const el of document.querySelectorAll('[role="status"]')) {
-      if (el.textContent?.includes("Preview instance:")) {
+      if (el.textContent?.includes("Preview copy:")) {
         el.setAttribute("style", "display: none");
       }
     }
@@ -428,7 +428,7 @@ async function waitForPagesToSettle({
   try {
     for (let attempt = 0; attempt < 144; attempt++) {
       const { rows } = await pool.query<{ n: number }>(
-        `SELECT count(*)::int AS n FROM plugin_oncall.pages WHERE title LIKE 'SLO breached%'`,
+        `SELECT count(*)::int AS n FROM plugin_oncall.pages WHERE title LIKE 'SLO missed%'`,
       );
       if ((rows[0]?.n ?? 0) > 0) {
         console.log(`  the SLO page opened after ${attempt * 5}s`);

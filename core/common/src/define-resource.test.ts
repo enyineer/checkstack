@@ -14,6 +14,7 @@ const meta = { pluginId: "widgets", title: "Widgets" };
 
 const widget = defineResource(meta, "widget", {
   label: "Widget",
+  labelPlural: "Widgets",
   levels: {
     read: { description: "See widgets", isPublic: true },
     operate: { description: "Run widgets" },
@@ -40,13 +41,14 @@ describe("defineResource", () => {
   test("omits operate when not declared", () => {
     const simple = defineResource(meta, "gadget", {
       label: "Gadget",
+      labelPlural: "Gadgets",
       levels: { read: { description: "r" }, manage: { description: "m" } },
     });
     expect(Object.keys(simple.rules)).toEqual(["read", "manage"]);
     expect(simple.allRules).toHaveLength(2);
   });
 
-  test("defaults the plural label and honours an explicit one", () => {
+  test("keeps the plural it is given", () => {
     expect(widget.labelPlural).toBe("Widgets");
     const dependency = defineResource(meta, "dependency", {
       label: "Dependency",
@@ -61,6 +63,7 @@ describe("defineResource", () => {
       expect(() =>
         defineResource(meta, noun, {
           label: "X",
+          labelPlural: "Xs",
           levels: { read: { description: "r" }, manage: { description: "m" } },
         }),
       ).toThrow(/Invalid resource noun/);
@@ -70,7 +73,7 @@ describe("defineResource", () => {
 
 describe("defineAccessRule", () => {
   test("creates one standalone rule with the owning plugin id", () => {
-    const rule = defineAccessRule(meta, { label: "Settings",
+    const rule = defineAccessRule(meta, { label: "Settings", labelPlural: "Settingses",
       resource: "settings",
       level: "manage",
       description: "Change settings",
@@ -83,7 +86,7 @@ describe("defineAccessRule", () => {
 
 describe("flattenAccessRules", () => {
   test("collects nested rules once, whatever the record shape", () => {
-    const standalone = defineAccessRule(meta, { label: "Extra",
+    const standalone = defineAccessRule(meta, { label: "Extra", labelPlural: "Extras",
       resource: "extra",
       level: "read",
       description: "Extra",
@@ -125,6 +128,7 @@ describe("deriveResourceCapabilities", () => {
   test("manage requires view when there is no operate level", () => {
     const simple = defineResource(meta, "gadget", {
       label: "Gadget",
+      labelPlural: "Gadgets",
       levels: { read: { description: "r" }, manage: { description: "m" } },
     });
     const capabilities = deriveResourceCapabilities({

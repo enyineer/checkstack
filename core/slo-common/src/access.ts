@@ -7,6 +7,7 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const sloResource = defineResource(pluginMetadata, "slo", {
   label: "SLO",
+  labelPlural: "SLOs",
   levels: {
     read: { description: "View SLOs and error budgets" },
     manage: { description: "Create, edit, and delete SLOs" },

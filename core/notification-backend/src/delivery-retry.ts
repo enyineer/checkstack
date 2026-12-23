@@ -23,6 +23,7 @@ import { HeldNotificationPayloadSchema } from "./held-payload";
  */
 export const deliveryRetryWorker = {
   id: "delivery-retry",
+  label: "Send a notification again",
   retries: 3,
   staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
 } satisfies WorkerSpec;

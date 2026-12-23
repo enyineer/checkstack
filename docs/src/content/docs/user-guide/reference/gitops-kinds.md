@@ -31,7 +31,7 @@ spec:                                  # Kind-specific configuration.
 
 GitOps is declarative. On every sync the manifest is the whole truth, so removing an optional field from it clears the stored value instead of keeping the last one. This applies to `metadata.description` and `spec.fields` of `System` and `Environment`, to a health check's `assignmentDefaults`, to an Automation's description and group, and to every secret field of a health check. The one exception is an extension namespace under `spec` (for example `groups`, `environments` or `dependencies`): leaving the whole namespace out means "this manifest does not manage it" and leaves the current state alone, while writing it as an empty list (`groups: []`) means "none" and removes everything.
 
-## Entity references
+## References to other files
 
 Use Kubernetes-style structured references to create dependencies between entities:
 
@@ -423,7 +423,7 @@ Three tools help you write files that sync on the first try:
 - **Editor schemas.** Add `# yaml-language-server: $schema=<your-checkstack-url>/api/gitops/v1/schemas/checkstack.json` as the first line of a file and VS Code (YAML extension) validates and completes it. Per-kind schemas are at `/api/gitops/v1/schemas/<Kind>.json` and an index is at `/api/gitops/v1/schemas/index.json`.
 - **AI assistants.** The built-in assistant and external MCP clients can list kinds, read one in full and validate a draft with the same rules.
 
-## Kind registry browser
+## GitOps file reference
 
 The **Kind registry** (`/settings/developer/kind-registry`) shows every kind registered on your instance with an overview, a page per kind (about, fields with types and constraints, examples you can copy or download, extensions, variants, editor setup) and deep links per kind, including kinds from third-party plugins.
 

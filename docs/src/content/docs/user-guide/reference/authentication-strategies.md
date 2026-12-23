@@ -1,5 +1,5 @@
 ---
-title: "Authentication strategies"
+title: "Sign-in methods"
 description: "Configure built-in credentials, GitHub OAuth, SAML 2.0 SSO, LDAP/Active Directory, and group-to-role mapping for Checkstack."
 ---
 
@@ -9,7 +9,7 @@ For machine-to-machine access (CI pipelines, scripts), see [API keys](/checkstac
 
 ## Built-in authentication
 
-### Credential login
+### Email and password
 
 Standard email/password authentication with:
 
@@ -81,7 +81,7 @@ curl -i -X POST https://checkstack.example.com/api/auth/sign-in/email \
 - Until the onboarding has created the first administrator, public sign-up is
   refused, so nobody can claim a fresh instance before you finish the setup.
 
-### Enabling and disabling strategies
+### Turning sign-in methods on and off
 
 The **Status** switch on a sign-in method's setup page (open it from **Settings > Organization > Sign-in > Sign-in strategies**, `/settings/sign-in/strategy/<id>`) is enforced
 by every strategy: a disabled LDAP or SAML strategy refuses to log anyone in,
@@ -169,7 +169,7 @@ Checkstack supports LDAP and Active Directory authentication:
 | `Base DN` | Search base (e.g., `ou=users,dc=example,dc=com`) |
 | `Search Filter` | User search filter (e.g., `(uid={0})` or `(sAMAccountName={0})`) |
 
-#### LDAP login protection
+#### Protection of LDAP sign-in
 
 - The username is escaped (RFC 4515) before it is placed into the search
   filter, so characters like `*`, `(` and `)` can never change the filter.

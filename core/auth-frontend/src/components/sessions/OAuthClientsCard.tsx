@@ -7,6 +7,7 @@ import {
   CardTitle,
   useConfirm,
   DataTable,
+  formatRelativeTime,
   LoadingSpinner,
   RowAction,
   RowActions,
@@ -17,7 +18,6 @@ import {
 import { Plug, Trash} from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, type OAuthClientSummary } from "@checkstack/auth-common";
-import { formatRelativeTime } from "./sessions.logic";
 
 /**
  * Every OAuth / MCP client registered with the Authorization Server, with
@@ -78,7 +78,7 @@ export const OAuthClientsCard: React.FC = () => {
       cell: (c) => (
         <span className="text-sm text-muted-foreground">
           {c.lastActiveAt
-            ? formatRelativeTime({ date: c.lastActiveAt })
+            ? formatRelativeTime(c.lastActiveAt)
             : "Never"}
         </span>
       ),

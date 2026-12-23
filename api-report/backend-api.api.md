@@ -372,7 +372,7 @@ type JobSchedule = { cron: string; intervalSeconds?: never; } | { intervalSecond
 
 ### JobSpec
 ```ts
-type JobSpec = JobSchedule & { id: string; retries?: number; staleAfterSeconds?: StaleAfter; names?: JobNames; };
+type JobSpec = JobSchedule & { id: string; label: string; retries?: number; staleAfterSeconds?: StaleAfter; names?: JobNames; };
 ```
 
 ### LateBoundHook
@@ -987,7 +987,7 @@ type WorkerRegistrar = <T>(worker: WorkerDefinition<T>) => WorkerHandle<T>;
 
 ### WorkerSpec
 ```ts
-interface WorkerSpec { id: string; retries?: number; staleAfterSeconds: StaleAfter; names?: Pick<JobNames, "queue" | "group">; }
+interface WorkerSpec { id: string; label: string; retries?: number; staleAfterSeconds: StaleAfter; names?: Pick<JobNames, "queue" | "group">; }
 ```
 
 ### WriteCaller
@@ -1067,7 +1067,7 @@ function containsPattern(value: string): string
 
 ### coreHooks
 ```ts
-const coreHooks: { readonly accessRulesRegistered: Hook<{ pluginId: string; accessRules: { id: string; resource: string; resourceLabel: string; pluginId: string; qualifiedId: string; level: "read" | "operate" | "manage"; description: string; resourceLabelPlural?: string | undefined; isPublic?: boolean | undefined; teamScopable?: true | undefined; }[]; }>; readonly configUpdated: Hook<{ pluginId: s ...[len=1596 sha1=0cf6c95365bf]
+const coreHooks: { readonly accessRulesRegistered: Hook<{ pluginId: string; accessRules: { id: string; resource: string; resourceLabel: string; resourceLabelPlural: string; pluginId: string; qualifiedId: string; level: "read" | "operate" | "manage"; description: string; isPublic?: boolean | undefined; teamScopable?: true | undefined; }[]; }>; readonly configUpdated: Hook<{ pluginId: string; key: s ...[len=1583 sha1=170ea554f512]
 ```
 
 ### coreServices

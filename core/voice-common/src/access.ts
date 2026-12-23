@@ -12,6 +12,7 @@ export const voiceCallFlowResource = defineResource(
   "call-flow",
   {
     label: "Call flow",
+    labelPlural: "Call flows",
     levels: {
       read: { description: "View call flows" },
       operate: { description: "Place a test call to your own number" },
@@ -26,7 +27,7 @@ export const voiceCallFlowResource = defineResource(
  * instance-wide decision, not a team's.
  */
 export const voiceProviderManageRule = defineAccessRule(pluginMetadata, {
-  resource: "provider", label: "Voice provider",
+  resource: "provider", label: "Voice provider", labelPlural: "Voice providers",
   level: "manage",
   description: "Choose the voice provider and manage its credentials",
 });

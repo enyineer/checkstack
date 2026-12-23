@@ -104,7 +104,7 @@ Recreate the container so the new value is picked up:
 docker compose up -d --force-recreate
 ```
 
-### Symptom: SSO/SAML login redirects to the wrong URL
+### Symptom: SSO/SAML sign-in redirects to the wrong URL
 
 The identity provider returns the user to the wrong URL after auth. Almost always a `BASE_URL` mismatch.
 

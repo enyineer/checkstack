@@ -11,6 +11,7 @@ import { auditSettingsTreeRoutes } from "./settings-tree-audit";
 
 const stream = defineResource({ pluginId: "logs" }, "stream", {
   label: "Stream",
+  labelPlural: "Streams",
   levels: {
     read: { description: "read" },
     manage: { description: "manage" },

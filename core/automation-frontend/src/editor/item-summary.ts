@@ -35,7 +35,7 @@ import {
   type TargetNameLookup,
 } from "./outcomes.logic";
 import type { OutcomeCondition } from "@checkstack/automation-common";
-import { countLabel } from "@checkstack/common";
+import { formatDuration, countLabel } from "@checkstack/common";
 
 /** Collapse internal whitespace and clip to `max` chars with an ellipsis. */
 function clip(text: string, max = 80): string {
@@ -101,7 +101,7 @@ function summarizeDelay(value: DelayInput): string {
       ? `delay ${value.delay.template}`
       : "delay (template)";
   }
-  return `delay ${value.delay.seconds}s`;
+  return `delay ${formatDuration({ ms: value.delay.seconds * 1000, style: "compact" })}`;
 }
 
 function summarizeStop(value: StopInput): string {

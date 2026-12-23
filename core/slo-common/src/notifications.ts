@@ -6,6 +6,7 @@ import {
 } from "@checkstack/notification-common";
 import { pluginMetadata } from "./plugin-metadata";
 import { sloRoutes } from "./routes";
+import { SLO_TIER_LABEL } from "./status-kind";
 import { resolveRoute } from "@checkstack/common";
 import { catalogSystemTarget } from "@checkstack/catalog-common";
 
@@ -58,15 +59,15 @@ export const sloDigestCollapseKey = createCollapseKeyBuilder(
 );
 
 /**
- * "SLO breached": an objective's error budget is used up. About the objective's
+ * "SLO missed": an objective's error budget is used up. About the objective's
  * system, so followers of the system (or its groups, or everything) hear it.
  */
 export const sloBreachAlertType = defineAlertType({
   localId: "breach",
   about: [catalogSystemTarget],
   display: {
-    title: "SLO breached",
-    description: "An objective ran out of error budget, and when it recovers.",
+    title: SLO_TIER_LABEL.breaching,
+    description: "An SLO used up its allowed downtime, and when it is on target again.",
     iconName: "Target",
   },
 });

@@ -22,7 +22,7 @@ import {
   Panel,
   StatusRow,
   Skeleton,
-  formatCompactSpan,
+  formatRelativeTime,
   statusMetaText,
   formatDateTime,
   linkClass,
@@ -240,7 +240,7 @@ const RecentChangesSection: React.FC<{ systemId: string; now: Date }> = ({
                   item.title
                 )
               }
-              meta={formatCompactSpan({ from: item.at, now })}
+              meta={formatRelativeTime(item.at, { now })}
             />
           ))}
         </ol>

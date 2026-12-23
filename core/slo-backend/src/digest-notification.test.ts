@@ -34,11 +34,11 @@ const names = new Map([
 describe("buildSloDigestNotification", () => {
   test("states the healthy / at-risk / breaching counts", () => {
     const n = buildSloDigestNotification({ digest, systemNames: names });
-    expect(n.body).toContain("Of 5 SLOs, 2 are healthy, 2 at risk and 1 breaching.");
+    expect(n.body).toContain("Of 5 SLOs, 2 are on target, 2 at risk and 1 missed.");
     expect(n.fields).toEqual([
-      { name: "On track", value: "2", inline: true },
+      { name: "On target", value: "2", inline: true },
       { name: "At risk", value: "2", inline: true },
-      { name: "Breaching", value: "1", inline: true },
+      { name: "Missed", value: "1", inline: true },
     ]);
   });
 
@@ -54,7 +54,7 @@ describe("buildSloDigestNotification", () => {
 
   test("a breaching week is a warning with the count in the title, never critical", () => {
     const bad = buildSloDigestNotification({ digest, systemNames: names });
-    expect(bad.title).toBe("Weekly SLO digest: 1 breaching");
+    expect(bad.title).toBe("Weekly SLO digest: 1 missed");
     expect(bad.importance).toBe("warning");
     const good = buildSloDigestNotification({
       digest: { ...digest, breachingCount: 0, topPerformers: [], worstPerformers: [] },
@@ -90,7 +90,7 @@ describe("deliverSloDigest", () => {
       about: [
         { targetTypeId: sloDigestTarget.targetTypeId, resourceKey: SLO_DIGEST_RESOURCE.key },
       ],
-      title: "Weekly SLO digest: 1 breaching",
+      title: "Weekly SLO digest: 1 missed",
       subjects: [{ id: SLO_DIGEST_RESOURCE.key, name: SLO_DIGEST_RESOURCE.label }],
     });
   });

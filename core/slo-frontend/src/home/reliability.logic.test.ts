@@ -63,7 +63,7 @@ describe("rankHomeSlos", () => {
     expect(rows.map((row) => row.objectiveId)).toEqual(["bad", "low", "ok", "none"]);
     expect(atRisk).toBe(2);
     expect(rows[1].systemName).toBe("api");
-    expect(rows[0].targetText).toBe("99.9% over 28d");
+    expect(rows[0].targetText).toBe("99.9% over 28 days");
   });
 
   it("shows at most 5 and counts the rest", () => {
@@ -125,7 +125,7 @@ describe("nextMaintenance", () => {
       now,
     });
     expect(result.map((item) => item.id)).toEqual(["soon", "mid"]);
-    expect(result[0].whenText).toBe("in 2h");
+    expect(result[0].whenText).toBe("in 2 h");
   });
 
   it("skips finished, cancelled and completed windows and marks a running one", () => {
@@ -153,8 +153,8 @@ describe("reliabilitySummary", () => {
       "3 SLOs at risk · 1 upcoming maintenance",
     );
   });
-  it("says on track when SLOs exist and nothing is wrong, empty when nothing at all", () => {
-    expect(reliabilitySummary({ atRisk: 0, sloTotal: 4, recurring: 0, maintenance: 0 })).toBe("4 SLOs on track");
+  it("says on target when SLOs exist and nothing is wrong, empty when nothing at all", () => {
+    expect(reliabilitySummary({ atRisk: 0, sloTotal: 4, recurring: 0, maintenance: 0 })).toBe("4 SLOs on target");
     expect(reliabilitySummary({ atRisk: 0, sloTotal: 0, recurring: 0, maintenance: 0 })).toBe("");
   });
 });

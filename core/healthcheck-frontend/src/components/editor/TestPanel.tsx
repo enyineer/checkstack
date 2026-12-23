@@ -17,6 +17,7 @@ import {
   type ResultPick,
   getShellScrollElement,
   getShellScrollMetrics,
+  useNow,
 } from "@checkstack/ui";
 import { FlaskConical, Info, Maximize2, Minimize2, X } from "lucide-react";
 import { describeTestedFrom, dockedPanelMaxHeight, type TestContext } from "./test-panel.logic";
@@ -115,11 +116,7 @@ export function TestPanel({
   renderCustomView,
 }: TestPanelProps): React.ReactElement {
   const [hintDismissed, dismissHint] = useDismissedHint();
-  const [now, setNow] = React.useState(() => Date.now());
-  React.useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useNow({ intervalMs: 30_000 }).getTime();
   const runButton = (
     <Button
       onClick={onRun}

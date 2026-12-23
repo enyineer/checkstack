@@ -1,4 +1,5 @@
 import { formatDuration } from "@checkstack/common";
+import { formatRelativeTime } from "@checkstack/ui";
 import type { IncidentSeverity } from "@checkstack/incident-common";
 import { incidentSeverityRank, presentIncidentSeverity } from "../utils/badges.logic";
 
@@ -28,9 +29,9 @@ export interface HomeIncidentLine {
   severity: IncidentSeverity;
   /** "Major". */
   impactLabel: string;
-  /** "34m": since the incident was declared. */
+  /** "34 min": since the incident was declared. */
   ageText: string;
-  /** "no update for 61m", or "updated 5m ago" when fresh. */
+  /** "no update for 1 h 1 min", or "updated 5 min ago" when fresh. */
   updateText: string;
   /** The last update is older than the cadence: shown highlighted. */
   stale: boolean;
@@ -67,7 +68,7 @@ export function incidentLineView({
     ageText: minutes({ ms: now.getTime() - createdMs }),
     updateText: stale
       ? `no update for ${minutes({ ms: sinceUpdate })}`
-      : `updated ${minutes({ ms: sinceUpdate })} ago`,
+      : `updated ${formatRelativeTime(now.getTime() - sinceUpdate, { now })}`,
     stale,
   };
 }

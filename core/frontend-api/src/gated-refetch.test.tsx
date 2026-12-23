@@ -20,6 +20,7 @@ import type { GatedRead } from "./gated-read";
  */
 const widget = defineResource({ pluginId: "demo" }, "widget", {
   label: "Widget",
+  labelPlural: "Widgets",
   levels: { read: { description: "r" }, manage: { description: "m" } },
 });
 const procedure = proc({

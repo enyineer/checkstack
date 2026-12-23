@@ -41,7 +41,7 @@ interface Noun {
 /** What `auth.getResourceKinds` says about a resource type's name. */
 export interface KindNames {
   label: string;
-  labelPlural?: string;
+  labelPlural: string;
 }
 
 /**
@@ -67,7 +67,7 @@ function nounFor({ kind }: { kind?: KindNames }): Noun {
   if (kind) {
     return {
       singular: lowerLabel({ label: kind.label }),
-      plural: lowerLabel({ label: kind.labelPlural ?? `${kind.label}s` }),
+      plural: lowerLabel({ label: kind.labelPlural }),
     };
   }
   // No kind declared (or still loading): a neutral noun, never a type id.

@@ -8,8 +8,7 @@ import {
   heartbeatBucketTitle,
   heartbeatTickHeight,
 } from "./HeartbeatStrip.logic";
-import { formatCompactAgo } from "../../formatting/relativeTime";
-import { freshnessText, freshnessTickMs } from "./FreshnessIndicator.logic";
+import { freshnessText } from "./FreshnessIndicator.logic";
 import { countPillIsProblem, countPillText } from "./CountPill";
 import { clampPercent } from "./GraduatedScale";
 
@@ -100,18 +99,11 @@ describe("heartbeat logic", () => {
 
 describe("freshness logic", () => {
   const now = new Date("2026-01-01T12:00:00Z");
-  it("formats compact ages", () => {
-    expect(formatCompactAgo({ from: new Date(now.getTime() - 2000), now })).toBe("just now");
-    expect(formatCompactAgo({ from: new Date(now.getTime() - 8000), now })).toBe("8s ago");
-    expect(formatCompactAgo({ from: new Date(now.getTime() - 180_000), now })).toBe("3m ago");
-    expect(formatCompactAgo({ from: new Date(now.getTime() - 7_200_000), now })).toBe("2h ago");
-    expect(formatCompactAgo({ from: new Date(now.getTime() - 5 * 86_400_000), now })).toBe("5d ago");
-  });
-
   it("describes each mode", () => {
     const updatedAt = new Date(now.getTime() - 8000);
+    const older = new Date(now.getTime() - 8 * 60_000);
     expect(freshnessText({ mode: "live", updatedAt, now })).toBe(
-      "Live · updated 8s ago",
+      "Live · updated just now",
     );
     expect(freshnessText({ mode: "live", now })).toBe("Live");
     expect(
@@ -122,15 +114,9 @@ describe("freshness logic", () => {
         formatTime: () => "14:22",
       }),
     ).toBe("Paused at 14:22");
-    expect(freshnessText({ mode: "stale", updatedAt, now })).toBe(
-      "Stale · updated 8s ago",
+    expect(freshnessText({ mode: "stale", updatedAt: older, now })).toBe(
+      "Stale · updated 8 min ago",
     );
-  });
-
-  it("ticks every second while fresh, every 10s after", () => {
-    expect(freshnessTickMs({ updatedAt: new Date(now.getTime() - 5000), now })).toBe(1000);
-    expect(freshnessTickMs({ updatedAt: new Date(now.getTime() - 120_000), now })).toBe(10_000);
-    expect(freshnessTickMs({ now })).toBe(10_000);
   });
 });
 

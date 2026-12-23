@@ -11,7 +11,7 @@ import { resolution, testKind, testScope } from "./kinds.test-utils";
 const meta = testPluginMetadata({ pluginId: "test" });
 const rule = defineAccessRule(
   testPluginMetadata({ pluginId: "healthcheck" }),
-  { label: "Status", resource: "status", level: "read", description: "s" },
+  { label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" },
 );
 const admin: AuthUser = {
   type: "user",

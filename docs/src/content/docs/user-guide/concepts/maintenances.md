@@ -48,7 +48,7 @@ Status transitions are automated. A background job evaluates every minute and fl
 
 People hear about a maintenance window when they follow it, one of its affected systems, a group those systems belong to, or every maintenance (the **Follow maintenance** button in the **Maintenance** list header), and have not muted it. Use the **Follow** button on a row of the list or in the maintenance page header to follow one maintenance window on its own. See [Notifications](/checkstack/user-guide/concepts/notifications/#who-gets-what-following).
 
-## Suppress notifications
+## Send no notifications
 
 Like incidents, maintenances have a **suppress notifications** toggle. The behavior is intentionally similar, with one important difference: the toggle is only active while the maintenance is `in_progress`. A scheduled maintenance does not pre-arm suppression; the silencing kicks in only when the window opens, and lifts the moment it closes.
 
@@ -103,7 +103,7 @@ A maintenance is visible from several places depending on its status:
 - **The system page** lists upcoming and active maintenances on its **Incidents** tab (`/systems/<id>/incidents?kind=maintenance`).
 - **Incidents > Maintenance** (`/maintenance`) shows every window, past and future, with status filtering.
 
-## Hotlinks
+## Links
 
 Standard hotlink slots, identical to incidents: free-form URL labels for change tickets, runbooks, chat threads, or anything else worth attaching. The maintenance page has a **Links** section for managing them; each change saves immediately.
 

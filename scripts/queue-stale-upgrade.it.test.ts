@@ -60,6 +60,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT).each(["v0.149.0", "v1.0.0-rc.18"])(
           byName.set(name, queue);
           return queue;
         },
+        labelJobs: () => {},
         recordSkippedJob: (args: Parameters<QueueManager["recordSkippedJob"]>[0]) =>
           recorder.record(args),
       } as unknown as QueueManager;
@@ -129,6 +130,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT).each(["v0.149.0", "v1.0.0-rc.18"])(
       });
       const worker = jobs.registerWorker({
         id: "send",
+        label: "Run send",
         names: { queue: "upgrade", group: "send" },
         staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
         payload,

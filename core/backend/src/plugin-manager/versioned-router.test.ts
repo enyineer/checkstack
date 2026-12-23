@@ -16,6 +16,7 @@ const contract = {
       defineAccessRule(metadata, {
         resource: "thing",
         label: "Thing",
+        labelPlural: "Things",
         level: "read",
         description: "See.",
       }),

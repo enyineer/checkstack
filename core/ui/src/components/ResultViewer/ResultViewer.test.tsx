@@ -328,7 +328,7 @@ describe("ResultVerdictLine", () => {
     const { getByText } = render(
       <ResultVerdictLine result={{ verdict: "passed", summary: "ok", durationMs: 312 }} />,
     );
-    expect(getByText("Test passed in 312ms")).toBeTruthy();
+    expect(getByText("Test passed in 312 ms")).toBeTruthy();
   });
 
   it("names the failing stage and shows the raw error with a copy button", () => {
@@ -566,7 +566,7 @@ describe("durationChange", () => {
   it("says nothing changed instead of +0 ms, and signs a real difference", () => {
     expect(durationChange({ ms: 0 })).toBe("No change");
     expect(durationChange({ ms: 0.2 })).toBe("No change");
-    expect(durationChange({ ms: 120 })).toBe("+120ms");
-    expect(durationChange({ ms: -120 })).toBe("-120ms");
+    expect(durationChange({ ms: 120 })).toBe("+120 ms");
+    expect(durationChange({ ms: -120 })).toBe("-120 ms");
   });
 });

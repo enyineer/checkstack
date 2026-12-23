@@ -105,7 +105,55 @@ describe("findDurationFormatterCopies", () => {
   });
 });
 
+/**
+ * A unit glued to a number by hand: `${minutes}m`. Read only where people read
+ * (frontends, `*-common`, the UI kit). The bounds of a duration field are
+ * literals in that form ("7d") and errors for a log may name raw milliseconds.
+ */
+const GLUED_UNIT = /\$\{(?:[^}]*\}(?:ms|m|h|d)|[^}]*(?:[Ss]ec|1_?000)[^}]*\}s)(?=[`\s])/;
+const DURATION_BOUND =
+  /\b(?:min|max)\b\s*[=:]|_(?:MIN|MAX)\s*=|DurationLiteral|(?:Error|logger\.\w+)\(|^\s*super\(/;
+
+export function gluedUnitsIn({ source }: { source: string }): number[] {
+  return source.split("\n").flatMap((line, index) => {
+    if (/^\s*(?:\/\/|\*|\/\*)/.test(line) || !GLUED_UNIT.test(line) || DURATION_BOUND.test(line)) {
+      return [];
+    }
+    return [index + 1];
+  });
+}
+
+describe("gluedUnitsIn", () => {
+  it("flags a unit written by hand, not a plural or the bound of a field", () => {
+    expect(gluedUnitsIn({ source: "return `${minutes}m`;" })).toEqual([1]);
+    expect(gluedUnitsIn({ source: "return `${seconds}s ago`;" })).toEqual([1]);
+    expect(gluedUnitsIn({ source: "return `${noun}s`;" })).toEqual([]);
+    expect(gluedUnitsIn({ source: "  max: `${MAX_DAYS}d`," })).toEqual([]);
+  });
+});
+
+/** Not a duration a person reads. */
+const GLUED_EXCEPTIONS: Record<string, string> = {
+  "core/frontend/src/boot/boot-shell.ts": "CSS animation times.",
+};
+
 describe("one duration formatter", () => {
+  it("nobody writes a time unit after a number by hand", () => {
+    const found = new Map<string, number[]>();
+    for (const pattern of [
+      "core/{*-frontend,*-common,common,frontend,ui}/src/**/*.{ts,tsx}",
+      "plugins/{*-frontend,*-common}/src/**/*.{ts,tsx}",
+    ]) {
+      for (const file of new Glob(pattern).scanSync({ cwd: ROOT })) {
+        if (/\.(test|stories)\.tsx?$/.test(file) || file.includes("/generated/")) continue;
+        const lines = gluedUnitsIn({ source: readFileSync(path.join(ROOT, file), "utf8") });
+        if (lines.length > 0) found.set(file, lines);
+      }
+    }
+    expect([...found].filter(([file]) => !(file in GLUED_EXCEPTIONS))).toEqual([]);
+    expect(Object.keys(GLUED_EXCEPTIONS).filter((file) => !found.has(file))).toEqual([]);
+  });
+
   it("no package re-implements duration formatting", () => {
     const findings: Finding[] = [];
     for (const pattern of ["core/*/src/**/*.{ts,tsx}", "plugins/*/src/**/*.{ts,tsx}"]) {

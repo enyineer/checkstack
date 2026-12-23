@@ -2827,6 +2827,7 @@
               "required": [
                 "resourceType",
                 "label",
+                "labelPlural",
                 "pluginId",
                 "createCapable"
               ],

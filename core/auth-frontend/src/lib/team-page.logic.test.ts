@@ -59,10 +59,10 @@ describe("team page model", () => {
   });
 
   it("counts what the team also covers, in the fixed kind order", () => {
-    const kinds: Record<string, { label: string; labelPlural?: string }> = {
-      "incident.incident": { label: "Incident" },
-      "healthcheck.healthcheck": { label: "Health check" },
-      "dashboards.dashboard": { label: "Dashboard" },
+    const kinds: Record<string, { label: string; labelPlural: string }> = {
+      "incident.incident": { label: "Incident", labelPlural: "Incidents" },
+      "healthcheck.healthcheck": { label: "Health check", labelPlural: "Health checks" },
+      "dashboards.dashboard": { label: "Dashboard", labelPlural: "Dashboards" },
       "dependency.dependency": { label: "Dependency", labelPlural: "Dependencies" },
     };
     const items = buildCoverageItems({
@@ -86,7 +86,7 @@ describe("team page model", () => {
   it("names an unknown kind from its label", () => {
     const items = buildCoverageItems({
       covers: [{ resourceType: "plugin.widget-thing", count: 3 }],
-      kindOf: () => ({ label: "Widget thing" }),
+      kindOf: () => ({ label: "Widget thing", labelPlural: "Widget things" }),
     });
     expect(items[0]!.text).toBe("3 widget things");
   });

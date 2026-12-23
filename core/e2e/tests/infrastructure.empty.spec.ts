@@ -124,15 +124,15 @@ test.describe("infrastructure settings", () => {
     ).toBeVisible();
 
     // The runtime panel exposes a job-state Tabs control. On a fresh boot the
-    // platform self-registers recurring system jobs, so the Pending listing
+    // platform self-registers recurring system jobs, so the Scheduled listing
     // shows a populated job table (column headers + at least one row) rather
     // than an empty-state. Assert the table chrome renders without crashing.
-    await jobState(page, "Pending").click();
+    await jobState(page, "Scheduled").click();
     await expect(
-      page.getByRole("columnheader", { name: "Enqueued" }),
+      page.getByRole("columnheader", { name: "Next run" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("columnheader", { name: "Queue", exact: true }),
+      page.getByRole("columnheader", { name: "Job", exact: true }),
     ).toBeVisible();
 
     // Active / Recent-failed / Recent-completed are all TIMING-DEPENDENT on a

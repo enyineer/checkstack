@@ -6,9 +6,9 @@ import {
   resolveDataSourceRequirement,
 } from "./public-access";
 
-const metrics = defineResource({ pluginId: "metricstream" }, "stream", { label: "Stream", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
-const health = defineResource({ pluginId: "healthcheck" }, "status", { label: "Status", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
-const dash = defineResource({ pluginId: "dashboards" }, "dashboard", { label: "Dashboard", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
+const metrics = defineResource({ pluginId: "metricstream" }, "stream", { label: "Stream", labelPlural: "Streams", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
+const health = defineResource({ pluginId: "healthcheck" }, "status", { label: "Status", labelPlural: "Statuses", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
+const dash = defineResource({ pluginId: "dashboards" }, "dashboard", { label: "Dashboard", labelPlural: "Dashboards", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
 
 const registry = [
   ...Object.values(

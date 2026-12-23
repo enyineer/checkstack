@@ -10,10 +10,10 @@ import {
 } from "./roles-service";
 import type { RoleRecord, RoleRepository } from "./role-repository";
 
-const read = defineAccessRule({ pluginId: "blog" }, { label: "Post", resource: "post", level: "read", description: "Read" });
-const operate = defineAccessRule({ pluginId: "blog" }, { label: "Post", resource: "post", level: "operate", description: "Operate" });
-const manage = defineAccessRule({ pluginId: "blog" }, { label: "Post", resource: "post", level: "manage", description: "Manage" });
-const pageRead = defineAccessRule({ pluginId: "blog" }, { label: "Page", resource: "page", level: "read", description: "Pages" });
+const read = defineAccessRule({ pluginId: "blog" }, { label: "Post", labelPlural: "Posts", resource: "post", level: "read", description: "Read" });
+const operate = defineAccessRule({ pluginId: "blog" }, { label: "Post", labelPlural: "Posts", resource: "post", level: "operate", description: "Operate" });
+const manage = defineAccessRule({ pluginId: "blog" }, { label: "Post", labelPlural: "Posts", resource: "post", level: "manage", description: "Manage" });
+const pageRead = defineAccessRule({ pluginId: "blog" }, { label: "Page", labelPlural: "Pages", resource: "page", level: "read", description: "Pages" });
 const caps = defineCapabilities(
   testPluginMetadata({ pluginId: "blog" }),
   {

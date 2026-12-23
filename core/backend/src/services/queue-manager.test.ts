@@ -694,6 +694,31 @@ describe("QueueManagerImpl — listJobs aggregation", () => {
     expect(res.items.map((j) => j.id)).toEqual(["new", "old"]);
     expect(res.total).toBe(2);
   });
+
+  test("every job gets its readable name, also one queued before names existed", async () => {
+    const at = new Date("2026-06-01T00:00:00Z");
+    const run: JobSummary = {
+      id: "repeat:storage-gc:1780272000000",
+      name: "storage-gc",
+      scheduleId: "storage-gc",
+      consumerGroup: "storage-gc-worker",
+      state: "completed",
+      enqueuedAt: at,
+      finishedAt: at,
+      attempts: 1,
+    };
+    const left: JobSummary = { ...run, id: "1", name: "gone-old-sweep", scheduleId: undefined };
+    const { manager } = makeManager([
+      fakePlugin("memory", { queueFactory: () => new FakeQueue({ jobs: [run, left] }) }),
+    ]);
+    await manager.loadConfiguration();
+    manager.getQueue("a");
+    manager.labelJobs([
+      { queue: "storage-gc", consumerGroup: "storage-gc-worker", scheduleId: "storage-gc", label: "Delete unused files" },
+    ]);
+    const { items } = await manager.listJobs({ state: "completed", offset: 0, limit: 10 });
+    expect(items.map((job) => job.label)).toEqual(["Delete unused files", "Gone old sweep"]);
+  });
 });
 
 describe("QueueManagerImpl — shutdown", () => {

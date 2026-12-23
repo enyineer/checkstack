@@ -25,6 +25,7 @@
       "SLO_STORY_NAMESPACE": "const",
       "SLO_STORY_OBJECTIVE_KIND": "const",
       "SLO_SUMMARY_TEMPLATE": "const",
+      "SLO_TIER_LABEL": "const",
       "SLO_TIER_WORD": "const",
       "SloAchievement": "type",
       "SloAchievementSchema": "const",

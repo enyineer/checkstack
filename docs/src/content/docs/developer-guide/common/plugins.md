@@ -139,6 +139,7 @@ import { pluginMetadata } from "./plugin-metadata";
 
 export const myFeatureResource = defineResource(pluginMetadata, "myfeature", {
   label: "My feature",
+  labelPlural: "My features",
   levels: {
     read: { description: "Read myfeature data" },
     manage: { description: "Manage myfeature data" },
@@ -257,7 +258,7 @@ interface ResourceAccessRule extends AccessRule {
 
 ### defineResource and defineAccessRule
 
-`defineResource` declares a team-scopable resource once: its rule ids, its resource type and its labels.
+`defineResource` declares a team-scopable resource once: its rule ids, its resource type and its labels. `label` and `labelPlural` are both required, because people read them wherever access is shown.
 
 ```typescript
 import { defineResource } from "@checkstack/common";
@@ -265,6 +266,7 @@ import { pluginMetadata } from "./plugin-metadata";
 
 const catalogResource = defineResource(pluginMetadata, "catalog", {
   label: "Catalog entry",
+  labelPlural: "Catalog entries",
   levels: {
     read: { description: "Read catalog data" },
     manage: { description: "Manage catalog data" },
@@ -276,7 +278,7 @@ catalogResource.rules;     // { read, manage } with ids "catalog.read" and "cata
 catalogResource.allRules;  // [read, manage], for registration
 ```
 
-`defineAccessRule(pluginMetadata, { resource, level, description })` declares ONE rule that guards no team-scopable resource (a settings page, an admin surface). `flattenAccessRules(record)` returns every rule found in a record.
+`defineAccessRule(pluginMetadata, { resource, label, labelPlural, level, description })` declares ONE rule that guards no team-scopable resource (a settings page, an admin surface). `flattenAccessRules(record)` returns every rule found in a record.
 
 ### rule.qualifiedId
 
@@ -405,6 +407,7 @@ import { pluginMetadata } from "./plugin-metadata";
 
 export const catalogResource = defineResource(pluginMetadata, "catalog", {
   label: "Catalog entry",
+  labelPlural: "Catalog entries",
   levels: {
     read: { description: "Read catalog entities" },
     manage: { description: "Manage catalog entities" },
@@ -693,6 +696,7 @@ import { pluginMetadata } from "./plugin-metadata";
 
 export const catalogResource = defineResource(pluginMetadata, "catalog", {
   label: "Catalog entry",
+  labelPlural: "Catalog entries",
   levels: {
     read: { description: "Read catalog entities" },
     manage: { description: "Manage catalog entities" },

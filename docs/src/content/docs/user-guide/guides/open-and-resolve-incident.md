@@ -30,7 +30,7 @@ In the sidebar, open **Incidents** (`/incidents`). The page lists every incident
 
 The incident lands with status `investigating` and its page opens.
 
-## 3. Decide whether to suppress notifications
+## 3. Decide whether to send notifications
 
 While the incident is open, new problems on the affected systems keep sending alerts by default.
 

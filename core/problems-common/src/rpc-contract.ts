@@ -38,7 +38,7 @@ export const problemsContract = {
       effect: "read",
       callAssistant: true,
       description:
-        "List problems (things going wrong right now or recently): failing health checks, anomalies, breached SLOs, disconnected satellites and more. Default: open, recovering and flapping problems. Filter by state, kind (ids from {{tool:problems.listProblemKinds}}), systems (ids from {{tool:catalog.listSystems}}), environment, a since time for closed ones, withoutSystem for problems not tied to a system, and changedSince for problems that opened, recovered, escalated or started flapping since a time. Each row has the permalink href. A row with backfilled true already existed when Checkstack first saw it: call its openedAt \"first seen\", not when it started.",
+        "List problems (things going wrong right now or recently): failing health checks, anomalies, missed (breached) SLOs, disconnected satellites and more. Default: open, recovering and flapping problems. Filter by state, kind (ids from {{tool:problems.listProblemKinds}}), systems (ids from {{tool:catalog.listSystems}}), environment, a since time for closed ones, withoutSystem for problems not tied to a system, and changedSince for problems that opened, recovered, escalated or started flapping since a time. Each row has the permalink href. A row with backfilled true already existed when Checkstack first saw it: call its openedAt \"first seen\", not when it started.",
     },
   })
     .input(ListProblemsInputSchema)
@@ -145,7 +145,7 @@ export const problemsContract = {
       effect: "read",
       callAssistant: true,
       description:
-        "List the kinds of problems the installed plugins can raise on this instance (health check failing, anomaly, SLO breach, ...), with each kind's id, description and default recovery time.",
+        "List the kinds of problems the installed plugins can raise on this instance (health check failing, anomaly, missed SLO, ...), with each kind's id, description and default recovery time.",
     },
   }).output(z.array(ProblemKindInfoSchema)),
 

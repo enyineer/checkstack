@@ -13,7 +13,7 @@ export interface PageSubject {
   label?: string;
   /**
    * One short line on the object's current state ("down since 13:48 · INC-208
-   * investigating · 1 SLO breaching"), as the page shows it. The Assistant
+   * investigating · 1 SLO missed"), as the page shows it. The Assistant
    * receives it as a hint and must confirm with its tools before relying on it.
    */
   summary?: string;

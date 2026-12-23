@@ -29,6 +29,7 @@ import { pgTable, text } from "drizzle-orm/pg-core";
 
 const widgetResource = defineResource({ pluginId: "test-plugin" }, "system", {
   label: "System",
+  labelPlural: "Systems",
   levels: {
     read: { description: "View systems", isPublic: true },
     manage: { description: "Manage systems" },

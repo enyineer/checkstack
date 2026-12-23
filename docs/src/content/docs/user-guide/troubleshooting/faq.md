@@ -37,7 +37,7 @@ Work that was due while Checkstack was not running is caught up when it starts:
 
 **Settings > Platform > Queue and cache** shows how many jobs were left out in the last week, and for what.
 
-## Can I run multiple replicas?
+## Can I run several servers?
 
 **Yes, with caveats.** The platform is built for multi-instance operation: plugin installs, uninstalls, and config changes are broadcast across replicas; the queue and cache layers have multi-instance backends (BullMQ, Redis) you can swap to from **Settings > Platform > Queue and cache** (`/settings/queue-and-cache`).
 

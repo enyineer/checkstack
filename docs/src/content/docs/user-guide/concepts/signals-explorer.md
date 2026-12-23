@@ -1,5 +1,5 @@
 ---
-title: Signals explorer
+title: Logs, metrics and traces explorer
 description: Search logs, metrics and traces across every stream you can read from one page under Explore, and turn a view into a dashboard query.
 ---
 
@@ -49,7 +49,7 @@ Every filter is part of the URL. A link such as the one below opens the same vie
 /signals/logs?system=3f2c...&level=error&q=timeout&from=now-6h&to=now
 ```
 
-## Jumping between signals
+## Jumping between logs, metrics and traces
 
 The explorer is the target of the investigation links elsewhere in the app:
 

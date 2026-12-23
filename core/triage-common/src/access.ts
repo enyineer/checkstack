@@ -17,7 +17,7 @@ export const triageAccess = {
    * yourself. Held globally, or satisfied per system by a team grant (see the
    * contract's `parentRecord` / `parent` modes).
    */
-  issues: defineAccessRule(pluginMetadata, { resource: "issues", label: "Triage issue", level: "read", description: "View triage problems and your tasks" }),
+  issues: defineAccessRule(pluginMetadata, { resource: "issues", label: "Triage issue", labelPlural: "Triage issues", level: "read", description: "View triage problems and your tasks" }),
   /**
    * Acknowledge a system's current problems (shared, UI-only). An OPERATE rule:
    * acting on an existing problem without changing configuration. Replaces the
@@ -28,18 +28,18 @@ export const triageAccess = {
    * Snooze and unsnooze are PERSONAL (they only change the caller's own Home),
    * so they stay on `issues.read`, decided per system like acknowledge.
    */
-  acknowledge: defineAccessRule(pluginMetadata, { resource: "issues", label: "Triage issue", level: "operate", description: "Acknowledge system problems on Home" }),
+  acknowledge: defineAccessRule(pluginMetadata, { resource: "issues", label: "Triage issue", labelPlural: "Triage issues", level: "operate", description: "Acknowledge system problems on Home" }),
   /**
    * Create, list and revoke wall links (anonymous kiosk URLs for Home). Not
    * granted by default: a link shows its frozen systems to anyone holding the
    * URL, so only trusted managers should issue them. Not team-scoped.
    */
-  wallLinks: defineAccessRule(pluginMetadata, { resource: "wall-link", label: "Wall link", level: "manage", description: "Create and revoke wall links" }),
+  wallLinks: defineAccessRule(pluginMetadata, { resource: "wall-link", label: "Wall link", labelPlural: "Wall links", level: "manage", description: "Create and revoke wall links" }),
   /**
    * Open a wall link without signing in. Granted to the anonymous role by
    * default; revoke it from anonymous to switch every wall link off at once.
    */
-  wallView: defineAccessRule(pluginMetadata, { resource: "wall", label: "Wall", level: "read", description: "View wall screens shared by link (public)", isPublic: true }),
+  wallView: defineAccessRule(pluginMetadata, { resource: "wall", label: "Wall", labelPlural: "Walls", level: "read", description: "View wall screens shared by link (public)", isPublic: true }),
 };
 
 

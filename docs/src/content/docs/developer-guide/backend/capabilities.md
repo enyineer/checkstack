@@ -59,7 +59,7 @@ export function defineCapabilities<LocalKey extends string>(
 
 The group heading of a capability in the role editor, the Guest access page, the Access checker and every AI answer is the plugin's display name. Declare it once, in sentence case, as `title` on `definePluginMetadata` (for example `title: "Health checks"`, never a title-cased plugin id like "Healthcheck"). `defineCapabilities` copies it onto each capability as `pluginTitle` and `auth.getCapabilities` serves it, so the frontend keeps no label map. `bun run check:capabilities` reports a plugin whose capabilities have no title.
 
-Resource types follow the same rule: give the access rule pair a `label` (and a `labelPlural` when the plural is irregular) and `auth.getResourceKinds` returns both, so a team page reads "Health checks" instead of a raw `healthcheck` id.
+Resource types follow the same rule: give the resource a `label` and a `labelPlural` (both are required) and `auth.getResourceKinds` returns both, so a team page reads "Health checks" instead of a raw `healthcheck` id.
 
 ```ts
 defineResource(pluginMetadata, "healthcheck", {

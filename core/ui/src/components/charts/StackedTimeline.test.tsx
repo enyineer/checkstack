@@ -12,14 +12,14 @@ describe("formatBucketSpan", () => {
 
   it("shows a time span with its zone within one day", () => {
     const text = formatBucketSpan({ start: at, end: at + HOUR, ...utc });
-    expect(text).toMatch(/^Jun 15, 10:00.* - 11:00.* UTC$/);
+    expect(text).toMatch(/^Jun 15, 10:00.* to 11:00.* UTC$/);
     expect(text).not.toContain("–");
   });
 
   it("includes both dates when a short bucket crosses midnight", () => {
     const late = Date.UTC(2026, 5, 15, 23, 30);
     expect(formatBucketSpan({ start: late, end: late + HOUR, ...utc })).toMatch(
-      /^Jun 15 .* - Jun 16 .* UTC$/,
+      /^Jun 15, .* to Jun 16, .* UTC$/,
     );
   });
 

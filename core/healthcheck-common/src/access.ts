@@ -28,6 +28,7 @@ export const healthCheckResource = defineResource(
   "healthcheck",
   {
     label: "Health check",
+    labelPlural: "Health checks",
     levels: {
       read: { description: "Read health check configurations" },
       operate: {
@@ -52,6 +53,7 @@ export const healthCheckStatusRule = defineAccessRule(pluginMetadata, {
   level: "read",
   description: "View Health Check Status",
   label: "Health check status",
+  labelPlural: "Health check statuses",
 });
 
 /** Rules by name, for `proc({ access: [...] })`. */

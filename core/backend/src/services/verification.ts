@@ -41,6 +41,7 @@ export function verificationSweepJob({
 }): JobDefinition {
   return {
     id: VERIFICATION_SWEEP_JOB_ID,
+    label: "Delete expired confirmation codes",
     intervalSeconds: 3600,
     run: async ({ logger }) => {
       const service = await getService();

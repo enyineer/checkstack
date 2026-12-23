@@ -73,7 +73,7 @@ describe("Home active incidents line", () => {
     await view.findByText("INC-208");
     expect(view.getByText("Checkout errors").closest("a")?.getAttribute("href")).toContain("i1");
     expect(view.getByText("Major")).toBeTruthy();
-    const stale = await view.findByText(/^no update for 1h/);
+    const stale = await view.findByText(/^no update for 1 h/);
     expect(stale.getAttribute("data-stale")).toBe("true");
   });
 

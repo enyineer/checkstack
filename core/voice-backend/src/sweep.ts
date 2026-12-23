@@ -7,6 +7,7 @@ import type * as schema from "./schema";
 /** The sweep runs every minute on one pod. */
 export const sweepStuckCallsJob = {
   id: "sweep-stuck-calls",
+  label: "End phone calls that got stuck",
   intervalSeconds: 60,
 } as const;
 

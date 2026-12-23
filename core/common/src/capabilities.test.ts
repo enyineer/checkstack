@@ -12,7 +12,7 @@ import {
 } from "./capabilities";
 
 const rule = ({ pluginId, resource, level }: { pluginId: string; resource: string; level: "read" | "operate" | "manage" }) =>
-  defineAccessRule({ pluginId: pluginId }, { label: "Test", resource: resource, level: level, description: "x" });
+  defineAccessRule({ pluginId: pluginId }, { label: "Test", labelPlural: "Tests", resource: resource, level: level, description: "x" });
 
 const catalog = defineCapabilities(
   { pluginId: "catalog", title: "Catalog" },

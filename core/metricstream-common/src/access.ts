@@ -14,6 +14,7 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const metricstreamResource = defineResource(pluginMetadata, "stream", {
   label: "Metric stream",
+  labelPlural: "Metric streams",
   levels: {
     read: {
       description: "Read metric streams, metrics, series, buckets and events",

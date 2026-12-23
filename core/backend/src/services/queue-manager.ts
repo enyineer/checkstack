@@ -5,14 +5,16 @@ import type {
   QueueActiveState,
   QueueManager,
   QueuePlugin,
-  SkippedJobs,
+  JobLabel,
+  LabeledSkippedJobs,
+  ListLabeledJobsResult,
   SwitchResult,
   RecurringJobInfo,
   QueueStats,
   JobSummary,
   ListJobsOptions,
-  ListJobsResult,
 } from "@checkstack/queue-api";
+import { JobLabels } from "@checkstack/queue-api";
 import type { QueuePluginRegistryImpl } from "./queue-plugin-registry";
 import {
   readConfigView,
@@ -86,6 +88,9 @@ export class QueueManagerImpl implements QueueManager {
 
   // Stable queue proxies - survive backend switches
   private queueProxies = new Map<string, QueueProxy<unknown>>();
+
+  /** The readable names of this process's jobs. */
+  private readonly jobLabels = new JobLabels();
 
   // Polling
   private pollingInterval: ReturnType<typeof setInterval> | undefined =
@@ -260,8 +265,16 @@ export class QueueManagerImpl implements QueueManager {
     this.skippedJobs.record(args);
   }
 
-  listSkippedJobs(): Promise<SkippedJobs[]> {
-    return this.skippedJobs.list();
+  async listSkippedJobs(): Promise<LabeledSkippedJobs[]> {
+    const skipped = await this.skippedJobs.list();
+    return skipped.map((entry) => ({
+      ...entry,
+      label: this.jobLabels.labelOf(entry),
+    }));
+  }
+
+  labelJobs(labels: readonly JobLabel[]): void {
+    this.jobLabels.add(labels);
   }
 
   getActiveState(): QueueActiveState {
@@ -520,9 +533,10 @@ export class QueueManagerImpl implements QueueManager {
    * window. Sort key:
    *  - completed/failed → finishedAt desc (most-recent first)
    *  - active           → startedAt asc (oldest still-running first)
+   *  - scheduled        → nextRunAt asc (what runs next first)
    *  - waiting/delayed  → enqueuedAt asc (FIFO)
    */
-  async listJobs(opts: ListJobsOptions): Promise<ListJobsResult> {
+  async listJobs(opts: ListJobsOptions): Promise<ListLabeledJobsResult> {
     const limit = Math.max(0, opts.limit);
     const offset = Math.max(0, opts.offset);
     if (limit === 0) {
@@ -557,11 +571,17 @@ export class QueueManagerImpl implements QueueManager {
       if (opts.state === "active") {
         return j.startedAt?.getTime() ?? 0;
       }
+      if (opts.state === "scheduled") {
+        return j.nextRunAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      }
       return j.enqueuedAt.getTime();
     };
     merged.sort((a, b) => sortKey(a) - sortKey(b));
 
-    const items = merged.slice(offset, offset + limit);
+    const items = merged.slice(offset, offset + limit).map((job) => ({
+      ...job,
+      label: this.jobLabels.labelOf({ ...job, queue: job.name }),
+    }));
     const total = totalIsNull ? null : totalSum;
     const hasMore =
       total === null

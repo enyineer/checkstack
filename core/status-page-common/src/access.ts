@@ -17,6 +17,7 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const statusPageResource = defineResource(pluginMetadata, "page", {
   label: "Status page",
+  labelPlural: "Status pages",
   levels: {
     read: { description: "View status page configurations" },
     manage: { description: "Create, edit, unpublish, and delete status pages" },
@@ -31,13 +32,13 @@ export const statusPageResource = defineResource(pluginMetadata, "page", {
  * publish it. `manage` here also covers the reversible half of publishing.
  */
 export const statusPagePublicationRule = defineAccessRule(pluginMetadata, {
-  resource: "publication", label: "Status page publication",
+  resource: "publication", label: "Status page publication", labelPlural: "Status page publications",
   level: "manage",
   description: "Publish status pages, manage custom domains and view subscribers",
 });
 
 export const statusPagePublishedRule = defineAccessRule(pluginMetadata, {
-  resource: "published", label: "Published status page",
+  resource: "published", label: "Published status page", labelPlural: "Published status pages",
   level: "read",
   description: "View published status pages (public)",
   isPublic: true,

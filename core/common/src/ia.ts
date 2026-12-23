@@ -61,7 +61,7 @@ export const IA_LEVEL1: readonly IaLevel1Node[] = [
     id: IaNodes.explore,
     label: "Explore",
     landing: "/explore",
-    description: "Dashboards and raw signals for your systems.",
+    description: "Dashboards, logs, metrics and traces of your systems.",
   },
   { id: IaNodes.automations, label: "Automations", landing: "/automations" },
 ];

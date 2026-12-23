@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, ImageOff } from "lucide-react";
 import { cn } from "../../utils";
 import { Button } from "../Button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../Dialog";
-import { formatBytes } from "./format.logic";
+import { formatBytes } from "../../formatting";
 import { pictureCount, stepPicture, type StripImage } from "./image-strip.logic";
 
 /**

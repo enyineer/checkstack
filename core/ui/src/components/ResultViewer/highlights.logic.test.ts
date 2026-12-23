@@ -133,7 +133,7 @@ describe("pick helpers", () => {
 describe("verdictSentence", () => {
   const base: Pick<ResultEnvelope, "verdict" | "summary"> = { verdict: "passed", summary: "OK" };
   it("says passed with the duration", () => {
-    expect(verdictSentence({ result: { ...base, durationMs: 312 } })).toBe("Test passed in 312ms");
+    expect(verdictSentence({ result: { ...base, durationMs: 312 } })).toBe("Test passed in 312 ms");
   });
 
   it("names the failed stage and raw error", () => {

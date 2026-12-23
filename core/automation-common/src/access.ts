@@ -5,6 +5,7 @@ import { pluginMetadata } from "./plugin-metadata";
 /** Automations: a team-scopable resource with read, operate and manage levels. */
 export const automationResource = defineResource(pluginMetadata, "automation", {
   label: "Automation",
+  labelPlural: "Automations",
   levels: {
     read: { description: "View automations and run history" },
     operate: { description: "Run an automation now and cancel a running one" },
@@ -29,7 +30,7 @@ export const automationResourceTypes = {
  * to no automation. Not granted by default (admins hold every rule).
  */
 export const automationSettingsAccess = defineAccessRule(pluginMetadata, {
-  resource: "settings", label: "Automation setting",
+  resource: "settings", label: "Automation setting", labelPlural: "Automation settings",
   level: "manage",
   description: "Change instance-wide automation settings such as run retention",
 });

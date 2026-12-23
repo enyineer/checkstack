@@ -278,7 +278,7 @@ describe("isHeadlineRedundant", () => {
   it("keeps a headline that adds information", () => {
     expect(
       isHeadlineRedundant({
-        title: "SLO breached: checkout-api (99.9% over 30 days)",
+        title: "SLO missed: checkout-api (99.9% over 30 days)",
         headline: "checkout-api fell below its 99.9% availability goal",
       }),
     ).toBe(false);

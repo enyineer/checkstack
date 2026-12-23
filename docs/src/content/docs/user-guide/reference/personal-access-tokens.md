@@ -1,5 +1,5 @@
 ---
-title: "Personal access tokens"
+title: "API tokens"
 description: "Create, use and revoke personal access tokens that act as you on the Checkstack API and MCP endpoint, with your own permissions."
 ---
 

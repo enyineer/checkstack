@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
   deriveSloSignal,
-  SLO_AT_RISK_BUDGET_PERCENT,
   SLO_SIGNAL_SOURCE_ID,
   type SloSignalRow,
 } from "./signals";
+import { SLO_AT_RISK_BUDGET_PERCENT } from "./status-kind";
 import type { SloObjective, SloStatus } from "./schemas";
 
 const baseObjective: SloObjective = {
@@ -72,8 +72,8 @@ describe("deriveSloSignal", () => {
       source: SLO_SIGNAL_SOURCE_ID,
       tone: "error",
       status: "down",
-      label: "SLO breaching",
-      detail: "99.9% target over 30d",
+      label: "SLO missed",
+      detail: "99.9% target over 30 days",
       href: "/slos/obj-1",
       accessRule: expect.objectContaining({ id: "slo.read" }),
       iconName: "Target",
@@ -86,7 +86,7 @@ describe("deriveSloSignal", () => {
     );
 
     expect(signal?.tone).toBe("warn");
-    expect(signal?.label).toBe("SLO degraded");
+    expect(signal?.label).toBe("Losing time now");
   });
 
   test("emits a warn signal when the budget is at or below the at-risk threshold", () => {
@@ -109,7 +109,7 @@ describe("deriveSloSignal", () => {
       }),
     );
 
-    expect(signal?.label).toBe("SLO breaching");
+    expect(signal?.label).toBe("SLO missed");
   });
 
   test("emits nothing for a healthy objective", () => {

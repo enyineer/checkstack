@@ -16,7 +16,7 @@ An objective is defined by:
 
 Availability is computed from health state over the window: a system counts as "good" while it is healthy, and as "down" while it is degraded or unhealthy. Each outage is recorded as a downtime event that opens when the system stops being healthy and closes when it recovers.
 
-## Error budget
+## Allowed downtime
 
 The flip side of a target is the downtime it allows. A 99.9% target over 30 days permits roughly 43 minutes of downtime; that allowance is your **error budget**.
 

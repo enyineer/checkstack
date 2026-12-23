@@ -4,7 +4,7 @@
  * against, and the "Tested from ..." header. See `test-panel.logic.test.ts`.
  */
 import type { ResultEnvelope } from "@checkstack/common";
-import { formatCompactAgo } from "@checkstack/ui";
+import { formatRelativeTime } from "@checkstack/ui";
 import { z } from "zod";
 
 /** Where a test runs: as a system's environment, from a location. */
@@ -106,7 +106,7 @@ export function describeTestedFrom({
 }): string {
   const parts = [result.location?.label ?? "Local"];
   if (result.environment) parts.push(result.environment.label);
-  return `Tested from ${parts.join(", ")}, ${formatCompactAgo({ from: new Date(testedAt), now: new Date(now) })}`;
+  return `Tested from ${parts.join(", ")}, ${formatRelativeTime(testedAt, { now: new Date(now) })}`;
 }
 
 /**

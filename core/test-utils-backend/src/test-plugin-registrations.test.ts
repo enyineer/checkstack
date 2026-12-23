@@ -24,6 +24,7 @@ import { createTestPlugin } from "./create-test-plugin";
 const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "gadgets" });
 const gadgetResource = defineResource(pluginMetadata, "gadget", {
   label: "Gadget",
+  labelPlural: "Gadgets",
   levels: {
     read: { description: "View gadgets" },
     manage: { description: "Edit gadgets" },
@@ -96,6 +97,7 @@ const gadgetsPlugin = createBackendPlugin({
         });
         const worker = env.registerWorker({
           id: "assemble",
+          label: "Run assemble",
           staleAfterSeconds: "never", payload: z.object({ gadgetId: z.string() }),
           handler: async ({ data: { gadgetId } }) => {
             const theme = await settings.get(themeSettings);

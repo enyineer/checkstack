@@ -14,7 +14,7 @@ const schema = z.object({
   apiKey: secret().optional(),
 });
 
-const demoAccess = defineAccessRule(definePluginMetadata(testPluginMetadata({ pluginId: "demo" })), { label: "Settings",
+const demoAccess = defineAccessRule(definePluginMetadata(testPluginMetadata({ pluginId: "demo" })), { label: "Settings", labelPlural: "Settingses",
   resource: "settings",
   level: "manage",
   description: "Change demo settings",

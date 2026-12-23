@@ -17,6 +17,7 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const secretsResource = defineResource(pluginMetadata, "secret", {
   label: "Secret",
+  labelPlural: "Secrets",
   levels: {
     read: { description: "View secret names and metadata (never values)" },
     manage: {
@@ -42,7 +43,7 @@ export const secretsResource = defineResource(pluginMetadata, "secret", {
  * Qualified id: `secrets.secret-reference.operate`.
  */
 export const secretsReferenceRule = defineAccessRule(pluginMetadata, {
-  resource: "secret-reference", label: "Secret reference",
+  resource: "secret-reference", label: "Secret reference", labelPlural: "Secret references",
   level: "operate",
   description:
     "Use secrets (${{ secrets.NAME }}) in configurations you author without global manage of that resource",

@@ -9,7 +9,7 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const updatesAccess = {
   settings: defineAccessRule(pluginMetadata, {
-    resource: "settings", label: "Update setting",
+    resource: "settings", label: "Update setting", labelPlural: "Update settings",
     level: "manage",
     description:
       "Check for Checkstack updates and configure the outbound proxy for update checks and usage reports",

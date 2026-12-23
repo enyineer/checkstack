@@ -44,7 +44,7 @@ const LABELS: Readonly<Record<ProblemTriggerEvent, { label: string; description:
   opened: {
     label: "Problem opened",
     description:
-      "Fires when a new problem opens: a health check starts failing, an anomaly, a breached SLO, an offline satellite or any other problem kind. Fires even while its notifications are muted.",
+      "Fires when a new problem opens: a health check starts failing, an anomaly, a missed SLO, an offline satellite or any other problem kind. Fires even while its notifications are muted.",
   },
   recovered: {
     label: "Problem recovered",

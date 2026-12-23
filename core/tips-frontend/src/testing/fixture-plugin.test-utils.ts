@@ -36,6 +36,7 @@ export const widgetsPluginMetadata = definePluginMetadata({
 
 const widgetResource = defineResource(widgetsPluginMetadata, "widget", {
   label: "Widget",
+  labelPlural: "Widgets",
   levels: {
     read: { description: "View widgets" },
     manage: { description: "Create, update, and delete widgets" },
@@ -185,6 +186,7 @@ export const gadgetsPluginMetadata = definePluginMetadata({
 
 const gadgetResource = defineResource(gadgetsPluginMetadata, "gadget", {
   label: "Gadget",
+  labelPlural: "Gadgets",
   levels: {
     read: { description: "View gadgets" },
     manage: { description: "Create, update, and delete gadgets" },

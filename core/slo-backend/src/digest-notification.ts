@@ -10,6 +10,7 @@ import {
   sloDigestCollapseKey,
   sloDigestTarget,
   sloRoutes,
+  SLO_TIER_WORD,
 } from "@checkstack/slo-common";
 import type { WeeklyDigestPayload } from "./weekly-digest";
 
@@ -46,7 +47,7 @@ export function buildSloDigestNotification({
 }): SloDigestNotification {
   const name = (systemId: string) => systemNames.get(systemId) ?? systemId;
   const lines = [
-    `Of ${digest.totalObjectives} SLOs, ${digest.healthyCount} are healthy, ${digest.atRiskCount} at risk and ${digest.breachingCount} breaching.`,
+    `Of ${digest.totalObjectives} SLOs, ${digest.healthyCount} are on target, ${digest.atRiskCount} at risk and ${digest.breachingCount} missed.`,
   ];
   if (digest.topPerformers.length > 0) {
     lines.push(
@@ -72,16 +73,16 @@ export function buildSloDigestNotification({
   return {
     title:
       digest.breachingCount > 0
-        ? `Weekly SLO digest: ${digest.breachingCount} breaching`
+        ? `Weekly SLO digest: ${digest.breachingCount} missed`
         : "Weekly SLO digest",
     body: lines.join("\n"),
     importance: digest.breachingCount > 0 ? "warning" : "info",
     collapseKey: sloDigestCollapseKey(SLO_DIGEST_RESOURCE.key),
     action: { label: "Open SLOs", url: resolveRoute(sloRoutes.routes.overview) },
     fields: [
-      { name: "On track", value: String(digest.healthyCount), inline: true },
-      { name: "At risk", value: String(digest.atRiskCount), inline: true },
-      { name: "Breaching", value: String(digest.breachingCount), inline: true },
+      { name: SLO_TIER_WORD.healthy, value: String(digest.healthyCount), inline: true },
+      { name: SLO_TIER_WORD["at-risk"], value: String(digest.atRiskCount), inline: true },
+      { name: SLO_TIER_WORD.breaching, value: String(digest.breachingCount), inline: true },
     ],
   };
 }

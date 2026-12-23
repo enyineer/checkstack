@@ -29,7 +29,7 @@ const testContracts = {
     ai: { exclude: "Test fixture." },
     docs: { summary: "Test procedure" },
     operationType: "query",
-    access: [defineAccessRule({ pluginId: "test-plugin" }, { label: "Resource", resource: "resource", level: "read", description: "Test access" })],
+    access: [defineAccessRule({ pluginId: "test-plugin" }, { label: "Resource", labelPlural: "Resources", resource: "resource", level: "read", description: "Test access" })],
   }).output(z.object({ message: z.string() })),
 
   // Public endpoint with list filtering
@@ -39,7 +39,7 @@ const testContracts = {
     docs: { summary: "Test procedure" },
     operationType: "query",
     access: [
-      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", levels: {
+      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", labelPlural: "Systems", levels: {
           read: { description: "View systems", isPublic: true },
           manage: { description: "Manage systems" },
         } }).rules.read,
@@ -84,7 +84,7 @@ const testContracts = {
     docs: { summary: "Test procedure" },
     operationType: "query",
     access: [
-      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", levels: {
+      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", labelPlural: "Systems", levels: {
           read: { description: "View systems", isPublic: true },
           manage: { description: "Manage systems" },
         } }).rules.read,
@@ -101,7 +101,7 @@ const testContracts = {
     docs: { summary: "Test procedure" },
     operationType: "query",
     access: [
-      defineAccessRule({ pluginId: "test-plugin" }, { label: "Bulk", resource: "bulk", level: "read", description: "Bulk read", isPublic: true }),
+      defineAccessRule({ pluginId: "test-plugin" }, { label: "Bulk", labelPlural: "Bulks", resource: "bulk", level: "read", description: "Bulk read", isPublic: true }),
     ],
     instanceAccess: { by: "record", key: "statuses" },
   })
@@ -130,7 +130,7 @@ const testContracts = {
     docs: { summary: "Test procedure" },
     operationType: "mutation",
     access: [
-      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", levels: {
+      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", labelPlural: "Systems", levels: {
           read: { description: "View systems" },
           manage: { description: "Manage systems" },
         } }).rules.manage,
@@ -147,7 +147,7 @@ const testContracts = {
     docs: { summary: "Test procedure" },
     operationType: "mutation",
     access: [
-      defineResource({ pluginId: "test-plugin" }, "incident", { label: "Incident", levels: {
+      defineResource({ pluginId: "test-plugin" }, "incident", { label: "Incident", labelPlural: "Incidents", levels: {
           read: { description: "View" },
           manage: { description: "Manage" },
         } }).rules.manage,
@@ -165,7 +165,7 @@ const testContracts = {
     docs: { summary: "Test procedure" },
     operationType: "mutation",
     access: [
-      defineResource({ pluginId: "test-plugin" }, "group", { label: "Group", levels: {
+      defineResource({ pluginId: "test-plugin" }, "group", { label: "Group", labelPlural: "Groups", levels: {
           read: { description: "View" },
           manage: { description: "Manage" },
         } }).rules.manage,
@@ -183,7 +183,7 @@ const testContracts = {
     docs: { summary: "Test procedure" },
     operationType: "query",
     access: [
-      defineResource({ pluginId: "test-plugin" }, "widget", { label: "Widget", levels: {
+      defineResource({ pluginId: "test-plugin" }, "widget", { label: "Widget", labelPlural: "Widgets", levels: {
           read: { description: "View widgets" },
           manage: { description: "Manage widgets" },
         } }).rules.read,
@@ -198,7 +198,7 @@ const testContracts = {
     docs: { summary: "Test procedure" },
     operationType: "mutation",
     access: [
-      defineResource({ pluginId: "test-plugin" }, "widget", { label: "Widget", levels: {
+      defineResource({ pluginId: "test-plugin" }, "widget", { label: "Widget", labelPlural: "Widgets", levels: {
           read: { description: "View widgets" },
           manage: { description: "Manage widgets" },
         } }).rules.manage,
@@ -216,7 +216,7 @@ const testContracts = {
     docs: { summary: "Test procedure" },
     operationType: "query",
     access: [
-      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", levels: {
+      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", labelPlural: "Systems", levels: {
           read: { description: "View systems", isPublic: true },
           manage: { description: "Manage systems" },
         } }).rules.read,
@@ -237,7 +237,7 @@ const testContracts = {
     ai: { exclude: "Test fixture." },
     docs: { summary: "Test procedure" },
     operationType: "query",
-    access: [defineAccessRule({ pluginId: "test-plugin" }, { label: "Incident", resource: "incident", level: "read", description: "View incidents" })],
+    access: [defineAccessRule({ pluginId: "test-plugin" }, { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "View incidents" })],
     instanceAccess: { by: "parent", type: foreignResourceType({ qualified: "catalog.system" }), action: "read", idParam: "systemId" },
   })
     .input(z.object({ systemId: z.string() }))
@@ -251,7 +251,7 @@ const testContracts = {
     docs: { summary: "Test procedure" },
     operationType: "mutation",
     access: [
-      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", levels: {
+      defineResource({ pluginId: "test-plugin" }, "system", { label: "System", labelPlural: "Systems", levels: {
           read: { description: "View systems" },
           manage: { description: "Manage systems" },
         } }).rules.manage,
@@ -273,7 +273,7 @@ const testContracts = {
     ai: { exclude: "Test fixture." },
     docs: { summary: "Test procedure" },
     operationType: "query",
-    access: [defineAccessRule({ pluginId: "test-plugin" }, { label: "Incident", resource: "incident", level: "read", description: "View incidents" })],
+    access: [defineAccessRule({ pluginId: "test-plugin" }, { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "View incidents" })],
     instanceAccess: { by: "parentRecord", type: foreignResourceType({ qualified: "catalog.system" }), key: "bySystem" },
   })
     .input(z.object({ systemIds: z.array(z.string()) }))

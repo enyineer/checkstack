@@ -708,6 +708,7 @@
       "version": "0.6.17",
       "dependencies": {
         "@checkstack/cache-common": "workspace:*",
+        "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
@@ -2687,6 +2688,7 @@
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@storybook/react": "^10.5.9",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
       },

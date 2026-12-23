@@ -18,6 +18,7 @@ const MAINTENANCE_RETRIES = 3;
 /** Silence detection (minutely). */
 export const silenceMaintenanceJob = {
   id: "silence",
+  label: "Find metric streams that stopped",
   intervalSeconds: 60,
   retries: MAINTENANCE_RETRIES,
   names: { ...MAINTENANCE_NAMES, jobId: "metricstream-silence-minutely" },
@@ -26,6 +27,7 @@ export const silenceMaintenanceJob = {
 /** Minute to hourly rollup (hourly). */
 export const rollupMaintenanceJob = {
   id: "rollup",
+  label: "Summarize metrics",
   intervalSeconds: 60 * 60,
   retries: MAINTENANCE_RETRIES,
   names: { ...MAINTENANCE_NAMES, jobId: "metricstream-rollup-hourly" },
@@ -34,6 +36,7 @@ export const rollupMaintenanceJob = {
 /** Retention cleanup (daily). */
 export const cleanupMaintenanceJob = {
   id: "cleanup",
+  label: "Delete old metrics",
   intervalSeconds: 24 * 60 * 60,
   retries: MAINTENANCE_RETRIES,
   names: { ...MAINTENANCE_NAMES, jobId: "metricstream-cleanup-daily" },

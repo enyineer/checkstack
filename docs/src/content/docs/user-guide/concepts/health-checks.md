@@ -145,7 +145,7 @@ settings.
 
 A health check follows the systems it is assigned to. A team role on **any** assigned system lets the team see the check and its assignments (a Viewer only sees the rows of systems they can read). A Responder pauses, resumes and runs the check, and an Editor changes it. A check assigned to several systems needs the role on **every** one of them for changes, so one team cannot change a check that also covers a system it does not run. A check assigned only to **Private** systems is hidden from callers without a team role. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/#attached-things-follow-the-system).
 
-## Strategies vs collectors
+## Check types and check items
 
 You may see two related terms in the UI: strategies and collectors.
 

@@ -252,7 +252,7 @@ export async function executeAssignment(
         latencyMs,
         message: outcome.errorMessage
           ? `Check failed: ${outcome.errorMessage}`
-          : `Completed in ${latencyMs}ms`,
+          : `Completed in ${latencyMs.toLocaleString("en-US")} ms`,
         metadata: {
           connected: true,
           connectionTimeMs: outcome.connectionTimeMs,

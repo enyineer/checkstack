@@ -169,7 +169,7 @@ export default createBackendPlugin({
     });
     env.registerCapabilities(Object.values(sloCapabilities));
 
-    // ─── Problems: "SLO breached" ─────────────────────────────────────────
+    // ─── Problems: "SLO missed" ─────────────────────────────────────────
     // Every published budget evaluation reports the objective's condition;
     // the problems platform owns the lifecycle and calls `notify` from its
     // outbox for the messages that are due.

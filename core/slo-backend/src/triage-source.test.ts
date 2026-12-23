@@ -54,7 +54,7 @@ describe("deriveSloTriageDrafts", () => {
       kind: "slo.slo",
       severity: "error",
       status: "down",
-      title: "SLO breaching",
+      title: "SLO missed",
       accessRule: "slo.slo.read",
     });
   });

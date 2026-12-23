@@ -343,12 +343,17 @@ export interface QueueStats {
 }
 
 /**
- * Lifecycle states a job can be in. Mirrors BullMQ for consistency, with
- * one virtual addition: `"pending"` is the union of `"waiting"` and
- * `"delayed"` (`QueueStats` counts the two apart). Most operators think of
- * "pending work" as both, and the settings page shows it as a single tab.
+ * What to list. The states of a job mirror BullMQ, with two additions:
+ * - `"scheduled"`: the recurring schedules, one row each.
+ * - `"pending"`: one-off jobs that have not started, `"waiting"` and
+ *   `"delayed"` together. A schedule always has a next run, so it would never
+ *   leave this list; it has its own.
+ *
+ * `"delayed"` holds both the delayed one-off jobs and the next run of every
+ * schedule, like `QueueStats.delayed`.
  */
 export type JobState =
+  | "scheduled"
   | "pending"
   | "waiting"
   | "active"
@@ -372,6 +377,8 @@ export interface JobSummary {
    * delay, a recurring schedule).
    */
   consumerGroup?: string;
+  /** The recurring-job key of the schedule this is a run of. */
+  scheduleId?: string;
   state: JobState;
   /** Time the job was first enqueued. */
   enqueuedAt: Date;
@@ -386,8 +393,7 @@ export interface JobSummary {
   /**
    * For recurring schedules and delayed jobs: the absolute time of the
    * next planned execution. Lets the UI render a "Next run" column for
-   * pending/delayed rows so cron-scheduled work (e.g. healthchecks) is
-   * visible between fires.
+   * scheduled/delayed rows so scheduled work is visible between runs.
    */
   nextRunAt?: Date;
   /**

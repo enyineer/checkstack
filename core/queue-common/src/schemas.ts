@@ -121,6 +121,7 @@ export const QueueStatsDtoSchema = z.object({
   skipped: z
     .array(
       z.object({
+        label: z.string().describe("What the job does, in plain words."),
         queue: z.string(),
         consumerGroup: z.string(),
         count: z.number().int().positive(),
@@ -134,6 +135,7 @@ export const QueueStatsDtoSchema = z.object({
 });
 
 export const JobStateSchema = z.enum([
+  "scheduled",
   "pending",
   "waiting",
   "active",
@@ -145,7 +147,8 @@ export type JobStateDto = z.infer<typeof JobStateSchema>;
 
 export const JobSummaryDtoSchema = z.object({
   id: z.string(),
-  name: z.string().optional(),
+  label: z.string().describe("What the job does, in plain words."),
+  name: z.string().optional().describe("The name of the queue the job is on."),
   consumerGroup: z
     .string()
     .optional()
@@ -163,7 +166,9 @@ export const JobSummaryDtoSchema = z.object({
 export type JobSummaryDto = z.infer<typeof JobSummaryDtoSchema>;
 
 export const ListJobsInputSchema = z.object({
-  state: JobStateSchema.describe("Only list jobs in this state."),
+  state: JobStateSchema.describe(
+    "Only list jobs in this state. `scheduled` lists the recurring jobs with their next run; `pending` lists one-off jobs that have not started.",
+  ),
   offset: z
     .number()
     .int()

@@ -4,6 +4,7 @@
  */
 import {
   readableJsonPath,
+  RESULT_VERDICT_WORD,
   ruleSentence,
   suggestMeasuredBound,
   type ResultEnvelope,
@@ -361,16 +362,7 @@ const VERDICT_TEXT: Record<ResultVerdict, string> = {
   degraded: "degraded",
   failed: "failed",
   transportFailure: "could not complete",
-  error: "errored",
-};
-
-/** Verdict label for the pill ("Passed", "Transport failure", ...). */
-export const VERDICT_LABELS: Record<ResultVerdict, string> = {
-  passed: "Passed",
-  degraded: "Degraded",
-  failed: "Failed",
-  transportFailure: "Transport failure",
-  error: "Error",
+  error: "had a rule error",
 };
 
 /**
@@ -403,5 +395,5 @@ export function verdictAnnouncement(result: ResultEnvelope): string {
     result.rules && result.rules.length > 0
       ? `, ${failing} rule${failing === 1 ? "" : "s"} failing`
       : "";
-  return `Result: ${VERDICT_LABELS[result.verdict].toLowerCase()}${ruleText}`;
+  return `Result: ${RESULT_VERDICT_WORD[result.verdict].toLowerCase()}${ruleText}`;
 }

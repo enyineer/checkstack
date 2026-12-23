@@ -78,7 +78,7 @@ Almost every capability in Checkstack ships as a plugin. The platform itself is 
 A few things you should know up front:
 
 - **Versioning policy.** Checkstack follows semantic versioning from 1.0: a breaking change is a major bump, and API contracts are versioned and deprecated before removal. Always pin your image tag and read the release notes before upgrading. See [Upgrading](/checkstack/user-guide/installation/upgrading/) and [API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/).
-- **One pod to start, more when you need them.** The simplest deployment is one Checkstack container plus one Postgres. The platform also runs as several identical pods sharing one database, once the queue and cache use distributed backends. See [Can I run multiple replicas?](/checkstack/user-guide/troubleshooting/faq/#can-i-run-multiple-replicas).
+- **One pod to start, more when you need them.** The simplest deployment is one Checkstack container plus one Postgres. The platform also runs as several identical pods sharing one database, once the queue and cache use distributed backends. See [Can I run multiple replicas?](/checkstack/user-guide/troubleshooting/faq/#can-i-run-several-servers).
 - **Backups are your problem.** Checkstack does not back itself up. Snapshot Postgres on whatever schedule your data sensitivity demands.
 
 > [!IMPORTANT]

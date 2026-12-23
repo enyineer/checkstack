@@ -20,7 +20,7 @@ describe("sloRowView", () => {
   it("maps a healthy SLO to up with its remaining budget", () => {
     expect(sloRowView({ status: status() })).toEqual({
       kind: "up",
-      word: "On track",
+      word: "On target",
       remainingPercent: 80,
       burnRateText: "0.4x",
     });
@@ -31,7 +31,7 @@ describe("sloRowView", () => {
       status: status({ isBreaching: true, errorBudgetRemainingPercent: -12 }),
     });
     expect(view.kind).toBe("down");
-    expect(view.word).toBe("Breaching");
+    expect(view.word).toBe("Missed");
     expect(view.remainingPercent).toBe(0);
   });
 
@@ -88,7 +88,7 @@ describe("sloLandingLine", () => {
     expect(sloLandingLine({ total: 0, breaching: 0 }).text).toBe("Not set up yet");
   });
   it("reports healthy and breaching states", () => {
-    expect(sloLandingLine({ total: 2, breaching: 0 }).text).toBe("No SLOs breaching");
-    expect(sloLandingLine({ total: 2, breaching: 1 }).text).toBe("1 SLO breaching");
+    expect(sloLandingLine({ total: 2, breaching: 0 }).text).toBe("No SLO missed");
+    expect(sloLandingLine({ total: 2, breaching: 1 }).text).toBe("1 SLO missed");
   });
 });

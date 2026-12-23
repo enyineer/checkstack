@@ -5,7 +5,7 @@ description: "One name per object: the terms Checkstack uses in the sidebar, bre
 
 Checkstack uses one name for each kind of object, and the same name appears in the sidebar, the breadcrumbs, page titles, search and these docs. This page lists those names in sentence case, what each one means, and where to find it. Older names that you may still see in bookmarks or earlier docs are listed under [Retired names](#retired-names).
 
-## Objects
+## Things
 
 | Term | What it is | Where it lives |
 | --- | --- | --- |

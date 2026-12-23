@@ -382,6 +382,7 @@ import { pluginMetadata } from "./plugin-metadata";
 
 export const incidentResource = defineResource(pluginMetadata, "incident", {
   label: "Incident",
+  labelPlural: "Incidents",
   levels: {
     read: { description: "View incidents" },
     operate: { description: "Respond to incidents" },
@@ -475,9 +476,15 @@ import {
   type WorkerSpec,
 } from "@checkstack/backend-api";
 
-export const sweepJob = { id: "sweep", cron: "17 * * * *" } satisfies JobSpec;
+export const sweepJob = {
+  id: "sweep",
+  // What it does, in plain words: people read it in the list of jobs.
+  label: "Delete old reports",
+  cron: "17 * * * *",
+} satisfies JobSpec;
 export const exportWorker = {
   id: "export",
+  label: "Create a report",
   retries: 3,
   // Somebody waits for it: not worth much tomorrow.
   staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
@@ -723,9 +730,10 @@ User-facing names on definitions you register (strategies, actions, widgets, res
 ```ts
 import { defineMessages, resolveText } from "@checkstack/common";
 
-const messages = defineMessages(pluginMetadata, { widget: "Widget" });
+const messages = defineMessages(pluginMetadata, { widget: "Widget", widgets: "Widgets" });
 const widgetResource = defineResource(pluginMetadata, "widget", {
   label: messages.widget,
+  labelPlural: messages.widgets,
   levels: { read: { description: "View widgets" }, manage: { description: "Edit widgets" } },
 });
 resolveText(messages.widget); // "Widget"

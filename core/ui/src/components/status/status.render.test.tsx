@@ -132,7 +132,7 @@ describe("SloScale / GraduatedScale", () => {
     expect(bar.style.width).toBe("42%");
     expect(bar.className).toContain("bg-status-degraded");
     expect(getByRole("meter").getAttribute("aria-label")).toBe(
-      "Error budget remaining: 42%",
+      "Downtime left: 42%",
     );
   });
 
@@ -150,7 +150,7 @@ describe("SloScale / GraduatedScale", () => {
     );
     expect(queryByTestId("graduated-scale-bar")).toBeNull();
     // No value -> not a meter (a meter requires aria-valuenow): a labelled image.
-    const scale = getByRole("img", { name: "Error budget: no data" });
+    const scale = getByRole("img", { name: "Downtime left: no data" });
     expect(scale.hasAttribute("aria-valuenow")).toBe(false);
   });
 

@@ -60,7 +60,7 @@ describe("test panel", () => {
   });
 
   it("describes where and when the sample came from", () => {
-    expect(describeTestedFrom({ result, testedAt: 0, now: 120_000 })).toBe("Tested from Local, Production, 2m ago");
+    expect(describeTestedFrom({ result, testedAt: 0, now: 120_000 })).toBe("Tested from Local, Production, 2 min ago");
   });
 });
 

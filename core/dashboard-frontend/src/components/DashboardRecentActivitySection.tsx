@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
-import { SectionCard, TerminalFeed, type TerminalEntry } from "@checkstack/ui";
+import { formatNumber, SectionCard, TerminalFeed, type TerminalEntry } from "@checkstack/ui";
 import { Terminal } from "lucide-react";
 import {
   HEALTH_CHECK_RUN_COMPLETED,
@@ -83,7 +83,7 @@ export const DashboardRecentActivitySection: React.FC = () => {
           environmentName,
         }),
         variant: statusToVariant(status),
-        suffix: latencyMs === undefined ? undefined : `${latencyMs}ms`,
+        suffix: latencyMs === undefined ? undefined : `${formatNumber(latencyMs)} ms`,
       };
       setTerminalEntries((prev) =>
         [newEntry, ...prev].slice(0, MAX_TERMINAL_ENTRIES),

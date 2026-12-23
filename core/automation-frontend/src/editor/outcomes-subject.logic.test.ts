@@ -102,7 +102,7 @@ describe("sentences", () => {
         provision: "one",
       }),
     ).toBe(
-      "This run's system in environment Production, except 1 system is in maintenance · for 10m · no system: stop the run",
+      "This run's system in environment Production, except 1 system is in maintenance · for 10 min · no system: stop the run",
     );
     expect(
       subjectConditionSentence({ condition: condition({ ifNoSubject: "pass" }), label, provision: "one" }),

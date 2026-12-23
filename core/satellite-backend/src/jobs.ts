@@ -10,6 +10,7 @@ import { HEARTBEAT_INTERVAL_MS } from "@checkstack/satellite-common";
  */
 export const heartbeatCheckJob = {
   id: "heartbeat-check",
+  label: "Check that satellites are online",
   intervalSeconds: Math.round(HEARTBEAT_INTERVAL_MS / 1000),
   names: {
     queue: "satellite-heartbeat",

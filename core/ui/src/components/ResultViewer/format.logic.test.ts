@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import {
   displayNumber,
   base64ToBytes,
-  formatBytes,
   hexPreview,
   sectionTabLabel,
   sniffBodyFormat,
@@ -11,17 +10,6 @@ import {
   truncateInline,
   truncationNotice,
 } from "./format.logic";
-
-describe("formatBytes", () => {
-  it("formats bytes, KB and MB", () => {
-    expect(formatBytes(0)).toBe("0 B");
-    expect(formatBytes(512)).toBe("512 B");
-    expect(formatBytes(184 * 1024)).toBe("184 KB");
-    expect(formatBytes(1536)).toBe("1.5 KB");
-    expect(formatBytes(18.2 * 1024 * 1024)).toBe("18.2 MB");
-    expect(formatBytes(-1)).toBe("0 B");
-  });
-});
 
 describe("stripAnsi", () => {
   it("removes color and cursor sequences", () => {

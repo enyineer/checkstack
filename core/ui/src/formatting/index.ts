@@ -24,10 +24,11 @@ export {
   formatWeekdayDateTime,
   type DateInput,
 } from "./date";
+export { formatMeasuredValue } from "./measured-value";
 export {
   formatRelativeTime,
-  formatCompactAgo,
-  formatCompactSpan,
+  type FormatRelativeTimeOptions,
+  type RelativeTimeStyle,
 } from "./relativeTime";
 export {
   formatNumber,

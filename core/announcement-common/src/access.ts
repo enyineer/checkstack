@@ -8,5 +8,5 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const announcementAccess = {
   /** Manage announcements — create, edit, and delete. Admin-only. */
-  manage: defineAccessRule(pluginMetadata, { resource: "announcement", label: "Announcement", level: "manage", description: "Manage announcements — create, edit, and delete" }),
+  manage: defineAccessRule(pluginMetadata, { resource: "announcement", label: "Announcement", labelPlural: "Announcements", level: "manage", description: "Manage announcements — create, edit, and delete" }),
 };

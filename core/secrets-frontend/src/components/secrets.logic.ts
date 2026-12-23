@@ -1,3 +1,4 @@
+import { countLabel } from "@checkstack/common";
 import type { StatusOrNeutral } from "@checkstack/common";
 import type {
   SecretReference,
@@ -316,7 +317,7 @@ export function rotationDisplay({
               Math.ceil((nextRotationAt.getTime() - now.getTime()) / 86_400_000),
             );
       return {
-        label: days === undefined ? "Due" : `Due in ${days}d`,
+        label: days === undefined ? "Due" : `Due in ${countLabel({ count: days, singular: "day" })}`,
         status: "degraded",
       };
     }

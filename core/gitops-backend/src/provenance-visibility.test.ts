@@ -26,10 +26,12 @@ import {
 
 const systems = defineResource({ pluginId: "catalog" }, "system", {
   label: "System",
+  labelPlural: "Systems",
   levels: { read: { description: "View systems" }, manage: { description: "Edit" } },
 });
 const checks = defineResource({ pluginId: "healthcheck" }, "healthcheck", {
   label: "Health check",
+  labelPlural: "Health checks",
   levels: { read: { description: "View checks" }, manage: { description: "Edit" } },
 });
 

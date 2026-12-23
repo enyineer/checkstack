@@ -112,7 +112,7 @@ describe("summarizeAction", () => {
       continue_on_error: false,
       delay: { seconds: 30 },
     };
-    expect(summarizeAction(action)).toBe("delay 30s");
+    expect(summarizeAction(action)).toBe("delay 30 s");
   });
 
   it("summarizes a repeat count", () => {
@@ -222,7 +222,7 @@ describe("summarizeCondition outcome", () => {
         },
         { outcomeLabel: () => "System is in maintenance" },
       ),
-    ).toBe("All of 1 group, except 1 system: System is in maintenance · for 10m");
+    ).toBe("All of 1 group, except 1 system: System is in maintenance · for 10 min");
   });
 });
 

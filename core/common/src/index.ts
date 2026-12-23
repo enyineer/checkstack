@@ -61,6 +61,8 @@ export * from "./zod-config";
 export * from "./secret-schema";
 export * from "./field";
 export * from "./duration";
+export * from "./glossary";
+export * from "./measured-value";
 export * from "./count-label";
 export * from "./define-settings";
 export * from "./schema-utils";

@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@checkstack/cache-common": "workspace:*",
+    "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "lucide-react": "^1.91.0",

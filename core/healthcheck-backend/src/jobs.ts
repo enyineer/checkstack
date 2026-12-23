@@ -9,6 +9,7 @@ import type { JobSpec, WorkerSpec } from "@checkstack/backend-api";
  */
 export const retentionJob = {
   id: "retention",
+  label: "Delete old health check runs",
   intervalSeconds: 24 * 60 * 60,
   retries: 3,
   names: {
@@ -29,6 +30,7 @@ export const retentionJob = {
  */
 export const healthCheckExecutorWorker = {
   id: "executor",
+  label: "Run a health check",
   // A check looks at the present, so a late one is fine; a pile of old ones is not.
   staleAfterSeconds: 24 * 60 * 60,
   retries: 0,
@@ -42,6 +44,7 @@ export const healthCheckExecutorWorker = {
  */
 export const healthRollupWorker = {
   id: "rollup",
+  label: "Update the health of a system",
   staleAfterSeconds: "never",
   names: { queue: "health-rollup", group: "health-rollup" },
 } satisfies WorkerSpec;

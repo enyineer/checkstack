@@ -50,7 +50,7 @@ See [Open problems from automations](/checkstack/user-guide/guides/open-problems
 
 Deleting what a problem is about deletes its problems: a system, a satellite, an objective, a stream, a telemetry source, a GitOps provider or an automation.
 
-## Find the kinds on your instance
+## Find the kinds on your server
 
 Plugins can add kinds. The list on your instance is in the filter of the **Problems** page, and an AI assistant can read it with the `problems.listProblemKinds` tool:
 

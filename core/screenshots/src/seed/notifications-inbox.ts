@@ -36,8 +36,8 @@ const CARDS: InboxCard[] = [
     action: { label: "View incident", url: "/incidents" },
   },
   {
-    title: "SLO burn rate high on payments",
-    body: "**payments-service** is burning error budget fast - projected to breach its 30d target within the hour at the current rate.",
+    title: "SLO at risk: payments",
+    body: "**payments-service** loses allowed downtime too fast. At this rate it misses its 30 day target within the hour.",
     importance: "warning",
     systemIndex: 1,
     status: "degraded",

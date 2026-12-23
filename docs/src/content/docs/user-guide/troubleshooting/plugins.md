@@ -119,7 +119,7 @@ If other installed plugins declare a `@checkstack/<id>` dependency on the plugin
 
 The Uninstall action is hidden for any plugin where `isUninstallable=false`. Those are the built-in core plugins; removing them would brick the platform. Use the official Docker image to swap the core itself.
 
-## "Plugin loaded on one replica but not another"
+## "Plugin loaded on one server but not another"
 
 Every replica compares what it runs with the database every 30 seconds, so one that missed an install or was restarting catches up by itself. If one cannot run the plugin, the Plugins page says "Not running (1 of 3 instances)" with the reason. For the history, check **Settings > Platform > Plugins > Plugin events** (`/settings/plugins/events`) - each lifecycle event is recorded per replica, so you can see exactly which one failed and why.
 

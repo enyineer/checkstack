@@ -16,8 +16,8 @@ import {
 
 const meta = testPluginMetadata({ pluginId: "test" });
 const NOW = new Date("2026-12-07T12:00:00Z");
-const hcRule = defineAccessRule(testPluginMetadata({ pluginId: "healthcheck" }), { label: "Status", resource: "status", level: "read", description: "s" });
-const anomalyRule = defineAccessRule(testPluginMetadata({ pluginId: "anomaly" }), { label: "Anomaly feed", resource: "anomaly_feed", level: "read", description: "a" });
+const hcRule = defineAccessRule(testPluginMetadata({ pluginId: "healthcheck" }), { label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" });
+const anomalyRule = defineAccessRule(testPluginMetadata({ pluginId: "anomaly" }), { label: "Anomaly feed", labelPlural: "Anomaly feeds", resource: "anomaly_feed", level: "read", description: "a" });
 
 const draft = (overrides: Partial<TriageIssueDraft>): TriageIssueDraft => ({
   systemId: "s1",

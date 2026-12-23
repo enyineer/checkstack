@@ -4,7 +4,9 @@ import type {
   RecurringSchedule,
   ListJobsOptions,
   ListJobsResult,
+  JobSummary,
 } from "./queue";
+import type { JobLabel } from "./job-labels";
 import type {
   ConnectionTestResult,
   Logger,
@@ -121,6 +123,16 @@ export interface SkippedJobs {
   lastSkippedAt: Date;
 }
 
+/** What was skipped, with the readable name of the job. */
+export type LabeledSkippedJobs = SkippedJobs & { label: string };
+
+/** A listed job with its readable name, see `JobLabels`. */
+export type LabeledJobSummary = JobSummary & { label: string };
+
+export interface ListLabeledJobsResult extends Omit<ListJobsResult, "items"> {
+  items: LabeledJobSummary[];
+}
+
 export interface QueueManager {
   /**
    * Count a job its consumer did not run because it was too old. Logged and
@@ -133,7 +145,14 @@ export interface QueueManager {
   }): void;
 
   /** What was skipped in the last seven days, on every instance. */
-  listSkippedJobs(): Promise<SkippedJobs[]>;
+  listSkippedJobs(): Promise<LabeledSkippedJobs[]>;
+
+  /**
+   * Tell the manager how the jobs of this process are called. Called by
+   * `env.registerJob`, `env.registerWorker` and the event bus; a plugin never
+   * calls it itself.
+   */
+  labelJobs(labels: readonly JobLabel[]): void;
 
   /**
    * Get or create a queue proxy.
@@ -213,9 +232,10 @@ export interface QueueManager {
 
   /**
    * Aggregate {@link Queue.listJobs} across all queues, sorted into a single
-   * paginated list. Used by the Infrastructure runtime panel.
+   * paginated list, each job with its readable name. Used by the
+   * Infrastructure runtime panel.
    */
-  listJobs(opts: ListJobsOptions): Promise<ListJobsResult>;
+  listJobs(opts: ListJobsOptions): Promise<ListLabeledJobsResult>;
 
   /**
    * List all recurring jobs across all queues.

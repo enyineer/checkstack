@@ -3,8 +3,8 @@ import {
   dateFieldOrder,
   from12HourInput,
   to12Hour,
-  uses12Hour,
 } from "./DateTimePicker.logic";
+import { uses12Hour } from "../formatting/clock";
 
 describe("dateFieldOrder", () => {
   it("follows the locale", () => {

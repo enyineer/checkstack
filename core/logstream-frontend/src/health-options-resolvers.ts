@@ -1,3 +1,4 @@
+import { formatDuration } from "@checkstack/common";
 import {
   normalizeOptionsResult,
   type OptionsResolver,
@@ -110,14 +111,12 @@ export function readCollectorPatternId(
 }
 
 /**
- * Render the sample-summary window compactly for the "no samples" label:
- * whole days as `Nd` (but a single day stays `24h` - the more natural unit
- * for a day-long lookback), whole hours as `Nh`, anything else in minutes.
+ * The sample-summary window for the "no samples" label: "3 days", "1 h",
+ * "15 min". A single day reads "24 h", the natural unit for a look back.
  */
 export function formatSummaryWindow(seconds: number): string {
-  if (seconds % 86_400 === 0 && seconds > 86_400) return `${seconds / 86_400}d`;
-  if (seconds % 3600 === 0) return `${seconds / 3600}h`;
-  return `${Math.round(seconds / 60)}m`;
+  if (seconds === 86_400) return "24 h";
+  return formatDuration({ ms: seconds * 1000, style: "compact", smallest: "min" });
 }
 
 /**

@@ -8,5 +8,6 @@ import type { JobSpec } from "@checkstack/backend-api";
  */
 export const stateSweepJob = {
   id: "state-sweep",
+  label: "Clear reminders that have ended",
   cron: "*/15 * * * *",
 } satisfies JobSpec;

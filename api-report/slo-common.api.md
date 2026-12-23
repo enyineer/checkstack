@@ -115,6 +115,11 @@ const SLO_STORY_OBJECTIVE_KIND: "objective"
 const SLO_SUMMARY_TEMPLATE: "{input.target}% of checks healthy over {input.windowDays} days"
 ```
 
+### SLO_TIER_LABEL
+```ts
+const SLO_TIER_LABEL: Readonly<Record<SloStatusTier, string>>
+```
+
 ### SLO_TIER_WORD
 ```ts
 const SLO_TIER_WORD: Readonly<Record<SloStatusTier, string>>

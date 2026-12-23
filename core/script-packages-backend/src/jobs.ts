@@ -9,6 +9,7 @@ import type { JobSpec } from "@checkstack/backend-api";
  */
 export const blobGcJob = {
   id: "blob-gc",
+  label: "Delete unused script packages",
   intervalSeconds: 24 * 60 * 60,
   names: { jobId: "script-packages-blob-gc-daily" },
 } satisfies JobSpec;
@@ -20,6 +21,7 @@ export const blobGcJob = {
  */
 export const auditJob = {
   id: "audit",
+  label: "Check script packages for security issues",
   intervalSeconds: 24 * 60 * 60,
   names: { jobId: "script-packages-audit-daily" },
 } satisfies JobSpec;

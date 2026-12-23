@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { AppMark, ThemeProvider, cn, useNow, getDisplayIntlZone } from "@checkstack/ui";
+import { AppMark, ThemeProvider, cn, useNow, formatClockTime } from "@checkstack/ui";
 import { FreshnessMarker } from "./FreshnessMarker";
 
 /** Cursor hides after this long without pointer movement. */
@@ -27,18 +27,13 @@ function useIdleCursor({ idleMs }: { idleMs: number }): boolean {
 }
 
 function KioskClock(): React.ReactElement {
-  const now = useNow({ intervalMs: 1000 });
+  const now = useNow({ intervalMs: 5000 });
   return (
     <time
       dateTime={now.toISOString()}
       className="numeric text-lg font-bold text-foreground"
     >
-      {now.toLocaleTimeString(undefined, {
-        timeZone: getDisplayIntlZone(),
-        hour: "numeric",
-        minute: "2-digit",
-        second: "2-digit",
-      })}
+      {formatClockTime({ value: now })}
     </time>
   );
 }

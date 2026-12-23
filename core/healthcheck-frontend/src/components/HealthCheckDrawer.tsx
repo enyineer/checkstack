@@ -56,6 +56,7 @@ import {
   statusKindStyles,
   useDateFormatters,
   linkClass,
+  formatNumber,
 } from "@checkstack/ui";
 import { Link } from "react-router";
 import { HealthCheckLatencyChart } from "./HealthCheckLatencyChart";
@@ -422,7 +423,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   label="healthy"
                 />
                 <BannerStat
-                  value={avgLatency === null ? "—" : `${avgLatency}ms`}
+                  value={avgLatency === null ? "—" : `${formatNumber(avgLatency)} ms`}
                   label="avg latency"
                 />
                 <BannerStat
@@ -559,7 +560,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                 </ChartCard>
                 <ChartCard
                   title="Average execution duration"
-                  heroValue={avgLatency === null ? "—" : `${avgLatency}ms`}
+                  heroValue={avgLatency === null ? "—" : `${formatNumber(avgLatency)} ms`}
                   actions={<BaselineChipStack chips={latencyChips} />}
                 >
                   <HealthCheckLatencyChart

@@ -34,11 +34,11 @@ Repeat for each user you want in the team. The member count updates immediately.
 > [!TIP]
 > You can add external applications to teams too. Useful for scoping a CI pipeline's API key to a single set of systems instead of granting it a global role.
 
-## 4. Grant the team access to resources
+## 4. Give the team access
 
 Team membership alone does not grant access. You have to attach the team to specific resources. A team holds one of four roles on a resource: **Viewer**, **Responder**, **Editor** or **Owner**. There are three ways to attach a team:
 
-### From the resource's page (per-resource)
+### From the page of one system, check or dashboard
 
 Most resources expose a **Who can change this** editor on their page:
 
@@ -54,11 +54,11 @@ Only an Owner of the resource or an administrator can change this editor; everyo
 
 Open **Settings > Organization > Teams and access > Teams** and open a team. Its page leads with **Systems this team looks after** (with the team's role on each, and **Add a system**), then **Also covers** (what is attached to those systems), **Members and managers**, and **Direct access and creation rights**. Use **Grant access to a resource** in the last card to pick a resource type and search for a resource that is not attached to a system, and change or revoke any grant there. This is the best place for review, offboarding, or wiring one team across many resources.
 
-### Assign an owning team when creating a resource
+### Choose an owning team when you create something
 
 Create forms (systems, health-check configurations, incidents, maintenances, SLO objectives, automations) show an **Owning team** picker. Choosing a team makes that team own the new resource (the team gets manage on it automatically); leaving it on **No team (access by role)** keeps the resource out of team grants: everyone whose role can view that type sees it, and only people whose role can manage that type can edit it. A user who is not a global administrator can create a resource only for a team they belong to that has been granted creation rights for that resource type (see below). The new resource is **managed by the team, and its read access is unchanged** - team grants restrict who can change an object, not who can see it, so whoever could already read that resource type still can (read still requires the normal read permission for the type; it is not made world-readable). Turn on **Private** in the "Who can change this" editor only if you need to hide it from everyone else.
 
-### Let a team create resources
+### Let a team create things
 
 Open the team's page and use the **Resource creation** toggles under **Direct access and creation rights** to allow that team's members to create specific resource types (e.g. health-check configurations, automations). This is the authority to create - distinct from membership - so a team used purely for grouping never gains create rights by accident.
 

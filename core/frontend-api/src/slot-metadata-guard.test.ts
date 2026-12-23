@@ -11,7 +11,7 @@ import { createSlot, type CarriesBareAccessRule } from "./slots";
  */
 const rule = defineAccessRule(
   { pluginId: "widgets" },
-  { label: "Widget", resource: "widget", level: "read", description: "View widgets" },
+  { label: "Widget", labelPlural: "Widgets", resource: "widget", level: "read", description: "View widgets" },
 );
 
 interface GoodMetadata {

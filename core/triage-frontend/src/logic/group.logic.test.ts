@@ -66,14 +66,14 @@ describe("time text", () => {
     expect(ageText({ since: null, now })).toBe("");
     expect(ageText({ since: "garbage", now })).toBe("");
     expect(ageText({ since: minutesAgo(0.5), now })).toBe("now");
-    expect(ageText({ since: minutesAgo(34), now })).toBe("34m");
-    expect(ageText({ since: minutesAgo(180), now })).toBe("3h");
-    expect(ageText({ since: minutesAgo(3 * 24 * 60), now })).toBe("3d");
+    expect(ageText({ since: minutesAgo(34), now })).toBe("34 min");
+    expect(ageText({ since: minutesAgo(180), now })).toBe("3 h");
+    expect(ageText({ since: minutesAgo(3 * 24 * 60), now })).toBe("3 days");
   });
 
   it("a start 90 seconds ago reads minutes, never hours", () => {
-    expect(ageText({ since: minutesAgo(1.5), now })).toBe("1m");
-    expect(ageText({ since: minutesAgo(2), now })).toBe("2m");
+    expect(ageText({ since: minutesAgo(1.5), now })).toBe("1 min");
+    expect(ageText({ since: minutesAgo(2), now })).toBe("2 min");
   });
 });
 
@@ -96,7 +96,7 @@ describe("group header", () => {
         },
         now,
       }),
-    ).toBe("Acknowledged by Nico · 12m ago");
+    ).toBe("Acknowledged by Nico · 12 min ago");
   });
 });
 
@@ -225,13 +225,13 @@ describe("taskKindText", () => {
   it("counts down to a due time with the kind's own noun", () => {
     const at = (ms: number) => new Date(now.getTime() + ms).toISOString();
     expect(taskKindText({ task: { ...soon, dueAt: at(2 * 3_600_000) }, now })).toBe(
-      "Maintenance in 2h",
+      "Maintenance in 2 h",
     );
     expect(taskKindText({ task: { ...soon, dueAt: at(20 * 60_000) }, now })).toBe(
-      "Maintenance in 20m",
+      "Maintenance in 20 min",
     );
     expect(taskKindText({ task: { ...soon, dueAt: at(3 * 24 * 3_600_000) }, now })).toBe(
-      "Maintenance in 3d",
+      "Maintenance in 3 days",
     );
     expect(taskKindText({ task: { ...soon, dueAt: at(-1000) }, now })).toBe(
       "Maintenance starting now",

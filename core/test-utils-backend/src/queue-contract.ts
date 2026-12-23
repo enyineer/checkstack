@@ -770,7 +770,17 @@ export function describeQueueContract<Config>({
           expect(job.nextRunAt!.getTime()).toBeGreaterThan(Date.now());
         }
         const pending = await list("pending");
-        expect(pending.total).toBe(busy.pending + 2);
+        // The schedule has its own list.
+        expect(pending.total).toBe(busy.pending + 1);
+        expect(pending.items.some((job) => job.recurring)).toBe(false);
+        const scheduled = await list("scheduled");
+        expect(scheduled.total).toBe(1);
+        expect(scheduled.items[0]).toMatchObject({
+          state: "scheduled",
+          scheduleId: "s",
+          recurring: true,
+        });
+        expect(scheduled.items[0]!.nextRunAt!.getTime()).toBeGreaterThan(Date.now());
         expect(new Set(pending.items.map((job) => job.state))).toEqual(
           new Set(["waiting", "delayed"]),
         );

@@ -217,7 +217,7 @@ const stories: Array<{ kind: string; story: ProblemStoryInput }> = [
     }),
   },
   {
-    kind: "SLO breach",
+    kind: "SLO missed",
     story: sloBreachProblemStory({
       objective: { id: "obj-1", systemId: "sys-1", target: 99.9, windowDays: 30 },
       systemName: "Checkout",

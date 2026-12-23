@@ -53,7 +53,7 @@ describe("voice-twilio backend", () => {
     const t = setup();
     await t.init();
     expect(t.jobs.map((job) => job.id)).toEqual([pruneCallsJob.id]);
-    expect(pruneCallsJob).toEqual({ id: "prune-calls", intervalSeconds: 3600 });
+    expect(pruneCallsJob).toEqual({ id: "prune-calls", label: "Delete old Twilio calls", intervalSeconds: 3600 });
   });
 
   it("serves its webhooks under the plugin's own namespace", () => {

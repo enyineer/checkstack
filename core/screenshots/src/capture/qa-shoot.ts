@@ -85,7 +85,7 @@ async function settle(page: Page): Promise<string[]> {
 async function hideChrome(page: Page): Promise<void> {
   await page.evaluate(() => {
     for (const el of document.querySelectorAll('[role="status"]')) {
-      if (el.textContent?.includes("Preview instance:")) {
+      if (el.textContent?.includes("Preview copy:")) {
         el.setAttribute("style", "display: none");
       }
     }

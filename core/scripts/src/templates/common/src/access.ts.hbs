@@ -16,6 +16,7 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const {{pluginNameCamel}}Resource = defineResource(pluginMetadata, "item", {
   label: "{{pluginBaseName}} item",
+  labelPlural: "{{pluginBaseName}} items",
   levels: {
     read: { description: "Read {{pluginBaseName}} data" },
     manage: { description: "Manage {{pluginBaseName}} data" },

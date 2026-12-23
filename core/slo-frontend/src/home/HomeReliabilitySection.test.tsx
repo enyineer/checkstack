@@ -164,7 +164,7 @@ describe("Home reliability section", () => {
     expect(rows[0]).toContain("12%");
     expect(rows[1]).toContain("checkout");
     expect(view.getByText("Database upgrade")).toBeTruthy();
-    expect(view.getByText("in 2h")).toBeTruthy();
+    expect(view.getByText("in 2 h")).toBeTruthy();
     // The burn rate reads as words, never as an arrow and a bare number.
     expect(view.getByText("2.4x too fast")).toBeTruthy();
     expect(view.getByText("Within pace")).toBeTruthy();

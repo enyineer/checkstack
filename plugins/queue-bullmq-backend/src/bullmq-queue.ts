@@ -38,6 +38,7 @@ import { GroupRegistry, type ConsumerGroup } from "./group-registry";
 import {
   INBOX_JOB_NAME,
   deliveryJobId,
+  scheduleIdOf,
   fromBullPriority,
   groupQueueName,
   groupQueuePrefix,
@@ -1193,6 +1194,7 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
     await this.ready();
     const offset = Math.max(0, requestedOffset);
     const limit = Math.max(0, requestedLimit);
+    if (state === "scheduled") return await this.listSchedules({ offset, limit });
 
     const groups = await this.registry.list();
     // Runs happen in the group queues; the inbox holds what no group has
@@ -1207,23 +1209,32 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
     }
     const finished = state === "completed" || state === "failed";
 
+    // The next run of a schedule waits among the delayed jobs of the inbox. It
+    // is not pending work: read that many more, and leave them out.
+    const schedules =
+      state === "pending" ? await this.inbox.getJobSchedulersCount() : 0;
+
     let total = 0;
     const rows: JobSummary[] = [];
     await Promise.all(
       sources.flatMap(({ queue, consumerGroup }) =>
         LIST_STATES[state].map(async ({ type, reported }) => {
-          const count = await queue.getJobCountByTypes(type);
+          const skipped =
+            queue === this.inbox && type === "delayed" ? schedules : 0;
+          const held = await queue.getJobCountByTypes(type);
+          const count = Math.max(0, held - skipped);
           total += count;
           if (limit === 0 || count === 0) return;
           const jobs = await queue.getJobs(
             [type],
             0,
-            offset + limit - 1,
+            offset + limit + skipped - 1,
             !finished,
           );
           for (const job of jobs) {
             // Removed between the two reads.
             if (!job) continue;
+            if (skipped > 0 && job.repeatJobKey !== undefined) continue;
             rows.push(this.summarize({ job, state: reported, consumerGroup }));
           }
         }),
@@ -1237,6 +1248,37 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
     const items = rows
       .toSorted((a, b) => sortKey(a) - sortKey(b))
       .slice(offset, offset + limit);
+    return { items, total, hasMore: offset + items.length < total };
+  }
+
+  /** One row per recurring schedule, the next one to run first. */
+  private async listSchedules({
+    offset,
+    limit,
+  }: {
+    offset: number;
+    limit: number;
+  }): Promise<ListJobsResult> {
+    const total = await this.inbox.getJobSchedulersCount();
+    if (limit === 0) return { items: [], total, hasMore: offset < total };
+    const schedulers = await this.inbox.getJobSchedulers(
+      offset,
+      offset + limit - 1,
+      true,
+    );
+    const items = schedulers.map(
+      ({ key, next }): JobSummary => ({
+        id: key,
+        scheduleId: key,
+        name: this.name,
+        state: "scheduled",
+        // The schedule is current as of now; the run lies in the future.
+        enqueuedAt: new Date(),
+        attempts: 0,
+        recurring: true,
+        ...(next === undefined ? {} : { nextRunAt: new Date(next) }),
+      }),
+    );
     return { items, total, hasMore: offset + items.length < total };
   }
 
@@ -1261,6 +1303,9 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
       attempts: job.attemptsMade + (state === "active" ? 1 : 0),
     };
     if (consumerGroup !== undefined) summary.consumerGroup = consumerGroup;
+    const scheduleId =
+      job.repeatJobKey ?? scheduleIdOf({ deliveryId: delivery?.id });
+    if (scheduleId !== undefined) summary.scheduleId = scheduleId;
     if (job.processedOn !== undefined) {
       summary.startedAt = new Date(job.processedOn);
     }
@@ -1359,7 +1404,7 @@ function dueAt({ job }: { job: Job<unknown> }): Date {
 
 /** Which BullMQ states make up a state of the queue contract. */
 const LIST_STATES: Record<
-  JobState,
+  Exclude<JobState, "scheduled">,
   ReadonlyArray<{ type: JobType; reported: JobState }>
 > = {
   waiting: [
