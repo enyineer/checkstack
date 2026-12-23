@@ -6,6 +6,7 @@ import {
 } from "./tests/support/auth";
 import { SPEECH_FIXTURE_PORT } from "./tests/support/speech-fixture";
 import { UPDATES_STUB_URL } from "./tests/support/updates-stub";
+import { projectsOfPart } from "./e2e-part.logic";
 
 /**
  * App-wide end-to-end tests (authenticated), BOOT-ONCE model.
@@ -35,7 +36,10 @@ import { UPDATES_STUB_URL } from "./tests/support/updates-stub";
  *  - `member`: the permissions spec as the non-admin.
  *
  * CI shards with Playwright's native `--shard=i/N` (see the e2e workflow); each
- * shard boots once and runs its slice in parallel.
+ * shard boots once and runs its slice in parallel. Playwright never splits a
+ * project that another one depends on, so CI sets `CHECKSTACK_E2E_PART`:
+ * `parallel` leaves out the `global-state` projects (which wait for `chromium`),
+ * and one more leg runs `global-state` alone. Unset runs everything in order.
  *
  * Lower-level entrypoints (Postgres + build already provided):
  *  - `bun run test:e2e:file` (`playwright test`) - run a single spec.
@@ -108,7 +112,7 @@ export default createPlaywrightConfig({
       : process.env.CI
         ? 4
         : undefined,
-    projects: [
+    projects: projectsOfPart({ part: process.env.CHECKSTACK_E2E_PART, projects: [
       {
         name: "setup-admin",
         // Anchored to the file name: a sibling like `goalert-auth.setup.ts`
@@ -183,7 +187,7 @@ export default createPlaywrightConfig({
         },
         dependencies: ["setup-member"],
       },
-    ],
+    ] }),
     webServer: {
       command: "bun --env-file=.env core/e2e/scripts/start-e2e-server.ts",
       cwd: "../../",

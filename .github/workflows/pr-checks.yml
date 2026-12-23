@@ -1072,11 +1072,14 @@ jobs:
 
   # Derive the E2E shard count from the actual spec files (~11 per shard,
   # at most 5 runners), so adding or removing a spec needs no workflow edit.
+  # The specs that write platform-wide state are a leg of their own: as a
+  # project that waits for the parallel specs they would pull ALL of those into
+  # the first shard (Playwright never splits a project others depend on).
   e2e_matrix:
     name: E2E matrix
     runs-on: ubuntu-latest
     outputs:
-      shards: ${{ steps.compute.outputs.shards }}
+      legs: ${{ steps.compute.outputs.legs }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -1093,7 +1096,8 @@ jobs:
           shards=$(( (count + per - 1) / per ))
           [ "$shards" -lt 1 ] && shards=1
           [ "$shards" -gt "$max" ] && shards=$max
-          echo "shards=[$(seq 1 "$shards" | paste -sd, -)]" >> "$GITHUB_OUTPUT"
+          legs=$(jq -nc --argjson n "$shards" '[range(1; $n + 1) | {name: "\(.)", part: "parallel", args: "--shard=\(.)/\($n)"}] + [{name: "global-state", part: "global-state", args: ""}]')
+          echo "legs=$legs" >> "$GITHUB_OUTPUT"
           echo "::notice::E2E sharding: $count spec file(s) -> $shards shard(s)"
 
   # Build the frontend, the public MF remotes and the docs ONCE and share them
@@ -1144,7 +1148,7 @@ jobs:
   # Playwright. Each shard boots one backend and runs its slice
   # (`--shard=i/N`); `fail-fast: false` keeps the full picture.
   e2e:
-    name: E2E
+    name: E2E (${{ matrix.leg.name }})
     needs: [e2e_matrix, e2e_build, security_deps]
     # Pinned: Playwright's --with-deps installer does not support Ubuntu 26.04
     # yet, and ubuntu-latest has started to land jobs there.
@@ -1152,10 +1156,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.e2e_matrix.outputs.shards) }}
+        leg: ${{ fromJSON(needs.e2e_matrix.outputs.legs) }}
     env:
-      SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-      OUT: /tmp/e2e-output-${{ matrix.shard }}.txt
+      SHARD_ARGS: ${{ matrix.leg.args }}
+      OUT: /tmp/e2e-output-${{ matrix.leg.name }}.txt
     steps:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -1201,7 +1205,8 @@ jobs:
         working-directory: core/e2e
         env:
           CHECKSTACK_E2E_GOALERT_URL: http://127.0.0.1:25083
-        run: bun --env-file=../../.env scripts/with-e2e-postgres.ts --shard="$SHARD" 2>&1 | tee -a "$OUT"
+          CHECKSTACK_E2E_PART: ${{ matrix.leg.part }}
+        run: bun --env-file=../../.env scripts/with-e2e-postgres.ts ${SHARD_ARGS:+"$SHARD_ARGS"} 2>&1 | tee -a "$OUT"
 
       - name: Stop GoAlert
         if: always()
@@ -1211,7 +1216,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-traces-${{ matrix.shard }}
+          name: e2e-traces-${{ matrix.leg.name }}
           path: core/e2e/test-results
           if-no-files-found: ignore
 
@@ -1219,7 +1224,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-output-${{ matrix.shard }}
+          name: e2e-output-${{ matrix.leg.name }}
           path: ${{ env.OUT }}
           if-no-files-found: ignore
 
