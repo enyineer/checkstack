@@ -66,8 +66,8 @@ function serviceOver() {
   return { service, sets };
 }
 
-const update = (theme: Record<string, unknown>) =>
-  UpdateStatusPageInputSchema.parse({ id: "11111111-1111-4111-8111-111111111111", theme });
+const update = (theme: Record<string, unknown>): never =>
+  UpdateStatusPageInputSchema.parse({ id: "11111111-1111-4111-8111-111111111111", theme }) as never;
 
 describe("updateStatusPage keeps the theme fields it leaves out", () => {
   it("naming only the mode keeps the brand color and the logo", async () => {
