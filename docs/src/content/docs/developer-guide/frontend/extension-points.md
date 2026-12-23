@@ -31,10 +31,15 @@ interface ExtensionPoint<T> {
 }
 
 function createExtensionPoint<T>(options: {
+  /** The plugin that owns the point (its `pluginMetadata`). */
+  plugin: Pick<PluginMetadata, "pluginId">;
+  /** The local id: the point is `<pluginId>.<id>`. */
   id: string;
   description?: string;
   since?: string;
   initBeforeConsumersOf?: ServiceRef<unknown>[];
+  /** What each handle method takes, so plugin tests reject what the host rejects. */
+  contributions?: ContributionRules<T>;
 }): ExtensionPoint<T>;
 ```
 
@@ -47,12 +52,12 @@ interface RegistryDefinition<TConfig = unknown> {
   id: string; // persisted: never change it once shipped
   label: Text; // sentence-case name people see
   description?: Text;
-  icon?: LucideIconName;
+  icon?: PluginIcon; // a Lucide name in PascalCase, or a bundled brand icon
   config: Versioned<TConfig>; // stored config: schema, version and migrations
 }
 ```
 
-The `config` is a `Versioned` from `@checkstack/backend-api` (`new Versioned({ version, schema, migrations? })`); see [Versioned configurations](/checkstack/developer-guide/backend/versioned-configs/). Authentication strategies are the exception and use their own shape, described below.
+The `config` is a `Versioned` from `@checkstack/common` (`new Versioned({ version, schema, migrations? })`); see [Versioned configurations](/checkstack/developer-guide/backend/versioned-configs/). Authentication strategies are the exception and use their own shape, described below.
 
 ## Backend Extension Points
 
@@ -65,10 +70,15 @@ A health-check strategy is a kind of check (HTTP, TCP, SQL, ...). It does not de
 The full interface is `HealthCheckStrategy` in [`core/healthcheck-backend-api/src/health-check.ts`](https://github.com/enyineer/checkstack/blob/main/core/healthcheck-backend-api/src/health-check.ts). Its main members:
 
 ```typescript
-interface HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields>
+interface HealthCheckStrategy<
+  TConfig extends BaseStrategyConfig,
+  TClient extends TransportClient<never, unknown>,
+  TResult,
+  TAggregatedFields extends AggregatedResultShape,
+>
   extends RegistryDefinition<TConfig> {
   // From RegistryDefinition: id, label, description?, icon?, config (Versioned)
-  category: StrategyCategory; // REQUIRED: the platform owns the label and order
+  category: StrategyCategoryId; // REQUIRED: the platform owns the label and order
   setupInstructions?: Text;
   templates?: ReadonlyArray<StrategyTemplate>;
   result?: Versioned<TResult>;
@@ -164,10 +174,10 @@ type NotificationContactResolution =
   | { type: "user-config"; field: string; fallbackToEmail?: boolean }
   | { type: "oauth-link" }
   | { type: "identity" }
-  | { type: "custom"; resolve(args: { user; preference }): MaybePromise<string | undefined> };
+  | { type: "custom"; resolve(args: { user: NotificationContactUser; preference: NotificationContactPreference | undefined }): MaybePromise<string | undefined> };
 
 interface NotificationDeliveryResult {
-  success: boolean;
+  ok: boolean;
   externalId?: string;
   threadRoot?: NotificationThreadRef;
   error?: string;
@@ -285,7 +295,7 @@ interface AuthStrategy<Config = unknown> extends RegistryDefinition<Config> {
 }
 
 // Declared once in @checkstack/auth-common and served unchanged to the login page.
-type AuthClientFlow<T = string> =
+type AuthClientFlow<T extends Text | string = string> =
   | { type: "oauth" } // derived from the strategy's `oauth`, never declared
   | { type: "redirect"; target: string }
   | { type: "form"; target: string; fields: AuthFormField<T>[]; submitLabel?: T }
@@ -361,6 +371,7 @@ env.registerInit({
     env.getExtensionPoint(authStrategyExtensionPoint).register(ldapStrategy);
 
     rpc.registerHttpHandler({
+      path: "/ldap/login", // served at /api/auth-ldap/ldap/login, the clientFlow target
       handler: async (req: Request) => {
       // ... authenticate against the directory, then:
       const result = await authClient.upsertExternalUser({
@@ -379,9 +390,9 @@ env.registerInit({
         // Unknown identity with an existing user's email: waits for approval.
       }
       // ... then mint a session with authClient.createSession(...)
+      return Response.redirect("/");
     },
-      path: "/ldap/login",
-    }); // served at /api/auth-ldap/ldap/login, the clientFlow target
+    });
   },
 });
 ```
@@ -770,7 +781,12 @@ import {
 } from "@checkstack/healthcheck-common";
 
 function MyDefaultsSection({ configurationId, readOnly, registerPart }: HealthCheckEditorSectionContext) {
-  const editor = useEditorForm({ /* load the plugin's settings for configurationId */ });
+  const editor = useEditorForm({
+    key: () => configurationId,
+    useLoader: (options) => client.getMySettings.useGatedQuery({ configurationId }, options),
+    toForm: (settings) => settings.config,
+    initial: { enabled: false },
+  });
   const save = client.updateMySettings.useMutation();
   useEditorPartRegistration({
     registerPart,
@@ -850,7 +866,7 @@ import {
   SystemStateBadgesSlot,
   CatalogSystemActionsSlot,
 } from "@checkstack/catalog-common";
-import { pluginMetadata } from "@checkstack/myplugin-common";
+import { pluginMetadata } from "@acme/myplugin-common";
 
 const ext = extensionScope({ plugin: pluginMetadata });
 
@@ -1093,10 +1109,8 @@ ext.slot(SystemSettingsSectionsSlot, {
   id: "system-settings.ai-memories",
   metadata: { order: 50, title: "Assistant memory" },
   load: () =>
-    loadSystemMemoryButton().then(({ default: SystemMemoryButton }) => ({
-      default: ({ system }) => (
-        <SystemMemoryButton systemId={system.id} systemName={system.name} />
-      ),
+    import("./AssistantMemorySection").then((m) => ({
+      default: m.AssistantMemorySection,
     })),
 });
 ```
@@ -1388,7 +1402,7 @@ To expose a slot from your plugin that other plugins can extend:
 
 ```typescript
 // 1. Define the slot in your plugin's -common package
-// e.g., in @checkstack/myplugin-common/src/slots.ts
+// e.g., in @acme/myplugin-common/src/slots.ts
 import { createSlot } from "@checkstack/frontend-api";
 
 // Define with typed context that extensions will receive
@@ -1396,10 +1410,12 @@ export const MyPluginCustomSlot = createSlot<{ itemId: string }>({ plugin: plugi
 
 // 2. Export from your common package index
 export * from "./slots";
+```
 
+```tsx
 // 3. Use the slot in your plugin's frontend component
 import { ExtensionSlot } from "@checkstack/frontend-api";
-import { MyPluginCustomSlot } from "@checkstack/myplugin-common";
+import { MyPluginCustomSlot } from "@acme/myplugin-common";
 
 export const MyComponent = ({ itemId }: { itemId: string }) => {
   return (
@@ -1416,9 +1432,12 @@ export const MyComponent = ({ itemId }: { itemId: string }) => {
   );
 };
 
+```
+
+```tsx
 // 4. Other plugins can now register extensions
-// e.g., in @checkstack/other-plugin-frontend
-import { MyPluginCustomSlot } from "@checkstack/myplugin-common";
+// e.g., in @acme/other-plugin-frontend
+import { MyPluginCustomSlot } from "@acme/myplugin-common";
 
 const ext = extensionScope({ plugin: pluginMetadata });
 
@@ -1453,6 +1472,22 @@ The registry returns a slot's fillers in ONE deterministic order: `metadata.orde
 - an eager `component` filler renders inside the same per-plugin error boundary as a lazy `load` one, so a filler that throws never takes down its slot, its siblings or the host.
 
 A filler receives the slot context as its React props, so a context type may not declare `key` or `ref` (React consumes both); `createSlot` rejects it at compile time.
+
+### Where slots live, and the authoring helper rule
+
+A slot belongs in the owning plugin's `*-common` package (or in `@checkstack/frontend-api` for shell slots), never in a `*-frontend` package: a third-party plugin fills a slot by importing the owner's `*-common`, and a `*-frontend` dependency would bundle the whole owner frontend into its remote. `HealthCheckDiagramSlot` and `defineDiagramExtension` live in `@checkstack/healthcheck-common`, `SubjectKindSlot` and `FollowDetailsSlot` in `@checkstack/notification-common`, `TeamDetailSectionsSlot` and `SignInMethodSlot` in `@checkstack/auth-common`.
+
+Every `define*` helper that mints an extension (`defineStatusWidgetRenderer`, `defineStatusWidgetEditorPart`, `defineDashboardDataSource`, `defineDashboardVisualization`, `defineProblemEvidenceRenderer`, `defineFlowNodeEditor`) takes ONE object argument with `scope: extensionScope({ plugin: pluginMetadata })` and a LOCAL id; the scope prefixes it with the contributing plugin id, so extension ids are minted one way and are unique per plugin.
+
+```ts
+defineProblemEvidenceRenderer({
+  scope: extensionScope({ plugin: pluginMetadata }),
+  kind: queueStuckProblem,
+  component: QueueStuckEvidence, // id: "<pluginId>.problem-evidence.<kind id>"
+});
+```
+
+Ordering uses one vocabulary everywhere: `order` (lower first, `SlotOrdering`). `precedence` is reserved for overrides where the HIGHER value wins (`FieldRendererSlot`, `ResultViewerSlot`, the primary `SystemActionsSlot` candidate). `defineFieldRenderer` and `defineOptionsResolverExtension` only build the metadata and component you hand to `ext.slot` / `ext.metadata`, which mint the id, so they are already consistent.
 
 ### Labels in slot metadata are Text
 
@@ -1556,19 +1591,3 @@ describe("TcpHealthCheckStrategy", () => {
 - [Frontend Plugin Development](/checkstack/developer-guide/frontend/plugins/)
 - [Versioned Configurations](/checkstack/developer-guide/backend/versioned-configs/)
 - [Contributing Guide](/checkstack/developer-guide/getting-started/contributing/)
-
-#### Where slots live, and the authoring helper rule
-
-A slot belongs in the owning plugin's `*-common` package (or in `@checkstack/frontend-api` for shell slots), never in a `*-frontend` package: a third-party plugin fills a slot by importing the owner's `*-common`, and a `*-frontend` dependency would bundle the whole owner frontend into its remote. `HealthCheckDiagramSlot` and `defineDiagramExtension` live in `@checkstack/healthcheck-common`, `SubjectKindSlot` and `FollowDetailsSlot` in `@checkstack/notification-common`, `TeamDetailSectionsSlot` and `SignInMethodSlot` in `@checkstack/auth-common`.
-
-Every `define*` helper that mints an extension (`defineStatusWidgetRenderer`, `defineStatusWidgetEditorPart`, `defineDashboardDataSource`, `defineDashboardVisualization`, `defineProblemEvidenceRenderer`, `defineFlowNodeEditor`) takes ONE object argument with `scope: extensionScope({ plugin: pluginMetadata })` and a LOCAL id; the scope prefixes it with the contributing plugin id, so extension ids are minted one way and are unique per plugin.
-
-```ts
-defineProblemEvidenceRenderer({
-  scope: extensionScope({ plugin: pluginMetadata }),
-  kind: queueStuckProblem,
-  component: QueueStuckEvidence, // id: "<pluginId>.problem-evidence.<kind id>"
-});
-```
-
-Ordering uses one vocabulary everywhere: `order` (lower first, `SlotOrdering`). `precedence` is reserved for overrides where the HIGHER value wins (`FieldRendererSlot`, `ResultViewerSlot`, the primary `SystemActionsSlot` candidate). `defineFieldRenderer` and `defineOptionsResolverExtension` only build the metadata and component you hand to `ext.slot` / `ext.metadata`, which mint the id, so they are already consistent.

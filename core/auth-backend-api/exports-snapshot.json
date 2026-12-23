@@ -18,6 +18,7 @@
       "LinkCodeDeliveryResult": "type",
       "LinkCodeFailureCode": "type",
       "LinkCodeMessage": "interface",
+      "SignInRefusedError": "class",
       "authStrategyExtensionPoint": "const",
       "buildAuthErrorUrl": "function",
       "clearLinkFlowCookieHeader": "function",
@@ -32,6 +33,7 @@
       "redirectToAuthError": "function",
       "resolveClientIp": "function",
       "runStrategyTest": "function",
+      "signInErrorMessage": "function",
       "trustedProxyHopsFromEnv": "function"
     },
     "./host": {

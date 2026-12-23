@@ -103,6 +103,7 @@ export const catalogContract = {
       removeIn: "v2",
       use: "catalog.listSystems",
     },
+    // ... instanceAccess, docs, ai
   }).output(z.array(SystemSchema)),
 };
 ```
@@ -157,6 +158,7 @@ To make v2 the plugin's current version, set `apiVersion: 2` on the plugin metad
 ```ts
 export const pluginMetadata = definePluginMetadata({
   pluginId: "foo",
+  title: "Foo",
   apiVersion: 2,
 });
 ```

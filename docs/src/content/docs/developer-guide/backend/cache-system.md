@@ -111,7 +111,7 @@ export default createBackendPlugin({
 
 Two important properties:
 
-1. **`cacheManager.getProvider()` always returns the *currently active* provider.** When the operator switches the backend in the Infrastructure Configuration UI, `setActiveBackend` shuts down the old provider and replaces the reference atomically.
+1. **`cacheManager.getProvider()` always returns the *currently active* provider.** When the operator switches the backend under **Settings > Platform > Queue and cache**, `setActiveBackend` shuts down the old provider and replaces the reference atomically.
 2. **`createScopedCache` is a thin wrapper, not a copy.** Calling it once per init and storing the scoped provider is fine.
 
 For real-world usage, see [core/anomaly-backend/src/plugin.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-backend/src/plugin.ts) and [core/anomaly-backend/src/jobs/baseline-analyzer.ts](https://github.com/enyineer/checkstack/blob/main/core/anomaly-backend/src/jobs/baseline-analyzer.ts) - the anomaly detection plugin caches per-field baselines under keys like `baseline:${configurationId}:${systemId}:${fieldPath}`.
@@ -121,11 +121,13 @@ For real-world usage, see [core/anomaly-backend/src/plugin.ts](https://github.co
 Cache backends implement `CachePlugin<Config>` ([core/cache-api/src/cache-plugin.ts](https://github.com/enyineer/checkstack/blob/main/core/cache-api/src/cache-plugin.ts)):
 
 ```typescript
+import type { PluginIcon, Text } from "@checkstack/common";
+
 interface CachePlugin<Config = unknown> extends RegistryDefinition<Config, CacheCapabilities> {
   id: string;
   label: Text;
   description?: Text;
-  icon?: IconName;
+  icon?: PluginIcon;
   config: Versioned<Config>; // schema, version and migrations
   capabilities: CacheCapabilities; // declared, required
   isDefault?: boolean;             // the backend a fresh install starts on
@@ -155,7 +157,7 @@ The `InMemoryCachePlugin` ([plugins/cache-memory-backend/src/plugin.ts](https://
 ### Authoring a New Cache Backend
 
 > [!NOTE]
-> A Redis backend already ships as `plugins/cache-redis-backend` - select it in the Infrastructure Configuration UI rather than writing your own. The example below is the general recipe for any other distributed store (Memcached, a managed KV, ...). For a real distributed provider, read [plugins/cache-redis-backend/src/redis-cache.ts](https://github.com/enyineer/checkstack/blob/main/plugins/cache-redis-backend/src/redis-cache.ts): note that it serializes values with `v8.serialize` rather than JSON so `Date`/`Map`/`Set` survive the round trip (several cached payloads carry `Date`s that JSON would flatten to strings), and reports `scope: "cluster"` from `getStats` so the UI can flag which caches are shared.
+> A Redis backend already ships as `plugins/cache-redis-backend` - select it under **Settings > Platform > Queue and cache** rather than writing your own. The example below is the general recipe for any other distributed store (Memcached, a managed KV, ...). For a real distributed provider, read [plugins/cache-redis-backend/src/redis-cache.ts](https://github.com/enyineer/checkstack/blob/main/plugins/cache-redis-backend/src/redis-cache.ts): note that it serializes values with `v8.serialize` rather than JSON so `Date`/`Map`/`Set` survive the round trip (several cached payloads carry `Date`s that JSON would flatten to strings), and reports `scope: "cluster"` from `getStats` so the UI can flag which caches are shared.
 
 A new cache plugin is a regular backend plugin that registers itself on `cacheBackendExtensionPoint`:
 
@@ -176,8 +178,8 @@ import type {
 import { pluginMetadata } from "./plugin-metadata";
 
 const configSchema = z.object({
-  url: z.string().url().describe("Redis connection URL"),
-  keyPrefix: z.string().default("checkstack:"),
+  url: z.string().url().max(2048).describe("Redis connection URL"),
+  keyPrefix: z.string().max(64).default("checkstack:"),
 });
 
 class RedisCachePlugin implements CachePlugin<z.infer<typeof configSchema>> {
@@ -248,15 +250,15 @@ The manager listens to the owned `cache.backend` registry. When the plugin that 
 
 ## RPC Contract
 
-The cache backend exposes these RPC endpoints used by the Infrastructure Configuration UI:
+The cache backend exposes these RPC endpoints used by **Settings > Platform > Queue and cache**:
 
 | Endpoint | Access | Description |
 |---|---|---|
-| `getPlugins` | `cache.settings.read` | List available cache plugins: the shared registry metadata (id, label, description, icon), the declared `capabilities`, `isDefault` and the config schema. |
-| `getConfiguration` | `cache.settings.read` | Get the active plugin id, its current configuration and `status` (`active` or `unavailable` with `unavailableReason`). |
-| `updateConfiguration` | `cache.settings.manage` | Switch the active backend (validates, tests the connection, persists). |
-| `testConnection` | `cache.settings.manage` | Test a candidate backend and config without saving it; returns a `ConnectionTestResult`. |
-| `getRuntimeStats`, `listEntries` | `cache.settings.read` | Runtime figures; answered from the backend's declared `capabilities.stats` / `capabilities.listEntries`. |
+| `getPlugins` | `cache.cache.read` | List available cache plugins: the shared registry metadata (id, label, description, icon), the declared `capabilities`, `isDefault` and the config schema. |
+| `getConfiguration` | `cache.cache.read` | Get the active plugin id, its current configuration and `status` (`active` or `unavailable` with `unavailableReason`). |
+| `updateConfiguration` | `cache.cache.manage` | Switch the active backend (validates, tests the connection, persists). |
+| `testConnection` | `cache.cache.manage` | Test a candidate backend and config without saving it; returns a `ConnectionTestResult`. |
+| `getRuntimeStats`, `listEntries` | `cache.cache.read` | Runtime figures; answered from the backend's declared `capabilities.stats` / `capabilities.listEntries`. |
 
 ## Boot Sequence
 
@@ -281,7 +283,7 @@ Configuration:
 | `maxEntries` | `10_000` | Maximum number of cache entries before insertion-order eviction kicks in. |
 | `sweepIntervalMs` | `60_000` | Background sweep interval. Set to `0` to disable active sweeping. |
 
-This backend is appropriate for single-instance deployments and the dev environment. For multi-instance clusters, select the shipped Redis backend (or another distributed plugin) in the Infrastructure Configuration UI - see the next section.
+This backend is appropriate for single-instance deployments and the dev environment. For multi-instance clusters, select the shipped Redis backend (or another distributed plugin) under **Settings > Platform > Queue and cache** - see the next section.
 
 ## Distributed caching and horizontal scale
 

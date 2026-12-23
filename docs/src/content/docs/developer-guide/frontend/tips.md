@@ -23,7 +23,7 @@ see [Adding a tour chapter](/checkstack/developer-guide/frontend/tour-chapters/)
 
 The dismissal table (`user_tip_dismissal`) has a composite primary key on
 `(user_id, tip_id)`, so dismissing the same tip twice is a no-op. When a user
-is deleted, their dismissals are cleaned up via the `auth.userDeleted` hook.
+is deleted, their dismissals are cleaned up via the `core.user.deleted` hook.
 
 ## Persistence model
 

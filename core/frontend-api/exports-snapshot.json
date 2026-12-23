@@ -182,6 +182,7 @@
       "consumeNavigationSource": "function",
       "coverageOf": "function",
       "createApiRef": "function",
+      "createBatchLoader": "function",
       "createFrontendPlugin": "function",
       "createRegisteredContext": "function",
       "createSlot": "function",

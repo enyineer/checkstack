@@ -246,10 +246,10 @@ Every page starts with `PageLayout` (or `SettingsPageLayout` under Settings). Th
   allowed={allowed}
   loading={loading}
   createAction={<Button onClick={resolve}>Resolve</Button>}
-  actions={<FollowButton systemId={systemId} />}
+  actions={<FollowButton target={incidentTarget} resourceKey={incident.id} label={incident.title} />}
   moreActions={<IncidentMenu incident={incident} />}
 >
-  ...
+  {/* ... the sections of the page */}
 </PageLayout>
 ```
 
@@ -265,7 +265,7 @@ Every page starts with `PageLayout` (or `SettingsPageLayout` under Settings). Th
 
 ```tsx
 if (isObjectMissing(read)) {
-  return <NotFound subject="incident" backTo={{ label: "incidents", to: resolveRoute(incidentRoutes.routes.list) }} />;
+  return <NotFound subject="incident" backTo={{ label: "incidents", to: resolveRoute(incidentRoutes.routes.overview) }} />;
 }
 ```
 

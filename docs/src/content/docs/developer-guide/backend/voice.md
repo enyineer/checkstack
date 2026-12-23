@@ -253,7 +253,7 @@ export interface TtsEngine {
 // TtsResult: { audio: Uint8Array (8 kHz mono 16-bit PCM), format: "pcm_s16le_8k", durationMs }
 ```
 
-The engines come from the speech library (see [Speech providers](/checkstack/developer-guide/backend/speech-providers/)): Flite and espeak-ng run as subprocesses from the data volume (they are downloaded on request, never part of the image), and remote servers use an OpenAI-compatible client. If no engine is installed or configured, `checkAvailable` reports a configuration error that the voice settings and the test call show; nothing crashes. Synthesized prompts are cached keyed by engine, locale, voice and text, so every pod reuses them; a model engine (`chunked`) is spoken in short chunks that stream to the provider (`TtsSynthesizer.synthesizeStream`) and are cached per chunk in shared storage (see [Speech providers](/checkstack/developer-guide/backend/speech-providers/)). `@checkstack/voice-backend-api` exports `resamplePcm16` and `pcm16ToUlaw` for providers that need G.711.
+The engines come from the speech library (see [Speech providers](/checkstack/developer-guide/backend/speech-providers/)): Flite and espeak-ng run as subprocesses from the data volume (they are downloaded on request, never part of the image), and remote servers use an OpenAI-compatible client. If no engine is installed or configured, `checkAvailable` reports a configuration error that the voice settings and the test call show; nothing crashes. Synthesized prompts are cached keyed by engine, locale, voice and text, so every pod reuses them; a model engine (`chunked`) is spoken in short chunks that stream to the provider (`TtsSynthesizer.synthesizeStream`) and are cached per chunk in shared storage (see [Speech providers](/checkstack/developer-guide/backend/speech-providers/)). `@checkstack/voice-backend-api` exports `resamplePcm16` for providers that need another sample rate.
 
 ## Speech to text
 
@@ -282,7 +282,7 @@ The model is not part of the image. `plugins/speech-whisper-backend/src/speech-m
 Whisper models use the same state as every library entry (see [Speech providers](/checkstack/developer-guide/backend/speech-providers/)):
 
 - **The decision is shared.** The install row of `whisper-cpp` in `speech_installs` pins the chosen model (URL, SHA-256, size). Uninstalling deletes the row.
-- **The file is per pod.** Each pod's reconciler keeps it at `<CHECKSTACK_DATA_DIR>/voice/engines/whisper-cpp/<file>` and reports `ready` in `speech_pod_installs` only when the stamp of the pins is on its volume. `localFile({ entryId })` hands that path to the whisper engine, and only once the file is ready on THIS pod.
+- **The file is per pod.** Each pod's reconciler keeps it at `<CHECKSTACK_DATA_DIR>/voice/engines/whisper-cpp/<file>` and reports `ready` in `speech_pod_installs` only when the stamp of the pins is on its volume. `localFiles()` hands that path to the whisper engine, and only once the file is ready on THIS pod.
 - **Shared storage.** With a large-file storage adapter the model is downloaded once, under a database lease, into the `voice-speech` namespace; the other pods pull it from there. An administrator can also upload the file (`PUT /api/voice/speech-upload/<entryId>/<sha256>`), so no pod needs internet access.
 - **A shared volume needs no change.** If every pod mounts the same `voice/engines/` directory the stamp is already there and nothing is downloaded twice.
 
@@ -313,11 +313,26 @@ A provider that has its own speech recognition (Twilio) does not use `stt`: it r
 ```ts
 export interface CallConversationEngine {
   id: string;
+  label: Text;
   isAvailable(args: { connectionId: string | undefined }): Promise<boolean>;
-  listConnections(): Promise<ReadonlyArray<{ id: string; label: string }>>;
-  compose(args: { connectionId; instruction; variables; locale; maxWords; calleeUserId; signal }): Promise<{ text: string }>;
-  respond(args: { connectionId; transcript; variables; locale; allowedActions; prompt; maxWords; calleeUserId; signal }):
-    Promise<{ kind: "action"; action } | { kind: "speak"; text: string } | { kind: "none" }>;
+  listConnections(): Promise<ReadonlyArray<{ id: string; label: Text }>>;
+  compose(args: CallConversationContext & { instruction: string }): Promise<{ text: string }>;
+  respond(
+    args: CallConversationContext & {
+      transcript: string;
+      allowedActions: readonly string[]; // intent ids; any other answer is discarded
+      prompt: string; // the question the caller was asked
+    },
+  ): Promise<{ kind: "action"; action: string } | { kind: "speak"; text: string } | { kind: "none" }>;
+}
+
+export interface CallConversationContext {
+  connectionId: string | undefined; // the AI connection chosen for calls
+  variables: Record<string, string>;
+  locale: string;
+  maxWords: number;
+  calleeUserId: string;
+  signal: AbortSignal;
 }
 ```
 

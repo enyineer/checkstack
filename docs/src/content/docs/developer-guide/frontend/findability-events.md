@@ -13,14 +13,15 @@ export type FindabilityEvent =
   | { type: "search.selected"; query: string; resultCount: number }
   | { type: "search.abandoned"; query: string; resultCount: number }
   | { type: "page.notFound" }
-  | { type: "page.emptyState" };
+  | { type: "page.emptyState" }
+  | { type: "page.legacyRedirect" }; // an old URL was redirected
 
 export function emitFindabilityEvent(event: FindabilityEvent): void;
 export function subscribeFindabilityEvents(
   listener: (event: FindabilityEvent) => void,
 ): () => void;
 export function useFindabilityPageEvent(
-  type: "page.notFound" | "page.emptyState",
+  type: "page.notFound" | "page.emptyState" | "page.legacyRedirect",
 ): void;
 ```
 

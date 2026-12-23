@@ -8,6 +8,8 @@ import {
   authStrategyExtensionPoint,
   linkPendingResponse,
   redirectToAuthError,
+  signInErrorMessage,
+  SignInRefusedError,
   resolveClientIp,
   trustedProxyHopsFromEnv,
   type AuthStrategy,
@@ -778,8 +780,8 @@ export default createBackendPlugin({
           if (!ldapConfig.autoCreateUsers && !linkIntent) {
             const existingUser = await authClient.findUserByEmail({ email });
             if (!existingUser) {
-              throw new Error(
-                "User does not exist and auto-creation is disabled",
+              throw new SignInRefusedError(
+                "You have no account here yet. Ask an administrator to add you.",
               );
             }
           }
@@ -986,11 +988,12 @@ export default createBackendPlugin({
             );
           } catch (error) {
             logger.error("LDAP login error:", error);
-            const message = extractErrorMessage(
-              error,
-              "Authentication failed. Please try again.",
-            );
-            return redirectToAuthError({ message: message });
+            return redirectToAuthError({
+              message: signInErrorMessage({
+                error,
+                fallback: "Sign-in failed. Try again, or ask an administrator.",
+              }),
+            });
           }
         },
           path: "/ldap/login",

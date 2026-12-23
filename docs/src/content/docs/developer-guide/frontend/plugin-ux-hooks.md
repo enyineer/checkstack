@@ -64,7 +64,7 @@ const onDelete = (team: Team) =>
 // Its members lose the access it gives them. This cannot be undone.
 // [Cancel] [Delete team]
 
-const onRevoke = (token: Token) =>
+const onRevoke = (token: { id: string; name: string }) =>
   confirmAction({
     action: "revoke",
     type: "token",

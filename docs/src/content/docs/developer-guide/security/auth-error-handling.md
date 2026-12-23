@@ -1,11 +1,11 @@
 ---
-title: "Custom Authentication Strategy Error Handling"
-description: "When implementing custom authentication strategies (like LDAP or custom OAuth providers), it's important to provide a consistent error experience for end users. The auth-backend plugin provides uti…"
+title: "Errors in a custom sign-in strategy"
+description: "Send every failed sign-in of your auth plugin to the shared error page, with a message a user can act on."
 ---
 
-When implementing custom authentication strategies (like LDAP or custom OAuth providers), it's important to provide a consistent error experience for end users. The `@checkstack/auth-backend-api` package provides utilities to redirect authentication errors to a centralized error page with user-friendly messages.
+A custom sign-in strategy (such as LDAP) sends every failure to one shared error page. `@checkstack/auth-backend-api` exports the helpers for it.
 
-## The Error Redirect Utility
+## The error redirect utility
 
 The `redirectToAuthError` utility ensures all authentication errors are handled consistently by redirecting users to `/auth/error` with properly encoded error messages.
 
@@ -13,47 +13,38 @@ The `redirectToAuthError` utility ensures all authentication errors are handled 
 
 ```typescript
 import { redirectToAuthError } from "@checkstack/auth-backend-api";
+import { extractErrorMessage } from "@checkstack/common";
 
-// In your custom HTTP authentication handler
+// In init: served at /api/<your plugin id>/custom/login
 rpc.registerHttpHandler({
   path: "/custom/login",
   handler: async (req: Request) => {
-  try {
-    const credentials = await req.json();
-    
-    // Validate credentials
-    if (!credentials.username || !credentials.password) {
-      return redirectToAuthError({ message: "Username and password are required" });
-    }
-    
-    // Authenticate user
-    const result = await authenticateUser(credentials);
-    
-    if (!result.success) {
-      return redirectToAuthError({
-        message: result.error || "Authentication failed",
-      });
-    }
-    
-    // Success - return session cookie
-    return Response.json({ success: true }, {
-      headers: {
-        "Set-Cookie": `session=${result.sessionToken}; ...`
+    try {
+      const { username, password } = LoginSchema.parse(await req.json());
+
+      const { allowed } = await authClient.checkLoginThrottle({ subject: username });
+      if (!allowed) return redirectToAuthError({ message: "Too many failed sign-ins. Try again later." });
+
+      if (!(await verifyPassword(username, password))) {
+        await authClient.recordLoginFailure({ subject: username });
+        return redirectToAuthError({ message: "Invalid username or password" });
       }
-    });
-    
-  } catch (error) {
-    logger.error("Auth error:", error);
-    const message = error instanceof Error 
-      ? error.message 
-      : "Authentication failed. Please try again.";
-    return redirectToAuthError({ message });
-  }
-},
+
+      return await signIn({ username, req });
+    } catch (error) {
+      logger.error("Sign-in failed", { error: extractErrorMessage(error) });
+      return redirectToAuthError({ message: "Sign-in failed. Try again later or contact an administrator." });
+    }
+  },
 });
 ```
 
-## Available Functions
+`signIn` stands for the success path: `upsertExternalUser`, then
+`createSession`, whose cookies you copy to the response. Never write a session
+cookie yourself. [Custom authentication plugins](/checkstack/developer-guide/security/custom-auth-plugins/#endpoints-available-to-auth-plugins)
+shows it in full.
+
+## Available functions
 
 ### `redirectToAuthError({ message, frontendUrl? })`
 
@@ -102,9 +93,9 @@ const encoded = encodeAuthError({ message: "User not found" });
 // Returns: "User_not_found"
 ```
 
-## Best Practices
+## Best practices
 
-### 1. Use User-Friendly Messages
+### 1. Use messages a user can act on
 
 Always provide clear, actionable error messages:
 
@@ -116,7 +107,7 @@ redirectToAuthError({ message: "Invalid credentials. Please try again." });
 redirectToAuthError({ message: "LDAP bind failed: ERR_INVALID_DN" });
 ```
 
-### 2. Handle All Error Cases
+### 2. Handle all error cases
 
 Ensure every error path redirects to the error page:
 
@@ -124,14 +115,13 @@ Ensure every error path redirects to the error page:
 try {
   // ... auth logic ...
 } catch (error) {
-  // Always redirect, never return JSON errors
-  return redirectToAuthError({
-    message: error instanceof Error ? error.message : "Authentication failed",
-  });
+  // The log gets the reason, the user gets a fixed text. Never return JSON errors.
+  logger.error("Sign-in failed", { error: extractErrorMessage(error) });
+  return redirectToAuthError({ message: "Sign-in failed. Try again later or contact an administrator." });
 }
 ```
 
-### 3. Check Registration Status
+### 3. Check registration status
 
 For strategies that auto-create users, check if registration is allowed:
 
@@ -149,12 +139,12 @@ if (!allowRegistration) {
 }
 ```
 
-## Error Page Behavior
+## Error page behavior
 
 The `/auth/error` page:
 - Decodes underscore-encoded messages (converts `_` back to spaces)
-- Maps technical errors to user-friendly equivalents
-- Provides "Try Again" and "Go Home" buttons for navigation
+- Explains the codes the platform itself sends, such as an account that waits for approval
+- Offers **Try again** and **Go home**
 - Uses consistent styling with the rest of the application
 
 ## Testing
@@ -163,7 +153,7 @@ When testing your custom auth strategy:
 
 1. **Test with invalid credentials:**
    ```bash
-   curl -X POST http://localhost:3000/api/auth-backend/custom/login \
+   curl -X POST http://localhost:3000/api/auth-acme/custom/login \
      -H "Content-Type: application/json" \
      -d '{"username":"wrong","password":"wrong"}'
    ```
@@ -171,7 +161,7 @@ When testing your custom auth strategy:
 
 2. **Test with missing fields:**
    ```bash
-   curl -X POST http://localhost:3000/api/auth-backend/custom/login \
+   curl -X POST http://localhost:3000/api/auth-acme/custom/login \
      -H "Content-Type: application/json" \
      -d '{}'
    ```
@@ -182,6 +172,7 @@ When testing your custom auth strategy:
    - Confirm underscores are converted to spaces
    - Check that messages are clear and actionable
 
-## Example: LDAP Plugin
+## A complete handler
 
-See `plugins/auth-ldap-backend/src/index.ts` for a complete reference implementation that uses `redirectToAuthError` for all error cases in a custom authentication handler.
+[`plugins/auth-ldap-backend/src/index.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/auth-ldap-backend/src/index.ts)
+is a complete sign-in handler with throttle, account linking and session.

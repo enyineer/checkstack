@@ -113,6 +113,8 @@ export const fooDataSourceSpec = defineDashboardDataSourceSpec<FooQuery>({
   // Raise the version with a migration step when FooQuerySchema changes shape.
   query: new Versioned({ version: 1, schema: FooQuerySchema }),
   requiredFields: ["queueId"],
+  // The capabilities a viewer needs, for the editor's public access warning.
+  requiredCapabilities: ["foo.view"],
   ai: {
     useFor: "Backlog of a message queue over time.",
     howToFill: "queueId: from {{tool:foo.listQueues}}. metric: depth (messages) or age (seconds).",
@@ -130,13 +132,20 @@ A panel stores the query document your data source defined, so changing the sche
 
 ```ts
 import { migrationChain, Versioned } from "@checkstack/common";
+import { z } from "zod";
 
-export const fooDataSourceSpec = defineDashboardDataSourceSpec<FooQuery>({
+// The new shape: `metric` is now called `measure`.
+const FooQuerySchemaV2 = z.object({
+  queueId: z.string().default(""),
+  measure: z.enum(["depth", "age"]).default("depth"),
+});
+
+const fooDataSourceSpec = defineDashboardDataSourceSpec<z.infer<typeof FooQuerySchemaV2>>({
   // ...
   query: new Versioned({
     version: 2,
-    schema: FooQuerySchema,
-    migrations: migrationChain<Record<string, unknown>>().step({
+    schema: FooQuerySchemaV2,
+    migrations: migrationChain<FooQuery>().step({
       fromVersion: 1,
       toVersion: 2,
       description: "Rename metric to measure",
@@ -152,7 +161,7 @@ Put the result of `defineDashboardDataSource` in your frontend plugin's `extensi
 
 ```ts
 import { defineDashboardDataSource } from "@checkstack/dashboards-common";
-import { fooDataSourceSpec, type FooQuery } from "@checkstack/foo-common";
+import { fooDataSourceSpec, type FooQuery } from "@acme/foo-common";
 
 // Pass `FooQuery` explicitly: a schema with .default()s does not infer it.
 export const fooDataSource = defineDashboardDataSource<FooQuery>({
@@ -273,7 +282,7 @@ Register your data source spec and any widget from your backend's `init`:
 
 ```ts
 import { dashboardBlockExtensionPoint } from "@checkstack/dashboards-backend-api";
-import { fooDataSourceSpec } from "@checkstack/foo-common";
+import { fooDataSourceSpec } from "@acme/foo-common";
 import { fooSnapshotReader } from "./dashboard-snapshot-readers";
 
 init: async () => {
@@ -331,21 +340,21 @@ The backend contract (`DashboardsApi`) exposes `listDashboards`, `listDashboards
 | `dashboards.home.manage` | No | Pin dashboards to Home for everyone (an admin setting, separate from building dashboards) |
 | `dashboards.published.read` | Yes (also anonymous) | View public dashboards without signing in |
 
-`createDashboard` is parent-gated on `catalog.system`: a team that manages the system may create a dashboard for it, and the chosen team becomes the owner. A global dashboard (no `systemId`) needs the global manage rule or a dashboards create grant. `updateDashboard` and `deleteDashboard` use `idParam`, so a team grant on the dashboard is enough.
+`createDashboard` is parent-gated on `catalog.system`: a team that manages the system may create a dashboard for it, and the chosen team becomes the owner. A global dashboard (no `systemId`) needs the global manage rule or a dashboards create grant. `updateDashboard` and `deleteDashboard` use `{ by: "id" }`, so a team grant on the dashboard is enough.
 
 `getHomePins` resolves the caller's own list when they have one (an empty list included), else the default pins, else none (`resolveHomePins`), skipping any dashboard the caller cannot view. `setMyHomePins` and `setGlobalHomePins` take the complete ordered list (at most `HOME_MAX_PINS`, 20) and reject it, naming every id, when the caller cannot view one. `setGlobalHomePins` is deliberately global-only and needs `dashboards.home.manage`; pinning or resetting your own (`getHomePins`, `setMyHomePins`, `resetMyHomePins`) needs only a signed-in account (`userType: "user"`, no rule). `listDashboards` and `getDashboard` also answer team-grant-only callers (post-filtered to the dashboards their team may see). `getPublicAccessGaps` reports the data sources of a dashboard that a guest cannot use because the Anonymous role lacks a capability; the editor and the `propose` dry run show it as a warning. Every data source spec declares `requiredCapabilities` explicitly (no inference).
 
 ```ts
 createDashboard: proc({
+  // ...
   access: [dashboardsAccess.dashboard.manage],
   instanceAccess: {
-    create: {
-      teamIdParam: "teamId",
-      idField: "id",
-      parent: { resourceType: catalogResourceTypes.system, idParam: "systemId" },
-    },
+    by: "create",
+    teamIdParam: "teamId",
+    idField: "id",
+    parent: { type: catalogResourceTypes.system, idParam: "systemId" },
   },
-})
+}),
 ```
 
 ## Export format

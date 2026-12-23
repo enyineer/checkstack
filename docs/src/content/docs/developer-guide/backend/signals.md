@@ -55,6 +55,8 @@ import { emitsSignal } from "@checkstack/signal-common";
 updateSatellite: proc({
   userType: "authenticated",
   access: [satelliteAccess.satellite.manage],
+  instanceAccess: { by: "id", idParam: "id" },
+  ai: { label: "Update satellite", effect: "mutate", description: "Change a satellite." },
   emits: emitsSignal({
     signal: SATELLITE_CONFIG_CHANGED,
     payload: ({ output }: { input: unknown; output: { id: string } }) => ({
@@ -92,6 +94,7 @@ export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
   // Guests get live runs only after an admin grants this rule to the Anonymous role.
   accessRule: healthCheckAccess.status,
   payloadSchema: z.object({ systemId: z.string(), status: z.string() }),
+  scope: { resourceKey: ({ systemId }) => systemId },
 });
 ```
 
@@ -136,7 +139,7 @@ The broadcast / sendToUser / sendToUsers / sendToAuthorizedUsers methods all rea
 #### Broadcast (All Clients)
 
 ```typescript
-import { SYSTEM_MAINTENANCE } from "@checkstack/system-common";
+import { SYSTEM_MAINTENANCE } from "@acme/widget-common";
 
 // All connected clients receive this
 await signalService.broadcast({
@@ -199,7 +202,7 @@ sequenceDiagram
 ```
 
 ```typescript
-import { WIDGET_CHANGED, widgetAccess } from "@checkstack/widget-common";
+import { WIDGET_CHANGED, widgetAccess } from "@acme/widget-common";
 
 // Only users who may read THIS widget receive the signal
 await signalService.sendToAuthorizedUsers({
@@ -366,6 +369,7 @@ When a backend pod shuts down (a rolling deploy) it sends a WebSocket close fram
 ```ts
 import { computeReconnect } from "./reconnect-delay.logic";
 
+let attempts = 0;
 ws.addEventListener("close", (event) => {
   const { delayMs, nextAttempts } = computeReconnect({
     attempts,
@@ -476,14 +480,25 @@ Prefer multiple specific signals over one generic signal:
 
 ```typescript
 // ✅ Good
-const NOTIFICATION_RECEIVED = createSignal({ plugin: pluginMetadata, id: "received", payloadSchema: ... });
-const NOTIFICATION_READ     = createSignal({ plugin: pluginMetadata, id: "read",     payloadSchema: ... });
+const NOTIFICATION_RECEIVED = createSignal({
+  plugin: pluginMetadata,
+  id: "received",
+  payloadSchema: z.object({ notificationId: z.string() }),
+  scope: "plugin",
+});
+const NOTIFICATION_READ = createSignal({
+  plugin: pluginMetadata,
+  id: "read",
+  payloadSchema: z.object({ notificationId: z.string() }),
+  scope: "plugin",
+});
 
 // ❌ Avoid
 const NOTIFICATION_EVENT = createSignal({
   plugin: pluginMetadata,
   id: "event",
-  payloadSchema: z.object({ type: z.enum(["received", "read"]), ... }),
+  payloadSchema: z.object({ type: z.enum(["received", "read"]), notificationId: z.string() }),
+  scope: "plugin",
 });
 ```
 
@@ -548,7 +563,7 @@ Before this architecture, components manually subscribed to signals just to inva
 ```tsx
 // ❌ Before — pure cache invalidation, redundant
 const thing = client.getThing.useGatedQuery({ systemId });
-useSignal(THING_CHANGED, ({ systemIds }) => {
+useSignal(THING_CHANGED, ({ systemIds }: { systemIds: string[] }) => {
   if (systemIds.includes(systemId)) void thing.refetch();
 });
 ```
@@ -567,18 +582,24 @@ If you find a `useSignal` handler whose body is only a `refetch()` or `usePlugin
 ### signal-common
 
 ```typescript
-// Create a typed signal — id is always `${pluginId}.${event}`
+// Create a typed signal: its id is `${plugin.pluginId}.${id}`
 function createSignal<T>(props: {
-  pluginMetadata: PluginMetadata;
-  event: string;
+  plugin: Pick<PluginMetadata, "pluginId">;
+  id: string;
   payloadSchema: z.ZodType<T>;
-}): Signal<T>
+  /** How the frontend narrows its cache invalidation. */
+  scope: "plugin" | { resourceKey: (payload: T) => string | undefined };
+  /** Lets anonymous sockets that hold this rule receive the signal. */
+  accessRule?: SignalAccessRule;
+}): Signal<T>;
 
 // Signal interface
 interface Signal<T> {
   id: string;
   pluginId: string;
   payloadSchema: z.ZodType<T>;
+  accessRule?: SignalAccessRule;
+  resourceKey?: (payload: unknown) => string | undefined;
 }
 
 // Wire envelope
@@ -587,6 +608,8 @@ interface SignalMessage<T> {
   pluginId: string;
   payload: T;
   timestamp: string;
+  resourceKey?: string;
+  accessRule?: SignalAccessRule;
 }
 
 // SignalService interface
@@ -609,10 +632,11 @@ interface SignalService {
 
 ```typescript
 // Provider component (mounts the WebSocket)
-function SignalProvider(props: {
+interface SignalProviderProps {
   children: React.ReactNode;
   backendUrl?: string;
-}): JSX.Element;
+}
+declare const SignalProvider: React.FC<SignalProviderProps>;
 
 // Subscribe to a single typed signal — use ONLY for non-cache UI side-effects.
 function useSignal<T>(

@@ -86,8 +86,7 @@ stale copy otherwise - see [Keep the tooling current](#keep-the-tooling-current)
 | `--version-tag <tag>` | The dist-tag to resolve (default `latest`). |
 
 The scaffolder resolves the concrete published `@checkstack/*` versions from
-the registry at scaffold time (each package independently - they are 0.x and
-not lockstepped) and writes them as caret ranges in the generated
+the registry at scaffold time (each package on its own, because their versions differ) and writes them as caret ranges in the generated
 `package.json` files. It then runs `git init` in the new directory.
 
 The author, the license and the repository are yours. The install dialog shows

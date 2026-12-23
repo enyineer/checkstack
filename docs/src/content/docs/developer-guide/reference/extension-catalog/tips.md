@@ -36,6 +36,6 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(TourChaptersSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // renders without props
-  metadata: { /* TourChaptersMetadata: fill in contribution: ... */ },
+  metadata: { contribution }, // required fields of TourChaptersMetadata
 });
 ```

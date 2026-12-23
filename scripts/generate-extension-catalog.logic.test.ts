@@ -356,6 +356,7 @@ describe("rendering", () => {
           ...card,
           metadataType: {
             text: "CardMetadata",
+            required: Object.keys(signatures).filter((name) => !signatures[name].includes("?:")),
             members: Object.entries(signatures).map(([name, signature]) => ({
               name,
               signature,
@@ -365,7 +366,7 @@ describe("rendering", () => {
         },
       });
     expect(withMetadata({ title: "title: Text", order: "order?: number" })).toContain(
-      "CardMetadata: fill in title: ... */",
+      "metadata: { title }, // required fields of CardMetadata",
     );
     expect(withMetadata({ order: "order?: number" })).toContain("is optional (CardMetadata)");
     // A point that hands out something to call is not placed in init.

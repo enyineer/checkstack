@@ -7,8 +7,8 @@ agent can **discover**, **understand**, **propose** and **edit** it.
 
 ## The four requirements
 
-1. **Discoverable.** Every procedure the surface calls declares `meta.ai`
-   (`{ effect, description }` - a mutate/destructive effect GENERATES the
+1. **Discoverable.** Every procedure the surface calls declares `ai`
+   (`{ label, effect, description }` - a mutate/destructive effect GENERATES the
    mutation tool, its dry run and its confirm card (`preview`) from the procedure
    itself - `{ handTool: <AiToolRef> }` for a cross-procedure workflow, or a deliberate
    `{ exclude }` with a reason). Descriptions use words a user would search for,
@@ -41,7 +41,7 @@ validate what it cannot see.
 
 ## Checks
 
-- `bun run check:ai-exposure` - every contract procedure declares `meta.ai`.
+- `bun run check:ai-exposure` - every contract procedure declares `ai`.
 - `bun run check:ai-surface` - the real tool set builds; add a new backend that
   registers hand-authored tools or guidance to `HAND_AUTHORED_SOURCES` in
   `scripts/check-ai-surface.ts`.

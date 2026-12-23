@@ -41,8 +41,8 @@ export interface SignalsExplorerTabContext {
 
 export interface SignalsExplorerTabMetadata {
   kind: string; // URL segment, a lower-case slug
-  label: string;
-  order: number;
+  label: Text;
+  order?: number;
   supportedFilters: readonly SignalsFilterKey[];
   /** Read gate: `{ procedure }` of the tab's main multi-stream read. */
   gate: Gate;
@@ -129,10 +129,8 @@ ext.slot(SignalsExplorerTabSlot, {
     label: "Profiles",
     order: 30,
     supportedFilters: ["system", "stream", "service"],
-    access: {
-      accessRule: myAccess.read,
-      objectType: myResourceTypes.stream,
-    },
+    // The multi-stream read the tab makes: whoever may call it sees the tab.
+    gate: { procedure: MyApi.contract.searchProfilesAcrossStreams },
   },
   load: () =>
     import("./components/ProfilesSignalsTab").then((m) => ({

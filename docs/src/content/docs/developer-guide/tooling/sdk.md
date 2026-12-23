@@ -40,8 +40,8 @@ important ones:
 |---|---|
 | `src/client.ts` | Typed `CheckstackClient` interface + `createCheckstackClient` runtime factory |
 | `src/contracts.ts` | Re-exports every `*Api` `ClientDefinition` object |
-| `src/healthcheck.ts` | `defineHealthCheck` runtime + `HealthCheckScript{Context,Result}` types |
-| `src/integration.ts` | `defineIntegration` runtime + `IntegrationScript{Context,Result}` types |
+| `src/healthcheck.ts` | `defineHealthCheck` runtime + `HealthCheckScriptContext` and `HealthCheckScriptResult` types |
+| `src/integration.ts` | `defineIntegration` runtime + `IntegrationScriptContext` and `IntegrationScriptResult` types |
 | `generated/index.d.ts` | Root subpath declaration (for `exports."."`) |
 | `generated/healthcheck.d.ts` | `./healthcheck` subpath declaration |
 | `generated/integration.d.ts` | `./integration` subpath declaration |
@@ -280,8 +280,7 @@ import { defineIntegration } from "@checkstack/sdk/integration";
 - A pending changeset names `@checkstack/sdk` directly (which would fight the
   version stamp).
 - The generated SDK surface changed but no pending changeset exists for any
-  platform package (guards against the silent no-republish drift case described
-  in the plan).
+  platform package (guards against an SDK that is never republished).
 
 When `generate:sdk:check` fails, run `bun run generate:sdk` locally, commit the
 updated `core/sdk/` files, and ensure at least one changeset covers the

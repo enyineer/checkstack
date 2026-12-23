@@ -27,9 +27,7 @@ This system complements the existing role-based access control (RBAC) by adding 
 ### Database Schema
 
 Team membership lives in `team` / `userTeam` / `applicationTeam` / `teamManager`.
-The entire **resource-access layer is a single relation-tuple store** - 
-`relation_tuple` - that replaced the older `resource_team_access` (read/manage),
-`resource_access_settings` (teamOnly), and `resource_create_grant` tables.
+All resource access lives in one table, `relation_tuple`.
 
 ```text
 ┌──────────────┐     ┌──────────────┐     ┌──────────────────────────────┐
@@ -56,18 +54,15 @@ One row means **"`<subject>` has `<relation>` on `<object>`"**:
 - A **team** with `creator` on the type-level object `{objectType}:*` - the
   authority to create resources of that type.
 - The special **`public:*`** subject with a `private` relation is the **privacy
-  marker**: its *presence* closes the global RBAC path for that object (the old
-  `teamOnly = true`, team grants only); its *absence* (the default) keeps the
-  object globally readable. Privacy is an explicit marker rather than "absence
-  of a public marker" so that a private object with zero team grants still
-  denies everyone, preserving the old fail-closed invariant.
+  marker**: its *presence* closes the global RBAC path for that object, so only
+  team roles open it; its *absence* (the default) keeps the object globally
+  readable. Privacy is an explicit marker, so a private object with zero team
+  grants denies everyone.
 
 > [!NOTE]
-> `relation_tuple` is the single source of truth for resource access. `is_owner`
-> became the `owner` relation (one owner per object, partial-unique); read/manage
-> became `viewer`/`editor`; teamOnly became the presence/absence of the private
-> marker; create-capability became `creator` tuples. `subject_id` is polymorphic,
-> so the table has no FK - team deletion clears the team's tuples explicitly.
+> An object has at most one `owner` (a partial unique index). `subject_id` is
+> polymorphic, so the table has no foreign key: deleting a team clears its tuples
+> explicitly.
 
 ### Team roles and the actions they satisfy
 
@@ -187,7 +182,7 @@ tool (`meta.ai`) and returns `{ allowed, summary, sources, blockers, missing }`:
 ```ts
 const answer = await client.explainAccess({
   principal: { type: "team", id: teamId },
-  target: { objectType: "incident.incident", objectId, action: "operate" },
+  target: { objectType: incidentResourceTypes.incident, objectId, action: "operate" },
 });
 // answer.sources: [{ kind: "inherited", label: "Team Payments via Checkout", ... }]
 ```
@@ -212,9 +207,9 @@ When a user authenticates, their team memberships are automatically loaded and i
 interface RealUser {
   type: "user";
   id: string;
-  accessRules: string[];
-  roles: string[];
-  teamIds: string[];  // All teams the user belongs to
+  accessRules?: string[];
+  roles?: string[];
+  teamIds?: string[]; // All teams the user belongs to
   credential?:        // Set when a token signed the request in, not the browser session
     | { kind: "personal-access-token"; tokenId: string }
     | { kind: "oauth-token"; scopes: readonly string[] };
@@ -224,8 +219,8 @@ interface ApplicationUser {
   type: "application";
   id: string;
   name: string;
-  accessRules: string[];
-  teamIds: string[];  // Teams the application is assigned to
+  accessRules?: string[];
+  teamIds?: string[]; // Teams the application is assigned to
 }
 ```
 
@@ -378,12 +373,7 @@ Revokes manager privileges from a team member.
 
 ### Relation-tuple access API
 
-The resource-access layer is the **generic relation-tuple API**. It replaced the
-older per-concept procedures (`getResourceTeamAccess`, `setResourceTeamAccess`,
-`removeResourceTeamAccess`, `getResourceAccessSettings`,
-`setResourceAccessSettings`, `listTeamResourceGrants`, `grantResourceCreate` /
-`revokeResourceCreate`, and the old `checkResourceAccess` /
-`getAccessibleResourceIds` checks). Every procedure addresses an object as
+The resource-access layer is the **generic relation-tuple API**. Every procedure addresses an object as
 `{objectType}:{objectId}`, where `objectType` is the qualified
 `{pluginId}.{resource}` and `objectId` is the resource's own id (or `"*"` for a
 type-level `creator` grant). These signatures are transcribed from
@@ -396,8 +386,7 @@ These power the "Who can change this" editor and the Teams page. Read at
 `auth.teams.read`; writes at `auth.teams.manage`.
 
 ##### `listObjectRelations`
-Team relations on an object plus its public flag (replaces
-`getResourceTeamAccess` + `getResourceAccessSettings`).
+Team relations on an object plus its public flag.
 
 ```typescript
 // Input
@@ -411,8 +400,7 @@ Team relations on an object plus its public flag (replaces
 ```
 
 ##### `writeRelation`
-Set a team's access relation on an object, replacing any it already holds there
-(replaces `setResourceTeamAccess`).
+Set a team's access relation on an object, replacing any it already holds there.
 
 ```typescript
 // Input
@@ -425,8 +413,7 @@ Set a team's access relation on an object, replacing any it already holds there
 ```
 
 ##### `removeRelation`
-Remove all of a team's access relations on an object (replaces
-`removeResourceTeamAccess`).
+Remove all of a team's access relations on an object.
 
 ```typescript
 // Input
@@ -434,7 +421,7 @@ Remove all of a team's access relations on an object (replaces
 ```
 
 ##### `setObjectPublic`
-Toggle the privacy marker (replaces `setResourceAccessSettings`). `isPublic:
+Toggle the privacy marker. `isPublic:
 true` opens the global RBAC path; `false` closes it (team grants only).
 
 ```typescript
@@ -444,7 +431,7 @@ true` opens the global RBAC path; `false` closes it (team grants only).
 
 ##### `listSubjectRelations`
 All concrete-object grants held by a team, for the per-team grant list on the
-Teams page (replaces `listTeamResourceGrants`). `objectId` is opaque; resolve
+Teams page. `objectId` is opaque; resolve
 display names via `resolveResourceNames`.
 
 ```typescript
@@ -459,15 +446,17 @@ display names via `resolveResourceNames`.
 
 ##### `setCreateGrant` / `listTeamCreateGrants`
 Grant or revoke a team's `creator` capability for a resource type, and list the
-types a team may create (replace `grantResourceCreate` / `revokeResourceCreate`
-/ `listResourceCreateGrants`).
+types a team may create.
 
 ```typescript
-// setCreateGrant input
+// setCreateGrant: input
 { objectType: string; teamId: string; allowed: boolean }
 
-// listTeamCreateGrants
-{ teamId: string } -> { resourceTypes: string[] }
+// listTeamCreateGrants: input
+{ teamId: string }
+
+// listTeamCreateGrants: returns
+{ resourceTypes: string[] }
 ```
 
 ##### `canCreate` / `listMyAccessibleResources`
@@ -482,12 +471,18 @@ authenticated mirrors of the S2S `authorizeCreate` / `listAccessibleObjectIds`.
 // True when a team of theirs holds a `creator` grant on `objectType`, OR on any
 // `alsoAcceptCreatorOf` sibling type (see below), OR (when parentType is given)
 // manages at least one object of `parentType`.
+// Input
 { objectType: string; parentType?: string; alsoAcceptCreatorOf?: string[] }
-  -> { allowed: boolean }
+
+// Returns
+{ allowed: boolean }
 
 // listMyAccessibleResources: which of these ids may the caller act on?
+// Input
 { objectType: string; resourceIds: string[]; action: "read" | "manage" }
-  -> { accessibleIds: string[] }
+
+// Returns
+{ accessibleIds: string[] }
 ```
 
 ##### `hasCreateCapability` (S2S)
@@ -499,8 +494,11 @@ when one of the caller's teams holds a type-level `creator` grant on `objectType
 backend gate and the frontend button agree by construction.
 
 ```typescript
+// Input
 { userId: string; userType: "user" | "application"; objectType: string }
-  -> { hasCapability: boolean }
+
+// Returns
+{ hasCapability: boolean }
 ```
 
 ##### The `create.alsoAcceptCreatorOf` sibling gate
@@ -822,8 +820,8 @@ makes that structural. The middleware asks auth for the caller's `ReadScope`
 
 ```ts
 type ReadScope =
-  | { kind: "all"; except: string[] } // global rule: everything but private objects without a grant
-  | { kind: "ids"; ids: string[] }; // team grants: exactly these ids
+  | { kind: "all"; except: readonly string[] } // global rule: everything but private objects without a grant
+  | { kind: "ids"; ids: readonly string[] }; // team grants: exactly these ids
 ```
 
 Services receive the scope and apply it in the query. A service caller gets an
@@ -870,14 +868,15 @@ simply receive only their granted ids.
 
 ```ts
 // contract
-bulkDeleteIncidents: proc({
+const bulkDeleteIncidents = proc({
   userType: "authenticated",
   access: [incidentAccess.incident.manage],
   instanceAccess: { by: "bulk", idsParam: "ids" },
+  // ... docs, ai
 })
   .route({ method: "POST" })
   .input(z.object({ ids: z.array(z.string()).min(1) }))
-  .output(z.object({ results: z.array(BulkIncidentActionResultSchema) })),
+  .output(z.object({ results: z.array(BulkIncidentActionResultSchema) }));
 
 // handler: act ONLY on authorizedIds, report deniedIds as forbidden
 bulkDeleteIncidents: os.bulkDeleteIncidents.handler(async ({ input, context }) => {
@@ -885,7 +884,7 @@ bulkDeleteIncidents: os.bulkDeleteIncidents.handler(async ({ input, context }) =
     authorizedIds: [],
     deniedIds: input.ids, // no partition => fail closed
   };
-  const results = [];
+  const results: BulkIncidentActionResult[] = [];
   for (const id of authorizedIds) results.push({ id, status: await deleteOne(id) });
   for (const id of deniedIds) results.push({ id, status: "forbidden" });
   return { results };
@@ -924,6 +923,7 @@ getBulkSystemHealthStatus: proc({
     action: "read",
     key: "statuses",
   },
+  // ... docs, ai
 })
   .input(z.object({ systemIds: z.array(z.string()) }))
   .output(z.object({
@@ -946,6 +946,7 @@ createConfiguration: proc({
   // teamIdParam: optional input field naming the requested owning team (default "teamId")
   // idField: response field carrying the created resource id (default "id")
   instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
+  // ... docs, ai
 })
   .input(CreateHealthCheckConfigurationSchema.extend({ teamId: z.string().optional() }))
   .output(HealthCheckConfigurationSchema),
@@ -1000,6 +1001,7 @@ createIncident: proc({
     // Anyone who can MANAGE the referenced system(s) may create one for them.
     parent: { type: catalogResourceTypes.system, idParam: "systemIds" },
   },
+  // ... docs, ai
 })
   .input(CreateIncidentInputSchema) // includes systemIds + optional teamId
   .output(IncidentWithSystemsSchema),
@@ -1084,8 +1086,7 @@ object (the decision is the pure `evaluateAccess` in
 4. **Not private, team grants present, `hasGlobalAccess`** → allow (the global
    path is open).
 5. Otherwise **team grants only**: allow iff the caller is in a team holding a
-   relation that satisfies the action (read → viewer|editor|owner; manage →
-   editor|owner).
+   relation that satisfies the action (see [Team roles](#team-roles-and-the-actions-they-satisfy)).
 
 #### Anonymous callers and private objects
 
@@ -1115,40 +1116,33 @@ a safety net. The lookup fails closed: if privacy cannot be determined, an
 anonymous caller sees none of the objects.
 
 ```typescript
-// Pseudocode (see evaluateAccess for the real, tested implementation)
-function check(userTeamIds, tuples, action, hasGlobalAccess) {
-  const teamGrants = tuples.filter(t => t.subjectType === "team" &&
-    ["viewer", "editor", "owner"].includes(t.relation));
-  const isPrivate = tuples.some(t => t.subjectType === "public" && t.relation === "private");
-  const need = action === "manage" ? ["editor", "owner"] : ["viewer", "editor", "owner"];
-  const hasTeamGrant = () =>
-    teamGrants.some(t => userTeamIds.includes(t.subjectId) && need.includes(t.relation));
+// Shortened from evaluateAccess in @checkstack/common
+function check({ userTeamIds, tuples, action, hasGlobalAccess }) {
+  const satisfies = {
+    read: ["viewer", "responder", "editor", "owner"],
+    operate: ["responder", "editor", "owner"],
+    manage: ["editor", "owner"],
+    share: ["owner"],
+  };
+  const viaTeam = tuples.some(
+    (t) =>
+      t.subjectType === "team" &&
+      userTeamIds.includes(t.subjectId) &&
+      satisfies[action].includes(t.relation),
+  );
+  const isPrivate = tuples.some((t) => t.subjectType === "public" && t.relation === "private");
 
-  if (isPrivate) return hasTeamGrant();          // global path closed: team grants only
-  if (teamGrants.length === 0) return hasGlobalAccess; // default-open
-  if (hasGlobalAccess) return true;              // global path open
-  return hasTeamGrant();
+  // A team grant only adds access. Only "private" closes the global path.
+  return isPrivate ? viaTeam : hasGlobalAccess || viaTeam;
 }
 ```
 
 > [!WARNING]
-> **`teamOnly` is enforced per `(resourceType, resourceId)`, on its OWN
-> endpoints only.** `teamOnly` privacy applies wherever the middleware checks a
-> resource against *its own* grants - i.e. an `instanceAccess` keyed to that
-> resource type (`id`/`listFilter`/`record` resolving to the resource's own
-> id). It does **not** propagate to endpoints that gate a resource through a
-> *different* parent type.
->
-> Concretely: a system's sub-resources (health-check history, contacts, links)
-> are read-gated on `catalog.system` (`by: "id"`, `idParam: "systemId"`), so they inherit
-> the *system's* `teamOnly`, not their own. Marking the sub-resource's own type
-> `teamOnly` has no effect on those parent-scoped reads. To make a sub-resource
-> private, either (a) mark its **parent system** `teamOnly` (the parent-scoped
-> read then locks down), or (b) give the sub-resource an `instanceAccess` keyed
-> to its own type so the middleware consults its own `teamOnly`. This is a
-> deliberate consequence of "read access flows through whichever resource the
-> endpoint identifies" - there is no global join from a child back to every
-> ancestor's privacy flag.
+> **Privacy belongs to the object a procedure checks.** A system's contacts and
+> links are read through the system (`by: "id"` with
+> `idParam: "systemId"` on `catalog.system`), so they are as private as the
+> system. To hide them, make the system private (`auth.setObjectPublic`), or
+> check them by a resource type of their own.
 
 ## Integration Guide
 
@@ -1219,10 +1213,9 @@ export const ItemEditor = ({ item }) => {
       {/* ... form fields ... */}
       
       {/* Only show for existing items */}
-      {/* Note: Frontend uses fully qualified type since there's no middleware context */}
       {item?.id && (
         <TeamAccessEditor
-          resourceType="myplugin.item"
+          resourceType={myPluginResourceTypes.item}
           resourceId={item.id}
           compact
           expanded
@@ -1317,66 +1310,76 @@ The teams system defines these access rules:
 
 ## Best Practices
 
-### Naming Resource Types
+### Naming resource types
 
-In **backend contracts**, use simple resource names without the plugin prefix - the middleware auto-qualifies them:
+Declare the resource once with `defineResource` and use its `type` everywhere, in the backend and in the frontend. The stored grants, the RPC middleware and the UI then agree by construction, and you never type a qualified id:
 
-```typescript
-// ✅ Backend: Use simple name (auto-prefixed to "catalog.system")
-system: defineResource({ plugin: pluginMetadata, id: "system", label: "System", levels: { read: { /* ... */ }, manage: { /* ... */ } } }),
+```tsx
+// myplugin-common: the plugin id is added for you, the type is "myplugin.item"
+export const itemResource = defineResource({
+  plugin: pluginMetadata,
+  id: "item",
+  label: "Item",
+  labelPlural: "Items",
+  levels: {
+    read: { description: "View items" },
+    manage: { description: "Create, change and delete items" },
+  },
+});
+
+// myplugin-frontend
+<TeamAccessEditor resourceType={itemResource.type} resourceId={itemId} />
 ```
 
-In **frontend components**, use the fully qualified type since there's no middleware context:
-
-```typescript
-// ✅ Frontend: Use fully qualified type
-<TeamAccessEditor resourceType="catalog.system" resourceId={id} />
-```
-
-**Stored values** in the database are always fully qualified. The qualified type
-is `defineResource(...).type`, which equals
-`qualifyResourceType({ pluginId, resource })` by construction, so it always matches the key the RPC middleware checks:
-- `catalog.system`
-- `healthcheck.healthcheck` (the health-check configuration rule is
-  `defineResource({ plugin: pluginMetadata, id: "healthcheck", ... })`, so its grants key on `healthcheck.healthcheck`,
-  exposed as `healthCheckResourceTypes.configuration`)
-- `incident.incident`
-- `maintenance.maintenance`
+Types of other plugins come from their `*-common` package, such as `catalogResourceTypes.system` (`catalog.system`), `healthCheckResourceTypes.configuration` (`healthcheck.healthcheck`), `incidentResourceTypes.incident` (`incident.incident`) or `maintenanceResourceTypes.maintenance` (`maintenance.maintenance`).
 
 ### Cascade Deletion
 
 When a team is deleted, all of its `relation_tuple` rows are cleared explicitly in the delete handler (the tuple table has no FK because `subject_id` is polymorphic), removing both its resource grants and its create-capability tuples.
 
-### Testing Access Control
+### Testing access control
 
-When testing RLAC in your plugin:
+Call the procedure through `callRouter` as each kind of caller. It runs the real access middleware, so the test fails when the contract declares the wrong mode:
 
-```typescript
-// Create test user with team membership
-const user = {
-  type: "user",
-  id: "test-user",
-  access: [access.itemRead],
-  roles: ["users"],
-  teamIds: ["team-1"],
-};
+```ts
+import { expect, it } from "bun:test";
+import { callRouter, callRouterError, teamPrincipal, userPrincipal } from "@checkstack/test-utils-backend";
+import { itemResource } from "@acme/myplugin-common";
 
-// Mock the auth service for access checks (relation-tuple API)
-const mockAuth = {
-  check: mock(() => Promise.resolve({ hasAccess: true })),
-  listAccessibleObjectIds: mock(() =>
-    Promise.resolve(["item-1", "item-2"]),
-  ),
-};
+it("lets a team read only the items it has a grant on", async () => {
+  const team = teamPrincipal({
+    grants: [{ objectType: itemResource.type, objectId: "item-1", role: "viewer" }],
+  });
+
+  await callRouter({ procedure: router.getItem, input: { id: "item-1" }, as: team });
+
+  const denied = await callRouterError({
+    procedure: router.getItem,
+    input: { id: "item-2" },
+    as: team,
+  });
+  expect(denied).toMatchObject({ code: "FORBIDDEN" });
+});
+
+it("refuses a signed-in user without the rule", async () => {
+  const denied = await callRouterError({
+    procedure: router.getItem,
+    input: { id: "item-1" },
+    as: userPrincipal(),
+  });
+  expect(denied).toMatchObject({ code: "FORBIDDEN" });
+});
 ```
+
+See [Backend test utilities](/checkstack/developer-guide/testing/backend-utilities/) for the other principals.
 
 ## Troubleshooting
 
 ### "Access denied" for resources without grants
 
 Check that:
-1. User has the required access rule for the endpoint
-2. No other team has `teamOnly` set on the resource
+1. The user holds the access rule of the procedure, or a team role on the object that covers its level.
+2. The object is not private. A private object ignores the global rule: only a team role on it (or on its system) opens it.
 
 ### List endpoints not filtering
 
@@ -1389,4 +1392,4 @@ Verify:
 Ensure:
 1. Team exists in the database
 2. User has `auth.teams.manage` access to assign access
-3. Resource type in frontend uses fully qualified name (e.g., `catalog.system`, not just `system`)
+3. The frontend passes the resource's own `type` (see [Naming resource types](#naming-resource-types))

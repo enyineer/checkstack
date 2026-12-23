@@ -3,11 +3,11 @@ title: "Extending the automation platform"
 description: "Register triggers, actions, artifact types, and pure filters into the automation engine from your plugin."
 ---
 
-A plugin contributes to the automation platform by registering definitions into the extension points during its `register()` phase. This page is the reference for each registration. Triggers and artifact types are usually registered in `register()`; actions that capture a service instance register in `init()` (where the service exists) via the same buffered extension point.
+A plugin contributes to the automation platform by registering definitions into its extension points from `init`. This page is the reference for each registration. Registrations are buffered, so the load order of the plugins does not matter; an action that needs one of your services captures it in `init`, where the service exists.
 
 ## The contract package
 
-Everything a plugin contributes to automation lives in `@checkstack/automation-backend-api`: the extension points (`automationTriggerExtensionPoint`, `automationActionExtensionPoint`, `automationArtifactTypeExtensionPoint`, `automationFilterExtensionPoint`, `automationTemplateExtensionPoint`, `automationOutcomeExtensionPoint`, `automationTargetProviderExtensionPoint`, `automationHealthStateExtensionPoint`, `entityExtensionPoint`), the `define*` helpers, the definition types and `automationHooks`. Depend on it instead of `@checkstack/automation-backend`, which is the plugin itself and exports only the test harness (`validateTemplateContributions`, `collectOutcomeSpecs`). `automation-backend` re-exports nothing from the contract package.
+Everything a plugin contributes to automation lives in `@checkstack/automation-backend-api`: the extension points (`automationTriggerExtensionPoint`, `automationActionExtensionPoint`, `automationArtifactTypeExtensionPoint`, `automationFilterExtensionPoint`, `automationTemplateExtensionPoint`, `automationOutcomeExtensionPoint`, `automationTargetProviderExtensionPoint`, `entityExtensionPoint`), the `define*` helpers, the definition types and `automationHooks`. Depend on it instead of `@checkstack/automation-backend`, which is the plugin itself and exports only the test harness (`validateTemplateContributions`, `collectOutcomeSpecs`). `automation-backend` re-exports nothing from the contract package.
 
 ```ts
 import {
@@ -64,10 +64,9 @@ triggers.register(
     label: "Incident created",
     category: "Incidents",
     payloadSchema: z.object({ incidentId: z.string(), severity: z.string() }),
-    hook: incidentHooks.incidentCreated, // must emit { incidentId, severity }
+    hook: incidentHooks.created, // must emit { incidentId, severity }
     contextKey: ({ payload: p }) => p.incidentId, // p is typed from payloadSchema
   }),
-  pluginMetadata,
 );
 ```
 
@@ -101,7 +100,6 @@ triggers.register(
     hook: problemHooks.opened,
     contextKey: ({ payload: p }) => p.problemId,
   }),
-  pluginMetadata,
 );
 ```
 
@@ -130,15 +128,21 @@ import {
 export const latencyTrigger = defineNumericStateTrigger({
   id: "numeric_state",
   label: "Numeric threshold",
+  category: "Latency",
   hook: checkCompletedHook,
   // The payload schema must include the two fields the trigger adds.
-  payloadSchema: checkPayloadSchema.extend(numericStatePayloadFields),
-  readField: ({ payload, field }) => readNumber(payload, field), // null = no value
+  payloadSchema: z.object({
+    systemId: z.string(),
+    latencyMs: z.number().optional(),
+    ...numericStatePayloadFields,
+  }),
+  readField: ({ payload, field }) =>
+    field === "latencyMs" ? (payload.latencyMs ?? null) : null, // null = no value
   contextKey: ({ payload }) => payload.systemId,
   // A sentence when the field name can never resolve; refuses the save.
   describeInvalidField: ({ field }) =>
-    isKnownField(field) ? undefined : `"${field}" is not a number this check reports.`,
-  aliases: ["automation.numeric_state"], // former qualified ids
+    field === "latencyMs" ? undefined : `"${field}" is not a number this check reports.`,
+  aliases: ["latency.threshold"], // former qualified ids
 });
 ```
 
@@ -153,6 +157,7 @@ triggers.register(
   defineTrigger({
     id: "issue_lifecycle",
     label: "Jira issue lifecycle",
+    category: "Jira",
     payloadSchema: issueLifecyclePayloadSchema, // adds `lifecycle`
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
     hook: issueChangedHook,
@@ -160,7 +165,6 @@ triggers.register(
     evaluateConfig: ({ payload: p, config }) => issueLifecyclePhase(p, config) !== undefined,
     projectPayload: ({ payload: p, config }) => ({ ...p, lifecycle: issueLifecyclePhase(p, config) }),
   }),
-  pluginMetadata,
 );
 ```
 
@@ -225,6 +229,7 @@ triggers.register(
   defineTrigger({
     id: "issue_created",
     label: "Jira issue created",
+    category: "Jira",
     payloadSchema: issueChangedPayloadSchema,
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
     hook: issueChangedHook,
@@ -232,7 +237,6 @@ triggers.register(
     connectionProviderId: "integration-jira.jira",
     evaluateConfig: isIssueCreated,
   }),
-  pluginMetadata,
 );
 ```
 
@@ -300,7 +304,6 @@ actions.register(
       };
     },
   }),
-  pluginMetadata,
 );
 ```
 
@@ -312,7 +315,7 @@ An action declares an optional `dryRun` so the editor's **Test this step** panel
 2. **No network.** Never call an external service, not even a read-only endpoint. Describe the request instead. Read-only calls to the platform itself (your own service, or `rpcClient` as the service account) are fine, and they also prove the service account may read the target.
 3. **Validate against live state.** Check that the target (system, incident, issue key, connection) exists and is usable, and report every problem at once with `dryRunProblems`.
 4. **Return the plan.** Use `dryRunPlan({ summary, payload })`. The payload is the exact request, input or `before`/`after` diff the real run would use, with secrets redacted (`redactHeaders`, `redactSecretsInText`).
-5. **Share the plan with `execute`.** Extract one pure `plan` / `buildRequest` function and call it from both `execute` and `dryRun`, so the preview can never drift from the real call.
+5. **Share the plan with `execute`.** Extract one pure function that builds the request and call it from both `execute` and `dryRun`, so the preview can never drift from the real call.
 
 ```ts
 import { dryRunPlan, dryRunProblems, redactHeaders } from "@checkstack/automation-backend-api";
@@ -340,7 +343,10 @@ const action = defineAction({
       payload: { ...request, headers: redactHeaders({ headers: request.headers }) },
     });
   },
-  execute: async ({ config /* ... */ }) => { /* uses buildPostRequest too */ },
+  execute: async ({ config }) => {
+    // ... builds the same request with buildPostRequest and sends it
+    return { ok: true };
+  },
 });
 ```
 
@@ -543,6 +549,7 @@ import { automationFilterExtensionPoint } from "@checkstack/automation-backend-a
 const filters = env.getExtensionPoint(automationFilterExtensionPoint);
 filters.register({
   id: "percent", // qualified on registration: my-plugin.percent
+  label: "Percent",
   description: "Format a 0-1 ratio as a percentage string.",
   args: [{ name: "decimals", optional: true }],
   filter: ({ value, args: [decimals] }) => {
@@ -594,10 +601,21 @@ Declare an outcome with `defineOutcome` and register it on `automationOutcomeExt
 
 ```ts
 import { z } from "zod";
+import { entityKind, Versioned } from "@checkstack/common";
 import {
   automationOutcomeExtensionPoint,
+  defineEntityType,
   defineOutcome,
 } from "@checkstack/automation-backend-api";
+
+const healthEntity = defineEntityType({
+  kind: entityKind("health"),
+  state: z.object({
+    status: z.enum(["healthy", "degraded", "unhealthy"]),
+    systemId: z.string(),
+    environmentId: z.string().optional(),
+  }),
+});
 
 env.getExtensionPoint(automationOutcomeExtensionPoint).register(defineOutcome({
   entity: healthEntity, // types `state` below
@@ -637,7 +655,7 @@ env.getExtensionPoint(automationOutcomeExtensionPoint).register(defineOutcome({
 import { automationTargetProviderExtensionPoint } from "@checkstack/automation-backend-api";
 
 env.getExtensionPoint(automationTargetProviderExtensionPoint).register({
-  dimension: "groups",
+  id: "groups",
   label: "Groups",
   search: ({ query, limit, reader }) => searchGroups({ query, limit, client: reader.rpcClient }),
   describe: ({ ids, reader }) => groupNames({ ids, client: reader.rpcClient }),

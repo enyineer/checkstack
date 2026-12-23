@@ -11,7 +11,7 @@ If you have not written a plugin yet, start with [Write your first plugin](/chec
 
 ## How contributing works
 
-Backend extension points are filled in `register(env)` of a backend plugin. Every extension point handle is already bound to your plugin, so a registration takes one argument:
+Backend extension points are filled from `init` of a backend plugin. `register(env)` only declares, and `env.getExtensionPoint` throws there. The handle is bound to your plugin, so a registration takes one argument:
 
 ```ts
 import { createBackendPlugin } from "@checkstack/backend-api";
@@ -20,9 +20,12 @@ import { notificationStrategyExtensionPoint } from "@checkstack/notification-bac
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env
-      .getExtensionPoint(notificationStrategyExtensionPoint)
-      .register(myStrategy);
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        env.getExtensionPoint(notificationStrategyExtensionPoint).register(myStrategy);
+      },
+    });
   },
 });
 ```
@@ -38,99 +41,142 @@ Rows marked "backend" are registered in a backend plugin and rows marked "fronte
 
 ## Checks and monitoring
 
-| Contribute | Extension point or slot | Import from | Guide |
-| --- | --- | --- | --- |
-| A health check strategy (a kind of check, such as HTTP or SQL) | `healthcheck.strategy`, `healthCheckStrategyExtensionPoint` (backend) | `@checkstack/healthcheck-backend-api` | [Strategies](/checkstack/developer-guide/backend/healthchecks/strategies/) |
-| A collector (an extra metric probe inside a strategy's transport) | `healthcheck.collector`, `healthCheckCollectorExtensionPoint` (backend) | `@checkstack/healthcheck-backend-api` | [Collectors](/checkstack/developer-guide/backend/healthchecks/collectors/) |
-| A telemetry source type (pull or receive logs, metrics, traces) | `telemetry.source`, `telemetrySourceExtensionPoint` (backend) | `@checkstack/telemetry-backend-api` | [Telemetry sources and sinks](/checkstack/developer-guide/backend/telemetry-sources/) |
-| A sink for a signal you own | `telemetry.sink`, `telemetrySinkExtensionPoint` (backend) | `@checkstack/telemetry-backend-api` | [Telemetry sources and sinks](/checkstack/developer-guide/backend/telemetry-sources/) |
-| A satellite capability (telemetry a satellite forwards) | `satellite.capability`, `satelliteCapabilityExtensionPoint` (backend) | `@checkstack/satellite-backend` | [Satellite telemetry](/checkstack/developer-guide/backend/satellite-telemetry/) |
-| Extras on a health check run or configuration page | `healthcheck.run-detail-extras`, `healthcheck.config-details`, `healthcheck.diagram` (frontend) | `@checkstack/healthcheck-common`, `@checkstack/healthcheck-frontend` | [Health check charts](/checkstack/developer-guide/frontend/healthcheck-charts/), [Healthcheck catalog page](/checkstack/developer-guide/reference/extension-catalog/healthcheck/) |
-| A tab on the Signals explorer | `telemetry.signals-explorer.tab` (frontend) | `@checkstack/telemetry-common` | [Signals explorer](/checkstack/developer-guide/frontend/signals-explorer/) |
+| Contribute | Extension point or slot | Side | Import from | Guide |
+| --- | --- | --- | --- | --- |
+| A health check strategy (a kind of check, such as HTTP or SQL) | `healthcheck.strategy` (`healthCheckStrategyExtensionPoint`) | backend | `@checkstack/healthcheck-backend-api` | [Health Check Strategy Development](/checkstack/developer-guide/backend/healthchecks/strategies/) |
+| A collector (an extra metric probe inside a strategy's transport) | `healthcheck.collector` (`healthCheckCollectorExtensionPoint`) | backend | `@checkstack/healthcheck-backend-api` | [Collector Plugin Development](/checkstack/developer-guide/backend/healthchecks/collectors/) |
+| Templates for a strategy another plugin owns | `healthcheck.template` (`healthCheckTemplateExtensionPoint`) | backend | `@checkstack/healthcheck-backend-api` | [Health Check Strategy Development](/checkstack/developer-guide/backend/healthchecks/strategies/) |
+| A section of the check editor | `healthcheck.editor.section` (`HealthCheckEditorSectionSlot`), `healthcheck.editor.assignment-section` (`AssignmentSettingsSectionSlot`) | frontend | `@checkstack/healthcheck-common` | [Extend the health check editor](/checkstack/developer-guide/frontend/extend-health-check-editor/) |
+| The viewer of a collector's result | `healthcheck.result-viewer` (`ResultViewerSlot`) | frontend | `@checkstack/healthcheck-common` | [Result viewer](/checkstack/developer-guide/frontend/result-viewer/) |
+| Extras on a health check run or configuration page | `healthcheck.run-detail-extras` (`RunDetailExtrasSlot`), `healthcheck.config-details` (`HealthCheckConfigDetailsSlot`), `healthcheck.diagram` (`HealthCheckDiagramSlot`) | frontend | `@checkstack/healthcheck-common` | [Health check charts](/checkstack/developer-guide/frontend/healthcheck-charts/), [Extension catalog: healthcheck](/checkstack/developer-guide/reference/extension-catalog/healthcheck/) |
+| A telemetry source type (pull or receive logs, metrics, traces) | `telemetry.source` (`telemetrySourceExtensionPoint`) | backend | `@checkstack/telemetry-backend-api` | [Telemetry sources and sinks](/checkstack/developer-guide/backend/telemetry-sources/) |
+| A sink for a signal you own, and its feed for derived sources | `telemetry.sink` (`telemetrySinkExtensionPoint`), `telemetry.deriveTap` (`telemetryDeriveTapExtensionPoint`) | backend | `@checkstack/telemetry-backend-api` | [Telemetry sources and sinks](/checkstack/developer-guide/backend/telemetry-sources/) |
+| A satellite capability (telemetry a satellite forwards) | `satellite.capability` (`satelliteCapabilityExtensionPoint`) | backend | `@checkstack/satellite-backend-api` | [Satellite telemetry](/checkstack/developer-guide/backend/satellite-telemetry/) |
+| A tab on the Signals explorer | `telemetry.signals-explorer.tab` (`SignalsExplorerTabSlot`) | frontend | `@checkstack/telemetry-common` | [Signals explorer tabs](/checkstack/developer-guide/frontend/signals-explorer/) |
+| The Linked systems section of a stream | `telemetry.stream-system-links` (`StreamSystemLinksSlot`) | frontend | `@checkstack/telemetry-common` | [Stream to system links](/checkstack/developer-guide/backend/system-links/) |
+| Trace correlations or a log event detail block | `tracestream.trace-correlations` (`TraceCorrelationsSlot`), `logstream.event-detail` (`LogEventDetailSlot`) | frontend | `@checkstack/tracestream-common`, `@checkstack/logstream-common` | [Trace correlation](/checkstack/developer-guide/backend/trace-correlation/) |
 
-Catalog pages: [backend-api](/checkstack/developer-guide/reference/extension-catalog/backend-api/), [telemetry](/checkstack/developer-guide/reference/extension-catalog/telemetry/), [satellite](/checkstack/developer-guide/reference/extension-catalog/satellite-backend-api/), [healthcheck](/checkstack/developer-guide/reference/extension-catalog/healthcheck/).
+## Problems and triage
 
-## Notifications and integrations
+| Contribute | Extension point or slot | Side | Import from | Guide |
+| --- | --- | --- | --- | --- |
+| A problem kind (something is broken, with a lifecycle and a story) | `problems.kind` (`problemKindExtensionPoint`) | backend | `@checkstack/problems-backend-api` | [Problems platform](/checkstack/developer-guide/backend/problems/) |
+| A link type or a mute source for problems | `problems.linkType` (`problemLinkTypeExtensionPoint`), `problems.muteSource` (`problemMuteSourceExtensionPoint`) | backend | `@checkstack/problems-backend-api` | [Problems platform](/checkstack/developer-guide/backend/problems/) |
+| Evidence, actions and story links on the problem page | `problems.evidence` (`ProblemEvidenceSlot`), `problems.detail.actions` (`ProblemActionsSlot`), `problems.story-links` (`ProblemStoryLinkSlot`) | frontend | `@checkstack/problems-common` | [Problems platform](/checkstack/developer-guide/backend/problems/) |
+| Issues, tasks, scope or a timeline for triage | `triage.issueSource` (`triageIssueSourceExtensionPoint`), `triage.taskSource` (`triageTaskSourceExtensionPoint`), `triage.scope` (`triageScopeExtensionPoint`), `triage.timeline` (`triageTimelineExtensionPoint`), `triage.coverageGap` (`triageCoverageGapExtensionPoint`), `triage.responder` (`triageResponderExtensionPoint`) | backend | `@checkstack/triage-backend-api` | [Triage (issues, Home scopes and My tasks)](/checkstack/developer-guide/backend/triage/) |
+| Record that someone saw a system's issues (you call it) | `triage.acknowledge` (`triageAcknowledgeExtensionPoint`) | backend | `@checkstack/triage-backend-api` | [Triage (issues, Home scopes and My tasks)](/checkstack/developer-guide/backend/triage/) |
+| Extras in the triage table on Home | `triage.home.summary` (`TriageSummarySlot`), `triage.home.group-actions` (`TriageGroupActionsSlot`), `triage.home.group-detail` (`TriageGroupDetailSlot`), `triage.home.owner-assign` (`TriageOwnerAssignSlot`) | frontend | `@checkstack/triage-common` | [Triage (issues, Home scopes and My tasks)](/checkstack/developer-guide/backend/triage/), [Extension catalog: triage](/checkstack/developer-guide/reference/extension-catalog/triage/) |
+| A wall view for triage wall links | `triage.wallView` (`triageWallViewExtensionPoint`) | backend | `@checkstack/triage-backend-api` | [Dashboard wall snapshots](/checkstack/developer-guide/backend/dashboard-wall-snapshots/) |
+| The page and the pickers of a wall link | `triage.wall-link.view` (`WallLinkViewSlot`), `triage.wall-link.environment-picker` (`WallLinkEnvironmentPickerSlot`) | frontend | `@checkstack/triage-common` | [Dashboard wall snapshots](/checkstack/developer-guide/backend/dashboard-wall-snapshots/) |
+| Extras on an incident or maintenance page | `incident.details` (`IncidentDetailsSlot`), `maintenance.details` (`MaintenanceDetailsSlot`) | frontend | `@checkstack/incident-common`, `@checkstack/maintenance-common` | [Extension Points and Strategies](/checkstack/developer-guide/frontend/extension-points/) |
 
-| Contribute | Extension point or slot | Import from | Guide |
-| --- | --- | --- | --- |
-| A notification channel (email, chat, push) | `notification.strategy`, `notificationStrategyExtensionPoint` (backend) | `@checkstack/notification-backend` | [Notification strategies](/checkstack/developer-guide/backend/notifications/strategies/) |
-| Followable targets and alert types your plugin owns | `notification.follow`, `notificationFollowExtensionPoint` (backend) | `@checkstack/notification-backend` | [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/) |
-| A Follow button on your pages | `FollowButton`, `FollowStatesProvider` (components) | `@checkstack/notification-frontend` | [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/) |
-| Extra controls in the Follow menu for one alert type | `notification.follow-details`, `FollowDetailsSlot` (frontend) | `@checkstack/notification-common` | [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/) |
-| An acknowledge button on a notification | `notification.acknowledgeAction`, `notificationAcknowledgeActionExtensionPoint` (backend) | `@checkstack/backend-api` | [Digests, threads and interactions](/checkstack/developer-guide/backend/notifications/digests-threads-interactions/) |
-| Who may receive notifications about your resource type | `notification.resourceAccess`, `notificationResourceAccessExtensionPoint` (backend) | `@checkstack/notification-backend` | [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/) |
-| An integration provider (connections to an external system that automation actions use) | `integration.provider`, `integrationProviderExtensionPoint` (backend) | `@checkstack/integration-backend-api` | [Integration providers](/checkstack/developer-guide/backend/integrations/providers/), [Integration system](/checkstack/developer-guide/backend/integrations/system/) |
+## Notifications, on-call and integrations
 
-Catalog pages: [notification](/checkstack/developer-guide/reference/extension-catalog/notification/), [integration](/checkstack/developer-guide/reference/extension-catalog/integration-backend-api/).
+| Contribute | Extension point or slot | Side | Import from | Guide |
+| --- | --- | --- | --- | --- |
+| A notification channel (email, chat, push) | `notification.strategy` (`notificationStrategyExtensionPoint`) | backend | `@checkstack/notification-backend-api` | [Notification Strategies](/checkstack/developer-guide/backend/notifications/strategies/) |
+| Followable targets and alert types your plugin owns | `notification.follow` (`notificationFollowExtensionPoint`) | backend | `@checkstack/notification-backend-api` | [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/) |
+| A Follow button on your pages | `FollowButton`, `FollowStatesProvider` | frontend | `@checkstack/notification-frontend` | [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/) |
+| Extra controls in the Follow menu for one alert type | `notification.follow-details` (`FollowDetailsSlot`) | frontend | `@checkstack/notification-common` | [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/) |
+| An acknowledge button on a notification | `notification.acknowledgeAction` (`notificationAcknowledgeActionExtensionPoint`) | backend | `@checkstack/notification-backend-api` | [Digests, threads and interactive buttons](/checkstack/developer-guide/backend/notifications/digests-threads-interactions/) |
+| Who may receive notifications about your resource type, and who received one | `notification.resourceAccess` (`notificationResourceAccessExtensionPoint`), `notification.audience` (`notificationAudienceExtensionPoint`) | backend | `@checkstack/notification-backend-api` | [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/) |
+| The name and icon of what a notification is about | `notification.subject-kind` (`SubjectKindSlot`) | frontend | `@checkstack/notification-common` | [Notification Strategies](/checkstack/developer-guide/backend/notifications/strategies/) |
+| An on-call schedule provider | `oncall.scheduleProvider` (`scheduleProviderExtensionPoint`) | backend | `@checkstack/oncall-backend-api` | [Writing an on-call schedule provider](/checkstack/developer-guide/backend/oncall-schedule-providers/) |
+| A paging sync provider (mirrors pages to an external incident system) | `oncall.pagingSyncProvider` (`pagingSyncProviderExtensionPoint`) | backend | `@checkstack/oncall-backend-api` | [Writing a paging-sync provider](/checkstack/developer-guide/backend/oncall-paging-sync-providers/) |
+| An integration provider (connections to an external system that automation actions use) | `integration.provider` (`integrationProviderExtensionPoint`) | backend | `@checkstack/integration-backend-api` | [Integration providers](/checkstack/developer-guide/backend/integrations/providers/), [Integration system](/checkstack/developer-guide/backend/integrations/system/) |
+
+## Voice
+
+| Contribute | Extension point or slot | Side | Import from | Guide |
+| --- | --- | --- | --- | --- |
+| A voice provider (places phone calls) | `voice.provider` (`voiceProviderExtensionPoint`) | backend | `@checkstack/voice-backend-api` | [Voice platform](/checkstack/developer-guide/backend/voice/) |
+| A node type for call flows (what it does) | `voice.flowNodeType` (`flowNodeTypeExtensionPoint`) | backend | `@checkstack/voice-backend-api` | [Voice platform](/checkstack/developer-guide/backend/voice/) |
+| The editor of such a node type | `voice.flow-node-editor` (`FlowNodeEditorSlot`) | frontend | `@checkstack/voice-common` | [Voice platform](/checkstack/developer-guide/backend/voice/) |
+| A speech engine: text to speech, speech to text | `voice.ttsEngine` (`ttsEngineExtensionPoint`), `voice.speechToText` (`speechToTextEngineExtensionPoint`), `voice.speechLibrary` (`speechLibraryExtensionPoint`) | backend | `@checkstack/voice-backend-api` | [Speech providers](/checkstack/developer-guide/backend/speech-providers/) |
+| The assistant that talks on a call | `voice.callConversation` (`callConversationEngineExtensionPoint`) | backend | `@checkstack/voice-backend-api` | [Voice platform](/checkstack/developer-guide/backend/voice/) |
 
 ## Automation
 
-| Contribute | Extension point or slot | Import from | Guide |
-| --- | --- | --- | --- |
-| An automation trigger | `automation.trigger`, `automationTriggerExtensionPoint` (backend) | `@checkstack/automation-backend` | [Extending the automation platform](/checkstack/developer-guide/backend/automations/extending/) |
-| An automation action | `automation.action`, `automationActionExtensionPoint` (backend) | `@checkstack/automation-backend` | [Extending the automation platform](/checkstack/developer-guide/backend/automations/extending/) |
-| An artifact type (a typed payload actions produce and consume) | `automation.artifactType`, `automationArtifactTypeExtensionPoint` (backend) | `@checkstack/automation-backend` | [Extending the automation platform](/checkstack/developer-guide/backend/automations/extending/) |
-| A template filter | `automation.filter`, `automationFilterExtensionPoint` (backend) | `@checkstack/automation-backend` | [Extending the automation platform](/checkstack/developer-guide/backend/automations/extending/) |
-| An example automation template | `automation.template`, `automationTemplateExtensionPoint` (backend) | `@checkstack/automation-backend` | [Templates](/checkstack/developer-guide/backend/automations/templates/) |
-| A reactive entity kind | `automation.entity`, `entityExtensionPoint` (backend) | `@checkstack/automation-backend` | [Entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/) |
-| Dropdown options for the automation editor | `automation.editor.options-resolvers` (frontend) | `@checkstack/automation-common` | [Extending the automation platform](/checkstack/developer-guide/backend/automations/extending/) |
-
-Catalog page: [automation](/checkstack/developer-guide/reference/extension-catalog/automation/).
+| Contribute | Extension point or slot | Side | Import from | Guide |
+| --- | --- | --- | --- | --- |
+| An automation trigger, action or artifact type | `automation.trigger` (`automationTriggerExtensionPoint`), `automation.action` (`automationActionExtensionPoint`), `automation.artifactType` (`automationArtifactTypeExtensionPoint`) | backend | `@checkstack/automation-backend-api` | [Extending the automation platform](/checkstack/developer-guide/backend/automations/extending/) |
+| A template filter | `automation.filter` (`automationFilterExtensionPoint`) | backend | `@checkstack/automation-backend-api` | [Extending the automation platform](/checkstack/developer-guide/backend/automations/extending/) |
+| An example automation template | `automation.template` (`automationTemplateExtensionPoint`) | backend | `@checkstack/automation-backend-api` | [Automation templates](/checkstack/developer-guide/backend/automations/templates/) |
+| An outcome over many systems, and a dimension to target them by | `automation.outcome` (`automationOutcomeExtensionPoint`), `automation.targetProvider` (`automationTargetProviderExtensionPoint`) | backend | `@checkstack/automation-backend-api` | [Extending the automation platform](/checkstack/developer-guide/backend/automations/extending/) |
+| A reactive entity kind | `automation.entity` (`entityExtensionPoint`) | backend | `@checkstack/automation-backend-api` | [Entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/) |
+| Links to your resources on automation pages | `automation.entity-links` (`AutomationEntityLinkSlot`) | frontend | `@checkstack/automation-common` | [Automation primitives reference](/checkstack/developer-guide/backend/automations/primitives/) |
 
 ## AI
 
-| Contribute | Extension point or slot | Import from | Guide |
-| --- | --- | --- | --- |
-| An AI tool from a procedure | `meta.ai` on the contract procedure (no registration) | `@checkstack/common` (`proc`) | [Tool registry](/checkstack/developer-guide/ai/tool-registry/), [Propose and apply](/checkstack/developer-guide/ai/propose-apply/) |
-| A hand-authored AI tool (a workflow across procedures) | `ai.tool`, `aiToolExtensionPoint` (backend) | `@checkstack/ai-backend` | [Registering AI tools](/checkstack/developer-guide/ai/registering-tools/) |
-| A guidance section (how to use your tools well) | `ai.guidance`, `aiGuidanceExtensionPoint` (backend) | `@checkstack/ai-backend` | [Registering AI tools](/checkstack/developer-guide/ai/registering-tools/) |
-| A builtin skill (a reusable prompt) | `ai.skill`, `aiSkillExtensionPoint` (backend) | `@checkstack/ai-backend` | [Skills](/checkstack/developer-guide/ai/skills/) |
+| Contribute | Extension point or slot | Side | Import from | Guide |
+| --- | --- | --- | --- | --- |
+| An AI tool from a procedure | `ai` on the contract procedure (no registration) | common | `@checkstack/common` (`proc`) | [Tool registry](/checkstack/developer-guide/ai/tool-registry/), [Propose and apply](/checkstack/developer-guide/ai/propose-apply/) |
+| A hand-authored AI tool (a workflow across procedures) | `ai.tool` (`aiToolExtensionPoint`) | backend | `@checkstack/ai-backend-api` | [Registering AI tools from a plugin](/checkstack/developer-guide/ai/registering-tools/) |
+| A guidance section (how to use your tools well) | `ai.guidance` (`aiGuidanceExtensionPoint`) | backend | `@checkstack/ai-backend-api` | [Registering AI tools from a plugin](/checkstack/developer-guide/ai/registering-tools/) |
+| A builtin skill (a reusable prompt) | `ai.skill` (`aiSkillExtensionPoint`) | backend | `@checkstack/ai-backend-api` | [AI skills](/checkstack/developer-guide/ai/skills/) |
+| A script context (what a script can read where it runs) | `ai.scriptContext` (`aiScriptContextExtensionPoint`) | backend | `@checkstack/ai-backend-api` | [Context tools](/checkstack/developer-guide/ai/context-tools/) |
+| A kind of scope for AI memories | `ai.systemScope` (`aiSystemScopeExtensionPoint`) | backend | `@checkstack/ai-backend-api` | [Assistant memory](/checkstack/developer-guide/ai/memory/) |
+| The validator of configurations your registry owns | `ai.configRegistryValidator` (`configRegistryValidatorExtensionPoint`) | backend | `@checkstack/backend-api` | [Forms and fields](/checkstack/developer-guide/frontend/forms-and-fields/) |
 
-Catalog page: [ai](/checkstack/developer-guide/reference/extension-catalog/ai-backend-api/). Anything a user can do in your UI must be discoverable, understandable, proposable and editable by an agent; the checks are `bun run check:ai-exposure` in the monorepo and `bun run doctor` in a standalone plugin.
+## Dashboards, status pages and embeds
 
-## Dashboards and status pages
+| Contribute | Extension point or slot | Side | Import from | Guide |
+| --- | --- | --- | --- | --- |
+| A dashboard data source or widget, visible to AI agents | `dashboards.block` (`dashboardBlockExtensionPoint`) | backend | `@checkstack/dashboards-backend-api` | [Dashboard data sources and visualizations](/checkstack/developer-guide/frontend/dashboards/) |
+| A dashboard data source (query editor and runner) or visualization | `dashboards.data-source` (`DashboardDataSourceSlot`), `dashboards.visualization` (`DashboardVisualizationSlot`) | frontend | `@checkstack/dashboards-common` | [Dashboard data sources and visualizations](/checkstack/developer-guide/frontend/dashboards/) |
+| Panels of a dashboard template | `dashboards.template-panels` (`DashboardTemplatePanelsSlot`) | frontend | `@checkstack/dashboards-common` | [Dashboard data sources and visualizations](/checkstack/developer-guide/frontend/dashboards/) |
+| A status page widget type | `statuspage.widgetType` (`statusWidgetTypeExtensionPoint`) | backend | `@checkstack/status-page-backend-api` | [Status pages](/checkstack/developer-guide/architecture/status-pages/) |
+| The renderer and the editor parts of a status page widget | `statuspage.widget-renderer` (`StatusWidgetRendererSlot`), `statuspage.widget-editor-part` (`StatusWidgetEditorPartSlot`) | frontend | `@checkstack/status-page-common` | [Status pages](/checkstack/developer-guide/architecture/status-pages/) |
+| A public detail page of an item a widget links to | `statuspage.public-event-detail` (`PublicEventDetailSlot`) | frontend | `@checkstack/status-page-common` | [Status pages](/checkstack/developer-guide/architecture/status-pages/) |
+| A scope picker in the status page builder | `statuspage.builder.scope-source` (`StatusPageScopeSourceSlot`) | frontend | `@checkstack/status-page-common` | [Status pages](/checkstack/developer-guide/architecture/status-pages/) |
+| A widget for other sites (Backstage), and the links from their entities to your resources | `embed.widget` (`widgetExtensionPoint`), `embed.entityLink` (`entityLinkProviderExtensionPoint`) | backend | `@checkstack/embed-backend-api` | [Backstage interface](/checkstack/developer-guide/integrations/backstage-interface/) |
 
-| Contribute | Extension point or slot | Import from | Guide |
-| --- | --- | --- | --- |
-| A dashboard data source or widget, visible to AI agents (backend) | `dashboards.block`, `dashboardBlockExtensionPoint` (backend) | `@checkstack/dashboards-backend-api` | [Dashboard data sources and visualizations](/checkstack/developer-guide/frontend/dashboards/) |
-| A dashboard data source (query editor and runner) | `dashboards.data-source`, `DashboardDataSourceSlot` (frontend) | `@checkstack/dashboards-common` | [Dashboard data sources and visualizations](/checkstack/developer-guide/frontend/dashboards/) |
-| A dashboard visualization | `dashboards.visualization`, `DashboardVisualizationSlot` (frontend) | `@checkstack/dashboards-common` | [Dashboard data sources and visualizations](/checkstack/developer-guide/frontend/dashboards/) |
-| A status page widget type | `statuspage.widgetType`, `statusWidgetTypeExtensionPoint` (backend) | `@checkstack/status-page-backend-api` | [Status pages](/checkstack/developer-guide/architecture/status-pages/) |
-| The renderer of a status page widget | `statuspage.widget-renderer`, `StatusWidgetRendererSlot` (frontend) | `@checkstack/status-page-common` | [Status pages](/checkstack/developer-guide/architecture/status-pages/) |
-| A scope picker in the status page builder | `statuspage.builder.scope-source` (frontend) | `@checkstack/status-page-common` | [Status pages](/checkstack/developer-guide/architecture/status-pages/) |
-| A wall view for triage wall links | `triage.wallView`, `triageWallViewExtensionPoint` (backend) | `@checkstack/triage-backend-api` | [Dashboard wall snapshots](/checkstack/developer-guide/backend/dashboard-wall-snapshots/) |
+## Catalog and system page
 
-Catalog pages: [dashboards](/checkstack/developer-guide/reference/extension-catalog/dashboards/), [status-page](/checkstack/developer-guide/reference/extension-catalog/status-page/), [triage](/checkstack/developer-guide/reference/extension-catalog/triage/).
+| Contribute | Extension point or slot | Side | Import from | Guide |
+| --- | --- | --- | --- | --- |
+| A tab on the system page, or a section in another plugin's tab | `catalog.system-tabs` (`SystemTabsSlot`), `catalog.system-tab-sections` (`SystemTabSectionsSlot`) | frontend | `@checkstack/catalog-common` | [Extension Points and Strategies](/checkstack/developer-guide/frontend/extension-points/), [Plugin UX hooks](/checkstack/developer-guide/frontend/plugin-ux-hooks/) |
+| A card, rail section, header action, badge or settings section on the system page | `catalog.system-overview-cards` (`SystemOverviewCardsSlot`), `catalog.system-rail-sections` (`SystemRailSectionsSlot`), `catalog.system-actions-menu` (`SystemActionsSlot`), `catalog.system-state-badges` (`SystemStateBadgesSlot`), `catalog.system-settings-sections` (`SystemSettingsSectionsSlot`) | frontend | `@checkstack/catalog-common` | [Extension Points and Strategies](/checkstack/developer-guide/frontend/extension-points/), [Plugin UX hooks](/checkstack/developer-guide/frontend/plugin-ux-hooks/) |
+| Actions on the systems list (one system or many) | `catalog.system-actions` (`CatalogSystemActionsSlot`), `catalog.system-bulk-actions` (`CatalogSystemBulkActionsSlot`) | frontend | `@checkstack/catalog-common` | [Extension Points and Strategies](/checkstack/developer-guide/frontend/extension-points/) |
+| Health, data and cells of the catalog browse and groups pages | `catalog.browse-health` (`CatalogBrowseHealthSlot`), `catalog.browse-data-boundary` (`CatalogBrowseDataBoundarySlot`), `catalog.group-row` (`CatalogGroupRowSlot`) | frontend | `@checkstack/catalog-common` | [Extension Points and Strategies](/checkstack/developer-guide/frontend/extension-points/), [Extension catalog: catalog](/checkstack/developer-guide/reference/extension-catalog/catalog/) |
+| A source for the system hub (situation and recent activity) | `catalog.systemHub` (`systemHubExtensionPoint`) | backend | `@checkstack/catalog-backend-api` | [System hub](/checkstack/developer-guide/backend/system-hub/) |
 
-## Catalog, system page and triage
+## App shell, Home and forms
 
-| Contribute | Extension point or slot | Import from | Guide |
-| --- | --- | --- | --- |
-| A tab, card, action or section on the system page | `catalog.system-tabs` (`SystemTabsSlot`), `system-overview-cards`, `system-actions-menu`, `system-settings-sections` (frontend) | `@checkstack/catalog-common` | [Extension points and strategies](/checkstack/developer-guide/frontend/extension-points/), [Plugin UX hooks](/checkstack/developer-guide/frontend/plugin-ux-hooks/) |
-| A source for the system hub (situation and recent activity) | `catalog.systemHub`, `systemHubExtensionPoint` (backend) | `@checkstack/catalog-backend-api` | [System hub](/checkstack/developer-guide/backend/system-hub/) |
-| Issues, tasks, scope or a timeline for triage | `triage.issueSource`, `triage.taskSource`, `triage.scope`, `triage.systemDirectory`, `triage.timeline`, `triage.coverageGap`, `triage.acknowledge` (backend) | `@checkstack/triage-backend-api` | [Triage](/checkstack/developer-guide/backend/triage/) |
-| Extras on an incident or maintenance page | `incident.details`, `maintenance.details` (frontend) | `@checkstack/incident-common`, `@checkstack/maintenance-common` | [Frontend plugins](/checkstack/developer-guide/frontend/plugins/), [Incident catalog page](/checkstack/developer-guide/reference/extension-catalog/incident/) |
-| Trace correlations or a log event detail block | `tracestream.trace-correlations`, `logstream.event-detail` (frontend) | `@checkstack/tracestream-common`, `@checkstack/logstream-common` | [Trace correlation](/checkstack/developer-guide/backend/trace-correlation/) |
-
-Catalog pages: [catalog](/checkstack/developer-guide/reference/extension-catalog/catalog/), [triage](/checkstack/developer-guide/reference/extension-catalog/triage/), [incident](/checkstack/developer-guide/reference/extension-catalog/incident/), [maintenance](/checkstack/developer-guide/reference/extension-catalog/maintenance/).
+| Contribute | Extension point or slot | Side | Import from | Guide |
+| --- | --- | --- | --- | --- |
+| A section, a line or a warning on Home | `core.home.section` (`HomeSectionSlot`), `core.home.top` (`HomeTopSlot`), `core.home.attention-insert` (`HomeAttentionInsertSlot`), `core.home.verdict-warning` (`HomeVerdictWarningSlot`) | frontend | `@checkstack/frontend-api` | [Extension Points and Strategies](/checkstack/developer-guide/frontend/extension-points/) |
+| A widget of the dashboards widget picker | `core.dashboard.widget` (`DashboardSlot`) | frontend | `@checkstack/frontend-api` | [Extension Points and Strategies](/checkstack/developer-guide/frontend/extension-points/) |
+| The renderer of a field kind | `core.forms.field-renderer` (`FieldRendererSlot`) | frontend | `@checkstack/frontend-api` | [Forms and fields](/checkstack/developer-guide/frontend/forms-and-fields/) |
+| The options of a dropdown field, on any form | `core.forms.options-resolver` (`OptionsResolverSlot`) | frontend | `@checkstack/frontend-api` | [Forms and fields](/checkstack/developer-guide/frontend/forms-and-fields/) |
+| A banner, a badge or a count in the app shell | `core.shell.banner` (`AppBannerSlot`), `core.shell.ia-badge` (`IaBadgeSlot`), `core.shell.landing.stat` (`IaLandingStatSlot`), `core.shell.nav-item.decorator` (`NavItemDecoratorSlot`) | frontend | `@checkstack/frontend-api` | [App shell](/checkstack/developer-guide/frontend/app-shell/) |
+| A component without UI that runs once in the shell | `core.shell.headless` (`ShellHeadlessSlot`), `core.shell.app-status` (`AppStatusSlot`) | frontend | `@checkstack/frontend-api` | [App shell](/checkstack/developer-guide/frontend/app-shell/) |
+| An entry of the top bar, the user menu or the page title row | `core.shell.topbar.actions` (`TopBarActionsSlot`), `core.shell.topbar.scope` (`TopBarScopeSlot`), `core.shell.topbar.search` (`TopBarSearchSlot`), `core.shell.user-menu.items` (`UserMenuItemsSlot`), `core.page.actions` (`PageActionsSlot`) | frontend | `@checkstack/frontend-api` | [App shell](/checkstack/developer-guide/frontend/app-shell/) |
+| A panel, a sidebar mode or client-side palette rows | `core.shell.right-panel` (`ShellRightPanelSlot`), `core.shell.sidebar.mode` (`SidebarModeSlot`), `core.shell.sidebar.top` (`SidebarTopBandSlot`), `core.shell.palette.results` (`PaletteResultsSlot`) | frontend | `@checkstack/frontend-api` | [App shell](/checkstack/developer-guide/frontend/app-shell/) |
+| Reload your queries on another plugin's signals | `core.signals.foreign` (`ForeignSignalsSlot`) | frontend | `@checkstack/frontend-api` | [Query Invalidation](/checkstack/developer-guide/frontend/query-invalidation/) |
+| The frame of the settings area (the platform fills it, one filler only) | `core.settings.shell` (`SettingsShellSlot`) | frontend | `@checkstack/frontend-api` | [Extension catalog: frontend-api (part 1 of 2)](/checkstack/developer-guide/reference/extension-catalog/frontend-api/) |
+| A section of the About page | `about.sections` (`AboutSectionsSlot`) | frontend | `@checkstack/about-common` | [Extension Points and Strategies](/checkstack/developer-guide/frontend/extension-points/) |
+| A welcome tour chapter: its steps | `tips.tour.chapters` (`TourChaptersSlot`) | frontend | `@checkstack/tips-common` | [Adding a tour chapter](/checkstack/developer-guide/frontend/tour-chapters/) |
+| A welcome tour chapter: its progress on the server | `tips.tourChapter` (`tourChapterExtensionPoint`) | backend | `@checkstack/tips-backend-api` | [Adding a tour chapter](/checkstack/developer-guide/frontend/tour-chapters/) |
 
 ## Platform services
 
-| Contribute | Extension point or slot | Import from | Guide |
-| --- | --- | --- | --- |
-| A GitOps entity kind | `gitops.entityKind`, `entityKindExtensionPoint` (backend) | `@checkstack/gitops-backend-api` | [GitOps entity kinds](/checkstack/developer-guide/backend/gitops/entity-kinds/) |
-| A secret backend (Vault, a cloud store) | `secrets.backend`, `secretBackendExtensionPoint` (backend) | `@checkstack/secrets-backend-api` | [Secrets platform](/checkstack/developer-guide/backend/secrets/) |
-| Report the secret references your plugin stores | `secrets.reference`, `secretReferenceExtensionPoint` (backend) | `@checkstack/secrets-backend-api` | [Secrets platform](/checkstack/developer-guide/backend/secrets/) |
-| A search provider (commands, results, settings in the palette) | `command.searchProvider`, `searchProviderExtensionPoint` (backend) | `@checkstack/command-backend-api` | [Command palette and search](/checkstack/developer-guide/backend/command-palette/) |
-| An authentication strategy | `auth.strategy`, `authStrategyExtensionPoint` (backend) | `@checkstack/auth-backend-api` | [Custom auth plugins](/checkstack/developer-guide/security/custom-auth-plugins/) |
-| A queue backend | `queue.backend`, `queueBackendExtensionPoint` (backend) | `@checkstack/backend-api` | [Queue system](/checkstack/developer-guide/backend/queue-system/) |
-| A cache backend | `cache.backend`, `cacheBackendExtensionPoint` (backend) | `@checkstack/backend-api` | [Cache system](/checkstack/developer-guide/backend/cache-system/) |
-| A storage adapter (S3, a folder, a database) | `storage.adapter`, `storageAdapterExtensionPoint` (backend) | `@checkstack/storage-backend-api` | [Storage platform](/checkstack/developer-guide/backend/storage/) |
-| A usage metric for opt-in usage reporting | `usage-reporting.metric`, `usageMetricsExtensionPoint` (backend) | `@checkstack/usage-reporting-backend-api` | [Usage reporting internals](/checkstack/developer-guide/backend/usage-reporting/) |
-| A welcome tour chapter | `tour:` on `createFrontendPlugin`, `tips.tourChapter`, `tourChapterExtensionPoint` (backend) | `@checkstack/tips-common`, `@checkstack/tips-backend-api` | [Adding a tour chapter](/checkstack/developer-guide/frontend/tour-chapters/) |
-
-Catalog pages: [gitops](/checkstack/developer-guide/reference/extension-catalog/gitops-backend-api/), [secrets-backend-api](/checkstack/developer-guide/reference/extension-catalog/secrets-backend-api/), [command](/checkstack/developer-guide/reference/extension-catalog/command-backend-api/), [auth](/checkstack/developer-guide/reference/extension-catalog/auth/), [usage-reporting](/checkstack/developer-guide/reference/extension-catalog/usage-reporting-backend-api/), [tips](/checkstack/developer-guide/reference/extension-catalog/tips/).
+| Contribute | Extension point or slot | Side | Import from | Guide |
+| --- | --- | --- | --- | --- |
+| A GitOps entity kind or a repository provider | `gitops.entityKind` (`entityKindExtensionPoint`), `gitops.providerType` (`gitopsProviderTypeExtensionPoint`) | backend | `@checkstack/gitops-backend-api` | [GitOps Entity Kinds](/checkstack/developer-guide/backend/gitops/entity-kinds/) |
+| A secret backend (Vault, a cloud store) | `secrets.backend` (`secretBackendExtensionPoint`) | backend | `@checkstack/secrets-backend-api` | [Secrets platform](/checkstack/developer-guide/backend/secrets/) |
+| Report the secret references your plugin stores | `secrets.reference` (`secretReferenceExtensionPoint`) | backend | `@checkstack/secrets-backend-api` | [Secrets platform](/checkstack/developer-guide/backend/secrets/) |
+| A search provider (commands, results, settings in the palette) | `command.searchProvider` (`searchProviderExtensionPoint`) | backend | `@checkstack/command-backend-api` | [Command Palette & Search](/checkstack/developer-guide/backend/command-palette/) |
+| An authentication strategy, or a channel for its link codes | `auth.strategy` (`authStrategyExtensionPoint`), `auth.linkCodeChannel` (`linkCodeChannelExtensionPoint`) | backend | `@checkstack/auth-backend-api` | [Custom auth plugins](/checkstack/developer-guide/security/custom-auth-plugins/) |
+| The sign-in step of a method and a section of the team page | `auth.sign-in-method` (`SignInMethodSlot`), `auth.team-detail.sections` (`TeamDetailSectionsSlot`) | frontend | `@checkstack/auth-common` | [Custom auth plugins](/checkstack/developer-guide/security/custom-auth-plugins/), [Extension Points and Strategies](/checkstack/developer-guide/frontend/extension-points/) |
+| A queue backend | `queue.backend` (`queueBackendExtensionPoint`) | backend | `@checkstack/backend-api` | [Queue system](/checkstack/developer-guide/backend/queue-system/) |
+| A cache backend | `cache.backend` (`cacheBackendExtensionPoint`) | backend | `@checkstack/backend-api` | [Cache System](/checkstack/developer-guide/backend/cache-system/) |
+| A storage adapter (S3, a folder, a database) | `storage.adapter` (`storageAdapterExtensionPoint`) | backend | `@checkstack/storage-backend-api` | [Storage platform](/checkstack/developer-guide/backend/storage/) |
+| A source to install plugins from | `pluginmanager.installer` (`pluginInstallerExtensionPoint`) | backend | `@checkstack/backend-api` | [Plugin distribution and packing](/checkstack/developer-guide/architecture/plugin-distribution/) |
+| Pages on a custom domain or a public path | `core.publicHost` (`publicHostResolverExtensionPoint`), `core.publicPath` (`publicPathExtensionPoint`) | backend | `@checkstack/backend-api` | [App boot and the bootstrap contract](/checkstack/developer-guide/frontend/app-boot/), [Status pages](/checkstack/developer-guide/architecture/status-pages/) |
+| A pinned download for installs without internet access | `outbound-proxy.pinnedArtifact` (`pinnedArtifactExtensionPoint`) | backend | `@checkstack/outbound-proxy-backend-api` | [Outbound network and verified downloads](/checkstack/developer-guide/backend/outbound-network/) |
+| A notice about what an upgrade changed | `updates.upgradeNotice` (`upgradeNoticeExtensionPoint`) | backend | `@checkstack/updates-backend-api` | [Upgrade notices](/checkstack/developer-guide/backend/upgrade-notices/) |
+| A usage metric for opt-in usage reporting | `usage-reporting.metric` (`usageMetricsExtensionPoint`) | backend | `@checkstack/usage-reporting-backend-api` | [Usage reporting internals](/checkstack/developer-guide/backend/usage-reporting/) |
 
 ## Your own pages, settings and data
 

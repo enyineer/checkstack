@@ -28,5 +28,5 @@ import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(searchProviderExtensionPoint).register(/* contribution: RegisterSearchProviderOptions */);
+env.getExtensionPoint(searchProviderExtensionPoint).register(contribution); // contribution: RegisterSearchProviderOptions
 ```

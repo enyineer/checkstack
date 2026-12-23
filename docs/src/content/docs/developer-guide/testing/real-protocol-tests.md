@@ -25,8 +25,10 @@ Protocols with no container (HTTP, TCP, TLS, webhooks, gRPC, RCON) use in-proces
 | `ssh` | `linuxserver/openssh-server` | 25022 | user `ituser`, password or key from `test-fixtures/it/ssh/` |
 | `dns` | `coredns/coredns` | 25053 (udp+tcp) | zone `it.test` with A, AAAA, CNAME, MX, TXT records |
 | `dns-drift` | `coredns/coredns` | 25054 (udp+tcp) | the same zone with a different SOA serial and `drift.it.test` A record, for nameserver-consistency tests |
+| `proxy` | `ubuntu/squid` | 25128 | forward proxy without a login; it tunnels to `it-host.test`, which is the machine that runs the tests |
 | `snmp` | Alpine + Net-SNMP (built locally) | 25161 (udp) | v2c community `public`, v3 user `itv3` (authPriv, SHA + AES) |
 | `mailpit` | `axllent/mailpit` | 25025 (SMTP), 25026 (API) | accepts any auth; read mail over `/api/v1` |
+| `mailpit-tls` | `axllent/mailpit` with STARTTLS | 25027 (SMTP), 25028 (API) | accepts any auth; test-only certificate |
 | `greenmail` | `greenmail/standalone` (SMTP, POP3, IMAP and their implicit-TLS twins) | 25035 SMTP, 25036 POP3, 25037 IMAP, 25038 SMTPS, 25039 IMAPS, 25040 POP3S | mailbox `ituser` / `it-mail-pass` (`ituser@it.test`); mail sent over SMTP lands in it |
 | `dovecot` | `dovecot/dovecot` (IMAP and POP3 that require TLS before login) | 25143 IMAP, 25993 IMAPS, 25110 POP3, 25995 POP3S | any user with password `it-dovecot-pass`; STARTTLS and STLS with the test-only certificate |
 | `mosquitto` | `eclipse-mosquitto` | 25883 (password), 25884 (anonymous), 25885 (TLS) | user `ituser` / `it-mqtt-pass`; TLS with the test-only certificate |
@@ -35,6 +37,8 @@ Protocols with no container (HTTP, TCP, TLS, webhooks, gRPC, RCON) use in-proces
 | `ldap` | `osixia/openldap` | 25389 | base `dc=checkstack,dc=test`, users `alice` and `bob`, groups `admins` and `operators` |
 | `keycloak` | `keycloak` (dev mode) | 25081 (+25090 management) | realm `checkstack-it`, SAML client `checkstack-it-sp`, users `alice` and `bob` |
 | `jenkins` | `jenkins/jenkins:lts-jdk21` | 25082 | user `admin` with a fixed API token, job `it-freestyle`, offline node `it-offline-agent` |
+| `goalert` | `goalert/goalert` | 25083 | admin user `admin` / `it-goalert-admin-pass` |
+| `goalert-db` | `postgres:16-alpine` | none (used by `goalert` only) | database `goalert` |
 | `asterisk` | `andrius/asterisk` | 25060 (SIP udp+tcp), 25088 (ARI), 25100-25119 (RTP udp) | PJSIP users `alice` (digest, password `alice-pass`), `bob` (no auth), `carol` (SIP INFO DTMF); scenario chosen by dialed prefix, see `test-fixtures/it/asterisk/extensions.conf` |
 
 The `k3s` service (a single-node Kubernetes for the Kubernetes health check) is heavy (privileged, about 1 GB, 30 to 60 seconds to boot), so it sits behind the `kubernetes` compose profile and is NOT started by `up`. Its suite is opt-in with `describeItOptIn`:
@@ -75,14 +79,14 @@ Import everything from `@checkstack/test-utils-backend`. Use `describeItService`
 ```ts
 import { describeItService, itServices } from "@checkstack/test-utils-backend";
 import { expect, it } from "bun:test";
-import { createConnection } from "mysql2/promise";
+import { createConnection, type RowDataPacket } from "mysql2/promise";
 
 describeItService("mysql", "mysql strategy", () => {
   it("answers SELECT 1", async () => {
     const { host, port, user, password, database } = itServices.mysql;
     const connection = await createConnection({ host, port, user, password, database });
-    const [rows] = await connection.query("SELECT 1 AS one");
-    expect(rows).toEqual([{ one: 1 }]);
+    const [rows] = await connection.query<RowDataPacket[]>("SELECT 1 AS one");
+    expect(rows[0]).toMatchObject({ one: 1 });
     await connection.end();
   });
 });
@@ -116,8 +120,10 @@ itServices.minio      // { url, region, bucket, accessKeyId, secretAccessKey }
 itServices.redis      // { host, port, user, password, readerUser, readerPassword, url, readerUrl }
 itServices.ssh        // { host, port, passwordUser, password, keyUser, keyPath, rsaKeyPath }
 itServices.dns        // { host, port, zone, records: { a, aaaa, cname, mx, txt, missing } }
+itServices.dnsDrift   // the same shape as dns
+itServices.proxy      // { host, port, url }
 itServices.snmp       // { host, port, community, sysDescr, v3: { user, authProtocol, authKey, privProtocol, privKey } }
-itServices.mailpit    // { host, smtpPort, apiPort, apiUrl }
+itServices.mailpit    // { host, smtpPort, apiPort, apiUrl, tls: { smtpPort, apiPort, apiUrl } }
 itServices.greenmail  // { host, smtpPort, pop3Port, imapPort, smtpsPort, imapsPort, pop3sPort, account }
 itServices.dovecot    // { host, imapPort, imapsPort, pop3Port, pop3sPort, user, password, caPath }
 itServices.mosquitto  // { host, port, anonymousPort, tlsPort, user, password, caPath }
@@ -126,6 +132,7 @@ itServices.gotify     // { host, port, url, adminUser, adminPassword }
 itServices.ldap       // { host, port, url, baseDn, adminDn, adminPassword, usersDn, groupsDn, users, groups }
 itServices.keycloak   // { host, port, managementPort, url, realm, samlClientId, samlDescriptorUrl, adminUser, adminPassword, users }
 itServices.jenkins    // { host, port, url, user, apiToken, password, freestyleJob, offlineNode }
+itServices.goalert    // { host, port, url, adminUser, adminPassword }
 itServices.asterisk   // { host, port, ariPort, ariUrl, ariUser, ariPassword, rtpPortMin, rtpPortMax, users }
 ```
 
@@ -136,7 +143,8 @@ itServices.asterisk   // { host, port, ariPort, ariUrl, ariUser, ariPassword, rt
 | `CHECKSTACK_IT=1` | Turns on the integration lane (required for every `*.it.test.ts` gate). |
 | `CHECKSTACK_IT_PROTOCOLS=1` | Turns on `describeItService` suites. Without it the plain `integration` job skips them, because that job has none of these services. |
 | `CHECKSTACK_IT_SKIP_SERVICES` | Comma separated service names to skip, for example `keycloak,jenkins` on a small machine. Unknown names throw. |
-| `CHECKSTACK_IT_<SERVICE>_HOST`, `CHECKSTACK_IT_<SERVICE>_PORT` | Override one service's host or port (`MYSQL`, `POSTGRES`, `REDIS`, `SSH`, `DNS`, `SNMP`, `MAILPIT`, `GOTIFY`, `LDAP`, `KEYCLOAK`, `JENKINS`, `ASTERISK`). Mailpit's API port is `CHECKSTACK_IT_MAILPIT_API_PORT`, Keycloak's management port `CHECKSTACK_IT_KEYCLOAK_MANAGEMENT_PORT`. |
+| `CHECKSTACK_IT_<SERVICE>_HOST`, `CHECKSTACK_IT_<SERVICE>_PORT` | Override one service's host or port. `<SERVICE>` is the compose name in capitals, with `_` for `-` (`DNS_DRIFT`, `LDAP_TLS`). |
+| `CHECKSTACK_IT_<NAME>` | Override a further port of a service. `<NAME>` is one of `MAILPIT_API_PORT`, `MAILPIT_TLS_PORT` and `MAILPIT_TLS_API_PORT`, `KEYCLOAK_MANAGEMENT_PORT`, `ASTERISK_ARI_PORT`, `GREENMAIL_POP3_PORT`, `GREENMAIL_IMAP_PORT`, `GREENMAIL_SMTPS_PORT`, `GREENMAIL_IMAPS_PORT`, `GREENMAIL_POP3S_PORT`, `DOVECOT_IMAPS_PORT`, `DOVECOT_POP3_PORT`, `DOVECOT_POP3S_PORT`, `MOSQUITTO_ANONYMOUS_PORT`, `MOSQUITTO_TLS_PORT`, `LDAP_TLS_LDAPS_PORT`. |
 | `CHECKSTACK_IT_SSH_KEY_PATH`, `CHECKSTACK_IT_SSH_RSA_KEY_PATH` | Override the SSH private key files. |
 
 ## In-process servers

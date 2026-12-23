@@ -27,7 +27,7 @@ Extension point ids follow `<owner>.<noun>`, with ONE singular camelCase noun (`
 ## The definition shape
 
 ```ts
-import type { PluginIcon, Text, Versioned } from "@checkstack/common";
+import { type PluginIcon, type Text, Versioned } from "@checkstack/common";
 
 // `RegistryDefinition` of `@checkstack/common`:
 interface RegistryDefinition<TConfig> {

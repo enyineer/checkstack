@@ -28,5 +28,5 @@ import { storageAdapterExtensionPoint } from "@checkstack/storage-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(storageAdapterExtensionPoint).register(/* adapter: RegisteredStorageAdapter */);
+env.getExtensionPoint(storageAdapterExtensionPoint).register(adapter); // adapter: RegisteredStorageAdapter
 ```

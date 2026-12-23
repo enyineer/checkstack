@@ -125,7 +125,7 @@ actions:
 ```
 
 > [!NOTE]
-> The count comes from the `health_check_state_transitions` table (Phase 13), which records every aggregate transition. It is pre-resolved into scope once per evaluation (the template engine can't query), so the condition reads it as plain data.
+> The count comes from the `health_check_state_transitions` table, which records every aggregate transition. It is pre-resolved into scope once per evaluation (the template engine can't query), so the condition reads it as plain data.
 
 ## Duration filters
 
@@ -160,6 +160,7 @@ import { automationFilterExtensionPoint } from "@checkstack/automation-backend-a
 const ext = env.getExtensionPoint(automationFilterExtensionPoint);
 ext.register({
   id: "percent", // qualified on registration: my-plugin.percent
+  label: "Percent",
   description: "Format a 0-1 ratio as a percentage string.",
   args: [{ name: "decimals", optional: true }],
   example: "{{ ratio | my-plugin.percent(1) }}",

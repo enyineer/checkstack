@@ -19,7 +19,7 @@ Write `error` as a sentence an admin can act on, and never include a token or a 
 
 ```ts
 async send({ contact, notification, strategyConfig }) {
-  const response = await postMessage({ contact, notification, strategyConfig });
+  const response = await callChatApi({ contact, notification, strategyConfig });
   if (response.ok) return { ok: true };
   if (response.status === 429) {
     return {

@@ -58,7 +58,7 @@ function useRunSelection({ systemId, configurationId }: {
     navigate(
       resolveRoute(healthcheckRoutes.routes.historyRun, {
         systemId,
-        configurationId,
+        configId: configurationId,
         runId: nextRunId,
       }),
     );
@@ -67,7 +67,7 @@ function useRunSelection({ systemId, configurationId }: {
     navigate(
       resolveRoute(healthcheckRoutes.routes.historyDetail, {
         systemId,
-        configurationId,
+        configId: configurationId,
       }),
       { replace: true },
     );

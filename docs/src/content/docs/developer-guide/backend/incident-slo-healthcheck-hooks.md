@@ -10,9 +10,10 @@ Incidents, SLO objectives and health-check configurations announce every write, 
 All three types announce through `emitResourceLifecycle` from `@checkstack/backend-api`, which emits `core.resource.created`, `core.resource.updated` or `core.resource.deleted` with the payload `{ resourceType, ids, changedFields? }`. The payload carries ids only. Filter on the owner's exported constant.
 
 ```ts
-import { onHook, coreHooks } from "@checkstack/backend-api";
+import { coreHooks } from "@checkstack/backend-api";
 import { incidentResourceTypes } from "@checkstack/incident-common";
 
+// `onHook` comes from `registerInit`'s afterPluginsReady.
 onHook({
   hook: coreHooks.resourceDeleted,
   listener: async ({ resourceType, ids }) => {

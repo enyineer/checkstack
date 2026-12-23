@@ -31,7 +31,7 @@ import {
   myDataSourceSpec,
   buildMyFrame,
   type MyQuery,
-} from "@checkstack/my-common";
+} from "@acme/my-common";
 
 export const mySnapshotReader: DashboardSnapshotReader<MyQuery> = {
   async read({ query, timeRange, gate, rpcClient }) {
@@ -127,7 +127,7 @@ env.getExtensionPoint(dashboardBlockExtensionPoint).register({
   ...defineDashboardWidgetSpec({
     plugin: pluginMetadata,
     id: "dashboard.widget", // stored as "my.dashboard.widget"
-    title: "My widget",
+    label: "My widget",
     description: "What the widget shows.",
     defaultSize: { w: 24, h: 6 },
   }),
@@ -191,7 +191,7 @@ State lives in Postgres (links) and on the shared platform cache (snapshots and 
 
 ## Authorization and tests
 
-The decision is handler-enforced, so it is pinned by behavioural tests in `core/dashboards-backend/src/wall-view.test.ts` for each principal: a creator who can view, a creator who lost access (with the probe alive and down), a deleted dashboard, an unreadable system, no reader and a widget panel. Add a test like `dashboard-snapshot-readers.test.ts` for your reader: denied ids give `restricted` and no read.
+The decision is handler-enforced, so it is pinned by behavioral tests in `core/dashboards-backend/src/wall-view.test.ts` for each principal: a creator who can view, a creator who lost access (with the probe alive and down), a deleted dashboard, an unreadable system, no reader and a widget panel. Add a test like `dashboard-snapshot-readers.test.ts` for your reader: denied ids give `restricted` and no read.
 
 ## Frontend
 

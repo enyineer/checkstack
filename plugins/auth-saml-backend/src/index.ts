@@ -4,6 +4,7 @@ import {
   authStrategyExtensionPoint,
   linkPendingResponse,
   redirectToAuthError,
+  signInErrorMessage,
   resolveClientIp,
   trustedProxyHopsFromEnv,
   type AuthStrategy,
@@ -795,7 +796,12 @@ export default createBackendPlugin({
             return new Response(undefined, { status: 302, headers });
           } catch (error) {
             logger.error("SAML login initiation failed:", error);
-            return redirectToAuthError({ message: extractErrorMessage(error, "Failed to initiate SAML login"), });
+            return redirectToAuthError({
+              message: signInErrorMessage({
+                error,
+                fallback: "Sign-in could not start. Try again, or ask an administrator.",
+              }),
+            });
           }
         },
           path: "saml/login",
@@ -957,11 +963,12 @@ export default createBackendPlugin({
             });
           } catch (error) {
             logger.error("SAML ACS error:", error);
-            const message = extractErrorMessage(
-              error,
-              "SAML authentication failed",
-            );
-            return redirectToAuthError({ message: message });
+            return redirectToAuthError({
+              message: signInErrorMessage({
+                error,
+                fallback: "Sign-in failed. Try again, or ask an administrator.",
+              }),
+            });
           }
         };
         rpc.registerHttpHandler({

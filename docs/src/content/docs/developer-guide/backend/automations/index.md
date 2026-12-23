@@ -49,7 +49,10 @@ export const logAction = defineAction({
       summary: `Would write a ${config.level} line to the run log.`,
       payload: { level: config.level, message: config.message },
     }),
-  execute: async ({ config, logger }) => { /* writes the log line */ },
+  execute: async ({ config, logger }) => {
+    // ... writes the log line
+    return { ok: true };
+  },
 });
 ```
 
@@ -203,7 +206,7 @@ These guarantees keep suspended runs from being re-run or resurrected:
 
 ## Extension points
 
-Plugins register into these in their `register()` phase:
+Plugins register into these from their `init`:
 
 - `automationTriggerExtensionPoint.register(...)`
 - `automationActionExtensionPoint.register(...)`

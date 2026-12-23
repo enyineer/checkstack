@@ -171,7 +171,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(SystemActionsSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: { system: System }
-  metadata: { /* SystemActionMetadata: fill in placement: ..., useAction: ... */ },
+  metadata: { placement, useAction }, // required fields of SystemActionMetadata
 });
 ```
 
@@ -247,7 +247,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(SystemOverviewCardsSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: SystemOverviewCardContext
-  metadata: { /* SystemOverviewCardMetadata: fill in tabId: ..., width: ... */ },
+  metadata: { tabId, width }, // required fields of SystemOverviewCardMetadata
 });
 ```
 
@@ -279,7 +279,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(SystemRailSectionsSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: { system: System; situation: SystemSituation | undefined }
-  metadata: { /* SlotOrdering & SlotHeading */ },
+  metadata: { title }, // required fields of SlotOrdering & SlotHeading
 });
 ```
 
@@ -312,7 +312,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(SystemSettingsSectionsSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: SystemSettingsSectionContext
-  metadata: { /* SlotOrdering & SlotHeading & { gate?: Gate } */ },
+  metadata: { title }, // required fields of SlotOrdering & SlotHeading & { gate?: Gate }
 });
 ```
 
@@ -391,7 +391,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(SystemTabSectionsSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: SystemTabContext
-  metadata: { /* SystemTabSectionMetadata: fill in tabId: ..., useSectionState: ... */ },
+  metadata: { tabId, useSectionState }, // required fields of SystemTabSectionMetadata
 });
 ```
 
@@ -427,6 +427,6 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(SystemTabsSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: SystemTabContext
-  metadata: { /* SystemTabMetadata */ },
+  metadata: { id, label, useTabState }, // required fields of SystemTabMetadata
 });
 ```

@@ -140,7 +140,11 @@ const strategy: NotificationStrategy<Config, undefined, undefined, undefined, Ad
       guess: ({ email }) => parseEntityRefInput({ input: `user:default/${email.split("@")[0]}` }),
     },
   },
-  async send({ contact }) { /* contact is the proven address */ },
+  // ... label, config, messageFormat
+  async send({ contact, notification, strategyConfig }) {
+    // `contact` is the proven address
+    return deliver({ contact, notification, strategyConfig });
+  },
 };
 ```
 
@@ -214,7 +218,7 @@ const smtpStrategy: NotificationStrategy<SmtpConfig, undefined, SmtpLayoutConfig
   id: "smtp",
   label: "Email (SMTP)",
   description: "Send notifications via email using SMTP",
-  icon: "mail",
+  icon: "Mail",
 
   config: new Versioned({ version: 1, schema: smtpConfigSchemaV1 }),
   layoutConfig: new Versioned({ version: 1, schema: smtpLayoutConfigSchemaV1 }),
@@ -271,11 +275,12 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    const extensionPoint = env.getExtensionPoint(
-      notificationStrategyExtensionPoint
-    );
-
-    extensionPoint.register(smtpStrategy);
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        env.getExtensionPoint(notificationStrategyExtensionPoint).register(smtpStrategy);
+      },
+    });
   },
 });
 ```
@@ -369,8 +374,7 @@ Both are optional fields on `notifyFollowers` and on the `NotificationPayload` d
 ### NotificationSubject
 
 ```typescript
-import type { NotificationSubject } from "@checkstack/notification-common";
-
+// @checkstack/notification-common
 interface NotificationSubject {
   /** Plugin-namespaced discriminator: "<pluginId>.<localKind>" */
   kind: string;
@@ -424,7 +428,7 @@ The builders bind the plugin id at module load, so renaming a plugin updates eve
 | `@checkstack/maintenance-common` | `maintenanceCollapseKey(id)` | `"maintenance.maintenance.<id>"` |
 | `@checkstack/anomaly-common` | `anomalyCollapseKey(systemId, fieldPath)` | `"anomaly.anomaly.<sys>.<field>"` |
 | `@checkstack/healthcheck-common` | `healthProblemCollapseKey(problemId)` | `"healthcheck.check-problem.<id>"` |
-| `@checkstack/dependency-common` | `dependencyUpstreamCollapseKey(upstreamId)` | `"dependency.upstream.<id>"` |
+| `@checkstack/dependency-common` | `dependencyUpstreamCollapseKey(systemId)` | `"dependency.upstream.<id>"` |
 
 ### Dispatching about many systems: `notifyFollowers`
 
@@ -512,7 +516,7 @@ const text = formatMessageSubjects({
   format: plainTextMessageFormat,
   subjects: notification.subjects ?? [],
 });
-if (text) message += `\n\n${text}`;
+const message = text ? `${notification.title}\n\n${text}` : notification.title;
 
 // Markdown channels (Webex): "**Affected:**\n- [Name](url)"
 const md = formatMessageSubjects({
@@ -764,7 +768,7 @@ const html = wrapInEmailLayout({
 - Responsive design (works on mobile) and compatible with major email clients
 - Importance as an outlined header label: info is neutral gray, warning uses the degraded color and critical the down color
 - Optional logo, a custom button color (`primaryColor` / `accentColor`, default ink) and footer links; links stay cobalt
-- `EMAIL_COLORS` exports the literal Porcelain hexes for strategies that need them (email clients cannot read CSS variables)
+- Email clients cannot read CSS variables: write literal hex colors in your own markup
 
 
 ## Strategy Interface
@@ -786,7 +790,7 @@ interface NotificationStrategyBase<
   description?: Text;
 
   /** Lucide icon name in PascalCase */
-  icon?: LucideIconName;
+  icon?: PluginIcon;
 
   /** Admin configuration schema */
   config: Versioned<TConfig>;
@@ -839,7 +843,7 @@ type NotificationStrategy<TConfig, TUserConfig, TLayoutConfig, TTeamAddress, TPe
     (
       | { contactResolution: { type: "identity" }; personal: NotificationPersonalChannel<TConfig, TPersonalAddress> }
       | { contactResolution: { type: "oauth-link" }; oauth: StrategyOAuthConfig<TConfig> }
-      | { contactResolution: { type: "auth-email" } | { type: "user-config"; field: string } | { type: "custom"; resolve(args: ...): MaybePromise<string | undefined> } }
+      | { contactResolution: { type: "auth-email" } | { type: "user-config"; field: string } | { type: "custom"; resolve(args: { user: NotificationContactUser; preference: NotificationContactPreference | undefined }): MaybePromise<string | undefined> } }
     );
 ```
 
@@ -1003,9 +1007,10 @@ sequenceDiagram
     participant Provider as OAuth Provider
 
     User->>Frontend: Click "Connect"
-    Frontend->>Platform: GET /oauth/{strategyId}/auth
+    Frontend->>Platform: getDeliveryOAuthUrl
     Note over Platform: Build auth URL using strategy.oauth
-    Platform->>Provider: Redirect to authorizationUrl
+    Platform->>Frontend: authorization URL with signed state
+    Frontend->>Provider: Open authorizationUrl
     Provider->>User: Show consent screen
     User->>Provider: Grant access
     Provider->>Platform: GET /oauth/{strategyId}/callback?code=...&state=...
@@ -1053,6 +1058,7 @@ const telegramStrategy: NotificationStrategy = {
 Click **Connect** to link your Telegram account.
 `.trim(),
 };
+```
 
 ## User Preferences
 
@@ -1080,7 +1086,7 @@ value is treated as a `version: 1` record and run through
 `strategy.userConfig.parseAssumingV1(...)`, so it is migrated forward (once the
 strategy adds migrations) and validated on every read. A strategy that does not
 declare a `userConfig` schema receives `undefined`, matching the previous
-pass-through behaviour.
+pass-through behavior.
 
 ### Contact Resolution Flow
 
@@ -1275,12 +1281,13 @@ const html = wrapInEmailLayout({
 Use Lucide icon names for consistent UI:
 
 ```typescript
-const strategy = {
-  icon: "mail",        // SMTP
-  icon: "slack",       // Slack
-  icon: "phone",       // SMS
-  icon: "message-circle", // Generic messaging
-};
+import type { PluginIcon } from "@checkstack/common";
+
+const icons: PluginIcon[] = [
+  "Mail", // email
+  "Phone", // SMS and calls
+  "MessageCircle", // generic messaging
+];
 ```
 
 ## See Also

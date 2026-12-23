@@ -256,6 +256,7 @@ export {
   type DefinitionNameRequest,
   type DisplayNameNamespace,
   type ResolvedDefinitionName,
+  createBatchLoader,
   unknownDefinitionLabel,
 } from "./display-names";
 export * from "./use-display-names";

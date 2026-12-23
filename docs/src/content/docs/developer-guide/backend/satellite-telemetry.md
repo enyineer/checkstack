@@ -121,7 +121,7 @@ export interface SatelliteCapabilityHandler<TPayload = unknown> {
 A satellite agent advertises opaque capability ids when it authenticates (`log-receivers`, `telemetry-pull`, ...). The satellite plugin knows none of them: the plugin that serves an id describes it on its handler with `advertises`, and the satellite pages show that label and explainer on the badges.
 
 ```ts
-satelliteCapabilities.register({
+env.getExtensionPoint(satelliteCapabilityExtensionPoint).register({
   id: "forward",
   advertises: [
     {
@@ -152,7 +152,7 @@ Every method is optional: a forward-only domain implements
 `payload` is opaque to `satellite-backend` and validated by the handler, which is
 what lets `satellite-common` stay a leaf with no dependency on any domain schema.
 
-The owning plugin contributes in its `register()` by resolving the extension
+The owning plugin contributes in its `init` by resolving the extension
 point and registering its handler:
 
 ```ts

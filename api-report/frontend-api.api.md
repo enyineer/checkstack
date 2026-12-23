@@ -900,6 +900,11 @@ function coverageOf({ filtered, viaGlobalRule, }: { filtered: boolean; viaGlobal
 function createApiRef<T>({ plugin, id: localId, }: { plugin: DeclaringPlugin; id: string; }): ApiRef<T>
 ```
 
+### createBatchLoader
+```ts
+function createBatchLoader<V>({ batch, }: { batch: (ids: string[]) => Promise<Map<string, V>>; }): { load: (id: string) => Promise<V | undefined>; }
+```
+
 ### createFrontendPlugin
 ```ts
 function createFrontendPlugin(plugin: FrontendPlugin): FrontendPlugin

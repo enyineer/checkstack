@@ -9,7 +9,7 @@ This document is the day-to-day reference for plugin authors building strategies
 
 - The `x-anomaly-*` schema annotations every chartable result field must carry.
 - The override model (engine fallbacks → plugin schema → user field overrides).
-- Phase 1 (spike/drop) and Phase 2 (trend drift) lifecycles.
+- The spike/drop and trend drift lifecycles.
 - Signals plugins can subscribe to.
 - Worked examples for the four supported direction modes.
 - Cold-start, false-positive, and troubleshooting guidance.
@@ -50,7 +50,7 @@ This document is the day-to-day reference for plugin authors building strategies
             └──────────────────────┘
                     │
                     ▼
-            ┌──────────────────────┐ Phase 2
+            ┌──────────────────────┐ Hourly
             │ Drift Evaluator      │ |slope × n| > N·σ
             └──────────────────────┘ → kind = 'drift' rows
 ```
@@ -332,7 +332,7 @@ Plugin authors should pick conservative defaults for `x-anomaly-sensitivity`, `x
 | Column | Description |
 |---|---|
 | `environmentId` | Environment the anomaly was detected for. `null` = the env-less slice (no environment membership). Part of the row identity - see [5.7](#57-per-environment-scoping). |
-| `kind` | `"spike"` (Phase 1, inline detector) or `"drift"` (Phase 2, hourly evaluator). |
+| `kind` | `"spike"` (inline detector) or `"drift"` (hourly evaluator). |
 | `state` | `"suspicious"`, `"anomaly"`, or `"recovered"`. |
 | `direction` | `"above"`, `"below"`, or `"changed"`. |
 | `baselineValue`, `baselineStdDev` | Snapshot of µ/σ at detection time. |
@@ -430,7 +430,7 @@ When a `(system, configuration)` assignment fans out to multiple environments (s
 
 ---
 
-## 6. Drift Detection (Phase 2)
+## 6. Drift detection
 
 Drift is a property of the windowed baseline, not of any single observation. The hourly background analyzer:
 
@@ -477,7 +477,7 @@ The anomaly plugin broadcasts three signals on the platform signal bus ([core/an
 |---|---|---|
 | `ANOMALY_STATE_CHANGED` | `{ systemId, anomalyId, newState }` | Any anomaly row transitions state. `newState` is `suspicious` / `anomaly` / `recovered` / `cleared` - the last means an unconfirmed suspicious row was deleted, so it has no persisted state (see [5.2](#52-state-machine-shared-by-spike--drift)). |
 | `ANOMALY_BASELINE_UPDATED` | `{ systemId, configurationId, fieldPath, mean, stdDev, sampleCount }` | The hourly analyzer has recomputed a baseline. |
-| `ANOMALY_TREND_DETECTED` | `{ systemId, anomalyId, fieldPath }` | A drift row transitioned to confirmed `anomaly`. Phase 2 only. |
+| `ANOMALY_TREND_DETECTED` | `{ systemId, anomalyId, fieldPath }` | A drift row transitioned to confirmed `anomaly`. Drift only. |
 
 The dashboard feed and chart range bands subscribe to these to update without a page reload.
 
@@ -606,19 +606,8 @@ These are deterministic, side-effect-free functions - ideal for unit tests.
 
 ---
 
-## 12. Phasing Summary
 
-| Phase | Status | Scope |
-|---|---|---|
-| Pre-req | ✅ Shipped | [Cache System](/checkstack/developer-guide/backend/cache-system/) abstraction + Infrastructure Configuration UI. |
-| Phase 1 | ✅ Shipped | Spike/drop detection with confirmation window, field-level overrides, range bands on charts, system anomaly badge + feed widget, notifications through the problems engine. |
-| Phase 2 | ✅ Shipped | Trend drift detection in the background analyzer (`kind = 'drift'` rows), drift confirmation across consecutive analyzer runs, trend-line overlay on `AutoChartGrid` charts. |
-| Phase 3 | ❌ Dropped | Cross-metric correlation - investigated 2026-04-29 and dropped (cost/value did not justify the work; schema is forward-compatible if revived). |
-| Phase 4 | 🚧 In progress | This document and supporting developer docs. |
-
----
-
-## 13. Related Documentation
+## 12. Related Documentation
 
 - [Cache System](/checkstack/developer-guide/backend/cache-system/) - provider abstraction the anomaly plugin uses for hot baselines.
 - [Health Check Strategies](/checkstack/developer-guide/backend/healthchecks/strategies/) - where you author the result schemas that carry `x-anomaly-*` metadata.
