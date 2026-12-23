@@ -8,7 +8,6 @@ import {
   type DataTableColumn,
   CreateActionOwnerContext,
   EmptyState,
-  ListEmptyState,
   useCreateActionScope,
   RowAction,
   RowActions,
@@ -351,23 +350,16 @@ export function EnvironmentsTab(
       )}
 
       <DataTable
+        noun={{ singular: "environment", plural: "environments" }}
         data={environments}
         columns={columns}
         getRowId={(environment) => environment.id}
         searchable={false}
+          // The search sits above the tabs. "None yet" is handled above.
+          narrowed
+          onClearFilters={props.onClearFilters}
         defaultSort={{ columnId: "name", direction: "asc" }}
         getRowProps={(environment) => ({ selected: selected.has(environment.id) })}
-        noResultsState={
-          <ListEmptyState
-            resource="environments"
-            description="No environments match the current search."
-            actions={
-              <Button variant="secondary" onClick={props.onClearFilters}>
-                Clear filters
-              </Button>
-            }
-          />
-        }
         renderMobileCard={(environment) => {
           const { members, available, fieldCount } = deriveEnvironmentMembers({
             environment,

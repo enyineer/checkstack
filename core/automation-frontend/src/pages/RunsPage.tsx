@@ -203,6 +203,7 @@ const RunsPageContent: React.FC = () => {
           >
             {(data) => (
             <DataTable
+              noun={{ singular: "run", plural: "runs" }}
               data={data.items}
               columns={columns}
               getRowId={(run) => run.id}
@@ -227,19 +228,6 @@ const RunsPageContent: React.FC = () => {
                     description="Manually trigger the automation from the edit page to generate a run."
                   />
                 )
-              }
-              noResultsState={
-                <EmptyState
-                  embedded
-                  icon={<History className="h-8 w-8 text-muted-foreground" />}
-                  title="No runs match this filter"
-                  description="No run of this automation has that outcome."
-                  actions={
-                    <Button variant="secondary" onClick={filters.clear}>
-                      Clear filter
-                    </Button>
-                  }
-                />
               }
               // Nested inside the page's opaque Card, so the default bg-card
               // surface would create a panel-in-panel; the enclosing Card

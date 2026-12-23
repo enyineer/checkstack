@@ -167,6 +167,7 @@ export const AllRunsPanel: React.FC = () => {
           </div>}
         >
           {(data) => (<DataTable
+            noun={{ singular: "run", plural: "runs" }}
             data={data.items}
             columns={columns}
             getRowId={(run) => run.id}
@@ -188,19 +189,6 @@ export const AllRunsPanel: React.FC = () => {
                   description="Runs appear here when an automation's trigger fires or someone runs it manually."
                 />
               )
-            }
-            noResultsState={
-              <EmptyState
-                embedded
-                icon={<History className="h-8 w-8 text-muted-foreground" />}
-                title="No runs match this filter"
-                description="No automation run has that outcome."
-                actions={
-                  <Button variant="secondary" onClick={filters.clear}>
-                    Clear filter
-                  </Button>
-                }
-              />
             }
             // Inside the opaque Card, so no second surface.
             surface={false}

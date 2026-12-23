@@ -264,6 +264,7 @@ const JobsTableBody = ({
     <div className="space-y-3">
       {/* No own surface: the enclosing QueueRuntimePanel Card provides it. */}
       <DataTable
+        noun={{ singular: "job", plural: "jobs" }}
         data={data.items}
         columns={columns}
         getRowId={(job) => `${job.name}/${job.consumerGroup ?? ""}/${job.id}`}

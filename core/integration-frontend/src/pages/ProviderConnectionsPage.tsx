@@ -23,7 +23,6 @@ import {
   Button,
   DynamicIcon,
   EmptyState,
-  ListEmptyState,
   DataTable,
   type DataTableColumn,
   RowActions,
@@ -310,18 +309,13 @@ export const ProviderConnectionsPage = () => {
         />
       ) : (
         <DataTable
+          noun={{ singular: "connection", plural: "connections" }}
           data={connections}
           columns={columns}
           getRowId={(conn) => conn.id}
           searchPlaceholder="Search connections..."
           // Inside the opaque SettingsSection: no second panel surface.
           surface={false}
-          noResultsState={
-            <ListEmptyState
-              resource="connections"
-              description="No connections match your search."
-            />
-          }
           renderMobileCard={(conn) => {
             const testResult = testResults[conn.id];
             const isTesting = testingId === conn.id;

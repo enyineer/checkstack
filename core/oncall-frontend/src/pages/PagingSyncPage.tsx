@@ -16,7 +16,6 @@ import {
   FormError,
   Input,
   Label,
-  ListEmptyState,
   LoadingSpinner,
   PageLayout,
   QueryBoundary,
@@ -331,21 +330,16 @@ const PagingSyncPageContent: React.FC = () => {
         >
           {() => (
             <DataTable
+              noun={{ singular: "target", plural: "targets" }}
               data={targets}
               columns={columns}
               getRowId={(t) => t.id}
-              searchPlaceholder={targets.length > 0 ? "Search targets..." : undefined}
+              searchPlaceholder="Search targets..."
               emptyState={
                 <EmptyState
                   icon={<Share2 className="size-10" />}
                   title="Nothing is mirrored yet"
                   description="Use the form below to open an incident in PagerDuty, Opsgenie or another tool whenever a page opens, and to acknowledge it in both places."
-                />
-              }
-              noResultsState={
-                <ListEmptyState
-                  resource="targets"
-                  description="No targets match your search."
                 />
               }
               renderMobileCard={(t) => (

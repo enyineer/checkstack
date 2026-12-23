@@ -1,6 +1,17 @@
 export { DataTable } from "./DataTable";
-export { DataTableFilterBar } from "./DataTableFilterBar";
-export type { DataTableColumn, DataTableProps } from "./types";
+export { DataTableFilterBar, type ListView } from "./DataTableFilterBar";
+export type { DataTableColumn, DataTableProps, ListSelection } from "./types";
+export {
+  teamColumn,
+  timeColumn,
+  type ColumnWidth,
+  type ListColumns,
+  type ListFactColumn,
+  type ListNameColumn,
+  type ListNoun,
+  type ListStatusColumn,
+} from "./list-columns";
+export type { ColumnPriority } from "./table-layout.logic";
 export {
   compareSortValues,
   rowMatchesSearch,

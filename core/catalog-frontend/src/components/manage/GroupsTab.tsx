@@ -9,7 +9,6 @@ import {
   type DataTableColumn,
   CreateActionOwnerContext,
   EmptyState,
-  ListEmptyState,
   useCreateActionScope,
   RowAction,
   RowActions,
@@ -417,23 +416,16 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
 
       <FollowStatesProvider items={followItems}>
       <DataTable
+        noun={{ singular: "group", plural: "groups" }}
         data={groups}
         columns={columns}
         getRowId={(group) => group.id}
         searchable={false}
+          // The search sits above the tabs. "None yet" is handled above.
+          narrowed
+          onClearFilters={props.onClearFilters}
         defaultSort={{ columnId: "order", direction: "asc" }}
         getRowProps={(group) => ({ selected: selected.has(group.id) })}
-        noResultsState={
-          <ListEmptyState
-            resource="groups"
-            description="No groups match the current search."
-            actions={
-              <Button variant="secondary" onClick={props.onClearFilters}>
-                Clear filters
-              </Button>
-            }
-          />
-        }
         renderMobileCard={(group) => {
           const { members, available } = deriveMembers(group);
           const { isLocked, provenance } = getLock({

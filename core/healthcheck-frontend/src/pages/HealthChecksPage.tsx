@@ -591,22 +591,6 @@ const HealthChecksPageContent = ({
             onDelete={(id) => void handleDelete(id)}
             onPause={(id) => pauseMutation.mutate({ id })}
             onResume={(id) => resumeMutation.mutate({ id })}
-            // "Nothing here yet" is handled above, before the table renders, so
-            // an empty row set at this point always means the filters excluded
-            // everything.
-            noResultsState={
-              <ListEmptyState
-                resource="health checks"
-                description="No health checks match the current search or filters."
-                actions={
-                  filters.active ? (
-                    <Button variant="secondary" onClick={filters.clear}>
-                      Clear filters
-                    </Button>
-                  ) : undefined
-                }
-              />
-            }
           />
         </div>
         )}

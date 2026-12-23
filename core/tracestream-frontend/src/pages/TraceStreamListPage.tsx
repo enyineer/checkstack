@@ -123,7 +123,7 @@ export function TraceStreamListPage() {
     {
       id: "lastReceived",
       header: "Last received",
-      desktopOnly: true,
+      priority: "low",
       sortValue: (s) => {
         const at = summaryById.get(s.id)?.lastReceivedAt;
         return at ? new Date(at).getTime() : 0;
@@ -140,7 +140,7 @@ export function TraceStreamListPage() {
     {
       id: "traces",
       header: "Traces (24h)",
-      desktopOnly: true,
+      priority: "low",
       sortValue: (s) => summaryById.get(s.id)?.traces24h ?? 0,
       cell: (s) =>
         metricCell(s.id, (summary) => (
@@ -152,7 +152,7 @@ export function TraceStreamListPage() {
     {
       id: "errors",
       header: "Error traces (24h)",
-      desktopOnly: true,
+      priority: "low",
       sortValue: (s) => summaryById.get(s.id)?.errorTraces24h ?? 0,
       cell: (s) =>
         metricCell(s.id, (summary) =>
@@ -216,6 +216,7 @@ export function TraceStreamListPage() {
         isEmpty={() => streams.length === 0}
       >
         {() => (<DataTable
+          noun={{ singular: "trace stream", plural: "trace streams" }}
           data={streams}
           columns={columns}
           getRowId={(s) => s.id}

@@ -264,6 +264,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
         </CardHeader>
         <CardContent>
           <DataTable
+            noun={{ singular: "role", plural: "roles" }}
             data={customRoles}
             columns={columns}
             getRowId={(role) => role.id}
@@ -276,11 +277,6 @@ export const RolesTab: React.FC<RolesTabProps> = ({
               <p className="text-muted-foreground">
                 No custom roles yet. Create one that starts from a preset, for
                 example an on-call responder.
-              </p>
-            }
-            noResultsState={
-              <p className="text-muted-foreground">
-                No roles match your search.
               </p>
             }
             renderMobileCard={(role) => (

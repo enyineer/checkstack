@@ -355,6 +355,16 @@ interface CollapsibleDetailCardProps { icon?: LucideIcon; title: ReactNode; coun
 const ColorPicker: React.FC<ColorPickerProps>
 ```
 
+### ColumnPriority
+```ts
+type ColumnPriority = "high" | "medium" | "low";
+```
+
+### ColumnWidth
+```ts
+type ColumnWidth = `${number}rem`;
+```
+
 ### CompletionField
 ```ts
 interface CompletionField { path: string; templateRef: string; type: string; description?: string; enumValues?: Array<string | number | boolean>; example?: string; }
@@ -552,12 +562,12 @@ interface DangerZoneProps { id?: string; title?: string; description: React.Reac
 
 ### DataTable
 ```ts
-function DataTable<TData>({ data, columns, getRowId, searchable, searchPlaceholder, facets, filters, onFiltersChange, onClearFilters, defaultSort, onRowClick, getRowProps, renderMobileCard, toolbar, filterExtras, emptyState, noResultsState, surface, fixedLayout, className, }: DataTableProps<TData>): React.ReactElement
+function DataTable<TData, TView extends string = string>({ data, columns, noun, getRowId, searchable, searchPlaceholder, view, narrowed, sortable, selection, facets, filters, onFiltersChange, onClearFilters, defaultSort, onRowClick, getRowProps, renderMobileCard, toolbar, filterExtras, emptyState, noResultsHint, surface, fixedLayout, className, }: DataTableProps<TData, TView>): React.ReactElement
 ```
 
 ### DataTableColumn
 ```ts
-interface DataTableColumn<TData> extends DataTableColumnFilter<TData> { id: string; header: React.ReactNode; cell: (row: TData) => React.ReactNode; sortValue?: (row: TData) => SortValue; searchValue?: (row: TData) => string; truncate?: boolean; width?: string; headClassName?: string; cellClassName?: string; desktopOnly?: boolean; }
+interface DataTableColumn<TData> extends DataTableColumnFilter<TData> { id: string; header: React.ReactNode; cell: (row: TData) => React.ReactNode; sortValue?: (row: TData) => SortValue; searchValue?: (row: TData) => string; truncate?: boolean; width?: string; headClassName?: string; cellClassName?: string; priority?: ColumnPriority; }
 ```
 
 ### DataTableColumnFilter
@@ -582,7 +592,7 @@ interface DataTableFacetOption { value: string; label: string; status?: StatusKi
 
 ### DataTableFilterBar
 ```ts
-function DataTableFilterBar({ filters, onFiltersChange, facets, searchable, searchPlaceholder, onClear, className, children, }: { filters: DataTableFilterState; onFiltersChange: (next: DataTableFilterState) => void; facets: ReadonlyArray<DataTableFacetControl>; searchable?: boolean; searchPlaceholder?: string; onClear?: () => void; className?: string; children?: React.ReactNode; }): React.ReactElement
+function DataTableFilterBar<TView extends string = string>({ view, filters, onFiltersChange, facets, searchable, searchPlaceholder, onClear, className, children, }: { view?: ListView<TView>; filters: DataTableFilterState; onFiltersChange: (next: DataTableFilterState) => void; facets: ReadonlyArray<DataTableFacetControl>; searchable?: boolean; searchPlaceholder?: string; onClear?: () => void; className?: string; children?: React.ReactNode; }): React.ReactElement
 ```
 
 ### DataTableFilterState
@@ -597,7 +607,7 @@ interface DataTableFiltersApi { state: DataTableFilterState; debounced: DataTabl
 
 ### DataTableProps
 ```ts
-interface DataTableProps<TData> { data: TData[]; columns: DataTableColumn<TData>[]; getRowId: (row: TData) => string; searchable?: boolean; searchPlaceholder?: string; facets?: ReadonlyArray<DataTableFacet<TData> | DataTableFacetControl>; filters?: DataTableFilterState; onFiltersChange?: (next: DataTableFilterState) => void; onClearFilters?: () => void; defaultSort?: { columnId: string; direction: "asc" | "desc"; }; onRowClick?: (row: TData) => void; getRowProps?: (row: TData) => { selected?: boolean; } & React.HTMLAttributes<HTMLTableRowElement>; renderMobileCard?: (row: TData) => React.ReactNode; toolbar?: React.ReactNode; filterExtras?: React.ReactNode; emptyState?: React.ReactNode; noResultsState?: React.ReactNode; surface?: boolean; fixedLayout?: boolean; className?: string; }
+type DataTableProps<TData, TView extends string = string> = DataTableBaseProps<TData, TView> & ({ columns: ListColumns<TData>; selection?: ListSelection<TData>; renderMobileCard?: never; } | { columns: readonly DataTableColumn<TData>[]; selection?: never; renderMobileCard?: (row: TData) => React.ReactNode; });
 ```
 
 ### DateFormatters
@@ -1380,9 +1390,44 @@ interface LinksEditorProps<T extends HotLink> { links: T[]; canManage?: boolean;
 interface LinksEditorVisibility { options: { value: string; label: string; }[]; default: string; renderBadge?: (visibility: string) => ReactNode; }
 ```
 
+### ListColumns
+```ts
+interface ListColumns<TData> { name: ListNameColumn<TData>; status?: ListStatusColumn<TData>; facts?: readonly ListFactColumn<TData>[]; actions?: (row: TData) => RowActionSet | undefined; }
+```
+
 ### ListEmptyState
 ```ts
 const ListEmptyState: React.FC<ListEmptyStateProps>
+```
+
+### ListFactColumn
+```ts
+interface ListFactColumn<TData> extends DataTableColumnFilter<TData> { id: string; header: string; cell: (row: TData) => React.ReactNode; priority: ColumnPriority; card: boolean; width?: ColumnWidth; numeric?: boolean; sortValue?: (row: TData) => SortValue; searchValue?: (row: TData) => string; }
+```
+
+### ListNameColumn
+```ts
+interface ListNameColumn<TData> { id?: string; header?: string; text: (row: TData) => string; to?: (row: TData) => string | undefined; description?: (row: TData) => React.ReactNode; badge?: (row: TData) => React.ReactNode; width?: ColumnWidth; }
+```
+
+### ListNoun
+```ts
+interface ListNoun { singular: string; plural: string; }
+```
+
+### ListSelection
+```ts
+interface ListSelection<TData> { selected: ReadonlySet<string>; onChange: (selected: Set<string>) => void; canSelect?: (row: TData) => boolean; }
+```
+
+### ListStatusColumn
+```ts
+type ListStatusColumn<TData> = DataTableColumnFilter<TData> & { id?: string; header?: string; sortValue?: (row: TData) => SortValue; width?: ColumnWidth; } & ({ value: (row: TData) => { status: StatusOrNeutral; word: string; }; cell?: never; } | { cell: (row: TData) => React.ReactNode; value?: never; });
+```
+
+### ListView
+```ts
+interface ListView<TView extends string> { label: string; options: readonly SegmentedControlOption<TView>[]; value: TView; onChange: (view: TView) => void; }
 ```
 
 ### ListboxOption
@@ -1497,7 +1542,7 @@ const MenuCloseContext: React.Context<{ onClose?: () => void; }>
 
 ### MinWidthColumn
 ```ts
-interface MinWidthColumn { width?: string; truncate?: boolean; desktopOnly?: boolean; }
+interface MinWidthColumn { width?: string; truncate?: boolean; }
 ```
 
 ### MultiSeriesChart
@@ -1528,6 +1573,16 @@ const NavBadge: React.FC<NavBadgeProps>
 ### NavBadgeProps
 ```ts
 interface NavBadgeProps { count: number; status: StatusOrNeutral; label: string; mode: "docked" | "rail"; }
+```
+
+### NoResultsState
+```ts
+function NoResultsState({ resource, hint, onClear, embedded, }: NoResultsStateProps): React.ReactElement
+```
+
+### NoResultsStateProps
+```ts
+interface NoResultsStateProps { resource: string; hint?: React.ReactNode; onClear?: () => void; embedded?: boolean; }
 ```
 
 ### NotFound
@@ -1632,12 +1687,12 @@ const PageLayout: React.FC<PageLayoutProps>
 
 ### Pagination
 ```ts
-function Pagination({ page, totalPages, onPageChange, total, limit, pageSizes, onPageSizeChange, showPageSize, showTotal, className, }: PaginationProps): JSX.Element
+function Pagination({ page, totalPages, onPageChange, total, limit, pageSizes, onPageSizeChange, showPageSize, showTotal, noun, className, }: PaginationProps): JSX.Element
 ```
 
 ### PaginationProps
 ```ts
-interface PaginationProps { page: number; totalPages: number; onPageChange: (page: number) => void; total?: number; limit?: number; pageSizes?: number[]; onPageSizeChange?: (limit: number) => void; showPageSize?: boolean; showTotal?: boolean; className?: string; }
+interface PaginationProps { page: number; totalPages: number; onPageChange: (page: number) => void; total?: number; limit?: number; pageSizes?: number[]; onPageSizeChange?: (limit: number) => void; showPageSize?: boolean; showTotal?: boolean; noun?: ListNoun; className?: string; }
 ```
 
 ### PaginationState
@@ -1955,6 +2010,21 @@ type RibbonStatus = "ok" | "warn" | "down" | "unknown";
 const RowAction: React.ForwardRefExoticComponent<RowActionProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
+### RowActionCluster
+```ts
+function RowActionCluster({ set, name, labeled, }: { set: RowActionSet; name: string; labeled?: boolean; }): React.ReactElement
+```
+
+### RowActionCommand
+```ts
+interface RowActionCommand extends RowActionBase { onClick: () => void; to?: never; }
+```
+
+### RowActionLink
+```ts
+interface RowActionLink extends RowActionBase { to: string; onClick?: never; }
+```
+
 ### RowActionMenu
 ```ts
 function RowActionMenu({ items, label, }: { items: ReadonlyArray<RowActionMenuItem>; label?: string; }): React.ReactElement
@@ -1962,12 +2032,17 @@ function RowActionMenu({ items, label, }: { items: ReadonlyArray<RowActionMenuIt
 
 ### RowActionMenuItem
 ```ts
-interface RowActionMenuItem { label: string; icon?: React.ComponentType<{ className?: string; }>; onClick: () => void; tone?: "default" | "destructive"; disabled?: boolean; }
+interface RowActionMenuItem { label: string; icon?: React.ComponentType<{ className?: string; }>; onClick: () => void; tone?: "default" | "destructive"; disabled?: boolean; disabledReason?: string; }
 ```
 
 ### RowActionProps
 ```ts
 interface RowActionProps { icon: React.ComponentType<{ className?: string; }>; label: string; onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void; disabled?: boolean; title?: string; tone?: "default" | "destructive" | "success"; badge?: React.ReactNode; }
+```
+
+### RowActionSet
+```ts
+interface RowActionSet { primary?: RowActionCommand | RowActionLink; more?: readonly RowActionCommand[]; controls?: React.ReactNode; }
 ```
 
 ### RowActions
@@ -3855,6 +3930,11 @@ function groupStepTypeOptions<T extends StepTypeOptionBase>(options: readonly T[
 function hasActiveTableFilters(state: DataTableFilterState): boolean
 ```
 
+### hasRowActions
+```ts
+function hasRowActions(set: RowActionSet | undefined): set is RowActionSet
+```
+
 ### healthcheckScriptContext
 ```ts
 function healthcheckScriptContext(input: { collectorConfigSchema?: JsonSchemaProperty; customEnv?: unknown; secretEnv?: unknown; }): ScriptEditorContext
@@ -4083,6 +4163,11 @@ const onVscodeServicesReady: (listener: () => void) => (() => void)
 ### padRange
 ```ts
 function padRange({ range, fraction, clampMinToZero, }: { range: Range; fraction?: number; clampMinToZero?: boolean; }): Range
+```
+
+### pageSizeOptions
+```ts
+function pageSizeOptions({ pageSizes, limit, }: { pageSizes: readonly number[]; limit: number; }): number[]
 ```
 
 ### parseFieldHelp
@@ -4492,12 +4577,22 @@ function tabStopIndex({ selected, disabled, }: { selected: number; disabled: rea
 
 ### tableMinWidth
 ```ts
-function tableMinWidth({ columns, fixedLayout, includeDesktopOnly, }: { columns: readonly MinWidthColumn[]; fixedLayout: boolean; includeDesktopOnly: boolean; }): string | undefined
+function tableMinWidth({ columns, fixedLayout, }: { columns: readonly MinWidthColumn[]; fixedLayout: boolean; }): string | undefined
+```
+
+### teamColumn
+```ts
+function teamColumn<TData>({ teams, ...overrides }: { teams: (row: TData) => readonly string[]; } & FactOverrides<TData>): ListFactColumn<TData>
 ```
 
 ### templateRefFor
 ```ts
 function templateRefFor({ namespace, stepId, name, }: { namespace?: string; stepId: string; name: string; }): string
+```
+
+### timeColumn
+```ts
+function timeColumn<TData>({ value, empty, mode, ...column }: { id: string; header: string; value: (row: TData) => DateInput | null | undefined; empty?: string; mode?: DateTimeTextMode; } & FactOverrides<TData>): ListFactColumn<TData>
 ```
 
 ### timeZoneLabel

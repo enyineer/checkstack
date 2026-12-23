@@ -17,7 +17,6 @@ import {
 import {
   Button,
   EmptyState,
-  ListEmptyState,
   LoadingSpinner,
   QueryBoundary,
   ClickableCard,
@@ -155,6 +154,7 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
       >
         {(data) => (
       <DataTable
+        noun={{ singular: "maintenance window", plural: "maintenance windows" }}
         data={sortMaintenances(data.items)}
         columns={columns}
         getRowId={(maintenance) => maintenance.id}
@@ -172,12 +172,6 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
               description="This system has never had a planned maintenance window. When one is scheduled (or completes), it will appear here so you can see how often this system is taken offline and for how long."
             />
           )
-        }
-        noResultsState={
-          <ListEmptyState
-            resource="maintenances"
-            description="No maintenances match your search."
-          />
         }
         renderMobileCard={(maintenance) => (
           <ClickableCard

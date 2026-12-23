@@ -135,7 +135,7 @@ export function SourcesPage() {
     {
       id: "type",
       header: "Type",
-      desktopOnly: true,
+      priority: "low",
       sortValue: (s) =>
         typeIndex.get(s.sourceTypeId)?.displayName ?? "Unknown type",
       cell: (s) => {
@@ -191,7 +191,7 @@ export function SourcesPage() {
     {
       id: "health",
       header: "Health",
-      desktopOnly: true,
+      priority: "low",
       sortValue: (s) => s.consecutiveFailures,
       cell: (s) => {
         const health = deriveSourceHealth(s);
@@ -215,7 +215,7 @@ export function SourcesPage() {
     {
       id: "lastRun",
       header: "Last activity",
-      desktopOnly: true,
+      priority: "low",
       sortValue: (s) => (s.lastRunAt ? new Date(s.lastRunAt).getTime() : 0),
       cell: (s) => {
         const health = deriveSourceHealth(s);
@@ -321,6 +321,7 @@ export function SourcesPage() {
       >
         {() => (
         <DataTable
+          noun={{ singular: "source", plural: "sources" }}
           data={sources}
           columns={columns}
           getRowId={(s) => s.id}

@@ -127,6 +127,7 @@ export const OAuthClientsCard: React.FC = () => {
         >
           {(data) => (
         <DataTable
+          noun={{ singular: "connected app", plural: "connected apps" }}
           data={data.clients}
           columns={columns}
           getRowId={(c) => c.clientId}
@@ -134,9 +135,6 @@ export const OAuthClientsCard: React.FC = () => {
           defaultSort={{ columnId: "lastActive", direction: "desc" }}
           emptyState={
             <p className="text-muted-foreground">No clients registered yet.</p>
-          }
-          noResultsState={
-            <p className="text-muted-foreground">No clients match your search.</p>
           }
         />
           )}

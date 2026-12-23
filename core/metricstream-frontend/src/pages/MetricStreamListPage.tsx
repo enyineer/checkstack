@@ -128,7 +128,7 @@ export function MetricStreamListPage() {
     {
       id: "lastReceived",
       header: "Last received",
-      desktopOnly: true,
+      priority: "low",
       sortValue: (s) => {
         const at = summaryById.get(s.id)?.lastReceivedAt;
         return at ? new Date(at).getTime() : 0;
@@ -145,7 +145,7 @@ export function MetricStreamListPage() {
     {
       id: "rate",
       header: "Datapoints / min",
-      desktopOnly: true,
+      priority: "low",
       sortValue: (s) => summaryById.get(s.id)?.approxDatapointsPerMinute ?? 0,
       cell: (s) =>
         metricCell(s.id, (summary) => (
@@ -193,7 +193,7 @@ export function MetricStreamListPage() {
     {
       id: "dropped",
       header: "Not stored",
-      desktopOnly: true,
+      priority: "low",
       sortValue: (s) => summaryById.get(s.id)?.droppedSeriesCount ?? 0,
       cell: (s) =>
         metricCell(s.id, (summary) =>
@@ -248,6 +248,7 @@ export function MetricStreamListPage() {
         isEmpty={(page) => page.streams.length === 0}
       >
         {(page) => (<DataTable
+          noun={{ singular: "metric stream", plural: "metric streams" }}
           data={page.streams}
           columns={columns}
           getRowId={(s) => s.id}

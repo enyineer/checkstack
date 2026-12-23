@@ -144,6 +144,8 @@ const MaintenancesPageContent: React.FC = () => {
     );
   const isMobile = useIsMobile();
   const systemFilter = readSystemFilter({ searchParams });
+  const showAllSystems = () =>
+    setSearchParams(withoutSystemFilter({ searchParams }), { replace: true });
 
   const confirm = useConfirm();
 
@@ -535,11 +537,7 @@ const MaintenancesPageContent: React.FC = () => {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
-              setSearchParams(withoutSystemFilter({ searchParams }), {
-                replace: true,
-              });
-            }}
+            onClick={showAllSystems}
           >
             Show all systems
           </Button>
@@ -607,12 +605,13 @@ const MaintenancesPageContent: React.FC = () => {
 
           <FollowStatesProvider items={followItems}>
             <DataTable
+              noun={{ singular: "maintenance window", plural: "maintenance windows" }}
               data={maintenances}
               columns={columns}
               getRowId={(maintenance) => maintenance.id}
               filters={filters.state}
               onFiltersChange={filters.setState}
-              onClearFilters={filters.clear}
+              onClearFilters={filters.active ? filters.clear : showAllSystems}
               filterExtras={
                 <Label className="font-normal leading-normal flex items-center gap-2 whitespace-nowrap text-sm">
                   <Checkbox
@@ -629,46 +628,32 @@ const MaintenancesPageContent: React.FC = () => {
                 selected: selectedIds.has(maintenance.id),
                 className: "hover:bg-surface-inset",
               })}
-              // The list arrives already narrowed by the server, so an empty
-              // `data` means either "none exist" or "none match". Suppressing
-              // `emptyState` while a filter is active tells them apart.
+              // The system filter sits above the table, which cannot see it.
+              narrowed={systemFilter !== undefined}
+              noResultsHint={showCompleted ? undefined : "Completed windows are hidden."}
               emptyState={
-                filters.active || systemFilter ? undefined : (
-                  <EmptyState
-                    icon={<Wrench className="size-10" />}
-                    title={
-                      listScope === "visible"
-                        ? "No planned maintenance you can see"
-                        : "No planned maintenance"
-                    }
-                    description={
-                      canCreate
-                        ? "A maintenance window marks a system as expected to be down or degraded for a set period. Checks keep running, the status page shows it as under maintenance, and its alerts are held back."
-                        : listScope === "visible"
-                          ? "No maintenance you can see is planned right now."
-                          : "No maintenance is planned right now."
-                    }
-                    ownsCreateAction
-                    actions={
-                      canCreate ? (
-                        <Button onClick={handleCreate}>
-                          <Plus className="mr-2 h-4 w-4" />
-                          Schedule maintenance
-                        </Button>
-                      ) : undefined
-                    }
-                  />
-                )
-              }
-              noResultsState={
                 <EmptyState
                   icon={<Wrench className="size-10" />}
-                  title="No maintenance matches your filters"
-                  description="Completed windows are hidden unless you ask for them."
+                  title={
+                    listScope === "visible"
+                      ? "No planned maintenance you can see"
+                      : "No planned maintenance"
+                  }
+                  description={
+                    canCreate
+                      ? "A maintenance window marks a system as expected to be down or degraded for a set period. Checks keep running, the status page shows it as under maintenance, and its alerts are held back."
+                      : listScope === "visible"
+                        ? "No maintenance you can see is planned right now."
+                        : "No maintenance is planned right now."
+                  }
+                  ownsCreateAction
                   actions={
-                    <Button variant="secondary" onClick={filters.clear}>
-                      Clear filters
-                    </Button>
+                    canCreate ? (
+                      <Button onClick={handleCreate}>
+                        <Plus className="mr-2 h-4 w-4" />
+                        Schedule maintenance
+                      </Button>
+                    ) : undefined
                   }
                 />
               }

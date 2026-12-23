@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Link } from "react-router";
 import { cn } from "../utils";
 import { MoreVertical } from "lucide-react";
 import { Button } from "./Button";
@@ -89,13 +90,15 @@ export const RowAction = React.forwardRef<HTMLButtonElement, RowActionProps>(
 RowAction.displayName = "RowAction";
 
 export interface RowActionMenuItem {
-  /** The visible, spelled-out label ("Pause checks"). */
+  /** The visible, spelled-out label ("Pause"). */
   label: string;
   icon?: React.ComponentType<{ className?: string }>;
   onClick: () => void;
   /** `destructive` tints the item red (Delete). */
   tone?: "default" | "destructive";
   disabled?: boolean;
+  /** Why it is disabled, shown under the label ("Managed in Git"). */
+  disabledReason?: string;
 }
 
 /**
@@ -132,12 +135,11 @@ export function RowActionMenu({
           {items.map((item) => (
             <DropdownMenuItem
               key={item.label}
-              onClick={item.disabled ? undefined : item.onClick}
+              onClick={item.onClick}
               icon={item.icon ? <item.icon className="h-4 w-4" /> : undefined}
-              className={cn(
-                item.tone === "destructive" && "text-destructive hover:text-destructive",
-                item.disabled && "pointer-events-none opacity-50",
-              )}
+              tone={item.tone}
+              disabled={item.disabled}
+              description={item.disabled ? item.disabledReason : undefined}
             >
               {item.label}
             </DropdownMenuItem>
@@ -145,5 +147,160 @@ export function RowActionMenu({
         </MenuCloseContext.Provider>
       </PopoverContent>
     </Popover>
+  );
+}
+
+interface RowActionBase {
+  /**
+   * The bare verb ("Edit", "Resolve"). The row's name is added for screen
+   * readers, so do not write it here.
+   */
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  tone?: "default" | "destructive" | "success";
+  /** Set it to turn the action off; the reader sees this reason. */
+  disabledReason?: string;
+}
+
+/** An action that does something here. */
+export interface RowActionCommand extends RowActionBase {
+  onClick: () => void;
+  to?: never;
+}
+
+/** An action that opens another page. */
+export interface RowActionLink extends RowActionBase {
+  to: string;
+  onClick?: never;
+}
+
+/** Everything one row offers, as data: the table draws it in both layouts. */
+export interface RowActionSet {
+  /** The one thing people do most with a row. */
+  primary?: RowActionCommand | RowActionLink;
+  /** The rest, behind "...". The one that deletes goes last. */
+  more?: readonly RowActionCommand[];
+  /** A control with its own state, such as a Follow button. */
+  controls?: React.ReactNode;
+}
+
+/** Whether a row has anything to offer. */
+export function hasRowActions(set: RowActionSet | undefined): set is RowActionSet {
+  return (
+    set !== undefined &&
+    (set.primary !== undefined ||
+      (set.more?.length ?? 0) > 0 ||
+      (set.controls !== undefined && set.controls !== null && set.controls !== false))
+  );
+}
+
+const LABELED_TONE = {
+  default: "secondary",
+  success: "secondary",
+  destructive: "destructive",
+} as const;
+
+/** The primary action: an icon in a table row, a labeled button on a card. */
+function PrimaryRowAction({
+  action,
+  name,
+  labeled,
+}: {
+  action: RowActionCommand | RowActionLink;
+  name: string;
+  labeled: boolean;
+}): React.ReactElement {
+  const { icon: Icon, label, tone = "default", disabledReason } = action;
+  const accessibleName = `${label} ${name}`;
+  const disabled = disabledReason !== undefined;
+  if (!labeled && action.to === undefined) {
+    return (
+      <RowAction
+        icon={Icon}
+        label={accessibleName}
+        title={disabledReason ?? label}
+        tone={tone}
+        disabled={disabled}
+        onClick={action.onClick}
+      />
+    );
+  }
+  const shared = {
+    variant: labeled ? LABELED_TONE[tone] : "ghost",
+    size: "sm",
+    className: labeled ? undefined : "h-10 w-10 p-0 sm:h-7 sm:w-7",
+    title: disabledReason ?? (labeled ? undefined : label),
+  } as const;
+  const content = (
+    <>
+      <Icon className="size-3.5" />
+      {labeled && label}
+    </>
+  );
+  if (action.to !== undefined && !disabled) {
+    return (
+      <Button {...shared} asChild aria-label={accessibleName}>
+        <Link to={action.to}>{content}</Link>
+      </Button>
+    );
+  }
+  return (
+    <>
+      <Button
+        {...shared}
+        type="button"
+        aria-label={accessibleName}
+        disabled={disabled}
+        onClick={action.onClick}
+      >
+        {content}
+      </Button>
+      {/* A finger has no tooltip, so a card says why in words. */}
+      {labeled && disabled && (
+        <span className="min-w-0 text-xs text-muted-foreground">{disabledReason}</span>
+      )}
+    </>
+  );
+}
+
+/**
+ * The actions of one row, drawn the same in every list: the primary action, the
+ * row's own controls, and "..." at the far right.
+ */
+export function RowActionCluster({
+  set,
+  name,
+  labeled = false,
+}: {
+  set: RowActionSet;
+  /** The row's name, for the accessible names of its buttons. */
+  name: string;
+  /** Show the primary action with its label (on a card). */
+  labeled?: boolean;
+}): React.ReactElement {
+  const more = set.more ?? [];
+  return (
+    <RowActions className={labeled ? "justify-start gap-2" : undefined}>
+      {labeled && set.primary && <PrimaryRowAction action={set.primary} name={name} labeled />}
+      {set.controls}
+      {!labeled && set.primary && (
+        <PrimaryRowAction action={set.primary} name={name} labeled={false} />
+      )}
+      {more.length > 0 && (
+        <span className={labeled ? "ml-auto" : undefined}>
+          <RowActionMenu
+            label={`More actions for ${name}`}
+            items={more.map(({ label, icon, tone, onClick, disabledReason }) => ({
+              label,
+              icon,
+              onClick,
+              tone: tone === "destructive" ? tone : "default",
+              disabled: disabledReason !== undefined,
+              disabledReason,
+            }))}
+          />
+        </span>
+      )}
+    </RowActions>
   );
 }

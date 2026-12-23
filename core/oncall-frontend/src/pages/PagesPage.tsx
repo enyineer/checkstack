@@ -15,11 +15,9 @@ import {
   Button,
   DataTable,
   EmptyState,
-  ListEmptyState,
   LoadingSpinner,
   PageLayout,
   QueryBoundary,
-  SegmentedControl,
   formatRelativeTime,
   type DataTableColumn,
   Panel,
@@ -143,14 +141,6 @@ const PagesPageContent: React.FC = () => {
     <PageLayout
       title="On-call pages"
       subtitle="On-call alerts that must be acknowledged, and who was reached"
-      actions={
-        <SegmentedControl
-          ariaLabel="Pages to show"
-          options={PAGES_VIEW_OPTIONS}
-          value={view}
-          onValueChange={setView}
-        />
-      }
     >
       <QueryBoundary
         query={read}
@@ -163,8 +153,14 @@ const PagesPageContent: React.FC = () => {
       >
         {() => (
           <DataTable
+            noun={{ singular: "on-call alert", plural: "on-call alerts" }}
             data={pages}
-            searchable={pages.length > 0}
+            view={{
+              label: "Pages to show",
+              options: PAGES_VIEW_OPTIONS,
+              value: view,
+              onChange: setView,
+            }}
             columns={columns}
             getRowId={(p) => p.id}
             searchPlaceholder="Search pages..."
@@ -194,12 +190,6 @@ const PagesPageContent: React.FC = () => {
                       ),
                     }
                   : {})}
-              />
-            }
-            noResultsState={
-              <ListEmptyState
-                resource="pages"
-                description="No pages match your search."
               />
             }
             renderMobileCard={(p) => (

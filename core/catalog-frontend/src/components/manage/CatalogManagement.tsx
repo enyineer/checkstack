@@ -496,6 +496,11 @@ export const CatalogManagement = ({
     );
   }
 
+  const sectionIsEmpty =
+    { systems: visibleSystems, groups: visibleGroups, environments: visibleEnvironments }[
+      section
+    ].length === 0;
+
   return (
     <>
       {/* With no systems the empty state already explains the catalog: one
@@ -570,7 +575,7 @@ export const CatalogManagement = ({
           <CatalogBrowseToolbar
             filters={browse.filters.state}
             onFiltersChange={browse.filters.setState}
-            onClear={browse.filters.clear}
+            onClear={sectionIsEmpty ? undefined : browse.filters.clear}
             groups={groups}
             tagOptions={tagOptions}
             healthEnabled={healthEnabled}

@@ -119,7 +119,7 @@ export function LogStreamListPage() {
     {
       id: "lastReceived",
       header: "Last received",
-      desktopOnly: true,
+      priority: "low",
       sortValue: (s) => {
         const at = summaryById.get(s.id)?.lastReceivedAt;
         return at ? new Date(at).getTime() : 0;
@@ -172,7 +172,7 @@ export function LogStreamListPage() {
     {
       id: "patterns",
       header: "Patterns",
-      desktopOnly: true,
+      priority: "low",
       sortValue: (s) => summaryById.get(s.id)?.patternCount ?? 0,
       cell: (s) =>
         metricCell(s.id, (summary) => (
@@ -219,6 +219,7 @@ export function LogStreamListPage() {
         isEmpty={() => streams.length === 0}
       >
         {() => (<DataTable
+          noun={{ singular: "log stream", plural: "log streams" }}
           data={streams}
           columns={columns}
           getRowId={(s) => s.id}

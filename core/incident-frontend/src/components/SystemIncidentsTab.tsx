@@ -21,7 +21,6 @@ import {
   DataTable,
   EmptyState,
   LoadingSpinner,
-  ListEmptyState,
   QueryBoundary,
   type DataTableColumn,
   DateTimeText,
@@ -142,6 +141,7 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
       >
         {(data) => (
       <DataTable
+        noun={{ singular: "incident", plural: "incidents" }}
         data={sortIncidentHistory(data.items)}
         columns={columns}
         getRowId={(incident) => incident.id}
@@ -159,12 +159,6 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
               description="No incidents have been reported for this system. Incidents are created by hand when a real outage or user-visible issue happens. They are not generated from failing health checks."
             />
           )
-        }
-        noResultsState={
-          <ListEmptyState
-            resource="incidents"
-            description="No incidents match your search."
-          />
         }
         renderMobileCard={(incident) => (
           <ClickableCard

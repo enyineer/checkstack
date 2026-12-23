@@ -17,7 +17,7 @@ import {
 import {
   AccessDenied,
   Button,
-  ListEmptyState,
+  NoResultsState,
   PageLayout,
   SegmentedControl,
   Skeleton,
@@ -261,14 +261,10 @@ const SystemsBrowse: React.FC<{
       return (
         <div className="space-y-4">
           {coverageBar}
-          <ListEmptyState
+          <NoResultsState
             resource="systems"
-            description="No system you can see has this gap in this scope."
-            actions={
-              <Button variant="secondary" onClick={removeCoverageFilter}>
-                Remove filter
-              </Button>
-            }
+            hint="No system you can see has this gap in this scope."
+            onClear={removeCoverageFilter}
           />
         </div>
       );
@@ -307,7 +303,7 @@ const SystemsBrowse: React.FC<{
         <CatalogBrowseToolbar
           filters={browse.filters.state}
           onFiltersChange={browse.filters.setState}
-          onClear={browse.filters.clear}
+          onClear={isEmpty ? undefined : browse.filters.clear}
           groups={groups}
           tagOptions={tagOptions}
           healthEnabled={healthEnabled}
@@ -326,15 +322,7 @@ const SystemsBrowse: React.FC<{
           />
         </div>
         {isEmpty ? (
-          <ListEmptyState
-            resource="systems"
-            description="No systems match the current search and filters."
-            actions={
-              <Button variant="secondary" onClick={browse.filters.clear}>
-                Clear filters
-              </Button>
-            }
-          />
+          <NoResultsState resource="systems" onClear={browse.filters.clear} />
         ) : (
           // Provider plugins wrap the list in their bulk-data providers, so the
           // per-row badges read bulk data instead of fetching one by one.

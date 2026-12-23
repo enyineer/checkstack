@@ -372,6 +372,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
   return (
     <>
       <DataTable
+        noun={{ singular: "run", plural: "runs" }}
         data={displayRuns}
         columns={columns}
         getRowId={(run) => run.id}

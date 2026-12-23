@@ -77,7 +77,6 @@ export const TRIAGE_TABLE_COLUMNS: readonly TriageColumn[] = [
 const MIN_WIDTH = tableMinWidth({
   columns: TRIAGE_TABLE_COLUMNS,
   fixedLayout: true,
-  includeDesktopOnly: true,
 });
 
 const detailsId = (systemId: string) => `triage-row-details-${systemId}`;

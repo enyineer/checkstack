@@ -274,6 +274,7 @@ export function AboutPage() {
                     Loaded plugins ({features.length})
                   </Subheading>
                   <DataTable
+                    noun={{ singular: "plugin", plural: "plugins" }}
                     data={features}
                     columns={pluginColumns}
                     getRowId={(feature) => feature.pluginId}

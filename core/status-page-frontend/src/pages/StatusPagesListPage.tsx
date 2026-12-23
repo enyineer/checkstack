@@ -6,7 +6,6 @@ import {
   EmptyState,
   DataTable,
   type DataTableColumn,
-  ListEmptyState,
   RowActions,
   RowAction,
   LoadingSpinner,
@@ -204,10 +203,10 @@ export const StatusPagesListPage: React.FC = () => {
       >
         {(data) => (
         <DataTable
+          noun={{ singular: "status page", plural: "status pages" }}
           data={data.pages}
           columns={columns}
           getRowId={(page) => page.id}
-          searchable={data.pages.length > 0}
           searchPlaceholder="Search status pages..."
           emptyState={
             <EmptyState
@@ -230,12 +229,6 @@ export const StatusPagesListPage: React.FC = () => {
                   </Button>
                 ) : undefined
               }
-            />
-          }
-          noResultsState={
-            <ListEmptyState
-              resource="status pages"
-              description="No status pages match your search."
             />
           }
           renderMobileCard={(page) => (

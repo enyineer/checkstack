@@ -41,6 +41,7 @@ import {
   type MeasuredFormRow,
   type StoryOutcome,
 } from "./storybook-a11y.logic.ts";
+import { listsScrollingSideways } from "./list-width.ts";
 
 const uiRoot = path.resolve(import.meta.dirname, "..");
 const staticDir = path.join(uiRoot, "storybook-static");
@@ -269,6 +270,15 @@ async function checkStory({
         help: "Rows side by side in a FormGrid must share their control line",
         helpUrl: "",
         nodes: grids.length,
+      });
+    }
+    const wideLists = await listsScrollingSideways({ page });
+    if (wideLists.length > 0) {
+      violations.push({
+        id: "list-scrolls-sideways",
+        help: `A list drops columns or becomes cards, it never scrolls sideways (${wideLists.join(", ")})`,
+        helpUrl: "",
+        nodes: wideLists.length,
       });
     }
     return {
