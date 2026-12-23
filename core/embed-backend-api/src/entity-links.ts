@@ -121,6 +121,7 @@ export interface EntityLinkProviderExtensionPoint {
 export const entityLinkProviderExtensionPoint =
   createExtensionPoint<EntityLinkProviderExtensionPoint>({
     id: "embed.entityLink",
+    contributions: { register: { ids: "local" } },
     description: "Extension point so a host plugin can resolve its entity refs to subjects.",
     since: "1.0.0",
   });

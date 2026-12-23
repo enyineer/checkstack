@@ -13,8 +13,7 @@ export interface ApiChange {
  * Compare a package's API against its base. A removed entry point, a removed
  * export and a changed declaration are reported; a NEW export or entry point is
  * additive and never is. (A changed declaration can be additive, e.g. a new
- * optional field; the report cannot tell, so a maintainer reviews each one and
- * records it with the `--accept` flag.)
+ * optional field; the report cannot tell, so a maintainer reviews each one.)
  */
 export function compareApi({
   packageName,
@@ -52,4 +51,21 @@ export function describeChange({ change }: { change: ApiChange }): string {
   if (change.kind === "entry-removed") return `${where}: entry point removed`;
   if (change.kind === "removed") return `${where}: export removed`;
   return `${where}: declaration changed\n      before: ${clip(change.before)}\n      after:  ${clip(change.after)}`;
+}
+
+/** The packages the given changeset files release as a new major. */
+export function packagesReleasedAsMajor({
+  changesets,
+}: {
+  /** Contents of the pending changeset files. */
+  changesets: readonly string[];
+}): Set<string> {
+  const majors = new Set<string>();
+  for (const content of changesets) {
+    const frontmatter = /^---\n([\s\S]*?)\n---/.exec(content)?.[1] ?? "";
+    for (const match of frontmatter.matchAll(/^["']?([^"':\s]+)["']?:\s*major\s*$/gm)) {
+      majors.add(match[1]!);
+    }
+  }
+  return majors;
 }

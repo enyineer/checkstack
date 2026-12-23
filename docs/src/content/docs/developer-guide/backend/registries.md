@@ -234,7 +234,11 @@ In a backend, the same data is `pluginManager.listExtensionPoints()`.
 
 ## Testing a registry contribution
 
-Register your definition against the real registry class in a unit test: the bounds audit, secret id validation and the migration chain all run at registration, so a bad definition fails the test. Add a test with an OLD stored row (an earlier version, a secret written in the old form) and assert it still loads through `config.parse`. `scripts/registry-stored-config-compat.test.ts` does this for every telemetry source and status-page widget, and `scripts/registry-id-stability.test.ts` pins every registered id and config version against a baseline that must never be regenerated.
+Run your plugin's `register()` and `init()` with `createTestPlugin` in a unit test. It holds every contribution to the rules of its extension point (an id in your namespace and used once, a described and bounded config, a method that exists), so a definition the host would refuse fails the test. `bun run doctor` checks the same. See [What createTestPlugin refuses](/checkstack/developer-guide/testing/backend-utilities/#what-createtestplugin-refuses).
+
+The rules are part of the extension point: `createExtensionPoint({ id, contributions })` says for each method how the id is written (`local`, `qualified`, `either`, `given`) and which configs are audited. In this repository `scripts/extension-point-contributions.test.ts` keeps them in step with the registries.
+
+Add a test with an OLD stored row (an earlier version, a secret written in the old form) and assert it still loads through `config.parse`. `scripts/registry-stored-config-compat.test.ts` does this for every telemetry source and status-page widget, and `scripts/registry-id-stability.test.ts` pins every registered id and config version against a baseline that must never be regenerated.
 
 ## Next steps
 

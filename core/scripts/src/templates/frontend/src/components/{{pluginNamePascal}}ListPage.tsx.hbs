@@ -1,22 +1,40 @@
-import { emptyStateTitle, usePluginClient } from "@checkstack/frontend-api";
-import { {{pluginNamePascal}}Api } from "{{commonImport up=1}}";
-import type { {{pluginNamePascal}}Item } from "../api";
-import { Button, Card, PageLayout, useConfirm } from "@checkstack/ui";
+import { useState } from "react";
+import { Trash2 } from "lucide-react";
+import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  Button,
+  DataTable,
+  DateTimeText,
+  ListEmptyState,
+  PageLayout,
+  QueryBoundary,
+  RowAction,
+  RowActions,
+  useConfirm,
+  type DataTableColumn,
+} from "@checkstack/ui";
+import { {{pluginNamePascal}}Api, type {{pluginNamePascal}}Item } from "{{commonImport up=1}}";
+import { Create{{pluginNamePascal}}ItemDialog } from "./Create{{pluginNamePascal}}ItemDialog";
 
 export const {{pluginNamePascal}}ListPage = () => {
   const client = usePluginClient({{pluginNamePascal}}Api);
+  const confirm = useConfirm();
+  const [creating, setCreating] = useState(false);
 
-  // A gated read: it never fires for a caller the contract refuses, and its
-  // `state` tells "denied", "loading", "error" and "ready" apart, so a failed
+  // A gated read: it never fires for a caller the contract refuses.
+  // `QueryBoundary` renders its loading, denied and error states, so a failed
   // read is never shown as an empty list.
   const itemsRead = client.listItems.useGatedQuery({});
-  const items = itemsRead.state === "ready" ? itemsRead.data : [];
 
-  const confirm = useConfirm();
-
-  // Mutations invalidate this plugin's queries on success, so the list
-  // refreshes without a manual refetch; `toast` reports the outcome.
-  const deleteMutation = client.deleteItem.useMutation({
+  // Mutations come with the verdict of their procedure (`allowed`), so a button
+  // the backend would refuse is never offered. They invalidate this plugin's
+  // queries on success (the list refreshes by itself); `toast` reports the
+  // outcome.
+  const createItem = client.createItem.useGatedMutation({
+    toast: { ok: "Item created" },
+    onSuccess: () => setCreating(false),
+  });
+  const deleteItem = client.deleteItem.useGatedMutation({
     toast: { ok: "Item deleted", fail: "Failed to delete item" },
   });
 
@@ -27,56 +45,81 @@ export const {{pluginNamePascal}}ListPage = () => {
       confirmLabel: "Delete",
       variant: "danger",
     });
-    if (confirmed) deleteMutation.mutate({ id: item.id });
+    if (confirmed) deleteItem.mutate({ id: item.id });
   };
 
-  if (itemsRead.state === "error") {
-    return (
-      <PageLayout title="{{pluginNamePascal}}">
-        <div className="text-destructive">
-          Could not load items: {itemsRead.error.message}
-        </div>
-      </PageLayout>
-    );
-  }
+  const columns: DataTableColumn<{{pluginNamePascal}}Item>[] = [
+    {
+      id: "name",
+      header: "Name",
+      cell: (item) => <span className="font-medium">{item.name}</span>,
+      sortValue: (item) => item.name,
+      searchValue: (item) => item.name,
+    },
+    {
+      id: "description",
+      header: "Description",
+      cell: (item) => item.description,
+      searchValue: (item) => item.description ?? "",
+    },
+    {
+      id: "createdAt",
+      header: "Created",
+      cell: (item) => <DateTimeText value={item.createdAt} />,
+      sortValue: (item) => item.createdAt.getTime(),
+    },
+    ...(deleteItem.allowed
+      ? [
+          {
+            id: "actions",
+            header: "Actions",
+            headClassName: "text-right",
+            cell: (item: {{pluginNamePascal}}Item) => (
+              <RowActions>
+                <RowAction
+                  icon={Trash2}
+                  label={`Delete ${item.name}`}
+                  tone="destructive"
+                  disabled={deleteItem.isPending}
+                  onClick={() => void handleDelete(item)}
+                />
+              </RowActions>
+            ),
+          },
+        ]
+      : []),
+  ];
+
+  const createButton = createItem.allowed ? (
+    <Button onClick={() => setCreating(true)}>New item</Button>
+  ) : undefined;
 
   return (
-    <PageLayout
-      title="{{pluginNamePascal}}"
-      loading={itemsRead.state === "loading"}
-      allowed={itemsRead.state !== "denied"}
-    >
-      <div className="grid gap-4">
-        {items.map((item: {{pluginNamePascal}}Item) => (
-          <Card key={item.id} className="p-4">
-            <div className="flex justify-between items-start">
-              <div>
-                <h3 className="font-semibold">{item.name}</h3>
-                {item.description && (
-                  <p className="text-sm text-muted-foreground">{item.description}</p>
-                )}
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => void handleDelete(item)}
-                  disabled={deleteMutation.isPending}
-                >
-                  {deleteMutation.isPending ? "Deleting..." : "Delete"}
-                </Button>
-              </div>
-            </div>
-          </Card>
-        ))}
-
-        {itemsRead.state === "ready" && items.length === 0 && (
-          <Card className="p-8 text-center text-muted-foreground">
-            {emptyStateTitle({ resource: "items", scope: itemsRead.scope })}.
-            Call createItem to add the first one.
-          </Card>
+    <PageLayout title="{{pluginTitle}}" createAction={createButton}>
+      <QueryBoundary query={itemsRead} resource="items">
+        {(items) => (
+          <DataTable
+            data={items}
+            columns={columns}
+            getRowId={(item) => item.id}
+            searchPlaceholder="Search items..."
+            emptyState={
+              <ListEmptyState
+                resource="items"
+                description="Items are this plugin's example data. Replace them with your own."
+                actions={createButton}
+                ownsCreateAction
+              />
+            }
+          />
         )}
-      </div>
+      </QueryBoundary>
+      <Create{{pluginNamePascal}}ItemDialog
+        open={creating}
+        onOpenChange={setCreating}
+        creating={createItem.isPending}
+        onCreate={createItem.mutateAsync}
+      />
     </PageLayout>
   );
 };

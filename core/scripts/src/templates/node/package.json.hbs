@@ -1,15 +1,16 @@
 {
   "name": "{{scoped pluginName}}",
-  "version": "0.0.1",
+  "version": "{{version}}",
   "description": "{{pluginDescription}}",
   "type": "module",
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": false
   },
   "exports": {
     ".": { "import": "./src/index.ts" }
   },
   "devDependencies": {
-    "typescript": "^5.7.2"
+    "typescript": "{{{range "typescript"}}}"
   }
 }

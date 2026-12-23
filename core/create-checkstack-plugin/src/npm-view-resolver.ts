@@ -2,17 +2,19 @@ import { spawn } from "node:child_process";
 import type { VersionResolver } from "@checkstack/scripts/scaffold";
 
 /**
- * npm-view-backed {@link VersionResolver} for the standalone scaffolder.
+ * Registry-backed {@link VersionResolver} for the standalone scaffolder.
  *
  * The scaffolding engine (in `@checkstack/scripts`) rewrites every
  * `workspace:*` range in the rendered trio to a concrete version via an
  * injected resolver. This is the production resolver: it queries the
  * registry's `latest` dist-tag (or a `--version-tag`) per dependency via
- * `npm view <pkg>@<tag> version` and pins a caret range (`^<version>`).
+ * `bun pm view <pkg>@<tag> version` and pins a caret range (`^<version>`).
+ * Bun's own command, because Bun is all an author needs to have: `npm` comes
+ * with Node, which may not be installed. It reads the same `.npmrc`.
  *
  * Key behaviours:
  *   - `@checkstack/*` versions are 0.x and NOT lockstepped, so each dep is
- *     resolved independently (one `npm view` per package), with a single
+ *     resolved independently (one query per package), with a single
  *     in-process cache so repeated lookups hit the registry once.
  *   - The three local trio siblings (`widget-common`, `widget-backend`,
  *     `widget-frontend`) are NOT published; they install from the local
@@ -29,7 +31,7 @@ export interface NpmViewResult {
   version: string | undefined;
 }
 
-/** Injectable subprocess seam: runs `npm view` for one package. */
+/** Injectable subprocess seam: asks the registry about one package. */
 export type NpmViewRunner = (args: {
   packageName: string;
   registry?: string;
@@ -37,7 +39,7 @@ export type NpmViewRunner = (args: {
 }) => Promise<NpmViewResult>;
 
 /**
- * Build the `npm view` argument vector for one package. Pure, so the exact
+ * Build the `bun` argument vector for one package. Pure, so the exact
  * registry/tag threading is unit-testable without spawning a process.
  */
 export function buildNpmViewArgs({
@@ -49,13 +51,18 @@ export function buildNpmViewArgs({
   versionTag?: string;
   registry?: string;
 }): string[] {
-  const args = ["view", `${packageName}@${versionTag}`, "version"];
+  const args = ["pm", "view", `${packageName}@${versionTag}`, "version"];
   if (registry) args.push("--registry", registry);
   return args;
 }
 
+/** Whether the output of a failed query says that the package does not exist. */
+export function isPackageMissing({ output }: { output: string }): boolean {
+  return /404 Not Found|does not exist in this registry/i.test(output);
+}
+
 /**
- * Default {@link NpmViewRunner}: spawns `npm view`, captures stdout, and
+ * Default {@link NpmViewRunner}: spawns `bun pm view`, captures stdout, and
  * parses the printed version. A non-zero exit (other than "package not
  * found") rejects so the caller surfaces a clear network error.
  */
@@ -66,7 +73,7 @@ export const spawnNpmViewRunner: NpmViewRunner = ({
 }) => {
   const args = buildNpmViewArgs({ packageName, versionTag, registry });
   return new Promise<NpmViewResult>((resolve, reject) => {
-    const child = spawn("npm", args, { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn("bun", args, { stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (chunk: Buffer) => {
@@ -82,16 +89,16 @@ export const spawnNpmViewRunner: NpmViewRunner = ({
         resolve({ version });
         return;
       }
-      // `npm view` exits non-zero when the package is absent (E404). Treat
-      // that as "unresolved" (undefined) so the engine aggregates; any other
-      // failure (network, auth) is a hard error.
-      if (/E404|404 Not Found|is not in this registry/i.test(stderr)) {
+      // It exits non-zero when the package is absent. Treat that as
+      // "unresolved" (undefined) so the engine aggregates; any other failure
+      // (network, auth, an unknown dist-tag) is a hard error.
+      if (isPackageMissing({ output: `${stdout}${stderr}` })) {
         resolve({ version: undefined });
         return;
       }
       reject(
         new Error(
-          `npm view ${packageName} exited with status ${code}: ${stderr.trim()}`,
+          `Could not look up ${packageName}@${versionTag} in the registry: ${`${stdout}${stderr}`.trim()}`,
         ),
       );
     });
@@ -99,11 +106,11 @@ export const spawnNpmViewRunner: NpmViewRunner = ({
 };
 
 /**
- * Create the npm-view-backed resolver.
+ * Create the registry-backed resolver.
  *
- * @param runNpmView injectable subprocess seam (defaults to a real
- *   `npm view` spawn). Tests pass a fake.
- * @param registry optional registry URL to thread into `npm view`.
+ * @param runNpmView injectable subprocess seam (defaults to a real query).
+ *   Tests pass a fake.
+ * @param registry optional registry URL to query instead of the configured one.
  * @param versionTag dist-tag to resolve (default `latest`).
  * @param localSiblings the generated trio package names, left as
  *   `workspace:*` because they resolve from the local workspace.

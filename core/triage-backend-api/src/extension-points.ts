@@ -121,6 +121,7 @@ export interface TriageIssuesExtensionPoint {
 export const triageIssuesExtensionPoint =
 createExtensionPoint<TriageIssuesExtensionPoint>({
     id: "triage.issues",
+    contributions: { register: { ids: "qualified", idAt: "sourceId" } },
     description: "Contribute a source of current issues to triage, read for all systems and gated per source.",
     since: "1.0.0",
   });
@@ -185,6 +186,7 @@ export interface TriageScopeExtensionPoint {
 export const triageScopeExtensionPoint =
 createExtensionPoint<TriageScopeExtensionPoint>({
     id: "triage.scope",
+    contributions: { register: { ids: "qualified", idAt: "scope" } },
     description: "Contribute a Home scope (the switch above the issue table).",
     since: "1.0.0",
   });
@@ -262,6 +264,7 @@ export interface TriageSystemDirectoryExtensionPoint {
 export const triageSystemDirectoryExtensionPoint =
   createSingleOwnerExtensionPoint<TriageSystemDirectoryExtensionPoint>({
     id: "triage.systemDirectory",
+    contributions: { register: "call" },
     description: "Supply the system directory (names, owners, readable systems).",
     since: "1.0.0",
   });
@@ -311,6 +314,7 @@ export interface TriageResponderExtensionPoint {
 export const triageResponderExtensionPoint =
   createExtensionPoint<TriageResponderExtensionPoint>({
     id: "triage.responders",
+    contributions: { register: "call" },
     description: "Supply the person handling each system's open problems, shown next to the owner team on Home.",
     since: "1.0.0",
   });
@@ -383,6 +387,7 @@ export interface TriageTimelineExtensionPoint {
 export const triageTimelineExtensionPoint =
 createExtensionPoint<TriageTimelineExtensionPoint>({
     id: "triage.timeline",
+    contributions: { register: { ids: "qualified", idAt: "sourceId" } },
     description: "Contribute per-system status strips (run history, maintenance windows) to the triage wall screen.",
     since: "1.0.0",
   });
@@ -453,6 +458,7 @@ export interface TriageTasksExtensionPoint {
 export const triageTasksExtensionPoint =
 createExtensionPoint<TriageTasksExtensionPoint>({
     id: "triage.tasks",
+    contributions: { register: { ids: "qualified", idAt: "sourceId" } },
     description: "Contribute a source of per-principal \"My tasks\" to triage.",
     since: "1.0.0",
   });
@@ -540,6 +546,7 @@ export interface TriageWallViewExtensionPoint {
 export const triageWallViewExtensionPoint =
 createExtensionPoint<TriageWallViewExtensionPoint>({
     id: "triage.wallView",
+    contributions: { register: { ids: "qualified", idAt: "view" } },
     description: "Contribute a wall-screen view that triage can render and share through a wall link.",
     since: "1.0.0",
   });
@@ -595,6 +602,7 @@ export interface TriageCoverageGapExtensionPoint {
 export const triageCoverageGapExtensionPoint =
   createExtensionPoint<TriageCoverageGapExtensionPoint>({
     id: "triage.coverageGap",
+    contributions: { register: { ids: "qualified" } },
     description: "Contribute a coverage gap to Home (\"without owner\", \"without checks\").",
     since: "1.0.0",
   });
@@ -625,6 +633,7 @@ export interface TriageAcknowledgeExtensionPoint {
 export const triageAcknowledgeExtensionPoint =
   createExtensionPoint<TriageAcknowledgeExtensionPoint>({
     id: "triage.acknowledge",
+    contributions: { acknowledgeAs: "call" },
     description: "The handle a domain plugin uses to acknowledge on Home for a user, so it needs no host-level impersonation service.",
     since: "1.0.0",
   });

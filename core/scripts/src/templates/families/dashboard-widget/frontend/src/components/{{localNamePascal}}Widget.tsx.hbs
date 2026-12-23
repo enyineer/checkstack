@@ -1,18 +1,12 @@
 import type { FC } from "react";
+import { Panel, Subheading } from "@checkstack/ui";
 
-/**
- * The widget a dashboard draws. It declares its OWN opaque background: a
- * dashboard may render a decorative backdrop, and a bordered box without one
- * lets it bleed through the content.
- */
+/** The widget a dashboard draws. `Panel` brings its own opaque background. */
 export const {{localNamePascal}}Widget: FC = () => (
-  <section
-    aria-label="{{localTitle}}"
-    className="h-full rounded-lg border border-border bg-card px-5 py-4"
-  >
-    <h3 className="text-sm font-semibold">{{localTitle}}</h3>
+  <Panel as="section" aria-label="{{localTitle}}" className="h-full">
+    <Subheading>{{localTitle}}</Subheading>
     <p className="mt-1 text-sm text-muted-foreground">
       Hello from {{pluginTitle}}. Replace this with your widget.
     </p>
-  </section>
+  </Panel>
 );

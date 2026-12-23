@@ -1,25 +1,34 @@
 /**
- * Spawns a Vite dev server hosting the Checkstack frontend shell with
- * the plugin under development pre-registered via the
- * `virtual:checkstack-dev-plugin` alias.
- *
- * Reuses `core/frontend`'s `App.tsx`, `dev-main.tsx`, `index.css`, and
- * `loadPlugins()` — same code path as production. Vite proxies `/api`
- * and `/assets/plugins` to the backend dev server (default port 3000)
- * so the SPA can talk to the running plugin.
+ * Runs a Vite dev server for the Checkstack app: `@checkstack/frontend` with
+ * its own `index.html`, `main.tsx` and loader, so boot, shell and registry are
+ * the ones of a real instance. One module is replaced: the list of plugins
+ * compiled into the app, which here is the platform's frontends plus the plugin
+ * under development (see `dev-local-plugins.ts`). Requests for the backend are
+ * proxied to it, and wait while it (re)starts.
  */
 import path from "node:path";
 import fs from "node:fs";
 import os from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
-import type { ViteDevServer } from "vite";
+import type { Logger, Plugin, ProxyOptions, ViteDevServer } from "vite";
 import {
+  hasFrontendPart,
   PLUGIN_PART_SOURCES,
   frontendEntryFile,
   type DevPersona,
 } from "@checkstack/common";
+import { FEDERATION_SHARED } from "@checkstack/frontend-api/federation-shared";
 import { buildDevTailwindContent } from "./dev-frontend-css";
+import {
+  createBackendGatePlugin,
+  type BackendStatus,
+} from "./dev-backend-gate";
+import { HOST_FRONTENDS } from "./dev-host-frontends";
+import {
+  createLocalPluginsPlugin,
+  type DevFrontendDependency,
+} from "./dev-local-plugins";
 import { createPersonaShellPlugin } from "./dev-persona-shell";
 import {
   prepareMonacoWorkers,
@@ -31,7 +40,7 @@ import type { MonacoViteConfig } from "@checkstack/ui/src/vite-monaco";
 /**
  * Directory of THIS module (`@checkstack/dev-server`'s installed location).
  * `@checkstack/frontend`, `vite`, and `@vitejs/plugin-react` are
- * dev-server's own (peer/runtime) dependencies, so under a published
+ * dev-server's own dependencies, so under a published
  * `bun install` layout they are reachable from here even though they are
  * NOT reachable from the plugin author's package — the plugin only
  * declares `@checkstack/dev-server`, never `@checkstack/frontend` or Vite
@@ -85,6 +94,10 @@ interface FrontendDevOptions {
   backendUrl: string;
   /** The persona the dev instance runs as (the switcher's default). */
   persona: DevPersona;
+  /** Frontends of the plugins this one builds on (the platform's are known). */
+  dependencies: readonly DevFrontendDependency[];
+  /** Whether the backend answers, so requests wait for it instead of failing. */
+  backendStatus: BackendStatus;
 }
 
 export async function startFrontendDevServer({
@@ -92,23 +105,18 @@ export async function startFrontendDevServer({
   port,
   backendUrl,
   persona,
+  dependencies,
+  backendStatus,
 }: FrontendDevOptions): Promise<ViteDevServer> {
   // Lazy-imported here to avoid Vite's eager module init when the dev
   // server isn't actually being launched (e.g. unit tests that only
   // exercise `pickFrontendEntry`).
-  const [{ createServer: createViteServer, build }, reactModule] =
+  const [{ createLogger, createServer: createViteServer, build }, reactModule] =
     await Promise.all([import("vite"), import("@vitejs/plugin-react")]);
   const react = reactModule.default;
 
-  // Resolve the @checkstack/frontend package. In the monorepo it is
-  // reachable from the plugin's own package; under a PUBLISHED
-  // `bun install`, the plugin only depends on @checkstack/dev-server, so
-  // @checkstack/frontend (dev-server's peer dep) is reachable from THIS
-  // module's install location, not the plugin's. Try the plugin first so a
-  // plugin that pins its own @checkstack/frontend wins, then fall back to
-  // dev-server's location. (Before this fallback, the resolve threw a
-  // non-Error under Bun and the dev server logged "An error occurred" and
-  // ran backend-only — #251 bug 2.)
+  // Resolve the @checkstack/frontend package: a version the plugin pins itself
+  // wins, else the one this package depends on.
   const frontendPkgJsonPath = resolveFromCandidates({
     request: "@checkstack/frontend/package.json",
     candidateBasePaths: [pluginCwd, DEV_SERVER_MODULE_DIR],
@@ -126,28 +134,16 @@ export async function startFrontendDevServer({
     );
   }
 
-  // Resolve the plugin under dev's main entry — Vite's alias maps the
-  // virtual import `virtual:checkstack-dev-plugin` to this file.
-  // Cast: `JSON.parse` is typed `any`; we read only these optional fields
-  // and every consumer treats them as optional, so an unexpected shape
-  // narrows to `undefined` rather than crashing.
+  // The plugin's frontend entry. Cast: `JSON.parse` is typed `any`; we read
+  // only these optional fields and every consumer treats them as optional.
   const pluginPkg = JSON.parse(
     fs.readFileSync(path.join(pluginCwd, "package.json"), "utf8"),
   ) as {
+    name?: string;
     main?: string;
     exports?: unknown;
     checkstack?: { type?: string; bundle?: string[] };
   };
-  // Bundle primaries point at their own backend main, but the frontend
-  // entry lives in a sibling. Best-effort: if the cwd's checkstack.type
-  // is "frontend", use cwd; else look for a sibling -frontend package
-  // listed in `checkstack.bundle`. We resolve the sibling from the plugin
-  // first, then from dev-server's location (published layout), and finally
-  // fall back to scanning sibling directories — a standalone workspace's
-  // own `-frontend` package lives at `packages/<base>-frontend` and is NOT
-  // a node_modules entry (nothing depends on it as an npm package; it is
-  // only referenced via `checkstack.bundle`), so `require.resolve` can
-  // never find it. See {@link findSiblingPackageDir}.
   const pluginEntry = pickFrontendEntry({
     pluginCwd,
     pluginPkg,
@@ -157,11 +153,14 @@ export async function startFrontendDevServer({
         candidateBasePaths: [pluginCwd, DEV_SERVER_MODULE_DIR],
       }),
   });
-  if (!pluginEntry) {
-    throw new Error(
-      "Could not determine the plugin's frontend entry. Either run from a `-frontend` package directly, or list a `-frontend` sibling in your primary package's `checkstack.bundle`.",
-    );
-  }
+  const localPlugins = createLocalPluginsPlugin({
+    frontendDir,
+    plugin: {
+      packages: [pluginPkg.name ?? "", ...(pluginPkg.checkstack?.bundle ?? [])],
+      entry: pluginEntry,
+    },
+    dependencies,
+  });
 
   // Build the Tailwind/PostCSS pipeline for the dev shell. `@checkstack/
   // frontend` now ships the Tailwind toolchain as RUNTIME deps and exports
@@ -202,39 +201,28 @@ export async function startFrontendDevServer({
   const server = await createViteServer({
     root: frontendDir,
     configFile: false, // we control the config inline
+    customLogger: quietWhileRestarting({
+      logger: createLogger(),
+      status: backendStatus,
+    }),
     server: {
       port,
       strictPort: true,
-      proxy: {
-        "/api": {
-          target: backendUrl,
-          changeOrigin: true,
-          ws: true,
-        },
-        "/assets/plugins": { target: backendUrl, changeOrigin: true },
-      },
+      proxy: createBackendProxy({ backendUrl }),
     },
     // Explicit PostCSS chain (Tailwind preset + plugin globs + autoprefixer)
     // when it could be assembled — overrides Vite's auto-discovery of the
     // frontend's own `postcss.config.js`, whose Tailwind `content` globs are
     // relative to the dev cwd and never reach the plugin under development.
     ...(postcssPlugins ? { css: { postcss: { plugins: postcssPlugins } } } : {}),
-    // Replace the production `main.tsx` entry with our `dev-main.tsx`
-    // shell. Vite will pick this up via `index.html`'s `<script>` tag,
-    // because dev-main.tsx imports `virtual:checkstack-dev-plugin`,
-    // which is aliased below to the plugin author's actual frontend
-    // entry file.
     plugins: [
       // First, so the session probe is answered before the `/api` proxy.
       createPersonaShellPlugin({ defaultPersona: persona }),
+      // Before the proxy too: requests wait for a (re)starting backend.
+      createBackendGatePlugin({ status: backendStatus }),
       react(),
-      {
-        name: "checkstack-dev-entry",
-        // Replace `/src/main.tsx` references in index.html with dev-main.
-        transformIndexHtml(html: string) {
-          return html.replace("/src/main.tsx", "/src/dev-main.tsx");
-        },
-      },
+      ...(await loadBootShellPlugins({ frontendDir })),
+      localPlugins.plugin,
       // Serves the pre-built Monaco worker bundles (no-op when absent).
       ...(monacoWorkers ? [monacoWorkers.plugin] : []),
     ],
@@ -242,14 +230,10 @@ export async function startFrontendDevServer({
     // editor stack isn't resolvable).
     ...(monaco ? { worker: monaco.worker } : {}),
     resolve: {
-      // Share a single React copy between the dev shell and the plugin
-      // (including @checkstack/ui's CodeEditor) so its hooks don't hit a second
-      // React instance ("Invalid hook call"). Mirrors the app's vite.config.
-      ...(monacoWorkers
-        ? { dedupe: ["react", "react-dom", "react/jsx-runtime"] }
-        : {}),
+      // Share a single copy of each host singleton between the dev shell and
+      // the plugin, as Module Federation does on a real instance.
+      dedupe: [...Object.keys(FEDERATION_SHARED), "react/jsx-runtime"],
       alias: [
-        { find: "virtual:checkstack-dev-plugin", replacement: pluginEntry },
         // `vscode` npm-alias → real @codingame package dir (see monacoViteConfig).
         ...(monaco
           ? [{ find: "vscode", replacement: monaco.resolve.alias.vscode }]
@@ -259,20 +243,90 @@ export async function startFrontendDevServer({
         ...(monacoWorkers?.aliases ?? []),
       ],
     },
-    // Without this, Vite tries to optimize the dev plugin's deps and
-    // chokes on workspace-resolved peers. Letting Vite skip pre-bundle
-    // for our plugin keeps live-edit fast.
-    optimizeDeps: {
-      exclude: ["virtual:checkstack-dev-plugin"],
-    },
+    // Everything that reaches the browser, listed so Vite pre-bundles it in one
+    // pass: a dependency found later makes it bundle again and reload the page.
+    optimizeDeps: { entries: localPlugins.scanEntries },
   });
 
   await server.listen();
-  const info = server.config.server;
-  console.log(
-    `🎨 Frontend dev server: http://${info.host ?? "localhost"}:${info.port ?? port}`,
-  );
   return server;
+}
+
+/**
+ * Drops the proxy's connection errors while the backend is not up: the open
+ * page's live connection keeps retrying then, and a stack trace per try would
+ * push the error the author has to read off the screen.
+ */
+export function quietWhileRestarting({
+  logger,
+  status,
+}: {
+  logger: Logger;
+  status: Pick<BackendStatus, "get">;
+}): Logger {
+  return {
+    ...logger,
+    error: (message, options) => {
+      if (/proxy (?:socket )?error/.test(message) && status.get() !== "ready") {
+        return;
+      }
+      logger.error(message, options);
+    },
+  };
+}
+
+/**
+ * The paths the backend serves, as in the app's own `vite.config.ts` (which
+ * `dev-frontend.test.ts` compares this table with). `/api` alone would also
+ * match `/api-docs`, a page of the app.
+ */
+export function createBackendProxy({
+  backendUrl,
+}: {
+  backendUrl: string;
+}): Record<string, ProxyOptions> {
+  return {
+    "^/api/": { target: backendUrl, changeOrigin: true, ws: true },
+    "^/rest/": { target: backendUrl, changeOrigin: true },
+    "/assets/plugins": { target: backendUrl, changeOrigin: true },
+    "/.checkstack": { target: backendUrl, changeOrigin: true },
+    "/.well-known": { target: backendUrl, changeOrigin: true },
+    "/checkstack": { target: backendUrl, changeOrigin: true },
+  };
+}
+
+/**
+ * The app's own boot-splash plugin (`src/build/boot-shell-html.ts`), so the
+ * first load shows the loading frame instead of a blank page.
+ */
+async function loadBootShellPlugins({
+  frontendDir,
+}: {
+  frontendDir: string;
+}): Promise<Plugin[]> {
+  try {
+    const [{ bootShellHtmlPlugin }, { porcelainTokens }] = await Promise.all([
+      import(
+        pathToFileURL(path.join(frontendDir, "src/build/boot-shell-html.ts")).href
+      ),
+      import(
+        pathToFileURL(
+          path.join(
+            path.dirname(
+              createRequire(path.join(frontendDir, "package.json")).resolve(
+                "@checkstack/ui/package.json",
+              ),
+            ),
+            "src/tokens/porcelain.ts",
+          ),
+        ).href
+      ),
+    ]);
+    return [bootShellHtmlPlugin({ tokens: porcelainTokens })];
+  } catch {
+    // Cosmetic: the app still loads without its splash.
+    return [];
+  }
 }
 
 /**
@@ -424,7 +478,7 @@ async function loadDevPostcssPlugins({
 }: {
   frontendDir: string;
   pluginCwd: string;
-  pluginEntry: string;
+  pluginEntry: string | undefined;
 }): Promise<PostcssPlugin[] | undefined> {
   try {
     // `tailwindcss` + `autoprefixer` ship as `@checkstack/frontend`'s
@@ -459,17 +513,17 @@ async function loadDevPostcssPlugins({
     // tailwind config and only add `content`, so the loose shape suffices.
     const preset = (presetModule.default ?? presetModule) as TailwindPreset;
 
-    // Best-effort: include the shared UI library so its source classes (the
-    // dev shell renders `@checkstack/ui` components) compile too. Its
-    // resolved package dir is `<pkg>/src`.
-    const extraSourceDirs: string[] = [];
-    const uiPkgJson = resolveFromCandidates({
-      request: "@checkstack/ui/package.json",
-      candidateBasePaths: [frontendDir, pluginCwd, DEV_SERVER_MODULE_DIR],
-    });
-    if (uiPkgJson) {
-      extraSourceDirs.push(path.join(path.dirname(uiPkgJson), "src"));
-    }
+    // Everything else the page renders: the shared UI library and the
+    // platform's own frontends, as in the app's `tailwind.config.js`.
+    const extraSourceDirs = ["@checkstack/ui", ...Object.keys(HOST_FRONTENDS)]
+      .map((name) =>
+        resolveFromCandidates({
+          request: `${name}/package.json`,
+          candidateBasePaths: [frontendDir, DEV_SERVER_MODULE_DIR, pluginCwd],
+        }),
+      )
+      .filter((file) => file !== undefined)
+      .map((file) => path.join(path.dirname(file), "src"));
 
     const content = buildDevTailwindContent({
       frontendDir,
@@ -548,6 +602,9 @@ export function findSiblingPackageDir({
  *     neighbour — by scanning sibling directories (see
  *     {@link findSiblingPackageDir}).
  *
+ * `undefined` for a plugin without a frontend: the shell then shows the
+ * platform alone, which is where a backend-only contribution appears.
+ *
  * Pure: all FS lookups go through injected hooks so the test suite can
  * drive every branch without touching disk.
  */
@@ -585,7 +642,7 @@ export function pickFrontendEntry({
       frontendEntryFile({ pkg: pluginPkg }) ?? PLUGIN_PART_SOURCES.frontend,
     );
   }
-  if (pluginPkg.checkstack?.type === "frontend") {
+  if (hasFrontendPart({ type: pluginPkg.checkstack?.type ?? "" })) {
     return path.resolve(pluginCwd, pluginPkg.main ?? "src/index.tsx");
   }
   // Bundle primary — find a `-frontend` sibling and resolve its entry.

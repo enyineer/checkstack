@@ -11,9 +11,6 @@
       "path": "../../core/common"
     },
     {
-      "path": "../../core/dev-server"
-    },
-    {
       "path": "../../core/drizzle-helper"
     },
     {

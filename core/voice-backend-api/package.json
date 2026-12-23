@@ -1,7 +1,7 @@
 {
   "name": "@checkstack/voice-backend-api",
   "version": "0.0.1",
-  "description": "Backend contract of Voice call platform: call flows, call builder, interpreter, speech and voice provider extension points",
+  "description": "Backend contract of voice calls: speech engine, voice provider, call flow step and speech library extension points.",
   "author": "Checkstack contributors",
   "license": "Elastic-2.0",
   "type": "module",
@@ -12,7 +12,8 @@
     }
   },
   "checkstack": {
-    "type": "backend-api"
+    "type": "backend-api",
+    "publicApi": true
   },
   "scripts": {
     "pack": "checkstack-scripts plugin-pack",

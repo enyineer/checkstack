@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/dependency-common",
   "version": "1.9.2",
+  "description": "Contract of system dependencies: edges, impact and upstream warnings.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -30,6 +31,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

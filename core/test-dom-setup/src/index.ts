@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 /**
  * Test Setup for Frontend Packages
  *

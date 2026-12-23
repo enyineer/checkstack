@@ -1,5 +1,31 @@
-import { createFrontendPlugin } from "@checkstack/frontend-api";
-import { {{pluginNameCamel}}Routes, pluginMetadata, {{pluginNameCamel}}Access } from "{{commonImport}}";
+import { createFrontendPlugin{{#if monorepo}}, extensionScope{{/if}} } from "@checkstack/frontend-api";
+{{#if monorepo}}
+import { defineTourChapters, defineTourContribution } from "@checkstack/tips-common";
+{{/if}}
+import {
+  {{pluginNameCamel}}Access,
+  {{pluginNameCamel}}Routes,
+  pluginMetadata,
+} from "{{commonImport}}";
+{{#if monorepo}}
+
+const ext = extensionScope(pluginMetadata);
+
+/**
+ * Every listed page of this repository belongs to a chapter of the welcome tour
+ * or says here why it does not (`bun run check:tour`). Write a chapter once the
+ * page does something people should be shown:
+ * https://enyineer.github.io/checkstack/developer-guide/frontend/tour-chapters/
+ */
+const tourContribution = defineTourContribution({
+  exempt: [
+    {
+      route: {{pluginNameCamel}}Routes.routes.home,
+      reason: "Scaffolded example page with nothing to introduce yet.",
+    },
+  ],
+});
+{{/if}}
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -45,10 +71,14 @@ export default createFrontendPlugin({
       // team capability from the contract, so a team-scoped user (a team
       // grant, no global rule) is let in too. The route's place in the
       // sidebar, its label, order and icon come from `ia` in the plugin's
-      // *-common routes. See `.claude/rules/rlac.md`.
+      // common routes. See https://enyineer.github.io/checkstack/developer-guide/frontend/access-gating/
       gate: { anyRule: [{{pluginNameCamel}}Access.read] },
     },
   ],
-});
+{{#if monorepo}}
 
-export * from "./api";
+  extensions: [
+    defineTourChapters({ scope: ext, contribution: tourContribution }),
+  ],
+{{/if}}
+});

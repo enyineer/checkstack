@@ -1,8 +1,12 @@
 import {
   createBackendPlugin,
   coreServices,
+{{#if hasBackendApi}}
+  createOwnedRegistry,
+{{/if}}
 } from "@checkstack/backend-api";
 import {
+  {{pluginNameCamel}}Capabilities,
   {{pluginNameCamel}}Resource,
   pluginMetadata,
   {{pluginNameCamel}}Contract,
@@ -20,16 +24,23 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     env.registerResource({ resource: {{pluginNameCamel}}Resource });
+    env.registerCapabilities(Object.values({{pluginNameCamel}}Capabilities));
 {{#if hasBackendApi}}
 
     // Other plugins contribute through the extension point declared in the
     // `{{scoped pluginBaseName}}-backend-api` contract package; they never import this backend.
-    const contributors: {{pluginNamePascal}}Contributor[] = [];
+    // The registry refuses a foreign or repeated id, and drops what a plugin
+    // contributed when that plugin is uninstalled.
+    const contributors = createOwnedRegistry<{{pluginNamePascal}}Contributor>({
+      name: {{pluginNameCamel}}ExtensionPoint.id,
+      idMode: "verify",
+      idOf: (contributor) => contributor.sourceId,
+    });
     env.registerExtensionPoint({
       ref: {{pluginNameCamel}}ExtensionPoint,
-      create: () => ({
+      create: ({ plugin }) => ({
         register: (contributor) => {
-          contributors.push(contributor);
+          contributors.register({ owner: plugin, definition: contributor });
         },
       }),
     });
@@ -45,7 +56,7 @@ export default createBackendPlugin({
         logger.debug("Initializing {{pluginNamePascal}} Backend...");
 {{#if hasBackendApi}}
         logger.debug(
-          `{{pluginNamePascal}}: ${contributors.length} contributor(s) registered.`,
+          `{{pluginNamePascal}}: ${contributors.size} contributor(s) registered.`,
         );
 {{/if}}
 
@@ -53,7 +64,7 @@ export default createBackendPlugin({
         const router = create{{pluginNamePascal}}Router({ database });
         rpc.registerRouter({ router, contract: {{pluginNameCamel}}Contract });
 
-        logger.debug("✅ {{pluginNamePascal}} Backend initialized.");
+        logger.debug("{{pluginNamePascal}} Backend initialized.");
       },
     });
   },

@@ -23,8 +23,10 @@
     "@checkstack/healthcheck-push-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "date-fns": "^4.4.0",
-    "lucide-react": "^1.91.0",
-    "react": "19.2.7"
+    "lucide-react": "^1.91.0"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",

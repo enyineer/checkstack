@@ -13,7 +13,8 @@
   },
   "checkstack": {
     "type": "common",
-    "pluginId": "logstream"
+    "pluginId": "logstream",
+    "publicApi": true
   },
   "scripts": {
     "pack": "checkstack-scripts plugin-pack",

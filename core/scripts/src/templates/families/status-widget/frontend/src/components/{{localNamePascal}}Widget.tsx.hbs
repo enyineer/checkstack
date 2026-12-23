@@ -1,27 +1,25 @@
 import type { FC } from "react";
+import { Panel, Subheading } from "@checkstack/ui";
 import type { StatusWidgetRendererProps } from "@checkstack/status-page-common";
 import type { {{localNamePascal}}WidgetDto } from "{{commonImport}}";
 
 /**
  * PURE, prop-only renderer: it draws the already-resolved, allow-listed DTO and
  * makes no data call of its own, which is what keeps a public widget unable to
- * leak internal data. The surface declares its OWN opaque background.
+ * leak internal data. `Panel` brings its own opaque background.
  */
 export const {{localNamePascal}}Widget: FC<
   StatusWidgetRendererProps<{{localNamePascal}}WidgetDto>
 > = ({ data, label }) => {
   if (data.headline === "" && data.message === "") return null;
   return (
-    <section
-      aria-label={label ?? "{{localTitle}}"}
-      className="rounded-lg border border-border bg-surface px-5 py-4"
-    >
+    <Panel as="section" aria-label={label ?? "{{localTitle}}"}>
       {data.headline === "" ? null : (
-        <h3 className="text-sm font-semibold">{data.headline}</h3>
+        <Subheading>{data.headline}</Subheading>
       )}
       {data.message === "" ? null : (
         <p className="mt-1 text-sm text-muted-foreground">{data.message}</p>
       )}
-    </section>
+    </Panel>
   );
 };

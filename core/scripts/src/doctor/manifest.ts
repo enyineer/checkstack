@@ -14,10 +14,8 @@ import {
   PLUGIN_PART_SOURCES,
   exportTarget,
   installPackageMetadataSchema,
-  isFirstPartyPackage,
   type PluginPart,
 } from "@checkstack/common";
-import { isReservedPluginId } from "../utils/validation";
 
 export type ManifestCheck = "manifest" | "metadata" | "plugin-id" | "layering";
 
@@ -199,7 +197,7 @@ function auditSinglePackage({
     findings.push({
       check: "manifest",
       message:
-        "package.json needs a `build` script that builds the frontend remote (`vite build`), which `plugin-pack` runs before packing.",
+        "package.json needs a `build` script that builds the frontend remote (`checkstack-scripts plugin-build`), which `plugin-pack` runs before packing.",
     });
   }
   return findings;
@@ -211,11 +209,9 @@ function auditSinglePackage({
  * not.
  */
 export function auditPluginId({
-  packageName,
   declaredId,
   codeIds,
 }: {
-  packageName: string;
   declaredId: string | undefined;
   codeIds: readonly string[];
 }): ManifestFinding[] {
@@ -234,14 +230,6 @@ export function auditPluginId({
       {
         check: "plugin-id",
         message: `The package entry point declares more than one plugin id (${unique.join(", ")}). A package belongs to one plugin.`,
-      },
-    ];
-  }
-  if (!isFirstPartyPackage({ name: packageName }) && isReservedPluginId(unique[0]!)) {
-    return [
-      {
-        check: "plugin-id",
-        message: `The plugin id "${unique[0]}" belongs to a built-in plugin, so no platform would install this package. Change pluginId in definePluginMetadata. [CSP106]`,
       },
     ];
   }

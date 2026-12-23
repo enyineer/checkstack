@@ -140,10 +140,10 @@ export function renderPersonaSwitcherScript({
     path: PERSONA_SWITCH_PATH,
     personas: DEV_PERSONAS.map((id) => ({
       id,
-      label: `${id}: ${DEV_PERSONA_DESCRIPTIONS[id]}`,
+      title: DEV_PERSONA_DESCRIPTIONS[id],
     })),
   });
-  return `(() => {
+  return String.raw`(() => {
   const config = ${config};
   const match = document.cookie
     .split(";")
@@ -153,18 +153,24 @@ export function renderPersonaSwitcherScript({
   const current = config.personas.some((p) => p.id === stored) ? stored : config.fallback;
   const wrap = document.createElement("div");
   wrap.setAttribute("data-checkstack-dev-persona", current);
+  // A small tab on the top edge, over the empty middle of the top bar: the
+  // bottom holds the sidebar's own controls and the save bar of every editor.
   wrap.style.cssText =
-    "position:fixed;left:12px;bottom:12px;z-index:2147483647;display:flex;gap:6px;align-items:center;padding:4px 8px;border:1px solid #888;border-radius:6px;background:#111;color:#eee;font:12px system-ui,sans-serif;opacity:.9";
+    "position:fixed;left:57%;top:0;z-index:2147483647;display:flex;gap:4px;align-items:center;padding:1px 6px;border-radius:0 0 6px 6px;background:#111;color:#eee;font:11px/16px system-ui,sans-serif;opacity:.9";
   const label = document.createElement("label");
-  label.textContent = "Dev persona";
+  label.textContent = "Dev:";
+  label.title = "Who the dev server signs you in as";
   label.htmlFor = "checkstack-dev-persona";
   const select = document.createElement("select");
   select.id = "checkstack-dev-persona";
-  select.style.cssText = "background:#222;color:#eee;border:1px solid #555;border-radius:4px;font:inherit";
+  select.setAttribute("aria-label", "Dev persona");
+  select.title = config.personas.map((p) => p.id + ": " + p.title).join("\n");
+  select.style.cssText = "padding:0;background:#222;color:#eee;border:1px solid #555;border-radius:4px;font:inherit";
   for (const persona of config.personas) {
     const option = document.createElement("option");
     option.value = persona.id;
-    option.textContent = persona.label;
+    option.textContent = persona.id;
+    option.title = persona.title;
     option.selected = persona.id === current;
     select.append(option);
   }

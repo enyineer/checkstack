@@ -13,7 +13,8 @@
     "./package.json": "./package.json"
   },
   "checkstack": {
-    "type": "backend-api"
+    "type": "backend-api",
+    "publicApi": true
   },
   "dependencies": {
     "@checkstack/auth-common": "workspace:*",

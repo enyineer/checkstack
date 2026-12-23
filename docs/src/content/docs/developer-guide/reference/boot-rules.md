@@ -417,9 +417,9 @@ Fix: call `env.registerSettings` once per definition.
 
 ### CSP503
 
-**A job or worker id is empty or used twice.** Jobs and workers of a plugin share one set of ids.
+**A job or worker that cannot be registered.** Its id is empty or used twice (jobs and workers of a plugin share one set of ids), or its `cron` pattern does not parse.
 
-Fix: give each its own id.
+Fix: give each its own id, and correct the pattern.
 
 ### CSP504
 

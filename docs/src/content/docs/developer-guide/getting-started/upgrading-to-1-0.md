@@ -30,10 +30,11 @@ A third-party plugin is ONE npm package. It declares `checkstack.type: "plugin"`
     "./backend": { "import": "./src/backend/index.ts" },
     "./frontend": { "import": "./src/frontend/index.tsx" }
   },
-  "files": ["src", "dist", "drizzle"],
+  "files": ["src", "dist", "drizzle", "!src/**/*.test.ts", "!src/**/*.test.tsx"],
   "checkstack": {
     "type": "plugin",
-    "engines": "^1.0.0"
+    "engines": "^1.0.0",
+    "apiVersion": 1
   }
 }
 ```
@@ -484,7 +485,7 @@ See [Backend utilities](/checkstack/developer-guide/testing/backend-utilities/) 
 
 | Tool | What it does |
 | --- | --- |
-| `checkstack-dev` | Boots the real backend and frontend with only your plugin loaded. `--as admin\|editor\|viewer\|guest` runs as a seeded persona through the production auth path, and you can switch persona live from the badge in the page. With no database configured it starts an embedded Postgres; `--embedded-db` forces it and `--db-url` points elsewhere. |
+| `checkstack-dev` | Runs the whole platform with your plugin next to it. `--as admin\|editor\|viewer\|guest` runs as a seeded persona through the production auth path, and you can switch persona live from the badge in the page. With no database configured it starts an embedded Postgres; `--embedded-db` forces it and `--db-url` points elsewhere. |
 | `checkstack-scripts doctor` | Audits the plugin: manifest, layering, `checkstack.engines`, shared dependencies, plugin id, metadata, AI exposure, API docs, input bounds, IA placement, gate capabilities and config bounds. See [Plugin doctor](/checkstack/developer-guide/tooling/plugin-doctor/). |
 | `checkstack-scripts compat` | Checks that the `@checkstack/*` symbols you import still exist in the installed host (each host package ships an `exports-snapshot.json`). `--against <dir>` checks another host version, `--strict` fails on a package without a snapshot. Run it in CI. |
 | `checkstack-scripts plugin-pack` | Runs `doctor`, typechecks and lints, builds the frontend remote and packs one `.tgz` to publish to npm or install from the plugin manager. `--validate-only` stops after the audit and `--skip-checks` skips the typecheck and lint when CI already ran them. (`--bundle` is for the three-package form only.) |

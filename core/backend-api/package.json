@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/backend-api",
   "version": "0.38.0",
+  "description": "What a Checkstack backend plugin is built with: createBackendPlugin, services, extension points, jobs, versioned configs and the test-friendly host interfaces.",
   "license": "Elastic-2.0",
   "type": "module",
   "main": "./src/index.ts",
@@ -40,11 +41,12 @@
     "@checkstack/template-engine": "workspace:*",
     "@opentelemetry/api": "^1.9.1",
     "@orpc/client": "1.15.0",
-    "@orpc/contract": "^1.15.7",
-    "@orpc/openapi": "^1.14.4",
+    "@orpc/contract": "1.15.0",
+    "@orpc/openapi": "1.15.0",
     "@orpc/server": "1.15.0",
-    "@orpc/zod": "^1.14.4",
+    "@orpc/zod": "1.15.0",
     "@types/tdigest": "^0.1.5",
+    "cron-parser": "^4.9.0",
     "drizzle-orm": "^0.45.0",
     "hono": "^4.13.16",
     "tdigest": "^0.1.2",
@@ -62,6 +64,7 @@
     "drizzle-orm": "^0.45.0"
   },
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": true
   }
 }

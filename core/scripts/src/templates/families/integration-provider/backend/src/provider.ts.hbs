@@ -59,7 +59,8 @@ function endpoint({
   connection: {{localNamePascal}}Connection;
   path: string;
 }): string {
-  return `${connection.baseUrl.replace(/\/+$/, "")}${path}`;
+  const base = connection.baseUrl;
+  return `${base.endsWith("/") ? base.slice(0, -1) : base}${path}`;
 }
 
 /**

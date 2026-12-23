@@ -7,7 +7,7 @@ import type {
 } from "@checkstack/backend-api";
 import type { HostEventBus } from "@checkstack/backend-api/host";
 import type { PluginMetadata } from "@checkstack/common";
-import { assertHookEmittable } from "./hook-ownership";
+import { assertHookEmittable } from "@checkstack/backend-api/host";
 
 /**
  * Builds the `onHook` a plugin receives in `afterPluginsReady`.

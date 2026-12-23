@@ -34,6 +34,12 @@ ruleTester.run("no-extraneous-runtime-deps", noExtraneousRuntimeDeps, {
       filename: UI_SRC,
       code: `import { CodeEditor } from "@checkstack/ui/code-editor";`,
     },
+    // A peer that is a devDependency too: the package brings no copy of its own
+    // and installs one to be developed with.
+    {
+      filename: path.join(REPO_ROOT, "core/scripts/src/cockpit/app.tsx"),
+      code: `import { useState } from "react";`,
+    },
     // Bare self-name (no subpath) is equally a self-reference.
     {
       filename: UI_SRC,

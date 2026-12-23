@@ -7,7 +7,7 @@ Three checks keep package dependencies clean: an ESLint rule for the package-typ
 
 ## Overview
 
-The package-type boundary is the ESLint rule `checkstack/enforce-architecture-deps` (`scripts/eslint-rules/enforce-architecture-deps.mjs`). It runs as an `error` in `bun run lint`, so a violating import shows up in your editor and fails CI. It replaces the old `validate-dependencies.ts` script, which no longer exists.
+The package-type boundary is the ESLint rule `checkstack/enforce-architecture-deps` (`scripts/eslint-rules/enforce-architecture-deps.mjs`). It runs as an `error` in `bun run lint`, so a violating import shows up in your editor and fails CI.
 
 ## Architecture rules
 
@@ -15,7 +15,7 @@ The package-type boundary is the ESLint rule `checkstack/enforce-architecture-de
 |--------------|------------|
 | Common (`*-common`, `@checkstack/common`) | Common packages, plus `@checkstack/frontend-api` for slot and route definitions |
 | Frontend (`*-frontend`, `@checkstack/frontend*`, `@checkstack/ui`) | Frontend and common packages |
-| Backend (`*-backend`, `@checkstack/backend*`, `@checkstack/queue-api`) | Backend and common packages |
+| Backend (`*-backend`, `*-backend-api`, `@checkstack/backend*`, `@checkstack/queue-api`, `@checkstack/cache-api`) | Backend and common packages |
 | Core (`@checkstack/common` itself) | Common packages |
 
 External (non-`@checkstack/*`) packages and packages the rule cannot classify are always allowed.
@@ -81,7 +81,7 @@ A backend package depends on `@checkstack/backend-api` and its own `*-common` pa
 
 ### A package is not validated
 
-A package whose name does not end in `-common`, `-frontend` or `-backend` is classified as unknown and is not checked. Rename it to follow the convention, or extend `getPackageType()` in `scripts/eslint-rules/enforce-architecture-deps.mjs`.
+A package whose name does not end in `-common`, `-frontend`, `-backend` or `-backend-api` is classified as unknown and is not checked. Rename it to follow the convention, or extend `getPackageType()` in `scripts/eslint-rules/enforce-architecture-deps.mjs`.
 
 After you add or remove a `@checkstack/*` dependency, run `bun run typecheck:references:generate` (see the [typecheck rule](/checkstack/developer-guide/getting-started/contributing/)).
 

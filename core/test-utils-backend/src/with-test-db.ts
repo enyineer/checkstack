@@ -56,7 +56,7 @@ export interface WithTestDbOptions<S extends Record<string, unknown>> {
   /**
    * Absolute path to the package's `drizzle/` migrations folder (the one with
    * the `.sql` files + `meta/`). Run the package generator to keep it in sync;
-   * never hand-edit applied migrations (see `.claude/rules/migrations.md`).
+   * never hand-edit applied migrations.
    */
   migrationsFolder: string;
   /**

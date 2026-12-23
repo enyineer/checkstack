@@ -1,4 +1,4 @@
-import { assertHookEmittable } from "./hook-ownership";
+import { assertHookEmittable } from "@checkstack/backend-api/host";
 import {
   hostServices,
   notifyUnhandledError,

@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/backstage-common",
   "version": "0.0.1",
+  "description": "Contract of the Backstage integration: entity links, imports, team sync and identity mapping.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -33,6 +34,7 @@
     "test": "bun test"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

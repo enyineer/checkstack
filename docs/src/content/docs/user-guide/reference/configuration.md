@@ -68,8 +68,8 @@ These variables only apply when you are developing a plugin locally; never set t
 
 | Variable | Required | Default | What it does |
 |----------|----------|---------|--------------|
-| `CHECKSTACK_DEV_PLUGIN_PATH` | no | unset | Absolute path to a plugin directory whose default export is a `BackendPlugin`. Setting this skips filesystem discovery and loads only that plugin plus core services. Used by the dev server (`bunx @checkstack/dev-server@latest`, or the `checkstack-dev` bin). |
-| `CHECKSTACK_DEV_EXTRA_PLUGIN_PATHS` | no | unset | JSON array of additional plugin module paths to co-load alongside the one under `CHECKSTACK_DEV_PLUGIN_PATH`. The dev script sets this automatically based on `package.json` dependencies. |
+| `CHECKSTACK_DEV_PLUGIN_PATH` | no | unset | Absolute path to a plugin directory whose default export is a `BackendPlugin`. Setting this skips filesystem discovery and loads that plugin and the ones in `CHECKSTACK_DEV_EXTRA_PLUGIN_PATHS`. Used by the dev server (`bunx @checkstack/dev-server@latest`, or the `checkstack-dev` bin). |
+| `CHECKSTACK_DEV_EXTRA_PLUGIN_PATHS` | no | unset | JSON array of additional plugin module paths to co-load alongside the one under `CHECKSTACK_DEV_PLUGIN_PATH`. The dev server sets it to the core platform plus the plugins your plugin builds on. |
 | `CHECKSTACK_DEV_AUTH` | no | `false` | When `true`, registers the dev auth service: no login, and the default persona (`admin`) is granted every access rule. Other personas are real seeded users authorized by the production auth path. Strictly refused when `NODE_ENV=production` (the process throws at boot). Useful for testing plugins without going through a login flow. |
 | `CHECKSTACK_DEV_PERSONA` | no | `admin` | With `CHECKSTACK_DEV_AUTH=true`, the persona requests run as unless the `checkstack_dev_persona` cookie says otherwise: `admin`, `editor`, `viewer` or `guest`. Set by `checkstack-dev --as`. |
 

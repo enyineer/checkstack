@@ -54,7 +54,7 @@ export function createMemoryBackend({
 
     async get({ namespace, sha256, range }) {
       const object = namespaceOf({ namespace }).get(sha256);
-      if (!object) return undefined;
+      if (!object) return;
       const end = range?.endInclusive ?? object.bytes.byteLength - 1;
       const slice = range
         ? object.bytes.subarray(range.start, end + 1)

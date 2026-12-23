@@ -8,6 +8,7 @@ import {
   type TranscribeRequest,
   type TtsEngine,
 } from "@checkstack/voice-backend-api";
+import { ENTRY_ID } from "./library-entry";
 
 const CHARACTER_MS = 40;
 const SPACE_MS = 60;
@@ -22,6 +23,7 @@ export function createTtsEngine(): TtsEngine {
   return {
     // Stored as `{{pluginBaseName}}.{{localName}}`.
     id: "{{localName}}",
+    libraryEntryId: ENTRY_ID,
     displayName: "{{localTitle}} (tones)",
     description: "Turns text into a tone per character (replace it with a synthesizer)",
     locales: ["en"],
@@ -79,6 +81,7 @@ export function createSttEngine({
 } = {}): SpeechToTextEngine {
   return {
     id: "{{localName}}",
+    libraryEntryId: ENTRY_ID,
     displayName: "{{localTitle}}",
     description: "Turns a caller's spoken answer into text through your recognizer",
     async checkAvailable() {

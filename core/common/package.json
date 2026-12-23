@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/common",
   "version": "0.25.0",
+  "description": "What every part of a Checkstack plugin shares: plugin metadata, contracts, access rules, capabilities, routes, hooks, forms and text.",
   "license": "Elastic-2.0",
   "type": "module",
   "main": "./src/index.ts",
@@ -13,7 +14,7 @@
     }
   },
   "dependencies": {
-    "@orpc/contract": "^1.15.7",
+    "@orpc/contract": "1.15.0",
     "jsonpath-plus": "^10.4.0",
     "lucide-react": "1.91.0",
     "zod": "^4.0.0"
@@ -29,6 +30,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

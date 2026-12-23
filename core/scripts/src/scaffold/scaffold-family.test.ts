@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import semver from "semver";
 import {
   HOST_SHARED_DEPENDENCIES,
   PLUGIN_API_VERSION,
@@ -11,6 +12,8 @@ import { getFamily, PLUGIN_FAMILIES } from "./families";
 import { buildFamilyPackageJson, scaffoldFamily } from "./scaffold-family";
 import { prepareTemplateData } from "../utils/template";
 import type { VersionResolver } from "./rewrite-workspace-versions";
+
+const OWNERSHIP = { author: "Ada", license: "MIT" };
 
 const tmpDirs: string[] = [];
 afterEach(() => {
@@ -54,6 +57,7 @@ function readPackage(file: string) {
 describe("buildFamilyPackageJson", () => {
   const data = (baseName: string, type: string) =>
     prepareTemplateData({
+      ownership: OWNERSHIP,
       baseName,
       pluginType: type,
       description: "Acme",
@@ -66,6 +70,7 @@ describe("buildFamilyPackageJson", () => {
     const family = getFamily({ id: "notification-channel" });
     const pkg = buildFamilyPackageJson({
       data: prepareTemplateData({
+        ownership: OWNERSHIP,
         baseName: "notification-acme",
         pluginType: "backend",
         description: "Acme",
@@ -77,7 +82,9 @@ describe("buildFamilyPackageJson", () => {
       type: "backend",
     });
     expect(pkg.name).toBe("@acme/notification-acme-backend");
-    expect(pkg.dependencies.zod).toBe(HOST_SHARED_DEPENDENCIES.zod);
+    expect(
+      semver.intersects(pkg.dependencies.zod!, HOST_SHARED_DEPENDENCIES.zod!),
+    ).toBe(true);
     expect(pkg.dependencies["@checkstack/notification-backend-api"]).toBe("workspace:*");
     expect(pkg.checkstack).toEqual({
       type: "backend",
@@ -108,7 +115,7 @@ describe("buildFamilyPackageJson", () => {
     expect(frontend.dependencies["@acme/status-widget-acme-common"]).toBe("workspace:*");
     expect(frontend.dependencies["@checkstack/status-page-common"]).toBe("workspace:*");
     expect(frontend.dependencies.react).toBeDefined();
-    expect(frontend.scripts.build).toContain("vite build");
+    expect(frontend.scripts.build).toBe("checkstack-scripts plugin-build");
   });
 
   it("gives every package of every family the same runnable scripts", () => {
@@ -116,6 +123,7 @@ describe("buildFamilyPackageJson", () => {
       for (const type of family.packageTypes) {
         const pkg = buildFamilyPackageJson({
           data: prepareTemplateData({
+            ownership: OWNERSHIP,
             baseName: `${family.namePrefix}acme`,
             pluginType: type,
             description: "Acme",
@@ -149,7 +157,8 @@ describe("scaffoldFamily", () => {
     const dir = path.join(rootDir, "plugins", "healthcheck-ping-backend");
     const pkg = readPackage(path.join(dir, "package.json"));
     expect(pkg.dependencies["@checkstack/backend-api"]).toBe("workspace:*");
-    expect(pkg.checkstack.engines).toBe("^1.0.0");
+    // It ships with the host, so it states no range.
+    expect(pkg.checkstack.engines).toBeUndefined();
     for (const file of ["README.md", "tsconfig.json", "src/plugin-metadata.ts", "src/index.ts", "src/strategy.ts", "src/strategy.test.ts"]) {
       expect(fs.existsSync(path.join(dir, file))).toBe(true);
     }
@@ -204,7 +213,7 @@ describe("scaffoldFamily", () => {
   it("rewrites every workspace range in standalone mode but keeps the local siblings", async () => {
     const out = makeTmpDir();
     const result = await scaffoldFamily({
-      mode: { kind: "standalone", targetDir: out },
+      mode: { kind: "standalone", targetDir: out, ownership: OWNERSHIP },
       family: getFamily({ id: "dashboard-widget" }),
       name: "acme",
       description: "Acme",
@@ -228,7 +237,7 @@ describe("scaffoldFamily", () => {
   it("fails loudly in standalone mode without a resolver or with an unresolvable range", async () => {
     await expect(
       scaffoldFamily({
-        mode: { kind: "standalone", targetDir: makeTmpDir() },
+        mode: { kind: "standalone", targetDir: makeTmpDir(), ownership: OWNERSHIP },
         family: getFamily({ id: "storage-backend" }),
         name: "acme",
         description: "Acme",
@@ -237,7 +246,7 @@ describe("scaffoldFamily", () => {
     ).rejects.toThrow("requires a `resolveVersion`");
     await expect(
       scaffoldFamily({
-        mode: { kind: "standalone", targetDir: makeTmpDir() },
+        mode: { kind: "standalone", targetDir: makeTmpDir(), ownership: OWNERSHIP },
         family: getFamily({ id: "storage-backend" }),
         name: "acme",
         description: "Acme",

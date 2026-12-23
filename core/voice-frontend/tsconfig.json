@@ -15,9 +15,6 @@
       "path": "../common"
     },
     {
-      "path": "../dev-server"
-    },
-    {
       "path": "../frontend-api"
     },
     {

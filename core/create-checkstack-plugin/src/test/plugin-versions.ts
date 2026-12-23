@@ -120,7 +120,11 @@ export async function addSecretStrategy({
   const pkg = JSON.parse(fs.readFileSync(file, "utf8")) as {
     dependencies: Record<string, string>;
   };
-  for (const name of ["@checkstack/healthcheck-backend-api", "@checkstack/healthcheck-common"]) {
+  for (const name of [
+    "@checkstack/common",
+    "@checkstack/healthcheck-backend-api",
+    "@checkstack/healthcheck-common",
+  ]) {
     const range = await resolveVersion(name);
     if (range === undefined) throw new Error(`The registry has no ${name}.`);
     pkg.dependencies[name] = range;

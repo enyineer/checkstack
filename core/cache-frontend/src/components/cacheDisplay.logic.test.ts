@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import {
+import { cacheBackendName,
   classifyTtlUrgency,
   maxByteSize,
   sizeBarWidthPercent,
@@ -80,5 +80,13 @@ describe("sizeBarWidthPercent", () => {
 
   test("small non-zero floors to a faintly visible 2%", () => {
     expect(sizeBarWidthPercent({ byteSize: 1, maxByteSize: 100_000 })).toBe(2);
+  });
+});
+
+describe("cacheBackendName", () => {
+  test("names the active backend by its own label, not as a plugin", () => {
+    const backends = [{ id: "memory", label: "In-memory cache" }];
+    expect(cacheBackendName({ id: "memory", backends, text: String })).toBe("In-memory cache");
+    expect(cacheBackendName({ id: "gone.x", backends, text: String })).toBe("a backend that is not installed");
   });
 });

@@ -37,7 +37,7 @@ export function createEnvSecretBackend({
       .toSorted();
 
   return {
-    id: "{{localName}}",
+    id: BACKEND_ID,
     label: "{{localTitle}}",
     description: `Reads secrets from environment variables named ${prefix}<NAME>`,
     icon: "KeyRound",

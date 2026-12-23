@@ -12,6 +12,7 @@ import {
   type FamilyId,
   type PackageType,
   type PluginLayout,
+  type PluginOwnership,
   type VersionResolver,
   type ScaffoldIo,
 } from "@checkstack/scripts/scaffold";
@@ -55,6 +56,8 @@ export interface ScaffoldStandaloneWorkspaceOptions {
   description: string;
   /** npm scope without `@` (e.g. `acme`); empty string for unscoped. */
   packageScope: string;
+  /** Who the plugin belongs to: the author, license and repository it declares. */
+  ownership: PluginOwnership;
   /**
    * `single` (the default of `create-checkstack-plugin`): ONE package with
    * `src/{common,backend,frontend}`. `packages`: the common/backend/frontend
@@ -159,6 +162,7 @@ export async function scaffoldStandaloneWorkspace({
   baseName,
   description,
   packageScope,
+  ownership,
   layout,
   withBackendApi = false,
   family: familyId,
@@ -177,6 +181,7 @@ export async function scaffoldStandaloneWorkspace({
     baseName: pluginBaseName,
     description,
     packageScope,
+    ownership,
     layout: family ? "packages" : layout,
     withBackendApi: family ? false : withBackendApi,
     family,
@@ -189,7 +194,7 @@ export async function scaffoldStandaloneWorkspace({
 
   if (family) {
     const scaffolded = await scaffoldFamily({
-      mode: { kind: "standalone", targetDir: packagesDir },
+      mode: { kind: "standalone", targetDir: packagesDir, ownership },
       family,
       name: pluginBaseName,
       description,
@@ -206,7 +211,7 @@ export async function scaffoldStandaloneWorkspace({
       "A backend-api contract package needs the three-package layout; use layout 'packages'.",
     );
   }
-  const mode = { kind: "standalone", targetDir: packagesDir } as const;
+  const mode = { kind: "standalone", targetDir: packagesDir, ownership } as const;
   const scaffolded =
     layout === "single"
       ? await scaffoldSinglePackage({

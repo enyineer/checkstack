@@ -3,8 +3,8 @@
  * `checkstack-migrate-generate [drizzle-kit generate flags]`
  *
  * Generates the next migration of the backend package in the current folder
- * from its `src/schema.ts`, with the one shared drizzle config
- * (`../drizzle.config.ts`). It is the `generate` script of every backend, so
+ * from its `src/schema.ts`, with the one shared drizzle configuration
+ * (`config.ts`). It is the `generate` script of every backend, so
  *
  *   bun run --filter '@checkstack/<pkg>-backend' generate
  *
@@ -12,33 +12,34 @@
  * Extra flags (`--name`, `--custom`) go straight to `drizzle-kit generate`.
  *
  * Migrations are append-only: this only ever adds a file next to the existing
- * ones (see `.claude/rules/migrations.md`).
+ * ones.
  */
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { BACKEND_SCHEMA_PATH, resolveSchemaPath } from "./config";
+import { drizzleKitArgs, planGenerate } from "./config";
 
-const configPath = path.join(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "drizzle.config.ts",
-);
+const plan = planGenerate({
+  exists: (file) => existsSync(path.resolve(file)),
+  readPackageJson: () => readFileSync(path.resolve("package.json"), "utf8"),
+});
 
-if (
-  resolveSchemaPath({ exists: (file) => existsSync(path.resolve(file)) }) ===
-  undefined
-) {
+if (plan.kind === "notABackend") {
   console.error(
-    `checkstack-migrate-generate: ${BACKEND_SCHEMA_PATH} (or src/backend/schema.ts of a single-package plugin) not found in ${process.cwd()}. Run it from a backend package folder.`,
+    `checkstack-migrate-generate: ${process.cwd()} is not a backend package. Run it from the package that has the \`src/schema.ts\` (or \`src/backend/schema.ts\`).`,
   );
   process.exit(1);
+}
+if (plan.kind === "noTables") {
+  console.log(
+    `Nothing to generate: this plugin has no tables. To add some, create ${plan.schemaPath}, pass it as \`schema\` to registerInit(), and run this again.`,
+  );
+  process.exit(0);
 }
 
 const child = spawn(
   "drizzle-kit",
-  ["generate", "--config", configPath, ...process.argv.slice(2)],
+  [...drizzleKitArgs({ schemaPath: plan.schemaPath }), ...process.argv.slice(2)],
   { stdio: "inherit", env: process.env },
 );
 child.on("exit", (code) => process.exit(code ?? 1));

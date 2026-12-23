@@ -13,7 +13,9 @@
  *    }
  *    ```
  *
- * 2. Create bunfig.toml:
+ * 2. Create bunfig.toml next to the folder `bun test` runs in. The preload also
+ *    unmounts what each test rendered; importing the setup in a test file does
+ *    that for the first file of the run only.
  *    ```toml
  *    [test]
  *    preload = ["@checkstack/test-utils-frontend/setup"]
@@ -85,6 +87,9 @@ export {
   type MockApi,
   type RecordedRpcCall,
 } from "./mock-rpc-api";
+
+// Type into a controlled text field so React sees it.
+export { typeInto } from "./type-into";
 
 export { TestQueryProvider } from "./query-provider";
 

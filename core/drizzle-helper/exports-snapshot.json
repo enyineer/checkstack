@@ -9,9 +9,10 @@
     "./config": {
       "BACKEND_MIGRATIONS_DIR": "const",
       "BACKEND_SCHEMA_PATH": "const",
-      "BackendDrizzleConfig": "interface",
+      "GeneratePlan": "type",
       "SINGLE_PACKAGE_SCHEMA_PATH": "const",
-      "backendDrizzleConfig": "function",
+      "drizzleKitArgs": "function",
+      "planGenerate": "function",
       "resolveSchemaPath": "function"
     }
   },

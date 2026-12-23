@@ -38,6 +38,14 @@ function writeFiles({
   }
 }
 
+/** What every frontend declares because the host shares it. */
+const SHARED = {
+  react: "^19.2.0",
+  "react-dom": "^19.2.0",
+  "react-router": "^8.5.1",
+  "@tanstack/react-query": "^5.100.14",
+};
+
 /** The range a plugin built against this checkout declares. */
 const HOST_ENGINES = hostEnginesRange({
   hostVersion: readHostRelease({ dir: FIXTURE_ROOT })!,
@@ -124,7 +132,8 @@ describe("doctor: single-package plugin", () => {
       "./frontend": { import: "./src/frontend/index.tsx" },
     },
     files: ["src", "dist"],
-    scripts: { build: "vite build" },
+    dependencies: SHARED,
+    scripts: { build: "checkstack-scripts plugin-build" },
     checkstack: { type: "plugin", engines: HOST_ENGINES, apiVersion: 1 },
   });
 
@@ -369,7 +378,7 @@ export const pluginMetadata = definePluginMetadata({ pluginId: "fixture" });
     writeFiles({
       dir,
       files: {
-        "package.json": manifest({ name: "fixture-frontend", type: "frontend" }),
+        "package.json": manifest({ name: "fixture-frontend", type: "frontend", dependencies: SHARED }),
         "src/index.tsx": `
 import { createRoutes, definePluginMetadata, IaNodes } from "@checkstack/common";
 import { createFrontendPlugin } from "@checkstack/frontend-api";

@@ -31,16 +31,23 @@ export function create{{pluginNamePascal}}Router({
       return await service.getItem(input.id);
     }),
 
-    createItem: os.createItem.handler(async ({ input }) => {
-      return await service.createItem(input);
+    createItem: os.createItem.handler(async ({ input, context }) => {
+      return await service.createItem({
+        data: input,
+        emitHook: context.emitHook,
+      });
     }),
 
-    updateItem: os.updateItem.handler(async ({ input }) => {
-      return await service.updateItem(input.id, input.data);
+    updateItem: os.updateItem.handler(async ({ input, context }) => {
+      return await service.updateItem({
+        id: input.id,
+        data: input.data,
+        emitHook: context.emitHook,
+      });
     }),
 
-    deleteItem: os.deleteItem.handler(async ({ input }) => {
-      await service.deleteItem(input.id);
+    deleteItem: os.deleteItem.handler(async ({ input, context }) => {
+      await service.deleteItem({ id: input.id, emitHook: context.emitHook });
     }),
   });
 }

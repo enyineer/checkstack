@@ -1,0 +1,11 @@
+import "@checkstack/test-utils-frontend/setup";
+import { describe, expect, it } from "bun:test";
+import { renderPlugin } from "@checkstack/test-utils-frontend";
+import { {{localNamePascal}}Widget } from "./{{localNamePascal}}Widget";
+
+describe("{{localNamePascal}}Widget", () => {
+  it("draws a section a dashboard can show", async () => {
+    const view = await renderPlugin({ ui: <{{localNamePascal}}Widget /> });
+    expect(view.getByRole("region", { name: "{{localTitle}}" })).toBeTruthy();
+  });
+});

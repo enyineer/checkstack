@@ -13,7 +13,8 @@
   },
   "checkstack": {
     "type": "common",
-    "pluginId": "telemetry"
+    "pluginId": "telemetry",
+    "publicApi": true
   },
   "scripts": {
     "pack": "checkstack-scripts plugin-pack",

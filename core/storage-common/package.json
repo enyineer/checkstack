@@ -12,7 +12,8 @@
     }
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   },
   "scripts": {
     "pack": "checkstack-scripts plugin-pack",
@@ -23,7 +24,7 @@
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
-    "@orpc/contract": "^1.15.7",
+    "@orpc/contract": "1.15.0",
     "zod": "^4.2.1"
   },
   "devDependencies": {

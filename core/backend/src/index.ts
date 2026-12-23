@@ -49,6 +49,7 @@ import {
   extractErrorMessage,
   flattenAccessRules,
   hasFrontendPart,
+  isFirstPartyPackage,
   isRuleGranted,
   parsePluginAssetPath,
   pluginError,
@@ -124,8 +125,11 @@ import type {
 import { createDevAuthService } from "./services/dev-auth";
 import {
   findPackageRoot,
+  hasDevBackendPart,
+  readPackageName,
   resolveDevPluginModule,
 } from "./utils/dev-plugin-paths";
+import { describeImportError } from "./utils/describe-import-error";
 
 // =============================================================================
 // SERVER-LEVEL WEBSOCKET DATA
@@ -351,7 +355,12 @@ app.use("*", async (c, next) => {
   const status = c.res.status;
   const line = `--> ${method} ${path} ${status} ${elapsedMs}ms`;
 
-  if (status >= 500) {
+  // A probe that says "not ready yet" is its normal answer during every boot,
+  // polled several times a second by orchestrators; what is not ready is logged
+  // where it fails.
+  const isProbe = path.startsWith("/.checkstack/");
+
+  if (status >= 500 && !isProbe) {
     let body: string | undefined;
     try {
       // Clone so the response stream remains consumable downstream.
@@ -360,7 +369,7 @@ app.use("*", async (c, next) => {
       // ignore — best-effort body capture only
     }
     rootLogger.error(body ? `${line} — ${body}` : line);
-  } else if (status >= 400) {
+  } else if (status >= 400 && !isProbe) {
     rootLogger.warn(line);
   } else {
     rootLogger.debug(line);
@@ -1147,9 +1156,9 @@ const init = async () => {
   //
   //   - CHECKSTACK_DEV_PLUGIN_PATH: absolute path to a plugin module's
   //     directory whose `default` export is the BackendPlugin to load.
-  //     When set, filesystem discovery is skipped — only this plugin and
-  //     core services are loaded. Lets a plugin author iterate without
-  //     a workspace checkout.
+  //     When set, filesystem discovery is skipped: this plugin loads next to
+  //     the platform plugins in CHECKSTACK_DEV_EXTRA_PLUGIN_PATHS. Lets a
+  //     plugin author iterate without a workspace checkout.
   //   - CHECKSTACK_DEV_AUTH=true: registers a synthetic auth service that
   //     auto-grants every access rule. Skips login flow entirely. Strictly
   //     refused on a known-prod NODE_ENV value to make accidental misuse
@@ -1217,12 +1226,8 @@ const init = async () => {
   if (devPluginPath) {
     rootLogger.info(`🛠 Dev mode — loading plugin from ${devPluginPath}`);
 
-    // Co-load `@checkstack/*` backend deps the dev command resolved from
-    // the plugin's package.json. Without these, the plugin under dev's
-    // `init()` would hit unregistered services. The dev command always
-    // includes in-memory queue+cache providers when no other provider
-    // is in the dep graph, so coreServices.queueManager /
-    // coreServices.cacheManager have a registered strategy on boot.
+    // The platform plugins the dev command resolved: every built-in backend
+    // plus what the plugin itself depends on.
     const extraPathsRaw = process.env.CHECKSTACK_DEV_EXTRA_PLUGIN_PATHS;
     const extraPaths: string[] = extraPathsRaw ? JSON.parse(extraPathsRaw) : [];
     for (const extra of extraPaths) {
@@ -1240,7 +1245,7 @@ const init = async () => {
       } catch (error) {
         throw pluginError({
           code: pluginErrorCodeOf(error) ?? "CSP102",
-          message: `Failed to import co-loaded core plugin from ${extra}: ${extractErrorMessage(error)}`,
+          message: `Failed to import the platform plugin at ${extra}:\n${describeImportError({ error })}`,
           cause: error,
         });
       }
@@ -1248,12 +1253,22 @@ const init = async () => {
 
     // Plugin under dev loads last; the platform's pendingInits topo-sort
     // takes care of actual init order, but importing it last makes the
-    // boot log easier to read.
-    try {
-      const pluginModule = await import(
-        resolveDevPluginModule({ pluginDir: devPluginPath })
-      );
-      const pluginExport = pluginModule.default as BackendPlugin | undefined;
+    // boot log easier to read. A plugin that is only a frontend has nothing to
+    // load here: the platform runs next to it.
+    if (hasDevBackendPart({ pluginDir: devPluginPath })) {
+      let pluginModule: { default?: BackendPlugin };
+      try {
+        pluginModule = await import(
+          resolveDevPluginModule({ pluginDir: devPluginPath })
+        );
+      } catch (error) {
+        throw pluginError({
+          code: pluginErrorCodeOf(error) ?? "CSP102",
+          message: `Failed to import the plugin at ${devPluginPath}:\n${describeImportError({ error })}`,
+          cause: error,
+        });
+      }
+      const pluginExport = pluginModule.default;
       if (!pluginExport || typeof pluginExport.register !== "function") {
         throw noBackendExportError({
           backendPlugin: pluginExport,
@@ -1264,12 +1279,14 @@ const init = async () => {
       // `CHECKSTACK_DEV_PLUGIN_PATH` is the plugin's repo dir (the dev server
       // sets it to the plugin cwd), so its migrations live at `<dir>/drizzle`.
       manualPluginPaths.set(pluginExport.metadata.pluginId, devPluginPath);
-    } catch (error) {
-      throw pluginError({
-        code: pluginErrorCodeOf(error) ?? "CSP102",
-        message: `Failed to import the plugin in ${devPluginPath}: ${extractErrorMessage(error)}`,
-        cause: error,
-      });
+      // An installed third-party plugin never resolves a host service, so the
+      // same code must fail here, not first on a real instance.
+      const packageName = readPackageName({ packageDir: devPluginPath });
+      if (!packageName || !isFirstPartyPackage({ name: packageName })) {
+        pluginManager.getRegistry().denyHostServices({
+          pluginId: pluginExport.metadata.pluginId,
+        });
+      }
     }
   }
 

@@ -8,9 +8,9 @@ import type {
 } from "@checkstack/backend-api";
 import {
   JobPayloadSchema,
+  createJobClaims,
   eraseWorker,
   isStale,
-  resolveJobNames,
 } from "@checkstack/backend-api";
 import type {
   JobLabel,
@@ -121,7 +121,7 @@ export function createPluginJobs({
   getLogger: () => Promise<Logger>;
 }): PluginJobs {
   const bindings = new Map<string, Binding>();
-  const claimedIds = new Set<string>();
+  const claims = createJobClaims({ pluginId });
   let activated = false;
   let activating: Promise<void> = Promise.resolve();
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -136,16 +136,6 @@ export function createPluginJobs({
 
   const nameJob = (label: JobLabel) => queueManager?.labelJobs([label]);
 
-  const claimId = ({ kind, id }: { kind: string; id: string }) => {
-    if (id.length === 0) {
-      throw pluginError({ code: "CSP503", message: `Plugin '${pluginId}': a ${kind} needs a non-empty id.` });
-    }
-    if (claimedIds.has(id)) {
-      throw pluginError({ code: "CSP503", message: `Plugin '${pluginId}' registered the job or worker id '${id}' twice.` });
-    }
-    claimedIds.add(id);
-  };
-
   const bindingFor = ({
     queue,
     group,
@@ -157,13 +147,7 @@ export function createPluginJobs({
   }): Binding => {
     const key = `${queue}\u0000${group}`;
     const existing = bindings.get(key);
-    if (existing) {
-      // A worker owns this queue: the caller reports that clearer conflict.
-      if (existing.retries !== retries && !existing.worker) {
-        throw pluginError({ code: "CSP504", message: `Plugin '${pluginId}': jobs sharing queue '${queue}' and group '${group}' must declare the same retries (found ${existing.retries ?? "default"} and ${retries ?? "default"}).` });
-      }
-      return existing;
-    }
+    if (existing) return existing;
     const created: Binding = {
       queue,
       group,
@@ -176,25 +160,12 @@ export function createPluginJobs({
   };
 
   const registerJob = (definition: JobDefinition) => {
-    claimId({ kind: "job", id: definition.id });
-    const names = resolveJobNames({
-      pluginId,
-      id: definition.id,
-      names: definition.names,
-    });
+    const names = claims.job(definition);
     const binding = bindingFor({
       queue: names.queue,
       group: names.group,
       retries: definition.retries ?? 0,
     });
-    if (binding.worker) {
-      throw pluginError({ code: "CSP504", message: `Plugin '${pluginId}': queue '${names.queue}' already belongs to worker '${binding.worker.id}'; a job cannot share it.` });
-    }
-    for (const entry of binding.jobs.values()) {
-      if (entry.jobId === names.jobId) {
-        throw pluginError({ code: "CSP504", message: `Plugin '${pluginId}': jobs '${entry.definition.id}' and '${definition.id}' resolve to the same recurring-job key '${names.jobId}'.` });
-      }
-    }
     binding.jobs.set(definition.id, {
       definition,
       jobId: names.jobId,
@@ -212,16 +183,8 @@ export function createPluginJobs({
   const registerWorker = <T,>(
     definition: WorkerDefinition<T>,
   ): WorkerHandle<T> => {
-    claimId({ kind: "worker", id: definition.id });
-    const { queue, group } = resolveJobNames({
-      pluginId,
-      id: definition.id,
-      names: definition.names,
-    });
+    const { queue, group } = claims.worker(definition);
     const binding = bindingFor({ queue, group, retries: definition.retries });
-    if (binding.worker || binding.jobs.size > 0) {
-      throw pluginError({ code: "CSP504", message: `Plugin '${pluginId}': queue '${queue}' (group '${group}') is already in use; a worker needs its own queue.` });
-    }
     binding.worker = eraseWorker({ definition, queue });
     nameJob({ queue, consumerGroup: group, label: definition.label });
     if (activated) void activate();

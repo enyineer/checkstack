@@ -15,7 +15,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@better-auth/mcp": "^1.7.7",
+    "@better-auth/mcp": "1.7.29",
     "@checkstack/ai-backend-api": "workspace:*",
     "@checkstack/ai-common": "workspace:*",
     "@checkstack/auth-backend-api": "workspace:*",
@@ -31,7 +31,7 @@
     "@checkstack/usage-reporting-backend-api": "workspace:*",
     "@orpc/server": "1.15.0",
     "@types/pg": "^8.20.0",
-    "better-auth": "^1.7.7",
+    "better-auth": "1.7.29",
     "drizzle-orm": "^0.45.0",
     "pg": "^8.21.0",
     "zod": "^4.2.1"

@@ -1,5 +1,4 @@
 import path from "node:path";
-import fs from "node:fs";
 import type { Hono } from "hono";
 import { eq, and, asc, inArray } from "drizzle-orm";
 import { coreHooks, coreServices, type BackendPlugin } from "@checkstack/backend-api";
@@ -16,6 +15,7 @@ import {
 } from "@checkstack/common";
 import type { QueueManager } from "@checkstack/queue-api";
 import { rootLogger } from "../logger";
+import { readPackageName } from "../utils/dev-plugin-paths";
 import { runtimePackageDir } from "../services/plugin-installers/runtime-package-dir";
 import { plugins } from "../schema";
 import {
@@ -123,16 +123,6 @@ interface PluginRow {
   dataSchema?: string | null;
   /** Not recorded by releases before 1.0. */
   metadataPluginId?: string | null;
-}
-
-/** The package name of a plugin loaded from a directory (the dev server). */
-function packageNameAt({ pluginPath }: { pluginPath: string }): string | undefined {
-  const manifest = path.join(pluginPath, "package.json");
-  if (pluginPath === "" || !fs.existsSync(manifest)) return undefined;
-  const { name } = JSON.parse(fs.readFileSync(manifest, "utf8")) as {
-    name?: unknown;
-  };
-  return typeof name === "string" ? name : undefined;
 }
 
 /**
@@ -298,7 +288,9 @@ export async function loadPlugins({
       manualPluginPaths?.get(backendPlugin.metadata.pluginId) ?? "";
     await registerFrom({
       row: {
-        name: packageNameAt({ pluginPath }) ?? backendPlugin.metadata.pluginId,
+        name:
+          (pluginPath && readPackageName({ packageDir: pluginPath })) ||
+          backendPlugin.metadata.pluginId,
         path: pluginPath,
         isUninstallable: false,
       },

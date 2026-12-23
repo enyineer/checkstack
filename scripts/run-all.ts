@@ -12,13 +12,16 @@ const GROUPS = {
   generate: [
     "generate:sdk",
     "migrate:generate",
-    "generate:docs-index",
     "generate:release-version",
     "generate:builtin-plugin-ids",
+    "generate:baselines",
     "generate:api-snapshots",
     "generate:export-snapshots",
     "generate:api-report",
+    // Writes docs pages, which the docs index is built from.
     "generate:extension-catalog",
+    "generate:docs-index",
+    "generate:package-readmes",
     "generate:embed-schema",
     "typecheck:references:generate",
   ],
@@ -34,6 +37,7 @@ const GROUPS = {
     "generate:api-report:check",
     "check:api-report",
     "generate:extension-catalog:check",
+    "generate:package-readmes:check",
     "deps:check",
     "audit:overrides:check",
     "check:manage-capabilities",
@@ -58,19 +62,33 @@ const GROUPS = {
 
 const GroupSchema = z.enum(["generate", "check"]);
 
-async function runScript({ script }: { script: string }): Promise<boolean> {
-  console.log(`\n$ bun run ${script}`);
-  const proc = Bun.spawn(["bun", "run", ...script.split(" ")], {
-    stdout: "inherit",
-    stderr: "inherit",
-  });
+async function run({ cmd }: { cmd: string[] }): Promise<boolean> {
+  console.log(`\n$ ${cmd.join(" ")}`);
+  const proc = Bun.spawn(cmd, { stdout: "inherit", stderr: "inherit" });
   return (await proc.exited) === 0;
 }
+
+function runScript({ script }: { script: string }): Promise<boolean> {
+  return run({ cmd: ["bun", "run", ...script.split(" ")] });
+}
+
+/** `--skip <script>` leaves a script out, for a caller that has its own step for it. */
+const skipped = new Set(
+  process.argv.flatMap((arg, index) =>
+    process.argv[index - 1] === "--skip" ? [arg] : [],
+  ),
+);
 
 const group = GroupSchema.parse(process.argv[2]);
 const failed: string[] = [];
 for (const script of GROUPS[group]) {
+  if (skipped.has(script)) continue;
   if (!(await runScript({ script }))) failed.push(script);
+  // The SDK depends on every plugin's contract, so a new plugin adds one to its
+  // package.json; the scripts after it need the package linked.
+  if (script === "generate:sdk" && !(await run({ cmd: ["bun", "install"] }))) {
+    failed.push("bun install");
+  }
 }
 
 if (failed.length > 0) {

@@ -12,7 +12,7 @@ import { speechLibraryExtensionPoint, type SpeechLibraryEntry } from "@checkstac
 
 const entry: SpeechLibraryEntry = {
   meta: {
-    id: "my-tts",                       // persisted: never rename
+    id: "acme.my-tts",                  // starts with your plugin id; persisted: never rename
     name: "My TTS",
     kind: "tts",                        // "tts" | "stt" | "both"
     setup: "install",                   // "install" | "self-hosted" | "cloud" | "provider-native"
@@ -46,7 +46,7 @@ The platform defines the contract; the plugin supplies the entry, so the depende
 - `registration.localProgram()`: `{ command, env }` of the entry's `layout` (an engine program). Run it with an argument array, never a shell.
 - `registration.connection()`: for `self-hosted` and `cloud` entries, the saved `{ baseUrl, model, voice, apiKey }` with the secret read.
 
-`register` also takes `engineProblem` (why the engine program is missing on this server, shown on the card) and `testConnection` (the card's "Test" button; returns a `ConnectionTestOutcome`). A connection entry declares `connection: { fixedBaseUrl?, defaults, placeholders }`, which is what the settings form starts from: a vendor API pins its base URL there, and the platform never special-cases a vendor. A duplicate entry id throws, naming both plugins, and a plugin's entries leave with it. Entry ids name the installed rows, the shared files and the folder every server extracts into, so they stay global (unqualified) and never change.
+`register` also takes `engineProblem` (why the engine program is missing on this server, shown on the card) and `testConnection` (the card's "Test" button; returns a `ConnectionTestOutcome`). A connection entry declares `connection: { fixedBaseUrl?, defaults, placeholders }`, which is what the settings form starts from: a vendor API pins its base URL there, and the platform never special-cases a vendor. A duplicate entry id throws, naming both plugins, and a plugin's entries leave with it. Entry ids name the installed rows, the shared files and the folder every server extracts into, so they never change. Your entry's id starts with your plugin id (`acme.my-tts`, build it with `qualifyId`); only the built-in entries keep their older short ids.
 
 Metadata the platform uses beyond the facts shown on the card:
 
@@ -68,7 +68,7 @@ import { ttsEngineExtensionPoint, type TtsEngine } from "@checkstack/voice-backe
 const engine: TtsEngine = {
   id: "my-tts",                 // local id, stored as "<pluginId>.my-tts"
   displayName: "My TTS",       // Text: a string or a message ref
-  libraryEntryId: "my-tts",     // the entry the administrator installs and chooses
+  libraryEntryId: "acme.my-tts",     // the entry the administrator installs and chooses
   locales: ["en"],              // optional: the platform prefers an engine that speaks the call's language
   voices: [{ id: "alice", label: "Alice" }], // optional: an undeclared voice is refused
   outputFormats: ["pcm_s16le_8k"], // optional: formats you can return (AudioFormat is open)

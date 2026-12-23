@@ -16,7 +16,7 @@ import { routeAudiences } from "../src/frontend/route-audiences";
  */
 const home = {{pluginNameCamel}}Routes.routes.home;
 const heading = (page: Page) =>
-  page.getByRole("heading", { name: "{{pluginNamePascal}}" });
+  page.getByRole("heading", { name: "{{pluginTitle}}" });
 
 test.describe("as a viewer", () => {
   test.use({ persona: "viewer" });

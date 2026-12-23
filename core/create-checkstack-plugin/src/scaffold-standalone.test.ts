@@ -9,6 +9,12 @@ import {
 import { PLUGIN_API_VERSION, type FamilyId } from "@checkstack/scripts/scaffold";
 import { createNpmViewResolver } from "./npm-view-resolver";
 
+const OWNERSHIP = {
+  author: "Ada <ada@acme.example>",
+  license: "MIT",
+  repository: "https://git.example/acme/widget",
+};
+
 const tmpDirs: string[] = [];
 
 function makeTmpDir(): string {
@@ -58,6 +64,7 @@ beforeAll(async () => {
     baseName: "widget",
     description: "Widget plugin",
     packageScope: "acme",
+    ownership: OWNERSHIP,
     layout: "packages",
     resolveVersion: fixedResolver("widget", "acme"),
   });
@@ -68,6 +75,7 @@ beforeAll(async () => {
     baseName: "widget",
     description: "Widget plugin",
     packageScope: "",
+    ownership: OWNERSHIP,
     layout: "packages",
     resolveVersion: fixedResolver("widget", ""),
   });
@@ -175,7 +183,7 @@ describe("scaffoldStandaloneWorkspace — versions", () => {
     const deps = backend.dependencies as Record<string, string>;
     const devDeps = backend.devDependencies as Record<string, string>;
     // A published @checkstack/* dep is now a concrete caret.
-    expect(deps["@checkstack/common"]).toMatch(/^\^9\.9\.9/);
+    expect(deps["@checkstack/backend-api"]).toMatch(/^\^9\.9\.9/);
     expect(devDeps["@checkstack/scripts"]).toMatch(/^\^9\.9\.9/);
   });
 
@@ -250,6 +258,7 @@ describe("scaffoldStandaloneWorkspace - single package (the default layout)", ()
       baseName: "widget",
       description: "Widget plugin",
       packageScope: "acme",
+      ownership: OWNERSHIP,
       layout: "single",
       resolveVersion: fixedResolver("widget", "acme", "single"),
     });
@@ -266,6 +275,7 @@ describe("scaffoldStandaloneWorkspace - single package (the default layout)", ()
       "src/backend/index.ts",
       "src/backend/schema.ts",
       "src/frontend/index.tsx",
+      "src/frontend/bunfig.toml",
       "drizzle/0000_init.sql",
     ]) {
       expect(fs.existsSync(path.join(dir, file))).toBe(true);
@@ -286,7 +296,15 @@ describe("scaffoldStandaloneWorkspace - single package (the default layout)", ()
       "./backend": { import: "./src/backend/index.ts" },
       "./frontend": { import: "./src/frontend/index.tsx" },
     });
-    expect(pkg.files).toEqual(["src", "dist", "drizzle"]);
+    expect(pkg.files).toEqual([
+      "src",
+      "dist",
+      "drizzle",
+      // Tests stay in the repository.
+      "!src/**/*.test.ts",
+      "!src/**/*.test.tsx",
+    ]);
+    expect(pkg.version).toBe("0.1.0");
   });
 
   it("wires the root scripts to the one package, without --bundle", () => {
@@ -294,6 +312,7 @@ describe("scaffoldStandaloneWorkspace - single package (the default layout)", ()
     const scripts = root.scripts as Record<string, string>;
     expect(scripts.dev).toBe("bun run --filter '@acme/widget' dev");
     expect(scripts.pack).toBe("bun run --filter '@acme/widget' pack");
+    expect(scripts.generate).toBe("bun run --filter '@acme/widget' generate");
     const tsconfig = JSON.parse(
       fs.readFileSync(path.join(single, "tsconfig.json"), "utf8"),
     ) as { references: Array<{ path: string }> };
@@ -317,7 +336,6 @@ describe("scaffoldStandaloneWorkspace - single package (the default layout)", ()
       "backend/index.ts",
       "backend/service.ts",
       "backend/index.test.ts",
-      "frontend/api.ts",
       "frontend/components/WidgetListPage.test.tsx",
     ]) {
       expect(read(file)).not.toContain("widget-common");
@@ -374,6 +392,7 @@ describe("scaffoldStandaloneWorkspace - with a backend-api contract package", ()
       baseName: "widget",
       description: "Widget plugin",
       packageScope: "acme",
+      ownership: OWNERSHIP,
       layout: "packages",
       withBackendApi: true,
       resolveVersion: createNpmViewResolver({
@@ -409,11 +428,6 @@ describe("scaffoldStandaloneWorkspace - with a backend-api contract package", ()
 
     const tsconfig = fs.readFileSync(path.join(root, "tsconfig.json"), "utf8");
     expect(tsconfig).toContain("./packages/widget-backend-api");
-    const changeset = fs.readFileSync(
-      path.join(root, ".changeset", "initial.md"),
-      "utf8",
-    );
-    expect(changeset).toContain('"@acme/widget-backend-api": patch');
     expect(fs.readFileSync(path.join(root, "README.md"), "utf8")).toContain(
       "widget-backend-api",
     );
@@ -426,6 +440,7 @@ describe("scaffoldStandaloneWorkspace - with a backend-api contract package", ()
         baseName: "widget",
         description: "Widget plugin",
         packageScope: "acme",
+        ownership: OWNERSHIP,
         layout: "single",
         withBackendApi: true,
         resolveVersion: () => Promise.resolve("1.0.0"),
@@ -442,6 +457,7 @@ describe("scaffoldStandaloneWorkspace - a plugin family", () => {
       baseName,
       description: "Family plugin",
       packageScope: "acme",
+      ownership: OWNERSHIP,
       layout: "single",
       family,
       resolveVersion: createNpmViewResolver({
@@ -492,11 +508,6 @@ describe("scaffoldStandaloneWorkspace - a plugin family", () => {
     expect(tsconfig.references).toEqual([
       { path: "./packages/notification-acme-backend" },
     ]);
-    const changeset = fs.readFileSync(
-      path.join(root, ".changeset", "initial.md"),
-      "utf8",
-    );
-    expect(changeset).toContain('"@acme/notification-acme-backend": patch');
     const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
     expect(readme).toContain("Notification channel");
     expect(readme).not.toContain("listItems");
@@ -538,5 +549,38 @@ describe("scaffoldStandaloneWorkspace - a plugin family", () => {
         "@acme/dashboard-widget-acme-frontend",
       ]),
     );
+  });
+});
+
+describe("scaffoldStandaloneWorkspace - who the plugin belongs to", () => {
+  it("is the author, in every manifest and in the README, and never Checkstack", async () => {
+    const root = makeTmpDir();
+    const siblings = localSiblingNames({
+      baseName: "widget",
+      packageScope: "acme",
+      layout: "packages",
+      withBackendApi: true,
+    });
+    await scaffoldStandaloneWorkspace({
+      rootDir: root,
+      baseName: "widget",
+      description: "Widget plugin",
+      packageScope: "acme",
+      ownership: OWNERSHIP,
+      layout: "packages",
+      withBackendApi: true,
+      resolveVersion: createNpmViewResolver({
+        runNpmView: () => Promise.resolve({ version: "9.9.9" }),
+        localSiblings: siblings,
+      }),
+    });
+    for (const dir of fs.readdirSync(path.join(root, "packages"))) {
+      const pkg = readPkg(path.join(root, "packages", dir, "package.json"));
+      expect(pkg).toMatchObject(OWNERSHIP);
+    }
+    expect(readPkg(path.join(root, "package.json")).license).toBe("MIT");
+    const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+    expect(readme).toContain("- `license`: MIT");
+    expect(readme).not.toContain("Elastic-2.0");
   });
 });

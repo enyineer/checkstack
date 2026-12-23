@@ -22,12 +22,14 @@
     "@checkstack/auth-frontend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/ui": "workspace:*",
-    "react": "19.2.7",
     "lucide-react": "^1.91.0",
     "@checkstack/auth-common": "workspace:*",
-    "react-router": "^8.5.1",
-    "react-dom": "19.2.7",
     "zod": "^4.0.0"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router": "^8.5.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

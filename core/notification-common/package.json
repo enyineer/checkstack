@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/notification-common",
   "version": "1.10.0",
+  "description": "Contract of notifications: follow targets, alert types, delivery channels and quiet hours.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -17,8 +18,10 @@
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/tips-common": "workspace:*",
-    "react": "19.2.7",
     "zod": "^4.0.0"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
   },
   "devDependencies": {
     "@checkstack/tsconfig": "workspace:*",
@@ -32,6 +35,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

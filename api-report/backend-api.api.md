@@ -37,7 +37,7 @@ type AssertionGroup = z.infer<typeof AssertionGroupSchema>;
 
 ### AssertionGroupSchema
 ```ts
-const AssertionGroupSchema: z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ ma ...[len=1499 sha1=d9f42f61cc7f]
+const AssertionGroupSchema: z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ in ...[len=1499 sha1=69254f703b89]
 ```
 
 ### AssertionItem
@@ -47,7 +47,7 @@ type AssertionItem = z.infer<typeof AssertionItemSchema>;
 
 ### AssertionItemSchema
 ```ts
-const AssertionItemSchema: z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; oper ...[len=2801 sha1=2ed5a3bd0a73]
+const AssertionItemSchema: z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; oper ...[len=2801 sha1=80dcf8af3422]
 ```
 
 ### AssertionRule
@@ -57,7 +57,7 @@ type AssertionRule = z.infer<typeof AssertionRuleSchema>;
 
 ### AssertionRuleSchema
 ```ts
-const AssertionRuleSchema: z.ZodObject<{ severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ matches: "matches"; includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "less ...[len=1305 sha1=9bbe00939c88]
+const AssertionRuleSchema: z.ZodObject<{ severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "less ...[len=1305 sha1=13615ddf7429]
 ```
 
 ### AssertionSet
@@ -72,12 +72,12 @@ interface AssertionSetEvaluation { verdict: AssertionVerdict; rules: RuleOutcome
 
 ### AssertionSetInputSchema
 ```ts
-const AssertionSetInputSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.Zo ...[len=2868 sha1=72c73bd2b791]
+const AssertionSetInputSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.Zo ...[len=2868 sha1=5c599ef3f0b5]
 ```
 
 ### AssertionSetSchema
 ```ts
-const AssertionSetSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodStr ...[len=2812 sha1=333b04b24678]
+const AssertionSetSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodStr ...[len=2812 sha1=04557f2d23fc]
 ```
 
 ### AssertionVerdict
@@ -190,6 +190,21 @@ interface ConfigView { config: Record<string, unknown>; storedSecretFields: stri
 type ContractRouter<C extends AnyContractRouter> = Router<WithoutSettings<C>, RpcContext>;
 ```
 
+### ContributionIdMode
+```ts
+type ContributionIdMode = "local" | "qualified" | "either" | "legacy" | "given";
+```
+
+### ContributionRule
+```ts
+type ContributionRule = "call" | { ids: ContributionIdMode; idAt?: string | readonly string[]; namespacesAt?: string; boundedConfigs?: readonly string[]; startsEmptyConfigs?: readonly string[]; };
+```
+
+### ContributionRules
+```ts
+type ContributionRules<T> = { readonly [K in keyof T]: ContributionRule; };
+```
+
 ### CreateOwnedRegistryOptions
 ```ts
 type CreateOwnedRegistryOptions<TDefinition> = CommonRegistryOptions<TDefinition> & ({ idMode: "prefix" | "verify" | "legacy"; } | { idMode: "global"; notNamespaced: string; });
@@ -242,7 +257,7 @@ interface EventBus { subscribe<T>(args: { hook: Hook<T>; listener: HookListener<
 
 ### ExtensionPoint
 ```ts
-interface ExtensionPoint<T> { id: string; description?: string; since?: string; singleContributor?: boolean; initBeforeConsumersOf?: ServiceRef<unknown>[]; T: T; }
+interface ExtensionPoint<T> { id: string; description?: string; since?: string; singleContributor?: boolean; initBeforeConsumersOf?: ServiceRef<unknown>[]; contributions?: Readonly<Record<string, ContributionRule>>; T: T; }
 ```
 
 ### ExtensionPointContribution
@@ -262,7 +277,7 @@ interface ExtensionPointListing { id: string; description?: string; since?: stri
 
 ### ExtensionPointOptions
 ```ts
-interface ExtensionPointOptions { id: string; description?: string; since?: string; initBeforeConsumersOf?: ServiceRef<unknown>[]; }
+interface ExtensionPointOptions<T = unknown> { id: string; description?: string; since?: string; initBeforeConsumersOf?: ServiceRef<unknown>[]; contributions?: ContributionRules<T>; }
 ```
 
 ### Fetch
@@ -282,7 +297,7 @@ type GroupMemberRule = z.infer<typeof GroupMemberRuleSchema>;
 
 ### GroupMemberRuleSchema
 ```ts
-const GroupMemberRuleSchema: z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ matches: "matches"; includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual";  ...[len=1221 sha1=76285c97f463]
+const GroupMemberRuleSchema: z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual";  ...[len=1221 sha1=03b57d5652df]
 ```
 
 ### GroupModeSchema
@@ -338,6 +353,11 @@ interface InstanceRuntime { readonly namespace: string; readonly isDefault: bool
 ### InternalSecretsService
 ```ts
 interface InternalSecretsService { set(input: { parts: string[]; value: string; }): Promise<void>; get(input: { parts: string[]; }): Promise<string | undefined>; delete(input: { parts: string[]; }): Promise<void>; }
+```
+
+### JobClaims
+```ts
+interface JobClaims { job(definition: JobDefinition): ResolvedJobNames; worker(definition: WorkerSpec): ResolvedJobNames; }
 ```
 
 ### JobDefinition
@@ -517,12 +537,12 @@ const OAUTH_STATE_TTL_MS: number
 
 ### OPERATOR_LABELS
 ```ts
-const OPERATOR_LABELS: Record<"matches" | "includes" | "endsWith" | "startsWith" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse", string>
+const OPERATOR_LABELS: Record<"includes" | "endsWith" | "startsWith" | "matches" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse", string>
 ```
 
 ### OPERATOR_PHRASES
 ```ts
-const OPERATOR_PHRASES: Record<"matches" | "includes" | "endsWith" | "startsWith" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse", string>
+const OPERATOR_PHRASES: Record<"includes" | "endsWith" | "startsWith" | "matches" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse", string>
 ```
 
 ### OUTWARD_STALE_AFTER_SECONDS
@@ -787,7 +807,7 @@ type RuleOperator = z.infer<typeof RuleOperatorSchema>;
 
 ### RuleOperatorSchema
 ```ts
-const RuleOperatorSchema: z.ZodEnum<{ matches: "matches"; includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual"; contains: "contains"; notContains: "notContains"; notMatches: "notMatches"; notIncludes: "notIncludes"; lengthEquals: "lengthEquals"; lengthGreaterThan: "lengthGreaterThan"; lengthLessThan: "lengthLessThan"; exists: "exists"; notExists: "notExists"; isNull: "isNull"; isNotNull: "isNotNull"; isEmpty: "isEmpty"; isNotEmpty: "isNotEmpty"; isTrue: "isTrue"; isFalse: "isFalse"; }>
+const RuleOperatorSchema: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual"; contains: "contains"; notContains: "notContains"; notMatches: "notMatches"; notIncludes: "notIncludes"; lengthEquals: "lengthEquals"; lengthGreaterThan: "lengthGreaterThan"; lengthLessThan: "lengthLessThan"; exists: "exists"; notExists: "notExists"; isNull: "isNull"; isNotNull: "isNotNull"; isEmpty: "isEmpty"; isNotEmpty: "isNotEmpty"; isTrue: "isTrue"; isFalse: "isFalse"; }>
 ```
 
 ### RuleOutcome
@@ -1035,6 +1055,11 @@ function auditConfigBounds({ schema, }: { schema: z.ZodType; }): string[]
 const cacheBackendExtensionPoint: ExtensionPoint<CacheBackendExtensionPoint>
 ```
 
+### checkContribution
+```ts
+function checkContribution({ point, method, definition, plugin, firstParty, seen, }: { point: Pick<ExtensionPoint<unknown>, "id" | "contributions">; method: string; definition: unknown; plugin: Pick<PluginMetadata, "pluginId">; firstParty: boolean; seen: Set<string>; }): void
+```
+
 ### checkRulePattern
 ```ts
 function checkRulePattern(pattern: string): string | undefined
@@ -1102,12 +1127,17 @@ function createBackendPlugin(config: BackendPlugin): BackendPlugin
 
 ### createExtensionPoint
 ```ts
-function createExtensionPoint<T>(options: ExtensionPointOptions): ExtensionPoint<T>
+function createExtensionPoint<T>(options: ExtensionPointOptions<T>): ExtensionPoint<T>
 ```
 
 ### createGuardedFetch
 ```ts
 function createGuardedFetch({ logger, denyCidrs, lookupFn, maxRedirects, fetchImpl, proxyEnv, }: { logger: Logger; denyCidrs?: readonly string[]; lookupFn?: GuardedLookupFn; maxRedirects?: number; fetchImpl?: typeof fetch; proxyEnv?: ProxyEnv; }): typeof fetch
+```
+
+### createJobClaims
+```ts
+function createJobClaims({ pluginId }: { pluginId: string; }): JobClaims
 ```
 
 ### createLateBoundHook
@@ -1132,7 +1162,7 @@ function createServiceRef<T>(id: string): ServiceRef<T>
 
 ### createSingleOwnerExtensionPoint
 ```ts
-function createSingleOwnerExtensionPoint<T>(options: Omit<ExtensionPointOptions, "initBeforeConsumersOf">): ExtensionPoint<T>
+function createSingleOwnerExtensionPoint<T>(options: Omit<ExtensionPointOptions<T>, "initBeforeConsumersOf">): ExtensionPoint<T>
 ```
 
 ### createTDigest
@@ -1922,6 +1952,11 @@ interface WsConnectionHandlers { onMessage: (message: string) => void | Promise<
 ### assertCapabilitiesOwnedBy
 ```ts
 function assertCapabilitiesOwnedBy({ pluginId, capabilities, }: { pluginId: string; capabilities: readonly CapabilityDefinition[]; }): void
+```
+
+### assertHookEmittable
+```ts
+function assertHookEmittable({ plugin, hookId, }: { plugin: Pick<PluginMetadata, "pluginId" | "firstParty">; hookId: string; }): void
 ```
 
 ### assertNoContractIssues

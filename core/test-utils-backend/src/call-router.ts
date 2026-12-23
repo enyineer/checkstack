@@ -1,5 +1,5 @@
 import type { AuthUser, RpcContext } from "@checkstack/backend-api";
-import type { ObjectTuple } from "@checkstack/common";
+import { testRuleIds, type ObjectTuple, type TestRule } from "@checkstack/common";
 import type {
   AnySchema,
   ErrorMap,
@@ -39,8 +39,9 @@ export interface Principal {
 }
 
 /**
- * A signed-in user holding the given global rules (qualified ids such as
- * `catalog.system.read`, or `"*"`). With no `rules` the user holds none.
+ * A signed-in user holding the given global rules, named by the rule itself
+ * (`rules: [catalogAccess.system.read]`), or `"*"` for all. With no `rules` the
+ * user holds none.
  */
 export function userPrincipal({
   id = "test-user",
@@ -48,11 +49,11 @@ export function userPrincipal({
   teamIds = [],
 }: {
   id?: string;
-  rules?: string[];
+  rules?: readonly TestRule[];
   teamIds?: string[];
 } = {}): Principal {
   return {
-    user: { type: "user", id, accessRules: rules, teamIds },
+    user: { type: "user", id, accessRules: testRuleIds({ rules }), teamIds },
     anonymousRules: [],
     grants: [],
     creatorTypes: [],
@@ -80,10 +81,10 @@ export function teamPrincipal({
   teamId?: string;
   grants?: TeamGrant[];
   creates?: string[];
-  rules?: string[];
+  rules?: readonly TestRule[];
 } = {}): Principal {
   return {
-    user: { type: "user", id, accessRules: rules, teamIds: [teamId] },
+    user: { type: "user", id, accessRules: testRuleIds({ rules }), teamIds: [teamId] },
     anonymousRules: [],
     grants: grants.map((grant) => ({ ...grant, teamId })),
     creatorTypes: creates,
@@ -110,10 +111,10 @@ export function applicationPrincipal({
   rules = [],
 }: {
   id?: string;
-  rules?: string[];
+  rules?: readonly TestRule[];
 } = {}): Principal {
   return {
-    user: { type: "application", id, name: id, accessRules: rules },
+    user: { type: "application", id, name: id, accessRules: testRuleIds({ rules }) },
     anonymousRules: [],
     grants: [],
     creatorTypes: [],
@@ -126,8 +127,8 @@ export function applicationPrincipal({
  */
 export function anonymousPrincipal({
   rules = [],
-}: { rules?: string[] } = {}): Principal {
-  return { user: undefined, anonymousRules: rules, grants: [], creatorTypes: [] };
+}: { rules?: readonly TestRule[] } = {}): Principal {
+  return { user: undefined, anonymousRules: testRuleIds({ rules }), grants: [], creatorTypes: [] };
 }
 
 function tuplesOf({

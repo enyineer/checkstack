@@ -134,6 +134,7 @@ export interface NotificationResourceAccessExtensionPoint {
 export const notificationResourceAccessExtensionPoint =
   createExtensionPoint<NotificationResourceAccessExtensionPoint>({
     id: "notification.resourceAccess",
+    contributions: { register: "call" },
     description: "Register a resolver that decides who may receive or follow notifications about a plugin's resource type.",
     since: "1.0.0",
   });

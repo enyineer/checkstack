@@ -26,9 +26,6 @@
       "path": "../common"
     },
     {
-      "path": "../dev-server"
-    },
-    {
       "path": "../drizzle-helper"
     },
     {

@@ -1,11 +1,13 @@
 {
   "name": "@checkstack/integration-backend",
   "version": "0.7.18",
+  "description": "The integrations platform: the provider extension point and connection store that integration plugins register with.",
   "license": "Elastic-2.0",
   "type": "module",
   "main": "src/index.ts",
   "checkstack": {
-    "type": "backend"
+    "type": "backend",
+    "publicApi": true
   },
   "scripts": {
     "typecheck": "tsgo -b",

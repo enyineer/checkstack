@@ -12,7 +12,7 @@
     "publicRemote": true
   },
   "scripts": {
-    "build": "vite build --configLoader runner",
+    "build": "checkstack-scripts plugin-build",
     "typecheck": "tsgo -b",
     "lint": "bun run lint:code",
     "lint:code": "eslint . --max-warnings 0"
@@ -31,8 +31,10 @@
     "@checkstack/tips-frontend": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "date-fns": "^4.4.0",
-    "lucide-react": "^1.91.0",
-    "react": "19.2.7",
+    "lucide-react": "^1.91.0"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0",
     "react-router": "^8.5.1"
   },
   "devDependencies": {

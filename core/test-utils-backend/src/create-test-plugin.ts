@@ -1,4 +1,5 @@
 import {
+  assertHookEmittable,
   assertNoContractIssues,
   assertRouterGuarded,
   createPluginEnv,
@@ -10,18 +11,21 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
   clientDefinitionOf,
+  checkContribution,
   coreServices,
+  createJobClaims,
   implementContract,
   isOptionalClient,
   mergeConfigSecrets,
   redactConfigSecrets,
-  resolveJobNames,
+  type ResolvedJobNames,
   eraseWorker,
   type ErasedWorker,
   type BackendPlugin,
   type ClientsSpec,
   type ConfigService,
   type ExtensionPoint,
+  type HookSubscribeOptions,
   type JobDefinition,
   type RegisterResourceOptions,
   type CleanupHandler,
@@ -37,7 +41,8 @@ import {
   type WorkerHandle,
   type WorkOutcome,
 } from "@checkstack/backend-api";
-import { testPluginMetadata } from "@checkstack/common";
+import { pluginError, testPluginMetadata } from "@checkstack/common";
+import { z } from "zod";
 import type {
   AccessRule,
   CapabilityDefinition,
@@ -136,7 +141,7 @@ export interface CapturedWorker {
   /** The worker erased the way the host erases it: parses, then handles. */
   worker: ErasedWorker;
   /** The persisted queue, group and job key the framework would derive. */
-  names: ReturnType<typeof resolveJobNames>;
+  names: ResolvedJobNames;
   /** Every payload `handle.enqueue(...)` received, in order. */
   enqueued: unknown[];
 }
@@ -368,6 +373,21 @@ function unprovidedService({
   });
 }
 
+/** Refuse a hook payload its schema refuses, as the host does on both ends. */
+function parsePayload({
+  hook,
+  payload,
+}: {
+  hook: Hook<unknown>;
+  payload: unknown;
+}): unknown {
+  const parsed = hook.payload.safeParse(payload);
+  if (parsed.success) return parsed.data;
+  throw new Error(
+    `Payload of hook "${hook.id}" does not match its schema:\n${z.prettifyError(parsed.error)}`,
+  );
+}
+
 /** Whether the tests run inside the platform's own repository. */
 function runsInCheckstackRepository(): boolean {
   let dir = process.cwd();
@@ -422,6 +442,7 @@ export function createTestPlugin({
   const absent = new Set(absentPlugins);
 
   const routers: CapturedRouter[] = [];
+  const claims = createJobClaims({ pluginId: metadata.pluginId });
   const jobs: JobDefinition[] = [];
   const workers: CapturedWorker[] = [];
   const settings: CapturedSettings[] = [];
@@ -439,6 +460,7 @@ export function createTestPlugin({
   const shutdownHooks: ShutdownHook[] = [];
   const emittedHooks: Array<{ hook: string; payload: unknown }> = [];
   const hookListeners = new Map<string, Array<(payload: never) => Promise<void>>>();
+  const workerGroups = new Set<string>();
   let userDeletedHandler:
     | ((context: UserDeletedContext) => Promise<void>)
     | undefined;
@@ -496,6 +518,8 @@ export function createTestPlugin({
 
   // ---- extension points ----------------------------------------------------
   const stubs = new Map(extensionPoints.map((s) => [s.ref.id, s.handle]));
+  // Ids this plugin contributed, so a repeated one fails as in the registry.
+  const contributed = new Set<string>();
   function recordingHandle(ref: ExtensionPoint<unknown>): unknown {
     const stub = stubs.get(ref.id) as Record<string, unknown> | undefined;
     return new Proxy(
@@ -504,6 +528,14 @@ export function createTestPlugin({
         get(_target, method) {
           if (typeof method === "symbol" || method === "then") return;
           return (...args: unknown[]) => {
+            checkContribution({
+              point: ref,
+              method,
+              definition: args[0],
+              plugin: metadata,
+              firstParty,
+              seen: contributed,
+            });
             contributions.push({ extensionPoint: ref.id, method, args });
             const target = stub?.[method];
             return typeof target === "function" ? target(...args) : undefined;
@@ -529,14 +561,11 @@ export function createTestPlugin({
       };
     },
     registerJob: (job) => {
+      claims.job(job);
       jobs.push(job);
     },
     registerWorker: <T,>(definition: WorkerDefinition<T>): WorkerHandle<T> => {
-      const names = resolveJobNames({
-        pluginId: metadata.pluginId,
-        id: definition.id,
-        names: definition.names,
-      });
+      const names = claims.worker(definition);
       const captured: CapturedWorker = {
         definition: {
           id: definition.id,
@@ -749,10 +778,21 @@ export function createTestPlugin({
         onHook: ({
           hook,
           listener,
+          options,
         }: {
           hook: Hook<never>;
           listener: (payload: never) => Promise<void>;
+          options: HookSubscribeOptions;
         }) => {
+          if (options.mode === "work-queue") {
+            if (workerGroups.has(options.workerGroup)) {
+              throw pluginError({
+                code: "CSP507",
+                message: `Duplicate workerGroup '${options.workerGroup}' detected in plugin ${metadata.pluginId} for hook ${hook.id}. Each workerGroup must be unique within a plugin.`,
+              });
+            }
+            workerGroups.add(options.workerGroup);
+          }
           const list = hookListeners.get(hook.id) ?? [];
           list.push(listener);
           hookListeners.set(hook.id, list);
@@ -765,7 +805,14 @@ export function createTestPlugin({
           hook: Hook<unknown>;
           payload: unknown;
         }) => {
-          emittedHooks.push({ hook: hook.id, payload });
+          assertHookEmittable({
+            plugin: { ...metadata, firstParty },
+            hookId: hook.id,
+          });
+          emittedHooks.push({
+            hook: hook.id,
+            payload: parsePayload({ hook, payload }),
+          });
         },
       });
     },
@@ -774,8 +821,9 @@ export function createTestPlugin({
       await harness.afterPluginsReady();
     },
     fireHook: async ({ hook, payload }) => {
+      const delivered = parsePayload({ hook: hook as Hook<unknown>, payload });
       for (const listener of hookListeners.get(hook.id) ?? []) {
-        await (listener as (payload: unknown) => Promise<void>)(payload);
+        await (listener as (payload: unknown) => Promise<void>)(delivered);
       }
     },
     runJob: async ({ id }) => {

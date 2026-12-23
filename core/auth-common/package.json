@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/auth-common",
   "version": "0.21.0",
+  "description": "Contract of sign-in, users, teams, roles and access grants.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -29,6 +30,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

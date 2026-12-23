@@ -161,8 +161,10 @@ async function main() {
   // Skip config-only packages with no source to typecheck.
   const SKIP_NAMES = new Set([
     "@checkstack/tsconfig",
-    "@checkstack/scripts",
   ]);
+  // Every package has the author CLI as a dev dependency for its bin and none
+  // imports its types, so nobody references it; it is a project of its own.
+  const TOOL_NAMES = new Set(["@checkstack/scripts"]);
 
   // 1. Build the dependency graph (pkg.name → set of dep pkg.name).
   const edges = new Map<string, Set<string>>();
@@ -170,7 +172,7 @@ async function main() {
     if (SKIP_NAMES.has(pkg.name)) continue;
     const out = new Set<string>();
     for (const depName of pkg.workspaceDeps) {
-      if (SKIP_NAMES.has(depName)) continue;
+      if (SKIP_NAMES.has(depName) || TOOL_NAMES.has(depName)) continue;
       if (!byName.has(depName)) continue;
       const depPkg = byName.get(depName)!;
       if (!existsSync(path.join(depPkg.absDir, "tsconfig.json"))) continue;

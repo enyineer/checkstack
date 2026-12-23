@@ -1,7 +1,11 @@
 import { describe, it, expect } from "bun:test";
+import fs from "node:fs";
 import path from "node:path";
+import type { Logger } from "vite";
 import {
+  createBackendProxy,
   pickFrontendEntry,
+  quietWhileRestarting,
   resolveFromCandidates,
   findSiblingPackageDir,
 } from "./dev-frontend";
@@ -292,5 +296,36 @@ describe("findSiblingPackageDir", () => {
       },
     });
     expect(found).toBeUndefined();
+  });
+});
+
+describe("createBackendProxy", () => {
+  it("forwards the same paths as the app's own Vite config", () => {
+    const config = fs.readFileSync(
+      path.resolve(import.meta.dirname, "../../frontend/vite.config.ts"),
+      "utf8",
+    );
+    const table = /const proxy = \{([\s\S]*?)\n {2}\};/.exec(config)?.[1] ?? "";
+    const appPaths = [...table.matchAll(/^ {4}"([^"]+)":/gm)].map((m) => m[1]);
+    expect(appPaths.length).toBeGreaterThan(3);
+    expect(
+      Object.keys(createBackendProxy({ backendUrl: "http://localhost:3000" })).toSorted(),
+    ).toEqual(appPaths.toSorted());
+  });
+});
+
+describe("quietWhileRestarting", () => {
+  it("drops proxy errors only while the backend is not up", () => {
+    const lines: string[] = [];
+    let state: "starting" | "ready" = "starting";
+    const logger = quietWhileRestarting({
+      logger: { error: (message: string) => lines.push(message) } as unknown as Logger,
+      status: { get: () => state },
+    });
+    logger.error("ws proxy error:\nsocket hang up");
+    logger.error("Transform failed");
+    state = "ready";
+    logger.error("http proxy error: /api/x");
+    expect(lines).toEqual(["Transform failed", "http proxy error: /api/x"]);
   });
 });

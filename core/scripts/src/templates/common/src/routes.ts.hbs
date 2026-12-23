@@ -8,7 +8,7 @@ import { createRoutes, IaNodes } from "@checkstack/common";
  * (`ia`): a listed page under one of the `IaNodes`, a child page of another
  * route (`parentRoute`), or an exempt public / sign-in page. The sidebar,
  * breadcrumbs and the command palette are derived from it, and
- * `bun run check:ia` fails CI on a route without it. Routes mount at
+ * `bun run doctor` fails on a route without it. Routes mount at
  * `/{{pluginBaseName}}`; only core plugins may mount at a flat noun.
  *
  * The sample page lists the plugin's own items (a feature page, not
@@ -17,9 +17,9 @@ import { createRoutes, IaNodes } from "@checkstack/common";
  * user does on the page.
  *
  * A configuration page is NOT a route spec: declare a settings page
- * (`defineSettingsPage`) and derive its routes with `settingsRouteMap`.
- * `bun run check:ia` (and `checkstack-scripts doctor`) reject a listed route under a
- * settings node.
+ * (`defineSettingsPage`) and derive its routes with `settingsRouteMap`; doctor
+ * rejects a listed route under a settings node. See
+ * https://enyineer.github.io/checkstack/developer-guide/frontend/information-architecture/
  */
 export const {{pluginNameCamel}}Routes = createRoutes("{{pluginBaseName}}", {
   home: {

@@ -358,6 +358,7 @@ export interface GitOpsKindExtensionPoint {
 export const entityKindExtensionPoint =
   createExtensionPoint<GitOpsKindExtensionPoint>({
     id: "gitops.entityKind",
+    contributions: { register: { ids: "given", idAt: "kind" }, registerKindExtension: "call", registerSpecSchemaDocumentation: "call", registerSpecSchemaDocumentationProvider: "call" },
     description:
       "Register a manifest kind (and spec extensions of other kinds) with the GitOps reconciler.",
     since: "1.0.0",

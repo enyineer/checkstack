@@ -63,13 +63,17 @@ describe("{{pluginBaseName}} authentication strategy", () => {
   });
 
   it("accepts a discovery document that names both endpoints and rejects one that does not", async () => {
-    const good = await testDiscovery({
-      config: { discoveryUrl: `http://127.0.0.1:${server.port}/good` },
-    });
-    const bad = await testDiscovery({
-      config: { discoveryUrl: `http://127.0.0.1:${server.port}/bad` },
-    });
-    expect(good.ok).toBe(true);
-    expect(bad.ok).toBe(false);
+    const test = (path: string) =>
+      testDiscovery({
+        config: {
+          discoveryUrl: `http://127.0.0.1:${server.port}${path}`,
+          clientId: "client",
+          clientSecret: "secret",
+        },
+      });
+    expect((await test("/good")).ok).toBe(true);
+    expect((await test("/bad")).ok).toBe(false);
+    // Before anybody configured it: a sentence, not a crash.
+    expect((await testDiscovery({ config: {} })).ok).toBe(false);
   });
 });

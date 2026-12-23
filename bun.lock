@@ -5,7 +5,7 @@
     "": {
       "name": "checkstack-monorepo",
       "dependencies": {
-        "@orpc/contract": "^1.15.7",
+        "@orpc/contract": "1.15.0",
       },
       "devDependencies": {
         "@changesets/cli": "^2.31.1",
@@ -52,14 +52,16 @@
         "@checkstack/pluginmanager-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/ai-backend": {
@@ -77,7 +79,7 @@
         "@checkstack/usage-reporting-backend-api": "workspace:*",
         "@checkstack/voice-backend-api": "workspace:*",
         "@orpc/client": "1.15.0",
-        "@orpc/contract": "^1.15.7",
+        "@orpc/contract": "1.15.0",
         "@orpc/server": "1.15.0",
         "ai": "^6.0.194",
         "drizzle-orm": "^0.45.0",
@@ -137,8 +139,6 @@
         "@checkstack/tips-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -146,6 +146,10 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/announcement-backend": {
@@ -201,8 +205,6 @@
         "@checkstack/ui": "workspace:*",
         "date-fns": "^4.4.0",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -216,6 +218,10 @@
         "@vitejs/plugin-react": "^6.0.2",
         "typescript": "^5.0.0",
         "vite": "^8.4.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/anomaly-backend": {
@@ -297,8 +303,6 @@
         "@checkstack/ui": "workspace:*",
         "date-fns": "^4.4.0",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -307,6 +311,10 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/api-docs-backend": {
@@ -350,8 +358,6 @@
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -362,12 +368,16 @@
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
       },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
+      },
     },
     "core/auth-backend": {
       "name": "@checkstack/auth-backend",
       "version": "0.16.2",
       "dependencies": {
-        "@better-auth/mcp": "^1.7.7",
+        "@better-auth/mcp": "1.7.29",
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/ai-common": "workspace:*",
         "@checkstack/auth-backend-api": "workspace:*",
@@ -383,7 +393,7 @@
         "@checkstack/usage-reporting-backend-api": "workspace:*",
         "@orpc/server": "1.15.0",
         "@types/pg": "^8.20.0",
-        "better-auth": "^1.7.7",
+        "better-auth": "1.7.29",
         "drizzle-orm": "^0.45.0",
         "pg": "^8.21.0",
         "zod": "^4.2.1",
@@ -432,16 +442,14 @@
       "name": "@checkstack/auth-frontend",
       "version": "0.20.0",
       "dependencies": {
-        "@better-auth/oauth-provider": "^1.7.7",
+        "@better-auth/oauth-provider": "1.7.29",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
-        "better-auth": "^1.7.7",
+        "better-auth": "1.7.29",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -452,6 +460,10 @@
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/automation-backend": {
@@ -565,12 +577,8 @@
         "@dnd-kit/core": "^6.3.1",
         "@dnd-kit/sortable": "^8.0.0",
         "@dnd-kit/utilities": "^3.2.2",
-        "@tanstack/react-query": "^5.100.14",
         "date-fns": "^4.4.0",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-dom": "19.2.7",
-        "react-router": "^8.5.1",
         "yaml": "^2.6.1",
         "zod": "^4.2.1",
       },
@@ -582,6 +590,12 @@
         "@types/react": "^19.0.0",
         "@types/react-dom": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "@tanstack/react-query": "^5.100.14",
+        "react": "^19.2.0",
+        "react-dom": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/backend": {
@@ -605,14 +619,14 @@
         "@opentelemetry/resources": "^2.9.0",
         "@opentelemetry/sdk-metrics": "^2.9.0",
         "@orpc/client": "1.15.0",
-        "@orpc/contract": "^1.15.7",
-        "@orpc/json-schema": "^1.14.4",
-        "@orpc/openapi": "^1.14.4",
+        "@orpc/contract": "1.15.0",
+        "@orpc/json-schema": "1.15.0",
+        "@orpc/openapi": "1.15.0",
         "@orpc/server": "1.15.0",
-        "@orpc/zod": "^1.14.4",
+        "@orpc/zod": "1.15.0",
         "@types/pg": "^8.11.0",
         "@types/semver": "^7.5.0",
-        "better-auth": "^1.7.7",
+        "better-auth": "1.7.29",
         "drizzle-orm": "^0.45.0",
         "hono": "^4.13.16",
         "jose": "^6.2.3",
@@ -642,11 +656,12 @@
         "@checkstack/template-engine": "workspace:*",
         "@opentelemetry/api": "^1.9.1",
         "@orpc/client": "1.15.0",
-        "@orpc/contract": "^1.15.7",
-        "@orpc/openapi": "^1.14.4",
+        "@orpc/contract": "1.15.0",
+        "@orpc/openapi": "1.15.0",
         "@orpc/server": "1.15.0",
-        "@orpc/zod": "^1.14.4",
+        "@orpc/zod": "1.15.0",
         "@types/tdigest": "^0.1.5",
+        "cron-parser": "^4.9.0",
         "drizzle-orm": "^0.45.0",
         "hono": "^4.13.16",
         "tdigest": "^0.1.2",
@@ -716,13 +731,15 @@
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
       },
     },
     "core/cache-utils": {
@@ -810,7 +827,6 @@
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
-        "react": "19.2.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -821,6 +837,9 @@
         "@types/bun": "^1.3.5",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
       },
     },
     "core/catalog-frontend": {
@@ -851,8 +870,6 @@
         "@checkstack/ui": "workspace:*",
         "date-fns": "^4.4.0",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -862,6 +879,10 @@
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/command-backend": {
@@ -924,8 +945,6 @@
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -933,12 +952,16 @@
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
       },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
+      },
     },
     "core/common": {
       "name": "@checkstack/common",
       "version": "0.25.0",
       "dependencies": {
-        "@orpc/contract": "^1.15.7",
+        "@orpc/contract": "1.15.0",
         "jsonpath-plus": "^10.4.0",
         "lucide-react": "1.91.0",
         "zod": "^4.0.0",
@@ -956,6 +979,7 @@
         "create-checkstack-plugin": "./src/cli.ts",
       },
       "dependencies": {
+        "@checkstack/common": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@types/inquirer": "^8.2.10",
         "inquirer": "^13.4.1",
@@ -984,8 +1008,6 @@
         "@checkstack/ui": "workspace:*",
         "date-fns": "^4.4.0",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -994,6 +1016,10 @@
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/dashboards-backend": {
@@ -1057,7 +1083,6 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "react": "19.2.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -1065,6 +1090,9 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
       },
     },
     "core/dashboards-frontend": {
@@ -1081,12 +1109,9 @@
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/triage-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
-        "@tanstack/react-query": "^5.100.14",
         "date-fns": "^4.4.0",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
         "react-grid-layout": "2.3.0",
-        "react-router": "^8.5.1",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -1097,6 +1122,11 @@
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "@tanstack/react-query": "^5.100.14",
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/dependency-backend": {
@@ -1172,8 +1202,6 @@
         "@checkstack/ui": "workspace:*",
         "@xyflow/react": "^12.11.0",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -1181,8 +1209,12 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "@types/react-dom": "^19.0.0",
-        "react-dom": "19.2.7",
+        "react-dom": "^19.2.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/dev-server": {
@@ -1192,37 +1224,109 @@
         "checkstack-dev": "./src/dev-server.ts",
       },
       "dependencies": {
+        "@checkstack/about-frontend": "workspace:*",
+        "@checkstack/ai-backend": "workspace:*",
+        "@checkstack/ai-frontend": "workspace:*",
+        "@checkstack/announcement-backend": "workspace:*",
+        "@checkstack/announcement-frontend": "workspace:*",
+        "@checkstack/anomaly-backend": "workspace:*",
+        "@checkstack/anomaly-frontend": "workspace:*",
+        "@checkstack/api-docs-backend": "workspace:*",
+        "@checkstack/api-docs-frontend": "workspace:*",
+        "@checkstack/auth-backend": "workspace:*",
+        "@checkstack/auth-credential-backend": "workspace:*",
+        "@checkstack/auth-frontend": "workspace:*",
+        "@checkstack/automation-backend": "workspace:*",
+        "@checkstack/automation-frontend": "workspace:*",
+        "@checkstack/backend": "workspace:*",
+        "@checkstack/cache-backend": "workspace:*",
+        "@checkstack/cache-frontend": "workspace:*",
+        "@checkstack/cache-memory-backend": "workspace:*",
+        "@checkstack/catalog-backend": "workspace:*",
+        "@checkstack/catalog-frontend": "workspace:*",
+        "@checkstack/command-backend": "workspace:*",
+        "@checkstack/command-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/dashboard-frontend": "workspace:*",
+        "@checkstack/dashboards-backend": "workspace:*",
+        "@checkstack/dashboards-frontend": "workspace:*",
+        "@checkstack/dependency-backend": "workspace:*",
+        "@checkstack/dependency-frontend": "workspace:*",
+        "@checkstack/embed-backend": "workspace:*",
+        "@checkstack/embed-frontend": "workspace:*",
+        "@checkstack/frontend": "workspace:*",
+        "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/gitops-backend": "workspace:*",
+        "@checkstack/gitops-frontend": "workspace:*",
+        "@checkstack/healthcheck-backend": "workspace:*",
+        "@checkstack/healthcheck-frontend": "workspace:*",
+        "@checkstack/healthcheck-http-backend": "workspace:*",
+        "@checkstack/healthcheck-http-frontend": "workspace:*",
+        "@checkstack/incident-backend": "workspace:*",
+        "@checkstack/incident-frontend": "workspace:*",
+        "@checkstack/integration-backend": "workspace:*",
+        "@checkstack/integration-frontend": "workspace:*",
+        "@checkstack/logstream-backend": "workspace:*",
+        "@checkstack/logstream-frontend": "workspace:*",
+        "@checkstack/maintenance-backend": "workspace:*",
+        "@checkstack/maintenance-frontend": "workspace:*",
+        "@checkstack/metricstream-backend": "workspace:*",
+        "@checkstack/metricstream-frontend": "workspace:*",
+        "@checkstack/navigation-backend": "workspace:*",
+        "@checkstack/navigation-frontend": "workspace:*",
+        "@checkstack/notification-backend": "workspace:*",
+        "@checkstack/notification-frontend": "workspace:*",
+        "@checkstack/oncall-backend": "workspace:*",
+        "@checkstack/oncall-frontend": "workspace:*",
+        "@checkstack/outbound-proxy-backend": "workspace:*",
+        "@checkstack/outbound-proxy-frontend": "workspace:*",
+        "@checkstack/pluginmanager-frontend": "workspace:*",
+        "@checkstack/problems-backend": "workspace:*",
+        "@checkstack/problems-frontend": "workspace:*",
+        "@checkstack/queue-backend": "workspace:*",
+        "@checkstack/queue-frontend": "workspace:*",
+        "@checkstack/queue-memory-backend": "workspace:*",
+        "@checkstack/satellite-backend": "workspace:*",
+        "@checkstack/satellite-frontend": "workspace:*",
+        "@checkstack/script-packages-backend": "workspace:*",
+        "@checkstack/script-packages-frontend": "workspace:*",
+        "@checkstack/secrets-backend": "workspace:*",
+        "@checkstack/secrets-backend-local": "workspace:*",
+        "@checkstack/secrets-frontend": "workspace:*",
+        "@checkstack/settings-frontend": "workspace:*",
+        "@checkstack/slo-backend": "workspace:*",
+        "@checkstack/slo-frontend": "workspace:*",
+        "@checkstack/status-page-backend": "workspace:*",
+        "@checkstack/status-page-frontend": "workspace:*",
+        "@checkstack/storage-backend": "workspace:*",
+        "@checkstack/storage-frontend": "workspace:*",
+        "@checkstack/storage-local-backend": "workspace:*",
+        "@checkstack/telemetry-backend": "workspace:*",
+        "@checkstack/telemetry-frontend": "workspace:*",
+        "@checkstack/theme-backend": "workspace:*",
+        "@checkstack/theme-frontend": "workspace:*",
+        "@checkstack/tips-backend": "workspace:*",
+        "@checkstack/tips-frontend": "workspace:*",
+        "@checkstack/tracestream-backend": "workspace:*",
+        "@checkstack/tracestream-frontend": "workspace:*",
+        "@checkstack/triage-backend": "workspace:*",
+        "@checkstack/triage-frontend": "workspace:*",
+        "@checkstack/ui": "workspace:*",
+        "@checkstack/updates-backend": "workspace:*",
+        "@checkstack/updates-frontend": "workspace:*",
+        "@checkstack/usage-reporting-backend": "workspace:*",
+        "@checkstack/usage-reporting-frontend": "workspace:*",
+        "@checkstack/voice-backend": "workspace:*",
+        "@checkstack/voice-frontend": "workspace:*",
         "@vitejs/plugin-react": "^6.0.2",
         "embedded-postgres": "16.16.0-beta.19",
         "vite": "^8.4.0",
       },
       "devDependencies": {
-        "@checkstack/backend": "workspace:*",
-        "@checkstack/frontend": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
-        "@checkstack/ui": "workspace:*",
         "typescript": "^5.0.0",
       },
-      "peerDependencies": {
-        "@checkstack/auth-backend": "*",
-        "@checkstack/backend": "*",
-        "@checkstack/cache-memory-backend": "*",
-        "@checkstack/frontend": "*",
-        "@checkstack/notification-backend": "*",
-        "@checkstack/queue-memory-backend": "*",
-        "@checkstack/ui": "*",
-      },
-      "optionalPeers": [
-        "@checkstack/auth-backend",
-        "@checkstack/backend",
-        "@checkstack/cache-memory-backend",
-        "@checkstack/frontend",
-        "@checkstack/notification-backend",
-        "@checkstack/queue-memory-backend",
-        "@checkstack/ui",
-      ],
     },
     "core/drizzle-helper": {
       "name": "@checkstack/drizzle-helper",
@@ -1315,13 +1419,15 @@
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
       },
     },
     "core/eslint-plugin": {
@@ -1360,8 +1466,8 @@
         "@tanstack/react-query-devtools": "^5.100.14",
         "autoprefixer": "^10.4.18",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-dom": "19.2.7",
+        "react": "^19.2.0",
+        "react-dom": "^19.2.0",
         "react-router": "^8.5.1",
         "tailwindcss": "^3.4.1",
         "tailwindcss-animate": "^1.0.7",
@@ -1387,9 +1493,9 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@orpc/client": "1.15.0",
-        "@orpc/contract": "^1.15.7",
-        "@orpc/tanstack-query": "^1.14.4",
-        "@tanstack/react-query": "^5.100.14",
+        "@orpc/contract": "1.15.0",
+        "@orpc/tanstack-query": "1.15.0",
+        "@types/react": "^19.0.0",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -1397,14 +1503,14 @@
         "@checkstack/tsconfig": "workspace:*",
         "@testing-library/react": "^16.3.2",
         "@types/bun": "^1.3.5",
-        "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
         "zod": "^4.2.1",
       },
       "peerDependencies": {
         "@module-federation/vite": "1.16.15",
+        "@tanstack/react-query": "^5.100.14",
         "@vitejs/plugin-react": "^6.0.2",
-        "react": "19.2.7",
+        "react": "^19.2.0",
         "vite": "^8.4.0",
       },
       "optionalPeers": [
@@ -1496,8 +1602,6 @@
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -1507,6 +1611,10 @@
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/healthcheck-backend": {
@@ -1604,7 +1712,6 @@
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
-        "react": "19.2.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -1612,6 +1719,9 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
       },
     },
     "core/healthcheck-execution": {
@@ -1657,12 +1767,8 @@
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
-        "@tanstack/react-query": "^5.100.14",
         "date-fns": "^4.4.0",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-dom": "19.2.7",
-        "react-router": "^8.5.1",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -1677,6 +1783,12 @@
         "@vitejs/plugin-react": "^6.0.2",
         "typescript": "^5.0.0",
         "vite": "^8.4.0",
+      },
+      "peerDependencies": {
+        "@tanstack/react-query": "^5.100.14",
+        "react": "^19.2.0",
+        "react-dom": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/incident-backend": {
@@ -1762,8 +1874,6 @@
         "@checkstack/ui": "workspace:*",
         "date-fns": "^4.4.0",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -1775,6 +1885,10 @@
         "@vitejs/plugin-react": "^6.0.2",
         "typescript": "^5.0.0",
         "vite": "^8.4.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/ingest-utils": {
@@ -1839,8 +1953,6 @@
         "@checkstack/integration-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -1849,6 +1961,10 @@
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/k8s-events-common": {
@@ -1900,7 +2016,6 @@
         "zod": "^4.2.1",
       },
       "devDependencies": {
-        "@checkstack/dev-server": "workspace:*",
         "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/problems-backend": "workspace:*",
         "@checkstack/scripts": "workspace:*",
@@ -1949,10 +2064,7 @@
         "@checkstack/tips-common": "workspace:*",
         "@checkstack/tracestream-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
-        "@tanstack/react-query": "^5.100.14",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -1961,6 +2073,11 @@
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "@tanstack/react-query": "^5.100.14",
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/maintenance-backend": {
@@ -2045,8 +2162,6 @@
         "@checkstack/ui": "workspace:*",
         "date-fns": "^4.4.0",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -2058,6 +2173,10 @@
         "@vitejs/plugin-react": "^6.0.2",
         "typescript": "^5.0.0",
         "vite": "^8.4.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/metricstream-backend": {
@@ -2098,7 +2217,6 @@
         "zod": "^4.2.1",
       },
       "devDependencies": {
-        "@checkstack/dev-server": "workspace:*",
         "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/problems-backend": "workspace:*",
         "@checkstack/scripts": "workspace:*",
@@ -2145,10 +2263,7 @@
         "@checkstack/tips-common": "workspace:*",
         "@checkstack/tracestream-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
-        "@tanstack/react-query": "^5.100.14",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -2156,6 +2271,11 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "@tanstack/react-query": "^5.100.14",
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/navigation-backend": {
@@ -2207,8 +2327,6 @@
         "@dnd-kit/sortable": "^8.0.0",
         "@dnd-kit/utilities": "^3.2.2",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -2216,6 +2334,10 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/net-probe-utils": {
@@ -2294,7 +2416,6 @@
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "react": "19.2.7",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -2302,6 +2423,9 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
       },
     },
     "core/notification-frontend": {
@@ -2317,8 +2441,6 @@
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -2327,6 +2449,10 @@
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/oncall-backend": {
@@ -2414,11 +2540,8 @@
         "@checkstack/tips-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "@checkstack/voice-common": "workspace:*",
-        "@tanstack/react-query": "^5.100.14",
         "date-fns": "^4.4.0",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -2427,6 +2550,11 @@
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "@tanstack/react-query": "^5.100.14",
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/otlp-wire": {
@@ -2499,14 +2627,16 @@
         "@checkstack/ui": "workspace:*",
         "@orpc/client": "1.15.0",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/pluginmanager-common": {
@@ -2532,8 +2662,6 @@
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -2541,6 +2669,10 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/problems-backend": {
@@ -2593,7 +2725,6 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "react": "19.2.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -2601,6 +2732,9 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
       },
     },
     "core/problems-frontend": {
@@ -2615,8 +2749,6 @@
         "@checkstack/tips-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -2625,6 +2757,10 @@
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
         "zod": "^4.2.1",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/queue-api": {
@@ -2691,7 +2827,6 @@
         "@checkstack/signal-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -2700,6 +2835,9 @@
         "@storybook/react": "^10.5.9",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
       },
     },
     "core/release": {
@@ -2820,7 +2958,6 @@
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -2828,6 +2965,9 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
       },
     },
     "core/screenshots": {
@@ -2847,7 +2987,7 @@
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/voice-common": "workspace:*",
         "@orpc/client": "1.15.0",
-        "@orpc/openapi-client": "^1.14.3",
+        "@orpc/openapi-client": "1.15.0",
         "@playwright/test": "^1.60.0",
         "@testcontainers/postgresql": "^12.0.3",
         "drizzle-orm": "^0.45.0",
@@ -2923,8 +3063,6 @@
         "@checkstack/storage-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -2933,6 +3071,10 @@
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/scripts": {
@@ -2947,24 +3089,44 @@
         "@checkstack/frontend-api": "workspace:*",
         "@opentui/core": "0.4.2",
         "@opentui/react": "0.4.2",
-        "@orpc/contract": "^1.15.7",
+        "@orpc/contract": "1.15.0",
         "@types/handlebars": "^4.1.0",
         "@types/inquirer": "^8.2.10",
         "@types/semver": "^7.5.0",
         "ansi-escapes": "^7.3.0",
         "handlebars": "^4.7.8",
         "inquirer": "^13.4.1",
-        "react": "^19.0.0",
         "semver": "^7.8.6",
         "tar": "^8.0.2",
         "typescript": "^5.0.0",
         "zod": "^4.4.3",
       },
       "devDependencies": {
+        "@changesets/cli": "^2.31.1",
         "@checkstack/tsconfig": "workspace:*",
+        "@eslint/js": "^9.39.5",
+        "@module-federation/vite": "1.16.15",
+        "@playwright/test": "^1.60.0",
+        "@tanstack/react-query": "^5.100.14",
+        "@types/bun": "^1.4.4",
+        "@types/node": "^26.2.0",
         "@types/react": "^19.0.0",
+        "@types/react-dom": "^19.0.0",
+        "@typescript/native-preview": "^7.0.0-dev.20260707.2",
+        "@vitejs/plugin-react": "^6.0.2",
         "drizzle-kit": "^0.31.10",
-        "drizzle-orm": "^0.45.0",
+        "drizzle-orm": "^0.45.1",
+        "eslint": "^9.39.5",
+        "eslint-plugin-react-hooks": "^7.1.1",
+        "lucide-react": "^1.91.0",
+        "react": "^19.2.0",
+        "react-dom": "^19.2.0",
+        "react-router": "^8.5.1",
+        "typescript-eslint": "^8.72.0",
+        "vite": "^8.4.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
       },
     },
     "core/sdk": {
@@ -3015,7 +3177,7 @@
         "@checkstack/usage-reporting-common": "workspace:*",
         "@checkstack/voice-common": "workspace:*",
         "@orpc/client": "1.15.0",
-        "@orpc/openapi-client": "^1.14.3",
+        "@orpc/openapi-client": "1.15.0",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -3038,7 +3200,6 @@
         "zod": "^4.2.1",
       },
       "devDependencies": {
-        "@checkstack/dev-server": "workspace:*",
         "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-backend": "workspace:*",
@@ -3090,8 +3251,6 @@
         "@checkstack/secrets-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -3099,6 +3258,10 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/settings-frontend": {
@@ -3113,14 +3276,16 @@
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/signal-backend": {
@@ -3166,7 +3331,7 @@
         "typescript": "^5.7.2",
       },
       "peerDependencies": {
-        "react": "19.2.7",
+        "react": "^19.2.0",
       },
     },
     "core/slo-backend": {
@@ -3254,11 +3419,8 @@
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
-        "@tanstack/react-query": "^5.100.14",
         "date-fns": "^4.4.0",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -3267,6 +3429,11 @@
         "@storybook/react": "^10.5.9",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "@tanstack/react-query": "^5.100.14",
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/status-page-backend": {
@@ -3325,7 +3492,6 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "react": "19.2.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -3333,6 +3499,9 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
       },
     },
     "core/status-page-frontend": {
@@ -3345,10 +3514,7 @@
         "@checkstack/status-page-common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
-        "@tanstack/react-query": "^5.100.14",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -3357,6 +3523,11 @@
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "@tanstack/react-query": "^5.100.14",
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/storage-backend": {
@@ -3373,7 +3544,6 @@
         "zod": "^4.2.1",
       },
       "devDependencies": {
-        "@checkstack/dev-server": "workspace:*",
         "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
@@ -3403,7 +3573,7 @@
       "version": "0.0.1",
       "dependencies": {
         "@checkstack/common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
+        "@orpc/contract": "1.15.0",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -3422,8 +3592,6 @@
         "@checkstack/storage-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -3433,6 +3601,10 @@
         "@types/bun": "^1.4.4",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/telemetry-backend": {
@@ -3467,7 +3639,6 @@
         "zod": "^4.2.1",
       },
       "devDependencies": {
-        "@checkstack/dev-server": "workspace:*",
         "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/problems-backend": "workspace:*",
         "@checkstack/scripts": "workspace:*",
@@ -3527,8 +3698,6 @@
         "@checkstack/tips-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -3538,6 +3707,10 @@
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/template-engine": {
@@ -3569,7 +3742,7 @@
         "typescript": "^5.0.0",
       },
       "peerDependencies": {
-        "react": "19.2.7",
+        "react": "^19.2.0",
       },
     },
     "core/test-utils-backend": {
@@ -3581,7 +3754,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/queue-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
-        "@orpc/contract": "^1.15.7",
+        "@orpc/contract": "1.15.0",
         "@orpc/server": "1.15.0",
         "@types/pg": "^8.20.0",
         "@types/ssh2": "1.15.0",
@@ -3609,9 +3782,7 @@
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/test-dom-setup": "workspace:*",
         "@checkstack/ui": "workspace:*",
-        "@tanstack/react-query": "^5.100.14",
         "@testing-library/react": "^16.0.0",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -3622,7 +3793,9 @@
       },
       "peerDependencies": {
         "@playwright/test": "^1.60.0",
-        "react": "19.2.7",
+        "@tanstack/react-query": "^5.100.14",
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
       "optionalPeers": [
         "@playwright/test",
@@ -3671,7 +3844,6 @@
         "@checkstack/theme-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -3679,6 +3851,9 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
       },
     },
     "core/tips-backend": {
@@ -3745,9 +3920,6 @@
         "@checkstack/tips-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-dom": "19.2.7",
-        "react-router": "^8.5.1",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -3760,6 +3932,11 @@
         "@types/react": "^19.0.0",
         "@types/react-dom": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-dom": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/tracestream-backend": {
@@ -3800,7 +3977,6 @@
         "zod": "^4.2.1",
       },
       "devDependencies": {
-        "@checkstack/dev-server": "workspace:*",
         "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/problems-backend": "workspace:*",
         "@checkstack/scripts": "workspace:*",
@@ -3849,10 +4025,7 @@
         "@checkstack/tips-common": "workspace:*",
         "@checkstack/tracestream-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
-        "@tanstack/react-query": "^5.100.14",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -3860,6 +4033,11 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
+      },
+      "peerDependencies": {
+        "@tanstack/react-query": "^5.100.14",
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/triage-backend": {
@@ -3915,8 +4093,6 @@
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -3924,6 +4100,10 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/triage-frontend": {
@@ -3940,8 +4120,6 @@
         "@checkstack/triage-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -3950,6 +4128,10 @@
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/tsconfig": {
@@ -3985,6 +4167,8 @@
         "@tanstack/react-table": "^8.21.3",
         "@tanstack/react-virtual": "^3.14.5",
         "@typefox/monaco-editor-react": "7.7.0",
+        "@types/react": "^19.0.0",
+        "@types/react-dom": "^19.0.0",
         "ajv": "^8.18.0",
         "ajv-formats": "^3.0.1",
         "class-variance-authority": "^0.7.1",
@@ -3994,11 +4178,8 @@
         "jsonc-parser": "^3.3.1",
         "lucide-react": "^1.91.0",
         "monaco-languageclient": "10.7.0",
-        "react": "19.2.7",
         "react-day-picker": "^9.13.0",
-        "react-dom": "19.2.7",
         "react-markdown": "^10.1.0",
-        "react-router": "^8.5.1",
         "rehype-raw": "^7.0.0",
         "rehype-sanitize": "^6.0.0",
         "remark-gfm": "^4.0.1",
@@ -4021,8 +4202,6 @@
         "@testing-library/react": "^16.0.0",
         "@types/bun": "^1.3.14",
         "@types/node": "^26.2.0",
-        "@types/react": "^19.0.0",
-        "@types/react-dom": "^19.0.0",
         "autoprefixer": "^10.4.18",
         "bun-types": "^1.3.14",
         "postcss": "^8.5.23",
@@ -4032,6 +4211,11 @@
         "typescript": "^5.0.0",
         "undici-types": "~6.21.0",
         "vite": "^8.4.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-dom": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/updates-backend": {
@@ -4099,14 +4283,16 @@
         "@checkstack/updates-common": "workspace:*",
         "@orpc/client": "1.15.0",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/usage-ingest": {
@@ -4187,14 +4373,16 @@
         "@checkstack/usage-reporting-common": "workspace:*",
         "@orpc/client": "1.15.0",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/voice-backend": {
@@ -4215,7 +4403,6 @@
         "zod": "^4.2.1",
       },
       "devDependencies": {
-        "@checkstack/dev-server": "workspace:*",
         "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/storage-backend": "workspace:*",
@@ -4223,7 +4410,7 @@
         "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.4.4",
-        "drizzle-kit": "^0.28.1",
+        "drizzle-kit": "^0.31.10",
         "typescript": "^5.7.2",
       },
     },
@@ -4249,8 +4436,7 @@
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
-        "@orpc/contract": "^1.15.7",
-        "react": "19.2.7",
+        "@orpc/contract": "1.15.0",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -4259,6 +4445,9 @@
         "@types/bun": "^1.4.4",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
       },
     },
     "core/voice-frontend": {
@@ -4274,15 +4463,10 @@
         "@checkstack/storage-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "@checkstack/voice-common": "workspace:*",
-        "@tanstack/react-query": "^5.100.14",
         "@xyflow/react": "^12.11.0",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
-        "react-dom": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
-        "@checkstack/dev-server": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
@@ -4295,6 +4479,12 @@
         "@vitejs/plugin-react": "^6.0.2",
         "typescript": "^5.7.2",
         "vite": "^8.4.0",
+      },
+      "peerDependencies": {
+        "@tanstack/react-query": "^5.100.14",
+        "react": "^19.2.0",
+        "react-dom": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "core/voice-speech-prefetch": {
@@ -4387,7 +4577,7 @@
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
-        "better-auth": "^1.7.7",
+        "better-auth": "1.7.29",
         "ldapts": "^8.0.0",
         "zod": "^4.0.0",
       },
@@ -4406,7 +4596,7 @@
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
-        "better-auth": "^1.7.7",
+        "better-auth": "1.7.29",
         "samlify": "^2.13.1",
         "zod": "^4.0.0",
       },
@@ -4474,13 +4664,15 @@
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
       },
     },
     "plugins/cache-memory-backend": {
@@ -4640,7 +4832,6 @@
         "@checkstack/secrets-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -4651,6 +4842,9 @@
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
       },
     },
     "plugins/healthcheck-container-backend": {
@@ -4789,7 +4983,6 @@
         "@checkstack/secrets-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -4800,6 +4993,9 @@
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
       },
     },
     "plugins/healthcheck-imap-backend": {
@@ -5066,7 +5262,6 @@
         "@checkstack/ui": "workspace:*",
         "date-fns": "^4.4.0",
         "lucide-react": "^1.91.0",
-        "react": "19.2.7",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -5074,6 +5269,9 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
       },
     },
     "plugins/healthcheck-rcon-backend": {
@@ -5426,8 +5624,6 @@
         "@checkstack/integration-webhook-common": "workspace:*",
         "@checkstack/problems-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
-        "react": "19.2.7",
-        "react-router": "^8.5.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -5435,6 +5631,10 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+      },
+      "peerDependencies": {
+        "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "plugins/k8s-events-backend": {
@@ -5695,7 +5895,6 @@
         "zod": "^4.2.1",
       },
       "devDependencies": {
-        "@checkstack/dev-server": "workspace:*",
         "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
@@ -5906,7 +6105,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@checkstack/voice-backend": "workspace:*",
         "@types/bun": "^1.4.4",
-        "drizzle-kit": "^0.28.1",
+        "drizzle-kit": "^0.31.10",
         "typescript": "^5.7.2",
       },
     },
@@ -5915,7 +6114,7 @@
     "@astrojs/markdown-remark": "^7.2.0",
     "@better-auth/oauth-provider": "1.7.29",
     "@orpc/client": "1.15.0",
-    "@orpc/contract": "^1.15.7",
+    "@orpc/contract": "1.15.0",
     "@orpc/server": "1.15.0",
     "@orpc/shared": "1.15.0",
     "@orpc/standard-server": "1.15.0",
@@ -7147,7 +7346,7 @@
 
     "@orpc/client": ["@orpc/client@1.15.0", "", { "dependencies": { "@orpc/shared": "1.15.0", "@orpc/standard-server": "1.15.0", "@orpc/standard-server-fetch": "1.15.0", "@orpc/standard-server-peer": "1.15.0" } }, "sha512-Qt0FdPSGySdQwy83iUWOq+Iqhw2gM9qHtyxfBbcw1mwOz1s4O2BwUFA3ymVTLIRRNYRgPrQLaBZhp8CacqeePg=="],
 
-    "@orpc/contract": ["@orpc/contract@1.15.7", "", { "dependencies": { "@orpc/client": "1.15.7", "@orpc/shared": "1.15.7", "@standard-schema/spec": "^1.1.0", "openapi-types": "^12.1.3" } }, "sha512-odDdWRjfQggsiO40OZbITnDC92RGJ3hG3NVK6Uzn5lL2QHFw6OQbBX96hfm/quoJL3MfaXsAjVKPYgflCQRt7w=="],
+    "@orpc/contract": ["@orpc/contract@1.15.0", "", { "dependencies": { "@orpc/client": "1.15.0", "@orpc/shared": "1.15.0", "@standard-schema/spec": "^1.1.0", "openapi-types": "^12.1.3" } }, "sha512-zo8+x+5iqnIMrFdcj+ibVgn6dJneWzLNcD3kZQxrJFGFNAFoxvZbwryR5wOdcHkaSCeS3N7Ib2NydU6pihSYmg=="],
 
     "@orpc/interop": ["@orpc/interop@1.15.0", "", {}, "sha512-Ah48o/rc00rN1yP5HcaoVsDCjdUhoh3JP1VibBbvwijhGvdOwRwiw5RWiGu442GSKcrPt9etAGhWXH88q8C3ww=="],
 

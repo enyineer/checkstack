@@ -1,9 +1,9 @@
 {
   "name": "{{pluginBaseName}}-plugin",
-  "version": "0.0.1",
+  "version": "{{version}}",
   "description": "{{pluginDescription}}",
   "private": true,
-  "license": "Elastic-2.0",
+  "license": {{{json license}}},
   "type": "module",
   "workspaces": [
     "packages/*"
@@ -11,9 +11,11 @@
   "scripts": {
 {{#if singlePackage}}
     "dev": "bun run --filter '{{scoped pluginBaseName}}' dev",
+    "generate": "bun run --filter '{{scoped pluginBaseName}}' generate",
     "pack": "bun run --filter '{{scoped pluginBaseName}}' pack",
 {{else}}
     "dev": "bun run --filter '{{scoped pluginBaseName}}-backend' dev",
+    "generate": "bun run --filter '{{scoped pluginBaseName}}-backend' generate",
 {{#if backendOnly}}
     "pack": "bun run --filter '{{scoped pluginBaseName}}-backend' pack",
 {{else}}
@@ -28,14 +30,17 @@
     "changeset": "changeset"
   },
   "devDependencies": {
-    "@changesets/cli": "^2.31.0",
+    "@changesets/cli": "{{{range "@changesets/cli"}}}",
     "@checkstack/eslint-plugin": "workspace:*",
     "@checkstack/scripts": "workspace:*",
-    "@eslint/js": "^9.39.4",
-    "@typescript/native-preview": "^7.0.0-dev.20260707.2",
-    "eslint": "^9.39.4",
-    "eslint-plugin-react-hooks": "^7.1.1",
-    "typescript": "^5.7.2",
-    "typescript-eslint": "^8.59.3"
+    "@eslint/js": "{{{range "@eslint/js"}}}",
+    "@typescript/native-preview": "{{{range "@typescript/native-preview"}}}",
+    "eslint": "{{{range "eslint"}}}",
+    "eslint-plugin-react-hooks": "{{{range "eslint-plugin-react-hooks"}}}",
+    "typescript": "{{{range "typescript"}}}",
+    "typescript-eslint": "{{{range "typescript-eslint"}}}"
+  },
+  "overrides": {
+    "@types/node": "{{{range "@types/node"}}}"
   }
 }

@@ -30,8 +30,10 @@
     "@checkstack/queue-common": "workspace:*",
     "@checkstack/signal-frontend": "workspace:*",
     "@checkstack/ui": "workspace:*",
-    "lucide-react": "^1.91.0",
-    "react": "19.2.7"
+    "lucide-react": "^1.91.0"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",

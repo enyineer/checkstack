@@ -16,7 +16,6 @@
     "pluginId": "secrets-backend-local"
   },
   "scripts": {
-    "dev": "checkstack-dev",
     "pack": "bunx @checkstack/scripts plugin-pack",
     "typecheck": "tsgo -b",
     "generate": "checkstack-migrate-generate",
@@ -35,7 +34,6 @@
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
-    "@checkstack/dev-server": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/drizzle-helper": "workspace:*",
     "@types/bun": "^1.3.5",

@@ -1,4 +1,5 @@
 import { createExtensionPoint, defineHook } from "@checkstack/backend-api";
+import { {{pluginNamePascal}}ItemSchema } from "{{commonImport}}";
 import { z } from "zod";
 
 /**
@@ -7,7 +8,7 @@ import { z } from "zod";
  * plugin implements it.
  */
 export interface {{pluginNamePascal}}Contributor {
-  /** Stable source id, e.g. `"my-plugin"`. */
+  /** Stable source id, starting with your plugin id, e.g. `"my-plugin.items"`. */
   sourceId: string;
   /** A one-line description of an item, shown next to it. */
   describe(args: { itemId: string }): Promise<string>;
@@ -18,14 +19,17 @@ export interface {{pluginNamePascal}}ExtensionPoint {
 }
 
 /**
- * Contribute to {{pluginTitle}}. The owning backend registers the implementation
- * of this point (registration is buffered, so load order does not matter);
- * contributors call `register` from their own `register()`.
+ * Contribute to {{pluginTitle}}. The owning backend offers the point in its
+ * `register()`; contributors call `register` from their `init`, in any order.
  */
 export const {{pluginNameCamel}}ExtensionPoint =
   createExtensionPoint<{{pluginNamePascal}}ExtensionPoint>({
     id: "{{pluginBaseName}}.contributors",
     description: "Contribute to {{pluginTitle}}.",
+    since: "{{version}}",
+    // Checked in a contributor's unit tests and by `doctor`: the source id
+    // starts with the contributor's plugin id, and nobody uses one twice.
+    contributions: { register: { ids: "qualified", idAt: "sourceId" } },
   });
 
 /**
@@ -35,6 +39,7 @@ export const {{pluginNameCamel}}ExtensionPoint =
 export const {{pluginNameCamel}}Hooks = {
   itemCreated: defineHook({
     id: "{{pluginBaseName}}.item.created",
-    payload: z.object({ itemId: z.string() }),
+    description: "An item was created.",
+    payload: z.object({ itemId: {{pluginNamePascal}}ItemSchema.shape.id }),
   }),
 } as const;

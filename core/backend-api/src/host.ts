@@ -54,6 +54,8 @@ export {
   type ContractIssue,
 } from "./contract-validation";
 
+export { assertHookEmittable } from "./hook-ownership";
+
 // Settings plumbing behind `env.registerSettings`.
 export { createSettingsService } from "./settings-service";
 export { createSettingsRouter } from "./settings-router";

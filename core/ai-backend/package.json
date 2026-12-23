@@ -26,7 +26,7 @@
     "@checkstack/usage-reporting-backend-api": "workspace:*",
     "@checkstack/voice-backend-api": "workspace:*",
     "@orpc/client": "1.15.0",
-    "@orpc/contract": "^1.15.7",
+    "@orpc/contract": "1.15.0",
     "@orpc/server": "1.15.0",
     "ai": "^6.0.194",
     "drizzle-orm": "^0.45.0",

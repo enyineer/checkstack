@@ -23,9 +23,15 @@ const HTTP_CALL = /\b(?:fetch|postJson|callSlackApi)\(|\bnew Bot\(|\bcreateBot\b
 
 async function strategySourceFiles(): Promise<string[]> {
   const files: string[] = [];
-  for await (const path of new Glob("plugins/notification-*-backend/src/**/*.ts").scan({ cwd: ROOT })) {
-    if (/\.(?:it\.)?test\.ts$/.test(path)) continue;
-    files.push(path);
+  for (const pattern of [
+    "plugins/notification-*-backend/src/**/*.ts",
+    // What a plugin author starts from.
+    "core/scripts/src/templates/families/notification-channel/backend/src/*.ts.hbs",
+  ]) {
+    for await (const path of new Glob(pattern).scan({ cwd: ROOT })) {
+      if (/\.(?:it\.)?test\.ts(?:\.hbs)?$/.test(path)) continue;
+      files.push(path);
+    }
   }
   return files.sort();
 }

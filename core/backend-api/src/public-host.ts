@@ -86,6 +86,7 @@ export interface PublicHostResolverExtensionPoint {
 export const publicHostResolverExtensionPoint =
   createExtensionPoint<PublicHostResolverExtensionPoint>({
     id: "core.publicHost",
+    contributions: { register: { ids: "local" }, unregister: "call" },
     description: "Register a resolver that maps a custom-domain Host header to a public surface (for example a status page).",
     since: "1.0.0",
   }

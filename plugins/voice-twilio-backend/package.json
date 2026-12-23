@@ -39,7 +39,7 @@
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/voice-backend": "workspace:*",
     "@types/bun": "^1.4.4",
-    "drizzle-kit": "^0.28.1",
+    "drizzle-kit": "^0.31.10",
     "typescript": "^5.7.2"
   }
 }

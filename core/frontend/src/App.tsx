@@ -905,7 +905,7 @@ function AppWithApis() {
         </OrpcQueryProvider>
       </ApiProvider>
       {/* DevTools only in development - toggle with keyboard or floating button */}
-      <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-left" />
+      <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-right" />
     </QueryClientProvider>
   );
 }

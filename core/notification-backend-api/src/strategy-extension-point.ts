@@ -29,6 +29,7 @@ export interface NotificationStrategyExtensionPoint {
 export const notificationStrategyExtensionPoint =
   createExtensionPoint<NotificationStrategyExtensionPoint>({
     id: "notification.strategy",
+    contributions: { register: { ids: "local", boundedConfigs: ["config", "userConfig"] } },
     description: "Register a notification delivery strategy (email, chat, push, ...).",
     since: "1.0.0",
   });

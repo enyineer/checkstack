@@ -367,6 +367,9 @@
       "path": "./core/script-packages-frontend"
     },
     {
+      "path": "./core/scripts"
+    },
+    {
       "path": "./core/sdk"
     },
     {

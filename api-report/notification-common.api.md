@@ -307,7 +307,7 @@ type IdentitySource = z.infer<typeof IdentitySourceSchema>;
 
 ### IdentitySourceSchema
 ```ts
-const IdentitySourceSchema: z.ZodEnum<{ code: "code"; login: "login"; legacy: "legacy"; vouched: "vouched"; "legacy-guess": "legacy-guess"; }>
+const IdentitySourceSchema: z.ZodEnum<{ legacy: "legacy"; code: "code"; login: "login"; vouched: "vouched"; "legacy-guess": "legacy-guess"; }>
 ```
 
 ### IdentityStatusSchema
@@ -362,7 +362,7 @@ type MyChannelIdentity = z.infer<typeof MyChannelIdentitySchema>;
 
 ### MyChannelIdentitySchema
 ```ts
-const MyChannelIdentitySchema: z.ZodObject<{ strategyId: z.ZodString; displayName: z.ZodString; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; status: z.ZodEnum<{ active: "active"; paused: "paused"; none: "none"; suggested: "suggested"; }>; address: z.ZodOptional<z.ZodString>; source: z.ZodOptional<z.ZodEnum<{ code: "code"; login: "login"; legacy: "legacy"; vouched: "vouched"; "legacy-guess": "legacy-guess"; }>>; reason: z.ZodOptional<z.ZodString>; verifiedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; suggestion: z.ZodOptional<z.ZodObject<{ address: z.ZodString; displayName: z.ZodOptional<z.ZodString>; vouched: z.ZodBoolean; }, z.core.$strip>>; snoozedUntil: z.ZodOptional<z.ZodCoercedDate<unknown>>; canSignIn: z.ZodBoolean; inputHint: z.ZodOptional<z.ZodString>; emailVerified: z.ZodBoolean; emailIsPlaceholder: z.ZodBoolean; }, z.core.$strip>
+const MyChannelIdentitySchema: z.ZodObject<{ strategyId: z.ZodString; displayName: z.ZodString; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; status: z.ZodEnum<{ active: "active"; paused: "paused"; none: "none"; suggested: "suggested"; }>; address: z.ZodOptional<z.ZodString>; source: z.ZodOptional<z.ZodEnum<{ legacy: "legacy"; code: "code"; login: "login"; vouched: "vouched"; "legacy-guess": "legacy-guess"; }>>; reason: z.ZodOptional<z.ZodString>; verifiedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; suggestion: z.ZodOptional<z.ZodObject<{ address: z.ZodString; displayName: z.ZodOptional<z.ZodString>; vouched: z.ZodBoolean; }, z.core.$strip>>; snoozedUntil: z.ZodOptional<z.ZodCoercedDate<unknown>>; canSignIn: z.ZodBoolean; inputHint: z.ZodOptional<z.ZodString>; emailVerified: z.ZodBoolean; emailIsPlaceholder: z.ZodBoolean; }, z.core.$strip>
 ```
 
 ### MyFollow
@@ -402,7 +402,7 @@ const NotificationActionSchema: z.ZodObject<{ label: z.ZodString; url: z.ZodStri
 
 ### NotificationApi
 ```ts
-const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=47840 sha1=bed00d0885eb]
+const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=47840 sha1=6fe6a8daf98f]
 ```
 
 ### NotificationContract
@@ -667,7 +667,7 @@ function followRef<TResource>(target: NotificationTarget<TResource>, resourceKey
 
 ### identityProcedures
 ```ts
-const identityProcedures: { getMyChannelIdentities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ strategyId: z.ZodString; displayName: z.ZodString; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; status: z.ZodEnum<{ active: "active"; paused: "paused"; none: "none"; suggested: "suggested"; }>; address: z.Zo ...[len=8366 sha1=fc90ff7b8fd4]
+const identityProcedures: { getMyChannelIdentities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ strategyId: z.ZodString; displayName: z.ZodString; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; status: z.ZodEnum<{ active: "active"; paused: "paused"; none: "none"; suggested: "suggested"; }>; address: z.Zo ...[len=8366 sha1=90d692f52e6a]
 ```
 
 ### isEverything
@@ -702,7 +702,7 @@ const notificationCapabilities: Record<"manage" | "send", CapabilityDefinition>
 
 ### notificationContract
 ```ts
-const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=47827 sha1=9440048bd12c]
+const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { title: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=47827 sha1=95a2ddc6fd8b]
 ```
 
 ### notificationRoutes

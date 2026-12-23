@@ -16,7 +16,8 @@
   },
   "checkstack": {
     "type": "common",
-    "pluginId": "secrets"
+    "pluginId": "secrets",
+    "publicApi": true
   },
   "scripts": {
     "pack": "bunx @checkstack/scripts plugin-pack",

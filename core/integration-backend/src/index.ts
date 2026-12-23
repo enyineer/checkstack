@@ -69,7 +69,8 @@ export interface IntegrationProviderExtensionPoint {
  * and a connection test.
  */
 export const integrationProviderExtensionPoint =
-  createExtensionPoint<IntegrationProviderExtensionPoint>({ id: "integration.provider", description: "Register an integration provider: connection metadata, dropdown resolvers and a connection test.", since: "1.0.0" }
+  createExtensionPoint<IntegrationProviderExtensionPoint>({ id: "integration.provider",
+    contributions: { register: { ids: "local", boundedConfigs: ["config"] } }, description: "Register an integration provider: connection metadata, dropdown resolvers and a connection test.", since: "1.0.0" }
   );
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

@@ -22,8 +22,10 @@
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/integration-webhook-common": "workspace:*",
     "@checkstack/problems-common": "workspace:*",
-    "@checkstack/ui": "workspace:*",
-    "react": "19.2.7",
+    "@checkstack/ui": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0",
     "react-router": "^8.5.1"
   },
   "devDependencies": {

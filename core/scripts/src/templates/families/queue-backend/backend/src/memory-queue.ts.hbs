@@ -99,13 +99,14 @@ export class MemoryQueue<T> implements Queue<T> {
   }): Promise<string> {
     this.assertRunning();
     const { jobId, priority = 0, startDelay = 0 } = options;
-    const availableAt = Date.now() + this.ms(startDelay);
+    const now = Date.now();
+    const availableAt = now + this.ms(startDelay);
     const job: StoredJob = {
       id: jobId ?? crypto.randomUUID(),
       deduplicate: jobId !== undefined,
       json: JSON.stringify(data),
       priority,
-      timestamp: new Date(),
+      timestamp: new Date(now),
       dueAt: new Date(availableAt),
     };
     this.add({ job, attempts: 0, availableAt });
@@ -271,8 +272,8 @@ export class MemoryQueue<T> implements Queue<T> {
     this.drop((other) => other === entry);
     this.entries.push(entry);
     const finished = this.entries.filter((other) => other.state === state);
-    const old = finished.slice(0, -this.options.maxFinishedKept);
-    this.drop((other) => old.includes(other));
+    const old = new Set(finished.slice(0, -this.options.maxFinishedKept));
+    this.drop((other) => old.has(other));
   }
 
   // ─── Schedules ──────────────────────────────────────────────────────────

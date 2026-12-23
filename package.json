@@ -23,7 +23,6 @@
     "check": "bun run scripts/run-all.ts check",
     "migrate:generate": "bun run scripts/migrate-generate.ts",
     "check:migrations": "bun run scripts/migrate-generate.ts --check",
-    "migrate:dry-run": "bun run scripts/migrate-generate.ts --dry-run",
     "generate:sdk": "bun run scripts/generate-sdk.ts",
     "generate:sdk:check": "bun run scripts/generate-sdk.ts --check",
     "generate:extension-catalog": "bun run scripts/generate-extension-catalog.ts",
@@ -33,6 +32,9 @@
     "generate:docs-index:check": "bun run docs:sync-backstage && bun run scripts/generate-docs-index.ts --check",
     "generate:export-snapshots": "bun run scripts/generate-export-snapshots.ts",
     "generate:export-snapshots:check": "bun run scripts/generate-export-snapshots.ts --check",
+    "generate:baselines": "bun run scripts/generate-baselines.ts",
+    "generate:package-readmes": "bun run scripts/generate-package-readmes.ts",
+    "generate:package-readmes:check": "bun run scripts/generate-package-readmes.ts --check",
     "generate:api-report": "bun run scripts/generate-api-report.ts",
     "generate:api-report:check": "bun run scripts/generate-api-report.ts --check",
     "check:api-report": "bun run scripts/generate-api-report.ts --base origin/main",
@@ -111,7 +113,7 @@
     "zod": "^4.6.7"
   },
   "dependencies": {
-    "@orpc/contract": "^1.15.7"
+    "@orpc/contract": "1.15.0"
   },
   "overrides": {
     "css-what": "^8.1.0",
@@ -132,7 +134,7 @@
     "adm-zip": "^0.6.1",
     "undici": "^7.29.0",
     "@orpc/client": "1.15.0",
-    "@orpc/contract": "^1.15.7",
+    "@orpc/contract": "1.15.0",
     "@orpc/server": "1.15.0",
     "@orpc/shared": "1.15.0",
     "@orpc/standard-server": "1.15.0",
@@ -159,7 +161,7 @@
     "adm-zip": "^0.6.1",
     "undici": "^7.29.0",
     "@orpc/client": "1.15.0",
-    "@orpc/contract": "^1.15.7",
+    "@orpc/contract": "1.15.0",
     "@orpc/server": "1.15.0",
     "@orpc/shared": "1.15.0",
     "@orpc/standard-server": "1.15.0",

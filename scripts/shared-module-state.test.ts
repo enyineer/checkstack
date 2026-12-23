@@ -49,8 +49,12 @@ function packages(): Package[] {
         name: string;
         dependencies?: Record<string, string>;
         peerDependencies?: Record<string, string>;
+        checkstack?: { type?: string };
       };
       result.push({ name: pkg.name, dir: path.join(base, entry) });
+      // Tooling is bundled into no plugin: the dev server serves the built-in
+      // frontends as the host does, one copy each.
+      if (pkg.checkstack?.type === "tooling") continue;
       for (const dep of Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies })) {
         dependedOn.add(dep);
       }

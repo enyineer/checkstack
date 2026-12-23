@@ -27,7 +27,7 @@
     "@checkstack/triage-common": "workspace:*",
     "@checkstack/voice-common": "workspace:*",
     "@orpc/client": "1.15.0",
-    "@orpc/openapi-client": "^1.14.3",
+    "@orpc/openapi-client": "1.15.0",
     "@playwright/test": "^1.60.0",
     "@testcontainers/postgresql": "^12.0.3",
     "drizzle-orm": "^0.45.0",

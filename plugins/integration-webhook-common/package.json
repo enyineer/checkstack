@@ -8,7 +8,8 @@
   "main": "src/index.ts",
   "checkstack": {
     "type": "common",
-    "pluginId": "integration-webhook"
+    "pluginId": "integration-webhook",
+    "publicApi": true
   },
   "scripts": {
     "typecheck": "tsgo -b",

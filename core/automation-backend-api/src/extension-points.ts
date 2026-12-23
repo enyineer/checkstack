@@ -31,6 +31,7 @@ export interface AutomationTriggerExtensionPoint {
 export const automationTriggerExtensionPoint =
   createExtensionPoint<AutomationTriggerExtensionPoint>({
     id: "automation.trigger",
+    contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
     description: "Register an automation trigger, an entry point that fires automations when its underlying event arrives.",
     since: "1.0.0",
   });
@@ -51,6 +52,7 @@ export interface AutomationActionExtensionPoint {
 export const automationActionExtensionPoint =
   createExtensionPoint<AutomationActionExtensionPoint>({
     id: "automation.action",
+    contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
     description: "Register an automation action, callable work the automation editor offers to operators.",
     since: "1.0.0",
   });
@@ -70,6 +72,7 @@ export interface AutomationArtifactTypeExtensionPoint {
 export const automationArtifactTypeExtensionPoint =
   createExtensionPoint<AutomationArtifactTypeExtensionPoint>({
     id: "automation.artifactType",
+    contributions: { register: { ids: "local" } },
     description: "Register an artifact type, a typed payload that automation actions produce and consume.",
     since: "1.0.0",
   });
@@ -129,6 +132,7 @@ export interface AutomationFilterExtensionPoint {
 export const automationFilterExtensionPoint =
   createExtensionPoint<AutomationFilterExtensionPoint>({
     id: "automation.filter",
+    contributions: { register: { ids: "local" } },
     description: "Register a pure template filter usable in automation templates and conditions.",
     since: "1.0.0",
   });
@@ -156,6 +160,7 @@ export interface AutomationTemplateExtensionPoint {
 export const automationTemplateExtensionPoint =
   createExtensionPoint<AutomationTemplateExtensionPoint>({
     id: "automation.template",
+    contributions: { register: { ids: "local" } },
     description: "Register a curated example-automation template operators can start from.",
     since: "1.0.0",
   });
@@ -177,6 +182,7 @@ export interface AutomationOutcomeExtensionPoint {
 export const automationOutcomeExtensionPoint =
   createExtensionPoint<AutomationOutcomeExtensionPoint>({
     id: "automation.outcome",
+    contributions: { register: { ids: "local" } },
     description: "Register an outcome trigger / condition over a target of systems.",
     since: "1.0.0",
   });
@@ -205,6 +211,7 @@ export interface AutomationTargetProviderExtensionPoint {
 export const automationTargetProviderExtensionPoint =
   createExtensionPoint<AutomationTargetProviderExtensionPoint>({
     id: "automation.targetProvider",
+    contributions: { register: { ids: "given", idAt: "dimension" }, membershipChanged: "call" },
     description: "Register the provider of one automation target dimension.",
     since: "1.0.0",
   });

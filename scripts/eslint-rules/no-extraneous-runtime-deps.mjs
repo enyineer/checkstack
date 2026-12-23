@@ -166,13 +166,16 @@ export const noExtraneousRuntimeDeps = {
         return;
       }
 
+      // A peer is also a devDependency where the package is developed.
+      if (dependencies[packageName] || peerDependencies[packageName]) return;
+
       if (devDependencies[packageName]) {
         context.report({
           node,
           messageId: "extraneousDep",
           data: { packageName },
         });
-      } else if (!dependencies[packageName] && !peerDependencies[packageName]) {
+      } else {
         context.report({
           node,
           messageId: "missingDep",

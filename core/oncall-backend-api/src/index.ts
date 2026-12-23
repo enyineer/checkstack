@@ -58,6 +58,7 @@ export interface ScheduleProviderExtensionPoint {
 export const scheduleProviderExtensionPoint =
   createExtensionPoint<ScheduleProviderExtensionPoint>({
     id: "oncall.scheduleProvider",
+    contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
     description: "Contribute an on-call schedule provider.",
     since: "1.0.0",
   });
@@ -76,6 +77,7 @@ export interface PagingSyncProviderExtensionPoint {
 export const pagingSyncProviderExtensionPoint =
   createExtensionPoint<PagingSyncProviderExtensionPoint>({
     id: "oncall.pagingSyncProvider",
+    contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
     description: "Contribute a provider that mirrors on-call pages to an external incident system.",
     since: "1.0.0",
   });

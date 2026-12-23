@@ -132,7 +132,7 @@ import { aiScriptContextExtensionPoint } from "@checkstack/ai-backend-api";
 // "automation-action-shell", a third party contributes its own.
 env.getExtensionPoint(aiScriptContextExtensionPoint).register({
   context: {
-    id: "acme-script",
+    id: "acme.script", // starts with your plugin id
     label: "Acme script",
     language: "typescript",
     sdkModule: "@acme/sdk",

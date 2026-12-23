@@ -4,7 +4,8 @@
   "description": "Registers Happy DOM and Testing Library for Bun frontend tests. A leaf package, so UI foundation packages can use it without a dependency cycle through @checkstack/test-utils-frontend.",
   "license": "Elastic-2.0",
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": false
   },
   "type": "module",
   "sideEffects": true,
@@ -20,7 +21,7 @@
     "@testing-library/react": "^16.0.0"
   },
   "peerDependencies": {
-    "react": "19.2.7"
+    "react": "^19.2.0"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",

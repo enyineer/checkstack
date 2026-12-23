@@ -647,7 +647,7 @@ const WallWidgetStateSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ status: z.Zo
 
 ### WidgetPanelOptionsSchema
 ```ts
-const WidgetPanelOptionsSchema: z.ZodObject<{ widgetId: z.ZodDefault<z.ZodString>; height: z.ZodDefault<z.ZodEnum<{ auto: "auto"; fixed: "fixed"; }>>; }, z.core.$strip>
+const WidgetPanelOptionsSchema: z.ZodObject<{ widgetId: z.ZodDefault<z.ZodString>; height: z.ZodDefault<z.ZodEnum<{ fixed: "fixed"; auto: "auto"; }>>; }, z.core.$strip>
 ```
 
 ### applyLegend

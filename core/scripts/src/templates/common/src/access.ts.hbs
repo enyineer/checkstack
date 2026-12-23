@@ -12,7 +12,8 @@ import { pluginMetadata } from "./plugin-metadata";
  *   the plugin declares no capabilities for these rules, default capabilities.
  *
  * Add an `operate` level between read and manage when the resource has an
- * "act on it" tier (respond, trigger, run). See `.claude/rules/rlac.md`.
+ * "act on it" tier (respond, trigger, run). See
+ * https://enyineer.github.io/checkstack/developer-guide/backend/teams/
  */
 export const {{pluginNameCamel}}Resource = defineResource(pluginMetadata, "item", {
   label: "{{pluginBaseName}} item",

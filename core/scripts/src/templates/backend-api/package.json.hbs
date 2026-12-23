@@ -1,18 +1,21 @@
 {
   "name": "{{scoped pluginName}}",
-  "version": "0.0.1",
+  "version": "{{version}}",
   "description": "Backend contract of {{pluginDescription}}",
-  "author": "Checkstack contributors",
-  "license": "Elastic-2.0",
+  "author": {{{json author}}},
+  "license": {{{json license}}},{{#if repository}}
+  "repository": {{{json repository}}},{{/if}}
   "type": "module",
   "main": "src/index.ts",
   "exports": {
     ".": { "import": "./src/index.ts" }
   },
+  "files": ["src", "!src/**/*.test.ts"],
   "checkstack": {
-    "type": "backend-api",
+    "type": "backend-api"{{#unless monorepo}},
     "engines": "{{hostEngines}}",
-    "apiVersion": {{apiVersion}}
+    "apiVersion": {{apiVersion}}{{/unless}}{{#if monorepo}},
+    "publicApi": true{{/if}}
   },
   "scripts": {
     "pack": "checkstack-scripts plugin-pack",
@@ -23,14 +26,13 @@
   },
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/common": "workspace:*",
     "{{scoped pluginBaseName}}-common": "workspace:*",
-    "zod": "^4.2.1"
+    "zod": "{{{range "zod"}}}"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@types/bun": "^1.4.4",
-    "typescript": "^5.7.2"
+    "@types/bun": "{{{range "@types/bun"}}}",
+    "typescript": "{{{range "typescript"}}}"
   }
 }

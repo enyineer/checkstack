@@ -9,7 +9,8 @@ import {
 import path from "node:path";
 import { PLUGIN_API_VERSION } from "@checkstack/common";
 import type { PluginFamily } from "../scaffold/families";
-import { familyLocalName } from "../scaffold/families";
+import { familyLocalName, familySeeIt } from "../scaffold/families";
+import { dependencyRange } from "../scaffold/dependency-ranges";
 
 export interface TemplateData {
   pluginName: string;
@@ -83,7 +84,46 @@ export interface TemplateData {
   localTitle: string;
   /** The family emits ONE backend package (no common, no frontend). */
   backendOnly: boolean;
+  /** `package.json` `author`: the person the plugin belongs to. */
+  author: string;
+  /** `package.json` `license`: an SPDX id, or `UNLICENSED`. */
+  license: string;
+  /**
+   * The package joins this repository, whose own guards ask for more than a
+   * third-party plugin needs (a place in the welcome tour).
+   */
+  monorepo: boolean;
+  /** `license` is `UNLICENSED`: the README says what that means. */
+  unlicensed: boolean;
+  /** Where the family's contribution shows in the dev server, and how to find it there. */
+  seeItUrl?: string;
+  seeItWhere?: string;
+  /** `package.json` `repository` URL; absent when the author gave none. */
+  repository?: string;
+  /**
+   * The first version. A plugin of its own repository is released as it is
+   * scaffolded (`0.1.0`); a monorepo package gets there through the changeset
+   * the generator writes.
+   */
+  version: string;
 }
+
+/**
+ * Who a scaffolded plugin belongs to. An instance shows it in the install
+ * dialog, where an operator decides whom to trust, so a standalone scaffold
+ * must say it (there is no default to fall back to).
+ */
+export interface PluginOwnership {
+  author: string;
+  license: string;
+  repository?: string;
+}
+
+/** What packages of this repository declare. */
+export const MONOREPO_OWNERSHIP: PluginOwnership = {
+  author: "Checkstack contributors",
+  license: "Elastic-2.0",
+};
 
 export type PluginLayout = "packages" | "single";
 
@@ -133,6 +173,10 @@ export function registerHelpers() {
     JSON.stringify(value),
   );
 
+  // `{{{range "react"}}}` -> the version of a third-party package a scaffold
+  // declares (see scaffold/dependency-ranges.ts).
+  Handlebars.registerHelper("range", (name: string) => dependencyRange({ name }));
+
   // `{{commonImport}}` -> how a backend/frontend file imports its plugin's
   // common part: the `<scope>/widget-common` package in the three-package form,
   // a relative path into `src/common` in a single package. `up=N` is the number
@@ -176,14 +220,54 @@ export function processTemplate(content: string, data: TemplateData): string {
 }
 
 /**
+ * Files whose real name npm and Bun leave out of every published package, so
+ * the template carries them under another one. (`bunfig.toml` is left out too;
+ * its template is a `.hbs` file and needs no entry here.)
+ * `published-templates.test.ts` packs this package and compares.
+ */
+const RENAMED_FILES: Readonly<Record<string, string>> = {
+  gitignore: ".gitignore",
+};
+
+/**
  * Recursively copy template directory and process .hbs files
  */
 export function copyTemplate({
   templateDir,
   targetDir,
   data,
+  only,
 }: {
   templateDir: string;
+  targetDir: string;
+  data: TemplateData;
+  /** Render just this file (relative to `templateDir`), directly into `targetDir`. */
+  only?: string;
+}): string[] {
+  if (only !== undefined) {
+    return copyTemplateItems({
+      templateDir: path.dirname(path.join(templateDir, only)),
+      items: [path.basename(only)],
+      targetDir,
+      data,
+    });
+  }
+  return copyTemplateItems({
+    templateDir,
+    items: readdirSync(templateDir),
+    targetDir,
+    data,
+  });
+}
+
+function copyTemplateItems({
+  templateDir,
+  items,
+  targetDir,
+  data,
+}: {
+  templateDir: string;
+  items: readonly string[];
   targetDir: string;
   data: TemplateData;
 }): string[] {
@@ -193,9 +277,6 @@ export function copyTemplate({
   if (!statSync(targetDir, { throwIfNoEntry: false })) {
     mkdirSync(targetDir, { recursive: true });
   }
-
-  // Read all items in template directory
-  const items = readdirSync(templateDir);
 
   for (const item of items) {
     const templatePath = path.join(templateDir, item);
@@ -219,6 +300,7 @@ export function copyTemplate({
       if (targetFileName.includes("{{")) {
         targetFileName = processTemplate(targetFileName, data);
       }
+      targetFileName = RENAMED_FILES[targetFileName] ?? targetFileName;
 
       const targetPath = path.join(targetDir, targetFileName);
 
@@ -226,6 +308,8 @@ export function copyTemplate({
         // Process Handlebars template
         const content = readFileSync(templatePath, "utf8");
         const processed = processTemplate(content, data);
+        // A file that is not for this scaffold renders to nothing.
+        if (processed.trim() === "") continue;
         writeFileSync(targetPath, processed, "utf8");
       } else {
         // Copy non-template files as-is
@@ -240,6 +324,12 @@ export function copyTemplate({
   return createdFiles;
 }
 
+/** A name as people read it, in sentence case: `my-service` -> `My service`. */
+export function titleOf({ name }: { name: string }): string {
+  const words = name.replaceAll("-", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /**
  * Prepare template data from user inputs
  */
@@ -252,7 +342,13 @@ export function prepareTemplateData({
   layout = "packages",
   hostEngines = "",
   family,
+  ownership,
+  version = "0.0.1",
 }: {
+  /** Who the plugin belongs to; omitted for a package of this repository. */
+  ownership?: PluginOwnership;
+  /** The first version (see {@link TemplateData.version}). */
+  version?: string;
   /** The `checkstack.engines` range to emit (see {@link TemplateData.hostEngines}). */
   hostEngines?: string;
   /** The plugin family the packages start from (see `scaffold/families.ts`). */
@@ -273,6 +369,7 @@ export function prepareTemplateData({
    */
   packageScope?: string;
 }): TemplateData {
+  const owner = ownership ?? MONOREPO_OWNERSHIP;
   // A single package is named after the plugin itself (`@acme/widget`), not
   // after one of its parts.
   const pluginName =
@@ -285,26 +382,25 @@ export function prepareTemplateData({
   const pluginNameCamel =
     pluginNamePascal.charAt(0).toLowerCase() + pluginNamePascal.slice(1);
 
-  const pluginTitle = baseName
-    .split("-")
-    .map((word, index) => (index === 0 ? word.charAt(0).toUpperCase() + word.slice(1) : word))
-    .join(" ");
+  const pluginTitle = titleOf({ name: baseName });
 
   const local = family ? familyLocalName({ family, baseName }) : baseName;
   const localPascal = local
     .split("-")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join("");
-  const localTitle = local
-    .split("-")
-    .map((word, index) =>
-      index === 0 ? word.charAt(0).toUpperCase() + word.slice(1) : word,
-    )
-    .join(" ");
+  const localTitle = titleOf({ name: local });
 
   return {
     apiVersion: PLUGIN_API_VERSION,
-    ...(family ? { familyId: family.id, familyLabel: family.label } : {}),
+    ...(family
+      ? {
+          familyId: family.id,
+          familyLabel: family.label,
+          seeItUrl: `<${familySeeIt({ family, title: localTitle }).url}>`,
+          seeItWhere: familySeeIt({ family, title: localTitle }).where,
+        }
+      : {}),
     localName: local,
     localNamePascal: localPascal,
     localNameCamel: localPascal.charAt(0).toLowerCase() + localPascal.slice(1),
@@ -318,6 +414,12 @@ export function prepareTemplateData({
     pluginNameCamel,
     pluginTitle,
     pluginDescription: description,
+    monorepo: ownership === undefined,
+    author: owner.author,
+    license: owner.license,
+    unlicensed: owner.license === "UNLICENSED",
+    ...(owner.repository ? { repository: owner.repository } : {}),
+    version,
     pluginId: pluginName,
     pluginType,
     layout,

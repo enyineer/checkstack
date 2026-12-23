@@ -1,3 +1,4 @@
+import { defineForm, field, partialUpdate } from "@checkstack/common";
 import { z } from "zod";
 
 // Example schema - customize for your domain
@@ -11,15 +12,34 @@ export const {{pluginNamePascal}}ItemSchema = z.object({
 
 export type {{pluginNamePascal}}Item = z.infer<typeof {{pluginNamePascal}}ItemSchema>;
 
-// Input schema for creating items (omit id and timestamps)
+// Input schema for creating items (omit id and timestamps). `field.*` returns a
+// normal zod schema that also carries what the form shows: its label and help.
 export const Create{{pluginNamePascal}}ItemSchema = z.object({
-  name: z.string().min(1).max(255).describe("Display name of the item."),
-  description: z.string().max(2000).optional().describe("Optional free-text description."),
+  name: field
+    .text({ label: "Name", minLength: 1, maxLength: 255 })
+    .describe("Display name of the item."),
+  description: field
+    .textarea({ label: "Description", maxLength: 2000 })
+    .optional()
+    .describe("Optional free-text description."),
 });
 
 export type Create{{pluginNamePascal}}Item = z.infer<typeof Create{{pluginNamePascal}}ItemSchema>;
 
-// Input schema for updating items
-export const Update{{pluginNamePascal}}ItemSchema = Create{{pluginNamePascal}}ItemSchema.partial();
+/** The form of the "New item" dialog, from the schema the API validates with. */
+export const create{{pluginNamePascal}}ItemForm = defineForm(Create{{pluginNamePascal}}ItemSchema);
+
+// Input schema for updating items: a field that is left out keeps its value.
+// `partialUpdate`, not `.partial()`: that keeps every `.default()`, so an update
+// that leaves such a field out would reset it.
+export const Update{{pluginNamePascal}}ItemSchema = partialUpdate(
+  Create{{pluginNamePascal}}ItemSchema.extend({
+    description: z
+      .string()
+      .max(2000)
+      .nullable()
+      .describe("New description; null removes it."),
+  }),
+);
 
 export type Update{{pluginNamePascal}}Item = z.infer<typeof Update{{pluginNamePascal}}ItemSchema>;

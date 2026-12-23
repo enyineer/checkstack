@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/updates-common",
   "version": "0.0.0",
+  "description": "Contract of update checks: the running version and the available release.",
   "license": "Elastic-2.0",
   "type": "module",
   "exports": {
@@ -26,6 +27,7 @@
     "test": "bun test"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

@@ -1,18 +1,20 @@
 {
   "name": "{{scoped pluginName}}",
-  "version": "0.0.1",
+  "version": "{{version}}",
   "description": "{{pluginDescription}}",
-  "author": "Checkstack contributors",
-  "license": "Elastic-2.0",
+  "author": {{{json author}}},
+  "license": {{{json license}}},{{#if repository}}
+  "repository": {{{json repository}}},{{/if}}
   "type": "module",
   "main": "src/index.ts",
   "exports": {
     ".": { "import": "./src/index.ts" }
   },
+  "files": ["src", "drizzle", "!src/**/*.test.ts"],
   "checkstack": {
-    "type": "backend",
+    "type": "backend"{{#unless monorepo}},
     "engines": "{{hostEngines}}",
-    "apiVersion": {{apiVersion}}{{#if bundledPackages.length}},
+    "apiVersion": {{apiVersion}}{{/unless}}{{#if bundledPackages.length}},
     "bundle": {{{json bundledPackages}}}{{/if}}
   },
   "scripts": {
@@ -26,21 +28,21 @@
   },
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/common": "workspace:*",
     "{{scoped pluginBaseName}}-common": "workspace:*",{{#if hasBackendApi}}
     "{{scoped pluginBaseName}}-backend-api": "workspace:*",{{/if}}
-    "@orpc/server": "^1.13.2",
-    "drizzle-orm": "^0.45.1"
+    "drizzle-orm": "{{{range "drizzle-orm"}}}"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/dev-server": "workspace:*",
+{{#unless monorepo}}
     "@checkstack/backend": "workspace:*",
+{{/unless}}
     "@checkstack/tsconfig": "workspace:*",
-    "@types/bun": "^1.4.4",
+    "@types/bun": "{{{range "@types/bun"}}}",
     "@checkstack/drizzle-helper": "workspace:*",
     "@checkstack/test-utils-backend": "workspace:*",
-    "drizzle-kit": "^0.31.10",
-    "typescript": "^5.7.2"
+    "drizzle-kit": "{{{range "drizzle-kit"}}}",
+    "typescript": "{{{range "typescript"}}}"
   }
 }

@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import { HOST_SHARED_DEPENDENCIES } from "@checkstack/common";
 import {
   copyTemplate,
   prepareTemplateData,
@@ -13,10 +12,12 @@ import {
   type FamilyPackageType,
   type PluginFamily,
 } from "./families";
+import { dependencyRange } from "./dependency-ranges";
 import { resolveHostEngines } from "./host-engines";
 import { rewriteWorkspaceVersions } from "./rewrite-workspace-versions";
 import type { VersionResolver } from "./rewrite-workspace-versions";
 import {
+  packageIdentityOf,
   resolveTargetDir,
   TEMPLATES_DIR,
   type ScaffoldIo,
@@ -34,11 +35,6 @@ export const FAMILY_SHARED_TEMPLATES_DIR = path.join(
   "_shared",
 );
 
-/** Third-party ranges of the dependencies the shared parts of a family add. */
-const REACT_RANGE = "^19.0.0";
-const TYPESCRIPT_RANGE = "^5.7.2";
-const BUN_TYPES_RANGE = "^1.4.4";
-const MODULE_FEDERATION_VITE = "1.16.15";
 const WORKSPACE = "workspace:*";
 
 type DependencyMap = Record<string, string>;
@@ -48,12 +44,19 @@ export type FamilyPackageJson = {
   name: string;
   dependencies: DependencyMap;
   devDependencies: DependencyMap;
+  checkstack: Record<string, unknown>;
+  scripts: Record<string, string>;
 } & Record<string, unknown>;
 
 function sorted(map: DependencyMap): DependencyMap {
   return Object.fromEntries(
     Object.entries(map).toSorted(([a], [b]) => a.localeCompare(b)),
   );
+}
+
+/** Third-party packages at the versions the platform itself uses. */
+function rangeMap(names: readonly string[]): DependencyMap {
+  return Object.fromEntries(names.map((name) => [name, dependencyRange({ name })]));
 }
 
 function workspaceMap(names: readonly string[]): DependencyMap {
@@ -98,9 +101,18 @@ export function buildFamilyPackageJson({
   const checkstack: Record<string, unknown> = {
     type,
     pluginId: data.pluginBaseName,
-    engines: data.hostEngines,
-    apiVersion: data.apiVersion,
+    // A package of this repository ships with the host it runs on.
+    ...(data.monorepo ? {} : { engines: data.hostEngines, apiVersion: data.apiVersion }),
   };
+  // Dev dependencies doctor reads the host release from outside this repository.
+  const hostPackage = (name: string) => (data.monorepo ? [] : [name]);
+  // Every contract of this repository says whether plugin authors compile
+  // against it; a third-party package has nobody to tell.
+  if (type === "common" && data.monorepo) checkstack.publicApi = true;
+  // The host serves the marked remotes of its own plugins to public pages.
+  if (type === "frontend" && family.id === "status-widget" && data.monorepo) {
+    checkstack.publicRemote = true;
+  }
   if (type === "backend" && siblings.length > 0) {
     checkstack.bundle = siblings.map((sibling) =>
       packageName({ data, type: sibling }),
@@ -114,10 +126,11 @@ export function buildFamilyPackageJson({
 
   const base = {
     name: packageName({ data, type }),
-    version: "0.0.1",
+    version: data.version,
     description,
-    author: "Checkstack contributors",
-    license: "Elastic-2.0",
+    author: data.author,
+    license: data.license,
+    ...(data.repository ? { repository: data.repository } : {}),
     type: "module",
     main: type === "frontend" ? "src/index.tsx" : "src/index.ts",
     exports: {
@@ -130,13 +143,14 @@ export function buildFamilyPackageJson({
 
   const common = ["@checkstack/common"];
   const external: DependencyMap = {
-    zod: HOST_SHARED_DEPENDENCIES.zod ?? "^4.2.1",
+    ...rangeMap(["zod"]),
     ...own?.external,
   };
 
   if (type === "common") {
     return {
       ...base,
+      files: ["src", "!src/**/*.test.ts"],
       scripts: {
         pack: "checkstack-scripts plugin-pack",
         typecheck: "tsgo -b",
@@ -150,8 +164,7 @@ export function buildFamilyPackageJson({
       }),
       devDependencies: sorted({
         ...workspaceMap(["@checkstack/scripts", "@checkstack/tsconfig"]),
-        "@types/bun": BUN_TYPES_RANGE,
-        typescript: TYPESCRIPT_RANGE,
+        ...rangeMap(["@types/bun", "typescript"]),
       }),
     };
   }
@@ -159,43 +172,50 @@ export function buildFamilyPackageJson({
   if (type === "backend") {
     return {
       ...base,
+      files: ["src", "drizzle", "!src/**/*.test.ts"],
       scripts: {
         dev: "checkstack-dev",
         pack: "checkstack-scripts plugin-pack",
         typecheck: "tsgo -b",
         lint: "bun run lint:code",
         "lint:code": "eslint . --max-warnings 0",
+        // Reports that there is nothing to do until the plugin has a schema.
+        generate: "checkstack-migrate-generate",
         test: "bun test",
       },
       dependencies: sorted({
         ...workspaceMap([
           "@checkstack/backend-api",
-          ...common,
           ...(own?.host ?? []),
-          ...(hasCommon ? [commonSibling] : []),
+          // The shared half of the plugin already brings what both sides need.
+          ...(hasCommon ? [commonSibling] : common),
         ]),
         ...external,
       }),
       devDependencies: sorted({
         ...workspaceMap([
-          "@checkstack/backend",
+          ...hostPackage("@checkstack/backend"),
           "@checkstack/dev-server",
+          "@checkstack/drizzle-helper",
           "@checkstack/scripts",
           "@checkstack/test-utils-backend",
           "@checkstack/tsconfig",
         ]),
-        "@types/bun": BUN_TYPES_RANGE,
-        typescript: TYPESCRIPT_RANGE,
+        ...rangeMap(["@types/bun", "drizzle-kit", "typescript"]),
       }),
     };
   }
 
+  // What the host shares with every frontend; the UI kit and the frontend API
+  // take their copy from the plugin. The app brings them to this repository's
+  // own plugins.
+  const shared = rangeMap(["react", "react-dom", "react-router", "@tanstack/react-query"]);
   return {
     ...base,
-    files: ["dist"],
+    files: ["src", "dist", "!src/**/*.test.ts", "!src/**/*.test.tsx"],
     scripts: {
       dev: "checkstack-dev",
-      build: "vite build --configLoader runner",
+      build: "checkstack-scripts plugin-build",
       pack: "checkstack-scripts plugin-pack",
       typecheck: "tsgo -b",
       lint: "bun run lint:code",
@@ -205,26 +225,29 @@ export function buildFamilyPackageJson({
     dependencies: sorted({
       ...workspaceMap([
         "@checkstack/frontend-api",
-        ...common,
         ...(own?.host ?? []),
-        ...(hasCommon ? [commonSibling] : []),
+        ...(hasCommon ? [commonSibling] : common),
       ]),
-      react: REACT_RANGE,
+      ...(data.monorepo ? {} : shared),
       ...external,
     }),
+    ...(data.monorepo ? { peerDependencies: sorted(shared) } : {}),
     devDependencies: sorted({
       ...workspaceMap([
         "@checkstack/dev-server",
-        "@checkstack/frontend",
+        ...hostPackage("@checkstack/frontend"),
         "@checkstack/scripts",
+        "@checkstack/test-utils-frontend",
         "@checkstack/tsconfig",
       ]),
-      "@module-federation/vite": MODULE_FEDERATION_VITE,
-      "@types/bun": BUN_TYPES_RANGE,
-      "@types/react": REACT_RANGE,
-      "@vitejs/plugin-react": "^6.0.2",
-      typescript: TYPESCRIPT_RANGE,
-      vite: "^8.4.0",
+      ...rangeMap([
+        "@module-federation/vite",
+        "@types/bun",
+        "@types/react",
+        "@vitejs/plugin-react",
+        "typescript",
+        "vite",
+      ]),
     }),
   };
 }
@@ -297,6 +320,7 @@ export async function scaffoldFamily({
   const results: ScaffoldPluginResult[] = [];
   for (const type of family.packageTypes) {
     const templateData = prepareTemplateData({
+      ...packageIdentityOf({ mode }),
       baseName,
       pluginType: type,
       description,

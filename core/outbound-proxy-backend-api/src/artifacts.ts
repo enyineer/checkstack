@@ -42,6 +42,7 @@ export interface PinnedArtifactExtensionPoint {
 export const pinnedArtifactExtensionPoint =
   createExtensionPoint<PinnedArtifactExtensionPoint>({
     id: "outbound-proxy.pinned-artifacts",
+    contributions: { register: { ids: "local" }, unregister: "call" },
     description:
       "List the artifacts a feature downloads (URL, hash, size, license) for the offline bundle.",
     since: "1.0.0",

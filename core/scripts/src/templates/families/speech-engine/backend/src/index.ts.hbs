@@ -1,9 +1,11 @@
 import { createBackendPlugin } from "@checkstack/backend-api";
 import {
+  speechLibraryExtensionPoint,
   speechToTextEngineExtensionPoint,
   ttsEngineExtensionPoint,
 } from "@checkstack/voice-backend-api";
 import { createSttEngine, createTtsEngine } from "./engines";
+import { libraryEntry } from "./library-entry";
 import { pluginMetadata } from "./plugin-metadata";
 
 export default createBackendPlugin({
@@ -12,6 +14,7 @@ export default createBackendPlugin({
     env.registerInit({
       deps: {},
       init: async () => {
+        env.getExtensionPoint(speechLibraryExtensionPoint).register(libraryEntry);
         // The plugin that contributes is bound by the host: never pass your
         // metadata. Engine ids are stored as `{{pluginBaseName}}.<id>`.
         env.getExtensionPoint(ttsEngineExtensionPoint).register(createTtsEngine());
@@ -22,6 +25,7 @@ export default createBackendPlugin({
   },
 });
 
+export { ENTRY_ID, libraryEntry } from "./library-entry";
 export { pluginMetadata } from "./plugin-metadata";
 export {
   createSttEngine,

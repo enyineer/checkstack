@@ -9,11 +9,12 @@ import {
 import { readSourceFiles } from "./layering";
 import type { DoctorFinding } from "./report";
 
-const DEPENDENCY_SECTIONS = [
-  "dependencies",
-  "devDependencies",
-  "peerDependencies",
-] as const;
+/**
+ * What the plugin brings to an instance. A dev dependency only runs on the
+ * author's machine (a host to try the plugin against), so it is no coupling;
+ * shipped code that imports one is found through {@link readImportSpecifiers}.
+ */
+const DEPENDENCY_SECTIONS = ["dependencies", "peerDependencies"] as const;
 
 const IMPORT_SPECIFIER =
   /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["']([^"']+)["']/g;
@@ -23,8 +24,7 @@ const TEST_SOURCE = /\.(?:test|e2e|stories)\.tsx?$/;
 
 /**
  * The module specifiers (`@acme/widget/backend`, `zod`) the package's shipped
- * sources import, without relative paths. A single-package plugin is only
- * visible to the dependency audit through them.
+ * sources import, without relative paths.
  */
 function readImportSpecifiers({ dir }: { dir: string }): string[] {
   const specifiers = new Set<string>();
@@ -41,7 +41,7 @@ function readImportSpecifiers({ dir }: { dir: string }): string[] {
 }
 
 /**
- * The package name and every dependency (all sections) of the package in `dir`,
+ * The package name and every runtime dependency of the package in `dir`,
  * plus its `checkstack.type` and the modules its sources import, or `undefined`
  * when it has no readable `package.json` with a name.
  */
@@ -64,8 +64,7 @@ export function readPackageManifest({
       Object.keys(json[section] ?? {}),
     ),
     ...(typeof type === "string" ? { type } : {}),
-    // Only a single-package plugin needs them: its parts are not separate packages.
-    ...(type === "plugin" ? { imports: readImportSpecifiers({ dir }) } : {}),
+    imports: readImportSpecifiers({ dir }),
   };
 }
 

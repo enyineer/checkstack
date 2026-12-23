@@ -92,9 +92,8 @@ void loadRemotePlugins({ enabledPlugins: boot?.enabledPlugins });
 
 Remote (installed) plugins load AFTER first paint and register reactively
 against the plugin registry (a `useSyncExternalStore` source), so their routes
-and nav entries appear without blocking. The combined `loadPlugins` helper
-(register resolved modules, then load remotes) is retained for the dev server
-and tests.
+and nav entries appear without blocking. The dev server of
+a plugin boots the same way.
 
 > [!NOTE]
 > Making first paint happen BEFORE local plugins load requires decoupling the

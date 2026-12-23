@@ -345,6 +345,7 @@ export interface FlowNodeTypeExtensionPoint {
 export const flowNodeTypeExtensionPoint =
   createExtensionPoint<FlowNodeTypeExtensionPoint>({
     id: "voice.flowNodeType",
+    contributions: { register: { ids: "local" } },
     description:
       "Contribute a node type that call flows can use: its configuration, ports, compile and run behavior.",
     since: "1.0.0",

@@ -258,6 +258,12 @@ function writeSinglePackage({
         "./frontend": { import: "./src/frontend/index.tsx" },
       },
       files: ["src", "dist"],
+      dependencies: {
+        react: "^19.2.0",
+        "react-dom": "^19.2.0",
+        "react-router": "^8.5.1",
+        "@tanstack/react-query": "^5.100.14",
+      },
       checkstack: {
         type: "plugin",
         engines: HOST_ENGINES,

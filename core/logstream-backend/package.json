@@ -20,7 +20,6 @@
     ]
   },
   "scripts": {
-    "dev": "checkstack-dev",
     "pack": "checkstack-scripts plugin-pack",
     "typecheck": "tsgo -b",
     "lint": "bun run lint:code",
@@ -61,7 +60,6 @@
     "zod": "^4.2.1"
   },
   "devDependencies": {
-    "@checkstack/dev-server": "workspace:*",
     "@checkstack/drizzle-helper": "workspace:*",
     "@checkstack/problems-backend": "workspace:*",
     "@checkstack/scripts": "workspace:*",

@@ -5,6 +5,24 @@ description: "Render frontend plugin pages as a persona, pin which persona may o
 
 Frontend plugins render pages in unit tests with `renderPlugin` (see the last section) and use Playwright for end-to-end testing through the shared `@checkstack/test-utils-frontend` package. This page covers configuration, writing tests, and running them against your local dev servers.
 
+## Set up the tests
+
+Unit tests need a DOM. A `bunfig.toml` in the folder where `bun test` runs loads it before every test file (a scaffolded plugin has one next to its frontend code):
+
+```toml
+# bunfig.toml
+[test]
+preload = ["@checkstack/test-utils-frontend/setup"]
+```
+
+The preload also unmounts what each test rendered. Importing the setup at the top of a test file does that for the first file of a run only, so with more than one test file you need the preload.
+
+To fill in a form, use `typeInto` from `@checkstack/test-utils-frontend` instead of a bare `fireEvent.change`. Under `bun test`, React does not see the change of a controlled field until the next key event, so the field shows the text while the form reports it as empty.
+
+```tsx
+typeInto({ element: view.getByLabelText(/^Name/), value: "First item" });
+```
+
 ## E2E Testing with Playwright
 
 For end-to-end testing of frontend plugins, use Playwright through the same `@checkstack/test-utils-frontend` package.
@@ -61,7 +79,17 @@ Its specs use the real Porcelain UI: assert on page titles, roles and accessible
 
 ### Running E2E Tests
 
-**Prerequisites:** Both frontend and backend dev servers must be running.
+In your own plugin repository one command runs everything: the app on port 5173 and the API on 3000.
+
+```bash
+# Terminal 1
+bun run dev
+
+# Terminal 2, in packages/<your-plugin>
+bun run test:e2e
+```
+
+In the Checkstack repository, start the two servers and then the tests:
 
 ```bash
 # Terminal 1: Start backend

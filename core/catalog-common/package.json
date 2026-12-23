@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/catalog-common",
   "version": "2.10.2",
+  "description": "Contract of the catalog: systems, groups, environments, contacts and links, with their access rules.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -18,8 +19,10 @@
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/tips-common": "workspace:*",
     "@checkstack/triage-common": "workspace:*",
-    "react": "19.2.7",
     "zod": "^4.2.1"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
   },
   "devDependencies": {
     "typescript": "^5.7.2",
@@ -36,6 +39,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

@@ -17,6 +17,7 @@ describe("standalone root CI workflow", () => {
     const rootDir = mkdtempSync(path.join(tmpdir(), "standalone-root-"));
     roots.push(rootDir);
     scaffoldStandaloneRoot({
+      ownership: { author: "Ada", license: "MIT" },
       rootDir,
       baseName: "demo",
       description: "Demo plugin",

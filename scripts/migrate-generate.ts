@@ -8,16 +8,13 @@
  * - Without a flag it generates the next migration of each package whose
  *   `src/schema.ts` changed (the same as running one package's `generate`).
  * - `--check` (CI, `bun run check`) fails when any package's schema is ahead of
- *   its migrations: generation must find nothing to do, and must leave no
- *   change inside any `drizzle/` folder. Fix a failure by running
+ *   its migrations. It answers from DISK, not from git, so it is also right
+ *   while the migration you just generated is not committed yet: it snapshots
+ *   every `drizzle/` folder, runs the generators, fails when they created,
+ *   changed or removed any file, and ALWAYS restores the folders exactly as
+ *   they were. Fix a failure by running
  *   `bun run --filter '<package>' generate` and committing the NEW migration;
  *   never edit an existing one (`.claude/rules/migrations.md`).
- * - `--dry-run` (before you commit) answers the same question from DISK, not
- *   from git: it snapshots every `drizzle/` folder (new, uncommitted migration
- *   files included), runs the generators, fails when they created, changed or
- *   removed any file, and ALWAYS restores the folders exactly as they were. Use
- *   it while the migration you just generated is still untracked, where
- *   `--check` reports it as a change.
  */
 import path from "node:path";
 import {
@@ -29,7 +26,6 @@ import {
 
 const ROOT = path.join(import.meta.dir, "..");
 const check = process.argv.includes("--check");
-const dryRun = process.argv.includes("--dry-run");
 
 async function run({ cmd }: { cmd: string[] }): Promise<{ ok: boolean; out: string }> {
   const proc = Bun.spawn(cmd, { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
@@ -47,7 +43,7 @@ const problems: string[] = missingScript.map(
 );
 
 const drizzleDirs = packages.map((pkg) => `${pkg.dir}/drizzle`);
-const before = dryRun ? snapshotDirs({ root: ROOT, dirs: drizzleDirs }) : undefined;
+const before = check ? snapshotDirs({ root: ROOT, dirs: drizzleDirs }) : undefined;
 
 for (const pkg of packages) {
   const result = await run({
@@ -60,7 +56,7 @@ for (const pkg of packages) {
   console.log(`${pkg.name}: ${/No schema changes/.test(result.out) ? "up to date" : "generated"}`);
 }
 
-if (dryRun && before) {
+if (before) {
   const after = snapshotDirs({ root: ROOT, dirs: drizzleDirs });
   const { created, modified, removed } = diffSnapshots({ before, after });
   restoreSnapshot({ root: ROOT, before, after });
@@ -73,16 +69,6 @@ if (dryRun && before) {
       ]
         .filter(Boolean)
         .join("; ")}). Run \`bun run --filter '<package>' generate\` and keep the NEW migration.`,
-    );
-  }
-}
-
-if (check) {
-  const dirs = packages.map((pkg) => `${pkg.dir}/drizzle`);
-  const status = await run({ cmd: ["git", "status", "--porcelain", "--", ...dirs] });
-  if (status.out.trim().length > 0) {
-    problems.push(
-      `generating migrations changed files; a schema is ahead of its migrations:\n${status.out.trim()}`,
     );
   }
 }

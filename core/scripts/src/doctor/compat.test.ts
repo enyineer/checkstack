@@ -122,9 +122,21 @@ describe("readHostRelease", () => {
   });
 });
 
-const frontend = (extra: Record<string, unknown>) => ({
+/** What every frontend declares because the host shares it. */
+const SHARED = {
+  react: "^19.2.0",
+  "react-dom": "^19.2.0",
+  "react-router": "^8.5.1",
+  "@tanstack/react-query": "^5.100.14",
+};
+
+const frontend = ({
+  dependencies = {},
+  ...extra
+}: Record<string, unknown> & { dependencies?: Record<string, string> }) => ({
   name: "@acme/widget-frontend",
   checkstack: { type: "frontend", engines: "^1.0.0" },
+  dependencies: { ...SHARED, ...dependencies },
   ...extra,
 });
 
@@ -146,9 +158,21 @@ describe("shared-deps", () => {
     ).toEqual([]);
   });
 
+  it("asks for a shared library the frontend does not declare, which its build needs", () => {
+    const { "@tanstack/react-query": _query, ...rest } = SHARED;
+    const findings = auditSharedDeps({
+      pkg: { ...frontend({}), dependencies: rest },
+    });
+    expect(findings.map(({ message }) => message)).toEqual([
+      expect.stringContaining('Add to the dependencies: "@tanstack/react-query": "^5.0.0".'),
+    ]);
+  });
+
   it("flags a singleton range the host cannot satisfy, naming the section and the fix", () => {
     const [finding] = auditSharedDeps({
-      pkg: frontend({ dependencies: { react: "^18.0.0" } }),
+      pkg: frontend({
+        dependencies: { react: "^18.0.0" },
+      }),
     });
     expect(finding?.check).toBe("shared-deps");
     expect(finding?.message).toContain('dependencies.react "^18.0.0"');
@@ -206,7 +230,7 @@ describe("shared-deps", () => {
         pkg: {
           name: "@acme/widget",
           checkstack: { type: "plugin" },
-          dependencies: { react: "^18.0.0" },
+          dependencies: { ...SHARED, react: "^18.0.0" },
         },
       }),
     ).toHaveLength(1);

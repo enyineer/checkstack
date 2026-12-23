@@ -6,7 +6,8 @@ import { Glob } from "bun";
 /**
  * A plain TanStack `QueryClient` drops an invalidation that arrives during a
  * query's first load, so a page keeps showing the older answer. The app must
- * create its client with `AppQueryClient` from `@checkstack/frontend-api`.
+ * create its client with `AppQueryClient` from `@checkstack/frontend-api`, and so
+ * must the harness plugin tests render in.
  */
 const ROOT = path.resolve(import.meta.dir, "..");
 const createsPlainClient = (source: string): boolean => /\bnew QueryClient\b/.test(source);
@@ -21,7 +22,7 @@ describe("the app's query client", () => {
     const offenders: string[] = [];
     let scanned = 0;
     for await (const file of new Glob("{core,plugins}/*/src/**/*.{ts,tsx}").scan({ cwd: ROOT })) {
-      if (/\.(test|stories)\.tsx?$|test-utils|\/testing\//.test(file)) continue;
+      if (/\.(test|stories)\.tsx?$|\/testing\//.test(file)) continue;
       scanned += 1;
       if (createsPlainClient(readFileSync(path.join(ROOT, file), "utf8"))) offenders.push(file);
     }

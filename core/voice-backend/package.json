@@ -26,7 +26,6 @@
     ]
   },
   "scripts": {
-    "dev": "checkstack-dev",
     "pack": "checkstack-scripts plugin-pack",
     "typecheck": "tsgo -b",
     "lint": "bun run lint:code",
@@ -49,7 +48,6 @@
     "zod": "^4.2.1"
   },
   "devDependencies": {
-    "@checkstack/dev-server": "workspace:*",
     "@checkstack/drizzle-helper": "workspace:*",
     "@checkstack/scripts": "workspace:*",
     "@checkstack/storage-backend": "workspace:*",
@@ -57,7 +55,7 @@
     "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@types/bun": "^1.4.4",
-    "drizzle-kit": "^0.28.1",
+    "drizzle-kit": "^0.31.10",
     "typescript": "^5.7.2"
   }
 }

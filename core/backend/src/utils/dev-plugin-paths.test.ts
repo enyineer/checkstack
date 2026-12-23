@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { findPackageRoot, resolveDevPluginModule } from "./dev-plugin-paths";
+import {
+  findPackageRoot,
+  hasDevBackendPart,
+  readPackageName,
+  resolveDevPluginModule,
+} from "./dev-plugin-paths";
 
 describe("findPackageRoot", () => {
   const has = (...files: string[]) => (candidate: string) =>
@@ -74,5 +79,28 @@ describe("resolveDevPluginModule", () => {
         readFile: () => "",
       }),
     ).toBe("/repo/x");
+  });
+});
+
+describe("readPackageName / hasDevBackendPart", () => {
+  const withPkg = (pkg: unknown) => ({
+    readFile: () => JSON.stringify(pkg),
+  });
+
+  it("reads the package name, which decides whether a plugin is first-party", () => {
+    expect(
+      readPackageName({ packageDir: "/x", ...withPkg({ name: "@checkstack/catalog-backend" }) }),
+    ).toBe("@checkstack/catalog-backend");
+    expect(readPackageName({ packageDir: "/does/not/exist" })).toBeUndefined();
+  });
+
+  it("knows a package without a backend part, so a frontend-only plugin still gets a platform", () => {
+    const part = (type: string) =>
+      hasDevBackendPart({ pluginDir: "/x", ...withPkg({ checkstack: { type } }) });
+    expect(part("backend")).toBe(true);
+    expect(part("plugin")).toBe(true);
+    expect(part("frontend")).toBe(false);
+    expect(part("common")).toBe(false);
+    expect(hasDevBackendPart({ pluginDir: "/does/not/exist" })).toBe(true);
   });
 });

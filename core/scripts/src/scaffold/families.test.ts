@@ -25,7 +25,7 @@ describe("the family registry", () => {
   });
 
   it("covers the families the 1.0 extensibility work promises", () => {
-    expect([...FAMILY_IDS].toSorted()).toEqual(
+    expect<string[]>([...FAMILY_IDS].toSorted()).toEqual(
       [
         "healthcheck-strategy",
         "notification-channel",

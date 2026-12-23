@@ -10,6 +10,10 @@ import path from "node:path";
  */
 
 const COMMANDS = {
+  "plugin-build": {
+    script: "commands/plugin-build.ts",
+    summary: "Build a plugin's frontend into the remote the host loads",
+  },
   "plugin-pack": {
     script: "commands/plugin-pack.ts",
     summary: "Audit (doctor), typecheck, lint and pack a plugin into a .tgz",
