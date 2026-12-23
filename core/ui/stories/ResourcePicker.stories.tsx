@@ -41,9 +41,9 @@ const Demo = ({ multiple, initial }: { multiple?: boolean; initial?: string | st
       <ResourcePicker
         id="system"
         noun="system"
-        multiple={multiple}
-        value={value}
-        onChange={setValue}
+        {...(multiple
+          ? { mode: "multiple" as const, value: Array.isArray(value) ? value : [], onValueChange: setValue }
+          : { value: Array.isArray(value) ? null : value, onValueChange: setValue })}
         search={search}
         resolveSelected={resolveSelected}
       />

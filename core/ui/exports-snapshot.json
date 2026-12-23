@@ -8,7 +8,7 @@
       "AccessDenied": "function",
       "AccessDeniedPanel": "function",
       "AccessDeniedProps": "interface",
-      "Accordion": "const",
+      "Accordion": "function",
       "AccordionContent": "const",
       "AccordionContentProps": "interface",
       "AccordionItem": "const",
@@ -26,7 +26,6 @@
       "AlertIcon": "const",
       "AlertProps": "interface",
       "AlertTitle": "const",
-      "AlertVariant": "type",
       "AnimatedCounter": "const",
       "AppMark": "const",
       "AppMarkProps": "interface",
@@ -63,11 +62,9 @@
       "ChartTooltip": "const",
       "ChartTooltipProps": "interface",
       "ChartTooltipRow": "interface",
-      "ChartTooltipTone": "type",
       "Checkbox": "const",
       "Chip": "const",
       "ChipProps": "interface",
-      "ChipTone": "type",
       "ClassNameValue": "type",
       "ClickableCard": "const",
       "ClickableCardProps": "interface",
@@ -404,7 +401,6 @@
       "PrimitiveButtonProps": "interface",
       "ProgressBar": "function",
       "ProgressBarProps": "interface",
-      "ProgressTone": "type",
       "QueryBoundary": "function",
       "QueryBoundaryProps": "interface",
       "QueryBoundaryQuery": "type",
@@ -427,7 +423,7 @@
       "ResolverOption": "interface",
       "ResourcePage": "interface",
       "ResourcePicker": "const",
-      "ResourcePickerProps": "interface",
+      "ResourcePickerProps": "type",
       "ResultCustomViewProps": "interface",
       "ResultDiff": "interface",
       "ResultHighlight": "interface",
@@ -506,7 +502,7 @@
       "SegmentedControl": "function",
       "SegmentedControlOption": "interface",
       "SegmentedControlProps": "type",
-      "Select": "const",
+      "Select": "function",
       "SelectContent": "const",
       "SelectContentProps": "interface",
       "SelectGroup": "const",
@@ -557,7 +553,6 @@
       "SortValue": "type",
       "Sparkline": "const",
       "SparklineProps": "interface",
-      "SparklineTone": "type",
       "Spinner": "const",
       "SpinnerProps": "interface",
       "SplitPane": "const",
@@ -573,7 +568,6 @@
       "StatTile": "const",
       "StatTileDelta": "interface",
       "StatTileProps": "interface",
-      "StatTileTone": "type",
       "StateFootprint": "type",
       "StatusBadge": "const",
       "StatusBadgeProps": "interface",
@@ -640,7 +634,7 @@
       "TableScroller": "function",
       "TableScrollerProps": "interface",
       "TableSkeletonRows": "function",
-      "Tabs": "const",
+      "Tabs": "function",
       "TabsProps": "interface",
       "TemplateCompletionItem": "interface",
       "TemplateCompletionProvider": "type",
@@ -678,6 +672,7 @@
       "ToastProvider": "const",
       "Toggle": "const",
       "ToggleProps": "type",
+      "Tone": "type",
       "Tooltip": "const",
       "TooltipProps": "interface",
       "TraceTree": "interface",
@@ -771,7 +766,7 @@
       "createTemplateCompletionProvider": "function",
       "customShellEnvVars": "function",
       "defaultPickSentence": "function",
-      "deltaSentiment": "function",
+      "deltaTone": "function",
       "densitySchema": "const",
       "deriveClientFieldErrors": "function",
       "deriveFacetOptions": "function",
@@ -1069,16 +1064,16 @@
       "onVscodeServicesReady": "const",
       "validateTypeScriptSources": "function"
     },
-    "./src/components/CodeEditor/generateTypeDefinitions": {
+    "./tailwind-preset": {},
+    "./type-definitions": {
       "GenerateTypesOptions": "interface",
       "generateTypeDefinitions": "function",
       "jsonSchemaToTypeScript": "function"
     },
-    "./src/vite-monaco": {
+    "./vite-monaco": {
       "MonacoViteConfig": "interface",
       "monacoViteConfig": "function"
-    },
-    "./tailwind-preset": {}
+    }
   },
   "patterns": []
 }

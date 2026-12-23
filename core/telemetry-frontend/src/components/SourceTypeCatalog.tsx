@@ -61,7 +61,7 @@ export function SourceTypeCatalog({
       {groups.map((group) => (
         <section key={group.heading} className="space-y-2">
           {groups.length > 1 && (
-            <Subheading level={3} tone="label">
+            <Subheading headingLevel={3} variant="label">
               {group.heading}
             </Subheading>
           )}
@@ -72,7 +72,7 @@ export function SourceTypeCatalog({
             // group keeps its cards reachable by keyboard.
             value={
               group.items.some((type) => type.id === selectedId)
-                ? selectedId
+                ? (selectedId ?? null)
                 : null
             }
             onValueChange={(id) => {

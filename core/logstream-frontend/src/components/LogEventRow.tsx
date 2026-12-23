@@ -137,7 +137,7 @@ export function LogEventRow({
                   <span className="text-xs font-medium text-muted-foreground">
                     Trace id
                   </span>
-                  <CopyableValue value={event.traceId} label="Trace id" />
+                  <CopyableValue value={event.traceId} noun="Trace id" />
                 </div>
               )}
               {event.spanId && (
@@ -145,7 +145,7 @@ export function LogEventRow({
                   <span className="text-xs font-medium text-muted-foreground">
                     Span id
                   </span>
-                  <CopyableValue value={event.spanId} label="Span id" />
+                  <CopyableValue value={event.spanId} noun="Span id" />
                 </div>
               )}
             </div>

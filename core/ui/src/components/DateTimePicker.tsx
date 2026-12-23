@@ -20,7 +20,7 @@ const DATE_FIELD_LABEL: Record<DateField, string> = { day: "Day", month: "Month"
 export interface DateTimePickerProps {
   /** `null` while no complete, valid date is entered. */
   value: Date | null;
-  onChange: (date: Date | null) => void;
+  onValueChange: (date: Date | null) => void;
   minDate?: Date;
   maxDate?: Date;
   /** Disable all interactions */
@@ -54,7 +54,7 @@ const filterNumeric = (value: string): string => {
  */
 export const DateTimePicker: React.FC<DateTimePickerProps> = ({
   value,
-  onChange,
+  onValueChange,
   minDate,
   maxDate,
   disabled = false,
@@ -162,7 +162,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     const newFields = { ...fields, [field]: stored };
     setFields(newFields);
     isInternalChange.current = true;
-    onChange(buildDate(newFields));
+    onValueChange(buildDate(newFields));
   };
 
   // Helper to get days in a month (respects leap years)
@@ -209,7 +209,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
               };
               setFields(newFields);
               isInternalChange.current = true;
-              onChange(buildDate(newFields));
+              onValueChange(buildDate(newFields));
               return;
             }
           }
@@ -233,7 +233,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
               };
               setFields(newFields);
               isInternalChange.current = true;
-              onChange(buildDate(newFields));
+              onValueChange(buildDate(newFields));
               return;
             }
           }
@@ -259,7 +259,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
       const newFields = { ...fields, [field]: formatted };
       setFields(newFields);
       isInternalChange.current = true;
-      onChange(buildDate(newFields));
+      onValueChange(buildDate(newFields));
     }
   };
 
@@ -272,7 +272,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
         year: String(date.getFullYear()),
       };
       setFields(newFields);
-      onChange(buildDate(newFields));
+      onValueChange(buildDate(newFields));
       setCalendarOpen(false);
     }
   };
@@ -414,7 +414,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                 const newFields = { ...fields, hour: padZero(flipped) };
                 setFields(newFields);
                 isInternalChange.current = true;
-                onChange(buildDate(newFields));
+                onValueChange(buildDate(newFields));
               }}
               className={cn(
                 "ml-1 rounded px-1 text-xs font-medium text-muted-foreground hover:bg-hover disabled:opacity-50",

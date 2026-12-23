@@ -67,7 +67,7 @@ export const InButton: Story = {
 
 export const WithAriaLabel: Story = {
   args: {
-    "aria-label": "Loading",
+    ariaLabel: "Loading",
   },
 };
 
@@ -101,7 +101,7 @@ export const WithLabelAndIcon: Story = {
   render: () => (
     <div className="flex flex-col items-start gap-3">
       <Spinner label="Loading teams..." />
-      <Spinner icon={RefreshCw} aria-label="Refreshing" />
+      <Spinner icon={RefreshCw} ariaLabel="Refreshing" />
     </div>
   ),
 };

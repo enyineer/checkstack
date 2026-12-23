@@ -337,7 +337,7 @@ function ScheduleEditorForm({
         "You have unsaved changes. If you leave now, they will be lost.",
       confirmLabel: "Discard",
       cancelLabel: "Keep editing",
-      variant: "warning",
+      tone: "warning",
     },
   });
 
@@ -472,7 +472,7 @@ function ScheduleEditorForm({
               id={scheduleFieldAnchors.timeZone}
               noun="time zone"
               value={draft.timeZone === "" ? null : draft.timeZone}
-              onChange={(next) => update({ timeZone: typeof next === "string" ? next : "" })}
+              onValueChange={(next) => update({ timeZone: typeof next === "string" ? next : "" })}
               search={zoneSource.search}
               resolveSelected={zoneSource.resolveSelected}
               onBlur={() => setTouched(true)}
@@ -677,7 +677,7 @@ function ScheduleEditorForm({
             message: i.message,
           }))}
           dirty={dirty}
-          saving={saving}
+          pending={saving}
           onSave={save}
           onDiscard={() => {
             setDraft(baseline);

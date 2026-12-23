@@ -170,7 +170,7 @@ export function KindRegistryPage() {
             )}
             {groups.map((group) => (
               <div key={group.title}>
-                <Subheading tone="label" className="px-2 pb-1">
+                <Subheading variant="label" className="px-2 pb-1">
                   {group.title}
                 </Subheading>
                 <ul className="space-y-0.5">

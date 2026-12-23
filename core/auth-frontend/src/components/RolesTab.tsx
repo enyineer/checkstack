@@ -160,7 +160,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
           <RowAction
             icon={Trash}
             label={`Delete ${role.name}`}
-            tone="destructive"
+            tone="danger"
             disabled={
               !deleteRole.allowed ||
               role.isSystem === true ||
@@ -304,7 +304,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
                     <RowAction
                       icon={Trash}
                       label={`Delete ${role.name}`}
-                      tone="destructive"
+                      tone="danger"
                       disabled={
                         !deleteRole.allowed || userRoleIds.includes(role.id)
                       }

@@ -90,7 +90,7 @@ function Harness({
       onDefaultsFilled={setValue}
       schema={schema}
       value={value}
-      onChange={setValue}
+      onValueChange={setValue}
       optionsResolvers={resolvers}
       // Fingerprint of the EXTERNAL strategy selection this collector picker
       // depends on. Changing the stream changes this key.

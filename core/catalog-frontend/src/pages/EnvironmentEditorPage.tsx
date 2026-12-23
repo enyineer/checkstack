@@ -289,7 +289,7 @@ const EnvironmentForm: React.FC<{
           description="What the environment is called and what runs there."
         >
           {mode === "clone" && source && (
-            <Alert variant="info">
+            <Alert tone="info">
               <AlertIcon>
                 <Copy className="h-4 w-4" />
               </AlertIcon>
@@ -373,7 +373,7 @@ const EnvironmentForm: React.FC<{
           summary={summary}
           issues={locked ? [] : issues}
           dirty={dirty}
-          saving={saving}
+          pending={saving}
           results={results}
           readOnlyReason={locked ? "Managed by GitOps" : undefined}
           onSave={() => void save()}

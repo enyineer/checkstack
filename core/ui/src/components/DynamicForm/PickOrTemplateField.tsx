@@ -94,11 +94,11 @@ export const PickOrTemplateField: React.FC<PickOrTemplateFieldProps> = (
           <TemplateValueInput
             id={id}
             value={valueString}
-            onChange={(next) => onChange(next === "" ? undefined : next)}
+            onValueChange={(next) => onChange(next === "" ? undefined : next)}
             placeholder="{{ trigger.payload.… }} or an id"
             completionProvider={props.templateCompletionProvider}
             invalid={props.invalid}
-            aria-describedby={props.errorId}
+            ariaDescribedBy={props.errorId}
           />
           {loadError && (
             <p className="mt-1 text-xs text-muted-foreground">

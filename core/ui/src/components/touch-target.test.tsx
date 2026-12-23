@@ -42,7 +42,7 @@ const CASES: Array<{ name: string; element: ReactElement; expected?: string }> =
   { name: "RowAction", element: <RowAction icon={X} label="Edit" /> },
   { name: "Chip (button)", element: <Chip onClick={noop}>errors</Chip> },
   { name: "Chip (remove)", element: <Chip onRemove={noop}>Platform</Chip> },
-  { name: "Tabs", element: <Tabs items={[{ id: "a", label: "A" }]} activeTab="a" onTabChange={noop} /> },
+  { name: "Tabs", element: <Tabs items={[{ id: "a", label: "A" }]} value="a" onValueChange={noop} /> },
   { name: "Disclosure", element: <Disclosure label="More" /> },
   { name: "Disclosure row", element: <Disclosure label="More" variant="row" /> },
   { name: "CollapsibleDetailCard", element: <CollapsibleDetailCard title="Logs" /> },
@@ -64,7 +64,7 @@ const CASES: Array<{ name: string; element: ReactElement; expected?: string }> =
   {
     name: "AccordionTrigger",
     element: (
-      <Accordion type="single">
+      <Accordion>
         <AccordionItem value="a">
           <AccordionTrigger>A</AccordionTrigger>
           <AccordionContent>B</AccordionContent>
@@ -78,7 +78,7 @@ const CASES: Array<{ name: string; element: ReactElement; expected?: string }> =
   { name: "StepBadge", element: <StepBadge status="passed" onClick={noop} /> },
   {
     name: "Toggle",
-    element: <Toggle checked onCheckedChange={noop} aria-label="Email" />,
+    element: <Toggle checked onCheckedChange={noop} ariaLabel="Email" />,
     expected: "[@media(pointer:coarse)]:after:min-h-11",
   },
   {

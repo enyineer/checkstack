@@ -185,7 +185,7 @@ export function CertificatesSection({
     >
       <div className="space-y-5">
         {(attention.expired > 0 || attention.expiringSoon > 0) && (
-          <Alert variant="warning">
+          <Alert tone="warning">
             <AlertIcon>
               <AlertTriangle className="h-4 w-4" aria-hidden />
             </AlertIcon>

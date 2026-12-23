@@ -218,7 +218,7 @@ export const DnsRecordsViewer: React.FC<ResultViewerSlotContext> = (
       {model.values.length === 0 ? (
         <p className="text-sm text-muted-foreground">No records returned.</p>
       ) : (
-        <Table density="compact" scrollLabel="DNS records">
+        <Table density="compact" scrollAriaLabel="DNS records">
           <TableHeader className="sr-only">
             <TableRow>
               <TableHead>Type</TableHead>

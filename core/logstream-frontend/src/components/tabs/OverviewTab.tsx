@@ -119,7 +119,7 @@ export function OverviewTab({
       <ChartCard
         title="Severity over time"
         actions={
-          <DateRangeFilter value={range} onChange={setRange} />
+          <DateRangeFilter value={range} onValueChange={setRange} />
         }
       >
         <QueryBoundary
@@ -205,7 +205,7 @@ export function OverviewTab({
                     <li key={pattern.id}>
                       <ClickableCard
                         onActivate={() => onExplorePattern(pattern.id)}
-                        label={`Explore pattern ${pattern.template}`}
+                        ariaLabel={`Explore pattern ${pattern.template}`}
                         className="flex items-start justify-between gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:bg-surface-inset"
                       >
                         <PatternTemplate
@@ -261,18 +261,18 @@ function OverviewTiles({ overview }: { overview: StreamOverview }) {
       <StatTile
         label="Errors (24h)"
         value={formatNumber(errors24h)}
-        tone={errors24h > 0 ? "down" : "default"}
+        tone={errors24h > 0 ? "danger" : "neutral"}
       />
       <StatTile
         label="Warnings (24h)"
         value={formatNumber(totals?.warn ?? 0)}
-        tone={(totals?.warn ?? 0) > 0 ? "warn" : "default"}
+        tone={(totals?.warn ?? 0) > 0 ? "warning" : "neutral"}
       />
       <StatTile
         label="Lost on the way"
         hoverTitle="Log lines lost while a satellite was disconnected from Checkstack."
         value={formatNumber(droppedInTransit)}
-        tone={droppedInTransit > 0 ? "warn" : "default"}
+        tone={droppedInTransit > 0 ? "warning" : "neutral"}
       />
     </div>
   );

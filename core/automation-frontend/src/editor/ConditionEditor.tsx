@@ -177,7 +177,7 @@ export const ConditionEditor: React.FC<ConditionEditorProps> = ({
       {kind === "expr" && (
         <TemplateValueInput
           value={typeof value === "string" ? value : ""}
-          onChange={(next) => onChange(next)}
+          onValueChange={(next) => onChange(next)}
           placeholder="e.g. trigger.payload.severity == &quot;high&quot;"
           mode="expression"
           completionProvider={completionProvider}
@@ -284,7 +284,7 @@ const NumericStateBody: React.FC<{
           <div className="flex-1">
             <TemplateValueInput
               value={typeof ns.value === "string" ? ns.value : String(ns.value)}
-              onChange={(next) => patch({ value: next })}
+              onValueChange={(next) => patch({ value: next })}
               placeholder="e.g. health.system.p95_latency_ms"
               mode="expression"
               completionProvider={completionProvider}
@@ -389,22 +389,22 @@ const TimeBody: React.FC<{
             After
           </HelpLabel>
           <TimeOfDayInput
-            value={t.after}
-            onChange={(next) => patch({ after: next })}
+            value={t.after ?? null}
+            onValueChange={(next) => patch({ after: next ?? undefined })}
           />
         </div>
         <div className="space-y-1">
           <Label className="text-xs">Before</Label>
           <TimeOfDayInput
-            value={t.before}
-            onChange={(next) => patch({ before: next })}
+            value={t.before ?? null}
+            onValueChange={(next) => patch({ before: next ?? undefined })}
           />
         </div>
       </div>
       <div className="space-y-1">
         <Label className="text-xs">Weekdays (any when none selected)</Label>
         <SegmentedControl
-          multiple
+          mode="multiple"
           wrap
           size="sm"
           ariaLabel="Weekdays"
@@ -480,7 +480,7 @@ const StateBody: React.FC<{
       </div>
       <div className="flex items-center gap-2">
         <Toggle
-          aria-label="Require held for a minimum duration"
+          ariaLabel="Require held for a minimum duration"
           checked={hasDwell}
           onCheckedChange={(checked) =>
             patch({ for: checked ? { minutes: 30 } : undefined })

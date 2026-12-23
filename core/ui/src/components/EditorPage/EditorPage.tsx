@@ -443,7 +443,7 @@ export interface EditorSaveBarProps {
   warning?: string;
   issues: ReadonlyArray<EditorIssue>;
   dirty: boolean;
-  saving: boolean;
+  pending: boolean;
   /** Results of the last save (one per step), shown until the next save. */
   results?: ReadonlyArray<EditorSaveResult>;
   /** Why the caller cannot save at all (read-only), or undefined. */
@@ -488,7 +488,7 @@ export function EditorSaveBar({
   warning,
   issues,
   dirty,
-  saving,
+  pending,
   results = [],
   readOnlyReason,
   createLabel,
@@ -641,12 +641,12 @@ export function EditorSaveBar({
         {extra}
         {readOnlyReason && <span className="text-xs text-muted-foreground">{readOnlyReason}</span>}
         {onCancel && (
-          <Button variant="ghost" onClick={onCancel} disabled={saving}>
+          <Button variant="ghost" onClick={onCancel} disabled={pending}>
             Cancel
           </Button>
         )}
         {dirty && onDiscard && (
-          <Button variant="ghost" onClick={onDiscard} disabled={saving}>
+          <Button variant="ghost" onClick={onDiscard} disabled={pending}>
             <RotateCcw className="h-4 w-4" aria-hidden />
             Discard changes
           </Button>
@@ -656,10 +656,10 @@ export function EditorSaveBar({
             onSave();
             attempt();
           }}
-          disabled={saving || readOnlyReason !== undefined || !button.enabled}
+          disabled={pending || readOnlyReason !== undefined || !button.enabled}
           title={button.enabled ? "Ctrl or Cmd + S" : "Nothing changed since the last save"}
         >
-          {saving ? "Saving..." : button.label}
+          {pending ? "Saving..." : button.label}
         </Button>
         {publish}
       </div>

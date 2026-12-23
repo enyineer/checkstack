@@ -15,9 +15,9 @@ export const StatusBucket: Story = {
   args: {
     title: "Apr 3, 14:00 – 15:00",
     rows: [
-      { id: "ok", label: "Healthy", value: "58", tone: "ok" },
-      { id: "warn", label: "Degraded", value: "3", tone: "warn" },
-      { id: "down", label: "Unhealthy", value: "1", tone: "down" },
+      { id: "ok", label: "Healthy", value: "58", tone: "success" },
+      { id: "warn", label: "Degraded", value: "3", tone: "warning" },
+      { id: "down", label: "Unhealthy", value: "1", tone: "danger" },
     ],
     footer: "62 runs",
   },
@@ -26,15 +26,15 @@ export const StatusBucket: Story = {
 export const SingleMetric: Story = {
   args: {
     title: "Apr 3, 14:20",
-    rows: [{ id: "p50", label: "p50 latency", value: "142 ms", tone: "primary" }],
+    rows: [{ id: "p50", label: "p50 latency", value: "142 ms", tone: "neutral" }],
   },
 };
 
 export const NoTitle: Story = {
   args: {
     rows: [
-      { id: "pass", label: "Passed", value: "97%", tone: "ok" },
-      { id: "fail", label: "Failed", value: "3%", tone: "down" },
+      { id: "pass", label: "Passed", value: "97%", tone: "success" },
+      { id: "fail", label: "Failed", value: "3%", tone: "danger" },
     ],
   },
 };
@@ -45,8 +45,8 @@ export const LightAndDark: Story = {
       <ChartTooltip
         title="Apr 3, 14:00 – 15:00"
         rows={[
-          { id: "ok", label: "Healthy", value: "58", tone: "ok" },
-          { id: "down", label: "Unhealthy", value: "1", tone: "down" },
+          { id: "ok", label: "Healthy", value: "58", tone: "success" },
+          { id: "down", label: "Unhealthy", value: "1", tone: "danger" },
         ]}
         footer="59 runs"
       />

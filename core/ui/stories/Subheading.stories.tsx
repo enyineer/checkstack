@@ -15,7 +15,7 @@ type Story = StoryObj<typeof Subheading>;
 
 export const Default: Story = {};
 
-export const Label: Story = { args: { tone: "label", children: "Recurring", count: 3 } };
+export const Label: Story = { args: { variant: "label", children: "Recurring", count: 3 } };
 
 export const WithIconAndActions: Story = {
   render: () => (

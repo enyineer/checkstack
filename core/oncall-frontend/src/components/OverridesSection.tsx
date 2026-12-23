@@ -131,7 +131,7 @@ export const OverridesSection: React.FC<{
                       description:
                         "The rotation applies again for this period.",
                       confirmLabel: "Remove",
-                      variant: "danger",
+                      tone: "danger",
                     });
                     if (ok)
                       remove.mutate({ scheduleId, overrideId: override.id });
@@ -189,10 +189,10 @@ export const OverridesSection: React.FC<{
           </div>
           <FormGrid>
             <FormRow label="Or from">
-              <DateTimePicker value={start} onChange={setStart} />
+              <DateTimePicker value={start} onValueChange={setStart} />
             </FormRow>
             <FormRow label="Until">
-              <DateTimePicker value={end} onChange={setEnd} minDate={start ?? undefined} />
+              <DateTimePicker value={end} onValueChange={setEnd} minDate={start ?? undefined} />
             </FormRow>
           </FormGrid>
           <FormError>

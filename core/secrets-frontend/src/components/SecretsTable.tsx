@@ -178,7 +178,7 @@ export function SecretsTable({
                 <TableCell>
                   <ResourceOwnerBadge
                     ownership={ownership(secret.name)}
-                    empty={<NoValue srLabel="No owning team" />}
+                    empty={<NoValue ariaLabel="No owning team" />}
                   />
                 </TableCell>
               )}
@@ -251,7 +251,7 @@ function SecretRowActionButtons({
       {writable && (
         <RowAction
           icon={Trash}
-          tone="destructive"
+          tone="danger"
           label={`Delete ${secret.name}`}
           title="Delete"
           onClick={() => actions.onDelete(secret.name)}

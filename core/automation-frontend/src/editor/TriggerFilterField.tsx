@@ -283,7 +283,7 @@ export const TriggerFilterEditor: React.FC<TriggerFilterEditorProps> = ({
           <TemplateValueInput
             id={`${id}-expression`}
             value={value ?? ""}
-            onChange={(next) => emit(next)}
+            onValueChange={(next) => emit(next)}
             placeholder='e.g. trigger.payload.severity == "high"'
             mode="expression"
             completionProvider={expressionCompletion}
@@ -566,7 +566,7 @@ const FilterConditionRow: React.FC<{
         <TemplateValueInput
           id={`${id}-field`}
           value={condition.field}
-          onChange={onFieldChange}
+          onValueChange={onFieldChange}
           placeholder="Pick a field"
           mode="expression"
           completionProvider={fieldProvider}

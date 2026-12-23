@@ -154,7 +154,7 @@ describe("SectionCard parts", () => {
           No SLOs yet
         </SectionCardMessage>
         <SectionCardMessage
-          tone="error"
+          kind="error"
           action={<SectionCardAction onClick={retry}>Retry</SectionCardAction>}
         >
           Couldn&apos;t load SLOs

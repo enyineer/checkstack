@@ -68,7 +68,9 @@ import { ShownOnceDialog } from "@checkstack/ui";
 
 <ShownOnceDialog
   open={token !== undefined}
-  onClose={() => setToken(undefined)}
+  onOpenChange={(open) => {
+    if (!open) setToken(undefined);
+  }}
   noun="token"
   value={token ?? ""}
   hint="Use it like a password in scripts."
@@ -78,7 +80,7 @@ import { ShownOnceDialog } from "@checkstack/ui";
 | Prop | Meaning |
 | --- | --- |
 | `noun` | What it is, in lower case. Used in every text. |
-| `value` | The value. Keep it in component state only and drop it in `onClose`. |
+| `value` | The value. Keep it in component state only and drop it when the dialog closes. |
 | `hint` | One sentence on where to use it. |
 | `details` | Values that belong to it and are not secret: `{ label, value }[]`. |
 | `command` | A ready-made command that holds the value: `{ label, code }`. Copying it counts as copying the value. |

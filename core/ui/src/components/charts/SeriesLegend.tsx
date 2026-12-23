@@ -109,7 +109,7 @@ const LegendTable: React.FC<
     "Show only this series. Hold Shift, Ctrl or Command to toggle it instead.";
   const hasValues = valueColumns !== undefined && valueColumns.length > 0;
   return (
-    <TableScroller label="Series">
+    <TableScroller ariaLabel="Series">
       <table className="w-full border-separate border-spacing-0">
         {hasValues && (
           <thead>

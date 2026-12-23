@@ -2,6 +2,7 @@ import "@checkstack/test-dom-setup";
 import { describe, expect, it } from "bun:test";
 import { render } from "@testing-library/react";
 import { StackedTimeline, bucketAxisLabels, formatBucketSpan } from "./StackedTimeline";
+import type { StackedBucket } from "./chart-math";
 
 const HOUR = 3_600_000;
 const start = new Date(2026, 5, 15, 10, 0).getTime();
@@ -57,7 +58,7 @@ describe("StackedTimeline axis and scale", () => {
       <StackedTimeline
         unit="line"
         ariaLabel="volume"
-        buckets={bars(2).map((bar, i) => ({ ...bar, counts: { ok: i === 0 ? 1200 : 3 } }))}
+        buckets={bars(2).map((bar, i) => ({ ...bar, counts: { success: i === 0 ? 1200 : 3 } }))}
       />,
     );
     expect(getByText(/Highest: 1,?200 lines/)).toBeTruthy();
@@ -65,7 +66,7 @@ describe("StackedTimeline axis and scale", () => {
 });
 
 describe("StackedTimeline legend", () => {
-  const bucket = (i: number, counts: Record<string, number>) => ({
+  const bucket = (i: number, counts: StackedBucket["counts"]) => ({
     start: start + i * HOUR,
     end: start + (i + 1) * HOUR,
     counts,
@@ -75,7 +76,7 @@ describe("StackedTimeline legend", () => {
     const { container } = render(
       <StackedTimeline unit="run"
         ariaLabel="status"
-        buckets={[bucket(0, { ok: 5, down: 1 }), bucket(1, { ok: 6 })]}
+        buckets={[bucket(0, { success: 5, danger: 1 }), bucket(1, { success: 6 })]}
       />,
     );
     const items = [...container.querySelectorAll("li")].map((li) => li.textContent);
@@ -84,14 +85,14 @@ describe("StackedTimeline legend", () => {
 
   it("omits the legend for a single layer or when disabled", () => {
     const single = render(
-      <StackedTimeline unit="run" ariaLabel="status" buckets={[bucket(0, { ok: 5 })]} />,
+      <StackedTimeline unit="run" ariaLabel="status" buckets={[bucket(0, { success: 5 })]} />,
     );
     expect(single.container.querySelector("ul")).toBeNull();
     const off = render(
       <StackedTimeline unit="run"
         ariaLabel="status"
         showLegend={false}
-        buckets={[bucket(0, { ok: 5, down: 1 })]}
+        buckets={[bucket(0, { success: 5, danger: 1 })]}
       />,
     );
     expect(off.container.querySelector("ul")).toBeNull();
@@ -99,7 +100,7 @@ describe("StackedTimeline legend", () => {
 
   it("shows the no-data state for all-zero buckets", () => {
     const { getByText } = render(
-      <StackedTimeline unit="run" ariaLabel="status" buckets={[bucket(0, { ok: 0 })]} />,
+      <StackedTimeline unit="run" ariaLabel="status" buckets={[bucket(0, { success: 0 })]} />,
     );
     expect(getByText(/no data/i)).toBeTruthy();
   });

@@ -54,7 +54,7 @@ export function ListenAssistantControlsView({
       {notices.map((notice) => (
         <Alert
           key={notice.title}
-          variant={notice.tone === "warning" ? "warning" : "info"}
+          tone={notice.tone === "warning" ? "warning" : "info"}
         >
           <AlertTitle>{notice.title}</AlertTitle>
           <AlertDescription>{notice.text}</AlertDescription>

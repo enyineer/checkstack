@@ -53,7 +53,7 @@ export {
 } from "./series-marks";
 export { useBarBudget } from "./use-bar-budget";
 export { nextHiddenSet, downsampleM4 } from "./multi-series.logic";
-export { Sparkline, type SparklineProps, type SparklineTone } from "./Sparkline";
+export { Sparkline, type SparklineProps } from "./Sparkline";
 export {
   TraceWaterfall,
   type TraceWaterfallProps,
@@ -75,7 +75,6 @@ export {
   ChartTooltip,
   type ChartTooltipProps,
   type ChartTooltipRow,
-  type ChartTooltipTone,
 } from "./ChartTooltip";
 export {
   ChartCard,
@@ -92,7 +91,6 @@ export {
   StatTile,
   type StatTileProps,
   type StatTileDelta,
-  type StatTileTone,
 } from "./StatTile";
 export {
   DistributionBar,
@@ -119,7 +117,7 @@ export {
   layoutDistribution,
   summarizeCategories,
   computeDelta,
-  deltaSentiment,
+  deltaTone,
   DISTRIBUTION_OTHER_ID,
   type SeriesPoint,
   type Range,

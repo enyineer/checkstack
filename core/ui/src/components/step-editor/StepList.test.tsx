@@ -26,7 +26,7 @@ const Editor: React.FC<{
   };
   const list = useStepList<Step>({
     steps,
-    onChange: change,
+    onStepsChange: change,
     keyPrefix: "t",
     noun: "Check",
     cloneStep: withClone

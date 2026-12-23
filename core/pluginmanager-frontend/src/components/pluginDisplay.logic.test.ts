@@ -75,7 +75,7 @@ describe("pluginProblems", () => {
     const failure = { status: "failed", error: "init failed [CSP109]", code: "CSP109" } as const;
     const all = [state(failure), state({ ...failure, instanceId: "b" })];
     expect(pluginProblems(feature([pkg({ instances: all })]))).toEqual([
-      { tone: "error", headline: "Not running", message: failure.error, code: "CSP109" },
+      { tone: "danger", headline: "Not running", message: failure.error, code: "CSP109" },
     ]);
     const some = [state(failure), state({ instanceId: "b" })];
     expect(pluginProblems(feature([pkg({ instances: some })]))[0]?.headline).toBe(

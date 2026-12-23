@@ -88,7 +88,7 @@ function ProviderForm({
         <DynamicForm
           schema={schema}
           value={current}
-          onChange={setValue}
+          onValueChange={setValue}
           // Shown, and stored with the next save; Save stays off until an edit.
           onDefaultsFilled={() => {}}
           keepExistingSecretFields={secretFields}
@@ -176,7 +176,7 @@ export function ProviderSection(): React.ReactElement {
   return (
     <div className="space-y-4">
       {statusFailed && (
-        <Alert variant="warning">
+        <Alert tone="warning">
           <AlertTitle>Could not check the speech engine</AlertTitle>
           <AlertDescription>
             The status of the text-to-speech engine could not be read.
@@ -184,7 +184,7 @@ export function ProviderSection(): React.ReactElement {
         </Alert>
       )}
       {tts && !tts.available && (
-        <Alert variant="error">
+        <Alert tone="danger">
           <AlertTitle>No speech engine</AlertTitle>
           <AlertDescription>
             {tts.reason ?? "No text-to-speech engine is available."} Calls

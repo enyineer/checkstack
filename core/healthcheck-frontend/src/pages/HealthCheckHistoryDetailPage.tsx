@@ -442,7 +442,7 @@ const HealthCheckHistoryDetailPageContent = () => {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <DateRangeFilter
           value={dateRange}
-          onChange={(next) => {
+          onValueChange={(next) => {
             setDateRange(next);
             pagination.setPage(1);
           }}

@@ -172,7 +172,7 @@ const SlosPageContent: React.FC = () => {
       title: "Delete SLO",
       description: `Delete the SLO for ${identity}? Its history is deleted too. This cannot be undone.`,
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };
@@ -194,7 +194,7 @@ const SlosPageContent: React.FC = () => {
         <RowAction
           icon={Trash}
           label={`Delete SLO for ${row.identity}`}
-          tone="destructive"
+          tone="danger"
           onClick={() =>
             void requestDelete({ id: row.objective.id, identity: row.identity })
           }

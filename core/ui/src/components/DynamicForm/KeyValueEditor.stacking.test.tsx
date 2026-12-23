@@ -8,7 +8,7 @@ afterEach(() => cleanup());
 describe("KeyValueEditor phone layout", () => {
   it("stacks the key above the value on a phone and puts them side by side from sm", () => {
     const view = render(
-      <KeyValueEditor id="kv" value={[{ key: "A", value: "1" }]} onChange={() => {}} />,
+      <KeyValueEditor id="kv" value={[{ key: "A", value: "1" }]} onValueChange={() => {}} />,
     );
     const key = view.getByLabelText("Key 1");
     const pair = key.parentElement as HTMLElement;

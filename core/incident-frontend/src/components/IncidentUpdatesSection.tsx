@@ -131,7 +131,7 @@ export const IncidentUpdatesSection: React.FC<Props> = ({
         "This permanently removes the status update. This cannot be undone.",
       confirmLabel: "Delete",
       cancelLabel: "Cancel",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) deleteUpdateMutation.mutate({ id: update.id, incidentId });
   };

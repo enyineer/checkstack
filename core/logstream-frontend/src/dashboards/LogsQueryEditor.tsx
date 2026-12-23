@@ -72,7 +72,7 @@ export function LogsQueryEditor({
     <FormGrid>
       <FormRow label="Log stream" htmlFor="logs-query-stream">
         <Select
-          value={query.streamId || undefined}
+          value={query.streamId || null}
           onValueChange={(streamId) => onChange({ ...query, streamId })}
           disabled={isLoading || streams.length === 0}
         >
@@ -150,8 +150,8 @@ export function LogsQueryEditor({
             <NumberInput
               id="logs-query-limit"
               value={query.limit}
-              onChange={(next) => {
-                if (next !== undefined && next !== query.limit) onChange({ ...query, limit: next });
+              onValueChange={(next) => {
+                if (next !== null && next !== query.limit) onChange({ ...query, limit: next });
               }}
               min={1}
               max={LOGS_MAX_LIMIT}

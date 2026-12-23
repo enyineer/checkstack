@@ -108,7 +108,7 @@ export function TestCallPanel({
         </Alert>
       )}
       {record && (
-        <Panel tone="inset" className="space-y-2" aria-live="polite">
+        <Panel surface="inset" className="space-y-2" aria-live="polite">
           <div className="flex items-center gap-2 text-sm">
             <span className="font-medium">Last test call</span>
             <StatusBadge

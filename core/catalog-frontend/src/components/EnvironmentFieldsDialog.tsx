@@ -39,7 +39,7 @@ export const EnvironmentFieldsDialog: React.FC<
       open={environment !== undefined}
       onOpenChange={(isOpen) => !isOpen && onClose()}
     >
-      <DialogContent size="default">
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>{environment?.name ?? "Environment"}</DialogTitle>
           <DialogDescription>

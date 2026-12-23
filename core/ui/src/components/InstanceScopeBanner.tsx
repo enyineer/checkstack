@@ -28,7 +28,7 @@ export const InstanceScopeBanner = ({
 }: InstanceScopeBannerProps) => {
   if (scope !== "instance") return null;
   return (
-    <Alert variant="warning">
+    <Alert tone="warning">
       <AlertIcon>
         <AlertTriangle className="h-4 w-4" />
       </AlertIcon>

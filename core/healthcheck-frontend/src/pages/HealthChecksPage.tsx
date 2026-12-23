@@ -367,7 +367,7 @@ const HealthChecksPageContent = ({
       title: target ? `Delete "${target.name}"?` : "Delete health check",
       description: `It stops running on ${stopsOn}. Its past runs are deleted too. This cannot be undone.`,
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };
@@ -430,8 +430,8 @@ const HealthChecksPageContent = ({
             },
             ...(visibleTabs.has("runs") ? [{ id: "runs", label: "Runs" }] : []),
           ]}
-          activeTab={tab}
-          onTabChange={changeTab}
+          value={tab}
+          onValueChange={changeTab}
         />
       )}
 

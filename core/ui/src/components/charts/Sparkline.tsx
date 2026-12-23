@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { cn } from "../../utils";
+import type { Tone } from "../tone";
 import {
   extentOf,
   padRange,
@@ -10,14 +11,12 @@ import {
 } from "./chart-math";
 import { breakAtGaps, POINT_MARK_RADIUS, pointMarks } from "./series-marks";
 
-/** Token tone for the sparkline stroke. */
-export type SparklineTone = "primary" | "ok" | "warn" | "down" | "muted";
-
-const toneStroke: Record<SparklineTone, string> = {
-  primary: "hsl(var(--primary))",
-  ok: "hsl(var(--status-ok))",
-  warn: "hsl(var(--status-warn))",
-  down: "hsl(var(--status-down))",
+const toneStroke: Record<Tone, string> = {
+  neutral: "hsl(var(--primary))",
+  info: "hsl(var(--status-info))",
+  success: "hsl(var(--status-ok))",
+  warning: "hsl(var(--status-warn))",
+  danger: "hsl(var(--status-down))",
   muted: "hsl(var(--muted-foreground))",
 };
 
@@ -33,8 +32,8 @@ export interface SparklineProps {
    * auto-scales to its own extent (and is NOT comparable across cells).
    */
   domain?: Range;
-  /** Token tone of the line. Defaults to `primary`. */
-  tone?: SparklineTone;
+  /** Token tone of the line. Default `neutral` (the primary color). */
+  tone?: Tone;
   /** Width in px. Defaults to 96 (word-sized). */
   width?: number;
   /** Height in px. Defaults to the `--d-spark-h` density token. */
@@ -69,7 +68,7 @@ function normalize(
 export const Sparkline: React.FC<SparklineProps> = ({
   values,
   domain,
-  tone = "primary",
+  tone = "neutral",
   width = 96,
   height,
   strokeWidth = 1.6,

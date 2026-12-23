@@ -116,7 +116,7 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
         </CardHeader>
         <CardContent className="space-y-6">
           {unavailableReason !== undefined && (
-            <Alert variant="error">
+            <Alert tone="danger">
               <AlertTriangle className="h-5 w-5" />
               <div>
                 <AlertTitle>Cache backend unavailable</AlertTitle>
@@ -129,7 +129,7 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
           )}
 
           {warning && (
-            <Alert variant="warning">
+            <Alert tone="warning">
               <AlertTriangle className="h-5 w-5" />
               <div>
                 <AlertTitle>{warning.title}</AlertTitle>

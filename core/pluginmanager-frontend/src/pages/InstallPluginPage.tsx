@@ -85,7 +85,7 @@ const InstallPluginPageContent: React.FC = () => {
       description: <InstallDescription preview={preview} />,
       confirmPhrase: preview.primary.name,
       confirmLabel: blockable ? "Compatibility issues - fix first" : INSTALL_VERB[preview.change],
-      variant: "warning",
+      tone: "warning",
     });
     if (confirmed) {
       installMutation.mutate({ source, confirm: preview.primary.name });
@@ -116,7 +116,7 @@ const InstallPluginPageContent: React.FC = () => {
       loading={accessLoading}
       allowed={allowed}
     >
-      <Alert variant="warning">
+      <Alert tone="warning">
         <AlertIcon>
           <ShieldExclamationPoint className="h-5 w-5" aria-hidden />
         </AlertIcon>
@@ -166,7 +166,7 @@ const InstallDescription: React.FC<{ preview: InstallPreview }> = ({
         </p>
       )}
       {preview.change === "downgrade" ? (
-        <Alert variant="warning">
+        <Alert tone="warning">
           <p className="text-sm">
             Database changes of {preview.installedVersion} are not undone. Check
             with the plugin&apos;s author that {preview.primary.version} can work
@@ -211,7 +211,7 @@ const InstallDescription: React.FC<{ preview: InstallPreview }> = ({
         Total size: {formatBytes(preview.totalSizeBytes)}
       </div>
       {preview.hasInstallScripts ? (
-        <Alert variant="warning">
+        <Alert tone="warning">
           <p className="text-sm">
             This plugin opted in to running install scripts (
             <code>postinstall</code> etc.). These run with platform privileges.
@@ -230,7 +230,7 @@ const InstallDescription: React.FC<{ preview: InstallPreview }> = ({
         </Disclosure>
       ) : undefined}
       {compatibilityIssues.length > 0 ? (
-        <Alert variant="error">
+        <Alert tone="danger">
           <div className="text-sm">
             <strong>Compatibility issues - install will fail:</strong>
             <ul className="list-disc pl-5 mt-1">

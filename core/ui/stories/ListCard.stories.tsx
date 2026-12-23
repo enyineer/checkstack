@@ -33,7 +33,7 @@ const columns: ListColumns<Service> = {
   facts: [teamColumn({ teams: (row) => [row.team] })],
   actions: () => ({
     primary: { label: "Edit", icon: Pencil, onClick: () => {} },
-    more: [{ label: "Delete", icon: Trash2, tone: "destructive", onClick: () => {} }],
+    more: [{ label: "Delete", icon: Trash2, tone: "danger", onClick: () => {} }],
   }),
 };
 

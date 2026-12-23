@@ -330,7 +330,7 @@ export function TracesSignalsTab({
             renderMobileCard={(row) => (
               <ClickableCard
                 onActivate={() => setFilters({ trace: row.traceId })}
-                label={`Open trace ${row.rootServiceName ?? "unknown service"} ${row.rootSpanName ?? "unnamed span"}`}
+                ariaLabel={`Open trace ${row.rootServiceName ?? "unknown service"} ${row.rootSpanName ?? "unnamed span"}`}
                 className="block w-full rounded-md border border-border bg-card p-3 text-left"
               >
                 <span className="block truncate font-medium text-foreground">

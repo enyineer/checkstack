@@ -22,7 +22,7 @@ const Demo: React.FC<{ initial?: string }> = ({ initial = "" }) => {
     <SuggestInput
       aria-label="Header"
       value={value}
-      onChange={setValue}
+      onValueChange={setValue}
       suggestions={["Accept", "Authorization", "Content-Type"]}
     />
   );

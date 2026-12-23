@@ -48,22 +48,22 @@ export const ResourceField: React.FC<FieldRendererProps<ResourceValue>> = ({
     action: hint.action,
     disabled,
     invalid,
-    "aria-describedby": errorId,
+    ariaDescribedBy: errorId,
     withinParentIds: withinParentIdsOf({ hint, formValues }),
   };
   const picker = multiple ? (
     <ScopedResourcePicker
       {...shared}
-      multiple
+      mode="multiple"
       value={Array.isArray(value) ? value : []}
-      onChange={(next) => onChange(next)}
+      onValueChange={(next) => onChange(next)}
     />
   ) : (
     <ScopedResourcePicker
       {...shared}
       value={textValue === "" ? null : textValue}
       // An unset field is absent from the config, never stored as `null`.
-      onChange={(next) => onChange(next ?? undefined)}
+      onValueChange={(next) => onChange(next ?? undefined)}
     />
   );
 

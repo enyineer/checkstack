@@ -113,7 +113,7 @@ export const SatelliteMobileCard: React.FC<SatelliteMobileCardProps> = ({
             {
               label: "Delete satellite",
               icon: Trash,
-              tone: "destructive",
+              tone: "danger",
               disabled: lock.isLocked,
               onClick: () => onDelete(satellite),
             },

@@ -124,7 +124,7 @@ export const StepResultDrawer: React.FC<{
             />
           )}
           {entry?.message && (
-            <Panel tone="inset" padding="sm" className="font-mono text-xs" role={failed ? "alert" : undefined}>
+            <Panel surface="inset" padding="sm" className="font-mono text-xs" role={failed ? "alert" : undefined}>
               {entry.message}
             </Panel>
           )}
@@ -172,7 +172,7 @@ export const StepResultDrawer: React.FC<{
           )}
           {entry?.variables && Object.keys(entry.variables).length > 0 && (
             <div>
-              <Subheading level={4}>Saved values</Subheading>
+              <Subheading headingLevel={4}>Saved values</Subheading>
               <ul className="mt-1 space-y-0.5 text-sm">
                 {Object.entries(entry.variables).map(([name, value]) => (
                   <li key={name}>
@@ -187,7 +187,7 @@ export const StepResultDrawer: React.FC<{
           )}
           {suggestions.length > 0 && canReplaceTarget && (
             <div className="space-y-2" data-testid="suggestions">
-              <Subheading level={4}>The browser found these instead</Subheading>
+              <Subheading headingLevel={4}>The browser found these instead</Subheading>
               <ul className="space-y-1">
                 {suggestions.map((suggestion, index) => (
                   <Panel as="li" key={index} padding="sm" className="flex flex-wrap items-center justify-between gap-2">

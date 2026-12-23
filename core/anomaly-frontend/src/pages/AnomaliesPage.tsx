@@ -163,8 +163,8 @@ const AnomaliesPageContent: React.FC = () => {
       )}
       <Tabs
         items={tabs}
-        activeTab={tab}
-        onTabChange={(next) =>
+        value={tab}
+        onValueChange={(next) =>
           setParam({
             key: "tab",
             value: (next as AnomaliesTab) === "rules" ? "rules" : undefined,

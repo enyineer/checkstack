@@ -254,7 +254,7 @@ describe("TimeSeriesChart", () => {
             label: "availability",
             points: Array.from({ length: 30 }, (_, i) => ({ x: i * 1000, y: i < 20 ? 99.2 : last })),
           }}
-          referenceLine={{ value: 99.9, label: "Target 99.9%", tone: "down" }}
+          referenceLine={{ value: 99.9, label: "Target 99.9%", tone: "danger" }}
           zeroFloor={false}
           maxValue={100}
           height={192}

@@ -252,7 +252,7 @@ function SideCard({
 }) {
   return (
     <Panel as="section" data-testid={testId}>
-      <Subheading level={2} className="mb-2">{title}</Subheading>
+      <Subheading headingLevel={2} className="mb-2">{title}</Subheading>
       {children}
     </Panel>
   );

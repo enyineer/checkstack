@@ -285,7 +285,7 @@ const AnnouncementManageContent: React.FC = () => {
       description:
         "Are you sure you want to delete this announcement? This action cannot be undone.",
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };
@@ -393,7 +393,7 @@ const AnnouncementManageContent: React.FC = () => {
           <RowAction
             icon={Trash}
             label="Delete announcement"
-            tone="destructive"
+            tone="danger"
             onClick={() => void handleDelete(a.id)}
           />
         </RowActions>
@@ -517,7 +517,7 @@ const AnnouncementManageContent: React.FC = () => {
                       <RowAction
                         icon={Trash}
                         label="Delete announcement"
-                        tone="destructive"
+                        tone="danger"
                         onClick={() => void handleDelete(a.id)}
                       />
                     </RowActions>

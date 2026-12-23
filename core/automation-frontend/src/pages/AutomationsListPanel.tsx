@@ -188,7 +188,7 @@ const AutomationListContent: React.FC = () => {
       description:
         "It stops running right away. Its run history is kept.",
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };
@@ -271,7 +271,7 @@ const AutomationListContent: React.FC = () => {
                     enabled,
                   })
                 }
-                aria-label={
+                ariaLabel={
                   automation.status === "enabled"
                     ? "Disable automation"
                     : "Enable automation"
@@ -375,7 +375,7 @@ const AutomationListContent: React.FC = () => {
             <RowAction
               icon={Trash}
               label="Delete automation"
-              tone="destructive"
+              tone="danger"
               onClick={() => void requestDelete(automation.id)}
             />
           )}
@@ -387,7 +387,7 @@ const AutomationListContent: React.FC = () => {
   const renderMobileCard = (automation: Automation) => (
     <ClickableCard
       key={automation.id}
-      label={`Open ${automation.name}`}
+      ariaLabel={`Open ${automation.name}`}
       className="group relative overflow-hidden rounded-md border border-border bg-surface p-4 hover:border-border-strong"
       onActivate={() =>
         navigate(
@@ -427,7 +427,7 @@ const AutomationListContent: React.FC = () => {
                   enabled,
                 })
               }
-              aria-label={
+              ariaLabel={
                 automation.status === "enabled"
                   ? "Disable automation"
                   : "Enable automation"
@@ -487,7 +487,7 @@ const AutomationListContent: React.FC = () => {
             <RowAction
               icon={Trash}
               label="Delete automation"
-              tone="destructive"
+              tone="danger"
               onClick={() => void requestDelete(automation.id)}
             />
           )}
@@ -553,7 +553,7 @@ const AutomationListContent: React.FC = () => {
             {() => groups.length === 0 ? (
               <NoResultsState resource="automations" embedded onClear={filters.clear} />
             ) : (<Accordion
-              type="multiple"
+              mode="multiple"
               value={openGroups}
               onValueChange={onOpenGroupsChange}
               className="w-full"

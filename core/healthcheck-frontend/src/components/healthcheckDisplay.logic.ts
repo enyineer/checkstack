@@ -163,7 +163,7 @@ export interface TimelineBucket {
 
 /**
  * Map aggregated healthcheck buckets onto the chart kit's stacked-timeline
- * shape: healthy → ok, degraded → warn, unhealthy → down, with millisecond
+ * shape: healthy → success, degraded → warning, unhealthy → danger, with millisecond
  * epoch bucket bounds.
  */
 export function bucketsToStacked({
@@ -175,9 +175,9 @@ export function bucketsToStacked({
     start: new Date(bucket.bucketStart).getTime(),
     end: new Date(bucket.bucketEnd).getTime(),
     counts: {
-      ok: bucket.healthyCount,
-      warn: bucket.degradedCount,
-      down: bucket.unhealthyCount,
+      success: bucket.healthyCount,
+      warning: bucket.degradedCount,
+      danger: bucket.unhealthyCount,
     },
   }));
 }

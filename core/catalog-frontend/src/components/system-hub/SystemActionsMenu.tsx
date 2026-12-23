@@ -62,7 +62,7 @@ export const SystemActionsMenu: React.FC<{
     <DropdownMenuItem
       key={item.id}
       dense
-      tone={item.group === "danger" ? "destructive" : "default"}
+      tone={item.group === "danger" ? "danger" : "neutral"}
       onClick={() => {
         close();
         item.onSelect();
@@ -87,7 +87,7 @@ export const SystemActionsMenu: React.FC<{
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-60 p-1">
-        <MenuList label={`Actions for ${systemName}`}>
+        <MenuList ariaLabel={`Actions for ${systemName}`}>
           {sections.map((section, index) => (
             <div
               // Sections are positional groups in a fixed order.

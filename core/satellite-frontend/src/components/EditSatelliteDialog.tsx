@@ -123,7 +123,7 @@ export const EditSatelliteDialog: React.FC<Props> = ({
     <Dialog open onOpenChange={onClose}>
       {/* Top-anchored: the duration input and inline errors appear while the
           dialog is open. */}
-      <DialogContent size="default" anchor="top">
+      <DialogContent size="md" anchor="top">
         <DialogHeader>
           <DialogTitle>Edit satellite</DialogTitle>
           <DialogDescription>
@@ -181,21 +181,21 @@ export const EditSatelliteDialog: React.FC<Props> = ({
                       setThresholdMs(5 * 60_000);
                     }
                   }}
-                  aria-label="Use the platform default"
+                  ariaLabel="Use the platform default"
                 />
               </Panel>
               {!useDefaultThreshold && (
                 <DurationInput
                   id="edit-sat-threshold"
                   storedAs="ms"
-                  value={thresholdMs}
-                  onChange={setThresholdMs}
+                  value={thresholdMs ?? null}
+                  onValueChange={(next) => setThresholdMs(next ?? undefined)}
                   presets={OFFLINE_THRESHOLD_PRESETS}
                   min={OFFLINE_THRESHOLD_MIN}
                   max={OFFLINE_THRESHOLD_MAX}
                   unitAriaLabel="Offline after unit"
                   invalid={Boolean(thresholdError)}
-                  aria-describedby={
+                  ariaDescribedBy={
                     thresholdError ? "edit-sat-threshold-error" : undefined
                   }
                 />

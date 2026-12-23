@@ -95,7 +95,7 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
       {/* Top-anchored: inline errors, the team picker and (when editing) the
           team access list change the height while the dialog is open. */}
-      <DialogContent size="default" anchor="top">
+      <DialogContent size="md" anchor="top">
         <DialogHeader>
           <DialogTitle>{initialData ? "Edit group" : "Add group"}</DialogTitle>
           <DialogDescription>

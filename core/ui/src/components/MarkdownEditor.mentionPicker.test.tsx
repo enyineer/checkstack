@@ -74,7 +74,7 @@ async function renderOpenPicker(): Promise<void> {
     return (
       <MarkdownEditor
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
         onMentionSearch={async () => OPTIONS}
       />
     );

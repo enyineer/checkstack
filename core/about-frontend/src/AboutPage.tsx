@@ -157,7 +157,7 @@ export function AboutPage() {
             {/* Allowed panel: glyph shape + word, never hue alone. */}
             <div className={PANEL_CLASS}>
               <Subheading
-                level={4}
+                headingLevel={4}
                 icon={<StatusGlyph status="up" />}
                 className="text-status-up-text"
               >
@@ -176,7 +176,7 @@ export function AboutPage() {
             {/* Not-allowed panel: glyph shape + word. */}
             <div className={PANEL_CLASS}>
               <Subheading
-                level={4}
+                headingLevel={4}
                 icon={<StatusGlyph status="down" />}
                 className="text-status-down-text"
               >
@@ -219,7 +219,7 @@ export function AboutPage() {
           )}
 
           {error && (
-            <Alert variant="error">
+            <Alert tone="danger">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
@@ -269,7 +269,7 @@ export function AboutPage() {
                   packages of a plugin are one plugin). */}
               {features.length > 0 && (
                 <div>
-                  <Subheading level={4} className="mb-3">
+                  <Subheading headingLevel={4} className="mb-3">
                     Loaded plugins ({features.length})
                   </Subheading>
                   <DataTable

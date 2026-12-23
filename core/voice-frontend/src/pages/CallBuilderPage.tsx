@@ -250,7 +250,7 @@ function CallBuilderForm({
         "You have unsaved changes. If you leave now, they will be lost.",
       confirmLabel: "Discard",
       cancelLabel: "Keep editing",
-      variant: "warning",
+      tone: "warning",
     },
   });
   const saving = createMutation.isPending || updateMutation.isPending;
@@ -379,8 +379,8 @@ function CallBuilderForm({
                   code: l.code,
                   label: l.label,
                 }))}
-                active={locale}
-                onChange={setLocale}
+                value={locale}
+                onValueChange={setLocale}
               />
             </div>
           }
@@ -440,7 +440,7 @@ function CallBuilderForm({
           ]}
           issues={issues}
           dirty={dirty}
-          saving={saving}
+          pending={saving}
           onSave={save}
           onDiscard={discard}
           onCancel={() => void cancel()}

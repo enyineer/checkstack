@@ -160,7 +160,7 @@ export const SignInMethodsCard: React.FC = () => {
     >
       <div className="space-y-4">
         {error && (
-          <Alert variant="error">
+          <Alert tone="danger">
             <AlertContent>
               <AlertDescription>{error}</AlertDescription>
             </AlertContent>

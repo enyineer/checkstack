@@ -191,7 +191,7 @@ export function SystemOverridesSheet({
                 <Toggle
                   checked={row.enabled}
                   disabled={readOnly}
-                  aria-label="Run on this system"
+                  ariaLabel="Run on this system"
                   onCheckedChange={(enabled) => onChange({ ...row, enabled })}
                 />
                 {row.enabled ? "Runs on this system" : "Paused on this system"}

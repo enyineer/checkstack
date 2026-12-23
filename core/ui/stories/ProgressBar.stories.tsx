@@ -5,7 +5,7 @@ const meta: Meta<typeof ProgressBar> = {
   title: "Components/Display/ProgressBar",
   component: ProgressBar,
   tags: ["autodocs"],
-  args: { value: 42, label: "Storage used" },
+  args: { value: 42, ariaLabel: "Storage used" },
 };
 
 export default meta;
@@ -17,10 +17,10 @@ export const Default: Story = {};
 export const Tones: Story = {
   render: () => (
     <div className="max-w-sm space-y-3">
-      {(["default", "ok", "warn", "down", "info"] as const).map((tone, index) => (
+      {(["neutral", "success", "warning", "danger", "info"] as const).map((tone, index) => (
         <div key={tone} className="space-y-1">
           <p className="text-xs text-muted-foreground">{tone}: {(index + 1) * 18}%</p>
-          <ProgressBar value={(index + 1) * 18} tone={tone} label={`Tone ${tone}`} />
+          <ProgressBar value={(index + 1) * 18} tone={tone} ariaLabel={`Tone ${tone}`} />
         </div>
       ))}
     </div>
@@ -30,7 +30,7 @@ export const Tones: Story = {
 export const Small: Story = {
   render: () => (
     <div className="max-w-sm">
-      <ProgressBar value={3} max={10} size="sm" label="Budget used" valueText="3 of 10 hours" />
+      <ProgressBar value={3} max={10} size="sm" ariaLabel="Budget used" valueText="3 of 10 hours" />
     </div>
   ),
 };

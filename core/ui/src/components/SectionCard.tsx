@@ -236,7 +236,7 @@ export const SectionCardSubheading: React.FC<{
   className?: string;
 }> = ({ children, count, className }) => (
   <Subheading
-    tone="label"
+    variant="label"
     count={count}
     className={cn("px-4 pb-0.5 pt-2.5", className)}
   >
@@ -271,7 +271,7 @@ export interface SectionCardRowProps {
   /** Indent the row under the row above it (a detail of that row). */
   inset?: boolean;
   /** Accessible name of the link or button, when the visible text is not enough. */
-  "aria-label"?: string;
+  ariaLabel?: string;
   className?: string;
 }
 
@@ -297,7 +297,7 @@ export const SectionCardRow: React.FC<SectionCardRowProps> = ({
   actions,
   inset = false,
   className,
-  "aria-label": ariaLabel,
+  ariaLabel,
 }) => {
   const content = (
     <>
@@ -367,20 +367,20 @@ export const SectionCardRow: React.FC<SectionCardRowProps> = ({
  * "empty".
  */
 export const SectionCardMessage: React.FC<{
-  tone?: "empty" | "error";
+  kind?: "empty" | "error";
   children: React.ReactNode;
   /** A trailing {@link SectionCardAction} ("Retry", "Create SLO"). */
   action?: React.ReactNode;
   className?: string;
-}> = ({ tone = "empty", children, action, className }) => (
+}> = ({ kind = "empty", children, action, className }) => (
   <div
-    role={tone === "error" ? "alert" : undefined}
+    role={kind === "error" ? "alert" : undefined}
     className={cn(
       "flex min-h-10 flex-wrap items-center gap-x-2 gap-y-0.5 px-4 py-2 text-sm text-muted-foreground",
       className,
     )}
   >
-    {tone === "error" && (
+    {kind === "error" && (
       <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
     )}
     <span className="min-w-0">{children}</span>
@@ -499,9 +499,9 @@ export const SectionFooterRow: React.FC<{
  */
 export const SectionCardSkeletonRows: React.FC<{
   rows?: number;
-  label?: string;
-}> = ({ rows = 2, label }) => (
-  <SectionCardList aria-label={label}>
+  ariaLabel?: string;
+}> = ({ rows = 2, ariaLabel }) => (
+  <SectionCardList aria-label={ariaLabel}>
     {Array.from({ length: rows }, (_, index) => (
       <li
         key={index}
@@ -535,6 +535,6 @@ export const SectionCardSkeleton: React.FC<{
     aria-busy="true"
     data-section-skeleton
   >
-    <SectionCardSkeletonRows rows={rows} label={`Loading ${title}`} />
+    <SectionCardSkeletonRows rows={rows} ariaLabel={`Loading ${title}`} />
   </SectionCard>
 );

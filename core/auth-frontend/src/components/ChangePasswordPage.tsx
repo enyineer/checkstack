@@ -133,7 +133,7 @@ export const ChangePasswordPage = () => {
         <form {...formErrors.formProps({ onSubmit: handleSubmit })}>
           <CardContent className="space-y-4">
             {error && (
-              <Alert variant="error">
+              <Alert tone="danger">
                 <AlertIcon>
                   <AlertCircle className="h-4 w-4" />
                 </AlertIcon>

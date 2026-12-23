@@ -72,7 +72,7 @@ export const ActionListEditor: React.FC<ActionListEditorProps> = ({
 
   const list = useStepList<ActionInput>({
     steps: value,
-    onChange,
+    onStepsChange: onChange,
     keyPrefix: "act",
     noun: "Step",
     // Clone with FRESH ids deduped against every id in the automation so the
@@ -124,7 +124,7 @@ export const ActionListEditor: React.FC<ActionListEditorProps> = ({
           stepKey,
           dragHandleProps,
           reorder,
-          onChange: onStepChange,
+          onStepChange: onStepChange,
           onDelete,
           onDuplicate,
         }) => (

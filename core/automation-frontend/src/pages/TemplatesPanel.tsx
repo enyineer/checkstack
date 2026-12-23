@@ -93,7 +93,7 @@ export const TemplatesPanel: React.FC = () => {
       >
         {() => (grouped.map(([category, items]) => (
           <section key={category} className="space-y-3">
-            <Subheading level={2} className="text-muted-foreground">
+            <Subheading headingLevel={2} className="text-muted-foreground">
               {category}
             </Subheading>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

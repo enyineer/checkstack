@@ -116,7 +116,7 @@ function LevelSection({
         </div>
 
         {fixedByEnvironment ? (
-          <Alert variant="info">
+          <Alert tone="info">
             <AlertDescription>
               Your server administrator set this level, so it cannot be changed
               here.

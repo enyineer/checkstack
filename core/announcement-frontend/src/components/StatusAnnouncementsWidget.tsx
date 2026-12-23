@@ -76,7 +76,7 @@ export const StatusAnnouncementsWidget: React.FC<
                       statusKindStyles[kind].text,
                     )}
                   />
-                  <Subheading level={4}>{a.title}</Subheading>
+                  <Subheading headingLevel={4}>{a.title}</Subheading>
                   <StatusBadge
                     size="sm"
                     status={kind}

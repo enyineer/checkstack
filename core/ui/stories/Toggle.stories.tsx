@@ -18,7 +18,7 @@ const InteractiveToggle = () => {
       <Toggle
         checked={checked}
         onCheckedChange={setChecked}
-        aria-label="Enable feature"
+        ariaLabel="Enable feature"
       />
       <span className="text-sm">{checked ? "Enabled" : "Disabled"}</span>
     </div>
@@ -37,7 +37,7 @@ export const Disabled: Story = {
       onCheckedChange={() => {
         /* readonly */
       }}
-      aria-label="Read-only toggle"
+      ariaLabel="Read-only toggle"
     />
   ),
 };
@@ -46,8 +46,8 @@ export const Disabled: Story = {
 export const OnAndOff: Story = {
   render: () => (
     <div className="flex items-center gap-3">
-      <Toggle checked onCheckedChange={() => {}} aria-label="On" />
-      <Toggle checked={false} onCheckedChange={() => {}} aria-label="Off" />
+      <Toggle checked onCheckedChange={() => {}} ariaLabel="On" />
+      <Toggle checked={false} onCheckedChange={() => {}} ariaLabel="Off" />
     </div>
   ),
 };

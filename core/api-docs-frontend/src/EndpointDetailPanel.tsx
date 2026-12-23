@@ -40,7 +40,7 @@ import { parseInputText, planTryIt, tryItEnvelope, tryItErrorEnvelope } from "./
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2">
-      <Subheading level={4}>{title}</Subheading>
+      <Subheading headingLevel={4}>{title}</Subheading>
       {children}
     </section>
   );
@@ -129,7 +129,7 @@ function AccessSection({
 function ErrorsTable({ errors }: { errors: EndpointDetail["errors"] }) {
   return (
     <div className="overflow-clip rounded-md border border-border bg-card">
-      <Table scrollLabel="Errors" density="compact">
+      <Table scrollAriaLabel="Errors" density="compact">
         <TableHeader>
           <TableRow>
             <TableHead>Code</TableHead>
@@ -197,7 +197,7 @@ function TryIt({
         title: plan.confirmation.title,
         description: plan.confirmation.message,
         confirmLabel: "Send",
-        variant: plan.confirmation.variant,
+        tone: plan.confirmation.variant,
       });
       if (!confirmed) return;
     }
@@ -213,7 +213,7 @@ function TryIt({
           : "It is a write: you will be asked to confirm."}
       </p>
       {plan.blockedReason ? (
-        <Alert variant="info">
+        <Alert tone="info">
           <AlertIcon />
           <AlertContent>
             <AlertDescription>{plan.blockedReason}</AlertDescription>
@@ -236,7 +236,7 @@ function TryIt({
             result={result}
             density="compact"
             onRunAgain={() => void onClick()}
-            running={sending}
+            pending={sending}
           />
         </div>
       )}
@@ -285,7 +285,7 @@ export function EndpointDetailPanel({
   return (
     <div className="space-y-5 border-t border-border bg-card p-4">
       {detail.deprecated && (
-        <Alert variant="warning">
+        <Alert tone="warning">
           <AlertIcon>
             <TriangleExclamationPoint className="size-4" />
           </AlertIcon>
@@ -362,7 +362,7 @@ export function EndpointDetailPanel({
         >
           <SchemaViewer
             schema={detail.inputSchema}
-            label="Input"
+            ariaLabel="Input"
             emptyText="This endpoint takes no input."
             example={detail.exampleInput}
           />
@@ -370,7 +370,7 @@ export function EndpointDetailPanel({
         <Section title="Output">
           <SchemaViewer
             schema={detail.outputSchema}
-            label="Output"
+            ariaLabel="Output"
             emptyText="No response body."
             example={detail.exampleOutput}
           />
@@ -424,7 +424,7 @@ export function EndpointDetailPanel({
         />
         <CopyableValue
           value={requests[tab]}
-          label={tab === "sdk" ? "SDK snippet" : `${tab} snippet`}
+          noun={tab === "sdk" ? "SDK snippet" : `${tab} snippet`}
           multiline
         />
         <p className="text-xs text-muted-foreground">

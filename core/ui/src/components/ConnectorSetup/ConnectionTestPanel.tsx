@@ -133,7 +133,7 @@ export function ConnectionTestPanel({
         )}
       </div>
       {state.phase === "done" && state.result.ok && (
-        <Alert variant="success">
+        <Alert tone="success">
           <AlertIcon>
             <CheckCircle2 className="size-4" aria-hidden />
           </AlertIcon>
@@ -147,7 +147,7 @@ export function ConnectionTestPanel({
         </Alert>
       )}
       {state.phase === "done" && !state.result.ok && (
-        <Alert variant="error">
+        <Alert tone="danger">
           <AlertIcon>
             <CircleExclamationPoint className="size-4" aria-hidden />
           </AlertIcon>

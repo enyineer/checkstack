@@ -91,7 +91,7 @@ export function TracesQueryEditor({
     <FormGrid>
       <FormRow label="Trace stream">
         <Select
-          value={query.streamId || undefined}
+          value={query.streamId || null}
           onValueChange={(streamId) =>
             onChange({ ...query, streamId, serviceName: "", spanName: "" })
           }
@@ -185,7 +185,7 @@ export function TracesQueryEditor({
             <Toggle
               checked={query.onlyErrors}
               onCheckedChange={(onlyErrors) => onChange({ ...query, onlyErrors })}
-              aria-label="Only traces with errors"
+              ariaLabel="Only traces with errors"
             />
             <span className="text-sm">Only traces with errors</span>
           </div>
@@ -194,8 +194,8 @@ export function TracesQueryEditor({
         <NumberInput
               id="traces-query-limit"
               value={query.limit}
-              onChange={(next) => {
-                if (next !== undefined && next !== query.limit) onChange({ ...query, limit: next });
+              onValueChange={(next) => {
+                if (next !== null && next !== query.limit) onChange({ ...query, limit: next });
               }}
               min={1}
               max={TRACES_MAX_LIMIT}

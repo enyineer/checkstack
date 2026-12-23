@@ -183,7 +183,7 @@ interface DataTableBaseProps<TData, TView extends string> {
 /** Rows the reader can tick, for an action on several at once. */
 export interface ListSelection<TData> {
   selected: ReadonlySet<string>;
-  onChange: (selected: Set<string>) => void;
+  onSelectedChange: (selected: Set<string>) => void;
   /** Rows the reader may not change have no checkbox. Default: every row. */
   canSelect?: (row: TData) => boolean;
 }

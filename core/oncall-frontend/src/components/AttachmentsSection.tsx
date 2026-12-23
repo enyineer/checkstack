@@ -274,7 +274,7 @@ export const AttachmentsSection: React.FC<{
             {KIND_LABELS[kind]}
           </Label>
           {kind === "team" ? (
-            <Select value={targetId ?? ""} onValueChange={setTargetId}>
+            <Select value={targetId ?? null} onValueChange={setTargetId}>
               <SelectTrigger id="oc-attach-target" aria-label="Team">
                 <SelectValue placeholder="Pick a team" />
               </SelectTrigger>
@@ -297,7 +297,7 @@ export const AttachmentsSection: React.FC<{
               action="manage"
               noun={kind}
               value={targetId}
-              onChange={setTargetId}
+              onValueChange={setTargetId}
             />
           )}
         </div>

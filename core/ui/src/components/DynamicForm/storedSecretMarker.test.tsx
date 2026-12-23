@@ -48,7 +48,7 @@ function Harness({
       onDefaultsFilled={() => {}}
       schema={schema}
       value={value}
-      onChange={(next) => {
+      onValueChange={(next) => {
         setValue(next);
         onValue(next);
       }}
@@ -99,7 +99,7 @@ describe("SecretField with a stored-secret marker", () => {
 
   it("a typed value still renders as a normal password input", () => {
     const { container, queryByText } = render(
-      <DynamicForm onDefaultsFilled={() => {}} schema={schema} value={{ token: "typed" }} onChange={() => {}} />,
+      <DynamicForm onDefaultsFilled={() => {}} schema={schema} value={{ token: "typed" }} onValueChange={() => {}} />,
     );
     expect(container.querySelector("input")?.value).toBe("typed");
     expect(queryByText("Stored secret")).toBeNull();

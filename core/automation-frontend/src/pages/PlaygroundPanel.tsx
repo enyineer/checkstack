@@ -129,7 +129,7 @@ const TemplatePlaygroundContent: React.FC = () => {
           <CardContent className="p-0">
             <CodeEditor
               value={template}
-              onChange={setTemplate}
+              onValueChange={setTemplate}
               language="markdown"
               minHeight="320px"
             />
@@ -142,7 +142,7 @@ const TemplatePlaygroundContent: React.FC = () => {
           <CardContent className="p-0">
             <CodeEditor
               value={contextText}
-              onChange={setContextText}
+              onValueChange={setContextText}
               language="json"
               minHeight="320px"
             />
@@ -165,7 +165,7 @@ const TemplatePlaygroundContent: React.FC = () => {
           <ResultViewer
             result={playgroundEnvelope(result)}
             onRunAgain={handleRender}
-            running={renderMutation.isPending}
+            pending={renderMutation.isPending}
           />
         ) : (
           <p className="rounded-lg border border-border bg-card p-4 text-sm italic text-muted-foreground">

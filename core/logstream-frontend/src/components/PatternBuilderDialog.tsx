@@ -322,7 +322,7 @@ function ChipEditor({
 }) {
   return (
     <div className="space-y-2">
-      <Panel tone="inset" className="flex flex-wrap gap-1.5">
+      <Panel surface="inset" className="flex flex-wrap gap-1.5">
         {chips.map((chip, index) => {
           const key = `${index}:${chip.text}`;
           if (chip.isVariable) {
@@ -388,14 +388,14 @@ function LivePreview({
 
   if (!active) {
     return (
-      <Panel tone="inset" className="text-xs text-muted-foreground">
+      <Panel surface="inset" className="text-xs text-muted-foreground">
         Mark at least one fixed word to preview matches.
       </Panel>
     );
   }
 
   return (
-    <Panel tone="inset" className="space-y-2">
+    <Panel surface="inset" className="space-y-2">
       {isError ? (
         <p className="text-xs text-muted-foreground">
           Preview is unavailable right now. You can still save the pattern.

@@ -42,7 +42,7 @@ const TAB_LABEL: Record<KindTab, string> = {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="space-y-2">
-      <Subheading level={4}>{title}</Subheading>
+      <Subheading headingLevel={4}>{title}</Subheading>
       {children}
     </section>
   );
@@ -155,7 +155,7 @@ function Fields({ kind }: { kind: KindDescription }) {
         {kind.extensions.length > 0 ? ", with fields other plugins add marked \"added by\"" : ""}.
       </p>
       <SchemaViewer
-        label={`${kind.kind} fields`}
+        ariaLabel={`${kind.kind} fields`}
         schema={schema}
         showExample={false}
       />
@@ -232,7 +232,7 @@ function Extensions({ kind }: { kind: KindDescription }) {
             </>
           ) : null}
           <SchemaViewer
-            label={`${extension.namespace} fields`}
+            ariaLabel={`${extension.namespace} fields`}
             schema={extension.specSchema}
             showExample={false}
           />
@@ -293,7 +293,7 @@ function Variants({ kind }: { kind: KindDescription }) {
             {chosen ? (
               <div className="space-y-3">
                 {chosen.description && <MarkdownBlock>{chosen.description}</MarkdownBlock>}
-                <SchemaViewer label={`${chosen.label} fields`} schema={chosen.specSchema} showExample={false} />
+                <SchemaViewer ariaLabel={`${chosen.label} fields`} schema={chosen.specSchema} showExample={false} />
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">Choose a variant to see its fields.</p>

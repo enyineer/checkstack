@@ -33,7 +33,7 @@ function Demo(props: {
       <MarkdownEditor
         id="story-editor"
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
         placeholder="Describe the status update..."
         rows={props.rows}
         showToolbar={props.showToolbar}

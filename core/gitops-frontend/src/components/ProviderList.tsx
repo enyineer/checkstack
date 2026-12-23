@@ -91,7 +91,7 @@ export const ProviderList = () => {
       title: "Delete provider",
       description: `Are you sure you want to delete the provider for "${provider.name}"? All provenance tracking will be removed.`,
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) deleteMutation.mutate({ id: provider.id });
   };
@@ -138,7 +138,7 @@ export const ProviderList = () => {
           <RowAction
             icon={Trash}
             label="Delete provider"
-            tone="destructive"
+            tone="danger"
             onClick={() =>
               void requestDelete({
                 id: provider.id,

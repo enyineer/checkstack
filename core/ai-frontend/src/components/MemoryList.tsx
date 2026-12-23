@@ -70,7 +70,7 @@ export function MemoryList({
       title: "Delete memory",
       description: `Delete "${target.recallHint}"? The assistant will no longer recall it.`,
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) deleteMemory.mutate({ id: target.id });
   };
@@ -122,7 +122,7 @@ export function MemoryList({
                 <Toggle
                   checked={m.alwaysInject}
                   disabled={setAlwaysInject.isPending}
-                  aria-label="Always apply this memory"
+                  ariaLabel="Always apply this memory"
                   onCheckedChange={(checked) =>
                     void setAlwaysInject.mutateAsync({
                       id: m.id,

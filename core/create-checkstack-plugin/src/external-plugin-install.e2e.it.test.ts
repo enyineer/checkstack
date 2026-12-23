@@ -150,7 +150,7 @@ function injectCodeEditor({
     '        value="const probe = 1;"',
     '        language="typescript"',
     '        minHeight="120px"',
-    "        onChange={() => {}}",
+    "        onValueChange={() => {}}",
     "      />",
     "    </div>",
     "  </PageLayout>",

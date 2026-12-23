@@ -84,7 +84,7 @@ export interface LinksEditorProps<T extends HotLink> {
   /** Called when the user removes a link. */
   onRemove: (link: T) => Promise<void> | void;
   /** Whether an add or remove mutation is currently in flight. */
-  busy?: boolean;
+  pending?: boolean;
   /** Heading shown above the list. Defaults to "Links". */
   title?: string;
   /** Help text under the heading. */
@@ -132,7 +132,7 @@ export function LinksEditor<T extends HotLink>({
   onAdd,
   onEdit,
   onRemove,
-  busy,
+  pending,
   title = "Links",
   description,
   hideTitle = false,
@@ -267,14 +267,14 @@ export function LinksEditor<T extends HotLink>({
                       variant="secondary"
                       size="sm"
                       onClick={cancelEdit}
-                      disabled={busy}
+                      disabled={pending}
                     >
                       Cancel
                     </Button>
                     <Button
                       size="sm"
                       onClick={() => void handleSaveEdit()}
-                      disabled={busy}
+                      disabled={pending}
                     >
                       Save changes
                     </Button>
@@ -324,7 +324,7 @@ export function LinksEditor<T extends HotLink>({
                     variant="ghost"
                     size="sm"
                     onClick={() => beginEdit(link)}
-                    disabled={busy}
+                    disabled={pending}
                     aria-label="Edit link"
                   >
                     <Pencil className="h-4 w-4" />
@@ -335,7 +335,7 @@ export function LinksEditor<T extends HotLink>({
                     variant="ghost"
                     size="sm"
                     onClick={() => void onRemove(link)}
-                    disabled={busy}
+                    disabled={pending}
                     aria-label="Remove link"
                   >
                     <Trash className="h-4 w-4" />
@@ -350,7 +350,7 @@ export function LinksEditor<T extends HotLink>({
       )}
 
       {canManage && !adding && (
-        <Button variant="secondary" size="sm" onClick={() => setAdding(true)} disabled={busy}>
+        <Button variant="secondary" size="sm" onClick={() => setAdding(true)} disabled={pending}>
           <Plus className="h-4 w-4" />
           Add link
         </Button>
@@ -400,7 +400,7 @@ export function LinksEditor<T extends HotLink>({
           <div className="flex gap-2">
             <Button
               onClick={() => void handleAdd()}
-              disabled={busy}
+              disabled={pending}
               size="sm"
             >
               <Plus className="h-4 w-4" />
@@ -413,7 +413,7 @@ export function LinksEditor<T extends HotLink>({
                 setAdding(false);
                 setError(undefined);
               }}
-              disabled={busy}
+              disabled={pending}
             >
               Cancel
             </Button>

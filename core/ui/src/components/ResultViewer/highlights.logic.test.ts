@@ -189,7 +189,7 @@ describe("outcomePresentation", () => {
 
   it("says what was seen in one sentence, without repeating the rule", () => {
     const shown = outcomePresentation({ rule: { ...rule, state: "fail", reason: "mismatch", actual: "200", actualType: "number", message: "Status code should be 500, but was 200" } });
-    expect(shown).toEqual({ label: "Failed", tone: "fail", flagged: true, detail: "Got 200 (number)." });
+    expect(shown).toEqual({ label: "Failed", state: "fail", flagged: true, detail: "Got 200 (number)." });
     expect(outcomePresentation({ rule: { ...rule, state: "fail", reason: "notFound" } }).detail).toBe("Field not present in the result.");
   });
 
@@ -197,12 +197,12 @@ describe("outcomePresentation", () => {
     const group = { mode: "none" as const, state: "pass" as const };
     expect(outcomePresentation({ rule: { ...rule, state: "fail", reason: "mismatch", actual: "200", actualType: "number" }, group })).toEqual({
       label: "Did not match",
-      tone: "neutral",
+      state: "neutral",
       flagged: false,
     });
     expect(
       outcomePresentation({ rule: { ...rule, state: "pass", actual: "500", actualType: "number" }, group: { mode: "none", state: "fail" } }),
-    ).toEqual({ label: "Matched (counts against)", tone: "neutral", flagged: false, detail: "Got 500 (number)." });
+    ).toEqual({ label: "Matched (counts against)", state: "neutral", flagged: false, detail: "Got 500 (number)." });
     // A missing field still fails the group.
     expect(outcomePresentation({ rule: { ...rule, state: "fail", reason: "notFound" }, group }).flagged).toBe(true);
   });

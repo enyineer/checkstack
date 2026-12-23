@@ -138,7 +138,7 @@ function UpdateCheckSection({
         </div>
 
         {forcedOff && (
-          <Alert variant="info">
+          <Alert tone="info">
             <AlertDescription>
               The update check is turned off by the server configuration
               (CHECKSTACK_UPDATE_CHECK=off) and cannot be changed here. Remove the
@@ -151,7 +151,7 @@ function UpdateCheckSection({
           settings={updatesSettings}
           value={value}
           onSave={(next) => save.mutateAsync(next)}
-          saving={save.isPending}
+          pending={save.isPending}
           saveLabel="Save update settings"
         />
       </div>

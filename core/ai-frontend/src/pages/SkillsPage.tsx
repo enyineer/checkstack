@@ -116,7 +116,7 @@ const SkillsContent: React.FC = () => {
       title: "Delete skill",
       description: `Delete "${skill.name}"? This cannot be undone.`,
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) deleteMutation.mutate({ id: skill.id });
   };
@@ -222,7 +222,7 @@ const SkillsContent: React.FC = () => {
               return (
                 <ClickableCard
                   key={skill.id}
-                  label={`Open ${skill.name}`}
+                  ariaLabel={`Open ${skill.name}`}
                   onActivate={() => setViewing(skill)}
                   className="flex h-full min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4 hover:border-border-strong"
                 >
@@ -461,7 +461,7 @@ const SkillsContent: React.FC = () => {
                           <Panel
                             as="li"
                             key={f.key}
-                            tone="inset"
+                            surface="inset"
                             padding="none"
                             className="px-3 py-2"
                           >

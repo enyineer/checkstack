@@ -117,7 +117,7 @@ const value = { ok: true, checks: [{ name: "db", ms: 12 }, { name: "cache", ms: 
 
 export const Tree: Story = {
   render: () => (
-    <ResultTree value={value} sectionId="result" label="Result" viewerId="parts" mode="inspect" />
+    <ResultTree value={value} sectionId="result" ariaLabel="Result" viewerId="parts" mode="inspect" />
   ),
 };
 
@@ -144,7 +144,7 @@ export const PickableValuePopover: Story = {
 /** Pick mode in the tree: Enter on a value opens its popover, Shift+Enter adds directly. */
 export const TreePickMode: Story = {
   render: () => (
-    <ResultTree value={value} sectionId="result" label="Result" viewerId="parts-pick" mode="pick" onPick={() => {}} />
+    <ResultTree value={value} sectionId="result" ariaLabel="Result" viewerId="parts-pick" mode="pick" onPick={() => {}} />
   ),
 };
 

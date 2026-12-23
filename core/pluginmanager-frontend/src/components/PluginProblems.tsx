@@ -11,7 +11,7 @@ import { codeIn, pluginProblems, type PluginProblem } from "./pluginDisplay.logi
 export const PluginProblemAlert: React.FC<{ problem: PluginProblem }> = ({
   problem,
 }) => (
-  <Alert variant={problem.tone} className="mt-2">
+  <Alert tone={problem.tone} className="mt-2">
     <AlertContent className="min-w-0 text-sm">
       <strong>{problem.headline}</strong>
       <p className="break-words">{problem.message}</p>
@@ -49,6 +49,6 @@ export const InstallFailure: React.FC<{ headline: string; message: string }> = (
   message,
 }) => (
   <PluginProblemAlert
-    problem={{ tone: "error", headline, message, code: codeIn(message) }}
+    problem={{ tone: "danger", headline, message, code: codeIn(message) }}
   />
 );

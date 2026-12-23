@@ -19,9 +19,9 @@ function Harness({ initial, multiple }: { initial: string | string[] | null; mul
       <ResourcePicker
         id="picker"
         noun="system"
-        multiple={multiple}
-        value={value}
-        onChange={setValue}
+        {...(multiple
+          ? { mode: "multiple" as const, value: Array.isArray(value) ? value : [], onValueChange: setValue }
+          : { value: Array.isArray(value) ? null : value, onValueChange: setValue })}
         search={async ({ query, offset }) => {
           const matches = ALL.filter((item) => item.name.toLowerCase().includes(query.toLowerCase()));
           return { items: matches.slice(offset, offset + 2), hasMore: matches.length > offset + 2 };
@@ -113,10 +113,10 @@ describe("DurationInput", () => {
   afterEach(() => cleanup());
 
   function NumberHarness() {
-    const [value, setValue] = useState<number | undefined>(300_000);
+    const [value, setValue] = useState<number | null>(300_000);
     return (
       <>
-        <DurationInput id="d" storedAs="ms" presets={["30s", "5min"]} min="10s" value={value} onChange={setValue} />
+        <DurationInput id="d" storedAs="ms" presets={["30s", "5min"]} min="10s" value={value} onValueChange={setValue} />
         <output data-testid="value">{String(value)}</output>
       </>
     );

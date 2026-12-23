@@ -28,11 +28,11 @@ export interface ConfirmOptions {
   /** Text of the confirm button. Default "Confirm". */
   confirmLabel?: string;
   /** Text of the confirm button while `run` runs. Default: `confirmLabel`. */
-  runningLabel?: string;
+  pendingLabel?: string;
   /** Text of the cancel button. Default "Cancel". */
   cancelLabel?: string;
   /** `danger` (default) styles the confirm button as destructive. */
-  variant?: ConfirmationModalProps["variant"];
+  tone?: ConfirmationModalProps["tone"];
   /** Which button is the filled, focused one. See {@link ConfirmationModalProps.mainAction}. */
   mainAction?: ConfirmationModalProps["mainAction"];
   /**
@@ -127,8 +127,8 @@ function toOptions({
       wording.sentence
     ),
     confirmLabel: wording.button,
-    runningLabel: wording.running,
-    variant: wording.tone === "danger" ? "danger" : "info",
+    pendingLabel: wording.running,
+    tone: wording.tone === "danger" ? "danger" : "info",
     confirmPhrase: subject.typeToConfirm ? subject.name : undefined,
     run: subject.run,
   };
@@ -180,7 +180,7 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({
             description: loses,
             confirmLabel: "Discard changes",
             cancelLabel: "Keep editing",
-            variant: "warning",
+            tone: "warning",
             mainAction: "cancel",
           }),
       }),
@@ -223,16 +223,18 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({
       {children}
       {options ? (
         <ConfirmationModal
-          isOpen={isOpen}
-          onClose={() => settle(false)}
+          open={isOpen}
+          onOpenChange={(open) => {
+            if (!open) settle(false);
+          }}
           onConfirm={() => void onConfirm()}
           title={options.title}
-          message={options.description}
-          confirmText={options.confirmLabel}
-          cancelText={options.cancelLabel}
-          variant={options.variant}
-          isLoading={isRunning}
-          loadingText={options.runningLabel}
+          description={options.description}
+          confirmLabel={options.confirmLabel}
+          cancelLabel={options.cancelLabel}
+          tone={options.tone}
+          pending={isRunning}
+          pendingLabel={options.pendingLabel}
           error={error}
           mainAction={options.mainAction}
           confirmPhrase={options.confirmPhrase}

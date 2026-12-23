@@ -160,15 +160,15 @@ const SettingsContent: React.FC = () => {
   const sizeCapEditor = useEditorForm({
     data: readyData(sizeCapQuery),
     key: () => "size-cap",
-    toForm: (cfg): { warnMb: number | undefined; blockMb: number | undefined } => ({
+    toForm: (cfg): { warnMb: number | null; blockMb: number | null } => ({
       warnMb: cfg.warnBytes / (1024 * 1024),
       blockMb: cfg.blockBytes / (1024 * 1024),
     }),
-    initial: { warnMb: undefined, blockMb: undefined },
+    initial: { warnMb: null, blockMb: null },
   });
   const { warnMb, blockMb } = sizeCapEditor.form;
-  const setWarnMb = (value: number | undefined) => sizeCapEditor.patch({ warnMb: value });
-  const setBlockMb = (value: number | undefined) => sizeCapEditor.patch({ blockMb: value });
+  const setWarnMb = (value: number | null) => sizeCapEditor.patch({ warnMb: value });
+  const setBlockMb = (value: number | null) => sizeCapEditor.patch({ blockMb: value });
 
   if (accessLoading) return <LoadingSpinner />;
   if (!allowed) {
@@ -305,13 +305,13 @@ const SettingsContent: React.FC = () => {
     <SettingsPageLayout title="Script packages">
       <div className="space-y-6">
       {error && (
-        <Alert variant="error">
+        <Alert tone="danger">
           <AlertTitle>Something went wrong</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
       {failedReads.length > 0 && (
-        <Alert variant="error">
+        <Alert tone="danger">
           <AlertTitle>Some settings could not be loaded</AlertTitle>
           <AlertDescription>
             Not loaded: {failedReads.map(({ label }) => label).join(", ")}.
@@ -609,7 +609,7 @@ const SettingsContent: React.FC = () => {
                   <div className="flex shrink-0 items-center gap-2">
                     {setEnabledMutation.allowed ? (
                       <Toggle
-                        aria-label={`Enable ${pkg.name}`}
+                        ariaLabel={`Enable ${pkg.name}`}
                         checked={pkg.enabled}
                         onCheckedChange={(enabled) =>
                           setEnabledMutation.mutate({ name: pkg.name, enabled })
@@ -655,7 +655,7 @@ const SettingsContent: React.FC = () => {
         description="Registry, where archives are stored, size caps and satellite sync."
       >
         <div>
-          <Accordion type="multiple" className="w-full">
+          <Accordion mode="multiple" className="w-full">
             <AccordionItem value="registry" className="border-b">
               <AccordionTrigger className="text-sm hover:no-underline">
                 Registry &amp; storage
@@ -677,7 +677,7 @@ const SettingsContent: React.FC = () => {
                     checked={ignoreScripts}
                     onCheckedChange={setIgnoreScripts}
                     disabled={!setRegistryMutation.allowed}
-                    aria-label="Ignore install scripts"
+                    ariaLabel="Ignore install scripts"
                   />
                   <span className="text-muted-foreground">
                     Ignore install scripts
@@ -750,7 +750,7 @@ const SettingsContent: React.FC = () => {
                     <NumberInput
                       id="warn-mb"
                       value={warnMb}
-                      onChange={setWarnMb}
+                      onValueChange={setWarnMb}
                       optional
                       min={1}
                       unit="MB"
@@ -762,7 +762,7 @@ const SettingsContent: React.FC = () => {
                     <NumberInput
                       id="block-mb"
                       value={blockMb}
-                      onChange={setBlockMb}
+                      onValueChange={setBlockMb}
                       optional
                       min={1}
                       unit="MB"
@@ -776,8 +776,8 @@ const SettingsContent: React.FC = () => {
                     type="button"
                     onClick={handleSaveSizeCap}
                     disabled={
-                      warnMb === undefined ||
-                      blockMb === undefined ||
+                      warnMb === null ||
+                      blockMb === null ||
                       setSizeCapMutation.isPending
                     }
                   >

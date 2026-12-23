@@ -95,7 +95,7 @@ const columns: ListColumns<Service> = {
     primary: { label: "Edit", icon: Pencil, to: `/services/${service.id}/edit` },
     more: [
       { label: "Mute", icon: BellOff, onClick: () => {} },
-      { label: "Delete", icon: Trash2, tone: "destructive", onClick: () => {} },
+      { label: "Delete", icon: Trash2, tone: "danger", onClick: () => {} },
     ],
   }),
 };
@@ -194,13 +194,13 @@ export const EmptyWithAWayToMore: Story = {
       noun={noun}
       getRowId={(service: Service) => service.id}
       view={{
-        label: "Which services to show",
+        ariaLabel: "Which services to show",
         options: [
           { value: "mine", label: "My teams", count: 0 },
           { value: "all", label: "All", count: 12 },
         ],
         value: "mine",
-        onChange: () => {},
+        onValueChange: () => {},
       }}
       filterExtras={
         <Label className="flex items-center gap-2 text-sm font-normal">
@@ -247,14 +247,14 @@ export const WithViewSwitch: Story = {
         noun={noun}
         getRowId={(service) => service.id}
         view={{
-          label: "Which services to show",
+          ariaLabel: "Which services to show",
           options: [
             { value: "open", label: "Need attention", count: 2 },
             { value: "closed", label: "Up", count: 3 },
             { value: "all", label: "All", count: 5 },
           ],
           value: view,
-          onChange: setView,
+          onValueChange: setView,
         }}
       />
     );
@@ -271,7 +271,7 @@ export const WithSelection: Story = {
         columns={columns}
         noun={noun}
         getRowId={(service) => service.id}
-        selection={{ selected, onChange: setSelected, canSelect: (service) => service.id !== "3" }}
+        selection={{ selected, onSelectedChange: setSelected, canSelect: (service) => service.id !== "3" }}
       />
     );
   },
@@ -303,7 +303,7 @@ export const RowDetails: Story = {
                   {
                     label: "Delete",
                     icon: Trash2,
-                    tone: "destructive",
+                    tone: "danger",
                     onClick: () => {},
                     disabledReason: service.id === "2" ? "Managed in Git" : undefined,
                   },
@@ -401,8 +401,8 @@ export const StandaloneFilterBar: Story = {
               { id: "comfortable", label: "Comfortable" },
               { id: "compact", label: "Compact" },
             ]}
-            activeTab="comfortable"
-            onTabChange={() => {}}
+            value="comfortable"
+            onValueChange={() => {}}
             className="md:w-auto"
           />
         </DataTableFilterBar>

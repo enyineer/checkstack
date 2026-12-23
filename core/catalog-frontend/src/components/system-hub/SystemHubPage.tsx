@@ -337,8 +337,8 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
       {hubTabs.settled ? (
         <Tabs
           items={hubTabs.items}
-          activeTab={activeTabId ?? SystemTabIds.overview}
-          onTabChange={(tabId) => void navigate(tabHref(tabId))}
+          value={activeTabId ?? SystemTabIds.overview}
+          onValueChange={(tabId) => void navigate(tabHref(tabId))}
         />
       ) : (
         <div className="flex gap-3 border-b border-border pb-2" aria-hidden="true">

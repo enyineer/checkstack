@@ -54,7 +54,7 @@ export function codeIn(message: string): string | undefined {
 
 /** One thing about an installed plugin an administrator should know. */
 export interface PluginProblem {
-  tone: "error" | "warning";
+  tone: "danger" | "warning";
   /** What is the case, in one line: "Not running", "Running 1.0.0, not 1.1.0". */
   headline: string;
   /** The reason, as the platform reported it. */
@@ -88,7 +88,7 @@ export function pluginProblems(feature: Feature): PluginProblem[] {
         add({
           state,
           problem: {
-            tone: "error",
+            tone: "danger",
             headline: state.runningVersion
               ? `Still running ${state.runningVersion}: ${state.version} did not start`
               : "Not running",

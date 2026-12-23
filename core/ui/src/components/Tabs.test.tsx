@@ -29,17 +29,17 @@ describe("tab strip overflow", () => {
 
 describe("Tabs", () => {
   it("changes the tab on click", () => {
-    const onTabChange = mock();
+    const onValueChange = mock();
     const { getByRole } = render(
-      <Tabs items={items} activeTab="one" onTabChange={onTabChange} />,
+      <Tabs items={items} value="one" onValueChange={onValueChange} />,
     );
     fireEvent.click(getByRole("tab", { name: "Two" }));
-    expect(onTabChange).toHaveBeenCalledWith("two");
+    expect(onValueChange).toHaveBeenCalledWith("two");
   });
 
   it("prevents mouse-down focus so no highlight can flash before the click commits", () => {
     const { getByRole } = render(
-      <Tabs items={items} activeTab="one" onTabChange={() => {}} />,
+      <Tabs items={items} value="one" onValueChange={() => {}} />,
     );
     // fireEvent returns false when a handler called preventDefault - the
     // Safari fix: pressing (without releasing) must not focus the button.
@@ -54,7 +54,7 @@ describe("Tabs", () => {
     jest.useFakeTimers();
     try {
       const { getByRole } = render(
-        <Tabs items={items} activeTab="one" onTabChange={() => {}} />,
+        <Tabs items={items} value="one" onValueChange={() => {}} />,
       );
       const tab = getByRole("tab", { name: "Two" });
       expect(tab.className).not.toContain("ring-2 ring-ring/40");
@@ -73,7 +73,7 @@ describe("Tabs", () => {
 
   it("only transitions transform on the icon so its color never lags the label", () => {
     const { getByTestId } = render(
-      <Tabs items={items} activeTab="one" onTabChange={() => {}} />,
+      <Tabs items={items} value="one" onValueChange={() => {}} />,
     );
     const iconWrapper = getByTestId("icon-one").parentElement;
     // Regression guard for the Safari icon-lag fix: `transition-all` on this
@@ -84,14 +84,14 @@ describe("Tabs", () => {
   });
 
   it("selects tabs with arrow keys", () => {
-    const onTabChange = mock();
+    const onValueChange = mock();
     const { getByRole } = render(
-      <Tabs items={items} activeTab="one" onTabChange={onTabChange} />,
+      <Tabs items={items} value="one" onValueChange={onValueChange} />,
     );
     fireEvent.keyDown(getByRole("tab", { name: "One" }), {
       key: "ArrowRight",
     });
-    expect(onTabChange).toHaveBeenCalledWith("two");
+    expect(onValueChange).toHaveBeenCalledWith("two");
   });
 
   describe("href tabs", () => {
@@ -102,7 +102,7 @@ describe("Tabs", () => {
 
     it("renders a link with tab semantics", () => {
       const { getByRole } = render(
-        <Tabs items={linkItems} activeTab="one" onTabChange={() => {}} />,
+        <Tabs items={linkItems} value="one" onValueChange={() => {}} />,
       );
       const tab = getByRole("tab", { name: "Two" });
       expect(tab.tagName).toBe("A");
@@ -110,25 +110,25 @@ describe("Tabs", () => {
       expect(tab.getAttribute("aria-selected")).toBe("false");
     });
 
-    it("routes a plain click through onTabChange and suppresses navigation", () => {
-      const onTabChange = mock();
+    it("routes a plain click through onValueChange and suppresses navigation", () => {
+      const onValueChange = mock();
       const { getByRole } = render(
-        <Tabs items={linkItems} activeTab="one" onTabChange={onTabChange} />,
+        <Tabs items={linkItems} value="one" onValueChange={onValueChange} />,
       );
       const notPrevented = fireEvent.click(getByRole("tab", { name: "Two" }));
-      expect(onTabChange).toHaveBeenCalledWith("two");
+      expect(onValueChange).toHaveBeenCalledWith("two");
       expect(notPrevented).toBe(false);
     });
 
     it("leaves modified clicks to the browser", () => {
-      const onTabChange = mock();
+      const onValueChange = mock();
       const { getByRole } = render(
-        <Tabs items={linkItems} activeTab="one" onTabChange={onTabChange} />,
+        <Tabs items={linkItems} value="one" onValueChange={onValueChange} />,
       );
       const notPrevented = fireEvent.click(getByRole("tab", { name: "Two" }), {
         ctrlKey: true,
       });
-      expect(onTabChange).not.toHaveBeenCalled();
+      expect(onValueChange).not.toHaveBeenCalled();
       expect(notPrevented).toBe(true);
     });
   });
@@ -137,7 +137,7 @@ describe("Tabs", () => {
 describe("Tabs on a narrow screen (UX critic M14)", () => {
   it("is one horizontal, scrollable strip, never a stacked list", () => {
     const { getByRole } = render(
-      <Tabs items={items} activeTab="one" onTabChange={() => {}} />,
+      <Tabs items={items} value="one" onValueChange={() => {}} />,
     );
     const list = getByRole("tablist");
     expect(list.className).toContain("overflow-x-auto");
@@ -188,8 +188,8 @@ describe("Tabs whose content grows later", () => {
       const tabs = (total?: number) => (
         <Tabs
           items={[{ id: "a", label: "Runs", count: total === undefined ? undefined : { total } }, { id: "b", label: "Info" }]}
-          activeTab="a"
-          onTabChange={() => {}}
+          value="a"
+          onValueChange={() => {}}
         />
       );
       const { queryByLabelText, rerender } = render(tabs());

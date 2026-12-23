@@ -48,7 +48,7 @@ export const CustomFieldsEditor: React.FC<CustomFieldsEditorProps> = ({
         <KeyValueEditor
           id={`${id}-rows`}
           value={fields}
-          onChange={onChange}
+          onValueChange={onChange}
           keyLabel="Field key"
           valueLabel="Field value"
           keyPlaceholder="key"
@@ -59,7 +59,7 @@ export const CustomFieldsEditor: React.FC<CustomFieldsEditorProps> = ({
       </div>
       <FormError>{error}</FormError>
       {references.length > 0 && (
-        <Panel tone="inset" className="text-sm">
+        <Panel surface="inset" className="text-sm">
           <Disclosure label="How to use these in a health check" keepMounted>
           <div className="mt-2 space-y-2">
             <p className="text-muted-foreground">
@@ -70,7 +70,7 @@ export const CustomFieldsEditor: React.FC<CustomFieldsEditorProps> = ({
             <ul className="space-y-1.5">
               {references.map((reference) => (
                 <li key={reference}>
-                  <CopyableValue value={reference} label="Reference" />
+                  <CopyableValue value={reference} noun="Reference" />
                 </li>
               ))}
             </ul>

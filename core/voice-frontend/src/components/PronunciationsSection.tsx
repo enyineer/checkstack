@@ -209,7 +209,7 @@ export function PronunciationsView({
               : "Add a pronunciation"
           }
         >
-          <Subheading level={4}>
+          <Subheading headingLevel={4}>
             {editing ? `Edit "${editing.word}"` : "Add a pronunciation"}
           </Subheading>
           <FormGrid columns={3} className="sm:grid-cols-[1fr_9rem_2fr] lg:grid-cols-[1fr_9rem_2fr]">
@@ -279,7 +279,7 @@ export function PronunciationsView({
         </form>
       )}
 
-      <Panel tone="inset">
+      <Panel surface="inset">
         <Disclosure
           label={`Built-in pronunciations (${builtIn.length})`}
           keepMounted
@@ -383,7 +383,7 @@ export function PronunciationsSection(): React.ReactElement {
           title: "Remove pronunciation",
           description: `Remove the pronunciation of "${word}"? Calls go back to the built-in reading.`,
           confirmLabel: "Remove",
-          variant: "danger",
+          tone: "danger",
         });
         if (ok) remove.mutate({ id });
       }}

@@ -106,7 +106,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
       </div>
 
       {selection.state !== "ready" && (
-        <Alert variant="warning">
+        <Alert tone="warning">
           <AlertIcon>
             <AlertTriangle />
           </AlertIcon>
@@ -184,7 +184,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
 
       {pending.objects > 0 && !running && selection.state === "ready" && (
         <Panel
-          tone="inset"
+          surface="inset"
           className="flex flex-wrap items-center justify-between gap-2"
         >
           <p className="text-sm">
@@ -234,7 +234,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
       )}
 
       {move.status === "error" && (
-        <Alert variant="error">
+        <Alert tone="danger">
           <AlertContent>
             <AlertTitle>The move stopped</AlertTitle>
             <AlertDescription>

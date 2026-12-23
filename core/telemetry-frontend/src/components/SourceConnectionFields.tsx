@@ -87,7 +87,7 @@ export function SourceConnectionFields({
           <DynamicForm
             schema={schema}
             value={values.config}
-            onChange={(config) => onChange({ config })}
+            onValueChange={(config) => onChange({ config })}
             onDefaultsFilled={onConfigDefaultsFilled}
             onValidChange={onConfigValidChange}
             keepExistingSecretFields={keepExistingSecretFields}

@@ -33,7 +33,7 @@ export interface MetricsBrowserProps {
 export function MetricsBrowser({ streamId }: MetricsBrowserProps) {
   const client = usePluginClient(MetricstreamApi);
   const [search, setSearch] = useState("");
-  const [openMetric, setOpenMetric] = useState<string>("");
+  const [openMetric, setOpenMetric] = useState<string | null>(null);
   const debouncedSearch = useDebouncedValue(search, 250);
 
   const namesRead = client.listMetricNames.useGatedQuery({
@@ -77,8 +77,7 @@ export function MetricsBrowser({ streamId }: MetricsBrowserProps) {
           >
             {({ names: metrics }) => (
             <Accordion
-              type="single"
-              collapsible
+              mode="optional"
               value={openMetric}
               onValueChange={setOpenMetric}
             >

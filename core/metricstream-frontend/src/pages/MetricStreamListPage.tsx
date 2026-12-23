@@ -177,9 +177,9 @@ export function MetricStreamListPage() {
             <span
               className={cn(
                 "text-sm tabular-nums",
-                tone === "down"
+                tone === "danger"
                   ? cn("font-medium", statusKindStyles.down.text)
-                  : tone === "warn"
+                  : tone === "warning"
                     ? cn("font-medium", statusKindStyles.degraded.text)
                     : "text-muted-foreground",
               )}

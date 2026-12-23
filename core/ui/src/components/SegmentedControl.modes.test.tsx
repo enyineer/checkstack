@@ -18,13 +18,13 @@ describe("nextSegmentedSelection", () => {
     expect(nextSegmentedSelection({ props, clicked: "ok" })).toBeUndefined();
     expect(nextSegmentedSelection({ props, clicked: "down" })).toEqual({ value: "down" });
   });
-  it("allowDeselect toggles the current value off", () => {
-    const props = { options, ariaLabel: "x", allowDeselect: true as const, value: "ok" as "ok" | null, onValueChange: () => {} };
+  it("optional toggles the current value off", () => {
+    const props = { options, ariaLabel: "x", mode: "optional" as const, value: "ok" as "ok" | null, onValueChange: () => {} };
     expect(nextSegmentedSelection({ props, clicked: "ok" })).toEqual({ value: null });
     expect(nextSegmentedSelection({ props: { ...props, value: null }, clicked: "down" })).toEqual({ value: "down" });
   });
   it("multiple adds and removes", () => {
-    const props = { options, ariaLabel: "x", multiple: true as const, value: ["ok"] as Level[], onValueChange: () => {} };
+    const props = { options, ariaLabel: "x", mode: "multiple" as const, value: ["ok"] as Level[], onValueChange: () => {} };
     expect(nextSegmentedSelection({ props, clicked: "warn" })).toEqual({ value: ["ok", "warn"] });
     expect(nextSegmentedSelection({ props, clicked: "ok" })).toEqual({ value: [] });
   });
@@ -34,7 +34,7 @@ describe("SegmentedControl modes", () => {
   it("multiple: several segments are pressed and clicks toggle", () => {
     const onValueChange = mock((_value: string[]) => {});
     const { getByRole } = render(
-      <SegmentedControl ariaLabel="Severity" options={options} multiple value={["ok", "down"]} onValueChange={onValueChange} />,
+      <SegmentedControl ariaLabel="Severity" options={options} mode="multiple" value={["ok", "down"]} onValueChange={onValueChange} />,
     );
     expect(getByRole("button", { name: /Healthy/ }).getAttribute("aria-pressed")).toBe("true");
     expect(getByRole("button", { name: /Degraded/ }).getAttribute("aria-pressed")).toBe("false");
@@ -44,10 +44,10 @@ describe("SegmentedControl modes", () => {
     expect(onValueChange).toHaveBeenLastCalledWith(["down"]);
   });
 
-  it("allowDeselect: clicking the selected segment clears it", () => {
+  it("optional: clicking the selected segment clears it", () => {
     const onValueChange = mock((_value: string | null) => {});
     const { getByRole } = render(
-      <SegmentedControl ariaLabel="Filter" options={options} allowDeselect value="ok" onValueChange={onValueChange} />,
+      <SegmentedControl ariaLabel="Filter" options={options} mode="optional" value="ok" onValueChange={onValueChange} />,
     );
     fireEvent.click(getByRole("button", { name: /Healthy/ }));
     expect(onValueChange).toHaveBeenCalledWith(null);

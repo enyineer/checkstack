@@ -26,7 +26,7 @@ const Demo = ({
       <SecretEnvEditor
         id="demo-secret-env"
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
         secretNames={secretNames}
       />
       <pre className="whitespace-pre-wrap break-all text-xs text-muted-foreground">

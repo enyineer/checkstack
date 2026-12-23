@@ -126,13 +126,13 @@ const AdvancedSection: React.FC<{
           <DurationInput
             id={`${idPrefix}-timeout`}
             storedAs="ms"
-            value={step.timeoutMs}
+            value={step.timeoutMs ?? null}
             disabled={disabled}
             min="100ms"
             max="5min"
             presets={["5s", "10s", "30s", "1min"]}
             unitAriaLabel="Timeout unit"
-            onChange={(timeoutMs) => set("timeoutMs", timeoutMs)}
+            onValueChange={(timeoutMs) => set("timeoutMs", timeoutMs ?? undefined)}
           />
         </Field>
         <Field label="Retries" htmlFor={`${idPrefix}-retries`} hint="How often this step runs again before it fails (0 to 3).">
@@ -184,7 +184,7 @@ export const StepPanelBody: React.FC<StepPanelBodyProps> = ({
               value={goto.url}
               disabled={disabled}
               completionProvider={completion}
-              onChange={(url) => onChange({ ...goto, url })}
+              onValueChange={(url) => onChange({ ...goto, url })}
             />
           </Field>
           <Field label="Done when" htmlFor={`${idPrefix}-wait`}>
@@ -279,7 +279,7 @@ export const StepPanelBody: React.FC<StepPanelBodyProps> = ({
                 value={fill.value}
                 disabled={disabled}
                 completionProvider={completion}
-                onChange={(value) => onChange({ ...fill, value })}
+                onValueChange={(value) => onChange({ ...fill, value })}
               />
             </Field>
           )}
@@ -299,7 +299,7 @@ export const StepPanelBody: React.FC<StepPanelBodyProps> = ({
                 value={choose.value}
                 disabled={disabled}
                 completionProvider={completion}
-                onChange={(value) => onChange({ ...choose, value })}
+                onValueChange={(value) => onChange({ ...choose, value })}
               />
             </Field>
             <Field label="Option given as" htmlFor={`${idPrefix}-by`}>

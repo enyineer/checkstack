@@ -111,7 +111,7 @@ function OverviewBody({
             <StatTile
               label="Error traces (24h)"
               value={formatNumber(totals?.errorTraces ?? 0)}
-              tone={(totals?.errorTraces ?? 0) > 0 ? "down" : "default"}
+              tone={(totals?.errorTraces ?? 0) > 0 ? "danger" : "neutral"}
             />
             <StatTile
               label="Kept in full (24h)"
@@ -131,19 +131,19 @@ function OverviewBody({
               label="Steps not stored"
               value={formatNumber(droppedSpans)}
               hoverTitle="Trace steps (spans) that were not stored because a rate limit or size limit was reached."
-              tone={droppedSpans > 0 ? "warn" : "default"}
+              tone={droppedSpans > 0 ? "warning" : "neutral"}
             />
             <StatTile
               label="Traces trimmed"
               value={formatNumber(droppedTraces)}
               hoverTitle="Traces kept only as a summary because too many full traces arrived in one hour."
-              tone={droppedTraces > 0 ? "warn" : "default"}
+              tone={droppedTraces > 0 ? "warning" : "neutral"}
             />
             <StatTile
               label="Lost on the way"
               value={formatNumber(droppedInTransit)}
               hoverTitle="Trace steps lost while a satellite was disconnected from Checkstack."
-              tone={droppedInTransit > 0 ? "warn" : "default"}
+              tone={droppedInTransit > 0 ? "warning" : "neutral"}
             />
           </>
       </div>
@@ -208,7 +208,7 @@ function OverviewBody({
                   <li key={trace.traceId}>
                     <ClickableCard
                       onActivate={() => onOpenTrace(trace.traceId)}
-                      label={`Open trace ${trace.rootSpanName ?? "unknown"}`}
+                      ariaLabel={`Open trace ${trace.rootSpanName ?? "unknown"}`}
                       className="flex w-full items-center justify-between gap-3 bg-card py-2 text-left hover:bg-surface-inset"
                     >
                       <span className="min-w-0">

@@ -119,12 +119,12 @@ export const PinDashboardsDialog: React.FC<{
           </p>
         ) : (
           <ResourcePicker
-            multiple
+            mode="multiple"
             noun="dashboard"
-            aria-label="Dashboards to pin"
+            ariaLabel="Dashboards to pin"
             placeholder="Search dashboards…"
             value={picked}
-            onChange={(next) => setPicked(capPicked({ next, room }))}
+            onValueChange={(next) => setPicked(capPicked({ next, room }))}
             disabled={room === 0}
             search={source.search}
             resolveSelected={source.resolveSelected}

@@ -141,10 +141,10 @@ export function WhereItRunsSection({
                 action="manage"
                 noun="system"
                 placeholder="Add a system"
-                aria-label="Add a system to this check"
+                ariaLabel="Add a system to this check"
                 value={null}
                 excludeIds={rows.map((view) => view.row.systemId)}
-                onChange={(id) => {
+                onValueChange={(id) => {
                   if (id) onAdd({ id, name: systemName(id) });
                 }}
               />
@@ -163,7 +163,7 @@ export function WhereItRunsSection({
         />
       </div>
 
-      <Panel tone="inset" padding="lg" className="space-y-4">
+      <Panel surface="inset" padding="lg" className="space-y-4">
         <div>
           <Subheading>For all systems</Subheading>
           <p className="text-xs text-muted-foreground">
@@ -172,7 +172,7 @@ export function WhereItRunsSection({
         </div>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div className="space-y-2">
-            <Subheading level={4}>Locations</Subheading>
+            <Subheading headingLevel={4}>Locations</Subheading>
             {push ? (
               <p className="text-sm text-muted-foreground">{PUSH_LOCATIONS_NOTE}</p>
             ) : (
@@ -188,7 +188,7 @@ export function WhereItRunsSection({
             )}
           </div>
           <div className="space-y-2">
-            <Subheading level={4}>Environments</Subheading>
+            <Subheading headingLevel={4}>Environments</Subheading>
             <EnvironmentsEditor
               idPrefix="hc-defaults-environments"
               value={defaults.environmentIds ?? null}
@@ -216,7 +216,7 @@ export function WhereItRunsSection({
               // The interval is always set: there is nothing to fill.
               onDefaultsFilled={() => {}}
               onValidChange={onIntervalValidChange}
-              onChange={(next) => {
+              onValueChange={(next) => {
                 const seconds = next.intervalSeconds;
                 onIntervalChange(typeof seconds === "number" ? Math.round(seconds) : 0);
               }}

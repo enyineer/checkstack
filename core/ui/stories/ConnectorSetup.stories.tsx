@@ -46,7 +46,7 @@ function PickerDemo() {
   const [value, setValue] = React.useState<string | null>("email");
   return (
     <div className="max-w-3xl bg-background p-6">
-      <ConnectorTypePicker options={TYPES} value={value} onSelect={setValue} ariaLabel="Channel type" />
+      <ConnectorTypePicker options={TYPES} value={value} onValueChange={setValue} ariaLabel="Channel type" />
     </div>
   );
 }
@@ -61,7 +61,7 @@ export const PickerFixed: Story = {
   render: () => (
     <div className="max-w-3xl space-y-3 bg-background p-6">
       <ConnectorTypePicker options={TYPES} value="slack" fixed />
-      <ConnectorTypePicker options={TYPES} value="slack" fixed onChange={() => {}} />
+      <ConnectorTypePicker options={TYPES} value="slack" fixed onChangeClick={() => {}} />
     </div>
   ),
 };
@@ -173,13 +173,13 @@ function DemoSetup({ mode }: { mode: "create" | "edit" }) {
         type={{
           options: TYPES,
           value: typeId ?? null,
-          onSelect: setTypeId,
+          onValueChange: setTypeId,
           description: "Each type has its own settings below.",
         }}
         form={{
           schema: typeId ? SLACK_SCHEMA : NO_SETTINGS,
           value,
-          onChange: setValue,
+          onValueChange: setValue,
           onDefaultsFilled: setValue,
           idPrefix: "demo-field",
           keptSecrets,
@@ -198,7 +198,7 @@ function DemoSetup({ mode }: { mode: "create" | "edit" }) {
         }}
         saveBar={{
           dirty: true,
-          saving: false,
+          pending: false,
           createLabel: "Add channel",
           summary: [saved ? "Saved." : typeId ? "Adds a Slack channel." : "Choose a type first."],
           onSave: () => setSaved(true),
@@ -231,7 +231,7 @@ function DemoSchemaSections() {
         onDefaultsFilled={setValue}
         schema={SLACK_SCHEMA}
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
         idPrefix="demo-sections"
         sectionProps={editor.sectionProps}
       />

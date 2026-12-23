@@ -167,7 +167,7 @@ export const LinkByCodePanel: React.FC<{
       )}
 
       {error && (
-        <Alert variant="error">
+        <Alert tone="danger">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}

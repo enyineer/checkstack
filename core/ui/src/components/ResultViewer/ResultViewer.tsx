@@ -64,7 +64,7 @@ export interface ResultViewerProps {
   /** Shows "Run again" (also the `r` shortcut). */
   onRunAgain?: () => void;
   /** True while a re-run is in flight. */
-  running?: boolean;
+  pending?: boolean;
   density?: "comfortable" | "compact";
   /**
    * Host-supplied custom view (e.g. a collector's own viewer). Return
@@ -120,7 +120,7 @@ export function ResultViewer({
   compareTo,
   compareLabel = "the comparison run",
   onRunAgain,
-  running,
+  pending,
   density = "comfortable",
   renderCustomView,
   stickyHeader = true,
@@ -252,7 +252,7 @@ export function ResultViewer({
         break;
       }
       case "runAgain": {
-        if (!onRunAgain || running) return;
+        if (!onRunAgain || pending) return;
         onRunAgain();
         break;
       }
@@ -299,7 +299,7 @@ export function ResultViewer({
         onKeyDown={onKeyDown}
         data-result-viewer=""
       >
-        <VerdictHeader result={result} onRunAgain={onRunAgain} running={running} sticky={stickyHeader} />
+        <VerdictHeader result={result} onRunAgain={onRunAgain} running={pending} sticky={stickyHeader} />
         <div aria-live="polite" role="status" className="sr-only">
           {announcement}
         </div>
@@ -410,8 +410,8 @@ function StandardSections({
               ...(failingCount > 0 ? { count: { problems: failingCount } } : {}),
             };
           })}
-          activeTab={tabId(active)}
-          onTabChange={(id) => {
+          value={tabId(active)}
+          onValueChange={(id) => {
             const entry = entries.find((candidate) => tabId(candidate) === id);
             if (entry) setActiveSection(entryId({ entry }));
           }}

@@ -1,13 +1,14 @@
 import React, { useRef, useState, useEffect } from "react";
 import { cn } from "../utils";
 import { formatTime } from "../formatting";
+import type { Tone } from "./tone";
 import { usePerformance } from "./PerformanceProvider";
 
 export interface TerminalEntry {
   id: string;
   timestamp: Date;
   content: string;
-  variant?: "success" | "warning" | "error" | "info" | "default";
+  tone?: Tone;
   suffix?: string;
 }
 
@@ -26,7 +27,7 @@ interface TerminalFeedProps {
   className?: string;
 }
 
-const variantConfig = {
+const TONE_CONFIG: Record<Tone, { symbol: string; textClass: string }> = {
   success: {
     symbol: "✓",
     textClass: "text-status-up-text",
@@ -35,7 +36,7 @@ const variantConfig = {
     symbol: "!",
     textClass: "text-status-degraded-text",
   },
-  error: {
+  danger: {
     symbol: "✗",
     textClass: "text-status-down-text",
   },
@@ -43,7 +44,11 @@ const variantConfig = {
     symbol: "●",
     textClass: "text-muted-foreground",
   },
-  default: {
+  neutral: {
+    symbol: "→",
+    textClass: "text-muted-foreground",
+  },
+  muted: {
     symbol: "→",
     textClass: "text-muted-foreground",
   },
@@ -115,7 +120,7 @@ export const TerminalFeed: React.FC<TerminalFeedProps> = ({
           </div>
         ) : (
           displayEntries.map((entry) => {
-            const config = variantConfig[entry.variant ?? "default"];
+            const config = TONE_CONFIG[entry.tone ?? "neutral"];
             return (
               <div
                 key={entry.id}

@@ -181,7 +181,7 @@ const PluginEventsPageContent: React.FC = () => {
               </div>
               {e.error && (
                 <Panel
-                  tone="inset"
+                  surface="inset"
                   padding="sm"
                   className="mt-2 break-words text-xs text-status-down-text"
                 >

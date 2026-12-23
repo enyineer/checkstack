@@ -39,7 +39,7 @@ const WithPropertiesDemo = () => {
     <div className="w-full max-w-96 p-4">
       <TemplateValueInput
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
         placeholder="Type {{ to insert a variable…"
         templateProperties={sampleProperties}
       />
@@ -53,7 +53,7 @@ const NoPropertiesDemo = () => {
     <div className="w-full max-w-96 p-4">
       <TemplateValueInput
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
         placeholder="No template autocomplete here"
       />
     </div>
@@ -68,7 +68,7 @@ const ExpressionModeDemo = () => {
     <div className="w-full max-w-96 space-y-4 p-4">
       <TemplateValueInput
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
         mode="expression"
         placeholder="trigger.payload.severity == &quot;high&quot;"
       />

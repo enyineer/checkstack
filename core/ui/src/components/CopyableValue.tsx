@@ -18,7 +18,7 @@ export interface CopyableValueProps {
    * and the success toast (e.g. `"API key"` -> `"API key copied"`). Defaults to
    * `"Value"`.
    */
-  label?: string;
+  noun?: string;
   /**
    * When true, render a warning callout above the value (the value is
    * auto-selected on mount so it can be copied straight away via the keyboard).
@@ -71,7 +71,7 @@ export interface CopyableValueProps {
  */
 export const CopyableValue: React.FC<CopyableValueProps> = ({
   value,
-  label = "Value",
+  noun = "Value",
   shownOnce = false,
   warningMessage = "Copy it now. You will not see it again.",
   multiline = false,
@@ -99,7 +99,7 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
   return (
     <div className={cn(inline ? "inline-flex max-w-full" : "space-y-2", className)}>
       {shownOnce && (
-        <Alert variant="warning">
+        <Alert tone="warning">
           <AlertDescription>{warningMessage}</AlertDescription>
         </Alert>
       )}
@@ -137,7 +137,7 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
         </code>
         <CopyButton
           value={value}
-          label={label}
+          noun={noun}
           size="sm"
           variant="ghost"
           className={cn("shrink-0", multiline && "mt-1.5")}

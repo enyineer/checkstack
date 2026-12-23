@@ -22,7 +22,7 @@ export const ExplainResultView: React.FC<{ model: CheckerResultModel }> = ({
   const allowed = model.tone === "allowed";
   return (
     <div className="flex flex-col gap-3" aria-live="polite">
-      <Alert variant={allowed ? "success" : "error"}>
+      <Alert tone={allowed ? "success" : "danger"}>
         <AlertIcon>
           {allowed ? (
             <CheckCircle2 className="h-4 w-4" />
@@ -38,7 +38,7 @@ export const ExplainResultView: React.FC<{ model: CheckerResultModel }> = ({
 
       {model.sources.length > 0 && (
         <section aria-label="Why it is allowed">
-          <Subheading level={4} className="mb-1">
+          <Subheading headingLevel={4} className="mb-1">
             What allows it
           </Subheading>
           <ul className="flex flex-col gap-1.5">
@@ -61,7 +61,7 @@ export const ExplainResultView: React.FC<{ model: CheckerResultModel }> = ({
 
       {model.blockers.length > 0 && (
         <section aria-label={allowed ? "What narrows it" : "What blocks it"}>
-          <Subheading level={4} className="mb-1">
+          <Subheading headingLevel={4} className="mb-1">
             {allowed ? "What narrows it" : "What blocks it"}
           </Subheading>
           <ul className="flex flex-col gap-1.5">
@@ -84,7 +84,7 @@ export const ExplainResultView: React.FC<{ model: CheckerResultModel }> = ({
 
       {model.cheapestFix && (
         <section aria-label="Cheapest fix">
-          <Subheading level={4} className="mb-1">
+          <Subheading headingLevel={4} className="mb-1">
             Cheapest fix
           </Subheading>
           <p className="rounded-md border border-border-strong bg-card px-3 py-2 text-sm text-foreground">

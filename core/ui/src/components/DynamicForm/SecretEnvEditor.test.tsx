@@ -24,7 +24,7 @@ function Harness() {
     <SecretEnvEditor
       id="env"
       value={value}
-      onChange={setValue}
+      onValueChange={setValue}
       secretNames={SECRET_NAMES}
     />
   );

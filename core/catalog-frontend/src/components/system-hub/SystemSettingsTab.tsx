@@ -229,7 +229,7 @@ const SystemAboutFields: React.FC<{ about: SystemAboutEditor }> = ({ about }) =>
         descriptionPlaceholder="Describe what this system does..."
       />
       <div className="space-y-2">
-        <Subheading level={3}>Custom fields</Subheading>
+        <Subheading headingLevel={3}>Custom fields</Subheading>
         <p className="text-xs text-muted-foreground">
           Details such as an owner or a base URL. Use them in
           health-check settings so one check works for many systems.
@@ -453,7 +453,7 @@ export const SystemSettingsTab: React.FC<{
           ]}
           issues={about.issues}
           dirty={about.dirty}
-          saving={about.saving}
+          pending={about.saving}
           results={about.results}
           onSave={() => void about.save()}
           onDiscard={about.discard}

@@ -338,7 +338,7 @@ export function UserChannelCard({
               <X className="h-4 w-4" />
             </Button>
           </div>
-          <CopyableValue value={testError} label="Error message" />
+          <CopyableValue value={testError} noun="Error message" />
         </div>
       )}
 
@@ -357,7 +357,7 @@ export function UserChannelCard({
           <DynamicForm
             schema={channel.userConfigSchema}
             value={userConfig}
-            onChange={setUserConfig}
+            onValueChange={setUserConfig}
             onDefaultsFilled={setUserConfig}
             onValidChange={setConfigValid}
             keepExistingSecretFields={channel.storedUserSecretFields}

@@ -163,13 +163,13 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
         dataSourceIds={panelDataSourceIds({ panels: dashboard.panels })}
       />
 
-      <Panel tone="inset" className="space-y-2">
+      <Panel surface="inset" className="space-y-2">
         <p className="text-sm font-medium">Export</p>
         <p className="text-xs text-muted-foreground">
           The JSON model holds panels and settings, not the system. Import it into any system.
         </p>
         <div className="flex gap-2">
-          <CopyButton value={exportJson} label="Dashboard JSON" text="Copy JSON" />
+          <CopyButton value={exportJson} noun="Dashboard JSON" text="Copy JSON" />
           <Button
             type="button"
             variant="secondary"

@@ -84,7 +84,7 @@ export const PanelMenu: React.FC<PanelActions> = ({
         />
       </PopoverTrigger>
       <PopoverContent className="w-44 p-1">
-        <MenuList label="Panel actions" onClose={() => setOpen(false)}>
+        <MenuList ariaLabel="Panel actions" onClose={() => setOpen(false)}>
           {onView && (
             <DropdownMenuItem
               icon={<Maximize2 className="h-4 w-4" />}
@@ -114,7 +114,7 @@ export const PanelMenu: React.FC<PanelActions> = ({
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 icon={<Trash className="h-4 w-4" />}
-                tone="destructive"
+                tone="danger"
                 onClick={onRemove}
               >
                 Remove

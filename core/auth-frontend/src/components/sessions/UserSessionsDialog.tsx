@@ -53,7 +53,7 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
       title: `Revoke ${session.label}?`,
       description: revokeConfirmationMessage({ session }),
       confirmLabel: "Revoke",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) {
       revokeMutation.mutate({
@@ -71,7 +71,7 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
       description:
         "Every browser session and every connected OAuth / MCP app of this user is signed out immediately. They can sign in again unless their account is removed.",
       confirmLabel: "Sign out everywhere",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) {
       revokeAllMutation.mutate({ userId: user.id, includeOAuthClients: true });

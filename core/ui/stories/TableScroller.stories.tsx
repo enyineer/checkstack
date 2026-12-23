@@ -19,7 +19,7 @@ const COLUMNS = ["System", "Status", "Owner", "Environment", "Region", "Checks",
 export const WideAndLong: Story = {
   render: () => (
     <div className="max-w-md overflow-clip rounded-md border border-border bg-card">
-      <TableScroller label="Systems">
+      <TableScroller ariaLabel="Systems">
         <table className="min-w-[56rem] text-sm">
           <thead>
             <tr>

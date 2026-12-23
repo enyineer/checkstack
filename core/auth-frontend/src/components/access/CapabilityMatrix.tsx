@@ -61,7 +61,7 @@ export const CapabilityMatrix: React.FC<CapabilityMatrixProps> = ({
           >
             <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
               <div className="flex items-baseline gap-2">
-                <Subheading level={4}>{section.title}</Subheading>
+                <Subheading headingLevel={4}>{section.title}</Subheading>
                 <span className="text-xs tabular-nums text-muted-foreground">
                   {section.checkedCount} of {section.rows.length}
                 </span>

@@ -18,8 +18,8 @@ export const SecretsAdvanced: React.FC<{
   const rows = describeSecretEnv({ secretEnv, steps });
   return (
     <Disclosure label="Advanced" summary={rows.length === 0 ? undefined : `${rows.length} secret${rows.length === 1 ? "" : "s"}`}>
-      <Panel tone="inset" className="mt-2 space-y-2">
-        <Subheading level={4}>Secrets this flow can read</Subheading>
+      <Panel surface="inset" className="mt-2 space-y-2">
+        <Subheading headingLevel={4}>Secrets this flow can read</Subheading>
         {rows.length === 0 ? (
           <p className="text-xs text-muted-foreground">
             None. Use Insert secret in a URL, header or body to bring in a stored secret.

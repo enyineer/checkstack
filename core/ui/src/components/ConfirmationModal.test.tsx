@@ -11,11 +11,11 @@ describe("ConfirmationModal message", () => {
   it("keeps a plain-text message in the dialog's description paragraph", () => {
     const view = render(
       <ConfirmationModal
-        isOpen
-        onClose={noop}
+        open
+        onOpenChange={noop}
         onConfirm={noop}
         title="Delete check?"
-        message="This cannot be undone."
+        description="This cannot be undone."
       />,
     );
     const text = view.getByText("This cannot be undone.");
@@ -25,11 +25,11 @@ describe("ConfirmationModal message", () => {
   it("renders a rich message in a div so block content is valid HTML", () => {
     const view = render(
       <ConfirmationModal
-        isOpen
-        onClose={noop}
+        open
+        onOpenChange={noop}
         onConfirm={noop}
         title="Uninstall plugin?"
-        message={
+        description={
           <>
             <p>First paragraph</p>
             <ul>
@@ -54,7 +54,7 @@ describe("ConfirmationModal message", () => {
 
 describe("ConfirmationModal states", () => {
   it("leaves no empty description when there is no message", () => {
-    const view = render(<ConfirmationModal isOpen onClose={noop} onConfirm={noop} title="Discard?" />);
+    const view = render(<ConfirmationModal open onOpenChange={noop} onConfirm={noop} title="Discard?" />);
     expect(view.getByText("Discard?").nextElementSibling).toBeNull();
   });
 
@@ -62,13 +62,13 @@ describe("ConfirmationModal states", () => {
     const onClose = mock(() => {});
     const view = render(
       <ConfirmationModal
-        isOpen
-        isLoading
-        onClose={onClose}
+        open
+        pending
+        onOpenChange={onClose}
         onConfirm={noop}
         title="Delete Payments?"
-        confirmText="Delete team"
-        loadingText="Deleting..."
+        confirmLabel="Delete team"
+        pendingLabel="Deleting..."
       />,
     );
     const button = view.getByRole("button", { name: "Deleting..." });
@@ -84,7 +84,7 @@ describe("ConfirmationModal states", () => {
 
   it("falls back to the action's own label while running", () => {
     const view = render(
-      <ConfirmationModal isOpen isLoading onClose={noop} onConfirm={noop} title="Uninstall x?" confirmText="Uninstall" />,
+      <ConfirmationModal open pending onOpenChange={noop} onConfirm={noop} title="Uninstall x?" confirmLabel="Uninstall" />,
     );
     expect(view.getByRole("button", { name: "Uninstall" })).toBeTruthy();
   });
@@ -92,13 +92,13 @@ describe("ConfirmationModal states", () => {
   it("puts the main button last and focuses staying when that is the main answer", () => {
     const view = render(
       <ConfirmationModal
-        isOpen
-        onClose={noop}
+        open
+        onOpenChange={noop}
         onConfirm={noop}
         title="Discard changes?"
-        confirmText="Discard changes"
-        cancelText="Keep editing"
-        variant="warning"
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        tone="warning"
         mainAction="cancel"
       />,
     );

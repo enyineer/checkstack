@@ -18,14 +18,14 @@ type View = "schema" | "example" | "json";
  */
 export function SchemaViewer({
   schema,
-  label,
+  ariaLabel,
   emptyText = "None.",
   example,
   showExample = true,
 }: {
   schema: unknown;
   /** Accessible name of the viewer ("Input", "Output"). */
-  label: string;
+  ariaLabel: string;
   emptyText?: string;
   /** Authored/derived example to show instead of generating one from the schema. */
   example?: unknown;
@@ -50,17 +50,17 @@ export function SchemaViewer({
 
   if (!parsed || !tree) {
     return (
-      <p className="text-sm text-muted-foreground" aria-label={label}>
+      <p className="text-sm text-muted-foreground" aria-label={ariaLabel}>
         {emptyText}
       </p>
     );
   }
 
   return (
-    <div className="rounded-md border border-border bg-surface-inset p-3" role="group" aria-label={label}>
+    <div className="rounded-md border border-border bg-surface-inset p-3" role="group" aria-label={ariaLabel}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <SegmentedControl
-          ariaLabel={`${label} view`}
+          ariaLabel={`${ariaLabel} view`}
           size="sm"
           value={view}
           onValueChange={setView}
@@ -83,9 +83,9 @@ export function SchemaViewer({
       </div>
       {view === "schema" && <SchemaTree key={openDepth} root={tree} openDepth={openDepth} />}
       {view === "example" && (
-        <CopyableValue value={exampleText} label={`${label} example`} multiline />
+        <CopyableValue value={exampleText} noun={`${ariaLabel} example`} multiline />
       )}
-      {view === "json" && <CopyableValue value={rawText} label={`${label} JSON Schema`} multiline />}
+      {view === "json" && <CopyableValue value={rawText} noun={`${ariaLabel} JSON Schema`} multiline />}
     </div>
   );
 }

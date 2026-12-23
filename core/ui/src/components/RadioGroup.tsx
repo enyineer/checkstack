@@ -8,7 +8,7 @@ const CIRCLE = "rounded-full";
 
 interface RadioGroupContextValue {
   name: string;
-  value: string | undefined;
+  value: string | null;
   disabled: boolean;
   onValueChange: (value: string) => void;
 }
@@ -17,10 +17,10 @@ const RadioGroupContext = createRegisteredContext<RadioGroupContextValue | undef
   "ui.RadioGroupContext",
 );
 
-export interface RadioGroupProps {
-  /** The selected item's value. `undefined` = nothing selected. */
-  value: string | undefined;
-  onValueChange: (value: string) => void;
+export interface RadioGroupProps<TValue extends string = string> {
+  /** The selected item's value. `null` = nothing selected. */
+  value: TValue | null;
+  onValueChange: (value: TValue) => void;
   /** Accessible name of the group. Required: the group has no visible label of its own. */
   ariaLabel: string;
   /** `vertical` (default) stacks the items; `horizontal` lays them in a wrapping row. */
@@ -38,7 +38,7 @@ export interface RadioGroupProps {
  * arrow keys move and select, Tab enters the group once, and a form
  * integration reads it like any radio.
  */
-export function RadioGroup({
+export function RadioGroup<TValue extends string = string>({
   value,
   onValueChange,
   ariaLabel,
@@ -46,10 +46,16 @@ export function RadioGroup({
   disabled = false,
   className,
   children,
-}: RadioGroupProps): React.ReactElement {
+}: RadioGroupProps<TValue>): React.ReactElement {
   const name = React.useId();
   const context = React.useMemo(
-    () => ({ name, value, disabled, onValueChange }),
+    (): RadioGroupContextValue => ({
+      name,
+      value,
+      disabled,
+      // The items know their values as plain strings; `TValue` is the list the caller renders.
+      onValueChange: (next) => onValueChange(next as TValue),
+    }),
     [name, value, disabled, onValueChange],
   );
   return (

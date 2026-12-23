@@ -13,11 +13,11 @@ export interface WebhookSecretPanelProps {
  */
 export function WebhookSecretPanel({ info }: WebhookSecretPanelProps) {
   return (
-    <Panel tone="inset" padding="lg" className="space-y-3">
-      <CopyableValue value={info.path} label="Webhook URL" />
+    <Panel surface="inset" padding="lg" className="space-y-3">
+      <CopyableValue value={info.path} noun="Webhook URL" />
       <CopyableValue
         value={info.secret}
-        label="Webhook secret"
+        noun="Webhook secret"
         shownOnce
         warningMessage="Store this secret securely. It signs requests to the endpoint and will not be shown again."
       />

@@ -12,7 +12,7 @@ const row = (container: HTMLElement) =>
 describe("Alert layout", () => {
   test("a sentence with inline elements stays one block, not one column per node", () => {
     const { container } = render(
-      <Alert variant="warning">
+      <Alert tone="warning">
         The <code>--flag</code> option is required. <a href="/docs">Learn more</a>.
       </Alert>,
     );

@@ -191,7 +191,7 @@ export const SaveFooterWithBlockers: Story = {
         { section: "rules", anchor: "hc-rules-1", message: "Fix the rules of HTTP request" },
       ]}
       dirty
-      saving={false}
+      pending={false}
       onSave={() => {}}
       onDiscard={() => {}}
       onJump={() => {}}
@@ -209,7 +209,7 @@ export const SaveFooterWithoutSystem: Story = {
       warning="This check will not run until you assign a system."
       issues={[]}
       dirty
-      saving={false}
+      pending={false}
       onSave={() => {}}
       onDiscard={() => {}}
       onJump={() => {}}
@@ -226,7 +226,7 @@ export const SaveFooterPartFailed: Story = {
       detail="Last test passed."
       issues={[]}
       dirty
-      saving={false}
+      pending={false}
       results={[
         { key: "config", label: "Check", ok: true },
         { key: "system:s2", label: "Checkout", ok: false, message: "You cannot change this system's settings." },

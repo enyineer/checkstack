@@ -62,7 +62,7 @@ export const StepCard: React.FC<StepCardProps> = ({
   onRunUpToHere,
   onOpenResult,
 }) => {
-  const { step, index, stepKey, dragHandleProps, reorder, onChange, onDelete, onDuplicate } = render;
+  const { step, index, stepKey, dragHandleProps, reorder, onStepChange: onChange, onDelete, onDuplicate } = render;
   const panel = useStepPanelItem({ itemId: `step:${stepKey}`, rowId: stepKey });
   const state = run ?? { status: "notRun" as const };
   // On a phone the header is one narrow line: the badge keeps only its status

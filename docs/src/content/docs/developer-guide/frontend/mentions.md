@@ -209,7 +209,7 @@ with no lifecycle is not demoted below every other type's live records.
 ```tsx
 const { onMentionSearch, resolveMention } = useMentions();
 
-<MarkdownEditor value={message} onChange={setMessage} onMentionSearch={onMentionSearch} />
+<MarkdownEditor value={message} onValueChange={setMessage} onMentionSearch={onMentionSearch} />
 <MarkdownBlock resolveMention={resolveMention}>{description}</MarkdownBlock>
 ```
 

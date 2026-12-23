@@ -84,7 +84,7 @@ export const WideActionsWrap: Story = {
                   className="w-44"
                   readOnly
                 />
-                <DateRangeFilter value={range} onChange={setRange} />
+                <DateRangeFilter value={range} onValueChange={setRange} />
               </div>
             }
           >

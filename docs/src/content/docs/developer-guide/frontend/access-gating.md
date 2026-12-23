@@ -448,11 +448,11 @@ const { allowed: allowGlobal } = accessApi.useAccess(incidentAccess.incident.man
 
 <ScopedResourcePicker
   id="incident-systems"
-  multiple
+  mode="multiple"
   resourceType={catalogResourceTypes.system}
   action={allowGlobal ? "read" : "manage"}
   value={systemIds}
-  onChange={setSystemIds}
+  onValueChange={setSystemIds}
 />;
 ```
 

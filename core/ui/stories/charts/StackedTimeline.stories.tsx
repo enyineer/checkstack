@@ -45,11 +45,11 @@ export const PassFail: Story = {
         buckets={roughDay.map((b) => ({
           ...b,
           counts: {
-            ok: (b.counts.ok ?? 0) + (b.counts.warn ?? 0),
-            down: b.counts.down,
+            success: (b.counts.success ?? 0) + (b.counts.warning ?? 0),
+            danger: b.counts.danger,
           },
         }))}
-        toneLabels={{ ok: "Passed", down: "Failed" }}
+        toneLabels={{ success: "Passed", danger: "Failed" }}
         ariaLabel="Assertion pass/fail counts over the last 24 hours"
       />
     </div>
@@ -77,7 +77,7 @@ export const Empty: Story = {
         unit="run"
         buckets={stackedStatusBuckets({ buckets: 12 }).map((bucket) => ({
           ...bucket,
-          counts: { ok: 0, warn: 0, down: 0 },
+          counts: { success: 0, warning: 0, danger: 0 },
         }))}
         ariaLabel="No runs"
       />
@@ -128,9 +128,9 @@ export const VeryLargeCounts: Story = {
         buckets={stackedStatusBuckets({ buckets: 48, incidentAt: 20 }).map((b) => ({
           ...b,
           counts: {
-            ok: (b.counts.ok ?? 0) * 90_000,
-            warn: (b.counts.warn ?? 0) * 90_000,
-            down: (b.counts.down ?? 0) * 90_000,
+            success: (b.counts.success ?? 0) * 90_000,
+            warning: (b.counts.warning ?? 0) * 90_000,
+            danger: (b.counts.danger ?? 0) * 90_000,
           },
         }))}
         ariaLabel="Millions of runs per bucket"
@@ -145,9 +145,9 @@ export const TinyNextToHuge: Story = {
     <div className="max-w-2xl">
       <StackedTimeline unit="run"
         buckets={[
-          { start: 0, end: 3_600_000, counts: { ok: 10_000 } },
-          { start: 3_600_000, end: 7_200_000, counts: { ok: 1 } },
-          { start: 7_200_000, end: 10_800_000, counts: { ok: 9000, down: 1 } },
+          { start: 0, end: 3_600_000, counts: { success: 10_000 } },
+          { start: 3_600_000, end: 7_200_000, counts: { success: 1 } },
+          { start: 7_200_000, end: 10_800_000, counts: { success: 9000, danger: 1 } },
         ]}
         ariaLabel="Uneven volume"
       />
@@ -162,9 +162,9 @@ export const AllLayersCustomLabels: Story = {
       <StackedTimeline unit="run"
         buckets={stackedStatusBuckets({ buckets: 40, incidentAt: 18 }).map((b, i) => ({
           ...b,
-          counts: { ...b.counts, unknown: i % 5 === 0 ? 3 : 0 },
+          counts: { ...b.counts, muted: i % 5 === 0 ? 3 : 0 },
         }))}
-        toneLabels={{ ok: "Info", warn: "Warnings", down: "Errors", unknown: "Unclassified" }}
+        toneLabels={{ success: "Info", warning: "Warnings", danger: "Errors", muted: "Unclassified" }}
         ariaLabel="Log severity"
       />
     </div>
