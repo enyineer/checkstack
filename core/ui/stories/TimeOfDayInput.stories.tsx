@@ -16,7 +16,7 @@ type Story = StoryObj<typeof TimeOfDayInput>;
 const Demo = ({ initial }: { initial?: string }) => {
   const [value, setValue] = useState<string | undefined>(initial);
   return (
-    <div className="max-w-sm space-y-2">
+    <div className="flex max-w-sm flex-col items-start gap-2">
       <Label>On-call window starts at</Label>
       <TimeOfDayInput value={value} onChange={setValue} />
       <pre className="text-xs text-muted-foreground">

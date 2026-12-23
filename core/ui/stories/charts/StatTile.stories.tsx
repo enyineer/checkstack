@@ -87,7 +87,7 @@ const ExpandableDemo: React.FC = () => {
             points: latencySeries(),
           }}
           height={160}
-          formatY={(v) => `${Math.round(v)}ms`}
+          formatY={(v) => `${Math.round(v)} ms`}
         />
       </StatTile>
     </div>

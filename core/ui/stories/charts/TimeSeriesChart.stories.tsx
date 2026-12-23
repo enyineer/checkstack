@@ -28,7 +28,7 @@ const meta: Meta<typeof TimeSeriesChart> = {
 export default meta;
 type Story = StoryObj<typeof TimeSeriesChart>;
 
-const formatMs = (v: number) => `${Math.round(v)}ms`;
+const formatMs = (v: number) => `${Math.round(v)} ms`;
 
 /** Theme panel: renders the same chart on light and dark surfaces. */
 const DualTheme: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -208,7 +208,7 @@ export const NegativeValues: Story = {
       label: "Clock drift",
       points: p50.map((p) => ({ x: p.x, y: p.y === null ? null : p.y - 130 })),
     },
-    formatY: (value) => `${value}ms`,
+    formatY: (value) => `${value} ms`,
     height: 200,
   },
 };
