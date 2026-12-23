@@ -1114,11 +1114,8 @@
     "core/pluginmanager-frontend/src/pages/PluginEventsPage.tsx": {
       "instance": 2
     },
-    "core/updates-common/src/settings.ts": {
-      "instance": 1
-    },
     "core/updates-frontend/src/pages/UpdatesSettingsPage.tsx": {
-      "instance": 2
+      "instance": 1
     },
     "core/usage-ingest/src/insights.ts": {
       "instance": 1

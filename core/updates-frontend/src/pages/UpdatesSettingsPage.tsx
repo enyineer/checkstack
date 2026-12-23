@@ -103,7 +103,7 @@ function UpdateCheckSection({
     <SettingsSection
       id="update-check"
       title="Update check"
-      description="Whether this instance checks GitHub for a newer Checkstack release, and which releases count."
+      description="Whether Checkstack checks GitHub for a newer Checkstack release, and which releases count."
       actions={
         <Button
           variant="secondary"
