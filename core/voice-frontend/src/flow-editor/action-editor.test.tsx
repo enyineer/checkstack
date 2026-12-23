@@ -31,7 +31,7 @@ function renderAction({ action }: { action: ActionConfig["action"] }) {
 
 describe("the outcome card editor", () => {
   it.each(["acknowledge", "escalate", "decline"] as const)(
-    "edits only the confirmation of a %s card: no behaviour setting",
+    "edits only the confirmation of a %s card: no behavior setting",
     (action) => {
       const view = renderAction({ action });
       expect(view.getByLabelText(/Then says/)).toBeTruthy();

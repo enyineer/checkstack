@@ -1306,7 +1306,7 @@ async function executeHealthCheckJob(props: {
           // The transport itself failed: the client build threw, or the hard
           // timeout fired. This is a transport failure, distinct from a completed
           // run whose collectors reported problems, so it takes the failure
-          // result shape and (deliberately, matching prior behaviour) skips the
+          // result shape and (deliberately, matching prior behavior) skips the
           // checkCompleted hook + SYSTEM_STATUS_CHANGED signal the success path
           // emits.
           const result = abortedRunResult({ outcome, maskText: maskRunText });

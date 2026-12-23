@@ -32,7 +32,7 @@ describe("problem story logic", () => {
     later: story([item("a", "failing", "786 s"), item("b", "failing", "1 s"), item("c", "ok"), item("d", "failing", "9 s"), item("e", "ok")]),
   });
 
-  it("summarises a group and folds healthy items", () => {
+  it("summarizes a group and folds healthy items", () => {
     expect(groupSummary({ group: diff.groups[0]! })).toBe("3 failing, 1 recovered");
     const { attention, healthy } = splitHealthyItems({ items: diff.groups[0]!.items });
     expect(attention.map((i) => i.id)).toEqual(["a", "b", "d", "c"]);

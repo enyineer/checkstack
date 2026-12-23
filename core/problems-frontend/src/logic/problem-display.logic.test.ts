@@ -19,7 +19,7 @@ const fmt = (value: Date) => value.toISOString().slice(11, 16);
 const at = (iso: string) => new Date(`2026-06-01T${iso}:00Z`);
 
 describe("problem display", () => {
-  it("labels and colours states", () => {
+  it("labels and colors states", () => {
     expect(problemStateLabel({ state: "flapping" })).toBe("Flapping");
     expect(problemStateStatus({ state: "open" })).toBe("down");
     expect(problemStateStatus({ state: "recovering" })).toBe("degraded");
@@ -29,7 +29,7 @@ describe("problem display", () => {
     );
   });
 
-  it("tempers an open problem's colour by its severity", () => {
+  it("tempers an open problem's color by its severity", () => {
     expect(problemStateStatus({ state: "open", severity: "critical" })).toBe(
       "down",
     );

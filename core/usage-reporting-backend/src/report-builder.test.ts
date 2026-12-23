@@ -200,7 +200,7 @@ describe("buildUsageReport", () => {
       expect(report.usage?.ia.routeViews).toEqual({});
     });
 
-    it("never serialises a third-party name", () => {
+    it("never serializes a third-party name", () => {
       const serialized = JSON.stringify(buildUsageReport(usageInput()));
       for (const forbidden of ["acme", "billing"]) {
         expect(serialized).not.toContain(forbidden);

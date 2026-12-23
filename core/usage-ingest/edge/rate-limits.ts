@@ -7,7 +7,7 @@
  *
  * The zone is on the Free plan, which allows one rate-limiting rule, a 10
  * second counting period and a 10 second block, counted per IP address and
- * Cloudflare data centre (`ip.src` + `cf.colo.id`).
+ * Cloudflare data center (`ip.src` + `cf.colo.id`).
  */
 import { z } from "zod";
 

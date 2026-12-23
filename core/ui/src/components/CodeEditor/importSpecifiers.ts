@@ -261,7 +261,7 @@ export function mergeImportCompletionEntries({
   }
   // Installed packages are already `@types/*`-free + deduped by the caller, but
   // be defensive. An installed package name that collides with a built-in is
-  // re-labelled as an installed package (unlikely, but deterministic).
+  // re-labeled as an installed package (unlikely, but deterministic).
   for (const name of installedPackages) {
     byName.set(name, { name, detail: "installed package" });
   }

@@ -129,7 +129,7 @@ describe("tracesSnapshotReader", () => {
     });
   });
 
-  it("serves the TRACE LIST as a labelled summary with no trace id or attribute", async () => {
+  it("serves the TRACE LIST as a labeled summary with no trace id or attribute", async () => {
     const calls: Array<{ name: string; input: unknown }> = [];
     const result = await tracesSnapshotReader.read(
       args({

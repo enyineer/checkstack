@@ -18,7 +18,7 @@
  * `env(safe-area-inset-*)` insets (0 on desktop), so the handoff does not shift
  * on a notched or edge-to-edge phone. The motion is the Checkstack mark
  * drawing its check in a loop, over flat inset placeholder bars with a slow,
- * subtle pulse. Square shapes, no accent colour, no gradients (Porcelain).
+ * subtle pulse. Square shapes, no accent color, no gradients (Porcelain).
  *
  * This module has NO workspace imports: `vite.config.ts` loads it before
  * `@checkstack/*` can resolve, so the palette is passed in by the caller.

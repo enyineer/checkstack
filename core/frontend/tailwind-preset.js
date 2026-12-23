@@ -4,7 +4,7 @@ import porcelainPreset from "@checkstack/ui/tailwind-preset";
 
 /**
  * Shared Checkstack Tailwind preset: the Porcelain theme from
- * `@checkstack/ui/tailwind-preset` (colour names mapped to the CSS variables,
+ * `@checkstack/ui/tailwind-preset` (color names mapped to the CSS variables,
  * radius, shadow, font and type-scale overrides) plus the
  * `tailwindcss-animate` and container-query plugins. Deliberately carries NO
  * `content` - a preset must not, so each consumer (the frontend app, the

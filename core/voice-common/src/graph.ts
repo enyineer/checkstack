@@ -360,7 +360,7 @@ export function autoLayout({
   for (const edge of forward)
     childrenOf.set(edge.from, [...(childrenOf.get(edge.from) ?? []), edge]);
 
-  // Reduce crossings: order each layer by the mean position of its neighbours,
+  // Reduce crossings: order each layer by the mean position of its neighbors,
   // a parent's rows spreading its children in row order.
   const rank = new Map<string, number>();
   const refreshRanks = () => {

@@ -92,7 +92,7 @@ describe("incident contract createIncident carries create-mode team ownership", 
   /**
    * Regression guard for create-mode wiring. The autoAuthMiddleware reads
    * `instanceAccess.create` on a mutation proc to:
-   *   1. (pre-handler)  resolve + authorise the owning team from `input[teamIdParam]`.
+   *   1. (pre-handler)  resolve + authorize the owning team from `input[teamIdParam]`.
    *   2. (post-handler) write a team-scoped grant keyed by `response[idField]`
    *      via `setResourceOwner`.
    *

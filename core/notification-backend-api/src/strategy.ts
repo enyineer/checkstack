@@ -16,7 +16,7 @@ import type { NotificationMessageFormat } from "./message-format";
 
 /**
  * How serious a notification is. The scale is the platform's own (a severity
- * ladder every channel maps to a colour, an emoji or a priority); a channel
+ * ladder every channel maps to a color, an emoji or a priority); a channel
  * maps all three levels.
  */
 export type NotificationImportance = Importance;
@@ -99,7 +99,7 @@ export type NotificationContactResolution =
 export interface NotificationField {
   name: string;
   value: string;
-  /** Hint that the field may share a row with its neighbours. */
+  /** Hint that the field may share a row with its neighbors. */
   inline?: boolean;
 }
 

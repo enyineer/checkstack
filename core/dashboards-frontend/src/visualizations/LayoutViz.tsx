@@ -60,7 +60,7 @@ const LINE_STYLE = {
 } as const;
 
 /**
- * A horizontal divider, optionally labelled with the panel title in the
+ * A horizontal divider, optionally labeled with the panel title in the
  * middle. Chromeless (no card).
  */
 export const DividerViz: React.FC<VisualizationProps> = ({

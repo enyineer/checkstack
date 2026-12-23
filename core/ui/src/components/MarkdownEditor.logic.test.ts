@@ -314,7 +314,7 @@ describe("isSameMentionQuery - keyboard navigation depends on this", () => {
    * straight back, and Enter always inserted the first suggestion.
    *
    * Arrow keys are `preventDefault`ed while the picker is open, so the caret
-   * does NOT move - which is exactly why "unchanged" has to be recognised.
+   * does NOT move - which is exactly why "unchanged" has to be recognized.
    */
   const trigger = { query: "db", triggerStart: 4, triggerEnd: 7 };
 
@@ -428,7 +428,7 @@ describe("mention highlight - held by KEY, not by position", () => {
   test("stepping continues from the resolved position after a refresh", () => {
     // The author is on "incident/b"; a refresh inserts a record above it, so the
     // next ArrowDown must land on "maintenance/c" (the following record), not on
-    // whatever now occupies index 2's old neighbour.
+    // whatever now occupies index 2's old neighbor.
     const refreshed = [
       { key: "incident/new" },
       { key: "incident/a" },

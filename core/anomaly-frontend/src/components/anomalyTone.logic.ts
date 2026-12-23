@@ -20,7 +20,7 @@ export interface AnomalyToneStyles {
 const toneClasses = (kind: "degraded" | "nodata"): AnomalyToneStyles => ({
   pill: statusKindStyles[kind].text,
   dot: statusKindStyles[kind].fill,
-  // Porcelain has no coloured stripes: the card's left rule is a neutral hairline.
+  // Porcelain has no colored stripes: the card's left rule is a neutral hairline.
   accent: "bg-border",
   text: statusKindStyles[kind].text,
 });

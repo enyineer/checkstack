@@ -10,7 +10,7 @@ import {
  * prompts and start quickly. A skill carries a system-prompt fragment plus an
  * optional starter prompt and (for the analyze action) suggested output fields.
  *
- * Two sources feed one catalogue:
+ * Two sources feed one catalog:
  *   - **builtin**: contributed in code by core / plugins via the
  *     `aiSkillExtensionPoint` (read-only).
  *   - **user**: authored by an operator and stored in the `ai_skill` table -

@@ -38,11 +38,11 @@ interface Props {
    * The incident's severity, which tints the timeline rail dots.
    *
    * Severity - not status - carries the hue for incidents: an incident row has
-   * BOTH an urgency and a lifecycle, and the "at most one coloured dimension
+   * BOTH an urgency and a lifecycle, and the "at most one colored dimension
    * per row" rule on `StatusBadge` gives the hue to the urgency, leaving the
    * lifecycle to a neutral pill. Severity belongs to the incident rather than
    * to an individual update, so every dot in one incident's timeline shares a
-   * colour; it marks WHICH incident you are reading, not which update.
+   * color; it marks WHICH incident you are reading, not which update.
    */
   severity?: IncidentSeverity;
   /** The incident's updates (already audience-filtered by the backend). */

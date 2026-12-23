@@ -18,10 +18,10 @@ describe("StatusGlyph", () => {
     const svg = container.querySelector("svg");
     expect(svg?.getAttribute("aria-hidden")).toBe("true");
     rerender(<StatusGlyph status="down" label="Down" />);
-    const labelled = container.querySelector("svg");
-    expect(labelled?.getAttribute("role")).toBe("img");
-    expect(labelled?.getAttribute("aria-label")).toBe("Down");
-    expect(labelled?.querySelector("polygon")).not.toBeNull();
+    const labeled = container.querySelector("svg");
+    expect(labeled?.getAttribute("role")).toBe("img");
+    expect(labeled?.getAttribute("aria-label")).toBe("Down");
+    expect(labeled?.querySelector("polygon")).not.toBeNull();
   });
 
   it("draws the right shape per status", () => {
@@ -45,7 +45,7 @@ describe("StatusGlyph", () => {
 });
 
 describe("StatusBadge", () => {
-  it("shows glyph + default word with the AA text colour and no tint", () => {
+  it("shows glyph + default word with the AA text color and no tint", () => {
     const { container, getByText } = render(<StatusBadge status="degraded" />);
     expect(getByText("Degraded")).toBeDefined();
     const root = container.firstElementChild;
@@ -124,7 +124,7 @@ describe("HeartbeatStrip", () => {
 });
 
 describe("SloScale / GraduatedScale", () => {
-  it("draws the remaining bar at the right width in the status colour", () => {
+  it("draws the remaining bar at the right width in the status color", () => {
     const { getByTestId, getByRole } = render(
       <SloScale remainingPercent={42} status="degraded" />,
     );
@@ -149,7 +149,7 @@ describe("SloScale / GraduatedScale", () => {
       <SloScale remainingPercent={null} status="nodata" />,
     );
     expect(queryByTestId("graduated-scale-bar")).toBeNull();
-    // No value -> not a meter (a meter requires aria-valuenow): a labelled image.
+    // No value -> not a meter (a meter requires aria-valuenow): a labeled image.
     const scale = getByRole("img", { name: "Downtime left: no data" });
     expect(scale.hasAttribute("aria-valuenow")).toBe(false);
   });
@@ -191,7 +191,7 @@ describe("KpiValue", () => {
     expect(container.querySelector("svg")).toBeNull();
   });
 
-  it("colours the number only together with a glyph", () => {
+  it("colors the number only together with a glyph", () => {
     const { container } = render(<KpiValue value={3} status="down" />);
     expect(container.firstElementChild?.className).toContain("text-status-down-text");
     expect(container.querySelector("svg")).not.toBeNull();

@@ -116,7 +116,7 @@ describe("UpdatesTimeline rail dot", () => {
       (dot) => dot.className
     );
 
-  it("colours each dot by that update's own status change", () => {
+  it("colors each dot by that update's own status change", () => {
     const { container } = renderTimeline([
       { message: "Recovering.", statusChange: "monitoring", at: AT },
       { message: "Found it.", statusChange: "identified", at: AT },

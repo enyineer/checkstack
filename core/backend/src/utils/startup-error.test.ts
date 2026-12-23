@@ -124,7 +124,7 @@ describe("describeStartupError", () => {
     expect(description.hint).not.toContain("s3cret");
   });
 
-  it("recognises a pool connection timeout", () => {
+  it("recognizes a pool connection timeout", () => {
     const description = describeStartupError({
       error: wrapped({
         cause: new Error("Connection terminated due to connection timeout"),
@@ -163,7 +163,7 @@ describe("formatStartupError", () => {
     expect(text).toBe("outer\n  Caused by: Failed query: X\n    params:");
   });
 
-  it("falls back to the stack for unrecognised failures", () => {
+  it("falls back to the stack for unrecognized failures", () => {
     const text = formatStartupError({
       description: { summary: "outer", causes: [], stack: "Error: outer\n    at x" },
     });

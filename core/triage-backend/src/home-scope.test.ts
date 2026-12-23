@@ -8,7 +8,7 @@ import { createGuestPrincipal, type SystemAccessResolver } from "@checkstack/tri
 import type { TriageCoverageGap } from "@checkstack/triage-backend-api";
 
 /**
- * Behavioural pin of the handler-enforced gate of `getScopeSystemIds` and
+ * Behavioral pin of the handler-enforced gate of `getScopeSystemIds` and
  * `getCoverageGaps` (the contract carries an `accessNote`, no mode): a holder
  * of the issues rule globally, a team-grant holder and a caller with neither
  * each get exactly the systems they may see problems for, and every coverage

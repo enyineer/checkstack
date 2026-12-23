@@ -1091,7 +1091,7 @@ export type AutomationStatus = z.infer<typeof AutomationStatusSchema>;
 /**
  * Optional grouping label, stored as its own row column (not part of the
  * definition / YAML). A single free-text "category" (HA-style) used purely
- * to organise the list into collapsible sections. Empty / absent means the
+ * to organize the list into collapsible sections. Empty / absent means the
  * automation lives in the implicit "Ungrouped" bucket.
  */
 export const AutomationGroupSchema = z.string().trim().min(1).max(120);
@@ -1317,7 +1317,7 @@ export const UpdateAutomationInputSchema = z.object({
   description: z.string().max(5000).optional().describe("New description."),
   /**
    * `null` clears the group (back to Ungrouped); `undefined` leaves it
-   * unchanged; a string sets it. Modelled with `.nullish()` so the set-builder
+   * unchanged; a string sets it. Modeled with `.nullish()` so the set-builder
    * can distinguish "clear" from "no change".
    */
   group: AutomationGroupSchema.nullish().describe(
@@ -1534,7 +1534,7 @@ export const TriggerOutcomeInfoSchema = z.object({
 export type TriggerOutcomeInfo = z.infer<typeof TriggerOutcomeInfoSchema>;
 
 /**
- * One registered outcome, for catalogues (`listOutcomes`, the AI capability
+ * One registered outcome, for catalogs (`listOutcomes`, the AI capability
  * list): a trigger, a condition, or both. Condition-only outcomes are listed
  * here although `listTriggers` does not have them.
  */

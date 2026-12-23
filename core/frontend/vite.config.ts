@@ -93,7 +93,7 @@ export default defineConfig(({ command }) => {
       // owner of these singletons; remotes reuse the host's instances via the
       // share scope — this is what lets a separately-built plugin share the
       // host's React / Router / QueryClient / framework contexts (and is why
-      // it works where a hand-rolled import-map externalisation could not).
+      // it works where a hand-rolled import-map externalization could not).
       // @checkstack/ui is intentionally NOT shared wholesale: it is bundled per
       // consumer (tree-shaken) and its few React contexts are unified via a
       // registered (globalThis-keyed) context — see

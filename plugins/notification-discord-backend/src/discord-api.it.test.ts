@@ -117,7 +117,7 @@ describeItInProcess("notification-discord: Discord contract (stub)", () => {
       expect(embed.footer?.text).toContain("Incidents");
     });
 
-    it("does not let a notification ping @everyone (mentions in the title and body are neutralised)", async () => {
+    it("does not let a notification ping @everyone (mentions in the title and body are neutralized)", async () => {
       await sendWebhook({ title: "@everyone wake up", body: "<@&123> <@456> @here" });
       const body = stub.requests[0]!.json as { allowed_mentions: { parse: string[] } };
       expect(body.allowed_mentions.parse).toEqual([]);

@@ -14,7 +14,7 @@ type OnHook = AfterPluginsReadyContext["onHook"];
  *
  * Work-queue mode: exactly ONE pod handles each hook event, and the signal
  * service fans the broadcast out to every connected client, so a change is
- * signalled once, not once per pod. A failing broadcast is logged and never
+ * signaled once, not once per pod. A failing broadcast is logged and never
  * retried into a storm (the hub reads stay correct without it; the signal
  * only refreshes open pages sooner).
  */

@@ -99,7 +99,7 @@ describe("Catalog Router - setDefaultEnvironment", () => {
     expect(updates).toEqual([{ isDefault: false }]);
   });
 
-  it("404s an unknown environment without writing or signalling", async () => {
+  it("404s an unknown environment without writing or signaling", async () => {
     const { router, updates, signalService } = makeRouter({ existingIds: [] });
     const context = createMockRpcContext({ user: admin });
     await expect(

@@ -70,7 +70,7 @@ export function toMs(ts: Date | number): number {
  * Build the hierarchical trace tree from a flat span set.
  *
  * Roots are spans with no parent OR whose `parentSpanId` is not present in the
- * set: such ORPHANS are promoted to the root level (documented behaviour - there
+ * set: such ORPHANS are promoted to the root level (documented behavior - there
  * is no visible synthetic node, they simply render at depth 0). Children are
  * ordered by start time (ties broken by spanId for stability). A `visited` guard
  * makes the walk safe against duplicate spanIds and parent/child cycles; any

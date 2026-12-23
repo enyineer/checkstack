@@ -5,7 +5,7 @@
  * entry MUST be byte-identical to what the single `getRunStats({ systemId })`
  * would return for the same window. A mocked db cannot prove the `inArray`
  * grouping / windowing, so this real-DB guard pins the equivalence, the
- * per-system isolation, and the "systems with no runs are omitted" behaviour
+ * per-system isolation, and the "systems with no runs are omitted" behavior
  * the status-page uptime column relies on.
  *
  * Gated on CHECKSTACK_IT so it runs in CI (shared compose Postgres) and is

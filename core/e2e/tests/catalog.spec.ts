@@ -208,7 +208,7 @@ test.describe("Systems & Catalog", () => {
   test("edits a system name", async ({ page }) => {
     await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
-    // Each system row exposes an aria-labelled edit button.
+    // Each system row exposes an aria-labeled edit button.
     await page
       .getByRole("button", { name: `Edit ${SYSTEM_NAME}` })
       .click();

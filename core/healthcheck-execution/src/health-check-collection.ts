@@ -315,7 +315,7 @@ export async function runHealthCheckCollection<TEntry>({
     return any ? filtered : undefined;
   };
 
-  // Aborted when the hard timeout fires, so a strategy/collector that honours
+  // Aborted when the hard timeout fires, so a strategy/collector that honors
   // the (optional) signal can tear its transport down instead of leaving a
   // socket/query/process running after the run was already reported.
   const abortController = new AbortController();

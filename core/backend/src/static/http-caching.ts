@@ -16,7 +16,7 @@ import { createHash } from "node:crypto";
 import type { Context } from "hono";
 import { isContentHashedFileName } from "@checkstack/common";
 
-/** One year, the practical maximum browsers honour. */
+/** One year, the practical maximum browsers honor. */
 export const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
 /** Always revalidate (cheap with an ETag), never serve stale. */
 export const REVALIDATE_CACHE_CONTROL = "no-cache";

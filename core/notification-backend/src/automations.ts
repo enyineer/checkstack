@@ -9,8 +9,8 @@
  *
  * The `notification.send` action wraps the existing `sendTransactional`
  * RPC — that endpoint is already `userType: "service"`, so the
- * dispatch engine's rpcClient can invoke it directly. Centralising on
- * `sendTransactional` means automation-driven sends honour the same
+ * dispatch engine's rpcClient can invoke it directly. Centralizing on
+ * `sendTransactional` means automation-driven sends honor the same
  * per-user strategy preferences + contact resolution as code-driven
  * ones.
  */

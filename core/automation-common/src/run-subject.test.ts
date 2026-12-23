@@ -5,7 +5,7 @@ import {
   RUN_SUBJECT_SYSTEMS_MAX,
   anyTriggerProvidesSubject,
   mergeRunSubjects,
-  normaliseRunSubject,
+  normalizeRunSubject,
   runSubjectScope,
   subjectFromScope,
   subjectProvisionOfJsonSchema,
@@ -14,14 +14,14 @@ import {
 const json = (schema: z.ZodType) => z.toJSONSchema(schema) as Record<string, unknown>;
 
 describe("run subject", () => {
-  it("normalises: dedupes, drops non-strings, caps, keeps an environment", () => {
-    expect(normaliseRunSubject({ systems: ["a", "a", "", 3, "b"], environment: "e" })).toEqual({
+  it("normalizes: dedupes, drops non-strings, caps, keeps an environment", () => {
+    expect(normalizeRunSubject({ systems: ["a", "a", "", 3, "b"], environment: "e" })).toEqual({
       systems: ["a", "b"],
       environment: "e",
     });
-    expect(normaliseRunSubject(null)).toEqual({ systems: [] });
+    expect(normalizeRunSubject(null)).toEqual({ systems: [] });
     const many = Array.from({ length: RUN_SUBJECT_SYSTEMS_MAX + 5 }, (_, i) => `s${i}`);
-    expect(normaliseRunSubject({ systems: many }).systems).toHaveLength(RUN_SUBJECT_SYSTEMS_MAX);
+    expect(normalizeRunSubject({ systems: many }).systems).toHaveLength(RUN_SUBJECT_SYSTEMS_MAX);
   });
 
   it("is exposed in scope as subject.systems / subject.system and read back", () => {

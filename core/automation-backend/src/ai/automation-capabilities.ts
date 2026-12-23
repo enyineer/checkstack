@@ -71,7 +71,7 @@ function exampleConfig(outcome: OutcomeInfo): Record<string, unknown> | undefine
 
 /**
  * A complete outcome TRIGGER as it goes into `definition.triggers`: the
- * outcome id as `event`, a target, the behaviour and (when it has params)
+ * outcome id as `event`, a target, the behavior and (when it has params)
  * a config built from its params schema.
  */
 export function exampleOutcomeTrigger(outcome: OutcomeInfo): Record<string, unknown> {

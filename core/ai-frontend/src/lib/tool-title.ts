@@ -4,7 +4,7 @@
  * Tool titles are owned by the plugin that defines the tool and arrive through
  * the `getToolTitles` read. The platform never guesses a name from the tool id,
  * so a tool the registry no longer knows (a removed tool in an old stored
- * conversation) is labelled neutrally, never with its raw id.
+ * conversation) is labeled neutrally, never with its raw id.
  */
 
 import type { ChatMessage } from "./chat-state";

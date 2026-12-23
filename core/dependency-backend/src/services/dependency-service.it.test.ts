@@ -6,7 +6,7 @@
  * `createDependency` / `updateDependency` collapsed into ONE multi-row insert,
  * and `saveNodePositions`' delete-then-N-inserts collapsed into a single
  * multi-row insert under one transaction. The suite asserts the rows actually
- * written match the pre-rewrite behaviour (every rule / position persisted,
+ * written match the pre-rewrite behavior (every rule / position persisted,
  * replace-all semantics intact) and that `createDependency`'s wrapped
  * cycle-detection still rejects a would-be cycle.
  *

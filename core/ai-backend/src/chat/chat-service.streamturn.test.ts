@@ -200,7 +200,7 @@ function makeService(
       describeProposal: async () => describeProposalResult,
     } as never,
     conversations: conversations as never,
-    // No always-inject memories in these tests -> empty preamble (no behaviour change).
+    // No always-inject memories in these tests -> empty preamble (no behavior change).
     memoryStore: {
       systemIdsWithMemories: async () => [],
       listAlwaysInject: async () =>

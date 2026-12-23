@@ -63,7 +63,7 @@ import { healthCheckContract } from "@checkstack/healthcheck-common";
 
 /**
  * In-app deep-link to the Health checks concept page (same-origin Starlight
- * build served at `/checkstack/*`). Slug is centralised in `APP_DOC_SLUGS` and
+ * build served at `/checkstack/*`). Slug is centralized in `APP_DOC_SLUGS` and
  * guarded against renames by `docs-links.test.ts`.
  */
 const DOCS_HEALTH_CHECKS = docsPath({ slug: APP_DOC_SLUGS.healthChecks });
@@ -226,7 +226,7 @@ const HealthChecksPageContent = ({
         (configPlaneReader && configurations.length > 0) || systemFilterActive,
     },
   );
-  // Memoised because it feeds the facet-control memo below: a fresh `[]` on
+  // Memoized because it feeds the facet-control memo below: a fresh `[]` on
   // every render would rebuild the controls (and so the whole bar) each time.
   const systemsData = readyData(systemsQuery);
   const systems = useMemo(() => systemsData?.systems ?? [], [systemsData]);

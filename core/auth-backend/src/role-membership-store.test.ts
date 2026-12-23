@@ -17,7 +17,7 @@ import * as schema from "./schema";
  * `insert(t).values(v)`, `delete(t).where(c)`, `update(t).set(v).where(c)`, and
  * `transaction(cb)` (runs `cb` against the same mock). Each terminal resolves to
  * a promise so the store's `await`s complete. We assert on cache effects, not
- * the SQL, so the queries need no real behaviour.
+ * the SQL, so the queries need no real behavior.
  */
 function createMockDb(): SafeDatabase<typeof schema> {
   const db: Record<string, unknown> = {

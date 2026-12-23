@@ -6,7 +6,7 @@ import {
   type StreamScopeInput,
 } from "@checkstack/telemetry-common";
 
-/** Filter keys the Metrics tab honours. */
+/** Filter keys the Metrics tab honors. */
 export const METRICS_SIGNALS_FILTERS = [
   "system",
   "stream",

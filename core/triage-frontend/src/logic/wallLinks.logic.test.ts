@@ -56,7 +56,7 @@ describe("wallLinks.logic", () => {
     expect(sorted.map((l) => l.id)).toEqual(["new", "old", "exp", "rev"]);
   });
 
-  it("summarises a scope with known names and a remainder", () => {
+  it("summarizes a scope with known names and a remainder", () => {
     const names = new Map([
       ["a", "API"],
       ["b", "Billing"],

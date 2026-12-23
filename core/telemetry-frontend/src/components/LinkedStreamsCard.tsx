@@ -30,7 +30,7 @@ export interface LinkedStreamsCardProps {
  * system detail page share identical chrome. Renders the shared
  * `CollapsibleDetailCard` (`@checkstack/ui`) so the three cards match every
  * other collapsible system-overview card exactly (header layout, vertical
- * centring, chevron behaviour) and carry their own opaque background.
+ * centring, chevron behavior) and carry their own opaque background.
  *
  * Collapsed by default: linked streams are secondary detail, so the card is a
  * compact "<title> N" summary until opened, keeping the overview column short.

@@ -110,7 +110,7 @@ const evaluate = (condition: Condition, scope: Record<string, unknown>) =>
   evaluateCondition(condition, scope, filters, { now: NOW });
 
 describe("subject target: resolution", () => {
-  it("materialises to the run's systems, keeping environments and exclude", () => {
+  it("materializes to the run's systems, keeping environments and exclude", () => {
     expect(
       targetForRun({
         target: { subject: true, environments: ["e_prod"], exclude: { systems: ["s3"] } },
@@ -139,12 +139,12 @@ describe("subject target: resolution", () => {
     );
   });
 
-  it("the run's own system in maintenance holds; a neighbour in maintenance does not", async () => {
+  it("the run's own system in maintenance holds; a neighbor in maintenance does not", async () => {
     const { enrich } = setup({ s1: { active: true }, s2: { active: false } });
     const own = await enrich({ conditions: [body()], subject: { systems: ["s1"] } });
     expect(evaluate(cond(), own)).toBe(true);
-    const neighbour = await enrich({ conditions: [body()], subject: { systems: ["s2"] } });
-    expect(evaluate(cond(), neighbour)).toBe(false);
+    const neighbor = await enrich({ conditions: [body()], subject: { systems: ["s2"] } });
+    expect(evaluate(cond(), neighbor)).toBe(false);
   });
 });
 

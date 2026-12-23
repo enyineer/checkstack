@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Glob } from "bun";
-import { BRITISH, britishIn, copyOf, docsProseOf } from "./american-english.logic";
+import { BRITISH, britishIn, britishSpellingIn, copyOf, docsProseOf } from "./american-english.logic";
 
 /**
  * Guard: product copy is American English ("color", "canceled", "behavior").
@@ -10,7 +10,7 @@ import { BRITISH, britishIn, copyOf, docsProseOf } from "./american-english.logi
  * workspace package's source (core, plugins, scripts) and flags British
  * spellings in PROSE (a string with whitespace). Single-token strings are
  * identifiers or stored enum values ("cancelled" is a persisted status) and
- * are never flagged, and neither are comments. Capitalized "Cancelled" is
+ * are never flagged. Capitalized "Cancelled" is
  * flagged even alone because that is the display label.
  *
  * Exemptions live in `ALLOWED` below; keep it short and say why.
@@ -81,5 +81,34 @@ describe("American English in product copy", () => {
     expect(flagged('const a = "cancelled";')).toBe(false);
     expect(flagged('const a = "Pick a color"; // colour')).toBe(false);
     expect(flagged('const a = "A realistic, optimistic plan";')).toBe(false);
+  });
+});
+
+describe("American English in comments and identifiers", () => {
+  /** Names somebody else gave: not ours to spell. */
+  const FOREIGN = /LDAP_ORGANISATION|borganisation/;
+
+  test("no -ise, -isation or -our spelling anywhere in the source", async () => {
+    const offenders: string[] = [];
+    for (const pattern of ["core/**/*.{ts,tsx,mjs}", "plugins/**/*.{ts,tsx,mjs}", "scripts/**/*.{ts,mjs}"]) {
+      for await (const file of new Glob(pattern).scan(ROOT)) {
+        if (/node_modules|\.tsbuild|\/dist\/|american-english|\/generated\//.test(file)) continue;
+        readFileSync(join(ROOT, file), "utf8")
+          .split("\n")
+          .forEach((line, index) => {
+            const word = FOREIGN.test(line) ? undefined : britishSpellingIn({ line });
+            if (word) offenders.push(`${file}:${index + 1}: "${word}"`);
+          });
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  test("the matcher reads comments and camelCase", () => {
+    expect(britishSpellingIn({ line: "// Memoised on purpose" })).toBe("memoised");
+    expect(britishSpellingIn({ line: "const normaliseReturn = 1" })).toBe("normalise");
+    expect(britishSpellingIn({ line: "MAXIMISED_GAP" })).toBe("maximised");
+    expect(britishSpellingIn({ line: "useNeighbourStatuses" })).toBe("neighbour");
+    expect(britishSpellingIn({ line: "a promise raised otherwise, an advertised exercise, finished" })).toBeUndefined();
   });
 });

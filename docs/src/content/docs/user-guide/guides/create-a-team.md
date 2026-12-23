@@ -17,7 +17,7 @@ The **Team management** card lists existing teams with member count and manager 
 
 Fill in the dialog:
 
-- **Name** - a short, recognisable label, for example `Payments Squad`.
+- **Name** - a short, recognizable label, for example `Payments Squad`.
 - **Description** - optional, but useful when you have many teams.
 
 Save the dialog. The team appears in the list with zero members.

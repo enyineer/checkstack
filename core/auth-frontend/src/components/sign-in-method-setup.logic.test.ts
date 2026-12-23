@@ -118,7 +118,7 @@ describe("strategyStatusDescription / strategySaveSummary / testResetKey", () =>
     expect(strategyStatusDescription({ displayName: "LDAP" })).toContain("cannot sign in");
   });
 
-  it("summarises the save by what changes", () => {
+  it("summarizes the save by what changes", () => {
     expect(strategySaveSummary({ displayName: "LDAP", enabled: true, wasEnabled: false })).toContain("turns it on");
     expect(strategySaveSummary({ displayName: "LDAP", enabled: false, wasEnabled: true })).toContain("can no longer sign in");
     expect(strategySaveSummary({ displayName: "LDAP", enabled: false, wasEnabled: false })).toContain("stays off");

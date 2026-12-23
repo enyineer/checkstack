@@ -353,7 +353,7 @@ describe("integration dry run with the real OpenAI-compatible connection schema"
     });
   }
 
-  test("a labelled model family and a duration spend cap validate", async () => {
+  test("a labeled model family and a duration spend cap validate", async () => {
     expect(
       await aiIssues({
         ...valid,

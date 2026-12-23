@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the dependency automation triggers + actions.
+ * Behavior tests for the dependency automation triggers + actions.
  */
 import { triggerPayloadSchema } from "@checkstack/automation-backend-api";
 import { describe, expect, it, mock } from "bun:test";
@@ -129,7 +129,7 @@ interface FakeDependencyRow {
 }
 
 function makeService(args: {
-  createBehaviour?:
+  createBehavior?:
     | { ok: true; row: FakeDependencyRow }
     | { ok: false; error: string };
   existingForRemove?: FakeDependencyRow;
@@ -140,10 +140,10 @@ function makeService(args: {
   getByIdMock: ReturnType<typeof mock>;
 } {
   const createMock = mock(async (input: unknown) => {
-    if (args.createBehaviour && !args.createBehaviour.ok) {
-      throw new Error(args.createBehaviour.error);
+    if (args.createBehavior && !args.createBehavior.ok) {
+      throw new Error(args.createBehavior.error);
     }
-    if (args.createBehaviour?.ok) return args.createBehaviour.row;
+    if (args.createBehavior?.ok) return args.createBehavior.row;
     const i = input as { sourceSystemId: string; targetSystemId: string; impactType: string };
     return {
       id: "generated",
@@ -198,7 +198,7 @@ function actionsOver({
 describe("dependency.create", () => {
   it("creates an edge, fires dependencyCreated, and emits an artifact", async () => {
     const service = makeService({
-      createBehaviour: {
+      createBehavior: {
         ok: true,
         row: {
           id: "dep-1",
@@ -267,7 +267,7 @@ describe("dependency.create", () => {
 
   it("returns a failure when service.createDependency throws (e.g. cycle detected)", async () => {
     const service = makeService({
-      createBehaviour: {
+      createBehavior: {
         ok: false,
         error: "Cannot create dependency: would form a circular chain: a → b → a",
       },

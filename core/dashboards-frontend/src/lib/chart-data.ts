@@ -68,7 +68,7 @@ export function allIntegers({ series }: { series: TimeSeries[] }): boolean {
  * Counts (whole numbers) are summed, so "failures per 10 min" stays a true
  * total; measurements (fractions) are averaged. Every bucket in the range is
  * present: an empty one is 0 for counts (nothing happened) and null for
- * measurements (no data). Rows are keyed by bucket centre (`t`).
+ * measurements (no data). Rows are keyed by bucket center (`t`).
  */
 export function bucketSeries({
   series,

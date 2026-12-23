@@ -91,7 +91,7 @@ function LinkedProblemRow({
   const refreshPlugin = usePluginQueryInvalidation();
   const unlink = incidentClient.unlinkProblem.useGatedMutation({
     gateInput: { incidentId },
-    toast: { ok: "Problem unlinked.", fail: "Could not unlink the problem" },
+    toast: { ok: "Problem removed.", fail: "Could not remove the problem" },
     onSuccess: () => {
       // The list comes from the problems plugin.
       void refreshPlugin(ProblemsApi);
@@ -116,7 +116,7 @@ function LinkedProblemRow({
           size="sm"
           disabled={unlink.isPending}
           onClick={() => unlink.mutate({ incidentId, problemId: problem.id })}
-          aria-label={`Unlink ${problem.title}`}
+          aria-label={`Remove ${problem.title}`}
         >
           <LinkBroken className="h-4 w-4" />
         </Button>

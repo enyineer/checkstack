@@ -65,7 +65,7 @@ export interface MultiTypeEditorFieldProps {
   /**
    * Optional shell env-var hints surfaced as completion items after `$`
    * (and `${`) in shell mode. Typically populated by the platform with
-   * names like `EVENT_ID` / `PAYLOAD_*` so users don't have to memorise.
+   * names like `EVENT_ID` / `PAYLOAD_*` so users don't have to memorize.
    */
   shellEnvVars?: ShellEnvVar[];
   /**
@@ -146,8 +146,8 @@ export const MultiTypeEditorField: React.FC<MultiTypeEditorFieldProps> = ({
   // initializer above only runs on the first mount, so without this
   // effect a switch from a shell-only collector to a typescript-only
   // collector leaves `selectedType` stuck on "shell" — Monaco then
-  // tokenises the new collector's TS content as shell (no
-  // highlighting), and the reverse direction tokenises shell content as
+  // tokenizes the new collector's TS content as shell (no
+  // highlighting), and the reverse direction tokenizes shell content as
   // TS (nonsense "Cannot find name" errors).
   //
   // Whenever `editorTypes` changes and the current selection is no

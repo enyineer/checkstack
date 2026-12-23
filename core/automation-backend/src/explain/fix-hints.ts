@@ -1,7 +1,7 @@
 /**
  * Turn a raw step error into a plain reason plus a suggested next step.
  * Pattern based on purpose: the messages come from many plugins, and an
- * unrecognised one falls back to showing the error as-is.
+ * unrecognized one falls back to showing the error as-is.
  */
 
 export interface FixHint {

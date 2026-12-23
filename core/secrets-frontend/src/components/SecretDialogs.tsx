@@ -231,7 +231,7 @@ export function RotateSecretDialog({
           }}
         >
           {/* One line is always reserved for the error, so showing it moves
-              nothing and the centred dialog keeps still. */}
+              nothing and the centered dialog keeps still. */}
           <FormRow label="New value" htmlFor="rotate-value">
             <Input
               id="rotate-value"

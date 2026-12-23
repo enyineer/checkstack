@@ -308,7 +308,7 @@ describe("templateRef insertion + value-stage lookup", () => {
 
   it("value stage: single-quoted user input still reconstructs the double-quoted templateRef", () => {
     // The user typed single quotes inside the bracket; the reconstruction
-    // must normalise to the JSON.stringify (double-quoted) templateRef so
+    // must normalize to the JSON.stringify (double-quoted) templateRef so
     // the lookup matches.
     const value = "{{ artifacts['integration-jira.issue'].issueKey == ";
     const result = provider({ value, cursor: value.length });

@@ -109,7 +109,7 @@ const DISPLAY_KEYS = new Set([
   "caption",
 ]);
 
-/** String methods that keep an id recognisable (a truncated uuid is still a uuid). */
+/** String methods that keep an id recognizable (a truncated uuid is still a uuid). */
 const ID_PRESERVING_METHODS = new Set([
   "toString",
   "slice",
@@ -282,7 +282,7 @@ function meaningfulChildren({ element }) {
 /**
  * `<div><p>{name}</p><p><IdText value={x.id} /></p></div>`: the id sits
  * alone in a (wrapped) line AFTER a sibling element that holds the name.
- * A labelled id inline in a sentence ("Request id: <IdText/>") has text
+ * A labeled id inline in a sentence ("Request id: <IdText/>") has text
  * beside it and is not a subtitle.
  */
 function isSubtitle({ node }) {
@@ -422,7 +422,7 @@ export const noRawIdDisplay = {
 
     function checkIdSubtitle({ node }) {
       const name = node.openingElement.name;
-      // `CopyableValue` is an explicit, labelled copy action: not a subtitle.
+      // `CopyableValue` is an explicit, labeled copy action: not a subtitle.
       if (name.type !== "JSXIdentifier" || name.name !== "IdText") return;
       const attrs = node.openingElement.attributes;
       const kind = attrs.find(
@@ -433,7 +433,7 @@ export const noRawIdDisplay = {
         (a) => a.type === "JSXAttribute" && a.name.name === "value",
       );
       if (value?.value?.type !== "JSXExpressionContainer") return;
-      // Only the record's OWN primary key (`x.id`, `uuid`): a labelled trace
+      // Only the record's OWN primary key (`x.id`, `uuid`): a labeled trace
       // or client id is content, a bare `.id` under a name is a row subtitle.
       if (!RECORD_PK.has(leafName(value.value.expression) ?? "")) return;
       if (!isSubtitle({ node })) return;

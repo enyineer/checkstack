@@ -152,7 +152,7 @@ function VisibilityIcon({
  * within the PERSISTED order, and the number is what makes that visible.
  *
  * While a filter hides rows the controls are disabled outright - "move down"
- * would swap with a neighbour the operator cannot see, so the row would appear
+ * would swap with a neighbor the operator cannot see, so the row would appear
  * not to move at all. Same rule as the catalog's Groups tab.
  */
 function ReorderControls({
@@ -265,7 +265,7 @@ const AnnouncementManageContent: React.FC = () => {
   // itself; the page only needs to READ the state, to gate reordering.
   const filters = useDataTableFilters({ facetIds: announcementFacetIds });
 
-  // A filter makes "move up/down" ambiguous - the neighbour being swapped with
+  // A filter makes "move up/down" ambiguous - the neighbor being swapped with
   // may be off-screen - so reordering is held until the filters are cleared.
   // Same rule as the catalog's Groups tab.
   const reorderDisabled = reorderMutation.isPending || filters.active;

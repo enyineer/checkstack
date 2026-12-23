@@ -7,7 +7,7 @@ import type { MaintenanceChange } from "./automations";
  * follow-up for each affected window so cached reads and open pages stop
  * showing the dead system.
  *
- * Extracted from `index.ts` so the behaviour is unit-tested without booting the
+ * Extracted from `index.ts` so the behavior is unit-tested without booting the
  * plugin. `index.ts` subscribes it to the `catalog-system` entity tombstone in
  * `work-queue` mode (the cleanup is a write that must run once per cluster).
  */

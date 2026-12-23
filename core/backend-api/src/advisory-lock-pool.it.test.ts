@@ -1,6 +1,6 @@
 /**
  * Integration test (real Postgres) for the advisory-lock CONNECTION-POOL
- * contract — the behaviour that silently wedged production and that fakes
+ * contract — the behavior that silently wedged production and that fakes
  * cannot model: a held advisory lock keeps its connection checked out while the
  * gated work runs on a *different* connection, so lock-pool / work-pool sizing
  * decides whether the system makes progress or deadlocks.

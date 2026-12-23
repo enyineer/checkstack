@@ -128,7 +128,7 @@ describe.skipIf(!isIntegrationEnabled())(
  * transaction. That table belongs to core/backend's migrations, so the test
  * schema gets the same DDL (core/backend/drizzle/0006_*.sql) and the fake
  * `emitHook` runs the very INSERT `createPostgresHookOutboxStore` runs, on the
- * `tx` it is handed. Real rollback behaviour is what a mock cannot prove.
+ * `tx` it is handed. Real rollback behavior is what a mock cannot prove.
  */
 describe.skipIf(!isIntegrationEnabled())(
   "catalog lifecycle events are atomic with the write (real Postgres)",

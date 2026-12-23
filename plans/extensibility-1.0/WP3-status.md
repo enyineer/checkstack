@@ -31,7 +31,7 @@ All findings assigned to WP3 are closed. Nothing is left open.
 
 ## Considered and accepted
 
-- `NotificationImportance` (info/warning/critical) and `NotificationSubject.status` stay closed: they are the platform's severity and health vocabularies, the wire contract and every channel colour/emoji map switch on them, and adding a level is a platform-wide change anyway. The truly growing vocabularies (digest reason, thread event) are open.
+- `NotificationImportance` (info/warning/critical) and `NotificationSubject.status` stay closed: they are the platform's severity and health vocabularies, the wire contract and every channel color/emoji map switch on them, and adding a level is a platform-wide change anyway. The truly growing vocabularies (digest reason, thread event) are open.
 - `NotificationTeamDestination.describe()` returns a plain string: it renders an ADDRESS (`#payments`, a host), data, not a translatable label.
 - `NotificationAcknowledgeResult.status` stays `"done" | "already-done"`: it is the platform's own outcome vocabulary, mapped to the chat reply; the message is `Text`.
 - The `targetTypeIds` ownership rule is runtime-enforced (the registry throws outside the contributor's namespace), not type-enforced: a template-literal type over a runtime plugin id is not expressible.

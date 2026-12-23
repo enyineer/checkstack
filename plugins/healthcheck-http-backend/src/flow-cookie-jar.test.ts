@@ -29,7 +29,7 @@ describe("FlowCookieJar (RFC 6265 scoping)", () => {
     expect(jar.headerFor({ url: "https://b.com/" })).toBeUndefined();
   });
 
-  it("honours Path and Secure", () => {
+  it("honors Path and Secure", () => {
     const jar = new FlowCookieJar();
     jar.store({
       url: "https://x.test/api/login",

@@ -90,7 +90,7 @@ describe("display names are required", () => {
       if (NOT_A_DEFINITION.has(method) || !isRecord(arg)) continue;
       const idKey = ID_KEYS.find((key) => typeof arg[key] === "string");
       if (!idKey) continue;
-      // Only things that are registered as a definition: they carry behaviour or a schema.
+      // Only things that are registered as a definition: they carry behavior or a schema.
       const looksLikeDefinition =
         "config" in arg ||
         "schema" in arg ||

@@ -88,7 +88,7 @@ export function writeToolsLevelScope(level: McpWriteToolsPolicy): string {
  * The write level a token's granted scopes encode. A token with no level scope
  * was issued before the per-connection choice existed: it reads as `all`, which
  * the MCP server then caps at the admin ceiling, so its effective level is the
- * ceiling (its previous behaviour).
+ * ceiling (its previous behavior).
  */
 export function writeToolsLevelFromScopes(
   scopes: readonly string[],

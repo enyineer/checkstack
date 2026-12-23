@@ -65,7 +65,7 @@ describe("isSizeAffectingUtility", () => {
     }
   });
 
-  it("ignores colour, fill and border colour", () => {
+  it("ignores color, fill and border color", () => {
     for (const token of [
       "bg-primary",
       "text-primary-foreground",

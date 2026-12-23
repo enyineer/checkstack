@@ -74,7 +74,7 @@ const Interactive: React.FC<{
   );
 };
 
-/** Ten distinct hues: none is a status colour. */
+/** Ten distinct hues: none is a status color. */
 export const TenSeriesPalette: Story = { render: () => <Interactive count={10} /> };
 
 /** Past ten series the hues repeat dashed; the legend swatch shows the dash. */

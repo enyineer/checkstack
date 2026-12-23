@@ -32,7 +32,7 @@ export interface WidgetResolveContext {
   locale: string;
   /** The instant this resolve started; every widget of one page agrees on "now". */
   now: Date;
-  /** Aborted when the visitor disconnects; long reads should honour it. */
+  /** Aborted when the visitor disconnects; long reads should honor it. */
   signal?: AbortSignal;
   /**
    * The catalog ENVIRONMENT ids this page publishes, or undefined/empty for "all

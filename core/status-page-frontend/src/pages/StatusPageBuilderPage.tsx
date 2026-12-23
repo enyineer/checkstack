@@ -1246,7 +1246,7 @@ export const StatusPageBuilderPage: React.FC = () => {
 
 /**
  * Structural preview: content widgets render from config (their config IS their
- * DTO); status widgets show a labelled placeholder (live data appears on the
+ * DTO); status widgets show a labeled placeholder (live data appears on the
  * published page, which resolves through the secure public endpoint).
  */
 /** A block's config as the object of its fields (a stored non-object is empty). */
@@ -1299,9 +1299,9 @@ const AppliesImmediately: React.FC = () => (
 );
 
 /**
- * The brand colour as a colour picker plus hex text (UX critic M8: it was a
+ * The brand color as a color picker plus hex text (UX critic M8: it was a
  * raw "226 63% 38%" HSL field). Stored as the schema's HSL triple; the text
- * keeps what the user types until it is a full hex colour.
+ * keeps what the user types until it is a full hex color.
  */
 const BrandColorField: React.FC<{
   id: string;

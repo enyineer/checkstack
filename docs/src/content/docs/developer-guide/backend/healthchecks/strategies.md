@@ -34,7 +34,7 @@ The platform executor handles:
 - Enforcing a hard timeout around the entire execution (the timer is cleared as soon as the run settles)
 - Aborting an optional `AbortSignal` when that hard timeout fires, and closing a client whose `createClient()` only resolves after the timeout
 
-`connect` receives that signal next to the config, in the one typed object it takes. Honour it to tear down a socket, query, or session as soon as the run is abandoned; ignoring it is allowed, because the executor still calls `close()`:
+`connect` receives that signal next to the config, in the one typed object it takes. Honor it to tear down a socket, query, or session as soon as the run is abandoned; ignoring it is allowed, because the executor still calls `close()`:
 
 ```ts
 import type {

@@ -241,7 +241,7 @@ export const AttachmentsSection: React.FC<{
                         type="button"
                         variant="ghost"
                         size="sm"
-                        aria-label={`Detach ${name}`}
+                        aria-label={`Remove ${name}`}
                         onClick={() => detach(attachment)}
                       >
                         <Trash2 className="h-4 w-4" />

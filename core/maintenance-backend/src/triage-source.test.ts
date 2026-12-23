@@ -210,7 +210,7 @@ describe("upcoming maintenance for readers", () => {
     ]);
   });
 
-  test("honours the Home scope and environment (systemIds)", () => {
+  test("honors the Home scope and environment (systemIds)", () => {
     const tasks = deriveUpcomingMaintenanceTasks({
       maintenances: windows,
       systemIds: ["sys-2"],

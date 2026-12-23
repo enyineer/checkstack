@@ -142,7 +142,7 @@ export const StatusPagesListPage: React.FC = () => {
       header: "State",
       sortValue: (page) => (page.published ? 0 : 1),
       cellClassName: "text-sm",
-      // Lifecycle word, deliberately uncoloured.
+      // Lifecycle word, deliberately uncolored.
       cell: (page) => (page.published ? "Published" : "Draft"),
     },
     {

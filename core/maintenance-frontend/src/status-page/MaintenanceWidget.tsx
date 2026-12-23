@@ -65,7 +65,7 @@ export const MaintenanceRenderer: React.FC<RendererProps<MaintenanceDto>> = ({
                   <Subheading headingLevel={4}>{m.title}</Subheading>
                 </MaybeLink>
                 {/* Maintenance carries no severity, so its LIFECYCLE gets the
-                    hue - one coloured dimension per row (see `StatusBadge`). */}
+                    hue - one colored dimension per row (see `StatusBadge`). */}
                 <StatusBadge status={maintenanceStatusKind(m.status)} size="sm" label={maintenanceStatusLabel(m.status)} />
               </div>
               <p className="mt-1.5 text-xs tabular-nums text-muted-foreground">

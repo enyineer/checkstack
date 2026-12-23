@@ -12,7 +12,7 @@ import type { VersionResolver } from "@checkstack/scripts/scaffold";
  * Bun's own command, because Bun is all an author needs to have: `npm` comes
  * with Node, which may not be installed. It reads the same `.npmrc`.
  *
- * Key behaviours:
+ * Key behaviors:
  *   - `@checkstack/*` versions are 0.x and NOT lockstepped, so each dep is
  *     resolved independently (one query per package), with a single
  *     in-process cache so repeated lookups hit the registry once.

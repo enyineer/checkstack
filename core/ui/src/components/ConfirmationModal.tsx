@@ -78,7 +78,7 @@ export const confirmationVariantStyles: Record<
   ConfirmationTone,
   { icon: string; Icon: IconComponent }
 > = {
-  // Porcelain: the icon carries the status colour on its own (no tinted
+  // Porcelain: the icon carries the status color on its own (no tinted
   // circle). Only danger and warning wear a warning triangle; a harmless
   // question wears an info sign, never a check mark: nothing has happened yet.
   danger: {

@@ -168,7 +168,7 @@ export const automationContract = {
     },
     userType: "authenticated",
     access: [automationAccess.read],
-    // Static template catalogue — no automation instance to scope on. A team
+    // Static template catalog — no automation instance to scope on. A team
     // member who may CREATE automations opens the "new automation" picker, so
     // gate by ANY automation grant (creator included) rather than the global rule.
     instanceAccess: { by: "type" },
@@ -188,7 +188,7 @@ export const automationContract = {
     },
     userType: "authenticated",
     access: [automationAccess.read],
-    // Same static catalogue as `listAutomationTemplates`.
+    // Same static catalog as `listAutomationTemplates`.
     instanceAccess: { by: "type" },
   })
     .input(
@@ -566,7 +566,7 @@ export const automationContract = {
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
-    // Registry catalogue — no automation instance to scope on. Shown in the
+    // Registry catalog — no automation instance to scope on. Shown in the
     // editor, so gate by ANY automation grant (type-scoped), not the global rule.
     instanceAccess: { by: "type" },
   }).output(z.object({ items: z.array(TriggerInfoSchema) })),
@@ -580,7 +580,7 @@ export const automationContract = {
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
-    // Registry catalogue — no automation instance to scope on. Shown in the
+    // Registry catalog — no automation instance to scope on. Shown in the
     // editor, so gate by ANY automation grant (type-scoped), not the global rule.
     instanceAccess: { by: "type" },
   }).output(z.object({ items: z.array(ActionInfoSchema) })),
@@ -594,7 +594,7 @@ export const automationContract = {
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
-    // Registry catalogue — no automation instance to scope on. Shown in the
+    // Registry catalog — no automation instance to scope on. Shown in the
     // editor, so gate by ANY automation grant (type-scoped), not the global rule.
     instanceAccess: { by: "type" },
   }).output(z.object({ items: z.array(ArtifactTypeInfoSchema) })),
@@ -609,7 +609,7 @@ export const automationContract = {
     operationType: "query",
     userType: "authenticated",
     access: [automationAccess.read],
-    // Registry catalogue - no automation instance to scope on. Shown in the
+    // Registry catalog - no automation instance to scope on. Shown in the
     // editor, so gate by ANY automation grant (type-scoped), not the global rule.
     instanceAccess: { by: "type" },
   }).output(z.object({ items: z.array(OutcomeInfoSchema) })),

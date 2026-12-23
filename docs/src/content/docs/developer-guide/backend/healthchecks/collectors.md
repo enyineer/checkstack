@@ -144,7 +144,7 @@ interface CollectorStrategy<
     config: TConfig;
     client: TClient;
     pluginId: string;
-    /** Aborted when the run's hard timeout fires (optional to honour) */
+    /** Aborted when the run's hard timeout fires (optional to honor) */
     signal?: AbortSignal;
   }): Promise<CollectorResult<TResult>>;
 

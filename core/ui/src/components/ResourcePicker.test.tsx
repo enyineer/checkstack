@@ -74,7 +74,7 @@ describe("ResourcePicker", () => {
     expect(utils.getByTestId("value").textContent).toBe('"s1"');
   });
 
-  it("keeps a selection the person lost access to, labelled", async () => {
+  it("keeps a selection the person lost access to, labeled", async () => {
     const utils = render(<Harness initial={["s1", "gone"]} multiple />);
     await waitFor(() => expect(utils.getByText(/\(No longer accessible\)$/)).toBeTruthy());
     expect(utils.getByText("gone (No longer accessible)")).toBeTruthy();

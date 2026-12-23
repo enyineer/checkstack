@@ -13,7 +13,7 @@ import {
 } from "./gate";
 
 /**
- * Behavioural drift guard for the handler-enforced per-source gate behind
+ * Behavioral drift guard for the handler-enforced per-source gate behind
  * `triage.getIssues` / `getIssueCount` (rlac.md). The contract's `accessNote`
  * states exactly what these cases pin.
  */
@@ -88,7 +88,7 @@ describe("principalGrantedRuleIds", () => {
 });
 
 describe("guest principal (anonymous visitor)", () => {
-  it("is recognised, and no real user or service is", () => {
+  it("is recognized, and no real user or service is", () => {
     expect(isGuestPrincipal(createGuestPrincipal({ accessRules: [] }))).toBe(
       true,
     );
@@ -262,7 +262,7 @@ describe("gateSources", () => {
     expect(out.every((r) => !r.accessible)).toBe(true);
   });
 
-  it("honours an explicit resourceType override", async () => {
+  it("honors an explicit resourceType override", async () => {
     const resolver = resolverWithGrants();
     await gateSources({
       principal: teamUser,

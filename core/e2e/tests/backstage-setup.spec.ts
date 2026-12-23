@@ -154,7 +154,7 @@ async function shotSection({
   await page.screenshot({ path: `${dir}/${name}.png` });
 }
 
-/** Parse an `rgb(...)`/`rgba(...)` computed colour into its channels. */
+/** Parse an `rgb(...)`/`rgba(...)` computed color into its channels. */
 function parseRgb(value: string): [number, number, number] {
   const match = value.match(/\d+(\.\d+)?/g) ?? [];
   return [Number(match[0] ?? 0), Number(match[1] ?? 0), Number(match[2] ?? 0)];
@@ -166,7 +166,7 @@ function channelLuminance(value: number): number {
   return v <= 0.039_28 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 }
 
-/** Relative luminance of an sRGB colour (WCAG). */
+/** Relative luminance of an sRGB color (WCAG). */
 function relativeLuminance([r, g, b]: [number, number, number]): number {
   return (
     0.2126 * channelLuminance(r) +
@@ -175,7 +175,7 @@ function relativeLuminance([r, g, b]: [number, number, number]): number {
   );
 }
 
-/** The WCAG contrast ratio between two sRGB colours. */
+/** The WCAG contrast ratio between two sRGB colors. */
 function contrastRatio(a: [number, number, number], b: [number, number, number]): number {
   const la = relativeLuminance(a);
   const lb = relativeLuminance(b);

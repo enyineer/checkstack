@@ -4,7 +4,7 @@
  * ("Create incident", "Avg response time"), per `ia-placement.md` rule 4.
  */
 
-/** Proper nouns that stay capitalised when they are not the first word. */
+/** Proper nouns that stay capitalized when they are not the first word. */
 export const PROPER_NOUNS: ReadonlySet<string> = new Set([
   "Checkstack",
   "Git",
@@ -78,7 +78,7 @@ const JSX_TEXT_PATTERN =
 /**
  * Title Case text in JSX: button labels, headings and links written inline
  * ("Add Group", "Loaded Plugins"), which the label scan above cannot see.
- * Page names stay capitalised (UX critic L1).
+ * Page names stay capitalized (UX critic L1).
  */
 export function findTitleCaseJsxText({ source }: { source: string }): string[] {
   const found: string[] = [];

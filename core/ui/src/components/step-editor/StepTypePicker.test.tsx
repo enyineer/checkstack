@@ -63,7 +63,7 @@ const selected = () =>
   document.querySelector('[role="option"][aria-selected="true"]')?.textContent ?? "";
 
 describe("StepTypePicker", () => {
-  it("shows a labelled listbox of grouped options and highlights the first", () => {
+  it("shows a labeled listbox of grouped options and highlights the first", () => {
     renderPicker();
     expect(document.querySelector('[role="listbox"]')!.getAttribute("aria-label")).toBe("HTTP");
     expect(document.querySelectorAll('[role="group"]')).toHaveLength(2);

@@ -1120,7 +1120,7 @@ export function EntryCard({
               disabled={!handlers.canManage || handlers.busy}
               onClick={() => handlers.onUninstall({ entryId: meta.id })}
             >
-              Remove connection
+              Delete connection
             </Button>
           )}
         </>
@@ -1428,7 +1428,7 @@ export function SpeechLibrarySection(): React.ReactElement {
   });
   const preview = client.previewSpeech.useGatedMutation({});
   const uninstall = client.uninstallSpeechEntry.useGatedMutation({
-    toast: { ok: doneText({ thing: "Speech provider", done: "uninstalled" }), fail: "Could not remove" },
+    toast: { ok: doneText({ thing: "Speech provider", done: "removed" }), fail: "Could not remove the speech provider" },
   });
   const configure = client.configureSpeechServer.useGatedMutation({
     toast: { ok: CHANGES_SAVED, fail: "Could not save the connection" },
@@ -1502,16 +1502,22 @@ export function SpeechLibrarySection(): React.ReactElement {
           return outcome;
         },
         onUninstall: async ({ entryId }) => {
-          const name =
-            status.data.entries.find((entry) => entry.meta.id === entryId)?.meta
-              .name ?? "Unknown speech provider";
-          const ok = await confirm.confirmAction({
-            action: "uninstall",
-            type: "speech provider",
-            name,
-            effect:
-              "Every server deletes its own copy. Calls that use it switch to another speech provider.",
-          });
+          const meta = status.data.entries.find((entry) => entry.meta.id === entryId)?.meta;
+          const name = meta?.name ?? "Unknown speech provider";
+          const ok =
+            meta?.setup === "install"
+              ? await confirm.confirmAction({
+                  action: "uninstall",
+                  type: "speech provider",
+                  name,
+                  effect:
+                    "Every server deletes its own copy. Calls that use it switch to another speech provider.",
+                })
+              : await confirm.confirmDelete({
+                  type: "connection",
+                  name: `the connection to ${name}`,
+                  loses: "Calls that use it switch to another speech provider.",
+                });
           if (ok) uninstall.mutate({ entryId });
         },
         onSave: ({ entryId, ...values }) =>

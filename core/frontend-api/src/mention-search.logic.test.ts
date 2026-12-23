@@ -8,7 +8,7 @@ import {
 /**
  * Ranking for the `#` mention picker.
  *
- * The behaviour that matters most here is ACTIVE-FIRST. Closed records used to
+ * The behavior that matters most here is ACTIVE-FIRST. Closed records used to
  * be excluded from the picker entirely, so referencing a resolved incident from
  * a follow-up was impossible to author even though such a reference renders
  * fine. Including them creates the opposite risk - finished records accumulate
@@ -99,7 +99,7 @@ describe("filterMentionCandidates", () => {
   });
 
   it("preserves the caller's order for an empty query", () => {
-    // The API returns these most-recent-first. Alphabetising the "just pressed
+    // The API returns these most-recent-first. Alphabetizing the "just pressed
     // #" list would bury the window scheduled a minute ago under older ones.
     const results = filterMentionCandidates({
       candidates: [
@@ -142,7 +142,7 @@ describe("filterMentionCandidates", () => {
     expect(labels(results).slice(0, 2)).toEqual(["Live one", "Live two"]);
   });
 
-  it("honours an explicit limit", () => {
+  it("honors an explicit limit", () => {
     const results = filterMentionCandidates({
       candidates: [suggestion("A", true), suggestion("B", true)],
       query: "",

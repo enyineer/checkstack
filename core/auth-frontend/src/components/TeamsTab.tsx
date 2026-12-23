@@ -435,7 +435,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
 
 /**
  * "You manage this team" tag: a flat bordered label with the Crown icon. It
- * is a role, not a status, so it carries no status colour.
+ * is a role, not a status, so it carries no status color.
  */
 const ManagerPill: React.FC = () => (
   <span className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded border border-border-strong bg-card px-2 py-0.5 text-xs font-medium text-foreground">

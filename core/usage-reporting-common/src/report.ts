@@ -166,7 +166,7 @@ export const RouteIdSchema = z
 export const FEATURE_KEY_PATTERN = /^[a-z0-9-]+\.[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_:.-]+)?$/;
 export const FeatureKeySchema = z.string().max(160).regex(FEATURE_KEY_PATTERN);
 
-/** The most distinct keys one report may carry per map (defence in depth). */
+/** The most distinct keys one report may carry per map (defense in depth). */
 export const MAX_REPORT_MAP_ENTRIES = 500;
 /** The most error fingerprints one report may carry. */
 export const MAX_ERROR_FINGERPRINTS = 200;

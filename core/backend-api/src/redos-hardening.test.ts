@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { normaliseUserScript } from "./esm-script-runner";
+import { normalizeUserScript } from "./esm-script-runner";
 
 /**
  * Pins the behavior of regexes rewritten to avoid polynomial backtracking
@@ -28,7 +28,7 @@ function randomTexts({ alphabet, count }: { alphabet: string[]; count: number })
   return out;
 }
 
-describe("normaliseUserScript", () => {
+describe("normalizeUserScript", () => {
   const ORIGINAL = /^\s*(import\s|export\s)/m;
 
   it("detects a top-level import/export exactly like the regex it replaces", () => {
@@ -43,11 +43,11 @@ describe("normaliseUserScript", () => {
       ...randomTexts({ alphabet: ["import", "export", " ", "\t", "\n", "\r", "x", " "], count: 30_000 }),
     ];
     for (const script of inputs) {
-      expect(normaliseUserScript(script) === script).toBe(ORIGINAL.test(script));
+      expect(normalizeUserScript(script) === script).toBe(ORIGINAL.test(script));
     }
   });
 
   it("is fast on many blank lines", () => {
-    expectFast(() => normaliseUserScript(`${"\n".repeat(100_000)}return 1;`));
+    expectFast(() => normalizeUserScript(`${"\n".repeat(100_000)}return 1;`));
   });
 });

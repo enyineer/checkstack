@@ -123,7 +123,7 @@ export const ConditionEditor: React.FC<ConditionEditorProps> = ({
               <SelectContent>
                 {/* Structured kinds are the common case and lead the list. */}
                 {/* Raw expression stays the escape hatch for anything the
-                    structured variants don't cover — de-emphasised at the
+                    structured variants don't cover — de-emphasized at the
                     bottom (Advanced), but still reachable. */}
                 {CONDITION_KIND_GROUPS.map((group, index) => (
                   <React.Fragment key={group}>

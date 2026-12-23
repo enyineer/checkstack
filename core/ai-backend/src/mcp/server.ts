@@ -295,7 +295,7 @@ export interface McpRequestHandlerOptions {
   getGuidanceSections?: (args: {
     principalTools: readonly RegisteredAiTool[];
   }) => ResolvedGuidanceSection[];
-  /** Skill catalogue behind `prompts/*` (chat-target skills). */
+  /** Skill catalog behind `prompts/*` (chat-target skills). */
   listSkills?: () => Promise<AiSkill[]>;
   /** Docs pages behind `resources/*`. */
   docs?: readonly DocsIndexEntry[];

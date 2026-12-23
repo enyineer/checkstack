@@ -88,7 +88,7 @@ export function nodeStatusFromKind({ kind }: { kind: StatusKind }): NodeStatus {
 
 /**
  * Porcelain status for a derived dependency state. `down` and `degraded` map to
- * the same kinds; the informational `info` state carries no status colour
+ * the same kinds; the informational `info` state carries no status color
  * (`neutral`, word only).
  */
 export function getBadgeStatus({
@@ -305,7 +305,7 @@ function layerNodes({
  * across columns and edges cross as little as possible. Uses the classic
  * barycenter heuristic: sweep columns left→right ordering each by the average
  * row of its parents (previous column), then right→left by its children (next
- * column), repeated a few times. Nodes with no neighbour on the relevant side
+ * column), repeated a few times. Nodes with no neighbor on the relevant side
  * keep their current relative order (stable). Returns the flattened node list in
  * final per-column order, suitable for {@link placeColumns}.
  */
@@ -352,11 +352,11 @@ function orderByBarycenter({
 
   const orderColumn = (
     bucket: string[],
-    neighbours: Map<string, string[]>,
+    neighbors: Map<string, string[]>,
   ): string[] => {
     const score = new Map<string, number>();
     for (const [index, id] of bucket.entries()) {
-      const list = neighbours.get(id) ?? [];
+      const list = neighbors.get(id) ?? [];
       if (list.length === 0) {
         score.set(id, index); // no anchor → keep current position
         continue;

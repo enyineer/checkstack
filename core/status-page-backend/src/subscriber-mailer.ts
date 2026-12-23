@@ -28,7 +28,7 @@ export interface SubscriberMailer {
  * Real mailer: sends via notification-backend's `sendRawEmail` using the trusted
  * service RPC client (so it bypasses the per-user auth-account resolution).
  * Never throws to the caller - a delivery failure is logged and swallowed so the
- * subscribe/verify flow keeps its constant-time behaviour.
+ * subscribe/verify flow keeps its constant-time behavior.
  */
 export function createNotificationSubscriberMailer({
   rpcClient,

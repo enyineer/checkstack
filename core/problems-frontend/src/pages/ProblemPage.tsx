@@ -186,7 +186,7 @@ function ProblemView({ problem }: { problem: ProblemDetail }) {
 /**
  * Kinds that ship no story with findings (old rows, kinds not migrated yet):
  * the kind's own evidence renderer fills the Findings position, as the page
- * always did, with a labelled table when there is none.
+ * always did, with a labeled table when there is none.
  */
 function EvidenceFindings({
   problem,

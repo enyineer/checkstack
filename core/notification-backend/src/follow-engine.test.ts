@@ -118,7 +118,7 @@ describe("filterFollowRecipientsByReadAccess", () => {
 });
 
 /**
- * Team channel leak matrix (rlac.md behavioural rule): a team receives a
+ * Team channel leak matrix (rlac.md behavioral rule): a team receives a
  * notification only when the TEAM may read what it is about. The team side is
  * answered by the resolver as the team (auth `filterTeamReadable`: grants,
  * inherited links, public objects), never through a member.

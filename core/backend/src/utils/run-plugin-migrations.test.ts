@@ -7,7 +7,7 @@ type MigrationDb = NodePgDatabase<Record<string, unknown>>;
 
 /**
  * A fake pooled client that records the SQL it runs and whether it was
- * released, modelling the bits of `pg.PoolClient` the helper touches.
+ * released, modeling the bits of `pg.PoolClient` the helper touches.
  */
 function makeFakeClient() {
   const queries: string[] = [];

@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the Teams automation action.
+ * Behavior tests for the Teams automation action.
  *
  * The ConnectionStore is faked; fetch is stubbed in-process so we can
  * drive `teams.post_message.execute` through:

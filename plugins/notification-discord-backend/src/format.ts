@@ -8,7 +8,7 @@ const ZERO_WIDTH_SPACE = "\u200B";
 /**
  * Neutralize Discord markup and mentions in untrusted text: backslash-escape
  * markdown control characters and break `@everyone` / `@here` / `<@id>` /
- * `<@&role>` / `<#channel>` with a zero-width space. This is defence in depth;
+ * `<@&role>` / `<#channel>` with a zero-width space. This is defense in depth;
  * the primary protection is `allowed_mentions: { parse: [] }` on the message.
  */
 export function escapeDiscordText({ text }: { text: string }): string {

@@ -221,7 +221,7 @@ export function formatFieldName(name: string): string {
     .replaceAll(/([a-z])([A-Z])/g, "$1 $2") // camelCase
     .replaceAll("_", " ") // snake_case
     .toLowerCase();
-  // Sentence case: only the first letter is capitalised.
+  // Sentence case: only the first letter is capitalized.
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 

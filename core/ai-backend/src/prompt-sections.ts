@@ -19,7 +19,7 @@ import { replaceAiToolPlaceholders } from "@checkstack/common";
 import { UNTRUSTED_DATA_INSTRUCTION } from "./untrusted-data";
 import { toProviderToolName } from "./tool-name";
 
-/** One labelled block of a prompt. */
+/** One labeled block of a prompt. */
 export interface PromptSection {
   /** Stable id (used by tests and by callers that select sections). */
   id: string;

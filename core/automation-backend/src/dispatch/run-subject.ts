@@ -15,7 +15,7 @@ import {
   SUBJECT_SCOPE_ROOT,
   extractEntityRefsFromJsonSchema,
   mergeRunSubjects,
-  normaliseRunSubject,
+  normalizeRunSubject,
   runSubjectScope,
   subjectFromScope,
   type ActionInput,
@@ -56,7 +56,7 @@ export function resolveRunSubject({
     data: payload,
     kind: RUN_SUBJECT_KINDS.environment,
   });
-  return normaliseRunSubject({ systems, environment });
+  return normalizeRunSubject({ systems, environment });
 }
 
 /** The systems an artifact is about, read through its type's schema. */
@@ -67,7 +67,7 @@ export function subjectOfArtifact({
   artifactType: Pick<RegisteredArtifactType, "jsonSchema">;
   data: unknown;
 }): RunSubject {
-  return normaliseRunSubject({
+  return normalizeRunSubject({
     systems: extractEntityRefsFromJsonSchema({
       jsonSchema: artifactType.jsonSchema,
       data,
@@ -99,7 +99,7 @@ export async function applyRunSubject({
 }): Promise<SubjectChange> {
   const before = subjectFromScope(ctx.scope);
   const after =
-    mode === "add" ? mergeRunSubjects(before, subject) : normaliseRunSubject(subject);
+    mode === "add" ? mergeRunSubjects(before, subject) : normalizeRunSubject(subject);
   ctx.scope[SUBJECT_SCOPE_ROOT] = runSubjectScope(after);
   await ctx.deps.runStore.updateRunSubject(ctx.run.runId, after);
   await enrichRunScopeWithOutcomes({
@@ -273,7 +273,7 @@ export function resolveSetSubject({
       systems.push(item);
     }
   }
-  return { subject: normaliseRunSubject({ systems }), source: "the listed systems" };
+  return { subject: normalizeRunSubject({ systems }), source: "the listed systems" };
 }
 
 /** Deps-bound lookups for {@link resolveSetSubject}. */

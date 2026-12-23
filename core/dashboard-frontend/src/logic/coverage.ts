@@ -7,7 +7,7 @@ export interface IssuesCoverage {
   sourceLabels?: Readonly<Record<string, string>>;
 }
 
-/** `my-source_id` -> `My source id`: the fallback for an unlabelled id. */
+/** `my-source_id` -> `My source id`: the fallback for an unlabeled id. */
 function sourceTitle({
   sourceId,
   labels,

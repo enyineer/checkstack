@@ -26,7 +26,7 @@ describe("status glyph geometry", () => {
     expect(GLYPH_PARTS.paused).toHaveLength(2);
   });
 
-  it("renders a standalone SVG string with a literal colour", () => {
+  it("renders a standalone SVG string with a literal color", () => {
     const svg = statusGlyphSvg({ status: "down", color: "#C42A1C", size: 32 });
     expect(svg).toStartWith('<svg xmlns="http://www.w3.org/2000/svg" width="32"');
     expect(svg).toContain('<polygon points="6,0.5 11.5,6 6,11.5 0.5,6" fill="#C42A1C"/>');
@@ -50,7 +50,7 @@ describe("heartbeat logic", () => {
     expect(heartbeatTickHeight({ status: "down", height: 10 })).toBe(10);
   });
 
-  it("counts buckets and summarises them for screen readers", () => {
+  it("counts buckets and summarizes them for screen readers", () => {
     const buckets = [
       ...Array.from({ length: 92 }, () => ({ status: "up" as const })),
       ...Array.from({ length: 3 }, () => ({ status: "degraded" as const })),
@@ -136,7 +136,7 @@ describe("count pill logic", () => {
     expect(countPillText({})).toBe("");
   });
 
-  it("honours a forced variant", () => {
+  it("honors a forced variant", () => {
     expect(countPillText({ problems: 0, total: 4, variant: "problem" })).toBe("0/4");
     expect(countPillIsProblem({ problems: 3, variant: "total" })).toBe(false);
     expect(countPillText({ problems: 3, total: 4, variant: "total" })).toBe("4");

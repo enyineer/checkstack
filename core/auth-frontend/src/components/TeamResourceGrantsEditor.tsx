@@ -128,7 +128,7 @@ const GrantTypeGroup: React.FC<{
                         teamId,
                       })
                     }
-                    aria-label={`Revoke access to ${nameFor(g.resourceId)}`}
+                    aria-label={`Remove access to ${nameFor(g.resourceId)}`}
                   >
                     <Trash className="h-4 w-4 text-destructive" />
                   </Button>

@@ -27,7 +27,7 @@ export interface ChipProps
   /**
    * A status or severity color: the icon reads in the tone and a
    * selected chip takes the tone's border. Words and the icon shape still
-   * carry the meaning; colour is never the only signal.
+   * carry the meaning; color is never the only signal.
    */
   tone?: Tone;
   /** `solid` (default) or the dashed "+ Add" affordance (an add-trigger chip). */

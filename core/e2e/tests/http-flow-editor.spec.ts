@@ -300,7 +300,7 @@ test("on a phone the cards stack, move with buttons and edit in a bottom sheet",
 
   const panel = await openStep(page, "Who am I");
   await expect(panel).toHaveAttribute("data-presentation", "sheet");
-  // The sheet sits above the save bar: its close button is the topmost element at its centre.
+  // The sheet sits above the save bar: its close button is the topmost element at its center.
   await expectNotCovered({ locator: panel.getByRole("button", { name: "Close editor" }), what: "the sheet's close button" });
   await panel.getByRole("tab", { name: /Assertions/ }).click();
   await expect(panel.getByRole("button", { name: "Add rule" })).toBeVisible();

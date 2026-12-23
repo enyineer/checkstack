@@ -261,7 +261,7 @@ async function collectKey({
  * Prompt, record the spoken answer, transcribe it and let the call assistant
  * (assistant mode) decide. A key press wins over speech at every point. An
  * answer that could not be transcribed is reported as heard-nothing-usable
- * (empty text), so the interpreter apologises and asks again within the step's
+ * (empty text), so the interpreter apologizes and asks again within the step's
  * own repeat budget.
  */
 async function listenForSpeech({

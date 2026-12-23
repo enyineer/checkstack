@@ -45,7 +45,7 @@ export interface BuildReportInput {
   /** Point-in-time counts by label (`<pluginId>.<name>.<label>`), usage level. */
   gauges: Record<string, number>;
   /**
-   * Labelled metrics whose labels are plugin-owned ids: base key
+   * Labeled metrics whose labels are plugin-owned ids: base key
    * (`<pluginId>.<name>`) -> where third-party labels are folded.
    */
   labelFolds?: ReadonlyMap<string, string>;
@@ -81,7 +81,7 @@ const clampCount = (count: number): number =>
 /**
  * The key to report for a feature counter, gauge or size, or undefined to drop
  * it. The first segment is the owning plugin and must be first-party. For a
- * labelled metric with plugin-scoped labels, a label owned by a third party
+ * labeled metric with plugin-scoped labels, a label owned by a third party
  * is folded into the metric's catch-all label instead of being reported.
  */
 export function scopeFeatureKey({

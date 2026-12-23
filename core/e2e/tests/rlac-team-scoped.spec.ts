@@ -8,7 +8,7 @@ import { createSystemViaEditor } from "./support/catalog";
  *
  * Proves that a plain member (NO global manage rule) who is added to a team that
  * is granted MANAGE on ONE system can then reach the management surfaces and act
- * on ONLY that system - the behaviour the platform's capability gating and
+ * on ONLY that system - the behavior the platform's capability gating and
  * picker filtering are supposed to deliver:
  *
  *  - before any grant, the member is blocked from `/systems?configure=1` and

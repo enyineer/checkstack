@@ -81,7 +81,7 @@ describe("performCheck", () => {
     expect(result.latestVersion).toBe("v1.0.1");
   });
 
-  it("honours the rc line", async () => {
+  it("honors the rc line", async () => {
     const result = await performCheck({
       url: "https://api.github.com/x",
       releaseLine: "rc",

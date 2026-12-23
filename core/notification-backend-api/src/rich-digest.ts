@@ -11,7 +11,7 @@ import {
   truncateText,
 } from "./rich-message";
 
-/** Most items a rendered digest shows; the rest is summarised as "+N more". */
+/** Most items a rendered digest shows; the rest is summarized as "+N more". */
 export const DIGEST_MAX_ITEMS = 25;
 
 const REASON_LABEL: Record<NotificationDigestReason, string> = {

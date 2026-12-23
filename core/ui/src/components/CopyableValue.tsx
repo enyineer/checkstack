@@ -64,7 +64,7 @@ export interface CopyableValueProps {
  * A monospace value in the same box as `CodeBlock`, with a copy button inside
  * and toast feedback.
  *
- * Generalises the duplicated secret/value-copy patterns (auth application
+ * Generalizes the duplicated secret/value-copy patterns (auth application
  * secrets, status-page DNS records). With `shownOnce` it renders a warning
  * callout and auto-selects the value on mount so keyboard users can copy it
  * immediately.

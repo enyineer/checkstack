@@ -199,7 +199,7 @@ describe("buildGateMatrix", () => {
     ]);
   });
 
-  it("honours a Viewer preset override for plugins with custom capabilities", () => {
+  it("honors a Viewer preset override for plugins with custom capabilities", () => {
     const custom = buildGateMatrix({
       plugin,
       viewerRules: [],

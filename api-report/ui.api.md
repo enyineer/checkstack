@@ -4115,9 +4115,9 @@ function getShellStickyTopInset({ doc, }?: { doc?: ShellScrollDocument; }): numb
 function getTimeZonePreference(): TimeZonePreference
 ```
 
-### groupNeighbours
+### groupNeighbors
 ```ts
-function groupNeighbours<T>({ items, max, }: { items: ReadonlyArray<T>; max: number; }): Array<{ from: number; items: T[]; }>
+function groupNeighbors<T>({ items, max, }: { items: ReadonlyArray<T>; max: number; }): Array<{ from: number; items: T[]; }>
 ```
 
 ### groupStepTypeOptions
@@ -4657,7 +4657,7 @@ const shouldBlockNavigation: ({ isDirty, currentPathname, nextPathname, }: { isD
 
 ### shouldInitForKey
 ```ts
-function shouldInitForKey({ value, key, initialisedKey, }: { value: unknown; key: string | number | null | undefined; initialisedKey: string | number | null | undefined; }): boolean
+function shouldInitForKey({ value, key, initializedKey, }: { value: unknown; key: string | number | null | undefined; initializedKey: string | number | null | undefined; }): boolean
 ```
 
 ### shouldSeedOnOpen

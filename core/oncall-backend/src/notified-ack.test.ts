@@ -1,5 +1,5 @@
 /**
- * Behavioural authorization of `acknowledgeNotifiedPage`: a person a page was
+ * Behavioral authorization of `acknowledgeNotifiedPage`: a person a page was
  * sent to may acknowledge THAT page without the operate rule; nobody else may
  * through this door, and it grants nothing beyond the one page.
  */

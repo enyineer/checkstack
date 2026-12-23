@@ -2,7 +2,7 @@ import { configNumber } from "@checkstack/common";
 
 /**
  * Shared timeout field for outbound HTTP requests (webhooks, integration
- * deliveries, inline scripts). Standardises bounds and default across plugins
+ * deliveries, inline scripts). Standardizes bounds and default across plugins
  * so operators see a consistent UX in the config UI.
  *
  * Bounds: `1_000ms` to `60_000ms`, default `10_000ms`.

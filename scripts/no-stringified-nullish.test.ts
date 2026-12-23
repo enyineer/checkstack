@@ -49,7 +49,7 @@ describe("no String() of a possibly-missing value", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("recognises the pattern", () => {
+  it("recognizes the pattern", () => {
     expect(
       findStringifiedNullish({ source: "return String(prefs.userConfig[field]);" }),
     ).toEqual(["String(prefs.userConfig[field])"]);

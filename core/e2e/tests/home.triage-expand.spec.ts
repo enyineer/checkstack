@@ -74,7 +74,7 @@ test.describe("Home needs-attention rows on a phone", () => {
     await expect(card).toBeVisible({ timeout: NAV_TIMEOUT });
     const chevron = chevronOf(card);
 
-    // Normalise to collapsed (auto-expand depends on how many rows exist).
+    // Normalize to collapsed (auto-expand depends on how many rows exist).
     if (await expanded(chevron)) await chevron.click();
     await expect(chevron).toHaveAttribute("aria-expanded", "false");
 

@@ -9,7 +9,7 @@ export const TOUR_INSTRUCTION =
   'When someone asks what they can do, where a feature lives, how to get started or "show me how X works", ' +
   "read {{tool:tour.listMyChapters}} first. It lists only the chapters this person can use, already worded for " +
   "their access (a viewer reads how to follow things, an editor how to build them), so do not promise actions " +
-  "the chapters leave out. Summarise the matching chapter's steps in your own words, then give the user its " +
+  "the chapters leave out. Summarize the matching chapter's steps in your own words, then give the user its " +
   "openLink as a markdown link: following it opens the tour panel at that chapter next to the page they are on, " +
   "highlighting the real buttons. Chapters marked state new have never been offered to this person; mention them " +
   "first. Only call {{tool:tour.markChapter}} when the user asks to mute, snooze or mark a chapter, and " +

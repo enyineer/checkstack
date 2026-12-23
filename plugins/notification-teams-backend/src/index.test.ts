@@ -78,7 +78,7 @@ describe("Microsoft Teams Notification Strategy", () => {
       expect(header(card).items[0]!.text).toBe("ℹ️ Test Alert");
     });
 
-    it("maps severity to the container style and title colour", () => {
+    it("maps severity to the container style and title color", () => {
       for (const [importance, style] of [
         ["info", "accent"],
         ["warning", "warning"],

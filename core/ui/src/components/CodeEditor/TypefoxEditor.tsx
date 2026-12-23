@@ -382,7 +382,7 @@ export type TypefoxEditorProps = {
    * When true, the editor container fills its flex parent (`height: 100%`)
    * instead of using a fixed `minHeight` px height, so it grows to fit a tall
    * flex column (e.g. the popout dialog body). `minHeight` is still applied as
-   * a floor. Defaults to false, preserving the inline fixed-height behaviour.
+   * a floor. Defaults to false, preserving the inline fixed-height behavior.
    */
   fillHeight?: boolean;
   /**
@@ -580,7 +580,7 @@ export const TypefoxEditor = ({
     templateProperties !== undefined && templateProperties.length > 0;
   const languageId = MONACO_LANGUAGE_ID[language];
 
-  // Set once the wrapper has initialised the VS Code services, so the
+  // Set once the wrapper has initialized the VS Code services, so the
   // completion providers below register against a ready languages registry.
   const [apiReady, setApiReady] = useState(false);
 
@@ -1216,7 +1216,7 @@ export const TypefoxEditor = ({
 
   // In `fillHeight` mode the container takes its parent's height so Monaco's
   // `automaticLayout` resizes to fill a tall flex column (the popout body);
-  // `minHeight` stays as a floor. Otherwise the inline fixed-px behaviour is
+  // `minHeight` stays as a floor. Otherwise the inline fixed-px behavior is
   // preserved exactly.
   const containerStyle: CSSProperties = fillHeight
     ? { minHeight: `${minHeight}px`, height: "100%" }
@@ -1248,7 +1248,7 @@ export const TypefoxEditor = ({
       onError={handleEditorError}
       onEditorStartDone={() => {
         // Per-editor ready signal for the completion providers. We use this
-        // (not onVscodeApiInitDone) because the vscode API initialises globally
+        // (not onVscodeApiInitDone) because the vscode API initializes globally
         // once, so a second editor never gets its own onVscodeApiInitDone - but
         // onEditorStartDone fires for each editor instance.
         setApiReady(true);

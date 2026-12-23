@@ -1,5 +1,5 @@
 /**
- * Behavioural authorization of mirror credentials: naming a secret on a mirror
+ * Behavioral authorization of mirror credentials: naming a secret on a mirror
  * rule is USING it (its value goes to the mirror host). The pure decision is
  * pinned per principal kind; this is the drift guard of the handler-enforced
  * check (`beforeChange` of the settings) and of the reviewed

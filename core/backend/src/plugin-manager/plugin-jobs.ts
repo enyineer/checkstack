@@ -31,7 +31,7 @@ import { extractErrorMessage, pluginError } from "@checkstack/common";
  * (`{ job: <id> }`). The persisted names are the ones the plugin pinned or the
  * convention derives; nothing here invents a string.
  *
- * Cluster behaviour: every pod runs this and consumes in the SAME consumer
+ * Cluster behavior: every pod runs this and consumes in the SAME consumer
  * group, so one pod gets each tick; `scheduleRecurring` is keyed, so N pods
  * keep exactly one schedule.
  */

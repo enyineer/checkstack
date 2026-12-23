@@ -189,8 +189,8 @@ describe("pollWatch incremental", () => {
     const first = await poll({ store, issues: [old], now: minutesAfter(T0, 2) });
     expect(first.emitted).toEqual([]);
 
-    const labelled = { ...old, labels: ["checkstack"], updatedAt: minutesAfter(T0, 3).toISOString() };
-    const second = await poll({ store, issues: [labelled], now: minutesAfter(T0, 4) });
+    const labeled = { ...old, labels: ["checkstack"], updatedAt: minutesAfter(T0, 3).toISOString() };
+    const second = await poll({ store, issues: [labeled], now: minutesAfter(T0, 4) });
     expect(second.emitted).toHaveLength(1);
     expect(second.emitted[0].changes.labelsAdded).toEqual(["checkstack"]);
   });

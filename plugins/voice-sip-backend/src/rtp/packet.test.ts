@@ -255,7 +255,7 @@ describe("telephone-event (RFC 4733)", () => {
     ).toEqual(["3", "4"]);
   });
 
-  it("ignores non-DTMF events and honours the minimum duration", () => {
+  it("ignores non-DTMF events and honors the minimum duration", () => {
     const decoder = new DtmfDecoder({ minDuration: 400 });
     const push = (timestamp: number, event: number, duration: number) =>
       decoder.push({

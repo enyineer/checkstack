@@ -6,7 +6,7 @@
  * hand-written table that a part contributed by any other plugin never joins
  * and that drifts from the part's schema. Defaults come from the part's own
  * schema (`schema.parse({})`), editors from the schema and from contributed
- * editor slots, behaviour differences from the part's declared metadata.
+ * editor slots, behavior differences from the part's declared metadata.
  *
  * Keying a renderer map by a built-in id (`{ [BUILTIN_X_IDS.y]: Renderer }`)
  * or naming one as a value (`suggest(...) ?? BUILTIN_X_IDS.text`) is not a

@@ -56,7 +56,7 @@ export function getAnnouncementStatus(
  * lifecycle is stated as a neutral word.
  *
  * - `active` is live right now: up.
- * - `inactive` was deliberately switched off: paused (two bars, uncoloured).
+ * - `inactive` was deliberately switched off: paused (two bars, uncolored).
  * - `scheduled` and `expired` are lifecycle words with no health meaning:
  *   neutral (no glyph), told apart by their labels.
  */

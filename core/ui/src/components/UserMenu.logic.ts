@@ -5,7 +5,7 @@
  * The repo's CI runs `bun test` from the repo root, which does NOT load the
  * frontend happy-dom preload (that only applies when `bun test` runs with cwd
  * inside `core/ui`). Component-render tests therefore cannot run in CI, so the
- * testable behaviour lives here and is exercised by `UserMenu.logic.test.ts`
+ * testable behavior lives here and is exercised by `UserMenu.logic.test.ts`
  * (the same `*.logic.ts` + `*.logic.test.ts` split used by `ScriptTestPanel`).
  */
 

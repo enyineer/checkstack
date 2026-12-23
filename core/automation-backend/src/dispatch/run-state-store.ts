@@ -34,7 +34,7 @@ export interface RunStateStore {
    * looking for this path and treats the action at it as already done.
    *
    * Omitting `lastActionPath` (vs. passing `null`) on an UPDATE preserves
-   * the existing checkpoint. This matters at suspend-finalisation: the
+   * the existing checkpoint. This matters at suspend-finalization: the
    * checkpoint written by the suspending action (its real path) must
    * survive so a crash-recovery resumes from it rather than re-walking
    * from `actions[0]`. Passing `null` explicitly still clobbers it (used
@@ -117,7 +117,7 @@ export function createRunStateStore(
         input.scopeSnapshot,
       ) ?? input.scopeSnapshot) as Record<string, unknown>;
       // Omitting `lastActionPath` preserves the existing checkpoint on an
-      // UPDATE (so a suspend-finalisation doesn't clobber the suspending
+      // UPDATE (so a suspend-finalization doesn't clobber the suspending
       // action's path to null). The INSERT still needs a value, so a fresh
       // row defaults to null.
       const updateSet: Record<string, unknown> = {

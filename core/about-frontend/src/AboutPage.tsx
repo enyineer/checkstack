@@ -46,7 +46,7 @@ interface AboutInfo {
   /**
    * `@checkstack/backend`'s own package version. Moves only when that package
    * changes, so it is usually BEHIND the release version - which is exactly
-   * why both are shown, explicitly labelled.
+   * why both are shown, explicitly labeled.
    */
   coreVersion: string;
   plugins: PluginInfo[];
@@ -227,7 +227,7 @@ export function AboutPage() {
 
           {aboutInfo && (
             <div className="space-y-6">
-              {/* Two versions, side by side and labelled. The RELEASE number
+              {/* Two versions, side by side and labeled. The RELEASE number
                   leads because it is the one users can match against a GitHub
                   release, a Docker tag, or a changelog; the core package
                   version is the supporting detail that used to be shown alone

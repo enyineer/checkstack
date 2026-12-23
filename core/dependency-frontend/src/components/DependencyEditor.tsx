@@ -53,7 +53,7 @@ import {
   linkClass,
 } from "@checkstack/ui";
 import { ImpactBadge } from "./ImpactBadge";
-import { useNeighbourStatuses } from "./useNeighbourStatuses";
+import { useNeighborStatuses } from "./useNeighborStatuses";
 import {
   ArrowUpRight,
   ArrowDownRight,
@@ -147,7 +147,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
   });
 
   // Live status of the OTHER system of each row (same model as the rail).
-  const neighbourStatuses = useNeighbourStatuses({
+  const neighborStatuses = useNeighborStatuses({
     systemIds: otherSystemIds,
     enabled: depsRead.state === "ready",
   });
@@ -371,7 +371,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
                   systemNameMap.get(dep.targetSystemId) ?? "Unknown system"
                 }
                 direction="upstream"
-                status={neighbourStatuses.get(dep.targetSystemId)}
+                status={neighborStatuses.get(dep.targetSystemId)}
                 onDelete={() => handleDelete(dep)}
                 onUpdate={handleUpdate}
                 isUpdating={updateMutation.isPending}
@@ -416,7 +416,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
                     systemNameMap.get(dep.sourceSystemId) ?? "Unknown system"
                   }
                   direction="downstream"
-                  status={neighbourStatuses.get(dep.sourceSystemId)}
+                  status={neighborStatuses.get(dep.sourceSystemId)}
                   onDelete={() => handleDelete(dep)}
                   onUpdate={handleUpdate}
                   isUpdating={updateMutation.isPending}

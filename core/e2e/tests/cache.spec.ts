@@ -36,7 +36,7 @@ const NAV_TIMEOUT = 30_000;
 
 /**
  * Open Settings > Queue and cache on the Cache section. The tab
- * bar is a column of plain `<button>`s labelled by the contributing plugin;
+ * bar is a column of plain `<button>`s labeled by the contributing plugin;
  * "Cache" is contributed by the cache plugin.
  */
 async function gotoCacheTab(page: Page): Promise<void> {
@@ -56,7 +56,7 @@ test.describe("Cache admin", () => {
       page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    // The cache plugin contributes a section tab labelled "Cache".
+    // The cache plugin contributes a section tab labeled "Cache".
     await expect(
       page
         .getByRole("tablist", { name: "Tabs" })

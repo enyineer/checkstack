@@ -59,7 +59,7 @@ export const OutcomeConditionCard: React.FC<OutcomeConditionCardProps> = ({
   );
   const subjectOn = isSubjectTarget(value.outcome.target);
   const catalogued = outcomes.find((outcome) => outcome.qualifiedId === value.outcome.id);
-  // Fallback while the catalogue loads (or on an older backend): the
+  // Fallback while the catalog loads (or on an older backend): the
   // outcome's trigger entry.
   const triggerInfo = triggers.find((trigger) => trigger.qualifiedId === value.outcome.id);
   const label =

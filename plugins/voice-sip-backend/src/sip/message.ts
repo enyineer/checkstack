@@ -69,7 +69,7 @@ export function displayHeaderName({ name }: { name: string }): string {
   );
 }
 
-/** Normalise a raw header name to lower-case long form. */
+/** Normalize a raw header name to lower-case long form. */
 export function normalizeHeaderName({ name }: { name: string }): string {
   const lower = name.trim().toLowerCase();
   return COMPACT_NAMES[lower] ?? lower;

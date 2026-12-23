@@ -112,7 +112,7 @@ function renderCard({
 }
 
 describe("FlowNodeCard", () => {
-  it("shows the node, its prompt and one labelled row per output with where it goes", () => {
+  it("shows the node, its prompt and one labeled row per output with where it goes", () => {
     const view = renderCard({ id: "alert" });
     expect(view.getByTestId("flow-node-alert")).toBeTruthy();
     expect(view.getByText(/Checkstack alert:/)).toBeTruthy();

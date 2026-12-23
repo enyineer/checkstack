@@ -108,7 +108,7 @@ R4. ProblemLink stores only `{ namespace, kindId, label: StoredText, resourceTyp
     no href. href, current name and read-access resolved at page load in ONE batched lookup; unreadable
     links hidden. (C+B)
 R5. Kinds without a story with findings: the kind's ProblemEvidenceSlot renderer fills the Findings
-    position (as today, minus raw ids); labelled table only if there is no renderer. Renderer moves to
+    position (as today, minus raw ids); labeled table only if there is no renderer. Renderer moves to
     Technical details only for kinds that ship a story. 1.0 ships stories for health-check; every other
     in-tree renderer must still pass the no-raw-id render test. (A+B)
 Nits adopted: each DisplayName namespace registers its own noun ("check item"); "Unknown {noun}"

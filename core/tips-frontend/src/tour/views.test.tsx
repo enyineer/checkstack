@@ -61,7 +61,7 @@ describe("TourWelcomeCardView", () => {
     expect(onNotNow).toHaveBeenCalled();
   });
 
-  it("is not a modal: it is a labelled region of the page", () => {
+  it("is not a modal: it is a labeled region of the page", () => {
     const { container } = render(
       <TourWelcomeCardView chapters={chapters} onShow={() => {}} onFullTour={() => {}} onNotNow={() => {}} />,
     );

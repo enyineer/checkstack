@@ -69,7 +69,7 @@ describe("inline-script concurrency", () => {
           // The config carries the index; the script returns it via `value`.
           config: {
             // @ts-expect-error — we deliberately pass an extra prop the
-            // schema doesn't know about; the runner serialises the whole
+            // schema doesn't know about; the runner serializes the whole
             // config object as `context.config`, so the script can read it.
             value: i,
             script: `

@@ -8,7 +8,7 @@ import {
 
 /**
  * Quick picks of the satellite editor's offline tolerance (a `DurationInput`
- * stored in milliseconds). The value is a judgement about how flaky a link
+ * stored in milliseconds). The value is a judgment about how flaky a link
  * is, so the presets are in minutes and hours; any value in bounds is allowed.
  */
 export const OFFLINE_THRESHOLD_PRESETS = ["2m", "5m", "15m", "1h", "6h", "24h"] as const;

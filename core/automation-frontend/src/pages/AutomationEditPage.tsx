@@ -1240,7 +1240,7 @@ const UndoRedoButtons: React.FC<{ history: DraftHistory }> = ({ history }) => {
 
 export const AutomationEditPage = wrapInSuspense(AutomationEditContent);
 
-/** One labelled row of the Metadata card: a heading over a 1/2/3-column grid. */
+/** One labeled row of the Metadata card: a heading over a 1/2/3-column grid. */
 /** A row of settings; `title` only when the row is one of several in its card. */
 const MetadataRow: React.FC<{ title?: string; children: React.ReactNode }> = ({
   title,

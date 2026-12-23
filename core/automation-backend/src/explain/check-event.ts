@@ -35,7 +35,7 @@ export interface CheckEventArgs {
   state?: ExplainStateScope;
   /**
    * Outcome triggers, by trigger id: the outcome gate explained step by step
-   * (target -> outcome edge -> behaviour), computed by the caller with the
+   * (target -> outcome edge -> behavior), computed by the caller with the
    * async reads (`explainOutcomeTrigger`). It replaces the config gate.
    */
   outcomeChecks?: ReadonlyMap<string, OutcomeTriggerExplanation>;
@@ -126,7 +126,7 @@ async function checkTrigger({
   const outcomeCheck = args.outcomeChecks?.get(triggerId);
 
   if (outcomeCheck) {
-    // Target -> outcome edge -> behaviour, then the filter below.
+    // Target -> outcome edge -> behavior, then the filter below.
     items.push(...outcomeCheck.items);
     matched = outcomeCheck.matched;
   } else if (registered?.evaluateConfig) {

@@ -42,7 +42,7 @@
  *
  * A `#` mention is authored as `[Label](checkstack:incident/<id>)` - an
  * internal scheme only a Checkstack renderer understands. Notification channels
- * do NOT understand it, and each leaks it differently: the email sanitiser
+ * do NOT understand it, and each leaks it differently: the email sanitizer
  * drops the href and leaves a dead `<a>`, while Slack's mrkdwn emits
  * `<checkstack:incident/123|Label>` and shows the internal URI to the
  * recipient. Discord, Telegram and Teams render markdown natively and would

@@ -41,7 +41,7 @@ export interface RolesTabProps {
 
 /**
  * Settings > Teams and access > Roles. Three kinds of role are shown apart:
- * the built-in presets (read-only, duplicate to customise), custom roles (the
+ * the built-in presets (read-only, duplicate to customize), custom roles (the
  * capability editor) and the Anonymous role, which is the guests' access and
  * has its own section.
  */

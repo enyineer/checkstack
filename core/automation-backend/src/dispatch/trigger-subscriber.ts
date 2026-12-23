@@ -440,7 +440,7 @@ export async function handleTriggerFiring(
   // result for step 3, instead of re-issuing the same full-table scan of
   // `automations` per firing (the eager inverse-cancel below queried it a
   // second time). The set can't change between the two steps — dispatching a
-  // run doesn't enable/disable automations — so reusing it is behaviour-
+  // run doesn't enable/disable automations — so reusing it is behavior-
   // preserving and halves the per-firing automation SELECTs.
   const matches = await args.automationStore.findEnabledByTriggerEvent(
     args.qualifiedEventId,
@@ -505,7 +505,7 @@ async function cancelStaleDwells(
         continue;
       }
 
-      // Resolve current status once per firing (cheap memoised lookup).
+      // Resolve current status once per firing (cheap memoized lookup).
       if (currentStatus === undefined) {
         try {
           const state = await client.getHealthState({
@@ -670,7 +670,7 @@ function dispatchKeyOf({
 }
 
 /**
- * Outcome trigger gate: target membership, edge and behaviour decide whether
+ * Outcome trigger gate: target membership, edge and behavior decide whether
  * this change fires, and the run's payload / context key come from the gate.
  * Returns the args to continue with, or undefined to stop.
  */
@@ -861,7 +861,7 @@ async function maybeStartRun(rawInput: MaybeStartRunArgs): Promise<void> {
 
 /**
  * Evaluate the automation's pre-run conditions (against freshly-enriched
- * scope) and, if they pass, dispatch a run honouring the concurrency
+ * scope) and, if they pass, dispatch a run honoring the concurrency
  * mode. Shared by the immediate trigger path and the dwell-fire path
  * (so a dwell re-checks conditions at expiry, not at arm time).
  */
@@ -955,7 +955,7 @@ async function respectConcurrencyMode(
   // Per the automation's concurrency scope, the active-run bucket is
   // either the whole automation (`undefined` → no context filter) or just
   // the incoming context key. Passing `undefined` keeps the original
-  // per-automation behaviour for the default scope.
+  // per-automation behavior for the default scope.
   const scopeKey =
     args.automation.definition.concurrency_scope === "context_key"
       ? args.contextKey
@@ -1071,8 +1071,8 @@ void renderString;
  * count by.
  *
  *  - No `window.partitionBy` → the trigger's built-in context key
- *    (`args.contextKey`, e.g. systemId). Existing behaviour, unchanged.
- *  - `window.partitionBy` set → evaluate it as a BARE expression (same flavour
+ *    (`args.contextKey`, e.g. systemId). Existing behavior, unchanged.
+ *  - `window.partitionBy` set → evaluate it as a BARE expression (same flavor
  *    as `filter`, no `{{ }}`) against the SAME scope `filter` uses, then
  *    coerce the result to a string.
  *  - The evaluated value is null/undefined/empty, OR evaluation throws →

@@ -129,7 +129,7 @@ async function rejection(
 }
 
 describe("statuspage.propose dry run: a valid draft", () => {
-  test("a new page with a layout is summarised, not diffed", async () => {
+  test("a new page with a layout is summarized, not diffed", async () => {
     const result = await preview({
       title: "Acme status",
       slug: "acme-public",
@@ -201,9 +201,9 @@ describe("statuspage.propose dry run: every kind of invalid draft", () => {
     const issues = await rejection({
       title: "Acme",
       slug: "acme-x",
-      draftLayout: [{ id: "rule", type: "statuspage.divider", config: { colour: "red" } }],
+      draftLayout: [{ id: "rule", type: "statuspage.divider", config: { color: "red" } }],
     });
-    expect(issues[0]).toStartWith('draftLayout.0.config.colour: The Divider config has no field "colour"');
+    expect(issues[0]).toStartWith('draftLayout.0.config.color: The Divider config has no field "color"');
   });
 
   test("an id placeholder copied from an example is rejected", async () => {

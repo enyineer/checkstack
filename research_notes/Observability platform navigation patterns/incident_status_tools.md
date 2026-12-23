@@ -17,7 +17,7 @@ Across 2025-2026, the market moved from "the incident list is home" toward a per
   - Status *tabs* were replaced with a multi-select status filter shown as removable chips. There are now "Incidents" and "Recent Activity" tabs. — [same](https://docs.pagerduty.com/incident-management/incidents/navigate-incidents-page)
   - The page was decluttered. Removed: the All Teams dropdown, the setup banner, the Show Details expander, count panels, **on-call widgets**, and the "Next Steps" / "Optimize Your Account" widgets. **Responder requests now appear pinned at the top with Accept/Decline.** — [same](https://docs.pagerduty.com/incident-management/incidents/navigate-incidents-page)
   - Bulk action bar: Acknowledge, Resolve, Reassign, Responders, Run (single), Merge, Snooze, Priority, Note. The Note action can also change status. — [same](https://docs.pagerduty.com/incident-management/incidents/navigate-incidents-page)
-  - Previous behaviour: high-urgency incidents were always sorted above low-urgency, even after acknowledgment. — [same](https://docs.pagerduty.com/incident-management/incidents/navigate-incidents-page)
+  - Previous behavior: high-urgency incidents were always sorted above low-urgency, even after acknowledgment. — [same](https://docs.pagerduty.com/incident-management/incidents/navigate-incidents-page)
 - Operations Console, the AIOps responder grid: configurable columns (standard, alert and custom fields, up to 10 custom fields), drag-to-reorder, and sort by up to 3 columns. "Only incidents on AIOps services will display in the Operations Console", so it is a separate, plan-gated surface alongside the Incidents page. — [PagerDuty Operations Console docs](https://support.pagerduty.com/main/docs/operations-console)
 - Incident Pinning (pin up to 5 incidents that survive sort, filter and refresh) went GA in the Operations Console on Oct 19, 2026. Service Health Visualization (a live blast-radius view across services) went GA on Mar 30, 2026. — [PagerDuty release notes](https://docs.pagerduty.com/get-started/release-notes)
 - Historical (2022): the redesigned mobile app put open incidents and on-call shifts at the top of the home screen. — [PagerDuty blog (mobile)](https://www.pagerduty.com/?p=77078)
@@ -35,7 +35,7 @@ Across 2025-2026, the market moved from "the incident list is home" toward a per
 - Alerts are first-class objects: the alert detail page has a timeline showing how the alert was routed. — [incident.io changelog: alert timeline](https://incident.io/changelog/alert-timeline); see also [Inspect alerts](https://incident.io/changelog/inspect-alerts-for-better-incident-management)
 
 **Rootly**
-- Historical (Nov 24, 2023, updated May 2024): the home dashboard shows active incidents as severity-coloured tiles, with a **"My Incidents" toggle** between all incidents and the ones you are involved in. It also shows Incident Insights (busiest days, average resolution time month over month) and quick links. Trial accounts get a simplified setup-focused version. — [Rootly changelog: home dashboard](https://rootly.com/changelog/2023-11-24-the-new-and-improved-home-dashboard)
+- Historical (Nov 24, 2023, updated May 2024): the home dashboard shows active incidents as severity-colored tiles, with a **"My Incidents" toggle** between all incidents and the ones you are involved in. It also shows Incident Insights (busiest days, average resolution time month over month) and quick links. Trial accounts get a simplified setup-focused version. — [Rootly changelog: home dashboard](https://rootly.com/changelog/2023-11-24-the-new-and-improved-home-dashboard)
 
 **Better Stack**
 - The docs split the product into top-level areas: Uptime, Telemetry, Errors, AI SRE. Inside Uptime, on-call, incident response, status pages and reporting are separate sections. — [Better Stack Uptime docs](https://betterstack.com/docs/uptime/start/); [Better Stack docs home](https://betterstack.com/docs/getting-started/welcome/)
@@ -74,7 +74,7 @@ No tool studied uses an explicit "Operate / Build / Admin" mode switch. The comm
 - Self-hosted end: Gatus is config-first (YAML, changes need a redeploy) and its status page is effectively the dashboard. Uptime Kuma is configured entirely through a web UI with live WebSocket updates. OpenStatus is API-first and status-page-centric. — [Bitdoze: Uptime Kuma vs Gatus](https://www.bitdoze.com/uptime-kuma-vs-gatus/); [selfhosting.sh comparison](https://selfhosting-sh.pages.dev/compare/uptime-kuma-vs-gatus/); [OpenAlternative: OpenStatus](https://openalternative.co/alternatives/openstatus)
 
 ### Inferences
-- The evidence favours **product-area grouping plus one searchable Settings** over a modal Operate/Build/Admin switch. Both market leaders converged on this in 2026. A mode switch would be novel in this category, and no evidence was found that it helps or hurts.
+- The evidence favors **product-area grouping plus one searchable Settings** over a modal Operate/Build/Admin switch. Both market leaders converged on this in 2026. A mode switch would be novel in this category, and no evidence was found that it helps or hurts.
 - "Personal settings first" in Settings, and moving routing into On-call, suggest sorting config by *who touches it how often*. Responder-frequent config sits next to operations. Rare, org-wide admin goes in Settings.
 - Statuspage's split between the private manage portal and the public page is the established mental model for status pages. Checkstack's status-page editor maps naturally to a "manage" surface, with the public page as a separate rendering.
 
@@ -112,7 +112,7 @@ Cross-linking from incidents to monitoring signals happens mostly through alert 
 ## 4. What users complain about and what they praise
 
 ### Takeaway
-PagerDuty is the reference for "dated, cluttered, hard-to-configure". The complaints centre on schedules and overrides, configuration sprawl and discoverability, though much of the sharpest framing comes from competitors. Better Stack is praised for ease of use and setup. incident.io is praised for Slack-first, opinionated flows, with the trade-off of less customisation.
+PagerDuty is the reference for "dated, cluttered, hard-to-configure". The complaints center on schedules and overrides, configuration sprawl and discoverability, though much of the sharpest framing comes from competitors. Better Stack is praised for ease of use and setup. incident.io is praised for Slack-first, opinionated flows, with the trade-off of less customization.
 
 ### Cited Findings
 - Competitor-compiled, from 150+ customer interviews (incident.io, Feb 2026). PagerDuty pain points include:
@@ -165,7 +165,7 @@ No source gave quantitative outcome data on navigation changes.
 - Keyboard and search: incident.io's cmd+k menu, Settings search, breadcrumbs and recently visited. — [incident.io changelog](https://incident.io/changelog/upcoming-navigation-changes). PagerDuty global search (2020). — [Plushcap mirror](https://www.plushcap.com/content/pagerduty/blog/pagerduty-refreshing-pagerdutys-navigation-for-increased-efficiency-and-simplification)
 - Decluttering: PagerDuty removed count panels, on-call widgets and onboarding banners from the Incidents working list. — [PagerDuty docs](https://docs.pagerduty.com/incident-management/incidents/navigate-incidents-page)
 - Context without navigation: incident.io's catalog drawer from the incident sidebar. — [incident.io changelog](https://incident.io/changelog/incidents-in-catalog)
-- Severity-first ordering: PagerDuty's legacy high-urgency-first sort. — [PagerDuty docs](https://docs.pagerduty.com/incident-management/incidents/navigate-incidents-page). Rootly's severity-coloured tiles. — [Rootly changelog](https://rootly.com/changelog/2023-11-24-the-new-and-improved-home-dashboard)
+- Severity-first ordering: PagerDuty's legacy high-urgency-first sort. — [PagerDuty docs](https://docs.pagerduty.com/incident-management/incidents/navigate-incidents-page). Rootly's severity-colored tiles. — [Rootly changelog](https://rootly.com/changelog/2023-11-24-the-new-and-improved-home-dashboard)
 - Research methods used for IA: card sorting, A/B tests, interviews and surveys (PagerDuty 2020). — [Plushcap mirror](https://www.plushcap.com/content/pagerduty/blog/pagerduty-refreshing-pagerdutys-navigation-for-increased-efficiency-and-simplification)
 - Staged opt-in rollouts with a reversible toggle (incident.io's "Try the new sidebar", FireHydrant's "UI Redesign" beta flag, Statuspage's opt-in simplified interface) are the common way to ship IA changes. — [incident.io](https://incident.io/changelog/upcoming-navigation-changes); [FireHydrant](https://firehydrant.com/changelog/new-incident-navigation-and-functionality-tiers/); [Atlassian Community](https://community.atlassian.com/forums/discussion/1192176/opt-in-to-use-the-new-simplified-statuspage-management-interface)
 

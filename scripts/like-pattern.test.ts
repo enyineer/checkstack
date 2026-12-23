@@ -29,7 +29,7 @@ describe("LIKE patterns are escaped", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("recognises the pattern", () => {
+  it("recognizes the pattern", () => {
     expect(rawLikeInterpolation({ source: "ilike(t.name, `%${query}%`)" })).toBe(true);
     expect(rawLikeInterpolation({ source: "sql`${c} ILIKE ${`%${q}%`}`" })).toBe(true);
     expect(rawLikeInterpolation({ source: "ilike(t.name, containsPattern(query))" })).toBe(false);

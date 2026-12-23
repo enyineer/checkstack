@@ -8,7 +8,7 @@ import { Glob } from "bun";
  * unit test for its listener.
  *
  * The hook is delivered at-least-once in work-queue mode, and the listener
- * decides what to delete, so three behaviours must be pinned per consumer:
+ * decides what to delete, so three behaviors must be pinned per consumer:
  * matching ids remove exactly their rows, a resource type the consumer does not
  * handle changes nothing (domain consumers), and a repeated delivery is a
  * no-op. Such a test file must reference `resourceDeleted` and `idempotent`.

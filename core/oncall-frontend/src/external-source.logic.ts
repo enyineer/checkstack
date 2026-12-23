@@ -30,7 +30,7 @@ export const isExternalSource = ({
 /**
  * A provider's display name: the label the provider declared, else (provider
  * list not loaded yet, or the provider was uninstalled) the local part of its
- * qualified id, capitalised.
+ * qualified id, capitalized.
  */
 export function providerLabel({
   providerId,

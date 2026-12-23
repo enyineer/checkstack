@@ -90,7 +90,7 @@ describe("dialable addresses", () => {
     expect(isDialable({ address: "sip:evil@host;transport=udp" })).toBe(false);
   });
 
-  it("normalises typed numbers", () => {
+  it("normalizes typed numbers", () => {
     expect(normalizeAddress({ address: " +49 (151) 234-567 " })).toBe(
       "+49151234567",
     );

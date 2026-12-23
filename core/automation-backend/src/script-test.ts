@@ -110,7 +110,7 @@ export interface ScriptTestDeps {
 export { buildTestSecretEnv, secretTestPlaceholder } from "@checkstack/secrets-common";
 
 // =============================================================================
-// CONTEXT NORMALISATION
+// CONTEXT NORMALIZATION
 // =============================================================================
 
 /**

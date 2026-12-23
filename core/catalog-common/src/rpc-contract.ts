@@ -109,7 +109,7 @@ const UpdateGroupInputSchema = z.object({
 /**
  * Optional name search + cap shared by the catalog list reads. Both fields are
  * optional and the whole input may be omitted, so existing callers that send
- * nothing keep today's "everything" behaviour.
+ * nothing keep today's "everything" behavior.
  */
 export const CatalogListFilterSchema = z
   .object({

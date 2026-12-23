@@ -262,10 +262,10 @@ class RefCollector {
   }
 
   /**
-   * If `expr` is an access chain rooted at a recognised state/health root,
+   * If `expr` is an access chain rooted at a recognized state/health root,
    * record the corresponding ref and return true. Otherwise return false.
    *
-   * Recognised roots:
+   * Recognized roots:
    *   - `state.<kind>.<id>[…]`              → { kind, id }
    *   - `state.<kind>[<dynamic>][…]`        → { kind, "*" } (wildcard)
    *   - `health.systems.<id>[…]`            → { health, id }

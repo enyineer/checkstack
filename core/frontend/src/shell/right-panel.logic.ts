@@ -127,7 +127,7 @@ export type PanelPresentation = "docked" | "sheet" | "bottom-dock";
  * (768px), `isNarrow` below `lg` (1024px). A `bottom-dock` panel docks to the
  * bottom edge across the whole narrow range: at tablet widths a 380px column
  * beside the sidebar would leave the page a sliver. A `sheet` panel keeps the
- * historic behaviour: modal below `md`, a docked column above.
+ * historic behavior: modal below `md`, a docked column above.
  */
 export function resolvePanelPresentation({
   mobilePresentation,

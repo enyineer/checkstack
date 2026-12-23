@@ -120,7 +120,7 @@ opens that section and scrolls to it. A link to a section
 
 The footer sums up what Save will do, including the runs a day over every
 system's environments and locations and what each added or changed system sets
-for itself. Save is never greyed out for a problem in the draft: pressing it
+for itself. Save is never grayed out for a problem in the draft: pressing it
 lists every problem, each a link to the field to fix. A rule you just added
 counts as a problem only once you leave it or press Save or Test. On a new
 check Save reads **Save without running** until you add a system, and **Save
@@ -485,7 +485,7 @@ Each check item has its own rules, edited in the health check editor's **Rules**
 - **Compare as**: under **More**, compare the value as text, a number or true / false. The default, **Any**, treats `200` and `"200"` as equal.
 - **Reorder** with the arrow buttons or Alt+Up / Alt+Down; a rule moves into a group from **More**, and out of one by moving it past the group's first or last rule. A deleted rule can be restored with **Undo**.
 
-After you run **Test now**, every rule shows its verdict against that sample, with what the sample held: **Passes**, **Fails** (`got 503`), **Skipped** (an optional rule whose field is missing) or **Rule error** (the rule itself is broken, for example an invalid pattern). Verdicts update as you edit the rules. When you change what the check does, or where you test from, the verdicts are greyed and marked stale until you test again. In the test result, click a value to see the suggested rule and add it, or Shift+click to add it directly. A measurement (a duration, a size, a percentage or any number with a unit) is suggested as a bound with headroom, for example `Execution time is less than 60 ms` for a 22 ms reading, because equality with one reading would fail the next run. Status codes, text, true / false and lists are suggested as they are.
+After you run **Test now**, every rule shows its verdict against that sample, with what the sample held: **Passes**, **Fails** (`got 503`), **Skipped** (an optional rule whose field is missing) or **Rule error** (the rule itself is broken, for example an invalid pattern). Verdicts update as you edit the rules. When you change what the check does, or where you test from, the verdicts are grayed and marked stale until you test again. In the test result, click a value to see the suggested rule and add it, or Shift+click to add it directly. A measurement (a duration, a size, a percentage or any number with a unit) is suggested as a bound with headroom, for example `Execution time is less than 60 ms` for a 22 ms reading, because equality with one reading would fail the next run. Status codes, text, true / false and lists are suggested as they are.
 
 Mistakes are shown without getting in your way: nothing turns red while you type, a format problem (an invalid JSONPath, pattern or number) shows once you leave the field, and after the first Save or Test every issue shows and updates live. A rule or group you add after that stays neutral (not counted in the section and Save issues) until you leave its fields or try to save or test again. The server checks the same rules on save.
 

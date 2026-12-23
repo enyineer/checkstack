@@ -68,7 +68,7 @@ export const aiAgentRunnerRef =
 
 /**
  * Merges the two skill sources - builtin (code) + user (DB) - into one
- * catalogue, and resolves a single skill by id.
+ * catalog, and resolves a single skill by id.
  */
 export interface AiSkillResolver {
   /** All skills (builtin + user), optionally filtered to a target surface. */
@@ -79,7 +79,7 @@ export interface AiSkillResolver {
 
 /**
  * Service ref so another plugin (e.g. automation-backend's `ai_analyze` action
- * and its `aiSkillOptions` resolver) can read the merged skill catalogue
+ * and its `aiSkillOptions` resolver) can read the merged skill catalog
  * without importing ai-backend internals.
  */
 export const aiSkillResolverRef =

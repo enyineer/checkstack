@@ -62,7 +62,7 @@ export interface PostJsonOptions {
 }
 
 /**
- * Shared POST helper for notification strategies. Centralises the
+ * Shared POST helper for notification strategies. Centralizes the
  * timeout-bounded fetch, non-2xx logging, and error mapping that every
  * webhook-style notification plugin (Discord, Slack, Teams, Webex, Telegram,
  * Gotify, Pushover, ...) was previously re-implementing inline.

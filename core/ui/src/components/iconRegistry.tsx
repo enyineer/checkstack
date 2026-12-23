@@ -13,7 +13,7 @@ import { resolveIconName, type LucideIconName } from "@checkstack/common";
 
 /**
  * Render a lucide icon by its PascalCase name. Falls back to the `Settings`
- * icon for an unknown name (matching the previous DynamicIcon behaviour).
+ * icon for an unknown name (matching the previous DynamicIcon behavior).
  */
 export default function RegistryIcon({
   name,

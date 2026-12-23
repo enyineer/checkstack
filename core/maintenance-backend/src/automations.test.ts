@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the maintenance automation actions.
+ * Behavior tests for the maintenance automation actions.
  *
  * The maintenance domain is now a Model-B PLUGIN-BACKED entity (reactive
  * automation engine §10.2): the `maintenances` table IS the current-state

@@ -132,7 +132,7 @@ import { LoadingSkeleton } from "@checkstack/ui";
 Pulsing placeholder block for loading states (a `bg-skeleton` block).
 The `card` variant is an empty card with the real border and background.
 When you build a card placeholder yourself, give its box `bg-card`.
-Honours `usePerformance().isLowPower`: when reduce motion is on (the user's
+Honors `usePerformance().isLowPower`: when reduce motion is on (the user's
 preference or the OS setting) the pulse animation is dropped and the block is
 static.
 
@@ -421,7 +421,7 @@ already gated), `hover:scale-*`, decorative
 
 Don't wrap:
 
-- **Colour transitions** (`transition-colors`) - they're cheap and
+- **Color transitions** (`transition-colors`) - they're cheap and
   don't degrade UX on low-end devices.
 - **Functional UX transitions** - Drawer open/close, Dialog enter/exit,
   and other Radix-driven animations are already centrally managed by

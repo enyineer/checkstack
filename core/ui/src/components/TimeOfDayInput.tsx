@@ -117,7 +117,7 @@ export const TimeOfDayInput: React.FC<TimeOfDayInputProps> = ({
       className={cn(
         // The same surface as `Input` (opaque card, input border, 4px radius,
         // cobalt focus ring), so it never reads as disabled next to its
-        // neighbours (visual QA OV-38).
+        // neighbors (visual QA OV-38).
         "inline-flex items-center rounded border border-input bg-card px-2.5",
         "focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background",
         disabled && "opacity-50",

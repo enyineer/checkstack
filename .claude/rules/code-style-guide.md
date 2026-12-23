@@ -63,7 +63,7 @@ be read (request id, token, plugin id in dev tools) goes through `<IdText>` or
 Fields must line up by construction, never by tuning pixels. Use `Label` /
 `FormRow` for every label (NEVER a raw `<label>`), put side-by-side fields in
 `FormGrid` with `FormRow` children (NEVER a hand-rolled `grid-cols-N` / `flex`
-row of labelled controls), and NEVER put an `h-*` class on a control: every
+row of labeled controls), and NEVER put an `h-*` class on a control: every
 single-line control shares one height (`controlHeight`), and `controlSize="sm"`
 is the dense variant. No native `<datalist>` / `list=`: use `Select`,
 `ResourcePicker` or `SuggestInput`. Enforced by `scripts/form-layout.test.ts`;

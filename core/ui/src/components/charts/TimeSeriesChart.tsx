@@ -140,7 +140,7 @@ const SECONDARY_STYLE = { color: "hsl(var(--muted-ink))", dash: "2 4" };
 /**
  * The theme variables are bare HSL triples ("5 75% 43.9%"), so every use as an
  * SVG paint MUST be wrapped in `hsl(...)`: a bare `var(--x)` is an invalid
- * colour (no line, black label). Guarded by `chart-colors.guard.test.ts`.
+ * color (no line, black label). Guarded by `chart-colors.guard.test.ts`.
  */
 export const toneVar: Record<Tone, string> = {
   neutral: "hsl(var(--foreground))",
@@ -544,7 +544,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
         />
       )}
 
-      {/* p50 area (focal): a flat 10% tint of the series colour, no gradient */}
+      {/* p50 area (focal): a flat 10% tint of the series color, no gradient */}
       {geom.areaPaths.map((d, i) => (
         <path
           key={`area-${i}`}

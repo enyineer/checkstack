@@ -281,7 +281,7 @@ export function zoneAbbreviation({
 /**
  * Time-axis title / tooltip suffix for the active preference at `t`:
  * "UTC", or the zone abbreviation ("CEST"), or "Europe/Berlin" is NOT shown -
- * the abbreviation is what readers recognise.
+ * the abbreviation is what readers recognize.
  */
 export function timeZoneLabel({
   t,

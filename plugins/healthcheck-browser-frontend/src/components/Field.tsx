@@ -1,7 +1,7 @@
 import React from "react";
 import { cn, FormRow } from "@checkstack/ui";
 
-/** A labelled control of the step editor (dense label, optional hint and error). */
+/** A labeled control of the step editor (dense label, optional hint and error). */
 export const Field: React.FC<{
   label: string;
   htmlFor?: string;

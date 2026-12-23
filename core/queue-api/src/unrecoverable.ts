@@ -1,6 +1,6 @@
 /**
  * Marker carried by {@link UnrecoverableJobError}. Checked structurally (not
- * with `instanceof`) so the error is recognised even when the throwing code and
+ * with `instanceof`) so the error is recognized even when the throwing code and
  * the queue backend load different copies of this package.
  */
 const UNRECOVERABLE_MARKER = "__checkstackUnrecoverableJob" as const;

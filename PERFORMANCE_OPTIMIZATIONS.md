@@ -28,7 +28,7 @@ the health-check read path issuing that transaction far more often than needed.
 - **`withTransactionMock` test helper** so mock DBs match the scoped-db
   `.transaction()` contract.
 
-Behaviour is unchanged (identical status, transitions, signals); only the number
+Behavior is unchanged (identical status, transitions, signals); only the number
 of DB transactions per tick drops.
 
 ## Reverted (verified broken / net-negative / inert)
@@ -49,7 +49,7 @@ of DB transactions per tick drops.
   `setInterval`, an unauthenticated `/.checkstack/metrics` endpoint, and a dead
   `@opentelemetry/api` dependency.
 - **F7 smart heartbeat, F9 collector throttle, F14 system-name cache** — dropped
-  as marginal-and-risky: F7 is practically inert (its only behavioural delta is
+  as marginal-and-risky: F7 is practically inert (its only behavioral delta is
   unreachable) and untestable in this harness; F9's hardcoded cap of 3 risks
   latency regressions on many-collector checks; F14's cross-pod name divergence
   is a scale-correctness smell. None survive cost/benefit versus the batching

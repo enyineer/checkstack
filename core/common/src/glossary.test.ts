@@ -18,7 +18,7 @@ describe("forbiddenWordsIn", () => {
   });
 
   test("leaves alone what only contains the word", () => {
-    expect(words("Podcasts and signalled objections")).toEqual([]);
+    expect(words("Podcasts and signaled objections")).toEqual([]);
   });
 
   test("leaves alone ids, paths and file names", () => {

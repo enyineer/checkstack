@@ -116,7 +116,7 @@ describe("outcome sentences", () => {
     ).toBe("When any system in group Payments (prod, 14 systems) becomes unhealthy for 5 minutes");
   });
 
-  test("behaviour first / all and exclusions read naturally", () => {
+  test("behavior first / all and exclusions read naturally", () => {
     const text = describeTarget({
       dimensions: [
         { ...PREVIEW.dimensions[0]! },

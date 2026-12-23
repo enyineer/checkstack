@@ -26,7 +26,7 @@ export interface SaveBlockersSummaryProps {
  * Compact "N things to finish before saving" affordance shown next to the
  * Save button while the automation is incomplete. Neutral for an untouched
  * draft; a warning ("N issues to fix") only after a save attempt. Each row links to the offending field /
- * section so a greyed-out Save is never a dead end.
+ * section so a grayed-out Save is never a dead end.
  *
  * Renders nothing when there are no blockers, so the page can drop it next to
  * Save unconditionally.

@@ -54,7 +54,7 @@ export interface ContainerInspectData {
  * that is a metric, not a failure.
  */
 export interface ContainerStatsData {
-  /** CPU utilisation percent across all online CPUs. */
+  /** CPU utilization percent across all online CPUs. */
   cpuPercent?: number;
   /** Resident memory usage in bytes (cache-excluded where the runtime reports it). */
   memoryUsageBytes?: number;

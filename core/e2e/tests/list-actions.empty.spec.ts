@@ -12,7 +12,7 @@ import {
  * "create" call to action. The page header must not repeat it: within every
  * landmark (main, section, tr, li, dialog) no two links/buttons may share an
  * accessible name OR an href (`findDuplicateActions`, the same function the
- * unit tests run, serialised into the page, scoped to the page's `<main>`: the
+ * unit tests run, serialized into the page, scoped to the page's `<main>`: the
  * shell's own navigation is not the page). Runs in the `empty-state` project
  * (pristine DB) at a phone and a desktop width.
  */

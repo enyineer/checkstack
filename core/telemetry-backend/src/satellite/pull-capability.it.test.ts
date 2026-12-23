@@ -3,7 +3,7 @@ import { testPluginMetadata, Versioned, secret } from "@checkstack/common";
  * The "telemetry-pull" capability handler (integration): drives the REAL handler
  * against real `telemetry_sources` rows.
  *
- * Covers the behaviours the design hinges on:
+ * Covers the behaviors the design hinges on:
  * - `buildCapabilityConfig` returns only the ENABLED, satellite-capable pull
  *   instances BOUND to the satellite, strips secret markers out of `config` and
  *   advertises them in `secretFields`, and skips a non-satellite-capable type.

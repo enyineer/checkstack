@@ -3,7 +3,7 @@ import type { Logger, RegistryDefinition } from "@checkstack/common";
 
 /**
  * What a cache backend declares about itself. The platform and the settings UI
- * decide behaviour (the "per pod, can go stale" warning, whether the runtime
+ * decide behavior (the "per pod, can go stale" warning, whether the runtime
  * panel can show stats) from these flags and NEVER from the backend's id.
  */
 export type CacheCapabilities = {

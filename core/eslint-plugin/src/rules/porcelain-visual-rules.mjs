@@ -10,8 +10,8 @@
  *                          token `shadow-float` and `shadow-none`)
  *   - blur filters         `backdrop-blur*`, `blur-*`
  *   - glow / aurora        any token containing `glow` or `aurora`
- *   - raw palette colours  `bg-violet-500`, `text-blue-400/50`, `text-white`, ...
- *   - arbitrary colours    `bg-[#123456]`, `text-[rgb(...)]`
+ *   - raw palette colors  `bg-violet-500`, `text-blue-400/50`, `text-white`, ...
+ *   - arbitrary colors    `bg-[#123456]`, `text-[rgb(...)]`
  *   - `rounded-full`       except on avatar-marked elements
  *   - status stripes       `border-l-2..9` / `border-s-*` (thick left border)
  *   - infinite animations  `animate-pulse|spin|ping|bounce` unless guarded by
@@ -24,7 +24,7 @@
  *                          Allowed: `uppercase font-mono text-xs` (code-like
  *                          tokens such as log levels) without wide tracking.
  *   - emoji                in JSX text and in any string literal
- *   - hard-coded colours   `"#7c3aed"`, `"rgb(...)"`, `"color: #fff"` in plain
+ *   - hard-coded colors   `"#7c3aed"`, `"rgb(...)"`, `"color: #fff"` in plain
  *                          strings (not only in `bg-[#...]` arbitrary values)
  *
  * Class strings are also found anywhere: ANY string literal / template quasi
@@ -38,7 +38,7 @@
  *   - Arguments of class helpers (`cn`, `clsx`, `cva`, `twMerge`, `twJoin`,
  *     `classNames`, `tv`), including object keys (clsx conditionals) and nested
  *     object values (cva variants).
- *   - Initialisers of variables and object properties whose name ends
+ *   - Initializers of variables and object properties whose name ends
  *     (case-insensitively) in `class`, `className(s)`, `classes`, `cls`,
  *     `style(s)`, `chip`, `pill`, `variant(s)` or `tone(s)` - style maps such
  *     as `toneStyles` and constants such as `NEUTRAL_CHIP`.
@@ -82,13 +82,13 @@ const DEFAULT_GUARD_IDENTIFIERS = [
   "prefersReducedMotion",
 ];
 
-/** Names whose initialiser is treated as a class string container. */
+/** Names whose initializer is treated as a class string container. */
 const CLASS_CONTAINER_NAME_REGEX =
   /(?:class(?:names?|es)?|cls|styles?|chip|pill|variants?|tones?)$/i;
 
 const AVATAR_REGEX = /avatar/i;
 
-/** JSX attributes whose string value is an id / path / selector, not a colour. */
+/** JSX attributes whose string value is an id / path / selector, not a color. */
 const NON_COLOR_ATTRIBUTES = new Set([
   "href",
   "to",
@@ -315,7 +315,7 @@ export const porcelainVisualRules = {
     type: "suggestion",
     docs: {
       description:
-        "Enforce the Porcelain visual language in Tailwind class strings: flat surfaces, design tokens only, no gradients, glows, blurs, raw palette colours or status stripes.",
+        "Enforce the Porcelain visual language in Tailwind class strings: flat surfaces, design tokens only, no gradients, glows, blurs, raw palette colors or status stripes.",
       recommended: true,
       url: "https://enyineer.github.io/checkstack/developer-guide/frontend/ui-guards/",
     },
@@ -329,9 +329,9 @@ export const porcelainVisualRules = {
       aurora:
         "'{{token}}' belongs to the removed aurora theme. Use a flat token surface (bg-surface) and neutral ink.",
       paletteColor:
-        "'{{token}}' is a raw Tailwind palette colour. Use a semantic token instead: {{suggestion}}.",
+        "'{{token}}' is a raw Tailwind palette color. Use a semantic token instead: {{suggestion}}.",
       arbitraryColor:
-        "'{{token}}' hard-codes a colour value. Use a semantic token class (text-ink, bg-surface, text-status-*-text, text-link) so light/dark themes and brand overrides apply.",
+        "'{{token}}' hard-codes a color value. Use a semantic token class (text-ink, bg-surface, text-status-*-text, text-link) so light/dark themes and brand overrides apply.",
       roundedFull:
         "'{{token}}' makes a pill / circle. Porcelain uses 4px (rounded / rounded-md) for controls and 6px (rounded-lg) for cards; circles are for avatars only (mark them with an *Avatar* element or data-avatar). Use StatusGlyph for status dots.",
       stripe:
@@ -345,7 +345,7 @@ export const porcelainVisualRules = {
       emoji:
         "'{{emoji}}' is an emoji in UI text. Porcelain uses lucide icons, StatusGlyph / StatusBadge or plain words instead.",
       hexColor:
-        "'{{token}}' hard-codes a colour in a string. Use a design token (a class such as text-ink / text-status-up-text, or a CSS variable: hsl(var(--status-up))) so light/dark themes and brand overrides apply.",
+        "'{{token}}' hard-codes a color in a string. Use a design token (a class such as text-ink / text-status-up-text, or a CSS variable: hsl(var(--status-up))) so light/dark themes and brand overrides apply.",
       animation:
         "'{{token}}' is an infinite animation. Gate it behind the motion guard (e.g. `!isLowPower && \"{{token}}\"`), use a static indicator, or disable this line with a reason (`-- reason`) when the guard lives elsewhere.",
     },
@@ -508,12 +508,12 @@ export const porcelainVisualRules = {
       if (isInertString(node)) return;
       reportEmoji(node, value);
       // Object property KEYS other than clsx-style class maps are identifiers
-      // in string clothing; keep them out of the colour check.
+      // in string clothing; keep them out of the color check.
       if (looksLikeClassString(value)) inspect(node, value, node);
       if (!options.allowHardcodedColors && !isNonStyleJsxAttribute(node)) {
-        const colour = findHardcodedColor(value);
-        if (colour) {
-          context.report({ node, messageId: "hexColor", data: { token: colour } });
+        const color = findHardcodedColor(value);
+        if (color) {
+          context.report({ node, messageId: "hexColor", data: { token: color } });
         }
       }
     }
@@ -551,7 +551,7 @@ export const porcelainVisualRules = {
 
       // Anywhere else: any string that LOOKS like a class string is checked,
       // whatever it is named (`const toolCardShell = "..."`), plus emoji and
-      // hard-coded colours in plain strings.
+      // hard-coded colors in plain strings.
       Literal(node) {
         if (typeof node.value !== "string") return;
         inspectAnywhere(node, node.value);

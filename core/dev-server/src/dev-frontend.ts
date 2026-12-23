@@ -600,7 +600,7 @@ export function findSiblingPackageDir({
  *     listing a `-frontend` sibling): the sibling's `main`. Resolved
  *     through node_modules when the sibling is an installed package, or —
  *     for a standalone workspace where the sibling is only a filesystem
- *     neighbour — by scanning sibling directories (see
+ *     neighbor — by scanning sibling directories (see
  *     {@link findSiblingPackageDir}).
  *
  * `undefined` for a plugin without a frontend: the shell then shows the
@@ -630,7 +630,7 @@ export function pickFrontendEntry({
   resolveFrom?: (request: string) => string | undefined;
   /**
    * Optional injection: locate a bundle sibling that lives as a filesystem
-   * neighbour rather than a node_modules entry. Defaults to
+   * neighbor rather than a node_modules entry. Defaults to
    * {@link findSiblingPackageDir} rooted at the plugin's directory.
    */
   findSiblingDir?: (siblingName: string) => string | undefined;
@@ -666,7 +666,7 @@ export function pickFrontendEntry({
   for (const sibling of siblings) {
     if (!sibling.endsWith("-frontend")) continue;
     // node_modules resolution first (monorepo / installed sibling), then a
-    // filesystem-neighbour scan (standalone workspace whose -frontend is a
+    // filesystem-neighbor scan (standalone workspace whose -frontend is a
     // sibling package, not a dependency).
     const pkgJsonPath =
       resolver(`${sibling}/package.json`) ?? siblingDirFinder(sibling);

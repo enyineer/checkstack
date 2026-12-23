@@ -76,7 +76,7 @@ rpc.registerRouter({ router, contract, legacyApi });
 
 Other entry points follow the same scheme:
 
-| Entry point | Behaviour |
+| Entry point | Behavior |
 |-------------|-----------|
 | OpenAPI | `/api/openapi.json` is one document containing every registered version. Paths carry the version segment (`/rest/<plugin>/v<N>/...`), v1 operation ids stay `<plugin>.<procedure>`, later versions are `<plugin>.v<N>.<procedure>`, and deprecated procedures get `deprecated: true` |
 | API reference | The in-app reference and the `api-docs.*` read tools list every version with its path and describe each procedure from its `meta.docs` |

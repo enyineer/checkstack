@@ -18,7 +18,7 @@ export interface StatusBadgeProps {
 
 /**
  * Glyph + word. The Porcelain way to show a status anywhere a word fits: the
- * glyph shape and the word carry the meaning together, the colour only
+ * glyph shape and the word carry the meaning together, the color only
  * reinforces it. No tinted background, no pill.
  *
  * A plugin keeps its own thin mapping from a domain value to a status and a

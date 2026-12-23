@@ -84,7 +84,7 @@ export interface ActionCardProps {
    * summary row: clicking the header opens the item's full configuration in
    * a side sheet (via this callback) instead of expanding inline. The body
    * `children` are not rendered inline in this mode - the host renders them
-   * inside its own sheet. Omit to keep the legacy inline-expand behaviour.
+   * inside its own sheet. Omit to keep the legacy inline-expand behavior.
    */
   onOpenSheet?: () => void;
   /**

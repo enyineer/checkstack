@@ -12,7 +12,7 @@
  *     (a fresh Bun subprocess with a curated env). Operator authors an
  *     ES module in the Monaco TS editor; the default export receives a
  *     `context` with the trigger payload and returns `{ id }` (or
- *     anything JSON-serialisable). Produces `script.result`
+ *     anything JSON-serializable). Produces `script.result`
  *     (`{ result, stdout, stderr, ... }`).
  *
  * Replaces the legacy `shellProvider.deliver` / `scriptProvider.deliver`.
@@ -375,7 +375,7 @@ export const scriptRunConfigSchema = z.object({
   })
     .max(1_000_000)
     .describe(
-    "TypeScript/JavaScript module to execute. Default-export an async function that receives `context` and returns a JSON-serialisable value (e.g. `{ id }`). The Monaco editor for this field consumes `generateAutomationContextTypes` from `@checkstack/automation-frontend` so `context.trigger.payload` is typed as a discriminated union over the automation's subscribed triggers.",
+    "TypeScript/JavaScript module to execute. Default-export an async function that receives `context` and returns a JSON-serializable value (e.g. `{ id }`). The Monaco editor for this field consumes `generateAutomationContextTypes` from `@checkstack/automation-frontend` so `context.trigger.payload` is typed as a discriminated union over the automation's subscribed triggers.",
   ),
   secretEnv: withConfigMeta({
     schema: secretEnvMappingSchema,

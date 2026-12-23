@@ -78,7 +78,7 @@ export interface TriggersEditorProps {
  *     `automation.interval`).
  *
  * The triggers list itself isn't drag-reorderable — order doesn't
- * affect runtime behaviour for triggers (any matching trigger fires
+ * affect runtime behavior for triggers (any matching trigger fires
  * the automation), and a static list keeps the UI calmer.
  */
 export const TriggersEditor: React.FC<TriggersEditorProps> = ({

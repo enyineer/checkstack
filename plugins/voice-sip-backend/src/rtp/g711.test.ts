@@ -27,7 +27,7 @@ describe("G.711 u-law", () => {
     }
   });
 
-  it("keeps quantisation error within 4 percent plus the bias for speech levels", () => {
+  it("keeps quantization error within 4 percent plus the bias for speech levels", () => {
     for (let sample = -30_000; sample <= 30_000; sample += 137) {
       const decoded = ulawToLinear({ byte: linearToUlaw({ sample }) });
       expect(Math.abs(decoded - sample)).toBeLessThanOrEqual(
@@ -55,7 +55,7 @@ describe("G.711 A-law", () => {
     }
   });
 
-  it("keeps quantisation error within 4 percent plus the step for speech levels", () => {
+  it("keeps quantization error within 4 percent plus the step for speech levels", () => {
     for (let sample = -30_000; sample <= 30_000; sample += 137) {
       const decoded = alawToLinear({ byte: linearToAlaw({ sample }) });
       expect(Math.abs(decoded - sample)).toBeLessThanOrEqual(

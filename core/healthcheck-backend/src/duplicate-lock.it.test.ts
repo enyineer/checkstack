@@ -1,7 +1,7 @@
 /**
  * Integration test for `withDuplicateLock` against a REAL Postgres: two
  * concurrent guarded sections on the same key must never overlap (the advisory
- * lock serialises them), while different keys run in parallel. A mocked db
+ * lock serializes them), while different keys run in parallel. A mocked db
  * cannot prove this - the database is the lock manager.
  *
  * Gated on CHECKSTACK_IT, like the other *.it.test.ts files here.
@@ -49,7 +49,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       });
     }
 
-    it("serialises two sections on the same key", async () => {
+    it("serializes two sections on the same key", async () => {
       const log: string[] = [];
       await Promise.all([
         section({ key: "it:same", log, name: "a" }),

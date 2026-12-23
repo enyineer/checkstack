@@ -13,7 +13,7 @@ const VisibilityContext = createRegisteredContext<VisibilityContextValue>(
   "automation-frontend.VisibilityContext",
   {
   touched: new Set(),
-  // Outside a provider (stories, isolated tests) keep the old behaviour.
+  // Outside a provider (stories, isolated tests) keep the old behavior.
   submitted: true,
   markTouched: () => {},
 },

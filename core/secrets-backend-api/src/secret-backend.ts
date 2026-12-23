@@ -11,7 +11,7 @@ import type {
 } from "@checkstack/secrets-common";
 
 /**
- * What a secret backend declares about itself. The platform decides behaviour
+ * What a secret backend declares about itself. The platform decides behavior
  * from these flags and never from a backend's id or from which methods happen
  * to be present.
  */

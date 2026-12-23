@@ -131,7 +131,7 @@ export type ScopedResourcePickerProps =
  * A searchable picker over the resources of one type the signed-in user may
  * use at `action` (their global rule or team grants), paged on the server. An
  * existing selection the user can no longer pick stays visible as "No longer
- * accessible" (the `keepIds` behaviour), so editing never silently drops it.
+ * accessible" (the `keepIds` behavior), so editing never silently drops it.
  */
 export const ScopedResourcePicker: React.FC<ScopedResourcePickerProps> = (props) => {
   const { resourceType, action, excludeIds, withinParentIds, noun, ...rest } = props;

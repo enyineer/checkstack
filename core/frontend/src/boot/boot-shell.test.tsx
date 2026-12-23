@@ -70,7 +70,7 @@ describe("boot shell: static splash and ShellSkeleton are one source", () => {
     expect(served).toContain(bootShellCss({ tokens: porcelainTokens }));
     expect(served).not.toContain(BOOT_STYLE_PLACEHOLDER);
     expect(served).not.toContain(BOOT_MARKUP_PLACEHOLDER);
-    // Exactly one labelled loader in the static document.
+    // Exactly one labeled loader in the static document.
     expect(served.split(`aria-label="${BOOT_SHELL_LABEL}"`)).toHaveLength(2);
   });
 
@@ -86,7 +86,7 @@ describe("boot shell: static splash and ShellSkeleton are one source", () => {
   });
 });
 
-describe("boot shell colours come from porcelainTokens", () => {
+describe("boot shell colors come from porcelainTokens", () => {
   const css = bootShellCss({ tokens: porcelainTokens });
   it("emits every light and dark token the shell uses", () => {
     for (const theme of ["light", "dark"] as const) {

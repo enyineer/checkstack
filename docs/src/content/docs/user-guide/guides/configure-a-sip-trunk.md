@@ -38,7 +38,7 @@ Use **Test** on the provider to check the setup: with no phone number it sends a
 
 ## Firewall and NAT
 
-SIP signalling and audio use different ports, and both must work in both directions:
+SIP signaling and audio use different ports, and both must work in both directions:
 
 ```text
 Checkstack  --- UDP/TCP 5060 (SIP) --->  trunk

@@ -484,7 +484,7 @@ describe("system hub service: activity", () => {
     ]);
   });
 
-  it("honours before and limit across sources", async () => {
+  it("honors before and limit across sources", async () => {
     const page = await service([healthcheck]).readActivity({
       systemId: "sys-1",
       limit: 1,

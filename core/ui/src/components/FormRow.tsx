@@ -62,7 +62,7 @@ export interface FormRowProps {
 }
 
 /**
- * One labelled control: a label line (label, star or "Optional"), one sentence
+ * One labeled control: a label line (label, star or "Optional"), one sentence
  * of help, the control and its inline error, laid out the same everywhere. The
  * generated forms (`SchemaForm`, `DynamicForm`) draw every field with it too.
  *
@@ -204,7 +204,7 @@ export interface FormGridProps {
 /**
  * A multi-column form layout. Its `FormRow` children share row tracks (CSS
  * subgrid), so labels, controls and help line up across columns. Never build
- * a side-by-side form from a hand-rolled `grid` / `flex` row of labelled
+ * a side-by-side form from a hand-rolled `grid` / `flex` row of labeled
  * controls (guarded by `scripts/check-form-layout.logic.ts`).
  */
 export const FormGrid: React.FC<FormGridProps> = ({ columns = 2, className, children }) => (
@@ -222,7 +222,7 @@ export interface FormGridActionProps {
 
 /**
  * A non-field control inside a `FormGrid` (a Refresh or Clear button next to
- * filters): it sits on the same line as its neighbours' controls instead of
+ * filters): it sits on the same line as its neighbors' controls instead of
  * floating at the bottom of the row.
  */
 export const FormGridAction: React.FC<FormGridActionProps> = ({ className, children }) => {

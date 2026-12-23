@@ -87,7 +87,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
   } = props;
 
   // Reorder acts on the FULL persisted order, so `isFiltered` gates the arrows:
-  // with rows hidden, "move up/down" would swap with a neighbour the operator
+  // with rows hidden, "move up/down" would swap with a neighbor the operator
   // cannot see and the row would appear not to move at all.
   const orderIndexById = useMemo(() => {
     const map = new Map<string, number>();

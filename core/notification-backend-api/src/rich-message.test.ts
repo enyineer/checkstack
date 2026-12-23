@@ -147,7 +147,7 @@ describe("stripUnsafeMarkdownLinks", () => {
   });
 
   it("matches the former regex on generated link-like input", () => {
-    // The regex this scanner replaced; kept here as the reference behaviour.
+    // The regex this scanner replaced; kept here as the reference behavior.
     const reference = (markdown: string): string =>
       markdown.replaceAll(
         /\[([^\]]*)\]\(\s*((?:[^()\s]|\([^()\s]*\))*)[^)]*\)/g,

@@ -50,8 +50,8 @@ export function parseTestArgs({ args }: { args: readonly string[] }): ParsedTest
   return { filters, flags };
 }
 
-/** Normalise `./foo/` to `foo` so it substring-matches repo-relative paths. */
-function normaliseFilter({ filter }: { filter: string }): string {
+/** Normalize `./foo/` to `foo` so it substring-matches repo-relative paths. */
+function normalizeFilter({ filter }: { filter: string }): string {
   // Trailing slashes trimmed with a loop: `/\/+$/` rescans every inner slash run.
   const withoutDot = filter.replace(/^\.\//, "");
   let end = withoutDot.length;
@@ -68,7 +68,7 @@ export function applyPathFilters({
   filters: readonly string[];
 }): string[] {
   if (filters.length === 0) return [...files];
-  const needles = filters.map((filter) => normaliseFilter({ filter }));
+  const needles = filters.map((filter) => normalizeFilter({ filter }));
   return files.filter((file) => needles.some((needle) => file.includes(needle)));
 }
 

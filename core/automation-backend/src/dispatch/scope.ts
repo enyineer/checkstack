@@ -100,7 +100,7 @@ export function localArtifactName(
  * Only for runs with a context key: without one there is no entity to
  * correlate on, and "the last run's artifacts" would leak between unrelated
  * firings. Fail-open: a lookup error leaves `artifacts` empty, exactly the
- * pre-seeding behaviour.
+ * pre-seeding behavior.
  */
 export async function seedContextArtifacts({
   scope,

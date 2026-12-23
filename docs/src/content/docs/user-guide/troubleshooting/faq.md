@@ -11,7 +11,7 @@ This page collects the questions that come up most often when running Checkstack
 
 The rationale: unconditional auto-creation produces noise. The platform's job is to surface the failing state; whether that warrants an incident timeline, an SLA breach, or a public status update is a judgment call.
 
-**You can opt in through automation.** Checkstack ships an `incident.create` automation action, so you can build an automation on health signals (for example `healthcheck.system_degraded` with a dwell window, or a flapping window) whose action opens an incident, and a follow-up automation that resolves it on recovery. Set `dedupe_open_for_system: true` to keep one open incident per system. Nothing is seeded for you; you build exactly the rules you want. See [Build auto-incident automations](/checkstack/user-guide/guides/customise-auto-incident/) and [Automations](/checkstack/user-guide/concepts/automations/).
+**You can opt in through automation.** Checkstack ships an `incident.create` automation action, so you can build an automation on health signals (for example `healthcheck.system_degraded` with a dwell window, or a flapping window) whose action opens an incident, and a follow-up automation that resolves it on recovery. Set `dedupe_open_for_system: true` to keep one open incident per system. Nothing is seeded for you; you build exactly the rules you want. See [Build auto-incident automations](/checkstack/user-guide/guides/customize-auto-incident/) and [Automations](/checkstack/user-guide/concepts/automations/).
 
 ## Where did my notification subscriptions go?
 
@@ -87,7 +87,7 @@ If you leave both off, you can re-install the same plugin later and pick up wher
 
 If you tick **Delete the plugin's database tables**, the data is gone (`DROP SCHEMA ... CASCADE`). Take a Postgres backup first.
 
-Plugins that other installed plugins depend on cannot be uninstalled in isolation. The uninstall dialog lists dependents and asks you whether to cascade the uninstall. See [Plugin troubleshooting](/checkstack/user-guide/troubleshooting/plugins/#uninstall-behaviour).
+Plugins that other installed plugins depend on cannot be uninstalled in isolation. The uninstall dialog lists dependents and asks you whether to cascade the uninstall. See [Plugin troubleshooting](/checkstack/user-guide/troubleshooting/plugins/#uninstall-behavior).
 
 ## Where are my secrets stored?
 

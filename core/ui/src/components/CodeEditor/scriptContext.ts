@@ -505,7 +505,7 @@ echo "Payload title: $PAYLOAD_TITLE"
 // ─────────────────────────────────────────────────────────────────────────
 
 /**
- * Vars always forwarded to user shell scripts on every flavour (health
+ * Vars always forwarded to user shell scripts on every flavor (health
  * check + integration). The whitelist is enforced server-side; we list
  * them here so they autocomplete in the editor.
  */

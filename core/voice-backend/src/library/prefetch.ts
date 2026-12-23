@@ -62,7 +62,7 @@ export async function desiredFromInstalls({
 
 /**
  * Without a database (a manual run, the container round-trip test): install
- * the catalogue's pinned artifacts of the entries named. An entry with variants
+ * the catalog's pinned artifacts of the entries named. An entry with variants
  * installs `variantId`, else its first (most preferred) variant.
  */
 export function desiredFromCatalog({

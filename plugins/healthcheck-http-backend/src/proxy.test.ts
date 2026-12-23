@@ -144,7 +144,7 @@ describe("proxy credentials round-trip exactly", () => {
   /**
    * A proxy rejects a mangled password with 407, which surfaces as a COMPLETED
    * request - so a double-encoding bug here would not fail loudly, it would
-   * quietly make every proxied check unauthorised. These pin the exact bytes.
+   * quietly make every proxied check unauthorized. These pin the exact bytes.
    */
   const cases = [
     "hunter2",

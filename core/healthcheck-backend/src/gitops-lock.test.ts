@@ -9,7 +9,7 @@ import { createHealthCheckRouter } from "./router";
 import { createStubHealthCheckCache } from "./cache-test-stub";
 
 /**
- * Behavioural proof of the GitOps lock per kind (Healthcheck configurations,
+ * Behavioral proof of the GitOps lock per kind (Healthcheck configurations,
  * and the System a check is assigned to). The lock is declared as
  * `meta.gitops` on the contract and enforced by the framework (no handler
  * carries a check), so each case drives the REAL router through the

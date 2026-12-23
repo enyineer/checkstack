@@ -26,7 +26,7 @@ describe("auditFormLayout", () => {
     expect(rules({ source: `<Avatar className="h-9" />` })).toEqual([]);
   });
 
-  test("flags a grid of two labelled columns", () => {
+  test("flags a grid of two labeled columns", () => {
     const source = `
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="space-y-1"><Label>A</Label><Input /></div>
@@ -35,7 +35,7 @@ describe("auditFormLayout", () => {
     expect(rules({ source })).toEqual(["hand-rolled-form-row"]);
   });
 
-  test("flags a flex row of labelled FormRows", () => {
+  test("flags a flex row of labeled FormRows", () => {
     const source = `
       <div className="flex gap-3">
         <FormRow label="A"><Input /></FormRow>
@@ -44,7 +44,7 @@ describe("auditFormLayout", () => {
     expect(rules({ source })).toEqual(["hand-rolled-form-row"]);
   });
 
-  test("accepts FormGrid, a single labelled control and a flex column", () => {
+  test("accepts FormGrid, a single labeled control and a flex column", () => {
     expect(
       rules({
         source: `<FormGrid><FormRow label="A"><Input /></FormRow><FormRow label="B"><Input /></FormRow></FormGrid>`,

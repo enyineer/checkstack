@@ -242,7 +242,7 @@ gates: it resolves every route and settings gate, collects the `{ procedure }`
 and `{ anyRule }` leaves, and fails when a leaf gates a manage rule of a resource
 type the backend team-scopes without covering that type (`auditGateCapabilities`)
 or when a "change" level gate is not satisfiable by a team capability
-(`auditChangeLevelGate`). Behaviour is pinned by
+(`auditChangeLevelGate`). Behavior is pinned by
 `scripts/gate-visibility-matrix.test.ts` (every route and section gate against
 recorded per-caller verdicts: guest, rule holder, member, manager, team grant,
 admin).

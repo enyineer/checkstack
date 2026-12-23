@@ -17,7 +17,7 @@ type SlotProps = SlotContext<typeof SystemTabSectionsSlot>;
 /**
  * `SystemTabSectionsSlot` filler: a compact "Traces" card of the trace streams
  * explicitly linked to this system, deep-linking to each stream's detail page.
- * The chrome + self-hide-when-empty behaviour lives in the shared
+ * The chrome + self-hide-when-empty behavior lives in the shared
  * {@link LinkedStreamsCard} (so the logs/metrics/traces cards on one system page
  * match); this filler only fetches `listStreamsForSystem` (RLAC post-filtered to
  * the caller's readable streams, so every offered link resolves).

@@ -932,7 +932,7 @@ export function AssistantConversation({
               <Send className="h-4 w-4" />
             </Button>
             {/* Skill picker lives WITH the composer (a per-message choice);
-                opens a browsable catalogue so each skill's description is
+                opens a browsable catalog so each skill's description is
                 visible BEFORE choosing. */}
             {chatSkills.length > 0 && (
               <Button
@@ -1085,7 +1085,7 @@ export function AssistantConversation({
         </div>
       )}
 
-      {/* Skill catalogue: browse every available chat skill WITH its
+      {/* Skill catalog: browse every available chat skill WITH its
           description before choosing. */}
       <Dialog open={skillBrowserOpen} onOpenChange={setSkillBrowserOpen}>
         <DialogContent className="max-w-2xl">

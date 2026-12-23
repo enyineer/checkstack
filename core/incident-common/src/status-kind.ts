@@ -14,7 +14,7 @@ const INCIDENT_SEVERITY_KIND: Readonly<Record<IncidentSeverity, StatusOrNeutral>
 };
 
 /**
- * An incident's severity: the coloured dimension of an incident row.
+ * An incident's severity: the colored dimension of an incident row.
  * A MINOR incident is neutral (no glyph, PLAN.md M15).
  */
 export function incidentSeverityToKind({ severity }: { severity: IncidentSeverity }): StatusOrNeutral {
@@ -29,7 +29,7 @@ export function incidentSeverityToKind({ severity }: { severity: IncidentSeverit
  * The stored/API value stays `minor` (DB enum, REST/MCP payloads, automations
  * and GitOps configs all match on it, so renaming would be a breaking data
  * migration); only the presentation says "Informational", because a minor
- * incident carries no status colour and reads as information, not as a
+ * incident carries no status color and reads as information, not as a
  * smaller outage.
  */
 const INCIDENT_SEVERITY_LABEL: Readonly<Record<IncidentSeverity, string>> = {

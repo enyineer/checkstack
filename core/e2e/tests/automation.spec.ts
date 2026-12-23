@@ -75,7 +75,7 @@ test.describe("automations", () => {
     ).toBeVisible({ timeout: 20_000 });
 
     // A brand-new draft is incomplete by definition. Save stays clickable (a
-    // greyed-out button would be a dead end); the header summarizes what is
+    // grayed-out button would be a dead end); the header summarizes what is
     // missing in neutral wording until a save is attempted.
     const saveButton = page.getByRole("button", { name: "Save" });
     await expect(

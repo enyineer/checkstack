@@ -247,7 +247,7 @@ export function createRouter({
       payload: {
         maintenanceId: id,
         systemIds: maintenance.systemIds,
-        action: "closed", // "closed" doubles for delete (historical behaviour).
+        action: "closed", // "closed" doubles for delete (historical behavior).
       },
     });
     // Everyone's follows and mutes of the deleted maintenance go with it.

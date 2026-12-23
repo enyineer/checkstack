@@ -19,7 +19,7 @@ function segmentsOf(path: string): string[] {
 }
 
 /**
- * Normalise a pattern for identity comparison: params lose their names and a
+ * Normalize a pattern for identity comparison: params lose their names and a
  * trailing slash is dropped, so `/a/:x/` and `/a/:y` compare equal.
  */
 export function normalizePattern(path: string): string {

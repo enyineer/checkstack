@@ -184,7 +184,7 @@ describe("encryption key rotation (multi-key decrypt)", () => {
 });
 
 describe("isEncrypted", () => {
-  it("recognises real encrypted values", () => {
+  it("recognizes real encrypted values", () => {
     expect(isEncrypted(encrypt("hello"))).toBe(true);
   });
 

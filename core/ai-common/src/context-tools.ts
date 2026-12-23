@@ -136,7 +136,7 @@ export type CapabilityFieldSummary = z.infer<
 
 /**
  * Automation OUTCOME entries only: what the target may name and how the
- * outcome behaves, so an agent can draft a target and behaviour without a
+ * outcome behaves, so an agent can draft a target and behavior without a
  * second call.
  */
 export const CapabilityOutcomeSchema = z.object({

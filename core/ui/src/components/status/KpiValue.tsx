@@ -11,7 +11,7 @@ export interface KpiValueProps {
   /** `card` = 20px, `lg` = 30px, `kpi` (default) = 40px, `wall` = 64px. */
   size?: "card" | "lg" | "kpi" | "wall";
   /**
-   * Colours the number, always together with a glyph so status never rests
+   * Colors the number, always together with a glyph so status never rests
    * on hue alone.
    */
   status?: StatusKind;

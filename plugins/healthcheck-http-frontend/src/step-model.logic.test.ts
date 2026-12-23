@@ -144,7 +144,7 @@ describe("renameStep", () => {
     expect(next[1]?.id).toBe("log_in_2");
   });
 
-  it("idFollowsName recognises a uniqueness suffix", () => {
+  it("idFollowsName recognizes a uniqueness suffix", () => {
     expect(idFollowsName({ step: step({ id: "log_in_2", name: "Log in" }) })).toBe(true);
     expect(idFollowsName({ step: step({ id: "auth", name: "Log in" }) })).toBe(false);
   });

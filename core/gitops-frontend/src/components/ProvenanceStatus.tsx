@@ -41,9 +41,9 @@ import { CheckCircle, AlertTriangle, XCircle, Trash, X } from "lucide-react";
 
 /**
  * A single number-led summary tile for the Sync Status grid: a hero count with
- * a status-coloured label. A zero count reads as neutral so non-zero
+ * a status-colored label. A zero count reads as neutral so non-zero
  * error/orphan counts stand out. Status is carried by the glyph + label, never
- * colour alone.
+ * color alone.
  */
 const SummaryStat = ({
   count,

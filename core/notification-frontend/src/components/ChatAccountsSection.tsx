@@ -42,7 +42,7 @@ export function ChatAccountsSection() {
   const client = usePluginClient(NotificationApi);
   const accountsRead = client.listMyChatAccounts.useGatedQuery({});
   const unlink = client.unlinkMyChatAccount.useMutation({
-    toast: { ok: "Chat account unlinked.", fail: "Could not unlink the account" },
+    toast: { ok: "Chat account disconnected.", fail: "Could not disconnect the account" },
   });
 
   return (
@@ -96,7 +96,7 @@ export function ChatAccountsSection() {
                   }}
                 >
                   <LinkHorizontalOff className="mr-1.5 h-3.5 w-3.5" />
-                  Unlink
+                  Disconnect
                 </Button>
               </Card>
             ))}

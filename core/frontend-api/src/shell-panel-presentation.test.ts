@@ -11,7 +11,7 @@ describe("resolveMobilePresentation", () => {
     expect(resolveMobilePresentation({ metadata: undefined })).toBe("sheet");
     expect(resolveMobilePresentation({ metadata: {} })).toBe("sheet");
   });
-  it("honours a declared bottom dock", () => {
+  it("honors a declared bottom dock", () => {
     expect(
       resolveMobilePresentation({
         metadata: { mobilePresentation: "bottom-dock" },
@@ -21,7 +21,7 @@ describe("resolveMobilePresentation", () => {
 });
 
 describe("navigation anchors", () => {
-  it("recognises sidebar anchors only", () => {
+  it("recognizes sidebar anchors only", () => {
     expect(isNavAnchor({ anchor: "nav:route:incident.list" })).toBe(true);
     expect(isNavAnchor({ anchor: "incident.create" })).toBe(false);
   });

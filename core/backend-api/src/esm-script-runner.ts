@@ -89,7 +89,7 @@ export interface EsmScriptRunResult {
 export interface EsmScriptRunOptions {
   /** User-supplied script source (modern ESM with `import`/`export`, or legacy `return X;`). */
   script: string;
-  /** Object to expose as `globalThis.context` inside the subprocess. JSON-serialised; no functions / cycles. */
+  /** Object to expose as `globalThis.context` inside the subprocess. JSON-serialized; no functions / cycles. */
   context: unknown;
   /** Maximum execution time in milliseconds. */
   timeoutMs: number;
@@ -153,7 +153,7 @@ export interface EsmScriptRunner {
 }
 
 // =============================================================================
-// USER-SCRIPT NORMALISATION
+// USER-SCRIPT NORMALIZATION
 // =============================================================================
 
 // Only same-line indentation before the keyword: a `\s*` that crosses newlines
@@ -170,7 +170,7 @@ const ESM_AT_TOP_LEVEL = /^[^\S\n\r\u2028\u2029]*(?:import|export)\s/m;
  *     async IIFE whose return value becomes the default export.
  *  3. **Side-effect only** — treated as healthy unless it throws.
  */
-export function normaliseUserScript(userScript: string): string {
+export function normalizeUserScript(userScript: string): string {
   if (ESM_AT_TOP_LEVEL.test(userScript)) {
     return userScript;
   }
@@ -471,7 +471,7 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         },
         nftRulesetPath,
         rootlessLauncherPath,
-        // The ESM runner execs a Bun/Node interpreter that honours
+        // The ESM runner execs a Bun/Node interpreter that honors
         // NODE_OPTIONS=--max-old-space-size, so the per-run JS-heap memory cap
         // IS applied here (unlike the shell runner).
         appliesNodeMemoryCap: true,
@@ -544,15 +544,15 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         await writeFile(helperPath, buildHelperSource(helperFunctionName), "utf8");
       }
 
-      const normalisedSource = normaliseUserScript(script);
+      const normalizedSource = normalizeUserScript(script);
       const userSource =
         hasHelper && helperUrl
           ? rewriteHelperImports({
-              userScript: normalisedSource,
+              userScript: normalizedSource,
               helperModuleName: helperModuleName!,
               helperUrl,
             })
-          : normalisedSource;
+          : normalizedSource;
 
       // Disable Bun auto-install in the per-run dir ALWAYS. Without this,
       // `import "any-package"` silently fetches from the registry (verified
@@ -607,7 +607,7 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         // shipped Bun versions it is a silent no-op (the privilege drop is
         // carried by the namespace wrapper's `--uid`, or by inheritance from a
         // non-root supervisor), AND passing it is a forward-compat hazard: a
-        // future Bun that honours it would spawn the WRAPPER itself as the
+        // future Bun that honors it would spawn the WRAPPER itself as the
         // dropped id, breaking unprivileged-userns creation. `hardening.uid` is
         // observability-only. See wrapper.ts.
         stdout: "pipe",

@@ -250,7 +250,7 @@ describe("automation templates", () => {
 });
 
 /**
- * The filters and templates of the templates whose behaviour hinges on an
+ * The filters and templates of the templates whose behavior hinges on an
  * expression, evaluated by the engine's own evaluator (boot validation checks
  * ids and config schemas, not what an expression means). When each template
  * fires, end to end, is covered by `automation-template-scenarios.test.ts`.

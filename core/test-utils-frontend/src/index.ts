@@ -104,7 +104,7 @@ export {
   type ProblemEvidenceRendererLike,
 } from "./problem-evidence";
 
-// The behavioural contract every disclosure (fold, "more options") must satisfy.
+// The behavioral contract every disclosure (fold, "more options") must satisfy.
 export {
   disclosureContract,
   type DisclosureContractOptions,

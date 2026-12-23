@@ -47,7 +47,7 @@ const PAGE_SIZE = ATTEMPT_PAGE_SIZE;
 const ERROR_MESSAGE_MAX = 120;
 
 /**
- * Truncate a sanitised error message to keep the table column tidy.
+ * Truncate a sanitized error message to keep the table column tidy.
  * The full message is still available on hover via `title`.
  */
 const truncate = (value: string, max: number): string =>

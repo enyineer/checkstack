@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the webhook automation action.
+ * Behavior tests for the webhook automation action.
  *
  * fetch is stubbed in-process so we can exercise the full
  * `webhookSendAction.execute` flow including the retry/error mapping.

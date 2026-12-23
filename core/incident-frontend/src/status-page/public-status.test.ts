@@ -21,7 +21,7 @@ describe("severityStatus", () => {
     }
   });
 
-  it("does NOT render minor as the grey 'nodata' status (regression)", () => {
+  it("does NOT render minor as the gray 'nodata' status (regression)", () => {
     expect(severityStatus("minor")).not.toBe("nodata");
   });
 
@@ -39,7 +39,7 @@ describe("incidentStatusKind", () => {
     expect(incidentStatusKind("resolved")).toBe("up");
   });
 
-  it("renders monitoring through the neutral status (the timeline dot is neutral grey)", () => {
+  it("renders monitoring through the neutral status (the timeline dot is neutral gray)", () => {
     const kind = incidentStatusKind("monitoring");
     expect(kind).toBe("neutral");
     expect(statusKindStyles[kind].fill).toBe(statusKindStyles.neutral.fill);

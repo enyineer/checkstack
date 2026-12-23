@@ -228,7 +228,7 @@ onLoadingChange: (sourceId: string, loading: boolean) => void;
 Metadata (`SystemOverviewCardMetadata`, extends SlotOrdering):
 
 ```ts
-/** The tab the card summarises (its header links there). */
+/** The tab the card summarizes (its header links there). */
 tabId: SystemTabId;
 width: "full" | "half";
 /** Read gate of the card, usually `{ procedure }` of the query it renders. A team grant on the SYSTEM also opens it (see `useHubReadAccess`). */

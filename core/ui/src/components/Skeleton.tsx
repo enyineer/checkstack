@@ -26,7 +26,7 @@ const VARIANT_CLASS: Record<SkeletonVariant, string> = {
 interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
   /**
    * Built-in shape preset. Omit to get the bare block and size it
-   * yourself via `className` (the original behaviour).
+   * yourself via `className` (the original behavior).
    */
   variant?: SkeletonVariant;
   /**
@@ -43,7 +43,7 @@ interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
  * something that is a card, use the `card` variant or put the blocks in a
  * bordered `bg-card` box.
  *
- * Honours {@link usePerformance}: when `isLowPower` is true the pulse
+ * Honors {@link usePerformance}: when `isLowPower` is true the pulse
  * animation is dropped, leaving a static block so low-power
  * devices aren't forced through an infinite animation loop.
  */

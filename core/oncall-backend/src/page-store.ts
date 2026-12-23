@@ -510,7 +510,7 @@ export class PageStore {
       .orderBy(asc(schema.pageEvents.at), asc(schema.pageEvents.id));
   }
 
-  /** A deleted user's page references are anonymised, not deleted (history stays). */
+  /** A deleted user's page references are anonymized, not deleted (history stays). */
   async forgetUser({ userId }: { userId: string }): Promise<void> {
     await this.db.transaction(async (tx) => {
       await tx

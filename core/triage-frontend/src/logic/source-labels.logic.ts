@@ -7,7 +7,7 @@
  * without labels.
  */
 
-/** `my-source_id` -> `My source id`: the fallback for an unlabelled id. */
+/** `my-source_id` -> `My source id`: the fallback for an unlabeled id. */
 function humanize({ sourceId }: { sourceId: string }): string {
   const words = sourceId.replaceAll(/[-_.]+/g, " ").trim();
   return words.charAt(0).toUpperCase() + words.slice(1);

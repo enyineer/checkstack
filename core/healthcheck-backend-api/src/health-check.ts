@@ -120,7 +120,7 @@ export interface HealthCheckMergeResultParams<TExisting, TRun> {
 
 /**
  * Capability flags a strategy declares about itself (read from
- * `RegistryDefinition.capabilities`). The platform decides behaviour from a
+ * `RegistryDefinition.capabilities`). The platform decides behavior from a
  * declared flag, never from the strategy's id.
  */
 export type HealthCheckStrategyCapabilities = RegistryCapabilities & {
@@ -283,7 +283,7 @@ export interface HealthCheckStrategy<
    *
    * @param params.config - Strategy configuration as stored (validated by the base)
    * @param params.signal - Optional abort signal. The executor aborts it when
-   *   the run's hard timeout fires, so a strategy that honours it can tear its
+   *   the run's hard timeout fires, so a strategy that honors it can tear its
    *   connection down early. Optional: strategies may ignore it (the executor
    *   still closes a client that is built after the timeout).
    * @returns Connected client wrapper with close() method

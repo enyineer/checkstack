@@ -307,7 +307,7 @@ describe("ProblemPage without a story", () => {
     expect(view.getAllByTestId("custom-renderer")).toHaveLength(2);
   });
 
-  it("falls back to a labelled table (no raw field paths) when the kind has no renderer", async () => {
+  it("falls back to a labeled table (no raw field paths) when the kind has no renderer", async () => {
     const view = await renderPage(noStory({ kindId: "satellite.offline" }));
     const findings = await view.findByTestId("problem-findings");
     expect(findings.textContent).toContain("Stale seconds");

@@ -16,7 +16,7 @@ export interface SloScaleProps {
 
 /**
  * The SLO error-budget ruler: how much budget is left, on a graduated scale,
- * with the bar in the SLO's status colour (never the accent).
+ * with the bar in the SLO's status color (never the accent).
  */
 export const SloScale: React.FC<SloScaleProps> = ({
   remainingPercent,

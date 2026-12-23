@@ -117,7 +117,7 @@ export const CHAT_CLARIFY_INSTRUCTION =
 
 /**
  * Tell the model the conversation's current permission mode so it narrates the
- * right outcome (the base prompt only says the behaviour depends on the mode).
+ * right outcome (the base prompt only says the behavior depends on the mode).
  */
 export function permissionModeInstruction(mode: AiPermissionMode): string {
   return mode === "auto"

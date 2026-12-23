@@ -105,7 +105,7 @@ describe("createSpeechService", () => {
     expect(await slow.transcribe(args)).toBeUndefined();
   });
 
-  it("honours the step's own time budget, never beyond the ceiling", async () => {
+  it("honors the step's own time budget, never beyond the ceiling", async () => {
     // A step asking for 40 ms gives up long before the default budget.
     const started = Date.now();
     const service = createSpeechService({

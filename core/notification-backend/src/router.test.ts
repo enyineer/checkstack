@@ -216,7 +216,7 @@ describe("notification router · getNotifications", () => {
     expect(result.items[0].title).toBe("Hello");
   });
 
-  it("honours the supplied limit and offset on the response envelope", async () => {
+  it("honors the supplied limit and offset on the response envelope", async () => {
     const { db } = createGetNotificationsDb({
       rows: [],
       total: 42,

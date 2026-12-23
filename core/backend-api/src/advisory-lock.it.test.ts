@@ -2,7 +2,7 @@
  * Integration test (real Postgres) for the advisory-lock service.
  *
  * This is part of the surgical integration lane (plan §14.4 #1). It pins the
- * one behaviour fakes cannot model faithfully: Postgres session-level advisory
+ * one behavior fakes cannot model faithfully: Postgres session-level advisory
  * locks are tied to the DB *connection* that acquired them, so the holding
  * client must be the same one that releases — and killing the holding
  * connection must auto-release the lock.
@@ -32,7 +32,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       // no handler it surfaces as an unhandled "Connection terminated
       // unexpectedly" error that fails the whole test file. Swallowing idle-
       // client errors is the documented pg pattern - the tests still assert
-      // behaviour through fresh checkouts.
+      // behavior through fresh checkouts.
       pool.on("error", () => {});
     });
 

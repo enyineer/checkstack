@@ -76,7 +76,7 @@ export const PublicMaintenanceDetailView: React.FC<PublicEventDetailContext> = (
         />
         <h1 className="text-2xl font-bold tracking-tight">{data.title}</h1>
         {/* Maintenance carries no severity, so its LIFECYCLE gets the hue -
-            one coloured dimension per row (see `StatusBadge`). */}
+            one colored dimension per row (see `StatusBadge`). */}
         <StatusBadge status={maintenanceStatusKind(data.status)} size="sm" label={maintenanceStatusLabel(data.status)} />
       </div>
       <p className="mt-2 text-sm tabular-nums text-muted-foreground">

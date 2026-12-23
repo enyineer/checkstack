@@ -26,7 +26,7 @@ Top to bottom. Each block answers one question.
 Progressive disclosure:
 - Visible by default: A, B, C, the failing groups in D (each collapsed to one line), and the last 3 timeline events.
 - Behind expand: the per-item assertion list, recovered items ("1 item OK"), the full timeline, and F.
-- Technical ids (`metricstream.metric-window`, entry ids, the problem id) appear ONLY in F, labelled as such and rendered via `IdText kind="technical"`. They never appear as a label.
+- Technical ids (`metricstream.metric-window`, entry ids, the problem id) appear ONLY in F, labeled as such and rendered via `IdText kind="technical"`. They never appear as a label.
 
 ## 3. The headline (the "real issue")
 

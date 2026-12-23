@@ -142,7 +142,7 @@ export interface HealthCheckRunsTableProps {
    * REQUIRED, and deliberately so: an id that is absent from this list is
    * rendered as "Removed environment", a claim that is only sound when the full
    * list was actually supplied. While the prop was optional, a page that simply
-   * forgot it labelled every live environment as removed - a failure that lies
+   * forgot it labeled every live environment as removed - a failure that lies
    * rather than degrading visibly. Pass `[]` only if you genuinely mean "no
    * environments exist".
    */

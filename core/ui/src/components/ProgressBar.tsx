@@ -30,7 +30,7 @@ export interface ProgressBarProps {
   value: number;
   /** The value that fills the bar. Default 100. */
   max?: number;
-  /** Fill colour; `success`/`warning`/`danger` for a threshold, never for decoration. */
+  /** Fill color; `success`/`warning`/`danger` for a threshold, never for decoration. */
   tone?: Tone;
   size?: "sm" | "md";
   /** Accessible name ("Storage used"). Required: a bar has no text of its own. */
@@ -44,7 +44,7 @@ export interface ProgressBarProps {
  * A single horizontal meter (a stacked, multi-part bar is `DistributionBar`) (`role="progressbar"`): storage used, an error
  * budget, a share. One track height, one radius, token fills, and no width
  * animation on a low-power device. Tone by threshold only; the value should
- * also be visible as text near the bar (colour is never the only signal).
+ * also be visible as text near the bar (color is never the only signal).
  */
 export function ProgressBar({
   value,

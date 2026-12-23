@@ -19,7 +19,7 @@ import {
  * `getPatternBuckets`) and `buildLogsWallSummary` turns them into count series:
  *
  * - `volume`: the severity volume, as the signed-in panel draws it.
- * - `events` (a table of log lines): the severity volume, labelled as a summary.
+ * - `events` (a table of log lines): the severity volume, labeled as a summary.
  * - `patterns`: the busiest patterns ranked `Pattern 1..N`, without their text.
  *
  * Access: the stream id is gated with the creator's global

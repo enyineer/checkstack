@@ -91,7 +91,7 @@ import { incidentContract } from "@checkstack/incident-common";
 
 /**
  * In-app deep-link to the Incidents concept page (same-origin Starlight build
- * served at `/checkstack/*`). Slug is centralised in `APP_DOC_SLUGS` and guarded
+ * served at `/checkstack/*`). Slug is centralized in `APP_DOC_SLUGS` and guarded
  * against renames by `docs-links.test.ts`.
  */
 const DOCS_INCIDENTS = docsPath({ slug: APP_DOC_SLUGS.incidents });
@@ -135,7 +135,7 @@ const INCIDENT_STATUS_OPTIONS: readonly DataTableFacetOption[] =
     label: presentIncidentStatus(status).label,
   }));
 
-/** Severity as glyph + word: the one coloured dimension of an incident row. */
+/** Severity as glyph + word: the one colored dimension of an incident row. */
 const SeverityCell: React.FC<{
   severity: IncidentWithSystems["severity"];
 }> = ({ severity }) => (

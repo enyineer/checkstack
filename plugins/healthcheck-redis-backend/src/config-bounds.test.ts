@@ -68,10 +68,10 @@ describe("Redis config bounds", () => {
 });
 
 /**
- * The labelled enums the editor renders and the dry run (`validateConfiguration`)
+ * The labeled enums the editor renders and the dry run (`validateConfiguration`)
  * checks: a value outside the enum is rejected, and every value has a label.
  */
-describe("labelled enums", () => {
+describe("labeled enums", () => {
   test("command: command rejects a value outside the enum and labels every value", () => {
     expectRejected({ role: "command", base: {}, patch: { command: "FLUSHALL" } });
     const schema = schemas["command"];

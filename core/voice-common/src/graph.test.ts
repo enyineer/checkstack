@@ -338,7 +338,7 @@ describe("autoLayout (tidy up)", () => {
       expect(at(again, node.id)).toEqual(node.position!);
   });
 
-  it("uses measured heights when given, so tall cards push their neighbours down", () => {
+  it("uses measured heights when given, so tall cards push their neighbors down", () => {
     const base = laid();
     const tall = autoLayout({
       graph: askFlow(),

@@ -126,7 +126,7 @@ function installRenderProbe(): void {
     __STORYBOOK_ADDONS_CHANNEL__?: Channel;
   };
   const probeWindow = globalThis as ProbeWindow;
-  // eslint-disable-next-line unicorn/consistent-function-scoping -- this function is serialised into the page by addInitScript, so it cannot reference module scope
+  // eslint-disable-next-line unicorn/consistent-function-scoping -- this function is serialized into the page by addInitScript, so it cannot reference module scope
   const describe = (payload: unknown): string => {
     if (payload && typeof payload === "object") {
       const record = payload as Record<string, unknown>;
@@ -192,7 +192,7 @@ async function waitForRender({ page }: { page: Page }): Promise<RenderOutcome> {
 
 /**
  * Let finite entry animations and transitions finish (axe would read their
- * blended mid-animation colours), bounded at 3s. Polled for the same reason as
+ * blended mid-animation colors), bounded at 3s. Polled for the same reason as
  * {@link waitForRender}; an infinite animation never blocks it.
  */
 async function waitForAnimations({ page }: { page: Page }): Promise<void> {
@@ -270,10 +270,10 @@ async function checkStory({
 
     await applyAskedWidth({ page });
     // Let entry transitions and lazy content (Monaco, charts) settle so axe
-    // does not read mid-animation colours or a half-rendered editor.
+    // does not read mid-animation colors or a half-rendered editor.
     await page.waitForLoadState("networkidle");
     await page.waitForTimeout(settleMs);
-    // Entry transitions (fades, gauge sweeps, counters) change colours while
+    // Entry transitions (fades, gauge sweeps, counters) change colors while
     // they run, and axe would read the blended mid-animation value. Wait for
     // every running animation and transition to finish first.
     await waitForAnimations({ page });
@@ -566,7 +566,7 @@ async function main(): Promise<void> {
         settleMs: 150,
         ...job,
       });
-      // axe results on async content (Monaco, virtualised lists) can differ
+      // axe results on async content (Monaco, virtualized lists) can differ
       // between runs, and Playwright itself can fail transiently under load
       // ("Resulting promise was garbage collected"): re-check a failing story
       // once, slower and in a FRESH browser context (so a renderer the shared

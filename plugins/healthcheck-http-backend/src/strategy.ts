@@ -783,7 +783,7 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
             }),
             body: request.body,
             signal: controller.signal,
-            // Behind a proxy native fetch follows redirects; honour a manual
+            // Behind a proxy native fetch follows redirects; honor a manual
             // request there too.
             ...(guarded.viaProxy && manualRedirect
               ? { redirect: "manual" as const }

@@ -79,7 +79,7 @@ describe("registry reading", () => {
   });
 });
 
-describe("behaviours", () => {
+describe("behaviors", () => {
   it("offers Each / First / All for state outcomes", () => {
     expect(behaviorOptions(stateOutcome).map((option) => option.label)).toEqual([
       "Each",
@@ -205,7 +205,7 @@ describe("seeds stay schema-valid once a target is picked", () => {
     ).toBe(true);
   });
 
-  it("an outcome trigger with target and behaviour parses", () => {
+  it("an outcome trigger with target and behavior parses", () => {
     expect(
       TriggerSchema.safeParse({ event: "x.y", target: { groups: ["g"] }, behavior: "first" })
         .success,

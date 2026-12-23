@@ -87,7 +87,7 @@ describeItInProcess("notification-slack: Slack contract (stub)", () => {
     });
 
   describe("incoming webhook", () => {
-    it("POSTs JSON with fallback text and a coloured attachment holding the blocks", async () => {
+    it("POSTs JSON with fallback text and a colored attachment holding the blocks", async () => {
       stub.setHandler(() => new Response("ok", { headers: { "Content-Type": "text/plain" } }));
       expect(await sendWebhook()).toEqual({ ok: true });
       const req = stub.requests[0]!;
@@ -108,7 +108,7 @@ describeItInProcess("notification-slack: Slack contract (stub)", () => {
       expect(serialized).toContain("Region");
     });
 
-    it("uses a different attachment colour per severity", async () => {
+    it("uses a different attachment color per severity", async () => {
       await sendWebhook({ importance: "critical" });
       await sendWebhook({ importance: "info" });
       const colors = stub.requests.map((r) => (r.json as { attachments: Array<{ color: string }> }).attachments[0]!.color);

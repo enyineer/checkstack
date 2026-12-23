@@ -282,7 +282,7 @@ export type TriggerTeardown = (args: {
 
 /**
  * Trigger definition. A plugin describes an event the platform can react
- * to. Two flavours:
+ * to. Two flavors:
  *
  *   - **Hook-backed:** provide a `hook` reference. The automation backend
  *     subscribes via `onHook` in work-queue mode and routes each emission
@@ -308,7 +308,7 @@ export interface TriggerDefinition<
    * (e.g. "Problem opened"), listed next to the purpose-specific outcomes;
    * `"events"` (the default) under the advanced, generic events. Outcome
    * triggers are always listed with the outcomes, whatever this says. UI hint
-   * only, no runtime behaviour.
+   * only, no runtime behavior.
    */
   pickerGroup?: TriggerPickerGroup;
   /**
@@ -355,7 +355,7 @@ export interface TriggerDefinition<
    * a `systemId` key). Purely a UI hint — surfaced to the editor (via
    * `TriggerInfo.contextKeyLabel`) so the window gate's "Partition by" field
    * can show the default partition ("Leave blank to count per system"). No
-   * runtime behaviour. Omit when the trigger has no `contextKey` (the UI then
+   * runtime behavior. Omit when the trigger has no `contextKey` (the UI then
    * shows "per automation").
    */
   contextKeyLabel?: Text;
@@ -381,13 +381,13 @@ export interface TriggerDefinition<
   connectionProviderId?: QualifiedProviderId;
 
   /**
-   * Hook-backed flavour. The payload type is taken from `payloadSchema` (the
+   * Hook-backed flavor. The payload type is taken from `payloadSchema` (the
    * documented contract), so the hook's emitted payload must be assignable to
    * it: a hook that emits a different shape than the trigger documents does
    * not compile.
    */
   hook?: Hook<NoInfer<TPayload>>;
-  /** Setup-backed flavour. */
+  /** Setup-backed flavor. */
   setup?(
     params: Parameters<TriggerSetupFn<TPayload, TConfig>>[0],
   ): Promise<TriggerTeardown>;
@@ -541,8 +541,8 @@ export interface DryRunReport {
  *   job; the platform persists the artifact (typed against the declared
  *   `produces` schema) and continues dispatch.
  * - `success: false` triggers either a halt or, if the action has
- *   `continue_on_error: true`, logged-and-skipped behaviour.
- * - `retryAfterMs` is honoured by the queue when set.
+ *   `continue_on_error: true`, logged-and-skipped behavior.
+ * - `retryAfterMs` is honored by the queue when set.
  */
 export interface ActionResult<TArtifact = unknown> {
   ok: boolean;

@@ -1,7 +1,7 @@
 import { blendHex, hexToHslTriple } from "./color";
 
 /**
- * Porcelain design tokens: the ONE place the colour values live.
+ * Porcelain design tokens: the ONE place the color values live.
  *
  * - `themes.css` carries a generated block (between the
  *   `BEGIN GENERATED PORCELAIN TOKENS` markers) rendered from this module by
@@ -11,7 +11,7 @@ import { blendHex, hexToHslTriple } from "./color";
  *
  * Rules the values encode (see the theming docs page):
  * - cobalt (`link`) is ONLY for links, the focus ring and selection;
- * - `ink` is the text colour AND the one filled button per view;
+ * - `ink` is the text color AND the one filled button per view;
  * - every status has a graphic value (glyph / tick fill, needs 3:1) and a
  *   `-text` value (words, needs 4.5:1);
  * - `border` is decorative only; `border-strong` reaches 3:1 on every surface
@@ -55,12 +55,12 @@ export interface PorcelainPalette {
   maintenanceForeground: string;
   /** Heartbeat `up` tick: calmer than `up`, still 3:1 without opacity. */
   upQuiet: string;
-  /** Heartbeat `paused` dash: a solid grey, 3:1 without opacity. */
+  /** Heartbeat `paused` dash: a solid gray, 3:1 without opacity. */
   pausedQuiet: string;
   /** Loading placeholders: at least 1.3:1 on every surface. */
   skeleton: string;
   /**
-   * The "Other" slice / series: a neutral grey, always drawn with a hatch so it
+   * The "Other" slice / series: a neutral gray, always drawn with a hatch so it
    * is never mistaken for a named series.
    */
   chartOther: string;
@@ -185,7 +185,7 @@ export const porcelainTokens: Record<PorcelainTheme, PorcelainPalette> = {
   },
 };
 
-/** A CSS custom property: a hex colour (rendered as an HSL triple) or raw. */
+/** A CSS custom property: a hex color (rendered as an HSL triple) or raw. */
 export type TokenValue =
   | { kind: "color"; hex: string }
   | { kind: "raw"; value: string };

@@ -1,12 +1,12 @@
 import { hexToHslTriple, hslTripleToHex } from "@checkstack/ui";
 
 /**
- * Per-page brand colour for a public status page.
+ * Per-page brand color for a public status page.
  *
- * Porcelain keeps `--primary` as ink (the one filled button), so a brand colour
- * must never repaint it. The brand colour is the page's LINK colour: it
+ * Porcelain keeps `--primary` as ink (the one filled button), so a brand color
+ * must never repaint it. The brand color is the page's LINK color: it
  * overrides `--link` (links, selection controls) and `--ring` (the focus ring,
- * which is the link colour by design). Status colours are never touched, so a
+ * which is the link color by design). Status colors are never touched, so a
  * brand can never make "down" look like "up".
  */
 export function brandColorStyle({
@@ -21,9 +21,9 @@ export function brandColorStyle({
 const HEX = /^#?([0-9a-f]{6})$/i;
 
 /**
- * A typed or picked `#RRGGBB` as the stored brand colour: an integer HSL
+ * A typed or picked `#RRGGBB` as the stored brand color: an integer HSL
  * triple ("226 63% 38%", the theme schema's format). `undefined` while the
- * text is not a full hex colour yet. Pure (UX critic M8: the builder asked
+ * text is not a full hex color yet. Pure (UX critic M8: the builder asked
  * for raw HSL).
  */
 export function brandHslFromHex({ hex }: { hex: string }): string | undefined {

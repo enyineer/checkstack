@@ -511,7 +511,7 @@ The anomaly list on each system page's **Anomalies** tab exposes a bell icon on 
 
 ---
 
-## 9. Caching Behaviour
+## 9. Caching Behavior
 
 The inline detector reads baselines from the `CacheProvider` first; cache misses fall back to the database (and warm the cache). Keys are namespaced under the anomaly plugin id (see [Cache System](/checkstack/developer-guide/backend/cache-system/)) and shaped as:
 

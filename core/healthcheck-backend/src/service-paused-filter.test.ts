@@ -160,7 +160,7 @@ describe("HealthCheckService - paused configuration filtering", () => {
 
       // The post-filter associations list is empty, so the system has no
       // ACTIVE checks. Paused failures still do NOT keep the system degraded -
-      // that is the behaviour this test guards - but the result is now
+      // that is the behavior this test guards - but the result is now
       // `unknown` rather than `healthy`: with its only check paused, nothing is
       // measuring this system, and claiming health it has no evidence for is
       // what made a broken check read green on the catalog and status page.

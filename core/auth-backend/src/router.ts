@@ -1385,7 +1385,7 @@ export const createAuthRouter = (
 
   /**
    * Role ids the 1.0 conversion replaced. The uncustomized "users" role is
-   * removed in favour of Viewer; a customized one is kept and replaces nothing.
+   * removed in favor of Viewer; a customized one is kept and replaces nothing.
    */
   const loadReplacedRoles = async (): Promise<
     { fromRoleId: string; toRoleId: string }[]

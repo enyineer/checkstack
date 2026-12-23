@@ -487,8 +487,8 @@ const ApplicationActions: React.FC<{
   <RowActions>
     <RowAction
       icon={RotateCcw}
-      label={`Regenerate secret for ${app.name}`}
-      title="Regenerate secret"
+      label={`Replace the secret of ${app.name}`}
+      title="Replace secret"
       onClick={() => onRegenerate({ id: app.id, name: app.name })}
     />
     <RowAction

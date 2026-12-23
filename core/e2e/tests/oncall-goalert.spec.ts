@@ -124,7 +124,7 @@ async function gql<T>({
 }
 
 /**
- * Waits until GoAlert's engine has initialised a new rotation: a REAL shift in
+ * Waits until GoAlert's engine has initialized a new rotation: a REAL shift in
  * progress (it has begun and has not ended) names the rotation's active user,
  * on several consecutive reads. Right after creation GoAlert answers with a
  * zero-length shift at the end of the window that already names the active

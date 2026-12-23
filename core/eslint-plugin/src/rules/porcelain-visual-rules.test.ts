@@ -73,7 +73,7 @@ ruleTester.run("porcelain-visual-rules", porcelainVisualRules, {
     `const x = <span className="text-xs font-medium text-muted-foreground" />;`,
     // Typographic symbols are not emoji.
     `const x = <span title="Next → step • done ✓">→ Next</span>;`,
-    // Colours via CSS variables and non-style attributes.
+    // Colors via CSS variables and non-style attributes.
     `const x = <a href="#fff">anchor</a>;`,
     `const x = <div style={{ color: "hsl(var(--status-up))" }} />;`,
     {
@@ -175,7 +175,7 @@ ruleTester.run("porcelain-visual-rules", porcelainVisualRules, {
       code: `const badge = { icon: "\u{1F3C6}", name: "Winner" };`,
       errors: [{ messageId: "emoji" }],
     },
-    // Hard-coded colours in plain strings.
+    // Hard-coded colors in plain strings.
     {
       code: `const style = { color: "#7c3aed" };`,
       errors: [{ messageId: "hexColor", data: { token: "#7c3aed" } }],
@@ -324,7 +324,7 @@ describe("messages", () => {
     expect(messages[1]?.message).toContain("shadow-float");
   });
 
-  it("honours an eslint-disable comment with a reason", () => {
+  it("honors an eslint-disable comment with a reason", () => {
     const linter = new Linter({ configType: "flat" });
     const messages = linter.verify(
       `// eslint-disable-next-line checkstack/porcelain-visual-rules -- spinner hidden when isLowPower upstream

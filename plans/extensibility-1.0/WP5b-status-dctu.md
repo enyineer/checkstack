@@ -24,7 +24,7 @@ command-palette.md, usage-reporting.md, frontend/dashboards.md, backend/dashboar
 `.changeset/wp5b-dctu-contracts.md` (major with BREAKING CHANGES list for the owned packages, patch for contributors). Export snapshots regenerated with `generate:export-snapshots`. No api-snapshot exists for these contracts; `check-api-stability` flags only other packages.
 
 ## Considered and accepted
-- C3 `SearchResult.type` stays the closed `entity|command|setting`: the palette UI renders three distinct behaviours (navigate entity, run command, deep-link setting); `category` and `iconName` are the open dimensions. A fourth type needs frontend behaviour anyway.
+- C3 `SearchResult.type` stays the closed `entity|command|setting`: the palette UI renders three distinct behaviors (navigate entity, run command, deep-link setting); `category` and `iconName` are the open dimensions. A fourth type needs frontend behavior anyway.
 - C5: `settings-registry.ts` (descriptor index for settings pages) stays module state in command-backend: it is rebuilt from code on every boot, holds no source of truth, is only reachable from this package (nothing exports it any more) and is removed per plugin on uninstall. The provider registry (the contributed, duplicate-prone one) is instance-owned.
 - D1 `produces: DataFrameKind[]` and `requiredCapabilities` free strings: the frame kinds are a closed rendering vocabulary owned by dashboards; capability ids are checked by `check:capabilities`/public access gaps. Not changed.
 - TI1 `since: string` free text stays (documentation only).

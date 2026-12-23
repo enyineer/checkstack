@@ -18,7 +18,7 @@ import {
   formatFoundationViolations,
   FOUNDATION_PACKAGES,
   isContractPackage,
-  pluginFlavour,
+  pluginFlavor,
   pluginStem,
 } from "./dependency-direction.logic";
 
@@ -31,14 +31,14 @@ describe("pluginStem", () => {
     expect(pluginStem({ name: "@checkstack/ai-frontend" })).toBe("ai");
   });
 
-  it("gives a contract package the stem and flavour of its plugin", () => {
+  it("gives a contract package the stem and flavor of its plugin", () => {
     expect(pluginStem({ name: "@checkstack/catalog-backend-api" })).toBe(
       "catalog",
     );
-    expect(pluginFlavour({ name: "@checkstack/catalog-backend-api" })).toBe(
+    expect(pluginFlavor({ name: "@checkstack/catalog-backend-api" })).toBe(
       "backend-api",
     );
-    expect(pluginFlavour({ name: "@checkstack/catalog-backend" })).toBe(
+    expect(pluginFlavor({ name: "@checkstack/catalog-backend" })).toBe(
       "backend",
     );
     expect(isContractPackage({ name: "@checkstack/catalog-backend-api" })).toBe(
@@ -61,7 +61,7 @@ describe("pluginStem", () => {
 });
 
 describe("findDependencyDirectionViolations", () => {
-  it("reports a platform package depending on a domain package, in any flavour", () => {
+  it("reports a platform package depending on a domain package, in any flavor", () => {
     const violations = findDependencyDirectionViolations({
       packages: [
         {
@@ -113,7 +113,7 @@ describe("findDependencyDirectionViolations", () => {
     ).toEqual([]);
   });
 
-  it("honours custom platform / domain lists", () => {
+  it("honors custom platform / domain lists", () => {
     expect(
       findDependencyDirectionViolations({
         packages: [{ name: "@checkstack/foo-backend", dependencies: ["@checkstack/bar-common"] }],
@@ -157,7 +157,7 @@ describe("classification", () => {
 });
 
 describe("formatDependencyViolations", () => {
-  it("summarises violations and points at the rule", () => {
+  it("summarizes violations and points at the rule", () => {
     const text = formatDependencyViolations({
       violations: [{ from: "@checkstack/a-backend", to: "@checkstack/b-common" }],
     });
@@ -255,7 +255,7 @@ describe("findDomainFrontendViolations", () => {
     ]);
   });
 
-  it("honours a custom domain list", () => {
+  it("honors a custom domain list", () => {
     expect(
       findDomainFrontendViolations({
         packages: [{ name: "@checkstack/a-frontend", dependencies: ["@checkstack/b-frontend"] }],
@@ -447,7 +447,7 @@ describe("findContractViolations", () => {
   });
 });
 
-describe("platform -> domain, in the contract flavour", () => {
+describe("platform -> domain, in the contract flavor", () => {
   it("flags a platform package depending on a domain contract package", () => {
     expect(
       findDependencyDirectionViolations({

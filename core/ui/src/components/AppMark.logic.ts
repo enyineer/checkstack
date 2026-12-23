@@ -7,7 +7,7 @@ export const APP_MARK_VIEWBOX = 24;
 
 /**
  * The check notched out of the ink square: a polyline stroked in the
- * contrast colour, so it reads as a cut, not a drawn tick.
+ * contrast color, so it reads as a cut, not a drawn tick.
  */
 export const APP_MARK_CHECK_POINTS = "6.5,12.5 10.5,16.5 17.5,8";
 export const APP_MARK_CHECK_STROKE = 3;
@@ -27,8 +27,8 @@ const STATUS_HEX: Record<"degraded" | "down" | "maintenance", (theme: "light" | 
 
 /**
  * The mark as a standalone SVG string (favicon). With a problem status the
- * corner carries that status's glyph on a surface-coloured backing square, so
- * a background tab shows "something is down" by shape, not only colour.
+ * corner carries that status's glyph on a surface-colored backing square, so
+ * a background tab shows "something is down" by shape, not only color.
  * Favicons cannot read CSS variables, so the literal light-theme hexes from
  * `porcelainTokens` are used.
  */

@@ -548,7 +548,7 @@ export function resolveSettingsPath({
 
 /**
  * Derive searchable field descriptors from a zod object schema: one field per
- * top-level property, labelled by its `title` (or `description`, or a
+ * top-level property, labeled by its `title` (or `description`, or a
  * humanized key). Keeps search in step with the form the section renders.
  */
 export function settingsFieldsFromSchema({

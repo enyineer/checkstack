@@ -5,7 +5,7 @@ import * as schema from "./schema";
 /**
  * Exercises the global (per-row) suppression surface on AnomalyService:
  * suppress snapshots the observed value + baseline, unsuppress clears them,
- * getAnomalies honours the suppression filter, and — critically — both
+ * getAnomalies honors the suppression filter, and — critically — both
  * mutations are scoped by `(anomalyId, systemId)` so a caller authorized on
  * one system cannot mutate another system's row (IDOR). The detector-side
  * auto-unsuppress lives in detector.test.ts.

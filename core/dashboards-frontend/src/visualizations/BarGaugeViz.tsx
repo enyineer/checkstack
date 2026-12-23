@@ -41,7 +41,7 @@ export function barGaugeRowHeight({
  *
  * Display modes: "segmented" (stored as `gradient`) fills the bar with one flat
  * segment per threshold band it crosses; "basic" is one solid fill in the
- * value's threshold colour (or the series colour). No blended gradients.
+ * value's threshold color (or the series color). No blended gradients.
  */
 export const BarGaugeViz: React.FC<VisualizationProps> = ({ frames, options: raw, height }) => {
   const options = parseOptions({ schema: BarGaugeOptionsSchema, options: raw });

@@ -236,8 +236,8 @@ interface SlackPayload {
   /** Fallback text for push notifications and clients without Block Kit. */
   text: string;
   /**
-   * The message lives in ONE attachment so its colour bar (severity) wraps the
-   * Block Kit content; top-level blocks cannot be coloured.
+   * The message lives in ONE attachment so its color bar (severity) wraps the
+   * Block Kit content; top-level blocks cannot be colored.
    */
   attachments: Array<{ color: string; blocks: SlackBlock[] }>;
 }
@@ -255,7 +255,7 @@ const SLACK_LIMITS = {
 } as const;
 
 // Attachment colors for importance-based accent: the Porcelain status
-// hexes. Info is neutral grey (Porcelain never colours info).
+// hexes. Info is neutral gray (Porcelain never colors info).
 const SEVERITY_COLORS = {
   info: "#575C64", // neutral (muted ink)
   warning: "#B56A00", // degraded

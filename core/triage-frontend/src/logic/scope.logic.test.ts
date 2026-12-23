@@ -6,7 +6,7 @@ const teams = { id: "catalog.teams", label: "My teams", order: 20 };
 const all = { id: "all", label: "All", order: 1000 };
 
 describe("scopeOptions", () => {
-  it("lists the scopes the server resolved, labelled by their contributors", () => {
+  it("lists the scopes the server resolved, labeled by their contributors", () => {
     expect(
       scopeOptions({ availableScopes: [starred, teams, all], current: "all" }),
     ).toEqual([

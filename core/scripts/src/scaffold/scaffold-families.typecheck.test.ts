@@ -283,12 +283,12 @@ describe("doctor on a single-package plugin that imports another plugin's backen
         ownership: OWNERSHIP,
       },
       baseName: "nosy",
-      description: "Single-package fixture that reaches into a neighbour",
+      description: "Single-package fixture that reaches into a neighbor",
       packageScope: SCOPE,
       io: NO_IO,
     });
     nosyDir = single.targetDir;
-    // The neighbour: a single-package plugin of another author with a backend entry point.
+    // The neighbor: a single-package plugin of another author with a backend entry point.
     const gadget = path.join(workspace.root, "gadget");
     fs.mkdirSync(path.join(gadget, "src"), { recursive: true });
     fs.writeFileSync(
@@ -313,7 +313,7 @@ describe("doctor on a single-package plugin that imports another plugin's backen
     workspace?.dispose();
   });
 
-  it("is clean while it only imports the neighbour's common part", async () => {
+  it("is clean while it only imports the neighbor's common part", async () => {
     fs.appendFileSync(
       path.join(nosyDir, "src", "backend", "gadget-reader.ts"),
       `import { gadgetCommon } from "@${SCOPE}/gadget/common";\nexport const read = gadgetCommon;\n`,
@@ -322,7 +322,7 @@ describe("doctor on a single-package plugin that imports another plugin's backen
     expect(report.findings).toEqual([]);
   }, 60_000);
 
-  it("flags the import of the neighbour's backend part like a -backend dependency", async () => {
+  it("flags the import of the neighbor's backend part like a -backend dependency", async () => {
     fs.appendFileSync(
       path.join(nosyDir, "src", "backend", "gadget-reader.ts"),
       `import { gadgetBackend } from "@${SCOPE}/gadget/backend";\nexport const readBackend = gadgetBackend;\n`,

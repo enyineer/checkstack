@@ -81,13 +81,13 @@ interface SendResult {
 }
 
 function makeRpcClient(
-  behaviour:
+  behavior:
     | { ok: true; result: SendResult }
     | { ok: false; error: Error },
 ): RpcClient & { sendMock: ReturnType<typeof mock> } {
   const sendMock = mock(async (_input: unknown) => {
-    if (!behaviour.ok) throw behaviour.error;
-    return behaviour.result;
+    if (!behavior.ok) throw behavior.error;
+    return behavior.result;
   });
   return stubRpcClient({
     forPlugin: () => ({ sendTransactional: sendMock }),

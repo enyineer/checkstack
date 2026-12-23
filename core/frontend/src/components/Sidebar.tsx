@@ -507,13 +507,13 @@ export interface SidebarProps {
   /** Whether the mobile drawer is open. */
   mobileOpen: boolean;
   onMobileOpenChange: (open: boolean) => void;
-  /** Desktop presentation: docked list or the 88px labelled rail. */
+  /** Desktop presentation: docked list or the 88px labeled rail. */
   mode: SidebarMode;
   onModeChange: (mode: SidebarMode) => void;
 }
 
 /**
- * Primary navigation. Desktop: a docked 224px list or an 88px labelled rail
+ * Primary navigation. Desktop: a docked 224px list or an 88px labeled rail
  * (toggle at the bottom, shortcut `[`). Mobile: a drawer with the docked
  * list. Starred / Recent come from `SidebarTopBandSlot`; the six level-1
  * entries come from the IA; the active root lists its children; Settings sits

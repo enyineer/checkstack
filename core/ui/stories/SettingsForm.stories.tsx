@@ -80,7 +80,7 @@ const tokens = defineSettings({
   default: { enabled: true, accessTokenTtlSeconds: 3600, writeTools: "approve" },
 });
 
-/** A duration and a labelled enum, both declared on the schema. */
+/** A duration and a labeled enum, both declared on the schema. */
 export const WithDurationAndEnum: Story = {
   render: () => (
     <div className="max-w-xl">

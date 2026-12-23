@@ -22,7 +22,7 @@ describe("the outcome cards (voice.action)", () => {
     expect(variants.map((v) => v.config.action)).toEqual([...ACTION_KINDS]);
   });
 
-  it("carry only a decision and a confirmation: behaviour is not a setting", () => {
+  it("carry only a decision and a confirmation: behavior is not a setting", () => {
     expect(
       ActionConfigSchema.parse({
         action: "escalate",

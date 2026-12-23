@@ -89,7 +89,7 @@ export function expandBundles({
  * Narrow a token's granted scopes against the principal's LIVE rules.
  *
  * `narrowed = expandBundles(requested) ∩ effective(principalRules)`, where
- * "effective" honours level implication (manage > operate > read).
+ * "effective" honors level implication (manage > operate > read).
  *
  * Guarantees (proven by the property test):
  * - every narrowed rule is granted by the principal's rules — never widens.

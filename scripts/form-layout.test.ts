@@ -7,7 +7,7 @@ import { auditFormLayout } from "./check-form-layout.logic.ts";
 /**
  * Guard: frontend forms are built from the shared kit so fields align by
  * construction (no raw `<label>`, no native `<datalist>`, no `h-*` on a
- * control, no hand-rolled grid / flex row of labelled controls). See
+ * control, no hand-rolled grid / flex row of labeled controls). See
  * `docs/src/content/docs/frontend/forms.md` and the "Form layout" section of
  * `.claude/rules/code-style-guide.md`.
  *

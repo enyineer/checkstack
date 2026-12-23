@@ -1,5 +1,5 @@
 /**
- * Behavioural matrix of the Gate refactor.
+ * Behavioral matrix of the Gate refactor.
  *
  * `scripts/fixtures/gate-visibility-baseline.json` holds, for every route and
  * settings section as they were BEFORE the refactor (generated at 53b0d8af7

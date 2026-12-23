@@ -91,7 +91,7 @@ export const GenericTimeline: Story = {
 
 /**
  * Custom dots through `renderDot`: `TimelineDot` owns the position on the rail,
- * the caller passes only the colour (and optionally an icon).
+ * the caller passes only the color (and optionally an icon).
  */
 export const CustomDots: Story = {
   render: () => (

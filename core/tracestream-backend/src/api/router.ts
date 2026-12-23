@@ -106,7 +106,7 @@ export function createTracestreamRouter({
 
     // ── Multi-stream reads (Signals explorer) ───────────────────────────
     // Handler-enforced: `authorizeStreamScope` narrows the requested scope to
-    // the caller's readable streams (pure decision + behavioural tests in
+    // the caller's readable streams (pure decision + behavioral tests in
     // telemetry-common `multi-stream.test.ts` and `router.rlac.test.ts`)
     // BEFORE anything is queried.
     searchTracesAcrossStreams: os.searchTracesAcrossStreams.handler(

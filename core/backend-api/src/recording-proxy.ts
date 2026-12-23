@@ -9,7 +9,7 @@
  * Used by `captureRegistrations` in `@checkstack/scripts` (doctor and the
  * registry-id baseline load EVERY backend plugin against it) and by
  * `createTestPlugin({ unprovidedServices: "record" })` in test-utils-backend.
- * Prefer the typed fakes of `createTestPlugin` when a test asserts behaviour.
+ * Prefer the typed fakes of `createTestPlugin` when a test asserts behavior.
  */
 
 /** The method names reported to `record`. */

@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
  *
  * The app resolves the theme in an effect (`ThemeProvider` toggles the
  * `light`/`dark` class on `<html>` asynchronously) and the table rows animate
- * their colours (`transition-colors`). Emulating a colour scheme therefore does
+ * their colors (`transition-colors`). Emulating a color scheme therefore does
  * NOT change the DOM synchronously: a screenshot or a contrast probe taken right
  * after the switch can catch a half-applied theme, light-mode text on a dark
  * background. Every dark screenshot must go through {@link setDarkAndSettle}
@@ -13,7 +13,7 @@ import type { Page } from "@playwright/test";
  * new spec from emulating dark and screenshotting directly).
  */
 
-/** Wait until `<html>` carries `theme` and its colour transitions have settled. */
+/** Wait until `<html>` carries `theme` and its color transitions have settled. */
 async function waitForThemeClass({
   page,
   theme,

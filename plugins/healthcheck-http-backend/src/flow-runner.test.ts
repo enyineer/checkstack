@@ -370,7 +370,7 @@ describe("HTTP flow: safety rules", () => {
     expect(output.flat["steps.b.skipped"]).toBe(false);
   });
 
-  it("honours delayBeforeMs before sending", async () => {
+  it("honors delayBeforeMs before sending", async () => {
     const { runFlow } = await import("./flow-runner");
     const slept: number[] = [];
     const { client } = scripted(() => ({}));

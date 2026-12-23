@@ -72,7 +72,7 @@ describe("action primitives are known everywhere", () => {
     }
   });
 
-  it("the engine recognises every primitive", () => {
+  it("the engine recognizes every primitive", () => {
     for (const kind of ACTION_KINDS) {
       expect(detectActionKind(makeEmptyAction(kind) as never)).toBe(kind);
     }

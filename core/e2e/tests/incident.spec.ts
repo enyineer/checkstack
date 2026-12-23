@@ -181,7 +181,7 @@ test.describe("incidents", () => {
     page,
   }) => {
     // Feature: with exactly ONE active item the panel shows its TITLE instead
-    // of a generic "1 active incident" count. The summarising logic is unit
+    // of a generic "1 active incident" count. The summarizing logic is unit
     // tested; nothing proved the title actually reaches the rendered card -
     // the same shape of gap that let inline mentions ship inert.
     await page.goto("/systems", { timeout: NAV_TIMEOUT });

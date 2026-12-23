@@ -72,7 +72,7 @@ export function isDialable({ address }: { address: string }): boolean {
   return E164.test(address) || SIP_URI.test(address);
 }
 
-/** Normalise what a person typed ("+49 151 234-567") to E.164, or leave a SIP URI. */
+/** Normalize what a person typed ("+49 151 234-567") to E.164, or leave a SIP URI. */
 export function normalizeAddress({ address }: { address: string }): string {
   const trimmed = address.trim();
   if (/^sips?:/i.test(trimmed)) return trimmed;

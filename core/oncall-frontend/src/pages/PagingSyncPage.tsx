@@ -311,7 +311,7 @@ const PagingSyncPageContent: React.FC = () => {
         <RowActions>
           <RowAction
             icon={Trash}
-            label={`Remove ${t.name}`}
+            label={`Delete ${t.name}`}
             tone="danger"
             onClick={() => void requestDelete(t)}
           />

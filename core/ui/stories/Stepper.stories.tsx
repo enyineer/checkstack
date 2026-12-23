@@ -57,7 +57,7 @@ export const FirstStep: Story = {
 };
 
 // Hook-using demos are extracted into real components so they satisfy the
-// rules-of-hooks lint (a story `render` arrow is not recognised as a component).
+// rules-of-hooks lint (a story `render` arrow is not recognized as a component).
 function NavigableBackDemo() {
   const [active, setActive] = useState(3);
   return (

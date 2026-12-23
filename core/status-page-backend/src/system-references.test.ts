@@ -79,7 +79,7 @@ const registry = registryOf([
         name: `Payments / ${id}`,
       })),
   }),
-  // Only ids (no public names): labelled by the widget's display name.
+  // Only ids (no public names): labeled by the widget's display name.
   widget({
     id: "ids",
     label: "Incident feed",

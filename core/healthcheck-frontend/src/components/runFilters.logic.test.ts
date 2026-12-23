@@ -146,7 +146,7 @@ describe("runSourceFilterInput", () => {
 });
 
 describe("URL round-trip", () => {
-  test("a filtered run view survives serialise -> parse", () => {
+  test("a filtered run view survives serialize -> parse", () => {
     const state: DataTableFilterState = {
       query: "",
       facets: { [RUN_FACET_ID.status]: "failing", [RUN_FACET_ID.source]: "sat-eu" },

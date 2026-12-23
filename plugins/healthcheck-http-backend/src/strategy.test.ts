@@ -22,7 +22,7 @@ describe("HttpHealthCheckStrategy", () => {
   const publicLookup = async () => [{ address: "93.184.216.34", family: 4 }];
   const strategy = new HttpHealthCheckStrategy(publicLookup);
 
-  // A real local server backs the `client.exec` behaviour tests. The request is
+  // A real local server backs the `client.exec` behavior tests. The request is
   // issued verbatim (no IP pinning), so the URL targets loopback directly; the
   // SSRF guard validates the `127.0.0.1` literal (an allowed range) before the
   // request goes out.
@@ -1012,7 +1012,7 @@ describe("HttpHealthCheckStrategy", () => {
  * Everything around `fetch({ proxy })` was already covered - the URL we build,
  * the SSRF host we guard, the secret/templatable field contracts. The one line
  * the whole feature depends on had never run: no test had ever routed a request
- * through an actual proxy, so "Bun honours the `proxy` option the way we think"
+ * through an actual proxy, so "Bun honors the `proxy` option the way we think"
  * was an assumption, not a fact. These tests stand up a real proxy and assert
  * the request arrives THERE.
  *
@@ -1043,7 +1043,7 @@ describe("HTTP proxy (real proxy server)", () => {
   ]);
   const localUrl = (path: string) => `http://127.0.0.1:${originPort}${path}`;
 
-  // Bun's fetch honours NO_PROXY even for an explicit `proxy`, and the origin
+  // Bun's fetch honors NO_PROXY even for an explicit `proxy`, and the origin
   // here is 127.0.0.1: a shell that exempts localhost would make every request
   // bypass the fixture proxy. Clear it for this block only.
   const savedNoProxy = {

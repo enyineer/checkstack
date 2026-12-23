@@ -15,7 +15,7 @@
  * Action handlers call `entityService.updateSystem` directly and then
  * invalidate the catalog topology cache + emit the `systemUpdated`
  * hook themselves. The router handler does the same thing for
- * RPC-driven edits; centralising it in the service would be a
+ * RPC-driven edits; centralizing it in the service would be a
  * separate refactor (covered elsewhere). For now, both paths emit the
  * hook so downstream automations + cache subscribers see the change.
  */

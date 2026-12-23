@@ -99,7 +99,7 @@ export const DashboardRecentActivitySection: React.FC = () => {
       meta="Health-check runs as they complete"
       className="@container"
     >
-      {/* The terminal flavour stays, inside the standard frame: the header is
+      {/* The terminal flavor stays, inside the standard frame: the header is
           every section's header, only the log lines are monospace. */}
       <TerminalFeed
         variant="bare"

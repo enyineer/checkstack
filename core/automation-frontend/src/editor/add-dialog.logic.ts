@@ -413,7 +413,7 @@ function domainHeading(domain: string): string {
   return sentenceCase(domain.replaceAll(/[_-]/g, " "));
 }
 
-/** An Outcomes tab condition entry from the outcome catalogue. */
+/** An Outcomes tab condition entry from the outcome catalog. */
 function outcomeConditionItem(outcome: OutcomeInfo): AddItem {
   return {
     id: outcome.qualifiedId,

@@ -55,11 +55,11 @@ export interface RunSubjectScope {
 }
 
 /**
- * Normalise anything subject-shaped (a stored row, a trigger's extractor
+ * Normalize anything subject-shaped (a stored row, a trigger's extractor
  * result, a scope value) into a {@link RunSubject}: string ids only,
  * de-duplicated in order, capped. Never throws.
  */
-export function normaliseRunSubject(input: unknown): RunSubject {
+export function normalizeRunSubject(input: unknown): RunSubject {
   if (typeof input !== "object" || input === null) return { systems: [] };
   const record = input as Record<string, unknown>;
   const rawSystems = Array.isArray(record["systems"]) ? record["systems"] : [];
@@ -92,12 +92,12 @@ export function runSubjectScope(subject: RunSubject): RunSubjectScope {
 /** The subject a run scope carries; empty when the scope has none (older runs). */
 export function subjectFromScope(scope: unknown): RunSubject {
   if (typeof scope !== "object" || scope === null) return { systems: [] };
-  return normaliseRunSubject((scope as Record<string, unknown>)[SUBJECT_SCOPE_ROOT]);
+  return normalizeRunSubject((scope as Record<string, unknown>)[SUBJECT_SCOPE_ROOT]);
 }
 
 /** Union of two subjects (the first keeps its order and environment). */
 export function mergeRunSubjects(base: RunSubject, extra: RunSubject): RunSubject {
-  return normaliseRunSubject({
+  return normalizeRunSubject({
     systems: [...base.systems, ...extra.systems],
     environment: base.environment ?? extra.environment,
   });

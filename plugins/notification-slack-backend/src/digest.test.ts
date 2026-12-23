@@ -34,7 +34,7 @@ function digest(
 }
 
 describe("buildSlackDigestPayload", () => {
-  it("builds header, context, item section and inbox button in a coloured attachment", () => {
+  it("builds header, context, item section and inbox button in a colored attachment", () => {
     const payload = buildSlackDigestPayload({ digest: digest([item(1), item(2)]) });
     expect(payload.text).toContain("Digest: 2 notifications");
     const [attachment] = payload.attachments;
@@ -64,7 +64,7 @@ describe("buildSlackDigestPayload", () => {
     expect(section.text.text).not.toContain("<!here>");
   });
 
-  it("neutralises `|` and `>` inside a link url", () => {
+  it("neutralizes `|` and `>` inside a link url", () => {
     const payload = buildSlackDigestPayload({
       digest: digest([item(1, { action: { label: "x", url: "https://e.com/a|b>c" } })]),
     });

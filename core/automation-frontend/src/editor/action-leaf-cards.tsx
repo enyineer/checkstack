@@ -115,7 +115,7 @@ export const ProviderActionBody: React.FC<{
   const { secretNames } = useSecretNames();
   // The shell script action exposes a user-editable `env` field; surface
   // its keys as `$`-completions alongside the run-scope `$CHECKSTACK_*`
-  // vars (memoised so the editor's completion provider isn't re-registered
+  // vars (memoized so the editor's completion provider isn't re-registered
   // on every keystroke).
   const mergedShellEnvVars = React.useMemo(
     // User's own declared `env` keys first (most relevant), then the
@@ -270,7 +270,7 @@ export const VariablesActionBody: React.FC<{
       />
       <p className="text-xs text-muted-foreground">
         Values parsed as JSON when possible; otherwise treated as a string
-        / template. Disabled state from the parent card is honoured.
+        / template. Disabled state from the parent card is honored.
       </p>
       {disabled && (
         <p className="text-xs italic text-muted-foreground">

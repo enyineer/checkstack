@@ -15,7 +15,7 @@
  *      fold a compact snapshot into `scope.outcomes[<key>]`.
  *   2. Sync verdict (`inspectOutcomeCondition` in
  *      `outcome-condition-inspect.ts`): `any` / `all` over the snapshot,
- *      honouring `for`. The evaluator and the explainer both call it.
+ *      honoring `for`. The evaluator and the explainer both call it.
  *
  * State and scale: nothing here is cached or kept in process memory. Every
  * resolution reads through the target providers and each entity kind's
@@ -162,7 +162,7 @@ function sortIds(
 }
 
 /** A target with its id lists sorted and de-duplicated (order is meaningless). */
-function normaliseTarget(target: OutcomeConditionBody["target"]): unknown {
+function normalizeTarget(target: OutcomeConditionBody["target"]): unknown {
   const { exclude, ...include } = target;
   return { ...sortIds(include), exclude: sortIds(exclude) };
 }
@@ -181,7 +181,7 @@ export function outcomeConditionKey(
 ): string {
   const canonical = canonicalJson({
     id: body.id,
-    target: normaliseTarget(body.target),
+    target: normalizeTarget(body.target),
     config: body.config ?? {},
     ...(isSubjectTarget(body.target)
       ? { subject: [...new Set(subject?.systems)].toSorted() }

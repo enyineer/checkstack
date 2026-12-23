@@ -47,7 +47,7 @@ export const ANOMALY_ENGINE_DEFAULTS = {
  * 3. Schema annotation (plugin-author default)
  * 4. Engine fallback constant
  *
- * Globals were removed in favour of per-field configuration only. Plugin
+ * Globals were removed in favor of per-field configuration only. Plugin
  * defaults are tuned per-field with awareness of each metric's unit and
  * nature, so a single global multiplier across heterogeneous fields would
  * be meaningless. Templates and assignments influence detection through

@@ -174,16 +174,16 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
         // owning plugin confirms this viewer may read that specific target.
         resolveMention={resolveMention}
         renderStatusBadge={getMaintenanceStatusBadge}
-        // Maintenance has NO severity, so its lifecycle is the one coloured
+        // Maintenance has NO severity, so its lifecycle is the one colored
         // dimension (see the "at most one colored dimension per row" rule on
-        // `StatusBadge`). Colouring the rail dot by the update's own status
+        // `StatusBadge`). Coloring the rail dot by the update's own status
         // therefore adds no competing scale - it just makes the timeline
         // readable at a glance. Updates that change nothing stay neutral, so
-        // the colour always means "the status moved here".
+        // the color always means "the status moved here".
         // Maintenance has no severity, so its LIFECYCLE carries the hue
         // (see `StatusBadge`). The dot shows the status the window was IN when
         // the update was posted - an update that changed nothing inherits the
-        // last status set before it, rather than dropping to a grey that reads
+        // last status set before it, rather than dropping to a gray that reads
         // as "no information". Only an update older than every status change
         // present falls back to the window's current status.
         renderDot={(_update, _index, statusInEffect) => (

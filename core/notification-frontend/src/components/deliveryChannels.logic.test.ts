@@ -134,7 +134,7 @@ describe("copy", () => {
     expect(channelTestDisabledReason({ issueCount: 0 })).toBeUndefined();
     expect(channelTestDisabledReason({ issueCount: 2 })).toContain("Fix the settings");
   });
-  it("summarises the layout", () => {
+  it("summarizes the layout", () => {
     expect(layoutSummary({ value: {} })).toBe("Default layout");
     expect(layoutSummary({ value: { logo: "x", color: "" } })).toBe("1 option set");
   });

@@ -45,7 +45,7 @@ import {
 
 /**
  * The per-source gate shared by every issue read. Handler-enforced (it is a
- * graded, per-source decision over a DB-derived set), pinned by the behavioural
+ * graded, per-source decision over a DB-derived set), pinned by the behavioral
  * tests in `triage-backend/src/gate.test.ts`.
  */
 const ISSUES_TEAM_NOTE =
@@ -69,7 +69,7 @@ const ISSUES_ACCESS_NOTE =
   "scope.";
 
 /**
- * Handler-enforced gate of the Home scope reads, pinned by the behavioural
+ * Handler-enforced gate of the Home scope reads, pinned by the behavioral
  * tests in `triage-backend/src/home-scope.test.ts`.
  */
 const HOME_SCOPE_NOTE =

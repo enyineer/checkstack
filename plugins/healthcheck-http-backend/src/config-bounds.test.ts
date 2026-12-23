@@ -134,10 +134,10 @@ describe("HTTP config bounds", () => {
 });
 
 /**
- * The labelled enums the editor renders and the dry run (`validateConfiguration`)
+ * The labeled enums the editor renders and the dry run (`validateConfiguration`)
  * checks: a value outside the enum is rejected, and every value has a label.
  */
-describe("labelled enums", () => {
+describe("labeled enums", () => {
   test("strategy: authType rejects a value outside the enum and labels every value", () => {
     expectRejected({ role: "strategy", base: {}, patch: { authType: "oauth" } });
     const schema = schemas["strategy"];

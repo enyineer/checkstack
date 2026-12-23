@@ -720,7 +720,7 @@ describe("healthcheck.propose check-level assignment defaults", () => {
     expect(createHealthcheckProposeTool().input.safeParse(draft).success).toBe(true);
   });
 
-  test("dryRun validates the defaults and summarises the draft in plain sentences", async () => {
+  test("dryRun validates the defaults and summarizes the draft in plain sentences", async () => {
     const validateConfiguration = mock(() => Promise.resolve({ valid: true, errors: [] }));
     const preview = await createHealthcheckProposeTool().dryRun!({
       input: { ...draft, assignToSystemId: "sys1" },

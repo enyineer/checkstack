@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the incident automation actions. Triggers don't
+ * Behavior tests for the incident automation actions. Triggers don't
  * need their own tests — they're plain shape declarations against the
  * existing hooks (`incidentHooks`) and the registry tests in
  * `core/automation-backend` cover registration validity.

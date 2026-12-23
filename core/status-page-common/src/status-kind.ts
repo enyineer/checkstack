@@ -18,7 +18,7 @@ const PUBLIC_STATUS_KIND: Readonly<Record<PublicStatus, StatusKind>> = {
 
 /**
  * A public status-page state as a Porcelain status kind (maintenance is
- * the grey hatched glyph, never blue).
+ * the gray hatched glyph, never blue).
  */
 export function publicStatusToKind({ status }: { status: PublicStatus }): StatusKind {
   return PUBLIC_STATUS_KIND[status];

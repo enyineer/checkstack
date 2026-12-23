@@ -54,7 +54,7 @@ export interface PlotSeries {
   label: string;
   /** Points, oldest first. Nulls draw a gap. */
   points: ReadonlyArray<SeriesPoint>;
-  /** CSS colour (a chart token, see `chart-palette.ts`). */
+  /** CSS color (a chart token, see `chart-palette.ts`). */
   color: string;
   /** SVG `stroke-dasharray` for line/area outlines. */
   dash?: string;
@@ -73,7 +73,7 @@ export interface PlotLine {
   color: string;
   /** Name written on the line. Defaults to the formatted value. */
   label?: string;
-  /** CSS colour of the name when the line colour is too light for text. */
+  /** CSS color of the name when the line color is too light for text. */
   labelColor?: string;
 }
 
@@ -84,7 +84,7 @@ export interface MultiSeriesChartProps {
   /** Stack areas / bars on top of each other. Ignored for lines. */
   stacked?: boolean;
   /**
-   * Bucket width in ms (bars only): every point is a bucket CENTRE and bars
+   * Bucket width in ms (bars only): every point is a bucket CENTER and bars
    * are as wide as a bucket (minus a gap).
    */
   bucketMs?: number;
@@ -103,7 +103,7 @@ export interface MultiSeriesChartProps {
   formatY?: (value: number) => string;
   /** Tooltip-only y value formatter (more precise than the axis). */
   formatTooltipY?: (value: number) => string;
-  /** Tooltip title for a hovered time (a bucket centre when `bucketMs` is set). */
+  /** Tooltip title for a hovered time (a bucket center when `bucketMs` is set). */
   formatX?: (args: { t: number; bucketMs: number | undefined }) => string;
   bands?: ReadonlyArray<PlotBand>;
   lines?: ReadonlyArray<PlotLine>;
@@ -111,7 +111,7 @@ export interface MultiSeriesChartProps {
   lineWidth?: number;
   /**
    * Area fill opacity 0-1. Defaults to 0.18. Several areas that are not stacked
-   * are drawn as lines only: fills on top of each other mix into colours that
+   * are drawn as lines only: fills on top of each other mix into colors that
    * belong to no series.
    */
   fillOpacity?: number;
@@ -142,7 +142,7 @@ interface RenderedSeries {
   line: string | null;
   area: string | null;
   bars: string | null;
-  /** Points without neighbours, drawn as dots. */
+  /** Points without neighbors, drawn as dots. */
   dots: PixelPoint[];
 }
 
@@ -347,7 +347,7 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
             if (slot === null) continue;
             const top = yFor(slot.y1);
             const bottom = yFor(slot.y0);
-            // A 1px gap keeps neighbouring segments of a stack apart.
+            // A 1px gap keeps neighboring segments of a stack apart.
             const gap = seriesIndex > 0 && bottom - top > 3 ? 1 : 0;
             bars.push({ cx: xFor(slot.x), width: each, top, bottom: bottom - gap });
           }
@@ -763,7 +763,7 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
             ))}
           </g>
 
-          {/* points without neighbours; outside the clip so an edge dot is whole */}
+          {/* points without neighbors; outside the clip so an edge dot is whole */}
           {model.rendered.flatMap((s) =>
             s.dots.map((dot) => (
               <circle

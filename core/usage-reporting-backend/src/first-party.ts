@@ -60,7 +60,7 @@ export function createFirstPartyMatcher({
   };
 }
 
-/** A matcher that recognises nothing: the safe default before facts load. */
+/** A matcher that recognizes nothing: the safe default before facts load. */
 export const NO_FIRST_PARTY: FirstPartyMatcher = createFirstPartyMatcher({
   pluginIds: [],
 });

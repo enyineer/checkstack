@@ -10,7 +10,7 @@ export type { AssistantRequest, AssistantContextBlock } from "./lib/assistant-re
 
 /**
  * Returns a function that opens the Assistant right-hand panel with the
- * composer pre-filled from `prompt` (plus optional labelled context blocks,
+ * composer pre-filled from `prompt` (plus optional labeled context blocks,
  * e.g. the current draft as YAML). The user reviews and sends it; nothing is
  * sent automatically. Works whether the panel is closed or already open.
  */

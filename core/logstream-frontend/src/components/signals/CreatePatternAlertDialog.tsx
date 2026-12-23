@@ -61,7 +61,7 @@ type Issue = { path: Array<string | number>; message: string };
  * strategy + pattern-occurrence collector, the mechanism the
  * `logstream.log-pattern-alerts` AI guidance describes). Like an agent's
  * `healthcheck.propose`, the draft is first validated against the live
- * registries (`validateConfiguration`, nothing is written) and summarised for
+ * registries (`validateConfiguration`, nothing is written) and summarized for
  * the user to confirm; only then is it created with `createAndAssign`.
  *
  * One alert per pattern: when one already watches the pattern (a server-side

@@ -12,7 +12,7 @@ export interface CollapsibleDetailCardProps {
   title: ReactNode;
   /**
    * Small muted count/summary shown next to the title (e.g. a stream count or
-   * total neighbour count). Rendered only when provided.
+   * total neighbor count). Rendered only when provided.
    */
   count?: ReactNode;
   /**
@@ -41,7 +41,7 @@ export interface CollapsibleDetailCardProps {
  * doubles as an expand/collapse toggle (icon + title + optional count +
  * rotating chevron), with the body revealed on demand. Single-sources the
  * header layout so every collapsible card (Dependencies, Logs / Metrics /
- * Traces, ...) is vertically centred and behaves identically - the manual
+ * Traces, ...) is vertically centered and behaves identically - the manual
  * `CardHeader`/`pb-0`/`pb-3` variant drifted and left some headers
  * mis-aligned when collapsed.
  *

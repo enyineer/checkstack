@@ -75,7 +75,7 @@ const defaultRenderTargetPicker: NonNullable<AddItemDialogProps["renderTargetPic
  * The editor's single Add dialog, opened from every add point with the right
  * tab preselected. The dialog itself is the shared `StepTypePicker` (search,
  * tabs, listbox, preview, keyboard); this wrapper supplies the automation
- * catalogue and the optional target-first narrowing of the Outcomes tab.
+ * catalog and the optional target-first narrowing of the Outcomes tab.
  */
 export const AddItemDialog: React.FC<AddItemDialogProps> = (props) => {
   const { triggers, actions, outcomes } = useAutomationRegistry();
@@ -84,7 +84,7 @@ export const AddItemDialog: React.FC<AddItemDialogProps> = (props) => {
   );
 };
 
-/** The dialog itself, fed the registry catalogue (rendered directly in tests). */
+/** The dialog itself, fed the registry catalog (rendered directly in tests). */
 export const AddItemDialogView: React.FC<
   AddItemDialogProps & AddItemSourceContext
 > = ({

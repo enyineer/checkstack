@@ -203,7 +203,7 @@ test.describe("auth profile, password & strategies", () => {
       const page = await context.newPage();
       await page.goto("/");
 
-      // The user-menu trigger in the navbar is labelled with the admin's name.
+      // The user-menu trigger in the navbar is labeled with the admin's name.
       const userMenu = page.getByRole("button", { name: ADMIN_NAME });
       await expect(userMenu).toBeVisible({ timeout: 20_000 });
       await userMenu.click();

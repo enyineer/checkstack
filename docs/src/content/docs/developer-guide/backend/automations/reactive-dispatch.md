@@ -123,7 +123,7 @@ An outcome trigger (a registered outcome compiled into a trigger, see [contribut
 1. **Anchor.** `anchor({ entityId, state })` places the instance: its systems and, for a per-environment instance, its environment.
 2. **Membership.** An excluded environment never matches; with environments to include, only instances in those slices match and a rollup instance (no environment) does not. The anchor systems are matched through each provider's `containsSystem`, then filtered by the `systems` provider's `filterReadable` with a reader bound to the automation's `runAs` application. A member the run-as cannot read never fires and does not count.
 3. **Edge.** State outcomes fire on `!holds(prev) && holds(next)` (params from the trigger `config`); event outcomes on `matches`. A falling edge cancels a pending `for:` dwell for the same key.
-4. **Behaviour.** `each` fires for the member (context key = entity id). `first` / `all` go through the latch.
+4. **Behavior.** `each` fires for the member (context key = entity id). `first` / `all` go through the latch.
 
 The gate fails closed with a logged reason when it cannot decide: no target, no run-as, invalid params, an unusable target dimension, or more than 500 resolved instances for `first` / `all`.
 

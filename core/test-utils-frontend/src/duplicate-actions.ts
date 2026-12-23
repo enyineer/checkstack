@@ -18,7 +18,7 @@ export interface DuplicateAction {
  * this catches; so is a row with an `INC-1` link and an "Open INC-1" button
  * to the same URL.
  *
- * SELF-CONTAINED on purpose (no imports, no closures): Playwright serialises
+ * SELF-CONTAINED on purpose (no imports, no closures): Playwright serializes
  * it into the page (`page.evaluate(findDuplicateActions, scope)`), and the
  * unit-test helper {@link expectNoDuplicateActions} calls the very same
  * function, so the two lanes can never disagree.
@@ -29,27 +29,27 @@ export function findDuplicateActions(
   const LANDMARK = "main, section, tr, li, [role='dialog']";
   const INTERACTIVE =
     "a[href], button, [role='button'], [role='link'], [role='menuitem']";
-  // The helpers stay INSIDE: Playwright serialises this function into the
+  // The helpers stay INSIDE: Playwright serializes this function into the
   // page, so it must not close over anything.
   /* eslint-disable unicorn/consistent-function-scoping, unicorn/prefer-query-selector --
-     serialised into the page; useId ids contain ":" which querySelector rejects */
-  const normalise = (text: string): string =>
+     serialized into the page; useId ids contain ":" which querySelector rejects */
+  const normalize = (text: string): string =>
     text.replaceAll(/\s+/g, " ").trim().toLowerCase();
   const doc = root instanceof Document ? root : root.ownerDocument;
   const nameOf = (element: Element): string => {
     const label = element.getAttribute("aria-label");
-    if (label) return normalise(label);
+    if (label) return normalize(label);
     const labelledBy = element.getAttribute("aria-labelledby");
     if (labelledBy) {
       const text = labelledBy
         .split(/\s+/)
         .map((id) => doc.getElementById(id)?.textContent ?? "")
         .join(" ");
-      if (normalise(text)) return normalise(text);
+      if (normalize(text)) return normalize(text);
     }
     // sr-only prefixes ("Expand ") are part of the name, so textContent it is.
-    const text = normalise(element.textContent ?? "");
-    return text || normalise(element.getAttribute("title") ?? "");
+    const text = normalize(element.textContent ?? "");
+    return text || normalize(element.getAttribute("title") ?? "");
   };
   const hidden = (element: Element): boolean =>
     element.closest("[hidden], [aria-hidden='true'], [inert]") !== null ||

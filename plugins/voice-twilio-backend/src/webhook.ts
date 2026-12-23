@@ -219,7 +219,7 @@ export function createWebhookHandler({
 
   /**
    * The assistant's decision for a spoken answer in an `assistant` listen step.
-   * Twilio recognised the words itself; the platform only decides what they
+   * Twilio recognized the words itself; the platform only decides what they
    * mean (and never transcribes again). The step's own phrases are matched
    * FIRST, exactly as for every provider (`understandSpeech`): a plain "yes"
    * costs no AI request. Any failure means no reply: the step falls back to

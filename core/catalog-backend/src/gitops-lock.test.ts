@@ -8,7 +8,7 @@ import { createCatalogRouter } from "./router";
 import type { CatalogCache } from "./cache";
 
 /**
- * Behavioural proof of the GitOps lock per kind. The lock is declared as
+ * Behavioral proof of the GitOps lock per kind. The lock is declared as
  * `meta.gitops` on the contract and enforced by the framework (no handler
  * carries a check), so each case drives the REAL router through the
  * framework: a locked object is refused before the handler touches anything,

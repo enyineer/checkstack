@@ -93,7 +93,7 @@ export async function savedNumber({
     (c) => c.strategyId === VOICE_STRATEGY_QUALIFIED_ID,
   );
   const number = channel?.userConfig?.phoneNumber;
-  // Stored as typed ("+49 151 2345678"); dial the normalised form.
+  // Stored as typed ("+49 151 2345678"); dial the normalized form.
   return typeof number === "string" && number.trim() !== ""
     ? normalizeAddress({ address: number })
     : undefined;

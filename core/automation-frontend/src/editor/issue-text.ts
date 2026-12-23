@@ -7,7 +7,7 @@ import { humanizeKey } from "@checkstack/ui";
  *
  * `tail` is the path BELOW the card the issue is shown on (empty for an issue
  * about the card itself); `path` is the full definition path (used only to
- * recognise top-level issues like "no triggers").
+ * recognize top-level issues like "no triggers").
  */
 export function describeIssue({
   tail,

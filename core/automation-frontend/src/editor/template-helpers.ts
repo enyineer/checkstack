@@ -14,7 +14,7 @@ export const TEMPLATE_FILTERS: readonly CompletionFilter[] = [
   { name: "default", signature: "fallback", description: "Substitute when null / undefined / empty.", hasArgs: true },
   { name: "upper", description: "Uppercase a string." },
   { name: "lower", description: "Lowercase a string." },
-  { name: "capitalize", description: "Capitalise the first letter." },
+  { name: "capitalize", description: "Capitalize the first letter." },
   { name: "trim", description: "Strip leading + trailing whitespace." },
   { name: "truncate", signature: "length", description: "Truncate to N chars, append …", hasArgs: true },
   { name: "length", description: "Length of a string / array / object." },

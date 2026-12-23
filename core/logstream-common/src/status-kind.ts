@@ -34,7 +34,7 @@ const LOG_SEVERITY_KIND: Readonly<Record<SeverityBand, StatusOrNeutral>> = {
 };
 
 /**
- * A log severity band. Colour it only next to its level word.
+ * A log severity band. Color it only next to its level word.
  */
 export function logSeverityToKind({ band }: { band: SeverityBand }): StatusOrNeutral {
   return LOG_SEVERITY_KIND[band];

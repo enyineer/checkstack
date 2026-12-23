@@ -73,7 +73,7 @@ export interface SystemAccessResolver {
    * current issues are all on objects the principal cannot see is still
    * readable for them (their own objects are simply clear), so it must not be
    * reported as "not visible to you". Optional: without it, such a source
-   * counts as inaccessible (the conservative old behaviour).
+   * counts as inaccessible (the conservative old behavior).
    */
   hasAnyAccess?(args: {
     userId: string;

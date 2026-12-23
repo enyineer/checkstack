@@ -1,7 +1,7 @@
 /**
  * Integration test (real Postgres) for the navigation store. Pins the SQL
  * whose correctness is the risk: every query is scoped to (user_id, kind),
- * the upserts honour the composite primary key, and recent pruning happens in
+ * the upserts honor the composite primary key, and recent pruning happens in
  * the same transaction as the visit.
  *
  * Gated behind `CHECKSTACK_IT=1` (via `isIntegrationEnabled()`), so the

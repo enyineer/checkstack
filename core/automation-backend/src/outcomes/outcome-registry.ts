@@ -14,7 +14,7 @@ export interface DroppedOutcome {
   reason: string;
 }
 
-/** A registered outcome plus its params as JSON Schema (for catalogues). */
+/** A registered outcome plus its params as JSON Schema (for catalogs). */
 export type CatalogOutcome = RegisteredOutcome & {
   paramsJsonSchema?: Record<string, unknown>;
 };

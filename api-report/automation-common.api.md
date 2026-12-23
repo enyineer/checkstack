@@ -1455,9 +1455,9 @@ function isTemplateIdentifier(segment: string): boolean
 function mergeRunSubjects(base: RunSubject, extra: RunSubject): RunSubject
 ```
 
-### normaliseRunSubject
+### normalizeRunSubject
 ```ts
-function normaliseRunSubject(input: unknown): RunSubject
+function normalizeRunSubject(input: unknown): RunSubject
 ```
 
 ### parseAutomationRunLinkId

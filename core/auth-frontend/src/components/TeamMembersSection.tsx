@@ -76,7 +76,7 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
         {/* The field searches the whole user directory to ADD someone, it is not
             a filter over the member list below, and a user only exists in that
             directory once they have signed in at least once (SSO/LDAP accounts
-            materialise on first login), so both facts are spelled out. */}
+            materialize on first login), so both facts are spelled out. */}
         {canManageThisTeam && (
           <div className="space-y-1">
             <UserPickerCombobox

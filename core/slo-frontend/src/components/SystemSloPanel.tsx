@@ -57,7 +57,7 @@ const SloCard: React.FC<{ card: SloCardModel }> = ({ card }) => (
 /**
  * SLO cards side by side (two columns from `md`): each objective shows its
  * current availability and the error budget as a graduated ruler in the SLO's
- * status colour. Self-hides when the system has no objectives (the tab then
+ * status color. Self-hides when the system has no objectives (the tab then
  * shows its own empty state) or the caller may not read them; a FAILED read
  * shows the error, never the empty state.
  */

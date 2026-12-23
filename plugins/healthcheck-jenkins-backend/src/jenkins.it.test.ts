@@ -20,7 +20,7 @@ import { JenkinsHealthCheckStrategy } from "./strategy";
 // - A non-2xx HTTP answer (bad token -> 401, anonymous -> 403, unknown job ->
 //   404) has no JSON body to read any metric from, so the transport client maps
 //   it to `error` ("HTTP 401: ...") and every collector forwards it. This is
-//   pinned as the CURRENT behaviour. An unreachable server sets `error` too.
+//   pinned as the CURRENT behavior. An unreachable server sets `error` too.
 
 const { url, user, apiToken, freestyleJob, offlineNode } = itServices.jenkins;
 const FAILING_JOB = `it-failing-${process.pid}-${Date.now().toString(36)}`;
@@ -232,7 +232,7 @@ describeItService("jenkins", "jenkins strategy + collectors", () => {
     expect(out.result.stuckCount).toBe(0);
   });
 
-  it("a bad API token: Jenkins answers 401, which the transport maps to error (pinned current behaviour)", async () => {
+  it("a bad API token: Jenkins answers 401, which the transport maps to error (pinned current behavior)", async () => {
     const out = await withClient({
       config: { apiToken: "11bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" },
       fn: (client) =>

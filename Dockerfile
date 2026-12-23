@@ -89,7 +89,7 @@ RUN bun scripts/verify-installed-dependencies.ts
 # Remove development-only folders
 RUN rm -rf core/scripts core/test-utils-backend core/test-utils-frontend
 
-# Strip vendored test/benchmark artefacts inside production node_modules.
+# Strip vendored test/benchmark artifacts inside production node_modules.
 # Some upstream tarballs (e.g. fast-uri, tedious) ship their own benchmark/
 # folders with a nested package.json. Trivy treats those nested manifests as
 # real packages and reports their CVEs (e.g. "benchmark", "uri-js" inside

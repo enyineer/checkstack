@@ -27,7 +27,7 @@ import {
 } from "./wall-links";
 
 /**
- * Behaviour tests for the handler-enforced wall-link authorization
+ * Behavior tests for the handler-enforced wall-link authorization
  * (`.claude/rules/rlac.md`). The contract's accessNotes state exactly these
  * rules; change one and a test here breaks.
  */

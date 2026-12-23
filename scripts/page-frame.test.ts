@@ -92,12 +92,12 @@ describe("the name of the object is in the breadcrumb (GH-59)", () => {
   /** The parameter is a section, a tab or a kind of the same page, not an object. */
   const SAME_PAGE = new Set([":section", ":tab", ":kind"]);
 
-  const labelled = new Set<string>();
+  const labeled = new Set<string>();
   for (const { text } of sources) {
     for (const [, id, key] of text.matchAll(
       /routeId:\s*(?:"([\w.-]+)"|\w+\.routes\.(\w+)\.id)/g,
     )) {
-      labelled.add(id ?? `*.${key}`);
+      labeled.add(id ?? `*.${key}`);
     }
   }
   const detail = routes.filter((route) => {
@@ -115,7 +115,7 @@ describe("the name of the object is in the breadcrumb (GH-59)", () => {
       .filter((id) => {
         const key = id.slice(id.indexOf(".") + 1);
         // The automation pages share one hook that labels all their routes.
-        return !labelled.has(id) && !labelled.has(`*.${key}`) && !(id in NO_NAME);
+        return !labeled.has(id) && !labeled.has(`*.${key}`) && !(id in NO_NAME);
       });
     expect(missing).toEqual([]);
   });

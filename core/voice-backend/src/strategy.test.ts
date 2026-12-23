@@ -118,7 +118,7 @@ describe("voice notification strategy", () => {
     });
   });
 
-  it("accepts and normalises numbers in the user config", () => {
+  it("accepts and normalizes numbers in the user config", () => {
     const { strategy } = setup();
     const schema = strategy.userConfig!.schema;
     expect(schema.parse({ phoneNumber: "+49 151 234-5678" })).toEqual({

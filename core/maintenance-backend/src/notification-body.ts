@@ -10,10 +10,10 @@ import { sanitizeUpdateMessage } from "@checkstack/notification-common";
  * local time would be silently wrong for most of them, and rendering a bare
  * local time with no zone would be worse - unfalsifiable. UTC with an explicit
  * `UTC` suffix is unambiguous for everyone, and the notification's "View
- * Maintenance" action leads to a page that localises properly for the reader.
+ * Maintenance" action leads to a page that localizes properly for the reader.
  *
  * Do NOT swap this for a server-local time without also giving the pipeline a
- * per-recipient timezone; an unlabelled local time is the failure mode this
+ * per-recipient timezone; an unlabeled local time is the failure mode this
  * exists to avoid.
  */
 export function formatMaintenanceWindow({
@@ -69,7 +69,7 @@ function toValidDate(value?: Date | string | null): Date | undefined {
  * the scheduled window and the author's description, both of which the operator
  * already wrote.
  *
- * The description is user-supplied markdown and is normalised through the same
+ * The description is user-supplied markdown and is normalized through the same
  * `sanitizeUpdateMessage` path as an update message: control characters
  * stripped, blank-line padding collapsed, length-bounded, authored markdown
  * preserved (see that module for why escaping here would be wrong).

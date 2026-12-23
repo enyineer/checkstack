@@ -598,7 +598,7 @@ export const field = {
   /** An on/off switch. */
   boolean: (ui: FieldUi = {}): z.ZodBoolean => withUi({ schema: z.boolean(), ui }),
 
-  /** A colour (hex). */
+  /** A color (hex). */
   color: (ui: FieldUi = {}): z.ZodString =>
     withUi({ schema: z.string(), ui, hints: { "x-color": true } }),
 

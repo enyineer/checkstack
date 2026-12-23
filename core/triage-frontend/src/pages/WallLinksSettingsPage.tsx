@@ -198,7 +198,7 @@ function CreateWallLinkDialog({
   return (
     <Dialog open={open} onOpenChange={close}>
       {/* Top-anchored: the system list and environment picker load after the
-          dialog opens, and a centred dialog would re-centre under the pointer
+          dialog opens, and a centered dialog would re-center under the pointer
           mid-click (the Home/Dashboard segment click was swallowed). */}
       <DialogContent size="md" anchor="top">
         <DialogHeader>

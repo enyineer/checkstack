@@ -12,7 +12,7 @@ describe("nextCandidate", () => {
     expect(nextCandidate({ tags, version: "1.1.0" }).tag).toBe("v1.1.0-rc.1");
   });
 
-  it("honours an explicit candidate number", () => {
+  it("honors an explicit candidate number", () => {
     expect(nextCandidate({ tags, rc: 12 }).tag).toBe("v1.0.0-rc.12");
   });
 

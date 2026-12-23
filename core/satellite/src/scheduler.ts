@@ -113,7 +113,7 @@ export class Scheduler {
  *
  * An assignment with no environments - an older core that sends none, a system
  * with none, or a satellite scoped out with `[]` - yields a single env-less
- * run, which is exactly the pre-fan-out behaviour.
+ * run, which is exactly the pre-fan-out behavior.
  */
 export function expandRuns(
   assignments: SatelliteAssignment[],

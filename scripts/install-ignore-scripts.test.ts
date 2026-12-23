@@ -54,7 +54,7 @@ describe("integration installs never run package scripts", () => {
     expect(workflowInstallOffenders({ source })).toEqual([]);
   });
 
-  it("recognises the patterns", () => {
+  it("recognizes the patterns", () => {
     expect(
       testInstallOffenders({ source: 'run({ command: "bun", args: ["install"] })' }),
     ).toHaveLength(1);

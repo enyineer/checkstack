@@ -320,7 +320,7 @@ export interface CollectorStrategy<
     /**
      * Optional abort signal, aborted when the run's hard timeout fires. A
      * collector that starts long-running work (a spawned process, a request)
-     * may honour it to stop early. Absent when the caller sets no timeout.
+     * may honor it to stop early. Absent when the caller sets no timeout.
      */
     signal?: AbortSignal;
     /**

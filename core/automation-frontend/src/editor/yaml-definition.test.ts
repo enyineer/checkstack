@@ -52,7 +52,7 @@ describe("YAML round trip of outcome triggers and conditions", () => {
         config: { minStatus: "degraded" },
         for: { minutes: 5 },
       },
-      // A legacy trigger keeps its exact shape (no target / behaviour added).
+      // A legacy trigger keeps its exact shape (no target / behavior added).
       { id: "opened", event: "incident.created", filter: "trigger.payload.severity == 'high'" },
     ],
     conditions: [
@@ -85,7 +85,7 @@ describe("YAML round trip of outcome triggers and conditions", () => {
     // And again: a second pass changes nothing (key order aside).
     const again = parseYamlDefinition({ yamlText: stringifyYaml(result.definition) });
     expect(again.ok && again.definition).toEqual(result.definition);
-    // The contract accepts it and keeps target / behaviour / match.
+    // The contract accepts it and keeps target / behavior / match.
     const parsed = AutomationDefinitionSchema.safeParse(result.definition);
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;

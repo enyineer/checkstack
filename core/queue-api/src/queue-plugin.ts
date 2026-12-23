@@ -15,7 +15,7 @@ import type {
 
 /**
  * What a queue backend declares about itself. The platform and the settings UI
- * decide behaviour (the "single instance only" warning, what a switch loses)
+ * decide behavior (the "single instance only" warning, what a switch loses)
  * from these flags and NEVER from the backend's id.
  */
 export type QueueCapabilities = {
@@ -27,7 +27,7 @@ export type QueueCapabilities = {
   distributed: boolean;
   /** Pending jobs survive a restart of the process or the backend. */
   persistent: boolean;
-  /** `scheduleRecurring` (interval and cron) is honoured. */
+  /** `scheduleRecurring` (interval and cron) is honored. */
   recurring: boolean;
   /** `startDelay` holds a job back until the delay expired. */
   delay: boolean;

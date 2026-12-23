@@ -2968,7 +2968,7 @@ export const authContract = {
         /**
          * The role the caller needs on `parentType`: the create rule's own level
          * (`operate` when responders may create, `manage` for configuration).
-         * Defaults to `manage`, the pre-responder behaviour.
+         * Defaults to `manage`, the pre-responder behavior.
          */
         parentAction: TeamActionSchema.optional().describe(
           "Role level needed on the parent type. Defaults to manage.",

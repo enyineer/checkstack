@@ -1,6 +1,6 @@
 import { permissiveRegistries } from "./automation-writes.test-fakes";
 /**
- * Router behaviour tests.
+ * Router behavior tests.
  *
  * Each handler is exercised via oRPC's `call()` test helper so the
  * contract's middleware (auth, access checks, input coercion) runs the
@@ -8,7 +8,7 @@ import { permissiveRegistries } from "./automation-writes.test-fakes";
  *
  * For DB-backed handlers (`listRuns`, `getRun`, `cancelRun`) we stub the
  * drizzle chain just enough to satisfy the call shape. The richer
- * round-trip behaviour is covered by integration tests against a real DB
+ * round-trip behavior is covered by integration tests against a real DB
  * via the dispatch engine tests.
  */
 import { defineArtifactType } from "@checkstack/automation-backend-api";
@@ -1579,7 +1579,7 @@ describe("automation mutations declare their signal via meta.emits", () => {
   });
 });
 
-// ─── Outcome targets: save-time RLAC, warnings, catalogue ────────────────
+// ─── Outcome targets: save-time RLAC, warnings, catalog ────────────────
 
 describe("outcome targets", () => {
   const OUTCOME_ID = "healthcheck.system_becomes_unhealthy";
@@ -1693,7 +1693,7 @@ describe("outcome targets", () => {
     expect(res.items.find((t) => t.qualifiedId === "test.incident.created")?.outcome).toBeUndefined();
   });
 
-  it("listOutcomes serves the outcome with trigger, condition and behaviours", async () => {
+  it("listOutcomes serves the outcome with trigger, condition and behaviors", async () => {
     const h = makeRouter({ targets: makeTargets() });
     const res = await call(h.router.listOutcomes, undefined, { context: h.context });
     expect(res.items).toEqual([

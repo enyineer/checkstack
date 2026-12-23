@@ -76,7 +76,7 @@ export interface BuildSpawnHardeningInput {
   /**
    * Whether THIS runner actually applies the JS-heap memory cap
    * (`NODE_OPTIONS=--max-old-space-size`) to the spawned child. The ESM runner
-   * execs a Node/Bun interpreter that honours it, so it passes `true`. The
+   * execs a Node/Bun interpreter that honors it, so it passes `true`. The
    * SHELL runner execs `sh -c`, which ignores `NODE_OPTIONS`, so it passes
    * `false` (or omits it): for shell scripts there is NO per-run memory
    * enforcement and the ceiling is purely the container cgroup. When a
@@ -99,7 +99,7 @@ export interface SpawnHardening {
   /**
    * The privilege-drop UID/GID, for OBSERVABILITY only. These are NEVER passed
    * to `Bun.spawn` (its uid/gid is a silent no-op today, and a forward-compat
-   * hazard if Bun starts honouring it: it would spawn the namespace wrapper
+   * hazard if Bun starts honoring it: it would spawn the namespace wrapper
    * ITSELF as the dropped id and break userns creation). The actual drop is
    * delivered by the wrapper's `--uid`/`--gid` (root supervisor) or by
    * inheritance from a non-root supervisor. Present only on the genuine
@@ -373,7 +373,7 @@ export function buildSpawnHardening({
 
   // --- ESM memory cap (the JS-heap limit) --------------------------------
   // Memory is enforced via the JS heap cap `NODE_OPTIONS=--max-old-space-size`
-  // (a REAL heap limit the runtime honours) rather than `prlimit --as` (which
+  // (a REAL heap limit the runtime honors) rather than `prlimit --as` (which
   // breaks the interpreter - see buildPrlimitPrelude). Applied whenever a memory
   // cap is requested, on every host (it is portable and does not depend on any
   // namespace primitive). The shell runner ignores this env; for shell scripts

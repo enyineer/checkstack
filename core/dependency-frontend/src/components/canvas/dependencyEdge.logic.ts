@@ -2,10 +2,10 @@
  * Pure, DOM-free helpers for coloring a dependency-map edge by its impact type.
  *
  * The whole edge (stroke) and its arrowhead marker are driven from the SAME
- * mapping here so they always read one impact color by construction. Colours
+ * mapping here so they always read one impact color by construction. Colors
  * are Porcelain theme tokens (they follow light / dark mode) and MUST stay in
  * lock-step with the Impact legend swatches in `DependencyMapPage.tsx`
- * (`impactLegendSwatch`). These return only plain values (CSS colour strings
+ * (`impactLegendSwatch`). These return only plain values (CSS color strings
  * and numbers), never DOM, so they stay free of any `@checkstack/ui` runtime
  * dependency and are trivially unit-tested.
  */
@@ -13,7 +13,7 @@
 import type { ImpactType } from "@checkstack/dependency-common";
 
 /**
- * CSS colours (theme tokens) per impact type, used for BOTH the edge stroke and
+ * CSS colors (theme tokens) per impact type, used for BOTH the edge stroke and
  * the SVG marker fill. Must match the Impact legend swatches.
  */
 export const impactStrokeColors: Record<ImpactType, string> = {
@@ -50,7 +50,7 @@ export const impactStrokeOpacities: Record<ImpactType, number> = {
   critical: 0.8,
 };
 
-/** Colour used to highlight a selected edge, regardless of impact (selection = link). */
+/** Color used to highlight a selected edge, regardless of impact (selection = link). */
 export const selectedEdgeStroke = "hsl(var(--link))";
 
 /** Resolved style values for an edge (and its arrowhead) at a given state. */
@@ -67,7 +67,7 @@ export interface EdgeImpactStyle {
  * `.react-flow__edge-path` stroke rule, so this fully colors the line without a
  * Tailwind `!important` override.
  *
- * A selected edge switches to the selection (link) colour and gets +1 width and full
+ * A selected edge switches to the selection (link) color and gets +1 width and full
  * opacity to stand out; otherwise the opacity is graduated per impact to match
  * the legend swatches.
  */

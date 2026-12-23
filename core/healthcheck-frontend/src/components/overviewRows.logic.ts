@@ -216,7 +216,7 @@ function hasStoppedReceivingRuns({
  * break that: they receive no environment information at all, so EVERY satellite
  * result is written env-less. A check assigned to both the local core and a
  * satellite therefore had its satellite slice - the freshest data on the page -
- * labelled "Old checks" the instant the satellite first reported.
+ * labeled "Old checks" the instant the satellite first reported.
  *
  * Requiring actual silence makes the rule mean what its name says, for
  * satellites and for any future env-less writer.

@@ -255,8 +255,8 @@ describe("outcomes tab", () => {
     expect(search("health")).toEqual(["healthcheck.system_unhealthy"]);
   });
 
-  it("takes condition entries from the outcome catalogue, condition-only ones included", () => {
-    const catalogue: OutcomeInfo[] = [
+  it("takes condition entries from the outcome catalog, condition-only ones included", () => {
+    const catalog: OutcomeInfo[] = [
       {
         qualifiedId: "incident.incident_open",
         label: "Incident open",
@@ -290,7 +290,7 @@ describe("outcomes tab", () => {
     ];
     const items = visibleAddItems({
       tab: "outcomes",
-      context: { triggers: outcomeTriggers, actions, outcomes: catalogue, addPoint: "conditions" },
+      context: { triggers: outcomeTriggers, actions, outcomes: catalog, addPoint: "conditions" },
       query: "",
     });
     expect(items.map((item) => item.label)).toEqual(["System has an open incident"]);

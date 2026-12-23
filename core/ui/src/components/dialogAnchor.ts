@@ -1,11 +1,11 @@
 /**
  * Where a dialog sits in the viewport.
  *
- * - `center` (default): vertically centred. Fine for dialogs whose height never
+ * - `center` (default): vertically centered. Fine for dialogs whose height never
  *   changes while open.
  * - `top`: pinned near the top edge. Use for a dialog whose content grows after
- *   it opens (a picker loading its list, a section appearing): a centred dialog
- *   re-centres on every height change, so the controls under the pointer move
+ *   it opens (a picker loading its list, a section appearing): a centered dialog
+ *   re-centers on every height change, so the controls under the pointer move
  *   between mouse-down and mouse-up and the click lands on the wrong element
  *   (or on nothing). A top-anchored dialog only grows downwards.
  */

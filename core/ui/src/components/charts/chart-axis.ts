@@ -343,7 +343,7 @@ function isZonedMidnight({
 /**
  * Time-axis ticks for `[from, to]` (ms epoch): at most `maxTicks`, on round
  * times of the display zone (the user's preference: local, UTC or a named
- * zone; 00:00 / 06:00 / 12:00 ...), labelled with the time of day for sub-day
+ * zone; 00:00 / 06:00 / 12:00 ...), labeled with the time of day for sub-day
  * steps and the date for day steps. When a sub-day axis crosses midnight the
  * midnight tick shows the date so the day change is visible. A zero-width
  * window yields one tick at that instant.

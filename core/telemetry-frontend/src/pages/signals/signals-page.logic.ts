@@ -51,7 +51,7 @@ function optionLabel({
 
 /**
  * The chips to show for the current filters, restricted to the keys the active
- * tab honours, labelled with the names the tab reported (falling back to the
+ * tab honors, labeled with the names the tab reported (falling back to the
  * raw value, e.g. a system id before its name has loaded).
  */
 export function buildSignalsChips({

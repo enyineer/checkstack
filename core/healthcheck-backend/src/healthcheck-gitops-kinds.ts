@@ -668,7 +668,7 @@ export function buildSystemHealthcheckExtension(
               }
             : undefined;
 
-        // Materialise the (possibly partial) policy through the full
+        // Materialize the (possibly partial) policy through the full
         // schema so DEFAULT_NOTIFICATION_POLICY fields fill in any
         // keys the operator omitted. Omitting `notificationPolicy`
         // entirely leaves the stored value as null (defaults applied

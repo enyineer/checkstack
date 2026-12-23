@@ -49,7 +49,7 @@ describe("shown-once values use ShownOnceDialog", () => {
     expect(offenders.toSorted()).toEqual(REMAINING.toSorted());
   });
 
-  it("recognises the pattern", () => {
+  it("recognizes the pattern", () => {
     expect(OWN_WORDING.test("The token will not be shown again.")).toBe(true);
     expect(OWN_WORDING.test('<CopyableValue shownOnce value="x" />')).toBe(true);
     expect(OWN_WORDING.test("Stored encrypted and never shown again.")).toBe(false);

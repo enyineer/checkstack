@@ -51,7 +51,7 @@ describe("seriesStyle", () => {
     expect(new Set(keys).size).toBe(40);
   });
 
-  it("gives Other its own style and spends no colour on it", () => {
+  it("gives Other its own style and spends no color on it", () => {
     const styles = assignSeriesStyles({
       ids: ["a", "rest", "b"],
       otherIds: new Set(["rest"]),
@@ -60,13 +60,13 @@ describe("seriesStyle", () => {
     expect(styles.get("b")).toEqual(seriesStyle({ index: 1 }));
   });
 
-  it("never uses a status colour", () => {
+  it("never uses a status color", () => {
     for (let i = 0; i < 30; i += 1) {
       expect(seriesStyle({ index: i }).color).toMatch(/^hsl\(var\(--chart-\d+\)\)$/);
     }
   });
 
-  it("assigns styles by position among ALL series, so hiding one never recolours", () => {
+  it("assigns styles by position among ALL series, so hiding one never recolors", () => {
     const styles = assignSeriesStyles({ ids: ["a", "b", "c"] });
     expect(styles.get("b")).toEqual(seriesStyle({ index: 1 }));
     expect(styles.size).toBe(3);
@@ -94,7 +94,7 @@ describe("palette tokens (shipped css)", () => {
       slots.slice(i + 1).map((b, k) => ({ i, j: i + 1 + k, a, b })),
     );
 
-    it(`${name}: neighbours and the first five are far apart, colour blind or not`, () => {
+    it(`${name}: neighbors and the first five are far apart, color blind or not`, () => {
       for (const { i, j, a, b } of pairs) {
         if (j !== i + 1 && j >= 5) continue;
         const pair = { a: hex(a), b: hex(b) };
@@ -103,7 +103,7 @@ describe("palette tokens (shipped css)", () => {
       }
     });
 
-    it(`${name}: any two hues differ; the close ones for the colour blind have another dash`, () => {
+    it(`${name}: any two hues differ; the close ones for the color blind have another dash`, () => {
       for (const { i, j, a, b } of pairs) {
         const pair = { a: hex(a), b: hex(b) };
         expect(colorDistance(pair)).toBeGreaterThanOrEqual(10);
@@ -114,16 +114,16 @@ describe("palette tokens (shipped css)", () => {
       }
     });
 
-    it(`${name}: Other and the muted text are no series colour`, () => {
+    it(`${name}: Other and the muted text are no series color`, () => {
       for (const token of ["chart-other", "muted-foreground"]) {
-        const grey = hslTripleToHex({ triple: vars.get(token) ?? "" });
+        const gray = hslTripleToHex({ triple: vars.get(token) ?? "" });
         for (const slot of slots) {
-          expect(colorDistance({ a: hex(slot), b: grey })).toBeGreaterThanOrEqual(10);
+          expect(colorDistance({ a: hex(slot), b: gray })).toBeGreaterThanOrEqual(10);
         }
       }
     });
 
-    it(`${name}: no hue is a status colour`, () => {
+    it(`${name}: no hue is a status color`, () => {
       for (const slot of SERIES_TOKEN_ORDER) {
         for (const status of ["status-up", "status-degraded", "status-down"]) {
           const statusHex = hslTripleToHex({ triple: vars.get(status) ?? "" });

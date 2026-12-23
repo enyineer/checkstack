@@ -3,7 +3,7 @@ import { NotificationPolicySchema } from "./schemas-assignment";
 import { healthCheckSettingsPage } from "./settings";
 
 // Regression (final UX critique L13): the one notification default was
-// labelled with jargon ("Suppress de-escalation notifications").
+// labeled with jargon ("Suppress de-escalation notifications").
 describe("notification default wording", () => {
   it("names the switch in plain words, the same in the schema and the settings index", () => {
     const meta = NotificationPolicySchema.shape.suppressDeEscalations.unwrap().meta();

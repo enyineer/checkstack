@@ -26,7 +26,7 @@ export const SystemChips: Story = {
   ),
 };
 
-/** Big mono numbers with a muted unit; colour only together with a glyph. */
+/** Big mono numbers with a muted unit; color only together with a glyph. */
 export const KpiValues: Story = {
   render: () => (
     <div className="flex flex-col gap-4">

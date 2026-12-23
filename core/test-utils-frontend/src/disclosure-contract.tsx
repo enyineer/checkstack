@@ -44,7 +44,7 @@ const expandedOf = ({ trigger }: { trigger: HTMLElement }): boolean => {
 };
 
 /**
- * The behavioural contract EVERY disclosure (a section that folds, a "more
+ * The behavioral contract EVERY disclosure (a section that folds, a "more
  * options" toggle, an expandable row) must satisfy. Call it inside a test
  * file; it registers its own tests:
  *

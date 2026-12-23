@@ -51,7 +51,7 @@ Metadata (`SignalsExplorerTabMetadata`, extends SlotOrdering):
 kind: string;
 /** Tab label, e.g. "Logs". */
 label: Text;
-/** Filter keys this tab honours; the chip row offers only these. */
+/** Filter keys this tab honors; the chip row offers only these. */
 supportedFilters: readonly SignalsFilterKey[];
 /** Read gate of the tab: `{ procedure }` of the tab's main multi-stream read. The tab shows when the user holds its rule globally OR any team grant on the stream type (the multi-stream reads are `listFilter` scoped, so a team grant on one stream is enough). */
 gate: Gate;

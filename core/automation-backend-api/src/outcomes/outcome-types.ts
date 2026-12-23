@@ -101,7 +101,7 @@ interface OutcomeSpecBase<TState extends OutcomeEntityState, TParams> {
   subjectCardinality?: "one" | "many";
   /**
    * The instance ids of `entityKind` inside a resolved target. Required for
-   * `first` / `all` behaviour and outcome conditions; also powers the
+   * `first` / `all` behavior and outcome conditions; also powers the
    * `instanceCount` of `previewTarget`.
    */
   instancesFor?(input: {
@@ -128,7 +128,7 @@ export interface StateOutcomeSpec<
   conditionLabel?: Text;
   /**
    * `true` = the outcome is a condition only: no trigger is compiled for it
-   * (`label` still names it in catalogues). Requires `conditionLabel`, since a
+   * (`label` still names it in catalogs). Requires `conditionLabel`, since a
    * state outcome must offer a trigger, a condition, or both.
    */
   conditionOnly?: boolean;
@@ -145,7 +145,7 @@ export interface StateOutcomeSpec<
 
 /**
  * An event outcome only fires ("Incident opened"). It has no condition and
- * supports the `each` behaviour only.
+ * supports the `each` behavior only.
  */
 export interface EventOutcomeSpec<
   TState extends OutcomeEntityState = OutcomeEntityState,

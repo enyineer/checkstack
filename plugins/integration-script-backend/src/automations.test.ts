@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the two script-plugin automation actions.
+ * Behavior tests for the two script-plugin automation actions.
  *
  *   - `run_shell` is exercised against a fake `ShellScriptRunner`.
  *   - `run_script` is exercised against a fake `EsmScriptRunner`.

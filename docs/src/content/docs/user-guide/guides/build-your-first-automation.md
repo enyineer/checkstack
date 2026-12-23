@@ -114,5 +114,5 @@ If a run failed, open it. The failed step shows its error inline. The most commo
 ## Where to go next
 
 - [Automations](/checkstack/user-guide/concepts/automations/) explains triggers, templates, artifacts and context in depth.
-- [Build auto-incident automations](/checkstack/user-guide/guides/customise-auto-incident/) adds maintenance checks, cooldowns and flapping detection.
+- [Build auto-incident automations](/checkstack/user-guide/guides/customize-auto-incident/) adds maintenance checks, cooldowns and flapping detection.
 - [React to Jira issues](/checkstack/user-guide/guides/react-to-jira-issues/) applies the same pattern to Jira tickets, from a ready-made template.

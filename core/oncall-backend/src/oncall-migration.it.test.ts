@@ -132,7 +132,7 @@ describe.skipIf(!isIntegrationEnabled())("on-call data migration", () => {
     ]);
   });
 
-  it("puts exactly the labelled USER contacts into one always-on layer, in contact order", async () => {
+  it("puts exactly the labeled USER contacts into one always-on layer, in contact order", async () => {
     const { rows } = await populated.pool.query<{
       schedule: string;
       simultaneous: boolean;
@@ -152,7 +152,7 @@ describe.skipIf(!isIntegrationEnabled())("on-call data migration", () => {
         "search on-call:0:user-1",
       ],
     );
-    // The label made EVERY labelled contact on call at once.
+    // The label made EVERY labeled contact on call at once.
     expect(rows.every((r) => r.simultaneous)).toBe(true);
     const layers = await populated.pool.query(`SELECT 1 FROM schedule_layers`);
     expect(layers.rowCount).toBe(2);

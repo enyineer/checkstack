@@ -37,7 +37,7 @@ import {
   sampleEventPayload,
   findAutomationTemplate,
   AutomationDefinitionSchema,
-  normaliseRunSubject,
+  normalizeRunSubject,
   type TriggerInfo,
   type SavedAutomation,
 } from "@checkstack/automation-common";
@@ -191,7 +191,7 @@ function mapRunRow(
     triggerEventId: row.triggerEventId,
     triggerPayload: row.triggerPayload,
     contextKey: row.contextKey,
-    subject: row.subject === null ? null : normaliseRunSubject(row.subject),
+    subject: row.subject === null ? null : normalizeRunSubject(row.subject),
     status: row.status as AutomationRun["status"],
     errorMessage: row.errorMessage ?? undefined,
     startedAt: row.startedAt,
@@ -1367,7 +1367,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         runId: input.runId,
         payload: input.member ? undefined : input.payload,
       });
-      // Outcome triggers: target -> outcome edge -> behaviour, read the way
+      // Outcome triggers: target -> outcome edge -> behavior, read the way
       // the dispatch gate reads them (as the run-as account), with a picked
       // member's realistic change when the editor asked for one.
       const outcomeTriggers = automation.definition.triggers.filter(

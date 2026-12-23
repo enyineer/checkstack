@@ -3,7 +3,7 @@ import { seriesStyle } from "@checkstack/ui";
 import type { LogEntry } from "@checkstack/dashboards-common";
 
 /**
- * Series colour at `index`: the shared categorical chart palette (nine hues
+ * Series color at `index`: the shared categorical chart palette (nine hues
  * and ink, no status hues, measured for contrast and color blindness in light
  * and dark; see `@checkstack/ui` `seriesStyle`, which adds a dash pattern where
  * color alone is not enough).

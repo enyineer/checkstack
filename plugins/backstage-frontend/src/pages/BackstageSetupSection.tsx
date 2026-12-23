@@ -717,7 +717,7 @@ function IdentityPreviewView({
             {preview.matched.length} match(es) by {methodLabel}
           </p>
           <p className="text-xs text-muted-foreground">
-            Each confirmed match is stored as an admin-mapped (vouched) link, labelled "linked by
+            Each confirmed match is stored as an admin-mapped (vouched) link, labeled "linked by
             admin mapping". It is not proof by the person.
           </p>
           <Table>

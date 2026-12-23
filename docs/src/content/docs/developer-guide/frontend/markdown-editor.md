@@ -60,7 +60,7 @@ submission explicitly instead:
 
 The toolbar's text transforms live in `MarkdownEditor.logic.ts` as pure
 functions over `{ value, selectionStart, selectionEnd }`, so every edge case is
-unit-tested without mounting a textarea. Behaviour worth knowing:
+unit-tested without mounting a textarea. Behavior worth knowing:
 
 - Marks **toggle**. Applying bold to already-bold text unwraps it rather than
   producing `****text****`.

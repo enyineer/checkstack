@@ -824,7 +824,7 @@ const SettingsContent: React.FC = () => {
 
 /**
  * Admin Settings -> Script Packages page. Curates the pinned allowlist,
- * shows install state + size, summarises registry / storage config, and
+ * shows install state + size, summarizes registry / storage config, and
  * surfaces per-satellite sync status. Readable with `script-packages.read`;
  * every control that changes something is gated on its own procedure
  * (`script-packages.manage`).

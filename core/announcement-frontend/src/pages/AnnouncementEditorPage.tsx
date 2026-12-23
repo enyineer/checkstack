@@ -64,7 +64,7 @@ const STATUS_WORDS: Record<ReturnType<typeof draftStatus>, string> = {
   inactive: "turned off",
 };
 
-/** One labelled date and time field (the shared picker) with a Clear button. */
+/** One labeled date and time field (the shared picker) with a Clear button. */
 function TimeField({
   id,
   label,
