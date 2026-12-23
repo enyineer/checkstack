@@ -59,7 +59,7 @@ import {
   type SloRowView,
 } from "./sloIndex.logic";
 
-const DOCS_SLO = docsPath(APP_DOC_SLUGS.slo);
+const DOCS_SLO = docsPath({ slug: APP_DOC_SLUGS.slo });
 
 interface SloRow {
   objective: SloObjective;

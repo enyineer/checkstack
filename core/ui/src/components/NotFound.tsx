@@ -212,7 +212,7 @@ export const NotFound: React.FC<{
           </button>
 
           <a
-            href={docsPath(APP_DOC_SLUGS.userGuideHome)}
+            href={docsPath({ slug: APP_DOC_SLUGS.userGuideHome })}
             className={cn(
               touchTarget, "inline-flex h-8 items-center gap-2 px-3 rounded text-sm font-medium",
               "bg-card text-foreground border border-border-strong",

@@ -92,7 +92,7 @@ import { incidentContract } from "@checkstack/incident-common";
  * served at `/checkstack/*`). Slug is centralised in `APP_DOC_SLUGS` and guarded
  * against renames by `docs-links.test.ts`.
  */
-const DOCS_INCIDENTS = docsPath(APP_DOC_SLUGS.incidents);
+const DOCS_INCIDENTS = docsPath({ slug: APP_DOC_SLUGS.incidents });
 
 /** Inline "Learn more" link to the incidents concept docs. */
 const IncidentLearnMore = () => (

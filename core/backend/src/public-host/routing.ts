@@ -1,4 +1,4 @@
-import { stripApiVersionFromPath } from "@checkstack/common";
+import { DOCS_BASE_PATH, stripApiVersionFromPath } from "@checkstack/common";
 
 /**
  * How a request on a matched custom-domain (public) host should be treated.
@@ -68,7 +68,7 @@ export function classifyPublicHostRequest({
   }
   if (path.startsWith("/rest/")) return "rest-blocked";
   // The in-app user guide (admin docs) must not be reachable from a public host.
-  if (path === "/checkstack" || path.startsWith("/checkstack/")) {
+  if (path === DOCS_BASE_PATH || path.startsWith(`${DOCS_BASE_PATH}/`)) {
     return "docs-blocked";
   }
   // Platform + other well-known endpoints (readiness with plugin-check names,

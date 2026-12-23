@@ -1,4 +1,4 @@
-import { trimTrailingSlashes } from "@checkstack/common";
+import { DOCS_BASE_PATH } from "@checkstack/common";
 
 /**
  * Content of one field-help popover. Structurally identical to
@@ -13,23 +13,23 @@ export interface FieldHelpContent {
   details?: string;
   /** A literal example value. */
   example?: string;
-  /** Docs page path below the docs root, e.g. `/user-guide/concepts/automations/`. */
+  /** Same-origin docs path, built with `docsPath()` from `@checkstack/common`. */
   docsPath?: string;
 }
 
-/** Public docs root. Paths in help data are relative to it. */
-export const DOCS_ROOT_URL = "https://enyineer.github.io/checkstack";
-
-/** Absolute docs URL for a help entry's `docsPath`, or undefined. */
+/**
+ * The link of a help entry's `docsPath`: a same-origin docs path built with
+ * `docsPath()` from `@checkstack/common` (the only thing that builds docs
+ * links), or undefined for anything else, so help data can never point the
+ * browser somewhere else.
+ */
 export function resolveDocsUrl({
   docsPath,
-  root = DOCS_ROOT_URL,
 }: {
   docsPath: string | undefined;
-  root?: string;
 }): string | undefined {
-  if (!docsPath || !docsPath.startsWith("/")) return undefined;
-  return `${trimTrailingSlashes(root)}${docsPath}`;
+  if (!docsPath || !docsPath.startsWith(`${DOCS_BASE_PATH}/`)) return undefined;
+  return docsPath;
 }
 
 /**

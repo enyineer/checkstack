@@ -56,6 +56,7 @@
     "generate:api-snapshots": "bun run scripts/check-api-stability.ts --write",
     "check:ai-surface": "bun run scripts/check-ai-surface.ts",
     "check:plugin-pack": "bun run scripts/check-plugin-pack.ts",
+    "check:docs-links": "bun run scripts/check-docs-links.ts",
     "check:docs-ui-paths": "bun run scripts/check-docs-ui-paths.ts",
     "check:story-coverage": "bun run scripts/check-story-coverage.ts",
     "check:disclosure": "bun run scripts/check-disclosure.ts",

@@ -40,7 +40,7 @@ import {
   resolveAcsLinkIntent,
   samlLinkBindingCookieHeader,
 } from "./helpers";
-import { extractErrorMessage, resolveRoute, defineForm, field, Versioned } from "@checkstack/common";
+import { APP_DOC_SLUGS, docsPath, extractErrorMessage, resolveRoute, defineForm, field, Versioned } from "@checkstack/common";
 import { testSamlConfig } from "./test-connection";
 import { resolveSamlBaseUrl, samlAcsUrl, samlSetupUrls } from "./urls";
 
@@ -435,7 +435,7 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
   icon: "Building",
   category: "enterprise",
   order: 20,
-  docsUrl: "/checkstack/user-guide/reference/authentication-strategies/",
+  docsUrl: docsPath({ slug: APP_DOC_SLUGS.authenticationStrategies }),
   keywords: ["sso", "single sign-on", "okta", "azure ad", "adfs", "onelogin", "identity provider"],
   // Maps IdP groups to roles on every sign-in.
   capabilities: { roleSync: true },

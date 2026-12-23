@@ -1,3 +1,4 @@
+import { APP_DOC_SLUGS, docsUrl } from "@checkstack/common";
 import type {
   SafeDatabase,
   Logger,
@@ -162,7 +163,7 @@ export function removedSyslogPortEnvWarning({
     "logstream: CHECKSTACK_LOGSTREAM_SYSLOG_PORT is set but no longer has any " +
     "effect. Syslog intake is now a Syslog telemetry source configured in the " +
     "UI - create one and bind it to a log stream. See " +
-    "https://enyineer.github.io/checkstack/user-guide/guides/ship-logs/"
+    docsUrl({ slug: APP_DOC_SLUGS.shipLogs })
   );
 }
 

@@ -21,7 +21,7 @@ import {
   connectionStoreRef,
   type ConnectionStore,
 } from "@checkstack/integration-backend";
-import { extractErrorMessage, field } from "@checkstack/common";
+import { APP_DOC_SLUGS, docsPath, extractErrorMessage, field } from "@checkstack/common";
 import {
   JIRA_STATUS_CATEGORIES,
   JIRA_STATUS_CATEGORY_LABELS,
@@ -110,7 +110,7 @@ const JIRA_CONNECTION_HELP: FieldHelp = {
   summary: "The saved Jira login this step uses.",
   details:
     "Connections are set up once under Settings, so the API token never lives in the automation. The other pickers load their lists through this connection.",
-  docsPath: "/user-guide/concepts/integrations/",
+  docsPath: docsPath({ slug: APP_DOC_SLUGS.integrations }),
 };
 
 const JIRA_ISSUE_KEY_HELP: FieldHelp = {

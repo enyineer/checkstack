@@ -56,6 +56,7 @@ import {
   pluginErrorCodeOf,
   qualifyId,
   stripApiVersionFromPath,
+  DOCS_BASE_PATH,
 } from "@checkstack/common";
 import {
   createPublicHostRegistry,
@@ -645,12 +646,12 @@ if (fs.existsSync(docsDistPath)) {
     c.header("Content-Type", file.type);
     return c.body(content);
   };
-  app.get("/checkstack/*", async (c, next) => {
+  app.get(`${DOCS_BASE_PATH}/*`, async (c, next) => {
     // Map `/checkstack/<rest>` -> `<docsDist>/<rest>`, resolving a directory or
     // trailing-slash/pretty URL to its `index.html` (Starlight emits
     // `<slug>/index.html`). Fall through on a miss so non-doc `/checkstack/...`
     // paths aren't swallowed.
-    const rel = c.req.path.replace(/^\/checkstack\/?/, "");
+    const rel = c.req.path.slice(DOCS_BASE_PATH.length).replace(/^\//, "");
     if (rel.includes("..")) return next();
 
     let filePath = path.join(docsDistPath, rel);

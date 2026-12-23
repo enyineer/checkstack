@@ -1,3 +1,5 @@
+import { APP_DOC_SLUGS, docsUrl } from "@checkstack/common/docs-links";
+
 /**
  * Pure logic of the dependency-direction guard (see `.claude/rules/dependencies.md`).
  *
@@ -532,8 +534,7 @@ export function findClassificationConflicts({
 }
 
 /** Where the rules are explained for people without this repository. */
-const DEPENDENCY_DOCS =
-  "https://enyineer.github.io/checkstack/developer-guide/architecture/dependency-direction/";
+const DEPENDENCY_DOCS = docsUrl({ slug: APP_DOC_SLUGS.dependencyDirection });
 
 export function formatDependencyViolations({
   violations,

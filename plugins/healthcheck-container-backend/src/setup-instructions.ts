@@ -1,3 +1,5 @@
+import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
+
 /**
  * Operator setup guide, rendered in the health-check editor's config form
  * (Strategy DTO `setupInstructions`). Deliberately does NOT inline the proxy
@@ -27,5 +29,5 @@ Then set the **Endpoint** below to \`http://socket-proxy:2375\` (the default), a
 
 **Podman:** enable the rootless socket (\`systemctl --user enable --now podman.sock\`) and set the endpoint to \`unix:///run/user/<uid>/podman/podman.sock\`, or front it with the same proxy (it speaks the libpod API).
 
-Full walkthrough, including the multi-pod core caveat: [Monitor containers](https://enyineer.github.io/checkstack/user-guide/guides/monitor-containers/).
+Full walkthrough, including the multi-pod core caveat: [Monitor containers](${docsPath({ slug: APP_DOC_SLUGS.monitorContainers })}).
 `.trim();

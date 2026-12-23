@@ -19,7 +19,7 @@ import {
   CodeBlock,
   CopyableValue,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
+import { APP_DOC_SLUGS, docsPath, extractErrorMessage } from "@checkstack/common";
 import {
   deriveSatelliteFormErrors,
   hasSatelliteFormErrors,
@@ -155,7 +155,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
                 >
                   {imageChoice?.description}{" "}
                   <a
-                    href="/checkstack/user-guide/installation/images/"
+                    href={docsPath({ slug: APP_DOC_SLUGS.satelliteImages })}
                     target="_blank"
                     rel="noreferrer"
                     className="underline"
@@ -178,7 +178,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
                   relaxations. If you cannot ship the profile file, use{" "}
                   <code>--security-opt seccomp=unconfined</code> instead.{" "}
                   <a
-                    href="/checkstack/developer-guide/security/script-sandbox/"
+                    href={docsPath({ slug: APP_DOC_SLUGS.scriptSandbox })}
                     target="_blank"
                     rel="noreferrer"
                     className="underline"

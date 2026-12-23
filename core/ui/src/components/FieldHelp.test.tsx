@@ -1,13 +1,14 @@
 import "@checkstack/test-dom-setup";
 import { describe, expect, it } from "bun:test";
 import { fireEvent, render, within } from "@testing-library/react";
+import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
 import { FieldHelp, LabelWithHelp } from "./FieldHelp";
 
 const help = {
   summary: "Runs the automation as this account.",
   details: "Actions are authorized as the account.",
   example: "automation-bot",
-  docsPath: "/user-guide/concepts/teams-and-access/",
+  docsPath: docsPath({ slug: APP_DOC_SLUGS.teamsAndAccess }),
 };
 
 describe("FieldHelp", () => {
@@ -34,9 +35,8 @@ describe("FieldHelp", () => {
     expect(getByText(help.details)).toBeTruthy();
     expect(getByText("automation-bot")).toBeTruthy();
     const link = getByRole("link", { name: /Learn more/ });
-    expect(link.getAttribute("href")).toBe(
-      "https://enyineer.github.io/checkstack/user-guide/concepts/teams-and-access/",
-    );
+    expect(link.getAttribute("href")).toBe(help.docsPath);
+    expect(link.getAttribute("href")).toBe("/checkstack/user-guide/concepts/teams-and-access/");
     expect(link.getAttribute("rel")).toContain("noreferrer");
   });
 

@@ -29,7 +29,7 @@ import {
 } from "@checkstack/catalog-common";
 import type { DefinedAction, DefinedTrigger } from "@checkstack/automation-backend-api";
 import { defineAction, defineTrigger, dryRunPlan, dryRunProblems, defineEntityTrigger } from "@checkstack/automation-backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { APP_DOC_SLUGS, docsPath, extractErrorMessage } from "@checkstack/common";
 import {
   dependencyResourceTypes,
   DerivedStateSchema,
@@ -200,7 +200,7 @@ const dependencyCreateConfigSchema = z.object({
       summary: "Also pass on problems from systems further up the chain.",
       details:
         "With it on, if the source's own upstream fails, the target is affected too. Leave it off when only a direct outage matters.",
-      docsPath: "/user-guide/concepts/systems-and-groups/",
+      docsPath: docsPath({ slug: APP_DOC_SLUGS.systemsAndGroups }),
     },
   })
     .optional()

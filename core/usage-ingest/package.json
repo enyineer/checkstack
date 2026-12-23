@@ -6,6 +6,7 @@
   "license": "Elastic-2.0",
   "type": "module",
   "dependencies": {
+    "@checkstack/common": "workspace:*",
     "@checkstack/usage-reporting-common": "workspace:*",
     "zod": "^4.0.0"
   },

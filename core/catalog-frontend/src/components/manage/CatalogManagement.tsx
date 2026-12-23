@@ -43,7 +43,7 @@ import { ExternalLink } from "lucide-react";
  * build served at `/checkstack/*`). Slug is centralised in `APP_DOC_SLUGS` and
  * guarded against renames by `docs-links.test.ts`.
  */
-const DOCS_SYSTEMS_AND_GROUPS = docsPath(APP_DOC_SLUGS.systemsAndGroups);
+const DOCS_SYSTEMS_AND_GROUPS = docsPath({ slug: APP_DOC_SLUGS.systemsAndGroups });
 
 /** Inline "Learn more" link to the systems-and-groups concept docs. */
 const CatalogLearnMore = () => (

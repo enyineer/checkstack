@@ -68,7 +68,7 @@ import {
 import { Link } from "react-router";
 import { blockSummary } from "../components/block-summary.logic";
 import { useEditorForm } from "@checkstack/ui";
-import { countLabel, resolveRoute } from "@checkstack/common";
+import { APP_DOC_SLUGS, countLabel, docsPath, resolveRoute } from "@checkstack/common";
 import {
   StatusPageApi,
   statusPageRoutes,
@@ -108,8 +108,7 @@ import {
  * published; the backend enforces that, this UI just guides the operator.
  */
 /** Docs how-to for the full custom-domain + TLS walkthrough. */
-const CUSTOM_DOMAIN_DOCS =
-  "/checkstack/user-guide/guides/serve-a-status-page-on-a-custom-domain/";
+const CUSTOM_DOMAIN_DOCS = docsPath({ slug: APP_DOC_SLUGS.customDomain });
 
 const CustomDomainSection: React.FC<{
   pageId: string;
