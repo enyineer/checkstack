@@ -84,6 +84,6 @@ export function signInErrorMessage({
   fallback: string;
 }): string {
   if (error instanceof SignInRefusedError) return error.message;
-  const refused = error instanceof Error ? RefusedAnswerSchema.safeParse(error) : undefined;
-  return refused?.success ? refused.data.message : fallback;
+  const refused = RefusedAnswerSchema.safeParse(error);
+  return refused.success ? refused.data.message : fallback;
 }
