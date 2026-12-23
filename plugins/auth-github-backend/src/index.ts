@@ -7,6 +7,7 @@ import {
   authStrategyExtensionPoint,
   type AuthStrategy,
 } from "@checkstack/auth-backend-api";
+import { builtInOAuthProvider } from "@checkstack/auth-backend-api/host";
 import { defineForm, field, Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
@@ -89,7 +90,7 @@ export const githubStrategy: AuthStrategy<z.infer<typeof githubConfigV2>> = {
     migrations: githubMigrations,
   }),
   // better-auth ships a GitHub provider; the strategy config is its options.
-  oauth: { protocol: "social" },
+  oauth: builtInOAuthProvider(),
   // Checks the format only: GitHub cannot verify an OAuth App without a sign-in.
   test: ({ config }) => Promise.resolve(testGithubConfig({ config })),
   setup: ({ baseUrl }) => ({ urls: githubSetupUrls({ baseUrl }) }),

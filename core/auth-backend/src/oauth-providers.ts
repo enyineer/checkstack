@@ -2,6 +2,7 @@ import type {
   AuthGenericOAuthProvider,
   AuthStrategy,
 } from "@checkstack/auth-backend-api";
+import { isBuiltInOAuthProvider } from "@checkstack/auth-backend-api/host";
 import type { GenericOAuthConfig } from "better-auth/plugins";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
 
@@ -71,8 +72,8 @@ function genericConfigOf({
 
 /**
  * Turn the enabled `kind: "oauth"` strategies into better-auth providers.
- * `social` strategies use the built-in factory named by the strategy id;
- * `generic` strategies are described by the strategy itself, so a provider
+ * A built-in provider uses better-auth's own factory named by the strategy id;
+ * every other strategy describes its provider itself, so a provider
  * better-auth does not ship needs no core edit. A strategy that cannot be wired
  * is reported in `skipped`, never silently dropped.
  */
@@ -98,18 +99,17 @@ export function buildOAuthProviders({
       continue;
     }
     try {
-      if (definition.protocol === "social") {
+      if (isBuiltInOAuthProvider({ definition })) {
         const factory = socialFactories[strategy.id];
         if (typeof factory !== "function") {
           result.skipped.push({
             id: strategy.id,
-            reason: `"${strategy.id}" is not a better-auth built-in social provider; use protocol "generic"`,
+            reason: `"${strategy.id}" is not a better-auth built-in provider; describe it with protocol "generic"`,
           });
           continue;
         }
-        const options = definition.options?.({ config }) ?? config;
         result.socialProviders[strategy.id] = (factory as SocialFactory)(
-          options,
+          config,
         );
       } else {
         result.genericProviders.push(

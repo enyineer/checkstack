@@ -42,8 +42,7 @@ export interface AuthOAuthMappedProfile {
 }
 
 /**
- * A generic OAuth 2.0 / OIDC provider as better-auth's generic OAuth plugin is
- * configured with it. Built from the strategy's CURRENT (decrypted) config, so
+ * A generic OAuth 2.0 / OIDC provider. Built from the strategy's CURRENT (decrypted) config, so
  * a saved change takes effect on the next reload.
  */
 export interface AuthGenericOAuthProvider {
@@ -72,30 +71,17 @@ export interface AuthGenericOAuthProvider {
 }
 
 /**
- * How better-auth talks to an OAuth 2.0 / OIDC identity provider. Declared by a
- * `kind: "oauth"` strategy. The `protocol` is static (the login page needs it
- * before any config is read):
- *
- * - `social`: one of better-auth's built-in providers (`github`, `google`,
- *   `microsoft`, ...). The strategy id MUST be the better-auth provider name
- *   (it is the account's provider id), so only a built-in strategy can use it;
- *   `options` builds the better-auth provider options from the config (default:
- *   the config itself).
- * - `generic`: ANY other provider. `describe` returns its endpoints (an OIDC
- *   discovery URL, or the three endpoint URLs) and the platform wires
- *   better-auth's generic OAuth plugin for it under the strategy id. No core
- *   edit and no better-auth release is needed to add a provider.
+ * How the platform talks to an OAuth 2.0 / OIDC identity provider. Declared by a
+ * `kind: "oauth"` strategy. `describe` returns the provider's endpoints (an OIDC
+ * discovery URL, or the three endpoint URLs) built from the strategy's current
+ * config, and the platform runs the sign-in, the callback and Connect under the
+ * strategy id. No core edit is needed to add a provider.
  */
-export type AuthOAuthDefinition<Config = unknown> =
-  | {
-      protocol: "social";
-      /** The better-auth provider options; defaults to the config itself. */
-      options?(args: { config: Config }): Record<string, unknown>;
-    }
-  | {
-      protocol: "generic";
-      describe(args: { config: Config }): AuthGenericOAuthProvider;
-    };
+export interface AuthOAuthDefinition<Config = unknown> {
+  /** Any OAuth 2.0 / OIDC provider, described by `describe`. */
+  protocol: "generic";
+  describe(args: { config: Config }): AuthGenericOAuthProvider;
+}
 
 /**
  * A sign-in method (email and password, GitHub, LDAP, SAML, any OIDC provider).
@@ -144,7 +130,7 @@ export interface AuthStrategy<
   supportsLinkIntent?: boolean;
 
   /**
-   * Required for `kind: "oauth"`: describes the provider to better-auth. See
+   * Required for `kind: "oauth"`: describes the provider. See
    * {@link AuthOAuthDefinition}.
    */
   oauth?: AuthOAuthDefinition<Config>;

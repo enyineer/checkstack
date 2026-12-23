@@ -410,7 +410,7 @@ describe("Auth Router", () => {
           id: "github",
           kind: "oauth",
           label: "GitHub",
-          oauth: { protocol: "social" },
+          oauth: { protocol: "generic", describe: () => ({ clientId: "id" }) },
           clientFlow: undefined,
           config: new Versioned({ version: 1, schema: z.object({}) }),
         }),

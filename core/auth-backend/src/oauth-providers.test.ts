@@ -2,6 +2,7 @@ import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
 import { Versioned } from "@checkstack/common";
 import type { AuthStrategy } from "@checkstack/auth-backend-api";
+import { builtInOAuthProvider } from "@checkstack/auth-backend-api/host";
 import { buildOAuthProviders } from "./oauth-providers";
 
 const config = new Versioned({ version: 1, schema: z.object({}) });
@@ -16,12 +17,12 @@ const strategy = (
 });
 
 describe("buildOAuthProviders", () => {
-  it("wires a social strategy through the built-in factory named by its id", () => {
+  it("wires a built-in provider through the built-in factory named by its id", () => {
     const github = mock((options: unknown) => ({ built: options }));
     const result = buildOAuthProviders({
       strategies: [
         {
-          strategy: strategy({ id: "github", oauth: { protocol: "social" } }),
+          strategy: strategy({ id: "github", oauth: builtInOAuthProvider() }),
           config: { clientId: "id" },
         },
       ],
@@ -33,26 +34,6 @@ describe("buildOAuthProviders", () => {
     expect(github).toHaveBeenCalledWith({ clientId: "id" });
     expect(result.genericProviders).toEqual([]);
     expect(result.skipped).toEqual([]);
-  });
-
-  it("lets a social strategy shape the better-auth options from its config", () => {
-    const github = mock((options: unknown) => options);
-    buildOAuthProviders({
-      strategies: [
-        {
-          strategy: strategy({
-            id: "github",
-            oauth: {
-              protocol: "social",
-              options: ({ config: c }) => ({ renamed: c }),
-            },
-          }),
-          config: { a: 1 },
-        },
-      ],
-      socialFactories: { github },
-    });
-    expect(github).toHaveBeenCalledWith({ renamed: { a: 1 } });
   });
 
   it("adds a provider better-auth does not ship, without any core edit (F3)", () => {
@@ -116,11 +97,11 @@ describe("buildOAuthProviders", () => {
     ).toBe("42");
   });
 
-  it("reports (never silently drops) a social strategy better-auth has no provider for", () => {
+  it("reports (never silently drops) a built-in provider better-auth has no provider for", () => {
     const result = buildOAuthProviders({
       strategies: [
         {
-          strategy: strategy({ id: "acme.x", oauth: { protocol: "social" } }),
+          strategy: strategy({ id: "acme.x", oauth: builtInOAuthProvider() }),
           config: {},
         },
         { strategy: strategy({ id: "broken" }), config: {} },
@@ -149,7 +130,7 @@ describe("buildOAuthProviders", () => {
           config: {},
         },
         {
-          strategy: strategy({ id: "github", oauth: { protocol: "social" } }),
+          strategy: strategy({ id: "github", oauth: builtInOAuthProvider() }),
           config: {},
         },
       ],

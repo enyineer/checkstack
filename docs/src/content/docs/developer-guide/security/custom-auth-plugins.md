@@ -67,7 +67,7 @@ An `oauth` method has no `clientFlow`: the platform derives it. A `local-credent
 
 ### Adding an OAuth or OIDC provider
 
-better-auth ships providers for GitHub, Google and others. Any other provider is a `generic` definition: describe its endpoints and the platform wires better-auth's generic OAuth plugin for it. No core edit is needed.
+Describe your provider with a `generic` definition: its endpoints, or its OIDC discovery URL. The platform runs the whole sign-in from that description. No core edit is needed.
 
 ```ts
 const strategy: AuthStrategy<OidcConfig> = {
@@ -91,7 +91,7 @@ const strategy: AuthStrategy<OidcConfig> = {
 };
 ```
 
-A built-in better-auth provider uses `oauth: { protocol: "social" }` and its strategy id must be better-auth's provider name (it is the account's provider id), so only a built-in strategy can. Sign-in, the callback (`/api/auth/callback/<strategy id>`) and Connect work the same for both. A provider that cannot be wired (an unknown social provider, a `describe` that throws) is reported in the log and skipped, never silent.
+The callback is `/api/auth/callback/<strategy id>`, and Connect on the profile page works without extra code. A provider that cannot be wired (a `describe` that throws) is reported in the log and skipped, never silent. The GitHub method that ships with Checkstack uses a provider built into the sign-in library; that shortcut is internal to the platform.
 
 ## The `auth-*` naming convention
 
