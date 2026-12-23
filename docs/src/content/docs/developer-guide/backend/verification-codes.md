@@ -7,48 +7,55 @@ description: "Prove that the signed-in user controls an outside address with a 6
 
 ## Issue and confirm
 
-Depend on the service in `registerInit`, issue a code for the signed-in user, deliver it, and confirm what the user types:
+You need two procedures: one that sends a code to the address, one that checks what the user types. Depend on `coreServices.verification` in `registerInit` and hand the service to your router:
 
 ```ts
-import { coreServices } from "@checkstack/backend-api";
+import { ORPCError } from "@orpc/server";
+import { implementContract, type VerificationService } from "@checkstack/backend-api";
+import { resolveText } from "@checkstack/common";
 
-env.registerInit({
-  deps: { verification: coreServices.verification },
-  init: async ({ verification }) => {
+export const createConnectRouter = ({ verification }: { verification: VerificationService }) => {
+  const os = implementContract(connectContract);
+  return os.router({
     // 1. The signed-in user asks to connect something.
-    const issued = await verification.issue({
-      userId: user.id,
-      purpose: "notification.identity", // <pluginId>.<what>
-      subject: "backstage:user:default/jane", // what is being proven
-      requester: { name: user.name, email: user.email },
-      action: "send Checkstack alerts to this Backstage user",
-      context: { entityRef: "user:default/jane" }, // optional, shown on the confirm screen
-    });
-    if (!issued.ok) {
-      // "rate-limited": ask again after issued.retryAfterMs
-      return;
-    }
-    // 2. You deliver it. issued.message is ready-to-send text:
-    // "Jane Doe (jane@acme.com) asked to send Checkstack alerts to this
-    // Backstage user. Your Checkstack verification code is 482 913. It
-    // expires in 10 minutes. If this wasn't you, ignore this message."
-    await sendToBackstage({ text: issued.message });
+    requestCode: os.requestCode.handler(async ({ input, context: { user } }) => {
+      const issued = await verification.issue({
+        userId: user.id,
+        purpose: "acme-chat.identity", // <pluginId>.<what>
+        subject: `acme:${input.account}`, // what is being proven
+        requester: { name: user.name ?? user.id, email: user.email },
+        action: "send Checkstack alerts to this account",
+        context: { account: input.account }, // optional, shown on the confirm screen
+      });
+      if (!issued.ok) {
+        // "rate-limited": ask again after issued.retryAfterMs
+        throw new ORPCError("TOO_MANY_REQUESTS", { message: "Try again later." });
+      }
+      // 2. You deliver it. issued.message is ready-to-send text:
+      // "Jane Doe (jane@acme.com) asked to send Checkstack alerts to this
+      // account. Your Checkstack verification code is 482 913. It expires
+      // in 10 minutes. If this wasn't you, ignore this message."
+      await sendToAccount({ account: input.account, text: resolveText(issued.message) });
+      return { challengeId: issued.challengeId };
+    }),
 
     // 3. Later, the same signed-in user types the code.
-    const result = await verification.confirm({
-      userId: user.id,
-      purpose: "notification.identity",
-      challengeId: issued.challengeId,
-      code: input.code,
-    });
-    if (result.ok) {
+    confirmCode: os.confirmCode.handler(async ({ input, context: { user } }) => {
+      const result = await verification.confirm({
+        userId: user.id,
+        purpose: "acme-chat.identity",
+        challengeId: input.challengeId,
+        code: input.code,
+      });
       // result.subject and result.context are the values you issued with.
-    }
-  },
-});
+      if (result.ok) await saveConnection({ userId: user.id, account: result.context.account });
+      return { ok: result.ok };
+    }),
+  });
+};
 ```
 
-Return `challengeId` to your frontend and send it back with the typed code. The code itself never leaves your delivery path: never return it to the browser, store it or log it.
+Your frontend sends `challengeId` back with the typed code. The code itself never leaves your delivery path: never return it to the browser, store it or log it.
 
 ## Reference
 
@@ -64,7 +71,7 @@ interface VerificationService {
     ttlMs?: number; // default 10 min, 1 min to 1 h
     maxAttempts?: number; // default 5, max 10
   }): Promise<
-    | { ok: true; challengeId: string; code: string; expiresAt: Date; message: string }
+    | { ok: true; challengeId: string; code: string; expiresAt: Date; message: Text }
     | { ok: false; reason: "rate-limited"; retryAfterMs: number }
   >;
 
@@ -120,8 +127,26 @@ interface VerificationService {
 
 - **Chat accounts behind Acknowledge buttons.** An unlinked click on a button in Slack, Discord or Telegram replies (only to the clicker) with a link and a code bound to the Checkstack user the alert was sent to. That user signs in, enters the code, and the chat account is linked (purpose `notification.chat-link`). See [Digests, threads and interactions](/checkstack/developer-guide/backend/notifications/digests-threads-interactions/).
 - **Team channels.** A new or re-addressed team channel gets a code through its own strategy; a team manager types it back before the channel receives alerts (purpose `notification.team-channel`, subject `team-channel:<id>`, the context carries an address fingerprint). See [Team channels](/checkstack/developer-guide/backend/notifications/team-channels/).
-
 - **Approving an account link request.** When a new external sign-in matches an existing user's email, the owner of that account can approve it themselves with a code (purpose `auth.link-identity`, subject = the link request id, `userId` = the existing user). The code goes only to a channel that account confirmed before: its verified, non-placeholder email, or a linked chat identity. Channels come from `linkCodeChannelExtensionPoint` (`@checkstack/auth-backend-api`), which notification-backend contributes to, so auth never imports notification code. The code is only accepted in the browser holding the HttpOnly `checkstack_link_flow` cookie set by the sign-in that created the request. See [Connect sign-in methods](/checkstack/user-guide/guides/connect-sign-in-methods/#approve-it-yourself-with-a-code).
+
+## Test it
+
+`createFakeVerificationService` issues real codes in memory:
+
+```ts
+import { createFakeVerificationService } from "@checkstack/test-utils-backend";
+
+const verification = createFakeVerificationService();
+const issued = await verification.issue({ ...request, userId: "u1" });
+if (!issued.ok) throw new Error("rate-limited");
+const result = await verification.confirm({
+  userId: "u1",
+  purpose: request.purpose,
+  challengeId: issued.challengeId,
+  code: issued.code,
+});
+expect(result.ok).toBe(true);
+```
 
 ## When not to use it
 

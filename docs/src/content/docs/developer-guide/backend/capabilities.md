@@ -30,7 +30,7 @@ isRuleGranted({ granted, rule: incidentAccess.incident.read }); // an AccessRule
 Never write `rules.includes("*") || rules.includes(id)` by hand. The RPC middleware, the command palette, delegation checks, notification gates and `isAccessRuleSatisfied` (used by the frontend) all call `isRuleGranted`.
 
 > [!NOTE]
-> Team grants (per-resource viewer, editor, owner) only know `read` and `manage`. `teamActionForLevel` maps an `operate` rule to `manage` for team checks, which fails closed until a team Responder role exists.
+> Team roles use the same three levels: a Viewer may `read`, a Responder may also `operate`, an Editor or Owner may also `manage`. See [team roles and the actions they satisfy](/checkstack/developer-guide/backend/teams/#team-roles-and-the-actions-they-satisfy).
 
 ## Defining capabilities
 
@@ -40,8 +40,8 @@ Declare capabilities in the owning plugin's `*-common` package next to its acces
 export type CapabilityLevel = "view" | "operate" | "edit" | "admin";
 
 export interface CapabilityInput<LocalKey extends string = string> {
-  title: string;
-  description: string;
+  title: Text;
+  description: Text;
   level: CapabilityLevel;
   rules: readonly AccessRule[];
   requires?: ReadonlyArray<CapabilityRef | LocalKey>;

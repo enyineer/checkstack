@@ -61,8 +61,8 @@ export class StorageNotConfiguredError extends StorageError {
       code: "not-configured",
       message:
         sizeClass === "large"
-          ? "No large-file storage is configured. An administrator can set it up in Settings > Storage (S3-compatible storage or a local folder)."
-          : "No storage adapter is configured for small files. An administrator can set it up in Settings > Storage.",
+          ? "No large-file storage is configured. An administrator can set it up in Settings > Platform > Storage (S3-compatible storage or a local folder)."
+          : "No storage adapter is configured for small files. An administrator can set it up in Settings > Platform > Storage.",
     });
     this.name = "StorageNotConfiguredError";
     this.sizeClass = sizeClass;

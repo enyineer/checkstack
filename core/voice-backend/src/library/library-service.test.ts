@@ -914,7 +914,7 @@ describe("upload of a pinned file (an air-gapped install)", () => {
         state: {
           state: "unconfigured",
           message:
-            "No large-file storage is configured. An administrator can set it up in Settings > Storage.",
+            "No large-file storage is configured. An administrator can set it up in Settings > Platform > Storage.",
         },
       }),
     });
@@ -925,7 +925,7 @@ describe("upload of a pinned file (an air-gapped install)", () => {
         contentLength: bytes.byteLength,
         body: stream(bytes),
       }),
-    ).rejects.toThrow(/Settings > Storage/);
+    ).rejects.toThrow(/Settings > Platform > Storage/);
   });
 
   it("a file that is already stored is not stored twice", async () => {

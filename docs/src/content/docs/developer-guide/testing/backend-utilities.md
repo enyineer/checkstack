@@ -816,7 +816,7 @@ export const pagingExtensionPoint = createExtensionPoint<PagingExtensionPoint>({
 
 `register()` runs in the environment an instance gives it, and `init()` is followed by the contract checks of the host, so a plugin that would not start fails its test with the same coded error (see [Boot rules and errors](/checkstack/developer-guide/reference/boot-rules/)). The id rules for installed plugins apply too; pass `firstParty: true` for a plugin that ships with the platform.
 
-Every core service has a fake by default (logger, in-memory database mock, config and settings, queue, event bus, signals, fetch, auth). Replace one with `database`, `services` or `apis` (typed `mockApi(...)` clients for cross-plugin RPC). A plugin that asks for a service the test did not provide fails with a message naming it, instead of receiving `undefined`.
+The core services most plugins use have a fake by default: logger, database mock, config, settings, queue, cache, event bus, signals, fetch, auth, RPC. Replace one with `database`, `services` or `apis` (typed `mockApi(...)` clients for cross-plugin RPC). A plugin that asks for a service the test did not provide fails with a message naming it, instead of receiving `undefined`.
 
 ### Principals
 

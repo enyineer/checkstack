@@ -1,13 +1,11 @@
 ---
-title: "Drizzle Schema Isolation"
+title: "Drizzle schema isolation"
 description: "Per-plugin Postgres schema isolation, how the loader sets search_path, and how to define tables in your plugin."
 ---
 
-## Overview
+Each plugin has its own database schema, for example `plugin_catalog`. You define tables without a prefix, generate migrations, and the platform applies them to your schema when your plugin starts.
 
-Each plugin in Checkstack has its own isolated database schema (e.g., `plugin_catalog`, `plugin_auth`). This ensures plugins don't conflict with each other and allows for clean separation of concerns.
-
-## How It Works
+## Define tables
 
 Plugins define tables using Drizzle's `pgTable()` function. At runtime, the plugin loader sets `search_path` on each plugin's database connection to route queries to the correct schema.
 
@@ -25,7 +23,7 @@ export const items = pgTable("items", {
 });
 ```
 
-## Generated Migrations
+## Generate migrations
 
 When you run `bun run generate` (which runs `checkstack-migrate-generate`, one shared drizzle config for every backend, so a package has no `drizzle.config.ts` of its own), Drizzle produces **schema-agnostic** migrations:
 
@@ -139,7 +137,7 @@ The whole pass for a plugin runs under a session advisory lock (one key per plug
 
 4. Try it against a database at the previous version, not only an empty one. `bun run dev` keeps its database between runs, so it is one.
 
-## Migration Tracking
+## Migration tracking
 
 > [!IMPORTANT]
 > Each plugin's migrations are tracked in its own `plugin_{id}.__drizzle_migrations` table. This is configured automatically by the plugin loader using the `migrationsSchema` option.
@@ -201,7 +199,7 @@ Backend plugins with database schemas need:
 
 A scaffolded plugin has them. `checkstack-migrate-generate` comes from `@checkstack/drizzle-helper` and brings the drizzle configuration.
 
-## Schema Naming Convention
+## Schema names
 
 Schema names follow the pattern `plugin_{pluginId}`:
 
@@ -211,7 +209,7 @@ Schema names follow the pattern `plugin_{pluginId}`:
 
 > **Note**: A dash stays a dash, so quote the name in SQL you type yourself: `SELECT * FROM "plugin_my-feature"."items"`.
 
-## SafeDatabase Type
+## The SafeDatabase type
 
 Plugin database interactions should use `SafeDatabase<S>` instead of `NodePgDatabase<S>`:
 
@@ -222,35 +220,13 @@ import type * as schema from "./schema";
 type Db = SafeDatabase<typeof schema>;
 ```
 
-**Why SafeDatabase?**
-
-Drizzle's `NodePgDatabase` includes a `query` property for the [Relational Query API](https://orm.drizzle.team/docs/rqb). However, this API bypasses PostgreSQL's `search_path` mechanism and can access tables in other schemas, which breaks plugin isolation.
-
-The platform's scoped database proxy **blocks relational queries at runtime** and throws an error. `SafeDatabase` prevents this at **compile-time** by omitting the `query` property:
+The [relational query API](https://orm.drizzle.team/docs/rqb) (`db.query.*`) names tables of the wrong schema, so the scoped database throws when you use it. `SafeDatabase` leaves it out, which makes the mistake a type error:
 
 ```typescript
-// SafeDatabase is just NodePgDatabase without 'query'
+// NodePgDatabase without `query`
 type SafeDatabase<S> = Omit<NodePgDatabase<S>, "query">;
-```
 
-**Blocked API:**
-
-```typescript
-// ❌ This will fail at runtime (blocked by scoped database proxy)
-const config = await db.query.items.findFirst({
-  where: eq(items.id, id),
-});
-```
-
-**Recommended Pattern:**
-
-```typescript
-// ✅ Use standard select queries
-const [config] = await db
-  .select()
-  .from(items)
-  .where(eq(items.id, id))
-  .limit(1);
+const [item] = await db.select().from(items).where(eq(items.id, id)).limit(1);
 ```
 
 ## Batching queries with `withScopedTransaction`
@@ -309,7 +285,8 @@ dedicated client from a **separate lock pool** (NOT the shared admin pool),
 acquires the session lock on it, and returns a handle whose `release()` runs
 the unlock on the SAME client before returning it to the pool. Use it for
 locks held for a long time (e.g. an election held across a slow background
-job), where a long-open transaction would be unacceptable:
+job), where a long-open transaction would be unacceptable. Take it in a job,
+never in `init`, which every other plugin waits for:
 
 ```typescript
 import { coreServices } from "@checkstack/backend-api";
@@ -317,13 +294,21 @@ import { coreServices } from "@checkstack/backend-api";
 env.registerInit({
   deps: { advisoryLock: coreServices.advisoryLock },
   init: async ({ advisoryLock }) => {
-    const lock = await advisoryLock.tryAcquire("my-plugin.some-election");
-    if (!lock) return; // another instance holds it
-    try {
-      await doTheLongRunningWork();
-    } finally {
-      await lock.release();
-    }
+    env.registerJob({
+      id: "rebuild-index",
+      label: "Rebuild the search index",
+      cron: "17 3 * * *",
+      run: async () => {
+        // A manual rebuild takes the same lock.
+        const lock = await advisoryLock.tryAcquire("my-plugin.rebuild-index");
+        if (!lock) return; // it is running already
+        try {
+          await doTheLongRunningWork();
+        } finally {
+          await lock.release();
+        }
+      },
+    });
   },
 });
 ```
@@ -394,7 +379,7 @@ forever. Tunable env vars: `DATABASE_POOL_MAX` (default 20),
 `DATABASE_LOCK_POOL_MAX` (default 10), `DATABASE_POOL_IDLE_TIMEOUT_MS`
 (default 30s).
 
-## See Also
+## Next steps
 
-- [Backend Plugins](/checkstack/developer-guide/backend/plugins/)
-- [Plugin Templates](/checkstack/developer-guide/examples/plugin-templates/)
+- [Backend plugins](/checkstack/developer-guide/backend/plugins/)
+- [Plugin templates](/checkstack/developer-guide/examples/plugin-templates/)

@@ -121,7 +121,7 @@ Downloads follow the [outbound network settings](/checkstack/user-guide/guides/r
 
 Each local card has **Install without internet access**. It lists the pinned files of the entry (the same URL, SHA-256 and size as the offline bundle). On a computer with internet access download each file, then upload it here:
 
-1. Configure large-file storage first (an S3-compatible bucket or a shared folder in **Settings > Storage**). Without it the page says so and the upload controls stay disabled.
+1. Configure large-file storage first (an S3-compatible bucket or a shared folder in **Settings > Platform > Storage**). Without it the page says so and the upload controls stay disabled.
 2. Choose the file under its row. The server streams it into the shared storage and checks the pinned SHA-256 and size while writing. A file that does not match is rejected with a clear message and nothing is stored. The row turns **Uploaded** when the file is accepted.
 3. Click **Install** (or **Switch model**). Every server pulls the files from your storage and never contacts the internet.
 

@@ -1,13 +1,13 @@
 ---
-title: "Command Palette & Search"
+title: "Command palette and search"
 description: Add commands, shortcuts and searchable entities to the command palette, visible only to people who may use them.
 ---
 
-The Command Palette provides a unified, keyboard-accessible interface for navigating the application and executing commands. Plugins can contribute both **commands** (actionable items with optional keyboard shortcuts) and **searchable entities** (like systems, incidents, etc.) to the palette.
+The command palette finds pages, things and actions from the keyboard. Your plugin can add **commands** (an action or page, with an optional shortcut) and **searchable entities** (your items by name).
 
 ## Overview
 
-The command palette system consists of three packages:
+The palette consists of four packages. A plugin depends on the first one only:
 
 | Package | Purpose |
 |---------|---------|
@@ -16,13 +16,13 @@ The command palette system consists of three packages:
 | `@checkstack/command-common` | Shared types and RPC contract |
 | `@checkstack/command-frontend` | Frontend hooks for search and shortcuts |
 
-## Registering Commands
+## Register commands
 
 Commands are actionable items that navigate users to specific routes. They can have keyboard shortcuts for quick access.
 
-### Simple Command Registration
+### Your first command
 
-For most plugins, use the simplified `commands` API:
+Register all commands of your plugin in one call. A second `register({ commands })` from the same plugin throws.
 
 ```typescript
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
@@ -54,14 +54,14 @@ env.getExtensionPoint(searchProviderExtensionPoint).register({
 });
 ```
 
-### CommandDefinition Properties
+### CommandDefinition properties
 
 | Property | Type | Required | Description |
 |----------|------|----------|-------------|
 | `id` | `string` | ✅ | Local ID (stored as `<pluginId>.<id>`; a duplicate throws naming the plugin) |
 | `label` | `Text` | ✅ | Display name in the palette |
 | `subtitle` | `Text` | ❌ | Secondary description text |
-| `icon` | `string` | ❌ | Lucide icon name (e.g., "AlertCircle", "Wrench") |
+| `icon` | `LucideIconName` | ❌ | Lucide icon name, for example `"Plus"` or `"Wrench"` |
 | `shortcuts` | `string[]` | ❌ | Keyboard shortcuts (e.g., `["meta+shift+i", "ctrl+shift+i"]`) |
 | `route` | `string` | ✅ | Navigation route when command is executed |
 | `gate` | `Gate` | ❌ | Who may run it: the same `gate` its route declares |
@@ -74,7 +74,7 @@ gate: { procedure: myContract.createItem },
 
 The host evaluates it like a route's gate (see [Access gating](/checkstack/developer-guide/frontend/access-gating/)): a person whose team may create or operate the item sees the command without holding the global rule. Use `{ anyRule: [...] }` only for a page no team can hold a grant on. A visitor who is not signed in gets only commands whose gate they pass; a command without a gate is hidden from them.
 
-### Keyboard Shortcuts
+### Keyboard shortcuts
 
 Shortcuts use a cross-platform format:
 - `meta` = ⌘ on Mac, Windows key on Windows
@@ -87,7 +87,7 @@ For cross-platform support, define both variants:
 shortcuts: ["meta+shift+i", "ctrl+shift+i"]
 ```
 
-## Registering Searchable Entities
+## Register searchable entities
 
 For searchable entities (like systems, incidents, etc.), use the `providers` option. A plugin may contribute several providers; a provider id that is already registered throws, naming both plugins.
 
@@ -95,6 +95,8 @@ For searchable entities (like systems, incidents, etc.), use the `providers` opt
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { pluginMetadata, myAccess } from "@checkstack/my-plugin-common";
 import { resolveRoute } from "@checkstack/common";
+import { containsPattern } from "@checkstack/backend-api";
+import { ilike } from "drizzle-orm";
 import * as schema from "./schema";
 
 env.getExtensionPoint(searchProviderExtensionPoint).register({
@@ -105,15 +107,14 @@ env.getExtensionPoint(searchProviderExtensionPoint).register({
       order: 0, // Lower = appears first (default: 100, commands use 20)
       // One typed object: the query and a context that can grow.
       search: async ({ query, context: { filterAccessibleIds, limit, signal } }) => {
-        const db = getDatabase(); // Your database access
-        const items = await db.select().from(schema.items);
-        const q = query.toLowerCase();
-        const matching = items.filter(
-          (item) =>
-            !q ||
-            item.name.toLowerCase().includes(q) ||
-            item.description?.toLowerCase().includes(q)
-        );
+        // Search in SQL. Read a few more than `limit`: some may be hidden below.
+        const matching = await database
+          .select()
+          .from(schema.items)
+          .where(query ? ilike(schema.items.name, containsPattern(query)) : undefined)
+          .orderBy(schema.items.name)
+          .limit(limit * 4);
+        signal.throwIfAborted(); // the palette stopped waiting
 
         // REQUIRED for entity results: keep only items the caller may read.
         const readable = await filterAccessibleIds({
@@ -145,7 +146,7 @@ Do not put a `gate` on an entity result. A gate answers for the TYPE; `filterAcc
 
 Texts (`label`, `title`, `subtitle`, `category`) are `Text`. A dotted result id must start with the contributing plugin's id; a plugin that keeps ids from before it owned the namespace declares them on the provider with `aliasNamespaces`. Anything else throws, so a plugin cannot mint results that look like another plugin's.
 
-### SearchResult Properties
+### SearchResult properties
 
 | Property | Type | Required | Description |
 |----------|------|----------|-------------|
@@ -191,11 +192,11 @@ callers see every non-private entity only when the anonymous role holds the
 rule, and
 service callers see everything. It fails closed on an auth-service error.
 
-## Access Handling
+## Access
 
 A command's `gate` may name any plugin's procedure or rule, for example `{ procedure: catalogContract.listSystems }` for a third-party command that opens a catalog page. The host decides with the caller's rules and team grants, so nothing has to be repeated in the browser. When the team grants cannot be read, a command that needs one is left out.
 
-## URL Action Parameters
+## Open a dialog from a command
 
 When the create flow is a full-page editor with its own route (the incident plugin's `/incidents/new`), point the command at that route and skip the query parameter. To deep-link into a create dialog instead, handle a URL parameter in your frontend:
 
@@ -220,7 +221,7 @@ function MyConfigPage() {
 }
 ```
 
-## Complete Example: Incident Plugin
+## Complete example: the incident plugin
 
 Here's how the incident plugin registers its commands:
 
@@ -263,9 +264,9 @@ export default createBackendPlugin({
 });
 ```
 
-## Architecture Notes
+## How it works
 
-### Backend Flow
+### Backend
 
 1. Plugins call `register()` on the `searchProviderExtensionPoint` handle during `init`
 2. The command backend aggregates all providers
@@ -277,7 +278,7 @@ export default createBackendPlugin({
    - Commands are filtered by their `gate`
    - Filtered results are returned to the frontend
 
-### Frontend Flow
+### Frontend
 
 1. `GlobalShortcuts` component fetches commands on mount
 2. Global keyboard listeners are registered for all shortcuts
@@ -285,6 +286,26 @@ export default createBackendPlugin({
 4. As the user types, results are filtered by the query
 5. Selecting a result navigates to the specified route
 
-### Access Filtering
+### Access filtering
 
 The backend filters, once: a provider narrows its entity results with `filterAccessibleIds`, and the host drops every command whose `gate` the caller does not pass. The browser only receives what the caller may use, so global shortcuts need no check of their own. The page behind a command still enforces its own access.
+
+## Test it
+
+`createTestPlugin` records what your plugin contributed, so a test needs no palette:
+
+```ts
+import { expect, it } from "bun:test";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
+import { createTestPlugin } from "@checkstack/test-utils-backend";
+import plugin from "./index";
+
+it("offers the create command behind the create gate", async () => {
+  const t = createTestPlugin({ plugin });
+  await t.init();
+  const [{ args }] = t.contributionsTo(searchProviderExtensionPoint);
+  expect(args[0]).toMatchObject({
+    commands: [{ id: "create", gate: { procedure: myContract.createItem } }],
+  });
+});
+```
