@@ -90,6 +90,7 @@
   },
   "automation": {
     "problems.evidence": [
+      "automation.problem-evidence.automation.definition-broken",
       "automation.problem-evidence.automation.problem",
       "automation.problem-evidence.automation.run-failing"
     ],
