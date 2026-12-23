@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { ResourcePicker } from "../src/components/ResourcePicker";
 import { Label } from "../src/components/Label";
+import { pressToOpen } from "./support/play";
 
 const meta: Meta<typeof ResourcePicker> = {
   title: "Components/Inputs/ResourcePicker",
@@ -51,7 +52,10 @@ const Demo = ({ multiple, initial }: { multiple?: boolean; initial?: string | st
   );
 };
 
-export const Single: Story = { render: () => <Demo /> };
+export const Single: Story = {
+  render: () => <Demo />,
+  play: pressToOpen({ name: "System", role: "combobox" }),
+};
 
 export const Multiple: Story = {
   render: () => <Demo multiple initial={["system-1", "system-2"]} />,

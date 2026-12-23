@@ -47,7 +47,7 @@ export const Last24Hours: Story = {
     }),
   },
   render: (args) => (
-    <div className="w-[480px]">
+    <div className="w-full max-w-[480px]">
       <HeartbeatStrip {...args} />
     </div>
   ),
@@ -56,7 +56,7 @@ export const Last24Hours: Story = {
 export const AllUp: Story = {
   args: { ariaLabel: "24 h", axis: "auto", buckets: day({ overrides: {} }) },
   render: (args) => (
-    <div className="w-[480px]">
+    <div className="w-full max-w-[480px]">
       <HeartbeatStrip {...args} />
     </div>
   ),
@@ -81,7 +81,7 @@ export const CompactRow: Story = {
 export const AxisOnly: Story = {
   args: { ariaLabel: "24 h", buckets: day({ overrides: {} }) },
   render: (args) => (
-    <div className="w-[480px]">
+    <div className="w-full max-w-[480px]">
       <HeartbeatStrip {...args} />
       <HeartbeatAxis
         ticks={[
@@ -98,7 +98,7 @@ export const AxisOnly: Story = {
 export const Empty: Story = {
   args: { ariaLabel: "No runs yet", buckets: [] },
   render: (args) => (
-    <div className="w-[480px]">
+    <div className="w-full max-w-[480px]">
       <HeartbeatStrip {...args} />
     </div>
   ),
@@ -107,7 +107,7 @@ export const Empty: Story = {
 export const SingleBucket: Story = {
   args: { ariaLabel: "One run", buckets: [{ status: "up" }] },
   render: (args) => (
-    <div className="w-[480px]">
+    <div className="w-full max-w-[480px]">
       <HeartbeatStrip {...args} />
     </div>
   ),
@@ -116,7 +116,7 @@ export const SingleBucket: Story = {
 /** Every bucket down, and every bucket without data: both must stay legible. */
 export const AllDownAndAllNoData: Story = {
   render: () => (
-    <div className="w-[480px] space-y-3">
+    <div className="w-full max-w-[480px] space-y-3">
       <HeartbeatStrip
         ariaLabel="All down"
         buckets={Array.from({ length: 96 }, (): HeartbeatBucket => ({ status: "down" }))}
@@ -132,7 +132,7 @@ export const AllDownAndAllNoData: Story = {
 /** 1 000 buckets in 480 px: dense strips must not overflow or blur into one colour. */
 export const VeryManyBuckets: Story = {
   render: () => (
-    <div className="w-[480px]">
+    <div className="w-full max-w-[480px]">
       <HeartbeatStrip
         ariaLabel="1000 runs"
         buckets={Array.from({ length: 1000 }, (_, i): HeartbeatBucket => ({

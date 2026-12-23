@@ -4,6 +4,7 @@ import {
   TraceWaterfall,
   type WaterfallSpan,
 } from "../../src/components/charts";
+import { LightAndDarkPanes } from "../support/ThemePane";
 
 const T0 = Date.UTC(2026, 0, 1, 12, 0, 0);
 
@@ -222,19 +223,9 @@ function buildLargeTrace(): WaterfallSpan[] {
 
 export const LightAndDark: Story = {
   render: () => (
-    <div className="grid gap-4 lg:grid-cols-2">
-      {(["light", "dark"] as const).map((theme) => (
-        <div
-          key={theme}
-          className={`${theme} rounded-xl border bg-surface p-4 text-foreground`}
-        >
-          <p className="mb-3 text-xs font-semibold capitalize text-muted-foreground">
-            {theme}
-          </p>
-          <TraceWaterfall spans={checkoutTrace} maxHeightClassName="max-h-[18rem]" />
-        </div>
-      ))}
-    </div>
+    <LightAndDarkPanes>
+      <TraceWaterfall spans={checkoutTrace} maxHeightClassName="max-h-[18rem]" />
+    </LightAndDarkPanes>
   ),
 };
 

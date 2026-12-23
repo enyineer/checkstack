@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Button } from "../src/components/Button";
-import { DropdownMenuItem } from "../src/components/Menu";
+import { DropdownMenuItem, MenuList } from "../src/components/Menu";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "../src/components/Popover";
+import { pressToOpen } from "./support/play";
 
 const meta: Meta = {
   title: "Components/Overlays/Popover",
@@ -29,6 +30,7 @@ export const Default: Story = {
       </PopoverContent>
     </Popover>
   ),
+  play: pressToOpen({ name: "Open popover" }),
 };
 
 /** The content is padded by default, so a caller only sets the width. */
@@ -73,10 +75,10 @@ export const FlushMenu: Story = {
         <p className="border-b border-border px-3 py-2 text-xs font-medium text-muted-foreground">
           Add to this dashboard
         </p>
-        <div role="menu" aria-label="Add" className="p-1">
+        <MenuList label="Add" className="p-1">
           <DropdownMenuItem>Chart</DropdownMenuItem>
           <DropdownMenuItem>Text</DropdownMenuItem>
-        </div>
+        </MenuList>
       </PopoverContent>
     </Popover>
   ),

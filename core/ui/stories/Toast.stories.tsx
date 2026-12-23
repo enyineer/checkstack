@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { Button } from "../src/components/Button";
 import { Toast } from "../src/components/Toast";
 import { ToastProvider, useToast } from "../src/components/ToastProvider";
+import { press } from "./support/play";
 
 const meta: Meta = {
   title: "Components/Feedback/Toast",
@@ -31,7 +32,10 @@ const Demo = () => {
   );
 };
 
-export const Triggers: Story = { render: () => <Demo /> };
+export const Triggers: Story = {
+  render: () => <Demo />,
+  play: press({ name: ["Success", "Info", "Warning", "Error"], shows: "Probe failed." }),
+};
 
 /**
  * The app mounts one `ToastProvider` at its root (the Storybook preview does
@@ -43,6 +47,7 @@ export const WithProvider: Story = {
       <Demo />
     </ToastProvider>
   ),
+  play: press({ name: "Success", shows: "Saved successfully." }),
 };
 
 /** A 200-letter address without a space: it wraps inside the card and the close button stays on it. */

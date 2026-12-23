@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
 import { FormRow } from "../src/components/FormRow";
 import { SuggestInput } from "../src/components/SuggestInput";
+import { pressToOpen } from "./support/play";
 
 const meta: Meta<typeof SuggestInput> = {
   title: "Components/Inputs/SuggestInput",
@@ -33,4 +34,5 @@ export const HeaderName: Story = {
     };
     return <Demo />;
   },
+  play: pressToOpen({ name: "Header name", role: "combobox" }),
 };

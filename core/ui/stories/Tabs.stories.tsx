@@ -50,7 +50,7 @@ const manyItems: TabItem[] = [
 const OverflowingTabs = () => {
   const [active, setActive] = useState("post");
   return (
-    <div className="w-[560px] rounded-lg border border-border bg-card p-3">
+    <div className="w-full max-w-[560px] rounded-lg border border-border bg-card p-3">
       <Tabs items={manyItems} activeTab={active} onTabChange={setActive} />
     </div>
   );

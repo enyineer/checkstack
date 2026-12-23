@@ -17,6 +17,7 @@ import {
 import { ResultTree } from "../src/components/ResultViewer/ResultTree";
 import { PickableValue } from "../src/components/ResultViewer/PickPopover";
 import { diffResultEnvelopes } from "../src/components/ResultViewer/diff.logic";
+import { pressToOpen } from "./support/play";
 
 /**
  * The building blocks `ResultViewer` composes, each on its own. Hosts use
@@ -137,6 +138,7 @@ export const PickableValuePopover: Story = {
       </PickableValue>
     </p>
   ),
+  play: pressToOpen({ name: /Add rule for/ }),
 };
 
 /** Pick mode in the tree: Enter on a value opens its popover, Shift+Enter adds directly. */

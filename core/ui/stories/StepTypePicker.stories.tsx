@@ -6,6 +6,7 @@ import {
   StepTypePickerDisclosure,
   type StepTypePickerTab,
 } from "../src/components/step-editor";
+import { press, pressToOpen } from "./support/play";
 
 const meta: Meta<typeof StepTypePicker> = {
   title: "Components/Editors/StepTypePicker",
@@ -87,8 +88,14 @@ const Demo: React.FC<{ tabs: StepTypePickerTab[] }> = ({ tabs: shown }) => {
   );
 };
 
-export const Tabbed: Story = { render: () => <Demo tabs={tabs} /> };
-export const SingleList: Story = { render: () => <Demo tabs={[tabs[0]!]} /> };
+export const Tabbed: Story = {
+  render: () => <Demo tabs={tabs} />,
+  play: pressToOpen({ name: "Add step" }),
+};
+export const SingleList: Story = {
+  render: () => <Demo tabs={[tabs[0]!]} />,
+  play: pressToOpen({ name: "Add step" }),
+};
 
 const DisclosureDemo: React.FC = () => {
   const [open, setOpen] = React.useState(false);
@@ -105,4 +112,7 @@ const DisclosureDemo: React.FC = () => {
   );
 };
 
-export const NarrowingDisclosure: Story = { render: () => <DisclosureDemo /> };
+export const NarrowingDisclosure: Story = {
+  render: () => <DisclosureDemo />,
+  play: press({ name: /Narrow the list/, shows: /Extra controls/ }),
+};

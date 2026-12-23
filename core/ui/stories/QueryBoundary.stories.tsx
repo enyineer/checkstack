@@ -107,7 +107,8 @@ export const WithData: Story = {
   ),
 };
 
-export const Disabled: Story = {
+/** The query waits for something, here for a choice. */
+export const Idle: Story = {
   render: () => (
     <QueryBoundary<string[]>
       query={staticRead({ state: "idle" })}
@@ -125,6 +126,7 @@ export const CombinedQueries: Story = {
       query={staticRead({ state: "ready", data: ["API"] })}
       queries={[staticRead({ state: "loading" })]}
       resource="checks"
+      kind="cards"
     >
       {(items) => <Body items={items} />}
     </QueryBoundary>

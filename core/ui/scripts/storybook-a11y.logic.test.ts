@@ -68,7 +68,7 @@ describe("formatSummary", () => {
         { key: "d", outcome: { status: "render-error", error: "boom" } },
       ],
     }).join("\n");
-    expect(lines).toContain("✗ b: accessibility violations: label");
+    expect(lines).toContain("✗ b: violations: label");
     expect(lines).toContain("✗ d: story failed to render: boom");
     expect(lines).toContain("Stories: 3 checked, 1 clean, 1 with violations, 1 render errors.");
   });
@@ -79,9 +79,12 @@ describe("guard: no a11y opt-out in stories", () => {
   // turns the a11y addon's check off or to "todo" would still silence the
   // addon panel, so it is not allowed either.
   it("no story or preview sets a11y test to off / todo", () => {
-    const root = path.resolve(import.meta.dirname, "..", "..");
+    const root = path.resolve(import.meta.dirname, "../../..");
     const offenders: string[] = [];
-    for (const pkg of readdirSync(root)) {
+    const packages = ["core", "plugins"].flatMap((group) =>
+      readdirSync(path.join(root, group)).map((name) => path.join(group, name)),
+    );
+    for (const pkg of packages) {
       for (const dir of ["stories", "src", ".storybook"]) {
         const base = path.join(root, pkg, dir);
         let files: string[] = [];

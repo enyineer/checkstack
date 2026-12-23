@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Button } from "../src/components/Button";
 import { Tooltip } from "../src/components/Tooltip";
+import { hoverToOpen } from "./support/play";
 
 const meta: Meta<typeof Tooltip> = {
   title: "Components/Overlays/Tooltip",
@@ -20,6 +21,7 @@ export const Default: Story = {
       <Tooltip content="How frequently this check runs against its target." />
     </div>
   ),
+  play: hoverToOpen({ name: "More information" }),
 };
 
 // `children` is an additive opt-in for a non-icon trigger.
@@ -29,6 +31,7 @@ export const CustomTrigger: Story = {
       <Button variant="ghost">Probe interval</Button>
     </Tooltip>
   ),
+  play: hoverToOpen({ name: "Probe interval" }),
 };
 
 // Long content flips/shifts near viewport edges via Radix collision handling.
@@ -39,4 +42,5 @@ export const LongContent: Story = {
       <Tooltip content="Health-check samples are retained for 90 days, then downsampled to hourly rollups for a further 12 months before deletion." />
     </div>
   ),
+  play: hoverToOpen({ name: "More information" }),
 };

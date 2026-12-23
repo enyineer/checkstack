@@ -11,6 +11,7 @@ import {
   stackedStatusBuckets,
 } from "./sample-data";
 import { LowPowerScope } from "./LowPowerScope";
+import { LightAndDarkPanes } from "../support/ThemePane";
 
 const meta: Meta<typeof StatTile> = {
   title: "Charts/StatTile",
@@ -134,24 +135,14 @@ export const ExpandedPassFail: Story = {
 
 export const LightAndDark: Story = {
   render: () => (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {(["light", "dark"] as const).map((theme) => (
-        <div
-          key={theme}
-          className={`${theme} rounded-xl border bg-surface p-4 text-foreground`}
-        >
-          <p className="mb-3 text-xs font-semibold capitalize text-muted-foreground">
-            {theme}
-          </p>
-          <StatTile
-            label="Response time"
-            value="142 ms"
-            delta={{ text: "+12 ms", direction: "up", sentiment: "bad" }}
-            sparkline={{ values: spark, ariaLabel: "Response time trend" }}
-          />
-        </div>
-      ))}
-    </div>
+    <LightAndDarkPanes>
+      <StatTile
+        label="Response time"
+        value="142 ms"
+        delta={{ text: "+12 ms", direction: "up", sentiment: "bad" }}
+        sparkline={{ values: spark, ariaLabel: "Response time trend" }}
+      />
+    </LightAndDarkPanes>
   ),
 };
 

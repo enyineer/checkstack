@@ -11,6 +11,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "../src/components/Sheet";
+import { pressToOpen } from "./support/play";
 
 const meta: Meta = {
   title: "Components/Overlays/Sheet",
@@ -39,6 +40,7 @@ export const Default: Story = {
       </SheetContent>
     </Sheet>
   ),
+  play: pressToOpen({ name: "Open sheet" }),
 };
 
 export const LargeSize: Story = {
@@ -59,6 +61,7 @@ export const LargeSize: Story = {
       </SheetContent>
     </Sheet>
   ),
+  play: pressToOpen({ name: "Open large sheet" }),
 };
 
 export const FromTheBottom: Story = {
@@ -80,6 +83,7 @@ export const FromTheBottom: Story = {
       </SheetContent>
     </Sheet>
   ),
+  play: pressToOpen({ name: "Open bottom sheet" }),
 };
 
 /**

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { DistributionBar } from "../../src/components/charts";
 import { LowPowerScope } from "./LowPowerScope";
+import { LightAndDarkPanes } from "../support/ThemePane";
 
 const meta: Meta<typeof DistributionBar> = {
   title: "Charts/DistributionBar",
@@ -45,32 +46,30 @@ export const LongTailRollsUp: Story = {
   ),
 };
 
+/** No slices, and slices that are all zero: the same to a reader. */
 export const Empty: Story = {
   render: () => (
-    <div className="max-w-xl">
+    <div className="max-w-xl space-y-4">
       <DistributionBar slices={[]} ariaLabel="Status code distribution" />
+      <DistributionBar
+        slices={[
+          { id: "a", label: "200", value: 0 },
+          { id: "b", label: "500", value: 0 },
+        ]}
+        ariaLabel="No requests"
+      />
     </div>
   ),
 };
 
 export const LightAndDark: Story = {
   render: () => (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {(["light", "dark"] as const).map((theme) => (
-        <div
-          key={theme}
-          className={`${theme} rounded-xl border bg-surface p-4 text-foreground`}
-        >
-          <p className="mb-3 text-xs font-semibold capitalize text-muted-foreground">
-            {theme}
-          </p>
-          <DistributionBar
-            slices={statusCodes}
-            ariaLabel="HTTP status code distribution"
-          />
-        </div>
-      ))}
-    </div>
+    <LightAndDarkPanes>
+      <DistributionBar
+        slices={statusCodes}
+        ariaLabel="HTTP status code distribution"
+      />
+    </LightAndDarkPanes>
   ),
 };
 
@@ -80,21 +79,6 @@ export const SingleSlice: Story = {
       <DistributionBar
         slices={[{ id: "200", label: "200", value: 982 }]}
         ariaLabel="Everything is a 200"
-      />
-    </div>
-  ),
-};
-
-/** All-zero slices carry no share: reads as no data rather than NaN widths. */
-export const AllZero: Story = {
-  render: () => (
-    <div className="max-w-xl">
-      <DistributionBar
-        slices={[
-          { id: "a", label: "200", value: 0 },
-          { id: "b", label: "500", value: 0 },
-        ]}
-        ariaLabel="No requests"
       />
     </div>
   ),

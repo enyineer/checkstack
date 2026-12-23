@@ -29,8 +29,12 @@ export const Marks: Story = {
 export const InheritsTextColour: Story = {
   render: () => (
     <div className="flex items-center gap-4">
-      <GithubIcon className="h-5 w-5 text-muted-foreground" />
-      <GitlabIcon className="h-5 w-5 text-link" />
+      <span className="flex items-center gap-2 text-sm text-muted-foreground">
+        <GithubIcon className="h-5 w-5" /> Muted text
+      </span>
+      <span className="flex items-center gap-2 text-sm text-link">
+        <GitlabIcon className="h-5 w-5" /> Link text
+      </span>
     </div>
   ),
 };

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Chip } from "../src/components/Chip";
 import { ListboxOption } from "../src/components/ListboxOption";
 import { Popover, PopoverContent, PopoverTrigger } from "../src/components/Popover";
+import { pressToOpen } from "./support/play";
 
 const meta: Meta<typeof Chip> = {
   title: "Components/Display/Chip",
@@ -76,6 +77,7 @@ export const PopoverTriggerChip: Story = {
       <PopoverContent className="w-48">Payments, Search, Auth</PopoverContent>
     </Popover>
   ),
+  play: pressToOpen({ name: "3 systems" }),
 };
 
 /** A long label is cut, the chevron stays. */

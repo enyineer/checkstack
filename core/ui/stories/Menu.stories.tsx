@@ -4,6 +4,7 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  MenuList,
 } from "../src/components/Menu";
 
 const meta: Meta = {
@@ -16,9 +17,8 @@ type Story = StoryObj;
 
 export const Items: Story = {
   render: () => (
-    <div
-      role="menu"
-      aria-label="Account menu"
+    <MenuList
+      label="Account menu"
       className="w-64 rounded-md border border-border bg-popover p-1 shadow-md"
     >
       <DropdownMenuLabel>Account</DropdownMenuLabel>
@@ -35,16 +35,15 @@ export const Items: Story = {
       <DropdownMenuItem icon={<LogOut className="h-4 w-4" />}>
         Sign out
       </DropdownMenuItem>
-    </div>
+    </MenuList>
   ),
 };
 
 /** Disabled with a reason, destructive tone, dense rows and a selected (checked) choice. */
 export const States: Story = {
   render: () => (
-    <div
-      role="menu"
-      aria-label="Row actions"
+    <MenuList
+      label="Row actions"
       className="w-64 rounded-md border border-border bg-popover p-1 shadow-md"
     >
       <DropdownMenuItem selected>Last 24 hours</DropdownMenuItem>
@@ -57,6 +56,6 @@ export const States: Story = {
       <DropdownMenuItem dense tone="destructive">
         Delete
       </DropdownMenuItem>
-    </div>
+    </MenuList>
   ),
 };

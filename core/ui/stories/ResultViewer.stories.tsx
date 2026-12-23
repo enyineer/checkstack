@@ -307,7 +307,7 @@ function PickDemo() {
         onPick={(pick) => setPicks((all) => [...all, pick])}
         describePick={(pick) => `${pick.label ?? pick.path} should be ${JSON.stringify(pick.value)}`}
       />
-      <pre className="mt-2 rounded border border-border bg-card p-2 text-xs">
+      <pre className="mt-2 whitespace-pre-wrap break-words rounded border border-border bg-card p-2 text-xs">
         {picks.length === 0
           ? "Click a value for the suggested rule (Shift+click adds it directly)"
           : JSON.stringify(picks, null, 2)}

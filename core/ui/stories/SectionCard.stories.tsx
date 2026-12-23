@@ -14,6 +14,7 @@ import {
   SectionCardSubheading,
   SectionFooterRow,
 } from "../src/components/SectionCard";
+import { LightAndDarkPanes } from "./support/ThemePane";
 
 const meta: Meta<typeof SectionCard> = {
   title: "Components/Layout/SectionCard",
@@ -144,9 +145,9 @@ export const GroupVariant: Story = {
 };
 
 export const WrapsOnAPhone: Story = {
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "phone" } },
   render: () => (
-    <div className="w-[358px]">
+    <div className="w-full max-w-[358px]">
       <SectionCard
         title="Your dashboards"
         meta="Pinned for everyone by your admins"
@@ -202,27 +203,23 @@ export const FooterRowAlone: Story = {
 /** Both themes side by side (the toolbar switches the whole canvas too). */
 export const LightAndDark: Story = {
   render: () => (
-    <div className="grid gap-4 md:grid-cols-2">
-      {(["light", "dark"] as const).map((theme) => (
-        <div key={theme} className={`${theme} space-y-3 rounded-lg bg-background p-4 text-foreground`}>
-          <SectionCard
-            title="Needs attention"
-            badge={<Badge variant="secondary">3</Badge>}
-            action={<SectionCardAction onClick={() => {}}>Keyboard shortcuts</SectionCardAction>}
-          >
-            <Rows />
-          </SectionCard>
-          <SectionCard title="Coverage gaps">
-            <SectionCardMessage>Every system has an owner.</SectionCardMessage>
-          </SectionCard>
-          <SectionCard title="Changed" collapsible defaultCollapsed summary="1 new">
-            <SectionCardList>
-              <SectionCardRow title="Checkout slow" />
-            </SectionCardList>
-          </SectionCard>
-        </div>
-      ))}
-    </div>
+    <LightAndDarkPanes className="space-y-3">
+      <SectionCard
+        title="Needs attention"
+        badge={<Badge variant="secondary">3</Badge>}
+        action={<SectionCardAction onClick={() => {}}>Keyboard shortcuts</SectionCardAction>}
+      >
+        <Rows />
+      </SectionCard>
+      <SectionCard title="Coverage gaps">
+        <SectionCardMessage>Every system has an owner.</SectionCardMessage>
+      </SectionCard>
+      <SectionCard title="Changed" collapsible defaultCollapsed summary="1 new">
+        <SectionCardList>
+          <SectionCardRow title="Checkout slow" />
+        </SectionCardList>
+      </SectionCard>
+    </LightAndDarkPanes>
   ),
 };
 

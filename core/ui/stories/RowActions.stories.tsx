@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Bell, Pause, Pencil, RotateCcw, Trash } from "lucide-react";
 import { RowAction, RowActionCluster, RowActionMenu, RowActions, type RowActionSet } from "../src/components/RowActions";
+import { pressToOpen } from "./support/play";
 
 const meta: Meta = {
   title: "Components/Data/RowActions",
@@ -52,6 +53,7 @@ export const WithOverflowMenu: Story = {
       />
     </RowActions>
   ),
+  play: pressToOpen({ name: "More actions" }),
 };
 
 const actions: RowActionSet = {

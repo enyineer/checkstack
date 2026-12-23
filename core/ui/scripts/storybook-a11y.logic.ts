@@ -99,7 +99,7 @@ export function formatSummary({
     if (outcome.status === "render-error") {
       lines.push(`✗ ${key}: story failed to render: ${outcome.error}`);
     } else if (outcome.status === "fail") {
-      lines.push(`✗ ${key}: accessibility violations: ${outcome.ruleIds.join(", ")}`);
+      lines.push(`✗ ${key}: violations: ${outcome.ruleIds.join(", ")}`);
     }
   }
   if (lines.length > 0) lines.push("");

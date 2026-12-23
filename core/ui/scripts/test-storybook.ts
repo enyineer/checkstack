@@ -9,8 +9,12 @@
  * violation fails; there is no baseline and no per-story opt-out (see
  * storybook-a11y.logic.ts).
  *
+ * In the same visit it checks that the story shows what its name says: some text,
+ * the picked theme, and the state it is named after (story-state.logic.ts).
+ *
  * Then every story opens once more on an emulated phone, where every control
- * must give a finger 44 by 44 px (`touch-target`).
+ * must give a finger 44 by 44 px (`touch-target`) and nothing may be wider than
+ * a 320px window (`story-too-wide`).
  *
  * Usage (from core/ui; build first with `bun run storybook:build`, Chromium from
  * `bun run playwright:install` at the repo root):
@@ -52,6 +56,15 @@ import {
   type StoryOutcome,
 } from "./storybook-a11y.logic.ts";
 import { listsScrollingSideways } from "./list-width.ts";
+import {
+  NARROW_PENDING,
+  NARROW_WIDTH,
+  overflowPx,
+  sameLookingStories,
+  storyNames,
+  storyStateViolations,
+} from "./story-state.logic.ts";
+import { measureStory } from "./story-state.page.ts";
 
 const uiRoot = path.resolve(import.meta.dirname, "..");
 const staticDir = path.join(uiRoot, "storybook-static");
@@ -205,18 +218,29 @@ interface StoryResult {
   key: string;
   outcome: StoryOutcome;
   violations: { id: string; help: string; helpUrl: string; nodes: number }[];
+  /** Hash of the screenshot, to find stories that look the same. */
+  picture?: string;
+}
+
+/** Give a story the window it asks for (`globals.viewport`, set by the preview's frame). */
+async function applyAskedWidth({ page }: { page: Page }): Promise<void> {
+  const asked = await page.locator("[data-story-content]").getAttribute("data-window-width");
+  if (asked === null) return;
+  await page.setViewportSize({ width: Number(asked), height: 900 });
 }
 
 async function checkStory({
   context,
   baseUrl,
   storyId,
+  name,
   theme,
   settleMs,
 }: {
   context: BrowserContext;
   baseUrl: string;
   storyId: string;
+  name: string;
   theme: A11yTheme;
   /** Extra wait before axe runs; raised on the retry of a failing story. */
   settleMs: number;
@@ -244,6 +268,7 @@ async function checkStory({
       };
     }
 
+    await applyAskedWidth({ page });
     // Let entry transitions and lazy content (Monaco, charts) settle so axe
     // does not read mid-animation colours or a half-rendered editor.
     await page.waitForLoadState("networkidle");
@@ -253,7 +278,11 @@ async function checkStory({
     // every running animation and transition to finish first.
     await waitForAnimations({ page });
     const axe = await new AxeBuilder({ page })
-      .include("#storybook-root")
+      // The body, not the story root: menus, dialogs and toasts sit next to it.
+      .include("body")
+      .exclude(".sb-wrapper")
+      // What an open modal layer covers cannot be reached until it closes.
+      .exclude("[data-aria-hidden=true]")
       .withTags(AXE_WCAG_TAGS)
       .analyze();
     const violations = axe.violations.map((violation) => ({
@@ -291,12 +320,17 @@ async function checkStory({
         nodes: wideLists.length,
       });
     }
+    const facts = await page.evaluate(measureStory);
+    for (const { id, help } of storyStateViolations({ storyId, name, theme, facts })) {
+      violations.push({ id, help, helpUrl: "", nodes: 1 });
+    }
     return {
       key,
       outcome: evaluateStory({
         violationIds: violations.map((violation) => violation.id),
       }),
       violations,
+      picture: Bun.hash(await page.screenshot({ fullPage: true })).toString(16),
     };
   } catch (error) {
     // Navigation / axe failures count as a render error for this story rather
@@ -384,7 +418,7 @@ function measureControls(): MeasuredControl[] {
   return controls;
 }
 
-/** The touch pass for one story: its controls that are too small for a finger. */
+/** The touch pass for one story: controls too small for a finger, pixels too wide for a small phone. */
 async function checkTouch({
   context,
   baseUrl,
@@ -393,7 +427,7 @@ async function checkTouch({
   context: BrowserContext;
   baseUrl: string;
   storyId: string;
-}): Promise<{ small: MeasuredControl[]; error?: string }> {
+}): Promise<{ small: MeasuredControl[]; tooWide: number; error?: string }> {
   const page = await context.newPage();
   try {
     await page.goto(
@@ -401,12 +435,20 @@ async function checkTouch({
       { waitUntil: "load" },
     );
     const render = await waitForRender({ page });
-    if (!render.ok) return { small: [], error: render.error ?? "unknown render error" };
+    if (!render.ok) return { small: [], tooWide: 0, error: render.error ?? "unknown render error" };
     await page.waitForLoadState("networkidle");
     await waitForAnimations({ page });
-    return { small: smallTouchTargets({ controls: await page.evaluate(measureControls) }) };
+    const small = smallTouchTargets({ controls: await page.evaluate(measureControls) });
+    await page.setViewportSize({ width: NARROW_WIDTH, height: TOUCH_VIEWPORT.height });
+    await page.waitForTimeout(100);
+    const { scrollWidth, onPurpose } = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      onPurpose: document.querySelector("[data-wider-than-phone]") !== null,
+    }));
+    if (onPurpose) return { small, tooWide: 0 };
+    return { small, tooWide: overflowPx({ scrollWidth, windowWidth: NARROW_WIDTH }) };
   } catch (error) {
-    return { small: [], error: String(error) };
+    return { small: [], tooWide: 0, error: String(error) };
   } finally {
     await page.close();
   }
@@ -426,6 +468,7 @@ async function touchPass({
 }): Promise<string[]> {
   const context = await newAuditContext({ browser, touch: true });
   const problems: string[] = [];
+  const wide: string[] = [];
   const tooSmall: string[] = [];
   let next = 0;
   const worker = async () => {
@@ -434,10 +477,16 @@ async function touchPass({
       if (storyId === undefined) break;
       let result = await checkTouch({ context, baseUrl, storyId });
       // One retry, like the axe pass: a page can fail or shift under load.
-      if (result.error || result.small.length > 0) {
+      if (result.error || result.small.length > 0 || result.tooWide > 0) {
         result = await checkTouch({ context, baseUrl, storyId });
       }
       if (result.error) problems.push(`✗ ${storyId}: ${result.error}`);
+      if (result.tooWide > 0) {
+        wide.push(storyId);
+        if (touchPendingEntry({ storyId, pending: NARROW_PENDING }) === undefined) {
+          problems.push(`✗ ${storyId}: story-too-wide: ${result.tooWide}px wider than a ${NARROW_WIDTH}px window`);
+        }
+      }
       if (result.small.length === 0) continue;
       tooSmall.push(storyId);
       if (touchPendingEntry({ storyId }) !== undefined) continue;
@@ -451,6 +500,9 @@ async function touchPass({
   await context.close();
   for (const entry of stalePendingEntries({ checked: storyIds, tooSmall })) {
     problems.push(`✗ TOUCH_PENDING "${entry}": every control is large enough now, take the entry out.`);
+  }
+  for (const entry of stalePendingEntries({ checked: storyIds, tooSmall: wide, pending: NARROW_PENDING })) {
+    problems.push(`✗ NARROW_PENDING "${entry}": every story fits a phone now, take the entry out.`);
   }
   console.log(`Touch: ${storyIds.length} stories measured, ${problems.length} problem(s).`);
   return problems.toSorted();
@@ -488,11 +540,12 @@ async function main(): Promise<void> {
   const index = storybookIndexSchema.parse(
     await Bun.file(path.join(staticDir, "index.json")).json(),
   );
+  const names = storyNames({ index });
   const storyIds = selectStories({ index }).filter(
     (id) => filter === undefined || id.includes(filter),
   );
   const jobs = only === "touch" ? [] : storyIds.flatMap((storyId) =>
-    themes.map((theme) => ({ storyId, theme })),
+    themes.map((theme) => ({ storyId, name: names.get(storyId) ?? "", theme })),
   );
 
   const server = serveStatic();
@@ -555,8 +608,19 @@ async function main(): Promise<void> {
   results.sort((a, b) => a.key.localeCompare(b.key));
 
   const summary = formatSummary({ outcomes: results });
-  const failed = results.some((result) => isFailure(result.outcome));
+  const sameLooking = sameLookingStories({
+    // One theme is enough, and the light key is the story id itself.
+    pictures: new Map(
+      results.flatMap(({ key, picture }) =>
+        picture !== undefined && names.has(key) ? [[key, picture] as const] : [],
+      ),
+    ),
+  });
+  const failed = sameLooking.length > 0 || results.some((result) => isFailure(result.outcome));
   for (const line of summary) (failed ? console.error : console.log)(line);
+  for (const ids of sameLooking) {
+    console.error(`✗ ${ids.join(", ")}: story-same-picture: these stories look identical, so one of them does not show its state`);
+  }
   for (const problem of touchProblems) console.error(problem);
   if (failed || touchProblems.length > 0) process.exit(1);
 }
