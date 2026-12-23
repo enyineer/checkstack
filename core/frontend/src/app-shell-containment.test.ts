@@ -85,6 +85,7 @@ describe("app shell scrolling contract", () => {
       /@media not all and \(min-width: 1024px\)\s*{\s*:root\s*{\s*--shell-top-offset:\s*calc\(3\.5rem \+ env\(safe-area-inset-top\)\);/,
     );
     expect(css).toContain("scroll-padding-top");
+    expect(css).toMatch(/html,\s*\[data-shell-scroll\]\s*{\s*scroll-padding-bottom:\s*calc\(var\(--shell-bottom-offset, 0px\)/);
   });
 
   it("keeps the sidebar and a docked right panel pinned beside a document-scrolled page (md to lg)", () => {

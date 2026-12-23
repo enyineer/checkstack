@@ -2145,6 +2145,16 @@ const SECTION_ROW_HEIGHT_CLASS: "min-h-10"
 const SERIES_TOKEN_ORDER: readonly number[]
 ```
 
+### SHELL_BOTTOM_BAR_ATTR
+```ts
+const SHELL_BOTTOM_BAR_ATTR: "data-shell-bottom-bar"
+```
+
+### SHELL_BOTTOM_OFFSET_VAR
+```ts
+const SHELL_BOTTOM_OFFSET_VAR: "--shell-bottom-offset"
+```
+
 ### SHELL_DESKTOP_QUERY
 ```ts
 const SHELL_DESKTOP_QUERY: "(min-width: 1024px)"
@@ -4888,6 +4898,11 @@ function useSchemaFormSections({ schema, value, stored, keptSecrets, idPrefix, }
 ### useSeedFormOnOpen
 ```ts
 function useSeedFormOnOpen(open: boolean, onOpen: () => void): void
+```
+
+### useShellBottomBar
+```ts
+function useShellBottomBar(): (element: HTMLElement | null) => (() => void) | undefined
 ```
 
 ### useShellScrollContainer
