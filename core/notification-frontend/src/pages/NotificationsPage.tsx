@@ -27,7 +27,7 @@ import {
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi, notificationRoutes } from "@checkstack/notification-common";
-import { countLabel, resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute, doneText } from "@checkstack/common";
 import { NotificationSubjects } from "../components/NotificationSubjects";
 import {
   isThreadCollapsed,
@@ -119,7 +119,7 @@ export const NotificationsPage = () => {
   //    with server truth on both branches.
   // 4. No success toast — the row fades; that IS the feedback.
   const markAsReadMutation = notificationClient.markAsRead.useMutation({
-    toast: { fail: "Failed to mark as read" },
+    toast: { fail: "Could not mark it as read" },
     onMutate: async ({ threadKey }) => ({
       undo: await cachedThreads.patch((threads) => ({
         ...threads,
@@ -132,7 +132,7 @@ export const NotificationsPage = () => {
 
   // Mutation: Delete notification
   const deleteMutation = notificationClient.deleteNotificationThread.useMutation({
-    toast: { ok: "Notification deleted", fail: "Failed to delete notification" },
+    toast: { ok: doneText({ thing: "Notification", done: "deleted" }), fail: "Could not delete the notification" },
     onSuccess: () => {
       void refetch();
     },
@@ -140,7 +140,7 @@ export const NotificationsPage = () => {
 
   // Mutation: Mark all as read
   const markAllAsReadMutation = notificationClient.markAsRead.useMutation({
-    toast: { ok: "All notifications marked as read", fail: "Failed to mark all as read" },
+    toast: { ok: "All notifications marked as read.", fail: "Could not mark all as read" },
     onSuccess: () => {
       void refetch();
     },

@@ -203,3 +203,28 @@ export function resourceThing({ resource }: { resource: string }): string {
 export function loadErrorText({ thing }: { thing: string }): string {
   return `Could not load ${thing}.`;
 }
+
+/** What a saved change to something that exists says. */
+export const CHANGES_SAVED = "Changes saved.";
+
+/** What can have happened to one thing, for {@link doneText}. */
+export type DoneVerb =
+  | "added"
+  | "completed"
+  | "created"
+  | "deleted"
+  | "disconnected"
+  | "removed"
+  | "replaced"
+  | "resolved"
+  | "revoked"
+  | "uninstalled";
+
+/**
+ * What to say when something is done: "Team created." Write the thing as it is
+ * shown: its kind with a capital letter, or its name ("checkout-api created.").
+ * A saved change says {@link CHANGES_SAVED}.
+ */
+export function doneText({ thing, done }: { thing: string; done: DoneVerb }): string {
+  return `${thing} ${done}.`;
+}

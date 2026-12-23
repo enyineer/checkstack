@@ -39,11 +39,11 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
   );
 
   const revokeMutation = authClient.revokeUserSession.useMutation({
-    toast: { ok: "Signed out.", fail: "Could not sign out." },
+    toast: { ok: "Signed out.", fail: "Could not sign out" },
   });
 
   const revokeAllMutation = authClient.revokeAllUserSessions.useMutation({
-    toast: { ok: ({ revokedBrowserSessions, revokedOAuthClients }) => `Signed out ${countLabel({ count: revokedBrowserSessions, singular: "session" })} and ${countLabel({ count: revokedOAuthClients, singular: "app" })}.`, fail: "Could not sign the user out." },
+    toast: { ok: ({ revokedBrowserSessions, revokedOAuthClients }) => `Signed out ${countLabel({ count: revokedBrowserSessions, singular: "session" })} and ${countLabel({ count: revokedOAuthClients, singular: "app" })}.`, fail: "Could not sign the user out" },
   });
 
   const displayName = user ? user.name || user.email : "";

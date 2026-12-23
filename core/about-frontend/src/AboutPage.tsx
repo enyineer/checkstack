@@ -17,7 +17,7 @@ import {
   linkClass,
   cn,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, loadErrorText } from "@checkstack/common";
 import { ExtensionSlot } from "@checkstack/frontend-api";
 import { AboutSectionsSlot } from "@checkstack/about-common";
 import { usePluginClient, readyData } from "@checkstack/frontend-api";
@@ -98,7 +98,7 @@ export function AboutPage() {
         const data = (await response.json()) as AboutInfo;
         setAboutInfo(data);
       } catch (error) {
-        setError(extractErrorMessage(error, "Failed to load about info"));
+        setError(extractErrorMessage(error, loadErrorText({ thing: "the version details" })));
       } finally {
         setLoading(false);
       }

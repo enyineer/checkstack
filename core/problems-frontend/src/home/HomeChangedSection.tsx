@@ -5,7 +5,7 @@ import {
   type HomeSectionContext,
 } from "@checkstack/frontend-api";
 import { ProblemsApi, problemsRoutes } from "@checkstack/problems-common";
-import { resolveRoute, type StatusKind } from "@checkstack/common";
+import { resolveRoute, type StatusKind, loadErrorText } from "@checkstack/common";
 import {
   SectionCard,
   SectionCardAction,
@@ -81,7 +81,7 @@ export const HomeChangedSection: React.FC<HomeSectionContext> = ({
             </SectionCardAction>
           }
         >
-          {`Couldn't load ${TITLE}`}
+          {loadErrorText({ thing: "the changes" })}
         </SectionCardMessage>
       </SectionCard>
     );

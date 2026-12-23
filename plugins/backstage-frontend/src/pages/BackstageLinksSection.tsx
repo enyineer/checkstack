@@ -46,13 +46,13 @@ export function BackstageLinksSection(): React.ReactElement {
   const [tab, setTab] = useState<Tab>("claims");
 
   const reject = client.rejectEntityLink.useMutation({
-    toast: { ok: "Link rejected", fail: "Could not reject the link" },
+    toast: { ok: "Link rejected.", fail: "Could not reject the link" },
   });
   const restore = client.restoreEntityLink.useMutation({
-    toast: { ok: "Link restored", fail: "Could not restore the link" },
+    toast: { ok: "Link restored.", fail: "Could not restore the link" },
   });
   const accept = client.acceptSuggestedLink.useMutation({
-    toast: { ok: "Link accepted", fail: "Could not accept the link" },
+    toast: { ok: "Link accepted.", fail: "Could not accept the link" },
   });
 
   return (

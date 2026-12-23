@@ -36,7 +36,7 @@ import {
   cn,
 } from "@checkstack/ui";
 import { Link, useNavigate } from "react-router";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, loadErrorText } from "@checkstack/common";
 import { integrationRoutes } from "@checkstack/integration-common";
 import { inAppQueryLink } from "../in-app-link";
 import {
@@ -478,7 +478,7 @@ export function AssistantConversation({
   const conversationsError =
     conversationsQuery.state === "error" ? (
       <p className="px-2 py-1 text-xs text-muted-foreground">
-        Your chats could not be loaded.{" "}
+        {loadErrorText({ thing: "your chats" })}{" "}
         <Button
           variant="link"
           size="sm"
@@ -959,7 +959,7 @@ export function AssistantConversation({
         ) : null}
         {skillsQuery.state === "error" ? (
           <p className="text-xs text-muted-foreground">
-            Skills could not be loaded.
+            {loadErrorText({ thing: "the skills" })}
           </p>
         ) : null}
       </div>

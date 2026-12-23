@@ -9,7 +9,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText } from "@checkstack/common";
 import {
   oncallAccess,
   oncallResourceTypes,
@@ -52,7 +52,7 @@ const SchedulesPageContent: React.FC = () => {
   });
 
   const remove = client.deleteSchedule.useMutation({
-    toast: { ok: "Schedule deleted", fail: "Failed to delete the schedule" },
+    toast: { ok: doneText({ thing: "Schedule", done: "deleted" }), fail: "Could not delete the schedule" },
   });
   const requestDelete = async (schedule: ScheduleSummary) => {
     const ok = await confirm.confirmDelete({

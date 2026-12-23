@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React, { useState } from "react";
 import {
   Dialog,
@@ -100,12 +101,12 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
     const ok = count - failures;
     if (failures === 0) {
       toast.success(
-        `Scoped ${ok} ${ok === 1 ? "resource" : "resources"} to ${teamName}`,
+        `Scoped ${ok} ${ok === 1 ? "resource" : "resources"} to ${teamName}.`,
       );
     } else if (ok > 0) {
       toast.error(`Scoped ${ok} of ${count}; ${failures} failed`);
     } else {
-      toastError(toast, "Couldn't scope to team", setAccess.error);
+      toastError(toast, "Could not scope to team", setAccess.error);
     }
 
     if (ok > 0) {
@@ -143,7 +144,7 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
                 <SelectContent>
                   {teamsRead.state === "error" ? (
                     <SelectItem value="_none" disabled>
-                      Teams could not be loaded
+                      {loadErrorText({ thing: "the teams" })}
                     </SelectItem>
                   ) : teamsRead.state === "ready" ? teams.length === 0 ? (
                     <SelectItem value="_none" disabled>

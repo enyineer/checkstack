@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React from "react";
 import {
   readyData,
@@ -165,7 +166,7 @@ export const DashboardAnnouncements: React.FC<{
             </SectionCardAction>
           }
         >
-          Could not load announcements
+          {loadErrorText({ thing: "the announcements" })}
         </SectionCardMessage>
       </SectionCard>
     );

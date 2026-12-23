@@ -61,7 +61,7 @@ export const DashboardsListPage: React.FC = () => {
       () =>
         toastSuccess(
           toast,
-          pinned ? "Unpinned from your Home" : "Pinned to your Home",
+          pinned ? "Unpinned from your Home." : "Pinned to your Home.",
         ),
       () => {},
     );

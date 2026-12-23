@@ -1,4 +1,4 @@
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, doneText } from "@checkstack/common";
 import { useState } from "react";
 import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
 import { teamCreateErrorMessage } from "@checkstack/auth-frontend";
@@ -36,7 +36,7 @@ export function CreateStreamDialog({
   const { allowed: allowGlobal } = accessApi.useAccess(tracestreamAccess.manage);
 
   const createMutation = client.createStream.useGatedMutation({
-    toast: { ok: (stream) => `Created ${stream.name}` },
+    toast: { ok: (stream) => doneText({ thing: stream.name, done: "created" }) },
     onSuccess: (stream) => {
       onOpenChange(false);
       navigate(resolveRoute(tracestreamRoutes.routes.detail, { streamId: stream.id }));

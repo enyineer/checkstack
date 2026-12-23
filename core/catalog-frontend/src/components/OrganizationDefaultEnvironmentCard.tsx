@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import { useMemo } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
@@ -37,7 +38,7 @@ export function OrganizationDefaultEnvironmentCard() {
   const current = organizationDefaultEnvironmentId({ environments });
 
   const setDefault = client.setDefaultEnvironment.useGatedMutation({
-    toast: { ok: "Default environment saved", fail: "Could not save the default environment" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the default environment" },
   });
 
   if (!setDefault.allowed || sorted.length === 0) return null;

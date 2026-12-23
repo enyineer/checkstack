@@ -1419,6 +1419,7 @@
       "name": "@checkstack/embed-frontend",
       "version": "0.0.1",
       "dependencies": {
+        "@checkstack/common": "workspace:*",
         "@checkstack/embed-common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/ui": "workspace:*",
@@ -2650,6 +2651,7 @@
       "name": "@checkstack/outbound-proxy-frontend",
       "version": "0.0.0",
       "dependencies": {
+        "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/outbound-proxy-common": "workspace:*",
         "@checkstack/secrets-frontend": "workspace:*",

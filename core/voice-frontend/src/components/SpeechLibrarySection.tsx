@@ -9,7 +9,7 @@ import {
   Upload,
 } from "lucide-react";
 import { Link } from "react-router";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { SecretPicker, useSecretNames } from "@checkstack/secrets-frontend";
 import { storageRoutes } from "@checkstack/storage-common";
@@ -1421,20 +1421,20 @@ export function SpeechLibrarySection(): React.ReactElement {
     },
   );
   const install = client.installSpeechEntry.useGatedMutation({
-    toast: { ok: "Install started on every server", fail: "Could not install" },
+    toast: { ok: "Install started on every server.", fail: "Could not install" },
   });
   const chooseVoice = client.setSpeechVoice.useGatedMutation({
-    toast: { ok: "Voice changed", fail: "Could not change the voice" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not change the voice" },
   });
   const preview = client.previewSpeech.useGatedMutation({});
   const uninstall = client.uninstallSpeechEntry.useGatedMutation({
-    toast: { ok: "Removed", fail: "Could not remove" },
+    toast: { ok: doneText({ thing: "Speech provider", done: "uninstalled" }), fail: "Could not remove" },
   });
   const configure = client.configureSpeechServer.useGatedMutation({
-    toast: { ok: "Connection saved", fail: "Could not save the connection" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the connection" },
   });
   const defaults = client.setSpeechDefaults.useGatedMutation({
-    toast: { ok: "Defaults saved", fail: "Could not save the defaults" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the defaults" },
   });
   const test = client.testSpeechServer.useGatedMutation({});
   const upload = useSpeechUpload();

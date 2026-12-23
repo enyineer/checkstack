@@ -1,7 +1,7 @@
 import React from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText, CHANGES_SAVED } from "@checkstack/common";
 import {
   PRONUNCIATION_KINDS,
   PronunciationInputSchema,
@@ -308,20 +308,20 @@ export function PronunciationsSection(): React.ReactElement {
   const library = client.getSpeechLibrary.useGatedQuery({}, { gcTime: 0 });
   const add = client.addPronunciation.useGatedMutation({
     toast: {
-      ok: "Pronunciation added",
-      fail: "Could not add the pronunciation",
+      ok: doneText({ thing: "Pronunciation", done: "created" }),
+      fail: "Could not create the pronunciation",
     },
   });
   const update = client.updatePronunciation.useGatedMutation({
     toast: {
-      ok: "Pronunciation saved",
+      ok: CHANGES_SAVED,
       fail: "Could not save the pronunciation",
     },
   });
   const remove = client.deletePronunciation.useGatedMutation({
     toast: {
-      ok: "Pronunciation removed",
-      fail: "Could not remove the pronunciation",
+      ok: doneText({ thing: "Pronunciation", done: "deleted" }),
+      fail: "Could not delete the pronunciation",
     },
   });
   const preview = client.previewSpeech.useGatedMutation({});

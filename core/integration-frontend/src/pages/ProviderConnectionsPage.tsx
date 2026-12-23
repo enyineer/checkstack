@@ -38,6 +38,7 @@ import {
   simpleTestEnvelope,
   type ConnectionTestResult,
   type LucideIconName,
+  doneText,
 } from "@checkstack/common";
 import {
   accessApiRef,
@@ -115,7 +116,7 @@ export const ProviderConnectionsPage = () => {
   const updateAccess = accessApi.useProcedureAccess(integrationContract.updateConnection);
 
   const deleteMutation = client.deleteConnection.useGatedMutation({
-    toast: { ok: "Connection deleted", fail: "Failed to delete connection" },
+    toast: { ok: doneText({ thing: "Connection", done: "deleted" }), fail: "Could not delete the connection" },
   });
 
   const testMutation = client.testConnection.useGatedMutation({

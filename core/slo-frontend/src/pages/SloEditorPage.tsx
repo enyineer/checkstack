@@ -14,6 +14,8 @@ import {
   readSystemFilter,
   resolveRoute,
   systemFilterHref,
+  doneText,
+  CHANGES_SAVED,
 } from "@checkstack/common";
 import { sloObjectiveFormSchema, sloRoutes } from "@checkstack/slo-common";
 import { CatalogApi } from "@checkstack/catalog-common";
@@ -77,10 +79,10 @@ const SloEditorPageContent: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
 
   const createMutation = sloClient.createObjective.useGatedMutation({
-    toast: { ok: "SLO created" },
+    toast: { ok: doneText({ thing: "SLO", done: "created" }) },
   });
   const updateMutation = sloClient.updateObjective.useGatedMutation({
-    toast: { ok: "SLO updated" },
+    toast: { ok: CHANGES_SAVED },
     gateInput: { id: sloId ?? "" },
   });
   const gate = mode === "create" ? createMutation : updateMutation;

@@ -10,7 +10,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
 import {
   oncallAccess,
   oncallRoutes,
@@ -245,7 +245,7 @@ function ScheduleEditorForm({
   );
 
   const createMutation = client.createSchedule.useGatedMutation({
-    toast: { ok: "Schedule created", fail: "Failed to create the schedule" },
+    toast: { ok: doneText({ thing: "Schedule", done: "created" }), fail: "Could not create the schedule" },
     onSuccess: (created) => {
       guard.markSaved();
       void navigate(
@@ -261,7 +261,7 @@ function ScheduleEditorForm({
     },
   });
   const updateMutation = client.updateSchedule.useGatedMutation({
-    toast: { ok: "Schedule saved", fail: "Failed to save the schedule" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the schedule" },
     gateInput: { id: schedule?.id ?? "" },
     onSuccess: () => {
       guard.markSaved();

@@ -8,7 +8,7 @@ import {
   type GatedRead,
   type HomeSectionContext,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, loadErrorText } from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { MaintenanceApi, maintenanceRoutes } from "@checkstack/maintenance-common";
 import { ProblemsApi } from "@checkstack/problems-common";
@@ -55,13 +55,13 @@ const BURN: Record<BurnDirection, { Icon: typeof ArrowUp; label: string; classNa
   steady: { Icon: ArrowRight, label: "Burning budget at the allowed pace", className: "text-muted-foreground" },
 };
 
-/** "Couldn't load X · Retry" on one line. */
+/** "Could not load X. Retry" on one line. */
 const LoadError: React.FC<{ what: string; onRetry: () => void }> = ({ what, onRetry }) => (
   <SectionCardMessage
     kind="error"
     action={<SectionCardAction onClick={onRetry}>Retry</SectionCardAction>}
   >
-    {`Couldn't load ${what}`}
+    {loadErrorText({ thing: what })}
   </SectionCardMessage>
 );
 
@@ -145,7 +145,7 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
   if (scope.state === "error") {
     return (
       <SectionCard title={TITLE}>
-        <LoadError what={TITLE} onRetry={() => void scope.refetch()} />
+        <LoadError what="the reliability" onRetry={() => void scope.refetch()} />
       </SectionCard>
     );
   }
@@ -177,11 +177,11 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
       collapsible
       collapsed={collapsed}
       onCollapsedChange={setCollapsed}
-      summary={summary || (showCreate ? "No SLOs yet" : "Some parts could not load")}
+      summary={summary || (showCreate ? "No SLOs yet" : loadErrorText({ thing: "some parts" }))}
       meta={summary || undefined}
     >
       {slos.state === "error" && (
-        <LoadError what="SLOs" onRetry={() => void slos.refetch()} />
+        <LoadError what="the SLOs" onRetry={() => void slos.refetch()} />
       )}
       {sloView && sloView.total > 0 && (
         <SectionCardBlock heading="SLOs by error budget left">
@@ -260,7 +260,7 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
         </SectionCardMessage>
       )}
       {recurring.state === "error" && (
-        <LoadError what="recurring problems" onRetry={() => void recurring.refetch()} />
+        <LoadError what="the recurring problems" onRetry={() => void recurring.refetch()} />
       )}
       {recurringItems.length > 0 && (
         <SectionCardBlock heading="Recurring">
@@ -276,7 +276,7 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
         </SectionCardBlock>
       )}
       {maintenance.state === "error" && (
-        <LoadError what="maintenance" onRetry={() => void maintenance.refetch()} />
+        <LoadError what="the maintenance" onRetry={() => void maintenance.refetch()} />
       )}
       {nextWindows.length > 0 && (
         <SectionCardBlock heading="Next maintenance">

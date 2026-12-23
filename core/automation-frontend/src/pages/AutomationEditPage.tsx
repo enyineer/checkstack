@@ -71,7 +71,7 @@ import {
   SectionCard,
   Subheading,
 } from "@checkstack/ui";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
 import {
   GitOpsLockBanner,
   useProvenanceLock,
@@ -465,7 +465,7 @@ const AutomationEditContent: React.FC = () => {
   // write - nothing to fuse a per-instance verdict onto.
   // eslint-disable-next-line checkstack/prefer-gated-mutation -- validation dry-run, not a gated write
   const validateMutation = client.validateDefinition.useMutation({
-    toast: { fail: "Failed to validate automation" },
+    toast: { fail: "Could not validate the automation" },
     onSuccess: (result) => {
       setValidationErrors(result.valid ? [] : result.errors);
       setValidationWarnings(result.warnings ?? []);
@@ -521,7 +521,7 @@ const AutomationEditContent: React.FC = () => {
   // Gate-fused create: `createMutation.allowed` is the create capability derived
   // from `createAutomation`'s own contract - you cannot get `mutate` without it.
   const createMutation = client.createAutomation.useGatedMutation({
-    toast: { ok: (data) => `Created ${data.name}`, fail: "Failed to create automation" },
+    toast: { ok: (data) => doneText({ thing: data.name, done: "created" }), fail: "Could not create the automation" },
     onSuccess: (data) => {
       // Saved: clear the dirty flag and tell the guard, so the post-create
       // navigation is not held behind "Discard changes?".
@@ -545,7 +545,7 @@ const AutomationEditContent: React.FC = () => {
   // on THIS automation, derived from `updateAutomation`'s `idParam` contract and
   // the id passed as `gateInput` - the same id `mutate` will send.
   const updateMutation = client.updateAutomation.useGatedMutation({
-    toast: { ok: (data) => `Saved ${data.name}`, fail: "Failed to save automation" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the automation" },
     gateInput: !isNew && automationId ? { id: automationId } : undefined,
     onSuccess: () => {
       editor.markSaved();
@@ -568,7 +568,7 @@ const AutomationEditContent: React.FC = () => {
   // edit the automation can still run it. The verdict comes from `manualRun`'s
   // own contract (per-instance on this automation id).
   const manualRunMutation = client.manualRun.useGatedMutation({
-    toast: { ok: `Manual run queued`, fail: "Failed to queue manual run" },
+    toast: { ok: "Manual run queued.", fail: "Could not queue the manual run" },
     gateInput: !isNew && automationId ? { automationId } : undefined,
     onSuccess: (data) => {
       setRunNowTriggers(undefined);

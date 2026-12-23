@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText } from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -219,14 +219,14 @@ const AnnouncementManageContent: React.FC = () => {
   const announcementsData = readyData(announcementsQuery);
 
   const deleteMutation = announcementClient.deleteAnnouncement.useMutation({
-    toast: { ok: "Announcement deleted", fail: "Failed to delete announcement" },
+    toast: { ok: doneText({ thing: "Announcement", done: "deleted" }), fail: "Could not delete the announcement" },
     onSuccess: () => {
       void refetch();
     },
   });
 
   const reorderMutation = announcementClient.reorderAnnouncements.useMutation({
-    toast: { fail: "Failed to reorder announcements" },
+    toast: { fail: "Could not reorder the announcements" },
     onError: () => {
       // Revert the optimistic order back to the server's source of truth.
       void refetch();

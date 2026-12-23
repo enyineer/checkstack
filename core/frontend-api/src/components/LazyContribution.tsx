@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React, {
   Suspense,
   createContext,
@@ -47,7 +48,7 @@ function DefaultContributionFallback() {
       role="alert"
       className="flex items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive"
     >
-      <span>This section failed to load.</span>
+      <span>{loadErrorText({ thing: "this section" })}</span>
       <button
         type="button"
         onClick={() => globalThis.location.reload()}

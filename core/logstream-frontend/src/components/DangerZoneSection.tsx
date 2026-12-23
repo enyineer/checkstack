@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText } from "@checkstack/common";
 import { useNavigate } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { StreamDangerZone } from "@checkstack/telemetry-frontend";
@@ -25,7 +25,7 @@ export function DangerZoneSection({ stream }: DangerZoneSectionProps) {
   const navigate = useNavigate();
 
   const deleteMutation = client.deleteStream.useGatedMutation({
-    toast: { ok: "Stream deleted", fail: "Failed to delete stream" },
+    toast: { ok: doneText({ thing: "Stream", done: "deleted" }), fail: "Could not delete the stream" },
     gateInput: { id: stream.id },
     onSuccess: () => {
       navigate(resolveRoute(logstreamRoutes.routes.home));

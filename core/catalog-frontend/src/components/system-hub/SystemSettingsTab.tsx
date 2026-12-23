@@ -6,7 +6,7 @@ import {
   usePluginClient,
   useSlotExtensions,
 } from "@checkstack/frontend-api";
-import { resolveRoute, resolveText, type Gate } from "@checkstack/common";
+import { resolveRoute, resolveText, type Gate, doneText, CHANGES_SAVED } from "@checkstack/common";
 import {
   CatalogApi,
   catalogRoutes,
@@ -139,7 +139,7 @@ function useSystemAboutEditor({ system }: { system: System }) {
   const dirty = edits !== null && isDraftDirty({ draft: edits, baseline: saved });
   const updateSystem = client.updateSystem.useGatedMutation({
     // A failed update is shown in the save bar.
-    toast: { ok: "System updated" },
+    toast: { ok: CHANGES_SAVED },
     gateInput: { id: system.id },
   });
   const guard = useUnsavedChangesGuard({ dirty: dirty && !updateSystem.isPending });
@@ -170,7 +170,7 @@ function useSystemAboutEditor({ system }: { system: System }) {
       setEdits(null);
       setSubmitAttempted(false);
     } catch (error) {
-      const failure = catalogSaveError({ error, fallback: "Failed to save the system." });
+      const failure = catalogSaveError({ error, fallback: "Could not save the system." });
       setResults([
         {
           key: "system",
@@ -262,7 +262,7 @@ export const SystemSettingsTab: React.FC<{
   const canEditAbout = about.allowed && !isGitOpsLocked;
   useSaveShortcut({ onSave: () => void about.save(), enabled: canEditAbout });
   const deleteSystem = client.deleteSystem.useGatedMutation({
-    toast: { ok: "System deleted", fail: "Failed to delete system" },
+    toast: { ok: doneText({ thing: "System", done: "deleted" }), fail: "Could not delete the system" },
     gateInput: { id: system.id },
     onSuccess: () => {
       void navigate(resolveRoute(catalogRoutes.routes.home));

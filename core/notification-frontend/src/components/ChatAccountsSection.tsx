@@ -42,7 +42,7 @@ export function ChatAccountsSection() {
   const client = usePluginClient(NotificationApi);
   const accountsRead = client.listMyChatAccounts.useGatedQuery({});
   const unlink = client.unlinkMyChatAccount.useMutation({
-    toast: { ok: "Chat account unlinked", fail: "Could not unlink the account" },
+    toast: { ok: "Chat account unlinked.", fail: "Could not unlink the account" },
   });
 
   return (
@@ -159,7 +159,7 @@ function ChatLinkConfirmDialog() {
     toast: { fail: "Could not link the account" },
     onSuccess: (data) => {
       if (data.status === "linked") {
-        toastSuccess(toast, "Chat account linked");
+        toastSuccess(toast, "Chat account linked.");
         close();
         return;
       }

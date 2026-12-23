@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
 import { useMemo, useReducer, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
@@ -360,7 +360,12 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
   };
 
   const createMutation = client.createSource.useGatedMutation({
-    toast: { ok: (created) => `Created ${created.name}`, fail: "Failed to create source" },
+    toast: {
+      // A new secret or token opens its own dialog: no toast on top of it.
+      ok: (created) =>
+        created.webhook || created.push ? undefined : doneText({ thing: created.name, done: "created" }),
+      fail: "Could not create the source",
+    },
     onSuccess: (created) => {
       guard.markSaved();
       if (created.webhook) {
@@ -382,7 +387,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
     },
   });
   const updateMutation = client.updateSource.useGatedMutation({
-    toast: { ok: "Source updated", fail: "Failed to update source" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not update the source" },
     gateInput: { id: source?.id ?? "" },
     onSuccess: () => leave(),
   });

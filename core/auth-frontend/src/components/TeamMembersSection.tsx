@@ -1,3 +1,4 @@
+import { doneText } from "@checkstack/common";
 import React from "react";
 import {
   Badge,
@@ -40,16 +41,16 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
   const authClient = usePluginClient(AuthApi);
 
   const addMember = authClient.addUserToTeam.useMutation({
-    toast: { ok: "Member added successfully", fail: "Failed to add member" },
+    toast: { ok: doneText({ thing: "Member", done: "added" }), fail: "Could not add the member" },
   });
   const removeMember = authClient.removeUserFromTeam.useMutation({
-    toast: { ok: "Member removed", fail: "Failed to remove member" },
+    toast: { ok: doneText({ thing: "Member", done: "removed" }), fail: "Could not remove the member" },
   });
   const addManager = authClient.addTeamManager.useMutation({
-    toast: { ok: "Member promoted to manager", fail: "Failed to promote to manager" },
+    toast: { ok: "Member promoted to manager.", fail: "Could not promote to manager" },
   });
   const removeManager = authClient.removeTeamManager.useMutation({
-    toast: { ok: "Manager role removed", fail: "Failed to remove manager role" },
+    toast: { ok: doneText({ thing: "Manager role", done: "removed" }), fail: "Could not remove the manager role" },
   });
 
   const toggleManager = ({

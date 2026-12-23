@@ -32,7 +32,7 @@ import {
 import { Plus, Edit, Trash, Users2, Crown } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText, CHANGES_SAVED } from "@checkstack/common";
 import { TeamDetailView } from "./TeamDetailView";
 
 interface Team {
@@ -83,7 +83,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
 
   // Mutations
   const createTeamMutation = authClient.createTeam.useMutation({
-    toast: { ok: "Team created successfully" },
+    toast: { ok: doneText({ thing: "Team", done: "created" }) },
     onSuccess: () => {
       setEditDialogOpen(false);
       void onDataChange();
@@ -91,7 +91,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   });
 
   const updateTeamMutation = authClient.updateTeam.useMutation({
-    toast: { ok: "Team updated successfully" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: () => {
       setEditDialogOpen(false);
       void onDataChange();
@@ -99,7 +99,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   });
 
   const deleteTeamMutation = authClient.deleteTeam.useMutation({
-    toast: { ok: "Team deleted successfully", fail: "Failed to delete team" },
+    toast: { ok: doneText({ thing: "Team", done: "deleted" }), fail: "Could not delete the team" },
     onSuccess: () => {
       void onDataChange();
     },

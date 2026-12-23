@@ -26,7 +26,7 @@ import {
   useBreadcrumbLabel,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
 import {
   TeamAccessEditor,
   TeamOwnershipPicker,
@@ -160,10 +160,10 @@ const EnvironmentForm: React.FC<{
   // team-scoped creators must pick an owning team.
   const { allowed: allowGlobal } = accessApi.useAccess(catalogAccess.environment.manage);
   const createEnvironment = client.createEnvironment.useGatedMutation({
-    toast: { ok: "Environment created" },
+    toast: { ok: doneText({ thing: "Environment", done: "created" }) },
   });
   const updateEnvironment = client.updateEnvironment.useGatedMutation({
-    toast: { ok: "Environment updated" },
+    toast: { ok: CHANGES_SAVED },
     gateInput: { environmentId: source?.id },
   });
   const gate = editing ? updateEnvironment : createEnvironment;
@@ -223,7 +223,7 @@ const EnvironmentForm: React.FC<{
       guard.markSaved();
       void navigate(LIST_HREF);
     } catch (error) {
-      const failure = catalogSaveError({ error, fallback: "Failed to save the environment." });
+      const failure = catalogSaveError({ error, fallback: "Could not save the environment." });
       if ("team" in failure) {
         setOwnerTeamError(failure.team);
         editor.jumpTo(OWNER_ANCHOR);

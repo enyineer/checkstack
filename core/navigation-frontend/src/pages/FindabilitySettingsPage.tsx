@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
+import { APP_DOC_SLUGS, docsPath, CHANGES_SAVED } from "@checkstack/common";
 import {
   NavigationApi,
   findabilitySettings,
@@ -54,10 +54,10 @@ function CollectionSection(): React.ReactElement {
   // never starts from a pre-save cache entry.
   const settings = client.getFindabilitySettings.useGatedQuery({}, { gcTime: 0 });
   const update = client.setFindabilitySettings.useMutation({
-    toast: { ok: "Findability settings saved", fail: "Could not save the settings" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the settings" },
   });
   const clear = client.clearFindabilityData.useMutation({
-    toast: { ok: (result) => `Deleted ${result.deletedRows} counter row(s)`, fail: "Could not delete the data" },
+    toast: { ok: (result) => `Deleted ${result.deletedRows} counter row(s).`, fail: "Could not delete the data" },
   });
   const confirm = useConfirm();
   const requestClear = async () => {

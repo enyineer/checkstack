@@ -21,7 +21,7 @@ import {
   Spinner,
   Panel,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, CHANGES_SAVED } from "@checkstack/common";
 import { presentMaintenanceStatus } from "../utils/badges";
 import { MAINTENANCE_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
 
@@ -77,7 +77,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
   const isEditing = Boolean(editing);
 
   const addUpdateMutation = maintenanceClient.addUpdate.useMutation({
-    toast: { ok: "Update posted" },
+    toast: { ok: "Update posted." },
     onSuccess: () => {
       setMessage("");
       setStatusChange("");
@@ -88,7 +88,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
   });
 
   const editUpdateMutation = maintenanceClient.editUpdate.useMutation({
-    toast: { ok: "Update saved" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: () => {
       onSuccess();
     },

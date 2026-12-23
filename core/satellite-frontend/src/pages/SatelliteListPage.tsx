@@ -1,3 +1,4 @@
+import { doneText } from "@checkstack/common";
 import React, { useMemo, useState } from "react";
 import {
   readyData,
@@ -81,7 +82,7 @@ const SatelliteListPageContent: React.FC = () => {
   const satellites = readyData(satellitesQuery);
 
   const deleteMutation = satelliteClient.deleteSatellite.useMutation({
-    toast: { ok: "Satellite deleted", fail: "Failed to delete satellite" },
+    toast: { ok: doneText({ thing: "Satellite", done: "deleted" }), fail: "Could not delete the satellite" },
     onSuccess: () => {
       void refetch();
     },

@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React from "react";
 import { Braces, List } from "lucide-react";
 import { cn, focusRing, touchTargetHeight } from "../../utils";
@@ -102,7 +103,7 @@ export const PickOrTemplateField: React.FC<PickOrTemplateFieldProps> = (
           />
           {loadError && (
             <p className="mt-1 text-xs text-muted-foreground">
-              The list could not be loaded ({loadError}). Enter an id or a
+              {loadErrorText({ thing: "the list" })} ({loadError}) Enter an id or a
               template.
             </p>
           )}

@@ -21,6 +21,7 @@ import {
   readSystemFilter,
   resolveRoute,
   countLabel,
+  CHANGES_SAVED,
 } from "@checkstack/common";
 import {
   maintenanceAccess,
@@ -219,7 +220,7 @@ function MaintenanceEditorForm({
   const systemPickAction = allowGlobal ? "read" : "manage";
 
   const createMutation = client.createMaintenance.useGatedMutation({
-    toast: { ok: "Maintenance scheduled", fail: "Failed to schedule maintenance" },
+    toast: { ok: "Maintenance scheduled.", fail: "Could not schedule the maintenance" },
     onSuccess: (created) => {
       guard.markSaved();
       void navigate(detailPath(created.id), { replace: true });
@@ -230,7 +231,7 @@ function MaintenanceEditorForm({
     },
   });
   const updateMutation = client.updateMaintenance.useGatedMutation({
-    toast: { ok: "Maintenance updated", fail: "Failed to update maintenance" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not update the maintenance" },
     gateInput: { id: maintenance?.id ?? "" },
     onSuccess: () => {
       guard.markSaved();

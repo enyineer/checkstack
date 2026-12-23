@@ -159,7 +159,7 @@ export const ProvenanceStatus = () => {
   };
 
   const confirmDeleteMutation = client.confirmOrphanDeletion.useMutation({
-    toast: { ok: "Orphan deleted successfully", fail: "Failed to delete orphan" },
+    toast: { ok: "Deleted from Checkstack.", fail: "Could not delete it" },
     onSuccess: () => {
       refetch();
     },
@@ -177,7 +177,7 @@ export const ProvenanceStatus = () => {
   };
 
   const dismissMutation = client.dismissOrphan.useMutation({
-    toast: { ok: "Orphan dismissed. The entity is no longer tracked by GitOps", fail: "Failed to dismiss orphan" },
+    toast: { ok: "Checkstack keeps it and no longer tracks it in Git.", fail: "Could not keep it in Checkstack" },
     onSuccess: () => {
       refetch();
     },

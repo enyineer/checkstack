@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, loadErrorText } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
 import {
   readyData,
@@ -92,7 +92,7 @@ export function MetricStreamListPage() {
       return (
         <span
           className="text-sm text-muted-foreground"
-          title="Stream activity could not be loaded"
+          title={loadErrorText({ thing: "the activity" })}
         >
           -
         </span>

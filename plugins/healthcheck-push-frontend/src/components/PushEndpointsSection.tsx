@@ -15,7 +15,7 @@ import {
   Spinner,
   Subheading,
 } from "@checkstack/ui";
-import { trimTrailingSlashes } from "@checkstack/common";
+import { trimTrailingSlashes, doneText } from "@checkstack/common";
 import { usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
 import {
   HealthCheckApi,
@@ -86,15 +86,15 @@ function PushEndpoints({
     setRevealed({ environmentId, token: result.token });
 
   const create = client.createEndpoint.useGatedMutation({
-    toast: { ok: "URL created", fail: "Failed to create the URL" },
+    toast: { fail: "Could not create the URL" },
     gateInput: { configId: configurationId },
   });
   const rotate = client.rotateEndpoint.useGatedMutation({
-    toast: { ok: "URL replaced.", fail: "Could not replace the URL." },
+    toast: { fail: "Could not replace the URL" },
     gateInput: { configId: configurationId },
   });
   const revoke = client.revokeEndpoint.useGatedMutation({
-    toast: { ok: "URL removed", fail: "Failed to remove the URL" },
+    toast: { ok: doneText({ thing: "URL", done: "revoked" }), fail: "Could not revoke the URL" },
     gateInput: { configId: configurationId },
   });
 

@@ -15,7 +15,7 @@ import {
 import { ShieldCheck, AlertCircle, Trash} from "lucide-react";
 import { readyData, unknownDefinitionLabel, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
-import { extractErrorMessage, type TeamRole } from "@checkstack/common";
+import { extractErrorMessage, type TeamRole, loadErrorText } from "@checkstack/common";
 import { Badge } from "@checkstack/ui";
 import { teamRoleLabel } from "../lib/team-roles.logic";
 import { grantName } from "../lib/grant-label.logic";
@@ -170,7 +170,7 @@ export const TeamResourceGrantsEditor: React.FC<
   });
 
   const addGrant = authClient.writeRelation.useMutation({
-    toast: { ok: "Access granted" },
+    toast: { ok: "Access granted." },
   });
   const addError = addGrant.error
     ? extractErrorMessage(addGrant.error, "Could not grant access.")
@@ -190,7 +190,7 @@ export const TeamResourceGrantsEditor: React.FC<
       <div className="space-y-2 border-t pt-4">
         {header}
         <FormError className="flex items-center gap-2">
-          <AlertCircle className="h-4 w-4" /> Couldn&apos;t load access.
+          <AlertCircle className="h-4 w-4" /> {loadErrorText({ thing: "the access" })}
         </FormError>
       </div>
     );

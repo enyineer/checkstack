@@ -118,7 +118,7 @@ export const StatusPageCreatePage: React.FC = () => {
           key: "create",
           label: "Create status page",
           ok: false,
-          message: extractErrorMessage(error, "Couldn't create the status page"),
+          message: extractErrorMessage(error, "Could not create the status page"),
         },
       ]);
     }

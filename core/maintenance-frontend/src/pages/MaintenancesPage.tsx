@@ -32,6 +32,7 @@ import {
   resolveRoute,
   withoutSystemFilter,
   countLabel,
+  doneText,
 } from "@checkstack/common";
 import {
   Button,
@@ -254,11 +255,11 @@ const MaintenancesPageContent: React.FC = () => {
   }, [searchParams, navigate]);
 
   const deleteMutation = maintenanceClient.deleteMaintenance.useMutation({
-    toast: { ok: "Maintenance deleted", fail: "Failed to delete" },
+    toast: { ok: doneText({ thing: "Maintenance", done: "deleted" }), fail: "Could not delete" },
   });
 
   const completeMutation = maintenanceClient.closeMaintenance.useMutation({
-    toast: { ok: "Maintenance completed", fail: "Failed to complete" },
+    toast: { ok: doneText({ thing: "Maintenance", done: "completed" }), fail: "Could not complete" },
   });
 
   const bulkDeleteMutation =

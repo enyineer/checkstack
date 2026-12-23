@@ -30,5 +30,5 @@ export function deriveTestErrorMessage(result: ChannelTestResult): string | null
  * auth failure that never produced the success/error contract above.
  */
 export function deriveTestRejectionMessage(error: unknown): string {
-  return extractErrorMessage(error, "Failed to send the test notification.");
+  return extractErrorMessage(error, "Could not send the test notification.");
 }

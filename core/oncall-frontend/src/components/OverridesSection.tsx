@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Trash2 } from "lucide-react";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText } from "@checkstack/common";
 import {
   Button,
   DateTimePicker,
@@ -56,7 +56,7 @@ export const OverridesSection: React.FC<{
   const [attempted, setAttempted] = useState(false);
 
   const add = client.addOverride.useGatedMutation({
-    toast: { ok: "Override added", fail: "Failed to add the override" },
+    toast: { ok: doneText({ thing: "Override", done: "created" }), fail: "Could not create the override" },
     gateInput: { scheduleId },
     onSuccess: () => {
       setUserId(null);
@@ -66,7 +66,7 @@ export const OverridesSection: React.FC<{
     },
   });
   const remove = client.removeOverride.useGatedMutation({
-    toast: { ok: "Override removed", fail: "Failed to remove the override" },
+    toast: { ok: doneText({ thing: "Override", done: "deleted" }), fail: "Could not delete the override" },
     gateInput: { scheduleId },
   });
 

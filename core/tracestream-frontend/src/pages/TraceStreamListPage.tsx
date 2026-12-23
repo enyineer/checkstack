@@ -1,4 +1,4 @@
-import { countLabel, resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute, loadErrorText } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
 import {
   useApi,
@@ -87,7 +87,7 @@ export function TraceStreamListPage() {
       return (
         <span
           className="text-sm text-muted-foreground"
-          title="Activity could not be loaded"
+          title={loadErrorText({ thing: "the activity" })}
         >
           -
         </span>

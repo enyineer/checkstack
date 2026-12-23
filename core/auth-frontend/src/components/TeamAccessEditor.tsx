@@ -36,7 +36,7 @@ import {
   usePluginClient,
 } from "@checkstack/frontend-api";
 import { AuthApi, authAccess, authRoutes } from "@checkstack/auth-common";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED, loadErrorText } from "@checkstack/common";
 import type { TeamRole } from "@checkstack/common";
 import { deriveTeamAccessSummary } from "../lib/deriveTeamAccessSummary";
 import { isSelfRevokingChange } from "../lib/selfLockout";
@@ -242,7 +242,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
 
   // Mutations
   const setAccessMutation = authClient.writeRelation.useMutation({
-    toast: { ok: "Team access updated" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: () => {
       setSelectedTeamId("");
       onChange?.();
@@ -250,7 +250,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
   });
 
   const removeAccessMutation = authClient.removeRelation.useMutation({
-    toast: { ok: "Team access removed" },
+    toast: { ok: doneText({ thing: "Team access", done: "removed" }) },
     onSuccess: () => {
       onChange?.();
     },
@@ -417,7 +417,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
   const errorState = (
     <FormError className="flex items-center gap-2 py-2">
       <AlertCircle className="h-4 w-4" />
-      Couldn&apos;t load team access. Retry or reopen the editor.
+      {loadErrorText({ thing: "the team access" })} Retry or reopen the editor.
     </FormError>
   );
 

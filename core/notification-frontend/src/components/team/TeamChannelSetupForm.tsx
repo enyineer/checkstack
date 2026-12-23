@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
-import { extractErrorMessage, lucideIconSchema, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, lucideIconSchema, resolveRoute, CHANGES_SAVED } from "@checkstack/common";
 import { readyData, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
 import {
   applySchemaDefaults,
@@ -249,7 +249,7 @@ export function TeamChannelSetupForm({
   });
   const update = client.updateTeamChannel.useGatedMutation({
     ...(channelId ? { gateInput: { id: channelId } } : {}),
-    toast: { ok: "Channel saved", fail: "Could not change the channel" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not change the channel" },
   });
   const sendCode = client.sendTeamChannelCode.useGatedMutation({
     ...(channelId ? { gateInput: { id: channelId } } : {}),

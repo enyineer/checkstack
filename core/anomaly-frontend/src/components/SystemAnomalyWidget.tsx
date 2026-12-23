@@ -310,11 +310,11 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
   const isSystemMuted = mutedFields.has("");
 
   const muteMutation = anomalyClient.muteAnomalyNotification.useMutation({
-    toast: { fail: "Failed to mute notifications" },
+    toast: { fail: "Could not mute the notifications" },
   });
 
   const unmuteMutation = anomalyClient.unmuteAnomalyNotification.useMutation({
-    toast: { fail: "Failed to unmute notifications" },
+    toast: { fail: "Could not unmute the notifications" },
   });
 
   const handleToggleMute = (fieldPath: string, currentlyMuted: boolean) => {
@@ -329,7 +329,7 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
   // the anomaly plugin's own queries on success, so the active list (which
   // defaults to the "active" suppression filter) refetches without the row.
   const suppressMutation = anomalyClient.suppressAnomaly.useMutation({
-    toast: { fail: "Failed to suppress anomaly" },
+    toast: { fail: "Could not suppress the anomaly" },
   });
 
   const handleSuppress = (anomalyId: string) => {

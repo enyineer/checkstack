@@ -26,6 +26,7 @@ import {
   systemFilterHref,
   withoutSystemFilter,
   resolveRoute,
+  doneText,
 } from "@checkstack/common";
 import { TipBanner } from "@checkstack/tips-frontend";
 import {
@@ -165,7 +166,7 @@ const SlosPageContent: React.FC = () => {
   }, [wantsCreate, createHref, navigate]);
 
   const deleteMutation = sloClient.deleteObjective.useMutation({
-    toast: { ok: "SLO deleted", fail: "Failed to delete SLO" },
+    toast: { ok: doneText({ thing: "SLO", done: "deleted" }), fail: "Could not delete the SLO" },
   });
   const requestDelete = async ({ id, identity }: { id: string; identity: string }) => {
     const confirmed = await confirm.confirmDelete({

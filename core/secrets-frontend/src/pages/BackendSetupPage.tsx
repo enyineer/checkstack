@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router";
-import { resolveRoute, type ConnectionTestResult } from "@checkstack/common";
+import { resolveRoute, type ConnectionTestResult, CHANGES_SAVED } from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -220,7 +220,7 @@ const BackendSetupForm: React.FC<{
   };
 
   const setMutation = client.setBackendConfig.useGatedMutation({
-    toast: { ok: "Storage backend saved" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: async () => {
       guard.markSaved();
       // Record a check of the new active backend so the status strip shows

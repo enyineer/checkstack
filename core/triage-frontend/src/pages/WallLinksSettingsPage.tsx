@@ -6,7 +6,7 @@ import {
   usePluginClient,
   useSlotExtensions,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute, resolveText } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, resolveText, doneText } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   TriageApi,
@@ -549,7 +549,7 @@ export function WallLinksSettingsPage(): React.ReactElement {
   );
   const linksRead = client.listWallLinks.useGatedQuery({});
   const revokeMutation = client.revokeWallLink.useMutation({
-    toast: { ok: "Wall link revoked", fail: "Could not revoke the wall link" },
+    toast: { ok: doneText({ thing: "Wall link", done: "revoked" }), fail: "Could not revoke the wall link" },
   });
   const requestRevoke = async (link: WallLink) => {
     const confirmed = await confirm.confirmAction({

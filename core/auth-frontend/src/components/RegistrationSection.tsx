@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import React from "react";
 import {
   LoadingSpinner,
@@ -21,7 +22,7 @@ export function RegistrationSection(): React.ReactElement {
     { gcTime: 0 },
   );
   const saveMutation = authClient.setRegistrationStatus.useMutation({
-    toast: { ok: "Registration settings saved", fail: "Could not save registration" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the registration settings" },
   });
 
   return (

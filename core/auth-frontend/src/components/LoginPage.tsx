@@ -130,9 +130,9 @@ export const LoginPage = () => {
         const started = await withToast(
           toast,
           authApi.signInWithSocial(strategy.id),
-          { fail: "Failed to initialize social login" },
+          { fail: "Could not start the sign-in" },
         );
-        if (!started.ok) setError("Failed to initialize social login");
+        if (!started.ok) setError("Could not start the sign-in.");
         return;
       }
       case "redirect": {

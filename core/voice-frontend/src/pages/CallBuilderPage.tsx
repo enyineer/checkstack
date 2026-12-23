@@ -9,7 +9,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
 import {
   FALLBACK_LOCALE,
   ensurePositions,
@@ -209,7 +209,7 @@ function CallBuilderForm({
   );
 
   const createMutation = client.createCallFlow.useGatedMutation({
-    toast: { ok: "Call flow created", fail: "Failed to create the call flow" },
+    toast: { ok: doneText({ thing: "Call flow", done: "created" }), fail: "Could not create the call flow" },
     onSuccess: () => {
       guard.markSaved();
       void navigate(home(), { replace: true });
@@ -220,7 +220,7 @@ function CallBuilderForm({
     },
   });
   const updateMutation = client.updateCallFlow.useGatedMutation({
-    toast: { ok: "Call flow saved", fail: "Failed to save the call flow" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the call flow" },
     gateInput: { id: flow?.id ?? "" },
     onSuccess: () => {
       guard.markSaved();

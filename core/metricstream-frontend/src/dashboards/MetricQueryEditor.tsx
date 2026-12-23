@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import { useEffect, useState } from "react";
 import {
   readyData,
@@ -48,7 +49,7 @@ export function streamPlaceholder({
       return "Loading streams...";
     }
     case "error": {
-      return "Streams could not be loaded";
+      return loadErrorText({ thing: "the streams" });
     }
     case "denied": {
       return "You cannot read this system's streams";

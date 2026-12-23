@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { isRefusal, usePluginClient, wrapInSuspense } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
 import {
   AnnouncementApi,
   announcementRoutes,
@@ -111,10 +111,10 @@ const AnnouncementEditorPageContent: React.FC = () => {
   const listHref = resolveRoute(announcementRoutes.routes.manage);
 
   const createMutation = client.createAnnouncement.useGatedMutation({
-    toast: { ok: "Announcement created", fail: "Failed to create announcement" },
+    toast: { ok: doneText({ thing: "Announcement", done: "created" }), fail: "Could not create the announcement" },
   });
   const updateMutation = client.updateAnnouncement.useGatedMutation({
-    toast: { ok: "Announcement updated", fail: "Failed to update announcement" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not update the announcement" },
     gateInput: { id: announcementId ?? "" },
   });
   const gate = mode === "create" ? createMutation : updateMutation;

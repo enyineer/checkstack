@@ -1,6 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router";
-import { extractErrorMessage, resolveRoute, countLabel } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, countLabel, CHANGES_SAVED } from "@checkstack/common";
 import { usePluginClient, wrapInSuspense } from "@checkstack/frontend-api";
 import {
   StorageApi,
@@ -43,7 +43,7 @@ const OverviewBody: React.FC<{ overview: StorageOverview }> = ({
   const [notice, setNotice] = React.useState<string>();
 
   const select = client.selectAdapter.useGatedMutation({
-    toast: { ok: "Storage choice saved" },
+    toast: { ok: CHANGES_SAVED },
   });
   const move = client.startMove.useGatedMutation({
     onSuccess: (result) => {

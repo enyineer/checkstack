@@ -170,7 +170,7 @@ const SystemCreateForm: React.FC<{
       guard.markSaved();
       void navigate(catalogConfigureHref({ created: created.id }));
     } catch (error) {
-      const failure = catalogSaveError({ error, fallback: "Failed to create the system." });
+      const failure = catalogSaveError({ error, fallback: "Could not create the system." });
       if ("team" in failure) {
         setOwnerTeamError(failure.team);
         editor.jumpTo(OWNER_ANCHOR);

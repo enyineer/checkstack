@@ -71,7 +71,7 @@ import {
 import { Link } from "react-router";
 import { blockSummary } from "../components/block-summary.logic";
 import { useEditorForm } from "@checkstack/ui";
-import { APP_DOC_SLUGS, countLabel, docsPath, resolveRoute } from "@checkstack/common";
+import { APP_DOC_SLUGS, countLabel, docsPath, resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
 import {
   StatusPageApi,
   statusPageRoutes,
@@ -124,14 +124,14 @@ const CustomDomainSection: React.FC<{
   const setMutation = client.setCustomDomain.useMutation({
     toast: {
       ok: "Domain saved. Add the DNS TXT record, then verify.",
-      fail: "Couldn't save the domain",
+      fail: "Could not save the domain",
     },
   });
   const verifyMutation = client.verifyCustomDomain.useMutation({
     toast: { ok: "Domain verified.", fail: "Verification failed" },
   });
   const removeMutation = client.removeCustomDomain.useMutation({
-    toast: { ok: "Custom domain removed.", fail: "Couldn't remove the domain" },
+    toast: { ok: doneText({ thing: "Custom domain", done: "removed" }), fail: "Could not remove the domain" },
     onSuccess: () => {
       setInput("");
     },
@@ -331,7 +331,7 @@ const SubscribersSection: React.FC<{
     statusPageId: pageId,
   });
   const removeMutation = client.deleteStatusPageSubscriber.useMutation({
-    toast: { ok: "Subscriber removed.", fail: "Couldn't remove the subscriber" },
+    toast: { ok: doneText({ thing: "Subscriber", done: "removed" }), fail: "Could not remove the subscriber" },
   });
   const updateMutation = client.updateStatusPage.useMutation();
   const subscribers =
@@ -360,7 +360,7 @@ const SubscribersSection: React.FC<{
         ok: value
           ? "Email subscriptions enabled."
           : "Email subscriptions disabled.",
-        fail: "Couldn't update the setting",
+        fail: "Could not update the setting",
       },
     );
   };
@@ -377,8 +377,8 @@ const SubscribersSection: React.FC<{
         emailSubscribersHourlyQuota: emailSubscribersHourlyQuota ?? null,
       }),
       {
-        ok: "Subscriber rate limit updated.",
-        fail: "Couldn't update the rate limit",
+        ok: CHANGES_SAVED,
+        fail: "Could not update the rate limit",
       },
     );
     if (saved.ok) quotaEditor.markSaved();
@@ -395,7 +395,7 @@ const SubscribersSection: React.FC<{
         ok: value
           ? "Email verification required."
           : "Email verification turned off.",
-        fail: "Couldn't update the setting",
+        fail: "Could not update the setting",
       },
     );
   };
@@ -773,7 +773,7 @@ export const StatusPageBuilderPage: React.FC = () => {
     if (hasClientProblems) return false;
     const saved = await withToast(toast, updateMutation.mutateAsync(buildPatch()), {
       ok,
-      fail: "Couldn't save",
+      fail: "Could not save",
       suppress: (error) => {
         const data =
           error && typeof error === "object" && "data" in error
@@ -797,7 +797,7 @@ export const StatusPageBuilderPage: React.FC = () => {
   };
 
   const save = async () => {
-    await saveDraft({ ok: "Saved" });
+    await saveDraft({ ok: CHANGES_SAVED });
   };
 
   const publish = async () => {
@@ -805,8 +805,8 @@ export const StatusPageBuilderPage: React.FC = () => {
     // and if only the publish leg fails, say the save DID land.
     if (!(await saveDraft({}))) return;
     await withToast(toast, publishMutation.mutateAsync({ id }), {
-      ok: "Published",
-      fail: "Saved, but couldn't publish",
+      ok: "Published.",
+      fail: "Saved, but could not publish",
     });
   };
 

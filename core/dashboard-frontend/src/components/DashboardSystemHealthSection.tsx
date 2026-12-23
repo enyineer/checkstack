@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
@@ -117,7 +118,7 @@ export const DashboardSystemHealthSection: React.FC = () => {
             </SectionCardAction>
           }
         >
-          Couldn&apos;t load system health
+          {loadErrorText({ thing: "the system health" })}
         </SectionCardMessage>
       </SectionCard>
     );

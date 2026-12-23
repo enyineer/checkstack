@@ -10,7 +10,7 @@ import {
   usePluginQueryInvalidation,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, CHANGES_SAVED } from "@checkstack/common";
 import {
   IncidentSeverityEnum,
   incidentAccess,
@@ -210,7 +210,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
   };
 
   const createMutation = incidentClient.createIncident.useGatedMutation({
-    toast: { ok: "Incident reported", fail: "Failed to report incident" },
+    toast: { ok: "Incident reported.", fail: "Could not report the incident" },
     onSuccess: (created) => {
       // Saved: no "Discard changes?" on the way to the new incident.
       guard.markSaved();
@@ -227,7 +227,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
   });
   const updateMutation = incidentClient.updateIncident.useGatedMutation({
     gateInput: { id: incidentId ?? "" },
-    toast: { ok: "Incident updated", fail: "Failed to update incident" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not update the incident" },
     onSuccess: () => {
       guard.markSaved();
       invalidateOtherPlugins();

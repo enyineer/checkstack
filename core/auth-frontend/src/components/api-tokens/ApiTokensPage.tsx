@@ -1,3 +1,4 @@
+import { doneText } from "@checkstack/common";
 import React, { useMemo, useState } from "react";
 import { KeyRound, Plus } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -234,7 +235,7 @@ export function ApiTokensPage(): React.ReactElement {
   const confirm = useConfirm();
   const tokensRead = authClient.listPersonalAccessTokens.useGatedQuery({});
   const revokeMutation = authClient.revokePersonalAccessToken.useMutation({
-    toast: { ok: "Token revoked", fail: "Could not revoke the token" },
+    toast: { ok: doneText({ thing: "Token", done: "revoked" }), fail: "Could not revoke the token" },
   });
   const requestRevoke = async (token: PersonalAccessToken) => {
     const confirmed = await confirm.confirmAction({

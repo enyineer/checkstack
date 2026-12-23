@@ -24,7 +24,7 @@ import {
   useApi,
   accessApiRef,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText } from "@checkstack/common";
 import {
   StatusPageApi,
   statusPageAccess,
@@ -62,7 +62,7 @@ export const StatusPagesListPage: React.FC = () => {
   const confirm = useConfirm();
 
   const deleteMutation = client.deleteStatusPage.useMutation({
-    toast: { ok: "Status page deleted", fail: "Couldn't delete status page" },
+    toast: { ok: doneText({ thing: "Status page", done: "deleted" }), fail: "Could not delete the status page" },
   });
   const requestDelete = async (id: string) => {
     const confirmed = await confirm.confirmDelete({

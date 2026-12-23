@@ -79,14 +79,14 @@ export const ChangePasswordPage = () => {
 
       if (response.error) {
         setError(
-          userFacingErrorText({ error: response.error, fallback: "Failed to change password" }),
+          userFacingErrorText({ error: response.error, fallback: "Could not change the password." }),
         );
       } else {
         setSuccess(true);
       }
     } catch (error_) {
       setError(
-        userFacingErrorText({ error: error_, fallback: "Failed to change password" })
+        userFacingErrorText({ error: error_, fallback: "Could not change the password." })
       );
     } finally {
       setLoading(false);

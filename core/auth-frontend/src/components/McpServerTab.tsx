@@ -1,3 +1,4 @@
+import { CHANGES_SAVED } from "@checkstack/common";
 import React from "react";
 import {
   Alert,
@@ -71,7 +72,7 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
   // The mutation invalidates the auth plugin's queries on success, so `saved`
   // (and the status badge derived from it) refreshes without a page reload.
   const saveMutation = authClient.setMcpOAuthSettings.useMutation({
-    toast: { ok: "MCP server settings saved", fail: "Failed to save MCP server settings" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the MCP server settings" },
   });
 
   if (!canManage) {

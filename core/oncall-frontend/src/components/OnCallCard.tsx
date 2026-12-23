@@ -6,7 +6,7 @@ import {
   usePluginClient,
   type SlotContext,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, loadErrorText } from "@checkstack/common";
 import { SystemRailSectionsSlot } from "@checkstack/catalog-common";
 import { oncallRoutes, type OnCallResult } from "@checkstack/oncall-common";
 import {
@@ -143,7 +143,7 @@ const ActivePagesLine: React.FC<{ systemId: string }> = ({ systemId }) => {
   if (read.state === "error") {
     return (
       <p className="text-xs text-muted-foreground" role="status">
-        Active pages could not be loaded
+        {loadErrorText({ thing: "the active pages" })}
       </p>
     );
   }
@@ -223,7 +223,7 @@ export const GroupOnCallCell: React.FC<{
   if (read.state === "error") {
     return (
       <span className="text-xs text-muted-foreground" role="status">
-        On-call could not be loaded
+        {loadErrorText({ thing: "who is on call" })}
       </span>
     );
   }

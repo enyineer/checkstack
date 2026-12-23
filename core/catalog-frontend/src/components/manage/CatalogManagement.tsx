@@ -21,7 +21,7 @@ import {
   pluginMetadata as catalogPluginMetadata,
 } from "@checkstack/catalog-common";
 import type { CatalogHealthStatuses } from "@checkstack/catalog-common";
-import { APP_DOC_SLUGS, countLabel, docsPath } from "@checkstack/common";
+import { APP_DOC_SLUGS, countLabel, docsPath, doneText, CHANGES_SAVED } from "@checkstack/common";
 import { TipBanner } from "@checkstack/tips-frontend";
 import {
   useConfirm,
@@ -271,11 +271,11 @@ export const CatalogManagement = ({
 
   // Mutations
   const deleteSystemMutation = catalogClient.deleteSystem.useMutation({
-    toast: { ok: "System deleted successfully", fail: "Failed to delete system" },
+    toast: { ok: doneText({ thing: "System", done: "deleted" }), fail: "Could not delete the system" },
   });
 
   const createGroupMutation = catalogClient.createGroup.useMutation({
-    toast: { ok: "Group created successfully" },
+    toast: { ok: doneText({ thing: "Group", done: "created" }) },
     onSuccess: () => {
       setIsGroupEditorOpen(false);
       setEditingGroup(undefined);
@@ -286,16 +286,16 @@ export const CatalogManagement = ({
   });
 
   const deleteGroupMutation = catalogClient.deleteGroup.useMutation({
-    toast: { ok: "Group deleted successfully", fail: "Failed to delete group" },
+    toast: { ok: doneText({ thing: "Group", done: "deleted" }), fail: "Could not delete the group" },
   });
 
   const reorderGroupsMutation = catalogClient.reorderGroups.useMutation({
-    toast: { fail: "Failed to reorder groups" },
+    toast: { fail: "Could not reorder the groups" },
   });
 
   const updateGroupMutation = catalogClient.updateGroup.useMutation({
     // A failed update is shown inline in the GroupEditor (mutateAsync below).
-    toast: { ok: "Group updated successfully" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: () => {
       setIsGroupEditorOpen(false);
       setEditingGroup(undefined);
@@ -303,23 +303,23 @@ export const CatalogManagement = ({
   });
 
   const addSystemToGroupMutation = catalogClient.addSystemToGroup.useMutation({
-    toast: { ok: "System added to group successfully", fail: "Failed to add system to group" },
+    toast: { ok: "System added to the group.", fail: "Could not add the system to the group" },
   });
 
   const removeSystemFromGroupMutation =
     catalogClient.removeSystemFromGroup.useMutation({
-      toast: { ok: "System removed from group successfully", fail: "Failed to remove system from group" },
+      toast: { ok: "System removed from the group.", fail: "Could not remove the system from the group" },
     });
 
   const deleteEnvironmentMutation = catalogClient.deleteEnvironment.useMutation({
-    toast: { ok: "Environment deleted successfully", fail: "Failed to delete environment" },
+    toast: { ok: doneText({ thing: "Environment", done: "deleted" }), fail: "Could not delete the environment" },
   });
 
   // System<->environment membership is a full-set replace; the add/remove
   // helpers below recompute the set from `systemEnvMap`.
   const setSystemEnvironmentsMutation =
     catalogClient.setSystemEnvironments.useMutation({
-      toast: { fail: "Failed to update system environments" },
+      toast: { fail: "Could not update the system environments" },
     });
 
   // Handlers

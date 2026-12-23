@@ -124,6 +124,6 @@ export function summarizeBulkOutcome({
   const success = results.filter((r) => r.status === successStatus).length;
   const skipped = results.length - success;
   return skipped > 0
-    ? `${success} ${successLabel}, ${skipped} skipped`
-    : `${success} ${successLabel}`;
+    ? `${success} ${successLabel}, ${skipped} skipped.`
+    : `${success} ${successLabel}.`;
 }

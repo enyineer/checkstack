@@ -59,7 +59,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
     useState<SatelliteImageVariant>("standard");
 
   const createMutation = satelliteClient.createSatellite.useMutation({
-    toast: { ok: "Satellite created successfully" },
+    // The dialog shows the new token, so no toast on top of it.
     onSuccess: (data) => {
       setCredentials({
         clientId: data.satellite.id,

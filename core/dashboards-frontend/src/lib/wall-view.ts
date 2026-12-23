@@ -6,7 +6,7 @@ import {
   type Panel,
   type WallPanelSnapshot,
 } from "@checkstack/dashboards-common";
-import { countLabel } from "@checkstack/common";
+import { countLabel, loadErrorText } from "@checkstack/common";
 
 /** PURE: parse the opaque wall payload; `undefined` when it is not a dashboard payload. */
 export function parseDashboardWallPayload({
@@ -65,7 +65,7 @@ export function substituteVisualization({
 const MESSAGE_TITLES = {
   unsupported: "Not available on wall screens",
   restricted: "No longer available to this link",
-  error: "Could not load this panel",
+  error: loadErrorText({ thing: "this panel" }),
   omitted: "Left out to keep the wall light",
 } as const;
 

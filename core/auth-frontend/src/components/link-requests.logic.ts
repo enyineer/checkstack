@@ -30,5 +30,5 @@ export function decisionToastText({
       `${skipped} skipped (expired, already decided, already connected elsewhere or the user has more access than you)`,
     );
   }
-  return parts.length > 0 ? parts.join(", ") : "Nothing to decide";
+  return parts.length > 0 ? `${parts.join(", ")}.` : "Nothing to decide.";
 }

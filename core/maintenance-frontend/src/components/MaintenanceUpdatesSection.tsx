@@ -1,3 +1,4 @@
+import { doneText } from "@checkstack/common";
 import React, { useMemo, useState } from "react";
 import {
   usePluginClient,
@@ -107,7 +108,7 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
     (canRespond && !!currentUserId && update.createdBy === currentUserId);
 
   const deleteUpdateMutation = maintenanceClient.deleteUpdate.useMutation({
-    toast: { ok: "Update deleted", fail: "Failed to delete update" },
+    toast: { ok: doneText({ thing: "Update", done: "deleted" }), fail: "Could not delete the update" },
     onSuccess: () => {
       onChanged();
     },

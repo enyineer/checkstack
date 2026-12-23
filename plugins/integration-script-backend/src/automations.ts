@@ -333,7 +333,7 @@ export function createShellRunAction(
 
         const firstLine = result.stdout.split("\n")[0]?.slice(0, 100);
         logger.debug(
-          `Shell script ran successfully (${durationMs}ms): ${firstLine ?? ""}`,
+          `Shell script ran (${durationMs}ms): ${firstLine ?? ""}`,
         );
         return {
           ok: true,
@@ -643,7 +643,7 @@ export function createScriptRunAction(
 
         const externalId = extractExternalId(execResult.result);
         logger.debug(
-          `Script executed successfully (${durationMs}ms)${externalId ? `: id=${externalId}` : ""}`,
+          `Script ran (${durationMs}ms)${externalId ? `: id=${externalId}` : ""}`,
         );
         return {
           ok: true,

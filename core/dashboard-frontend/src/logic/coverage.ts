@@ -39,7 +39,7 @@ export function coverageNote({ data }: { data: IssuesCoverage }): string | null 
     parts.push(`not visible to you: ${titles(data.inaccessibleSources)}`);
   }
   if (data.failedSources.length > 0) {
-    parts.push(`failed to load: ${titles(data.failedSources)}`);
+    parts.push(`could not be read: ${titles(data.failedSources)}`);
   }
   if (parts.length === 0) return null;
   return `Not checked (${parts.join("; ")}). Problems there are not shown.`;

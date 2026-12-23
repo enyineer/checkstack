@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import { formatClockTime } from "../../formatting/date";
 import { formatRelativeTime } from "../../formatting/relativeTime";
 
@@ -19,7 +20,7 @@ export function freshnessText({
 }): string {
   switch (mode) {
     case "failed": {
-      return "Some data could not be loaded";
+      return loadErrorText({ thing: "some data" });
     }
     case "live": {
       return updatedAt

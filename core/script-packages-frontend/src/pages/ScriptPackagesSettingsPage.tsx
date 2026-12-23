@@ -58,7 +58,7 @@ import {
   FormError,
   Spinner,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, loadErrorText } from "@checkstack/common";
 import {
   auditPostureKind,
   installStatusKind,
@@ -312,7 +312,7 @@ const SettingsContent: React.FC = () => {
       )}
       {failedReads.length > 0 && (
         <Alert tone="danger">
-          <AlertTitle>Some settings could not be loaded</AlertTitle>
+          <AlertTitle>{loadErrorText({ thing: "some settings" })}</AlertTitle>
           <AlertDescription>
             Not loaded: {failedReads.map(({ label }) => label).join(", ")}.
             Values shown for them are not current.{" "}

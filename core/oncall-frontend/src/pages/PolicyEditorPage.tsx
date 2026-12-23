@@ -10,7 +10,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED, loadErrorText } from "@checkstack/common";
 import {
   oncallAccess,
   oncallRoutes,
@@ -185,7 +185,7 @@ function PolicyEditorForm({
   );
 
   const createMutation = client.createPolicy.useGatedMutation({
-    toast: { ok: "Policy created", fail: "Failed to create the policy" },
+    toast: { ok: doneText({ thing: "Policy", done: "created" }), fail: "Could not create the policy" },
     onSuccess: (created) => {
       setSavedWarnings(created.warnings);
       guard.markSaved();
@@ -200,7 +200,7 @@ function PolicyEditorForm({
     },
   });
   const updateMutation = client.updatePolicy.useGatedMutation({
-    toast: { ok: "Policy saved", fail: "Failed to save the policy" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the policy" },
     gateInput: { id: policy?.id ?? "" },
     onSuccess: (saved) => {
       setSavedWarnings(saved.warnings);
@@ -559,7 +559,7 @@ const LevelCard: React.FC<{
           <Label htmlFor={`${prefix}-flow`}>Call flow</Label>
           {flows === null ? (
             <p className="text-sm text-muted-foreground">
-              The call flows could not be loaded. The default call flow is used.
+              {loadErrorText({ thing: "the call flows" })} The default call flow is used.
             </p>
           ) : (
             <Select

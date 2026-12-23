@@ -31,7 +31,7 @@ import {
   DialogCancel,
   CopyableValue,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText } from "@checkstack/common";
 import { Plus, Trash, RotateCcw } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
@@ -94,16 +94,16 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   });
 
   const updateApplicationMutation = authClient.updateApplication.useMutation({
-    toast: { fail: "Failed to update application" },
+    toast: { fail: "Could not update the application" },
   });
 
   const deleteApplicationMutation = authClient.deleteApplication.useMutation({
-    toast: { ok: "Application deleted successfully", fail: "Failed to delete application" },
+    toast: { ok: doneText({ thing: "Application", done: "deleted" }), fail: "Could not delete the application" },
   });
 
   const regenerateSecretMutation =
     authClient.regenerateApplicationSecret.useMutation({
-      toast: { fail: "Failed to regenerate secret" },
+      toast: { fail: "Could not replace the secret" },
     });
 
   const appNameError =

@@ -6,6 +6,8 @@ import {
   resolveRoute,
   simpleTestEnvelope,
   type ConnectionTestResult,
+  doneText,
+  CHANGES_SAVED,
 } from "@checkstack/common";
 import {
   accessApiRef,
@@ -238,12 +240,12 @@ const ConnectionEditorForm: React.FC<{
     setFormError(message);
   };
   const createMutation = client.createConnection.useGatedMutation({
-    toast: { ok: "Connection created" },
+    toast: { ok: doneText({ thing: "Connection", done: "created" }) },
     onSuccess: onSaved,
     onError: onFailed,
   });
   const updateMutation = client.updateConnection.useGatedMutation({
-    toast: { ok: "Connection updated" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: onSaved,
     onError: onFailed,
   });

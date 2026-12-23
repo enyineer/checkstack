@@ -1,3 +1,4 @@
+import { doneText } from "@checkstack/common";
 import React from "react";
 import {
   Badge,
@@ -32,7 +33,7 @@ export const OAuthClientsCard: React.FC = () => {
   const clientsRead = authClient.listOAuthClients.useGatedQuery({});
 
   const deleteMutation = authClient.deleteOAuthClient.useMutation({
-    toast: { ok: "Client deleted", fail: "Failed to delete client" },
+    toast: { ok: doneText({ thing: "App", done: "deleted" }), fail: "Could not delete the app" },
   });
   const requestDelete = async (client: OAuthClientSummary) => {
     const confirmed = await confirm.confirmDelete({

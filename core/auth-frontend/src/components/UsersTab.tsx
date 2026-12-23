@@ -1,4 +1,4 @@
-import { countLabel } from "@checkstack/common";
+import { countLabel, doneText } from "@checkstack/common";
 import React, { useState } from "react";
 import {
   Card,
@@ -85,11 +85,11 @@ export const UsersTab: React.FC<UsersTabProps> = ({
 
   // Mutations
   const deleteUserMutation = authClient.deleteUser.useGatedMutation({
-    toast: { ok: "User deleted successfully", fail: "Failed to delete user" },
+    toast: { ok: doneText({ thing: "User", done: "deleted" }), fail: "Could not delete the user" },
   });
 
   const updateRolesMutation = authClient.updateUserRoles.useGatedMutation({
-    toast: { fail: "Failed to update roles" },
+    toast: { fail: "Could not update the roles" },
     onSuccess: () => {},
   });
 
@@ -97,9 +97,9 @@ export const UsersTab: React.FC<UsersTabProps> = ({
     toast: {
       ok: ({ results }) => {
         const verified = results.filter((r) => r.outcome === "verified").length;
-        return `${verified} email address${verified === 1 ? "" : "es"} marked verified`;
+        return `${verified} email address${verified === 1 ? "" : "es"} marked as verified.`;
       },
-      fail: "Failed to mark email verified",
+      fail: "Could not mark the email as verified",
     },
   });
   const canMarkVerified = markVerifiedMutation.allowed;
@@ -183,8 +183,8 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         await updateRolesMutation.mutateAsync({ userId, roles: roleIds });
         toast.success(
           roleIds.length > 0
-            ? "User created with roles assigned"
-            : "User created without roles",
+            ? "User created with roles assigned."
+            : "User created without roles.",
         );
       } catch {
         // updateRolesMutation.onError already surfaced a toast; the user
@@ -194,7 +194,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         );
       }
     } else {
-      toast.success("User created with the Viewer role");
+      toast.success("User created with the Viewer role.");
     }
 
   };

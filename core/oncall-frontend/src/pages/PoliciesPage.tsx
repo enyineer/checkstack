@@ -8,7 +8,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { countLabel, resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute, doneText } from "@checkstack/common";
 import {
   oncallAccess,
   oncallResourceTypes,
@@ -48,7 +48,7 @@ const PoliciesPageContent: React.FC = () => {
   });
 
   const remove = client.deletePolicy.useMutation({
-    toast: { ok: "Policy deleted", fail: "Failed to delete the policy" },
+    toast: { ok: doneText({ thing: "Policy", done: "deleted" }), fail: "Could not delete the policy" },
   });
   const requestDelete = async (policy: EscalationPolicy) => {
     const ok = await confirm.confirmDelete({

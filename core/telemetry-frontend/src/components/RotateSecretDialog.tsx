@@ -53,7 +53,7 @@ export function RotateSecretDialog({
   const noun = push ? "token" : "secret";
 
   const rotateWebhook = client.rotateWebhookSecret.useGatedMutation({
-    toast: { ok: "Webhook secret rotated", fail: "Failed to rotate secret" },
+    toast: { fail: "Could not replace the secret" },
     gateInput: { id: source.id },
     onSuccess: (info) => {
       dispatchReveal({ type: "reveal", reveal: { kind: "webhook", info } });
@@ -61,7 +61,7 @@ export function RotateSecretDialog({
   });
 
   const rotatePush = client.rotatePushToken.useGatedMutation({
-    toast: { ok: "Source token rotated", fail: "Failed to rotate token" },
+    toast: { fail: "Could not replace the token" },
     gateInput: { id: source.id },
     onSuccess: (info) => {
       dispatchReveal({ type: "reveal", reveal: { kind: "push", info } });

@@ -83,7 +83,7 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
       });
       onClose();
     } catch (error) {
-      const failure = catalogSaveError({ error, fallback: "Failed to save group." });
+      const failure = catalogSaveError({ error, fallback: "Could not save the group." });
       if ("team" in failure) setOwnerTeamError(failure.team);
       else setSaveError(failure.form);
     } finally {

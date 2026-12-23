@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import { useId, useRef, useState } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
@@ -133,7 +134,7 @@ export function MetricCombobox({
             ))}
           </ul>
           {namesRead.state === "error" && (
-            <FormError className="px-2 py-1.5">Could not load the metrics.</FormError>
+            <FormError className="px-2 py-1.5">{loadErrorText({ thing: "the metrics" })}</FormError>
           )}
           {namesRead.state === "loading" && (
             <div className="px-2 py-1.5">

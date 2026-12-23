@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React from "react";
 import { useGlobalScopeOptional, usePluginClient } from "@checkstack/frontend-api";
 import type { HomeSectionContext } from "@checkstack/frontend-api";
@@ -44,7 +45,7 @@ export const CoverageGapsSection: React.FC<HomeSectionContext> = ({
             </SectionCardAction>
           }
         >
-          Couldn&apos;t load {TITLE}
+          {loadErrorText({ thing: "the gaps" })}
         </SectionCardMessage>
       </SectionCard>
     );

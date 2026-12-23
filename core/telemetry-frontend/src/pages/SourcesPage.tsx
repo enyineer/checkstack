@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { STATUS_WORD, type LucideIconName } from "@checkstack/common";
+import { STATUS_WORD, type LucideIconName, doneText } from "@checkstack/common";
 import {
   accessApiRef,
   emptyStateTitle,
@@ -87,10 +87,10 @@ export function SourcesPage() {
   });
 
   const toggleMutation = client.updateSource.useMutation({
-    toast: { fail: "Failed to update source" },
+    toast: { fail: "Could not update the source" },
   });
   const deleteMutation = client.deleteSource.useMutation({
-    toast: { ok: "Source deleted", fail: "Failed to delete source" },
+    toast: { ok: doneText({ thing: "Source", done: "deleted" }), fail: "Could not delete the source" },
   });
   const requestDelete = async (source: TelemetrySource) => {
     const confirmed = await confirm.confirmDelete({

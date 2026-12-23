@@ -3,6 +3,7 @@ import {
   resolveTimeRange,
   type AccessRule,
   toRecord,
+  loadErrorText,
 } from "@checkstack/common";
 import {
   DASHBOARD_WALL_VIEW,
@@ -236,7 +237,7 @@ export function createDashboardWallView(
     } catch (error) {
       if (error instanceof UncachedState) return error.state;
       deps.onReaderError({ dataSourceId: query.dataSourceId, error });
-      return { status: "error", message: "This panel could not be loaded." };
+      return { status: "error", message: loadErrorText({ thing: "this panel" }) };
     }
   }
 
@@ -311,7 +312,7 @@ export function createDashboardWallView(
     } catch (error) {
       if (error instanceof UncachedState) return error.state;
       deps.onReaderError({ dataSourceId: `widget:${widgetId}`, error });
-      return { status: "error", message: "This widget could not be loaded." };
+      return { status: "error", message: loadErrorText({ thing: "this widget" }) };
     }
   }
 

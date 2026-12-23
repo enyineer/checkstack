@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { resolveRoute, type ConnectionTestResult } from "@checkstack/common";
+import { resolveRoute, type ConnectionTestResult, CHANGES_SAVED } from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -177,7 +177,7 @@ const ChannelSetupForm: React.FC<{
     setFormError(message);
   };
   const updateMutation = client.updateDeliveryStrategy.useGatedMutation({
-    toast: { ok: "Channel saved", fail: "Failed to save channel" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the channel" },
     onSuccess: onSaved,
     onError: onFailed,
   });

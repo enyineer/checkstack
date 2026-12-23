@@ -25,7 +25,7 @@ import {
   useApi,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { countLabel, resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute, loadErrorText } from "@checkstack/common";
 import {
   PluginManagerApi,
   pluginManagerAccess,
@@ -105,7 +105,7 @@ const InstalledPluginsPageContent: React.FC = () => {
   const uninstallMutation = client.uninstall.useMutation({
     toast: { ok: ({ uninstalledPackages }) => `Uninstalled ${uninstalledPackages.length} package${
           uninstalledPackages.length === 1 ? "" : "s"
-        }`, fail: "Failed to uninstall plugin" },
+        }.`, fail: "Could not uninstall the plugin" },
     onSuccess: () => {
       setTarget(undefined);
     },
@@ -368,7 +368,7 @@ const UninstallDescription: React.FC<{
     </p>
     {preview.state === "error" ? (
       <p className="text-status-degraded-text">
-        The uninstall preview could not be loaded, so bundle siblings and
+        {loadErrorText({ thing: "the uninstall preview" })} Bundle siblings and
         dependent plugins are not listed.{" "}
         <Button
           variant="link"

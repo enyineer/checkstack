@@ -76,12 +76,12 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
   useEffect(() => {
     const result = readIdentityReturn({ search: globalThis.location.search });
     if (result?.kind === "test-passed") {
-      toastSuccess(toast, `Test sign-in passed${result.address ? ` as ${result.address}` : ""}`);
+      toastSuccess(toast, `Test sign-in passed${result.address ? ` as ${result.address}` : ""}.`);
     }
   }, [toast]);
 
   const save = client.updateChannelIdentitySettings.useMutation({
-    toast: { ok: "Matching saved. A sync has started.", fail: "Failed to save matching" },
+    toast: { ok: "Changes saved. A sync has started.", fail: "Could not save the matching" },
   });
   const test = client.startChannelIdentitySignInTest.useMutation({
     toast: { fail: "Could not start Test sign-in" },
@@ -90,11 +90,11 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
     },
   });
   const sync = client.syncChannelDirectory.useMutation({
-    toast: { ok: "Sync started", fail: "Could not start a sync" },
+    toast: { ok: "Sync started.", fail: "Could not start a sync" },
   });
   const invite = client.inviteToChannel.useMutation({
     onSuccess: ({ invited }) => {
-      toastSuccess(toast, `Invited ${invited} ${invited === 1 ? "person" : "people"}`);
+      toastSuccess(toast, `Invited ${invited} ${invited === 1 ? "person" : "people"}.`);
     },
   });
 

@@ -22,7 +22,7 @@ import {
   useApi,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText } from "@checkstack/common";
 import {
   AuthApi,
   authRoutes,
@@ -65,7 +65,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
     AuthApi.contract.updateCustomRole,
   );
   const deleteRole = authClient.deleteRole.useGatedMutation({
-    toast: { ok: "Role deleted", fail: "Failed to delete role" },
+    toast: { ok: doneText({ thing: "Role", done: "deleted" }), fail: "Could not delete the role" },
   });
   const confirm = useConfirm();
   const requestDeleteRole = async (id: string) => {

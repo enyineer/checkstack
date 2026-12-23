@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React, {
   useState,
   useEffect,
@@ -281,7 +282,7 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
             <PaletteEmptyState message="Searching..." isLowPower={isLowPower} />
           ) : flatResults.length === 0 && searchFailed ? (
             <PaletteEmptyState
-              message="Search could not be loaded."
+              message={loadErrorText({ thing: "the results" })}
               isLowPower={isLowPower}
               onRetry={retrySearch}
             />

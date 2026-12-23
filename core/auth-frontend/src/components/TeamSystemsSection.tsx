@@ -71,13 +71,13 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
   const canShare = (id: string): boolean => isAdmin || shareableIds.has(id);
 
   const writeRole = authClient.writeRelation.useMutation({
-    toast: { fail: "Failed to change the role" },
+    toast: { fail: "Could not change the role" },
   });
   const removeRole = authClient.removeRelation.useMutation({
-    toast: { ok: "System removed from the team", fail: "Failed to remove the system" },
+    toast: { ok: "System removed from the team.", fail: "Could not remove the system" },
   });
   const addSystem = authClient.writeRelation.useMutation({
-    toast: { ok: "System added to the team", fail: "Failed to add the system" },
+    toast: { ok: "System added to the team.", fail: "Could not add the system" },
   });
 
   const changeRole = async ({ row, role }: { row: TeamSystemRow; role: TeamRole }) => {

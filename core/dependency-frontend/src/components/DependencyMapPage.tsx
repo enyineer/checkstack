@@ -75,7 +75,7 @@ import {
   type DependencyEdgeData,
 } from "./canvas/DependencyEdge";
 import { impactLegendSwatch } from "./canvas/dependencyEdge.logic";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
 import { Link } from "react-router";
 import {
   autoLayout,
@@ -242,9 +242,9 @@ function DependencyMapContent() {
   // Create dependency mutation (for drag-to-connect)
   const toast = useToast();
   const createMutation = depClient.createDependency.useMutation({
-    toast: { ok: "Dependency created" },
+    toast: { ok: doneText({ thing: "Dependency", done: "created" }) },
     onError: (error) => {
-      const message = extractErrorMessage(error, "Failed to create dependency");
+      const message = extractErrorMessage(error, "Could not create the dependency.");
 
       // Check for cycle error and resolve names
       if (message.includes("circular chain")) {
@@ -261,7 +261,7 @@ function DependencyMapContent() {
 
   // Update dependency mutation (for edge editor)
   const updateMutation = depClient.updateDependency.useMutation({
-    toast: { ok: "Dependency updated", fail: "Failed to update" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not update" },
     onSuccess: () => {
       setSelectedEdge(undefined);
     },
@@ -269,7 +269,7 @@ function DependencyMapContent() {
 
   // Delete dependency mutation (for edge editor)
   const deleteMutation = depClient.deleteDependency.useMutation({
-    toast: { ok: "Dependency deleted", fail: "Failed to delete" },
+    toast: { ok: doneText({ thing: "Dependency", done: "deleted" }), fail: "Could not delete" },
     onSuccess: () => {
       setSelectedEdge(undefined);
     },

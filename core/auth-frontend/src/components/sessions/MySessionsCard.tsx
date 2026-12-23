@@ -32,11 +32,11 @@ export const MySessionsCard: React.FC = () => {
   const sessionsRead = authClient.listMySessions.useGatedQuery({});
 
   const revokeMutation = authClient.revokeMySession.useMutation({
-    toast: { ok: (result) => result.revoked ? "Signed out." : "It had already ended.", fail: "Could not sign out." },
+    toast: { ok: (result) => result.revoked ? "Signed out." : "It had already ended.", fail: "Could not sign out" },
   });
 
   const revokeAllMutation = authClient.revokeAllMyOtherSessions.useMutation({
-    toast: { ok: ({ revokedBrowserSessions, revokedOAuthClients }) => `Signed out ${countLabel({ count: revokedBrowserSessions, singular: "other session" })} and ${countLabel({ count: revokedOAuthClients, singular: "app" })}.`, fail: "Could not sign out the other sessions." },
+    toast: { ok: ({ revokedBrowserSessions, revokedOAuthClients }) => `Signed out ${countLabel({ count: revokedBrowserSessions, singular: "other session" })} and ${countLabel({ count: revokedOAuthClients, singular: "app" })}.`, fail: "Could not sign out the other sessions" },
   });
 
   const requestRevoke = async (session: AccountSession) => {

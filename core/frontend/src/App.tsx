@@ -21,6 +21,7 @@ import {
   IaNodes,
   iaNodeLanding,
   NO_TEAM_GRANTS,
+  loadErrorText,
 } from "@checkstack/common";
 import {
   ApiProvider,
@@ -182,7 +183,7 @@ function ensurePluginsLoaded(): Promise<void> {
 
 const ROUTE_ERROR_FALLBACK = (
   <PageLoadFailure
-    title="This page failed to load"
+    title={loadErrorText({ thing: "this page" })}
     description="Something went wrong while loading this page. Reloading usually fixes it."
   />
 );

@@ -10,7 +10,7 @@ import {
   useBreadcrumbLabel,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, formatDuration, resolveRoute, type ResultEnvelope } from "@checkstack/common";
+import { extractErrorMessage, formatDuration, resolveRoute, type ResultEnvelope, doneText, CHANGES_SAVED } from "@checkstack/common";
 import {
   checkTypeLabel,
   describeHealthCheckDraft,
@@ -270,10 +270,10 @@ const HealthCheckEditorPageContent = () => {
   const disassociateSystem = healthCheckClient.disassociateSystem.useMutation();
   const updateRetention = healthCheckClient.updateRetentionConfig.useMutation();
   const pauseConfiguration = healthCheckClient.pauseConfiguration.useMutation({
-    toast: { ok: "Check paused", fail: "Could not pause the check" },
+    toast: { ok: "Check paused.", fail: "Could not pause the check" },
   });
   const resumeConfiguration = healthCheckClient.resumeConfiguration.useMutation({
-    toast: { ok: "Check resumed", fail: "Could not resume the check" },
+    toast: { ok: "Check resumed.", fail: "Could not resume the check" },
   });
   const testNow = healthCheckClient.testNow.useGatedMutation();
   const canCreateConfig = createConfiguration.allowed;
@@ -869,7 +869,7 @@ const HealthCheckEditorPageContent = () => {
       };
       setStaged(remaining);
       const failed = outcome.results.filter((result) => !result.ok);
-      if (failed.length === 0) toast.success(mode === "create" ? "Health check created" : "Health check saved");
+      if (failed.length === 0) toast.success(mode === "create" ? doneText({ thing: "Health check", done: "created" }) : CHANGES_SAVED);
       const newId = outcome.configurationId;
       if (!routeConfigId && newId) {
         setCreatedId(newId);

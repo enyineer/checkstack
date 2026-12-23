@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, CHANGES_SAVED } from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -187,7 +187,7 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
     setFormError(message);
   };
   const updateMutation = client.updateStrategy.useGatedMutation({
-    toast: { ok: "Sign-in updated" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: onSaved,
     onError: onFailed,
   });

@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "react-router";
 import { BellOff, Hash, Pencil, Plus, Trash} from "lucide-react";
-import { lucideIconSchema, resolveRoute } from "@checkstack/common";
+import { lucideIconSchema, resolveRoute, doneText } from "@checkstack/common";
 import {
   Badge,
   Button,
@@ -151,7 +151,7 @@ function TeamChannelRow({
   const { confirmDelete } = useConfirm();
   const remove = client.deleteTeamChannel.useGatedMutation({
     gateInput: { id: channel.id },
-    toast: { ok: "Channel deleted.", fail: "Could not delete the channel." },
+    toast: { ok: doneText({ thing: "Channel", done: "deleted" }), fail: "Could not delete the channel" },
   });
   const requestDelete = async () => {
     const confirmed = await confirmDelete({

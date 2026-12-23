@@ -58,12 +58,12 @@ export function useCopyToClipboard({
     async (value: string) => {
       const ok = await copyText({ text: value });
       if (ok) {
-        toast.success(`${noun} copied`);
+        toast.success(`${noun} copied.`);
         setCopied(true);
         clearTimeout(timer.current);
         timer.current = setTimeout(() => setCopied(false), resetMs);
       } else {
-        toast.error("Couldn't copy to clipboard");
+        toast.error("Could not copy");
       }
       return ok;
     },

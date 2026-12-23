@@ -5,7 +5,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText, CHANGES_SAVED } from "@checkstack/common";
 import {
   Alert,
   AlertDescription,
@@ -69,7 +69,7 @@ const NewTargetForm: React.FC = () => {
   );
   const services = readyData(servicesRead) ?? [];
   const create = client.createPagingSyncTarget.useGatedMutation({
-    toast: { ok: "Target added", fail: "Failed to add the target" },
+    toast: { ok: doneText({ thing: "Sync target", done: "created" }), fail: "Could not create the sync target" },
     onSuccess: () => setDraft(emptyTargetDraft()),
   });
   const test = client.testPagingSyncConnection.useGatedMutation({});
@@ -249,10 +249,10 @@ const PagingSyncPageContent: React.FC = () => {
   const providers =
     readyData(client.listPagingSyncProviders.useGatedQuery({})) ?? [];
   const update = client.updatePagingSyncTarget.useGatedMutation({
-    toast: { ok: "Target updated", fail: "Failed to update the target" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the sync target" },
   });
   const remove = client.deletePagingSyncTarget.useGatedMutation({
-    toast: { ok: "Target removed", fail: "Failed to remove the target" },
+    toast: { ok: doneText({ thing: "Sync target", done: "deleted" }), fail: "Could not delete the sync target" },
   });
 
   const requestDelete = async (target: PagingSyncTarget) => {

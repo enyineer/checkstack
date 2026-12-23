@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { accessApiRef, readyData, useApi, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
 import { GitOpsApi, gitopsContract, gitopsRoutes, providerDisplayName, type ProviderTypeInfo } from "@checkstack/gitops-common";
 import {
   NotFound,
@@ -172,12 +172,12 @@ const ProviderEditorForm: React.FC<{
     setFormError(message);
   };
   const createMutation = client.createProvider.useGatedMutation({
-    toast: { ok: "Provider added" },
+    toast: { ok: doneText({ thing: "Provider", done: "created" }) },
     onSuccess: onSaved,
     onError: onFailed,
   });
   const updateMutation = client.updateProvider.useGatedMutation({
-    toast: { ok: "Provider updated" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: onSaved,
     onError: onFailed,
   });

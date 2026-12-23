@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Trash2 } from "lucide-react";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText, loadErrorText } from "@checkstack/common";
 import {
   Button,
   FormError,
@@ -128,7 +128,7 @@ export const AttachmentsSection: React.FC<{
     setPriority("");
     setEscalationTarget("");
   };
-  const toast = { ok: "Attached", fail: "Failed to attach" };
+  const toast = { ok: doneText({ thing: "Schedule", done: "added" }), fail: "Could not add the schedule" };
   const setSystem = client.setSystemAttachment.useGatedMutation({
     toast,
     gateInput: { systemId: targetId ?? "" },
@@ -144,7 +144,7 @@ export const AttachmentsSection: React.FC<{
     gateInput: { scheduleId },
     onSuccess: done,
   });
-  const removeToast = { ok: "Detached", fail: "Failed to detach" };
+  const removeToast = { ok: doneText({ thing: "Schedule", done: "removed" }), fail: "Could not remove the schedule" };
   const removeSystem = client.removeSystemAttachment.useGatedMutation({
     toast: removeToast,
     gateInput: { systemId: "" },
@@ -350,7 +350,7 @@ export const AttachmentsSection: React.FC<{
             </Select>
             <p className="text-xs text-muted-foreground">
               {usableSecretsRead.state === "error"
-                ? "The list of secrets you may use could not be loaded."
+                ? loadErrorText({ thing: "the secrets you may use" })
                 : usableSecrets.length === 0
                   ? "You may not use any secret as a service key. Ask an administrator for the secret use permission."
                   : "Pages for the target are also raised in the schedule's provider with this secret as the service key, and closed with the page."}

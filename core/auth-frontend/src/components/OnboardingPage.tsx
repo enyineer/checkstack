@@ -117,7 +117,7 @@ export const OnboardingPage = () => {
       }
     } catch (error_) {
       const message =
-        userFacingErrorText({ error: error_, fallback: "Failed to complete setup" });
+        userFacingErrorText({ error: error_, fallback: "Could not finish the setup." });
       setError(message);
     } finally {
       setLoading(false);

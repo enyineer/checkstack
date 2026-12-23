@@ -91,7 +91,7 @@ function LinkedProblemRow({
   const refreshPlugin = usePluginQueryInvalidation();
   const unlink = incidentClient.unlinkProblem.useGatedMutation({
     gateInput: { incidentId },
-    toast: { ok: "Problem unlinked", fail: "Failed to unlink the problem" },
+    toast: { ok: "Problem unlinked.", fail: "Could not unlink the problem" },
     onSuccess: () => {
       // The list comes from the problems plugin.
       void refreshPlugin(ProblemsApi);

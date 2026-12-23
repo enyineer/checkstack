@@ -64,7 +64,7 @@ export const PageOnCallButton: React.FC<PageOnCallButtonProps> = ({
   const onCall = client.whoIsOnCallForSystem.useGatedQuery({ systemId });
   const page = client.pageSystem.useGatedMutation({
     gateInput: { systemId },
-    toast: { ok: "On-call paged", fail: "Failed to page on-call" },
+    toast: { ok: "The people on call are alerted.", fail: "Could not alert the people on call" },
     // The toast cannot carry a link: open the page so its timeline is in view.
     onSuccess: ({ pageId }) => {
       setOpen(false);

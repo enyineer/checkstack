@@ -1,6 +1,6 @@
 import { type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { formatDuration, resolveRoute } from "@checkstack/common";
+import { formatDuration, resolveRoute, doneText } from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -84,7 +84,7 @@ export const ProviderList = () => {
   const providers = readyData(providersRead);
 
   const deleteMutation = client.deleteProvider.useMutation({
-    toast: { ok: "Provider deleted successfully", fail: "Failed to delete provider" },
+    toast: { ok: doneText({ thing: "Provider", done: "deleted" }), fail: "Could not delete the provider" },
   });
   const requestDelete = async (provider: { id: string; name: string }) => {
     const confirmed = await confirm.confirmDelete({
@@ -98,7 +98,7 @@ export const ProviderList = () => {
   // Gate-fused: "sync now" is the operate level, so a responder can sync a
   // provider they cannot edit.
   const syncMutation = client.triggerSync.useGatedMutation({
-    toast: { ok: "Sync triggered successfully", fail: "Failed to trigger sync" },
+    toast: { ok: "Sync started.", fail: "Could not start the sync" },
   });
 
   const providerRows = (providers ?? []).map((provider) => ({

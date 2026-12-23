@@ -36,6 +36,7 @@ import {
   withoutSystemFilter,
   resolveRoute,
   countLabel,
+  doneText,
 } from "@checkstack/common";
 import {
   Button,
@@ -311,14 +312,14 @@ const IncidentsPageContent: React.FC = () => {
   }, [searchParams, canCreate, navigate]);
 
   const deleteMutation = incidentClient.deleteIncident.useMutation({
-    toast: { ok: "Incident deleted", fail: "Failed to delete" },
+    toast: { ok: doneText({ thing: "Incident", done: "deleted" }), fail: "Could not delete" },
     onSuccess: () => {
       invalidateSystemHealth();
     },
   });
 
   const resolveMutation = incidentClient.resolveIncident.useMutation({
-    toast: { ok: "Incident resolved", fail: "Failed to resolve" },
+    toast: { ok: doneText({ thing: "Incident", done: "resolved" }), fail: "Could not resolve" },
     onSuccess: () => {
       invalidateSystemHealth();
     },

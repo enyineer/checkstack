@@ -83,7 +83,7 @@ export const LinkRequestsTab: React.FC = () => {
     {
       toast: {
         ok: ({ results }) => decisionToastText({ results }),
-        fail: "Failed to decide link requests",
+        fail: "Could not decide the link requests",
       },
     },
   );

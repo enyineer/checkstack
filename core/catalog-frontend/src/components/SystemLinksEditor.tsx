@@ -37,15 +37,15 @@ export const SystemLinksEditor: React.FC<Props> = ({ systemId }) => {
   const linksRead = catalogClient.listSystemLinks.useGatedQuery({ systemId });
 
   const addMutation = catalogClient.addSystemLink.useMutation({
-    toast: { fail: "Failed to add link" },
+    toast: { fail: "Could not add the link" },
   });
 
   const updateMutation = catalogClient.updateSystemLink.useMutation({
-    toast: { fail: "Failed to update link" },
+    toast: { fail: "Could not update the link" },
   });
 
   const removeMutation = catalogClient.removeSystemLink.useMutation({
-    toast: { fail: "Failed to remove link" },
+    toast: { fail: "Could not remove the link" },
   });
 
   // The editor's "no links" text renders only for a READY empty list; a

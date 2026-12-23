@@ -65,7 +65,7 @@ export const ResponderControl: React.FC<{
   const closed = problem.state === "closed";
   const client = usePluginClient(ProblemsApi);
   const set = client.setProblemResponder.useGatedMutation({
-    toast: { ok: "Responder updated", fail: "Failed to change the responder" },
+    toast: { ok: "Responder changed.", fail: "Could not change the responder" },
   });
   const { search, remember } = useUserSearch();
   const [editing, setEditing] = React.useState(false);

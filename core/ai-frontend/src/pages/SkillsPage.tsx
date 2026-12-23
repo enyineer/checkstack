@@ -1,6 +1,6 @@
 import React from "react";
 import { Lightbulb, Plus, Pencil, Trash} from "lucide-react";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, doneText, CHANGES_SAVED } from "@checkstack/common";
 import {
   usePluginClient,
   accessApiRef,
@@ -96,20 +96,20 @@ const SkillsContent: React.FC = () => {
 
   // A failed save is shown inline in the dialog, not as a toast.
   const createMutation = client.createSkill.useMutation({
-    toast: { ok: "Skill created" },
+    toast: { ok: doneText({ thing: "Skill", done: "created" }) },
     onSuccess: () => {
       setForm(undefined);
     },
   });
   const updateMutation = client.updateSkill.useMutation({
-    toast: { ok: "Skill updated" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: () => {
       setForm(undefined);
       setEditingId(undefined);
     },
   });
   const deleteMutation = client.deleteSkill.useMutation({
-    toast: { ok: "Skill deleted", fail: "Failed to delete skill" },
+    toast: { ok: doneText({ thing: "Skill", done: "deleted" }), fail: "Could not delete the skill" },
   });
   const requestDelete = async (skill: AiSkill) => {
     const confirmed = await confirm.confirmDelete({

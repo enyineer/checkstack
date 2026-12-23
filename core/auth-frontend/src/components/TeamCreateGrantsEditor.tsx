@@ -1,3 +1,4 @@
+import { loadErrorText } from "@checkstack/common";
 import React, { useState } from "react";
 import {
   Toggle,
@@ -50,7 +51,7 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
 
   const onSettled = () => setPendingType(null);
   const setGrantMutation = authClient.setCreateGrant.useMutation({
-    toast: { fail: "Failed to update grants" },
+    toast: { fail: "Could not update the grants" },
     onSettled,
   });
 
@@ -70,7 +71,7 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
       <div className="space-y-2 border-t pt-4">
         {header}
         <FormError className="flex items-center gap-2">
-          <AlertCircle className="h-4 w-4" /> Couldn&apos;t load creation rights.
+          <AlertCircle className="h-4 w-4" /> {loadErrorText({ thing: "the creation rights" })}
         </FormError>
       </div>
     );
