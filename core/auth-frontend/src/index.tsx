@@ -1,9 +1,9 @@
 import { resolveUserOptions } from "./automation-options-resolvers";
 import { defineTourChapters } from "@checkstack/tips-common";
 import {
-  ApiRef,
   accessApiRef,
   createFrontendPlugin,
+  defineApi,
   defineFieldRenderer,
   defineOptionsResolverExtension,
   extensionScope,
@@ -319,14 +319,8 @@ export const authPlugin = createFrontendPlugin({
     },
   ],
   apis: [
-    {
-      ref: authApiRef as ApiRef<unknown>,
-      factory: () => new BetterAuthApi(),
-    },
-    {
-      ref: accessApiRef as ApiRef<unknown>,
-      factory: () => new AuthAccessApi(),
-    },
+    defineApi({ ref: authApiRef, factory: () => new BetterAuthApi() }),
+    defineApi({ ref: accessApiRef, factory: () => new AuthAccessApi() }),
   ],
   routes: [
     {

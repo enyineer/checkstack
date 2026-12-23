@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { createFrontendPlugin, createSlotExtension } from "./plugin";
+import { createFrontendPlugin, createSlotExtension, defineApi } from "./plugin";
 import { pluginRegistry } from "./plugin-registry";
 import { createSlot } from "./slots";
 import { IaNodes, createRoutes, testPluginMetadata } from "@checkstack/common";
-import { createApiRef } from "./api-ref";
+import { createApiRef, type ApiRef } from "./api-ref";
 import { createApiResolver } from "./api-resolver";
 import { loggerApiRef } from "./core-apis";
 
@@ -181,10 +181,13 @@ describe("plugin apis", () => {
   beforeEach(() => pluginRegistry.reset());
   afterEach(() => pluginRegistry.reset());
 
-  const api = (ref: ReturnType<typeof createApiRef>) => ({
-    ref,
-    factory: () => ({}),
-  });
+  const api = <T,>(ref: ApiRef<T>) =>
+    defineApi({
+      ref,
+      factory: () => {
+        throw new Error("not built in these tests");
+      },
+    });
 
   it("rejects two plugins providing the same ref", () => {
     pluginRegistry.register(
@@ -257,15 +260,15 @@ describe("createApiResolver", () => {
     const consumer = createFrontendPlugin({
       metadata: testPluginMetadata({ pluginId: "consumer" }),
       apis: [
-        {
-          ref: aRef as never,
+        defineApi({
+          ref: aRef,
           factory: ({ get }) => ({ b: get(bRef), tag: "a" }),
-        },
+        }),
       ],
     });
     const provider = createFrontendPlugin({
       metadata: testPluginMetadata({ pluginId: "provider" }),
-      apis: [{ ref: bRef as never, factory: () => ({ tag: "b" }) }],
+      apis: [defineApi({ ref: bRef, factory: () => ({ tag: "b" }) })],
     });
     for (const plugins of [
       [consumer, provider],
@@ -281,14 +284,14 @@ describe("createApiResolver", () => {
   it("keeps an instance while an unrelated plugin registers, rebuilds when its dependency changes", () => {
     const resolver = createApiResolver();
     let builds = 0;
-    const a = {
-      ref: aRef as never,
-      factory: ({ get }: { get: <T>(ref: { id: string; T: T }) => T }) => {
+    const a = defineApi({
+      ref: aRef,
+      factory: ({ get }) => {
         builds += 1;
         return { b: get(bRef), tag: "a" };
       },
-    };
-    const providerB = { ref: bRef as never, factory: () => ({ tag: "b" }) };
+    });
+    const providerB = defineApi({ ref: bRef, factory: () => ({ tag: "b" }) });
     const p1 = createFrontendPlugin({
       metadata: testPluginMetadata({ pluginId: "p1" }),
       apis: [a, providerB],
@@ -296,7 +299,7 @@ describe("createApiResolver", () => {
     const first = resolver.resolve({ hostApis: [], plugins: [p1] });
     const unrelated = createFrontendPlugin({
       metadata: testPluginMetadata({ pluginId: "p2" }),
-      apis: [{ ref: createApiRef("test.c") as never, factory: () => ({}) }],
+      apis: [defineApi({ ref: createApiRef("test.c"), factory: () => ({}) })],
     });
     const second = resolver.resolve({ hostApis: [], plugins: [p1, unrelated] });
     expect(builds).toBe(1);
@@ -304,7 +307,7 @@ describe("createApiResolver", () => {
     // A new factory for b gives a new b instance, so a is rebuilt.
     const p1b = createFrontendPlugin({
       metadata: testPluginMetadata({ pluginId: "p1" }),
-      apis: [a, { ref: bRef as never, factory: () => ({ tag: "b2" }) }],
+      apis: [a, defineApi({ ref: bRef, factory: () => ({ tag: "b2" }) })],
     });
     const third = resolver.resolve({ hostApis: [], plugins: [p1b] });
     expect(builds).toBe(2);
@@ -323,7 +326,7 @@ describe("createApiResolver", () => {
         createFrontendPlugin({
           metadata: testPluginMetadata({ pluginId: "auth" }),
           apis: [
-            { ref: createApiRef("core.access") as never, factory: () => real },
+            defineApi({ ref: createApiRef("core.access"), factory: () => real }),
           ],
         }),
       ],
@@ -333,8 +336,8 @@ describe("createApiResolver", () => {
     const cycle = createFrontendPlugin({
       metadata: testPluginMetadata({ pluginId: "cyc" }),
       apis: [
-        { ref: aRef as never, factory: ({ get }) => get(bRef) },
-        { ref: bRef as never, factory: ({ get }) => get(aRef) },
+        defineApi({ ref: aRef, factory: ({ get }) => ({ b: get(bRef), tag: "a" }) }),
+        defineApi({ ref: bRef, factory: ({ get }) => get(aRef) }),
       ],
     });
     const original = console.error;
