@@ -6,7 +6,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { OUTWARD_STALE_AFTER_SECONDS, defineHook } from "../core/backend-api/src/index";
+import { OUTWARD_STALE_AFTER_SECONDS } from "../core/backend-api/src/index";
+import { defineHook } from "../core/common/src/index";
 import type { Queue, QueueManager, SkippedJobs } from "../core/queue-api/src/index";
 import { createMockLogger, waitFor } from "../core/test-utils-backend/src/index";
 import { createPluginJobs } from "../core/backend/src/plugin-manager/plugin-jobs";
@@ -76,7 +77,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT).each(["v0.149.0", "v1.0.0-rc.18"])(
       const cleaned: string[] = [];
       const bus = new EventBus(queueManager, createMockLogger());
       // The recorded queues are named after the id the hook had then.
-      const hook = defineHook({ id: "test.upgrade", legacyIds: ["upgrade"], payload });
+      const hook = defineHook({ plugin: { pluginId: "test" }, id: "upgrade", legacyIds: ["upgrade"], payload });
       await bus.subscribe({
         pluginId: "p",
         hook,

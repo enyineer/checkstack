@@ -1,3 +1,4 @@
+import { corePlugin } from "@checkstack/common";
 import { createExtensionPoint } from "./extension-point";
 import type { Text } from "@checkstack/common";
 
@@ -75,8 +76,6 @@ export interface PublicHostResolver {
 export interface PublicHostResolverExtensionPoint {
   /** Throws, naming both plugins, when the id is already registered. */
   register(resolver: PublicHostResolver): void;
-  /** Drop one of this plugin's resolvers; a no-op for an unknown id. */
-  unregister(args: { id: string }): void;
 }
 
 /**
@@ -85,8 +84,9 @@ export interface PublicHostResolverExtensionPoint {
  */
 export const publicHostResolverExtensionPoint =
   createExtensionPoint<PublicHostResolverExtensionPoint>({
-    id: "core.publicHost",
-    contributions: { register: { ids: "local" }, unregister: "call" },
+    plugin: corePlugin,
+    id: "publicHost",
+    contributions: { register: { ids: "local" } },
     description: "Register a resolver that maps a custom-domain Host header to a public surface (for example a status page).",
     since: "1.0.0",
   }

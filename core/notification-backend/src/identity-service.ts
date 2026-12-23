@@ -10,8 +10,16 @@
  */
 import { personalAddressKey, type NotificationPersonalChannel, type NotificationStrategyRegistry, type PersonalDirectoryEntry, type PersonalLoginSpec, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
 import { ORPCError } from "@orpc/server";
-import { notFound, sanitizeOAuthReturnUrl, type Logger, type VerificationService } from "@checkstack/backend-api";
-import { extractErrorMessage, resolveText } from "@checkstack/common";
+import {
+  notFound,
+  sanitizeOAuthReturnUrl,
+  type VerificationService,
+} from "@checkstack/backend-api";
+import {
+  extractErrorMessage,
+  resolveText,
+  type Logger,
+} from "@checkstack/common";
 import type {
   ChannelIdentityAdmin,
   ConfirmIdentityCodeResult,
@@ -622,7 +630,7 @@ export function createIdentityService(deps: IdentityServiceDeps) {
         layoutConfig: undefined,
         logger,
       });
-      if (!result.success) {
+      if (!result.ok) {
         return {
           status: "send-failed",
           message: `${label} did not accept the code: ${result.error ?? "unknown error"}`,

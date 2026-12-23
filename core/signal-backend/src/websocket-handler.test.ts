@@ -4,7 +4,8 @@ import {
   type WebSocketData,
 } from "../src/websocket-handler";
 import { SIGNAL_BROADCAST_HOOK, SIGNAL_USER_HOOK } from "../src/hooks";
-import type { EventBus, Logger } from "@checkstack/backend-api";
+import type { EventBus } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { Server, ServerWebSocket } from "bun";
 
 describe("createWebSocketHandler", () => {

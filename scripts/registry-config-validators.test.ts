@@ -253,7 +253,11 @@ describe("registryConfig markers", () => {
         [...registryIds].map((id) => [
           id,
           {
-            registry: defineConfigRegistry({ id, label: "Fixture part" }),
+            registry: defineConfigRegistry({
+              plugin: { pluginId: id.split(".")[0] },
+              id: id.split(".").slice(1).join("."),
+              label: "Fixture part",
+            }),
             schemaOf: ({ typeId }) =>
               typeId === FIXTURE_PART
                 ? z.object({ url: z.string(), retries: z.number().int() })

@@ -158,7 +158,7 @@ export function createUpgradeNotices({
           .map((notice) => ({
             id: notice.qualifiedId,
             kind: notice.kind,
-            title: resolveText(notice.title),
+            title: resolveText(notice.label),
             body: resolveText(notice.body),
             link: notice.link
               ? { label: resolveText(notice.link.label), href: notice.link.href }

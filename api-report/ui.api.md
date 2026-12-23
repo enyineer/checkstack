@@ -32,22 +32,37 @@ interface AccessDeniedProps { pageTitle?: string; reason?: string; ask?: React.R
 
 ### Accordion
 ```ts
-const Accordion: React.ForwardRefExoticComponent<(AccordionPrimitive.AccordionSingleProps | AccordionPrimitive.AccordionMultipleProps) & React.RefAttributes<HTMLDivElement>>
+const Accordion: React.ForwardRefExoticComponent<AccordionProps & React.RefAttributes<HTMLDivElement>>
 ```
 
 ### AccordionContent
 ```ts
-const AccordionContent: React.ForwardRefExoticComponent<Omit<AccordionPrimitive.AccordionContentProps & React.RefAttributes<HTMLDivElement>, "ref"> & React.RefAttributes<HTMLDivElement>>
+const AccordionContent: React.ForwardRefExoticComponent<AccordionContentProps & React.RefAttributes<HTMLDivElement>>
+```
+
+### AccordionContentProps
+```ts
+interface AccordionContentProps extends PrimitiveBoxProps { forceMount?: true; }
 ```
 
 ### AccordionItem
 ```ts
-const AccordionItem: React.ForwardRefExoticComponent<Omit<AccordionPrimitive.AccordionItemProps & React.RefAttributes<HTMLDivElement>, "ref"> & React.RefAttributes<HTMLDivElement>>
+const AccordionItem: React.ForwardRefExoticComponent<AccordionItemProps & React.RefAttributes<HTMLDivElement>>
+```
+
+### AccordionItemProps
+```ts
+interface AccordionItemProps extends PrimitiveBoxProps { value: string; disabled?: boolean; }
+```
+
+### AccordionProps
+```ts
+type AccordionProps = (AccordionBaseProps & { type: "single"; value?: string; defaultValue?: string; onValueChange?(value: string): void; collapsible?: boolean; }) | (AccordionBaseProps & { type: "multiple"; value?: string[]; defaultValue?: string[]; onValueChange?: (value: string[]) => void; });
 ```
 
 ### AccordionTrigger
 ```ts
-const AccordionTrigger: React.ForwardRefExoticComponent<Omit<AccordionPrimitive.AccordionTriggerProps & React.RefAttributes<HTMLButtonElement>, "ref"> & React.RefAttributes<HTMLButtonElement>>
+const AccordionTrigger: React.ForwardRefExoticComponent<PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### AcquireTypes
@@ -137,12 +152,12 @@ interface BackLinkProps { to?: string; onClick?: () => void; asChild?: boolean; 
 
 ### Badge
 ```ts
-function Badge({ className, variant, size, mono, truncate, as, title, children, ...props }: BadgeProps): React.JSX.Element
+function Badge({ className, variant, size, mono, truncate, title, children, ...props }: BadgeProps): React.JSX.Element
 ```
 
 ### BadgeProps
 ```ts
-interface BadgeProps extends Omit<React.HTMLAttributes<HTMLElement>, "children">, Omit<VariantProps<typeof badgeVariants>, "mono" | "truncate"> { children?: React.ReactNode; size?: "md" | "sm"; mono?: boolean; truncate?: boolean; as?: "div" | "span"; }
+interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> { variant?: "default" | "secondary" | "destructive" | "outline"; children?: React.ReactNode; size?: "md" | "sm"; mono?: boolean; truncate?: boolean; }
 ```
 
 ### Breadcrumb
@@ -165,9 +180,14 @@ interface BreadcrumbProps extends React.HTMLAttributes<HTMLElement> { items: rea
 const Button: React.ForwardRefExoticComponent<ButtonProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
+### ButtonLook
+```ts
+interface ButtonLook { variant?: "primary" | "secondary" | "ghost" | "destructive" | "destructiveSolid" | "link"; size?: "default" | "sm" | "lg" | "icon" | "inline"; }
+```
+
 ### ButtonProps
 ```ts
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> { asChild?: boolean; }
+interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, ButtonLook { asChild?: boolean; }
 ```
 
 ### COMBOBOX_ANCHOR_ATTR
@@ -310,6 +330,11 @@ interface ChipProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 
 type ChipTone = StatusOrNeutral | "info";
 ```
 
+### ClassNameValue
+```ts
+type ClassNameValue = string | number | bigint | boolean | null | undefined | Record<string, unknown> | ClassNameValue[];
+```
+
 ### ClickableCard
 ```ts
 const ClickableCard: React.ForwardRefExoticComponent<ClickableCardProps & React.RefAttributes<HTMLDivElement>>
@@ -357,7 +382,7 @@ function CollapsibleDetailCard({ icon: Icon, title, count, collapsible, defaultE
 
 ### CollapsibleDetailCardProps
 ```ts
-interface CollapsibleDetailCardProps { icon?: LucideIcon; title: ReactNode; count?: ReactNode; collapsible?: boolean; defaultExpanded?: boolean; children?: ReactNode; className?: string; bodyClassName?: string; }
+interface CollapsibleDetailCardProps { icon?: IconComponent; title: ReactNode; count?: ReactNode; collapsible?: boolean; defaultExpanded?: boolean; children?: ReactNode; className?: string; bodyClassName?: string; }
 ```
 
 ### ColorPicker
@@ -477,7 +502,7 @@ function ConnectorTypePicker({ options, value, onSelect, ariaLabel, id, fixed, o
 
 ### ConnectorTypePickerProps
 ```ts
-interface ConnectorTypePickerProps { options: ReadonlyArray<ConnectorTypeOption>; value: string | undefined; onSelect?: (id: string) => void; ariaLabel?: string; id?: string; fixed?: boolean; onChange?: () => void; className?: string; }
+interface ConnectorTypePickerProps { options: ReadonlyArray<ConnectorTypeOption>; value: string | null; onSelect?: (id: string) => void; ariaLabel?: string; id?: string; fixed?: boolean; onChange?: () => void; className?: string; }
 ```
 
 ### ContextSampleEditor
@@ -553,11 +578,6 @@ const DENSITY_STORAGE_KEY: "checkstack-ui-density"
 ### DISTRIBUTION_OTHER_ID
 ```ts
 const DISTRIBUTION_OTHER_ID: "__other"
-```
-
-### DOCS_ROOT_URL
-```ts
-const DOCS_ROOT_URL: "https://enyineer.github.io/checkstack"
 ```
 
 ### DangerZone
@@ -657,7 +677,7 @@ const DateTimePicker: React.FC<DateTimePickerProps>
 
 ### DateTimePickerProps
 ```ts
-interface DateTimePickerProps { value: Date | undefined; onChange: (date: Date | undefined) => void; minDate?: Date; maxDate?: Date; disabled?: boolean; dateOnly?: boolean; className?: string; }
+interface DateTimePickerProps { value: Date | null; onChange: (date: Date | null) => void; minDate?: Date; maxDate?: Date; disabled?: boolean; dateOnly?: boolean; className?: string; }
 ```
 
 ### DateTimeText
@@ -737,17 +757,17 @@ type DetailCardProps = React.HTMLAttributes<HTMLDivElement>;
 
 ### Dialog
 ```ts
-const Dialog: React.FC<DialogPrimitive.DialogProps>
+const Dialog: React.FC<DialogProps>
 ```
 
 ### DialogCancel
 ```ts
-const DialogCancel: React.ForwardRefExoticComponent<Omit<ButtonProps, "variant" | "asChild"> & { variant?: "secondary" | "primary"; } & React.RefAttributes<HTMLButtonElement>>
+const DialogCancel: React.ForwardRefExoticComponent<Omit<ButtonProps, "asChild" | "variant"> & { variant?: "secondary" | "primary"; } & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### DialogClose
 ```ts
-const DialogClose: React.ForwardRefExoticComponent<DialogPrimitive.DialogCloseProps & React.RefAttributes<HTMLButtonElement>>
+const DialogClose: React.ForwardRefExoticComponent<PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### DialogContent
@@ -757,7 +777,12 @@ const DialogContent: React.ForwardRefExoticComponent<DialogContentProps & Dialog
 
 ### DialogDescription
 ```ts
-const DialogDescription: React.ForwardRefExoticComponent<Omit<DialogPrimitive.DialogDescriptionProps & React.RefAttributes<HTMLParagraphElement>, "ref"> & React.RefAttributes<HTMLParagraphElement>>
+const DialogDescription: React.ForwardRefExoticComponent<DialogDescriptionProps & React.RefAttributes<HTMLParagraphElement>>
+```
+
+### DialogDescriptionProps
+```ts
+interface DialogDescriptionProps extends React.ComponentPropsWithoutRef<"p">, AsChildProps { }
 ```
 
 ### DialogFooter
@@ -772,22 +797,37 @@ const DialogHeader: { ({ className, ...props }: React.HTMLAttributes<HTMLDivElem
 
 ### DialogOverlay
 ```ts
-const DialogOverlay: React.ForwardRefExoticComponent<Omit<DialogPrimitive.DialogOverlayProps & React.RefAttributes<HTMLDivElement>, "ref"> & React.RefAttributes<HTMLDivElement>>
+const DialogOverlay: React.ForwardRefExoticComponent<PrimitiveBoxProps & { forceMount?: true; } & React.RefAttributes<HTMLDivElement>>
 ```
 
 ### DialogPortal
 ```ts
-const DialogPortal: React.FC<DialogPrimitive.DialogPortalProps>
+const DialogPortal: React.FC<DialogPortalProps>
+```
+
+### DialogPortalProps
+```ts
+interface DialogPortalProps { children?: React.ReactNode; container?: Element | DocumentFragment | null; forceMount?: true; }
+```
+
+### DialogProps
+```ts
+interface DialogProps extends OpenStateProps { modal?: boolean; }
 ```
 
 ### DialogTitle
 ```ts
-const DialogTitle: React.ForwardRefExoticComponent<Omit<DialogPrimitive.DialogTitleProps & React.RefAttributes<HTMLHeadingElement>, "ref"> & React.RefAttributes<HTMLHeadingElement>>
+const DialogTitle: React.ForwardRefExoticComponent<DialogTitleProps & React.RefAttributes<HTMLHeadingElement>>
+```
+
+### DialogTitleProps
+```ts
+interface DialogTitleProps extends React.ComponentPropsWithoutRef<"h2">, AsChildProps { }
 ```
 
 ### DialogTrigger
 ```ts
-const DialogTrigger: React.ForwardRefExoticComponent<DialogPrimitive.DialogTriggerProps & React.RefAttributes<HTMLButtonElement>>
+const DialogTrigger: React.ForwardRefExoticComponent<PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### Disclosure
@@ -882,7 +922,7 @@ function DynamicIcon({ name, className, fallback: FallbackIcon, }: DynamicIconPr
 
 ### DynamicIconProps
 ```ts
-interface DynamicIconProps { name?: PluginIcon; className?: string; fallback?: LucideIcon; }
+interface DynamicIconProps { name?: PluginIcon; className?: string; fallback?: IconComponent; }
 ```
 
 ### EDITOR_TYPE_LABELS
@@ -1182,7 +1222,7 @@ type FreshnessMode = "live" | "paused" | "stale" | "failed";
 
 ### GLYPH_PARTS
 ```ts
-const GLYPH_PARTS: Record<"up" | "degraded" | "down" | "maintenance" | "nodata" | "paused", readonly GlyphPart[]>
+const GLYPH_PARTS: Record<"maintenance" | "up" | "degraded" | "down" | "nodata" | "paused", readonly GlyphPart[]>
 ```
 
 ### GenerateTypesOptions
@@ -1290,6 +1330,11 @@ interface IconButtonProps extends Omit<ButtonProps, "children" | "aria-label" | 
 type IconButtonSize = "md" | "sm" | "xs";
 ```
 
+### IconComponent
+```ts
+type IconComponent = React.ComponentType<{ className?: string; size?: number | string; strokeWidth?: number | string; style?: React.CSSProperties; role?: string; "aria-hidden"?: boolean | "true" | "false"; "aria-label"?: string; }>;
+```
+
 ### IconName
 ```ts
 type IconName = LucideIconName | BrandIconName;
@@ -1393,6 +1438,16 @@ interface LabelProps extends React.LabelHTMLAttributes<HTMLLabelElement> { requi
 ### LaidOutDistributionSlice
 ```ts
 interface LaidOutDistributionSlice extends DistributionSlice { fraction: number; leftFraction: number; }
+```
+
+### LayerContentProps
+```ts
+interface LayerContentProps extends PrimitiveBoxProps { forceMount?: true; onOpenAutoFocus?: (event: Event) => void; onCloseAutoFocus?: (event: Event) => void; onEscapeKeyDown?: (event: KeyboardEvent) => void; onPointerDownOutside?: (event: OutsidePointerEvent) => void; onFocusOutside?: (event: OutsideFocusEvent) => void; onInteractOutside?: (event: OutsidePointerEvent | OutsideFocusEvent) => void; }
+```
+
+### LayerPositionProps
+```ts
+interface LayerPositionProps { side?: "top" | "right" | "bottom" | "left"; sideOffset?: number; align?: "start" | "center" | "end"; alignOffset?: number; avoidCollisions?: boolean; collisionPadding?: number | Partial<Record<"top" | "right" | "bottom" | "left", number>>; }
 ```
 
 ### LinksEditor
@@ -1710,6 +1765,16 @@ type OptionsResolver = (formValues: Record<string, unknown>, request?: OptionsRe
 interface OptionsResult { items: ResolverOption[]; nextCursor?: string; truncated?: boolean; }
 ```
 
+### OutsideFocusEvent
+```ts
+type OutsideFocusEvent = CustomEvent<{ originalEvent: FocusEvent; }>;
+```
+
+### OutsidePointerEvent
+```ts
+type OutsidePointerEvent = CustomEvent<{ originalEvent: PointerEvent; }>;
+```
+
 ### PANEL_WIDTH_STORAGE_KEY
 ```ts
 const PANEL_WIDTH_STORAGE_KEY: "checkstack.step-panel.width"
@@ -1872,17 +1937,22 @@ interface PluginOption { id: string; label: string; description?: string; config
 
 ### Popover
 ```ts
-const Popover: React.FC<PopoverPrimitive.PopoverProps>
+const Popover: React.FC<PopoverProps>
 ```
 
 ### PopoverAnchor
 ```ts
-const PopoverAnchor: React.ForwardRefExoticComponent<PopoverPrimitive.PopoverAnchorProps & React.RefAttributes<HTMLDivElement>>
+const PopoverAnchor: React.ForwardRefExoticComponent<PopoverAnchorProps & React.RefAttributes<HTMLDivElement>>
+```
+
+### PopoverAnchorProps
+```ts
+interface PopoverAnchorProps extends PrimitiveBoxProps { virtualRef?: React.RefObject<{ getBoundingClientRect: () => DOMRect; } | null>; }
 ```
 
 ### PopoverClose
 ```ts
-const PopoverClose: React.ForwardRefExoticComponent<PopoverPrimitive.PopoverCloseProps & React.RefAttributes<HTMLButtonElement>>
+const PopoverClose: React.ForwardRefExoticComponent<PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### PopoverContent
@@ -1890,9 +1960,14 @@ const PopoverClose: React.ForwardRefExoticComponent<PopoverPrimitive.PopoverClos
 const PopoverContent: React.ForwardRefExoticComponent<PopoverContentProps & React.RefAttributes<HTMLDivElement>>
 ```
 
+### PopoverProps
+```ts
+interface PopoverProps extends OpenStateProps { modal?: boolean; }
+```
+
 ### PopoverTrigger
 ```ts
-const PopoverTrigger: React.ForwardRefExoticComponent<PopoverPrimitive.PopoverTriggerProps & React.RefAttributes<HTMLButtonElement>>
+const PopoverTrigger: React.ForwardRefExoticComponent<PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### PopupPlacement
@@ -1913,6 +1988,16 @@ interface PorcelainPalette { ground: string; surface: string; inset: string; ink
 ### PorcelainTheme
 ```ts
 type PorcelainTheme = "light" | "dark";
+```
+
+### PrimitiveBoxProps
+```ts
+interface PrimitiveBoxProps extends React.ComponentPropsWithoutRef<"div">, AsChildProps { }
+```
+
+### PrimitiveButtonProps
+```ts
+interface PrimitiveButtonProps extends React.ComponentPropsWithoutRef<"button">, AsChildProps { }
 ```
 
 ### ProgressBar
@@ -1937,7 +2022,7 @@ function QueryBoundary<TData>({ query, queries, resource, kind, loading, denied,
 
 ### QueryBoundaryProps
 ```ts
-interface QueryBoundaryProps<TData> { query: GatedRead<TData>; queries?: GatedRead<unknown>[]; resource?: string; kind?: LoadingKind; loading?: React.ReactNode; denied?: React.ReactNode; empty?: React.ReactNode | ((props: { scope: ReadScope; }) => React.ReactNode) | EmptyPreset; isEmpty?: (data: TData) => boolean; idle?: React.ReactNode; isMissing?: (data: TData) => boolean; missing?: React.ReactNode; children: (data: TData) => React.ReactNode; }
+interface QueryBoundaryProps<TData> { query: GatedRead<TData>; queries?: GatedRead<unknown>[]; resource?: string; kind?: LoadingKind; loading?: React.ReactNode; denied?: React.ReactNode; empty?: React.ReactNode | ((props: { scope: ReadCoverage; }) => React.ReactNode) | EmptyPreset; isEmpty?: (data: TData) => boolean; idle?: React.ReactNode; isMissing?: (data: TData) => boolean; missing?: React.ReactNode; children: (data: TData) => React.ReactNode; }
 ```
 
 ### QueryBoundaryQuery
@@ -1947,7 +2032,7 @@ type QueryBoundaryQuery<TData> = GatedRead<TData>;
 
 ### QueryBoundaryState
 ```ts
-type QueryBoundaryState<TData> = { kind: "loading"; } | { kind: "denied"; } | { kind: "error"; error: unknown; } | { kind: "empty"; scope: ReadScope; } | { kind: "idle"; } | { kind: "missing"; } | { kind: "data"; data: TData; };
+type QueryBoundaryState<TData> = { kind: "loading"; } | { kind: "denied"; } | { kind: "error"; error: unknown; } | { kind: "empty"; scope: ReadCoverage; } | { kind: "idle"; } | { kind: "missing"; } | { kind: "data"; data: TData; };
 ```
 
 ### QueryErrorState
@@ -2042,7 +2127,7 @@ const ResourcePicker: React.FC<ResourcePickerProps>
 
 ### ResourcePickerProps
 ```ts
-interface ResourcePickerProps { id?: string; multiple?: boolean; value: string | readonly string[] | undefined; onChange: (next: string | string[] | undefined) => void; search: (args: { query: string; offset: number; }) => Promise<ResourcePage>; resolveSelected: (ids: string[]) => Promise<SelectedResource[]>; noun?: string; placeholder?: string; disabled?: boolean; invalid?: boolean; "aria-label"?: string; "aria-describedby"?: string; onBlur?: () => void; }
+interface ResourcePickerProps { id?: string; multiple?: boolean; value: string | readonly string[] | null; onChange: (next: string | string[] | null) => void; search: (args: { query: string; offset: number; }) => Promise<ResourcePage>; resolveSelected: (ids: string[]) => Promise<SelectedResource[]>; noun?: string; placeholder?: string; disabled?: boolean; invalid?: boolean; "aria-label"?: string; "aria-describedby"?: string; onBlur?: () => void; }
 ```
 
 ### ResultCustomViewProps
@@ -2437,42 +2522,62 @@ type SegmentedControlProps<TValue extends string> = SegmentedControlBaseProps<TV
 
 ### Select
 ```ts
-const Select: React.FC<SelectPrimitive.SelectProps>
+const Select: React.FC<SelectProps>
 ```
 
 ### SelectContent
 ```ts
-const SelectContent: React.ForwardRefExoticComponent<Omit<SelectPrimitive.SelectContentProps & React.RefAttributes<HTMLDivElement>, "ref"> & React.RefAttributes<HTMLDivElement>>
+const SelectContent: React.ForwardRefExoticComponent<SelectContentProps & React.RefAttributes<HTMLDivElement>>
+```
+
+### SelectContentProps
+```ts
+interface SelectContentProps extends PrimitiveBoxProps, LayerPositionProps, Pick<LayerContentProps, "onCloseAutoFocus" | "onEscapeKeyDown" | "onPointerDownOutside"> { position?: "item-aligned" | "popper"; }
 ```
 
 ### SelectGroup
 ```ts
-const SelectGroup: React.ForwardRefExoticComponent<SelectPrimitive.SelectGroupProps & React.RefAttributes<HTMLDivElement>>
+const SelectGroup: React.ForwardRefExoticComponent<PrimitiveBoxProps & React.RefAttributes<HTMLDivElement>>
 ```
 
 ### SelectItem
 ```ts
-const SelectItem: React.ForwardRefExoticComponent<Omit<SelectPrimitive.SelectItemProps & React.RefAttributes<HTMLDivElement>, "ref"> & { description?: React.ReactNode; } & React.RefAttributes<HTMLDivElement>>
+const SelectItem: React.ForwardRefExoticComponent<SelectItemProps & { description?: React.ReactNode; } & React.RefAttributes<HTMLDivElement>>
+```
+
+### SelectItemProps
+```ts
+interface SelectItemProps extends PrimitiveBoxProps { value: string; disabled?: boolean; textValue?: string; }
 ```
 
 ### SelectLabel
 ```ts
-const SelectLabel: React.ForwardRefExoticComponent<Omit<SelectPrimitive.SelectLabelProps & React.RefAttributes<HTMLDivElement>, "ref"> & React.RefAttributes<HTMLDivElement>>
+const SelectLabel: React.ForwardRefExoticComponent<PrimitiveBoxProps & React.RefAttributes<HTMLDivElement>>
+```
+
+### SelectProps
+```ts
+interface SelectProps extends OpenStateProps { value?: string; defaultValue?: string; onValueChange?(value: string): void; dir?: "ltr" | "rtl"; name?: string; autoComplete?: string; disabled?: boolean; required?: boolean; form?: string; }
 ```
 
 ### SelectSeparator
 ```ts
-const SelectSeparator: React.ForwardRefExoticComponent<Omit<SelectPrimitive.SelectSeparatorProps & React.RefAttributes<HTMLDivElement>, "ref"> & React.RefAttributes<HTMLDivElement>>
+const SelectSeparator: React.ForwardRefExoticComponent<PrimitiveBoxProps & React.RefAttributes<HTMLDivElement>>
 ```
 
 ### SelectTrigger
 ```ts
-const SelectTrigger: React.ForwardRefExoticComponent<Omit<SelectPrimitive.SelectTriggerProps & React.RefAttributes<HTMLButtonElement>, "ref"> & { controlSize?: ControlSize; } & React.RefAttributes<HTMLButtonElement>>
+const SelectTrigger: React.ForwardRefExoticComponent<PrimitiveButtonProps & { controlSize?: ControlSize; } & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### SelectValue
 ```ts
-const SelectValue: React.ForwardRefExoticComponent<SelectPrimitive.SelectValueProps & React.RefAttributes<HTMLSpanElement>>
+const SelectValue: React.ForwardRefExoticComponent<SelectValueProps & React.RefAttributes<HTMLSpanElement>>
+```
+
+### SelectValueProps
+```ts
+interface SelectValueProps extends Omit<React.ComponentPropsWithoutRef<"span">, "placeholder">, AsChildProps { placeholder?: React.ReactNode; }
 ```
 
 ### SelectedResource
@@ -2562,7 +2667,7 @@ interface SettingsSectionProps { id: string; title?: string; description?: React
 
 ### Sheet
 ```ts
-const Sheet: React.FC<DialogPrimitive.DialogProps>
+const Sheet: React.FC<DialogProps>
 ```
 
 ### SheetBody
@@ -2572,7 +2677,7 @@ const SheetBody: { ({ className, ...props }: React.HTMLAttributes<HTMLDivElement
 
 ### SheetClose
 ```ts
-const SheetClose: React.ForwardRefExoticComponent<DialogPrimitive.DialogCloseProps & React.RefAttributes<HTMLButtonElement>>
+const SheetClose: React.ForwardRefExoticComponent<PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### SheetContent
@@ -2582,7 +2687,7 @@ const SheetContent: React.ForwardRefExoticComponent<SheetContentProps & React.Re
 
 ### SheetDescription
 ```ts
-const SheetDescription: React.ForwardRefExoticComponent<Omit<DialogPrimitive.DialogDescriptionProps & React.RefAttributes<HTMLParagraphElement>, "ref"> & React.RefAttributes<HTMLParagraphElement>>
+const SheetDescription: React.ForwardRefExoticComponent<DialogDescriptionProps & React.RefAttributes<HTMLParagraphElement>>
 ```
 
 ### SheetHeader
@@ -2592,22 +2697,22 @@ const SheetHeader: { ({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
 
 ### SheetOverlay
 ```ts
-const SheetOverlay: React.ForwardRefExoticComponent<Omit<DialogPrimitive.DialogOverlayProps & React.RefAttributes<HTMLDivElement>, "ref"> & React.RefAttributes<HTMLDivElement>>
+const SheetOverlay: React.ForwardRefExoticComponent<PrimitiveBoxProps & { forceMount?: true; } & React.RefAttributes<HTMLDivElement>>
 ```
 
 ### SheetPortal
 ```ts
-const SheetPortal: React.FC<DialogPrimitive.DialogPortalProps>
+const SheetPortal: React.FC<DialogPortalProps>
 ```
 
 ### SheetTitle
 ```ts
-const SheetTitle: React.ForwardRefExoticComponent<Omit<DialogPrimitive.DialogTitleProps & React.RefAttributes<HTMLHeadingElement>, "ref"> & React.RefAttributes<HTMLHeadingElement>>
+const SheetTitle: React.ForwardRefExoticComponent<DialogTitleProps & React.RefAttributes<HTMLHeadingElement>>
 ```
 
 ### SheetTrigger
 ```ts
-const SheetTrigger: React.ForwardRefExoticComponent<DialogPrimitive.DialogTriggerProps & React.RefAttributes<HTMLButtonElement>>
+const SheetTrigger: React.ForwardRefExoticComponent<PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### ShellEnvVar
@@ -2682,7 +2787,7 @@ const Spinner: React.FC<SpinnerProps>
 
 ### SpinnerProps
 ```ts
-interface SpinnerProps extends Omit<React.ComponentProps<typeof Loader2>, "ref"> { icon?: LucideIcon; label?: string; size?: keyof typeof sizeClasses; className?: string; }
+interface SpinnerProps extends Omit<React.ComponentPropsWithoutRef<IconComponent>, "size" | "className"> { icon?: IconComponent; label?: string; size?: keyof typeof sizeClasses; className?: string; }
 ```
 
 ### SplitPane
@@ -3257,7 +3362,7 @@ type ToastApi = ReturnType<typeof useToast>;
 
 ### ToastProps
 ```ts
-interface ToastProps extends VariantProps<typeof toastVariants> { id: string; message: string; duration?: number; onDismiss: (id: string) => void; }
+interface ToastProps { variant?: "default" | "success" | "error" | "warning" | "info"; id: string; message: string; duration?: number; onDismiss: (id: string) => void; }
 ```
 
 ### ToastProvider
@@ -3577,7 +3682,7 @@ function buildVariableSections({ groups, values, }: { groups: readonly StepVaria
 
 ### buttonVariants
 ```ts
-const buttonVariants: (props?: (ConfigVariants<{ variant: { primary: string; secondary: string; ghost: string; destructive: string; destructiveSolid: string; link: string; }; size: { default: string; sm: string; lg: string; icon: string; inline: string; }; }> & ClassProp) | undefined) => string
+const buttonVariants: ({ variant, size, className, }?: ButtonLook & { className?: string; }) => string
 ```
 
 ### chartCardChromeClass
@@ -3592,7 +3697,7 @@ function clampPercent(value: number | null | undefined): number | null
 
 ### cn
 ```ts
-function cn(...inputs: ClassValue[]): string
+function cn(...inputs: ClassNameValue[]): string
 ```
 
 ### collectParentSpanIds
@@ -3642,7 +3747,7 @@ const confirmButtonVariant: ({ variant, mainAction, }: { variant: ConfirmationVa
 
 ### confirmationVariantStyles
 ```ts
-const confirmationVariantStyles: Record<ConfirmationVariant, { icon: string; Icon: LucideIcon; }>
+const confirmationVariantStyles: Record<ConfirmationVariant, { icon: string; Icon: IconComponent; }>
 ```
 
 ### connectionTestResultSchema
@@ -4197,7 +4302,7 @@ function listSecretFieldKeys(schema: JsonSchema): string[]
 
 ### loadAjv
 ```ts
-function loadAjv(): Promise<AjvInstance>
+function loadAjv(): Promise<void>
 ```
 
 ### matchesStepTypeQuery
@@ -4382,7 +4487,7 @@ const resolveDensity: ({ value, fallback, }: { value: unknown; fallback?: Densit
 
 ### resolveDocsUrl
 ```ts
-function resolveDocsUrl({ docsPath, root, }: { docsPath: string | undefined; root?: string; }): string | undefined
+function resolveDocsUrl({ docsPath, }: { docsPath: string | undefined; }): string | undefined
 ```
 
 ### resolveEffectiveStatuses

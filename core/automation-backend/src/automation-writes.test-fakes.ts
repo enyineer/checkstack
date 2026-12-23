@@ -3,11 +3,8 @@
  * {@link AutomationStore} that records every write, and a write path over it.
  */
 import { z } from "zod";
-import {
-  Versioned,
-  type EmitHookFn,
-  type OutboxExecutor,
-} from "@checkstack/backend-api";
+import { type EmitHookFn, type OutboxExecutor } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
 import {
   AutomationDefinitionSchema,
@@ -162,7 +159,7 @@ export function permissiveRegistries({
       label: "Anything",
       category: "Test",
       config: new Versioned({ version: 1, schema: open }),
-      execute: async () => ({ success: true }),
+      execute: async () => ({ ok: true }),
     }),
     owner,
   );

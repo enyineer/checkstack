@@ -2,6 +2,7 @@ import {
   deriveSloSignal,
   sloAccess,
   type SloSignalRow,
+  pluginMetadata,
 } from "@checkstack/slo-common";
 import {
   defineTriageIssueKind,
@@ -20,7 +21,8 @@ import {
 export const SLO_TRIAGE_SOURCE_ID = "slo.issues";
 
 export const SLO_TRIAGE_KIND = defineTriageIssueKind({
-  id: "slo.slo",
+  plugin: pluginMetadata,
+  id: "slo",
   label: "SLO",
   reason: "SLO",
 });
@@ -83,8 +85,8 @@ export function createSloTriageSource({
   notifier?: TriageChangeNotifier;
 }): TriageIssueSource {
   return {
-    sourceId: SLO_TRIAGE_SOURCE_ID,
-    title: "SLOs",
+    id: SLO_TRIAGE_SOURCE_ID,
+    label: "SLOs",
     kinds: [SLO_TRIAGE_KIND],
     accessRule: sloAccess.slo.read,
     readAll: async () => {

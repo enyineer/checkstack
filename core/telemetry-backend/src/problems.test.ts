@@ -43,7 +43,7 @@ describe("Telemetry source failing problem", () => {
     await fail(3);
     expect(sim.problems()[0]!.state).toBe("open");
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.alertTypeId).toBe(telemetrySourceHealthAlertType.alertTypeId);
+    expect(sent[0]!.alertTypeId).toBe(telemetrySourceHealthAlertType.id);
     expect(sent[0]!.title).toBe("Telemetry source failing: prod-prometheus");
     expect(sent[0]!.body).toContain("ECONNREFUSED");
     expect(sent[0]!.defaultFollowerUserIds).toEqual(["admin-1"]);

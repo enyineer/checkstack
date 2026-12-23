@@ -1,4 +1,4 @@
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { PushRunRecorder } from "@checkstack/healthcheck-backend-api";
 import { pushConfigSchema } from "./config";
 import type { EndpointStore } from "./endpoint-store";

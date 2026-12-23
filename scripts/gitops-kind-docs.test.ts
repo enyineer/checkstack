@@ -244,7 +244,7 @@ describe("GitOps kind documentation", () => {
       // object's own resource type; the registry runs it after a GitOps delete.
       expect({ kind: definition.kind, releases: meta.deletes ? String(meta.deletes.resourceType) : undefined }).toEqual({
         kind: definition.kind,
-        releases: qualifyResourceType(rule.pluginId, rule.resource),
+        releases: qualifyResourceType({ pluginId: rule.pluginId, resource: rule.resource }),
       });
       checked.push(definition.kind);
     }

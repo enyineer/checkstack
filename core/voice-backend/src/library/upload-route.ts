@@ -1,5 +1,6 @@
 import { ORPCError } from "@orpc/server";
-import type { AuthService, Logger } from "@checkstack/backend-api";
+import type { AuthService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage, isAccessRuleSatisfied } from "@checkstack/common";
 import { SPEECH_UPLOAD_ROUTE, voiceAccess } from "@checkstack/voice-common";
 import type { SpeechLibraryService } from "./library-service";

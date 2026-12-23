@@ -4,7 +4,8 @@ import {
   createAdapterConfigStore,
   mergeAdapterInput,
 } from "./adapter-config";
-import { secret, unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { secret } from "@checkstack/common";
 import { z } from "zod";
 import { createAdapterRegistry } from "./adapter-registry";
 import {

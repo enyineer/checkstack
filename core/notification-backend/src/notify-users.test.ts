@@ -1,6 +1,6 @@
 import { type NotificationStrategyRegistry } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { notificationContract } from "@checkstack/notification-common";
 import { createNotifyUsers, importanceOf } from "./notify-users";
 

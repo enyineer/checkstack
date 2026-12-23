@@ -4,8 +4,8 @@ import {
   GuardedFetchError,
   type AuthUser,
   type GuardedLookupFn,
-  type Logger,
 } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import { aiAccess } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import {
@@ -110,8 +110,8 @@ export function createProbeUrlTool({
   fetchImpl?: typeof fetch;
 } = {}): RegisteredAiTool<ProbeUrlInput, ProbeUrlOutput> {
   return {
-    name: "probeUrl",
-    title: "Probe a URL",
+    id: "probeUrl",
+    label: "Probe a URL",
     description:
       "Make one outbound HTTP GET or HEAD request to a public URL and return its status code, content type, response headers, and a sample of the body. Use this to inspect what an endpoint returns (e.g. what GET https://foo.bar/status responds with) before drafting a health check's assertions, so you assert on the real response. Redirects are not followed (a 3xx returns its Location). Cannot reach private/internal addresses.",
     effect: "read",

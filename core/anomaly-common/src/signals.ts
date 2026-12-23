@@ -2,10 +2,7 @@ import {
   statusKindOrUndefined,
   type AccessRule,
 } from "@checkstack/common";
-import type {
-  SystemSignal,
-  SystemSignalsMap,
-} from "@checkstack/catalog-common";
+import type { SystemSignal, SystemSignalsMap } from "@checkstack/triage-common";
 import type { AnomalyState } from "./schema";
 import { anomalyStateToKind } from "./status-kind";
 

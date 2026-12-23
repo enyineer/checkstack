@@ -12,7 +12,7 @@ import {
   startTestHttpServer,
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 import { createWebhookSendAction } from "./automations";
 import type { DeliveryHealthTracker, DeliveryOutcome } from "./delivery-health";
@@ -65,7 +65,7 @@ describeItInProcess("integration-webhook: real HTTP receiver", () => {
   it("sends the method, JSON content type, user agent and exact body bytes", async () => {
     receiver.setHandler(() => new Response(JSON.stringify({ id: "evt-9" }), { status: 201 }));
     const result = await send({ body: '{"title":"Checkout down","sev":"critical"}' });
-    expect(result).toMatchObject({ success: true, externalId: "evt-9" });
+    expect(result).toMatchObject({ ok: true, externalId: "evt-9" });
     const req = receiver.requests[0]!;
     expect(req.method).toBe("POST");
     expect(req.path).toBe("/hook");
@@ -102,7 +102,7 @@ describeItInProcess("integration-webhook: real HTTP receiver", () => {
   it("fails non-2xx with the status and the first 200 characters of the body", async () => {
     receiver.setHandler(() => new Response("x".repeat(500), { status: 500 }));
     const result = await send({ body: "{}" });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toBe(`HTTP 500: ${"x".repeat(200)}`);
     expect(result.retryAfterMs).toBeUndefined();
     expect(outcomes[0]).toMatchObject({ ok: false, status: 500 });
@@ -111,7 +111,7 @@ describeItInProcess("integration-webhook: real HTTP receiver", () => {
   it("asks for a retry after Retry-After seconds for a configured retryOnStatus code", async () => {
     receiver.setHandler(() => new Response("slow down", { status: 429, headers: { "Retry-After": "7" } }));
     const result = await send({ body: "{}", retryOnStatus: [429, 503] });
-    expect(result).toMatchObject({ success: false, error: "Received status 429 (retryable)", retryAfterMs: 7000 });
+    expect(result).toMatchObject({ ok: false, error: "Received status 429 (retryable)", retryAfterMs: 7000 });
   });
 
   it("falls back to 30s when a retryable response has no Retry-After", async () => {
@@ -123,7 +123,7 @@ describeItInProcess("integration-webhook: real HTTP receiver", () => {
   it("does not retry a 5xx that is not in retryOnStatus", async () => {
     receiver.setHandler(() => new Response("down", { status: 503 }));
     const result = await send({ body: "{}", retryOnStatus: [429] });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.retryAfterMs).toBeUndefined();
     expect(receiver.requests).toHaveLength(1);
   });
@@ -136,7 +136,7 @@ describeItInProcess("integration-webhook: real HTTP receiver", () => {
     const started = Date.now();
     const result = await send({ body: "{}", timeout: 1000 });
     expect(Date.now() - started).toBeLessThan(2900);
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.retryAfterMs).toBe(30_000);
     expect(outcomes[0]).toMatchObject({ ok: false, status: null });
   });
@@ -147,7 +147,7 @@ describeItInProcess("integration-webhook: real HTTP receiver", () => {
       ...ctx,
       config: { ...base, url: `http://127.0.0.1:${port}/hook`, body: "{}" } as never,
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.retryAfterMs).toBe(30_000);
   });
 
@@ -158,7 +158,7 @@ describeItInProcess("integration-webhook: real HTTP receiver", () => {
         : new Response("ok"),
     );
     const result = await send({ body: '{"a":1}' });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(receiver.requests.map((r) => r.path)).toEqual(["/hook", "/final"]);
     expect(receiver.requests[1]!.body).toBe('{"a":1}');
   });
@@ -168,6 +168,6 @@ describeItInProcess("integration-webhook: real HTTP receiver", () => {
       ...ctx,
       config: { ...base, url: "http://169.254.169.254/latest/meta-data", body: "{}" } as never,
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
   });
 });

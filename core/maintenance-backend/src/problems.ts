@@ -1,4 +1,4 @@
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import type { ProblemMuteHandle, ProblemMuteSourceExtensionPoint } from "@checkstack/problems-backend-api";
 import { MAINTENANCE_UPDATED } from "@checkstack/maintenance-common";
@@ -21,7 +21,6 @@ export function wireMaintenanceProblems({
   service: Pick<MaintenanceService, "findSuppressingMaintenance">;
 }): ProblemMuteHandle {
   return muteSources.register({
-    source: {
       id: "window",
       noun: "maintenance window",
       mutedFor: async ({ systemId }) => {
@@ -30,8 +29,7 @@ export function wireMaintenanceProblems({
         const window = await service.findSuppressingMaintenance(systemId);
         return window ? { id: window.id, label: window.title } : null;
       },
-    },
-  });
+    });
 }
 
 /**

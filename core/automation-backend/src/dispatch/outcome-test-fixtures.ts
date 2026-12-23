@@ -4,8 +4,11 @@
  * and `DispatchDeps` with the outcome runtime wired. Not used at runtime.
  */
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
-import { SYSTEM_ACTOR, testPluginMetadata } from "@checkstack/common";
+import {
+  SYSTEM_ACTOR,
+  testPluginMetadata,
+  Versioned,
+} from "@checkstack/common";
 import {
   AutomationDefinitionSchema,
   type EntityChanged,

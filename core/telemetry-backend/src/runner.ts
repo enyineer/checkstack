@@ -11,7 +11,7 @@
  * return resets the failure counter and stamps `lastRunAt`.
  */
 
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createBoundSink } from "./bound-sink";
 import {
   createGuardedFetch,

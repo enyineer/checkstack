@@ -250,13 +250,13 @@ export function buildAutomationGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "building",
-      title: "Building automations",
+      label: "Building automations",
       body: AUTOMATION_BUILDING_INSTRUCTION,
       tools: AUTOMATION_BUILDING_TOOLS,
     },
     {
       id: "debugging",
-      title: "Explaining and testing automations",
+      label: "Explaining and testing automations",
       body: AUTOMATION_DEBUGGING_INSTRUCTION,
       tools: [
         "automation.explainRun",
@@ -267,25 +267,25 @@ export function buildAutomationGuidance(): AiGuidanceSection[] {
     },
     {
       id: "outcomes",
-      title: "Targets and outcomes",
+      label: "Targets and outcomes",
       body: AUTOMATION_OUTCOMES_INSTRUCTION,
       tools: AUTOMATION_BUILDING_TOOLS,
     },
     {
       id: "continue-work",
-      title: "Continue work across runs",
+      label: "Continue work across runs",
       body: AUTOMATION_CONTINUE_WORK_INSTRUCTION,
       tools: [...AUTOMATION_BUILDING_TOOLS, "automation.listArtifacts"],
     },
     {
       id: "problems",
-      title: "Opening and closing problems",
+      label: "Opening and closing problems",
       body: AUTOMATION_PROBLEMS_INSTRUCTION,
       tools: AUTOMATION_BUILDING_TOOLS,
     },
     {
       id: "field-reference",
-      title: "Automation field reference",
+      label: "Automation field reference",
       body: AUTOMATION_FIELD_REFERENCE_BODY,
       tools: AUTOMATION_BUILDING_TOOLS,
     },

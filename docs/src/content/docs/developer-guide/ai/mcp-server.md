@@ -183,7 +183,7 @@ Better Auth's `/oauth2/delete-consent` only deletes the consent row: issued acce
 
 ```ts
 // core/auth-common: self-service, always scoped to the caller
-listMySessions: proc({ userType: "user", access: [], ai: { title: "List my sessions", effect: "read", description: "..." } })
+listMySessions: proc({ userType: "user", access: [], ai: { label: "List my sessions", effect: "read", description: "..." } })
 revokeMySession: proc({ ... }).input(z.object({
   kind: z.enum(["browser", "oauth-client"]),
   id: z.string(), // session id or OAuth client_id

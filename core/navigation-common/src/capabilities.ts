@@ -8,12 +8,15 @@ import { pluginMetadata } from "./plugin-metadata";
  * instance-wide and aggregate, so turning it on or reading its report is an
  * admin decision (it was never default-granted).
  */
-export const navigationCapabilities = defineCapabilities(pluginMetadata, {
-  manageFindability: {
-    title: "Manage findability telemetry",
-    description:
-      "Turn findability telemetry on or off, read its report and clear its data.",
-    level: "admin",
-    rules: [navigationAccess.findability],
+export const navigationCapabilities = defineCapabilities({
+  plugin: pluginMetadata,
+  capabilities: {
+    manageFindability: {
+      title: "Manage findability telemetry",
+      description:
+        "Turn findability telemetry on or off, read its report and clear its data.",
+      level: "admin",
+      rules: [navigationAccess.findability],
+    },
   },
 });

@@ -1,4 +1,5 @@
-import { defineTrigger, entityRef } from "@checkstack/automation-backend-api";
+import { defineTrigger } from "@checkstack/automation-backend-api";
+import { entityRef } from "@checkstack/automation-common";
 import { anomalyHooks, AnomalyHookPayloadSchema } from "@checkstack/anomaly-common";
 
 const payloadSchema = AnomalyHookPayloadSchema.extend({

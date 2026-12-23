@@ -15,7 +15,7 @@
  */
 
 import { z } from "zod";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { DrainEngine } from "../drain/engine";
 import type { Storage } from "../storage";
 import {

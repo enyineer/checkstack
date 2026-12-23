@@ -37,7 +37,7 @@ import {
 export const navigationContract = {
   listStarred: proc({
     ai: {
-      title: "List starred items",
+      label: "List starred items",
       effect: "read",
       description:
         "List the pages, systems, dashboards and other items the user starred (their favorites, pinned to the top of the sidebar), in the user's order. A resource item's target carries its qualified resourceType (for example catalog.system) and resourceId; use it to answer questions about the user's own or favorite systems.",
@@ -48,7 +48,7 @@ export const navigationContract = {
 
   star: proc({
     ai: {
-      title: "Star an item",
+      label: "Star an item",
       effect: "mutate",
       description: `Star a page or object so it is pinned to the user's sidebar under Starred (add it to their favorites). Starring an item that is already starred only updates its label. A user can star at most ${STARRED_LIMIT} items.`,
     },
@@ -67,7 +67,7 @@ export const navigationContract = {
 
   unstar: proc({
     ai: {
-      title: "Unstar an item",
+      label: "Unstar an item",
       effect: "mutate",
       description:
         "Unstar an item: remove it from the user's Starred sidebar favorites. Pass the item's key from {{tool:navigation.listStarred}}.",
@@ -84,7 +84,7 @@ export const navigationContract = {
 
   reorderStarred: proc({
     ai: {
-      title: "Reorder starred items",
+      label: "Reorder starred items",
       effect: "mutate",
       description:
         "Reorder the user's Starred sidebar favorites. Pass every item key from {{tool:navigation.listStarred}} in the new order; unknown keys are ignored.",
@@ -104,7 +104,7 @@ export const navigationContract = {
 
   listRecent: proc({
     ai: {
-      title: "List recent items",
+      label: "List recent items",
       effect: "read",
       description: `List the pages and objects the user visited recently (their recent history in the sidebar), newest first, at most ${RECENT_LIMIT}. A resource item's target carries its qualified resourceType and resourceId.`,
     },
@@ -137,7 +137,7 @@ export const navigationContract = {
 
   getPreferences: proc({
     ai: {
-      title: "Get navigation preferences",
+      label: "Get navigation preferences",
       effect: "read",
       description:
         "Get the user's navigation preferences: the user's default environment, which the app's environment picker selects when they open the app (null means the organization's default environment is used).",
@@ -148,7 +148,7 @@ export const navigationContract = {
 
   setPreferences: proc({
     ai: {
-      title: "Set navigation preferences",
+      label: "Set navigation preferences",
       effect: "mutate",
       description:
         "Change the user's navigation preferences, such as their default environment for the app's environment picker. Only the fields you pass change; pass defaultEnvironmentId null to fall back to the organization's default. Find environment ids with {{tool:catalog.listEnvironments}}.",
@@ -199,7 +199,7 @@ export const navigationContract = {
 
   getFindabilityReport: proc({
     ai: {
-      title: "Get findability report",
+      label: "Get findability report",
       effect: "read",
       description:
         "Read the findability telemetry report: which pages are dead ends (not found, quick back-outs, empty states), which pages are slowest to reach from app start or Home, where palette searches led and which searches led nowhere. Aggregate counts only, for the last N days.",
@@ -213,7 +213,7 @@ export const navigationContract = {
 
   clearFindabilityData: proc({
     ai: {
-      title: "Clear findability data",
+      label: "Clear findability data",
       effect: "destructive",
       description:
         "Delete every stored findability telemetry counter. The settings stay as they are. Cannot be undone.",
@@ -228,7 +228,4 @@ export const navigationContract = {
  * Client definition for type-safe `forPlugin` usage:
  * `const client = rpcApi.forPlugin(NavigationApi);`
  */
-export const NavigationApi = createClientDefinition(
-  navigationContract,
-  pluginMetadata,
-);
+export const NavigationApi = createClientDefinition({ plugin: pluginMetadata, contract: navigationContract });

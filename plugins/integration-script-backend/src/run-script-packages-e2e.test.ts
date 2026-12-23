@@ -131,8 +131,8 @@ describe("run_script + npm packages (hermetic, real action path)", () => {
         }),
       );
 
-      expect(result.success).toBe(true);
-      if (result.success) {
+      expect(result.ok).toBe(true);
+      if (result.ok) {
         expect(result.artifact?.result).toEqual({ id: "007" });
       }
     },
@@ -217,8 +217,8 @@ describe.skipIf(!E2E_ENABLED)("run_script + npm packages (real action path)", ()
         }),
       );
 
-      expect(result.success).toBe(true);
-      if (result.success) {
+      expect(result.ok).toBe(true);
+      if (result.ok) {
         expect(result.artifact?.result).toEqual({ id: "007" });
       }
     },
@@ -238,8 +238,8 @@ describe("run_script degradation (no network)", () => {
     const result = await action.execute(
       execCtx({ script: `export default { id: "x" };`, timeout: 5_000 }),
     );
-    expect(result.success).toBe(false);
-    if (!result.success) {
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
       expect(result.error).toContain("not ready");
     }
   });
@@ -251,8 +251,8 @@ describe("run_script degradation (no network)", () => {
     const result = await action.execute(
       execCtx({ script: `export default { id: "plain" };`, timeout: 10_000 }),
     );
-    expect(result.success).toBe(true);
-    if (result.success) {
+    expect(result.ok).toBe(true);
+    if (result.ok) {
       expect(result.artifact?.result).toEqual({ id: "plain" });
     }
   });

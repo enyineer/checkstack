@@ -57,7 +57,7 @@ import { HEALTHCHECK_SCRIPT_CONTEXTS } from "./ai/healthcheck-script-tools";
 import {
   createTriageChangeNotifier,
   triageCoverageGapExtensionPoint,
-  triageIssuesExtensionPoint,
+  triageIssueSourceExtensionPoint,
   triageTimelineExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend-api";
@@ -84,7 +84,8 @@ import {
   containsPattern,
   namesToResources,
 } from "@checkstack/backend-api";
-import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint, automationHealthStateExtensionPoint, automationOutcomeExtensionPoint, automationTemplateExtensionPoint, automationTriggerExtensionPoint, entityExtensionPoint, type EntityHandle } from "@checkstack/automation-backend-api";
+import { automationHealthStateExtensionPoint } from "@checkstack/automation-backend-api/host";
+import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint, automationOutcomeExtensionPoint, automationTemplateExtensionPoint, automationTriggerExtensionPoint, entityExtensionPoint, type EntityHandle } from "@checkstack/automation-backend-api";
 import { healthCheckAutomationTemplates } from "./automation-templates";
 import { registerHealthOutcomes } from "./automation-outcomes";
 import {
@@ -121,7 +122,7 @@ import {
   systemHubExtensionPoint,
 } from "@checkstack/catalog-backend-api";
 import { createHealthcheckHubContributor } from "./system-hub/contributor";
-import { satelliteCheckBridgeExtensionPoint } from "@checkstack/satellite-backend-api";
+import { satelliteCheckBridgeExtensionPoint } from "@checkstack/satellite-backend-api/host";
 import { satelliteHooks } from "@checkstack/satellite-common";
 import { createSatelliteCheckBridge } from "./satellite-bridge";
 import type { SatelliteReadinessReader } from "./satellite-readiness-guard";
@@ -273,7 +274,7 @@ export default createBackendPlugin({
         }
 
         usageMetrics.register({ kind: "size",
-            name: "health_checks",
+            id: "health_checks",
             label: "Health checks",
             description: "Number of health check configurations (bucketed).",
             collect: async () => {
@@ -285,7 +286,7 @@ export default createBackendPlugin({
           },
         );
         usageMetrics.register({ kind: "gauge",
-            name: "configurations_by_strategy",
+            id: "configurations_by_strategy",
             label: "Health checks by strategy",
             description: "How many health checks use each strategy; third-party strategies are folded into \"other\".",
             unit: "health checks",
@@ -455,14 +456,14 @@ export default createBackendPlugin({
         // registry via the extension point - owned here, not in ai-backend.
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildHealthcheckAiTools()) {
-          aiToolExt.register({ tool });
+          aiToolExt.register(tool);
         }
         // The onboarding playbook lives with the plugin that owns the domain.
         const aiScriptContextExt = env.getExtensionPoint(
           aiScriptContextExtensionPoint,
         );
         for (const context of HEALTHCHECK_SCRIPT_CONTEXTS) {
-          aiScriptContextExt.register({ context });
+          aiScriptContextExt.register(context);
         }
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildHealthcheckGuidance()) {
@@ -574,7 +575,7 @@ export default createBackendPlugin({
           .getExtensionPoint(triageCoverageGapExtensionPoint)
           .register(createNoChecksCoverageGap({ db: typedDb }));
 
-        env.getExtensionPoint(triageIssuesExtensionPoint).register(
+        env.getExtensionPoint(triageIssueSourceExtensionPoint).register(
           createHealthcheckTriageSource({
             candidateSource: service,
             cache,
@@ -786,9 +787,9 @@ export default createBackendPlugin({
           commands: [
             {
               id: "create",
-              title: "Create health check",
+              label: "Create health check",
               subtitle: "Create a new health check configuration",
-              iconName: "HeartPulse",
+              icon: "HeartPulse",
               route:
                 resolveRoute(healthcheckRoutes.routes.config) +
                 "?action=create",
@@ -801,9 +802,9 @@ export default createBackendPlugin({
             },
             {
               id: "manage",
-              title: "Manage health checks",
+              label: "Manage health checks",
               subtitle: "Manage health check configurations",
-              iconName: "HeartPulse",
+              icon: "HeartPulse",
               shortcuts: ["meta+shift+h", "ctrl+shift+h"],
               route: resolveRoute(healthcheckRoutes.routes.config),
               gate: { procedure: healthCheckContract.updateConfiguration },

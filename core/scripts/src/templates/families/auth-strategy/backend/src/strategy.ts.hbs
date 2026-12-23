@@ -5,8 +5,10 @@ import {
   qualifyId,
   Versioned,
   type ConnectionTestOutcome,
+  configString,
+  secret,
 } from "@checkstack/common";
-import { configString, MAX_URL_CHARS, secret } from "@checkstack/backend-api";
+import { MAX_URL_CHARS } from "@checkstack/backend-api";
 import {
   oauthCallbackUrl,
   type AuthStrategy,
@@ -125,7 +127,7 @@ export const {{localNameCamel}}Strategy: AuthStrategy<{{localNamePascal}}Config>
       pkce: true,
     }),
   },
-  test: ({ config, signal }) => testDiscovery({ config, signal }),
+  testConnection: ({ config, signal }) => testDiscovery({ config, signal }),
   setup: ({ baseUrl }) => ({
     urls: [
       {

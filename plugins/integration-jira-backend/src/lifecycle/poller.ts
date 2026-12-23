@@ -26,7 +26,7 @@
  * `deleted` event; an issue that moved to another project comes back with its
  * new project key and is diffed like any update (so it stops matching).
  */
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   diffSnapshots,

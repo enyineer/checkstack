@@ -41,17 +41,16 @@ Every frontend slot, grouped by plugin. Each plugin heading links to the page wi
 
 ### [frontend-api, part 1](/checkstack/developer-guide/reference/extension-catalog/frontend-api/) · [frontend-api, part 2](/checkstack/developer-guide/reference/extension-catalog/frontend-api-part-2/)
 
-- `core.dashboard` (`@checkstack/frontend-api`): A section of the dashboards plugin's widget picker and the stacked fallback of Home.
+- `core.dashboard.widget` (`@checkstack/frontend-api`): A section of the dashboards plugin's widget picker and the stacked fallback of Home.
 - `core.forms.field-renderer` (`@checkstack/frontend-api`): Plugins contribute renderers for field kinds the built-in set cannot express (and may override a built-in kind with a higher `precedence`).
 - `core.forms.options-resolver` (`@checkstack/frontend-api`): The ONE place a plugin supplies the options of a `field.options(ref)` field, whatever page the form is on (automation editor, health-check editor, settings).
 - `core.home.attention-insert` (`@checkstack/frontend-api`): One compact line (or nothing) between the verdict and "Needs attention".
 - `core.home.section` (`@checkstack/frontend-api`): A section of the home page (`/`), in the top band (always shown, stacked by `order`) or the lower band (`band: "lower"`: folded while Home is red, hideable).
 - `core.home.top` (`@checkstack/frontend-api`): Content rendered at the top of Home (`/`), right under the page title and above the rest of the page.
 - `core.home.verdict-warning` (`@checkstack/frontend-api`): Warning chips in the verdict bar (queue lag).
-- `core.layout.app-status` (`@checkstack/frontend-api`): Headless slot mounted ONCE by the app shell.
-- `core.layout.navbar.user-menu.items` (`@checkstack/frontend-api`): The user menu's single item slot, rendered below the profile header and its divider.
 - `core.page.actions` (`@checkstack/frontend-api`): Small actions every page offers, in its title row before the "..." menu (the navigation plugin's star toggle).
 - `core.settings.shell` (`@checkstack/frontend-api`): The settings shell: ONE filler (contributed by `@checkstack/settings-frontend`) wraps every page under `/settings` with the section nav, search and page gate.
+- `core.shell.app-status` (`@checkstack/frontend-api`): Headless slot mounted ONCE by the app shell.
 - `core.shell.banner` (`@checkstack/frontend-api`): Global banners rendered above the whole app chrome (announcements, a maintenance-mode notice, a license warning).
 - `core.shell.headless` (`@checkstack/frontend-api`): Headless components mounted ONCE by the app shell (synchronizers, guards, registrars).
 - `core.shell.ia-badge` (`@checkstack/frontend-api`): A live badge on a level-1 sidebar entry (e.g. open incidents).
@@ -64,6 +63,7 @@ Every frontend slot, grouped by plugin. Each plugin heading links to the page wi
 - `core.shell.topbar.actions` (`@checkstack/frontend-api`): Right-hand top bar actions: notification bell and account menu.
 - `core.shell.topbar.scope` (`@checkstack/frontend-api`): Global scope controls the shell cannot own because a domain plugin owns the data (the environment picker is contributed by the catalog plugin).
 - `core.shell.topbar.search` (`@checkstack/frontend-api`): The top bar's search entry (the command palette trigger).
+- `core.shell.user-menu.items` (`@checkstack/frontend-api`): The user menu's single item slot, rendered below the profile header and its divider.
 - `core.signals.foreign` (`@checkstack/frontend-api`): Opt-in to another plugin's realtime signals.
 
 ### [healthcheck](/checkstack/developer-guide/reference/extension-catalog/healthcheck/)

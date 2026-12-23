@@ -18,7 +18,7 @@ import type { IncidentSeverity } from "./schemas";
  */
 export const incidentProblemLink = defineProblemLinkType({
   plugin: pluginMetadata,
-  localId: "incident",
+  id: "incident",
   label: "Incident",
   gate: {
     by: "resource",

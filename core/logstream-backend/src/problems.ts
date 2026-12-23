@@ -120,7 +120,7 @@ export function buildLogSpikeDispatch({
       (flapSummary ? ` It ${flapSummary}.` : "")
     : (problem.summary ?? title);
   return {
-    alertTypeId: logstreamAlertType.alertTypeId,
+    alertTypeId: logstreamAlertType.id,
     about: systemIds.map((systemId) => logstreamAlertType.about(catalogSystemTarget, systemId)),
     ...(problem.environmentId ? { originEnvironmentId: problem.environmentId } : {}),
     subjects: [

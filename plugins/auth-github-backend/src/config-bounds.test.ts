@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
-import { enforceConfigBounds, isSecretSchema } from "@checkstack/backend-api";
+import { enforceConfigBounds } from "@checkstack/backend-api";
+import { isSecretSchema } from "@checkstack/common";
 import { githubConfigV2 } from "./index";
 
 describe("github config bounds", () => {

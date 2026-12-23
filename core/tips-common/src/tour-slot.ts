@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import {
   createSlot,
   type Extension,
@@ -27,9 +28,7 @@ export interface TourChaptersMetadata extends SlotOrdering {
  * welcome card, the "new for you" prompt and the help menu; it never imports the
  * plugins that fill the slot.
  */
-export const TourChaptersSlot = createSlot<undefined, TourChaptersMetadata>(
-  "tips.tour.chapters",
-);
+export const TourChaptersSlot = createSlot<undefined, TourChaptersMetadata>({ plugin: pluginMetadata, id: "tour.chapters" });
 
 /**
  * A plugin's chapters of the welcome tour, as the extension to list in its

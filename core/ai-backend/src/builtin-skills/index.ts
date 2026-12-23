@@ -9,7 +9,7 @@ import type { AiSkillDefinitionInput } from "@checkstack/ai-common";
 export const builtinAiSkills: AiSkillDefinitionInput[] = [
   {
     id: "incident-commander",
-    name: "Incident commander",
+    label: "Incident commander",
     description:
       "Drive a calm, structured incident triage: establish impact, form hypotheses, and recommend the next concrete step.",
     targets: ["chat"],
@@ -20,7 +20,7 @@ export const builtinAiSkills: AiSkillDefinitionInput[] = [
   },
   {
     id: "health-investigator",
-    name: "Health investigator",
+    label: "Health investigator",
     description:
       "Answer 'is X healthy?' grounded strictly in live health, incident, and SLO signals - never stale assumptions.",
     targets: ["chat"],
@@ -30,7 +30,7 @@ export const builtinAiSkills: AiSkillDefinitionInput[] = [
   },
   {
     id: "automation-author",
-    name: "Automation author",
+    label: "Automation author",
     description:
       "Help design a correct automation: pick the right trigger, wire actions and artifacts, and validate before proposing.",
     targets: ["chat"],
@@ -49,7 +49,7 @@ export const builtinAiSkills: AiSkillDefinitionInput[] = [
   },
   {
     id: "failure-root-cause",
-    name: "Failure root-cause summary",
+    label: "Failure root-cause summary",
     description:
       "Summarize a failure into a short headline and the single most likely cause, from the run context.",
     targets: ["ai_analyze"],
@@ -72,7 +72,7 @@ export const builtinAiSkills: AiSkillDefinitionInput[] = [
   },
   {
     id: "severity-classifier",
-    name: "Severity classifier",
+    label: "Severity classifier",
     description:
       "Classify a failure's severity and whether it is fatal (service-impacting), for downstream branching.",
     targets: ["ai_analyze"],
@@ -96,7 +96,7 @@ export const builtinAiSkills: AiSkillDefinitionInput[] = [
   },
   {
     id: "customer-status-note",
-    name: "Customer-facing status note",
+    label: "Customer-facing status note",
     description:
       "Draft a short, non-technical status note suitable for a public status page or customer update.",
     targets: ["ai_analyze"],

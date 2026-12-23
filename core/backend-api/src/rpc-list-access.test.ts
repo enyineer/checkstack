@@ -27,7 +27,9 @@ import { pgTable, text } from "drizzle-orm/pg-core";
 // an anonymous caller and a service, plus the "handler ignored the scope"
 // guard and the SQL the scope renders to.
 
-const widgetResource = defineResource({ pluginId: "test-plugin" }, "system", {
+const widgetResource = defineResource({
+  plugin: { pluginId: "test-plugin" },
+  id: "system",
   label: "System",
   labelPlural: "Systems",
   levels: {
@@ -52,7 +54,7 @@ const contracts = {
   plain: proc({
     userType: "authenticated",
     access: [],
-    ai: { title: "Test tool", effect: "read", description: "Plain" },
+    ai: { label: "Test tool", effect: "read", description: "Plain" },
   }).output(z.object({ message: z.string() })),
 };
 

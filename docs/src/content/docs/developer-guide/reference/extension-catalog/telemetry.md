@@ -51,8 +51,6 @@ Metadata (`SignalsExplorerTabMetadata`, extends SlotOrdering):
 kind: string;
 /** Tab label, e.g. "Logs". */
 label: Text;
-/** Tab order, ascending. */
-order: number;
 /** Filter keys this tab honours; the chip row offers only these. */
 supportedFilters: readonly SignalsFilterKey[];
 /** Read gate of the tab: `{ procedure }` of the tab's main multi-stream read. The tab shows when the user holds its rule globally OR any team grant on the stream type (the multi-stream reads are `listFilter` scoped, so a team grant on one stream is enough). */
@@ -67,13 +65,13 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(SignalsExplorerTabSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: SignalsExplorerTabContext
-  metadata: { /* SignalsExplorerTabMetadata: fill in kind: ..., label: ..., order: ..., supportedFilters: ..., gate: ... */ },
+  metadata: { /* SignalsExplorerTabMetadata: fill in kind: ..., label: ..., supportedFilters: ..., gate: ... */ },
 });
 ```
 
@@ -116,7 +114,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { StreamSystemLinksSlot } from "@checkstack/telemetry-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(StreamSystemLinksSlot, {

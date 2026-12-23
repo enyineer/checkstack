@@ -13,7 +13,7 @@ import { satelliteAccess } from "./access";
  */
 export const satelliteOfflineProblem = defineProblemKind({
   plugin: pluginMetadata,
-  localId: "offline",
+  id: "offline",
   label: "Satellite offline",
   description: "A satellite stopped sending heartbeats, so the checks it runs are not running.",
   icon: "SatelliteDish",

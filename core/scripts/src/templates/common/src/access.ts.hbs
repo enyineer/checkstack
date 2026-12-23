@@ -15,7 +15,9 @@ import { pluginMetadata } from "./plugin-metadata";
  * "act on it" tier (respond, trigger, run). See
  * https://enyineer.github.io/checkstack/developer-guide/backend/teams/
  */
-export const {{pluginNameCamel}}Resource = defineResource(pluginMetadata, "item", {
+export const {{pluginNameCamel}}Resource = defineResource({
+  plugin: pluginMetadata,
+  id: "item",
   label: "{{pluginBaseName}} item",
   labelPlural: "{{pluginBaseName}} items",
   levels: {

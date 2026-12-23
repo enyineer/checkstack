@@ -4,21 +4,11 @@ import {
   danglingKindReferences,
   type TriageIssueKindDefinition,
 } from "@checkstack/triage-common";
-import type {
-  TriageCoverageGap,
-  TriageIssueSource,
-  TriageResponderProvider,
-  TriageScopeProvider,
-  TriageSystemDirectory,
-  TriageTaskKindDefinition,
-  TriageTaskSource,
-  TriageTimelineProvider,
-  TriageUnsubscribe,
-  TriageWallViewProvider,
-} from "@checkstack/triage-backend-api";
+import type { TriageSystemDirectory } from "@checkstack/triage-backend-api/host";
+import type { TriageCoverageGap, TriageIssueSource, TriageResponderProvider, TriageScopeProvider, TriageTaskKindDefinition, TriageTaskSource, TriageTimelineProvider, TriageUnsubscribe, TriageWallViewProvider } from "@checkstack/triage-backend-api";
 
-/** Default position of a responder provider that sets no `priority`. */
-const DEFAULT_PRIORITY = 100;
+/** Default position of a responder provider that sets no `order`. */
+const DEFAULT_ORDER = 100;
 
 /**
  * Everything contributed to triage. Rebuilt identically on every pod from the
@@ -39,7 +29,7 @@ export interface TriageRegistry {
   readonly tasks: readonly TriageTaskSource[];
   readonly timelines: readonly TriageTimelineProvider[];
   readonly coverageGaps: readonly TriageCoverageGap[];
-  /** Responder providers, `priority` first. */
+  /** Responder providers, `order` first. */
   readonly responders: readonly TriageResponderProvider[];
   /** Every issue kind declared by an installed source. */
   readonly kinds: readonly TriageIssueKindDefinition[];
@@ -120,10 +110,10 @@ export function createTriageRegistry(): TriageRegistry {
   const sources = createOwnedRegistry<TriageIssueSource>({
     name: "triage.issueSource",
     idMode: "verify",
-    idOf: (source) => source.sourceId,
+    idOf: (source) => source.id,
     validate: ({ definition, owner }) =>
       assertKindsQualified({
-        sourceId: definition.sourceId,
+        sourceId: definition.id,
         kinds: definition.kinds,
         owner,
       }),
@@ -137,15 +127,15 @@ export function createTriageRegistry(): TriageRegistry {
   const scopes = createOwnedRegistry<TriageScopeProvider>({
     name: "triage.scope",
     idMode: "verify",
-    idOf: (provider) => provider.scope,
+    idOf: (provider) => provider.id,
   });
   const tasks = createOwnedRegistry<TriageTaskSource>({
     name: "triage.taskSource",
     idMode: "verify",
-    idOf: (source) => source.sourceId,
+    idOf: (source) => source.id,
     validate: ({ definition, owner }) =>
       assertKindsQualified({
-        sourceId: definition.sourceId,
+        sourceId: definition.id,
         kinds: definition.kinds,
         owner,
       }),
@@ -153,12 +143,12 @@ export function createTriageRegistry(): TriageRegistry {
   const timelines = createOwnedRegistry<TriageTimelineProvider>({
     name: "triage.timeline",
     idMode: "verify",
-    idOf: (provider) => provider.sourceId,
+    idOf: (provider) => provider.id,
   });
   const wallViews = createOwnedRegistry<TriageWallViewProvider>({
     name: "triage.wallView",
     idMode: "verify",
-    idOf: (provider) => provider.view,
+    idOf: (provider) => provider.id,
   });
   const coverageGaps = createOwnedRegistry<TriageCoverageGap>({
     name: "triage.coverageGap",
@@ -179,7 +169,7 @@ export function createTriageRegistry(): TriageRegistry {
     const out = new Map<string, string>();
     for (const provider of scopes.list()) {
       for (const alias of provider.aliases ?? [])
-        out.set(alias, provider.scope);
+        out.set(alias, provider.id);
     }
     return out;
   };
@@ -190,7 +180,7 @@ export function createTriageRegistry(): TriageRegistry {
     },
     get scopes(): ReadonlyMap<string, TriageScopeProvider> {
       return new Map(
-        scopes.list().map((provider) => [provider.scope, provider] as const),
+        scopes.list().map((provider) => [provider.id, provider] as const),
       );
     },
     get directory() {
@@ -210,7 +200,7 @@ export function createTriageRegistry(): TriageRegistry {
         .list()
         .toSorted(
           (a, b) =>
-            (a.priority ?? DEFAULT_PRIORITY) - (b.priority ?? DEFAULT_PRIORITY),
+            (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER),
         );
     },
     get kinds() {
@@ -224,7 +214,7 @@ export function createTriageRegistry(): TriageRegistry {
       for (const kind of source.kinds) {
         kinds.register({ owner, definition: kind });
       }
-      if (unsubscribe) unsubscribers.set(source.sourceId, unsubscribe);
+      if (unsubscribe) unsubscribers.set(source.id, unsubscribe);
     },
     addScope({ provider, owner }) {
       scopes.register({ owner, definition: provider });

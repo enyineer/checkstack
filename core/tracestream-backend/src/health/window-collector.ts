@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineCollectorResult } from "@checkstack/common";
+import { defineCollectorResult, Versioned } from "@checkstack/common";
 /**
  * `trace-window` collector: the primary way to assert on a trace stream. It
  * reads pre-aggregated span (op-bucket minute tier) + trace (summary index)
@@ -13,7 +13,6 @@ import { defineCollectorResult } from "@checkstack/common";
  */
 
 import { field } from "@checkstack/common";
-import { Versioned } from "@checkstack/backend-api";
 import {
   VersionedAggregated,
   aggregatedAverage,

@@ -109,8 +109,8 @@ export function assertMigrationChainFromV1({
 // Parse Result Types
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-export type ParseSuccess<T> = { success: true; data: T };
-export type ParseError = { success: false; error: Error };
+export type ParseSuccess<T> = { ok: true; data: T };
+export type ParseError = { ok: false; error: Error };
 export type ParseResult<T> = ParseSuccess<T> | ParseError;
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -246,9 +246,9 @@ export class Versioned<T, TIn = unknown> {
   async safeParse(input: VersionedRecord<unknown>): Promise<ParseResult<T>> {
     try {
       const data = await this.parse(input);
-      return { success: true, data };
+      return { ok: true, data };
     } catch (error) {
-      return { success: false, error: error as Error };
+      return { ok: false, error: error as Error };
     }
   }
 

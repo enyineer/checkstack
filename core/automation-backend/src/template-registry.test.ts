@@ -9,7 +9,7 @@ const plugin: PluginMetadata = { pluginId: "demo" } as PluginMetadata;
 function template(over: Partial<AutomationTemplateInput> = {}): AutomationTemplateInput {
   return {
     id: "example",
-    name: "Example",
+    label: "Example",
     description: "An example template",
     category: "Testing",
     definition: {

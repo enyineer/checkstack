@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned, migrationChain } from "@checkstack/backend-api";
+import { Versioned, migrationChain } from "@checkstack/common";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import {
   defineAction,
@@ -72,7 +72,7 @@ describe("action result contract", () => {
         label: "Boom",
         config: new Versioned({ version: 1, schema: z.object({}) }),
         execute: async () => ({
-          success: false,
+          ok: false,
           error: {
             message: "Jira is rate limiting us",
             code: "jira.rate_limited",
@@ -106,7 +106,7 @@ describe("action result contract", () => {
         produces: issueType,
         alsoProduces: [commentType],
         execute: async () => ({
-          success: true,
+          ok: true,
           artifact: { key: "OPS-1" },
           artifacts: [
             producedArtifact({ type: commentType, data: { commentId: "c-1" } }),
@@ -140,7 +140,7 @@ describe("action result contract", () => {
         config: new Versioned({ version: 1, schema: z.object({}) }),
         produces: issueType,
         execute: async () => ({
-          success: true,
+          ok: true,
           artifact: { key: "OPS-1" },
           artifacts: [
             producedArtifact({ type: commentType, data: { commentId: "c-1" } }),

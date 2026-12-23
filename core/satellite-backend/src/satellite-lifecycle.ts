@@ -5,9 +5,9 @@ import {
 } from "@checkstack/satellite-common";
 import {
   runDeclaredProcedureEffects,
-  type Logger,
   type WriteCaller,
 } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import type { SatelliteService } from "./service";
 

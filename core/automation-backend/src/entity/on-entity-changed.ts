@@ -39,9 +39,8 @@ import {
   createOwnedList,
   type HookEventMeta,
   type HookUnsubscribe,
-  type Logger,
 } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 
 import { ENTITY_CHANGED_HOOK } from "./hook";
 import type {

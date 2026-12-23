@@ -83,7 +83,7 @@ describe("slot contributions declare what they read", () => {
 describe("SlotReadsAnalyzer", () => {
   const files: Record<string, string> = {
     "core/demo-common/src/index.ts": `export const demoContract = {};
-export const DemoApi = createClientDefinition(demoContract, meta);`,
+export const DemoApi = createClientDefinition({ plugin: meta, contract: demoContract });`,
     "core/demo-frontend/src/List.tsx": `import { DemoApi } from "@checkstack/demo-common";
 export function List() {
   const client = usePluginClient(DemoApi);
@@ -99,7 +99,7 @@ function Row() {
     "core/demo-frontend/src/index.tsx": `import { demoContract, DemoApi } from "@checkstack/demo-common";
 import { Section } from "./Section";
 import { rowReads } from "./reads";
-const ext = extensionScope({ pluginId: "demo" });
+const ext = extensionScope({ plugin: { pluginId: "demo" } });
 export const complete = ext.slot(HomeSectionSlot, {
   id: "complete",
   component: Section,

@@ -11,21 +11,19 @@ import {
   TriageInputError,
   type TriageSourceCache,
 } from "./service";
+import { type TriageSystemDirectory } from "@checkstack/triage-backend-api/host";
 import {
   createGuestPrincipal,
   type SystemAccessResolver,
   type TriageIssueSource,
 } from "@checkstack/triage-backend-api";
-import {
-  createTriageChangeNotifier,
-  type TriageSystemDirectory,
-} from "@checkstack/triage-backend-api";
+import { createTriageChangeNotifier } from "@checkstack/triage-backend-api";
 import { resolution, testKind, testScope } from "./kinds.test-utils";
 
 const meta = testPluginMetadata({ pluginId: "test" });
 const NOW = new Date("2026-12-07T12:00:00Z");
-const hcRule = defineAccessRule(testPluginMetadata({ pluginId: "healthcheck" }), { label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" });
-const incRule = defineAccessRule(testPluginMetadata({ pluginId: "incident" }), { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "i" });
+const hcRule = defineAccessRule({ plugin: testPluginMetadata({ pluginId: "healthcheck" }), label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" });
+const incRule = defineAccessRule({ plugin: testPluginMetadata({ pluginId: "incident" }), label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "i" });
 
 const admin: AuthUser = {
   type: "user",
@@ -119,8 +117,8 @@ function setup({
 } = {}) {
   const registry = createTriageRegistry();
   const hcRead = mock(async () => hcDrafts);
-  registry.addSource({ source: { sourceId: "test.healthcheck", title: "Test title", kinds: [testKind("test.check")], accessRule: hcRule, readAll: hcRead }, owner: meta });
-  registry.addSource({ source: { sourceId: "test.incident", title: "Test title", kinds: [testKind("test.incident")], accessRule: incRule, readAll: incidentRead }, owner: meta });
+  registry.addSource({ source: { id: "test.healthcheck", label: "Test title", kinds: [testKind("test.check")], accessRule: hcRule, readAll: hcRead }, owner: meta });
+  registry.addSource({ source: { id: "test.incident", label: "Test title", kinds: [testKind("test.incident")], accessRule: incRule, readAll: incidentRead }, owner: meta });
   registry.setDirectory({ directory: {
       describeSystems: async ({ systemIds }) =>
         systemIds.map((id) => ({ id, name: `name-${id}`, href: `/s/${id}`, ownerTeam: null })),
@@ -359,10 +357,10 @@ describe("TriageService.getIssues: private systems and honest coverage", () => {
   it("returns a readable label for every source, from its title", async () => {
     const { service, registry } = setup();
     registry.addSource({ source: {
-        sourceId: "test.dependency",
-        title: "Dependency problems",
+        id: "test.dependency",
+        label: "Dependency problems",
         kinds: [testKind("test.dependency")],
-        accessRule: defineAccessRule(testPluginMetadata({ pluginId: "dependency" }), { label: "Dependency", labelPlural: "Dependencies", resource: "dependency", level: "read", description: "d" }),
+        accessRule: defineAccessRule({ plugin: testPluginMetadata({ pluginId: "dependency" }), label: "Dependency", labelPlural: "Dependencies", resource: "dependency", level: "read", description: "d" }),
         readAll: async () => [
           { systemId: "s1", dedupeKey: "d1", severity: "warn", title: "Upstream down" },
         ],
@@ -379,9 +377,9 @@ describe("TriageService.getIssues: private systems and honest coverage", () => {
       directoryExtras: readableOnly(["s1"]),
     });
     registry.addTaskSource({ source: {
-        sourceId: "test.maintenance",
+        id: "test.maintenance",
         kinds: [{ id: "test.task", label: "Task" }],
-        title: "Maintenance",
+        label: "Maintenance",
         readForPrincipal: async () => ({
           accessible: true,
           tasks: [
@@ -392,9 +390,9 @@ describe("TriageService.getIssues: private systems and honest coverage", () => {
         }),
       }, owner: meta });
     registry.addTaskSource({ source: {
-        sourceId: "test.automation",
+        id: "test.automation",
         kinds: [{ id: "test.task", label: "Task" }],
-        title: "Automation runs",
+        label: "Automation runs",
         readForPrincipal: async () => ({ accessible: false, tasks: [] }),
       }, owner: meta });
     const out = await service.getMyTasks({ principal: admin });
@@ -491,7 +489,7 @@ describe("getMyTasks", () => {
   it("collects tasks per source, soonest first, with per-source coverage", async () => {
     const { service, registry } = setup();
     registry.addTaskSource({ source: {
-        sourceId: "test.maintenance", title: "Test title",
+        id: "test.maintenance", label: "Test title",
         kinds: [{ id: "test.task", label: "Task" }],
         readForPrincipal: async () => ({
           accessible: true,
@@ -501,10 +499,10 @@ describe("getMyTasks", () => {
           ],
         }),
       }, owner: meta });
-    registry.addTaskSource({ source: { sourceId: "test.automation", title: "Test title",
+    registry.addTaskSource({ source: { id: "test.automation", label: "Test title",
         kinds: [{ id: "test.task", label: "Task" }], readForPrincipal: async () => ({ accessible: false, tasks: [] }) }, owner: meta });
     registry.addTaskSource({ source: {
-        sourceId: "test.incident", title: "Test title",
+        id: "test.incident", label: "Test title",
         kinds: [{ id: "test.task", label: "Task" }],
         readForPrincipal: async () => {
           throw new Error("x");
@@ -577,7 +575,7 @@ describe("getMyTasks follow-ups", () => {
 describe("registry", () => {
   it("rejects duplicate sources, scopes and directories", () => {
     const registry = createTriageRegistry();
-    const source: TriageIssueSource = { sourceId: "test.x", title: "Test title", kinds: [testKind("test.other")], accessRule: hcRule, readAll: async () => [] };
+    const source: TriageIssueSource = { id: "test.x", label: "Test title", kinds: [testKind("test.other")], accessRule: hcRule, readAll: async () => [] };
     registry.addSource({ source: source, owner: meta });
     expect(() => registry.addSource({ source: source, owner: meta })).toThrow(/Duplicate triage\.issueSource "test.x"/);
     expect(() => registry.addSource({ source: source, owner: testPluginMetadata({ pluginId: "rival" }) })).toThrow(/test.*rival/);
@@ -805,7 +803,7 @@ describe("getMyTasks environment and recovery", () => {
     });
     registry.addScope({ provider: testScope({ scope: "test.starred", resolveSystemIds: async () => resolution(["s1", "s2"]) }), owner: meta });
     registry.addTaskSource({ source: {
-        sourceId: "test.probe", title: "Test title",
+        id: "test.probe", label: "Test title",
         kinds: [{ id: "test.task", label: "Task" }],
         readForPrincipal: async ({ systemIds, environmentId }) => {
           seen.push(systemIds);
@@ -987,8 +985,8 @@ describe("TriageService.getIssues for an anonymous visitor (guest principal)", (
  */
 describe("getMyTasks and getWall: team-scoped personal triage", () => {
   const taskSource = {
-    sourceId: "test.maintenance",
-    title: "Maintenance tasks",
+    id: "test.maintenance",
+    label: "Maintenance tasks",
     kinds: [{ id: "test.task", label: "Task" }] as const,
     readForPrincipal: async () => ({
       accessible: true,

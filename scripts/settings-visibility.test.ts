@@ -299,7 +299,7 @@ describe("settings show only what you can change", () => {
   });
 
   it("qualifyResourceType keys the secret type the way the descriptor expects", () => {
-    expect(qualifyResourceType("secrets", "secret")).toBe(
+    expect(qualifyResourceType({ pluginId: "secrets", resource: "secret" })).toBe(
       secretsResourceTypes.secret as string,
     );
   });

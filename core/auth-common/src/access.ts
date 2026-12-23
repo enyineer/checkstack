@@ -14,43 +14,45 @@ export const authAccess = {
    * User management access rules.
    */
   users: {
-    read: defineAccessRule(pluginMetadata, { resource: "users", label: "User", labelPlural: "Users", level: "read", description: "List all users" }),
-    manage: defineAccessRule(pluginMetadata, { resource: "users", label: "User", labelPlural: "Users", level: "manage", description: "Create, delete and manage users: assign roles and manage their sessions" }),
+    read: defineAccessRule({ plugin: pluginMetadata, resource: "users", label: "User", labelPlural: "Users", level: "read", description: "List all users" }),
+    manage: defineAccessRule({ plugin: pluginMetadata, resource: "users", label: "User", labelPlural: "Users", level: "manage", description: "Create, delete and manage users: assign roles and manage their sessions" }),
   },
 
   /**
    * Role management access rules.
    */
   roles: {
-    read: defineAccessRule(pluginMetadata, { resource: "roles", label: "Role", labelPlural: "Roles", level: "read", description: "Read and list roles" }),
-    manage: defineAccessRule(pluginMetadata, { resource: "roles", label: "Role", labelPlural: "Roles", level: "manage", description: "Create, update and delete roles and their access rules" }),
+    read: defineAccessRule({ plugin: pluginMetadata, resource: "roles", label: "Role", labelPlural: "Roles", level: "read", description: "Read and list roles" }),
+    manage: defineAccessRule({ plugin: pluginMetadata, resource: "roles", label: "Role", labelPlural: "Roles", level: "manage", description: "Create, update and delete roles and their access rules" }),
   },
 
   /**
    * Authentication strategy management.
    */
-  strategies: defineAccessRule(pluginMetadata, { resource: "strategies", label: "Sign-in method", labelPlural: "Sign-in methods", level: "manage", description: "Manage authentication strategies and settings" }),
+  strategies: defineAccessRule({ plugin: pluginMetadata, resource: "strategies", label: "Sign-in method", labelPlural: "Sign-in methods", level: "manage", description: "Manage authentication strategies and settings" }),
 
   /**
    * Registration settings management.
    */
-  registration: defineAccessRule(pluginMetadata, { resource: "registration", label: "Registration setting", labelPlural: "Registration settings", level: "manage", description: "Manage user registration settings" }),
+  registration: defineAccessRule({ plugin: pluginMetadata, resource: "registration", label: "Registration setting", labelPlural: "Registration settings", level: "manage", description: "Manage user registration settings" }),
 
   /**
    * External application management.
    */
-  applications: defineAccessRule(pluginMetadata, { resource: "applications", label: "Application", labelPlural: "Applications", level: "manage", description: "Create, update, delete, and view external applications" }),
+  applications: defineAccessRule({ plugin: pluginMetadata, resource: "applications", label: "Application", labelPlural: "Applications", level: "manage", description: "Create, update, delete, and view external applications" }),
 
   /**
    * Team management access rules.
    */
   teams: {
-    read: defineAccessRule(pluginMetadata, {
+    read: defineAccessRule({
+      plugin: pluginMetadata,
       resource: "teams", label: "Team", labelPlural: "Teams",
       level: "read",
       description: "View teams and team memberships",
     }),
-    manage: defineAccessRule(pluginMetadata, {
+    manage: defineAccessRule({
+      plugin: pluginMetadata,
       resource: "teams", label: "Team", labelPlural: "Teams",
       level: "manage",
       description: "Create, delete, and manage all teams and resource access",

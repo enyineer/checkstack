@@ -17,8 +17,11 @@ import { testPluginMetadata } from "../core/common/src/plugin-metadata.ts";
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "../core/backend-api/src/index.ts";
-import { SYSTEM_ACTOR } from "../core/common/src/index.ts";
+import {
+  resolveText,
+  SYSTEM_ACTOR,
+  Versioned,
+} from "../core/common/src/index.ts";
 import {
   AutomationDefinitionSchema,
   type AutomationTemplateInput,
@@ -381,7 +384,7 @@ function standInActions({
             config,
             contextKey: ctx.contextKey,
           });
-          return { success: true, artifact: result?.(config) };
+          return { ok: true, artifact: result?.(config) };
         },
       }),
     };
@@ -402,7 +405,7 @@ function standInActions({
         const config = ctx.config;
         calls.push({ action: "incident.create", config, contextKey: ctx.contextKey });
         return {
-          success: true,
+          ok: true,
           artifact: {
             incidentId: `inc-${++incidents}`,
             status: "investigating",
@@ -471,7 +474,7 @@ function fill(template: AutomationTemplateInput): LoadedAutomation {
   expect(json).not.toMatch(/REPLACE_[A-Z_]+/);
   return {
     id: template.id,
-    name: template.name,
+    name: resolveText(template.label),
     status: "enabled",
     definition: AutomationDefinitionSchema.parse(JSON.parse(json)),
     runAs: "app-automation",
@@ -864,9 +867,9 @@ describe("template: re-check a system when its maintenance ends or its incident 
   });
 });
 
-// ─── SLO: warn when the error budget runs low ────────────────────────────
+// ─── SLO: warn when little downtime is left ────────────────────────────
 
-describe("template: warn me when an SLO's error budget runs low", () => {
+describe("template: warn me when an SLO has little downtime left", () => {
   const slo = (s: ReturnType<typeof scenario>, id: string, systemId: string, budget: number) =>
     s.change({
       kind: "slo",

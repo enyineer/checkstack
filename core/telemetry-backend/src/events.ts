@@ -1,4 +1,5 @@
-import { defineHook } from "@checkstack/backend-api";
+import { pluginMetadata } from "@checkstack/telemetry-common";
+import { defineHook } from "@checkstack/common";
 import { z } from "zod";
 
 /**
@@ -22,7 +23,8 @@ export const TelemetrySourceReconcilePayloadSchema = z.object({
 });
 
 export const telemetrySourceReconcileHook = defineHook({
-  id: "telemetry.source.reconcile-requested",
+  plugin: pluginMetadata,
+  id: "source.reconcile-requested",
   version: 1,
   description:
     "A telemetry source was created, updated or deleted; every pod reconciles the runtime it holds for it.",

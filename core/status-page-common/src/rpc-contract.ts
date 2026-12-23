@@ -29,7 +29,7 @@ export const statusPageContract = {
 
   listStatusPages: proc({
     ai: {
-      title: "List status pages",
+      label: "List status pages",
       effect: "read",
       description:
         "List status pages the caller can see, with title, slug, visibility and published state. Use this to find a status page id.",
@@ -43,7 +43,7 @@ export const statusPageContract = {
 
   listSystemReferences: proc({
     ai: {
-      title: "List system references",
+      label: "List system references",
       effect: "read",
       description:
         "List the status pages that show one system, and under which public label, including whether each page is published. Use it to tell how far an outage reaches the public. Get the system id from {{tool:catalog.listSystems}}.",
@@ -58,7 +58,7 @@ export const statusPageContract = {
 
   getStatusPage: proc({
     ai: {
-      title: "Get status page",
+      label: "Get status page",
       effect: "read",
       description:
         "Get one status page with its draft and published layout, theme, visibility, custom domain and subscription settings. Find the id with {{tool:statuspage.listStatusPages}}.",
@@ -72,7 +72,7 @@ export const statusPageContract = {
 
   previewStatusPage: proc({
     ai: {
-      title: "Preview status page",
+      label: "Preview status page",
       effect: "read",
       description:
         "Preview a status page's saved draft with real data: every block of the draft layout resolved exactly as the published page would show it (public-safe data only), before you publish. Find the id with {{tool:statuspage.listStatusPages}}.",
@@ -155,7 +155,7 @@ export const statusPageContract = {
       idempotent: true,
     },
     ai: {
-      title: "Publish status page",
+      label: "Publish status page",
       effect: "mutate",
       description:
         "Publish a status page by snapshotting its draft layout as the live layout, making it visible to its audience. Requires read access to every resource the page widgets bind. Find the id with {{tool:statuspage.listStatusPages}}.",
@@ -186,7 +186,7 @@ export const statusPageContract = {
       idempotent: true,
     },
     ai: {
-      title: "Unpublish status page",
+      label: "Unpublish status page",
       effect: "mutate",
       description:
         "Take a status page offline so visitors can no longer view it; its layout and settings are kept. Find the id with {{tool:statuspage.listStatusPages}}.",
@@ -207,7 +207,7 @@ export const statusPageContract = {
       idempotent: true,
     },
     ai: {
-      title: "Delete status page",
+      label: "Delete status page",
       effect: "destructive",
       description:
         "Permanently delete a status page together with its layout and subscribers. Find the id with {{tool:statuspage.listStatusPages}}.",
@@ -244,7 +244,7 @@ export const statusPageContract = {
       idempotent: true,
     },
     ai: {
-      title: "Set custom domain",
+      label: "Set custom domain",
       effect: "mutate",
       description:
         "Set or replace a status page's custom domain. This generates a DNS TXT verification token (returned on the page) and the domain does not route until {{tool:statuspage.verifyCustomDomain}} succeeds.",
@@ -278,7 +278,7 @@ export const statusPageContract = {
       idempotent: true,
     },
     ai: {
-      title: "Verify custom domain",
+      label: "Verify custom domain",
       effect: "mutate",
       description:
         "Check the DNS TXT record for a status page's custom domain and mark the domain verified when it matches, which starts routing it. Safe to repeat while DNS propagates.",
@@ -305,7 +305,7 @@ export const statusPageContract = {
       idempotent: true,
     },
     ai: {
-      title: "Remove custom domain",
+      label: "Remove custom domain",
       effect: "destructive",
       description:
         "Remove a status page's custom domain; it stops routing immediately. Find the page id with {{tool:statuspage.listStatusPages}}.",
@@ -322,7 +322,7 @@ export const statusPageContract = {
   /** Widget catalogue for the builder (built-ins + plugin-contributed types). */
   listWidgetTypes: proc({
     ai: {
-      title: "List status page widget types",
+      label: "List status page widget types",
       effect: "read",
       description:
         "List the widget types available for status page layouts on this instance: each type's id, what it shows, its config as JSON Schema (configSchema), its defaults, a complete exampleConfig and the resourceFields that need real ids (for example catalog.system ids from {{tool:catalog.listSystems}}, catalog.group ids from {{tool:catalog.listGroups}}). Call it before drafting a layout for {{tool:statuspage.propose}}.",
@@ -346,7 +346,7 @@ export const statusPageContract = {
    */
   getPublishedStatusPage: proc({
     ai: {
-      title: "Get published status page",
+      label: "Get published status page",
       effect: "read",
       description:
         "Get a published status page by slug as its visitors see it (resolved widgets and current statuses). Returns null when no published page matches.",
@@ -368,7 +368,7 @@ export const statusPageContract = {
    */
   getPublishedIncident: proc({
     ai: {
-      title: "Get published incident",
+      label: "Get published incident",
       effect: "read",
       description:
         "Get the public-safe detail of one incident as shown on a published status page. Returns null unless that page surfaces the incident.",
@@ -383,7 +383,7 @@ export const statusPageContract = {
   /** Public-safe detail for a single maintenance item. See getPublishedIncident. */
   getPublishedMaintenance: proc({
     ai: {
-      title: "Get published maintenance",
+      label: "Get published maintenance",
       effect: "read",
       description:
         "Get the public-safe detail of one maintenance as shown on a published status page. Returns null unless that page surfaces the maintenance.",
@@ -548,7 +548,7 @@ export const statusPageContract = {
   /** List a page's email subscribers (admin). Global publication rule only. */
   listStatusPageSubscribers: proc({
     ai: {
-      title: "List status page subscribers",
+      label: "List status page subscribers",
       effect: "read",
       description:
         "List the email subscribers of a status page with their verification state and scope. Find the page id with {{tool:statuspage.listStatusPages}}.",
@@ -565,7 +565,7 @@ export const statusPageContract = {
   /** Remove a subscriber (admin). Global publication rule only. */
   deleteStatusPageSubscriber: proc({
     ai: {
-      title: "Delete status page subscriber",
+      label: "Delete status page subscriber",
       effect: "destructive",
       description:
         "Remove an email subscriber from a status page so they stop receiving updates. Find the subscriber id with {{tool:statuspage.listStatusPageSubscribers}}.",
@@ -581,7 +581,4 @@ export const statusPageContract = {
     .output(z.object({ deleted: z.boolean() })),
 } as const;
 
-export const StatusPageApi = createClientDefinition(
-  statusPageContract,
-  pluginMetadata,
-);
+export const StatusPageApi = createClientDefinition({ plugin: pluginMetadata, contract: statusPageContract });

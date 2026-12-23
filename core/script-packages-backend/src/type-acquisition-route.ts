@@ -1,5 +1,6 @@
 import path from "node:path";
-import type { AuthService, Logger } from "@checkstack/backend-api";
+import type { AuthService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   parseTypeAcquisitionPath,
   TYPE_ACQUISITION_PATH_PREFIX,

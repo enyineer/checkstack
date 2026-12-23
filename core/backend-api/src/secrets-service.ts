@@ -27,6 +27,13 @@ export interface SecretMaskingContext {
   maskDeep(value: unknown): unknown;
 }
 
+/** Masks nothing: for a run that resolved no secrets. */
+export const EMPTY_MASKING_CONTEXT: SecretMaskingContext = {
+  size: 0,
+  maskText: (text) => text,
+  maskDeep: (value) => value,
+};
+
 /** Result of schema-driven secret resolution. */
 export interface SecretResolutionResult<T> {
   /** The value with its secret fields resolved. */

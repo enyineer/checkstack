@@ -14,7 +14,11 @@
  * `scripts/automation-templates.test.ts` validates them against the real
  * outcomes (`scripts/automation-template-scenarios.test.ts` runs them).
  */
-import { defineAutomationTemplate, qualifiedCapabilityId, type AutomationTemplateInput } from "@checkstack/automation-backend-api";
+import {
+  defineAutomationTemplate,
+  qualifiedCapabilityId,
+  type AutomationTemplateInput,
+} from "@checkstack/automation-common";
 import { automationPrimitiveIds } from "@checkstack/automation-backend-api";
 import { pluginMetadata } from "@checkstack/incident-common";
 import { incidentCreatedTrigger } from "./automations";
@@ -56,7 +60,7 @@ const NOT_IN_MAINTENANCE = {
 
 export const openIncidentOnSustainedOutage = defineAutomationTemplate({
   id: "open-incident-on-sustained-outage",
-  name: "Open an incident when a system stays down",
+  label: "Open an incident when a system stays down",
   description:
     "Opens an incident when a system you pick has been unhealthy or degraded for 10 minutes and resolves it once the system has been healthy for 10 minutes. Several failing checks share one incident, and systems in maintenance are skipped.",
   category: "Incident response",
@@ -123,7 +127,7 @@ export const openIncidentOnSustainedOutage = defineAutomationTemplate({
 
 export const openIncidentOnFlapping = defineAutomationTemplate({
   id: "open-incident-on-flapping",
-  name: "Open an incident when a system flaps",
+  label: "Open an incident when a system flaps",
   description:
     "Opens an incident when a system you pick turns unhealthy or degraded 3 times within an hour, so an unstable system gets attention even when each outage is short. Opens at most one per system while it keeps flapping.",
   category: "Incident response",
@@ -178,7 +182,7 @@ export const aiSummarizeNewIncident = defineAutomationTemplate({
   id: "ai-summarize-new-incident",
   // Shipped by automation-backend before it moved to its owning plugin.
   legacyIds: ["automation.ai-summarize-new-incident"],
-  name: "AI summarize new incident and notify responder",
+  label: "AI summarize new incident and notify responder",
   description:
     "When an incident is created, use AI to write a short, plain-language summary from the incident details, then notify a responder with that summary and a recommended first step.",
   category: "Incident response",

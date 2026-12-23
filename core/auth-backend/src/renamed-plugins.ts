@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type * as schema from "./schema";
 
 /** `old-name.widget.manage` -> `new-name.widget.manage`, for one id column. */

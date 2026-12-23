@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createMockLogger, stubRpcClient } from "@checkstack/test-utils-backend";
 import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
 import { resolveStoredText, toStoredText } from "@checkstack/common";
@@ -60,7 +60,7 @@ describe("Automation failing problem", () => {
     expect(sim.problems()[0]!.state).toBe("open");
     expect(sent).toHaveLength(1);
     expect(sent[0]!.title).toBe("Automation failing: Watch payments");
-    expect(sent[0]!.alertTypeId).toBe(automationProblemsAlertType.alertTypeId);
+    expect(sent[0]!.alertTypeId).toBe(automationProblemsAlertType.id);
     expect(sent[0]!.defaultFollowerUserIds).toEqual(["manager-1"]);
     expect(sent[0]!.idempotencyKey).toMatch(/^problem:/);
     expect(sim.problems()[0]!.summary).toContain("HTTP 500: boom");
@@ -131,12 +131,12 @@ describe("Open problem / Close problem actions", () => {
         facts: { latencyMs: 950 },
       }),
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     const artifact = problemArtifactSchema.parse(result.artifact);
     expect(artifact.state).toBe("open");
     expect(artifact.href).toBe(`/problems/${artifact.problemId}`);
     expect(artifact.key).toBe("system:sys-1:prod");
-    expect(artifact.kindId).toBe(automationProblem.kindId);
+    expect(artifact.kindId).toBe(automationProblem.id);
     const [problem] = sim.problems();
     expect(problem!.systemId).toBe("sys-1");
     expect(problem!.environmentId).toBe("prod");
@@ -150,11 +150,11 @@ describe("Open problem / Close problem actions", () => {
     await open.execute({ ...ctx, runId: "run-1", config: openConfig({ title: "Down", systemId: "sys-1" }) });
     const closed = await close.execute({ ...ctx, runId: "run-2", config: closeConfig({ systemId: "sys-1" }) });
     await sim.advance(0);
-    expect(closed.success).toBe(true);
+    expect(closed.ok).toBe(true);
     expect(sim.problems()[0]!.state).toBe("closed");
     expect(sent.map((s) => s.title)).toEqual(["Down", "Resolved: Down"]);
     const again = await close.execute({ ...ctx, runId: "run-3", config: closeConfig({ systemId: "sys-1" }) });
-    expect(again.success).toBe(true);
+    expect(again.ok).toBe(true);
     expect(problemArtifactSchema.parse(again.artifact).problemId).toBeNull();
   });
 
@@ -183,7 +183,7 @@ describe("Open problem / Close problem actions", () => {
   it("dry runs describe the change and change nothing", async () => {
     const { sim, open, close } = harness();
     const plan = await open.dryRun!({ ...ctx, runId: "run-1", config: openConfig({ title: "Slow", systemId: "sys-1" }) });
-    expect(plan.success).toBe(true);
+    expect(plan.ok).toBe(true);
     expect(plan.dryRun?.summary).toContain('Would open the problem "Slow" (error) about system sys-1');
     const closePlan = await close.dryRun!({ ...ctx, runId: "run-1", config: closeConfig({ systemId: "sys-1" }) });
     expect(closePlan.dryRun?.summary).toContain("closing would change nothing");
@@ -198,7 +198,7 @@ describe("Open problem / Close problem actions", () => {
       runId: "run-1",
       config: openConfig({ title: "Slow", environmentId: "prod", facts }),
     });
-    expect(plan.success).toBe(false);
+    expect(plan.ok).toBe(false);
     expect(plan.error).toContain("an environment needs a system");
     expect(plan.error).toContain("At most 50 facts");
     const executed = await open.execute({
@@ -206,7 +206,7 @@ describe("Open problem / Close problem actions", () => {
       runId: "run-1",
       config: openConfig({ title: "Slow", environmentId: "prod" }),
     });
-    expect(executed.success).toBe(false);
+    expect(executed.ok).toBe(false);
     expect(sim.problems()).toHaveLength(0);
   });
 

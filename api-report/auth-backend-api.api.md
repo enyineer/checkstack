@@ -22,12 +22,12 @@ interface AuthOAuthMappedProfile { name?: string; email?: string; image?: string
 
 ### AuthStrategy
 ```ts
-interface AuthStrategy<Config = unknown> extends RegistryDefinition<Config> { kind: AuthStrategyKind; requiresManualRegistration?: boolean; defaultEnabled?: boolean; supportsLinkIntent?: boolean; oauth?: AuthOAuthDefinition<Config>; clientFlow?: AuthClientFlow<Text>; adminInstructions?: Text; setup?(args: { baseUrl: string; }): AuthStrategySetup | Promise<AuthStrategySetup>; test?(args: { config: Config; signal?: AbortSignal; }): Promise<ConnectionTestOutcome>; onConfigChanged?(args: { config: Config | undefined; enabled: boolean; }): void | Promise<void>; dispose?(): void | Promise<void>; }
+interface AuthStrategy<Config = unknown> extends RegistryDefinition<Config> { kind: AuthStrategyKind; requiresManualRegistration?: boolean; defaultEnabled?: boolean; supportsLinkIntent?: boolean; oauth?: AuthOAuthDefinition<Config>; clientFlow?: AuthClientFlow<Text>; adminInstructions?: Text; setup?(args: { baseUrl: string; }): AuthStrategySetup | Promise<AuthStrategySetup>; testConnection?(args: { config: Config; signal?: AbortSignal; }): Promise<ConnectionTestOutcome>; onConfigChanged?(args: { config: Config | undefined; enabled: boolean; }): void | Promise<void>; dispose?(): void | Promise<void>; }
 ```
 
 ### AuthStrategyExtensionPoint
 ```ts
-interface AuthStrategyExtensionPoint { register(strategy: AuthStrategy<unknown>): void; }
+interface AuthStrategyExtensionPoint { register<TConfig>(strategy: AuthStrategy<TConfig>): void; }
 ```
 
 ### AuthStrategySetup
@@ -157,7 +157,7 @@ function resolveClientIp({ headers, trustedProxyHops, }: { headers: Headers; tru
 
 ### runStrategyTest
 ```ts
-function runStrategyTest({ strategy, draft, stored, now, }: { strategy: Pick<AuthStrategy<unknown>, "config" | "test">; draft: Record<string, unknown> | undefined; stored: Record<string, unknown> | undefined; now?: () => number; }): Promise<ConnectionTestResult>
+function runStrategyTest({ strategy, draft, stored, now, }: { strategy: Pick<AuthStrategy<unknown>, "config" | "testConnection">; draft: Record<string, unknown> | undefined; stored: Record<string, unknown> | undefined; now?: () => number; }): Promise<ConnectionTestResult>
 ```
 
 ### trustedProxyHopsFromEnv

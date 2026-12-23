@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, mock, spyOn } from "bun:test";
-import { secret, type Logger } from "@checkstack/backend-api";
+import { secret, type Logger } from "@checkstack/common";
 
 // Re-export for testing since we can't import directly from index.ts without side effects
 // We'll test the schemas and strategy logic indirectly through the provider
@@ -38,7 +38,7 @@ describe("Webex Notification Strategy", () => {
     // Import schemas inline to avoid plugin initialization side effects
     it("validates admin config - requires bot token", async () => {
       const { z } = await import("zod");
-      const { configString } = await import("@checkstack/backend-api");
+      const { configString } = await import("@checkstack/common");
 
       const webexConfigSchemaV1 = z.object({
         botToken: secret().describe(

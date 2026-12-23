@@ -142,7 +142,7 @@ interface HealthChangeClassification { systemId: string; environmentId: string |
 
 ### HealthCheckCollectorExtensionPoint
 ```ts
-interface HealthCheckCollectorExtensionPoint { register<TClient extends TransportClient<unknown, unknown>, TConfig, TResult, TAggregatedFields extends AggregatedResultShape>(collector: CollectorStrategy<TClient, TConfig, TResult, TAggregatedFields>): { dispose(): void; }; }
+interface HealthCheckCollectorExtensionPoint { register<TClient extends TransportClient<unknown, unknown>, TConfig, TResult, TAggregatedFields extends AggregatedResultShape>(collector: CollectorStrategy<TClient, TConfig, TResult, TAggregatedFields>): void; }
 ```
 
 ### HealthCheckConnectParams
@@ -177,12 +177,12 @@ interface HealthCheckRunForAggregation<TResultMetadata = Record<string, unknown>
 
 ### HealthCheckStrategy
 ```ts
-interface HealthCheckStrategy<TConfig extends BaseStrategyConfig = BaseStrategyConfig, TClient extends TransportClient<never, unknown> = TransportClient<never, unknown>, TResult = unknown, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> { category: StrategyCategory; setupInstructions?: Text; storyLinks?(p ...[len=1201 sha1=9eafebb89f00]
+interface HealthCheckStrategy<TConfig extends BaseStrategyConfig = BaseStrategyConfig, TClient extends TransportClient<never, unknown> = TransportClient<never, unknown>, TResult = unknown, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> { category: StrategyCategoryId; categoryLabel?: Text; setupInstructio ...[len=1225 sha1=7baff5cd0b09]
 ```
 
 ### HealthCheckStrategyBase
 ```ts
-class HealthCheckStrategyBase<TConfig, TClient, TResult, TAggregatedFields> { aggregatedResult: VersionedAggregated<TAggregatedFields>; category: StrategyCategory; config: Versioned<TConfig, unknown>; constructor(); createClient({ config, signal, }: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>; createObservationClient?: ((observation: unknown) => ConnectedClient<TClient>) | undefined; description?: Text | undefined; expectedIntervalSeconds?: ((config: unknown) => number | undefined) | undefined; icon?: PluginIcon | undefined; id: string; label: Text; loadLastObservation?: ((args: { configurationId: string; systemId: string; environmentId: string | null; }) => Promise<{ observation: unknown; receivedAt: Date; } | undefined>) | undefined; mergeResult(params: HealthCheckMergeResultParams<InferAggregatedResult<TAggregatedFields>, TResult>): InferAggregatedResult<TAggregatedFields>; protected connect(params: HealthCheckConnectParams<TConfig>): Promise<ConnectedClient<TClient>>; result?: Versioned<TResult, unknown> | undefined; setupInstructions?: Text | undefined; templates?: readonly StrategyTemplate[] | undefined; transport: TransportPluginRef<TClient> }
+class HealthCheckStrategyBase<TConfig, TClient, TResult, TAggregatedFields> { aggregatedResult: VersionedAggregated<TAggregatedFields>; category: StrategyCategoryId; categoryLabel?: Text | undefined; config: Versioned<TConfig, unknown>; constructor(); createClient({ config, signal, }: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>; createObservationClient?: ((observation: unknow ...[len=1226 sha1=2173d84ac0ef]
 ```
 
 ### HealthCheckStrategyCapabilities
@@ -192,12 +192,12 @@ type HealthCheckStrategyCapabilities = RegistryCapabilities & { satellite?: bool
 
 ### HealthCheckStrategyExtensionPoint
 ```ts
-interface HealthCheckStrategyExtensionPoint { register<TConfig extends BaseStrategyConfig, TClient extends TransportClient<never, unknown>, TResult, TAggregatedFields extends AggregatedResultShape>(strategy: HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields>): { dispose(): void; }; }
+interface HealthCheckStrategyExtensionPoint { register<TConfig extends BaseStrategyConfig, TClient extends TransportClient<never, unknown>, TResult, TAggregatedFields extends AggregatedResultShape>(strategy: HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields>): void; }
 ```
 
 ### HealthCheckTemplateExtensionPoint
 ```ts
-interface HealthCheckTemplateExtensionPoint { registerTemplates(args: { strategyId: string; templates: ReadonlyArray<StrategyTemplate>; }): { dispose(): void; }; }
+interface HealthCheckTemplateExtensionPoint { register(args: { strategyId: string; templates: ReadonlyArray<StrategyTemplate>; }): void; }
 ```
 
 ### HealthStoryLink
@@ -277,7 +277,7 @@ type StrategyReadiness = { ready: true; } | { ready: false; reason: string; };
 
 ### StrategyTemplate
 ```ts
-interface StrategyTemplate { id: string; label: Text; description?: Text; icon?: PluginIcon; featured?: number; config?: Record<string, unknown>; collectors: ReadonlyArray<{ collectorId: string; config?: Record<string, unknown>; assertions?: AssertionSetInput; }>; }
+interface StrategyTemplate { id: string; label: Text; description?: Text; icon?: PluginIcon; featuredOrder?: number; config?: Record<string, unknown>; collectors: ReadonlyArray<{ collectorId: string; config?: Record<string, unknown>; assertions?: AssertionSetInput; }>; }
 ```
 
 ### TransportTimings

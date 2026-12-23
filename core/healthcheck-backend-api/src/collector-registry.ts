@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/healthcheck-common";
 import type { PluginMetadata, TransportClient } from "@checkstack/common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { AggregatedResultShape } from "./aggregated-result";
@@ -46,10 +47,7 @@ export interface CollectorRegistry {
  * that uses it, so a registered id never changes.
  */
 export interface HealthCheckCollectorExtensionPoint {
-  /**
-   * Contribute a collector. Returns a handle whose `dispose()` withdraws it
-   * again.
-   */
+  /** Contribute a collector. It leaves when the plugin is uninstalled. */
   register<
     TClient extends TransportClient<unknown, unknown>,
     TConfig,
@@ -57,9 +55,7 @@ export interface HealthCheckCollectorExtensionPoint {
     TAggregatedFields extends AggregatedResultShape,
   >(
     collector: CollectorStrategy<TClient, TConfig, TResult, TAggregatedFields>,
-  ): {
-    dispose(): void;
-  };
+  ): void;
 }
 
 /**
@@ -68,7 +64,8 @@ export interface HealthCheckCollectorExtensionPoint {
  */
 export const healthCheckCollectorExtensionPoint =
   createExtensionPoint<HealthCheckCollectorExtensionPoint>({
-    id: "healthcheck.collector",
+    plugin: pluginMetadata,
+    id: "collector",
     contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
     description:
       "Contribute a collector: an extra metric probe that runs inside a health check's transport.",

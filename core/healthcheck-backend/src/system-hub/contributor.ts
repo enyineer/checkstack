@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, lt, ne } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
-  systemHubChangeHook,
+  defineSystemHubChangeHook,
   type SystemHubContributor,
 } from "@checkstack/catalog-backend-api";
 import { healthCheckAccess } from "@checkstack/healthcheck-common";
@@ -38,7 +38,7 @@ export function createHealthcheckHubContributor({
   ) => Promise<{ checks: OverviewCheck[] }>;
 }): SystemHubContributor {
   return {
-    sourceId: HEALTHCHECK_HUB_SOURCE_ID,
+    id: HEALTHCHECK_HUB_SOURCE_ID,
     access: { kind: "system", rule: healthCheckAccess.status },
     readSituation: async ({ systemId, environmentId }) => {
       const transitions = schema.healthCheckStateTransitions;
@@ -164,7 +164,7 @@ export function createHealthcheckHubContributor({
       };
     },
     changeHooks: [
-      systemHubChangeHook({
+      defineSystemHubChangeHook({
         hook: healthCheckHooks.assignmentChanged,
         systemIds: (payload) => [payload.systemId],
       }),

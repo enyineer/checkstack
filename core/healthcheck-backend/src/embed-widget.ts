@@ -8,7 +8,7 @@ import {
   STATUS_WORD,
   type StatusKind,
 } from "@checkstack/common";
-import { HealthCheckApi, MAX_BULK_SYSTEM_IDS } from "@checkstack/healthcheck-common";
+import { HealthCheckApi, MAX_BULK_SYSTEM_IDS, pluginMetadata } from "@checkstack/healthcheck-common";
 import { resolveSystemStatus } from "@checkstack/triage-common";
 import {
   chunkIds,
@@ -171,9 +171,10 @@ async function resolveHealthSummary({
 }
 
 const healthCardWidget = defineEmbedWidget({
-  id: "healthcheck.health",
+  plugin: pluginMetadata,
+  id: "health",
   surface: "entity-card",
-  title: "Health",
+  label: "Health",
   description: "The status of the Checkstack system this entity links to.",
   appliesTo: { entityKinds: ["component"] },
   dataSource: {
@@ -201,9 +202,10 @@ const healthCardWidget = defineEmbedWidget({
 });
 
 const healthSectionWidget = defineEmbedWidget({
-  id: "healthcheck.healthSection",
+  plugin: pluginMetadata,
+  id: "healthSection",
   surface: "entity-section",
-  title: "Health",
+  label: "Health",
   description: "The status of the systems this entity links to, and their checks summary.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: {
@@ -261,9 +263,10 @@ async function systemNames({
 }
 
 const checksWidget = defineEmbedWidget({
-  id: "healthcheck.checks",
+  plugin: pluginMetadata,
+  id: "checks",
   surface: "entity-section",
-  title: "Health checks",
+  label: "Health checks",
   description: "Each check of the linked systems, with its human result and last run.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: {
@@ -317,9 +320,10 @@ const recentRunsSchema = z.object({
 });
 
 const recentRunsWidget = defineEmbedWidget({
-  id: "healthcheck.recentRuns",
+  plugin: pluginMetadata,
+  id: "recentRuns",
   surface: "home",
-  title: "Recent runs",
+  label: "Recent runs",
   description: "The latest health-check runs across the systems you can read.",
   appliesTo: {},
   dataSource: {
@@ -458,10 +462,11 @@ export async function resolveFleetHealth({
 }
 
 const fleetHealthWidget = defineEmbedWidget({
-  id: "healthcheck.fleetHealth",
+  plugin: pluginMetadata,
+  id: "fleetHealth",
   surface: "home",
   scope: "instance",
-  title: "Fleet health",
+  label: "Fleet health",
   description: "How many of the systems you can read are healthy, degraded or down.",
   appliesTo: {},
   dataSource: {
@@ -549,10 +554,11 @@ export async function resolveSystemsOverview({
 }
 
 const systemsOverviewWidget = defineEmbedWidget({
-  id: "healthcheck.systemsOverview",
+  plugin: pluginMetadata,
+  id: "systemsOverview",
   surface: "home",
   scope: "instance",
-  title: "Systems",
+  label: "Systems",
   description: "The systems you can read with their health status, worst first.",
   appliesTo: {},
   dataSource: {
@@ -668,9 +674,10 @@ export async function resolveCheckHistory({
 }
 
 const checkHistoryWidget = defineEmbedWidget({
-  id: "healthcheck.checkHistory",
+  plugin: pluginMetadata,
+  id: "checkHistory",
   surface: "entity-section",
-  title: "Check history",
+  label: "Check history",
   description: "The recent runs of each check on the systems this entity links to.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: { procedure: "healthcheck.getHistory", inputMapping: { systemIds: "systemIds" } },

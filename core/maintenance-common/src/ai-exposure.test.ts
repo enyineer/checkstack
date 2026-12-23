@@ -6,10 +6,10 @@ interface Meta {
   userType: string;
   ai?: {
     effect?: string;
-    name?: string;
+    id?: string;
     description?: string;
     core?: boolean;
-    handTool?: { name: string };
+    handTool?: { id: string };
     exclude?: string;
   };
 }
@@ -70,7 +70,7 @@ describe("maintenance-common AI exposure", () => {
     const actual = Object.fromEntries(
       exposable
         .filter(({ meta }) => meta.ai?.handTool !== undefined)
-        .map(({ key, meta }) => [key, meta.ai?.handTool?.name]),
+        .map(({ key, meta }) => [key, meta.ai?.handTool?.id]),
     );
     expect(actual).toEqual(COVERED_BY);
   });
@@ -79,7 +79,7 @@ describe("maintenance-common AI exposure", () => {
     for (const [key, tool] of Object.entries(GENERATED_WRITE_TOOLS)) {
       const ai = procedures.find((p) => p.key === key)?.meta.ai;
       expect(ai?.effect, key).toBeDefined();
-      expect(ai?.name ?? `maintenance.${key}`, key).toBe(tool);
+      expect(ai?.id ?? `maintenance.${key}`, key).toBe(tool);
     }
   });
 

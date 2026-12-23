@@ -13,7 +13,7 @@ import {
   startTestHttpServer,
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 import {
   EMERGENCY_EXPIRE_SECONDS,
@@ -74,7 +74,7 @@ describeItInProcess("notification-pushover: Pushover Message API contract (stub)
   it("POSTs /1/messages.json with token, user, HTML message, link, timestamp and the request id as externalId", async () => {
     stub.setHandler(() => json({ status: 1, request: "647d2300-702c-4b38-8b2f-d56326ae460b" }));
     const result = await send();
-    expect(result).toEqual({ success: true, externalId: "647d2300-702c-4b38-8b2f-d56326ae460b" });
+    expect(result).toEqual({ ok: true, externalId: "647d2300-702c-4b38-8b2f-d56326ae460b" });
     const req = stub.requests[0]!;
     expect(redirect.intended[0]).toBe("https://api.pushover.net/1/messages.json");
     expect(req.method).toBe("POST");
@@ -122,18 +122,18 @@ describeItInProcess("notification-pushover: Pushover Message API contract (stub)
     stub.setHandler(() =>
       json({ user: "invalid", errors: ["user identifier is invalid"], status: 0, request: "req-x" }, 400),
     );
-    expect(await send({ userKey: "bad" })).toEqual({ success: false, failure: "permanent", error: "Failed to send Pushover message: 400" });
+    expect(await send({ userKey: "bad" })).toEqual({ ok: false, failure: "permanent", error: "Failed to send Pushover message: 400" });
   });
 
   it("fails when Pushover answers 200 with status 0", async () => {
     stub.setHandler(() => json({ status: 0, request: "req-y", errors: ["something"] }));
-    expect(await send()).toEqual({ success: false, error: "Pushover API returned error status" });
+    expect(await send()).toEqual({ ok: false, error: "Pushover API returned error status" });
   });
 
   it("reports 429 (monthly limit) as a failure with the default retry hint (Pushover sends none)", async () => {
     stub.setHandler(() => json({ errors: ["application is over its monthly limit"], status: 0 }, 429));
     const result = await send();
-    expect(result).toEqual({ success: false, failure: "retryable", error: "Failed to send Pushover message: 429", retryAfterMs: 60_000 });
+    expect(result).toEqual({ ok: false, failure: "retryable", error: "Failed to send Pushover message: 429", retryAfterMs: 60_000 });
   });
 
   it("reports a transport failure when Pushover is unreachable", async () => {
@@ -144,7 +144,7 @@ describeItInProcess("notification-pushover: Pushover Message API contract (stub)
     redirect.routes["https://api.pushover.net"] = deadUrl;
     try {
       const result = await send();
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("Failed to send Pushover notification");
     } finally {
       redirect.routes["https://api.pushover.net"] = live!;

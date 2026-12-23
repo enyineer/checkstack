@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { webexStrategy } from "./index";
 
 const logger: Logger = {
@@ -30,7 +30,7 @@ const sendWith = ({ response }: { response: Response }) => {
 describe("Webex 429 mapping", () => {
   it("returns the Retry-After seconds as retryAfterMs", async () => {
     const result = await sendWith({ response: new Response("slow", { status: 429, headers: { "Retry-After": "12" } }) });
-    expect(result).toMatchObject({ success: false, retryAfterMs: 12_000 });
+    expect(result).toMatchObject({ ok: false, retryAfterMs: 12_000 });
   });
 
   it("accepts an HTTP-date Retry-After", async () => {

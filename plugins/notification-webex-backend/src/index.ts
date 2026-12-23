@@ -1,9 +1,15 @@
 import { failureOfStatus, markdownMessageFormat, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
 import { z } from "zod";
-import { createBackendPlugin, Versioned, parseRetryAfter, secret } from "@checkstack/backend-api";
+import { createBackendPlugin, parseRetryAfter } from "@checkstack/backend-api";
 import { buildWebexMarkdown, WEBEX_MAX_MARKDOWN_BYTES } from "./message";
 import { pluginMetadata } from "./plugin-metadata";
-import { egressErrorText, defineForm, field } from "@checkstack/common";
+import {
+  egressErrorText,
+  defineForm,
+  field,
+  Versioned,
+  secret,
+} from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Configuration Schemas
@@ -150,7 +156,7 @@ const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
 
     if (!strategyConfig.botToken) {
       return {
-        success: false,
+        ok: false,
         failure: "permanent",
         error: "Webex bot token not configured",
       };
@@ -158,7 +164,7 @@ const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
 
     if (!userConfig?.personId) {
       return {
-        success: false,
+        ok: false,
         failure: "permanent",
         error: "User has not configured their Webex Person ID",
       };
@@ -184,7 +190,7 @@ const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
       if (!response.ok) {
         const errorText = await response.text();
         return {
-          success: false,
+          ok: false,
           failure: failureOfStatus({ status: response.status }),
           error: `Webex API error (${response.status}): ${errorText.slice(
             0,
@@ -205,13 +211,13 @@ const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
       const result = (await response.json()) as { id?: string };
 
       return {
-        success: true,
+        ok: true,
         externalId: result.id,
       };
     } catch (error) {
       const message = egressErrorText({ error });
       return {
-        success: false,
+        ok: false,
         error: `Failed to send Webex message: ${message}`,
       };
     }

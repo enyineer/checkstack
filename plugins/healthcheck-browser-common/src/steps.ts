@@ -2,6 +2,7 @@ import { z } from "zod";
 import { defineFieldKind, field, toJsonSchema } from "@checkstack/common";
 
 import { targetSchema } from "./locator";
+import { pluginMetadata } from "./plugin-metadata";
 
 /**
  * Versioned browser-check step model.
@@ -15,9 +16,6 @@ import { targetSchema } from "./locator";
 
 /** Current config version (`version` field of {@link browserStepsConfigSchema}). */
 export const BROWSER_STEPS_VERSION = 1;
-
-/** Id of the field kind (`x-field-kind`) that selects the browser step editor. */
-export const BROWSER_STEPS_KIND_ID = "healthcheck-browser.steps";
 
 /**
  * Reference to a secret the check delivers through its `secretEnv` mapping
@@ -595,7 +593,8 @@ const browserStepsArraySchema = z
  * step editor; without the frontend it falls back to a JSON editor.
  */
 export const browserStepsKind = defineFieldKind({
-  id: BROWSER_STEPS_KIND_ID,
+  plugin: pluginMetadata,
+  id: "steps",
   valueSchema: browserStepsArraySchema,
   fallback: "json",
 });

@@ -105,7 +105,7 @@ export const AiSkillSchema = z.object({
 export type AiSkill = z.infer<typeof AiSkillSchema>;
 
 /**
- * What a plugin passes to `registerSkill`. The `source`/`pluginId` are stamped
+ * What a plugin passes to `aiSkillExtensionPoint`. The `source`/`pluginId` are stamped
  * by the extension point; the contributor supplies an unqualified `id`.
  */
 export const AiSkillDefinitionInputSchema = AiSkillSchema.omit({
@@ -118,13 +118,14 @@ export const AiSkillDefinitionInputSchema = AiSkillSchema.omit({
   description: true,
 });
 /**
- * A contributed skill. `name` and `description` are {@link Text} (translatable);
- * the registry resolves them to the plain strings the skill picker shows.
+ * A contributed skill. `label` and `description` are {@link Text} (translatable);
+ * the registry resolves them to the plain strings the skill picker shows, and
+ * the skill it lists carries the label as `name`, like a skill a person wrote.
  */
 export type AiSkillDefinitionInput = z.input<
   typeof AiSkillDefinitionInputSchema
 > & {
-  name: Text;
+  label: Text;
   description: Text;
 };
 

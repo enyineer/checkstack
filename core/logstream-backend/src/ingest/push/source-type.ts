@@ -1,4 +1,4 @@
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 /**
  * The PUSH telemetry source type for log streams.
  *

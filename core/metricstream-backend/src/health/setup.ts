@@ -1,9 +1,9 @@
 import type {
-  Logger,
   RpcService,
   SafeDatabase,
   RpcClient,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type {
   HealthCheckStrategyExtensionPoint,
   HealthCheckCollectorExtensionPoint,

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import {
   createRoutes,
   IaNodes,
@@ -17,9 +18,10 @@ import { healthCheckSettingsPage } from "./settings";
  * `/settings/health-checks` (from `healthCheckSettingsPage`).
  */
 export const healthcheckRoutes = mergeRoutes(
-    createRoutes(
-      "healthcheck",
-      {
+    createRoutes({
+      plugin: pluginMetadata,
+      mount: "/health-checks",
+      routes: {
         config: {
           path: "/",
           ia: {
@@ -66,8 +68,7 @@ export const healthcheckRoutes = mergeRoutes(
           ia: { parentRoute: "historyDetail", label: "Run" },
         },
       },
-      { mount: "/health-checks" },
-    ),
+    }),
   settingsRouteMap(healthCheckSettingsPage),
 );
 

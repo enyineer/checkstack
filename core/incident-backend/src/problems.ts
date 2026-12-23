@@ -66,7 +66,6 @@ export function wireIncidentProblems({
     },
   });
   const mute = muteSources.register({
-    source: {
       id: "suppression",
       noun: "incident",
       linkType: incidentProblemLink,
@@ -77,8 +76,7 @@ export function wireIncidentProblems({
         const incident = await service.findSuppressingIncident(systemId);
         return incident ? { id: incident.id, label: incidentLinkLabel(incident) } : null;
       },
-    },
-  });
+    });
   return { links, mute };
 }
 

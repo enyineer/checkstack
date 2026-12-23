@@ -1,11 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
-import {
-  coreServices,
-  toJsonSchema,
-  type Logger,
-  type RpcClient,
-} from "@checkstack/backend-api";
+import { coreServices, type RpcClient } from "@checkstack/backend-api";
+import { toJsonSchema, type Logger } from "@checkstack/common";
 import { aiAgentRunnerRef, type AgentTaskInput } from "@checkstack/ai-backend-api";
 import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 import {
@@ -183,8 +179,8 @@ describe("aiAnalyzeAction", () => {
       runAs: null,
       config: baseConfig as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/service account|runAs/i);
   });
 
@@ -222,8 +218,8 @@ describe("aiAnalyzeAction", () => {
       } as never,
     });
 
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     const artifact = result.artifact as {
       summary: string;
       data: unknown;
@@ -259,8 +255,8 @@ describe("aiAnalyzeAction", () => {
       runAs: "ghost",
       config: baseConfig as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/could not be resolved|ghost/i);
   });
 });
@@ -304,7 +300,7 @@ describe("aiAnalyzeAction.dryRun", () => {
         vars: {},
       } as never,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.dryRun?.payload).toMatchObject({
       connectionId: "conn-1",
       prompt: "Analyze and act",
@@ -318,7 +314,7 @@ describe("aiAnalyzeAction.dryRun", () => {
     const result = await aiAnalyzeAction.dryRun!(
       ctx({ conn: null, runAs: null, config: { prompt: "" } }),
     );
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("service account");
     expect(result.error).toContain("AI connection conn-1");
     expect(result.error).toContain("needs a prompt");
@@ -328,7 +324,7 @@ describe("aiAnalyzeAction.dryRun", () => {
     const result = await aiAnalyzeAction.dryRun!(
       ctx({ conn: connection("jira.jira") }),
     );
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("not an OpenAI-compatible");
   });
 });

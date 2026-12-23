@@ -8,17 +8,20 @@ import {
   pluginMetadata,
 } from "@checkstack/tracestream-common";
 
-const messages = defineMessages(pluginMetadata, {
-  headline:
-    'Trace stream "{stream}" recorded {count} error spans in one minute, far more than its usual {usual} a minute',
-  symptom: "More error spans than usual",
-  item: "Error spans",
-  inStream: "in {stream}",
-  factCount: "In the spiking minute",
-  factUsual: "Usual per minute",
-  openStream: "Open stream",
-  traceStream: "Trace stream",
-  linkedSystem: "Linked system",
+const messages = defineMessages({
+  plugin: pluginMetadata,
+  messages: {
+    headline:
+      'Trace stream "{stream}" recorded {count} error spans in one minute, far more than its usual {usual} a minute',
+    symptom: "More error spans than usual",
+    item: "Error spans",
+    inStream: "in {stream}",
+    factCount: "In the spiking minute",
+    factUsual: "Usual per minute",
+    openStream: "Open stream",
+    traceStream: "Trace stream",
+    linkedSystem: "Linked system",
+  },
 });
 
 /** At most this many linked systems are named as places to look. */

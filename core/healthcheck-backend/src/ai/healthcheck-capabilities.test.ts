@@ -74,7 +74,7 @@ function fakeHealthcheckRpcClient(): RpcClient {
 describe("healthcheck.listCapabilities tool", () => {
   test("declares read effect + healthcheck config read gate, no dryRun", () => {
     const tool = createHealthcheckListCapabilitiesTool();
-    expect(tool.name).toBe("healthcheck.listCapabilities");
+    expect(tool.id).toBe("healthcheck.listCapabilities");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules).toEqual(["healthcheck.healthcheck.read"]);
     expect(tool.dryRun).toBeUndefined();
@@ -114,7 +114,7 @@ describe("healthcheck.listCapabilities tool", () => {
 describe("healthcheck.getCapabilitySchema tool", () => {
   test("declares read effect + healthcheck config read gate, no dryRun", () => {
     const tool = createHealthcheckGetCapabilitySchemaTool();
-    expect(tool.name).toBe("healthcheck.getCapabilitySchema");
+    expect(tool.id).toBe("healthcheck.getCapabilitySchema");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules).toEqual(["healthcheck.healthcheck.read"]);
     expect(tool.dryRun).toBeUndefined();

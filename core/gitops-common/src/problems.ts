@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { resolveRoute, Versioned } from "@checkstack/common";
 import {
-  createAlertTypeFactory,
+  defineAlertType,
   createCollapseKeyBuilder,
   createSubjectKindBuilder,
   defineNotificationTarget,
@@ -22,7 +22,7 @@ export const GITOPS_SYNC_DEFAULT_RECOVERY_MS = 15 * 60_000;
  */
 export const gitopsSyncFailingProblem = defineProblemKind({
   plugin: pluginMetadata,
-  localId: "sync-failing",
+  id: "sync-failing",
   label: "GitOps sync failing",
   description: "A GitOps provider could not be synced, so changes in Git do not reach Checkstack.",
   icon: "GitBranch",
@@ -49,28 +49,25 @@ export interface GitopsProviderFollowResource {
 
 /** GitOps providers as a follow target. */
 export const gitopsProviderTarget = defineNotificationTarget({
-  pluginMetadata,
-  localId: "provider",
+  plugin: pluginMetadata,
+  id: "provider",
   resourceKind: "gitops-provider",
   keyOf: ({ providerId }: GitopsProviderFollowResource) => providerId,
   labelOf: ({ label }) => label,
   linkOf: () => resolveRoute(gitopsRoutes.routes.home),
 });
 
-const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
-
 export const gitopsSyncHealthAlertType = defineAlertType({
-  localId: "sync-health",
+  plugin: pluginMetadata,
+  id: "sync-health",
   about: [gitopsProviderTarget],
-  display: {
-    title: "GitOps sync health",
-    description: "A GitOps provider failing to sync and recovering.",
-    iconName: "GitBranch",
-  },
+  label: "GitOps sync health",
+  description: "A GitOps provider failing to sync and recovering.",
+  icon: "GitBranch",
 });
 
 /** Names the provider a notification is about. */
-export const createGitopsProviderSubject = createSubjectKindBuilder(pluginMetadata, "provider");
+export const createGitopsProviderSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "provider" });
 
 /** One thread per provider. */
-export const gitopsProviderCollapseKey = createCollapseKeyBuilder(pluginMetadata, "provider");
+export const gitopsProviderCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "provider" });

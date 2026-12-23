@@ -7,14 +7,14 @@ import { fixtureHealthKind, fixtureSatelliteKind, fixtureSystemRead, fixtureSyst
 
 describe("defineProblemKind", () => {
   it("qualifies the kind id with the plugin id", () => {
-    expect(fixtureHealthKind.kindId).toBe("fakehealth.system-health");
+    expect(fixtureHealthKind.id).toBe("fakehealth.system-health");
   });
 
   it("rejects a dotted local id", () => {
     expect(() =>
       defineProblemKind({
         plugin: { pluginId: "p" },
-        localId: "a.b",
+        id: "a.b",
         label: "x",
         description: "x",
         icon: "X",
@@ -44,7 +44,7 @@ describe("defineProblemKind", () => {
   it("types key, evidence and gateId from the definition", () => {
     defineProblemKind({
       plugin: { pluginId: "p" },
-      localId: "typed",
+      id: "typed",
       label: "x",
       description: "x",
       icon: "X",
@@ -109,7 +109,7 @@ describe("problem kind versioned key and evidence", () => {
   });
   const evolved = defineProblemKind({
     plugin: { pluginId: "p" },
-    localId: "evolved",
+    id: "evolved",
     label: "x",
     description: "x",
     icon: "X",

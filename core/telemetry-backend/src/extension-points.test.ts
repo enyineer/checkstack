@@ -1,12 +1,8 @@
-import { testPluginMetadata } from "@checkstack/common";
-import {
-  Versioned,
-  unregisterAllRegistriesByOwner,
-} from "@checkstack/backend-api";
+import { testPluginMetadata, Versioned, secret } from "@checkstack/common";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import type { PluginMetadata } from "@checkstack/common";
-import { secret } from "@checkstack/backend-api";
 import { createTelemetrySinkRegistry, createTelemetrySourceRegistry, toSourceTypeDescriptor } from "./extension-points";
 import { defineTelemetrySourceType, type TelemetrySinkContribution } from "@checkstack/telemetry-backend-api";
 

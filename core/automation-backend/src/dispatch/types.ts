@@ -4,8 +4,8 @@
  * These are kept private to `automation-backend` — public API lives in
  * `@checkstack/automation-common` and the package's index re-exports.
  */
-import type { Logger, ServiceRef, RpcClient } from "@checkstack/backend-api";
-import type { ReadScope } from "@checkstack/common";
+import type { ServiceRef, RpcClient } from "@checkstack/backend-api";
+import type { ReadScope, Logger } from "@checkstack/common";
 import type {
   AutomationDefinition,
   Condition,
@@ -13,7 +13,7 @@ import type {
 } from "@checkstack/automation-common";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { FilterRegistry } from "@checkstack/template-engine";
-import type { AutomationHealthStateProvider } from "@checkstack/automation-backend-api";
+import type { AutomationHealthStateProvider } from "@checkstack/automation-backend-api/host";
 
 import type { ActionRegistry } from "../action-registry";
 import type { ArtifactTypeRegistry } from "../artifact-type-registry";
@@ -139,13 +139,13 @@ export interface DispatchDeps {
    * `getService` so resolving the secret resolver / connection store
    * registers the resolved values, and the run store masks step / run
    * output before persistence. Optional so tests / minimal installs skip
-   * masking. `secretResolverRefId` / `connectionStoreRefId` carry the
+   * masking. `secretResolverRef` / `connectionStoreRef` carry the
    * service-ref ids to intercept (passed as strings to avoid a dependency
    * cycle from the dispatch core onto the secrets / integration packages).
    */
   secretRegistry?: RunSecretRegistry;
-  secretResolverRefId?: string;
-  connectionStoreRefId?: string;
+  secretResolverRef?: ServiceRef<unknown>;
+  connectionStoreRef?: ServiceRef<unknown>;
   /**
    * Serialize a short critical section under a transaction-scoped advisory
    * lock keyed on `key` (blocks until granted, auto-releases at COMMIT).

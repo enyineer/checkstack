@@ -16,26 +16,28 @@ import {
  */
 export const TEST_KINDS: ReadonlyMap<TriageIssueKind, TriageIssueKindDefinition> = new Map(
   [
-    defineTriageIssueKind({ id: "test.check", label: "Check", reason: "Failing check" }),
+    defineTriageIssueKind({ plugin: { pluginId: "test" }, id: "check", label: "Check", reason: "Failing check" }),
     defineTriageIssueKind({
-      id: "test.incident",
+      plugin: { pluginId: "test" },
+      id: "incident",
       label: "Incident",
       reason: "Open incident",
       primaryActionLabel: "Open incident",
       absorbs: ["test.check"],
     }),
     defineTriageIssueKind({
-      id: "test.maintenance",
+      plugin: { pluginId: "test" },
+      id: "maintenance",
       label: "Maintenance",
       reason: "Maintenance",
       demotes: ["test.check"],
       demotedStatus: "maintenance",
     }),
-    defineTriageIssueKind({ id: "test.dependency", label: "Dependency", reason: "Dependency problem" }),
-    defineTriageIssueKind({ id: "test.slo", label: "SLO", reason: "SLO" }),
-    defineTriageIssueKind({ id: "test.anomaly", label: "Anomaly", reason: "Anomaly" }),
-    defineTriageIssueKind({ id: "test.log_pattern", label: "Log pattern", reason: "Log alert" }),
-    defineTriageIssueKind({ id: "test.metric", label: "Metric", reason: "Metric alert" }),
+    defineTriageIssueKind({ plugin: { pluginId: "test" }, id: "dependency", label: "Dependency", reason: "Dependency problem" }),
+    defineTriageIssueKind({ plugin: { pluginId: "test" }, id: "slo", label: "SLO", reason: "SLO" }),
+    defineTriageIssueKind({ plugin: { pluginId: "test" }, id: "anomaly", label: "Anomaly", reason: "Anomaly" }),
+    defineTriageIssueKind({ plugin: { pluginId: "test" }, id: "log_pattern", label: "Log pattern", reason: "Log alert" }),
+    defineTriageIssueKind({ plugin: { pluginId: "test" }, id: "metric", label: "Metric", reason: "Metric alert" }),
     OTHER_TRIAGE_ISSUE_KIND,
   ].map((kind) => [kind.id, kind]),
 );
@@ -68,7 +70,7 @@ export function testScope({
   defaultCandidate?: boolean;
 }): TriageScopeProvider {
   return {
-    scope,
+    id: scope,
     label: scope,
     summary: `Showing ${scope}`,
     defaultCandidate,

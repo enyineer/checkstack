@@ -136,8 +136,8 @@ function mutatingTool(
 ): RegisteredAiTool<{ value: string }, { created: string }> {
   let executed = 0;
   const tool: RegisteredAiTool<{ value: string }, { created: string }> = {
-    name: "demo_mutate",
-    title: "Test tool",
+    id: "demo_mutate",
+    label: "Test tool",
     description: "demo mutating tool",
     effect: "mutate",
     input: ManageInput,

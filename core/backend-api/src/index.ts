@@ -35,7 +35,6 @@ export {
 export * from "./request-timeout";
 export * from "./config-limits";
 export * from "./config-audit";
-export * from "./zod-config";
 export {
   SecretReentryError,
   formatSecretPath,
@@ -51,8 +50,6 @@ export * from "./render-templatable-config";
 export * from "./config-service";
 export { healStoredConfigs } from "./heal-stored-configs";
 export { readConfigView, type ConfigView } from "./config-view";
-export { toJsonSchema, toInputJsonSchema } from "@checkstack/common";
-export * from "./config-versioning";
 // `autoAuthMiddleware` and `correlationMiddleware` are deliberately NOT
 // re-exported: routers get them through `implementContract` / `rpc.implement`.
 export {
@@ -66,7 +63,6 @@ export {
   type RpcContext,
   type UserRpcContext,
   type ServiceRpcContext,
-  type ProcedureMetadata,
   type ReadScopeHandle,
   type RegisterRouterOptions,
   type RpcService,
@@ -98,10 +94,7 @@ export {
 export { type RateLimitVerdict, type RateLimiterService } from "./rate-limiter";
 export * from "./readable-object-ids";
 export * from "./oauth-handler";
-export * from "./assertions";
 export * from "./transport-stage";
-export * from "./chart-metadata";
-export * from "./transport-client";
 export * from "./tdigest";
 export type { AdvisoryLockHandle, AdvisoryLockService } from "./advisory-lock";
 export * from "./bearer-token";
@@ -138,6 +131,7 @@ export type {
   SecretResolverService,
   SecretsService,
 } from "./secrets-service";
+export { EMPTY_MASKING_CONTEXT } from "./secrets-service";
 export type { RegisterSettingsOptions } from "./settings-router";
 export * from "./like-pattern";
 export * from "./late-bound-hook";
@@ -145,6 +139,8 @@ export * from "./patch-field";
 // Contribute a plugin install source (shown as a tab in the install UI).
 export {
   pluginInstallerExtensionPoint,
+  type FetchedTarball,
+  type InstalledArtifact,
   type PluginInstaller,
   type PluginInstallerExtensionPoint,
 } from "./plugin-source";

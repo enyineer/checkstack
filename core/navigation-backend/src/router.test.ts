@@ -37,10 +37,7 @@ function setup({
     now: () => new Date(Date.UTC(2026, 0, 1) + tick++ * 1000),
   });
   const systemResolver: ResourceResolver = {
-    readAccess: defineAccessRule(
-      { pluginId: "catalog" },
-      { label: "System", labelPlural: "Systems", resource: "system", level: "read", description: "Read systems" },
-    ),
+    readAccess: defineAccessRule({ plugin: { pluginId: "catalog" }, label: "System", labelPlural: "Systems", resource: "system", level: "read", description: "Read systems" }),
     resolve: async ({ ids }) =>
       new Map(
         ids.flatMap((id) => {

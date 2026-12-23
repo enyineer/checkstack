@@ -5,10 +5,10 @@
  * `core/automation-backend` cover registration validity.
  */
 import { describe, it, expect, mock } from "bun:test";
-import { toJsonSchema } from "@checkstack/backend-api";
 import type { RpcClient } from "@checkstack/backend-api";
-import { deriveEntityTriggerEvents, type EntityChanged } from "@checkstack/automation-backend-api";
-import { SYSTEM_ACTOR } from "@checkstack/common";
+import { deriveEntityTriggerEvents } from "@checkstack/automation-backend-api";
+import { type EntityChanged } from "@checkstack/automation-common";
+import { SYSTEM_ACTOR, toJsonSchema } from "@checkstack/common";
 import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 import {
@@ -125,7 +125,7 @@ describe("incident automation actions", () => {
           suppressNotifications: false,
         } as never,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect((result.artifact as { incidentId: string }).incidentId).toBe(
         "INC-1",
       );
@@ -174,7 +174,7 @@ describe("incident automation actions", () => {
           dedupe_open_for_system: true,
         } as never,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect((result.artifact as { incidentId: string }).incidentId).toBe(
         "INC-OPEN",
       );
@@ -347,7 +347,7 @@ describe("incident automation actions", () => {
         ...actionContext,
         config: { incidentId: "missing" } as never,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toMatch(/not found/i);
       // Guard short-circuits before attempting the resolve.
       expect(service.resolveIncident).not.toHaveBeenCalled();
@@ -371,7 +371,7 @@ describe("incident automation actions", () => {
         ...actionContext,
         config: { incidentId: "INC-1", message: "Fixed" } as never,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(service.resolveIncident).toHaveBeenCalledWith(
         "INC-1",
         "Fixed",
@@ -691,7 +691,7 @@ describe("incident automation actions", () => {
         config: { incidentId: "INC-1", message: "Fixed" } as never,
       });
 
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       // The write was driven through the entity handle, keyed on the incident
       // id, with the dispatch `runId` for secret masking.
       expect(mutate).toHaveBeenCalledTimes(1);
@@ -741,7 +741,7 @@ describe("incident automation actions", () => {
           statusChange: "identified",
         } as never,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(service.addUpdate).toHaveBeenCalledWith(
         {
           incidentId: "INC-1",
@@ -773,7 +773,7 @@ describe("incident automation actions", () => {
         ...actionContext,
         config: { incidentId: "INC-1", status: "monitoring" } as never,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(service.addUpdate).toHaveBeenCalledWith(
         {
           incidentId: "INC-1",
@@ -822,7 +822,7 @@ describe("incident automation actions", () => {
           },
         },
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(service.resolveIncident).toHaveBeenCalledWith(
         "INC-9",
         "recovered",
@@ -864,7 +864,7 @@ describe("incident automation actions", () => {
         config: {} as never,
         consumedArtifacts: {},
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(service.resolveIncident).not.toHaveBeenCalled();
     });
   });
@@ -899,7 +899,7 @@ describe("incident automation actions", () => {
           dedupe_open_for_system: false,
         } as never,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(result.dryRun?.summary).toContain("DB down");
       expect(result.dryRun?.payload).toMatchObject({
         reuse: false,
@@ -920,7 +920,7 @@ describe("incident automation actions", () => {
           dedupe_open_for_system: false,
         } as never,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("System a");
       expect(result.error).toContain("System b");
       expect(service.createIncident).not.toHaveBeenCalled();

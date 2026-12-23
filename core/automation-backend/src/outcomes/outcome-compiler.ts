@@ -21,7 +21,7 @@
  * may use an outcome trigger).
  */
 import { z } from "zod";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
 import {
   entityRef,

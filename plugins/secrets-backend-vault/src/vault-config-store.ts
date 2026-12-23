@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { type SettingsService, secret } from "@checkstack/backend-api";
-import { defineSettings, field, Versioned } from "@checkstack/common";
+import { type SettingsService } from "@checkstack/backend-api";
+import { defineSettings, field, Versioned, secret } from "@checkstack/common";
 import {
   VAULT_AUTH_METHODS,
   VAULT_AUTH_METHOD_LABELS,

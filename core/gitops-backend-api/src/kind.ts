@@ -1,5 +1,7 @@
+import { pluginMetadata } from "@checkstack/gitops-common";
 import { z } from "zod";
-import { createExtensionPoint, type Logger } from "@checkstack/backend-api";
+import { createExtensionPoint } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import type {
   AccessRule,
   PluginIcon,
@@ -357,7 +359,8 @@ export interface GitOpsKindExtensionPoint {
  */
 export const entityKindExtensionPoint =
   createExtensionPoint<GitOpsKindExtensionPoint>({
-    id: "gitops.entityKind",
+    plugin: pluginMetadata,
+    id: "entityKind",
     contributions: { register: { ids: "given", idAt: "kind" }, registerKindExtension: "call", registerSpecSchemaDocumentation: "call", registerSpecSchemaDocumentationProvider: "call" },
     description:
       "Register a manifest kind (and spec extensions of other kinds) with the GitOps reconciler.",

@@ -16,7 +16,7 @@ import type {
   WaitUntilInput,
 } from "@checkstack/automation-common";
 import { trimChars } from "@checkstack/common";
-import type { LucideIconName } from "@checkstack/ui";
+import type { LucideIconName } from "@checkstack/common";
 
 /**
  * Action primitives that this editor supports. The values match the

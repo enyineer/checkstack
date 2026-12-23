@@ -78,6 +78,7 @@ export * from "./define-settings";
 export * from "./schema-utils";
 export * from "./registry-definition";
 export * from "./registry-meta";
+export * from "./core-plugin";
 export * from "./qualified-id";
 export * from "./connection-test";
 export * from "./text";

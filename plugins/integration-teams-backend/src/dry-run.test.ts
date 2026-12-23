@@ -1,10 +1,8 @@
 import { describe, it, expect, mock } from "bun:test";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
-import {
-  connectionStoreRef,
-  type ConnectionStore,
-} from "@checkstack/integration-backend";
-import type { Logger, RpcClient, ServiceRef } from "@checkstack/backend-api";
+import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend-api";
+import type { RpcClient, ServiceRef } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 import { createTeamsActions } from "./automations";
 import { TEAMS_PROVIDER_QUALIFIED_ID } from "./provider";
@@ -65,7 +63,7 @@ describe("teams post_message dryRun", () => {
           body: "hello",
         },
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(result.dryRun?.summary).toContain(
         "Nothing was sent".replace("Nothing was sent", "sent"),
       );
@@ -105,7 +103,7 @@ describe("teams post_message dryRun", () => {
         connectionId: "nope",
       },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("connection not found: nope");
   });
 
@@ -120,7 +118,7 @@ describe("teams post_message dryRun", () => {
         body: "hello",
       },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("not a");
   });
 });

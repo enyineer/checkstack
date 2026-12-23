@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
 import { logstreamCapabilities } from "./capabilities";
@@ -33,13 +34,13 @@ export type LogsQuery = z.infer<typeof LogsQuerySchema>;
 
 /** `logstream.logs`: log lines and log volume of a linked log stream. */
 export const logsDataSourceSpec = defineDashboardDataSourceSpec<LogsQuery>({
-  pluginMetadata,
+  plugin: pluginMetadata,
   id: "logs",
   label: "Logs",
   description:
     "Log lines, volume by severity, or volume by pattern from a linked log stream",
   produces: ["logs", "timeseries"],
-  querySchema: LogsQuerySchema,
+  query: new Versioned({ version: 1, schema: LogsQuerySchema }),
   requiredFields: ["streamId"],
   requiredCapabilities: [logstreamCapabilities.view.id],
   ai: {

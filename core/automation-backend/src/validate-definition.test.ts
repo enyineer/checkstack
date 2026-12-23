@@ -9,8 +9,11 @@
 import { defineArtifactType } from "@checkstack/automation-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
-import { definePluginMetadata, testPluginMetadata } from "@checkstack/common";
+import {
+  definePluginMetadata,
+  testPluginMetadata,
+  Versioned,
+} from "@checkstack/common";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import { createActionRegistry } from "./action-registry";
 import { createTriggerRegistry } from "./trigger-registry";
@@ -65,7 +68,7 @@ function makeDeps() {
             .describe("Level"),
         }),
       }),
-      execute: async () => ({ success: true }),
+      execute: async () => ({ ok: true }),
     }),
     meta,
   );
@@ -88,7 +91,7 @@ function makeProducerDeps() {
       label: "Create Thing",
       config: new Versioned({ version: 1, schema: z.object({}) }),
       produces: thingType,
-      execute: async () => ({ success: true, artifact: { ok: true } }),
+      execute: async () => ({ ok: true, artifact: { ok: true } }),
     }),
     meta,
   );
@@ -113,7 +116,7 @@ function makeConnectionDeps() {
       }),
       connectionProviderId: "integration-jira.jira",
       produces: issueType,
-      execute: async () => ({ success: true, artifact: { key: "X-1" } }),
+      execute: async () => ({ ok: true, artifact: { key: "X-1" } }),
     }),
     meta,
   );

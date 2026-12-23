@@ -1,5 +1,5 @@
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
-import type { Logger } from "./types";
 
 /** Waits between the attempts: a database that stalls or restarts is back by then. */
 const RETRY_DELAYS_MS = [5000, 30_000, 120_000, 600_000, 1_800_000];

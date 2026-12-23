@@ -1,12 +1,11 @@
-import { defineSettings } from "@checkstack/common";
-import type { SettingsService } from "../config-service";
 import {
-  mergeSandboxPolicy,
-  resolveDefaultSandboxProfile,
+  defineSettings,
   sandboxPolicySchema,
   type SandboxPolicy,
   type SandboxPolicyInput,
-} from "./policy";
+} from "@checkstack/common";
+import type { SettingsService } from "../config-service";
+import { mergeSandboxPolicy, resolveDefaultSandboxProfile } from "./policy";
 
 /**
  * Durable, cluster-wide global default sandbox policy (plan §5.8).

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { call } from "@orpc/server";
-import type { EmitHookFn, Logger } from "@checkstack/backend-api";
+import type { EmitHookFn } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { EntityHandle, EntityType } from "@checkstack/automation-backend-api";
 import { createEntityKindRegistry } from "@checkstack/gitops-backend";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";

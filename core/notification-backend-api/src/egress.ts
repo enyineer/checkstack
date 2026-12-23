@@ -4,8 +4,8 @@ import {
   resolveAndValidateHost,
   SsrfBlockedError,
   type GuardedLookupFn,
-  type Logger,
 } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 
 /**
  * SSRF denylist for USER-SUPPLIED outbound URLs (webhook channel, Discord/Slack

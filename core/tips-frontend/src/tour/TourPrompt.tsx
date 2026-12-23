@@ -60,7 +60,7 @@ export function TourPrompt(): React.ReactElement | null {
           ? [
               {
                 chapterId: item.chapterId,
-                title: resolveText(entry.chapter.title),
+                title: resolveText(entry.chapter.label),
                 promise: chapterPromise({
                   chapter: entry.chapter,
                   level: entry.level,

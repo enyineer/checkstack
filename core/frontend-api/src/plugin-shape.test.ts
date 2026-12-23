@@ -15,8 +15,8 @@ import { createApiRef } from "./api-ref";
 import { createSlot, DashboardSlot, ShellHeadlessSlot } from "./slots";
 
 const Noop = () => null;
-const TabSlot = createSlot<{ systemId: string }, { label: string }>("test.tabs");
-const ActionSlot = createSlot<undefined, { run: () => void }>("test.actions");
+const TabSlot = createSlot<{ systemId: string }, { label: string }>({ plugin: { pluginId: "test" }, id: "tabs" });
+const ActionSlot = createSlot<undefined, { run: () => void }>({ plugin: { pluginId: "test" }, id: "actions" });
 
 describe("branded extensions", () => {
   it("rejects a raw literal in FrontendPlugin.extensions", () => {
@@ -83,7 +83,7 @@ describe("branded extensions", () => {
 });
 
 describe("extensionScope", () => {
-  const scope = extensionScope({ pluginId: "incident" });
+  const scope = extensionScope({ plugin: { pluginId: "incident" } });
 
   it("prefixes local ids with the plugin id", () => {
     expect(scope.fullId("system-tab.incidents")).toBe(
@@ -115,7 +115,7 @@ describe("extensionScope", () => {
   });
 
   it("supports a different prefix where persisted ids carry another feature's name", () => {
-    const foreign = extensionScope({ pluginId: "catalog", idPrefix: "automation" });
+    const foreign = extensionScope({ plugin: { pluginId: "catalog" }, idPrefix: "automation" });
     expect(foreign.fullId("system-tab.automations")).toBe(
       "automation.system-tab.automations",
     );
@@ -126,11 +126,11 @@ describe("defineApi", () => {
   interface WeatherApi {
     forecast: () => number;
   }
-  const weatherApiRef = createApiRef<WeatherApi>("weather.api");
+  const weatherApiRef = createApiRef<WeatherApi>({ plugin: { pluginId: "weather" }, id: "api" });
   const metadata = testPluginMetadata({ pluginId: "weather" });
 
   it("accepts a factory that builds what the ref promises", () => {
-    const otherRef = createApiRef<{ now: () => number }>("weather.clock");
+    const otherRef = createApiRef<{ now: () => number }>({ plugin: { pluginId: "weather" }, id: "clock" });
     const api = defineApi({
       ref: weatherApiRef,
       factory: ({ get }) => ({ forecast: () => get(otherRef).now() }),
@@ -177,7 +177,7 @@ describe("createFrontendPlugin", () => {
     pluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "demo" }),
-        mentions: [{ type: "demo.thing", displayName: "Things", toRoute }],
+        mentions: [{ type: "demo.thing", label: "Things", toRoute }],
       }),
     );
     expect(getMentionProvider({ type: "demo.thing" })?.toRoute({ id: "7" })).toBe(
@@ -195,10 +195,10 @@ describe("optional slot metadata", () => {
     order?: number;
     badge?: string;
   }
-  const RequiredSlot = createSlot<undefined, TabMeta>("test.required-meta");
-  const OptionalSlot = createSlot<undefined, HintMeta>("test.optional-meta");
-  const DefaultSlot = createSlot("test.default-meta");
-  const NoneSlot = createSlot<undefined, undefined>("test.no-meta");
+  const RequiredSlot = createSlot<undefined, TabMeta>({ plugin: { pluginId: "test" }, id: "required-meta" });
+  const OptionalSlot = createSlot<undefined, HintMeta>({ plugin: { pluginId: "test" }, id: "optional-meta" });
+  const DefaultSlot = createSlot({ plugin: { pluginId: "test" }, id: "default-meta" });
+  const NoneSlot = createSlot<undefined, undefined>({ plugin: { pluginId: "test" }, id: "no-meta" });
 
   it("requires metadata when a field is required and lets a filler omit it when every field is optional", () => {
     // @ts-expect-error `label` is required, so metadata is required

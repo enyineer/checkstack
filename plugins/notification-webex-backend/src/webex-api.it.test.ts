@@ -12,7 +12,7 @@ import {
   startTestHttpServer,
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 import { webexStrategy } from "./index";
 
@@ -69,7 +69,7 @@ describeItInProcess("notification-webex: Webex Messages API contract (stub)", ()
       json({ id: "Y2lzY29zcGFyazovL21lc3NhZ2U", toPersonId: "x", markdown: "m", created: "2026-12-16T10:00:00.000Z" }),
     );
     const result = await send();
-    expect(result).toEqual({ success: true, externalId: "Y2lzY29zcGFyazovL21lc3NhZ2U" });
+    expect(result).toEqual({ ok: true, externalId: "Y2lzY29zcGFyazovL21lc3NhZ2U" });
     const req = stub.requests[0]!;
     expect(redirect.intended[0]).toBe("https://webexapis.com/v1/messages");
     expect(req.method).toBe("POST");
@@ -94,7 +94,7 @@ describeItInProcess("notification-webex: Webex Messages API contract (stub)", ()
   it("surfaces Webex's status and error body (401 bad token, 404 person not found)", async () => {
     stub.setHandler(() => json({ message: "The access token is invalid.", trackingId: "ROUTER_1" }, 401));
     const unauthorized = await send();
-    expect(unauthorized.success).toBe(false);
+    expect(unauthorized.ok).toBe(false);
     expect(unauthorized.error).toContain("Webex API error (401)");
     expect(unauthorized.error).toContain("The access token is invalid.");
 
@@ -105,7 +105,7 @@ describeItInProcess("notification-webex: Webex Messages API contract (stub)", ()
   it("reports 429 with the body and the Retry-After hint as retryAfterMs", async () => {
     stub.setHandler(() => json({ message: "Too many requests" }, 429, { "Retry-After": "12" }));
     const result = await send();
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("Webex API error (429)");
     expect(result.retryAfterMs).toBe(12_000);
   });
@@ -124,7 +124,7 @@ describeItInProcess("notification-webex: Webex Messages API contract (stub)", ()
     redirect.routes["https://webexapis.com"] = deadUrl;
     try {
       const result = await send();
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("Failed to send Webex message");
     } finally {
       redirect.routes["https://webexapis.com"] = live!;

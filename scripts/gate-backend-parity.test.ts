@@ -40,7 +40,9 @@ import {
 const LEVELS = ["read", "operate", "manage"] as const;
 type Level = (typeof LEVELS)[number];
 
-const widget = defineResource({ pluginId: "demo" }, "widget", {
+const widget = defineResource({
+  plugin: { pluginId: "demo" },
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: {
@@ -49,7 +51,9 @@ const widget = defineResource({ pluginId: "demo" }, "widget", {
     manage: { description: "m" },
   },
 });
-const parent = defineResource({ pluginId: "demo" }, "rack", {
+const parent = defineResource({
+  plugin: { pluginId: "demo" },
+  id: "rack",
   label: "Rack",
   labelPlural: "Racks",
   levels: {

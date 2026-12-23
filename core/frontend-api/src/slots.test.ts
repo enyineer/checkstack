@@ -6,7 +6,7 @@ import { testPluginMetadata } from "@checkstack/common";
 
 describe("createSlot", () => {
   test("creates a slot definition with the correct id", () => {
-    const slot = createSlot("test.slot.id");
+    const slot = createSlot({ plugin: { pluginId: "test" }, id: "slot.id" });
     expect(slot.id).toBe("test.slot.id");
   });
 
@@ -16,7 +16,7 @@ describe("createSlot", () => {
       label: string;
     }
 
-    const slot = createSlot<MyContext>("typed.slot");
+    const slot = createSlot<MyContext>({ plugin: { pluginId: "typed" }, id: "slot" });
     expect(slot.id).toBe("typed.slot");
 
     // Type check: slot._contextType should be assignable to MyContext
@@ -26,7 +26,7 @@ describe("createSlot", () => {
   });
 
   test("creates slot with undefined context type by default", () => {
-    const slot = createSlot("simple.slot");
+    const slot = createSlot({ plugin: { pluginId: "simple" }, id: "slot" });
     expect(slot.id).toBe("simple.slot");
     expect(slot._contextType).toBeUndefined();
   });
@@ -34,7 +34,7 @@ describe("createSlot", () => {
 
 describe("Cross-Plugin Slot Usage", () => {
   // Simulate: PluginA exposes a slot from its common package
-  const PluginASlot = createSlot<{ message: string }>("plugin-a.custom.slot");
+  const PluginASlot = createSlot<{ message: string }>({ plugin: { pluginId: "plugin-a" }, id: "custom.slot" });
 
   // Simulate: PluginB creates an extension for PluginA's slot
   const MockComponent = () => null;
@@ -123,8 +123,8 @@ describe("Cross-Plugin Slot Usage", () => {
   });
 
   test("slot id property is readonly and consistent", () => {
-    const slot1 = createSlot("consistent.slot");
-    const slot2 = createSlot("consistent.slot");
+    const slot1 = createSlot({ plugin: { pluginId: "consistent" }, id: "slot" });
+    const slot2 = createSlot({ plugin: { pluginId: "consistent" }, id: "slot" });
 
     // Same id string creates equivalent slot references
     expect(slot1.id).toBe(slot2.id);
@@ -167,7 +167,7 @@ describe("SlotDefinition type safety", () => {
     }
 
     const slot: SlotDefinition<SystemContext, SlotOrdering> =
-      createSlot<SystemContext>("system.details");
+      createSlot<SystemContext>({ plugin: { pluginId: "system" }, id: "details" });
 
     // The id is accessible
     expect(slot.id).toBe("system.details");
@@ -180,12 +180,12 @@ describe("SlotDefinition type safety", () => {
   });
 
   test("createSlot with object context type", () => {
-    const slot = createSlot<{ count: number; items: string[] }>("complex.slot");
+    const slot = createSlot<{ count: number; items: string[] }>({ plugin: { pluginId: "complex" }, id: "slot" });
     expect(slot.id).toBe("complex.slot");
   });
 
   test("createSlot without context type defaults to undefined", () => {
-    const slot = createSlot("no-context.slot");
+    const slot = createSlot({ plugin: { pluginId: "no-context" }, id: "slot" });
 
     // Type should be SlotDefinition<undefined>
     // When NonNullable is applied to undefined, it becomes never
@@ -195,7 +195,7 @@ describe("SlotDefinition type safety", () => {
 });
 
 describe("slot extension list identity", () => {
-  const IdentitySlot = createSlot("identity.test.slot");
+  const IdentitySlot = createSlot({ plugin: { pluginId: "identity" }, id: "test.slot" });
   const Mock = () => null;
   const pluginWith = ({ pluginId }: { pluginId: string }) =>
     createFrontendPlugin({

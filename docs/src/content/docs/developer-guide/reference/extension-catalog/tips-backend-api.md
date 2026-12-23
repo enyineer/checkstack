@@ -7,7 +7,7 @@ Slots and extension points owned by `@checkstack/tips-backend-api`. This page is
 
 ## Backend extension points
 
-### `tips.tourChapters`
+### `tips.tourChapter`
 
 Contribute welcome-tour chapters so the assistant can list and explain them.
 

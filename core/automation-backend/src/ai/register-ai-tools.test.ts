@@ -4,7 +4,7 @@ import { buildAutomationAiTools } from "./register-ai-tools";
 describe("buildAutomationAiTools", () => {
   test("registers the propose/update workflows with the right effect + manage rule", () => {
     const tools = buildAutomationAiTools();
-    const byName = new Map(tools.map((t) => [t.name, t]));
+    const byName = new Map(tools.map((t) => [t.id, t]));
 
     expect(byName.get("automation.propose")?.effect).toBe("mutate");
     expect(byName.get("automation.update")?.effect).toBe("mutate");
@@ -24,7 +24,7 @@ describe("buildAutomationAiTools", () => {
 
   test("registers the read-effect capability tools gated by the read rule", () => {
     const tools = buildAutomationAiTools();
-    const byName = new Map(tools.map((t) => [t.name, t]));
+    const byName = new Map(tools.map((t) => [t.id, t]));
 
     expect(byName.get("automation.listCapabilities")?.effect).toBe("read");
     expect(byName.get("automation.getCapabilitySchema")?.effect).toBe("read");

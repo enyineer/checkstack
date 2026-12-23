@@ -19,7 +19,6 @@ import {
   type RealUser,
   type ConfigService,
   type SettingsService,
-  toJsonSchema,
   storedSecretFieldsOf,
   implementContract,
   coreHooks,
@@ -46,6 +45,7 @@ import {
   type CapabilityDefinition,
   type TeamRole,
   type Text,
+  toJsonSchema,
 } from "@checkstack/common";
 import { decideTeamReadable, teamsVouchedByManagers } from "./team-principal";
 import {
@@ -1025,7 +1025,7 @@ export const createAuthRouter = (
           adminInstructions,
           userCount: userCounts.get(strategy.id) ?? 0,
           setupUrls,
-          testable: strategy.test !== undefined,
+          testable: strategy.testConnection !== undefined,
         };
       }),
     );
@@ -1052,7 +1052,7 @@ export const createAuthRouter = (
     if (!strategy) {
       throw notFound({ what: "Strategy", id });
     }
-    if (!strategy.test) {
+    if (!strategy.testConnection) {
       throw new ORPCError("BAD_REQUEST", {
         message: `The ${resolveText(strategy.label)} sign-in method has no connection test.`,
       });

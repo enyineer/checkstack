@@ -11,8 +11,8 @@ import { pluginMetadata } from "./plugin-metadata";
  * `signalScope: "plugin"`.
  */
 export const TELEMETRY_SOURCE_CHANGED = createSignal({
-  pluginMetadata,
-  event: "source_changed",
+  plugin: pluginMetadata,
+  id: "source_changed",
   payloadSchema: z.object({
     sourceId: z.string(),
   }),

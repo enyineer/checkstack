@@ -50,8 +50,8 @@ export function createTelemetrySecretReferenceContributor({
   db: SafeDatabase<typeof schema>;
 }): SecretReferenceContributor {
   return {
-    sourceId: "telemetry",
-    kindLabel: "Telemetry source",
+    id: "telemetry",
+    label: "Telemetry source",
     access: { pluginMetadata, rule: telemetryAccess.read },
     async listReferences({ secretNames }) {
       const t = schema.telemetrySources;

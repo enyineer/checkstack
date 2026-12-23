@@ -10,7 +10,9 @@ import type { LoadedModule } from "./contracts";
 import { auditTeamScopedDeletes, auditUpdateDefaults } from "./procedures";
 
 const metadata = definePluginMetadata({ pluginId: "acme", title: "Acme" });
-const widget = defineResource(metadata, "widget", {
+const widget = defineResource({
+  plugin: metadata,
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: { read: { description: "See widgets" }, manage: { description: "Change widgets" } },

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
-import { secret } from "@checkstack/backend-api";
+import { secret } from "@checkstack/common";
 import { resolveSecretsBySchema, type SecretStore } from "./secret-resolver";
 
 const mockSecretStore: SecretStore = {

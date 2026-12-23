@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
 import { buildCoreCollectionHooks } from "./core-collection-hooks";
 

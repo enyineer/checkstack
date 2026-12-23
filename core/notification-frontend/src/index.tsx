@@ -21,7 +21,7 @@ import {
 import { useHasConnectedChannel, useHasEnabledDeliveryChannel } from "./first-steps-done";
 import { notificationTourContribution } from "@checkstack/notification-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 // `SubjectKindSlot` / `FollowDetailsSlot` live in `@checkstack/notification-common`.
 export { useSubjectKindRenderer } from "./components/SubjectKinds";

@@ -12,7 +12,7 @@
 import { z } from "zod";
 import { type Actor, ActorSchema, SYSTEM_ACTOR } from "@checkstack/common";
 import { ConditionSchema } from "@checkstack/automation-common";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 import type { UntilWaitConfig } from "./types";
 

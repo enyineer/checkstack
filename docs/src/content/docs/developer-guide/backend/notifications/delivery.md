@@ -9,10 +9,10 @@ Every call to a channel's `send()` is recorded as one row, so an admin sees a de
 
 | `send()` does | Recorded as | Then |
 | --- | --- | --- |
-| returns `{ success: true }` | `success` | done |
-| returns `{ success: false, error, failure: "retryable" }` | `failure` with your `error` | sent again after 15 seconds, one minute and five minutes |
-| returns `{ success: false, error, failure: "permanent" }` | `failure` with your `error` | not sent again |
-| returns `{ success: false, error, failure: "recipient-gone" }` | `failure` with your `error` | not sent again |
+| returns `{ ok: true }` | `success` | done |
+| returns `{ ok: false, error, failure: "retryable" }` | `failure` with your `error` | sent again after 15 seconds, one minute and five minutes |
+| returns `{ ok: false, error, failure: "permanent" }` | `failure` with your `error` | not sent again |
+| returns `{ ok: false, error, failure: "recipient-gone" }` | `failure` with your `error` | not sent again |
 | throws, or names no `failure` | `failure` with the message | treated as `retryable` |
 
 Write `error` as a sentence an admin can act on, and never include a token or a full webhook URL.
@@ -20,17 +20,17 @@ Write `error` as a sentence an admin can act on, and never include a token or a 
 ```ts
 async send({ contact, notification, strategyConfig }) {
   const response = await postMessage({ contact, notification, strategyConfig });
-  if (response.ok) return { success: true };
+  if (response.ok) return { ok: true };
   if (response.status === 429) {
     return {
-      success: false,
+      ok: false,
       failure: "retryable",
       retryAfterMs: response.retryAfterMs,
       error: "The service is rate limiting this workspace.",
     };
   }
   return {
-    success: false,
+    ok: false,
     failure: response.status === 401 ? "permanent" : "retryable",
     error: `The service answered ${response.status}.`,
   };

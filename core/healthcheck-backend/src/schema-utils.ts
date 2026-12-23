@@ -6,7 +6,7 @@
  */
 
 import { z } from "zod";
-import { toJsonSchema } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
 import { getHealthResultMeta } from "@checkstack/healthcheck-common";
 
 /**

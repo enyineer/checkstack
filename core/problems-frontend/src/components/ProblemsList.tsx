@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import {
   usePluginClient,
   useText,
-  type ReadScope,
+  type ReadCoverage,
 } from "@checkstack/frontend-api";
 import {
   ProblemsApi,
@@ -230,7 +230,7 @@ export function scopedEmptyTitle({
   scope,
 }: {
   title: string;
-  scope: ReadScope;
+  scope: ReadCoverage;
 }): string {
   return scope === "visible" ? `${title} you can see` : title;
 }

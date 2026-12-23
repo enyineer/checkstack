@@ -23,7 +23,7 @@ export function buildNavigationGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "starring",
-      title: "Starred and recent items",
+      label: "Starred and recent items",
       body: STARRING_INSTRUCTION,
       tools: [
         "navigation.listStarred",

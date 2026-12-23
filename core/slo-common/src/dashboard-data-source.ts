@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
 import { sloCapabilities } from "./capabilities";
@@ -27,13 +28,13 @@ export const SLO_MODE_LABELS: Record<SloQueryMode, string> = {
 /** `slo.objectives`: SLO status table or daily availability / budget trends. */
 export const sloObjectivesDataSourceSpec =
   defineDashboardDataSourceSpec<SloObjectivesQuery>({
-    pluginMetadata,
+    plugin: pluginMetadata,
     id: "objectives",
     label: "SLOs",
     description:
       "Status, availability and error budget of the system's service-level objectives",
     produces: ["table", "timeseries"],
-    querySchema: SloObjectivesQuerySchema,
+    query: new Versioned({ version: 1, schema: SloObjectivesQuerySchema }),
     requiredFields: [],
     requiredCapabilities: [sloCapabilities.viewSlos.id],
     ai: {

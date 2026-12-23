@@ -10,7 +10,10 @@ import {
 } from "./strategy-dto";
 import { fixtureStrategy } from "./test-strategies";
 
-const messages = defineMessages({ pluginId: "acme" }, { name: "Acme SSO" });
+const messages = defineMessages({
+  plugin: { pluginId: "acme" },
+  messages: { name: "Acme SSO" },
+});
 
 describe("what a strategy declares decides how it behaves (never its id)", () => {
   it("connect: oauth always, password never, external only with a link intent", () => {

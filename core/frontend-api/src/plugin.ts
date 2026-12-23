@@ -9,6 +9,7 @@ import {
 } from "./slots";
 import type { FrontendSettingsRegistrations } from "./settings";
 import type {
+  DeclaringPlugin,
   Gate,
   RouteDefinition,
   PluginMetadata,
@@ -260,10 +261,11 @@ export interface ExtensionScope {
  * `automation.system-tab.automations`).
  */
 export function extensionScope({
-  pluginId,
-  idPrefix = pluginId,
+  plugin,
+  idPrefix = plugin.pluginId,
 }: {
-  pluginId: string;
+  /** The contributing plugin (its `pluginMetadata`). */
+  plugin: DeclaringPlugin;
   idPrefix?: string;
 }): ExtensionScope {
   const fullId = (localId: string): string => {
@@ -378,7 +380,7 @@ export type PluginRoute = PluginRouteBase &
  */
 export type PluginMention = Pick<
   MentionProvider,
-  "type" | "displayName" | "toRoute"
+  "type" | "label" | "toRoute"
 >;
 
 /** Reads another API while an API is built; the order of plugins does not matter. */

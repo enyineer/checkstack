@@ -1,3 +1,4 @@
+import { sandboxPolicySchema, type SandboxPolicyInput } from "@checkstack/common";
 import { spawn, type Subprocess } from "bun";
 import { realpathSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -6,10 +7,6 @@ import path from "node:path";
 import { trackSubprocess } from "./tracked-subprocess";
 import { detectSandboxCapabilities } from "./script-sandbox/capabilities";
 import { pickSafeEnv } from "./script-sandbox/env-guard";
-import {
-  sandboxPolicySchema,
-  type SandboxPolicyInput,
-} from "./script-sandbox/policy";
 import {
   type EffectiveSandbox,
   SandboxUnavailableError,

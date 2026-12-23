@@ -2,7 +2,9 @@ import { defineAccessRule, defineResource } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /** Dashboards: a team-scopable resource (grants key on `dashboards.dashboard`). */
-export const dashboardsResource = defineResource(pluginMetadata, "dashboard", {
+export const dashboardsResource = defineResource({
+  plugin: pluginMetadata,
+  id: "dashboard",
   label: "Dashboard",
   labelPlural: "Dashboards",
   levels: {
@@ -17,7 +19,8 @@ export const dashboardsResource = defineResource(pluginMetadata, "dashboard", {
  * what every user sees on Home is a settings decision (admin), not dashboard
  * building (edit). Global-only.
  */
-export const dashboardsHomeRule = defineAccessRule(pluginMetadata, {
+export const dashboardsHomeRule = defineAccessRule({
+  plugin: pluginMetadata,
   resource: "home", label: "Home dashboard", labelPlural: "Home dashboards",
   level: "manage",
   description: "Pin dashboards to Home for everyone",
@@ -29,7 +32,8 @@ export const dashboardsHomeRule = defineAccessRule(pluginMetadata, {
  * dashboards platform-wide. Per-dashboard visibility is enforced in the
  * handler on top of this.
  */
-export const dashboardsPublishedRule = defineAccessRule(pluginMetadata, {
+export const dashboardsPublishedRule = defineAccessRule({
+  plugin: pluginMetadata,
   resource: "published", label: "Published dashboard", labelPlural: "Published dashboards",
   level: "read",
   description: "View public dashboards without signing in",

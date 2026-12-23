@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { RpcClient } from "@checkstack/backend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { resolveRoute } from "@checkstack/common";
-import { SLO_TIER_WORD, SloApi, sloRoutes } from "@checkstack/slo-common";
+import { SLO_TIER_WORD, SloApi, sloRoutes, pluginMetadata } from "@checkstack/slo-common";
 import {
   chunkIds,
   defineEmbedWidget,
@@ -68,9 +68,10 @@ async function resolveBudget(
 }
 
 const sloBudgetWidget = defineEmbedWidget({
-  id: "slo.budget",
+  plugin: pluginMetadata,
+  id: "budget",
   surface: "entity-section",
-  title: "SLO budget",
+  label: "SLO budget",
   description: "The tightest error budget across the systems this entity links to.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: {
@@ -107,9 +108,10 @@ const sloBudgetWidget = defineEmbedWidget({
 });
 
 const sloBudgetHome = defineEmbedWidget({
-  id: "slo.budgetHome",
+  plugin: pluginMetadata,
+  id: "budgetHome",
   surface: "home",
-  title: "SLO budget",
+  label: "SLO budget",
   description: "The tightest error budget across the systems you can read.",
   appliesTo: {},
   dataSource: {
@@ -241,10 +243,11 @@ export async function resolveBudgetOverview({
 }
 
 const sloBudgetOverview = defineEmbedWidget({
-  id: "slo.budgetOverview",
+  plugin: pluginMetadata,
+  id: "budgetOverview",
   surface: "home",
   scope: "instance",
-  title: "SLO budgets",
+  label: "SLO budgets",
   description: "The error budget of every objective on the systems you can read, tightest first.",
   appliesTo: {},
   dataSource: {
@@ -394,9 +397,10 @@ export async function resolveBudgetBurn({
 }
 
 const sloBurnWidget = defineEmbedWidget({
-  id: "slo.burn",
+  plugin: pluginMetadata,
+  id: "burn",
   surface: "entity-section",
-  title: "SLO burn",
+  label: "SLO burn",
   description: "How fast the objectives on the systems this entity links to burn their error budget.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: {

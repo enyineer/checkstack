@@ -27,7 +27,7 @@ import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import {
   createDefaultFilterRegistry,
 } from "@checkstack/template-engine";
-import { automationHealthStateExtensionPoint } from "@checkstack/automation-backend-api";
+import { automationHealthStateExtensionPoint } from "@checkstack/automation-backend-api/host";
 import { AutomationHealthStateRegistry } from "./health-state-provider";
 import { AuthApi } from "@checkstack/auth-common";
 import { NotificationApi, alertTypeToRecord, targetToRegistration } from "@checkstack/notification-common";
@@ -63,8 +63,8 @@ import {
 import {
   createSystemAccessResolver,
   createTriageChangeNotifier,
-  triageIssuesExtensionPoint,
-  triageTasksExtensionPoint,
+  triageIssueSourceExtensionPoint,
+  triageTaskSourceExtensionPoint,
 } from "@checkstack/triage-backend-api";
 import {
   createAutomationRunReader,
@@ -113,10 +113,7 @@ import { createRunStore } from "./dispatch/run-state";
 import { automationHooks } from "@checkstack/automation-backend-api";
 import { createRunStateStore } from "./dispatch/run-state-store";
 import { createRunSecretRegistry } from "./dispatch/run-secret-registry";
-import {
-  SECRET_RESOLVER_REF_ID,
-  CONNECTION_STORE_REF_ID,
-} from "./dispatch/secret-ref-ids";
+import { connectionStoreRef } from "@checkstack/integration-backend-api";
 import {
   startStalledSweeper,
   type StalledSweeper,
@@ -130,7 +127,6 @@ import {
 import type { DispatchDeps } from "./dispatch/types";
 import { assembleDispatchGetService } from "./dispatch/assemble-get-service";
 import { automationActionExtensionPoint, automationTriggerConfigsRef, automationArtifactTypeExtensionPoint, automationFilterExtensionPoint, automationTemplateExtensionPoint, automationTriggerExtensionPoint, automationOutcomeExtensionPoint, automationTargetProviderExtensionPoint } from "@checkstack/automation-backend-api";
-import { automationArtifactStoreRef, automationRegistriesRef } from "./service-refs";
 import {
   createAutomationTemplateRegistry,
 } from "./template-registry";
@@ -422,7 +418,7 @@ export default createBackendPlugin({
           .getExtensionPoint(usageMetricsExtensionPoint)
           .register({
             kind: "counter",
-            name: "runs_started",
+            id: "runs_started",
             label: "Automation runs started",
             description: "How many automation runs started (a count, no content).",
             unit: "runs",
@@ -708,22 +704,11 @@ export default createBackendPlugin({
         const entityStore = createEntityStore(database);
         entityRegistry.setStore({ store: entityStore });
 
-        env.registerService({ ref: automationArtifactStoreRef, impl: artifactStore });
         env.registerService({
           ref: automationTriggerConfigsRef,
           impl: createTriggerConfigReader({ automationStore }),
         }
         );
-        env.registerService({
-          ref: automationRegistriesRef,
-          impl: {
-          triggers: triggerRegistry,
-          actions: actionRegistry,
-          artifactTypes: artifactTypeRegistry,
-          outcomes: outcomeRegistry,
-          targets: targetProviderRegistry,
-        },
-        });
 
         // ─── Built-in triggers + actions ──────────────────────────────
         // automation-backend ships its own triggers/actions through the
@@ -755,7 +740,7 @@ export default createBackendPlugin({
         // registry via the extension point - owned here, not in ai-backend.
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildAutomationAiTools()) {
-          aiToolExt.register({ tool });
+          aiToolExt.register(tool);
         }
         // Templates for the problem lifecycle triggers (registered through the
         // extension point like every other plugin's, so CI validates them).
@@ -768,7 +753,7 @@ export default createBackendPlugin({
           aiScriptContextExtensionPoint,
         );
         for (const context of AUTOMATION_SCRIPT_CONTEXTS) {
-          aiScriptContextExt.register({ context });
+          aiScriptContextExt.register(context);
         }
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildAutomationGuidance()) {
@@ -861,8 +846,8 @@ export default createBackendPlugin({
           // to register resolved secrets here, and the run store masks step
           // / run output before persistence.
           secretRegistry,
-          secretResolverRefId: SECRET_RESOLVER_REF_ID,
-          connectionStoreRefId: CONNECTION_STORE_REF_ID,
+          secretResolverRef: coreServices.secrets,
+          connectionStoreRef,
           // Serialize the concurrency-mode check-then-create with a
           // transaction-scoped advisory lock (blocks until granted,
           // auto-releases at COMMIT) so racing fires can't double-run a
@@ -936,13 +921,13 @@ export default createBackendPlugin({
         // run's system (gated on `automation.read` per automation) and a
         // "My tasks" item for the automation's managers.
         const triageRunReader = createAutomationRunReader({ db: typedDb });
-        env.getExtensionPoint(triageIssuesExtensionPoint).register(
+        env.getExtensionPoint(triageIssueSourceExtensionPoint).register(
           createAutomationTriageSource({
             reader: triageRunReader,
             notifier: triageRunNotifier,
           }),
         );
-        env.getExtensionPoint(triageTasksExtensionPoint).register(
+        env.getExtensionPoint(triageTaskSourceExtensionPoint).register(
           createAutomationTaskSource({
             reader: triageRunReader,
             resolver: createSystemAccessResolver(rpcClient),
@@ -953,34 +938,34 @@ export default createBackendPlugin({
           commands: [
             {
               id: "list",
-              title: "Manage automations",
+              label: "Manage automations",
               subtitle: "View, edit, enable, or disable automations",
-              iconName: "Workflow",
+              icon: "Workflow",
               shortcuts: ["meta+shift+a", "ctrl+shift+a"],
               route: resolveRoute(automationRoutes.routes.list),
               gate: { procedure: automationContract.listAutomations },
             },
             {
               id: "create",
-              title: "Create automation",
+              label: "Create automation",
               subtitle: "Build a new automation from triggers and actions",
-              iconName: "Plus",
+              icon: "Plus",
               route: resolveRoute(automationRoutes.routes.create),
               gate: { procedure: automationContract.createAutomation },
             },
             {
               id: "runs",
-              title: "Automation runs",
+              label: "Automation runs",
               subtitle: "Every automation run, newest first, filterable by outcome",
-              iconName: "ListChecks",
+              icon: "ListChecks",
               route: resolveRoute(automationRoutes.routes.allRuns),
               gate: { procedure: automationContract.listRuns },
             },
             {
               id: "playground",
-              title: "Template playground",
+              label: "Template playground",
               subtitle: "Test automation templates against a sample payload",
-              iconName: "Beaker",
+              icon: "Beaker",
               route: resolveRoute(automationRoutes.routes.playground),
               gate: { procedure: automationContract.listAutomations },
             },

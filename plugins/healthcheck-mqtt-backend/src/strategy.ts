@@ -1,16 +1,18 @@
 import { z } from "zod";
 import {
+  MAX_HOSTNAME_CHARS,
+  MAX_CREDENTIAL_CHARS,
+  MAX_IDENTIFIER_CHARS,
+  resolveOutboundCaIf,
+} from "@checkstack/backend-api";
+import {
   Versioned,
   configString,
   configNumber,
   configBoolean,
   secret,
-  MAX_HOSTNAME_CHARS,
-  MAX_CREDENTIAL_CHARS,
-  MAX_IDENTIFIER_CHARS,
   migrationChain,
-  resolveOutboundCaIf,
-} from "@checkstack/backend-api";
+} from "@checkstack/common";
 import {
   HealthCheckStrategyBase,
   type HealthCheckRunForAggregation,

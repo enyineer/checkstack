@@ -1,11 +1,6 @@
 import {
   createBackendPlugin,
-  migrationChain,
-  configString,
   coreServices,
-  configBoolean,
-  configNumber,
-  secret,
   withTrustCheckstackCertificates,
 } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
@@ -33,7 +28,20 @@ import {
   ldapLoginBodySchema,
   TOO_MANY_ATTEMPTS_MESSAGE,
 } from "./helpers";
-import { APP_DOC_SLUGS, countLabel, docsPath, extractErrorMessage, defineForm, field, Versioned } from "@checkstack/common";
+import {
+  countLabel,
+  extractErrorMessage,
+  defineForm,
+  field,
+  Versioned,
+  migrationChain,
+  configString,
+  configBoolean,
+  configNumber,
+  secret,
+  APP_DOC_SLUGS,
+  docsPath,
+} from "@checkstack/common";
 import { testLdapConfig } from "./test-connection";
 import { buildLdapTlsOptions } from "./ldap-tls";
 
@@ -535,7 +543,7 @@ const ldapStrategy: AuthStrategy<LdapConfig> = {
   // form with a `linkIntent`).
   supportsLinkIntent: true,
   // Binds with the service account and runs the user search (a count only).
-  test: ({ config }) => testLdapConfig({ config }),
+  testConnection: ({ config }) => testLdapConfig({ config }),
   clientFlow: {
     type: "form",
     target: "/api/auth-ldap/ldap/login",

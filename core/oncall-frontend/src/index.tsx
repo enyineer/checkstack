@@ -16,7 +16,7 @@ import {
   pluginMetadata,
 } from "@checkstack/oncall-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /** One loader for the create and edit routes, so switching keeps the page mounted. */
 const loadScheduleEditor = () =>

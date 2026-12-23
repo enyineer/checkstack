@@ -18,7 +18,9 @@ import type { GatedRead } from "./gated-read";
  * `refetch` ignores `enabled`, so a retry button on a refused read sent the
  * request the gate had held back (a guaranteed 403).
  */
-const widget = defineResource({ pluginId: "demo" }, "widget", {
+const widget = defineResource({
+  plugin: { pluginId: "demo" },
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: { read: { description: "r" }, manage: { description: "m" } },

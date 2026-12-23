@@ -6,8 +6,12 @@ import {
   type NotificationStrategy,
 } from "@checkstack/notification-backend-api";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
-import { defineForm, extractErrorMessage, field } from "@checkstack/common";
+import {
+  defineForm,
+  extractErrorMessage,
+  field,
+  Versioned,
+} from "@checkstack/common";
 import { SUPPORTED_LOCALES } from "@checkstack/voice-common";
 import {
   buildCallVariables,
@@ -153,7 +157,7 @@ export function createVoiceStrategy({
       const to = userConfig?.phoneNumber;
       if (!to) {
         return {
-          success: false,
+          ok: false,
           error: "User has not saved a phone number for calls",
         };
       }
@@ -183,10 +187,10 @@ export function createVoiceStrategy({
           ackActionId: notification.interactive?.acknowledge?.actionId,
           strategyQualifiedId: VOICE_STRATEGY_QUALIFIED_ID,
         });
-        return { success: true, externalId: callId };
+        return { ok: true, externalId: callId };
       } catch (error) {
         return {
-          success: false,
+          ok: false,
           error: `Failed to place the call: ${extractErrorMessage(error)}`,
         };
       }

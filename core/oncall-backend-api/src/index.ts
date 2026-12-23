@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/oncall-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { PagingSyncProvider } from "./paging-sync";
 import type { ScheduleProvider } from "./schedule-provider";
@@ -57,7 +58,8 @@ export interface ScheduleProviderExtensionPoint {
  */
 export const scheduleProviderExtensionPoint =
   createExtensionPoint<ScheduleProviderExtensionPoint>({
-    id: "oncall.scheduleProvider",
+    plugin: pluginMetadata,
+    id: "scheduleProvider",
     contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
     description: "Contribute an on-call schedule provider.",
     since: "1.0.0",
@@ -76,7 +78,8 @@ export interface PagingSyncProviderExtensionPoint {
 /** Contribute a provider that mirrors on-call pages to an external incident system. */
 export const pagingSyncProviderExtensionPoint =
   createExtensionPoint<PagingSyncProviderExtensionPoint>({
-    id: "oncall.pagingSyncProvider",
+    plugin: pluginMetadata,
+    id: "pagingSyncProvider",
     contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
     description: "Contribute a provider that mirrors on-call pages to an external incident system.",
     since: "1.0.0",

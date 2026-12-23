@@ -25,66 +25,6 @@ type AfterPluginsReadyContext = { onHook: <T>(args: { hook: Hook<T>; listener: H
 interface ApplicationUser { type: "application"; id: string; name: string; accessRules?: string[]; roles?: string[]; teamIds?: string[]; }
 ```
 
-### AssertMigrationChainOptions
-```ts
-interface AssertMigrationChainOptions { version: number; migrations: readonly Pick<MigrationStep, "fromVersion" | "toVersion">[]; }
-```
-
-### AssertionGroup
-```ts
-type AssertionGroup = z.infer<typeof AssertionGroupSchema>;
-```
-
-### AssertionGroupSchema
-```ts
-const AssertionGroupSchema: z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ in ...[len=1499 sha1=e89e3f1b5b0b]
-```
-
-### AssertionItem
-```ts
-type AssertionItem = z.infer<typeof AssertionItemSchema>;
-```
-
-### AssertionItemSchema
-```ts
-const AssertionItemSchema: z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; oper ...[len=2801 sha1=9a1f19a9d41c]
-```
-
-### AssertionRule
-```ts
-type AssertionRule = z.infer<typeof AssertionRuleSchema>;
-```
-
-### AssertionRuleSchema
-```ts
-const AssertionRuleSchema: z.ZodObject<{ severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "less ...[len=1305 sha1=bf631c59b3b9]
-```
-
-### AssertionSet
-```ts
-type AssertionSet = z.infer<typeof AssertionSetSchema>;
-```
-
-### AssertionSetEvaluation
-```ts
-interface AssertionSetEvaluation { verdict: AssertionVerdict; rules: RuleOutcome[]; groups: GroupOutcome[]; decidedBy: string[]; summary?: string; }
-```
-
-### AssertionSetInputSchema
-```ts
-const AssertionSetInputSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.Zo ...[len=2868 sha1=6c6984a14a00]
-```
-
-### AssertionSetSchema
-```ts
-const AssertionSetSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodStr ...[len=2812 sha1=b31a4c71b9c3]
-```
-
-### AssertionVerdict
-```ts
-type AssertionVerdict = "healthy" | RuleSeverity;
-```
-
 ### AuthService
 ```ts
 interface AuthService { authenticate(request: Request): Promise<AuthUser | undefined>; getAnonymousAccessRules(): Promise<string[]>; check(params: { userId: string; userType: "user" | "application"; objectType: string; objectId: string; action: ObjectAccessAction; hasGlobalAccess: boolean; }): Promise<{ hasAccess: boolean; }>; listAccessibleObjectIds(params: { userId: string; userType: "user" | "a ...[len=1573 sha1=ee4596a11fdb]
@@ -120,11 +60,6 @@ interface CacheBackendExtensionPoint { register(plugin: CachePlugin<unknown>): v
 interface CapabilityRegistryService { getAll(): CapabilityDefinition[]; }
 ```
 
-### ChartMeta
-```ts
-interface ChartMeta { "x-chart-type": ChartType; "x-chart-label"?: string; "x-chart-unit"?: string; }
-```
-
 ### CleanupContext
 ```ts
 type CleanupContext = { reason: CleanupReason; };
@@ -148,11 +83,6 @@ type ClientsContext<C extends ClientsSpec> = { clients: ResolvedClients<C>; };
 ### ClientsSpec
 ```ts
 type ClientsSpec = Record<string, ClientDefinition | OptionalClient>;
-```
-
-### ConfigMeta
-```ts
-interface ConfigMeta { "x-secret"?: boolean; "x-secret-id"?: string; "x-color"?: boolean; "x-hidden"?: boolean; "x-options-resolver"?: string; "x-options-style"?: "select" | "catalog"; "x-depends-on"?: string[]; "x-searchable"?: boolean; "x-hidden-when"?: Record<string, string[]>; "x-editor-types"?: EditorType[]; "x-script-testable"?: boolean; "x-secret-env"?: boolean; "x-templatable"?: boolean; "x-destination"?: boolean; "x-help"?: { summary: string; details?: string; example?: string; docsPath?: string; }; "x-section"?: string; "x-advanced"?: boolean; "x-order"?: number; "x-placeholder"?: string; "x-messages"?: { title?: string; description?: string; placeholder?: string; help?: string; }; "x-width"?: "sm" | "md" | "full"; "x-enum-labels"?: Record<string, FieldEnumLabel>; "x-enum-style"?: "select" | "segmented" | "cards"; "x-unit"?: string; "x-multiline"?: boolean; "x-duration"?: boolean | FieldDurationHint; "x-secret-reference"?: boolean; "x-key-value"?: { keyLabel?: string; valueLabel?: string; }; "x-resource"?: FieldResourceHint; "x-field-kind"?: string; "x-field-options"?: Record<string, unknown>; "x-sections"?: FormSection[]; "x-registry-config"?: RegistryConfigHint; }
 ```
 
 ### ConfigRegistryValidator
@@ -192,7 +122,7 @@ type ContractRouter<C extends AnyContractRouter> = Router<WithoutSettings<C>, Rp
 
 ### ContributionIdMode
 ```ts
-type ContributionIdMode = "local" | "qualified" | "either" | "legacy" | "given";
+type ContributionIdMode = "local" | "qualified" | "legacy" | "given";
 ```
 
 ### ContributionRule
@@ -230,14 +160,14 @@ const DEFAULT_RETRY_AFTER_MS: 60000
 type DatabaseDeps<S extends Record<string, unknown> | undefined> = S extends undefined ? unknown : { database: SafeDatabase<NonNullable<S>>; };
 ```
 
-### DefineHookInput
-```ts
-interface DefineHookInput<S extends z.ZodType> { id: string; payload: ReparsablePayload<S>; bestEffort?: boolean; version?: number; description?: string; legacyIds?: readonly string[]; internal?: boolean; outbox?: boolean; }
-```
-
 ### Deps
 ```ts
 type Deps = Record<string, ServiceRef<unknown>>;
+```
+
+### EMPTY_MASKING_CONTEXT
+```ts
+const EMPTY_MASKING_CONTEXT: SecretMaskingContext
 ```
 
 ### EmitHookFn
@@ -277,7 +207,7 @@ interface ExtensionPointListing { id: string; description?: string; since?: stri
 
 ### ExtensionPointOptions
 ```ts
-interface ExtensionPointOptions<T = unknown> { id: string; description?: string; since?: string; initBeforeConsumersOf?: ServiceRef<unknown>[]; contributions?: ContributionRules<T>; }
+interface ExtensionPointOptions<T = unknown> { plugin: Pick<PluginMetadata, "pluginId">; id: string; description?: string; since?: string; initBeforeConsumersOf?: ServiceRef<unknown>[]; contributions?: ContributionRules<T>; }
 ```
 
 ### Fetch
@@ -285,24 +215,14 @@ interface ExtensionPointOptions<T = unknown> { id: string; description?: string;
 interface Fetch { forPlugin(pluginId: string): { fetch(path: string, init?: RequestInit): Promise<Response>; get(path: string, init?: RequestInit): Promise<Response>; post(path: string, body?: unknown, init?: RequestInit): Promise<Response>; put(path: string, body?: unknown, init?: RequestInit): Promise<Response>; patch(path: string, body?: unknown, init?: RequestInit): Promise<Response>; delete(path: string, init?: RequestInit): Promise<Response>; }; }
 ```
 
+### FetchedTarball
+```ts
+interface FetchedTarball { tarball: Uint8Array; packageJson: InstallPackageMetadata; bundle?: { manifest: PluginBundleManifest; siblings: Array<{ tarball: Uint8Array; packageJson: InstallPackageMetadata; }>; }; }
+```
+
 ### GitOpsLockService
 ```ts
 interface GitOpsLockService { isLocked(params: { kind: string; entityId: string; }): Promise<boolean>; }
-```
-
-### GroupMemberRule
-```ts
-type GroupMemberRule = z.infer<typeof GroupMemberRuleSchema>;
-```
-
-### GroupMemberRuleSchema
-```ts
-const GroupMemberRuleSchema: z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual";  ...[len=1221 sha1=3d5a99986bdf]
-```
-
-### GroupModeSchema
-```ts
-const GroupModeSchema: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>
 ```
 
 ### GuardedFetchError
@@ -313,11 +233,6 @@ class GuardedFetchError { cause?: unknown; constructor(message: string); message
 ### GuardedLookupFn
 ```ts
 type GuardedLookupFn = (hostname: string) => Promise<Array<{ address: string; family: number; }>>;
-```
-
-### Hook
-```ts
-interface Hook<T = unknown> { readonly id: string; readonly payload: z.ZodType<T>; readonly bestEffort: boolean; readonly version: number; readonly description?: string; readonly legacyIds?: readonly string[]; readonly queueId: string; readonly outbox: boolean; readonly internal: boolean; }
 ```
 
 ### HookEventMeta
@@ -343,6 +258,11 @@ interface HookUnsubscribe { (args?: { deleteGroup?: boolean; }): Promise<void>; 
 ### InitResultContext
 ```ts
 type InitResultContext<R> = { initResult: R; };
+```
+
+### InstalledArtifact
+```ts
+interface InstalledArtifact { name: string; path: string; version: string; }
 ```
 
 ### InstanceRuntime
@@ -423,11 +343,6 @@ class LegacyProcedureGoneError { cause?: unknown; constructor(__0: { message: st
 ### LoadedPluginInfo
 ```ts
 interface LoadedPluginInfo { name: string; type: "backend" | "frontend"; firstParty: boolean; }
-```
-
-### Logger
-```ts
-interface Logger { info(message: string, ...args: unknown[]): void; error(message: string, ...args: unknown[]): void; warn(message: string, ...args: unknown[]): void; debug(message: string, ...args: unknown[]): void; child?(meta: Record<string, unknown>): Logger; }
 ```
 
 ### MAX_COMMAND_CHARS
@@ -525,34 +440,9 @@ interface MetricHistogram { record(args: { value: number; attributes?: MetricAtt
 interface MetricOptions { name: string; description?: string; unit?: string; }
 ```
 
-### Migration
-```ts
-interface Migration<TFrom = unknown, TTo = unknown> { fromVersion: number; toVersion: number; description: string; migrate: (data: TFrom) => TTo | Promise<TTo>; }
-```
-
-### MigrationChain
-```ts
-class MigrationChain<TOut> { constructor(steps: readonly MigrationStep[], examples: readonly unknown[]); readonly examples: readonly unknown[]; readonly output?: TOut | undefined; readonly steps: readonly MigrationStep[]; static start<TFrom>({ examples, }?: { examples?: readonly TFrom[]; }): MigrationChain<TFrom>; step<TNext>(migration: Migration<TOut, TNext>): MigrationChain<TNext> }
-```
-
-### MigrationStep
-```ts
-interface MigrationStep { readonly fromVersion: number; readonly toVersion: number; readonly description: string; readonly migrate: (data: unknown) => unknown; }
-```
-
 ### OAUTH_STATE_TTL_MS
 ```ts
 const OAUTH_STATE_TTL_MS: number
-```
-
-### OPERATOR_LABELS
-```ts
-const OPERATOR_LABELS: Record<"includes" | "endsWith" | "startsWith" | "matches" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse", string>
-```
-
-### OPERATOR_PHRASES
-```ts
-const OPERATOR_PHRASES: Record<"includes" | "endsWith" | "startsWith" | "matches" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse", string>
 ```
 
 ### OUTWARD_STALE_AFTER_SECONDS
@@ -595,31 +485,6 @@ interface OwnedRegistryEntry<TDefinition> { id: string; localId: string; definit
 type OwnedRegistryIdMode = "prefix" | "verify" | "legacy" | "global";
 ```
 
-### ParseError
-```ts
-type ParseError = { success: false; error: Error; };
-```
-
-### ParseResult
-```ts
-type ParseResult<T> = ParseSuccess<T> | ParseError;
-```
-
-### ParseStoredConfigOptions
-```ts
-interface ParseStoredConfigOptions<T> { schema: z.ZodType<T>; data: unknown; onBoundViolation?: (args: { paths: string[]; }) => void; }
-```
-
-### ParseSuccess
-```ts
-type ParseSuccess<T> = { success: true; data: T; };
-```
-
-### PlainConfigMeta
-```ts
-type PlainConfigMeta = Omit<ConfigMeta, "x-secret" | "x-secret-id">;
-```
-
 ### PlatformInfo
 ```ts
 interface PlatformInfo { readonly releaseVersion: string; listLoadedPlugins(): Promise<LoadedPluginInfo[]>; }
@@ -650,11 +515,6 @@ interface PluginInstallerExtensionPoint { register(installer: PluginInstaller): 
 type PluginReadinessCheck = { name: string; label: Text; critical?: boolean; check: (context: { signal: AbortSignal; }) => Promise<{ ok: boolean; message?: string; }>; };
 ```
 
-### ProcedureMetadata
-```ts
-type ProcedureMetadata = ProcedureMetadataBase & ResolvedExposure<ProcedureExposure>;
-```
-
 ### PublicHostMatch
 ```ts
 interface PublicHostMatch { pluginId: string; bootstrap: Record<string, unknown>; allowedApiPaths: readonly string[]; }
@@ -672,22 +532,17 @@ interface PublicHostResolver { id: string; label: Text; resolve(args: { host: st
 
 ### PublicHostResolverExtensionPoint
 ```ts
-interface PublicHostResolverExtensionPoint { register(resolver: PublicHostResolver): void; unregister(args: { id: string; }): void; }
+interface PublicHostResolverExtensionPoint { register(resolver: PublicHostResolver): void; }
 ```
 
 ### PublicPathExtensionPoint
 ```ts
-interface PublicPathExtensionPoint { register(def: { pathPrefix: string; }): void; unregister(args: { pathPrefix: string; }): void; }
+interface PublicPathExtensionPoint { register(def: { pathPrefix: string; }): void; }
 ```
 
 ### QueueBackendExtensionPoint
 ```ts
 interface QueueBackendExtensionPoint { register(plugin: QueuePlugin<unknown>): void; }
-```
-
-### RULE_OPERATORS
-```ts
-const RULE_OPERATORS: readonly ["equals", "notEquals", "lessThan", "lessThanOrEqual", "greaterThan", "greaterThanOrEqual", "contains", "notContains", "startsWith", "endsWith", "matches", "notMatches", "includes", "notIncludes", "lengthEquals", "lengthGreaterThan", "lengthLessThan", "exists", "notExists", "isNull", "isNotNull", "isEmpty", "isNotEmpty", "isTrue", "isFalse"]
 ```
 
 ### RateLimitVerdict
@@ -805,41 +660,6 @@ interface RpcContext { pluginMetadata: PluginMetadata; db: SafeDatabase<Record<s
 interface RpcService { implement: typeof implementContract; registerRouter<C extends AnyContractRouter>(args: { router: ContractRouter<C>; contract: C; } & RegisterRouterOptions): void; registerHttpHandler(args: { handler: (req: Request) => Promise<Response>; path?: string; maxBodyBytes?: number; mount?: { segment: string; secretPathSegments?: number; }; }): void; registerWellKnownHandler(args: { handler: (req: Request) => Promise<Response>; path: string; }): void; }
 ```
 
-### RuleExpectedTypeSchema
-```ts
-const RuleExpectedTypeSchema: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; any: "any"; }>
-```
-
-### RuleMatchModeSchema
-```ts
-const RuleMatchModeSchema: z.ZodEnum<{ every: "every"; any: "any"; none: "none"; index: "index"; }>
-```
-
-### RuleOperator
-```ts
-type RuleOperator = z.infer<typeof RuleOperatorSchema>;
-```
-
-### RuleOperatorSchema
-```ts
-const RuleOperatorSchema: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual"; contains: "contains"; notContains: "notContains"; notMatches: "notMatches"; notIncludes: "notIncludes"; lengthEquals: "lengthEquals"; lengthGreaterThan: "lengthGreaterThan"; lengthLessThan: "lengthLessThan"; exists: "exists"; notExists: "notExists"; isNull: "isNull"; isNotNull: "isNotNull"; isEmpty: "isEmpty"; isNotEmpty: "isNotEmpty"; isTrue: "isTrue"; isFalse: "isFalse"; }>
-```
-
-### RuleOutcome
-```ts
-interface RuleOutcome { ruleId: string; groupId?: string; field: string; jsonPath?: string; operator: RuleOperator; value?: RuleValue; state: RuleState; reason?: RuleReason; actual?: unknown; actualType?: ActualType; actualPath?: string; message?: string; }
-```
-
-### RuleSeverity
-```ts
-type RuleSeverity = z.infer<typeof RuleSeveritySchema>;
-```
-
-### RuleSeveritySchema
-```ts
-const RuleSeveritySchema: z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>
-```
-
 ### SafeDatabase
 ```ts
 type SafeDatabase<S extends Record<string, unknown>> = Omit<NodePgDatabase<S>, "query">;
@@ -858,11 +678,6 @@ type ScopedTransaction<S extends Record<string, unknown>> = PgTransaction<NodePg
 ### SecretMaskingContext
 ```ts
 interface SecretMaskingContext { readonly size: number; maskText(text: string): string; maskDeep(value: unknown): unknown; }
-```
-
-### SecretMeta
-```ts
-type SecretMeta = PlainConfigMeta & { id?: string; };
 ```
 
 ### SecretPathSegment
@@ -940,24 +755,9 @@ interface TDigestSketch { push(value: number): void; percentile(q: number): numb
 type TDigestState = number[];
 ```
 
-### TransportClient
-```ts
-interface TransportClient<TCommand, TResult> { exec(command: TCommand): Promise<TResult>; }
-```
-
-### TransportClientType
-```ts
-interface TransportClientType<TClient> { readonly client?: TClient; }
-```
-
 ### TransportFailureRecord
 ```ts
 interface TransportFailureRecord { stage: TransportStageId; timedOut: boolean; message: string; }
-```
-
-### TransportPluginRef
-```ts
-interface TransportPluginRef<TClient> { readonly pluginId: string; readonly transportClient: TransportClientType<TClient>; }
 ```
 
 ### TransportStageError
@@ -1010,26 +810,6 @@ type VerificationIssueResult = { ok: true; challengeId: string; code: string; ex
 interface VerificationService { issue(input: VerificationIssueInput): Promise<VerificationIssueResult>; confirm(input: VerificationConfirmInput): Promise<VerificationConfirmResult>; inspect(input: { userId: string; purpose: string; challengeId: string; }): Promise<VerificationChallengeInfo | undefined>; }
 ```
 
-### Versioned
-```ts
-class Versioned<T, TIn> { constructor(options: VersionedOptions<T, TIn>); create(data: T): VersionedRecord<T>; createForPlugin({ data, pluginId, }: { data: T; pluginId: string; }): VersionedPluginRecord<T>; migrateRecord(input: VersionedRecord<unknown>): Promise<VersionedRecord<unknown>>; migrationExamples: readonly unknown[]; migrations: readonly MigrationStep[]; needsMigration(input: VersionedRe ...[len=1435 sha1=b20889e27acb]
-```
-
-### VersionedOptions
-```ts
-interface VersionedOptions<T, TIn = unknown> { version: number; schema: z.ZodType<T, TIn>; migrations?: MigrationChain<NoInfer<TIn>>; }
-```
-
-### VersionedPluginRecord
-```ts
-interface VersionedPluginRecord<T = unknown> extends VersionedRecord<T> { pluginId: string; }
-```
-
-### VersionedRecord
-```ts
-interface VersionedRecord<T = unknown> { version: number; data: T; migratedAt?: Date; originalVersion?: number; }
-```
-
 ### WorkOutcome
 ```ts
 type WorkOutcome = void | "stale";
@@ -1060,11 +840,6 @@ interface WorkerSpec { id: string; label: string; retries?: number; staleAfterSe
 type WriteCaller = "rpc" | "internal";
 ```
 
-### assertMigrationChainFromV1
-```ts
-function assertMigrationChainFromV1({ version, migrations, }: AssertMigrationChainOptions): void
-```
-
 ### assertNoSecretTemplatableConflict
 ```ts
 function assertNoSecretTemplatableConflict({ schema, schemaName, }: { schema: z.ZodType<unknown>; schemaName: string; }): void
@@ -1085,11 +860,6 @@ const cacheBackendExtensionPoint: ExtensionPoint<CacheBackendExtensionPoint>
 function checkContribution({ point, method, definition, plugin, firstParty, seen, }: { point: Pick<ExtensionPoint<unknown>, "id" | "contributions">; method: string; definition: unknown; plugin: Pick<PluginMetadata, "pluginId">; firstParty: boolean; seen: Set<string>; }): void
 ```
 
-### checkRulePattern
-```ts
-function checkRulePattern(pattern: string): string | undefined
-```
-
 ### classifyTransportStage
 ```ts
 function classifyTransportStage(error: unknown): TransportStageId
@@ -1100,29 +870,9 @@ function classifyTransportStage(error: unknown): TransportStageId
 function clientDefinitionOf(entry: ClientDefinition | OptionalClient): ClientDefinition
 ```
 
-### configBoolean
-```ts
-function configBoolean(meta: PlainConfigMeta): z.ZodBoolean
-```
-
-### configNumber
-```ts
-function configNumber(meta: PlainConfigMeta): z.ZodNumber
-```
-
-### configRegistry
-```ts
-const configRegistry: z.core.$ZodRegistry<ConfigMeta, z.core.$ZodType<unknown, unknown, z.core.$ZodTypeInternals<unknown, unknown>>>
-```
-
 ### configRegistryValidatorExtensionPoint
 ```ts
 const configRegistryValidatorExtensionPoint: ExtensionPoint<ConfigRegistryValidatorExtensionPoint>
-```
-
-### configString
-```ts
-function configString(meta: PlainConfigMeta): z.ZodString
 ```
 
 ### configValidationError
@@ -1133,6 +883,11 @@ function configValidationError({ what, issues, }: { what: string; issues: readon
 ### containsPattern
 ```ts
 function containsPattern(value: string): string
+```
+
+### contributionHandle
+```ts
+function contributionHandle<T>({ point, handle, plugin, }: { point: Pick<ExtensionPoint<T>, "id" | "contributions">; handle: T; plugin: Pick<PluginMetadata, "pluginId" | "firstParty">; }): T
 ```
 
 ### coreHooks
@@ -1152,7 +907,7 @@ function createBackendPlugin(config: BackendPlugin): BackendPlugin
 
 ### createExtensionPoint
 ```ts
-function createExtensionPoint<T>(options: ExtensionPointOptions<T>): ExtensionPoint<T>
+function createExtensionPoint<T>({ plugin, id, ...options }: ExtensionPointOptions<T>): ExtensionPoint<T>
 ```
 
 ### createGuardedFetch
@@ -1182,12 +937,12 @@ function createOwnedRegistry<TDefinition>(options: CreateOwnedRegistryOptions<TD
 
 ### createServiceRef
 ```ts
-function createServiceRef<T>(id: string): ServiceRef<T>
+function createServiceRef<T>({ plugin, id: localId, }: CreateServiceRefInput): ServiceRef<T>
 ```
 
 ### createSingleOwnerExtensionPoint
 ```ts
-function createSingleOwnerExtensionPoint<T>(options: Omit<ExtensionPointOptions<T>, "initBeforeConsumersOf">): ExtensionPoint<T>
+function createSingleOwnerExtensionPoint<T>({ plugin, id, ...options }: Omit<ExtensionPointOptions<T>, "initBeforeConsumersOf">): ExtensionPoint<T>
 ```
 
 ### createTDigest
@@ -1198,16 +953,6 @@ function createTDigest(): TDigestSketch
 ### createUserScopedRpcClient
 ```ts
 function createUserScopedRpcClient({ internalUrl, forwardHeaders, }: { internalUrl: string; forwardHeaders: Record<string, string>; }): RpcClient
-```
-
-### defineHook
-```ts
-function defineHook<S extends z.ZodType>({ id, payload, bestEffort, version, description, legacyIds, internal, outbox, }: DefineHookInput<S>): Hook<z.output<S>>
-```
-
-### defineTransportPlugin
-```ts
-function defineTransportPlugin<TClient>({ pluginMetadata, }: { pluginMetadata: { pluginId: string; }; }): TransportPluginRef<TClient>
 ```
 
 ### describeTransportFailure
@@ -1245,16 +990,6 @@ function eraseWorker<T>({ definition, queue, }: { definition: WorkerDefinition<T
 function escapeLikePattern(value: string): string
 ```
 
-### evaluateAssertionSet
-```ts
-function evaluateAssertionSet({ set, result, describeField, }: EvaluateSetInput): AssertionSetEvaluation
-```
-
-### evaluateRule
-```ts
-function evaluateRule({ rule, result, describeField, readSource, }: { rule: GroupMemberRule; result: Record<string, unknown>; describeField?: DescribeField; readSource?: ReturnType<typeof createSourceReader>; }): RuleOutcome
-```
-
 ### filterReadableObjectIds
 ```ts
 function filterReadableObjectIds({ user, auth, objectType, rule, ids, }: { user: ReadableObjectCaller; auth: Pick<AuthService, "getAnonymousAccessRules" | "filterPublicObjectIds" | "listAccessibleObjectIds">; objectType: string; rule: AccessRule; ids: Iterable<string>; }): Promise<Set<string>>
@@ -1263,16 +998,6 @@ function filterReadableObjectIds({ user, auth, objectType, rule, ids, }: { user:
 ### findBlockingCidr
 ```ts
 function findBlockingCidr({ ip, denyCidrs, }: { ip: string; denyCidrs: readonly string[]; }): string | null
-```
-
-### flattenAssertionSet
-```ts
-function flattenAssertionSet(set: AssertionSet): Array<{ rule: GroupMemberRule & { severity?: RuleSeverity; }; group?: AssertionGroup; }>
-```
-
-### formatIssuePath
-```ts
-function formatIssuePath({ path, }: { path: readonly PathKey[]; }): string
 ```
 
 ### formatSecretPath
@@ -1290,19 +1015,9 @@ function formatVerificationCode({ code }: { code: string; }): string
 function forwardableAuthHeadersFrom(headers: Headers | undefined): Record<string, string>
 ```
 
-### getConfigMeta
-```ts
-function getConfigMeta(schema: z.ZodTypeAny): ConfigMeta | undefined
-```
-
 ### getPlatformMeter
 ```ts
 function getPlatformMeter(): PlatformMeter
-```
-
-### getSecretId
-```ts
-function getSecretId(schema: z.ZodTypeAny): string | undefined
 ```
 
 ### healStoredConfigs
@@ -1315,24 +1030,9 @@ function healStoredConfigs({ owner, configService, configs, advisoryLock, logger
 function implementContract<C extends AnyContractRouter>(contract: C): ImplementerInternal<WithoutSettings<C>, RpcContext, RpcContext>
 ```
 
-### isAssertionGroup
-```ts
-function isAssertionGroup(item: AssertionItem): item is AssertionGroup
-```
-
-### isDestinationSchema
-```ts
-function isDestinationSchema(schema: z.ZodTypeAny): boolean
-```
-
 ### isOptionalClient
 ```ts
 function isOptionalClient(entry: ClientDefinition | OptionalClient): entry is OptionalClient
-```
-
-### isSecretSchema
-```ts
-function isSecretSchema(schema: z.ZodTypeAny): boolean
 ```
 
 ### isServiceAllowedByScope
@@ -1415,19 +1115,14 @@ function mergeConfigSecrets({ schema, incoming, stored, }: { schema: z.ZodTypeAn
 function mergeTDigestStates(states: Array<TDigestState | null | undefined>): TDigestState | null
 ```
 
-### migrationChain
-```ts
-function migrationChain<TV1>(options?: { examples?: readonly TV1[]; }): MigrationChain<TV1>
-```
-
 ### namesToResources
 ```ts
 function namesToResources({ names, }: { names: Map<string, string>; }): Map<string, ResolvedResource>
 ```
 
-### normalizeAssertionSet
+### normalizeContribution
 ```ts
-function normalizeAssertionSet(input: unknown): AssertionSet
+function normalizeContribution<TDefinition>({ point, method, definition, plugin, firstParty, }: { point: Pick<ExtensionPoint<unknown>, "id" | "contributions">; method: string; definition: TDefinition; plugin: Pick<PluginMetadata, "pluginId">; firstParty: boolean; }): TDefinition
 ```
 
 ### normalizeVerificationCode
@@ -1455,19 +1150,9 @@ function optional<TDefinition extends ClientDefinition>(definition: TDefinition)
 function orThrow<T>({ value, what, id, message, }: { value: T | undefined | null; what: string; id?: string; message?: string; }): T
 ```
 
-### parseConfigUpdate
-```ts
-function parseConfigUpdate<T>({ schema, data, stored, }: { schema: z.ZodType<T>; data: unknown; stored: unknown; }): T
-```
-
 ### parseRetryAfter
 ```ts
 function parseRetryAfter({ headers, body, nowMs, fallbackMs, }: { headers?: Headers | Record<string, string | undefined>; body?: unknown; nowMs: number; fallbackMs?: number; }): number
-```
-
-### parseStoredConfig
-```ts
-function parseStoredConfig<T>({ schema, data, onBoundViolation, }: ParseStoredConfigOptions<T>): T
 ```
 
 ### percentileFromState
@@ -1505,11 +1190,6 @@ function pushValuesIntoState({ state, values, }: { state: TDigestState | null | 
 const queueBackendExtensionPoint: ExtensionPoint<QueueBackendExtensionPoint>
 ```
 
-### readAssertionSet
-```ts
-function readAssertionSet(stored: unknown): AssertionSet
-```
-
 ### readConfigView
 ```ts
 function readConfigView({ configService, id, config, }: { configService: ConfigService; id: string; config: Versioned<unknown>; }): Promise<ConfigView>
@@ -1538,11 +1218,6 @@ function releaseDeletedGrants({ deletes, input, output, auth, logger, }: { delet
 ### renderTemplatableConfig
 ```ts
 function renderTemplatableConfig({ config, schema, context, }: { config: unknown; schema: z.ZodType<unknown>; context: TemplateContext; }): unknown
-```
-
-### renderTemplatePreview
-```ts
-function renderTemplatePreview({ value, context, options, }: { value: string; context: TemplateContext; options?: RenderOptions; }): string
 ```
 
 ### requestTimeoutMs
@@ -1630,11 +1305,6 @@ function runUpgradeStep({ name, run, logger, delaysMs, }: { name: string; run: (
 function sanitizeOAuthReturnUrl({ returnUrl, fallback, }: { returnUrl: string | undefined | null; fallback: string; }): string
 ```
 
-### secret
-```ts
-function secret(meta?: SecretMeta): z.ZodString
-```
-
 ### serializeTDigest
 ```ts
 function serializeTDigest(digest: TDigestSketch): TDigestState
@@ -1655,29 +1325,9 @@ function storedSecretFieldsOf(args: { schema: z.ZodTypeAny; data: Record<string,
 function tdigestStateFromValues(values: number[]): TDigestState | null
 ```
 
-### toInputJsonSchema
-```ts
-function toInputJsonSchema(zodSchema: z.ZodTypeAny): Record<string, unknown>
-```
-
-### toJsonSchema
-```ts
-function toJsonSchema(zodSchema: z.ZodTypeAny, { io }?: { io?: "input" | "output"; }): Record<string, unknown>
-```
-
 ### unregisterAllRegistriesByOwner
 ```ts
 function unregisterAllRegistriesByOwner({ pluginId, }: { pluginId: string; }): Array<{ registry: string; ids: string[]; }>
-```
-
-### validateAssertionSet
-```ts
-function validateAssertionSet({ set, assertable, }: { set: AssertionSet; assertable?: ReadonlyArray<AssertableFieldDto>; }): AssertionIssue[]
-```
-
-### validateSecretIds
-```ts
-function validateSecretIds({ schema, label, }: { schema: z.ZodTypeAny; label: string; }): void
 ```
 
 ### verifyOAuthState
@@ -1693,11 +1343,6 @@ function versionedConfigOf({ config, }: { config: unknown; }): Versioned<unknown
 ### visitConfigSecrets
 ```ts
 function visitConfigSecrets({ schema, data, visit, }: { schema: z.ZodTypeAny; data: unknown; visit: (leaf: ConfigSecretLeaf & { value: string; }) => Promise<string>; }): Promise<unknown>
-```
-
-### withConfigMeta
-```ts
-function withConfigMeta<T extends z.ZodTypeAny>({ schema, meta, }: { schema: T; meta: PlainConfigMeta; }): T
 ```
 
 ### withDecryptedField
@@ -1723,11 +1368,6 @@ function withScopedTransaction<S extends Record<string, unknown>, R>({ db, run, 
 ### withTrustCheckstackCertificates
 ```ts
 function withTrustCheckstackCertificates<T>(data: T): T & { trustCheckstackCertificates: boolean; }
-```
-
-### worseVerdict
-```ts
-function worseVerdict(a: AssertionVerdict, b: AssertionVerdict): AssertionVerdict
 ```
 
 ## entry ./dev-state
@@ -1784,11 +1424,6 @@ class DecryptionError { cause?: unknown; constructor(message: string, options: {
 type ExternalFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 ```
 
-### FetchedTarball
-```ts
-interface FetchedTarball { tarball: Uint8Array; packageJson: InstallPackageMetadata; bundle?: { manifest: PluginBundleManifest; siblings: Array<{ tarball: Uint8Array; packageJson: InstallPackageMetadata; }>; }; }
-```
-
 ### HostEventBus
 ```ts
 interface HostEventBus { subscribe<T>(args: { pluginId: string; hook: Hook<T>; listener: HookListener<T>; options: HookSubscribeOptions; }): Promise<HookUnsubscribe>; emit: EventBus["emit"]; emitLocal: EventBus["emitLocal"]; startOutboxRelay?(): void; shutdown(): Promise<void>; }
@@ -1797,11 +1432,6 @@ interface HostEventBus { subscribe<T>(args: { pluginId: string; hook: Hook<T>; l
 ### InheritanceLinksListener
 ```ts
 type InheritanceLinksListener = (args: { childType: string; }) => void | Promise<void>;
-```
-
-### InstalledArtifact
-```ts
-interface InstalledArtifact { name: string; path: string; version: string; }
 ```
 
 ### KillableSubprocess
@@ -1837,11 +1467,6 @@ interface PluginEnv { env: BackendPluginRegistry; register(plugin: Pick<BackendP
 ### PluginEnvSink
 ```ts
 interface PluginEnvSink { init(args: InitArgs): void; registerJob: BackendPluginRegistry["registerJob"]; registerWorker: BackendPluginRegistry["registerWorker"]; onUserDeleted: BackendPluginRegistry["onUserDeleted"]; service(args: { ref: ServiceRef<unknown>; impl: unknown; }): void; serviceFactory: BackendPluginRegistry["registerServiceFactory"]; getService: BackendPluginRegistry["getService"]; extensionPoint(args: { ref: ExtensionPoint<unknown>; create: ExtensionPointFactory<unknown>; }): void; contributionHandle(ref: ExtensionPoint<unknown>): unknown; accessRules: BackendPluginRegistry["registerAccessRules"]; resource(args: { resource: Parameters<BackendPluginRegistry["registerResource"]>[0]["resource"]; options: RegisterResourceOptions; }): ResourceRegistration; capabilities(capabilities: readonly CapabilityDefinition[]): void; settings: BackendPluginRegistry["registerSettings"]; cleanup(cleanup: CleanupHandler): void; readinessCheck(check: PluginReadinessCheck): void; shutdownHook(hook: ShutdownHook): void; }
-```
-
-### PluginInstaller
-```ts
-interface PluginInstaller { readonly id: string; readonly label: Text; readonly description?: Text; readonly input: "form" | "upload"; readonly fields?: z.ZodObject; fetchTarball(source: PluginSource): Promise<FetchedTarball>; installFromArtifact(input: { tarball: Uint8Array; pluginName: string; allowInstallScripts?: boolean; }): Promise<InstalledArtifact>; }
 ```
 
 ### PluginInstallerRegistry
@@ -2016,7 +1641,7 @@ function createExternalFetch({ proxyUrl, noProxy, userAgent, timeoutMs, env, }?:
 
 ### createHostServiceRef
 ```ts
-function createHostServiceRef<T>(id: string): ServiceRef<T>
+function createHostServiceRef<T>(input: CreateServiceRefInput): ServiceRef<T>
 ```
 
 ### createInstanceFetch

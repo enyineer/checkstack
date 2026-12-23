@@ -1,4 +1,6 @@
-import { createExtensionPoint, type Hook } from "@checkstack/backend-api";
+import { pluginMetadata } from "@checkstack/catalog-common";
+import { createExtensionPoint } from "@checkstack/backend-api";
+import { type Hook } from "@checkstack/common";
 import type { AccessRule, Text } from "@checkstack/common";
 import type {
   CatalogAccessAuth,
@@ -128,7 +130,7 @@ export interface SystemHubContributor {
    * be the contributing plugin's id or start with `<pluginId>.` (verified at
    * registration, so a plugin can never squat another's source).
    */
-  sourceId: string;
+  id: string;
   /** How the hub gates this source (see {@link SystemHubSourceAccess}). */
   access: SystemHubSourceAccess;
   /**
@@ -142,7 +144,7 @@ export interface SystemHubContributor {
   ): Promise<SystemHubResult<SystemSituationPart>>;
   /**
    * Recent-changes entries for one system, newest first, strictly older than
-   * `before`, at most `limit`. Item ids MUST be `${sourceId}:${nativeId}`.
+   * `before`, at most `limit`. Item ids MUST be `${id}:${nativeId}` (the `id` of this contributor).
    */
   readActivity?(
     context: SystemHubReadContext & { before: Date; limit: number },
@@ -155,7 +157,7 @@ export interface SystemHubContributor {
  * Build a typed {@link SystemHubChangeHook} (keeps `payload` typed at the call
  * site while the contributor stores the erased form).
  */
-export function systemHubChangeHook<T>(hook: {
+export function defineSystemHubChangeHook<T>(hook: {
   hook: Hook<T>;
   systemIds: (payload: T) => string[];
 }): SystemHubChangeHook {
@@ -172,8 +174,9 @@ export interface SystemHubExtensionPoint {
  */
 export const systemHubExtensionPoint =
 createExtensionPoint<SystemHubExtensionPoint>({
-    id: "catalog.systemHub",
-    contributions: { register: { ids: "given", idAt: "sourceId" } },
+    plugin: pluginMetadata,
+    id: "systemHub",
+    contributions: { register: { ids: "given" } },
     description: "Contribute a source to the system hub: the situation and recent-activity slices shown for a system.",
     since: "1.0.0",
   });

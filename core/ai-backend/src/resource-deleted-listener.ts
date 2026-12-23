@@ -1,4 +1,4 @@
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 /** The `core.resource.deleted` payload fields this listener reads. */
 export interface ResourceDeletedPayload {

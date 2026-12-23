@@ -124,8 +124,8 @@ function forbiddenMessage({
 }): string {
   const missing = missingRules({ principal, tool });
   return missing.length > 0
-    ? `Forbidden: ${tool.name} (missing permission: ${missing.join(", ")})`
-    : `Forbidden: ${tool.name}`;
+    ? `Forbidden: ${tool.id} (missing permission: ${missing.join(", ")})`
+    : `Forbidden: ${tool.id}`;
 }
 
 function emitToolCalled({
@@ -150,7 +150,7 @@ function emitToolCalled({
       principalKind: principal.kind,
       principalId: principal.id,
       transport,
-      toolName: tool.name,
+      toolName: tool.id,
       effect: tool.effect,
       status,
     },
@@ -400,7 +400,7 @@ export function createProposeApplyService({
         });
         throw new ProposeApplyError(
           "execute_failed",
-          `Stored proposal payload for ${tool.name} no longer matches its input schema: ${repared.error.message}`,
+          `Stored proposal payload for ${tool.id} no longer matches its input schema: ${repared.error.message}`,
         );
       }
 

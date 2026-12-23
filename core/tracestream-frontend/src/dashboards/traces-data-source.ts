@@ -10,7 +10,7 @@ import {
 } from "./traces-data-source.logic";
 import { useTracesQueryData } from "./useTracesQueryData";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /**
  * `tracestream.traces` - span throughput, errors, error rate, latency and the

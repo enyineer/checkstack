@@ -235,7 +235,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             ? [
                 {
                   refId: "A",
-                  dataSourceId: firstDataSource.metadata.dataSourceId,
+                  dataSourceId: firstDataSource.metadata.id,
                   query: firstDataSource.metadata.defaultQuery({
                     systemId: dashboard.systemId ?? "",
                   }),

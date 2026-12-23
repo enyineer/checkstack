@@ -101,9 +101,8 @@ export function createNotificationStrategyRegistry({
     let accessRule: AccessRule | undefined;
     let accessRuleId: string | undefined;
     if (!strategy.access?.unrestricted) {
-      const rule = defineAccessRule(
-        { pluginId: plugin.pluginId },
-        {
+      const rule = defineAccessRule({
+        plugin: { pluginId: plugin.pluginId },
           resource: `strategy.${strategy.id}`,
           label: strategy.label,
           // A channel is one of its kind ("Slack"): its name has no plural.
@@ -112,8 +111,7 @@ export function createNotificationStrategyRegistry({
           description:
             strategy.access?.description ??
             `Use ${resolveText(strategy.label)} notification channel`,
-        },
-      );
+        });
       accessRuleId = `${plugin.pluginId}.${rule.id}`;
       accessRule = { ...rule, id: accessRuleId };
     }

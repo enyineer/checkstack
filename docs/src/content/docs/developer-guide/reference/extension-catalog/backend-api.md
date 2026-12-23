@@ -68,8 +68,6 @@ Interface (`PublicHostResolverExtensionPoint`):
 ```ts
 /** Throws, naming both plugins, when the id is already registered. */
 register(resolver: PublicHostResolver): void;
-/** Drop one of this plugin's resolvers; a no-op for an unknown id. */
-unregister(args: { id: string }): void;
 ```
 
 Usage:
@@ -95,8 +93,6 @@ Interface (`PublicPathExtensionPoint`):
 ```ts
 /** Declare a path prefix (e.g. `/statuspage/view`) whose pages are public and must render via the lean public bundle. A request whose pathname equals the prefix or starts with `${prefix}/` is treated as public. */
 register(def: { pathPrefix: string }): void;
-/** Drop one of this plugin's prefixes; a no-op for an unknown prefix. */
-unregister(args: { pathPrefix: string }): void;
 ```
 
 Usage:

@@ -110,7 +110,7 @@ export default createBackendPlugin({
         const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
 
         usageMetrics.register({ kind: "size",
-            name: "status_pages",
+            id: "status_pages",
             label: "Status pages",
             description: "Number of status pages (bucketed).",
             collect: async () => {
@@ -184,10 +184,10 @@ export default createBackendPlugin({
         // (validated against the live widget registry, confirmed on a card),
         // guided by the discover -> draft -> propose -> publish playbook.
         env.getExtensionPoint(aiToolExtensionPoint).register(
-          { tool: createStatusPageProposeTool({
+          createStatusPageProposeTool({
             registry,
             isSlugTaken: (args) => service.isSlugTaken(args),
-          }) },
+          }),
         );
         const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildStatusPageGuidance()) {
@@ -298,9 +298,9 @@ export default createBackendPlugin({
           commands: [
             {
               id: "list",
-              title: "Status pages",
+              label: "Status pages",
               subtitle: "View and manage public status pages",
-              iconName: "MonitorCheck",
+              icon: "MonitorCheck",
               route: resolveRoute(statusPageRoutes.routes.list),
               gate: { procedure: statusPageContract.listStatusPages },
             },

@@ -4,7 +4,7 @@ import {
   healthCheckAccess,
   healthcheckRoutes,
   type HealthcheckSignalStatuses,
-  type SystemHealthStatusResponse } from "@checkstack/healthcheck-common";
+  type SystemHealthStatusResponse, pluginMetadata } from "@checkstack/healthcheck-common";
 import {
   defineTriageIssueKind,
   type TriageIssueDraft,
@@ -32,7 +32,8 @@ export const HEALTHCHECK_TRIAGE_SOURCE_ID = "healthcheck.issues";
  * The triage issue kind this plugin reports.
  */
 export const CHECK_TRIAGE_KIND = defineTriageIssueKind({
-  id: "healthcheck.check",
+  plugin: pluginMetadata,
+  id: "check",
   label: "Check",
   reason: "Failing check",
 });
@@ -246,8 +247,8 @@ export function createHealthcheckTriageSource({
   now?: () => Date;
 }): TriageIssueSource {
   return {
-    sourceId: HEALTHCHECK_TRIAGE_SOURCE_ID,
-    title: "Health checks",
+    id: HEALTHCHECK_TRIAGE_SOURCE_ID,
+    label: "Health checks",
     kinds: [CHECK_TRIAGE_KIND],
     accessRule: healthCheckAccess.status,
     // Status is system-attached data with no grants of its own: a caller

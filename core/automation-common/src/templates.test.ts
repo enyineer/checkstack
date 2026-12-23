@@ -1,14 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import {
-  AutomationTemplateSchema,
   defineAutomationTemplate,
   findAutomationTemplate,
   qualifiedCapabilityId,
+  toAutomationTemplate,
 } from "./templates";
 
 const valid = {
   id: "notify-on-outage",
-  name: "Notify on outage",
+  label: "Notify on outage",
   description: "Notifies someone.",
   category: "Alerting",
   definition: {
@@ -27,14 +27,14 @@ describe("defineAutomationTemplate", () => {
     expect(() =>
       defineAutomationTemplate({
         ...valid,
-        name: "",
+        label: "",
         definition: {
           ...valid.definition,
           // A `{{ }}`-wrapped condition fails at dispatch time; caught here.
           conditions: ["{{ trigger.payload.x }}"],
         },
       }),
-    ).toThrow(/Automation template "notify-on-outage" is invalid: name: .*conditions/);
+    ).toThrow(/Automation template "notify-on-outage" is invalid: label: .*conditions/);
   });
 });
 
@@ -46,14 +46,22 @@ describe("qualifiedCapabilityId", () => {
   });
 });
 
-describe("AutomationTemplateSchema", () => {
-  it("accepts legacy ids a moved template was served under", () => {
-    const parsed = AutomationTemplateSchema.parse({
-      ...valid,
-      id: "healthcheck.notify-on-outage",
+describe("toAutomationTemplate", () => {
+  it("serves the label as the name and keeps the legacy ids of a moved template", () => {
+    const parsed = toAutomationTemplate({
+      template: {
+        ...valid,
+        id: "healthcheck.notify-on-outage",
+        legacyIds: ["automation.notify-on-outage"],
+      },
       ownerPluginId: "healthcheck",
-      legacyIds: ["automation.notify-on-outage"],
     });
+    expect(parsed).toMatchObject({
+      name: "Notify on outage",
+      description: "Notifies someone.",
+      ownerPluginId: "healthcheck",
+    });
+    expect("label" in parsed).toBe(false);
     expect(parsed.legacyIds).toEqual(["automation.notify-on-outage"]);
   });
 });

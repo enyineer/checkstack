@@ -16,8 +16,8 @@ import {
 
 const meta = testPluginMetadata({ pluginId: "test" });
 const NOW = new Date("2026-12-07T12:00:00Z");
-const hcRule = defineAccessRule(testPluginMetadata({ pluginId: "healthcheck" }), { label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" });
-const anomalyRule = defineAccessRule(testPluginMetadata({ pluginId: "anomaly" }), { label: "Anomaly feed", labelPlural: "Anomaly feeds", resource: "anomaly_feed", level: "read", description: "a" });
+const hcRule = defineAccessRule({ plugin: testPluginMetadata({ pluginId: "healthcheck" }), label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" });
+const anomalyRule = defineAccessRule({ plugin: testPluginMetadata({ pluginId: "anomaly" }), label: "Anomaly feed", labelPlural: "Anomaly feeds", resource: "anomaly_feed", level: "read", description: "a" });
 
 const draft = (overrides: Partial<TriageIssueDraft>): TriageIssueDraft => ({
   systemId: "s1",
@@ -147,7 +147,7 @@ function setup({
 } = {}) {
   const registry = createTriageRegistry();
   registry.addSource({ source: {
-      sourceId: "test.healthcheck", title: "Test title",
+      id: "test.healthcheck", label: "Test title",
       kinds: [testKind("test.check")],
       accessRule: hcRule,
       readAll: async () => [
@@ -159,7 +159,7 @@ function setup({
     }, owner: meta });
   if (early) {
     registry.addSource({ source: {
-        sourceId: "test.anomaly", title: "Test title",
+        id: "test.anomaly", label: "Test title",
         kinds: [testKind("test.anomaly")],
         accessRule: anomalyRule,
         readAll: async () => [],
@@ -234,7 +234,7 @@ describe("getIssues.outsideScope never counts a system the caller cannot read", 
   it("follows the environment filter like the listed groups", async () => {
     const registry = createTriageRegistry();
     registry.addSource({ source: {
-        sourceId: "test.healthcheck", title: "Test title",
+        id: "test.healthcheck", label: "Test title",
         kinds: [testKind("test.check")],
         accessRule: hcRule,
         readAll: async () => [

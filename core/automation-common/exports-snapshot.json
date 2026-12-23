@@ -51,7 +51,6 @@
       "AutomationTemplateInfo": "type",
       "AutomationTemplateInfoSchema": "const",
       "AutomationTemplateInput": "type",
-      "AutomationTemplateInputSchema": "const",
       "AutomationTemplateRequirement": "type",
       "AutomationTemplateRequirementKind": "type",
       "AutomationTemplateRequirementKindSchema": "const",
@@ -314,6 +313,7 @@
       "subjectConditionWarnings": "function",
       "subjectFromScope": "function",
       "subjectProvisionOfJsonSchema": "function",
+      "toAutomationTemplate": "function",
       "toShellEnvKey": "function"
     }
   },

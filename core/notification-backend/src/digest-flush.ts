@@ -1,5 +1,5 @@
-import { isStale, type Logger } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { isStale } from "@checkstack/backend-api";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 import type { DigestDeliveryOutcome } from "./external-delivery";
 import type { DigestStore, HeldItem } from "./delivery-stores";
 import { teamChannelIdOfRecipient } from "./team-channels";

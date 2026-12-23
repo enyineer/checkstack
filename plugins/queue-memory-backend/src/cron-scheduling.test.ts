@@ -16,7 +16,7 @@ import {
   mock,
 } from "bun:test";
 import { InMemoryQueue } from "./memory-queue";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 const mockError = mock(() => {});
 const testLogger: Logger = {

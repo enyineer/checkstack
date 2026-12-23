@@ -9,19 +9,11 @@ import {
   catalogRoutes,
   pluginMetadata,
 } from "@checkstack/catalog-common";
-import {
-  isGuestPrincipal,
-  principalGrantedRuleIds,
-  type TriageScopeProvider,
-  type TriageSystemDescription,
-  type TriageSystemDirectory,
-} from "@checkstack/triage-backend-api";
+import { type TriageSystemDescription, type TriageSystemDirectory } from "@checkstack/triage-backend-api/host";
+import { isGuestPrincipal, principalGrantedRuleIds, type TriageScopeProvider } from "@checkstack/triage-backend-api";
 
 /** The catalog's grant key for systems (`catalog.system`). */
-export const SYSTEM_OBJECT_TYPE = qualifyResourceType(
-  pluginMetadata.pluginId,
-  catalogAccess.system.read.resource,
-);
+export const SYSTEM_OBJECT_TYPE = qualifyResourceType({ pluginId: pluginMetadata.pluginId, resource: catalogAccess.system.read.resource });
 
 /** The slice of auth's S2S client the catalog's triage wiring needs. */
 export interface TriageAuthClient {
@@ -95,7 +87,7 @@ export function createTeamsTriageScope({
   authClient: Pick<TriageAuthClient, "listObjectsForTeams">;
 }): TriageScopeProvider {
   return {
-    scope: "catalog.teams",
+    id: "catalog.teams",
     label: "My teams",
     summary: "Showing systems owned by your teams",
     emptyText:

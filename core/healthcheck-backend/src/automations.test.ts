@@ -3,9 +3,11 @@
  */
 import { triggerPayloadSchema } from "@checkstack/automation-backend-api";
 import { describe, expect, it, mock } from "bun:test";
-import { coreHooks, toJsonSchema } from "@checkstack/backend-api";
+import { coreHooks } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
 import { healthCheckResourceTypes } from "@checkstack/healthcheck-common";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { QueueManager } from "@checkstack/queue-api";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
@@ -215,8 +217,8 @@ describe("healthcheck.run_now", () => {
       config: { systemId: "sys-1", configurationId: "cfg-1" } as never,
     });
 
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("sys-1:cfg-1");
     expect(enqueueMock).toHaveBeenCalledTimes(1);
     expect(enqueueMock.mock.calls[0]![0]).toEqual({
@@ -247,7 +249,7 @@ describe("healthcheck.run_now", () => {
       config: { systemId: "sys-1", configurationId: "cfg-1" } as never,
     });
 
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(enqueueMock).toHaveBeenCalledTimes(2);
     expect(enqueueMock.mock.calls[0]![0]).toEqual({
       data: {
@@ -284,8 +286,8 @@ describe("healthcheck.enable_assignment", () => {
       config: { systemId: "sys-1", configurationId: "cfg-1" } as never,
     });
 
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect((result.artifact as { enabled: boolean }).enabled).toBe(true);
     expect(service.setMock.mock.calls[0]!.slice(0, 3)).toEqual(["sys-1", "cfg-1", true]);
     // `core.resource.updated` rides the write's transaction; assignmentChanged follows.
@@ -322,8 +324,8 @@ describe("healthcheck.enable_assignment", () => {
       config: { systemId: "sys-1", configurationId: "missing" } as never,
     });
 
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/Assignment not found/);
     expect(emitHook).not.toHaveBeenCalled();
   });
@@ -347,8 +349,8 @@ describe("healthcheck.disable_assignment", () => {
       config: { systemId: "sys-1", configurationId: "cfg-1" } as never,
     });
 
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect((result.artifact as { enabled: boolean }).enabled).toBe(false);
     expect(service.setMock.mock.calls[0]!.slice(0, 3)).toEqual(["sys-1", "cfg-1", false]);
     const updatedCall = emitHook.mock.calls[0]![0] as unknown as { hook: unknown; tx: unknown };
@@ -398,7 +400,7 @@ describe("healthcheck.run_now dry run", () => {
   it("lists the jobs it would enqueue and enqueues none", async () => {
     const { actions, enqueueMock } = dryRunSetup({ assigned: true });
     const result = await actions[0]!.dryRun!(dryCtx);
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.dryRun?.summary).toContain("2 one-off run(s)");
     expect(result.dryRun?.payload).toEqual({
       queue: expect.any(String),
@@ -413,7 +415,7 @@ describe("healthcheck.run_now dry run", () => {
   it("reports a missing assignment", async () => {
     const { actions, enqueueMock } = dryRunSetup({ assigned: false });
     const result = await actions[0]!.dryRun!(dryCtx);
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("Assignment not found");
     expect(enqueueMock).not.toHaveBeenCalled();
   });
@@ -426,7 +428,7 @@ describe("healthcheck enable/disable assignment dry run", () => {
       enabled: false,
     });
     const result = await actions[1]!.dryRun!(dryCtx);
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.dryRun?.payload).toEqual({
       systemId: "sys-1",
       configurationId: "cfg-1",
@@ -451,7 +453,7 @@ describe("healthcheck enable/disable assignment dry run", () => {
     const { actions, setAssignmentEnabled } = dryRunSetup({ assigned: false });
     for (const index of [1, 2]) {
       const result = await actions[index]!.dryRun!(dryCtx);
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("Assignment not found");
     }
     expect(setAssignmentEnabled).not.toHaveBeenCalled();

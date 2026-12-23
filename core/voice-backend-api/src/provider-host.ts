@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/voice-common";
 import { createServiceRef } from "@checkstack/backend-api";
 import type { FlowNodeRegistry } from "./flow-node";
 import type {
@@ -59,4 +60,4 @@ export interface VoiceProviderHost {
 
 /** Provided by `voice-backend`; consumed by providers that report from webhooks. */
 export const voiceProviderHostRef =
-  createServiceRef<VoiceProviderHost>("voice.providerHost");
+  createServiceRef<VoiceProviderHost>({ plugin: pluginMetadata, id: "providerHost" });

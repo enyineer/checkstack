@@ -18,9 +18,9 @@ Register a satellite capability handler that ingests the telemetry a satellite f
 Interface (`SatelliteCapabilityRegistry`):
 
 ```ts
-register(handler: SatelliteCapabilityHandler): void;
-/** Ask the core to rebuild + push `capability_config` for `kind` to the given satellite (or to all connected satellites when `satelliteId` is omitted). Cross-pod: satellite-backend fans this out via a broadcast domain event so whichever pod holds the socket does the push. */
-notifyCapabilityConfigChanged(input: { kind: string; satelliteId?: string; }): void;
+register<TPayload>(handler: SatelliteCapabilityHandler<TPayload>): void;
+/** Ask the core to rebuild + push the `capability_config` of a capability to the given satellite (or to all connected satellites when `satelliteId` is omitted). Cross-pod: satellite-backend fans this out via a broadcast domain event so whichever pod holds the socket does the push. */
+notifyCapabilityConfigChanged(input: { capabilityId: string; satelliteId?: string; }): void;
 ```
 
 Usage:
@@ -30,5 +30,5 @@ import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(satelliteCapabilityExtensionPoint).register(/* handler: SatelliteCapabilityHandler */);
+env.getExtensionPoint(satelliteCapabilityExtensionPoint).register(/* handler: SatelliteCapabilityHandler<TPayload> */);
 ```

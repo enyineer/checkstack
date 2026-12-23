@@ -6,7 +6,7 @@ import {
 import { aboutSettingsPage, pluginMetadata } from "@checkstack/about-common";
 import { AboutMenuItem } from "./AboutMenuItem";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 export const aboutPlugin = createFrontendPlugin({

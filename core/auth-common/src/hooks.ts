@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { defineHook } from "@checkstack/common";
 
@@ -28,7 +29,8 @@ export const authGrantHooks = {
    * affected objects, empty when unknown (team deleted).
    */
   teamGrantsChanged: defineHook({
-    id: "auth.team-grants.changed",
+    plugin: pluginMetadata,
+    id: "team-grants.changed",
     version: 1,
     description: "Team grants changed.",
     payload: TeamGrantsChangedSchema,
@@ -46,7 +48,8 @@ export const authAuditHooks = {
    * display prefix only, never the token or its hash.
    */
   personalAccessTokenChanged: defineHook({
-    id: "auth.personal-access-token.changed",
+    plugin: pluginMetadata,
+    id: "personal-access-token.changed",
     version: 1,
     description: "A personal access token changed.",
     payload: z.object({

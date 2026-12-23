@@ -9,11 +9,6 @@
  *   `problem` artifact later steps (and other automations) can use.
  */
 import { z } from "zod";
-import {
-  configString,
-  Versioned,
-  withConfigMeta,
-} from "@checkstack/backend-api";
 import type { ProblemKindHandle, ProblemNotifyContext } from "@checkstack/problems-backend-api";
 import {
   ProblemSeveritySchema,
@@ -36,7 +31,15 @@ import {
   deriveAutomationProblemKey,
   type automationRunFailingProblem,
 } from "@checkstack/automation-common";
-import { countLabel, resolveRoute, toStoredText, type StoredText } from "@checkstack/common";
+import {
+  countLabel,
+  resolveRoute,
+  toStoredText,
+  type StoredText,
+  configString,
+  Versioned,
+  withConfigMeta,
+} from "@checkstack/common";
 import type { RunFailureContext } from "./run-failure-context";
 import { automationRoutes } from "@checkstack/automation-common";
 import { defineAction, defineArtifactType } from "@checkstack/automation-backend-api";
@@ -340,7 +343,7 @@ export function buildRunFailingDispatch({
   const name = problem.evidenceLatest.automationName;
   const recovered = message === "recovered";
   return {
-    alertTypeId: automationProblemsAlertType.alertTypeId,
+    alertTypeId: automationProblemsAlertType.id,
     about: [automationProblemsAlertType.about(automationTarget, problem.key.automationId)],
     subjects: [
       createAutomationSubject({
@@ -532,7 +535,7 @@ function artifactOf({
     problemId: result.problemId,
     href: result.href,
     state: result.state,
-    kindId: automationProblem.kindId,
+    kindId: automationProblem.id,
     key: key.key,
     systemId: key.systemId,
     environmentId: key.environmentId,
@@ -590,7 +593,7 @@ export function createOpenProblemAction({ handle, loadAutomationName, now = () =
     execute: async ({ config, automationId, runId, logger }) => {
       const { key, issues } = resolveProblemSubject({ automationId, config });
       const problems = [...issues, ...factIssues(config.facts)];
-      if (problems.length > 0) return { success: false, error: problems.join(" ") };
+      if (problems.length > 0) return { ok: false, error: problems.join(" ") };
       const automationName = (await loadAutomationName(automationId)) ?? "Unknown automation";
       const result = await handle.report({
         key,
@@ -612,7 +615,7 @@ export function createOpenProblemAction({ handle, loadAutomationName, now = () =
       });
       logger.info(`Problem ${result.problemId ?? "?"} is ${result.state ?? "unchanged"} (key ${key.key})`);
       return {
-        success: true,
+        ok: true,
         ...(result.problemId ? { externalId: result.problemId } : {}),
         artifactKey: key.systemId ?? key.key,
         artifact: artifactOf({ key, result, title: config.title }),
@@ -660,12 +663,12 @@ export function createCloseProblemAction({ handle, loadAutomationName, now = () 
     execute: async ({ config, automationId, runId, logger }) => {
       const { key, issues } = resolveProblemSubject({ automationId, config });
       const problems = [...issues, ...factIssues(config.facts)];
-      if (problems.length > 0) return { success: false, error: problems.join(" ") };
+      if (problems.length > 0) return { ok: false, error: problems.join(" ") };
       const active = await handle.findActive(key);
       if (!active) {
         logger.info(`No open problem with key ${key.key}; nothing to close`);
         return {
-          success: true,
+          ok: true,
           artifact: artifactOf({ key, result: { problemId: null, href: null, state: null }, title: null }),
         };
       }
@@ -689,7 +692,7 @@ export function createCloseProblemAction({ handle, loadAutomationName, now = () 
       });
       logger.info(`Problem ${active.id} is ${result.state ?? "unchanged"} (key ${key.key})`);
       return {
-        success: true,
+        ok: true,
         externalId: active.id,
         artifactKey: key.systemId ?? key.key,
         artifact: artifactOf({ key, result, title: active.title }),
@@ -708,7 +711,7 @@ export function buildAutomationProblemDispatch({
   const name = problem.evidenceLatest.automationName;
   const recovered = message === "recovered";
   return {
-    alertTypeId: automationProblemsAlertType.alertTypeId,
+    alertTypeId: automationProblemsAlertType.id,
     about: [automationProblemsAlertType.about(automationTarget, problem.key.automationId)],
     subjects: [
       createAutomationSubject({

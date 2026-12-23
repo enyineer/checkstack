@@ -41,6 +41,6 @@ describe("a problem with a malformed story", () => {
 
     expect(reports).toHaveLength(1);
     expect(reports[0]?.story).toBeUndefined();
-    expect(warnings.join()).toContain(fixtureHealthKind.kindId);
+    expect(warnings.join()).toContain(fixtureHealthKind.id);
   });
 });

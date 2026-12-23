@@ -39,7 +39,9 @@ const migrationsFolder = resolve(
   "drizzle",
 );
 
-const systems = defineResource({ pluginId: "catalog" }, "system", {
+const systems = defineResource({
+  plugin: { pluginId: "catalog" },
+  id: "system",
   label: "System",
   labelPlural: "Systems",
   levels: { read: { description: "View systems" }, manage: { description: "Edit" } },

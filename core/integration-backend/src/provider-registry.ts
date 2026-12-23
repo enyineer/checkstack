@@ -2,9 +2,8 @@ import type { PluginMetadata } from "@checkstack/common";
 import {
   createOwnedRegistry,
   enforceConfigBounds,
-  toJsonSchema,
-  validateSecretIds,
 } from "@checkstack/backend-api";
+import { toJsonSchema, validateSecretIds } from "@checkstack/common";
 import type {
   ErasedIntegrationProvider,
   RegisteredIntegrationProvider,
@@ -19,7 +18,7 @@ import type {
  */
 export interface IntegrationProviderRegistry {
   /**
-   * Register an integration provider, erased by `defineIntegrationProvider`.
+   * Register an integration provider, erased by `eraseIntegrationProvider`.
    * Called via the extension point during plugin registration.
    */
   register(

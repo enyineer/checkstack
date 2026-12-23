@@ -1,6 +1,7 @@
 import { and, inArray, lt } from "drizzle-orm";
 import type { CallEvent, CallStatus } from "@checkstack/voice-common";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { callRecords } from "./schema";
 import type * as schema from "./schema";
 

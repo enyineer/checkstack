@@ -3,8 +3,9 @@ import {
   extractErrorMessage,
   isRuleGranted,
   resolveText,
+  type Logger,
 } from "@checkstack/common";
-import { coreServices, type Logger } from "@checkstack/backend-api";
+import { coreServices } from "@checkstack/backend-api";
 import { maskSecrets, maskSecretsDeep } from "@checkstack/secrets-common";
 import type {
   StepTestContext,
@@ -216,7 +217,7 @@ export async function runStepTest(args: RunStepTestArgs): Promise<StepTestResult
     // panel shows the same error so a passing test means a passing run.
     if (
       mode === "execute" &&
-      result.success &&
+      result.ok &&
       registered.produces &&
       result.artifact !== undefined
     ) {
@@ -243,10 +244,10 @@ export async function runStepTest(args: RunStepTestArgs): Promise<StepTestResult
       ...base,
       executed: true,
       renderedConfig: shown,
-      success: result.success,
+      success: result.ok,
       artifact: maskDeep(result.artifact),
       dryRun: mode === "dryRun" ? maskDeep(result.dryRun) : undefined,
-      error: result.success
+      error: result.ok
         ? undefined
         : maskText(
             actionErrorMessage({ error: result.error }) ??

@@ -1,4 +1,5 @@
-import type { Logger, RpcService } from "@checkstack/backend-api";
+import type { RpcService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { IngestAuthenticator } from "@checkstack/ingest-utils";
 import { RateLimiter } from "@checkstack/ingest-utils";
 import type { PushTokenVerifier } from "@checkstack/telemetry-backend-api";

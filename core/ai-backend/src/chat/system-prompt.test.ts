@@ -275,13 +275,13 @@ describe("tool placeholders in the prompt sections", () => {
       // stand-in with the same name is enough for placeholder resolution.
       {
         ...createFindToolsTool({ getCandidates: () => [] }),
-        name: "system.issues",
+        id: "system.issues",
       },
       createFindToolsTool({ getCandidates: () => [] }),
     ];
     for (const tool of tools) {
-      const name = tool.name.includes(".") ? tool.name : `ai.${tool.name}`;
-      registry.register({ ...tool, name });
+      const name = tool.id.includes(".") ? tool.id : `ai.${tool.id}`;
+      registry.register({ ...tool, id: name });
     }
     return registry;
   }
@@ -329,7 +329,7 @@ describe("tool placeholders in the prompt sections", () => {
 
   test("rendering the full real tool set leaves no raw placeholder in either prompt", () => {
     const registry = buildRealRegistry();
-    const availableNames = new Set(registry.getTools().map((t) => t.name));
+    const availableNames = new Set(registry.getTools().map((t) => t.id));
     expect(
       buildChatSystemPrompt({ mode: "approve", availableNames }),
     ).not.toContain("{{tool:");

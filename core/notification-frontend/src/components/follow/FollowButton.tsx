@@ -14,7 +14,7 @@ import {
   linkClass,
 } from "@checkstack/ui";
 import { accessApiRef, readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, resolveText } from "@checkstack/common";
 import {
   FOLLOW_EVERYTHING,
   NotificationApi,
@@ -64,7 +64,7 @@ import {
 export type FollowButtonProps =
   | {
       /** The target definition (only its id is read). */
-      target: Pick<AnyNotificationTarget, "targetTypeId">;
+      target: Pick<AnyNotificationTarget, "id">;
       resourceKey: string;
       /** The resource's name, for the menu title and your follow list. */
       label: string;
@@ -112,7 +112,7 @@ function FollowButtonInner(props: FollowButtonProps) {
   const subject: FollowSubject = isEverything
     ? FOLLOW_EVERYTHING
     : {
-        targetTypeId: props.target.targetTypeId,
+        targetTypeId: props.target.id,
         resourceKey: props.resourceKey,
         ...(props.parents ? { parents: [...props.parents] } : {}),
       };
@@ -157,16 +157,16 @@ function FollowButtonInner(props: FollowButtonProps) {
 
   // A list page's button is about one alert type on "everything".
   const presetEntry = presetAlertType
-    ? state?.alertTypes.find((t) => t.alertTypeId === presetAlertType.alertTypeId)
+    ? state?.alertTypes.find((t) => t.alertTypeId === presetAlertType.id)
     : undefined;
   const presetOn = presetAlertType
-    ? alertTypeOn({ state, alertTypeId: presetAlertType.alertTypeId })
+    ? alertTypeOn({ state, alertTypeId: presetAlertType.id })
     : false;
   const kind = presetAlertType ? (presetOn ? "following" : "off") : status.kind;
   const text = followButtonLabel({
     kind,
     viaLabel: status.kind === "inherited" ? status.via.label : undefined,
-    alertTypeTitle: presetAlertType?.display.title,
+    alertTypeTitle: presetAlertType ? resolveText(presetAlertType.label) : undefined,
   });
 
   const toggle = ({ entry, on }: { entry: AlertTypeEntry; on: boolean }) => {
@@ -177,7 +177,7 @@ function FollowButtonInner(props: FollowButtonProps) {
   const primaryClick = () => {
     if (presetAlertType) {
       toggle({
-        entry: presetEntry ?? { alertTypeId: presetAlertType.alertTypeId, state: "off" },
+        entry: presetEntry ?? { alertTypeId: presetAlertType.id, state: "off" },
         on: !presetOn,
       });
       return;

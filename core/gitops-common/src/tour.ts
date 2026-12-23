@@ -10,8 +10,8 @@ export const gitopsTourContribution = defineTourContribution({
   chapters: [
   defineTourChapter({
     plugin: pluginMetadata,
-    key: "gitops",
-    title: "Settings and GitOps",
+    id: "gitops",
+    label: "Settings and GitOps",
     promise: "Find every setting, and keep your catalog and health checks as YAML in Git.",
     order: 110,
     since: "1.0.0",

@@ -7,8 +7,8 @@ import { pluginMetadata } from "./plugin-metadata";
  * Frontend components listening to this signal should refetch active announcements.
  */
 export const ANNOUNCEMENT_UPDATED = createSignal({
-  pluginMetadata,
-  event: "updated",
+  plugin: pluginMetadata,
+  id: "updated",
   scope: "plugin",
   payloadSchema: z.object({
     announcementId: z.string(),

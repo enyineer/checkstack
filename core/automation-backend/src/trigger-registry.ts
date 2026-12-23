@@ -2,9 +2,8 @@ import type { PluginIdentity } from "@checkstack/common";
 import {
   createOwnedRegistry,
   enforceConfigBounds,
-  toJsonSchema,
-  Versioned,
 } from "@checkstack/backend-api";
+import { toJsonSchema, Versioned } from "@checkstack/common";
 import { subjectProvisionOfJsonSchema } from "@checkstack/automation-common";
 import type {
   DefinedTrigger,

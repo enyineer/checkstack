@@ -88,7 +88,7 @@ function setup({ now }: { now: { value: Date } }) {
       pluginId: kind.ownerPluginId,
       registration: {
         notify: async ({ message, idempotencyKey, problem, defaultFollowerUserIds }) => {
-          sent.push({ kindId: kind.kindId, message, idempotencyKey, problemId: problem.id, defaultFollowerUserIds });
+          sent.push({ kindId: kind.id, message, idempotencyKey, problemId: problem.id, defaultFollowerUserIds });
         },
       },
     });
@@ -224,7 +224,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     // (and so the dedupe key) is unchanged, so the open problem continues.
     const evolved = defineProblemKind({
       plugin: { pluginId: fixtureHealthKind.ownerPluginId },
-      localId: fixtureHealthKind.localId,
+      id: fixtureHealthKind.localId,
       label: fixtureHealthKind.label,
       description: fixtureHealthKind.description,
       icon: fixtureHealthKind.icon,
@@ -348,7 +348,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     expect(first!.payload).toMatchObject({
       event: "opened",
       problemId: opened.problemId!,
-      kindId: fixtureHealthKind.kindId,
+      kindId: fixtureHealthKind.id,
       kindLabel: fixtureHealthKind.label,
       title: "Checkout failing",
       severity: "error",
@@ -415,7 +415,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
       Array.from({ length: 10 }, (_, i) =>
         (i % 2 === 0 ? env.store : otherStore).applyReport({
           identity: {
-            kindId: fixtureHealthKind.kindId,
+            kindId: fixtureHealthKind.id,
             dedupeKey: fixtureHealthKind.dedupeKey(systemKey),
             key: systemKey,
             keyVersion: 1,
@@ -569,7 +569,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
         input: { limit: 50, offset: 0 },
       });
       const kinds = new Set(all.problems.map((p) => p.kindId));
-      for (const kindId of [fixtureHealthKind.kindId, fixtureAnomalyKind.kindId]) {
+      for (const kindId of [fixtureHealthKind.id, fixtureAnomalyKind.id]) {
         expect({ caller: caller.name, kindId, seen: kinds.has(kindId) }).toEqual({
           caller: caller.name,
           kindId,
@@ -577,7 +577,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
         });
       }
       const granted = caller.rules.map((r) => r.qualifiedId);
-      expect({ caller: caller.name, sat: kinds.has(fixtureSatelliteKind.kindId) }).toEqual({
+      expect({ caller: caller.name, sat: kinds.has(fixtureSatelliteKind.id) }).toEqual({
         caller: caller.name,
         sat: caller.isService === true || isRuleGranted({ granted, rule: fixtureSatelliteRule.qualifiedId }),
       });
@@ -591,7 +591,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     // A permalink the caller cannot read is NOT_FOUND, not FORBIDDEN.
     const anomalyRow = await pool.query(
       `SELECT id FROM problems WHERE kind_id = $1`,
-      [fixtureAnomalyKind.kindId],
+      [fixtureAnomalyKind.id],
     );
     const [readerWithoutAnomaly] = leakMatrixCallers;
     expect(

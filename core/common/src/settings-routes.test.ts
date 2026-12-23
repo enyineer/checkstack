@@ -4,7 +4,9 @@ import { settingsRoutes } from "./settings-routes";
 import { defineResource } from "./access-utils";
 import type { SettingsSectionDescriptor } from "./settings";
 
-const access = defineResource({ pluginId: "x" }, "thing", {
+const access = defineResource({
+  plugin: { pluginId: "x" },
+  id: "thing",
   label: "Thing",
   labelPlural: "Things",
   levels: { read: { description: "read" }, manage: { description: "manage" } },

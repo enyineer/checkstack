@@ -11,13 +11,13 @@ import { containsPattern, namesToResources } from "@checkstack/backend-api";
 
 import type {
   SafeDatabase,
-  Logger,
   RpcService,
   RpcClient,
   EventBus,
   EmitHookFn,
   ResourceRegistration,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   createEnvironmentValidator,
   type TelemetrySourceLifecycle,

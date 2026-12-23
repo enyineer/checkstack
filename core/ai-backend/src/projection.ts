@@ -66,18 +66,18 @@ const PreviewSchema = z.object({
   diff: z.record(z.string(), z.string()).optional(),
 });
 
-/** A required human title: a non-empty string or a message ref. */
-const TitleSchema = z.union([
+/** A required human label: a non-empty string or a message ref. */
+const LabelSchema = z.union([
   z.string().trim().min(1),
   z.custom<Text>((value) => isMessageRef(value)),
 ]);
 
 export const AiExposureSchema = z.union([
   z.object({
-    title: TitleSchema,
+    label: LabelSchema,
     effect: AiEffectSchema,
     description: z.string().trim().min(1),
-    name: z.string().min(1).optional(),
+    id: z.string().min(1).optional(),
     transports: AiTransportsSchema.optional(),
     core: z.boolean().optional(),
     callAssistant: z.literal(true).optional(),
@@ -85,7 +85,7 @@ export const AiExposureSchema = z.union([
     preview: PreviewSchema.optional(),
   }),
   z.object({ exclude: z.string().trim().min(1) }),
-  z.object({ handTool: z.object({ name: z.string().trim().min(1) }) }),
+  z.object({ handTool: z.object({ id: z.string().trim().min(1) }) }),
 ]);
 
 /** One procedure that is projected into a tool. */
@@ -125,9 +125,9 @@ export function projectedToolName({
 }: {
   pluginId: string;
   procedureKey: string;
-  exposure: Pick<AiToolExposure, "name">;
+  exposure: Pick<AiToolExposure, "id">;
 }): string {
-  return exposure.name ?? `${pluginId}.${procedureKey}`;
+  return exposure.id ?? `${pluginId}.${procedureKey}`;
 }
 
 /**
@@ -168,7 +168,7 @@ export function collectContractExposures({
         out.handTools.push({
           pluginId,
           procedureKey,
-          handTool: exposure.handTool.name,
+          handTool: exposure.handTool.id,
         });
         continue;
       }
@@ -410,11 +410,11 @@ export function buildProjectedTool({
   const teamGate = deriveTeamGate({ procedure });
 
   const tool: RegisteredAiTool = {
-    name: projectedToolName({ pluginId, procedureKey, exposure }),
+    id: projectedToolName({ pluginId, procedureKey, exposure }),
     description: def.meta?.deprecated
       ? `DEPRECATED, avoid this tool${def.meta.deprecated.use ? ` and use ${def.meta.deprecated.use} instead` : ""}. ${exposure.description}`
       : exposure.description,
-    title: exposure.title,
+    label: exposure.label,
     effect: exposure.effect,
     input,
     output: def.outputSchema,

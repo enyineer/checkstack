@@ -8,9 +8,10 @@ import {
   maintenanceContract,
   MAINTENANCE_UPDATED,
   ListMaintenancesInputSchema } from "@checkstack/maintenance-common";
-import { OUTWARD_STALE_AFTER_SECONDS, isStale,
+import {
+  OUTWARD_STALE_AFTER_SECONDS,
+  isStale,
   readScopeOf,
-  Logger,
   resolveActor,
   implementContract,
   notFound,
@@ -24,7 +25,11 @@ import {
   findUnattachableSystems,
 } from "@checkstack/catalog-common";
 import { AuthApi } from "@checkstack/auth-common";
-import { filterIdsByReadScope, type InferClient } from "@checkstack/common";
+import {
+  filterIdsByReadScope,
+  type InferClient,
+  Logger,
+} from "@checkstack/common";
 import {
   notifyAffectedSystems,
   removeMaintenanceFollowResource,

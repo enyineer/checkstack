@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import type { Logger, VerificationIssueInput } from "@checkstack/backend-api";
+import type { VerificationIssueInput } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   VERIFICATION_EVENT_RETENTION_MS,
   createMemoryVerificationStore,

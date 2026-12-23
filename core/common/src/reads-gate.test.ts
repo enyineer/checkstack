@@ -10,7 +10,9 @@ import {
 } from "./gate";
 import { readsGate } from "./reads-gate";
 
-const widget = defineResource({ pluginId: "demo" }, "widget", {
+const widget = defineResource({
+  plugin: { pluginId: "demo" },
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: { read: { description: "read" }, manage: { description: "manage" } },

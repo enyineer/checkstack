@@ -48,7 +48,7 @@ export function createStarredTriageScope({
   store: Pick<NavigationStore, "listItems">;
 }): TriageScopeProvider {
   return {
-    scope: "navigation.starred",
+    id: "navigation.starred",
     label: "Starred",
     summary: "Showing your starred systems",
     emptyText:

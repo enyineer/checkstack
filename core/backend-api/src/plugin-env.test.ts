@@ -68,7 +68,7 @@ describe("createPluginEnv", () => {
   });
 
   it("refuses to contribute from register()", async () => {
-    const point = createExtensionPoint<object>({ id: "host.things" });
+    const point = createExtensionPoint<object>({ plugin: { pluginId: "host" }, id: "things" });
     await expect(
       envAfter({ register: (env) => env.getExtensionPoint(point) }),
     ).rejects.toThrow(/register\(\) only declares.*\[CSP201\]/);
@@ -78,14 +78,14 @@ describe("createPluginEnv", () => {
     const env = await envAfter({});
     expect(() =>
       env.registerExtensionPoint({
-        ref: createExtensionPoint<object>({ id: "acme.things" }),
+        ref: createExtensionPoint<object>({ plugin: { pluginId: "acme" }, id: "things" }),
         create: () => ({}),
       }),
     ).toThrow("[CSP208]");
   });
 
   it("refuses a resource of another plugin", async () => {
-    const theirs = defineResource(testPluginMetadata({ pluginId: "theirs" }), "thing", {
+    const theirs = defineResource({ plugin: testPluginMetadata({ pluginId: "theirs" }), id: "thing",
       label: "Thing",
       labelPlural: "Things",
       levels: { read: { description: "See." }, manage: { description: "Edit." } },
@@ -96,8 +96,13 @@ describe("createPluginEnv", () => {
   });
 
   describe("service and extension point ids of a third-party plugin", () => {
-    const register = (id: string) => (env: BackendPluginRegistry) =>
-      env.registerService({ ref: createServiceRef<object>(id), impl: {} });
+    const register = (fullId: string) => (env: BackendPluginRegistry) => {
+      const [pluginId, id] = fullId.split(".");
+      env.registerService({
+        ref: createServiceRef<object>({ plugin: { pluginId }, id }),
+        impl: {},
+      });
+    };
 
     it("must start with its plugin id", async () => {
       await expect(
@@ -109,7 +114,7 @@ describe("createPluginEnv", () => {
           firstParty: false,
           register: (env) =>
             env.registerExtensionPoint({
-              ref: createExtensionPoint<object>({ id: "healthcheck.extra" }),
+              ref: createExtensionPoint<object>({ plugin: { pluginId: "healthcheck" }, id: "extra" }),
               create: () => ({}),
             }),
         }),

@@ -6,13 +6,13 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, setDefaultTimeout } from "bun:test";
 import { resolve } from "node:path";
+import { type SafeDatabase } from "@checkstack/backend-api";
 import {
   Versioned,
   migrationChain,
   secret,
   type Logger,
-  type SafeDatabase,
-} from "@checkstack/backend-api";
+} from "@checkstack/common";
 import { isEncrypted } from "@checkstack/backend-api/host";
 import {
   isIntegrationEnabled,

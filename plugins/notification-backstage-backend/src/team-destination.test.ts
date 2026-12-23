@@ -1,6 +1,6 @@
 import { resolveNotificationInstructions } from "@checkstack/notification-backend-api";
 import { describe, expect, it, mock } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { backstageStrategy, createBackstageStrategy, type BackstageConfig } from "./index";
 import { parseGroupRefInput, parseRecipientRef, searchCatalogGroups } from "./catalog";
 
@@ -84,7 +84,7 @@ describe("backstage team destination", () => {
       layoutConfig: undefined,
       logger,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(bodies[0]).toMatchObject({
       recipients: { type: "entity", entityRef: "group:default/payments" },
       payload: {

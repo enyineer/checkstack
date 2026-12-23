@@ -42,7 +42,7 @@ export function createHealthCheckRegistries(): {
     collectors,
     templates,
     templatePoint: ({ plugin }) => ({
-      registerTemplates: ({ strategyId, templates: contributed }) =>
+      register: ({ strategyId, templates: contributed }) =>
         templates.register({ strategyId, templates: contributed, owner: plugin }),
     }),
     strategyPoint: ({ plugin }) => ({

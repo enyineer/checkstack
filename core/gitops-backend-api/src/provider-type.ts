@@ -1,8 +1,8 @@
+import { pluginMetadata } from "@checkstack/gitops-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type {
   FormDefinition,
-  PluginIcon,
-  Text,
+  RegistryDefinition,
   Versioned,
 } from "@checkstack/common";
 import type { Scraper, ScraperOptions } from "./scraper";
@@ -43,18 +43,8 @@ export interface GitOpsSourceUrlArgs {
  * the local `id`, so two plugins can never collide and a plugin can never
  * claim a type another plugin owns.
  */
-export interface GitOpsProviderType {
-  /** Local id (unqualified); stored on every provider row as `<pluginId>.<id>`. */
-  id: string;
-  /** Name people read, e.g. `GitHub`. */
-  label: Text;
-  description?: Text;
-  /**
-   * Icon of the host in provider lists and the editor: a lucide icon or a
-   * brand icon the UI ships (`"Github"`, `"Gitlab"`). Defaults to a generic
-   * branch icon.
-   */
-  icon?: PluginIcon;
+export interface GitOpsProviderType
+  extends Omit<RegistryDefinition<Record<string, unknown>>, "config"> {
   /**
    * The config form. Its parsed value must carry the stored provider fields
    * (`target`, `pathPattern`, `syncInterval`, `deletionPolicy`, optional
@@ -71,7 +61,7 @@ export interface GitOpsProviderType {
    * the stored extras bumps the version and adds a step, and rows written
    * before the change migrate on read.
    */
-  storedConfig?: Versioned<Record<string, unknown>>;
+  config?: Versioned<Record<string, unknown>>;
   /** Reads the manifest files. */
   scraper: Scraper;
   /**
@@ -106,7 +96,8 @@ export interface GitOpsProviderTypeExtensionPoint {
 /** Register a repository provider type (config form and scraper) with GitOps. */
 export const gitopsProviderTypeExtensionPoint =
   createExtensionPoint<GitOpsProviderTypeExtensionPoint>({
-    id: "gitops.providerType",
+    plugin: pluginMetadata,
+    id: "providerType",
     contributions: { register: { ids: "local" } },
     description:
       "Add a repository host (config form, scraper, source links) GitOps can sync from.",

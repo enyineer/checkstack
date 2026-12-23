@@ -23,14 +23,16 @@
     "@checkstack/metricstream-common": "workspace:*",
     "@checkstack/otlp-wire": "workspace:*",
     "@checkstack/satellite-common": "workspace:*",
+    "@checkstack/script-packages-backend-api": "workspace:*",
     "@checkstack/script-packages-backend": "workspace:*",
     "@checkstack/telemetry-common": "workspace:*",
     "@checkstack/tracestream-common": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {
-    "@checkstack/tsconfig": "workspace:*",
     "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
     "@types/bun": "^1.0.0",
     "typescript": "^5.0.0"
   }

@@ -26,7 +26,8 @@
  * EVERY listener source type uniformly).
  */
 
-import type { Logger, InstanceRuntime } from "@checkstack/backend-api";
+import type { InstanceRuntime } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { EventBus, HookUnsubscribe } from "@checkstack/backend-api";
 import type { SourceBinding } from "@checkstack/telemetry-common";
 import { createBoundSink } from "./bound-sink";

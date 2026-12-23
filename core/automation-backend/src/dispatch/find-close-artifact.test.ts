@@ -6,8 +6,7 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
-import { EMPTY_READ_SCOPE, entityKind } from "@checkstack/common";
+import { EMPTY_READ_SCOPE, entityKind, Versioned } from "@checkstack/common";
 import {
   AutomationDefinitionSchema,
   FindArtifactStepResultSchema,
@@ -48,7 +47,7 @@ const keyedAction = defineAction({ category: "Test",
   }),
   produces: recordedArtifactType,
   execute: async (ctx) => ({
-    success: true,
+    ok: true,
     artifact: { recorded: ctx.config.value },
     artifactKey: ctx.config.key,
   }),

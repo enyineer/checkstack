@@ -1,4 +1,5 @@
-import type { JobDefinition, Logger } from "@checkstack/backend-api";
+import type { JobDefinition } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { db } from "../db";
 import {
   createVerificationService,

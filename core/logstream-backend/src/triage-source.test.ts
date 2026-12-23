@@ -26,7 +26,7 @@ describe("logstream triage source", () => {
         listLinkedStreamStatuses: async () => [],
       },
     });
-    expect(source.sourceId).toBe(LOGSTREAM_TRIAGE_SOURCE_ID);
+    expect(source.id).toBe(LOGSTREAM_TRIAGE_SOURCE_ID);
     expect(source.kinds[0].id).toBe("logstream.log_pattern");
     expect(source.accessRule.pluginId).toBe("logstream");
     expect(source.accessRule.resource).toBe("stream");

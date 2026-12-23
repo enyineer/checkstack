@@ -4,21 +4,22 @@ import { SignalServiceImpl } from "../src/signal-service-impl";
 import { SIGNAL_BROADCAST_HOOK, SIGNAL_USER_HOOK } from "../src/hooks";
 import { createSignal } from "@checkstack/signal-common";
 import { z } from "zod";
-import type { EventBus, Logger } from "@checkstack/backend-api";
+import type { EventBus } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 // Test signals
 const fixturePlugin = testPluginMetadata({ pluginId: "test" });
 
 const TEST_BROADCAST_SIGNAL = createSignal({
-  pluginMetadata: fixturePlugin,
-  event: "broadcast",
+  plugin: fixturePlugin,
+  id: "broadcast",
   scope: "plugin",
   payloadSchema: z.object({ message: z.string() }),
 });
 
 const TEST_USER_SIGNAL = createSignal({
-  pluginMetadata: fixturePlugin,
-  event: "user",
+  plugin: fixturePlugin,
+  id: "user",
   scope: "plugin",
   payloadSchema: z.object({ notification: z.string(), count: z.number() }),
 });

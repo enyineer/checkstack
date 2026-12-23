@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/healthcheck-common";
 import type {
   AssertionSetInput,
   PluginIcon,
@@ -11,14 +12,14 @@ import type {
 import {
   createExtensionPoint,
   createServiceRef,
-  type Versioned,
 } from "@checkstack/backend-api";
+import { type Versioned } from "@checkstack/common";
 import type {
   VersionedAggregated,
   AggregatedResultShape,
   InferAggregatedResult,
 } from "./aggregated-result";
-import type { StrategyCategory } from "@checkstack/healthcheck-common";
+import type { StrategyCategoryId } from "@checkstack/healthcheck-common";
 import type { BaseStrategyConfig } from "./base-strategy-config";
 import type { CollectorRegistry } from "./collector-registry";
 import type { HealthCheckExecution, PushRunRecorder } from "./push-execution";
@@ -200,11 +201,12 @@ export interface HealthCheckStrategy<
   TAggregatedFields extends AggregatedResultShape = AggregatedResultShape,
 > extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> {
   /**
-   * REQUIRED grouping id for the strategy picker. One of the platform's
-   * {@link StrategyCategory} ids; the platform owns each label, so a category is
-   * never shown from its id.
+   * REQUIRED grouping id for the strategy picker: one of the platform's
+   * `StrategyCategory` ids, or `<pluginId>.<id>` for a group of your own.
    */
-  category: StrategyCategory;
+  category: StrategyCategoryId;
+  /** The name of your own group; required with one, ignored otherwise. */
+  categoryLabel?: Text;
   /**
    * Optional operator setup guide, in Markdown. Rendered as a collapsible
    * "Setup guide" callout above the strategy config fields in the health-check
@@ -325,7 +327,7 @@ export interface StrategyTemplate {
    * across every strategy). Absent: the template is listed only under "More
    * types".
    */
-  featured?: number;
+  featuredOrder?: number;
   /** Starting strategy config, merged over the config schema's defaults. */
   config?: Record<string, unknown>;
   /**
@@ -355,12 +357,12 @@ export interface HealthCheckTemplateExtensionPoint {
   /**
    * Offer `templates` for the strategy `strategyId`. Template ids must be
    * unique within that strategy (a clash with the strategy's own template wins
-   * for the strategy). Returns a handle that withdraws them again.
+   * for the strategy).
    */
-  registerTemplates(args: {
+  register(args: {
     strategyId: string;
     templates: ReadonlyArray<StrategyTemplate>;
-  }): { dispose(): void };
+  }): void;
 }
 
 /**
@@ -370,8 +372,9 @@ export interface HealthCheckTemplateExtensionPoint {
  */
 export const healthCheckTemplateExtensionPoint =
   createExtensionPoint<HealthCheckTemplateExtensionPoint>({
-    id: "healthcheck.template",
-    contributions: { registerTemplates: "call" },
+    plugin: pluginMetadata,
+    id: "template",
+    contributions: { register: "call" },
     description:
       "Contribute ready-made templates (a preset config plus starting rules) to a health-check strategy owned by another plugin.",
     since: "1.0.0",
@@ -406,9 +409,8 @@ export interface HealthCheckRegistry {
  */
 export interface HealthCheckStrategyExtensionPoint {
   /**
-   * Contribute a strategy. Returns a handle whose `dispose()` withdraws it again
-   * (stored checks of that kind then report a missing strategy until it is
-   * registered anew).
+   * Contribute a strategy. It leaves when the plugin is uninstalled; stored
+   * checks of that kind then report a missing strategy until it is back.
    */
   register<
     TConfig extends BaseStrategyConfig,
@@ -417,7 +419,7 @@ export interface HealthCheckStrategyExtensionPoint {
     TAggregatedFields extends AggregatedResultShape,
   >(
     strategy: HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields>,
-  ): { dispose(): void };
+  ): void;
 }
 
 /**
@@ -426,7 +428,8 @@ export interface HealthCheckStrategyExtensionPoint {
  */
 export const healthCheckStrategyExtensionPoint =
   createExtensionPoint<HealthCheckStrategyExtensionPoint>({
-    id: "healthcheck.strategy",
+    plugin: pluginMetadata,
+    id: "strategy",
     contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
     description:
       "Contribute a kind of health check (HTTP, TCP, SQL, ...): its config schema, transport client and result aggregation.",
@@ -439,16 +442,10 @@ export const healthCheckStrategyExtensionPoint =
  * strategy or collector up by its qualified id.
  */
 export const healthcheckServices = {
-  healthCheckRegistry: createServiceRef<HealthCheckRegistry>(
-    "healthcheck.healthCheckRegistry",
-  ),
-  collectorRegistry: createServiceRef<CollectorRegistry>(
-    "healthcheck.collectorRegistry",
-  ),
+  healthCheckRegistry: createServiceRef<HealthCheckRegistry>({ plugin: pluginMetadata, id: "healthCheckRegistry" }),
+  collectorRegistry: createServiceRef<CollectorRegistry>({ plugin: pluginMetadata, id: "collectorRegistry" }),
   /** Records runs for `execution: "push"` strategies (see {@link PushRunRecorder}). */
-  pushRunRecorder: createServiceRef<PushRunRecorder>(
-    "healthcheck.pushRunRecorder",
-  ),
+  pushRunRecorder: createServiceRef<PushRunRecorder>({ plugin: pluginMetadata, id: "pushRunRecorder" }),
 };
 
 /**
@@ -489,7 +486,8 @@ export abstract class HealthCheckStrategyBase<
   abstract id: string;
   abstract label: Text;
   /** REQUIRED: the strategy picker group (see {@link HealthCheckStrategy.category}). */
-  abstract category: StrategyCategory;
+  abstract category: StrategyCategoryId;
+  categoryLabel?: Text;
   // `declare`: typed for subclasses, never emitted, so the base defines no own
   // `undefined` properties that would shadow nothing but still show up on the
   // instance.

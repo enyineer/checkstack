@@ -50,7 +50,7 @@ const TEXT_KEYS = new Set([
  */
 const TECHNICAL_CALLS =
   /^(pluginError|defineHook|createExtensionPoint|declareNonReactiveState|describe|meta)$|(^|\.)create(Observable)?(Counter|UpDownCounter|Gauge|Histogram)$|(^|\.)(debug|info|warn|error|log)$|^console\./;
-/** `ai: { title }` is a tool title and is read; the rest of `ai` is for the model. */
+/** `ai: { label }` is a tool title and is read; the rest of `ai` is for the model. */
 const TECHNICAL_KEYS = new Set(["accessNote", "ai", "docs", "route", "openapi", "example", "examples", "generateSchema"]);
 
 export interface UiText {
@@ -75,7 +75,7 @@ function isAiTool(object: ts.ObjectLiteralExpression): boolean {
       property.name && ts.isIdentifier(property.name) ? [property.name.text] : [],
     ),
   );
-  return names.has("name") && names.has("effect");
+  return names.has("id") && names.has("effect");
 }
 
 /** Every string literal a value can evaluate to: ternaries, `??`, templates. */
@@ -131,8 +131,17 @@ export function uiTextsIn({ file, source }: { file: string; source: string }): U
         if (name.endsWith(".meta")) for (const argument of node.arguments) visit(argument);
         return;
       }
-      if (name === "defineMessages" && node.arguments[1]) {
-        visit(node.arguments[1], true);
+      if (name === "defineMessages") {
+        // `defineMessages({ plugin, messages: { ... } })`.
+        const [options] = node.arguments;
+        const messages =
+          options && ts.isObjectLiteralExpression(options)
+            ? options.properties.find(
+                (property): property is ts.PropertyAssignment =>
+                  ts.isPropertyAssignment(property) && keyOf(property) === "messages",
+              )
+            : undefined;
+        if (messages) visit(messages.initializer, true);
         return;
       }
     }
@@ -142,7 +151,7 @@ export function uiTextsIn({ file, source }: { file: string; source: string }): U
       const key = keyOf(node);
       if (key === "ai" && ts.isObjectLiteralExpression(node.initializer)) {
         for (const property of node.initializer.properties) {
-          if (ts.isPropertyAssignment(property) && keyOf(property) === "title") {
+          if (ts.isPropertyAssignment(property) && keyOf(property) === "label") {
             addValue(property.initializer);
           }
         }

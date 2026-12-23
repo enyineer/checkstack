@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { RpcClient } from "@checkstack/backend-api";
-import { CatalogApi } from "@checkstack/catalog-common";
+import { CatalogApi, pluginMetadata } from "@checkstack/catalog-common";
 import {
   defineEmbedWidget,
   type WidgetExtensionPoint,
@@ -48,9 +48,10 @@ async function resolveMySystems(
 }
 
 const mySystemsWidget = defineEmbedWidget({
-  id: "catalog.mySystems",
+  plugin: pluginMetadata,
+  id: "mySystems",
   surface: "home",
-  title: "My systems",
+  label: "My systems",
   description: "The systems linked to components your groups own, that you can read.",
   appliesTo: {},
   dataSource: { procedure: "catalog.listSystems", inputMapping: { systemIds: "systemIds" } },

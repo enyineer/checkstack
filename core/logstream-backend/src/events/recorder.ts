@@ -1,4 +1,5 @@
-import type { SafeDatabase, Logger } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import {
   LOGSTREAM_IMPORTANT_EVENT,

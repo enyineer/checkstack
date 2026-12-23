@@ -20,7 +20,7 @@ import {
 import { useHealthMetricsData } from "./useHealthMetricsData";
 import { useHealthStatusData } from "./useHealthStatusData";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /** `healthcheck.metrics`: latency / success rate / run counts over time. */
 export const healthMetricsDataSource =

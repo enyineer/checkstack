@@ -1,4 +1,5 @@
-import { defineHook } from "@checkstack/backend-api";
+import { pluginMetadata } from "@checkstack/gitops-common";
+import { defineHook } from "@checkstack/common";
 import { z } from "zod";
 
 /**
@@ -12,7 +13,8 @@ import { z } from "zod";
  */
 export const gitopsHooks = {
   syncEventRecorded: defineHook({
-    id: "gitops.sync.event-recorded",
+    plugin: pluginMetadata,
+    id: "sync.event-recorded",
     legacyIds: ["gitops.sync.eventRecorded"],
     version: 1,
     description: "A GitOps sync event was recorded.",
@@ -30,7 +32,8 @@ export const gitopsHooks = {
    * in work-queue mode so it runs once per provider, not once per pod.
    */
   providerSyncCompleted: defineHook({
-    id: "gitops.sync.provider-completed",
+    plugin: pluginMetadata,
+    id: "sync.provider-completed",
     legacyIds: ["gitops.sync.providerCompleted"],
     version: 1,
     description: "A GitOps provider finished a sync run.",

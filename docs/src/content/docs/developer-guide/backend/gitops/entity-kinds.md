@@ -207,10 +207,10 @@ env.getExtensionPoint(gitopsProviderTypeExtensionPoint).register({
 ```
 
 - The stored id is `<pluginId>.<id>` (`gitops-github.github`): the contributing plugin qualifies the local id, so two plugins never collide. A duplicate throws naming both plugins and the type leaves with its plugin on uninstall.
-- `label` and `description` are `Text`. `icon` is any `IconName`, including the brand marks the UI ships (`"Github"`, `"Gitlab"`); the provider list and editor draw it, so the platform never special-cases a host.
+- A provider type is a registry entry like any other, so it can set `order`, `docsUrl` and the rest of the [shared metadata](/checkstack/developer-guide/backend/registries/). `label` and `description` are `Text`. `icon` is any `IconName`, including the brand marks the UI ships (`"Github"`, `"Gitlab"`); the provider list and editor draw it, so the platform never special-cases a host.
 - `sourceUrl` is the type's own link builder for a synced file (return `null` when no stable link exists). The platform has no host-specific URL logic.
 - Secret config fields are read from the form (fields built with `field.secret`), never listed a second time.
-- `storedConfig` is an optional `Versioned` for the type-specific fields kept in the provider row's JSON `config`. Rows record the version they were written at (`config_version`), and a row older than the type's current version runs the migration chain when it is read.
+- `config` is an optional `Versioned` for the type-specific fields kept in the provider row's JSON `config`. Rows record the version they were written at (`config_version`), and a row older than the type's current version runs the migration chain when it is read.
 - `preview` returns a JSON-serializable plan object.
 
 `gitops.listProviderTypes` serves every type (qualified id, label, icon, form as JSON Schema); the provider editor renders it and `createProvider({ type, config })` / `updateProvider({ id, config })` validate the config against it (an update replaces the whole config and keeps the stored token when `authToken` is omitted). The AI dry run of both procedures checks the config against the same form.
@@ -443,7 +443,7 @@ spec:
 Secret resolution is **schema-driven** - only fields marked with `secret()` are resolved. This is the same annotation pattern used by DynamicForm for the admin UI:
 
 ```typescript
-import { configString, secret } from "@checkstack/backend-api";
+import { configString, secret } from "@checkstack/common";
 
 const postgresConfigSchema = z.object({
   host: configString({}).describe("Hostname"),
@@ -751,7 +751,7 @@ kindRegistry.registerSpecSchemaDocumentationProvider(() =>
     kind: "Automation",
     fieldPath: "actions[].config",
     variantId: action.qualifiedId,
-    label: action.displayName,
+    label: action.label,
     schema: action.config.schema,
     conditions: [
       { fieldPath: "actions[].action", variantIds: [action.qualifiedId] },

@@ -12,11 +12,8 @@ import {
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import type {
-  Logger,
-  SafeDatabase,
-  SettingsService,
-} from "@checkstack/backend-api";
+import type { SafeDatabase, SettingsService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   runRetentionSettings,
   type RunStatus,

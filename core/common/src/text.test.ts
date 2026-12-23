@@ -17,9 +17,12 @@ const metadata = { pluginId: "demo" };
 
 describe("defineMessages", () => {
   it("qualifies every key with the plugin id and keeps the English default", () => {
-    const messages = defineMessages(metadata, {
-      incidents: "Incidents",
-      createIncident: "Create incident",
+    const messages = defineMessages({
+      plugin: metadata,
+      messages: {
+        incidents: "Incidents",
+        createIncident: "Create incident",
+      },
     });
     expect(messages.incidents.key).toBe("demo.incidents");
     expect(messages.incidents.default).toBe("Incidents");
@@ -27,17 +30,29 @@ describe("defineMessages", () => {
   });
 
   it("scopes the same local key per plugin", () => {
-    const a = defineMessages({ pluginId: "a" }, { title: "A" });
-    const b = defineMessages({ pluginId: "b" }, { title: "B" });
+    const a = defineMessages({
+      plugin: { pluginId: "a" },
+      messages: { title: "A" },
+    });
+    const b = defineMessages({
+      plugin: { pluginId: "b" },
+      messages: { title: "B" },
+    });
     expect(a.title.key).not.toBe(b.title.key);
   });
 
   it("rejects a key containing a dot", () => {
-    expect(() => defineMessages(metadata, { "a.b": "x" })).toThrow(/dot/);
+    expect(() => defineMessages({
+      plugin: metadata,
+      messages: { "a.b": "x" },
+    })).toThrow(/dot/);
   });
 
   it("renders the English default when interpolated, and serializes to { key, default }", () => {
-    const { incidents } = defineMessages(metadata, { incidents: "Incidents" });
+    const { incidents } = defineMessages({
+      plugin: metadata,
+      messages: { incidents: "Incidents" },
+    });
     expect(`Open ${String(incidents)}`).toBe("Open Incidents");
     expect(JSON.parse(JSON.stringify(incidents))).toEqual({
       key: "demo.incidents",
@@ -53,7 +68,10 @@ describe("resolveText", () => {
   });
 
   it("returns the default of a message ref", () => {
-    const { title } = defineMessages(metadata, { title: "Status pages" });
+    const { title } = defineMessages({
+      plugin: metadata,
+      messages: { title: "Status pages" },
+    });
     expect(resolveText(title)).toBe("Status pages");
     expect(isMessageRef(title)).toBe(true);
     expect(isMessageRef("x")).toBe(false);
@@ -66,18 +84,23 @@ describe("resolveText", () => {
 });
 
 describe("definitions that take Text", () => {
-  const messages = defineMessages(metadata, {
-    widget: "Widget",
-    widgetPlural: "Widgets",
-    read: "See widgets",
-    title: "View widgets",
-    page: "Widget settings",
-    pageDescription: "Tune widgets",
-    section: "General",
+  const messages = defineMessages({
+    plugin: metadata,
+    messages: {
+      widget: "Widget",
+      widgetPlural: "Widgets",
+      read: "See widgets",
+      title: "View widgets",
+      page: "Widget settings",
+      pageDescription: "Tune widgets",
+      section: "General",
+    },
   });
 
   it("resolves message refs on access rules and resources", () => {
-    const resource = defineResource(metadata, "widget", {
+    const resource = defineResource({
+      plugin: metadata,
+      id: "widget",
       label: messages.widget,
       labelPlural: messages.widgetPlural,
       levels: {
@@ -89,7 +112,8 @@ describe("definitions that take Text", () => {
     expect(resource.labelPlural).toBe("Widgets");
     expect(resource.rules.read.description).toBe("See widgets");
     expect(resource.rules.read.resourceLabel).toBe("Widget");
-    const rule = defineAccessRule(metadata, { label: "Thing", labelPlural: "Things",
+    const rule = defineAccessRule({
+      plugin: metadata, label: "Thing", labelPlural: "Things",
       resource: "thing",
       level: "read",
       description: messages.read,
@@ -99,14 +123,15 @@ describe("definitions that take Text", () => {
   });
 
   it("resolves a capability title and description", () => {
-    const rule = defineAccessRule(metadata, { label: "Thing", labelPlural: "Things",
+    const rule = defineAccessRule({
+      plugin: metadata, label: "Thing", labelPlural: "Things",
       resource: "thing",
       level: "read",
       description: "r",
     });
-    const defined = defineCapabilities(
-      { pluginId: "demo", title: "Demo" },
-      {
+    const defined = defineCapabilities({
+      plugin: { pluginId: "demo", title: "Demo" },
+      capabilities: {
         view: {
           title: messages.title,
           description: messages.read,
@@ -114,7 +139,7 @@ describe("definitions that take Text", () => {
           rules: [rule],
         },
       },
-    );
+    });
     expect(defined.view.title).toBe("View widgets");
     expect(defined.view.description).toBe("See widgets");
   });

@@ -1,4 +1,5 @@
 import { createRoutes, IaNodes } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
 /**
  * Route definitions for the {{pluginBaseName}} plugin.
@@ -21,14 +22,17 @@ import { createRoutes, IaNodes } from "@checkstack/common";
  * rejects a listed route under a settings node. See
  * https://enyineer.github.io/checkstack/developer-guide/frontend/information-architecture/
  */
-export const {{pluginNameCamel}}Routes = createRoutes("{{pluginBaseName}}", {
-  home: {
-    path: "/",
-    ia: {
-      parent: IaNodes.explore,
-      label: "{{pluginTitle}}",
-      // A listed page names its sidebar icon (any Lucide icon name).
-      icon: "Boxes",
+export const {{pluginNameCamel}}Routes = createRoutes({
+  plugin: pluginMetadata,
+  routes: {
+    home: {
+      path: "/",
+      ia: {
+        parent: IaNodes.explore,
+        label: "{{pluginTitle}}",
+        // A listed page names its sidebar icon (any Lucide icon name).
+        icon: "Boxes",
+      },
     },
   },
 });

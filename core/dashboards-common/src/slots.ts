@@ -1,10 +1,10 @@
+import { pluginMetadata } from "./plugin-metadata";
 import React from "react";
-import type { z } from "zod";
 import type {
-  MigrationChain,
   ResolvedTimeRange,
   TimeRange,
   Text,
+  Versioned,
 } from "@checkstack/common";
 import {
   createSlot,
@@ -16,15 +16,11 @@ import {
 import type { Panel } from "./schemas";
 import type { DataFrame, DataFrameKind } from "./data-frames";
 import {
-  assertDocumentVersioning,
   migrateStoredDocument,
   stampDocumentVersion,
   type StoredDocument,
 } from "./versioned-document";
-import type {
-  DashboardDataSourceSpec,
-  VisualizationOptionsSchema,
-} from "./building-blocks";
+import type { DashboardDataSourceSpec } from "./building-blocks";
 
 /** A query document as stored in a panel (opaque to the platform). */
 export type QueryDocument = Record<string, unknown>;
@@ -74,7 +70,7 @@ export interface DataSourceUseQueryDataArgs<Q extends QueryDocument = QueryDocum
  */
 export interface DashboardDataSourceMetadata extends SlotOrdering {
   /** Qualified id, `${pluginId}.${id}` - stored in each panel query. */
-  dataSourceId: string;
+  id: string;
   label: Text;
   description: Text;
   icon?: DashboardIcon;
@@ -102,7 +98,7 @@ export interface DashboardDataSourceMetadata extends SlotOrdering {
 export const DashboardDataSourceSlot = createSlot<
   DataSourceQueryEditorProps,
   DashboardDataSourceMetadata
->("dashboards.data-source");
+>({ plugin: pluginMetadata, id: "data-source" });
 
 /** Typed props of a data source's own query editor. */
 export interface TypedQueryEditorProps<Q extends QueryDocument> {
@@ -139,13 +135,13 @@ type EditorImpl<Q extends QueryDocument> =
  * });
  * ```
  *
- * The stored query is parsed with the spec's `querySchema` (apply
+ * The stored query is parsed with the spec's `query` schema (apply
  * `.default()`s there) before it reaches your editor or hook, so both always
  * see a typed `Q`.
  */
 export function defineDashboardDataSource<Q extends QueryDocument>(
   props: {
-    /** The contributing plugin's scope (`extensionScope(pluginMetadata)`). */
+    /** The contributing plugin's scope (`extensionScope({ plugin: pluginMetadata })`). */
     scope: ExtensionScope;
     spec: DashboardDataSourceSpec<Q>;
     icon?: DashboardIcon;
@@ -163,7 +159,7 @@ export function defineDashboardDataSource<Q extends QueryDocument>(
 ) {
   const { spec, scope } = props;
   const input = { ...props, ...spec };
-  const dataSourceId = spec.dataSourceId;
+  const dataSourceId = spec.id;
   if (!dataSourceId.startsWith(`${scope.idPrefix}.`)) {
     throw new Error(
       `Dashboard data source "${dataSourceId}" must be qualified by the contributing plugin "${scope.idPrefix}".`,
@@ -178,14 +174,8 @@ export function defineDashboardDataSource<Q extends QueryDocument>(
   const parse = (raw: QueryDocument): Q => {
     const cached = parsed.get(raw);
     if (cached) return cached;
-    const result = input.querySchema.safeParse(
-      migrateStoredDocument({
-        document: raw,
-        versioning: {
-          version: spec.queryVersion,
-          migrations: spec.queryMigrations,
-        },
-      }),
+    const result = spec.query.safeValidate(
+      migrateStoredDocument({ document: raw, versioned: spec.query }),
     );
     const value = result.success ? result.data : input.defaultQuery({ systemId: "" });
     parsed.set(raw, value);
@@ -201,7 +191,7 @@ export function defineDashboardDataSource<Q extends QueryDocument>(
         // Every write carries the version it was written at (`$v`).
         onChange: (q: Q) =>
           props.onChange(
-            stampDocumentVersion({ document: q, version: spec.queryVersion }),
+            stampDocumentVersion({ document: q, version: spec.query.version }),
           ),
       });
     Wrapped.displayName = `DataSourceEditor(${dataSourceId})`;
@@ -209,7 +199,7 @@ export function defineDashboardDataSource<Q extends QueryDocument>(
   };
   const { useQueryData } = input;
   const metadata: DashboardDataSourceMetadata = {
-    dataSourceId,
+    id: dataSourceId,
     label: input.label,
     description: input.description,
     icon: input.icon,
@@ -217,7 +207,7 @@ export function defineDashboardDataSource<Q extends QueryDocument>(
     defaultQuery: (args) =>
       stampDocumentVersion({
         document: input.defaultQuery(args),
-        version: spec.queryVersion,
+        version: spec.query.version,
       }),
     normalizeQuery: (query) => parse(query),
     describeQuery: (query) => input.describeQuery(parse(query)),
@@ -270,7 +260,7 @@ export interface VisualizationOptionsEditorProps {
 
 export interface DashboardVisualizationMetadata extends SlotOrdering {
   /** Qualified id, `${pluginId}.${id}` - stored as the panel `type`. */
-  visualizationId: string;
+  id: string;
   label: Text;
   description: Text;
   icon?: DashboardIcon;
@@ -278,13 +268,12 @@ export interface DashboardVisualizationMetadata extends SlotOrdering {
   acceptsQueries: boolean;
   /** Frame kinds this visualization renders well (used for suggestions). */
   accepts: DataFrameKind[];
-  /** Validates the CURRENT shape of `panel.options`; every field is defaulted. */
-  optionsSchema: VisualizationOptionsSchema;
-  /** Current schema version of `panel.options` (stored as `$v`); default 1. */
-  optionsVersion: number;
-  /** Typed v1 -> `optionsVersion` chain (synchronous steps); required above 1. */
-  optionsMigrations?: MigrationChain<StoredDocument>;
-  /** Options a new panel starts with (typed from `optionsSchema`). */
+  /**
+   * The stored `panel.options` document: schema (every field is defaulted),
+   * version (stored as `$v`) and SYNCHRONOUS migrations.
+   */
+  options: Versioned<StoredDocument>;
+  /** Options a new panel starts with (typed from `options`). */
   defaultOptions: Record<string, unknown>;
   /** Default grid size for a new panel. */
   defaultSize: { w: number; h: number };
@@ -313,29 +302,29 @@ export interface DashboardVisualizationMetadata extends SlotOrdering {
 export const DashboardVisualizationSlot = createSlot<
   VisualizationProps,
   DashboardVisualizationMetadata
->("dashboards.visualization");
+>({ plugin: pluginMetadata, id: "visualization" });
 
 /**
  * Declare a dashboard visualization; see {@link DashboardVisualizationSlot}.
- * `defaultOptions` is typed from `optionsSchema` (its input: defaulted fields
+ * `defaultOptions` is typed from `options` (its input: defaulted fields
  * may be omitted). Built-ins take both from their shared spec in
  * `BUILTIN_VISUALIZATION_SPECS`, where `defineVisualizationSpec` checks them.
  */
 export function defineDashboardVisualization<
-  S extends VisualizationOptionsSchema,
+  T extends StoredDocument,
+  TIn extends StoredDocument,
 >(
   input: {
-    /** The contributing plugin's scope (`extensionScope(pluginMetadata)`). */
+    /** The contributing plugin's scope (`extensionScope({ plugin: pluginMetadata })`). */
     scope: ExtensionScope;
     /** Local id; qualified to `<pluginId>.<id>` by the scope. */
     id: string;
-    /** Validates `panel.options`; `defaultOptions` is typed from it. */
-    optionsSchema: S;
-    optionsVersion?: number;
-    defaultOptions: z.input<NoInfer<S>>;
+    /** The stored `panel.options`; `defaultOptions` is typed from its schema. */
+    options: Versioned<T, TIn>;
+    defaultOptions: NoInfer<TIn>;
   } & Omit<
     DashboardVisualizationMetadata,
-    "visualizationId" | "optionsSchema" | "defaultOptions" | "optionsVersion"
+    "id" | "options" | "defaultOptions"
   > &
     (
       | { component: React.ComponentType<VisualizationProps>; load?: never }
@@ -349,15 +338,9 @@ export function defineDashboardVisualization<
 ) {
   const { scope, id, component, load, ...rest } = input;
   const visualizationId = scope.fullId(id);
-  const optionsVersion = rest.optionsVersion ?? 1;
-  assertDocumentVersioning({
-    versioning: { version: optionsVersion, migrations: rest.optionsMigrations },
-    what: `Dashboard visualization ${visualizationId} options`,
-  });
   const metadata: DashboardVisualizationMetadata = {
     ...rest,
-    optionsVersion,
-    visualizationId,
+    id: visualizationId,
   };
   const extId = `${id}.visualization`;
   if (component) {
@@ -384,18 +367,12 @@ export function currentVisualizationOptions({
   metadata,
   options,
 }: {
-  metadata: Pick<
-    DashboardVisualizationMetadata,
-    "optionsVersion" | "optionsMigrations"
-  >;
+  metadata: Pick<DashboardVisualizationMetadata, "options">;
   options: Record<string, unknown>;
 }): Record<string, unknown> {
   return migrateStoredDocument({
     document: options,
-    versioning: {
-      version: metadata.optionsVersion,
-      migrations: metadata.optionsMigrations,
-    },
+    versioned: metadata.options,
   });
 }
 
@@ -430,4 +407,4 @@ export interface DashboardTemplatePanelsMetadata extends SlotOrdering {
 export const DashboardTemplatePanelsSlot = createSlot<
   undefined,
   DashboardTemplatePanelsMetadata
->("dashboards.template-panels");
+>({ plugin: pluginMetadata, id: "template-panels" });

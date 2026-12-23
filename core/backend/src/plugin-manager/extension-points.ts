@@ -1,3 +1,4 @@
+import { normalizeContribution } from "@checkstack/backend-api";
 import { pluginError, pluginErrorCodeOf } from "@checkstack/common";
 import type {
   ExtensionPoint,
@@ -301,8 +302,28 @@ export function createExtensionPointManager() {
             // A handle is no promise: `await env.getExtensionPoint(x)` must
             // resolve to it instead of waiting for a `then` that never answers.
             if (typeof prop === "symbol" || prop === "then") return;
-            return (...args: unknown[]) => {
+            return (...passed: unknown[]) => {
               const { implementation } = binding;
+              const [definition, ...rest] = passed;
+              const args =
+                passed.length === 0
+                  ? passed
+                  : [
+                      attributed({
+                        plugin,
+                        point: ref.id,
+                        method: prop,
+                        run: () =>
+                          normalizeContribution({
+                            point: ref,
+                            method: prop,
+                            definition,
+                            plugin,
+                            firstParty: plugin.firstParty === true,
+                          }),
+                      }),
+                      ...rest,
+                    ];
               if (!implementation) {
                 const deferred = deferredResult({
                   pointId: ref.id,

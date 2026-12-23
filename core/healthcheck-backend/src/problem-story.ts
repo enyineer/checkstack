@@ -42,26 +42,29 @@ import type {
 /** Longest text kept in a fact value. */
 const FACT_VALUE_MAX = 200;
 
-const messages = defineMessages(pluginMetadata, {
-  headlineSingle: "{check} {symptom}",
-  headlineOneOfMany: "“{item}” in {check} {symptom}",
-  headlineSomeOfMany: "{count} in {check} {symptom}",
-  headlineMixedOne: "“{item}” in {check} is failing",
-  headlineMixedMany: "{count} in {check} are failing",
-  headlineMixedSingle: "{check} {symptom} (and {more} more problems)",
-  headlineDown: "{check} is down: {reason}",
-  headlineDownMany: "{count} in {check} could not complete",
-  headlineGeneric: "{check} is failing: {reason}",
-  headlineBare: "{check} is failing",
-  problemStoryItem: "{name}",
-  problemStoryCheckName: "{name}",
-  problemStoryTransportSymptom: "Could not complete",
-  problemStoryOutcomeFallback: "{field} was not as expected",
-  problemStoryFieldError: "Error",
-  problemStoryOpenCheck: "Open check",
-  problemStoryOpenRun: "Open this run",
-  problemStoryRunName: "Run of {name}",
-  problemStoryMissingValue: "missing",
+const messages = defineMessages({
+  plugin: pluginMetadata,
+  messages: {
+    headlineSingle: "{check} {symptom}",
+    headlineOneOfMany: "“{item}” in {check} {symptom}",
+    headlineSomeOfMany: "{count} in {check} {symptom}",
+    headlineMixedOne: "“{item}” in {check} is failing",
+    headlineMixedMany: "{count} in {check} are failing",
+    headlineMixedSingle: "{check} {symptom} (and {more} more problems)",
+    headlineDown: "{check} is down: {reason}",
+    headlineDownMany: "{count} in {check} could not complete",
+    headlineGeneric: "{check} is failing: {reason}",
+    headlineBare: "{check} is failing",
+    problemStoryItem: "{name}",
+    problemStoryCheckName: "{name}",
+    problemStoryTransportSymptom: "Could not complete",
+    problemStoryOutcomeFallback: "{field} was not as expected",
+    problemStoryFieldError: "Error",
+    problemStoryOpenCheck: "Open check",
+    problemStoryOpenRun: "Open this run",
+    problemStoryRunName: "Run of {name}",
+    problemStoryMissingValue: "missing",
+  },
 });
 
 /** A stored text for a message of this plugin with its `{param}` values. */

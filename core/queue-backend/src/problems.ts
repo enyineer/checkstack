@@ -198,7 +198,7 @@ export function buildQueueLagProblemDispatch({
       ? "The job queue fell behind again shortly after it caught up. You will hear once it stayed caught up."
       : (problem.summary ?? "The job queue is falling behind.");
   return {
-    alertTypeId: queueLagAlertType.alertTypeId,
+    alertTypeId: queueLagAlertType.id,
     about: [queueLagAlertType.about(queueTarget, problem.key.scope)],
     subjects: [createQueueSubject({ id: problem.key.scope, name: "Job queue" })],
     title,

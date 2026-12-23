@@ -12,7 +12,7 @@
  */
 import { z } from "zod";
 import { describe, it, expect } from "bun:test";
-import { secret } from "@checkstack/backend-api";
+import { secret } from "@checkstack/common";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
 import { createActiveBackendStore } from "./active-backend";
 import { createSecretResolverService } from "./resolver-service";

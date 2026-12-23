@@ -1,14 +1,11 @@
+import { sandboxPolicySchema, type SandboxPolicyInput } from "@checkstack/common";
 import { afterEach, describe, expect, it } from "bun:test";
 import { defaultShellScriptRunner } from "./shell-script-runner";
 import {
   registerSandboxPolicyProvider,
   resetSandboxPolicyProvider,
 } from "./script-sandbox/provider";
-import {
-  resolveDefaultSandboxProfile,
-  sandboxPolicySchema,
-  type SandboxPolicyInput,
-} from "./script-sandbox/policy";
+import { resolveDefaultSandboxProfile } from "./script-sandbox/policy";
 
 /** Register a one-shot provider returning the given (partial) policy. */
 function withPolicy(input: SandboxPolicyInput): void {

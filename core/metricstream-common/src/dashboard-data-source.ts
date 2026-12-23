@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
 import { metricstreamCapabilities } from "./capabilities";
@@ -49,12 +50,12 @@ export type MetricQuery = z.infer<typeof MetricQuerySchema>;
 
 /** `metricstream.metric`: a metric from a linked metric stream over time. */
 export const metricDataSourceSpec = defineDashboardDataSourceSpec<MetricQuery>({
-  pluginMetadata,
+  plugin: pluginMetadata,
   id: "metric",
   label: "Metrics",
   description: "Time series from a metric stream linked to this system",
   produces: ["timeseries"],
-  querySchema: MetricQuerySchema,
+  query: new Versioned({ version: 1, schema: MetricQuerySchema }),
   requiredFields: ["streamId", "metricName"],
   requiredCapabilities: [metricstreamCapabilities.view.id],
   ai: {

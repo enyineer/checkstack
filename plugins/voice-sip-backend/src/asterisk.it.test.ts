@@ -10,7 +10,6 @@ import {
   interpretCall,
   noCallResponder,
   noSpeechTranscriber,
-  type CallEvent,
   type CallResponder,
   type SpeechTranscriber,
   type TtsSynthesizer,
@@ -20,6 +19,7 @@ import {
   initialInterpreterState,
   type CompiledCallFlow,
   type FlowGraph,
+  type CallEvent,
 } from "@checkstack/voice-common";
 import { sipConfigSchema, type SipConfig } from "./config";
 import { createSipVoiceProvider } from "./provider";
@@ -458,9 +458,9 @@ describeItService(
 
     it("test() probes the trunk with OPTIONS and places a short test call", async () => {
       const provider = createSipVoiceProvider({ pool: new EndpointPool() });
-      const probe = await provider.test!({ config: config({}), to: "" });
+      const probe = await provider.testConnection!({ config: config({}), to: "" });
       expect(probe.ok).toBe(true);
-      const call = await provider.test!({
+      const call = await provider.testConnection!({
         config: config({}),
         to: target({ prefix: "hld" }),
       });

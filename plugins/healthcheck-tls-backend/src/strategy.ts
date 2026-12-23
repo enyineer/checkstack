@@ -1,12 +1,8 @@
 import { z } from "zod";
 import type { TlsChainEntry } from "@checkstack/healthcheck-common";
 import * as tls from "node:tls";
-import {
-  Versioned,
-  configString,
-  MAX_HOSTNAME_CHARS,
-  migrationChain,
-} from "@checkstack/backend-api";
+import { MAX_HOSTNAME_CHARS } from "@checkstack/backend-api";
+import { Versioned, configString, migrationChain } from "@checkstack/common";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
@@ -381,7 +377,7 @@ export class TlsHealthCheckStrategy extends HealthCheckStrategyBase<
       label: "Certificate",
       description: "Check a TLS certificate's validity and days until expiry.",
       icon: "ShieldCheck",
-      featured: 5,
+      featuredOrder: 5,
       collectors: [{ collectorId: "healthcheck-tls.certificate" }],
     },
   ];

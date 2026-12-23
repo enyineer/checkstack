@@ -8,8 +8,11 @@ export const METRICSTREAM_STORY_NAMESPACE = "metricstream";
 /** The `kindId` of a story link to one metric stream (`resourceId` is the stream id). */
 export const METRICSTREAM_STORY_STREAM_KIND = "stream";
 
-const storyMessages = defineMessages(pluginMetadata, {
-  openStream: "Open stream",
+const storyMessages = defineMessages({
+  plugin: pluginMetadata,
+  messages: {
+    openStream: "Open stream",
+  },
 });
 
 /**

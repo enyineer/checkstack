@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { createSlot, type SlotOrdering } from "@checkstack/frontend-api";
 import {
@@ -302,8 +303,6 @@ export interface SignalsExplorerTabMetadata extends SlotOrdering {
   kind: string;
   /** Tab label, e.g. "Logs". */
   label: Text;
-  /** Tab order, ascending. */
-  order: number;
   /** Filter keys this tab honours; the chip row offers only these. */
   supportedFilters: readonly SignalsFilterKey[];
   /**
@@ -415,17 +414,17 @@ export function needsFilterOptions({
 export const SignalsExplorerTabSlot = createSlot<
   SignalsExplorerTabContext,
   SignalsExplorerTabMetadata
->("telemetry.signals-explorer.tab");
+>({ plugin: pluginMetadata, id: "signals-explorer.tab" });
 
 /** Pick the tab to show: the requested kind if registered, else the first by order. */
-export function resolveSignalsTab<T extends { kind: string; order: number }>({
+export function resolveSignalsTab<T extends { kind: string; order?: number }>({
   tabs,
   requestedKind,
 }: {
   tabs: readonly T[];
   requestedKind: string | undefined;
 }): T | undefined {
-  const sorted = [...tabs].toSorted((a, b) => a.order - b.order);
+  const sorted = [...tabs].toSorted((a, b) => (a.order ?? 0) - (b.order ?? 0));
   if (requestedKind) {
     const match = sorted.find((tab) => tab.kind === requestedKind);
     if (match) return match;
@@ -455,16 +454,14 @@ const STREAM_KIND_NAMES = {
 >;
 
 const streamReadRules: AccessRule[] = STREAM_PLUGIN_IDS.map((pluginId) =>
-  defineAccessRule(
-    { pluginId },
-    {
+  defineAccessRule({
+    plugin: { pluginId },
       resource: STREAM_ACCESS_RESOURCE,
       label: STREAM_KIND_NAMES[pluginId].label,
       labelPlural: STREAM_KIND_NAMES[pluginId].plural,
       level: "read",
       description: `Read ${STREAM_KIND_NAMES[pluginId].plural.toLowerCase()}`,
-    },
-  ),
+    }),
 );
 
 /**

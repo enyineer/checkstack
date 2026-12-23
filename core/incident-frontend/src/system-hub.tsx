@@ -29,7 +29,7 @@ import {
   declareIncidentHref,
 } from "./system-hub.logic";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 
@@ -126,7 +126,7 @@ export const incidentSystemHubExtensions = [
       tabId: SystemTabIds.incidents,
       order: 30,
       width: "half",
-      readGate: { procedure: incidentContract.getIncidentsForSystem },
+      gate: { procedure: incidentContract.getIncidentsForSystem },
     },
   }),
   ext.metadata(SystemActionsSlot, {

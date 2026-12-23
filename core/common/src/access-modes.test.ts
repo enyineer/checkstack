@@ -17,10 +17,7 @@ function rule(
   level: "read" | "manage",
   pluginId: string,
 ): AccessRule {
-  return defineAccessRule(
-    { pluginId },
-    { label: "Test", labelPlural: "Tests", resource, level, description: `${resource} ${level}` },
-  );
+  return defineAccessRule({ plugin: { pluginId }, label: "Test", labelPlural: "Tests", resource, level, description: `${resource} ${level}` });
 }
 
 const systemType = foreignResourceType({ qualified: "catalog.system" });

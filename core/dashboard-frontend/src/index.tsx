@@ -10,7 +10,7 @@ import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { TriageApi } from "@checkstack/triage-common";
 import { pluginMetadata } from "./plugin-metadata";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 export const dashboardPlugin = createFrontendPlugin({
   metadata: pluginMetadata,

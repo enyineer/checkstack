@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/telemetry-common";
 import { createExtensionPoint, type AuthUser } from "@checkstack/backend-api";
 import type {
   TelemetryRecord,
@@ -36,7 +37,7 @@ export interface TelemetrySinkContribution<
   signal: S;
   /**
    * The qualified ReBAC resource type of THIS signal's streams (e.g.
-   * `logstream.stream`) - the same `qualifyResourceType(pluginId, resource)`
+   * `logstream.stream`) - the same `qualifyResourceType({ pluginId, resource })`
    * value the owning plugin keys its stream team grants on. Used by the
    * platform's team-grant backfill/cleanup to read a bound stream's team
    * relations and mirror them onto the source.
@@ -110,7 +111,8 @@ export interface TelemetrySinkExtensionPoint {
  */
 export const telemetrySinkExtensionPoint =
 createExtensionPoint<TelemetrySinkExtensionPoint>({
-    id: "telemetry.sink",
+    plugin: pluginMetadata,
+    id: "sink",
     contributions: { register: { ids: "given", idAt: "signal" } },
     description: "Register the sink a signal-owning plugin uses to store ingested telemetry records.",
     since: "1.0.0",

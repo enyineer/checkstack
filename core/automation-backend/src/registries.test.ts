@@ -1,12 +1,8 @@
-import { testPluginMetadata } from "@checkstack/common";
+import { testPluginMetadata, defineHook, Versioned } from "@checkstack/common";
 import { defineArtifactType } from "@checkstack/automation-backend-api";
 import { describe, it, expect, beforeEach } from "bun:test";
 import { z } from "zod";
-import {
-  defineHook,
-  Versioned,
-  unregisterAllRegistriesByOwner,
-} from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   createTriggerRegistry,
@@ -33,7 +29,7 @@ const incidentPayload = z.object({
   incidentId: z.string(),
   severity: z.enum(["info", "degraded", "critical"]),
 });
-const incidentHook = defineHook({ id: "incident.created", payload: z.custom<z.infer<typeof incidentPayload>>() });
+const incidentHook = defineHook({ plugin: { pluginId: "incident" }, id: "created", payload: z.custom<z.infer<typeof incidentPayload>>() });
 
 const jiraConfig = z.object({
   projectKey: z.string().max(100).describe("Project"),
@@ -267,7 +263,7 @@ describe("ActionRegistry", () => {
       label: "Issue",
       schema: z.unknown(),
     }),
-    execute: async () => ({ success: true }),
+    execute: async () => ({ ok: true }),
   });
 
   it("registers an action with namespaced id and qualifies its produces", () => {
@@ -311,7 +307,7 @@ describe("ActionRegistry", () => {
         label: "Create incident",
         category: "Incident",
         config: new Versioned({ version: 1, schema: z.object({}) }),
-        execute: async () => ({ success: true }),
+        execute: async () => ({ ok: true }),
       }),
       testPlugin,
     );
@@ -331,7 +327,7 @@ describe("ActionRegistry", () => {
         config: new Versioned({ version: 1, schema: jiraConfig }),
         execute: async (ctx) => {
           captured = ctx;
-          return { success: true };
+          return { ok: true };
         },
       }),
       testPlugin,
@@ -356,7 +352,7 @@ describe("ActionRegistry", () => {
       rpcClient: createMockRpcClient(),
     });
 
-    expect(result?.success).toBe(true);
+    expect(result?.ok).toBe(true);
     expect(captured?.config.projectKey).toBe("PROJ");
   });
 });

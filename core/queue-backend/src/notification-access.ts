@@ -17,7 +17,7 @@ export function createQueueNotificationAccessResolver({
   authClient: RuleGatedAuthClient;
 }): NotificationResourceAccessResolver {
   return createRuleGatedAccessResolver({
-    targetTypeIds: [queueTarget.targetTypeId],
+    targetTypeIds: [queueTarget.id],
     readRule: queueAccess.settings.read,
     authClient,
   });

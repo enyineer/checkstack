@@ -33,7 +33,7 @@ describe("Satellite offline problem", () => {
     const result = await report("bad");
     expect(result.state).toBe("open");
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.alertTypeId).toBe(satelliteAlertType.alertTypeId);
+    expect(sent[0]!.alertTypeId).toBe(satelliteAlertType.id);
     expect(sent[0]!.title).toBe("Satellite offline: edge-eu");
     expect(sent[0]!.importance).toBe("warning");
     expect(sent[0]!.defaultFollowerUserIds).toEqual(["admin-1"]);

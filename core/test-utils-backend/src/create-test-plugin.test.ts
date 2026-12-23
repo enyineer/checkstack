@@ -4,7 +4,6 @@ import {
   createBackendPlugin,
   createExtensionPoint,
   createServiceRef,
-  defineHook,
   implementContract,
   optional,
 } from "@checkstack/backend-api";
@@ -12,7 +11,10 @@ import {
   createClientDefinition,
   defineResource,
   proc,
-  type PluginMetadata, testPluginMetadata } from "@checkstack/common";
+  type PluginMetadata,
+  testPluginMetadata,
+  defineHook,
+} from "@checkstack/common";
 import { z } from "zod";
 import { callRouter, callRouterError, teamPrincipal, userPrincipal } from "./call-router";
 import { createTestPlugin, provideService, stubExtensionPoint } from "./create-test-plugin";
@@ -21,7 +23,9 @@ import { createMockRpcClient, mockApi } from "./mock-rpc-client";
 // ---- a small plugin under test -------------------------------------------
 
 const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "widgets" });
-const widgetResource = defineResource(pluginMetadata, "widget", {
+const widgetResource = defineResource({
+  plugin: pluginMetadata,
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: {
@@ -32,7 +36,7 @@ const widgetResource = defineResource(pluginMetadata, "widget", {
 
 const widgetContract = {
   getWidget: proc({
-    ai: { title: "Test tool", effect: "read", description: "Get one widget by id." },
+    ai: { label: "Test tool", effect: "read", description: "Get one widget by id." },
     userType: "user",
     access: [widgetResource.rules.read],
     instanceAccess: { by: "id", idParam: "id" },
@@ -40,7 +44,7 @@ const widgetContract = {
     .input(z.object({ id: z.string().max(36) }))
     .output(z.object({ id: z.string(), name: z.string() })),
   deleteWidget: proc({
-    ai: { title: "Test tool", effect: "destructive", description: "Delete a widget by id." },
+    ai: { label: "Test tool", effect: "destructive", description: "Delete a widget by id." },
     userType: "user",
     access: [widgetResource.rules.manage],
     instanceAccess: { by: "id", idParam: "id" },
@@ -61,27 +65,25 @@ function createWidgetRouter() {
 }
 type WidgetRouter = ReturnType<typeof createWidgetRouter>;
 
-const OtherApi = createClientDefinition(
-  {
+const OtherApi = createClientDefinition({ plugin: testPluginMetadata({ pluginId: "other" }), contract: {
     ping: proc({
       docs: { summary: "Backend-only call", description: "Used by the test." },
       operationType: "query",
       userType: "service",
       access: [],
     }).output(z.object({ pong: z.string() })),
-  },
-  testPluginMetadata({ pluginId: "other" }),
-);
+  } });
 
 interface WidgetsExtensionPoint {
   addKind(kind: { id: string }): void;
 }
 const widgetKindExtensionPoint =
-  createExtensionPoint<WidgetsExtensionPoint>({ id: "widgets.kinds" });
-const someOtherPoint = createExtensionPoint<{ announce(id: string): void }>({ id: "elsewhere.announce" }
+  createExtensionPoint<WidgetsExtensionPoint>({ plugin: { pluginId: "widgets" }, id: "kinds" });
+const someOtherPoint = createExtensionPoint<{ announce(id: string): void }>({ plugin: { pluginId: "elsewhere" }, id: "announce" }
 );
 const userCreated = defineHook({
-  id: "widgets.test.userCreated",
+  plugin: { pluginId: "widgets" },
+  id: "test.userCreated",
   payload: z.object({ userId: z.string() }),
 });
 
@@ -389,7 +391,7 @@ describe("callRouter through a registered router", () => {
 
 describe("createTestPlugin: bound service factories", () => {
   it("records a service the plugin binds per consumer, built for the plugin under test", async () => {
-    const boundRef = createServiceRef<{ owner: string }>("widgets.bound");
+    const boundRef = createServiceRef<{ owner: string }>({ plugin: { pluginId: "widgets" }, id: "bound" });
     const plugin = createBackendPlugin({
       metadata: pluginMetadata,
       register(env) {

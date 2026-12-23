@@ -15,7 +15,7 @@ import {
   startTestHttpServer,
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 import { createSlackStrategy } from "./index";
 
@@ -89,7 +89,7 @@ describeItInProcess("notification-slack: Slack contract (stub)", () => {
   describe("incoming webhook", () => {
     it("POSTs JSON with fallback text and a coloured attachment holding the blocks", async () => {
       stub.setHandler(() => new Response("ok", { headers: { "Content-Type": "text/plain" } }));
-      expect(await sendWebhook()).toEqual({ success: true });
+      expect(await sendWebhook()).toEqual({ ok: true });
       const req = stub.requests[0]!;
       expect(req.method).toBe("POST");
       expect(req.path).toBe("/services/T000/B000/XXXXXXXX");
@@ -117,21 +117,21 @@ describeItInProcess("notification-slack: Slack contract (stub)", () => {
 
     it("maps Slack's webhook error statuses (400 invalid_payload, 404 no_service) to a delivery failure", async () => {
       stub.setHandler(() => new Response("invalid_payload", { status: 400 }));
-      expect(await sendWebhook()).toEqual({ success: false, failure: "permanent", error: "Failed to send Slack message: 400" });
+      expect(await sendWebhook()).toEqual({ ok: false, failure: "permanent", error: "Failed to send Slack message: 400" });
       stub.setHandler(() => new Response("no_service", { status: 404 }));
-      expect(await sendWebhook()).toEqual({ success: false, failure: "permanent", error: "Failed to send Slack message: 404" });
+      expect(await sendWebhook()).toEqual({ ok: false, failure: "permanent", error: "Failed to send Slack message: 404" });
     });
 
     it("reports 429 as a failure with the Retry-After hint as retryAfterMs", async () => {
       stub.setHandler(() => new Response("rate_limited", { status: 429, headers: { "Retry-After": "30" } }));
       const result = await sendWebhook();
-      expect(result).toEqual({ success: false, failure: "retryable", error: "Failed to send Slack message: 429", retryAfterMs: 30_000 });
+      expect(result).toEqual({ ok: false, failure: "retryable", error: "Failed to send Slack message: 429", retryAfterMs: 30_000 });
     });
 
     it("does not follow redirects", async () => {
       stub.setHandler(() => new Response(null, { status: 302, headers: { Location: "http://169.254.169.254/" } }));
       const result = await sendWebhook();
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(stub.requests).toHaveLength(1);
     });
 
@@ -147,7 +147,7 @@ describeItInProcess("notification-slack: Slack contract (stub)", () => {
         layoutConfig: undefined,
         logger,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("private/internal/reserved");
       expect(stub.requests).toHaveLength(0);
     });
@@ -157,7 +157,7 @@ describeItInProcess("notification-slack: Slack contract (stub)", () => {
     it("POSTs https://slack.com/api/chat.postMessage with the bearer token and returns ts as externalId", async () => {
       stub.setHandler(() => json({ ok: true, channel: "C0123456789", ts: "1700000000.000100", message: {} }));
       const result = await sendBot();
-      expect(result).toEqual({ success: true, externalId: "1700000000.000100" });
+      expect(result).toEqual({ ok: true, externalId: "1700000000.000100" });
       const req = stub.requests[0]!;
       expect(intended[0]).toBe("https://slack.com/api/chat.postMessage");
       expect(req.method).toBe("POST");
@@ -179,7 +179,7 @@ describeItInProcess("notification-slack: Slack contract (stub)", () => {
       stub.setHandler(() => json({ ok: true, channel: "C0123456789", ts: "1700000000.000300" }));
       const root = start.threadRoot!;
       const update = await sendBot({ thread: { event: "update", key: "incident.1", root } });
-      expect(update).toEqual({ success: true, externalId: "1700000000.000300" });
+      expect(update).toEqual({ ok: true, externalId: "1700000000.000300" });
       expect((stub.requests[0]!.json as { thread_ts: string }).thread_ts).toBe("1700000000.000200");
 
       stub.clear();
@@ -199,7 +199,7 @@ describeItInProcess("notification-slack: Slack contract (stub)", () => {
       const result = await sendBot({
         thread: { event: "update", key: "k", root: { externalId: "1.1", meta: { channel: "C0123456789" } } },
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(result.threadRoot).toEqual({ externalId: "1700000000.000400", meta: { channel: "C0123456789" } });
       expect((stub.requests[0]!.json as { thread_ts?: string }).thread_ts).toBe("1.1");
       expect((stub.requests[1]!.json as { thread_ts?: string }).thread_ts).toBeUndefined();
@@ -207,7 +207,7 @@ describeItInProcess("notification-slack: Slack contract (stub)", () => {
 
     it("surfaces Slack's error code from an ok:false body (HTTP 200)", async () => {
       stub.setHandler(() => json({ ok: false, error: "not_in_channel" }));
-      expect(await sendBot()).toEqual({ success: false, failure: "permanent", error: "Slack rejected the message: not_in_channel" });
+      expect(await sendBot()).toEqual({ ok: false, failure: "permanent", error: "Slack rejected the message: not_in_channel" });
       stub.setHandler(() => json({ ok: false, error: "invalid_auth" }));
       expect((await sendBot()).error).toBe("Slack rejected the message: invalid_auth");
     });
@@ -215,7 +215,7 @@ describeItInProcess("notification-slack: Slack contract (stub)", () => {
     it("reports an HTTP 429 from the Web API as a failure with the Retry-After hint as retryAfterMs", async () => {
       stub.setHandler(() => json({ ok: false, error: "ratelimited" }, 429, { "Retry-After": "5" }));
       const result = await sendBot();
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("HTTP 429");
       expect(result.retryAfterMs).toBe(5000);
     });

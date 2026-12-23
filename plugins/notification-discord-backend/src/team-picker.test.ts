@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   createDiscordStrategy,
   discordChannelOptions,
@@ -119,7 +119,7 @@ describe("discord team channel addressed by channel only", () => {
         thread: { key: "k", event: "start" },
       },
     });
-    expect(started.success).toBe(true);
+    expect(started.ok).toBe(true);
     expect(api.calls[0]).toMatchObject({
       url: `https://discord.com/api/v10/channels/${CHANNEL}/messages`,
       method: "POST",
@@ -154,7 +154,7 @@ describe("discord team channel addressed by channel only", () => {
       notification: { title: "Down", body: "b", importance: "critical", type: "notification" },
     });
     expect(result).toEqual({
-      success: false,
+      ok: false,
       failure: "permanent",
       error: "This Discord channel needs the bot token in the Discord settings (or a webhook URL)",
     });

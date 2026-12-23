@@ -1,7 +1,8 @@
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
 import { createMockRpcContext, createMockLogger } from "@checkstack/test-utils-backend";
-import type { GitOpsLockService, Logger } from "@checkstack/backend-api";
+import type { GitOpsLockService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { catalogContract } from "@checkstack/catalog-common";
 import { createCatalogRouter } from "./router";
 import type { CatalogCache } from "./cache";

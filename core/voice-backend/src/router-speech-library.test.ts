@@ -45,7 +45,7 @@ function memoryConfig() {
 
 const engine: CallConversationEngine = {
   id: "fake-ai",
-  displayName: "Test displayName",
+  label: "Test assistant",
   isAvailable: async () => true,
   listConnections: async () => [],
   compose: async () => ({ text: "x" }),
@@ -639,8 +639,8 @@ describe("voice choice, preview and pronunciations", () => {
 describe("testProviderConnection", () => {
   const provider = (test: unknown) => ({
     id: "voice-sip.sip",
-    displayName: "SIP",
-    test,
+    label: "SIP",
+    testConnection: test,
   });
 
   it("runs the provider's own check with its resolved config and always answers with a result", async () => {

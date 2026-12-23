@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { defineCollectorResult } from "@checkstack/common";
 import {
+  defineCollectorResult,
   Versioned,
   configString,
-  MAX_IDENTIFIER_CHARS,
-} from "@checkstack/backend-api";
+} from "@checkstack/common";
+import { MAX_IDENTIFIER_CHARS } from "@checkstack/backend-api";
 import {
   type HealthCheckRunForAggregation,
   type CollectorResult,

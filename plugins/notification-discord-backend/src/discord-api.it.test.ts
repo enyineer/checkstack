@@ -14,7 +14,7 @@ import {
   startTestHttpServer,
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 import { createDiscordStrategy } from "./index";
 
@@ -99,7 +99,7 @@ describeItInProcess("notification-discord: Discord contract (stub)", () => {
     it("POSTs an embed with ?wait=true, no mentions parsed, and returns the created message id", async () => {
       stub.setHandler(() => created("555000111222333444"));
       const result = await sendWebhook();
-      expect(result).toEqual({ success: true, externalId: "555000111222333444" });
+      expect(result).toEqual({ ok: true, externalId: "555000111222333444" });
       const req = stub.requests[0]!;
       expect(req.method).toBe("POST");
       expect(req.path).toBe("/api/webhooks/123456789012345678/tokenAbC_-123?wait=true");
@@ -125,12 +125,12 @@ describeItInProcess("notification-discord: Discord contract (stub)", () => {
 
     it("succeeds on 204 No Content with no id", async () => {
       stub.setHandler(() => new Response(null, { status: 204 }));
-      expect(await sendWebhook()).toEqual({ success: true, externalId: undefined });
+      expect(await sendWebhook()).toEqual({ ok: true, externalId: undefined });
     });
 
     it("surfaces Discord's HTTP error statuses (404 unknown webhook, 400 bad body)", async () => {
       stub.setHandler(() => json({ message: "Unknown Webhook", code: 10015 }, 404));
-      expect(await sendWebhook()).toEqual({ success: false, failure: "permanent", error: "Failed to send Discord message: 404" });
+      expect(await sendWebhook()).toEqual({ ok: false, failure: "permanent", error: "Failed to send Discord message: 404" });
       stub.setHandler(() => json({ message: "Invalid Form Body", code: 50035 }, 400));
       expect((await sendWebhook()).error).toBe("Failed to send Discord message: 400");
     });
@@ -140,7 +140,7 @@ describeItInProcess("notification-discord: Discord contract (stub)", () => {
         json({ message: "You are being rate limited.", retry_after: 1.5, global: false }, 429, { "Retry-After": "2" }),
       );
       expect(await sendWebhook()).toEqual({
-        success: false,
+        ok: false,
         failure: "retryable",
         error: "Failed to send Discord message: 429",
         retryAfterMs: 1500,
@@ -177,7 +177,7 @@ describeItInProcess("notification-discord: Discord contract (stub)", () => {
       const result = await sendWebhook({
         thread: { event: "resolve", key: "k", root: { externalId: "555000111222333444", meta: {} } },
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(result.threadRoot?.externalId).toBe("777");
       expect(stub.requests.map((r) => r.method)).toEqual(["PATCH", "POST"]);
     });
@@ -194,7 +194,7 @@ describeItInProcess("notification-discord: Discord contract (stub)", () => {
         layoutConfig: undefined,
         logger,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("private/internal/reserved");
       expect(stub.requests).toHaveLength(0);
     });
@@ -204,7 +204,7 @@ describeItInProcess("notification-discord: Discord contract (stub)", () => {
     it("POSTs /api/v10/channels/{id}/messages with the `Bot` authorization scheme", async () => {
       stub.setHandler(() => created("123"));
       const result = await sendBot();
-      expect(result).toEqual({ success: true, externalId: "123" });
+      expect(result).toEqual({ ok: true, externalId: "123" });
       const req = stub.requests[0]!;
       expect(intended[0]).toBe("https://discord.com/api/v10/channels/998877665544332211/messages");
       expect(req.method).toBe("POST");
@@ -229,7 +229,7 @@ describeItInProcess("notification-discord: Discord contract (stub)", () => {
         layoutConfig: undefined,
         logger,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("bot token");
       expect(stub.requests).toHaveLength(0);
     });

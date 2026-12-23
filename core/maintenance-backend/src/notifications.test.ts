@@ -13,7 +13,7 @@ import {
 import { catalogSystemTarget } from "@checkstack/catalog-common";
 
 const sysRef = (id: string) => ({
-  targetTypeId: catalogSystemTarget.targetTypeId,
+  targetTypeId: catalogSystemTarget.id,
   resourceKey: id,
 });
 
@@ -157,10 +157,10 @@ describe("notifyAffectedSystems (maintenance)", () => {
         mockNotificationClient.notifyFollowers,
       ).toHaveBeenCalledWith(
         expect.objectContaining({
-          alertTypeId: maintenanceAlertType.alertTypeId,
+          alertTypeId: maintenanceAlertType.id,
           about: [
             {
-              targetTypeId: maintenanceTarget.targetTypeId,
+              targetTypeId: maintenanceTarget.id,
               resourceKey: "maint-1",
               parents: [sysRef("sys-1"), sysRef("sys-2"), sysRef("sys-3")],
             },

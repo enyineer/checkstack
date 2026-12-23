@@ -53,8 +53,6 @@ export const SearchTracesAcrossStreamsResultSchema =
     nextCursor: MultiStreamTraceCursorSchema.nullable(),
   });
 
-/** Input of `listServicesAcrossStreams`: the shared stream scope. */
-export { StreamScopeInputSchema as ListServicesAcrossStreamsSchema } from "@checkstack/telemetry-common";
 
 /** One service seen in any covered stream. */
 export const ScopedTraceServiceSchema = z.object({

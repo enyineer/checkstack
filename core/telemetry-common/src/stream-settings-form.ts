@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { defineFieldKind, field, type FormSection } from "@checkstack/common";
 
@@ -18,7 +19,8 @@ export const STREAM_DETAILS_SECTION: FormSection = { id: "details", title: "Deta
  * Telemetry frontend contributes its renderer; agents see a number from 0 to 1.
  */
 export const telemetrySampleRateKind = defineFieldKind({
-  id: "telemetry.sample-rate",
+  plugin: pluginMetadata,
+  id: "sample-rate",
   valueSchema: z.number().min(0).max(1),
   fallback: "json",
 });

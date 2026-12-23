@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { createDefaultFilterRegistry } from "@checkstack/template-engine";
 import type { DispatchDeps } from "./dispatch/types";
 import { defineArtifactType, type RegisteredAction } from "@checkstack/automation-backend-api";
@@ -22,7 +22,7 @@ function action(over: Partial<RegisteredAction> = {}): RegisteredAction {
     configJsonSchema: { properties: { message: { type: "string" } } },
     execute: async () => {
       executed++;
-      return { success: true, artifact: { ok: true } };
+      return { ok: true, artifact: { ok: true } };
     },
     ...over,
   };
@@ -101,7 +101,7 @@ describe("runStepTest", () => {
     const registered = action({
       dryRun: async () => {
         dryRuns++;
-        return { success: true };
+        return { ok: true };
       },
     });
     const result = await run({ mode: "dryRun", registered });
@@ -147,7 +147,7 @@ describe("runStepTest dry-run report", () => {
     executed = 0;
     const registered = action({
       dryRun: async () => ({
-        success: true,
+        ok: true,
         dryRun: { summary: "Would say hi", payload: { message: "hi" } },
       }),
     });
@@ -160,7 +160,7 @@ describe("runStepTest dry-run report", () => {
   it("keeps the problems of a failing dry run", async () => {
     const registered = action({
       dryRun: async () => ({
-        success: false,
+        ok: false,
         error: "Target missing.",
         dryRun: { summary: "This step would fail if it ran now.", payload: { problems: ["Target missing."] } },
       }),
@@ -176,7 +176,7 @@ describe("runStepTest artifact validation", () => {
   const producing = (artifact: unknown) =>
     action({
       produces: "t.thing",
-      execute: async () => ({ success: true, artifact }),
+      execute: async () => ({ ok: true, artifact }),
     });
 
   it("fails a real run whose artifact its type rejects, with the engine's error", async () => {
@@ -198,7 +198,7 @@ describe("runStepTest artifact validation", () => {
   it("reports an unregistered artifact type", async () => {
     const registered = action({
       produces: "t.missing",
-      execute: async () => ({ success: true, artifact: { id: "x" } }),
+      execute: async () => ({ ok: true, artifact: { id: "x" } }),
     });
     const result = await run({ registered, mode: "execute", confirm: true });
     expect(result.success).toBe(false);

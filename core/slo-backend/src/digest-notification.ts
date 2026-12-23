@@ -113,7 +113,7 @@ export async function deliverSloDigest({
 }): Promise<void> {
   const systemNames = await resolveSystemNames(digestSystemIds({ digest }));
   await notificationClient.notifyFollowers({
-    alertTypeId: sloDigestAlertType.alertTypeId,
+    alertTypeId: sloDigestAlertType.id,
     about: [sloDigestAlertType.about(sloDigestTarget, SLO_DIGEST_RESOURCE.key)],
     subjects: [
       createSloDigestSubject({
@@ -145,7 +145,7 @@ export function createSloDigestAccessResolver({
   authClient: SloDigestAuthClient;
 }): NotificationResourceAccessResolver {
   return createRuleGatedAccessResolver({
-    targetTypeIds: [sloDigestTarget.targetTypeId],
+    targetTypeIds: [sloDigestTarget.id],
     readRule: sloAccess.slo.read,
     authClient,
   });

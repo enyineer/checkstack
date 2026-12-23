@@ -86,7 +86,7 @@ export function createProblemsTestEnv({
       },
     },
     muteSources: {
-      register: ({ source }) =>
+      register: (source) =>
         service.muteHandle({ muteKind: registry.addMuteSource({ source, pluginId }) }),
     },
   });
@@ -213,7 +213,7 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
 
   const snapshot = (row: Row): ProblemSnapshot<TKey, TEvidence> => ({
     id: row.record.id,
-    kindId: kind.kindId,
+    kindId: kind.id,
     key: row.key,
     title: row.record.title,
     summary: row.record.summary,
@@ -281,7 +281,7 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
 
   const summaryOf = (row: Row): ProblemSummary => ({
     id: row.record.id,
-    kindId: kind.kindId,
+    kindId: kind.id,
     kindLabel: resolveText(kind.label),
     icon: kind.icon,
     title: row.record.title,

@@ -138,7 +138,7 @@ describe("deleting a catalog system cleans up every plugin that stores its id", 
 
   test("catalog deletions are the generic durable core.resource.deleted hook, delivered once per cluster", () => {
     const hooks = readFileSync(join(ROOT, "core/backend-api/src/hooks.ts"), "utf8");
-    expect(hooks).toContain('id: "core.resource.deleted"');
+    expect(hooks).toMatch(/plugin: corePlugin,\s*id: "resource\.deleted"/);
     // The catalog owns no deletion hook of its own: one mechanism.
     expect(existsSync(join(ROOT, "core/catalog-backend-api/src/hooks.ts"))).toBe(false);
     // One emission per delete, from the single catalog write service.

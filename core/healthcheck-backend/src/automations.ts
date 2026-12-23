@@ -23,15 +23,18 @@
  * dep) so downstream automations + caches react the same way as
  * RPC-driven mutations.
  */
-import { defineArtifactType, entityRef } from "@checkstack/automation-backend-api";
+import { defineArtifactType } from "@checkstack/automation-backend-api";
+import { entityRef } from "@checkstack/automation-common";
 import { z } from "zod";
 import {
-  configString,
   emitResourceLifecycle,
-  Versioned,
   type EmitHookFn,
-  type PlainConfigMeta,
 } from "@checkstack/backend-api";
+import {
+  configString,
+  Versioned,
+  type PlainConfigMeta,
+} from "@checkstack/common";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { InferClient } from "@checkstack/common";
 import {
@@ -554,7 +557,7 @@ export function createHealthCheckActions(
         `Automation enqueued ${environmentIds.length} run(s) for ${config.systemId}:${config.configurationId}`,
       );
       return {
-        success: true,
+        ok: true,
         externalId: `${config.systemId}:${config.configurationId}`,
         artifact: {
           systemId: config.systemId,
@@ -597,7 +600,7 @@ export function createHealthCheckActions(
       );
       if (!updated) {
         return {
-          success: false,
+          ok: false,
           error: `Assignment not found: ${config.systemId} ↔ ${config.configurationId}`,
         };
       }
@@ -612,7 +615,7 @@ export function createHealthCheckActions(
         `Automation enabled assignment ${config.systemId}:${config.configurationId}`,
       );
       return {
-        success: true,
+        ok: true,
         externalId: `${config.systemId}:${config.configurationId}`,
         artifact: {
           systemId: config.systemId,
@@ -655,7 +658,7 @@ export function createHealthCheckActions(
       );
       if (!updated) {
         return {
-          success: false,
+          ok: false,
           error: `Assignment not found: ${config.systemId} ↔ ${config.configurationId}`,
         };
       }
@@ -670,7 +673,7 @@ export function createHealthCheckActions(
         `Automation disabled assignment ${config.systemId}:${config.configurationId}`,
       );
       return {
-        success: true,
+        ok: true,
         externalId: `${config.systemId}:${config.configurationId}`,
         artifact: {
           systemId: config.systemId,

@@ -511,7 +511,7 @@ export default createBackendPlugin({
 
         // Role design for agents: the propose tool (dry run + apply) and its guide.
         env.getExtensionPoint(aiToolExtensionPoint).register(
-          { tool: createProposeRoleTool() },
+          createProposeRoleTool(),
         );
         const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildAuthGuidance()) {
@@ -519,7 +519,7 @@ export default createBackendPlugin({
         }
 
         usageMetrics.register({ kind: "size",
-            name: "users",
+            id: "users",
             label: "Users",
             description: "Number of user accounts (bucketed, no identities).",
             collect: async () => {
@@ -531,7 +531,7 @@ export default createBackendPlugin({
           },
         );
         usageMetrics.register({ kind: "size",
-            name: "teams",
+            id: "teams",
             label: "Teams",
             description: "Number of teams (bucketed).",
             collect: async () => {
@@ -1216,18 +1216,18 @@ export default createBackendPlugin({
           commands: [
             {
               id: "users",
-              title: "Manage users",
+              label: "Manage users",
               subtitle: "View and manage platform users",
-              iconName: "Users",
+              icon: "Users",
               shortcuts: ["meta+shift+u", "ctrl+shift+u"],
               route: resolveRoute(authRoutes.routes.accessSection, { section: "users" }),
               gate: { anyRule: [authAccess.users.read] },
             },
             {
               id: "createUser",
-              title: "Create user",
+              label: "Create user",
               subtitle: "Create a new user account",
-              iconName: "UserPlus",
+              icon: "UserPlus",
               route:
                 resolveRoute(authRoutes.routes.accessSection, { section: "users" }) +
                 "?action=create",
@@ -1235,25 +1235,25 @@ export default createBackendPlugin({
             },
             {
               id: "roles",
-              title: "Manage roles",
+              label: "Manage roles",
               subtitle: "Manage roles and access rules",
-              iconName: "Shield",
+              icon: "Shield",
               route: resolveRoute(authRoutes.routes.accessSection, { section: "roles" }),
               gate: { anyRule: [authAccess.roles.read] },
             },
             {
               id: "mcpServer",
-              title: "MCP server settings",
+              label: "MCP server settings",
               subtitle: "Enable the MCP server and client registration",
-              iconName: "Bot",
+              icon: "Bot",
               route: resolveRoute(authRoutes.routes.signInSection, { section: "mcp" }),
               gate: { anyRule: [authAccess.strategies] },
             },
             {
               id: "applications",
-              title: "Manage applications",
+              label: "Manage applications",
               subtitle: "Manage external API applications",
-              iconName: "Key",
+              icon: "Key",
               route:
                 resolveRoute(authRoutes.routes.accessSection, {
                   section: "applications",

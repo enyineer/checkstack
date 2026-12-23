@@ -18,8 +18,8 @@ const kinds = [fixtureHealthKind, fixtureAnomalyKind];
 
 // One health problem and one anomaly problem on system S (problems-v3 s3).
 const rows = [
-  { kindId: fixtureHealthKind.kindId, gateId: LEAK_MATRIX_SYSTEM },
-  { kindId: fixtureAnomalyKind.kindId, gateId: LEAK_MATRIX_SYSTEM },
+  { kindId: fixtureHealthKind.id, gateId: LEAK_MATRIX_SYSTEM },
+  { kindId: fixtureAnomalyKind.id, gateId: LEAK_MATRIX_SYSTEM },
 ];
 
 describe("per-kind read predicate (exact leak test)", () => {
@@ -38,7 +38,7 @@ describe("per-kind read predicate (exact leak test)", () => {
       kinds,
       facts: fixtureFacts({ caller: leakMatrixCallers[0]!.caller }),
     });
-    expect(clauses.flatMap((c) => c.kindIds)).toEqual([fixtureHealthKind.kindId]);
+    expect(clauses.flatMap((c) => c.kindIds)).toEqual([fixtureHealthKind.id]);
   });
 
   it("does not admit another system through a team grant on S", () => {
@@ -47,7 +47,7 @@ describe("per-kind read predicate (exact leak test)", () => {
       facts: fixtureFacts({ caller: leakMatrixCallers[2]!.caller }),
     });
     expect(
-      scopeClausesAllow({ clauses, row: { kindId: fixtureHealthKind.kindId, gateId: "other" } }),
+      scopeClausesAllow({ clauses, row: { kindId: fixtureHealthKind.id, gateId: "other" } }),
     ).toBe(false);
   });
 

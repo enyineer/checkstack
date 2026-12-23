@@ -1,7 +1,9 @@
-import type { ConfigRegistryRef } from "@checkstack/common";
+import type {
+  ConfigRegistryRef,
+  Versioned,
+} from "@checkstack/common";
 import type { z } from "zod";
 import { createExtensionPoint } from "./extension-point";
-import type { Versioned } from "./config-versioning";
 
 /**
  * How the AI dry run validates the opaque config of one plugin registry
@@ -51,7 +53,8 @@ export interface ConfigRegistryValidatorExtensionPoint {
  */
 export const configRegistryValidatorExtensionPoint =
   createExtensionPoint<ConfigRegistryValidatorExtensionPoint>({
-    id: "ai.configRegistryValidator",
+    plugin: { pluginId: "ai" },
+    id: "configRegistryValidator",
     contributions: { register: { ids: "qualified", idAt: "registry.id" } },
     description: "Contribute the validator of a config registry your plugin owns.",
     since: "1.0.0",

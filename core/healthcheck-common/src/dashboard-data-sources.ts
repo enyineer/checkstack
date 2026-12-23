@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
 import { healthcheckCapabilities } from "./capabilities";
@@ -34,13 +35,13 @@ export type HealthMetricsQuery = z.infer<typeof HealthMetricsQuerySchema>;
 /** `healthcheck.metrics`: latency / success rate / run counts over time. */
 export const healthMetricsDataSourceSpec =
   defineDashboardDataSourceSpec<HealthMetricsQuery>({
-    pluginMetadata,
+    plugin: pluginMetadata,
     id: "metrics",
     label: "Health check metrics",
     description:
       "Latency, success rate and run counts of the system's health checks over time",
     produces: ["timeseries"],
-    querySchema: HealthMetricsQuerySchema,
+    query: new Versioned({ version: 1, schema: HealthMetricsQuerySchema }),
     requiredFields: [],
     requiredCapabilities: [healthcheckCapabilities.viewStatus.id],
     ai: {
@@ -64,12 +65,12 @@ export type HealthStatusQuery = z.infer<typeof HealthStatusQuerySchema>;
 /** `healthcheck.status`: current status of the system and each check. */
 export const healthStatusDataSourceSpec =
   defineDashboardDataSourceSpec<HealthStatusQuery>({
-    pluginMetadata,
+    plugin: pluginMetadata,
     id: "status",
     label: "Health check status",
     description: "Current health of the system and each of its checks",
     produces: ["table"],
-    querySchema: HealthStatusQuerySchema,
+    query: new Versioned({ version: 1, schema: HealthStatusQuerySchema }),
     requiredFields: [],
     requiredCapabilities: [healthcheckCapabilities.viewStatus.id],
     ai: {

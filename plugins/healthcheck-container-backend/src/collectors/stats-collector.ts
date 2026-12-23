@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { defineCollectorResult } from "@checkstack/common";
-import { Versioned } from "@checkstack/backend-api";
+import { defineCollectorResult, Versioned } from "@checkstack/common";
 import {
   type HealthCheckRunForAggregation,
   type CollectorResult,

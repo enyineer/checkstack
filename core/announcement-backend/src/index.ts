@@ -43,10 +43,10 @@ export default createBackendPlugin({
         env.getExtensionPoint(dashboardBlockExtensionPoint).register({
           kind: "widget",
           ...defineDashboardWidgetSpec({
-            pluginMetadata,
+            plugin: pluginMetadata,
             // Qualified by the helper: `announcement.dashboard.cards`.
             id: "dashboard.cards",
-            title: "Announcements",
+            label: "Announcements",
             description:
               "Active announcements for the organization. Renders nothing when there are none, so it suits the top of a home dashboard.",
             defaultSize: { w: 24, h: 4 },
@@ -76,9 +76,9 @@ export default createBackendPlugin({
           commands: [
             {
               id: "create",
-              title: "Create announcement",
+              label: "Create announcement",
               subtitle: "Create a new portal announcement",
-              iconName: "Megaphone",
+              icon: "Megaphone",
               route:
                 resolveRoute(announcementRoutes.routes.manage) +
                 "?action=create",
@@ -86,9 +86,9 @@ export default createBackendPlugin({
             },
             {
               id: "manage",
-              title: "Manage announcements",
+              label: "Manage announcements",
               subtitle: "View and manage portal announcements",
-              iconName: "Megaphone",
+              icon: "Megaphone",
               // No shortcut: Shift+Cmd+A belongs to automations (a palette
               // chord opens exactly one command, see command-shortcuts.test.ts).
               route: resolveRoute(announcementRoutes.routes.manage),

@@ -2,7 +2,8 @@ import { testPluginMetadata, Versioned } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
 import { createMemoryConfig, createMockRpcContext } from "@checkstack/test-utils-backend";
-import type { ConfigService, Logger } from "@checkstack/backend-api";
+import type { ConfigService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { markdownMessageFormat } from "@checkstack/notification-backend-api";
 import type { RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
 import { z } from "zod";
@@ -65,7 +66,7 @@ function strategies(): RegisteredNotificationStrategy[] {
       capabilities: NO_CAPABILITIES,
       config: adminConfig,
       ...(index % 2 === 0 ? {} : { userConfig }),
-      send: async () => ({ success: true }),
+      send: async () => ({ ok: true }),
     } satisfies RegisteredNotificationStrategy;
   });
 }

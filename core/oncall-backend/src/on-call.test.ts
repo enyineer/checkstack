@@ -445,7 +445,7 @@ describe("OnCallResolver", () => {
         label: "GoAlert",
         capabilities: { shifts: true, alerts: false },
         config: new Versioned({ version: 1, schema: z.object({}) }),
-        test: async () => ({ ok: true, message: "ok" }),
+        testConnection: async () => ({ ok: true, message: "ok" }),
         listShifts: async ({ from, to }) => ({
           shifts: [
             {

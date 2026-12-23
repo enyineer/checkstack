@@ -1,7 +1,5 @@
-import {
-  Versioned,
-  unregisterAllRegistriesByOwner,
-} from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { describe, test, expect } from "bun:test";
 import { z } from "zod";
 import type { PluginMetadata } from "@checkstack/common";

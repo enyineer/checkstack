@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { describe, expect, it } from "bun:test";
-import { defineHook, type Hook } from "@checkstack/backend-api";
+import { defineHook, type Hook } from "@checkstack/common";
 import { SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
 import { subscribeSystemHubChangeHooks } from "./change-hooks";
-import { systemHubChangeHook } from "@checkstack/catalog-backend-api";
+import { defineSystemHubChangeHook } from "@checkstack/catalog-backend-api";
 
 describe("subscribeSystemHubChangeHooks", () => {
   it("re-emits one situation signal per named system, in work-queue mode", async () => {
-    const hook = defineHook({ id: "incident.updated", payload: z.custom<{ systemIds: string[] }>() });
+    const hook = defineHook({ plugin: { pluginId: "incident" }, id: "updated", payload: z.custom<{ systemIds: string[] }>() });
     const listeners = new Map<string, (payload: unknown) => Promise<void>>();
     const options: unknown[] = [];
     const broadcasts: unknown[] = [];
@@ -17,10 +17,10 @@ describe("subscribeSystemHubChangeHooks", () => {
         {
           pluginId: "incident",
           contributor: {
-            sourceId: "incident",
+            id: "incident",
             access: { kind: "delegated" },
             changeHooks: [
-              systemHubChangeHook({
+              defineSystemHubChangeHook({
                 hook,
                 systemIds: (payload) => payload.systemIds,
               }),
@@ -58,7 +58,7 @@ describe("subscribeSystemHubChangeHooks", () => {
   });
 
   it("a failed broadcast is logged, not thrown", async () => {
-    const hook = defineHook({ id: "x.changed", payload: z.custom<{ systemId: string }>() });
+    const hook = defineHook({ plugin: { pluginId: "x" }, id: "changed", payload: z.custom<{ systemId: string }>() });
     let listener: ((payload: { systemId: string }) => Promise<void>) | undefined;
     const warnings: string[] = [];
     subscribeSystemHubChangeHooks({
@@ -66,10 +66,10 @@ describe("subscribeSystemHubChangeHooks", () => {
         {
           pluginId: "x",
           contributor: {
-            sourceId: "x",
+            id: "x",
             access: { kind: "delegated" },
             changeHooks: [
-              systemHubChangeHook({ hook, systemIds: (p) => [p.systemId] }),
+              defineSystemHubChangeHook({ hook, systemIds: (p) => [p.systemId] }),
             ],
           },
         },

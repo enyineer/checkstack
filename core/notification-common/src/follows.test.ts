@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { fillLinkTemplate, linkTemplateOf } from "./targets";
 import {
   FOLLOW_EVERYTHING,
-  createAlertTypeFactory,
+  defineAlertType,
   decideFollow,
   followButtonStatus,
   followClosure,
@@ -158,28 +158,29 @@ describe("followButtonStatus", () => {
 describe("defineAlertType", () => {
   const meta = { pluginId: "incident" };
   const systemTarget = defineNotificationTarget({
-    pluginMetadata: { pluginId: "catalog" },
-    localId: "system",
+    plugin: { pluginId: "catalog" },
+    id: "system",
     resourceKind: "system",
     keyOf: (s: { id: string }) => s.id,
     labelOf: (s) => s.id,
   });
   const groupTarget = defineNotificationTarget({
-    pluginMetadata: { pluginId: "catalog" },
-    localId: "group",
+    plugin: { pluginId: "catalog" },
+    id: "group",
     resourceKind: "group",
     keyOf: (s: { id: string }) => s.id,
     labelOf: (s) => s.id,
   });
-  const { defineAlertType } = createAlertTypeFactory(meta);
-  const alert = defineAlertType({
-    localId: "incidents",
-    display: { title: "Incidents", description: "d" },
+    const alert = defineAlertType({
+    plugin: meta,
+  id: "incidents",
+    label: "Incidents",
+    description: "d",
     about: [systemTarget],
   });
 
   it("namespaces the id and builds typed subjects", () => {
-    expect(alert.alertTypeId).toBe("incident.incidents");
+    expect(alert.id).toBe("incident.incidents");
     expect(alert.about(systemTarget, "a", { parents: [grp("g")] })).toEqual({
       targetTypeId: "catalog.system",
       resourceKey: "a",

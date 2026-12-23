@@ -8,8 +8,8 @@ import { inArray, ilike } from "drizzle-orm";
 import {
   createSystemAccessResolver,
   createTriageChangeNotifier,
-  triageIssuesExtensionPoint,
-  triageTasksExtensionPoint,
+  triageIssueSourceExtensionPoint,
+  triageTaskSourceExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend-api";
 import {
@@ -127,7 +127,7 @@ export default createBackendPlugin({
           .getExtensionPoint(usageMetricsExtensionPoint)
           .register({
             kind: "counter",
-            name: "incidents_opened",
+            id: "incidents_opened",
             label: "Incidents opened",
             description: "How many incidents were opened (a count, no content).",
             unit: "incidents",
@@ -331,11 +331,11 @@ export default createBackendPlugin({
         // tool): one issue per OPEN incident and affected system, read
         // globally from the incident tables and derived with the SAME shared
         // deriver as the dashboard filler. Triage gates it on `incident.read`.
-        env.getExtensionPoint(triageIssuesExtensionPoint).register(
+        env.getExtensionPoint(triageIssueSourceExtensionPoint).register(
           createIncidentTriageSource({ service, notifier: triageNotifier }),
         );
         // "My tasks": open incidents waiting for an update, for managers.
-        env.getExtensionPoint(triageTasksExtensionPoint).register(
+        env.getExtensionPoint(triageTaskSourceExtensionPoint).register(
           createIncidentTaskSource({
             service,
             resolver: createSystemAccessResolver(rpcClient),
@@ -359,17 +359,17 @@ export default createBackendPlugin({
           commands: [
             {
               id: "create",
-              title: "Create incident",
+              label: "Create incident",
               subtitle: "Report a new incident affecting systems",
-              iconName: "CircleExclamationPoint",
+              icon: "CircleExclamationPoint",
               route: resolveRoute(incidentRoutes.routes.create),
               gate: { procedure: incidentContract.createIncident },
             },
             {
               id: "manage",
-              title: "Manage incidents",
+              label: "Manage incidents",
               subtitle: "Manage incidents affecting systems",
-              iconName: "CircleExclamationPoint",
+              icon: "CircleExclamationPoint",
               shortcuts: ["meta+shift+i", "ctrl+shift+i"],
               route: resolveRoute(incidentRoutes.routes.overview),
               gate: { procedure: incidentContract.updateIncident },

@@ -600,7 +600,7 @@ const pick = ({
   locale: string;
 }) => (text?.[locale] ?? text?.[FALLBACK_LOCALE] ?? "").trim();
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /** The editors of the voice plugin's node types, to put in its frontend plugin's `extensions`. */
 export const builtInFlowNodeEditors = [

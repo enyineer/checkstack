@@ -26,7 +26,7 @@ describe("metricstream triage source", () => {
         listLinkedStreamStatuses: async () => [],
       },
     });
-    expect(source.sourceId).toBe(METRICSTREAM_TRIAGE_SOURCE_ID);
+    expect(source.id).toBe(METRICSTREAM_TRIAGE_SOURCE_ID);
     expect(source.kinds[0].id).toBe("metricstream.metric");
     expect(source.accessRule.pluginId).toBe("metricstream");
     expect(source.accessRule.resource).toBe("stream");

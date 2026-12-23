@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { defineOptionsResolver } from "@checkstack/common";
 
 /**
@@ -9,5 +10,6 @@ import { defineOptionsResolver } from "@checkstack/common";
  * manual id entry.
  */
 export const AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER = defineOptionsResolver({
-  id: "automation.state-entities",
+  plugin: pluginMetadata,
+  id: "state-entities",
 });

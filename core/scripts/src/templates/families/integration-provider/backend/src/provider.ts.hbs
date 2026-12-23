@@ -4,14 +4,12 @@ import {
   extractErrorMessage,
   field,
   Versioned,
+  type ConnectionTestOutcome,
+  configString,
+  secret,
 } from "@checkstack/common";
-import { configString, MAX_URL_CHARS, secret } from "@checkstack/backend-api";
-import type {
-  ConnectionOption,
-  GetConnectionOptionsParams,
-  IntegrationProvider,
-  TestConnectionResult,
-} from "@checkstack/integration-backend";
+import { MAX_URL_CHARS } from "@checkstack/backend-api";
+import type { ConnectionOption, GetConnectionOptionsParams, IntegrationProvider } from "@checkstack/integration-backend-api";
 
 /**
  * One saved connection to the external service: where it lives and how to
@@ -91,7 +89,7 @@ export const {{localNameCamel}}Provider: IntegrationProvider<{{localNamePascal}}
     config,
   }: {
     config: {{localNamePascal}}Connection;
-  }): Promise<TestConnectionResult> {
+  }): Promise<ConnectionTestOutcome> {
     try {
       const response = await fetch(endpoint({ connection: config, path: "/health" }), {
         headers: { Authorization: `Bearer ${config.token}` },

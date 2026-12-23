@@ -11,7 +11,7 @@
  * read never validates; it asks the problem store for the open ones.
  */
 import { extractErrorMessage, toStoredText } from "@checkstack/common";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   automationProblemMessages,
   automationStoryLink,

@@ -54,7 +54,7 @@ export function buildStatusPageGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "pages",
-      title: "Building status pages",
+      label: "Building status pages",
       body: STATUS_PAGE_BUILDING_INSTRUCTION,
       tools: STATUS_PAGE_BUILDING_TOOLS,
     },

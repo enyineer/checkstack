@@ -19,7 +19,6 @@ import {
   coreServices,
   coreHooks,
   configRegistryValidatorExtensionPoint,
-  type Logger,
 } from "@checkstack/backend-api";
 import { createNotificationConfigValidator } from "./config-registry-validator";
 import {
@@ -36,6 +35,7 @@ import {
   extractErrorMessage,
   resolveRoute,
   type AccessRule,
+  type Logger,
 } from "@checkstack/common";
 import { createScopedCache } from "@checkstack/cache-api";
 import { createIdentityService } from "./identity-service";
@@ -434,7 +434,7 @@ export default createBackendPlugin({
         });
         env
           .getExtensionPoint(aiToolExtensionPoint)
-          .register({ tool: createProposeTeamChannelTool({ teamChannels }) });
+          .register(createProposeTeamChannelTool({ teamChannels }));
 
         const audienceClaims = createAudienceDispatchClaims({ db });
         const router = createNotificationRouter({
@@ -598,9 +598,9 @@ export default createBackendPlugin({
           commands: [
             {
               id: "settings",
-              title: "Notification settings",
+              label: "Notification settings",
               subtitle: "Manage notification channels and subscriptions",
-              iconName: "Bell",
+              icon: "Bell",
               route: resolveRoute(notificationRoutes.routes.settings),
             },
           ],

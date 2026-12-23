@@ -23,7 +23,8 @@ import type {
   OutcomeInfo,
   TriggerOutcomeInfo,
 } from "@checkstack/automation-common";
-import { matchesStepTypeQuery, type LucideIconName } from "@checkstack/ui";
+import { matchesStepTypeQuery } from "@checkstack/ui";
+import { type LucideIconName } from "@checkstack/common";
 import { ACTION_KIND_META, type ActionKind } from "./action-helpers";
 import {
   CONDITION_KIND_GROUPS,

@@ -15,8 +15,8 @@ export const healthcheckTourContribution = defineTourContribution({
   chapters: [
   defineTourChapter({
     plugin: pluginMetadata,
-    key: "checks",
-    title: "Health checks",
+    id: "checks",
+    label: "Health checks",
     promise: "Health checks probe your systems on a schedule and report their state.",
     order: 30,
     since: "1.0.0",

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/outbound-proxy-common";
 import { createServiceRef } from "@checkstack/backend-api";
 import type { DownloadPlan } from "@checkstack/outbound-proxy-common";
 
@@ -63,6 +64,4 @@ export interface ExternalFetchOptions {
 }
 
 /** The service ref other plugins depend on: `deps: { network: outboundNetworkRef }`. */
-export const outboundNetworkRef = createServiceRef<OutboundNetworkService>(
-  "outbound-proxy.network",
-);
+export const outboundNetworkRef = createServiceRef<OutboundNetworkService>({ plugin: pluginMetadata, id: "network" });

@@ -11,15 +11,9 @@ import { resolveRoute } from "@checkstack/common";
  * instead of constructing `NotificationSubject` literals so the kind
  * namespace stays in sync with the plugin id.
  */
-export const createSystemSubject = createSubjectKindBuilder(
-  pluginMetadata,
-  "system",
-);
+export const createSystemSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "system" });
 
-export const createGroupSubject = createSubjectKindBuilder(
-  pluginMetadata,
-  "group",
-);
+export const createGroupSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "group" });
 
 // ─── Notification targets ────────────────────────────────────────────────────
 // Catalog owns the platform's "system" and "group" target types. Emitting
@@ -45,8 +39,8 @@ export interface CatalogGroupResource {
  * covers every system in it.
  */
 export const catalogSystemTarget = defineNotificationTarget({
-  pluginMetadata,
-  localId: "system",
+  plugin: pluginMetadata,
+  id: "system",
   resourceKind: "system",
   keyOf: ({ systemId }: CatalogSystemResource) => systemId,
   labelOf: ({ systemName }) => systemName,
@@ -61,8 +55,8 @@ export const catalogSystemTarget = defineNotificationTarget({
  * (and, through them, their incidents, checks, ...).
  */
 export const catalogGroupTarget = defineNotificationTarget({
-  pluginMetadata,
-  localId: "group",
+  plugin: pluginMetadata,
+  id: "group",
   resourceKind: "group",
   keyOf: ({ groupId }: CatalogGroupResource) => groupId,
   labelOf: ({ groupName }) => groupName,

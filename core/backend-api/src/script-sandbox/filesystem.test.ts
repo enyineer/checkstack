@@ -1,7 +1,7 @@
+import { filesystemPolicySchema } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import type { SandboxCapabilities } from "./capabilities";
 import { buildFilesystemLayer } from "./filesystem";
-import { filesystemPolicySchema } from "./policy";
 
 const LINUX_BWRAP: SandboxCapabilities = {
   platform: "linux",

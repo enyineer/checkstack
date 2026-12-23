@@ -1,5 +1,4 @@
-import { toJsonSchema } from "@checkstack/backend-api";
-import { resolveText } from "@checkstack/common";
+import { resolveText, toJsonSchema } from "@checkstack/common";
 import type { RegisteredStorageAdapter } from "@checkstack/storage-backend-api";
 import {
   STORAGE_SIZE_CLASSES,
@@ -90,9 +89,9 @@ export async function buildOverview({
       return {
         id: definition.id,
         title:
-          definition.title === undefined
+          definition.label === undefined
             ? humanizeNamespaceId({ id: definition.id })
-            : resolveText(definition.title),
+            : resolveText(definition.label),
         sizeClass: definition.sizeClass,
         description: resolveText(definition.description),
         activeAdapterId: activeByClass.get(definition.sizeClass) ?? null,

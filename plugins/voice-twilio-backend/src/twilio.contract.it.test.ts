@@ -160,7 +160,7 @@ let assistantReply: () => ReturnType<
   CallConversationEngine["respond"]
 > = async () => ({ kind: "none" });
 const fakeAssistant: CallConversationEngine = {
-  id: "fake-ai", displayName: "Test displayName",
+  id: "fake-ai", label: "Test displayName",
   isAvailable: async ({ connectionId }) => connectionId === "conn-1",
   listConnections: async () => [{ id: "conn-1", label: "Support model" }],
   compose: async () => ({ text: "" }),
@@ -419,7 +419,7 @@ describe.skipIf(!isIntegrationEnabled())(
 
     it("places the call, serves the TwiML across two pods and acknowledges on key 1", async () => {
       expect(await deliver({ notificationId: "n-1" })).toMatchObject({
-        success: true,
+        ok: true,
       });
 
       const [call] = await records();

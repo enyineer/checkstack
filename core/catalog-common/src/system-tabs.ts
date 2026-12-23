@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import {
   createSlot,
   usePluginClient,
@@ -8,6 +9,7 @@ import {
   type QueryProcedureInput,
   type QueryProcedureName,
   type QueryProcedureOutput,
+  type SlotHeading,
   type SlotOrdering,
 } from "@checkstack/frontend-api";
 import {
@@ -139,15 +141,14 @@ export interface SystemTabEmptyState {
   action?: Extension<typeof SystemActionsSlot>;
 }
 
+/** `order`: the platform tabs use 10..90 in steps of 10. */
 export interface SystemTabMetadataBase extends SlotOrdering {
   id: SystemTabId;
   label: Text;
-  /** Ascending; core tabs use 10..90 in steps of 10. */
-  order: number;
   /** "end" pins the tab to the right edge (Settings). */
   pinned?: "end";
   /** Coarse read gate; the tab is hidden for a caller who fails it. */
-  readGate?: Gate;
+  gate?: Gate;
   /**
    * Shown to a manager of the system even when empty (with an empty-state
    * call to action). Read-only viewers never see an empty tab.
@@ -185,17 +186,13 @@ export type SystemTabMetadata =
     });
 
 /** One tab of the system hub: the component is the tab body. */
-export const SystemTabsSlot = createSlot<SystemTabContext, SystemTabMetadata>(
-  "catalog.system-tabs",
-);
+export const SystemTabsSlot = createSlot<SystemTabContext, SystemTabMetadata>({ plugin: pluginMetadata, id: "system-tabs" });
 
 /** Metadata of a {@link SystemTabSectionsSlot} contribution. */
-export interface SystemTabSectionMetadata extends SlotOrdering {
+export interface SystemTabSectionMetadata extends SlotOrdering, Partial<SlotHeading> {
   /** The tab the section renders in (a well-known id or another plugin's). */
   tabId: SystemTabId;
-  order: number;
-  title?: Text;
-  readGate?: Gate;
+  gate?: Gate;
   /** Same contract as `useTabState`; counts are summed into the tab badge. */
   useSectionState: (input: SystemTabStateInput) => SystemTabState;
 }
@@ -204,7 +201,7 @@ export interface SystemTabSectionMetadata extends SlotOrdering {
 export const SystemTabSectionsSlot = createSlot<
   SystemTabContext,
   SystemTabSectionMetadata
->("catalog.system-tab-sections");
+>({ plugin: pluginMetadata, id: "system-tab-sections" });
 
 /** Context passed to an Overview summary card. */
 export interface SystemOverviewCardContext {
@@ -225,13 +222,12 @@ export interface SystemOverviewCardContext {
 export interface SystemOverviewCardMetadata extends SlotOrdering {
   /** The tab the card summarises (its header links there). */
   tabId: SystemTabId;
-  order: number;
   width: "full" | "half";
   /**
    * Read gate of the card, usually `{ procedure }` of the query it renders.
    * A team grant on the SYSTEM also opens it (see `useHubReadAccess`).
    */
-  readGate?: Gate;
+  gate?: Gate;
 }
 
 /**
@@ -241,7 +237,7 @@ export interface SystemOverviewCardMetadata extends SlotOrdering {
 export const SystemOverviewCardsSlot = createSlot<
   SystemOverviewCardContext,
   SystemOverviewCardMetadata
->("catalog.system-overview-cards");
+>({ plugin: pluginMetadata, id: "system-overview-cards" });
 
 /** What a {@link SystemActionMetadata.useAction} hook returns. */
 export interface SystemActionState {
@@ -278,7 +274,7 @@ export interface SystemActionMetadata extends SlotOrdering {
 export const SystemActionsSlot = createSlot<
   { system: System },
   SystemActionMetadata
->("catalog.system-actions-menu");
+>({ plugin: pluginMetadata, id: "system-actions-menu" });
 
 /** Context of a {@link SystemSettingsSectionsSlot} section. */
 export interface SystemSettingsSectionContext {
@@ -293,14 +289,14 @@ export interface SystemSettingsSectionContext {
  */
 export const SystemSettingsSectionsSlot = createSlot<
   SystemSettingsSectionContext,
-  SlotOrdering & { order: number; title: Text; readGate?: Gate }
->("catalog.system-settings-sections");
+  SlotOrdering & SlotHeading & { gate?: Gate }
+>({ plugin: pluginMetadata, id: "system-settings-sections" });
 
 /** Extra right-rail sections (e.g. a future on-call integration). */
 export const SystemRailSectionsSlot = createSlot<
   { system: System; situation: SystemSituation | undefined },
-  SlotOrdering & { order: number; title: Text }
->("catalog.system-rail-sections");
+  SlotOrdering & SlotHeading
+>({ plugin: pluginMetadata, id: "system-rail-sections" });
 
 /**
  * Order the tabs for the tab bar: ascending `order`, `pinned: "end"` tabs last
@@ -313,7 +309,8 @@ export function orderSystemTabs<T extends Pick<SystemTabMetadataBase, "id" | "or
     const aEnd = a.pinned === "end" ? 1 : 0;
     const bEnd = b.pinned === "end" ? 1 : 0;
     if (aEnd !== bEnd) return aEnd - bEnd;
-    if (a.order !== b.order) return a.order - b.order;
+    const byOrder = (a.order ?? 0) - (b.order ?? 0);
+    if (byOrder !== 0) return byOrder;
     return a.id.localeCompare(b.id);
   });
 }
@@ -576,7 +573,7 @@ type SectionBody = NonNullable<Extension<typeof SystemTabSectionsSlot>["load"]>;
  * });
  * ```
  */
-type SystemTabDeclaration = Omit<SystemTabMetadataBase, "readGate"> &
+type SystemTabDeclaration = Omit<SystemTabMetadataBase, "gate"> &
   ExtensionReads & {
     scope: ExtensionScope;
     /** Local extension id (the scope adds the plugin prefix). */
@@ -614,7 +611,7 @@ export function defineSystemTab({
     optionalReads,
     metadata: {
       ...metadata,
-      readGate: sourceGate(source),
+      gate: sourceGate(source),
       useTabState: buildStateHook({ source }),
     },
   });
@@ -627,7 +624,7 @@ export function defineSystemTab({
  */
 type SystemTabSectionDeclaration = Omit<
   SystemTabSectionMetadata,
-  "readGate" | "useSectionState"
+  "gate" | "useSectionState"
 > &
   ExtensionReads & {
     scope: ExtensionScope;
@@ -666,7 +663,7 @@ export function defineSystemTabSection({
     optionalReads,
     metadata: {
       ...metadata,
-      readGate: sourceGate(source),
+      gate: sourceGate(source),
       useSectionState: buildStateHook({ source }),
     },
   });

@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { assertDottedId } from "./qualified-id";
+import { declaredId, type DeclaringPlugin } from "./qualified-id";
 
 /**
  * A hook: a typed, named event plugins emit and subscribe to.
@@ -93,6 +93,9 @@ export type ReparsablePayload<S extends z.ZodType> =
       };
 
 export interface DefineHookInput<S extends z.ZodType> {
+  /** The plugin that announces the event (its `pluginMetadata`). */
+  plugin: DeclaringPlugin;
+  /** The local id, `<noun>.<past-tense verb>`; the hook id is `<pluginId>.<id>`. */
   id: string;
   payload: ReparsablePayload<S>;
   /** See {@link Hook.bestEffort}. */
@@ -101,7 +104,7 @@ export interface DefineHookInput<S extends z.ZodType> {
   version?: number;
   /** See {@link Hook.description}. */
   description?: string;
-  /** See {@link Hook.legacyIds}. List retired ids OLDEST FIRST. */
+  /** See {@link Hook.legacyIds}. FULL retired ids (they may name an older plugin id), OLDEST FIRST. */
   legacyIds?: readonly string[];
   /** See {@link Hook.internal}. */
   internal?: boolean;
@@ -115,7 +118,8 @@ export interface DefineHookInput<S extends z.ZodType> {
  * @example
  * ```ts
  * export const incidentResolvedHook = defineHook({
- *   id: "incident.incident.resolved",
+ *   plugin: pluginMetadata,
+ *   id: "incident.resolved", // -> "incident.incident.resolved"
  *   description: "An incident was resolved.",
  *   payload: z.object({ incidentId: z.string() }),
  * });
@@ -124,7 +128,8 @@ export interface DefineHookInput<S extends z.ZodType> {
  * ```
  */
 export function defineHook<S extends z.ZodType>({
-  id,
+  plugin,
+  id: localId,
   payload,
   bestEffort = false,
   version = 1,
@@ -133,7 +138,7 @@ export function defineHook<S extends z.ZodType>({
   internal = false,
   outbox = false,
 }: DefineHookInput<S>): Hook<z.output<S>> {
-  assertDottedId({ id, what: "defineHook" });
+  const id = declaredId({ plugin, id: localId, what: "defineHook" });
   return {
     id,
     payload: payload as unknown as z.ZodType<z.output<S>>,

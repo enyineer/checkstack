@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createRoutes, IaNodes } from "@checkstack/common";
 
 /**
@@ -7,9 +8,10 @@ import { createRoutes, IaNodes } from "@checkstack/common";
  * `/status-pages/new` (the create editor) and `/status-pages/:id` (the
  * builder, where a created page lands).
  */
-export const statusPageRoutes = createRoutes(
-  "statuspage",
-  {
+export const statusPageRoutes = createRoutes({
+  plugin: pluginMetadata,
+  mount: "/status-pages",
+  routes: {
     list: {
       path: "/",
       ia: {
@@ -31,8 +33,7 @@ export const statusPageRoutes = createRoutes(
       legacy: ["/statuspage/:id"],
     },
   },
-  { mount: "/status-pages" },
-);
+});
 
 const PUBLIC_PAGE = {
   exempt: "public",
@@ -48,10 +49,13 @@ const PUBLIC_PAGE = {
  * `publicPathExtensionPoint`), so loading it never boots the admin app; the
  * data-isolation guarantee is also enforced server-side regardless.
  */
-export const statusPublicRoutes = createRoutes("statuspage", {
-  page: { path: "/view/:slug", ia: PUBLIC_PAGE },
-  // The detail page of one item a widget links to; `:kind` is the detail kind
-  // (`incident`, `maintenance`, ...) the owning plugin contributes a page for
-  // through `PublicEventDetailSlot`. status-page names no kind.
-  event: { path: "/view/:slug/:kind/:id", ia: PUBLIC_PAGE },
+export const statusPublicRoutes = createRoutes({
+  plugin: pluginMetadata,
+  routes: {
+    page: { path: "/view/:slug", ia: PUBLIC_PAGE },
+    // The detail page of one item a widget links to; `:kind` is the detail kind
+    // (`incident`, `maintenance`, ...) the owning plugin contributes a page for
+    // through `PublicEventDetailSlot`. status-page names no kind.
+    event: { path: "/view/:slug/:kind/:id", ia: PUBLIC_PAGE },
+  },
 });

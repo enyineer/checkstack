@@ -8,7 +8,8 @@ import { pluginMetadata } from "./plugin-metadata";
  * declared by its KIND (`defineProblemKind({ gate })`), e.g. system read for
  * health problems, the anomaly rule AND system read for anomaly problems.
  */
-export const problemsSettingsAccess = defineAccessRule(pluginMetadata, {
+export const problemsSettingsAccess = defineAccessRule({
+  plugin: pluginMetadata,
   resource: "settings", label: "Problem settings", labelPlural: "Problem settings",
   level: "manage",
   description: "Change instance-wide problem settings such as how long closed problems are kept",
@@ -19,7 +20,8 @@ export const problemsSettingsAccess = defineAccessRule(pluginMetadata, {
  * OPERATE rule: acting on an existing problem, not configuring. The per-problem
  * decision is the problem's kind read gate, enforced in the handler.
  */
-export const problemsResponderAccess = defineAccessRule(pluginMetadata, {
+export const problemsResponderAccess = defineAccessRule({
+  plugin: pluginMetadata,
   resource: "responder", label: "Problem responder", labelPlural: "Problem responders",
   level: "operate",
   description: "Assign problem responders",

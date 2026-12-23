@@ -4,7 +4,7 @@ import { FilePlus2, LayoutTemplate, Sparkles, Workflow } from "lucide-react";
 import { automationRoutes } from "@checkstack/automation-common";
 import { useOpenAssistant } from "@checkstack/ai-frontend";
 import { resolveRoute } from "@checkstack/common";
-import type { ReadScope } from "@checkstack/frontend-api";
+import type { ReadCoverage } from "@checkstack/frontend-api";
 import { Button, EmptyState } from "@checkstack/ui";
 
 /** An example request shown to people who have never used the assistant. */
@@ -20,7 +20,7 @@ export interface AutomationsEmptyStateProps {
    * What the empty list covers: `visible` when it was filtered to the
    * caller's team grants (then it is "none you can see", not "none").
    */
-  scope?: ReadScope;
+  scope?: ReadCoverage;
 }
 
 /**

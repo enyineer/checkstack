@@ -10,7 +10,7 @@
  * Plugin-author surface:
  *   1. `defineNotificationTarget` (targets.ts) - the kind of resource people can
  *      follow, with its type-level parent (an incident's parent is a system).
- *   2. `createAlertTypeFactory(pluginMetadata).defineAlertType(...)` - a kind of
+ *   2. `defineAlertType({ plugin: pluginMetadata, id, ... })` - a kind of
  *      notification the plugin sends, and which targets it is about.
  *   3. Backend: register both on `notificationFollowExtensionPoint`, then
  *      dispatch with `notifyFollowers({ alertTypeId, about: [alert.about(...)] })`.
@@ -21,6 +21,7 @@
  * Follow button (frontend), so "who gets this?" and "what does the button
  * say?" can never disagree.
  */
+import { resolveText, type Text } from "@checkstack/common";
 import { z } from "zod";
 import type { NotificationTarget } from "./targets";
 
@@ -175,10 +176,12 @@ export type MyFollow = z.infer<typeof MyFollowSchema>;
 // Alert type definitions
 // ---------------------------------------------------------------------------
 
+/** What the follow menu and the settings show for an alert type. */
 export interface AlertTypeDisplay {
-  title: string;
-  description: string;
-  iconName?: string;
+  label: Text;
+  description: Text;
+  /** A Lucide icon name. */
+  icon?: string;
 }
 
 /**
@@ -186,11 +189,11 @@ export interface AlertTypeDisplay {
  * `TAbout` is the tuple of targets it may be about, so `about()` only accepts
  * one of those targets (a compile error otherwise).
  */
-export interface AlertType<TAbout extends AnyNotificationTarget = AnyNotificationTarget> {
-  readonly alertTypeId: string;
+export interface AlertType<TAbout extends AnyNotificationTarget = AnyNotificationTarget>
+  extends Readonly<AlertTypeDisplay> {
+  readonly id: string;
   readonly ownerPlugin: string;
   readonly localId: string;
-  readonly display: AlertTypeDisplay;
   readonly aboutTargets: readonly TAbout[];
   readonly replacesSpecLocalIds?: readonly string[];
   /** Qualified rules a recipient must also hold (see `AlertTypeInput.readRules`). */
@@ -203,9 +206,11 @@ export interface AlertType<TAbout extends AnyNotificationTarget = AnyNotificatio
   ): FollowSubject;
 }
 
-export interface AlertTypeInput<TAbout extends AnyNotificationTarget> {
-  localId: string;
-  display: AlertTypeDisplay;
+export interface AlertTypeInput<TAbout extends AnyNotificationTarget> extends AlertTypeDisplay {
+  /** The plugin that sends the notifications (its `pluginMetadata`). */
+  plugin: PluginMetadataLike;
+  /** Id within the plugin (no dots); the alert type id is `<pluginId>.<id>`. */
+  id: string;
   /** The targets this alert type's notifications are about. */
   about: readonly TAbout[];
   /**
@@ -223,43 +228,42 @@ export interface AlertTypeInput<TAbout extends AnyNotificationTarget> {
   readRules?: ReadonlyArray<{ qualifiedId: string }>;
 }
 
-export function createAlertTypeFactory(pluginMetadata: PluginMetadataLike) {
-  const pluginId = pluginMetadata.pluginId;
-  function defineAlertType<TAbout extends AnyNotificationTarget>(
-    input: AlertTypeInput<TAbout>,
-  ): AlertType<TAbout> {
-    if (input.localId.includes(".")) {
-      throw new Error(
-        `Alert type localId must not contain '.', got ${JSON.stringify(input.localId)}`,
-      );
-    }
-    return {
-      alertTypeId: `${pluginId}.${input.localId}`,
-      ownerPlugin: pluginId,
-      localId: input.localId,
-      display: input.display,
-      aboutTargets: input.about,
-      replacesSpecLocalIds: input.replacesSpecLocalIds,
-      readRuleIds: (input.readRules ?? []).map((rule) => rule.qualifiedId),
-      about: (target, resourceKey, options) => ({
-        targetTypeId: target.targetTypeId,
-        resourceKey,
-        ...(options?.parents ? { parents: [...options.parents] } : {}),
-      }),
-    };
+export function defineAlertType<TAbout extends AnyNotificationTarget>(
+  input: AlertTypeInput<TAbout>,
+): AlertType<TAbout> {
+  const { pluginId } = input.plugin;
+  if (input.id.includes(".")) {
+    throw new Error(
+      `Alert type id must not contain '.', got ${JSON.stringify(input.id)}`,
+    );
   }
-  return { defineAlertType };
+  return {
+    id: `${pluginId}.${input.id}`,
+    ownerPlugin: pluginId,
+    localId: input.id,
+    label: input.label,
+    description: input.description,
+    icon: input.icon,
+    aboutTargets: input.about,
+    replacesSpecLocalIds: input.replacesSpecLocalIds,
+    readRuleIds: (input.readRules ?? []).map((rule) => rule.qualifiedId),
+    about: (target, resourceKey, options) => ({
+      targetTypeId: target.id,
+      resourceKey,
+      ...(options?.parents ? { parents: [...options.parents] } : {}),
+    }),
+  };
 }
 
 export function alertTypeToRecord(alertType: AlertType): AlertTypeRecord {
   return {
-    alertTypeId: alertType.alertTypeId,
+    alertTypeId: alertType.id,
     ownerPlugin: alertType.ownerPlugin,
     localId: alertType.localId,
-    title: alertType.display.title,
-    description: alertType.display.description,
-    iconName: alertType.display.iconName,
-    aboutTargetTypeIds: alertType.aboutTargets.map((t) => t.targetTypeId),
+    title: resolveText(alertType.label),
+    description: resolveText(alertType.description),
+    iconName: alertType.icon,
+    aboutTargetTypeIds: alertType.aboutTargets.map((t) => t.id),
     replacesSpecLocalIds: alertType.replacesSpecLocalIds
       ? [...alertType.replacesSpecLocalIds]
       : undefined,
@@ -274,7 +278,7 @@ export function followRef<TResource>(
   target: NotificationTarget<TResource>,
   resourceKey: string,
 ): FollowRef {
-  return { targetTypeId: target.targetTypeId, resourceKey };
+  return { targetTypeId: target.id, resourceKey };
 }
 
 // ---------------------------------------------------------------------------

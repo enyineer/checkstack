@@ -18,7 +18,7 @@
  */
 
 import { InMemoryQueue } from "./memory-queue";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 const testLogger: Logger = {
   debug: () => {},

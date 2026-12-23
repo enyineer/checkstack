@@ -1,5 +1,5 @@
+import type { Logger } from "@checkstack/common";
 import { describe, it, expect, mock } from "bun:test";
-import type { Logger } from "./types";
 import { createGuardedFetch, GuardedFetchError } from "./guarded-fetch";
 import type { GuardedLookupFn } from "./guarded-fetch";
 

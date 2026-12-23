@@ -1,10 +1,8 @@
+import { SUBJECT_STATUS_EMOJI } from "@checkstack/notification-common";
+import type { NotificationSubject } from "@checkstack/notification-common";
 import { markdownToPlainText } from "./markdown";
-import type {
-  NotificationField,
-  NotificationPayload,
-  NotificationSubject,
-} from "./strategy";
-import { IMPORTANCE_EMOJI, SUBJECT_STATUS_EMOJI } from "./render";
+import type { NotificationField, NotificationPayload } from "./strategy";
+import { IMPORTANCE_EMOJI } from "./render";
 
 /**
  * Channel-neutral view of a notification, derived ONCE from the delivery

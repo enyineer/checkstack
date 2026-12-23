@@ -11,11 +11,11 @@ export const EXPLORE_PANEL_ID = "explore";
 
 type DataSourceLike = Pick<
   DashboardDataSourceMetadata,
-  "dataSourceId" | "produces" | "normalizeQuery" | "defaultQuery" | "label"
+  "id" | "produces" | "normalizeQuery" | "defaultQuery" | "label"
 >;
 type VisualizationLike = Pick<
   DashboardVisualizationMetadata,
-  | "visualizationId"
+  | "id"
   | "accepts"
   | "acceptsQueries"
   | "chrome"
@@ -78,7 +78,7 @@ export function seedPanel({
   });
   return {
     id: EXPLORE_PANEL_ID,
-    type: visualization?.visualizationId ?? "dashboards.timeseries",
+    type: visualization?.id ?? "dashboards.timeseries",
     title: resolveText(dataSource.label),
     gridPos: {
       x: 0,
@@ -89,7 +89,7 @@ export function seedPanel({
     queries: [
       {
         refId: "A",
-        dataSourceId: dataSource.dataSourceId,
+        dataSourceId: dataSource.id,
         query,
         hidden: false,
         ...(seed.systemId ? { systemId: seed.systemId } : {}),

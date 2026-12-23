@@ -1,7 +1,6 @@
 import type { z } from "zod";
 import { hasObjectId } from "../sync/provenance-event.logic";
-import { toJsonSchema } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, toJsonSchema } from "@checkstack/common";
 import { collectSecretNames } from "@checkstack/secrets-common";
 import {
   extractEntityRefsWithPaths,

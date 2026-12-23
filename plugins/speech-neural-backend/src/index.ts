@@ -34,7 +34,7 @@ export default createBackendPlugin({
             createOnnxTtsEngine({
               spec,
               files: () => registration.localFiles(),
-              missingReason: `${entry.meta.name} is not installed. An administrator can install it from the speech library in the voice call settings.`,
+              missingReason: `${entry.meta.label} is not installed. An administrator can install it from the speech library in the voice call settings.`,
               // Other languages: the eSpeak NG program of the library, run as a separate process.
               espeakPhonemize: createEspeakPhonemizer({
                 program: () =>

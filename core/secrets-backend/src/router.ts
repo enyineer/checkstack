@@ -1,10 +1,11 @@
 import { ORPCError } from "@orpc/server";
 import {
-  type Logger,
   type OutboxExecutor,
   type RpcContext,
   configValidationError,
-  implementContract, notFound } from "@checkstack/backend-api";
+  implementContract,
+  notFound,
+} from "@checkstack/backend-api";
 import {
   computeSecretRotation,
   countSecretReferences,
@@ -21,6 +22,7 @@ import {
   resolveText,
   runConnectionTest,
   isRuleGranted,
+  type Logger,
 } from "@checkstack/common";
 import { createFilterAccessibleIds } from "@checkstack/command-backend-api";
 import { emitSecretPolicyUpdated } from "./secret-lifecycle";
@@ -493,7 +495,7 @@ export function createSecretsRouter({
       // Nothing is saved and the last check is not recorded.
       const backend = requireBackend(id);
       const { connection, values } = parseConfigFor({ backend, config: input.config });
-      const { testDraft } = connection;
+      const { testConnection: testDraft } = connection;
       if (!testDraft) {
         return {
           ok: true,
@@ -506,7 +508,7 @@ export function createSecretsRouter({
       return { ok: false, message: `Backend "${id}" is not registered.` };
     }
     const backend = backends.get(id);
-    const { test } = backend;
+    const { testConnection: test } = backend;
     // A backend with no external connectivity (e.g. local) is always ok.
     const result = await runConnectionTest({
       test: () =>

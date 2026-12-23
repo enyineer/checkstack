@@ -1,7 +1,7 @@
 import {
   createCollapseKeyBuilder,
   createSubjectKindBuilder,
-  createAlertTypeFactory,
+  defineAlertType,
   defineNotificationTarget,
 } from "@checkstack/notification-common";
 import { catalogGroupTarget, catalogSystemTarget } from "@checkstack/catalog-common";
@@ -14,10 +14,7 @@ import { resolveRoute } from "@checkstack/common";
  * (opened, escalated, flapping, recovered) merges into one card and one
  * external-channel thread.
  */
-export const healthProblemCollapseKey = createCollapseKeyBuilder(
-  pluginMetadata,
-  "check-problem",
-);
+export const healthProblemCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "check-problem" });
 
 /**
  * Builder for the `healthcheck.healthcheck` notification subject kind. Used to
@@ -26,12 +23,7 @@ export const healthProblemCollapseKey = createCollapseKeyBuilder(
  * alert, not just which system. The local kind matches the access-rule
  * resource noun (`resourceType(pluginMetadata, "healthcheck")`).
  */
-export const createHealthcheckSubject = createSubjectKindBuilder(
-  pluginMetadata,
-  "healthcheck",
-);
-
-const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
+export const createHealthcheckSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "healthcheck" });
 
 /**
  * A health check people can follow on its own page. A per-check notification
@@ -40,24 +32,23 @@ const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
  * system.
  */
 export const healthCheckTarget = defineNotificationTarget({
-  pluginMetadata,
-  localId: "check",
+  plugin: pluginMetadata,
+  id: "check",
   resourceKind: "health-check",
   keyOf: ({ configurationId }: { configurationId: string; name: string }) => configurationId,
   labelOf: ({ name }: { configurationId: string; name: string }) => name,
-  parents: { targetTypeId: catalogSystemTarget.targetTypeId },
+  parents: { targetTypeId: catalogSystemTarget.id },
   linkOf: (configId) => resolveRoute(healthcheckRoutes.routes.edit, { configId }),
 });
 
 export const healthStatusAlertType = defineAlertType({
-  localId: "health",
+  plugin: pluginMetadata,
+  id: "health",
   // A group is a subject only for a message to a whole group (the AI tool).
   about: [catalogSystemTarget, catalogGroupTarget, healthCheckTarget],
-  display: {
-    title: "Health status",
-    description: "A system or health check turning unhealthy, degraded or healthy again.",
-    iconName: "HeartPulse",
-  },
+  label: "Health status",
+  description: "A system or health check turning unhealthy, degraded or healthy again.",
+  icon: "HeartPulse",
   replacesSpecLocalIds: ["system", "group"],
 });
 

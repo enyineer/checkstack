@@ -71,7 +71,9 @@ const principalWith = ({
   teamGrants,
 });
 
-const widget = defineResource({ pluginId: "demo" }, "widget", {
+const widget = defineResource({
+  plugin: { pluginId: "demo" },
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: { read: { description: "r" }, manage: { description: "m" } },

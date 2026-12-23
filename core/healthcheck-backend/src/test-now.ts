@@ -1,9 +1,9 @@
 import type {
   AuthUser,
-  Logger,
   RateLimiterService,
   RateLimitVerdict,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   isPushStrategy,
   type BaseStrategyConfig,

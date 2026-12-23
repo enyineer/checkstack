@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { defineCollectorResult, field } from "@checkstack/common";
 import {
+  defineCollectorResult,
+  field,
   Versioned,
   configString,
-  MAX_HOSTNAME_CHARS,
-  MAX_TIMEOUT_MS,
-} from "@checkstack/backend-api";
+} from "@checkstack/common";
+import { MAX_HOSTNAME_CHARS, MAX_TIMEOUT_MS } from "@checkstack/backend-api";
 import {
   type HealthCheckRunForAggregation,
   type CollectorResult,

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/notification-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { NotificationImportance } from "./strategy";
 
@@ -122,7 +123,8 @@ export interface NotificationAudienceExtensionPoint {
  */
 export const notificationAudienceExtensionPoint =
   createExtensionPoint<NotificationAudienceExtensionPoint>({
-    id: "notification.audience",
+    plugin: pluginMetadata,
+    id: "audience",
     contributions: { register: { ids: "local" } },
     description: "Register an audience sink that receives the resolved audience of a notification.",
     since: "1.0.0",

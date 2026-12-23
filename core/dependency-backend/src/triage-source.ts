@@ -1,5 +1,4 @@
-import type { Logger } from "@checkstack/backend-api";
-import type { InferClient } from "@checkstack/common";
+import type { InferClient, Logger } from "@checkstack/common";
 import {
   defineTriageIssueKind,
   type TriageIssueDraft,
@@ -17,6 +16,7 @@ import {
   dependencyAccess,
   deriveDependencySignals,
   type DependencyWarning,
+  pluginMetadata,
 } from "@checkstack/dependency-common";
 import type { DependencyService } from "./services/dependency-service";
 import type {
@@ -31,7 +31,8 @@ import type {
 export const DEPENDENCY_TRIAGE_SOURCE_ID = "dependency.issues";
 
 export const DEPENDENCY_TRIAGE_KIND = defineTriageIssueKind({
-  id: "dependency.dependency",
+  plugin: pluginMetadata,
+  id: "dependency",
   label: "Dependency",
   reason: "Dependency problem",
 });
@@ -214,8 +215,8 @@ export function createDependencyTriageSource({
   }
 
   return {
-    sourceId: DEPENDENCY_TRIAGE_SOURCE_ID,
-    title: "Dependency problems",
+    id: DEPENDENCY_TRIAGE_SOURCE_ID,
+    label: "Dependency problems",
     kinds: [DEPENDENCY_TRIAGE_KIND],
     accessRule: dependencyAccess.dependency.read,
     readAll: async () =>

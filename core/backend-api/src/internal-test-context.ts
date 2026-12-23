@@ -1,4 +1,7 @@
-import { testPluginMetadata } from "@checkstack/common";
+import {
+  testPluginMetadata,
+  Logger,
+} from "@checkstack/common";
 /**
  * The `RpcContext` mock for backend-api's OWN tests only. It is not exported
  * from the package: every other package imports `createMockRpcContext` from
@@ -7,7 +10,6 @@ import { testPluginMetadata } from "@checkstack/common";
  */
 import { mock } from "bun:test";
 import { RpcContext, EmitHookFn } from "./rpc";
-import { Logger } from "./types";
 import { SafeDatabase } from "./plugin-system";
 import { QueueManager } from "@checkstack/queue-api";
 import { CacheManager } from "@checkstack/cache-api";

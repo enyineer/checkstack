@@ -101,9 +101,12 @@ import { defineMessages } from "@checkstack/common";
 
 import { pluginMetadata } from "./plugin-metadata";
 
-export const widgetMessages = defineMessages(pluginMetadata, {
-  widgets: "Widgets",
-  total: "Total items",
+export const widgetMessages = defineMessages({
+  plugin: pluginMetadata,
+  messages: {
+    widgets: "Widgets",
+    total: "Total items",
+  },
 });
 ```
 
@@ -121,13 +124,16 @@ import { createRoutes, IaNodes } from "@checkstack/common";
 
 import { widgetMessages } from "./messages";
 
-export const widgetRoutes = createRoutes("widget", {
-  home: {
-    path: "/",
-    ia: {
-      parent: IaNodes.explore,
-      label: widgetMessages.widgets,
-      icon: "Boxes",
+export const widgetRoutes = createRoutes({
+  plugin: pluginMetadata,
+  routes: {
+    home: {
+      path: "/",
+      ia: {
+        parent: IaNodes.explore,
+        label: widgetMessages.widgets,
+        icon: "Boxes",
+      },
     },
   },
 });
@@ -146,7 +152,7 @@ countItems: proc({
   instanceAccess: { by: "global" },
   docs: { summary: "Count the widget items." },
   ai: {
-    title: "Count widget items",
+    label: "Count widget items",
     effect: "read",
     description: "Count how many widget items exist.",
   },

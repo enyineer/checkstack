@@ -19,16 +19,16 @@ The extension points live in the contract package `@checkstack/ai-backend-api` (
 ## Register a hand-authored tool
 
 ```ts
-import { aiToolExtensionPoint, type RegisteredAiTool } from "@checkstack/ai-backend-api";
+import { aiToolExtensionPoint, type AiToolContribution } from "@checkstack/ai-backend-api";
 import { MyApi, myAccess } from "@checkstack/my-common";
 
-function buildMyAiTools(): RegisteredAiTool[] {
+function buildMyAiTools(): AiToolContribution[] {
   return [
     {
-      name: "my.doThing", // already qualified -> kept as-is
+      id: "doThing", // the tool "my.doThing"
       // REQUIRED human name, written by your plugin and shown in the chat status
-      // line, the approval card and tool pickers. Never derived from `name`.
-      title: "Do the thing",
+      // line, the approval card and tool pickers. Never derived from `id`.
+      label: "Do the thing",
       description: "Do the thing. Requires confirmation before it takes effect.",
       effect: "mutate", // "read" | "mutate" | "destructive"
       input: MyDoThingInputSchema,
@@ -48,11 +48,11 @@ function buildMyAiTools(): RegisteredAiTool[] {
 // in registerInit({ init }):
 const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
 for (const tool of buildMyAiTools()) {
-  aiToolExt.register({ tool });
+  aiToolExt.register(tool);
 }
 ```
 
-An unqualified `name` is auto-qualified to `<pluginId>.<name>` on registration; an already-qualified name must be in your own namespace (e.g. `my.doThing` for plugin `my`), otherwise registration throws. Pass `aliases` to keep an old name resolving after a rename. `mutate`/`destructive` tools route through [propose and apply](/checkstack/developer-guide/ai/propose-apply/) - they never run inline.
+A local `id` is qualified to `<pluginId>.<id>` on registration, and that is the name a model calls; an already-qualified id must be in your own namespace (e.g. `my.doThing` for plugin `my`), otherwise registration throws. Set `aliases` to keep an old name resolving after a rename. `mutate`/`destructive` tools route through [propose and apply](/checkstack/developer-guide/ai/propose-apply/) - they never run inline.
 
 > [!IMPORTANT]
 > Always call plugin procedures through the `rpcClient` handed to `dryRun` /
@@ -64,14 +64,14 @@ An unqualified `name` is auto-qualified to `<pluginId>.<name>` on registration; 
 ## Expose a procedure through contract metadata
 
 ```ts
-import { proc } from "@checkstack/backend-api";
+import { proc } from "@checkstack/common";
 
 export const myContract = {
   listThings: proc({
     userType: "authenticated",
     access: [myAccess.thing.read],
     ai: {
-      title: "List things", // REQUIRED human name of the tool
+      label: "List things", // REQUIRED human name of the tool
       effect: "read",
       description:
         "List things with their status. Use {{tool:catalog.listSystems}} first to resolve a system name to its id.",
@@ -107,7 +107,7 @@ A create that mints a credential (an application secret, a satellite token, a so
 ```ts
 createApplication: proc({
   ai: {
-    title: "Create application",
+    label: "Create application",
     effect: "mutate",
     description: "Create an application. The secret is redacted; the operator reveals it in the admin UI.",
     projectResult: (out) => ({ ...(out as object), secret: "[redacted]" }),

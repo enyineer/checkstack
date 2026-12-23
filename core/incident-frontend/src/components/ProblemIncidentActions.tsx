@@ -50,7 +50,7 @@ export function ProblemIncidentActions({ problem }: ProblemActionsContext) {
     () =>
       new Set(
         problem.links
-          .filter((link) => link.linkTypeId === incidentProblemLink.linkTypeId)
+          .filter((link) => link.linkTypeId === incidentProblemLink.id)
           .map((link) => link.objectId),
       ),
     [problem.links],

@@ -37,12 +37,16 @@
  * same rollup regardless of which one ran it.
  */
 import type {
-  Logger,
   AdvisoryLockService,
   WorkerRegistrar,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
-import type { OnEntityChanged, EntityChanged, EntityHandle } from "@checkstack/automation-backend-api";
+import type {
+  OnEntityChanged,
+  EntityHandle,
+} from "@checkstack/automation-backend-api";
+import type { EntityChanged } from "@checkstack/automation-common";
 import { HEALTH_ENTITY_KIND } from "@checkstack/healthcheck-backend-api";
 import type { HealthEntityState } from "./health-entity";
 import { parseHealthEntityId } from "@checkstack/healthcheck-backend-api";

@@ -1,6 +1,6 @@
+import { pluginMetadata } from "@checkstack/triage-common";
 import {
   createExtensionPoint,
-  createSingleOwnerExtensionPoint,
   type AuthUser,
 } from "@checkstack/backend-api";
 import type { AccessRule, StatusKind, Text } from "@checkstack/common";
@@ -37,12 +37,12 @@ export interface TriageIssueSource {
    * squat it. Part of every issue id and of the stored acknowledgement
    * fingerprints.
    */
-  sourceId: string;
+  id: string;
   /**
    * Human title of the source ("Health checks", "Dependency problems"), shown
    * when the caller cannot read it ("Not checked: Dependency problems").
    */
-  title: Text;
+  label: Text;
   /**
    * The kinds this source reports (from `defineTriageIssueKind`): their words
    * and how they interact with other kinds on a system (`demotes`, `absorbs`).
@@ -59,7 +59,7 @@ export interface TriageIssueSource {
   /**
    * Team-scoped resource type the gate checks `gateResourceId` (default:
    * `systemId`) against. Defaults to the type derived from `accessRule`
-   * (`qualifyResourceType(pluginId, resource)`), which is what the matching
+   * (`qualifyResourceType({ pluginId, resource })`), which is what the matching
    * bulk RPC's middleware uses.
    */
   resourceType?: string;
@@ -110,7 +110,7 @@ export interface TriageEarlySignals {
   href(args: { systemIds: readonly string[] }): string | null;
 }
 
-export interface TriageIssuesExtensionPoint {
+export interface TriageIssueSourceExtensionPoint {
   register(source: TriageIssueSource): void;
 }
 
@@ -118,10 +118,11 @@ export interface TriageIssuesExtensionPoint {
  * Contribute a source of current issues to triage, read for all systems and
  * gated per source.
  */
-export const triageIssuesExtensionPoint =
-createExtensionPoint<TriageIssuesExtensionPoint>({
-    id: "triage.issues",
-    contributions: { register: { ids: "qualified", idAt: "sourceId" } },
+export const triageIssueSourceExtensionPoint =
+createExtensionPoint<TriageIssueSourceExtensionPoint>({
+    plugin: pluginMetadata,
+    id: "issueSource",
+    contributions: { register: { ids: "qualified" } },
     description: "Contribute a source of current issues to triage, read for all systems and gated per source.",
     since: "1.0.0",
   });
@@ -149,7 +150,7 @@ export type TriageScopeResolution =
  */
 export interface TriageScopeProvider {
   /** Qualified id, `<pluginId>.<scope>`. */
-  scope: string;
+  id: string;
   /** Switch label ("My teams"). */
   label: Text;
   /** Sentence under the Home title, e.g. "Showing your starred systems". */
@@ -185,87 +186,10 @@ export interface TriageScopeExtensionPoint {
  */
 export const triageScopeExtensionPoint =
 createExtensionPoint<TriageScopeExtensionPoint>({
-    id: "triage.scope",
-    contributions: { register: { ids: "qualified", idAt: "scope" } },
+    plugin: pluginMetadata,
+    id: "scope",
+    contributions: { register: { ids: "qualified" } },
     description: "Contribute a Home scope (the switch above the issue table).",
-    since: "1.0.0",
-  });
-
-// ─── System directory ────────────────────────────────────────────────────────
-
-/** Display data for one system. */
-export interface TriageSystemDescription {
-  id: string;
-  name: string;
-  /** Resolved route to the system page. */
-  href: string | null;
-  ownerTeam: { id: string; name: string } | null;
-  /**
-   * `owner` when `ownerTeam` owns the system, `editor` when no team owns it
-   * and `ownerTeam` is an editor team instead. Absent means `owner`.
-   */
-  ownerSource?: "owner" | "editor" | null;
-}
-
-/** Names, links and owners of systems; contributed by the catalog. */
-export interface TriageSystemDirectory {
-  /**
-   * Path of the page that lists systems and can filter them by coverage gap
-   * (`?coverage=<gapId>&scope=...`). Triage builds every coverage-gap link
-   * from it, so contributors name no route. Without it a gap has no link.
-   */
-  systemsListHref?: string;
-  describeSystems(args: {
-    systemIds: string[];
-  }): Promise<TriageSystemDescription[]>;
-  /** How many systems the principal can read (for the "N systems are up" line). */
-  countReadableSystems?(args: { principal: AuthUser }): Promise<number | null>;
-  /**
-   * Ids of every system the principal can read (the wall's "All" scope and the
-   * wall-link create gate), or `null` when the principal cannot read systems.
-   */
-  listReadableSystemIds?(args: {
-    principal: AuthUser;
-  }): Promise<string[] | null>;
-  /**
-   * Ids of the systems that exist in `environmentId`: those assigned to it plus
-   * systems assigned to no environment (they apply everywhere, like an
-   * environment-less issue). Lets the "My tasks" strip honour the top-bar
-   * environment. Leave unset when the directory has no environments.
-   */
-  listSystemIdsInEnvironment?(args: {
-    environmentId: string;
-  }): Promise<string[]>;
-  /** Systems the given teams own or edit (a wall link's frozen team scope). */
-  listSystemIdsForTeams?(args: { teamIds: string[] }): Promise<string[]>;
-  /**
-   * Search the NAMES of the given systems (case-insensitive substring, sorted
-   * by name), one page at a time. Lets the wall-link picker page through a
-   * large catalog without describing every system.
-   */
-  searchSystemNames?(args: {
-    systemIds: string[];
-    query: string;
-    limit: number;
-    offset: number;
-  }): Promise<{ systems: Array<{ id: string; name: string }>; total: number }>;
-}
-
-export interface TriageSystemDirectoryExtensionPoint {
-  register(directory: TriageSystemDirectory): void;
-}
-
-/**
- * Supply the system directory (names, owners, readable systems). SINGLE
- * OWNER: one plugin per instance, a second contributor fails its boot naming
- * both plugins. A deleted system is announced by the catalog's
- * `coreHooks.resourceDeleted`, not by the directory.
- */
-export const triageSystemDirectoryExtensionPoint =
-  createSingleOwnerExtensionPoint<TriageSystemDirectoryExtensionPoint>({
-    id: "triage.systemDirectory",
-    contributions: { register: "call" },
-    description: "Supply the system directory (names, owners, readable systems).",
     since: "1.0.0",
   });
 
@@ -291,12 +215,12 @@ export interface TriageResponder {
 export interface TriageResponderProvider {
   /**
    * Lower first (default 100). When several providers name responders for the
-   * same system, triage concatenates them in provider-priority order (then in
+   * same system, triage concatenates them in provider `order` (then in
    * the order each provider returned them), drops a user already named, and
    * shows the FIRST as the responder; every further distinct user counts as one
    * of "others".
    */
-  priority?: number;
+  order?: number;
   /** The responders of each system, most relevant first. */
   respondersOf(args: {
     systemIds: string[];
@@ -313,7 +237,8 @@ export interface TriageResponderExtensionPoint {
  */
 export const triageResponderExtensionPoint =
   createExtensionPoint<TriageResponderExtensionPoint>({
-    id: "triage.responders",
+    plugin: pluginMetadata,
+    id: "responder",
     contributions: { register: "call" },
     description: "Supply the person handling each system's open problems, shown next to the owner team on Home.",
     since: "1.0.0",
@@ -361,9 +286,9 @@ export interface TriageTimeline {
  */
 export interface TriageTimelineProvider {
   /** Qualified id (`healthcheck.timeline`), verified against the contributing plugin. */
-  sourceId: string;
+  id: string;
   /** Human title of the strip source ("Health checks"), shown when a caller cannot read it. */
-  title: Text;
+  label: Text;
   accessRule: AccessRule;
   /** Team-scoped type the gate checks system ids against (default: from `accessRule`). */
   resourceType?: string;
@@ -386,8 +311,9 @@ export interface TriageTimelineExtensionPoint {
  */
 export const triageTimelineExtensionPoint =
 createExtensionPoint<TriageTimelineExtensionPoint>({
-    id: "triage.timeline",
-    contributions: { register: { ids: "qualified", idAt: "sourceId" } },
+    plugin: pluginMetadata,
+    id: "timeline",
+    contributions: { register: { ids: "qualified" } },
     description: "Contribute per-system status strips (run history, maintenance windows) to the triage wall screen.",
     since: "1.0.0",
   });
@@ -403,7 +329,7 @@ export interface TriageTaskKindDefinition {
   /** Call to action when the task links somewhere ("Post an update"). */
   actionLabel?: Text;
   /** Strip order, lower first (default 100; ties keep the source's order). */
-  rank?: number;
+  order?: number;
   /**
    * Noun of the countdown a task with `dueAt` shows ("Maintenance" reads
    * "Maintenance in 2h"). Omit for a task that shows only its label.
@@ -431,9 +357,9 @@ export interface TriageTaskDraft {
  */
 export interface TriageTaskSource {
   /** Qualified id (`maintenance.tasks`), verified against the contributing plugin. */
-  sourceId: string;
+  id: string;
   /** Human title of the task source. */
-  title: Text;
+  label: Text;
   /** The task kinds this source reports; a draft naming any other kind is dropped. */
   kinds: readonly [TriageTaskKindDefinition, ...TriageTaskKindDefinition[]];
   readForPrincipal(args: {
@@ -448,17 +374,18 @@ export interface TriageTaskSource {
   }): Promise<{ accessible: boolean; tasks: TriageTaskDraft[] }>;
 }
 
-export interface TriageTasksExtensionPoint {
+export interface TriageTaskSourceExtensionPoint {
   register(source: TriageTaskSource): void;
 }
 
 /**
  * Contribute a source of per-principal "My tasks" to triage.
  */
-export const triageTasksExtensionPoint =
-createExtensionPoint<TriageTasksExtensionPoint>({
-    id: "triage.tasks",
-    contributions: { register: { ids: "qualified", idAt: "sourceId" } },
+export const triageTaskSourceExtensionPoint =
+createExtensionPoint<TriageTaskSourceExtensionPoint>({
+    plugin: pluginMetadata,
+    id: "taskSource",
+    contributions: { register: { ids: "qualified" } },
     description: "Contribute a source of per-principal \"My tasks\" to triage.",
     since: "1.0.0",
   });
@@ -509,7 +436,7 @@ export interface TriageWallViewProvider {
    * (`dashboards.dashboard`), verified against the contributing plugin. Stored
    * on every wall link of the view.
    */
-  view: WallLinkView;
+  id: WallLinkView;
   /**
    * May `principal` freeze `scope` into a link of this view? Called at create
    * time, after triage has checked that the principal is an interactive user.
@@ -545,8 +472,9 @@ export interface TriageWallViewExtensionPoint {
  */
 export const triageWallViewExtensionPoint =
 createExtensionPoint<TriageWallViewExtensionPoint>({
-    id: "triage.wallView",
-    contributions: { register: { ids: "qualified", idAt: "view" } },
+    plugin: pluginMetadata,
+    id: "wallView",
+    contributions: { register: { ids: "qualified" } },
     description: "Contribute a wall-screen view that triage can render and share through a wall link.",
     since: "1.0.0",
   });
@@ -601,7 +529,8 @@ export interface TriageCoverageGapExtensionPoint {
  */
 export const triageCoverageGapExtensionPoint =
   createExtensionPoint<TriageCoverageGapExtensionPoint>({
-    id: "triage.coverageGap",
+    plugin: pluginMetadata,
+    id: "coverageGap",
     contributions: { register: { ids: "qualified" } },
     description: "Contribute a coverage gap to Home (\"without owner\", \"without checks\").",
     since: "1.0.0",
@@ -632,7 +561,8 @@ export interface TriageAcknowledgeExtensionPoint {
  */
 export const triageAcknowledgeExtensionPoint =
   createExtensionPoint<TriageAcknowledgeExtensionPoint>({
-    id: "triage.acknowledge",
+    plugin: pluginMetadata,
+    id: "acknowledge",
     contributions: { acknowledgeAs: "call" },
     description: "The handle a domain plugin uses to acknowledge on Home for a user, so it needs no host-level impersonation service.",
     since: "1.0.0",

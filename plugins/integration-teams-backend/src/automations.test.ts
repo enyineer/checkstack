@@ -10,13 +10,10 @@
  * Card before posting — we assert that wrapping here.
  */
 import { describe, it, expect, beforeEach, mock } from "bun:test";
-import { toJsonSchema } from "@checkstack/backend-api";
-import type { Logger } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
+import type { Logger } from "@checkstack/common";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
-import {
-  connectionStoreRef,
-  type ConnectionStore,
-} from "@checkstack/integration-backend";
+import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend-api";
 import type { RpcClient, ServiceRef } from "@checkstack/backend-api";
 
 import {
@@ -166,8 +163,8 @@ describe("teams.post_message", () => {
         body: "Something happened",
       } as never,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("msg-42");
     const artifact = result.artifact as {
       messageId: string;
@@ -223,7 +220,7 @@ describe("teams.post_message", () => {
         body: "Just the body",
       } as never,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     const graphCall = fetchFixture.calls[1]!;
     const body = JSON.parse(graphCall.init.body as string) as {
       attachments: Array<{ content: string }>;
@@ -248,8 +245,8 @@ describe("teams.post_message", () => {
         body: "x",
       } as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/connection not found/i);
   });
 
@@ -269,8 +266,8 @@ describe("teams.post_message", () => {
         body: "x",
       } as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/Authentication failed/);
     expect(result.error).toMatch(/Token request failed \(401\)/);
   });
@@ -292,8 +289,8 @@ describe("teams.post_message", () => {
         body: "x",
       } as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/Graph API error \(403\)/);
     expect(result.error).toMatch(/forbidden/);
   });

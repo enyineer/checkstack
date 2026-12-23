@@ -1,8 +1,5 @@
-import type {
-  ExtensionPoint,
-  ServiceRef,
-  Logger,
-} from "@checkstack/backend-api";
+import type { ExtensionPoint, ServiceRef } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   PluginRuleError,
   type PluginMetadata,

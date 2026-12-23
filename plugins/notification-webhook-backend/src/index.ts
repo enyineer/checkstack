@@ -1,7 +1,13 @@
 import { createWebhookFetch, markdownMessageFormat, notificationStrategyExtensionPoint, postJson, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
 import { z } from "zod";
-import { field, defineForm } from "@checkstack/common";
-import { createBackendPlugin, configString, Versioned, secret } from "@checkstack/backend-api";
+import {
+  field,
+  defineForm,
+  configString,
+  Versioned,
+  secret,
+} from "@checkstack/common";
+import { createBackendPlugin } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import { buildWebhookPayload } from "./payload";
 import { buildSignatureHeaders } from "./signing";
@@ -171,7 +177,7 @@ function createWebhookStrategy({
       const url = contact || userConfig?.url;
       if (!url) {
         return {
-          success: false,
+          ok: false,
           failure: "permanent",
           error: "No webhook URL configured.",
         };
@@ -185,7 +191,7 @@ function createWebhookStrategy({
       });
       if (!validation.ok) {
         logger.warn(`Blocked webhook delivery to ${url}: ${validation.error}`);
-        return { success: false, error: validation.error };
+        return { ok: false, error: validation.error };
       }
 
       const payload = buildWebhookPayload({ notification });
@@ -215,9 +221,9 @@ function createWebhookStrategy({
       });
 
       if (!result.ok) {
-        return { success: false, error: result.error, failure: result.failure, retryAfterMs: result.retryAfterMs };
+        return { ok: false, error: result.error, failure: result.failure, retryAfterMs: result.retryAfterMs };
       }
-      return { success: true };
+      return { ok: true };
     },
   };
 }

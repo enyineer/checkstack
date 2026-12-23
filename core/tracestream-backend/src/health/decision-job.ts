@@ -9,7 +9,7 @@
  * retry and safe to run on any pod.
  */
 
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { TraceStreamConfig } from "@checkstack/tracestream-common";
 import type { Storage } from "../storage";
 import { decideRetention, floorToHour } from "../storage";

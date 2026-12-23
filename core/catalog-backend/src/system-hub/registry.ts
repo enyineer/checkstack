@@ -31,7 +31,7 @@ export function createSystemHubRegistry(): SystemHubRegistry {
   const contributors = createOwnedRegistry<SystemHubContributor>({
     name: "catalog.systemHub",
     idMode: "global", notNamespaced: "the hub groups by its own contributor key",
-    idOf: (contributor) => contributor.sourceId,
+    idOf: (contributor) => contributor.id,
     validate: ({ id, owner }) => {
       if (id !== owner.pluginId && !id.startsWith(`${owner.pluginId}.`)) {
         throw new Error(

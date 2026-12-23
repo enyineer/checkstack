@@ -11,12 +11,14 @@ export const satelliteAccess = {
    * Manage allows creating, deleting, and managing satellites.
    */
   satellite: {
-    read: defineAccessRule(pluginMetadata, {
+    read: defineAccessRule({
+      plugin: pluginMetadata,
       resource: "satellite", label: "Satellite", labelPlural: "Satellites",
       level: "read",
       description: "View satellite list and status",
     }),
-    manage: defineAccessRule(pluginMetadata, {
+    manage: defineAccessRule({
+      plugin: pluginMetadata,
       resource: "satellite", label: "Satellite", labelPlural: "Satellites",
       level: "manage",
       description:

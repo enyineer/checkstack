@@ -2,6 +2,7 @@
 // RPC PROCEDURE METADATA
 // =============================================================================
 
+import type { PluginMetadata } from "./plugin-metadata";
 import type { Text } from "./text";
 import type { AccessRule, InstanceAccess, ResourceType } from "./access-utils";
 
@@ -37,18 +38,19 @@ export type EditorType =
   | "shell";
 
 /**
- * Qualifies a resource type with the plugin namespace.
- * @param pluginId - The plugin identifier
- * @param resourceType - The unqualified resource type
- * @returns Qualified resource type (e.g., "catalog.system")
+ * Qualify the `resource` of an access rule with the plugin that owns it, e.g.
+ * `catalog.system`. A `resource` with a dot is already qualified and is
+ * returned as it is.
  */
-export function qualifyResourceType(
-  pluginId: string,
-  resourceType: string,
-): string {
-  // If already qualified (contains a dot), return as-is
-  if (resourceType.includes(".")) return resourceType;
-  return `${pluginId}.${resourceType}`;
+export function qualifyResourceType({
+  pluginId,
+  resource,
+}: {
+  pluginId: string;
+  resource: string;
+}): string {
+  if (resource.includes(".")) return resource;
+  return `${pluginId}.${resource}`;
 }
 
 /** How an AI tool changes state. Required on every exposed procedure, never inferred. */
@@ -63,24 +65,24 @@ declare const AI_TOOL_REF: unique symbol;
  * A typed reference to a hand-authored AI tool. Declared ONCE with
  * {@link defineAiToolRef} in the owning plugin's `*-common`; the contract names
  * it (`ai: { handTool: ref }`) and the backend registers the tool under
- * `ref.name`, so renaming the tool is one edit and a stale reference fails to
+ * `ref.id`, so renaming the tool is one edit and a stale reference fails to
  * compile (there is no string to drift).
  */
 export interface AiToolRef {
   readonly [AI_TOOL_REF]: true;
-  /** Fully qualified tool name, `<pluginId>.<name>`. */
-  readonly name: string;
+  /** The full tool id, `<pluginId>.<id>` (also its name on MCP). */
+  readonly id: string;
 }
 
-/** Declare the hand-authored tool `<pluginId>.<name>`. */
+/** Declare the hand-authored tool `<pluginId>.<id>`. */
 export function defineAiToolRef({
-  pluginId,
-  name,
+  plugin,
+  id,
 }: {
-  pluginId: string;
-  name: string;
+  plugin: Pick<PluginMetadata, "pluginId">;
+  id: string;
 }): AiToolRef {
-  return { name: `${pluginId}.${name}` } as AiToolRef;
+  return { id: `${plugin.pluginId}.${id}` } as AiToolRef;
 }
 
 /**
@@ -129,11 +131,11 @@ interface AiExposedToolBase {
    * and tool pickers, and sent as the MCP title. The platform never derives it
    * from the tool id: the plugin that owns the tool names it.
    */
-  title: Text;
+  label: Text;
   /** Model-facing description: what it does, when to use it, how to get the ids it needs. May use `{{tool:<name>}}` placeholders. */
   description: string;
   /** Optional tool-name override; default `<pluginId>.<procedureKey>`. The default stays resolvable as an alias. */
-  name?: string;
+  id?: string;
   /** Optional transport restriction; default all transports. */
   transports?: AiTransport[];
   /** Always offered to chat/headless agents without discovery (keep this set small). */

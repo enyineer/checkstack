@@ -17,11 +17,11 @@ describe("telemetry source guidance", () => {
     expect(guidance.validate()).toEqual([]);
     expect(guidance.getSections().map((s) => s.id)).toEqual(["sources"]);
     const [shown] = guidance.buildGuidanceSections({
-      principalTools: [{ name: "telemetry_createSource" }],
+      principalTools: [{ id: "telemetry_createSource" }],
     });
     expect(shown.body).toContain("telemetry_listSourceTypes");
     expect(
-      guidance.buildGuidanceSections({ principalTools: [{ name: "telemetry_getSource" }] }),
+      guidance.buildGuidanceSections({ principalTools: [{ id: "telemetry_getSource" }] }),
     ).toEqual([]);
   });
 

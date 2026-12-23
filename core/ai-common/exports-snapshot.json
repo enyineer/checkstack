@@ -84,6 +84,7 @@
       "ListDocsInputSchema": "const",
       "ListDocsOutput": "type",
       "ListDocsOutputSchema": "const",
+      "ModelText": "type",
       "OPENAI_COMPATIBLE_DEFAULT_BASE_URL": "const",
       "OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID": "const",
       "OpenAiCompatibleConnection": "interface",

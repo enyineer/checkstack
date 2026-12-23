@@ -49,7 +49,9 @@ function fakeStore(over: Partial<AiMemoryStore> = {}): AiMemoryStore {
 }
 
 /** Stand-in for the system access rules the owning plugin contributes. */
-const testSystemAccess = defineResource({ pluginId: "catalog" }, "system", { label: "System", labelPlural: "Systems", levels: {
+const testSystemAccess = defineResource({
+  plugin: { pluginId: "catalog" },
+  id: "system", label: "System", labelPlural: "Systems", levels: {
     read: { description: "View systems" },
     manage: { description: "Manage systems" },
   } }).rules;
@@ -68,7 +70,7 @@ function fakeResolver(allowed: string[]): ScopedSystemAccessResolver {
 
 function tools(store: AiMemoryStore, resolver: ScopedSystemAccessResolver) {
   const list = createMemoryTools({ store, resolver });
-  const byName = (n: string) => list.find((t) => t.name === n)!;
+  const byName = (n: string) => list.find((t) => t.id === n)!;
   return {
     search: byName("ai.searchMemory"),
     save: byName("ai.saveMemory"),

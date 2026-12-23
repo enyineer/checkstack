@@ -6,7 +6,7 @@
  * `partialSuccess` when some records were rejected.
  */
 
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { IngestPipeline } from "../pipeline";
 import type { IngestAuthenticator } from "../auth";
 import type { StreamConfigResolver } from "../stream-config";

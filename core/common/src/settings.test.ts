@@ -24,8 +24,8 @@ import {
   teamGrantTypes,
 } from "./gate";
 
-const secretAccess = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", labelPlural: "Secrets", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
-const SECRET_TYPE = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", labelPlural: "Secrets", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
+const secretAccess = defineResource({ plugin: { pluginId: "secrets" }, id: "secret", label: "Secret", labelPlural: "Secrets", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
+const SECRET_TYPE = defineResource({ plugin: { pluginId: "secrets" }, id: "secret", label: "Secret", labelPlural: "Secrets", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
 
 function procedure({
   access,

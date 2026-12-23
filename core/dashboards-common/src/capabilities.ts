@@ -21,40 +21,43 @@ import { catalogCapabilities } from "@checkstack/catalog-common";
  *   `resetMyHomePins`) need no rule: any signed-in user may pin dashboards
  *   they can already view.
  */
-export const dashboardsCapabilities = defineCapabilities(pluginMetadata, {
-  viewPublished: {
-    title: "View public dashboards",
-    description:
-      "Open dashboards that are published publicly, without signing in.",
-    level: "view",
-    rules: [dashboardsAccess.published],
-    requires: [catalogCapabilities.viewSystems.ref],
-    publicSafe: true,
-  },
-  view: {
-    title: "View dashboards",
-    description:
-      "Open dashboards shared with you, your role or all signed-in users.",
-    level: "view",
-    rules: [dashboardsAccess.dashboard.read],
-    requires: [catalogCapabilities.viewSystems.ref],
-    scopedBy: { type: "catalog.system", via: "systemId" },
-  },
-  build: {
-    title: "Build dashboards",
-    description:
-      "Create, edit and delete dashboards and choose who can see them.",
-    level: "edit",
-    rules: [dashboardsAccess.dashboard.manage],
-    requires: ["view"],
-    scopedBy: { type: "catalog.system", via: "systemId" },
-  },
-  setHome: {
-    title: "Pin dashboards for everyone",
-    description:
-      "Choose the dashboards everyone sees on Home unless they pinned their own.",
-    level: "admin",
-    rules: [dashboardsAccess.home],
-    requires: ["build"],
+export const dashboardsCapabilities = defineCapabilities({
+  plugin: pluginMetadata,
+  capabilities: {
+    viewPublished: {
+      title: "View public dashboards",
+      description:
+        "Open dashboards that are published publicly, without signing in.",
+      level: "view",
+      rules: [dashboardsAccess.published],
+      requires: [catalogCapabilities.viewSystems.ref],
+      publicSafe: true,
+    },
+    view: {
+      title: "View dashboards",
+      description:
+        "Open dashboards shared with you, your role or all signed-in users.",
+      level: "view",
+      rules: [dashboardsAccess.dashboard.read],
+      requires: [catalogCapabilities.viewSystems.ref],
+      scopedBy: { type: "catalog.system", via: "systemId" },
+    },
+    build: {
+      title: "Build dashboards",
+      description:
+        "Create, edit and delete dashboards and choose who can see them.",
+      level: "edit",
+      rules: [dashboardsAccess.dashboard.manage],
+      requires: ["view"],
+      scopedBy: { type: "catalog.system", via: "systemId" },
+    },
+    setHome: {
+      title: "Pin dashboards for everyone",
+      description:
+        "Choose the dashboards everyone sees on Home unless they pinned their own.",
+      level: "admin",
+      rules: [dashboardsAccess.home],
+      requires: ["build"],
+    },
   },
 });

@@ -3,8 +3,8 @@ import {
   prepareConfigSubmit,
   type FieldErrorMap,
   type JsonSchema,
-  type PluginIcon,
 } from "@checkstack/ui";
+import { type PluginIcon } from "@checkstack/common";
 import type { StatusOrNeutral } from "@checkstack/common";
 
 /**

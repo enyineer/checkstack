@@ -4,7 +4,10 @@ import { render } from "@testing-library/react";
 import { defineMessages } from "@checkstack/common";
 import { TextResolverProvider, useText } from "./use-text";
 
-const messages = defineMessages({ pluginId: "demo" }, { title: "Systems" });
+const messages = defineMessages({
+  plugin: { pluginId: "demo" },
+  messages: { title: "Systems" },
+});
 
 function Label({ text }: { text: Parameters<ReturnType<typeof useText>>[0] }) {
   const t = useText();

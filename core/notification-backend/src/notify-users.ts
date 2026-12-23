@@ -1,6 +1,7 @@
 import { type NotificationStrategyRegistry } from "@checkstack/notification-backend-api";
 import { inArray } from "drizzle-orm";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
 import { qualifyNotificationUrls } from "@checkstack/notification-common";
 import type { FanOutAcknowledge } from "./external-delivery";

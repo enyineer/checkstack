@@ -1,6 +1,5 @@
 import { defaultShellScriptRunner } from "@checkstack/backend-api/sandbox";
 import { z } from "zod";
-import { Versioned, migrationChain } from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
@@ -30,7 +29,11 @@ import {
   type ScriptRequest,
   type ScriptResult as ScriptResultType,
 } from "./transport-client";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  Versioned,
+  migrationChain,
+} from "@checkstack/common";
 
 // ============================================================================
 // SCHEMAS
@@ -306,7 +309,7 @@ export class ScriptHealthCheckStrategy extends HealthCheckStrategyBase<
       label: "TypeScript script",
       description: "Run a TypeScript snippet and check what it returns.",
       icon: "FileCode",
-      featured: 6,
+      featuredOrder: 6,
       collectors: [{ collectorId: "healthcheck-script.inline-script" }],
     },
     {
@@ -314,7 +317,7 @@ export class ScriptHealthCheckStrategy extends HealthCheckStrategyBase<
       label: "Shell script",
       description: "Run a shell command and check its exit code and output.",
       icon: "Terminal",
-      featured: 7,
+      featuredOrder: 7,
       collectors: [{ collectorId: "healthcheck-script.execute" }],
     },
   ];

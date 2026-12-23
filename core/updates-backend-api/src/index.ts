@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/updates-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { Text } from "@checkstack/common";
 
@@ -14,7 +15,7 @@ export interface UpgradeNotice {
    */
   kind: "changed" | "action";
   /** What is different, in one short sentence. */
-  title: Text;
+  label: Text;
   /** What it means for this instance and, for an `action`, the exact fix. */
   body: Text;
   /** Where to look at it or change it. */
@@ -41,13 +42,14 @@ export interface UpgradeNoticeExtensionPoint {
  *   id: "guests-see-nothing",
  *   since: "1.0.0",
  *   kind: "changed",
- *   title: "Visitors who are not signed in see nothing by default",
+ *   label: "Visitors who are not signed in see nothing by default",
  *   body: "Give guests access again under Guest access if you want that.",
  *   link: { label: "Guest access", href: "/settings/access/guests" },
  * });
  */
 export const upgradeNoticeExtensionPoint = createExtensionPoint<UpgradeNoticeExtensionPoint>({
-  id: "updates.upgradeNotice",
+  plugin: pluginMetadata,
+  id: "upgradeNotice",
   description:
     "Tell administrators once what an upgrade changed for their instance, with the exact fix when a person has to act.",
   since: "1.0.0",

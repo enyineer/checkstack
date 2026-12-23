@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { Versioned, type ConfigService } from "@checkstack/backend-api";
-import { qualifyId } from "@checkstack/common";
+import { type ConfigService } from "@checkstack/backend-api";
+import { qualifyId, Versioned } from "@checkstack/common";
 import {
   Sha256Accumulator,
   bytesToStream,
@@ -213,28 +213,26 @@ export function createMemoryAdapter({
   connectCalls?: { count: number };
 }): { adapter: RegisteredStorageAdapter; store: MemoryStore } {
   const adapter = defineStorageAdapter({
-    adapter: {
-      id: memoryAdapterId({ id }),
-      label: `Memory ${id}`,
-      description: "In-memory test adapter",
-      sizeClasses,
-      capabilities: {
-        maxObjectBytes,
-        supportsMultipart: false,
-        sharedAcrossPods,
-        defaultFor: [...defaultFor],
-      },
-      requirements: [],
-      pros: [],
-      cons: [],
-      config: new Versioned({
-        version: 1,
-        schema: settings ?? z.object({ label: z.string().default("x") }),
-      }),
-      connect: async () => {
-        if (connectCalls) connectCalls.count += 1;
-        return store.backend;
-      },
+    id: memoryAdapterId({ id }),
+    label: `Memory ${id}`,
+    description: "In-memory test adapter",
+    sizeClasses,
+    capabilities: {
+      maxObjectBytes,
+      supportsMultipart: false,
+      sharedAcrossPods,
+      defaultFor: [...defaultFor],
+    },
+    requirements: [],
+    pros: [],
+    cons: [],
+    config: new Versioned({
+      version: 1,
+      schema: settings ?? z.object({ label: z.string().default("x") }),
+    }),
+    connect: async () => {
+      if (connectCalls) connectCalls.count += 1;
+      return store.backend;
     },
   });
   return { adapter, store };

@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { toJsonSchema, type RpcClient } from "@checkstack/backend-api";
+import { type RpcClient } from "@checkstack/backend-api";
 import {
   defineAccessRule,
   defineAiToolRef,
   foreignResourceType,
   proc as typedProc,
   type InstanceAccess,
+  toJsonSchema,
 } from "@checkstack/common";
 import type { AnyContractProcedure } from "@orpc/contract";
 import {
@@ -27,12 +28,12 @@ import { stubRpcClient } from "@checkstack/test-utils-backend";
  */
 const proc = (meta: object) => typedProc(meta as never);
 
-const proposeTool = defineAiToolRef({ pluginId: "automation", name: "propose" });
+const proposeTool = defineAiToolRef({ plugin: { pluginId: "automation" }, id: "propose" });
 
-const incidentRead = defineAccessRule({ pluginId: "incident" }, { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "View incidents" });
+const incidentRead = defineAccessRule({ plugin: { pluginId: "incident" }, label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "View incidents" });
 
 function exposure(overrides: Partial<AiToolExposure> = {}): AiToolExposure {
-  return { title: "Test tool", effect: "read", description: "List incidents.", ...overrides };
+  return { label: "Test tool", effect: "read", description: "List incidents.", ...overrides };
 }
 
 // A realistic contract procedure with access metadata + schemas.
@@ -157,15 +158,15 @@ describe("buildProjectedTool", () => {
         pluginId: "incident",
         procedureKey: "listIncidents",
         exposure: exposure(),
-      }).name,
+      }).id,
     ).toBe("incident.listIncidents");
     expect(
       buildProjectedTool({
         procedure: listIncidents,
         pluginId: "incident",
         procedureKey: "listIncidents",
-        exposure: exposure({ name: "incident.list" }),
-      }).name,
+        exposure: exposure({ id: "incident.list" }),
+      }).id,
     ).toBe("incident.list");
   });
 
@@ -226,7 +227,7 @@ describe("buildProjectedTool", () => {
       userType: "authenticated",
       docs: { summary: "Test procedure" },
       access: [],
-      ai: { title: "Test tool", effect: "destructive", description: "Delete a role." },
+      ai: { label: "Test tool", effect: "destructive", description: "Delete a role." },
     }).input(z.string()) as unknown as AnyContractProcedure;
     const tool = buildProjectedTool({
       procedure: deleteRole,
@@ -253,7 +254,7 @@ describe("buildProjectedTool", () => {
       userType: "authenticated",
       docs: { summary: "Test procedure" },
       access: [],
-      ai: { title: "Test tool", effect: "read", description: "List." },
+      ai: { label: "Test tool", effect: "read", description: "List." },
     }).input(z.void()) as unknown as AnyContractProcedure;
     const tool = buildProjectedTool({
       procedure: list,
@@ -379,7 +380,7 @@ describe("collectContractExposures", () => {
     access: [],
     userType: "authenticated",
     docs: { summary: "Test procedure" },
-    ai: { title: "Test tool", effect: "read", description: "" },
+    ai: { label: "Test tool", effect: "read", description: "" },
   });
 
   test("sorts procedures into projections, handTools, and invalid", () => {
@@ -417,7 +418,7 @@ describe("collectContractExposures", () => {
 });
 
 describe("deriveTeamGate", () => {
-  const hcManage = defineAccessRule({ pluginId: "healthcheck" }, { label: "Healthcheck", labelPlural: "Healthchecks", resource: "healthcheck", level: "manage", description: "Manage" });
+  const hcManage = defineAccessRule({ plugin: { pluginId: "healthcheck" }, label: "Healthcheck", labelPlural: "Healthchecks", resource: "healthcheck", level: "manage", description: "Manage" });
   const make = ({
     instanceAccess,
   }: {
@@ -465,7 +466,7 @@ describe("deriveTeamGate", () => {
   });
 
   test("an operate-level procedure gates on the operate team action", () => {
-    const incOperate = defineAccessRule({ pluginId: "incident" }, { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "operate", description: "Operate" });
+    const incOperate = defineAccessRule({ plugin: { pluginId: "incident" }, label: "Incident", labelPlural: "Incidents", resource: "incident", level: "operate", description: "Operate" });
     const procedure = proc({
       operationType: "mutation",
       userType: "authenticated",
@@ -495,7 +496,7 @@ describe("generated mutation tools: the dry-run confirm card", () => {
     userType: "authenticated",
     docs: { summary: "Test procedure" },
     access: [incidentRead],
-    ai: { title: "Test tool", effect: "read", description: "Get a thing." },
+    ai: { label: "Test tool", effect: "read", description: "Get a thing." },
   })
     .input(z.object({ id: z.string() }))
     .output(z.unknown()) as unknown as AnyContractProcedure;
@@ -506,7 +507,7 @@ describe("generated mutation tools: the dry-run confirm card", () => {
       docs: { summary: "Test procedure" },
       access: [incidentRead],
       ai: {
-        title: "Update thing",
+        label: "Update thing",
         effect: "mutate",
         description: "Update a thing. More text.",
         preview,
@@ -617,7 +618,7 @@ describe("generated mutation tools: the dry-run confirm card", () => {
       userType: "authenticated",
       docs: { summary: "Test procedure" },
       access: [incidentRead],
-      ai: { title: "Test tool", effect: "mutate", description: "Update a thing. More text." },
+      ai: { label: "Test tool", effect: "mutate", description: "Update a thing. More text." },
     }).input(z.object({ id: z.string() })) as unknown as AnyContractProcedure;
     const result = await build(procedure).dryRun?.({
       input: { id: "t1" },

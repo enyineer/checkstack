@@ -1,9 +1,6 @@
 import { beforeAll, describe, expect, it } from "bun:test";
-import {
-  type Logger,
-  type SafeDatabase,
-  type SettingsService,
-} from "../core/backend-api/src/index";
+import { type SafeDatabase, type SettingsService } from "../core/backend-api/src/index";
+import { type Logger } from "../core/common/src/index";
 import { createSettingsService, encrypt } from "../core/backend-api/src/host";
 import type { SettingsStoreDefinition } from "../core/common/src/index";
 import { ConfigServiceImpl } from "../core/backend/src/services/config-service";

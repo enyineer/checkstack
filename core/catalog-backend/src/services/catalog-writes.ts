@@ -1,7 +1,6 @@
 import {
   emitResourceLifecycle,
   type EmitHookFn,
-  type Logger,
   type OutboxExecutor,
 } from "@checkstack/backend-api";
 import type { EntityHandle } from "@checkstack/automation-backend-api";
@@ -11,7 +10,11 @@ import {
   catalogSystemTarget,
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
-import { extractErrorMessage, type InferClient } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  type InferClient,
+  type Logger,
+} from "@checkstack/common";
 import type { NotificationApi } from "@checkstack/notification-common";
 import type { SignalService } from "@checkstack/signal-common";
 import type { CatalogCache } from "../cache";
@@ -239,11 +242,11 @@ export function createCatalogWriteService({
       const parents = groups
         .filter((g) => g.systemIds?.includes(systemId))
         .map((g) => ({
-          parentTargetTypeId: catalogGroupTarget.targetTypeId,
+          parentTargetTypeId: catalogGroupTarget.id,
           parentResourceKey: g.id,
         }));
       await notificationClient.setNotificationResourceParents({
-        childTargetTypeId: catalogSystemTarget.targetTypeId,
+        childTargetTypeId: catalogSystemTarget.id,
         childResourceKey: systemId,
         parents,
       });
@@ -350,7 +353,7 @@ export function createCatalogWriteService({
     }
 
     await upsertResource({
-      targetTypeId: catalogSystemTarget.targetTypeId,
+      targetTypeId: catalogSystemTarget.id,
       id: result.id,
       name: result.name,
       label: "system",
@@ -431,7 +434,7 @@ export function createCatalogWriteService({
     // Refresh the display label in notification-backend on rename.
     if (data.name !== undefined) {
       await upsertResource({
-        targetTypeId: catalogSystemTarget.targetTypeId,
+        targetTypeId: catalogSystemTarget.id,
         id: result.id,
         name: result.name,
         label: "system",
@@ -476,7 +479,7 @@ export function createCatalogWriteService({
         }),
     });
     await removeResource({
-      targetTypeId: catalogSystemTarget.targetTypeId,
+      targetTypeId: catalogSystemTarget.id,
       id,
       label: "system",
     });
@@ -525,7 +528,7 @@ export function createCatalogWriteService({
         }),
     });
     await upsertResource({
-      targetTypeId: catalogGroupTarget.targetTypeId,
+      targetTypeId: catalogGroupTarget.id,
       id: result.id,
       name: result.name,
       label: "catalog group",
@@ -596,7 +599,7 @@ export function createCatalogWriteService({
     await cache.invalidateTopology();
     if (data.name !== undefined) {
       await upsertResource({
-        targetTypeId: catalogGroupTarget.targetTypeId,
+        targetTypeId: catalogGroupTarget.id,
         id: fullGroup.id,
         name: fullGroup.name,
         label: "catalog group",
@@ -638,7 +641,7 @@ export function createCatalogWriteService({
         }),
     });
     await removeResource({
-      targetTypeId: catalogGroupTarget.targetTypeId,
+      targetTypeId: catalogGroupTarget.id,
       id,
       label: "catalog group",
     });

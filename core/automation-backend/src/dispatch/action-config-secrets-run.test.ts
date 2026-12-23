@@ -7,12 +7,8 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import {
-  Versioned,
-  coreServices,
-  secret,
-  type ServiceRef,
-} from "@checkstack/backend-api";
+import { coreServices, type ServiceRef } from "@checkstack/backend-api";
+import { Versioned, secret } from "@checkstack/common";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import { createActionRegistry } from "../action-registry";
@@ -48,10 +44,10 @@ function createHookAction(): {
       execute: async ({ config }) => {
         sent.push(config);
         // A receiver that echoes the credential back in its error.
-        return { success: false, error: `rejected token ${config.token}` };
+        return { ok: false, error: `rejected token ${config.token}` };
       },
       dryRun: async ({ config }) => ({
-        success: true,
+        ok: true,
         dryRun: {
           summary: `Would send with ${config.token}`,
           payload: { authorization: `Bearer ${config.token}` },

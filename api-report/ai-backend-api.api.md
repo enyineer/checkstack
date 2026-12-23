@@ -32,7 +32,7 @@ interface AiGuidanceExtensionPoint { register(section: AiGuidanceSection): void;
 
 ### AiGuidanceSection
 ```ts
-interface AiGuidanceSection { id: string; title: Text; body: string; tools: string[]; order?: number; }
+interface AiGuidanceSection { id: string; label: Text; body: string; tools: string[]; order?: number; }
 ```
 
 ### AiScopeRules
@@ -47,7 +47,7 @@ interface AiScriptContextCatalog { list(): ScriptContextDefinition[]; get(args: 
 
 ### AiScriptContextExtensionPoint
 ```ts
-interface AiScriptContextExtensionPoint { register(args: { context: ScriptContextDefinition; }): void; }
+interface AiScriptContextExtensionPoint { register(context: ScriptContextDefinition): void; }
 ```
 
 ### AiSkillExtensionPoint
@@ -75,9 +75,14 @@ const AiToolCalledPayloadSchema: z.ZodObject<{ principalKind: z.ZodEnum<{ user: 
 const AiToolCalledStatusSchema: z.ZodEnum<{ proposed: "proposed"; applied: "applied"; executed: "executed"; failed: "failed"; }>
 ```
 
+### AiToolContribution
+```ts
+type AiToolContribution<TInput = unknown, TOutput = unknown> = RegisteredAiTool<TInput, TOutput> & { aliases?: readonly string[]; };
+```
+
 ### AiToolExtensionPoint
 ```ts
-interface AiToolExtensionPoint { register<TInput, TOutput>(args: { tool: RegisteredAiTool<TInput, TOutput>; aliases?: readonly string[]; }): void; }
+interface AiToolExtensionPoint { register<TInput, TOutput>(tool: AiToolContribution<TInput, TOutput>): void; }
 ```
 
 ### RegisteredAiTool

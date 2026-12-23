@@ -1,11 +1,13 @@
 import { describe, expect, it } from "bun:test";
-import { defineHook, type HookUnsubscribe } from "@checkstack/backend-api";
+import { type HookUnsubscribe } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/common";
 import type { HostEventBus } from "@checkstack/backend-api/host";
 import { z } from "zod";
 import { createPluginEventBus } from "./plugin-event-bus";
 
 const pinged = defineHook({
-  id: "demo.pinged",
+  plugin: { pluginId: "demo" },
+  id: "pinged",
   payload: z.object({ n: z.number() }),
 });
 

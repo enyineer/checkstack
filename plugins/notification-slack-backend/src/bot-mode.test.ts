@@ -1,6 +1,6 @@
 import { type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext } from "@checkstack/notification-backend-api";
 import { describe, it, expect, mock } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   buildSlackPayload,
   createSlackStrategy,
@@ -77,7 +77,7 @@ describe("slack bot mode threading", () => {
       context({ notification: { thread: { event: "start" } } }),
     );
     expect(result).toMatchObject({
-      success: true,
+      ok: true,
       externalId: "111.1",
       threadRoot: { externalId: "111.1", meta: { channel: "C1" } },
     });
@@ -101,7 +101,7 @@ describe("slack bot mode threading", () => {
         },
       }),
     );
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.threadRoot).toBeUndefined();
     expect(api.calls[0]!.body).toMatchObject({ channel: "C9", thread_ts: "111.1" });
   });
@@ -121,7 +121,7 @@ describe("slack bot mode threading", () => {
         },
       }),
     );
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(api.calls[1]!.url).toBe("https://slack.com/api/reactions.add");
     expect(api.calls[1]!.body).toMatchObject({
       name: "white_check_mark",
@@ -149,7 +149,7 @@ describe("slack bot mode threading", () => {
       }),
     );
     expect(result).toMatchObject({
-      success: true,
+      ok: true,
       threadRoot: { externalId: "444.4", meta: { channel: "C1" } },
     });
     expect(api.calls).toHaveLength(2);
@@ -169,7 +169,7 @@ describe("slack bot mode threading", () => {
         },
       }),
     );
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("invalid_auth");
     expect(result.error).not.toContain("xoxb");
     expect(api.calls).toHaveLength(1);
@@ -305,7 +305,7 @@ describe("slack sendDigest", () => {
       logger,
     };
     const result = await strategy.sendDigest!(ctx);
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(bodies).toHaveLength(1);
     expect(bodies[0]).toContain("Digest: 1 notification");
   });

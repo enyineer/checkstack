@@ -88,19 +88,22 @@ A route is declared once in `*-common/src/routes.ts` and carries its place in th
 ```ts
 import { createRoutes, IaNodes } from "@checkstack/common";
 
-export const myfeatureRoutes = createRoutes("myfeature", {
-  home: {
-    path: "/",
-    ia: {
-      parent: IaNodes.monitors,
-      label: "My feature",
-      icon: "Boxes",
-      keywords: ["items", "things"],
+export const myfeatureRoutes = createRoutes({
+  plugin: pluginMetadata,
+  routes: {
+    home: {
+      path: "/",
+      ia: {
+        parent: IaNodes.monitors,
+        label: "My feature",
+        icon: "Boxes",
+        keywords: ["items", "things"],
+      },
     },
-  },
-  detail: {
-    path: "/:itemId",
-    ia: { parentRoute: "home", label: "Item" },
+    detail: {
+      path: "/:itemId",
+      ia: { parentRoute: "home", label: "Item" },
+    },
   },
 });
 ```
@@ -187,7 +190,7 @@ import { extensionScope, UserMenuItemsSlot } from "@checkstack/frontend-api";
 import { SystemSettingsSectionsSlot } from "@checkstack/catalog-common";
 import { pluginMetadata } from "@checkstack/myfeature-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 extensions: [
   // id becomes "myfeature.user-menu.items"
@@ -258,7 +261,7 @@ extensions: [
 mentions: [
   {
     type: ITEM_MENTION_TYPE,
-    displayName: "Items",
+    label: "Items",
     toRoute: ({ id }) => resolveRoute(myfeatureRoutes.routes.detail, { itemId: id }),
   },
 ],

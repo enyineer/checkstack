@@ -23,24 +23,25 @@ import { defaultEsmScriptRunner, defaultShellScriptRunner, surfaceRunDowngrades,
 import { defineAction, defineArtifactType } from "@checkstack/automation-backend-api";
 import { z } from "zod";
 import {
-  configNumber,
-  configString,
   coreServices,
   requestTimeoutMs,
+  type ServiceRef,
+  EMPTY_MASKING_CONTEXT,
+  type SecretMaskingContext,
+} from "@checkstack/backend-api";
+import type { ActionRunScope, DefinedActionOf } from "@checkstack/automation-backend-api";
+import type { ScriptPackageRoot } from "@checkstack/script-packages-backend-api";
+import {
+  extractErrorMessage,
+  SYSTEM_ACTOR,
+  configNumber,
+  configString,
   Versioned,
   withConfigMeta,
   migrationChain,
   type Logger,
-  type ServiceRef,
-} from "@checkstack/backend-api";
-import type { ActionRunScope, DefinedActionOf } from "@checkstack/automation-backend-api";
-import type { ResolutionRootStatus } from "@checkstack/script-packages-backend";
-import { extractErrorMessage, SYSTEM_ACTOR } from "@checkstack/common";
+} from "@checkstack/common";
 import { secretEnvMappingSchema } from "@checkstack/secrets-common";
-import {
-  EMPTY_MASKING_CONTEXT,
-  type SecretMaskingContext,
-} from "@checkstack/secrets-backend";
 import { flattenScopeToShellEnv } from "./script-env";
 
 /**
@@ -267,7 +268,7 @@ export function createShellRunAction(
       } catch (error) {
         const message = extractErrorMessage(error);
         logger.error(`Secret resolution failed: ${message}`);
-        return { success: false, error: `Secret error: ${message}` };
+        return { ok: false, error: `Secret error: ${message}` };
       }
       try {
         // The OS-level sandbox is GLOBAL-only: the runner resolves the active
@@ -300,7 +301,7 @@ export function createShellRunAction(
         if (result.timedOut) {
           logger.error("Shell script execution timed out");
           return {
-            success: false,
+            ok: false,
             error: "Shell script execution timed out",
             artifact: {
               exitCode: -1,
@@ -318,7 +319,7 @@ export function createShellRunAction(
             `Shell script exited with ${result.exitCode}: ${errSnippet}`,
           );
           return {
-            success: false,
+            ok: false,
             error: `Shell script exited with code ${result.exitCode}: ${errSnippet}`,
             artifact: {
               exitCode: result.exitCode,
@@ -335,7 +336,7 @@ export function createShellRunAction(
           `Shell script ran successfully (${durationMs}ms): ${firstLine ?? ""}`,
         );
         return {
-          success: true,
+          ok: true,
           externalId: firstLine || undefined,
           artifact: {
             exitCode: result.exitCode,
@@ -349,7 +350,7 @@ export function createShellRunAction(
         const message = extractErrorMessage(error);
         logger.error(`Shell script execution failed: ${message}`);
         return {
-          success: false,
+          ok: false,
           error: `Execution error: ${message}`,
         };
       }
@@ -498,7 +499,7 @@ export interface ScriptActionDeps {
    * is attempted (today's behavior). `notReady` fails the run with a clear
    * error instead of running against a stale / empty tree.
    */
-  getResolutionRoot?: () => Promise<ResolutionRootStatus>;
+  getResolutionRoot?: () => Promise<ScriptPackageRoot>;
 }
 
 export function createScriptRunAction(
@@ -548,7 +549,7 @@ export function createScriptRunAction(
       const rootStatus = await deps.getResolutionRoot?.();
       if (rootStatus?.mode === "notReady") {
         logger.error(rootStatus.reason);
-        return { success: false, error: rootStatus.reason };
+        return { ok: false, error: rootStatus.reason };
       }
       const resolutionRoot =
         rootStatus?.mode === "ready" ? rootStatus.root : undefined;
@@ -567,7 +568,7 @@ export function createScriptRunAction(
       } catch (error) {
         const message = extractErrorMessage(error);
         logger.error(`Secret resolution failed: ${message}`);
-        return { success: false, error: `Secret error: ${message}` };
+        return { ok: false, error: `Secret error: ${message}` };
       }
       try {
         // The OS-level sandbox is GLOBAL-only: the runner resolves the active
@@ -615,7 +616,7 @@ export function createScriptRunAction(
         if (execResult.timedOut) {
           logger.error("Script execution timed out");
           return {
-            success: false,
+            ok: false,
             error: "Script execution timed out",
             artifact: {
               stdout: execResult.stdout,
@@ -629,7 +630,7 @@ export function createScriptRunAction(
         if (execResult.error !== undefined) {
           logger.error(`Script execution failed: ${execResult.error}`);
           return {
-            success: false,
+            ok: false,
             error: `Script error: ${execResult.error}`,
             artifact: {
               stdout: execResult.stdout,
@@ -645,7 +646,7 @@ export function createScriptRunAction(
           `Script executed successfully (${durationMs}ms)${externalId ? `: id=${externalId}` : ""}`,
         );
         return {
-          success: true,
+          ok: true,
           externalId,
           artifact: {
             result: execResult.result,
@@ -660,7 +661,7 @@ export function createScriptRunAction(
         const message = extractErrorMessage(error);
         logger.error(`Script execution failed: ${message}`);
         return {
-          success: false,
+          ok: false,
           error: `Execution error: ${message}`,
         };
       }

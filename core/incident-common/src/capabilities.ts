@@ -17,41 +17,44 @@ import { catalogCapabilities } from "@checkstack/catalog-common";
  *   Editor preset) and not `admin`; the team-scoped owner of a system can
  *   already do the same on its own incidents.
  */
-export const incidentCapabilities = defineCapabilities(pluginMetadata, {
-  view: {
-    title: "View incidents",
-    description: "See incidents, their public updates and their links.",
-    level: "view",
-    rules: [incidentAccess.incident.read],
-    requires: [catalogCapabilities.viewSystems.ref],
-    publicSafe: true,
-    scopedBy: { type: "catalog.system", via: "systemIds" },
-  },
-  viewInternal: {
-    title: "View internal incident updates",
-    description:
-      "See internal-only updates, internal links and the edit history of incident updates.",
-    level: "operate",
-    rules: [incidentAccess.internal],
-    requires: ["view"],
-    scopedBy: { type: "catalog.system", via: "systemIds" },
-  },
-  respond: {
-    title: "Respond to incidents",
-    description:
-      "Declare incidents, post and edit your own updates, resolve incidents and add links.",
-    level: "operate",
-    rules: [incidentAccess.incident.operate],
-    requires: ["view", "viewInternal"],
-    scopedBy: { type: "catalog.system", via: "systemIds" },
-  },
-  manage: {
-    title: "Manage incidents",
-    description:
-      "Edit any incident or update, delete incidents and use the bulk actions.",
-    level: "edit",
-    rules: [incidentAccess.incident.manage],
-    requires: ["respond"],
-    scopedBy: { type: "catalog.system", via: "systemIds" },
+export const incidentCapabilities = defineCapabilities({
+  plugin: pluginMetadata,
+  capabilities: {
+    view: {
+      title: "View incidents",
+      description: "See incidents, their public updates and their links.",
+      level: "view",
+      rules: [incidentAccess.incident.read],
+      requires: [catalogCapabilities.viewSystems.ref],
+      publicSafe: true,
+      scopedBy: { type: "catalog.system", via: "systemIds" },
+    },
+    viewInternal: {
+      title: "View internal incident updates",
+      description:
+        "See internal-only updates, internal links and the edit history of incident updates.",
+      level: "operate",
+      rules: [incidentAccess.internal],
+      requires: ["view"],
+      scopedBy: { type: "catalog.system", via: "systemIds" },
+    },
+    respond: {
+      title: "Respond to incidents",
+      description:
+        "Declare incidents, post and edit your own updates, resolve incidents and add links.",
+      level: "operate",
+      rules: [incidentAccess.incident.operate],
+      requires: ["view", "viewInternal"],
+      scopedBy: { type: "catalog.system", via: "systemIds" },
+    },
+    manage: {
+      title: "Manage incidents",
+      description:
+        "Edit any incident or update, delete incidents and use the bulk actions.",
+      level: "edit",
+      rules: [incidentAccess.incident.manage],
+      requires: ["respond"],
+      scopedBy: { type: "catalog.system", via: "systemIds" },
+    },
   },
 });

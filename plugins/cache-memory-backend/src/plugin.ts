@@ -5,8 +5,7 @@ import type {
   CreateProviderArgs,
 } from "@checkstack/cache-api";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
-import { field } from "@checkstack/common";
+import { field, Versioned } from "@checkstack/common";
 import { InMemoryCache } from "./memory-cache";
 
 const configSchema = z.object({

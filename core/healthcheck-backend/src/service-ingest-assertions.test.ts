@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import {
   computeAssertionKey,
   healthResultNumber,

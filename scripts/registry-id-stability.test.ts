@@ -18,6 +18,19 @@ import { queueLagThresholds } from "../core/queue-common/src/lag-thresholds.ts";
  * change here orphans data, so it needs a forward-only migration, never an
  * edit of this snapshot.
  */
+/**
+ * Definitions whose `config` was declared but never stored nor read. A secret
+ * backend keeps its settings in its own store (Vault: `vault-config-store.ts`).
+ */
+const NEVER_STORED_CONFIG = new Set(["secrets-backend-local", "secrets-backend-vault"]);
+
+/**
+ * A local id and the plugin's own full id (`<pluginId>.<local id>`) are the same
+ * stored id; the harness reports the local form.
+ */
+const localIdOf = ({ pluginId, id }: { pluginId: string; id: string }) =>
+  id.startsWith(`${pluginId}.`) ? id.slice(pluginId.length + 1) : id;
+
 describe("registry and settings id stability", () => {
   test("queue and cache plugin ids", () => {
     expect(new InMemoryQueuePlugin().id).toBe("memory");
@@ -106,7 +119,9 @@ describe("registry and settings id stability", () => {
 
     for (const [pluginId, ids] of Object.entries(baseline.ids)) {
       const current = new Set(captured.ids[pluginId] ?? []);
-      const missing = ids.filter((id) => !current.has(id));
+      const missing = ids.filter(
+        (id) => !current.has(localIdOf({ pluginId, id })),
+      );
       expect({ pluginId, missing }).toEqual({ pluginId, missing: [] });
     }
 
@@ -118,7 +133,8 @@ describe("registry and settings id stability", () => {
     >;
     for (const [pluginId, byId] of Object.entries(captured.versions)) {
       for (const [id, version] of Object.entries(byId)) {
-        const before = baselineVersions[pluginId]?.[id];
+        const before =
+          baselineVersions[pluginId]?.[id] ?? baselineVersions[pluginId]?.[`${pluginId}.${id}`];
         expect({ pluginId, id, version }).toEqual({
           pluginId,
           id,
@@ -127,8 +143,9 @@ describe("registry and settings id stability", () => {
       }
     }
     for (const [pluginId, byId] of Object.entries(baselineVersions)) {
+      if (NEVER_STORED_CONFIG.has(pluginId)) continue;
       for (const [id, version] of Object.entries(byId)) {
-        expect({ pluginId, id, version: captured.versions[pluginId]?.[id] }).toEqual({
+        expect({ pluginId, id, version: captured.versions[pluginId]?.[localIdOf({ pluginId, id })] }).toEqual({
           pluginId,
           id,
           version,

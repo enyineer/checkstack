@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { Versioned, type AuthUser, type RpcClient } from "@checkstack/backend-api";
-import { field, foreignResourceType, testPluginMetadata } from "@checkstack/common";
+import { type AuthUser, type RpcClient } from "@checkstack/backend-api";
+import {
+  field,
+  foreignResourceType,
+  testPluginMetadata,
+  Versioned,
+} from "@checkstack/common";
 import {
   StatusPageProposeInputSchema,
   type StatusPage,
@@ -322,7 +327,7 @@ describe("statuspage.propose apply", () => {
   const tool = createStatusPageProposeTool({ registry: registry(), isSlugTaken: notTaken });
 
   test("is a mutate tool gated like the contract procedures it applies through", () => {
-    expect(tool.name).toBe("statuspage.propose");
+    expect(tool.id).toBe("statuspage.propose");
     expect(tool.effect).toBe("mutate");
     expect(tool.requiredAccessRules).toEqual(["statuspage.page.manage"]);
     expect(tool.teamGate).toEqual({

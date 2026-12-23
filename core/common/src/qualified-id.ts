@@ -1,4 +1,5 @@
 import { pluginError } from "./plugin-errors";
+import type { PluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 
 /**
@@ -90,6 +91,31 @@ export function assertQualifiedBy({
       `A plugin may only contribute ids prefixed "${pluginId}.".` });
 }
 
+/** The plugin that declares something: its `pluginMetadata`. */
+export type DeclaringPlugin = Pick<PluginMetadata, "pluginId">;
+
+/**
+ * The full id of something a plugin DECLARES (a hook, a slot, an extension
+ * point, a service, ...): `<pluginId>.<id>`. Every `define*` / `create*` helper
+ * takes `{ plugin: pluginMetadata, id }` and calls this, so the plugin id is
+ * written once, in `plugin-metadata.ts`, and never repeated in a string.
+ */
+export function declaredId({
+  plugin,
+  id,
+  what,
+}: {
+  plugin: DeclaringPlugin;
+  /** The local id, without the plugin id. */
+  id: string;
+  /** The helper, for the message: `defineHook`, `createSlot`. */
+  what: string;
+}): QualifiedId {
+  const qualified: QualifiedId = `${plugin.pluginId}.${id}`;
+  assertDottedId({ id: qualified, what });
+  return qualified;
+}
+
 const DOTTED_ID = /^[a-z][a-zA-Z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/;
 
 /**
@@ -113,7 +139,7 @@ export function assertDottedId({
   throw pluginError({
     code: "CSP301",
     message:
-      `${what}: "${id}" is not a valid id. Use "<pluginId>.<name>", for example "acme-weather.stations": ` +
-      `at least two parts separated by dots, each starting with a lowercase letter and holding only letters, digits and hyphens.`,
+      `${what}: "${id}" is not a valid id. It is built from the plugin id and the \`id\` you pass, for example "acme-weather.stations": ` +
+      `parts separated by dots, each starting with a lowercase letter and holding only letters, digits and hyphens.`,
   });
 }

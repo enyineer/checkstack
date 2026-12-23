@@ -694,7 +694,10 @@ describe("EntityKindRegistry namespaces and Text docs", () => {
 
   it("resolves Text in kind docs, label and extension docs into plain served strings", () => {
     const registry = createEntityKindRegistry();
-    const messages = defineMessages({ pluginId: "catalog" }, { summary: "A system", title: "Full" });
+    const messages = defineMessages({
+      plugin: { pluginId: "catalog" },
+      messages: { summary: "A system", title: "Full" },
+    });
     registry.register(
       {
         ...base,

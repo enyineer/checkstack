@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { call } from "@orpc/server";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import type { HealthCheckConfiguration } from "@checkstack/healthcheck-common";
 import { createHealthCheckRouter } from "./router";

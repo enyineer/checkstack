@@ -23,8 +23,8 @@ import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata"; // pluginId: "notification"
 
 export const NOTIFICATION_RECEIVED = createSignal({
-  pluginMetadata,
-  event: "received",
+  plugin: pluginMetadata,
+  id: "received",
   scope: "plugin",
   payloadSchema: z.object({
     id: z.string(),
@@ -87,8 +87,8 @@ import { createSignal } from "@checkstack/signal-common";
 import { healthCheckAccess } from "./access";
 
 export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
-  pluginMetadata,
-  event: "run.completed",
+  plugin: pluginMetadata,
+  id: "run.completed",
   // Guests get live runs only after an admin grants this rule to the Anonymous role.
   accessRule: healthCheckAccess.status,
   payloadSchema: z.object({ systemId: z.string(), status: z.string() }),
@@ -262,7 +262,7 @@ import {
 import { pluginMetadata } from "@checkstack/dependency-common";
 import { SYSTEM_STATUS_CHANGED } from "@checkstack/healthcheck-common";
 
-const ext = extensionScope(pluginMetadata); // pluginId: "dependency"
+const ext = extensionScope({ plugin: pluginMetadata }); // pluginId: "dependency"
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -476,13 +476,13 @@ Prefer multiple specific signals over one generic signal:
 
 ```typescript
 // ✅ Good
-const NOTIFICATION_RECEIVED = createSignal({ pluginMetadata, event: "received", payloadSchema: ... });
-const NOTIFICATION_READ     = createSignal({ pluginMetadata, event: "read",     payloadSchema: ... });
+const NOTIFICATION_RECEIVED = createSignal({ plugin: pluginMetadata, id: "received", payloadSchema: ... });
+const NOTIFICATION_READ     = createSignal({ plugin: pluginMetadata, id: "read",     payloadSchema: ... });
 
 // ❌ Avoid
 const NOTIFICATION_EVENT = createSignal({
-  pluginMetadata,
-  event: "event",
+  plugin: pluginMetadata,
+  id: "event",
   payloadSchema: z.object({ type: z.enum(["received", "read"]), ... }),
 });
 ```

@@ -1,9 +1,9 @@
 import { and, eq, sql } from "drizzle-orm";
 import type {
   AdvisoryLockService,
-  Logger,
   SafeDatabase,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import type { TelemetrySourceRegistry } from "./extension-points";

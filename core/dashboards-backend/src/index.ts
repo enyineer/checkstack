@@ -110,7 +110,7 @@ export default createBackendPlugin({
             buildingBlocks.registerDataSource(spec, { owner, allowedNamespaces });
             if (reader) {
               snapshotReaders.register({
-                dataSourceId: spec.dataSourceId,
+                dataSourceId: spec.id,
                 reader,
                 owner,
                 allowedNamespaces,
@@ -123,7 +123,7 @@ export default createBackendPlugin({
             buildingBlocks.registerWidget(spec, { owner, allowedNamespaces });
             if (snapshot) {
               widgetReaders.register({
-                widgetId: spec.widgetId,
+                widgetId: spec.id,
                 reader: snapshot,
                 owner,
                 allowedNamespaces,
@@ -164,16 +164,16 @@ export default createBackendPlugin({
 
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         aiToolExt.register(
-          { tool: createGetBuildingBlocksTool({
+          createGetBuildingBlocksTool({
             registry: buildingBlocks,
             getCapabilities: () => capabilities.getAll(),
-          }) },
+          }),
         );
         aiToolExt.register(
-          { tool: createDashboardsProposeTool({ registry: buildingBlocks }) },
+          createDashboardsProposeTool({ registry: buildingBlocks }),
         );
         aiToolExt.register(
-          { tool: createInspectDashboardTool({ baseUrl: () => appBaseUrl() }) },
+          createInspectDashboardTool({ baseUrl: () => appBaseUrl() }),
         );
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildDashboardsGuidance()) {
@@ -181,7 +181,7 @@ export default createBackendPlugin({
         }
 
         usageMetrics.register({ kind: "size",
-            name: "dashboards",
+            id: "dashboards",
             label: "Dashboards",
             description: "Number of dashboards (bucketed).",
             collect: async () => {
@@ -267,7 +267,7 @@ dashboardRegistration.linksChanged();
         env
           .getExtensionPoint(triageWallViewExtensionPoint)
           .register({
-            view: DASHBOARD_WALL_VIEW,
+            id: DASHBOARD_WALL_VIEW,
             authorizeCreate: (args) => wallView.authorizeCreate(args),
             read: (args) => wallView.read(args),
           });
@@ -292,9 +292,9 @@ dashboardRegistration.linksChanged();
           commands: [
             {
               id: "dashboards",
-              title: "Dashboards",
+              label: "Dashboards",
               subtitle: "Browse system dashboards",
-              iconName: "LayoutDashboard",
+              icon: "LayoutDashboard",
               route: resolveRoute(dashboardsRoutes.routes.list),
               gate: {
                 any: [

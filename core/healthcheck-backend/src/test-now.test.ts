@@ -1,12 +1,16 @@
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
-import { secret, Versioned, type Logger } from "@checkstack/backend-api";
 import {
   type CollectorRegistry,
   type HealthCheckRegistry,
 } from "@checkstack/healthcheck-backend-api";
 import { createFakeRateLimiter } from "@checkstack/test-utils-backend";
-import { defineCollectorResult } from "@checkstack/common";
+import {
+  defineCollectorResult,
+  secret,
+  Versioned,
+  type Logger,
+} from "@checkstack/common";
 import {
   healthResultNumber,
   healthResultString,

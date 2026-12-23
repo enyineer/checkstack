@@ -1,14 +1,18 @@
-import {
-  createBackendPlugin,
-  migrationChain,
-  secret,
-} from "@checkstack/backend-api";
+import { createBackendPlugin } from "@checkstack/backend-api";
 import {
   authStrategyExtensionPoint,
   type AuthStrategy,
 } from "@checkstack/auth-backend-api";
 import { builtInOAuthProvider } from "@checkstack/auth-backend-api/host";
-import { APP_DOC_SLUGS, defineForm, docsPath, field, Versioned } from "@checkstack/common";
+import {
+  defineForm,
+  field,
+  Versioned,
+  migrationChain,
+  secret,
+  APP_DOC_SLUGS,
+  docsPath,
+} from "@checkstack/common";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 import { githubSetupUrls, testGithubConfig } from "./test-config";
@@ -92,7 +96,7 @@ export const githubStrategy: AuthStrategy<z.infer<typeof githubConfigV2>> = {
   // better-auth ships a GitHub provider; the strategy config is its options.
   oauth: builtInOAuthProvider(),
   // Checks the format only: GitHub cannot verify an OAuth App without a sign-in.
-  test: ({ config }) => Promise.resolve(testGithubConfig({ config })),
+  testConnection: ({ config }) => Promise.resolve(testGithubConfig({ config })),
   setup: ({ baseUrl }) => ({ urls: githubSetupUrls({ baseUrl }) }),
   adminInstructions: `
 ## GitHub OAuth App Setup

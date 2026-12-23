@@ -47,7 +47,7 @@ describe("voice notification strategy", () => {
   it("queues a call to the user's number, carrying the acknowledge handle", async () => {
     const { strategy, requests, context } = setup();
     const result = await strategy.send(context() as never);
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({
       userId: "alice",
@@ -96,12 +96,12 @@ describe("voice notification strategy", () => {
         await noNumber.strategy.send(
           noNumber.context({ userConfig: undefined }) as never,
         )
-      ).success,
+      ).ok,
     ).toBe(false);
     const broken = setup({ fail: "No voice provider is active" });
     const result = await broken.strategy.send(broken.context() as never);
     expect(result).toEqual({
-      success: false,
+      ok: false,
       error: "Failed to place the call: No voice provider is active",
     });
   });

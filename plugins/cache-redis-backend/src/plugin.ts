@@ -5,7 +5,7 @@ import type {
   CreateProviderArgs,
 } from "@checkstack/cache-api";
 import { z } from "zod";
-import { secret, Versioned } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/common";
 import { RedisCache } from "./redis-cache";
 
 const configSchema = z.object({

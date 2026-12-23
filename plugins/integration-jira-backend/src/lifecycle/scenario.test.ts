@@ -1,4 +1,4 @@
-import { testPluginMetadata } from "@checkstack/common";
+import { testPluginMetadata, Versioned } from "@checkstack/common";
 /**
  * END-TO-END SIMULATION: "Mirror Jira issues as incidents".
  *
@@ -17,10 +17,10 @@ import { testPluginMetadata } from "@checkstack/common";
  */
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
-import { Versioned, type HookEventMeta } from "@checkstack/backend-api";
+import { type HookEventMeta } from "@checkstack/backend-api";
 import {
   AutomationDefinitionSchema,
-  AutomationTemplateSchema,
+  toAutomationTemplate,
   type Automation,
 } from "@checkstack/automation-common";
 import { createMockLogger } from "@checkstack/test-utils-backend";
@@ -95,7 +95,7 @@ function createIncidentPlugin() {
       };
       incidents.push(incident);
       return {
-        success: true,
+        ok: true,
         artifact: {
           incidentId: incident.id,
           status: incident.status,
@@ -119,9 +119,9 @@ function createIncidentPlugin() {
     }),
     execute: async ({ config }) => {
       const incident = byId(config.incidentId);
-      if (!incident) return { success: false, error: `Incident ${config.incidentId} not found` };
+      if (!incident) return { ok: false, error: `Incident ${config.incidentId} not found` };
       incident.updates.push(config.message);
-      return { success: true };
+      return { ok: true };
     },
   });
 
@@ -138,10 +138,10 @@ function createIncidentPlugin() {
     }),
     execute: async ({ config }) => {
       const incident = byId(config.incidentId);
-      if (!incident) return { success: false, error: `Incident ${config.incidentId} not found` };
+      if (!incident) return { ok: false, error: `Incident ${config.incidentId} not found` };
       incident.status = "resolved";
       if (config.message) incident.updates.push(config.message);
-      return { success: true };
+      return { ok: true };
     },
   });
 
@@ -287,9 +287,11 @@ describe("simulation: mirror Jira issues as incidents", () => {
     const { triggers, actions } = await setupWorld();
     const result = await validateTemplates({
       templates: [
-        AutomationTemplateSchema.parse({
-          ...mirrorJiraIssuesAsIncidents,
-          id: `${pluginMetadata.pluginId}.${mirrorJiraIssuesAsIncidents.id}`,
+        toAutomationTemplate({
+          template: {
+            ...mirrorJiraIssuesAsIncidents,
+            id: `${pluginMetadata.pluginId}.${mirrorJiraIssuesAsIncidents.id}`,
+          },
           ownerPluginId: pluginMetadata.pluginId,
         }),
       ],

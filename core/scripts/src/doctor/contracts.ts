@@ -114,7 +114,7 @@ interface InstanceAccessShape {
 /**
  * The set of TEAM-SCOPABLE resource types the given contract modules declare.
  *
- * Derived with the SAME `qualifyResourceType(pluginId, rule.resource)` the RPC
+ * Derived with the SAME `qualifyResourceType({ pluginId, resource })` the RPC
  * middleware uses to key grants, so a type is "team-scopable" here iff the
  * middleware writes grants for it. `by: "global"` is excluded (the deliberate
  * "not team-scoped" marker); a `parent` / `parentRecord` mode names its parent
@@ -148,7 +148,7 @@ export function deriveTeamScopableTypes({
           ? (meta.access as AccessRule[])
           : [];
         for (const rule of access) {
-          types.add(qualifyResourceType(rule.pluginId, rule.resource));
+          types.add(qualifyResourceType({ pluginId: rule.pluginId, resource: rule.resource }));
         }
       }
     }

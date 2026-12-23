@@ -110,19 +110,19 @@ export function wrapGetServiceForRun(input: {
   runId: string;
   registry: RunSecretRegistry;
   /** Service-ref id of the secrets facade (`coreServices.secrets`). */
-  resolverRefId: string;
+  resolverRef: ServiceRef<unknown>;
   /** Service-ref id of the connection store (`connectionStoreRef`). */
-  connectionStoreRefId: string;
+  connectionStoreRef: ServiceRef<unknown>;
 }): <T>(ref: ServiceRef<T>) => Promise<T> {
-  const { getService, runId, registry, resolverRefId, connectionStoreRefId } =
+  const { getService, runId, registry, resolverRef, connectionStoreRef } =
     input;
 
   return async <T>(ref: ServiceRef<T>): Promise<T> => {
     const service = await getService(ref);
-    if (ref.id === resolverRefId) {
+    if (ref.id === resolverRef.id) {
       return wrapResolver(service, runId, registry);
     }
-    if (ref.id === connectionStoreRefId) {
+    if (ref.id === connectionStoreRef.id) {
       return wrapConnectionStore(service, runId, registry);
     }
     return service;

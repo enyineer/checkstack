@@ -12,7 +12,7 @@ import {
 } from "@checkstack/anomaly-common";
 import { anomaliesIndexGate } from "./gates";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /** Every system hub contribution of the anomaly plugin. */
 export const anomalySystemHubExtensions = [

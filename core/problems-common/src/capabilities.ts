@@ -10,17 +10,20 @@ import { pluginMetadata } from "./plugin-metadata";
  * `admin` capability like the other platform retention settings; assigning a
  * responder is an `operate` capability (the Responder level).
  */
-export const problemsCapabilities = defineCapabilities(pluginMetadata, {
-  settings: {
-    title: "Manage problem settings",
-    description: "Change how long closed problems are kept.",
-    level: "admin",
-    rules: [problemsAccess.settings],
-  },
-  assignResponders: {
-    title: "Assign problem responders",
-    description: "Set or clear the person who is handling a problem.",
-    level: "operate",
-    rules: [problemsAccess.responder],
+export const problemsCapabilities = defineCapabilities({
+  plugin: pluginMetadata,
+  capabilities: {
+    settings: {
+      title: "Manage problem settings",
+      description: "Change how long closed problems are kept.",
+      level: "admin",
+      rules: [problemsAccess.settings],
+    },
+    assignResponders: {
+      title: "Assign problem responders",
+      description: "Set or clear the person who is handling a problem.",
+      level: "operate",
+      rules: [problemsAccess.responder],
+    },
   },
 });

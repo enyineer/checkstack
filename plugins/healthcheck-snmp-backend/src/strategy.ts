@@ -1,4 +1,3 @@
-import { Versioned } from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   type ConnectedClient,
@@ -6,7 +5,7 @@ import {
   type StrategyTemplate,
 } from "@checkstack/healthcheck-backend-api";
 import { StrategyCategory } from "@checkstack/healthcheck-common";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, Versioned } from "@checkstack/common";
 import {
   snmpConfigSchema,
   snmpResultSchema,

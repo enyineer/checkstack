@@ -21,7 +21,7 @@ import { DashboardAnnouncements } from "./components/DashboardAnnouncements";
 import { AnnouncementBanner } from "./components/AnnouncementBanner";
 import { StatusAnnouncementsWidget } from "./components/StatusAnnouncementsWidget";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /**
  * Home's lower-band "Announcements": dashboard-only announcements (the banner

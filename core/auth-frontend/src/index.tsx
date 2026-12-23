@@ -55,7 +55,7 @@ import {
   authTourContribution,
 } from "@checkstack/auth-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /**
  * BetterAuthApi wraps only better-auth client methods.

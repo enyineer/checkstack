@@ -130,8 +130,10 @@ A plugin moves to v2 independently of every other plugin.
 
 ```ts
 // plugins/foo-common/src/rpc-contract.ts
-export const FooApi = createClientDefinition(fooContract, pluginMetadata);
-export const FooApiV2 = createClientDefinition(fooContractV2, pluginMetadata, {
+export const FooApi = createClientDefinition({ plugin: pluginMetadata, contract: fooContract });
+export const FooApiV2 = createClientDefinition({
+  plugin: pluginMetadata,
+  contract: fooContractV2,
   version: 2,
 });
 ```

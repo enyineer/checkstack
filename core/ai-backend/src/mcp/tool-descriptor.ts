@@ -1,5 +1,4 @@
-import { toInputJsonSchema } from "@checkstack/backend-api";
-import { resolveText } from "@checkstack/common";
+import { resolveText, toInputJsonSchema } from "@checkstack/common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 /** MCP tool annotations (spec 2025-06-18 `ToolAnnotations`). */
@@ -39,7 +38,7 @@ export function describeMcpTool({
 }: {
   tool: RegisteredAiTool;
 }): McpToolDescriptor {
-  const title = resolveText(tool.title);
+  const title = resolveText(tool.label);
   const annotations: McpToolAnnotations =
     tool.effect === "read"
       ? {
@@ -55,7 +54,7 @@ export function describeMcpTool({
           openWorldHint: false,
         };
   return {
-    name: tool.name,
+    name: tool.id,
     title,
     description: tool.description,
     inputSchema: toInputJsonSchema(tool.input),

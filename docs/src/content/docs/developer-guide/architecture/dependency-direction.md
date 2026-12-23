@@ -38,7 +38,7 @@ For backends it is the owning plugin's `*-backend-api` package (`checkstack.type
 
 | Package | Exports | Imported by |
 | --- | --- | --- |
-| `@checkstack/catalog-backend-api` | `systemHubExtensionPoint`, `systemHubChangeHook`, `SystemHubContributor` and the other system hub types, `situationRelay`, `withSystemSituationRelay`, `CATALOG_SYSTEM_ENTITY_KIND`, `CATALOG_GROUP_ENTITY_KIND` | `healthcheck`, `slo`, `anomaly`, `dependency`, `incident`, `maintenance`, `logstream`, `metricstream`, `tracestream`, `dashboards` |
+| `@checkstack/catalog-backend-api` | `systemHubExtensionPoint`, `defineSystemHubChangeHook`, `SystemHubContributor` and the other system hub types, `defineSituationRelay`, `withSystemSituationRelay`, `CATALOG_SYSTEM_ENTITY_KIND`, `CATALOG_GROUP_ENTITY_KIND` | `healthcheck`, `slo`, `anomaly`, `dependency`, `incident`, `maintenance`, `logstream`, `metricstream`, `tracestream`, `dashboards` |
 | `@checkstack/healthcheck-backend-api` | `healthCheckStrategyExtensionPoint`, `healthCheckCollectorExtensionPoint`, `HealthCheckStrategy`, `HealthCheckStrategyBase`, the collector contract, `healthcheckServices`, `healthCheckHooks`, `HEALTH_ENTITY_KIND`, `classifyHealthChange`, the health entity id helpers | `slo`, `anomaly`, `dependency`, `satellite`, `logstream`, `metricstream`, `tracestream`, `collector-hardware` and every health-check strategy plugin |
 | `@checkstack/dashboards-backend-api` | `dashboardBlockExtensionPoint`, the block types, `DashboardSnapshotReader`, `DashboardWidgetSnapshotReader` and their read args and results | `healthcheck`, `slo`, `metricstream`, `logstream`, `tracestream`, `maintenance`, `announcement` |
 | `@checkstack/ai-backend-api` | `aiToolExtensionPoint`, the skill, guidance, script-context and system-scope extension points, `ToolValidationError`, `RegisteredAiTool`, `aiHooks` | most plugins that project read procedures as AI tools |
@@ -78,7 +78,7 @@ The platform defines the contract (an extension point, a registry or a slot, plu
 ```ts
 // platform-backend: define the point and a buffered registry
 export const fooExtensionPoint =
-  createExtensionPoint<FooRegistry>({ id: "platform.foo" });
+  createExtensionPoint<FooRegistry>({ plugin: pluginMetadata, id: "foo" });
 
 // domain-backend: import the PLATFORM and contribute
 env.getExtensionPoint(fooExtensionPoint).registerFoo(impl);

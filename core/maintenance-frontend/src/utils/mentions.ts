@@ -21,7 +21,7 @@ export { MAINTENANCE_MENTION_TYPE } from "@checkstack/maintenance-common";
  */
 export const maintenanceMention: PluginMention = {
   type: MAINTENANCE_MENTION_TYPE,
-  displayName: "Maintenances",
+  label: "Maintenances",
   toRoute: ({ id }) =>
     resolveRoute(maintenanceRoutes.routes.detail, { maintenanceId: id }),
 };

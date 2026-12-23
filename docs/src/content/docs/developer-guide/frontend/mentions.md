@@ -125,7 +125,7 @@ export default createFrontendPlugin({
   mentions: [
     {
       type: "incident", // STABLE - baked into every mention already written
-      displayName: "Incidents",
+      label: "Incidents",
       toRoute: ({ id }) =>
         resolveRoute(incidentRoutes.routes.detail, { incidentId: id }),
     },

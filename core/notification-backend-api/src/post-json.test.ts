@@ -4,7 +4,7 @@ import { describe, it, expect, mock, setDefaultTimeout } from "bun:test";
 // bun's 5s default trips when the full repo suite saturates the machine.
 // Generous ceiling; the assertions are unchanged.
 setDefaultTimeout(30_000);
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { postJson } from "./post-json";
 
 function makeLogger(): Logger {

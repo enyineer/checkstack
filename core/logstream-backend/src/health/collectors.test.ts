@@ -1,5 +1,4 @@
 import { describe, it, expect } from "bun:test";
-import { toJsonSchema } from "@checkstack/backend-api";
 import type { StreamSeverityTotals } from "@checkstack/logstream-common";
 import type { CollectorRunContext } from "@checkstack/healthcheck-backend-api";
 import type { LogStreamHealthClient } from "./strategy";
@@ -9,7 +8,11 @@ import { WindowMetricsCollector } from "./window-metrics-collector";
 import { PatternOccurrenceCollector } from "./pattern-occurrence-collector";
 import { PatternMetricCollector } from "./pattern-metric-collector";
 import type { PatternVariableWindow } from "@checkstack/logstream-common";
-import { evaluateAssertionSet, normalizeAssertionSet } from "@checkstack/common";
+import {
+  evaluateAssertionSet,
+  normalizeAssertionSet,
+  toJsonSchema,
+} from "@checkstack/common";
 /** Evaluate one rule with the v2 engine; `passed` mirrors the old helper. */
 function ruleOutcome({
   rule,

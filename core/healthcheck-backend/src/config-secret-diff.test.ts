@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { secret } from "@checkstack/backend-api";
+import { secret } from "@checkstack/common";
 import { healthcheckSecretMarker } from "@checkstack/healthcheck-common";
 import { REDACTED_VALUE } from "./config-change-log";
 import {

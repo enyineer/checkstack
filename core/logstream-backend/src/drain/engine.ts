@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { desc, eq } from "drizzle-orm";
-import type { Logger, InstanceRuntime } from "@checkstack/backend-api";
+import type { InstanceRuntime } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { CacheManager } from "@checkstack/cache-api";
 import type { PatternUpsert } from "../storage";
 import type { Storage } from "../storage";

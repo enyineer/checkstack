@@ -59,11 +59,8 @@ import {
   targetToRegistration,
 } from "@checkstack/notification-common";
 import { AuthApi, authGrantHooks } from "@checkstack/auth-common";
-import {
-  triageScopeExtensionPoint,
-  triageCoverageGapExtensionPoint,
-  triageSystemDirectoryExtensionPoint,
-} from "@checkstack/triage-backend-api";
+import { triageSystemDirectoryExtensionPoint } from "@checkstack/triage-backend-api/host";
+import { triageScopeExtensionPoint, triageCoverageGapExtensionPoint } from "@checkstack/triage-backend-api";
 import {
   createTeamsTriageScope,
   createTriageSystemDirectory,
@@ -161,7 +158,7 @@ export default createBackendPlugin({
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
           .register(systemRecordArtifactType);
         usageMetrics.register({ kind: "size",
-            name: "systems",
+            id: "systems",
             label: "Systems",
             description: "Number of catalog systems (bucketed).",
             collect: async () => {
@@ -466,8 +463,8 @@ export default createBackendPlugin({
           providers: [
             {
               id: "systems",
-              name: "Systems",
-              priority: 100, // High priority - systems are primary search target
+              label: "Systems",
+              order: 0, // First: systems are the primary search target
               search: async ({ query, context: { filterAccessibleIds } }) =>
                 searchCatalogSystems({
                   systems: await typedDb.select().from(schema.systems),
@@ -479,17 +476,17 @@ export default createBackendPlugin({
           commands: [
             {
               id: "create",
-              title: "Create system",
+              label: "Create system",
               subtitle: "Add a new system to the catalog",
-              iconName: "Activity",
+              icon: "Activity",
               route: catalogConfigureHref({ create: true }),
               gate: { procedure: catalogContract.createSystem },
             },
             {
               id: "manage",
-              title: "Manage systems",
+              label: "Manage systems",
               subtitle: "Manage systems in the catalog",
-              iconName: "Activity",
+              icon: "Activity",
               shortcuts: ["meta+shift+s", "ctrl+shift+s"],
               route: catalogConfigureHref({ create: false }),
               gate: { procedure: catalogContract.updateSystem },
@@ -612,7 +609,7 @@ async function bootstrapNotificationTargets(
 
     if (systems.length > 0) {
       await notificationClient.upsertNotificationResources({
-        targetTypeId: catalogSystemTarget.targetTypeId,
+        targetTypeId: catalogSystemTarget.id,
         resources: systems.map((s) => ({
           resourceKey: s.id,
           displayLabel: s.name,
@@ -622,7 +619,7 @@ async function bootstrapNotificationTargets(
 
     if (groups.length > 0) {
       await notificationClient.upsertNotificationResources({
-        targetTypeId: catalogGroupTarget.targetTypeId,
+        targetTypeId: catalogGroupTarget.id,
         resources: groups.map((g) => ({
           resourceKey: g.id,
           displayLabel: g.name,
@@ -642,10 +639,10 @@ async function bootstrapNotificationTargets(
     }
     for (const [systemId, parentGroupIds] of parentsBySystem) {
       await notificationClient.setNotificationResourceParents({
-        childTargetTypeId: catalogSystemTarget.targetTypeId,
+        childTargetTypeId: catalogSystemTarget.id,
         childResourceKey: systemId,
         parents: parentGroupIds.map((groupId) => ({
-          parentTargetTypeId: catalogGroupTarget.targetTypeId,
+          parentTargetTypeId: catalogGroupTarget.id,
           parentResourceKey: groupId,
         })),
       });

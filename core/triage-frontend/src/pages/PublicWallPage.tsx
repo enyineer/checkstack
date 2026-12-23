@@ -137,7 +137,7 @@ const PublicWallBody: React.FC = () => {
   if (data.state === "view") {
     // A non-Home view (a dashboard) is drawn by the plugin that owns it.
     const extension = viewExtensions.find(
-      (entry) => entry.metadata.view === data.view.view,
+      (entry) => entry.metadata.viewId === data.view.view,
     );
     if (!extension) {
       return (

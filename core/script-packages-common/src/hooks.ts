@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { defineHook, sandboxPolicySchema } from "@checkstack/common";
 
@@ -29,7 +30,8 @@ export const SandboxPolicyChangedPayloadSchema = z.object({
 
 /** Fired after a successful install; best-effort liveness (the lockfile hash is durable). */
 export const scriptPackagesChangedHook = defineHook({
-  id: "script-packages.package.changed",
+  plugin: pluginMetadata,
+  id: "package.changed",
   legacyIds: ["script-packages.changed"],
   version: 1,
   description: "The installed script package set changed.",
@@ -38,7 +40,8 @@ export const scriptPackagesChangedHook = defineHook({
 
 /** Fired after a successful global sandbox-policy write. */
 export const sandboxPolicyChangedHook = defineHook({
-  id: "script-packages.sandbox-policy.changed",
+  plugin: pluginMetadata,
+  id: "sandbox-policy.changed",
   legacyIds: ["script-sandbox.policy-changed"],
   version: 1,
   description: "The script sandbox policy changed.",

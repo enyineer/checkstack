@@ -9,6 +9,7 @@ import {
   SpeechLanguagesSchema,
   SpeechConnectionSchema,
   SpeechLibraryEntryMetaSchema,
+  pluginMetadata,
 } from "@checkstack/voice-common";
 import { z } from "zod";
 
@@ -157,7 +158,10 @@ export type SpeechVoice = z.infer<typeof SpeechVoiceSchema>;
 
 export const SpeechLibraryEntrySchema = z
   .object({
-    meta: SpeechLibraryEntryMetaSchema,
+    /** What an administrator chooses by. The settings page gets `label` as `name`. */
+    meta: SpeechLibraryEntryMetaSchema.omit({ name: true }).extend({
+      label: z.string().min(1).max(80),
+    }),
     /** Voices of the model; the first is the default. Absent: the engine has one voice. */
     voices: z.array(SpeechVoiceSchema).max(40).optional(),
     /** Local engines: what to download (the same set for every pod). */
@@ -277,15 +281,11 @@ export interface SpeechLibraryExtensionPoint {
  */
 export const speechLibraryExtensionPoint =
   createExtensionPoint<SpeechLibraryExtensionPoint>({
-    id: "voice.speechLibrary",
+    plugin: pluginMetadata,
+    id: "speechLibrary",
     contributions: { register: { ids: "legacy", idAt: "entry.meta.id" } },
     description:
       "Contribute a text-to-speech or speech-to-text engine to the speech library.",
     since: "1.0.0",
   });
 
-export {
-  SpeechConnectionSchema,
-  type SpeechConnectionShape,
-  type SpeechLibraryEntryMeta,
-} from "@checkstack/voice-common";

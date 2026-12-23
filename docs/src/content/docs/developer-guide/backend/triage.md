@@ -24,13 +24,13 @@ import type { TriageIssueDraft, TriageIssueKind } from "@checkstack/triage-commo
 
 interface TriageIssueSource {
   /**
-   * Stable id QUALIFIED by your plugin (`slo.issues`); the registry checks the
-   * prefix. Part of every issue id (`${sourceId}:${systemId}:${dedupeKey}`) and
-   * of the stored acknowledgement fingerprints.
+   * Your local id (`issues`); triage sees `slo.issues`. Part of every issue id
+   * (`${id}:${systemId}:${dedupeKey}`) and of the stored acknowledgement
+   * fingerprints, so never rename it.
    */
-  sourceId: string;
+  id: string;
   /** Human title shown to a caller who cannot read the source (`sourceLabels`). A `Text`. */
-  title?: Text;
+  label: Text;
   /**
    * The kinds this source reports, from defineTriageIssueKind. A draft without
    * its own `kind` gets the first; a source with several sets `kind` on the rest.
@@ -66,7 +66,8 @@ Triage names no domain kind. Each source declares its kinds with `defineTriageIs
 import { defineTriageIssueKind } from "@checkstack/triage-common";
 
 export const INCIDENT_TRIAGE_KIND = defineTriageIssueKind({
-  id: "incident.incident",
+  plugin: pluginMetadata,
+  id: "incident",
   label: "Incident", // row label on Home
   reason: "Open incident", // the verdict reason when it drives a status
   primaryActionLabel: "Open incident", // the group's primary action links here
@@ -74,7 +75,8 @@ export const INCIDENT_TRIAGE_KIND = defineTriageIssueKind({
 });
 
 export const MAINTENANCE_TRIAGE_KIND = defineTriageIssueKind({
-  id: "maintenance.maintenance",
+  plugin: pluginMetadata,
+  id: "maintenance",
   label: "Maintenance",
   reason: "Maintenance",
   demotes: ["healthcheck.check"], // check issues are expected during a maintenance
@@ -104,7 +106,7 @@ interface TriageEarlySignals {
 // on the source: earlySignals?: TriageEarlySignals
 ```
 
-`getIssues` counts the systems with a signal under the source's own gate, in the caller's scope, readable systems and environment, and returns `earlySignals: { systemCount, href } | null`. Signals are cached next to the source's issues (`<sourceId>#early`) and evicted with them.
+`getIssues` counts the systems with a signal under the source's own gate, in the caller's scope, readable systems and environment, and returns `earlySignals: { systemCount, href } | null`. Signals are cached next to the source's issues (`<source id>#early`) and evicted with them.
 
 Set `gateResourceId` when your team grants are keyed on something other than the system: SLOs gate on the objective id, incidents on the incident id, maintenances on the window id, streams on the stream id and automations on the automation id.
 
@@ -113,7 +115,7 @@ Register the source from your plugin's `init` and wire its change notifications 
 ```ts
 import {
   createTriageChangeNotifier,
-  triageIssuesExtensionPoint,
+  triageIssueSourceExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend-api";
 
@@ -125,7 +127,7 @@ const signalService = withTriageNotify({
   notifier: triageNotifier,
 });
 
-env.getExtensionPoint(triageIssuesExtensionPoint).register(
+env.getExtensionPoint(triageIssueSourceExtensionPoint).register(
   createIncidentTriageSource({ service, notifier: triageNotifier }),
 );
 ```
@@ -230,7 +232,7 @@ Keep `describe` to one set-based read per batch of ids, never one query per syst
 
 A task source declares the kinds it reports (`kinds: [{ id, label, actionLabel?, rank?, dueNoun? }]`, ids qualified by your plugin). Triage fills each task with the kind's `kindLabel`, `actionLabel`, `rank` (strip order) and `dueNoun` (a due countdown reads "Maintenance in 2 h"); a draft that names an undeclared kind is dropped and logged. The frontend keeps no table of task kinds.
 
-`triageTasksExtensionPoint` collects per-principal task sources. Unlike issue sources, a task source receives the principal and enforces its own access, usually with `filterAccessibleIds` and the manage rule:
+`triageTaskSourceExtensionPoint` collects per-principal task sources. Unlike issue sources, a task source receives the principal and enforces its own access, usually with `filterAccessibleIds` and the manage rule:
 
 | Source | Task kind | Who sees it |
 | --- | --- | --- |
@@ -302,7 +304,7 @@ afterPluginsReady: async ({ onHook }) => {
 
 ## Responders on Home
 
-`triageResponderExtensionPoint` takes a provider with `respondersOf({ systemIds })`, returning a `Map<systemId, Array<{ userId, name, others? }>>` of the people handling each system's current problems, most relevant first, plus an optional `priority` (lower first, default 100). Several providers are merged per system: providers in priority order, each one's own order inside, a user already named dropped. The first is the group's `responder` and every further distinct user counts as one of `others` (added to the first provider's own `others`). Home shows "Responder: <name>" under the owner team (it never replaces the team). A provider that throws names nobody; it is logged, not an error. Problems contributes a provider (see the problems developer guide).
+`triageResponderExtensionPoint` takes a provider with `respondersOf({ systemIds })`, returning a `Map<systemId, Array<{ userId, name, others? }>>` of the people handling each system's current problems, most relevant first, plus an optional `order` (lower first, default 100). Several providers are merged per system: providers in that order, each one's own order inside, a user already named dropped. The first is the group's `responder` and every further distinct user counts as one of `others` (added to the first provider's own `others`). Home shows "Responder: <name>" under the owner team (it never replaces the team). A provider that throws names nobody; it is logged, not an error. Problems contributes a provider (see the problems developer guide).
 
 ## Home frontend
 
@@ -335,7 +337,7 @@ Plugins extend the table from the frontend through three slots of `@checkstack/t
 | `TriageGroupActionsSlot` (`triage.home.group-actions`) | `{ group }` (a `TriageGroup`) | Extra buttons in an expanded row, next to Acknowledge and Snooze. |
 | `TriageGroupDetailSlot` (`triage.home.group-detail`) | `{ group }` | Extra content at the bottom of an expanded row. |
 
-The row slots are mounted only for expanded rows, and their context is memoized per group (the `group` object keeps its reference while unchanged), so a filler re-renders only when its group changes. Keep fillers lean: no per-row queries. To add PROBLEMS to the table, do not use a slot: contribute an issue source through `triageIssuesExtensionPoint` (above), or a task through `triageTasksExtensionPoint`.
+The row slots are mounted only for expanded rows, and their context is memoized per group (the `group` object keeps its reference while unchanged), so a filler re-renders only when its group changes. Keep fillers lean: no per-row queries. To add PROBLEMS to the table, do not use a slot: contribute an issue source through `triageIssueSourceExtensionPoint` (above), or a task through `triageTaskSourceExtensionPoint`.
 
 ```tsx
 import { createSlotExtension } from "@checkstack/frontend-api";
@@ -416,7 +418,8 @@ The strips come from `triageTimelineExtensionPoint`, so triage still imports no 
 
 ```ts
 interface TriageTimelineProvider {
-  sourceId: string; // qualified, e.g. "healthcheck.timeline"
+  id: string; // local, e.g. "timeline"; triage sees "healthcheck.timeline"
+  label: Text;
   /** Global read rule; a non-holder is gated per system like an issue source. */
   accessRule: AccessRule;
   resourceType?: string;

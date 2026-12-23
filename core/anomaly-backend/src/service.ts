@@ -23,7 +23,7 @@ import {
   anomalyAssignmentConfig,
   toVersionedRecord,
 } from "./config";
-import type { VersionedRecord } from "@checkstack/backend-api";
+import type { VersionedRecord } from "@checkstack/common";
 import type {
   AnomalyCounts,
   AnomalyDto,

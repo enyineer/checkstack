@@ -148,7 +148,7 @@ export function buildTraceSpikeDispatch({
       (flapSummary ? ` It ${flapSummary}.` : "")
     : (problem.summary ?? title);
   return {
-    alertTypeId: tracestreamAlertType.alertTypeId,
+    alertTypeId: tracestreamAlertType.id,
     about: systemIds.map((systemId) => tracestreamAlertType.about(catalogSystemTarget, systemId)),
     ...(problem.environmentId ? { originEnvironmentId: problem.environmentId } : {}),
     subjects: [

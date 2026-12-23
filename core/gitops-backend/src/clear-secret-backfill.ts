@@ -1,9 +1,9 @@
 import { and, eq, sql } from "drizzle-orm";
 import type {
   AdvisoryLockService,
-  Logger,
   SafeDatabase,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
 import { encryptClearProviderSecrets } from "./provider-config";
 import type { GitOpsProviderTypeRegistry } from "./provider-types";

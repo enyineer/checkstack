@@ -1,7 +1,7 @@
 import { failureOfStatus, type NotificationFailureKind, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
 import { z } from "zod";
 import { Bot } from "grammy";
-import { createBackendPlugin, Versioned, parseRetryAfter, secret } from "@checkstack/backend-api";
+import { createBackendPlugin, parseRetryAfter } from "@checkstack/backend-api";
 import {
   buildTelegramMessage,
   TELEGRAM_MAX_MESSAGE_LENGTH,
@@ -14,7 +14,14 @@ import {
   TELEGRAM_WEBHOOK_SECRET_PATTERN,
 } from "./interactions";
 import { pluginMetadata } from "./plugin-metadata";
-import { egressErrorText, extractErrorMessage, defineForm, field } from "@checkstack/common";
+import {
+  egressErrorText,
+  extractErrorMessage,
+  defineForm,
+  field,
+  Versioned,
+  secret,
+} from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Configuration Schema
@@ -262,7 +269,7 @@ async function deliver({
   const establishesRoot =
     thread !== undefined && (!canReply || rootReplaced);
   return {
-    success: true,
+    ok: true,
     externalId: String(sent.message_id),
     ...(establishesRoot
       ? { threadRoot: { externalId: String(sent.message_id) } }
@@ -353,7 +360,7 @@ function createTelegramStrategy({
 
       if (!strategyConfig.botToken) {
         return {
-          success: false,
+          ok: false,
           failure: "permanent",
           error: "Telegram bot token not configured",
         };
@@ -361,7 +368,7 @@ function createTelegramStrategy({
 
       if (!userConfig?.chatId) {
         return {
-          success: false,
+          ok: false,
           failure: "permanent",
           error: "User has not configured their Telegram chat ID",
         };
@@ -379,7 +386,7 @@ function createTelegramStrategy({
       } catch (error) {
         const message = egressErrorText({ error });
         return {
-          success: false,
+          ok: false,
           error: `Failed to send Telegram message: ${message}`,
           failure: telegramFailure({ error }),
           retryAfterMs: telegramRetryAfterMs({ error }),
@@ -392,11 +399,11 @@ function createTelegramStrategy({
     ): Promise<NotificationDeliveryResult> {
       const { userConfig, digest, strategyConfig } = context;
       if (!strategyConfig.botToken) {
-        return { success: false, failure: "permanent", error: "Telegram bot token not configured" };
+        return { ok: false, failure: "permanent", error: "Telegram bot token not configured" };
       }
       if (!userConfig?.chatId) {
         return {
-          success: false,
+          ok: false,
           failure: "permanent",
           error: "User has not configured their Telegram chat ID",
         };
@@ -412,7 +419,7 @@ function createTelegramStrategy({
       } catch (error) {
         const message = egressErrorText({ error });
         return {
-          success: false,
+          ok: false,
           error: `Failed to send Telegram digest: ${message}`,
           failure: telegramFailure({ error }),
           retryAfterMs: telegramRetryAfterMs({ error }),

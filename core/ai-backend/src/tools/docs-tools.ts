@@ -126,8 +126,8 @@ export function createSearchDocsTool({
   index?: readonly DocsIndexEntry[];
 } = {}): RegisteredAiTool<SearchDocsInput, SearchDocsOutput> {
   return {
-    name: "searchDocs",
-    title: "Search documentation",
+    id: "searchDocs",
+    label: "Search documentation",
     description:
       "Search Checkstack's own documentation by keyword and return the most " +
       "relevant pages with a short snippet and a relevance score from each, plus " +
@@ -161,8 +161,8 @@ export function createListDocsTool({
   index?: readonly DocsIndexEntry[];
 } = {}): RegisteredAiTool<ListDocsInput, ListDocsOutput> {
   return {
-    name: "listDocs",
-    title: "Browse documentation",
+    id: "listDocs",
+    label: "Browse documentation",
     description:
       "List the Checkstack documentation sitemap - every page's slug, title, and " +
       "description (pass an optional `section` like \"user-guide\" or " +
@@ -207,8 +207,8 @@ export function createGetDocTool({
   index?: readonly DocsIndexEntry[];
 } = {}): RegisteredAiTool<GetDocInput, GetDocOutput> {
   return {
-    name: "getDoc",
-    title: "Read a documentation page",
+    id: "getDoc",
+    label: "Read a documentation page",
     description:
       "Read one Checkstack documentation page in full by its slug. Copy the " +
       "slug verbatim from a {{tool:ai.searchDocs}} or {{tool:ai.listDocs}} " +

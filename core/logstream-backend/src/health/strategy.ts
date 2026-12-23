@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { MAX_RESOURCE_ID_CHARS, defineTransportPlugin } from "@checkstack/common";
+import {
+  MAX_RESOURCE_ID_CHARS,
+  defineTransportPlugin,
+  Versioned,
+  configString,
+  type TransportClient,
+} from "@checkstack/common";
 /**
  * The `logstream` health-check strategy. Unlike a network strategy it probes
  * NOTHING: a log stream's health is derived by the collectors from
@@ -10,12 +16,7 @@ import { MAX_RESOURCE_ID_CHARS, defineTransportPlugin } from "@checkstack/common
  * expects for an unresolvable target.
  */
 
-import {
-  Versioned,
-  configString,
-  type SafeDatabase,
-  type TransportClient,
-} from "@checkstack/backend-api";
+import { type SafeDatabase } from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
@@ -138,7 +139,7 @@ export class LogStreamHealthStrategy
   label = "Log stream";
   description = "Check metrics computed from a log stream over a time window";
   // A well-known category id (see StrategyCategory); the category is an open
-  // string, any plugin may declare its own with `categoryLabel`.
+  // string, a plugin may add a group of its own (`<pluginId>.<id>` with `categoryLabel`).
   category: StrategyCategory = StrategyCategory.OBSERVABILITY;
   setupInstructions = SETUP_INSTRUCTIONS;
 

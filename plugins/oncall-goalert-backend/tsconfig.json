@@ -11,7 +11,7 @@
       "path": "../../core/common"
     },
     {
-      "path": "../../core/integration-backend"
+      "path": "../../core/integration-backend-api"
     },
     {
       "path": "../../core/oncall-backend-api"

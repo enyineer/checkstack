@@ -1,29 +1,23 @@
-import { testPluginMetadata } from "@checkstack/common";
+import {
+  testPluginMetadata,
+  Versioned,
+  configString,
+  secret,
+  type Logger,
+} from "@checkstack/common";
 /**
- * Typed connection access: `defineIntegrationProvider` erases a provider at the
+ * Typed connection access: `eraseIntegrationProvider` erases a provider at the
  * registry boundary (parsing raw config through the provider's schema), and
  * `ConnectionStore.getConnectionForProvider` hands provider plugins a config
  * typed from and parsed through their own versioned schema, never a cast.
  */
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
-import {
-  Versioned,
-  configString,
-  secret,
-  type ConfigService,
-  type Logger,
-} from "@checkstack/backend-api";
-import { createConnectionStore, type ConnectionStore } from "./connection-store";
+import { type ConfigService } from "@checkstack/backend-api";
+import { type ConnectionStore, ConnectionConfigInvalidError, type GetConnectionOptionsParams, type IntegrationProvider } from "@checkstack/integration-backend-api";
+import { createConnectionStore } from "./connection-store";
 import { createIntegrationProviderRegistry } from "./provider-registry";
-import {
-  ConnectionConfigInvalidError,
-  defineIntegrationProvider,
-} from "./define-provider";
-import type {
-  GetConnectionOptionsParams,
-  IntegrationProvider,
-} from "./provider-types";
+import { eraseIntegrationProvider } from "./erase-provider";
 
 const logger = {
   debug: () => {},
@@ -78,10 +72,10 @@ function createMemoryConfigService(): ConfigService {
 
 function setup() {
   const registry = createIntegrationProviderRegistry();
-  registry.register(defineIntegrationProvider(tokenProvider), testPluginMetadata({
+  registry.register(eraseIntegrationProvider(tokenProvider), testPluginMetadata({
     pluginId: "plug",
   }));
-  registry.register(defineIntegrationProvider(otherProvider), testPluginMetadata({
+  registry.register(eraseIntegrationProvider(otherProvider), testPluginMetadata({
     pluginId: "plug",
   }));
   const store = createConnectionStore({
@@ -197,9 +191,9 @@ describe("ConnectionStore.getConnectionForProvider", () => {
   });
 });
 
-describe("defineIntegrationProvider", () => {
+describe("eraseIntegrationProvider", () => {
   it("parses a submitted config before the typed testConnection runs", async () => {
-    const erased = defineIntegrationProvider(tokenProvider);
+    const erased = eraseIntegrationProvider(tokenProvider);
     expect(
       await erased.testConnection?.({
         config: { baseUrl: "https://example.test", token: "abc" },
@@ -211,7 +205,7 @@ describe("defineIntegrationProvider", () => {
   });
 
   it("never echoes config values in the parse error", async () => {
-    const erased = defineIntegrationProvider(tokenProvider);
+    const erased = eraseIntegrationProvider(tokenProvider);
     const error = await erased
       .testConnection?.({ config: { baseUrl: "not a url", token: 42 } })
       .catch((caught: unknown) => caught);
@@ -220,7 +214,7 @@ describe("defineIntegrationProvider", () => {
   });
 
   it("hands option resolvers only parsed connections of their own provider", async () => {
-    const erased = defineIntegrationProvider(tokenProvider);
+    const erased = eraseIntegrationProvider(tokenProvider);
     const connections = {
       mine: {
         id: "mine",
@@ -273,7 +267,7 @@ describe("typed connection config (compile-time)", () => {
       return token;
     };
 
-    defineIntegrationProvider({
+    eraseIntegrationProvider({
       id: "mismatch",
       label: "Mismatch",
       config: new Versioned({ version: 1, schema: tokenSchema }),

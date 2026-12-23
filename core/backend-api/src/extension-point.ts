@@ -1,4 +1,4 @@
-import { assertDottedId } from "@checkstack/common";
+import { declaredId } from "@checkstack/common";
 import type { PluginMetadata } from "@checkstack/common";
 import type { ContributionRule, ContributionRules } from "./contribution";
 import type { ServiceRef } from "./service-ref";
@@ -47,7 +47,9 @@ export type ExtensionPointFactory<T> = (args: { plugin: PluginMetadata }) => T;
 
 /** What `createExtensionPoint` takes beyond the handle type. */
 export interface ExtensionPointOptions<T = unknown> {
-  /** The point's id, qualified by the owning plugin (`"gitops.providerType"`). */
+  /** The plugin that owns the point (its `pluginMetadata`). */
+  plugin: Pick<PluginMetadata, "pluginId">;
+  /** The local id, singular camelCase (`"providerType"` -> `gitops.providerType`). */
   id: string;
   description?: string;
   since?: string;
@@ -64,10 +66,12 @@ export interface ExtensionPointOptions<T = unknown> {
  * Creates a reference to an extension point.
  */
 export function createExtensionPoint<T>(
-  options: ExtensionPointOptions<T>,
+  { plugin, id, ...options }: ExtensionPointOptions<T>,
 ): ExtensionPoint<T> {
-  assertDottedId({ id: options.id, what: "createExtensionPoint" });
-  return { ...options } as ExtensionPoint<T>;
+  return {
+    ...options,
+    id: declaredId({ plugin, id, what: "createExtensionPoint" }),
+  } as ExtensionPoint<T>;
 }
 
 /**
@@ -78,10 +82,13 @@ export function createExtensionPoint<T>(
  * that many plugins add to.
  */
 export function createSingleOwnerExtensionPoint<T>(
-  options: Omit<ExtensionPointOptions<T>, "initBeforeConsumersOf">,
+  { plugin, id, ...options }: Omit<ExtensionPointOptions<T>, "initBeforeConsumersOf">,
 ): ExtensionPoint<T> {
-  assertDottedId({ id: options.id, what: "createSingleOwnerExtensionPoint" });
-  return { ...options, singleContributor: true } as ExtensionPoint<T>;
+  return {
+    ...options,
+    id: declaredId({ plugin, id, what: "createSingleOwnerExtensionPoint" }),
+    singleContributor: true,
+  } as ExtensionPoint<T>;
 }
 
 /** What one plugin contributed to an extension point, as listed by the host. */

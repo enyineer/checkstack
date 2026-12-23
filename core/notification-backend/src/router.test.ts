@@ -3,7 +3,8 @@ import { type NotificationStrategy, type NotificationStrategyRegistry, principal
 import { describe, it, expect, mock } from "bun:test";
 import { call, ORPCError } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
-import type { AuthUser, Logger } from "@checkstack/backend-api";
+import type { AuthUser } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createNotificationRouter } from "./router";
 import type { NotificationCache } from "./cache";
 import type { AudienceDispatchClaims } from "./audience-dispatch";
@@ -1062,7 +1063,7 @@ describe("notification router · notifyFollowers (config hoisting)", () => {
   } {
     const send = mock(async (ctx: { contact: string }) => {
       sends.push({ contact: ctx.contact });
-      return { success: true };
+      return { ok: true };
     });
     const router = createNotificationRouter({
       database: db as never,
@@ -1298,8 +1299,8 @@ describe("notification router · sendTransactional (strategy fallback)", () => {
   };
 
   it("returns success when the primary strategy delivers and does not invoke later strategies as fallbacks", async () => {
-    const secondaryCalls = mock(async () => ({ success: true }));
-    const primaryCalls = mock(async () => ({ success: true }));
+    const secondaryCalls = mock(async () => ({ ok: true }));
+    const primaryCalls = mock(async () => ({ ok: true }));
 
     const router = buildRouterForSendTransactional({
       db: {} as unknown,
@@ -1339,11 +1340,11 @@ describe("notification router · sendTransactional (strategy fallback)", () => {
   it("continues to the next strategy when one throws and persists the failure as a per-strategy result", async () => {
     // This is the key fallback assertion: if the first strategy
     // throws, the dispatch loop's try/catch must convert it into a
-    // `success: false` result and KEEP going to the next strategy.
+    // `ok: false` result and KEEP going to the next strategy.
     const throwingPrimary = mock(async () => {
       throw new Error("primary blew up");
     });
-    const workingSecondary = mock(async () => ({ success: true }));
+    const workingSecondary = mock(async () => ({ ok: true }));
 
     const router = buildRouterForSendTransactional({
       db: {} as unknown,
@@ -1415,7 +1416,7 @@ describe("notification router · sendRawEmail (raw address)", () => {
           body: ctx.notification.body,
           action: ctx.notification.action,
         };
-        return { success: true };
+        return { ok: true };
       },
     );
 

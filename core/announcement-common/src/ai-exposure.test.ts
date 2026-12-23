@@ -6,10 +6,10 @@ interface Meta {
   userType: string;
   ai?: {
     effect?: string;
-    name?: string;
+    id?: string;
     description?: string;
     core?: boolean;
-    handTool?: { name: string };
+    handTool?: { id: string };
     exclude?: string;
   };
 }
@@ -58,7 +58,7 @@ describe("announcement-common AI exposure", () => {
     const actual = Object.fromEntries(
       exposable
         .filter(({ meta }) => meta.ai?.handTool !== undefined)
-        .map(({ key, meta }) => [key, meta.ai?.handTool?.name]),
+        .map(({ key, meta }) => [key, meta.ai?.handTool?.id]),
     );
     expect(actual).toEqual(COVERED_BY);
   });

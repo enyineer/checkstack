@@ -30,7 +30,7 @@ import { CorrelatedLogs } from "./components/CorrelatedLogs";
 import { logsDashboardDataSource } from "./dashboards/logs-data-source";
 import { logstreamTourContribution } from "@checkstack/logstream-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 /**

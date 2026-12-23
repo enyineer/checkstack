@@ -7,19 +7,21 @@
 
 import { z } from "zod";
 import {
-  configBoolean,
-  configString,
   type ConfigService,
   type ConfigView,
   healStoredConfigs,
-  type Logger,
   mergeConfigSecrets,
-  migrationChain,
   redactConfigSecrets,
-  secret,
   storedSecretFieldsOf,
-  Versioned,
 } from "@checkstack/backend-api";
+import {
+  configBoolean,
+  configString,
+  type Logger,
+  migrationChain,
+  secret,
+  Versioned,
+} from "@checkstack/common";
 import type {
   AdvisoryLockService,
   SafeDatabase,

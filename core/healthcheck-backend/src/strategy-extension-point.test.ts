@@ -1,8 +1,7 @@
-import { testPluginMetadata } from "@checkstack/common";
+import { testPluginMetadata, Versioned } from "@checkstack/common";
 import { describe, it, expect, mock } from "bun:test";
 import { z } from "zod";
 import type { PluginMetadata } from "@checkstack/common";
-import { Versioned } from "@checkstack/backend-api";
 import {
   healthCheckStrategyExtensionPoint,
   healthCheckCollectorExtensionPoint,
@@ -91,7 +90,7 @@ describe("health-check strategy and collector extension points", () => {
     const strategy = strategyOf("test-strategy");
     const handle = points.get(healthCheckStrategyExtensionPoint.id)?.({
       plugin: testPluginMetadata({ pluginId: "test-plugin" }),
-    }) as { register(strategy: HealthCheckStrategy): { dispose(): void } };
+    }) as { register(strategy: HealthCheckStrategy): void };
     handle.register(strategy);
 
     const registry = services.get(
@@ -99,20 +98,6 @@ describe("health-check strategy and collector extension points", () => {
     ) as HealthCheckRegistry;
     expect(registry.getStrategy("test-plugin.test-strategy")).toBe(strategy);
     expect(registry.getStrategy("test-strategy")).toBeUndefined();
-  });
-
-  it("withdraws a strategy through the handle register returned", () => {
-    const { points, services } = bootHealthcheckRegister();
-    const handle = points.get(healthCheckStrategyExtensionPoint.id)?.({
-      plugin: testPluginMetadata({ pluginId: "test-plugin" }),
-    }) as { register(strategy: HealthCheckStrategy): { dispose(): void } };
-    const registration = handle.register(strategyOf("test-strategy"));
-    registration.dispose();
-
-    const registry = services.get(
-      healthcheckServices.healthCheckRegistry.id,
-    ) as HealthCheckRegistry;
-    expect(registry.getStrategy("test-plugin.test-strategy")).toBeUndefined();
   });
 
   it("exposes the collector registry service", () => {

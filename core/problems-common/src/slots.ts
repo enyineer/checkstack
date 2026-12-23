@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createElement, type ComponentType } from "react";
 import {
   createSlot,
@@ -33,7 +34,7 @@ export interface ProblemEvidenceMetadata extends SlotOrdering {
 export const ProblemEvidenceSlot = createSlot<
   ProblemEvidenceContext,
   ProblemEvidenceMetadata
->("problems.evidence");
+>({ plugin: pluginMetadata, id: "evidence" });
 
 /** Props a kind's evidence renderer receives, typed from the kind. */
 export interface ProblemEvidenceRendererProps<
@@ -51,7 +52,7 @@ export interface ProblemEvidenceRendererProps<
  *
  * ```tsx
  * export const queueStuckEvidence = defineProblemEvidenceRenderer({
- *   scope: extensionScope(pluginMetadata),
+ *   scope: extensionScope({ plugin: pluginMetadata }),
  *   kind: queueStuckProblem,
  *   component: ({ evidence }) => <Stat label="Depth" value={evidence.depth} />,
  * });
@@ -69,7 +70,7 @@ export function defineProblemEvidenceRenderer<
   kind,
   component: Renderer,
 }: {
-  /** The contributing plugin's scope (`extensionScope(pluginMetadata)`). */
+  /** The contributing plugin's scope (`extensionScope({ plugin: pluginMetadata })`). */
   scope: ExtensionScope;
   kind: ProblemKind<TKey, TEvidence>;
   component: ComponentType<ProblemEvidenceRendererProps<TEvidence>>;
@@ -79,10 +80,10 @@ export function defineProblemEvidenceRenderer<
     if (!parsed.success) return null;
     return createElement(Renderer, { evidence: parsed.data, moment });
   };
-  Parsed.displayName = `ProblemEvidence(${kind.kindId})`;
+  Parsed.displayName = `ProblemEvidence(${kind.id})`;
   return scope.slot(ProblemEvidenceSlot, {
-    id: `problem-evidence.${kind.kindId}`,
-    metadata: { kindId: kind.kindId },
+    id: `problem-evidence.${kind.id}`,
+    metadata: { kindId: kind.id },
     component: Parsed,
   });
 }
@@ -96,9 +97,7 @@ export interface ProblemActionsContext {
  * Actions in the problem page header, next to Follow (e.g. "Open incident"
  * from incident-frontend). A filler gates itself on its own contract.
  */
-export const ProblemActionsSlot = createSlot<ProblemActionsContext>(
-  "problems.detail.actions",
-);
+export const ProblemActionsSlot = createSlot<ProblemActionsContext>({ plugin: pluginMetadata, id: "detail.actions" });
 
 /** Metadata of a {@link ProblemStoryLinkSlot} filler. */
 export type ProblemStoryLinkMetadata = StoryLinkResolver;
@@ -111,9 +110,7 @@ export type ProblemStoryLinkMetadata = StoryLinkResolver;
  * (current name, href, and whether the viewer may read the target; unreadable
  * links are hidden).
  */
-export const ProblemStoryLinkSlot = createSlot<undefined, ProblemStoryLinkMetadata>(
-  "problems.story-links",
-);
+export const ProblemStoryLinkSlot = createSlot<undefined, ProblemStoryLinkMetadata>({ plugin: pluginMetadata, id: "story-links" });
 
 /**
  * The link resolver of one namespace, for `createFrontendPlugin({ extensions })`.

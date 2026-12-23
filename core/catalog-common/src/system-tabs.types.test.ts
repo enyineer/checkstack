@@ -10,7 +10,7 @@ import { defineSystemTab, defineSystemTabSection } from "./system-tabs";
  * and type `state`'s data from its output. Each `@ts-expect-error` below must
  * stay an error; `bun run typecheck` fails if one starts compiling.
  */
-const scope = extensionScope({ pluginId: "catalog" });
+const scope = extensionScope({ plugin: { pluginId: "catalog" } });
 const load = () => Promise.resolve({ default: () => null });
 const base = { scope, extensionId: "system-tab.env", id: "env", label: "Env", order: 1, load };
 

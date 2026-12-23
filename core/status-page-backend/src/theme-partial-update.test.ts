@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { UpdateStatusPageInputSchema } from "@checkstack/status-page-common";
 import { StatusPageService } from "./service";
 import type { StatusPageRow } from "./schema";

@@ -76,7 +76,7 @@ function context({
 describe("buildHealthProblemNotification", () => {
   it("keeps the health alert type and check/system follow targets, so stored follows still match", () => {
     const input = buildHealthProblemNotification(context());
-    expect(input.alertTypeId).toBe(healthStatusAlertType.alertTypeId);
+    expect(input.alertTypeId).toBe(healthStatusAlertType.id);
     expect(JSON.stringify(input.about)).toContain("c1");
     expect(JSON.stringify(input.about)).toContain("s1");
   });

@@ -71,8 +71,8 @@ export function createSetPatternMutedTool({
   now?: () => Date;
 } = {}): RegisteredAiTool<SetPatternMutedToolInput, SetPatternMutedResult> {
   return {
-    name: logstreamAiTools.setPatternMuted.name,
-    title: "Mute or unmute a log pattern",
+    id: logstreamAiTools.setPatternMuted.id,
+    label: "Mute or unmute a log pattern",
     description:
       "Mute or unmute a log pattern for alerting. A muted pattern's lines are still stored, searchable and counted, but no longer count toward the stream's error metrics, error-rate health checks, anomaly detection or error-spike events. Health checks that watch this exact pattern keep alerting. Use muteForHours for a temporary mute. Find the ids with {{tool:logstream.listStreams}} and {{tool:logstream.listPatterns}} first.",
     effect: "mutate",

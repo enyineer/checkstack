@@ -13,7 +13,7 @@ function engine(
   overrides: Partial<SpeechToTextEngine> & { id: string },
 ): SpeechToTextEngine {
   return {
-    displayName: overrides.id,
+    label: overrides.id,
     checkAvailable: async () => ({ available: true }),
     transcribe: async () => ({ text: "yes", confidence: 0.9 }),
     ...overrides,
@@ -52,18 +52,18 @@ describe("createSpeechService", () => {
     expect(await service.transcribe(args)).toBeUndefined();
   });
 
-  it("uses the highest-priority available engine and passes the hints", async () => {
+  it("uses the highest-precedence available engine and passes the hints", async () => {
     let seenHints: readonly string[] | undefined;
     const service = createSpeechService({
       engines: () => [
         engine({
           id: "low",
-          priority: 0,
+          precedence: 0,
           transcribe: async () => ({ text: "low", confidence: 1 }),
         }),
         engine({
           id: "high",
-          priority: 5,
+          precedence: 5,
           transcribe: async (a) => {
             seenHints = a.hints;
             return { text: "high", confidence: 1 };
@@ -71,7 +71,7 @@ describe("createSpeechService", () => {
         }),
         engine({
           id: "down",
-          priority: 9,
+          precedence: 9,
           checkAvailable: async () => ({ available: false, reason: "x" }),
         }),
       ],

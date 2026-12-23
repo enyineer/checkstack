@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "bun:test";
 import path from "node:path";
 import { eq } from "drizzle-orm";
-import type { EventBus, Logger } from "@checkstack/backend-api";
+import type { EventBus } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   withTestDb,
   isIntegrationEnabled,

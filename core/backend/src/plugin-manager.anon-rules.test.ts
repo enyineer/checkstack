@@ -8,9 +8,9 @@ const proc = (userType: string, access_: ReturnType<typeof defineAccessRule>[]) 
   ["~orpc"]: { meta: { userType, access: access_ } },
 });
 
-const incidentRead = defineAccessRule({ pluginId: "incident" }, { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "" });
-const incidentManage = defineAccessRule({ pluginId: "incident" }, { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "manage", description: "" });
-const catalogRead = defineAccessRule({ pluginId: "catalog" }, { label: "System", labelPlural: "Systems", resource: "system", level: "read", description: "" });
+const incidentRead = defineAccessRule({ plugin: { pluginId: "incident" }, label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "" });
+const incidentManage = defineAccessRule({ plugin: { pluginId: "incident" }, label: "Incident", labelPlural: "Incidents", resource: "incident", level: "manage", description: "" });
+const catalogRead = defineAccessRule({ plugin: { pluginId: "catalog" }, label: "System", labelPlural: "Systems", resource: "system", level: "read", description: "" });
 
 describe("collectAnonymousUsableRuleIds", () => {
   test("includes rules required by a public procedure (qualified id)", () => {

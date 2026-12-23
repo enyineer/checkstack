@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import {
   defineConfigRegistry,
@@ -16,7 +17,8 @@ import { DELETION_POLICIES } from "./provenance-types";
  * editor and agents render and validate the same fields.
  */
 export const gitopsProviderTypeRegistry = defineConfigRegistry({
-  id: "gitops.providerType",
+  plugin: pluginMetadata,
+  id: "providerType",
   label: "Repository provider type",
 });
 

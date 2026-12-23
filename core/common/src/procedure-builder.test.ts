@@ -4,10 +4,7 @@ import { defineAccessRule } from "./access-utils";
 import { defineAiToolRef } from "./types";
 import { proc, resolveOperationType } from "./procedure-builder";
 
-const rule = defineAccessRule(
-  { pluginId: "demo" },
-  { label: "Thing", labelPlural: "Things", resource: "thing", level: "manage", description: "Manage things" },
-);
+const rule = defineAccessRule({ plugin: { pluginId: "demo" }, label: "Thing", labelPlural: "Things", resource: "thing", level: "manage", description: "Manage things" });
 
 type OperationOf<T> = T extends {
   "~orpc": { meta: { operationType: infer Op } };
@@ -21,7 +18,7 @@ describe("proc() operationType", () => {
       userType: "user",
       access: [rule],
       instanceAccess: { by: "global" },
-      ai: { title: "Test tool", effect: "read", description: "List things." },
+      ai: { label: "Test tool", effect: "read", description: "List things." },
     }).output(z.array(z.string()));
     const op: OperationOf<typeof list> = "query";
     expect(op).toBe("query");
@@ -35,7 +32,7 @@ describe("proc() operationType", () => {
         userType: "user",
         access: [rule],
         instanceAccess: { by: "global" },
-        ai: { title: "Test tool", effect, description: "Change things." },
+        ai: { label: "Test tool", effect, description: "Change things." },
       }).input(z.object({ id: z.string() }));
       const op: OperationOf<typeof write> = "mutation";
       expect(op).toBe("mutation");
@@ -50,7 +47,7 @@ describe("proc() operationType", () => {
       operationType: "mutation",
       access: [rule],
       instanceAccess: { by: "global" },
-      ai: { title: "Test tool", effect: "read", description: "Validate a draft." },
+      ai: { label: "Test tool", effect: "read", description: "Validate a draft." },
     });
     const op: OperationOf<typeof validate> = "mutation";
     expect(op).toBe("mutation");
@@ -74,7 +71,7 @@ describe("proc() operationType", () => {
       access: [rule],
       instanceAccess: { by: "global" },
       docs: { summary: "Create via the workflow" },
-      ai: { handTool: defineAiToolRef({ pluginId: "demo", name: "propose" }) },
+      ai: { handTool: defineAiToolRef({ plugin: { pluginId: "demo" }, id: "propose" }) },
     });
     expect(covered["~orpc"].meta.operationType).toBe("mutation");
 
@@ -96,7 +93,7 @@ describe("proc() operationType", () => {
         access: [rule],
         instanceAccess: { by: "global" },
         operationType: "mutation",
-        ai: { title: "Test tool", effect: "mutate", description: "Change things." },
+        ai: { label: "Test tool", effect: "mutate", description: "Change things." },
       });
       // @ts-expect-error an excluded procedure must say what it is
       proc({

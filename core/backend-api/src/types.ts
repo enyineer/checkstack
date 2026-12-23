@@ -12,7 +12,6 @@ import {
  * reference it without depending on `backend-api` and creating a publish-time
  * dependency cycle. Backend code imports it from here.
  */
-export type { Logger } from "@checkstack/common";
 
 /**
  * Raw HTTP calls to another plugin's handlers on THIS instance, with this

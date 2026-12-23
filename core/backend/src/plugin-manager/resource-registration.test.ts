@@ -12,7 +12,9 @@ import { createResourceRegistrar } from "./resource-registration";
 
 const metadata = { pluginId: "widgets", title: "Widgets" };
 
-const widget = defineResource(metadata, "widget", {
+const widget = defineResource({
+  plugin: metadata,
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: {
@@ -64,7 +66,9 @@ describe("createResourceRegistrar", () => {
 
   it("rejects a resource owned by another plugin and a double registration", () => {
     const { registrar } = setup();
-    const foreign = defineResource({ pluginId: "other" }, "thing", {
+    const foreign = defineResource({
+      plugin: { pluginId: "other" },
+      id: "thing",
       label: "Thing",
       labelPlural: "Things",
       levels: { read: { description: "r" }, manage: { description: "m" } },
@@ -147,14 +151,17 @@ describe("createResourceRegistrar", () => {
       registrar.registerResource(widget);
       registrar.noteDeclaredCapabilities(
         Object.values(
-          defineCapabilities(metadata, {
-            view: { title: "View", description: "d", level: "view", rules: [widget.rules.read] },
-            edit: {
-              title: "Edit",
-              description: "d",
-              level: "edit",
-              rules: [widget.rules.manage],
-              requires: ["view"],
+          defineCapabilities({
+            plugin: metadata,
+            capabilities: {
+              view: { title: "View", description: "d", level: "view", rules: [widget.rules.read] },
+              edit: {
+                title: "Edit",
+                description: "d",
+                level: "edit",
+                rules: [widget.rules.manage],
+                requires: ["view"],
+              },
             },
           }),
         ),
@@ -168,8 +175,11 @@ describe("createResourceRegistrar", () => {
       registrar.registerResource(widget);
       registrar.noteDeclaredCapabilities(
         Object.values(
-          defineCapabilities(metadata, {
-            view: { title: "View", description: "d", level: "view", rules: [widget.rules.read] },
+          defineCapabilities({
+            plugin: metadata,
+            capabilities: {
+              view: { title: "View", description: "d", level: "view", rules: [widget.rules.read] },
+            },
           }),
         ),
       );

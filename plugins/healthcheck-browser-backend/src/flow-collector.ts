@@ -1,9 +1,5 @@
 import { z } from "zod";
-import {
-  Versioned,
-  maxEntries,
-  withConfigMeta,
-} from "@checkstack/backend-api";
+import { maxEntries } from "@checkstack/backend-api";
 import {
   VersionedAggregated,
   aggregatedAverage,
@@ -24,7 +20,12 @@ import {
   healthResultSchema,
   healthResultString,
 } from "@checkstack/healthcheck-common";
-import { defineCollectorResult, extractErrorMessage } from "@checkstack/common";
+import {
+  defineCollectorResult,
+  extractErrorMessage,
+  Versioned,
+  withConfigMeta,
+} from "@checkstack/common";
 import { maskSecrets, secretEnvMappingSchema } from "@checkstack/secrets-common";
 import {
   browserStepsConfigSchema,

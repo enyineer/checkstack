@@ -9,8 +9,8 @@ export const problemsTourContribution = defineTourContribution({
   chapters: [
     defineTourChapter({
       plugin: pluginMetadata,
-      key: "problems",
-      title: "Problems",
+      id: "problems",
+      label: "Problems",
       promise: "A problem is one thing going wrong, from its start to its end.",
       order: 12,
       since: "1.0.0",

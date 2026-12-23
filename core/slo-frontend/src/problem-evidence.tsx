@@ -4,7 +4,7 @@ import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
 import { sloBreachProblem } from "@checkstack/slo-common";
 import { FactList, formatDateTime } from "@checkstack/ui";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /** A percentage with at most 3 decimals ("99.823%"). */
 function percent(value: number): string {

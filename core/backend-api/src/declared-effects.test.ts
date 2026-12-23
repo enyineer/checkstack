@@ -1,3 +1,4 @@
+import type { Logger } from "@checkstack/common";
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
 import {
@@ -6,11 +7,10 @@ import {
   type ProcedureWithMeta, testPluginMetadata } from "@checkstack/common";
 import { createSignal } from "@checkstack/signal-common";
 import { runDeclaredProcedureEffects } from "./declared-effects";
-import type { Logger } from "./types";
 
 const signal = createSignal({
-  pluginMetadata: testPluginMetadata({ pluginId: "widget" }),
-  event: "changed",
+  plugin: testPluginMetadata({ pluginId: "widget" }),
+  id: "changed",
   scope: "plugin",
   payloadSchema: z.object({ id: z.string() }),
 });

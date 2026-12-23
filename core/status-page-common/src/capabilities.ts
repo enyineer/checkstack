@@ -18,35 +18,38 @@ import { pluginMetadata } from "./plugin-metadata";
  *   that owns a page edits it, but publishing is an instance-wide exposure
  *   decision.
  */
-export const statusPageCapabilities = defineCapabilities(pluginMetadata, {
-  viewPublished: {
-    title: "View published status pages",
-    description:
-      "See status pages that have been published, without opening the page editor.",
-    level: "view",
-    rules: [statusPageAccess.published],
-    publicSafe: true,
-  },
-  view: {
-    title: "View status pages",
-    description: "See the list of status pages and their drafts.",
-    level: "view",
-    rules: [statusPageAccess.page.read],
-  },
-  manage: {
-    title: "Manage status pages",
-    description:
-      "Create, edit, unpublish and delete status pages and choose what they show.",
-    level: "edit",
-    rules: [statusPageAccess.page.manage],
-    requires: ["view"],
-  },
-  publish: {
-    title: "Publish status pages",
-    description:
-      "Publish a status page to the internet, set up a custom domain and see or remove its email subscribers.",
-    level: "admin",
-    rules: [statusPageAccess.publication],
-    requires: ["manage"],
+export const statusPageCapabilities = defineCapabilities({
+  plugin: pluginMetadata,
+  capabilities: {
+    viewPublished: {
+      title: "View published status pages",
+      description:
+        "See status pages that have been published, without opening the page editor.",
+      level: "view",
+      rules: [statusPageAccess.published],
+      publicSafe: true,
+    },
+    view: {
+      title: "View status pages",
+      description: "See the list of status pages and their drafts.",
+      level: "view",
+      rules: [statusPageAccess.page.read],
+    },
+    manage: {
+      title: "Manage status pages",
+      description:
+        "Create, edit, unpublish and delete status pages and choose what they show.",
+      level: "edit",
+      rules: [statusPageAccess.page.manage],
+      requires: ["view"],
+    },
+    publish: {
+      title: "Publish status pages",
+      description:
+        "Publish a status page to the internet, set up a custom domain and see or remove its email subscribers.",
+      level: "admin",
+      rules: [statusPageAccess.publication],
+      requires: ["manage"],
+    },
   },
 });

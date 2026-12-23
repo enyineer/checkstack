@@ -29,7 +29,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { StatusPageScopeSourceSlot } from "@checkstack/status-page-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(StatusPageScopeSourceSlot, {
@@ -74,7 +74,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { PublicEventDetailSlot } from "@checkstack/status-page-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(PublicEventDetailSlot, {
@@ -121,7 +121,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { StatusWidgetEditorPartSlot } from "@checkstack/status-page-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(StatusWidgetEditorPartSlot, {
@@ -166,7 +166,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { StatusWidgetRendererSlot } from "@checkstack/status-page-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(StatusWidgetRendererSlot, {

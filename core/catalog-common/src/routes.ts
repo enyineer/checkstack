@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createRoutes, IaNodes, resolveRoute } from "@checkstack/common";
 import type { LegacyRedirect } from "@checkstack/frontend-api";
 import { SystemTabIds } from "./system-tabs";
@@ -18,9 +19,10 @@ import { catalogMessages } from "./messages";
  * - `createEnvironment` / `editEnvironment` are the full-page environment
  *   editors under Environments (environments have no detail page).
  */
-export const catalogRoutes = createRoutes(
-  "catalog",
-  {
+export const catalogRoutes = createRoutes({
+  plugin: pluginMetadata,
+  mount: "/systems",
+  routes: {
     home: {
       path: "/",
       ia: {
@@ -79,8 +81,7 @@ export const catalogRoutes = createRoutes(
       ia: { parentRoute: "home", label: catalogMessages.system },
     },
   },
-  { mount: "/systems" },
-);
+});
 
 /** `?configure=1` turns the Systems table into its management mode. */
 export const CATALOG_CONFIGURE_PARAM = "configure";

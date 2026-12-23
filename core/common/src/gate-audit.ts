@@ -51,7 +51,7 @@ export function auditGateCapabilities({
     if (!("anyRule" in leaf)) continue;
     for (const rule of leaf.anyRule) {
       if (rule.level !== "manage") continue;
-      const type = qualifyResourceType(rule.pluginId, rule.resource);
+      const type = qualifyResourceType({ pluginId: rule.pluginId, resource: rule.resource });
       if (!teamScopableTypes.has(type) || covered.has(type)) continue;
       gaps.push({
         rule: qualifiedRuleId({ rule }),

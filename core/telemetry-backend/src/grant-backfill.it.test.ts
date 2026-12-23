@@ -1,11 +1,8 @@
 import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "bun:test";
 import path from "node:path";
-import type {
-  AdvisoryLockService,
-  Logger,
-  RpcClient,
-} from "@checkstack/backend-api";
+import type { AdvisoryLockService, RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import {
   withTestDb,

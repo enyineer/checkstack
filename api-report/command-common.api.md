@@ -12,7 +12,7 @@ const COMMAND_CATEGORY: MessageRef
 
 ### CommandApi
 ```ts
-const CommandApi: ClientDefinition<{ search: ContractProcedureBuilderWithInputOutput<ZodObject<{ query: ZodString; }, $strip>, ZodArray<ZodObject<{ id: ZodString; type: ZodEnum<{ entity: "entity"; command: "command"; setting: "setting"; }>; title: ZodString; subtitle: ZodOptional<ZodString>; score: ZodOptional<ZodNumber>; iconName: ZodOptional<ZodString>; category: ZodString; route: ZodOptional<Zo ...[len=2900 sha1=a08b0baa0c70]
+const CommandApi: ClientDefinition<{ search: ContractProcedureBuilderWithInputOutput<ZodObject<{ query: ZodString; }, $strip>, ZodArray<ZodObject<{ id: ZodString; type: ZodEnum<{ entity: "entity"; command: "command"; setting: "setting"; }>; title: ZodString; subtitle: ZodOptional<ZodString>; score: ZodOptional<ZodNumber>; iconName: ZodOptional<ZodString>; category: ZodString; route: ZodOptional<Zo ...[len=2562 sha1=1bb23c95d8a6]
 ```
 
 ### FoundSettingsPage
@@ -42,7 +42,7 @@ const SearchResultSchema: z.ZodObject<{ id: z.ZodString; type: z.ZodEnum<{ entit
 
 ### commandContract
 ```ts
-const commandContract: { search: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ query: z.ZodString; }, z.core.$strip>, z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodEnum<{ entity: "entity"; command: "command"; setting: "setting"; }>; title: z.ZodString; subtitle: z.ZodOptional<z.ZodString>; score: z.ZodOptional<z.ZodNumber>; iconName: z.ZodOptional<z.ZodString>; category: z.ZodString ...[len=3140 sha1=254cddc8b498]
+const commandContract: { search: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ query: z.ZodString; }, z.core.$strip>, z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodEnum<{ entity: "entity"; command: "command"; setting: "setting"; }>; title: z.ZodString; subtitle: z.ZodOptional<z.ZodString>; score: z.ZodOptional<z.ZodNumber>; iconName: z.ZodOptional<z.ZodString>; category: z.ZodString ...[len=2756 sha1=182946e917c1]
 ```
 
 ### commandMessages

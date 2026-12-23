@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createSlot, type SlotOrdering } from "@checkstack/frontend-api";
 
 /** Context of a {@link PublicEventDetailSlot} filler. */
@@ -40,7 +41,7 @@ export interface PublicEventDetailMetadata extends SlotOrdering {
 export const PublicEventDetailSlot = createSlot<
   PublicEventDetailContext,
   PublicEventDetailMetadata
->("statuspage.public-event-detail");
+>({ plugin: pluginMetadata, id: "public-event-detail" });
 
 /** The filler for `kind`: the first contributed one in the slot's order. */
 export function pickPublicEventDetail<

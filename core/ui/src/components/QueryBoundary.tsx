@@ -1,5 +1,5 @@
 import React from "react";
-import type { GatedRead, ReadScope } from "@checkstack/frontend-api";
+import type { GatedRead, ReadCoverage } from "@checkstack/frontend-api";
 import { ListEmptyState } from "./ListEmptyState";
 import { LoadingSkeleton, type LoadingKind } from "./LoadingSkeleton";
 import { QueryErrorState } from "./QueryErrorState";
@@ -27,7 +27,7 @@ export type QueryBoundaryState<TData> =
   | { kind: "loading" }
   | { kind: "denied" }
   | { kind: "error"; error: unknown }
-  | { kind: "empty"; scope: ReadScope }
+  | { kind: "empty"; scope: ReadCoverage }
   | { kind: "idle" }
   | { kind: "missing" }
   | { kind: "data"; data: TData };
@@ -105,7 +105,7 @@ export interface QueryBoundaryProps<TData> {
    */
   empty?:
     | React.ReactNode
-    | ((props: { scope: ReadScope }) => React.ReactNode)
+    | ((props: { scope: ReadCoverage }) => React.ReactNode)
     | EmptyPreset;
   /**
    * What "empty" means for this data. Default: an empty array. Give it for
@@ -148,7 +148,7 @@ function renderEmpty({
 }: {
   empty: QueryBoundaryProps<unknown>["empty"];
   resource?: string;
-  scope: ReadScope;
+  scope: ReadCoverage;
 }): React.ReactElement {
   if (empty === undefined) return <></>;
   if (typeof empty === "function") return <>{empty({ scope })}</>;

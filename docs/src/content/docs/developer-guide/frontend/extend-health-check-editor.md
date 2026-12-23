@@ -26,7 +26,8 @@ import { defineFieldKind, field } from "@checkstack/common";
 import { z } from "zod";
 
 export const queueSelectorKind = defineFieldKind({
-  id: "acme.queue-selector",
+  plugin: pluginMetadata,
+  id: "queue-selector",
   valueSchema: z.object({ vhost: z.string(), queue: z.string() }),
   // Rendered when no renderer is registered or the renderer throws.
   fallback: "json",
@@ -99,7 +100,8 @@ import { defineResultViewerKind } from "@checkstack/common";
 export const queueDepthViewer = defineResultViewerKind<{
   depth: number;
   consumers: number;
-}>({ id: "acme.queueDepth" });
+}>({ plugin: pluginMetadata,
+id: "queueDepth" });
 ```
 
 ```ts

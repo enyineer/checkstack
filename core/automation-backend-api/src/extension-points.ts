@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/automation-common";
 import {
   createExtensionPoint,
   createServiceRef,
@@ -30,7 +31,8 @@ export interface AutomationTriggerExtensionPoint {
  */
 export const automationTriggerExtensionPoint =
   createExtensionPoint<AutomationTriggerExtensionPoint>({
-    id: "automation.trigger",
+    plugin: pluginMetadata,
+    id: "trigger",
     contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
     description: "Register an automation trigger, an entry point that fires automations when its underlying event arrives.",
     since: "1.0.0",
@@ -51,7 +53,8 @@ export interface AutomationActionExtensionPoint {
  */
 export const automationActionExtensionPoint =
   createExtensionPoint<AutomationActionExtensionPoint>({
-    id: "automation.action",
+    plugin: pluginMetadata,
+    id: "action",
     contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
     description: "Register an automation action, callable work the automation editor offers to operators.",
     since: "1.0.0",
@@ -71,7 +74,8 @@ export interface AutomationArtifactTypeExtensionPoint {
  */
 export const automationArtifactTypeExtensionPoint =
   createExtensionPoint<AutomationArtifactTypeExtensionPoint>({
-    id: "automation.artifactType",
+    plugin: pluginMetadata,
+    id: "artifactType",
     contributions: { register: { ids: "local" } },
     description: "Register an artifact type, a typed payload that automation actions produce and consume.",
     since: "1.0.0",
@@ -131,7 +135,8 @@ export interface AutomationFilterExtensionPoint {
  */
 export const automationFilterExtensionPoint =
   createExtensionPoint<AutomationFilterExtensionPoint>({
-    id: "automation.filter",
+    plugin: pluginMetadata,
+    id: "filter",
     contributions: { register: { ids: "local" } },
     description: "Register a pure template filter usable in automation templates and conditions.",
     since: "1.0.0",
@@ -159,7 +164,8 @@ export interface AutomationTemplateExtensionPoint {
  */
 export const automationTemplateExtensionPoint =
   createExtensionPoint<AutomationTemplateExtensionPoint>({
-    id: "automation.template",
+    plugin: pluginMetadata,
+    id: "template",
     contributions: { register: { ids: "local" } },
     description: "Register a curated example-automation template operators can start from.",
     since: "1.0.0",
@@ -181,7 +187,8 @@ export interface AutomationOutcomeExtensionPoint {
 /** Register an outcome trigger / condition over a target of systems. */
 export const automationOutcomeExtensionPoint =
   createExtensionPoint<AutomationOutcomeExtensionPoint>({
-    id: "automation.outcome",
+    plugin: pluginMetadata,
+    id: "outcome",
     contributions: { register: { ids: "local" } },
     description: "Register an outcome trigger / condition over a target of systems.",
     since: "1.0.0",
@@ -210,8 +217,9 @@ export interface AutomationTargetProviderExtensionPoint {
 /** Register the provider of one automation target dimension. */
 export const automationTargetProviderExtensionPoint =
   createExtensionPoint<AutomationTargetProviderExtensionPoint>({
-    id: "automation.targetProvider",
-    contributions: { register: { ids: "given", idAt: "dimension" }, membershipChanged: "call" },
+    plugin: pluginMetadata,
+    id: "targetProvider",
+    contributions: { register: { ids: "given" }, membershipChanged: "call" },
     description: "Register the provider of one automation target dimension.",
     since: "1.0.0",
   });
@@ -247,4 +255,4 @@ export interface AutomationTriggerConfigReader {
  * so it is consistent across pods.
  */
 export const automationTriggerConfigsRef =
-  createServiceRef<AutomationTriggerConfigReader>("automation.triggerConfigs");
+  createServiceRef<AutomationTriggerConfigReader>({ plugin: pluginMetadata, id: "triggerConfigs" });

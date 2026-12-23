@@ -1,6 +1,11 @@
 import { DIGEST_MAX_ITEMS, buildDigestPlainPayload, type ErasedNotificationSendContext, type NotificationDeliveryResult, type NotificationDigest, type NotificationDigestReason, type NotificationFailureKind, type NotificationPayload, type NotificationStrategyRegistry, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
-import { extractErrorMessage, resolveRoute, resolveText } from "@checkstack/common";
-import { type Logger, type RpcClient, type SafeDatabase } from "@checkstack/backend-api";
+import {
+  extractErrorMessage,
+  resolveRoute,
+  resolveText,
+  type Logger,
+} from "@checkstack/common";
+import { type RpcClient, type SafeDatabase } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { notificationRoutes } from "@checkstack/notification-common";
 import type * as schema from "./schema";
@@ -576,7 +581,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     result: NotificationDeliveryResult;
     hadRoot: boolean;
   }): Promise<void> => {
-    if (!threadKey || !result.success) return;
+    if (!threadKey || !result.ok) return;
     try {
       if (result.threadRoot) {
         await threads.saveRoot({
@@ -716,7 +721,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
             })
           : strategy.send(sendContext),
     });
-    return result.success
+    return result.ok
       ? { outcome: "delivered" }
       : {
           outcome: "failed",

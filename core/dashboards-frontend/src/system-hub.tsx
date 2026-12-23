@@ -9,7 +9,7 @@ import {
 import { AuthApi } from "@checkstack/auth-common";
 import { dashboardsIndexGate } from "./gates";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /** Every system hub contribution of the dashboards plugin. */
 export const dashboardsSystemHubExtensions = [

@@ -14,6 +14,9 @@
       "path": "../automation-backend-api"
     },
     {
+      "path": "../automation-common"
+    },
+    {
       "path": "../backend-api"
     },
     {

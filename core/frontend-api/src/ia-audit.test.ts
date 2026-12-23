@@ -32,9 +32,10 @@ function kinds(gaps: { kind: IaGapKind }[]): IaGapKind[] {
   return gaps.map((gap) => gap.kind).toSorted();
 }
 
-const good = createRoutes(
-  "incident",
-  {
+const good = createRoutes({
+  plugin: { pluginId: "incident" },
+  mount: "/incidents",
+  routes: {
     overview: {
       path: "/",
       ia: { parent: IaNodes.incidents, label: "Incidents", icon: "CircleExclamationPoint" },
@@ -45,8 +46,7 @@ const good = createRoutes(
       ia: { parentRoute: "overview", label: "Incident" },
     },
   },
-  { mount: "/incidents" },
-);
+});
 
 describe("auditIaPlacement", () => {
   it("passes a well-formed plugin", () => {
@@ -133,10 +133,13 @@ describe("auditIaPlacement", () => {
   });
 
   it("reports duplicate paths and legacy paths shadowing canonical ones across plugins", () => {
-    const a = createRoutes("a", {
-      x: {
-        path: "/x",
-        ia: { parent: IaNodes.explore, label: "X", icon: "Compass" },
+    const a = createRoutes({
+      plugin: { pluginId: "a" },
+      routes: {
+        x: {
+          path: "/x",
+          ia: { parent: IaNodes.explore, label: "X", icon: "Compass" },
+        },
       },
     });
     const clash: RouteDefinition = {
@@ -162,13 +165,16 @@ describe("auditIaPlacement", () => {
   });
 
   it("reports config paths", () => {
-    const routes = createRoutes("thirdparty", {
-      config: {
-        path: "/config",
-        ia: {
-          parent: IaNodes.explore,
-          label: "Config",
-          icon: "Settings",
+    const routes = createRoutes({
+      plugin: { pluginId: "thirdparty" },
+      routes: {
+        config: {
+          path: "/config",
+          ia: {
+            parent: IaNodes.explore,
+            label: "Config",
+            icon: "Settings",
+          },
         },
       },
     });
@@ -179,10 +185,13 @@ describe("auditIaPlacement", () => {
   });
 
   it("reports title-case labels", () => {
-    const routes = createRoutes("thirdparty", {
-      list: {
-        path: "/",
-        ia: { parent: IaNodes.explore, label: "Log Streams", listed: false },
+    const routes = createRoutes({
+      plugin: { pluginId: "thirdparty" },
+      routes: {
+        list: {
+          path: "/",
+          ia: { parent: IaNodes.explore, label: "Log Streams", listed: false },
+        },
       },
     });
     expect(
@@ -200,8 +209,11 @@ describe("auditIaPlacement", () => {
   });
 
   it("exempt routes need no label", () => {
-    const routes = createRoutes("thirdparty", {
-      view: { path: "/view/:slug", ia: { exempt: "public", reason: "Public" } },
+    const routes = createRoutes({
+      plugin: { pluginId: "thirdparty" },
+      routes: {
+        view: { path: "/view/:slug", ia: { exempt: "public", reason: "Public" } },
+      },
     });
     expect(
       auditIaPlacement({
@@ -241,15 +253,18 @@ describe("auditIaPlacement", () => {
     // Regression: the plugin scaffold placed its page under Settings >
     // Platform by route; the settings area lists descriptors only, so the
     // page had no entry anywhere.
-    const handWritten = createRoutes("widget", {
-      home: {
-        path: "/",
-        ia: { parent: IaNodes.settingsPlatform, label: "Widget", icon: "Boxes" },
-      },
-      inbox: {
-        path: "/inbox",
-        // Unlisted: a page reached from elsewhere, not a settings entry.
-        ia: { parent: IaNodes.settingsPersonal, label: "Widget inbox", listed: false },
+    const handWritten = createRoutes({
+      plugin: { pluginId: "widget" },
+      routes: {
+        home: {
+          path: "/",
+          ia: { parent: IaNodes.settingsPlatform, label: "Widget", icon: "Boxes" },
+        },
+        inbox: {
+          path: "/inbox",
+          // Unlisted: a page reached from elsewhere, not a settings entry.
+          ia: { parent: IaNodes.settingsPersonal, label: "Widget inbox", listed: false },
+        },
       },
     });
     const gaps = auditIaPlacement({
@@ -287,13 +302,14 @@ describe("isSentenceCase", () => {
 });
 
 describe("auditIaPlacement with message refs", () => {
-  const messages = defineMessages(
-    { pluginId: "demo" },
-    { good: "Health checks", bad: "Health Checks", empty: "" },
-  );
-  const refRoutes = createRoutes(
-    "demo",
-    {
+  const messages = defineMessages({
+    plugin: { pluginId: "demo" },
+    messages: { good: "Health checks", bad: "Health Checks", empty: "" },
+  });
+  const refRoutes = createRoutes({
+    plugin: { pluginId: "demo" },
+    mount: "/demo",
+    routes: {
       good: {
         path: "/",
         ia: { parent: IaNodes.monitors, label: messages.good, icon: "Activity" },
@@ -307,8 +323,7 @@ describe("auditIaPlacement with message refs", () => {
         ia: { parent: IaNodes.monitors, label: messages.empty, icon: "Activity" },
       },
     },
-    { mount: "/demo" },
-  );
+  });
 
   it("checks the English default of a message ref for sentence case", () => {
     const gaps = auditIaPlacement({

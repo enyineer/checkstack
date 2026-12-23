@@ -7,7 +7,11 @@
  * weekly digest is a cross-objective summary, and triage only lists at-risk
  * objectives in the UI), so a per-objective low-budget warning is new.
  */
-import { defineAutomationTemplate, qualifiedCapabilityId, type AutomationTemplateInput } from "@checkstack/automation-backend-api";
+import {
+  defineAutomationTemplate,
+  qualifiedCapabilityId,
+  type AutomationTemplateInput,
+} from "@checkstack/automation-common";
 import { automationPrimitiveIds } from "@checkstack/automation-backend-api";
 import { pluginMetadata } from "@checkstack/slo-common";
 import { SLO_OUTCOME_IDS } from "./automation-outcomes";
@@ -22,13 +26,13 @@ const LOW_BUDGET_PERCENT = 25;
 
 export const warnOnLowErrorBudget = defineAutomationTemplate({
   id: "warn-on-low-error-budget",
-  name: "Warn me when an SLO's error budget runs low",
+  label: "Warn me when an SLO has little downtime left",
   description:
     "Notifies you as soon as an SLO of the systems you pick drops below 25% of its error budget, so you can slow down risky changes before the SLO is missed. Warns once per drop and again only after the budget recovered.",
   category: "SLO",
   icon: "Gauge",
   definition: {
-    name: "Warn me when an SLO's error budget runs low",
+    name: "Warn me when an SLO has little downtime left",
     description:
       "Notifies when an objective of the chosen systems drops below 25% of its error budget.",
     triggers: [
@@ -66,13 +70,13 @@ export const warnOnLowErrorBudget = defineAutomationTemplate({
  */
 export const trackLowErrorBudgetAsProblem = defineAutomationTemplate({
   id: "track-low-error-budget-as-problem",
-  name: "Open a problem while an SLO's error budget is low",
+  label: "Open a problem while an SLO has little downtime left",
   description:
     "Opens a warning problem on the system when an SLO of the systems you pick drops below 25% of its error budget, and closes it once the budget is back above 25%. People who follow the system or the problem hear about it.",
   category: "SLO",
   icon: "Gauge",
   definition: {
-    name: "Open a problem while an SLO's error budget is low",
+    name: "Open a problem while an SLO has little downtime left",
     description:
       "Opens a problem when an objective of the chosen systems drops below 25% of its error budget and closes it when the budget recovers.",
     triggers: [

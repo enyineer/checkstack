@@ -6,7 +6,6 @@ import {
 } from "./satellite-readiness-guard";
 import { ORPCError } from "@orpc/server";
 import {
-  toJsonSchema,
   readScopeOf,
   type RpcContext,
   type SafeDatabase,
@@ -98,10 +97,12 @@ import {
   toRegistryMetaDto,
   type InferClient,
   type RegistryMetaDto,
+  toJsonSchema,
 } from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
-import type { EmitHookFn, Logger } from "@checkstack/backend-api";
+import type { EmitHookFn } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { HealthCheckCache } from "./cache";
 import {
   applySystemHealthOverrides,
@@ -171,7 +172,7 @@ function strategyTemplates({
     label: resolveText(template.label),
     description: resolveOptionalText(template.description),
     icon: template.icon,
-    featured: template.featured,
+    featured: template.featuredOrder,
     config: template.config,
     collectors: template.collectors.map((collector) => ({
       collectorId: collector.collectorId,
@@ -399,7 +400,7 @@ export const createHealthCheckRouter = (opts: {
       );
       return opts.registry.getStrategiesWithMeta().map((r) => {
         const state = readiness.get(r.qualifiedId);
-        const category = describeStrategyCategory({ category: r.strategy.category });
+        const category = describeStrategyCategory(r.strategy);
         const meta = toRegistryMetaDto({
           definition: r.strategy,
           id: r.qualifiedId,
@@ -412,7 +413,7 @@ export const createHealthCheckRouter = (opts: {
         icon: r.strategy.icon,
         category: category.id,
         categoryLabel: category.label,
-        categoryOrder: category.sortOrder,
+        categoryOrder: category.order,
         templates: strategyTemplates({
           own: r.strategy.templates,
           contributed: opts.contributedTemplates?.({

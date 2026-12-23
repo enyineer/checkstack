@@ -24,9 +24,10 @@ import {
 const plugin = { pluginId: "demo", title: "Demo" } as PluginMetadata;
 
 const health = defineEmbedWidget({
-  id: "demo.health",
+  plugin: { pluginId: "demo" },
+  id: "health",
   surface: "entity-card",
-  title: "Health",
+  label: "Health",
   appliesTo: { entityKinds: ["component"] },
   dataSource: {
     procedure: "demo.getBulkSystemHealthStatus",
@@ -40,9 +41,10 @@ const health = defineEmbedWidget({
 });
 
 const problems = defineEmbedWidget({
-  id: "demo.problems",
+  plugin: { pluginId: "demo" },
+  id: "problems",
   surface: "entity-section",
-  title: "Open problems",
+  label: "Open problems",
   appliesTo: { entityKinds: ["component"] },
   dataSource: { procedure: "demo.listProblems", inputMapping: { systemIds: "systemIds" } },
   layout: { version: 1, root: { type: "list", items: { path: "problems" } } },
@@ -53,9 +55,10 @@ const problems = defineEmbedWidget({
 });
 
 const homeWidget = defineEmbedWidget({
-  id: "demo.home",
+  plugin: { pluginId: "demo" },
+  id: "home",
   surface: "home",
-  title: "Home thing",
+  label: "Home thing",
   appliesTo: {},
   dataSource: { procedure: "demo.listSystems", inputMapping: {} },
   layout: { version: 1, root: { type: "text", markdown: "hi" } },
@@ -237,10 +240,11 @@ describe("dedupeEntityLinks", () => {
 
 describe("resolveInstanceWidgetData", () => {
   const instance = defineEmbedWidget({
-    id: "demo.fleet",
+    plugin: { pluginId: "demo" },
+    id: "fleet",
     surface: "home",
     scope: "instance",
-    title: "Fleet",
+    label: "Fleet",
     appliesTo: {},
     dataSource: { procedure: "demo.listSystems", inputMapping: {} },
     layout: { version: 1, root: { type: "text", markdown: "hi" } },

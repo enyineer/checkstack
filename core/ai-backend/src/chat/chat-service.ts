@@ -8,7 +8,8 @@ import {
 } from "ai";
 import { toRecord } from "@checkstack/common";
 import { formatAlwaysInjectPreamble } from "./memory-preamble";
-import type { AuthUser, SafeDatabase, Logger } from "@checkstack/backend-api";
+import type { AuthUser, SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type {
   OpenAiCompatibleConnection,
   AiPermissionMode,
@@ -194,10 +195,10 @@ function turnKey({
   tool,
   input,
 }: {
-  tool: { name: string };
+  tool: { id: string };
   input: unknown;
 }): string {
-  return `${tool.name}:${hashToolArgs(input)}`;
+  return `${tool.id}:${hashToolArgs(input)}`;
 }
 
 /**
@@ -395,7 +396,7 @@ export function buildChatToolCallbacks({
       await recordExecuted({
         principal: chatAuditPrincipal(readPrincipal),
         conversationId,
-        toolName: tool.name,
+        toolName: tool.id,
         argsHash: hashToolArgs(toolInput),
       });
       // `modelOutput` is already shaped for the MODEL's context window (the
@@ -408,7 +409,7 @@ export function buildChatToolCallbacks({
       if (handledThisTurn.has(key)) {
         const duplicate: DuplicateToolCallResult = {
           __duplicate: true,
-          toolName: tool.name,
+          toolName: tool.id,
           note:
             "You already proposed this exact change in this turn; a confirmation " +
             "card is shown to the operator and is awaiting their decision, so do " +
@@ -421,7 +422,7 @@ export function buildChatToolCallbacks({
       try {
         proposal = await proposeApply.propose({
           principal: proposePrincipal,
-          toolName: tool.name,
+          toolName: tool.id,
           input: toolInput,
           transport: "chat",
           conversationId,
@@ -432,7 +433,7 @@ export function buildChatToolCallbacks({
         // self-correct rather than surfacing a raw error to the operator. The
         // turn-key is NOT recorded, so the corrected retry is allowed.
         if (error instanceof ToolValidationError) {
-          return toValidationFeedback({ toolName: tool.name, error });
+          return toValidationFeedback({ toolName: tool.id, error });
         }
         throw error;
       }
@@ -442,7 +443,7 @@ export function buildChatToolCallbacks({
         // Structured "proposal succeeded, now awaiting the operator" marker so
         // the model keys on state, not the `note` prose, and stops re-proposing.
         status: "awaiting_operator",
-        toolName: tool.name,
+        toolName: tool.id,
         effect: tool.effect === "destructive" ? "destructive" : "mutate",
         summary: proposal.summary,
         token: proposal.token,
@@ -474,7 +475,7 @@ export function buildChatToolCallbacks({
       if (handledThisTurn.has(key)) {
         const duplicate: DuplicateToolCallResult = {
           __duplicate: true,
-          toolName: tool.name,
+          toolName: tool.id,
           note:
             "You already applied this exact change in this turn, so do not apply " +
             "it again. Confirm to the operator what changed.",
@@ -485,7 +486,7 @@ export function buildChatToolCallbacks({
       try {
         proposal = await proposeApply.propose({
           principal: applyPrincipal,
-          toolName: tool.name,
+          toolName: tool.id,
           input: toolInput,
           transport: "chat",
           conversationId,
@@ -496,7 +497,7 @@ export function buildChatToolCallbacks({
         // becomes model-facing feedback, never a silent auto-apply of a broken
         // draft or a raw error to the operator.
         if (error instanceof ToolValidationError) {
-          return toValidationFeedback({ toolName: tool.name, error });
+          return toValidationFeedback({ toolName: tool.id, error });
         }
         throw error;
       }
@@ -509,7 +510,7 @@ export function buildChatToolCallbacks({
       handledThisTurn.add(key);
       const result: AutoAppliedResult = {
         __applied: true,
-        toolName: tool.name,
+        toolName: tool.id,
         effect: "mutate",
         summary: proposal.summary,
         toolCallId: applied.toolCallId,
@@ -850,8 +851,8 @@ export function createChatService({
     // conversation. The SDK tool map holds every allowed tool so a discovered
     // tool is executable the moment it is activated; `activeTools` (via
     // `prepareStep`) decides which ones the model is OFFERED each step.
-    const availableNames = new Set(allowed.map((t) => t.name));
-    const coreNames = allowed.filter((t) => t.core).map((t) => t.name);
+    const availableNames = new Set(allowed.map((t) => t.id));
+    const coreNames = allowed.filter((t) => t.core).map((t) => t.id);
     const persistedNames = conversation.activatedTools ?? [];
     // Domain guidance (contributed by the plugins that own each domain) is
     // included only when the principal has one of the section's tools.

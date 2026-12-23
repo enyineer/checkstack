@@ -1,13 +1,10 @@
 import { z } from "zod";
-import { field } from "@checkstack/common";
+import { field, configBoolean, configString, secret } from "@checkstack/common";
 import {
   MAX_CREDENTIAL_CHARS,
   MAX_IDENTIFIER_CHARS,
   MAX_LIST_ENTRIES,
   MAX_URL_CHARS,
-  configBoolean,
-  configString,
-  secret,
 } from "@checkstack/backend-api";
 import { baseStrategyConfigSchema } from "@checkstack/healthcheck-backend-api";
 import { DEVICE_VIEWPORTS } from "@checkstack/healthcheck-browser-common";

@@ -122,12 +122,12 @@ const ContributionFallbackContext: React.Context<React.ReactNode>
 
 ### CreateSlotArgs
 ```ts
-type CreateSlotArgs<TContext, TMetadata> = true extends CarriesBareAccessRule<TMetadata> ? [ slotMetadataError: "Slot metadata must gate with `gate: Gate`, not a bare AccessRule", never ] : [ Extract<keyof NonNullable<TContext>, ReservedContextKey> ] extends [ never ] ? [ options?: CreateSlotOptions<TContext> ] : [ slotContextError: "Slot context must not declare `key` or `ref`: a filler receives the context as React props and React reserves both", never ];
+type CreateSlotArgs<TContext, TMetadata> = true extends CarriesBareAccessRule<TMetadata> ? [ slotMetadataError: "Slot metadata must gate with `gate: Gate`, not a bare AccessRule", never ] : [ Extract<keyof NonNullable<TContext>, ReservedContextKey> ] extends [ never ] ? [ input: CreateSlotInput<TContext> ] : [ slotContextError: "Slot context must not declare `key` or `ref`: a filler receives the context as React props and React reserves both", never ];
 ```
 
-### CreateSlotOptions
+### CreateSlotInput
 ```ts
-interface CreateSlotOptions<TContext> { contextKey?: (context: TContext) => readonly unknown[]; }
+interface CreateSlotInput<TContext> { plugin: DeclaringPlugin; id: string; contextKey?: (context: TContext) => readonly unknown[]; }
 ```
 
 ### DEFAULT_PANEL_MOBILE_PRESENTATION
@@ -152,7 +152,7 @@ const DEFAULT_TIME_RANGE: { from: string; to: string; }
 
 ### DashboardSectionMetadata
 ```ts
-interface DashboardSectionMetadata extends SlotOrdering { title: Text; description?: Text; icon?: React.ComponentType<{ className?: string; }>; defaultSize?: { w: number; h: number; }; }
+interface DashboardSectionMetadata extends SlotOrdering, SlotHeading { description?: Text; icon?: React.ComponentType<{ className?: string; }>; defaultSize?: { w: number; h: number; }; }
 ```
 
 ### DashboardSlot
@@ -372,7 +372,7 @@ interface HomeSectionContext { collapsed: boolean; setCollapsed: (collapsed: boo
 
 ### HomeSectionMetadata
 ```ts
-interface HomeSectionMetadata extends SlotOrdering { id: string; gate?: Gate; pageTitle?: boolean; band?: "top" | "lower"; title: Text; hideable?: boolean; fallback?: React.ComponentType; }
+interface HomeSectionMetadata extends SlotOrdering, SlotHeading { id: string; gate?: Gate; pageTitle?: boolean; band?: "top" | "lower"; hideable?: boolean; fallback?: React.ComponentType; }
 ```
 
 ### HomeSectionSlot
@@ -507,7 +507,7 @@ interface MatchableRoute { id: string; path: string; }
 
 ### MentionProvider
 ```ts
-interface MentionProvider { type: string; displayName: Text; search: (props: { query: string; }) => Promise<MentionSuggestion[]>; toRoute: (props: { id: string; }) => string | undefined; resolveRefs?: (props: { ids: string[]; }) => Promise<string[]>; }
+interface MentionProvider { type: string; label: Text; search: (props: { query: string; }) => Promise<MentionSuggestion[]>; toRoute: (props: { id: string; }) => string | undefined; resolveRefs?: (props: { ids: string[]; }) => Promise<string[]>; }
 ```
 
 ### MentionSuggestion
@@ -707,7 +707,7 @@ interface PluginErrorBoundaryProps { label: string; fallback?: React.ReactNode; 
 
 ### PluginMention
 ```ts
-type PluginMention = Pick<MentionProvider, "type" | "displayName" | "toRoute">;
+type PluginMention = Pick<MentionProvider, "type" | "label" | "toRoute">;
 ```
 
 ### PluginRoute
@@ -745,19 +745,19 @@ type QueryScope = "page" | "shell";
 interface ReadControls { refetch: () => Promise<unknown>; isFetching: boolean; allowed: boolean; accessLoading: boolean; }
 ```
 
+### ReadCoverage
+```ts
+type ReadCoverage = "all" | "visible";
+```
+
 ### ReadQuerySnapshot
 ```ts
 interface ReadQuerySnapshot<TData> { data: TData | undefined; error: Error | null; isError: boolean; isPlaceholderData: boolean; dataUpdatedAt: number; }
 ```
 
-### ReadScope
-```ts
-type ReadScope = "all" | "visible";
-```
-
 ### ReadState
 ```ts
-type ReadState<TData> = { state: "denied"; } | { state: "loading"; } | { state: "idle"; } | { state: "error"; error: Error; } | { state: "ready"; data: TData; scope: ReadScope; isPlaceholderData: boolean; dataUpdatedAt: number; };
+type ReadState<TData> = { state: "denied"; } | { state: "loading"; } | { state: "idle"; } | { state: "error"; error: Error; } | { state: "ready"; data: TData; scope: ReadCoverage; isPlaceholderData: boolean; dataUpdatedAt: number; };
 ```
 
 ### RedirectRule
@@ -975,6 +975,11 @@ type SlotExtensionEntry<TSlot extends SlotDefinition<unknown, unknown>> = Extens
 type SlotExtensionInput<TSlot extends SlotDefinition<unknown, unknown>> = { id: string; } & SlotMetadataField<TSlot> & ExtensionReads & SlotExtensionImpl<TSlot>;
 ```
 
+### SlotHeading
+```ts
+interface SlotHeading { title: Text; }
+```
+
 ### SlotMetadata
 ```ts
 type SlotMetadata<T> = T extends SlotDefinition<unknown, infer M> ? M : never;
@@ -1130,9 +1135,14 @@ function compareSlotExtensions({ a, b, ownerOf, }: { a: Extension; b: Extension;
 function consumeNavigationSource({ at, }?: { at?: number; }): NavigationSource | undefined
 ```
 
+### coverageOf
+```ts
+function coverageOf({ filtered, viaGlobalRule, }: { filtered: boolean; viaGlobalRule: boolean; }): ReadCoverage
+```
+
 ### createApiRef
 ```ts
-function createApiRef<T>(id: string): ApiRef<T>
+function createApiRef<T>({ plugin, id: localId, }: { plugin: DeclaringPlugin; id: string; }): ApiRef<T>
 ```
 
 ### createApiResolver
@@ -1157,7 +1167,7 @@ function createRegisteredContext<T>(key: string, ...defaultValue: [T] | []): Con
 
 ### createSlot
 ```ts
-function createSlot<TContext = undefined, TMetadata = SlotOrdering>(id: string, ...options: CreateSlotArgs<TContext, TMetadata>): SlotDefinition<TContext, TMetadata>
+function createSlot<TContext = undefined, TMetadata = SlotOrdering>(...args: CreateSlotArgs<TContext, TMetadata>): SlotDefinition<TContext, TMetadata>
 ```
 
 ### createSlotExtension
@@ -1207,7 +1217,7 @@ function emitFindabilityEvent(event: FindabilityEvent): void
 
 ### emptyStateTitle
 ```ts
-function emptyStateTitle({ resource, scope, }: { resource: string; scope: ReadScope; }): string
+function emptyStateTitle({ resource, scope, }: { resource: string; scope: ReadCoverage; }): string
 ```
 
 ### environmentName
@@ -1217,7 +1227,7 @@ function environmentName({ environments, environmentId, }: { environments: reado
 
 ### extensionScope
 ```ts
-function extensionScope({ pluginId, idPrefix, }: { pluginId: string; idPrefix?: string; }): ExtensionScope
+function extensionScope({ plugin, idPrefix, }: { plugin: DeclaringPlugin; idPrefix?: string; }): ExtensionScope
 ```
 
 ### fetchApiRef
@@ -1440,11 +1450,6 @@ function readNavigationOrigin(state: unknown): NavigationOrigin | undefined
 function readQueryOptions<TInput, TOutput>({ proc, input, }: { proc: { queryOptions: (options: { input: TInput; }) => { queryKey: readonly unknown[]; }; call: (input: TInput) => Promise<TOutput>; }; input: TInput; }): { queryKey: readonly unknown[]; queryFn: () => Promise<TOutput>; }
 ```
 
-### readScopeOf
-```ts
-function readScopeOf({ filtered, viaGlobalRule, }: { filtered: boolean; viaGlobalRule: boolean; }): ReadScope
-```
-
 ### readScopeParams
 ```ts
 function readScopeParams({ params, }: { params: URLSearchParams; }): ScopeUrlState
@@ -1462,7 +1467,7 @@ function registerDisplayNameNamespace({ def, pluginId, }: { def: DisplayNameName
 
 ### registerMentionRoutes
 ```ts
-function registerMentionRoutes({ type, displayName, toRoute, }: Pick<MentionProvider, "type" | "displayName" | "toRoute">): void
+function registerMentionRoutes({ type, label: displayName, toRoute, }: Pick<MentionProvider, "type" | "label" | "toRoute">): void
 ```
 
 ### remoteEntryFor
@@ -1517,7 +1522,7 @@ function resolvePluginRoutes({ plugin, plugins, }: { plugin: FrontendPlugin; plu
 
 ### resolveReadState
 ```ts
-function resolveReadState<TData>({ callerEnabled, allowed, accessLoading, scope, query, }: { callerEnabled: boolean; allowed: boolean; accessLoading: boolean; scope: ReadScope; query: ReadQuerySnapshot<TData>; }): ReadState<TData>
+function resolveReadState<TData>({ callerEnabled, allowed, accessLoading, scope, query, }: { callerEnabled: boolean; allowed: boolean; accessLoading: boolean; scope: ReadCoverage; query: ReadQuerySnapshot<TData>; }): ReadState<TData>
 ```
 
 ### resolveRedirect
@@ -1577,7 +1582,7 @@ function slotContextEquals(a: Context, b: Context): boolean
 
 ### staticRead
 ```ts
-function staticRead<TData>(read: { state: "denied" | "loading" | "idle"; } | { state: "error"; error: Error; } | { state: "ready"; data: TData; scope?: ReadScope; }, controls?: Partial<ReadControls>): GatedRead<TData>
+function staticRead<TData>(read: { state: "denied" | "loading" | "idle"; } | { state: "error"; error: Error; } | { state: "ready"; data: TData; scope?: ReadCoverage; }, controls?: Partial<ReadControls>): GatedRead<TData>
 ```
 
 ### subscribeCaughtErrors

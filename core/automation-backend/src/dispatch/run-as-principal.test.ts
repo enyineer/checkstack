@@ -1,11 +1,16 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned, type RpcClient } from "@checkstack/backend-api";
+import { type RpcClient } from "@checkstack/backend-api";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { defineAction, type DefinedActionOf } from "@checkstack/automation-backend-api";
 import { dispatchTrigger } from "./engine";
-import { defineAccessRule, definePluginMetadata, testPluginMetadata } from "@checkstack/common";
+import {
+  defineAccessRule,
+  definePluginMetadata,
+  testPluginMetadata,
+  Versioned,
+} from "@checkstack/common";
 import { makeDispatchDeps, testPlugin } from "./test-fixtures";
 import type { DispatchDeps, LoadedAutomation } from "./types";
 import { createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
@@ -53,7 +58,7 @@ function makeProbeAction(): {
           rpcClient.forPlugin as unknown as () => { __appId: string }
         )();
         seen.push(tag.__appId);
-        return { success: true };
+        return { ok: true };
       },
     }),
   };
@@ -144,10 +149,7 @@ describe("automation runs as its `runAs` service account", () => {
  * `rpcClient`. Without this, merely being able to author automations would grant
  * the ability to act on any integration.
  */
-const thingManageRule = defineAccessRule(
-  definePluginMetadata(testPluginMetadata({ pluginId: "test" })),
-  { label: "Thing", labelPlural: "Things", resource: "thing", level: "manage", description: "Manage things" },
-);
+const thingManageRule = defineAccessRule({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "test" })), label: "Thing", labelPlural: "Things", resource: "thing", level: "manage", description: "Manage things" });
 
 describe("action requiredAccessRules enforced against runAs", () => {
   /** A probe action that requires `test.thing.manage` to run. */
@@ -165,7 +167,7 @@ describe("action requiredAccessRules enforced against runAs", () => {
         requiredAccessRules: [thingManageRule],
         execute: async () => {
           ran.value = true;
-          return { success: true };
+          return { ok: true };
         },
       }),
     };

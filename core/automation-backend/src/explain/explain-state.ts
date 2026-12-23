@@ -1,6 +1,6 @@
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { AutomationDefinition } from "@checkstack/automation-common";
-import type { AutomationHealthStateProvider } from "@checkstack/automation-backend-api";
+import type { AutomationHealthStateProvider } from "@checkstack/automation-backend-api/host";
 import {
   SUBJECT_SCOPE_ROOT,
   runSubjectScope,

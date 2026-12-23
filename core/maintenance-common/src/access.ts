@@ -8,10 +8,9 @@ import { maintenanceMessages } from "./messages";
  * schedules, reschedules and deletes. Bulk endpoints use the same rules with an
  * instanceAccess override at the contract level.
  */
-export const maintenanceResource = defineResource(
-  pluginMetadata,
-  "maintenance",
-  {
+export const maintenanceResource = defineResource({
+  plugin: pluginMetadata,
+  id: "maintenance",
     label: maintenanceMessages.maintenanceWindow,
     labelPlural: maintenanceMessages.maintenanceWindows,
     levels: {
@@ -25,8 +24,7 @@ export const maintenanceResource = defineResource(
           "Manage planned maintenances - schedule, reschedule, edit any update, delete, and use bulk actions",
       },
     },
-  },
-);
+  });
 
 /**
  * "See sensitive detail": internal-audience updates, internal links and the
@@ -35,7 +33,8 @@ export const maintenanceResource = defineResource(
  * capability requires the View internal maintenance updates capability.
  * Enforced in the read handlers (audience grading), not on a procedure.
  */
-export const maintenanceInternalRule = defineAccessRule(pluginMetadata, {
+export const maintenanceInternalRule = defineAccessRule({
+  plugin: pluginMetadata,
   resource: "maintenance-internal", label: "Maintenance internals", labelPlural: "Maintenance internals",
   level: "read",
   description:

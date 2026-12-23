@@ -2,7 +2,6 @@ import path from "node:path";
 import fs from "node:fs";
 import {
   coreServices,
-  type Hook,
   type HookUnsubscribe,
   type SafeDatabase,
   type ServiceRef,
@@ -21,6 +20,7 @@ import {
   pluginErrorCodeOf,
   type PluginErrorCode,
   type PluginIdentity,
+  type Hook,
 } from "@checkstack/common";
 import { getPluginSchemaName } from "@checkstack/drizzle-helper";
 import type { AnyContractRouter } from "@orpc/contract";

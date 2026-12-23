@@ -1,7 +1,8 @@
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import type { Logger, RpcClient, SafeDatabase } from "@checkstack/backend-api";
+import type { RpcClient, SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { CacheManager, CacheProvider } from "@checkstack/cache-api";
 import type { StatusPageLayout } from "@checkstack/status-page-common";
 import {

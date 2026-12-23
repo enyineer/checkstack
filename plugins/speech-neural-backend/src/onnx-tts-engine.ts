@@ -39,8 +39,8 @@ const STYLE_SIZE = 256;
 /** What is different between the model families. */
 export interface OnnxTtsSpec {
   id: string;
-  displayName: string;
-  priority: number;
+  label: string;
+  precedence: number;
   defaultVoice: string;
   /** Voice ids the model offers (for the error message of an unknown one). */
   voiceIds: readonly string[];
@@ -193,13 +193,13 @@ export function createOnnxTtsEngine({
       const started = performance.now();
       const modelPath = paths.model;
       if (!modelPath)
-        throw new Error(`${spec.displayName}: the model file is not installed`);
+        throw new Error(`${spec.label}: the model file is not installed`);
       const [session, vocab] = await Promise.all([
         runtime.createSession({ modelPath, threads }),
         spec.readVocab({ files: paths }),
       ]);
       log(
-        `${spec.displayName} loaded in ${Math.round(performance.now() - started)} ms (${threads} thread(s))`,
+        `${spec.label} loaded in ${Math.round(performance.now() - started)} ms (${threads} thread(s))`,
       );
       return {
         key,
@@ -226,7 +226,7 @@ export function createOnnxTtsEngine({
     if (known) return known;
     if (!spec.voiceIds.includes(voice)) {
       throw new Error(
-        `${spec.displayName} has no voice "${voice}". Choose one of: ${spec.voiceIds.join(", ")}.`,
+        `${spec.label} has no voice "${voice}". Choose one of: ${spec.voiceIds.join(", ")}.`,
       );
     }
     const table = await spec.readVoice({ files: loaded.paths, voice });
@@ -258,11 +258,11 @@ export function createOnnxTtsEngine({
     )
       throw new Error(
         spoken === "en"
-          ? `${spec.displayName} speaks English only, not "${locale}"`
-          : `${spec.displayName} voice "${chosen}" speaks ${spoken}, not "${locale}"`,
+          ? `${spec.label} speaks English only, not "${locale}"`
+          : `${spec.label} voice "${chosen}" speaks ${spoken}, not "${locale}"`,
       );
     if (route.engine === "espeak" && !espeakPhonemize)
-      throw new Error(`${spec.displayName} cannot speak "${chosen}" here.`);
+      throw new Error(`${spec.label} cannot speak "${chosen}" here.`);
     const loaded = await load();
     // The platform passes the administrator's words that occur in the text; the built-in ones come first.
     const segments = segmentsOf({
@@ -311,10 +311,10 @@ export function createOnnxTtsEngine({
 
   return {
     id: spec.id,
-    displayName: spec.displayName,
+    label: spec.label,
     libraryEntryId: spec.id,
     locales: ["en"],
-    priority: spec.priority,
+    precedence: spec.precedence,
     chunked: true,
     pronunciations: DEFAULT_PRONUNCIATIONS,
     async checkAvailable() {

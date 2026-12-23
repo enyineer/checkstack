@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import {
   createRoutes,
   settingsSectionRoute,
@@ -33,9 +34,10 @@ export const metricstreamRoutes = {
   pluginId: home.pluginId,
   routes: {
     ...settingsRoutes.routes,
-    ...createRoutes(
-      "metricstream",
-      {
+    ...createRoutes({
+      plugin: pluginMetadata,
+      mount: "/signals",
+      routes: {
         detail: {
           path: "/metrics/streams/:streamId",
           // Under Explore > Signals, NOT the settings list: readers open a
@@ -49,7 +51,6 @@ export const metricstreamRoutes = {
           legacy: ["/metricstream/:streamId"],
         },
       },
-      { mount: "/signals" },
-    ).routes,
+    }).routes,
   },
 };

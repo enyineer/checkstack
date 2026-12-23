@@ -193,7 +193,7 @@ describe("maintenance router bulkDeleteMaintenances", () => {
 
     expect(removeNotificationResource).toHaveBeenCalledTimes(1);
     expect(removeNotificationResource).toHaveBeenCalledWith({
-      targetTypeId: maintenanceTarget.targetTypeId,
+      targetTypeId: maintenanceTarget.id,
       resourceKey: "m-ok",
     });
   });
@@ -239,13 +239,13 @@ describe("maintenance router addUpdate notification", () => {
     const payload = (
       notifyFollowers.mock.calls[0] as unknown[] | undefined
     )?.[0] as { alertTypeId?: string; about?: unknown } | undefined;
-    expect(payload?.alertTypeId).toBe(maintenanceAlertType.alertTypeId);
+    expect(payload?.alertTypeId).toBe(maintenanceAlertType.id);
     expect(payload?.about).toEqual([
       {
-        targetTypeId: maintenanceTarget.targetTypeId,
+        targetTypeId: maintenanceTarget.id,
         resourceKey: "m-ok",
         parents: [
-          { targetTypeId: catalogSystemTarget.targetTypeId, resourceKey: "sys-1" },
+          { targetTypeId: catalogSystemTarget.id, resourceKey: "sys-1" },
         ],
       },
     ]);

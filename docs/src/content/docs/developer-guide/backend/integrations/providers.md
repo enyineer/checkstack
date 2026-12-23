@@ -7,7 +7,7 @@ An **integration provider** describes one kind of external system (Jira, Microso
 
 ## Provider interface
 
-The interface lives in [`core/integration-backend/src/provider-types.ts`](https://github.com/enyineer/checkstack/blob/main/core/integration-backend/src/provider-types.ts):
+The interface lives in [`core/integration-backend-api/src/provider.ts`](https://github.com/enyineer/checkstack/blob/main/core/integration-backend-api/src/provider.ts):
 
 ```ts
 interface IntegrationProvider<TConnection = undefined>
@@ -15,13 +15,13 @@ interface IntegrationProvider<TConnection = undefined>
   // From RegistryDefinition: id, label, description?, icon?
 
   /** Site-wide connection config (schema, version, migrations). */
-  config?: Versioned<TConnection>;
+  config: Versioned<TConnection>;
 
   /** Setup help shown on the provider's connections page. */
   documentation?: ProviderDocumentation;
 
   /** Called when an operator clicks "Test connection". */
-  testConnection?(config: TConnection): Promise<TestConnectionResult>;
+  testConnection?(params: { config: TConnection }): Promise<ConnectionTestOutcome>;
 
   /** Options for `x-options-resolver` fields in action config forms. */
   getConnectionOptions?(
@@ -29,9 +29,11 @@ interface IntegrationProvider<TConnection = undefined>
   ): Promise<ConnectionOption[]>;
 }
 
-interface TestConnectionResult {
-  success: boolean;
-  message?: string;
+interface ConnectionTestOutcome {
+  ok: boolean;
+  message: Text;
+  details?: string;
+  durationMs?: number;
 }
 
 interface ProviderDocumentation {
@@ -59,7 +61,6 @@ Use zod with the config helpers from `@checkstack/backend-api`. Credential field
 ```ts
 // src/provider.ts
 import { z } from "zod";
-import { configString, secret } from "@checkstack/backend-api";
 
 export const MyServiceConnectionConfigSchema = z.object({
   baseUrl: configString({}).url().max(2048).describe("Service API URL"),
@@ -76,12 +77,14 @@ export type MyServiceConnectionConfig = z.infer<
 
 ```ts
 // src/provider.ts (continued)
-import { Versioned } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
-import type {
-  IntegrationProvider,
-  TestConnectionResult,
-} from "@checkstack/integration-backend";
+import {
+  extractErrorMessage,
+  type ConnectionTestOutcome,
+  configString,
+  secret,
+  Versioned,
+} from "@checkstack/common";
+import type { IntegrationProvider } from "@checkstack/integration-backend-api";
 
 export const MYSERVICE_PROVIDER_LOCAL_ID = "myservice";
 
@@ -101,17 +104,17 @@ export const myServiceProvider: IntegrationProvider<MyServiceConnectionConfig> =
     externalDocsUrl: "https://docs.example.com/api",
   },
 
-  async testConnection(config): Promise<TestConnectionResult> {
+  async testConnection({ config }): Promise<ConnectionTestOutcome> {
     try {
       const response = await fetch(`${config.baseUrl}/health`, {
         headers: { Authorization: `Bearer ${config.apiToken}` },
         signal: AbortSignal.timeout(5_000),
       });
       return response.ok
-        ? { success: true, message: "Connection successful" }
-        : { success: false, message: `Server returned ${response.status}` };
+        ? { ok: true, message: "Connection successful" }
+        : { ok: false, message: `Server returned ${response.status}` };
     } catch (error) {
-      return { success: false, message: extractErrorMessage(error) };
+      return { ok: false, message: extractErrorMessage(error) };
     }
   },
 };
@@ -126,7 +129,7 @@ Register it from `init` through `integrationProviderExtensionPoint`, next to the
 ```ts
 // src/index.ts
 import { createBackendPlugin } from "@checkstack/backend-api";
-import { integrationProviderExtensionPoint } from "@checkstack/integration-backend";
+import { integrationProviderExtensionPoint } from "@checkstack/integration-backend-api";
 import { automationActionExtensionPoint } from "@checkstack/automation-backend-api";
 import { pluginMetadata } from "@checkstack/integration-myservice-common";
 import { myServiceProvider } from "./provider";
@@ -154,7 +157,7 @@ export default createBackendPlugin({
 
 A failed test may return the raw text of the error. The platform turns a system code (`getaddrinfo ENOTFOUND jira.example.com`) into a sentence ("Could not resolve host "jira.example.com".") and keeps the raw text under `details`.
 
-The extension point erases each provider at the registry boundary with `defineIntegrationProvider`, which wraps `testConnection` and `getConnectionOptions` so they receive configs parsed through the provider's schema. Call `defineIntegrationProvider` yourself only to register into a registry directly in a test.
+The extension point erases each provider at the registry boundary: it wraps `testConnection` and `getConnectionOptions` so they receive configs parsed through the provider's schema.
 
 ## Dynamic options for action config forms
 
@@ -208,7 +211,7 @@ export const createTicketConfigSchema = z.object({
 import type {
   ConnectionOption,
   GetConnectionOptionsParams,
-} from "@checkstack/integration-backend";
+} from "@checkstack/integration-backend-api";
 
 // Inside the myServiceProvider object:
 async getConnectionOptions(
@@ -256,7 +259,6 @@ An action opts into the connection picker by setting `connectionProviderId` to t
 
 ```ts
 import { defineAction } from "@checkstack/automation-backend-api";
-import { Versioned } from "@checkstack/backend-api";
 import { pluginMetadata } from "@checkstack/integration-myservice-common";
 
 // Derived from the plugin's own metadata, so it matches the `qualifiedId`
@@ -283,7 +285,7 @@ The automation editor's bridge (`useConnectionOptionResolvers`) then resolves th
 An action reads its connection with `connectionStore.getConnectionForProvider`. Pass the SAME provider object you registered: the store finds the registered provider by identity, checks that the connection belongs to it, and parses the stored config through the provider's versioned schema. The config type is inferred from that schema, so reading a field the schema does not declare is a compile error.
 
 ```ts
-import { connectionStoreRef } from "@checkstack/integration-backend";
+import { connectionStoreRef } from "@checkstack/integration-backend-api";
 import { myServiceProvider } from "./provider";
 
 // Inside defineAction({ ... }):
@@ -294,7 +296,7 @@ execute: async ({ config, getService }) => {
     connectionId: config.connectionId,
   });
   if (!connection) {
-    return { success: false, error: `Connection not found: ${config.connectionId}` };
+    return { ok: false, error: `Connection not found: ${config.connectionId}` };
   }
   // connection.config: MyServiceConnectionConfig, parsed, credentials resolved
   return createTicket({ config: connection.config, projectKey: config.projectKey });

@@ -1,17 +1,15 @@
 import { z } from "zod";
+import type { IntegrationProvider, ConnectionOption, GetConnectionOptionsParams } from "@checkstack/integration-backend-api";
 import {
+  defineForm,
+  extractErrorMessage,
+  field,
+  type ConnectionTestOutcome,
   Versioned,
   configString,
   secret,
   migrationChain,
-} from "@checkstack/backend-api";
-import type {
-  IntegrationProvider,
-  TestConnectionResult,
-  ConnectionOption,
-  GetConnectionOptionsParams,
-} from "@checkstack/integration-backend";
-import { defineForm, extractErrorMessage, field } from "@checkstack/common";
+} from "@checkstack/common";
 import { pluginMetadata } from "@checkstack/integration-jira-common";
 import type { JiraField } from "@checkstack/integration-jira-common";
 import { createJiraClientFromConfig } from "./jira-client";
@@ -423,7 +421,7 @@ If a property is missing, the placeholder will be preserved in the output for de
       config,
     }: {
       config: JiraConnectionConfig;
-    }): Promise<TestConnectionResult> {
+    }): Promise<ConnectionTestOutcome> {
       const minimalLogger = {
         debug: () => {},
         info: () => {},

@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { defineCollectorResult } from "@checkstack/common";
+import {
+  defineCollectorResult,
+  Versioned,
+  configString,
+} from "@checkstack/common";
 /**
  * `operation-latency` collector: assert on ONE service/operation's latency +
  * error profile within a window - e.g. `p95Ms > 500` for a slow endpoint, or
@@ -13,7 +17,6 @@ import { defineCollectorResult } from "@checkstack/common";
  */
 
 import { field } from "@checkstack/common";
-import { Versioned, configString } from "@checkstack/backend-api";
 import {
   VersionedAggregated,
   aggregatedAverage,

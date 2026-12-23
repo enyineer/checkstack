@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { teamsStrategy } from "./index";
 
 const logger: Logger = {
@@ -38,7 +38,7 @@ const send = () =>
 describe("Teams 429 mapping", () => {
   it("returns Graph's Retry-After seconds as retryAfterMs", async () => {
     stubGraph({ message: new Response("{}", { status: 429, headers: { "Retry-After": "10" } }) });
-    expect(await send()).toMatchObject({ success: false, retryAfterMs: 10_000 });
+    expect(await send()).toMatchObject({ ok: false, retryAfterMs: 10_000 });
   });
 
   it("falls back to 60s when Graph sends no hint", async () => {

@@ -23,7 +23,9 @@ import {
 afterEach(cleanup);
 
 const metadata = testPluginMetadata({ pluginId: "demo" });
-const { rules } = defineResource(metadata, "widget", {
+const { rules } = defineResource({
+  plugin: metadata,
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: { read: { description: "r" }, manage: { description: "m" } },
@@ -35,8 +37,9 @@ const shared = {
   docs: { summary: "Fixture" },
 } as const;
 const ListSchema = z.object({ page: z.number(), names: z.array(z.string()) });
-const DemoApi = createClientDefinition(
-  {
+const DemoApi = createClientDefinition({
+  plugin: metadata,
+  contract: {
     list: proc({ ...shared, operationType: "query", access: [rules.read] })
       .input(z.object({ page: z.number() }))
       .output(ListSchema),
@@ -44,8 +47,7 @@ const DemoApi = createClientDefinition(
       .input(z.object({ name: z.string() }))
       .output(z.object({ ok: z.literal(true) })),
   },
-  metadata,
-);
+});
 type List = z.infer<typeof ListSchema>;
 
 /** Mounts `use` over a real query layer whose answers the test provides. */

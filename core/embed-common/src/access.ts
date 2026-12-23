@@ -12,7 +12,9 @@ import { pluginMetadata } from "./plugin-metadata";
  * access, because a host entity ref is not a Checkstack system id and no
  * declarative `instanceAccess` mode can name the resolved system.
  */
-export const embedResource = defineResource(pluginMetadata, "widget", {
+export const embedResource = defineResource({
+  plugin: pluginMetadata,
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: {

@@ -26,7 +26,7 @@ describe("createVersionedRpcClient", () => {
       baseUrl: "http://internal:3000",
       send,
     });
-    const api = createClientDefinition(contract, testPluginMetadata({ pluginId: "vclient" }));
+    const api = createClientDefinition({ plugin: testPluginMetadata({ pluginId: "vclient" }), contract });
     const typed = client.forPlugin(api) as { ping: () => Promise<unknown> };
     await typed.ping();
     expect(urls[0]).toBe("http://internal:3000/api/vclient/v1/ping");
@@ -38,10 +38,7 @@ describe("createVersionedRpcClient", () => {
       baseUrl: "http://internal:3000",
       send,
     });
-    const api = createClientDefinition(
-      contract,
-      testPluginMetadata({ pluginId: "vclient2", apiVersion: 2 }),
-    );
+    const api = createClientDefinition({ plugin: testPluginMetadata({ pluginId: "vclient2", apiVersion: 2 }), contract });
     const typed = client.forPlugin(api) as { ping: () => Promise<unknown> };
     await typed.ping();
     expect(urls[0]).toBe("http://internal:3000/api/vclient2/v2/ping");
@@ -49,8 +46,8 @@ describe("createVersionedRpcClient", () => {
 
   test("an explicit version override wins, and clients are cached per version", () => {
     const client = createVersionedRpcClient({ baseUrl: "http://x" });
-    const v1 = createClientDefinition(contract, testPluginMetadata({ pluginId: "vclient3" }));
-    const v2 = createClientDefinition(contract, testPluginMetadata({ pluginId: "vclient3" }), { version: 2 });
+    const v1 = createClientDefinition({ plugin: testPluginMetadata({ pluginId: "vclient3" }), contract });
+    const v2 = createClientDefinition({ plugin: testPluginMetadata({ pluginId: "vclient3" }), contract, version: 2 });
     expect(client.forPlugin(v1)).toBe(client.forPlugin(v1));
     expect(client.forPlugin(v1)).not.toBe(client.forPlugin(v2));
   });

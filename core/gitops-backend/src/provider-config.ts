@@ -19,16 +19,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function currentConfigVersion({
   type,
 }: {
-  type: Pick<GitOpsProviderType, "storedConfig">;
+  type: Pick<GitOpsProviderType, "config">;
 }): number {
-  return type.storedConfig?.version ?? 1;
+  return type.config?.version ?? 1;
 }
 
 /**
  * The stored type-specific config carried forward to the type's CURRENT
  * version. A row written before the type changed its stored shape (its
  * `config_version` is older) runs the type's migration chain; a row at the
- * current version, or a type with no `storedConfig`, passes through unchanged.
+ * current version, or a type with no `config`, passes through unchanged.
  * Secret fields are still encrypted here: a migration moves them as opaque
  * strings.
  */
@@ -37,12 +37,12 @@ export async function migrateStoredConfig({
   config,
   version,
 }: {
-  type: Pick<GitOpsProviderType, "storedConfig">;
+  type: Pick<GitOpsProviderType, "config">;
   config: unknown;
   /** The row's `config_version`. */
   version: number;
 }): Promise<unknown> {
-  const stored = type.storedConfig;
+  const stored = type.config;
   if (!stored || version >= stored.version) return config;
   const migrated = await stored.migrateRecord({
     version,

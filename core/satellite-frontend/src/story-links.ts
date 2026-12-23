@@ -9,7 +9,7 @@ import { SatelliteApi, pluginMetadata, satelliteRoutes } from "@checkstack/satel
  * read, resolves to null and the link is hidden.
  */
 export const satelliteStoryLinkResolver = defineStoryLinkResolver({
-  scope: extensionScope(pluginMetadata),
+  scope: extensionScope({ plugin: pluginMetadata }),
   namespace: "satellite",
   resolve: async ({ links, client }) => {
     const api = client(SatelliteApi);

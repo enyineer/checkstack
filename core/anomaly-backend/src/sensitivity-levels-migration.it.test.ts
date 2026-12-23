@@ -209,12 +209,12 @@ describe.skipIf(!isIntegrationEnabled())("migration 0010: sensitivity levels (re
     );
     for (const { config } of templates) {
       const parsed = await anomalySettingsConfig.safeParse(asEnvelope(config));
-      expect(parsed.success).toBe(true);
+      expect(parsed.ok).toBe(true);
     }
     const assignments = await run(`SELECT config FROM "anomaly_assignments"`);
     for (const { config } of assignments) {
       const parsed = await anomalyAssignmentConfig.safeParse(asEnvelope(config));
-      expect(parsed.success).toBe(true);
+      expect(parsed.ok).toBe(true);
     }
   });
 });

@@ -7,7 +7,7 @@ import {
   QueryErrorState,
 } from "@checkstack/ui";
 import { Webhook } from "lucide-react";
-import type { PluginIcon } from "@checkstack/ui";
+import type { PluginIcon } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { IntegrationApi, integrationRoutes } from "@checkstack/integration-common";

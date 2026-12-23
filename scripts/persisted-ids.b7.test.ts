@@ -290,6 +290,12 @@ async function capture(): Promise<Snapshot> {
   };
 }
 
+/**
+ * The snapshot put the plugin id in front of ids that already carried it
+ * (`triage.triage.acknowledge`). The stored id is the one with a single prefix.
+ */
+const storedId = (id: string) => id.replace(/^([a-z0-9-]+)\.\1\./, "$1.");
+
 describe("typed-id refactor keeps every persisted id byte-identical", () => {
   it("matches the pre-refactor snapshot", async () => {
     const current = await capture();
@@ -376,7 +382,7 @@ describe("typed-id refactor keeps every persisted id byte-identical", () => {
     }
     for (const key of ["artifactTypes", "triggers"] as const) {
       const have = new Set(current[key]);
-      expect({ key, missing: before[key].filter((id) => !have.has(id)) }).toEqual({
+      expect({ key, missing: before[key].filter((id) => !have.has(storedId(id))) }).toEqual({
         key,
         missing: [],
       });
@@ -394,13 +400,13 @@ describe("typed-id refactor keeps every persisted id byte-identical", () => {
     for (const [action, produced] of Object.entries(before.produces)) {
       const moved = MIGRATED_PRODUCES[action];
       const expected = moved?.from === produced ? moved.to : produced;
-      expect({ action, produces: current.produces[action] }).toEqual({
+      expect({ action, produces: current.produces[storedId(action)] }).toEqual({
         action,
         produces: expected,
       });
     }
     for (const [action, consumed] of Object.entries(before.consumes)) {
-      expect({ action, consumes: current.consumes[action] }).toEqual({
+      expect({ action, consumes: current.consumes[storedId(action)] }).toEqual({
         action,
         consumes: consumed,
       });

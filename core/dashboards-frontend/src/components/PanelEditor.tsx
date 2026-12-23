@@ -72,7 +72,7 @@ function newQuery({
     systemId === null ? panel.queries.at(-1)?.systemId : undefined;
   return {
     refId: nextRefId({ existing: panel.queries.map((q) => q.refId) }),
-    dataSourceId: dataSource.metadata.dataSourceId,
+    dataSourceId: dataSource.metadata.id,
     query: dataSource.metadata.defaultQuery({
       systemId: systemId ?? querySystemId ?? "",
     }),
@@ -113,7 +113,7 @@ const DataSourceSelect: React.FC<{
       {[...dataSources.values()].map(({ metadata }) => {
         const Icon = metadata.icon ?? Database;
         return (
-          <SelectItem key={metadata.dataSourceId} value={metadata.dataSourceId}>
+          <SelectItem key={metadata.id} value={metadata.id}>
             <span className="flex items-center gap-2">
               <Icon className="h-3.5 w-3.5 text-muted-foreground" />
               {resolveText(metadata.label)}
@@ -269,8 +269,8 @@ const VisualizationPicker: React.FC<{
       const Icon = metadata.icon;
       return (
         <OptionCard
-          key={metadata.visualizationId}
-          value={metadata.visualizationId}
+          key={metadata.id}
+          value={metadata.id}
           icon={Icon ? <Icon /> : undefined}
           title={resolveText(metadata.label)}
           description={resolveText(metadata.description)}

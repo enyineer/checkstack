@@ -10,8 +10,8 @@ export const anomalyTourContribution = defineTourContribution({
   chapters: [
   defineTourChapter({
     plugin: pluginMetadata,
-    key: "anomalies",
-    title: "Anomalies",
+    id: "anomalies",
+    label: "Anomalies",
     promise: "Anomalies flag metrics that drift outside their usual range.",
     order: 35,
     since: "1.0.0",

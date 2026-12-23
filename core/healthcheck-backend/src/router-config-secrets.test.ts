@@ -1,7 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { z } from "zod";
 import { call } from "@orpc/server";
-import { secret, Versioned } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/common";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { internalSecretName } from "@checkstack/secrets-common";
 import type {

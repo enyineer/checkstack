@@ -1,5 +1,4 @@
-import { testPluginMetadata } from "@checkstack/common";
-import { Versioned } from "@checkstack/backend-api";
+import { testPluginMetadata, Versioned } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { createMockLogger, createMockQueueManager } from "@checkstack/test-utils-backend";

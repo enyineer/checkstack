@@ -4,7 +4,6 @@ import {
   coreServices,
   type SafeDatabase,
   implementContract,
-  toJsonSchema,
 } from "@checkstack/backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
 import {
@@ -14,7 +13,10 @@ import {
 import {
   resolveText,
   pluginPackageTypeSchema,
-  pluginSourceSchema, corePluginMetadata } from "@checkstack/common";
+  pluginSourceSchema,
+  corePluginMetadata,
+  toJsonSchema,
+} from "@checkstack/common";
 import type { PluginManager } from "../plugin-manager";
 import type { ServiceRegistry } from "./service-registry";
 import type { PluginEventRecorder } from "./plugin-event-recorder";

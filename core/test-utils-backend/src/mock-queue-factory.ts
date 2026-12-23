@@ -6,11 +6,10 @@ import type {
   RecurringJobInfo,
   RecurringJobDetails,
 } from "@checkstack/queue-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 import {
   eraseWorker,
   resolveJobNames,
-  type Logger,
   type WorkerDefinition,
   type WorkerHandle,
   type WorkerRegistrar,

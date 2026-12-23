@@ -32,10 +32,10 @@ export const sloContract = {
    */
   listObjectives: proc({
     ai: {
-      title: "List SLO objectives",
+      label: "List SLO objectives",
       effect: "read",
       callAssistant: true,
-      name: "slo.listObjectives",
+      id: "slo.listObjectives",
       description:
         "List service-level objectives with their current status and error budget, including which are missed or at risk. Use this when asked which SLO is missed or breached, or what is wrong. Pass systemIds (ids from {{tool:catalog.listSystems}}) to list only the objectives of those systems.",
       core: true,
@@ -80,7 +80,7 @@ export const sloContract = {
    */
   getObjective: proc({
     ai: {
-      title: "Get SLO objective",
+      label: "Get SLO objective",
       effect: "read",
       callAssistant: true,
       description:
@@ -110,7 +110,7 @@ export const sloContract = {
    */
   getObjectivesForSystem: proc({
     ai: {
-      title: "Get SLO objectives for system",
+      label: "Get SLO objectives for system",
       effect: "read",
       callAssistant: true,
       description:
@@ -137,7 +137,7 @@ export const sloContract = {
    */
   getBulkObjectivesForSystems: proc({
     ai: {
-      title: "Get SLO objectives for systems",
+      label: "Get SLO objectives for systems",
       effect: "read",
       callAssistant: true,
       description:
@@ -187,7 +187,7 @@ export const sloContract = {
       idempotent: false,
     },
     ai: {
-      title: "Create SLO objective",
+      label: "Create SLO objective",
       effect: "mutate",
       description:
         "Create a service-level objective for a system (a target percentage over a rolling window, based on its health checks). The system id comes from {{tool:catalog.listSystems}}; to measure one health check only, pass a check assigned to that system ({{tool:healthcheck.getSystemAssociations}}).",
@@ -223,7 +223,7 @@ export const sloContract = {
       idempotent: true,
     },
     ai: {
-      title: "Update SLO objective",
+      label: "Update SLO objective",
       effect: "mutate",
       description:
         "Change an existing service-level objective. Omitted fields keep their value. Find the objective id with {{tool:slo.listObjectives}}.",
@@ -269,7 +269,7 @@ export const sloContract = {
       idempotent: true,
     },
     ai: {
-      title: "Delete SLO objective",
+      label: "Delete SLO objective",
       effect: "destructive",
       description:
         "Delete a service-level objective together with its downtime events, daily snapshots and history. Find the objective id with {{tool:slo.listObjectives}}.",
@@ -294,7 +294,7 @@ export const sloContract = {
    */
   getDowntimeEvents: proc({
     ai: {
-      title: "Get SLO downtime events",
+      label: "Get SLO downtime events",
       effect: "read",
       callAssistant: true,
       description:
@@ -329,7 +329,7 @@ export const sloContract = {
    */
   getDailySnapshots: proc({
     ai: {
-      title: "Get SLO daily snapshots",
+      label: "Get SLO daily snapshots",
       effect: "read",
       callAssistant: true,
       description:
@@ -369,7 +369,7 @@ export const sloContract = {
    */
   getStreaks: proc({
     ai: {
-      title: "Get SLO streaks",
+      label: "Get SLO streaks",
       effect: "read",
       callAssistant: true,
       description:
@@ -390,7 +390,7 @@ export const sloContract = {
    */
   getAchievements: proc({
     ai: {
-      title: "Get SLO achievements",
+      label: "Get SLO achievements",
       effect: "read",
       callAssistant: true,
       description:
@@ -409,7 +409,7 @@ export const sloContract = {
    */
   getRecentMilestones: proc({
     ai: {
-      title: "Get recent SLO milestones",
+      label: "Get recent SLO milestones",
       effect: "read",
       callAssistant: true,
       description:
@@ -448,4 +448,4 @@ export const sloContract = {
     ),
 };
 
-export const SloApi = createClientDefinition(sloContract, pluginMetadata);
+export const SloApi = createClientDefinition({ plugin: pluginMetadata, contract: sloContract });

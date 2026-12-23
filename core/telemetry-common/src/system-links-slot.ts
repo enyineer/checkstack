@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createSlot } from "@checkstack/frontend-api";
 import type { Text } from "@checkstack/common";
 
@@ -54,6 +55,4 @@ export interface StreamSystemLinksSlotContext {
  * @example
  * <ExtensionSlot slot={StreamSystemLinksSlot} context={context} />
  */
-export const StreamSystemLinksSlot = createSlot<StreamSystemLinksSlotContext>(
-  "telemetry.stream-system-links",
-);
+export const StreamSystemLinksSlot = createSlot<StreamSystemLinksSlotContext>({ plugin: pluginMetadata, id: "stream-system-links" });

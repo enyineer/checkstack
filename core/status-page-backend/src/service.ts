@@ -7,6 +7,7 @@ import {
   resolveText,
   toInputJsonSchema,
   type ReadScope,
+  type Logger,
 } from "@checkstack/common";
 import {
   emitResourceLifecycle,
@@ -14,7 +15,8 @@ import {
   type EmitHookFn,
   type SafeDatabase,
   type RpcClient,
-  type Logger, notFound } from "@checkstack/backend-api";
+  notFound,
+} from "@checkstack/backend-api";
 import {
   statusPageResourceTypes,
   StatusPageVisibilitySchema,

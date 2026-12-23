@@ -42,7 +42,7 @@ Offer your own procedures the same way: export a definition from your `-common` 
 ```ts
 import { createClientDefinition } from "@checkstack/common";
 
-export const WidgetApi = createClientDefinition(widgetContract, pluginMetadata);
+export const WidgetApi = createClientDefinition({ plugin: pluginMetadata, contract: widgetContract });
 ```
 
 ### Who the other plugin sees

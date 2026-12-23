@@ -88,4 +88,4 @@ A failing automation raises a problem too: **Automation failing** opens when a r
 
 ## Start from a template
 
-The **Open a problem while an SLO's error budget is low** template (Automations > Templates) opens a warning problem when an objective drops below 25% of its error budget and closes it once the budget recovers. It shows the open, wait and close pattern in one run.
+The **Open a problem while an SLO has little downtime left** template (Automations > Templates) opens a warning problem when an objective drops below 25% of its error budget and closes it once the budget recovers. It shows the open, wait and close pattern in one run.

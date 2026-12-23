@@ -19,6 +19,16 @@ function file(args: {
   return args;
 }
 
+const metadataFile = file({
+  path: "core/demo-common/src/plugin-metadata.ts",
+  packageName: "@checkstack/demo-common",
+  text: `export const pluginMetadata = definePluginMetadata({ pluginId: "demo", title: "Demo" });`,
+});
+
+/** The catalog of `files` and the demo plugin's metadata, which names the plugin. */
+const extract = ({ files }: { files: CatalogSourceFile[] }) =>
+  extractCatalog({ files: [...files, metadataFile] });
+
 const slotsFile = file({
   path: "core/demo-common/src/slots.ts",
   packageName: "@checkstack/demo-common",
@@ -40,22 +50,23 @@ export interface CardContext {
  * @example
  * createSlotExtension(CardSlot, {});
  */
-export const CardSlot = createSlot<CardContext>("demo.cards");
+export const CardSlot = createSlot<CardContext>({ plugin: pluginMetadata, id: "cards" });
 
 /** A slot with inline context and metadata. */
-export const BadgeSlot = createSlot<{ label: string }, { order?: number }>(
-  "demo.badges",
-);
+export const BadgeSlot = createSlot<{ label: string }, { order?: number }>({
+  plugin: pluginMetadata,
+  id: "badges",
+});
 
 /** A slot with no type arguments. */
-export const BareSlot = createSlot("demo.bare");
+export const BareSlot = createSlot({ plugin: pluginMetadata, id: "bare" });
 
 /** Defined, then exported through a list. */
-const ListedSlot = createSlot<undefined>("demo.listed");
+const ListedSlot = createSlot<undefined>({ plugin: pluginMetadata, id: "listed" });
 export { ListedSlot };
 
 /** Not exported, so not part of the catalog. */
-const PrivateSlot = createSlot("demo.private");
+const PrivateSlot = createSlot({ plugin: pluginMetadata, id: "private" });
 void PrivateSlot;
 `,
 });
@@ -65,7 +76,7 @@ const pointsFile = file({
   packageName: "@checkstack/demo-backend",
   text: `
 import { createExtensionPoint } from "@checkstack/backend-api";
-import type { Thing } from "@checkstack/demo-common";
+import { pluginMetadata, type Thing } from "@checkstack/demo-common";
 
 export interface ThingExtensionPoint {
   /** Register a thing. */
@@ -77,13 +88,13 @@ export interface ThingExtensionPoint {
 
 /** Register things the demo plugin should know about. */
 export const thingExtensionPoint =
-  createExtensionPoint<ThingExtensionPoint>("demo.thing");
+  createExtensionPoint<ThingExtensionPoint>({ plugin: pluginMetadata, id: "thing" });
 `,
 });
 
 describe("extractCatalog", () => {
   test("finds a slot with a referenced context type and its members", () => {
-    const { entries, problems } = extractCatalog({ files: [slotsFile] });
+    const { entries, problems } = extract({ files: [slotsFile] });
     expect(problems).toEqual([]);
     const card = entries.find((e) => e.name === "CardSlot");
     expect(card).toMatchObject({
@@ -104,7 +115,7 @@ describe("extractCatalog", () => {
   });
 
   test("describes inline context and metadata types", () => {
-    const { entries } = extractCatalog({ files: [slotsFile] });
+    const { entries } = extract({ files: [slotsFile] });
     const badge = entries.find((e) => e.name === "BadgeSlot");
     expect(badge?.type?.text).toBe("{ label: string }");
     expect(badge?.type?.members.map((m) => m.name)).toEqual(["label"]);
@@ -112,7 +123,7 @@ describe("extractCatalog", () => {
   });
 
   test("a slot without type arguments has no type, and unexported consts are skipped", () => {
-    const { entries } = extractCatalog({ files: [slotsFile] });
+    const { entries } = extract({ files: [slotsFile] });
     expect(entries.find((e) => e.name === "BareSlot")?.type).toBeUndefined();
     expect(entries.map((e) => e.name)).not.toContain("PrivateSlot");
     // exported through `export { ListedSlot }`
@@ -125,7 +136,7 @@ describe("extractCatalog", () => {
       packageName: "@checkstack/demo-common",
       text: "export interface Thing { id: string }",
     });
-    const { entries, problems } = extractCatalog({
+    const { entries, problems } = extract({
       files: [pointsFile, common],
     });
     expect(problems).toEqual([]);
@@ -152,7 +163,7 @@ describe("extractCatalog", () => {
       packageName: "@checkstack/demo-common",
       text: `export { CardSlot } from "./slots";\nexport * from "./slots";`,
     });
-    const { entries } = extractCatalog({ files: [barrel, slotsFile] });
+    const { entries } = extract({ files: [barrel, slotsFile] });
     const cards = entries.filter((e) => e.id === "demo.cards");
     expect(cards).toHaveLength(1);
     expect(cards[0]?.file).toBe("core/demo-common/src/slots.ts");
@@ -162,9 +173,9 @@ describe("extractCatalog", () => {
     const bad = file({
       path: "core/demo-common/src/bad.ts",
       packageName: "@checkstack/demo-common",
-      text: `import { createSlot } from "x";\n\nexport const NoDocSlot = createSlot("demo.nodoc");\n`,
+      text: `import { createSlot } from "x";\n\nexport const NoDocSlot = createSlot({ plugin: pluginMetadata, id: "nodoc" });\n`,
     });
-    const { entries, problems } = extractCatalog({ files: [bad] });
+    const { entries, problems } = extract({ files: [bad] });
     expect(entries).toEqual([]);
     expect(problems).toEqual([
       {
@@ -180,18 +191,18 @@ describe("extractCatalog", () => {
     const bad = file({
       path: "core/demo-common/src/bad.ts",
       packageName: "@checkstack/demo-common",
-      text: `// just a comment\nexport const LineSlot = createSlot("demo.line");\n`,
+      text: `// just a comment\nexport const LineSlot = createSlot({ plugin: pluginMetadata, id: "line" });\n`,
     });
-    expect(extractCatalog({ files: [bad] }).problems).toHaveLength(1);
+    expect(extract({ files: [bad] }).problems).toHaveLength(1);
   });
 
   test("rejects an id that is not a string literal", () => {
     const bad = file({
       path: "core/demo-common/src/bad.ts",
       packageName: "@checkstack/demo-common",
-      text: `/** Doc. */\nexport const DynamicSlot = createSlot(SOME_ID);\n`,
+      text: `/** Doc. */\nexport const DynamicSlot = createSlot({ plugin: pluginMetadata, id: SOME_ID });\n`,
     });
-    const { problems } = extractCatalog({ files: [bad] });
+    const { problems } = extract({ files: [bad] });
     expect(problems[0]?.message).toContain("string literal");
   });
 
@@ -199,33 +210,38 @@ describe("extractCatalog", () => {
     const shared = file({
       path: "core/demo-common/src/ids.ts",
       packageName: "@checkstack/demo-common",
-      text: `export const TOURS_ID = "demo.tours";`,
+      text: `export const TOURS_ID = "tours";`,
     });
     const slot = file({
       path: "core/demo-common/src/tour.ts",
       packageName: "@checkstack/demo-common",
-      text: `/** Tours. */\nexport const ToursSlot = createSlot(TOURS_ID);`,
+      text: `/** Tours. */\nexport const ToursSlot = createSlot({ plugin: pluginMetadata, id: TOURS_ID });`,
     });
-    const { entries, problems } = extractCatalog({ files: [slot, shared] });
+    const { entries, problems } = extract({ files: [slot, shared] });
     expect(problems).toEqual([]);
     expect(entries[0]?.id).toBe("demo.tours");
+  });
+
+  test("rejects a plugin it cannot read", () => {
+    const { problems } = extractCatalog({ files: [slotsFile] });
+    expect(problems[0]?.message).toContain("pluginMetadata");
   });
 
   test("reports a duplicate id", () => {
     const dup = file({
       path: "core/demo-common/src/dup.ts",
       packageName: "@checkstack/demo-common",
-      text: `/** Another. */\nexport const OtherCards = createSlot("demo.cards");\n`,
+      text: `/** Another. */\nexport const OtherCards = createSlot({ plugin: pluginMetadata, id: "cards" });\n`,
     });
-    const { problems } = extractCatalog({ files: [slotsFile, dup] });
+    const { problems } = extract({ files: [slotsFile, dup] });
     expect(problems.some((p) => p.message.includes("already defined"))).toBe(
       true,
     );
   });
 
   test("output is sorted and independent of input order", () => {
-    const forward = extractCatalog({ files: [slotsFile, pointsFile] });
-    const reverse = extractCatalog({ files: [pointsFile, slotsFile] });
+    const forward = extract({ files: [slotsFile, pointsFile] });
+    const reverse = extract({ files: [pointsFile, slotsFile] });
     expect(forward.entries.map((e) => e.id)).toEqual(
       reverse.entries.map((e) => e.id),
     );
@@ -240,7 +256,7 @@ describe("extractCatalog", () => {
 });
 
 describe("rendering", () => {
-  const { entries } = extractCatalog({ files: [slotsFile, pointsFile] });
+  const { entries } = extract({ files: [slotsFile, pointsFile] });
   const pages = renderCatalogPages({ entries });
 
   test("one page per plugin plus an index and the per-kind listings, grouped by kind", () => {

@@ -25,7 +25,10 @@
  * HTTP endpoints do. A read of the durable log data is identical on every pod.
  */
 
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { z } from "zod";
+import { Versioned } from "@checkstack/common";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
 import {
   SatelliteLogBatchSchema,
@@ -94,7 +97,7 @@ export function createLogstreamSatelliteCapabilityHandler({
   pipeline: IngestPipeline;
   logger: Logger;
   now?: () => Date;
-}): SatelliteCapabilityHandler {
+}): SatelliteCapabilityHandler<z.infer<typeof SatelliteLogBatchSchema>> {
   /**
    * Record one stream's satellite in-transit drops (best-effort: a bookkeeping
    * write must never fail an accepted batch).
@@ -113,7 +116,7 @@ export function createLogstreamSatelliteCapabilityHandler({
   }
 
   return {
-    kind: LOGSTREAM_CAPABILITY_KIND,
+    id: LOGSTREAM_CAPABILITY_KIND,
     preVersioningKind: "logstream",
     advertises: [
       {
@@ -138,17 +141,8 @@ export function createLogstreamSatelliteCapabilityHandler({
         order: 40,
       },
     ],
-    payloadVersion: 1,
+    payload: new Versioned({ version: 1, schema: SatelliteLogBatchSchema }),
     async handleTelemetryBatch({ satelliteId, payload, droppedByGroup }) {
-      const parsed = SatelliteLogBatchSchema.safeParse(payload);
-      if (!parsed.success) {
-        // A malformed payload can never become valid on resend -> terminal.
-        logger.warn(
-          `logstream: malformed satellite log batch from ${satelliteId}; dropping`,
-        );
-        return { accepted: 0, rejected: 0, retryable: false };
-      }
-
       let accepted = 0;
       let rejected = 0;
       let sawAccept = false;
@@ -163,7 +157,7 @@ export function createLogstreamSatelliteCapabilityHandler({
         { tokenId: string; config: LogStreamConfig; lines: IngestedLine[] }
       >();
 
-      for (const item of parsed.data) {
+      for (const item of payload) {
         let verdict = verdicts.get(item.streamToken);
         if (!verdict) {
           verdict = await auth.verify(item.streamToken);

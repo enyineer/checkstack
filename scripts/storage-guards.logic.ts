@@ -143,6 +143,8 @@ export interface PackageNode {
 
 const ADAPTER_DIRECTORY = /^plugins\/storage-[a-z0-9-]+-backend$/;
 const ADAPTER_CONTRACT = "@checkstack/storage-backend-api";
+/** The contract packages: the adapter interface, and the shared types and limits. */
+const ADAPTER_CONTRACTS = new Set([ADAPTER_CONTRACT, "@checkstack/storage-common"]);
 /** The platform packages: they must stay ignorant of every adapter. */
 const PLATFORM_PACKAGES = new Set([
   "@checkstack/storage-common",
@@ -152,7 +154,7 @@ const PLATFORM_PACKAGES = new Set([
 ]);
 
 /**
- * Adapters depend on the contract only; the platform never depends on an
+ * Adapters depend on the contract packages only; the platform never depends on an
  * adapter. (Dev-only test helpers such as `test-utils-backend` are fine.)
  */
 export function findAdapterDependencyViolations({
@@ -178,10 +180,10 @@ export function findAdapterDependencyViolations({
       for (const dependency of pkg.dependencies) {
         const isStoragePackage =
           PLATFORM_PACKAGES.has(dependency) || adapterNames.has(dependency);
-        if (isStoragePackage && dependency !== ADAPTER_CONTRACT) {
+        if (isStoragePackage && !ADAPTER_CONTRACTS.has(dependency)) {
           violations.push({
             path: `${pkg.directory}/package.json`,
-            message: `adapter ${pkg.name} depends on ${dependency}; adapters depend on ${ADAPTER_CONTRACT} only`,
+            message: `adapter ${pkg.name} depends on ${dependency}; adapters depend on ${[...ADAPTER_CONTRACTS].join(" and ")} only`,
           });
         }
       }

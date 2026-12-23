@@ -20,7 +20,7 @@ import type {
   AssignmentDefaults,
   InheritableAssignmentField,
 } from "@checkstack/healthcheck-common";
-import type { VersionedRecord } from "@checkstack/backend-api";
+import type { VersionedRecord } from "@checkstack/common";
 
 /**
  * Type alias for versioned state thresholds stored in the database.

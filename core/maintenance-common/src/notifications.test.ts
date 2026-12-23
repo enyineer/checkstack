@@ -14,8 +14,8 @@ describe("maintenanceFollowSubject", () => {
       targetTypeId: "maintenance.maintenance",
       resourceKey: "x-1",
       parents: [
-        { targetTypeId: catalogSystemTarget.targetTypeId, resourceKey: "s-a" },
-        { targetTypeId: catalogSystemTarget.targetTypeId, resourceKey: "s-b" },
+        { targetTypeId: catalogSystemTarget.id, resourceKey: "s-a" },
+        { targetTypeId: catalogSystemTarget.id, resourceKey: "s-b" },
       ],
     });
   });
@@ -28,7 +28,7 @@ describe("maintenanceFollowSubject", () => {
 
   it("is about the maintenance target, which hangs under catalog systems", () => {
     expect(maintenanceTarget.parents?.targetTypeId).toBe(
-      catalogSystemTarget.targetTypeId,
+      catalogSystemTarget.id,
     );
     expect(maintenanceAlertType.aboutTargets).toEqual([maintenanceTarget]);
   });

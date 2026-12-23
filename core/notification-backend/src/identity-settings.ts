@@ -1,9 +1,6 @@
 import { z } from "zod";
-import {
-  migrationChain,
-  Versioned,
-  type ConfigService,
-} from "@checkstack/backend-api";
+import { type ConfigService } from "@checkstack/backend-api";
+import { migrationChain, Versioned } from "@checkstack/common";
 import { IdentityDiscoverySchema } from "@checkstack/notification-common";
 
 /**

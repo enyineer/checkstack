@@ -59,7 +59,7 @@ function wire({ added }: { added: { systemIds: string[] } | null }) {
       },
     },
     muteSources: {
-      register: ({ source: registered }) => {
+      register: (registered) => {
         source = registered;
         return {} as ProblemMuteHandle;
       },

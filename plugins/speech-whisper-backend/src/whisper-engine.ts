@@ -10,8 +10,10 @@ import {
   type SpeechTranscript,
   type TranscriptSegment,
 } from "@checkstack/voice-backend-api";
+import { qualifyId } from "@checkstack/common";
 import { z } from "zod";
 import { WHISPER_ENTRY_ID } from "./entries";
+import { pluginMetadata } from "./plugin-metadata";
 
 /** What the engine needs from the OS: a test seam, Bun's in production. */
 export interface WhisperRuntime {
@@ -217,11 +219,12 @@ export function createWhisperEngine({
     return first === undefined ? undefined : { path: first };
   };
   return {
-    id: "whisper.cpp",
-    displayName: "whisper.cpp (English)",
+    // The name has a dot, so it is written with the plugin id.
+    id: qualifyId({ pluginId: pluginMetadata.pluginId, localId: "whisper.cpp" }),
+    label: "whisper.cpp (English)",
     libraryEntryId: WHISPER_ENTRY_ID,
     locales: ["en"],
-    priority: 0,
+    precedence: 0,
     async checkAvailable() {
       if (!runtime.locate())
         return { available: false as const, reason: WHISPER_MISSING_REASON };

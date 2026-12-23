@@ -53,7 +53,7 @@ export const voiceContract = {
     instanceAccess: { by: "listFilter" },
     docs: { summary: "List the call flows you can read." },
     ai: {
-      title: "List call flows",
+      label: "List call flows",
       effect: "read",
       description:
         "List the call flows (what a phone call says and what each key does) you can read, with scope and default flag.",
@@ -71,7 +71,7 @@ export const voiceContract = {
       errors: [FLOW_NOT_FOUND],
     },
     ai: {
-      title: "Get call flow",
+      label: "Get call flow",
       effect: "read",
       description:
         "Get one call flow with its graph (nodes, edges, entry node). Find the id with {{tool:voice.listCallFlows}}.",
@@ -94,7 +94,7 @@ export const voiceContract = {
       idempotent: false,
     },
     ai: {
-      title: "Create call flow",
+      label: "Create call flow",
       effect: "mutate",
       description:
         "Create a call flow as a graph: nodes with English texts, and edges that connect each node output (a key, no-answer, done) to the next node. Each node has a `type` from {{tool:voice.listFlowNodeTypes}} plus that type's own fields (see its configSchema). The flow is validated first (unknown or invalid nodes, unconnected outputs, unreachable nodes and loops without a retry limit are rejected).",
@@ -113,7 +113,7 @@ export const voiceContract = {
       idempotent: true,
     },
     ai: {
-      title: "Update call flow",
+      label: "Update call flow",
       effect: "mutate",
       description:
         "Rename a call flow, replace its graph or make it the default of its scope. Find the id with {{tool:voice.listCallFlows}}.",
@@ -138,7 +138,7 @@ export const voiceContract = {
       ],
     },
     ai: {
-      title: "Delete call flow",
+      label: "Delete call flow",
       effect: "destructive",
       description:
         "Permanently delete a call flow that is not the default. Find the id with {{tool:voice.listCallFlows}}.",
@@ -157,7 +157,7 @@ export const voiceContract = {
         "List the node types a call flow can use: the built-in ones and those plugins contribute.",
     },
     ai: {
-      title: "List flow node types",
+      label: "List flow node types",
       effect: "read",
       description:
         "List the node types a call flow can use (id, label, the output ports, the JSON Schema of the node's own fields and the configuration a new node starts with). Use the type id as a node's `type`.",
@@ -172,7 +172,7 @@ export const voiceContract = {
     instanceAccess: { by: "type" },
     docs: { summary: "Check a (draft) call flow without saving it." },
     ai: {
-      title: "Validate flow",
+      label: "Validate flow",
       effect: "read",
       description:
         "Check a call flow graph without saving it: every node against its type's schema, unconnected outputs, unreachable nodes and loops without a retry limit. Returns the problems, each pinned to a node.",
@@ -190,7 +190,7 @@ export const voiceContract = {
         "Render a (draft) call flow as a readable script with sample values.",
     },
     ai: {
-      title: "Preview flow",
+      label: "Preview flow",
       effect: "read",
       description:
         "Render a call flow graph as a readable script (what it says and where each output goes) with sample values.",
@@ -205,7 +205,7 @@ export const voiceContract = {
     instanceAccess: { by: "type" },
     docs: { summary: "List the voice providers." },
     ai: {
-      title: "List voice providers",
+      label: "List voice providers",
       effect: "read",
       description:
         "List the available voice providers and which one places calls.",
@@ -223,7 +223,7 @@ export const voiceContract = {
         "Get a provider's settings form and stored values (secrets removed).",
     },
     ai: {
-      title: "Get provider config",
+      label: "Get provider config",
       effect: "read",
       description: "Get the settings of a voice provider without its secrets.",
     },
@@ -241,7 +241,7 @@ export const voiceContract = {
       idempotent: true,
     },
     ai: {
-      title: "Set provider config",
+      label: "Set provider config",
       effect: "mutate",
       description: "Save the settings of a voice provider.",
     },
@@ -265,7 +265,7 @@ export const voiceContract = {
       idempotent: true,
     },
     ai: {
-      title: "Set active provider",
+      label: "Set active provider",
       effect: "mutate",
       description:
         "Choose which voice provider places calls. A SIP provider needs a text-to-speech engine installed or connected first.",
@@ -284,7 +284,7 @@ export const voiceContract = {
         "Runs the provider's own connection check with its saved settings (a SIP trunk is probed, Twilio's credentials are verified). Places no call unless a number is given. The result is a pass or fail with one sentence, never a server error.",
     },
     ai: {
-      title: "Test voice provider connection",
+      label: "Test voice provider connection",
       effect: "read",
       description:
         "Check that a voice provider's saved settings work. Persists nothing.",
@@ -308,7 +308,7 @@ export const voiceContract = {
         "The speech provider library: every engine calls can speak and listen with, its requirements, licenses and per-server install state.",
     },
     ai: {
-      title: "Get speech library",
+      label: "Get speech library",
       effect: "read",
       description:
         "List the speech library (text to speech and speech to text engines for voice calls) with requirements, privacy, cost, licenses, whether each is installed and the state on every server.",
@@ -329,7 +329,7 @@ export const voiceContract = {
       idempotent: true,
     },
     ai: {
-      title: "Install speech entry",
+      label: "Install speech entry",
       effect: "mutate",
       description:
         "Install a local speech engine from the speech library on every server. Only when the operator asks; a GPL entry needs the operator to acknowledge its license.",
@@ -352,7 +352,7 @@ export const voiceContract = {
       idempotent: true,
     },
     ai: {
-      title: "Uninstall speech entry",
+      label: "Uninstall speech entry",
       effect: "destructive",
       description:
         "Uninstall a speech engine or remove a speech server connection.",
@@ -372,7 +372,7 @@ export const voiceContract = {
       idempotent: true,
     },
     ai: {
-      title: "Configure speech server",
+      label: "Configure speech server",
       effect: "mutate",
       description:
         "Save the connection of a speech server (OpenAI-compatible API).",
@@ -392,7 +392,7 @@ export const voiceContract = {
         'Speaks "Press one to acknowledge", transcribes it back and compares. Uses the settings given, or the saved ones.',
     },
     ai: {
-      title: "Test speech server",
+      label: "Test speech server",
       effect: "read",
       description:
         "Test a speech server connection by synthesizing and transcribing a short phrase. Persists nothing.",
@@ -420,7 +420,7 @@ export const voiceContract = {
       idempotent: true,
     },
     ai: {
-      title: "Set speech defaults",
+      label: "Set speech defaults",
       effect: "mutate",
       description:
         "Choose which installed speech engine is the default per locale.",
@@ -445,7 +445,7 @@ export const voiceContract = {
       idempotent: true,
     },
     ai: {
-      title: "Set speech voice",
+      label: "Set speech voice",
       effect: "mutate",
       description:
         "Choose the voice (for example af_heart) a local text to speech model uses for calls.",
@@ -471,7 +471,7 @@ export const voiceContract = {
         "Runs the same engine, voice, pronunciations and 8 kHz telephone conversion a call uses, on the server that answers. Uses the CPU of that server for a few seconds.",
     },
     ai: {
-      title: "Preview speech",
+      label: "Preview speech",
       effect: "read",
       description:
         "Speak a short sample sentence with an installed text to speech voice. Persists nothing.",
@@ -489,7 +489,7 @@ export const voiceContract = {
       description: "Applied to every text a call speaks, on every server.",
     },
     ai: {
-      title: "List pronunciations",
+      label: "List pronunciations",
       effect: "read",
       description:
         "List how voice calls pronounce special words (your own and the built-in ones).",
@@ -509,7 +509,7 @@ export const voiceContract = {
       ],
     },
     ai: {
-      title: "Add pronunciation",
+      label: "Add pronunciation",
       effect: "mutate",
       description:
         "Add a pronunciation for a word that voice calls mispronounce.",
@@ -524,7 +524,7 @@ export const voiceContract = {
     instanceAccess: { by: "global" },
     docs: { summary: "Change a pronunciation you added.", idempotent: true },
     ai: {
-      title: "Update pronunciation",
+      label: "Update pronunciation",
       effect: "mutate",
       description: "Change a pronunciation of a word voice calls say.",
     },
@@ -538,7 +538,7 @@ export const voiceContract = {
     instanceAccess: { by: "global" },
     docs: { summary: "Remove a pronunciation you added.", idempotent: true },
     ai: {
-      title: "Delete pronunciation",
+      label: "Delete pronunciation",
       effect: "destructive",
       description: "Remove a pronunciation of a word voice calls say.",
     },
@@ -555,7 +555,7 @@ export const voiceContract = {
         "Which AI connection voice calls use for the assistant, and the connections to choose from.",
     },
     ai: {
-      title: "Get assistant settings",
+      label: "Get assistant settings",
       effect: "read",
       description:
         "Show which AI connection phone calls use for assistant-written speech and spoken answers, the connections that exist, and whether the assistant can run.",
@@ -575,7 +575,7 @@ export const voiceContract = {
       idempotent: true,
     },
     ai: {
-      title: "Set assistant settings",
+      label: "Set assistant settings",
       effect: "mutate",
       description:
         "Choose which AI connection phone calls use for assistant-written speech and spoken answers (or none). The connection's spend cap applies to calls.",
@@ -599,7 +599,7 @@ export const voiceContract = {
         "Runs the same assistant a call uses, with the caller's own permissions and read-only tools, over the sample problem's variables. Reports whether the fallback text would be spoken instead.",
     },
     ai: {
-      title: "Preview assistant text",
+      label: "Preview assistant text",
       effect: "read",
       description:
         "Preview what the call assistant would say for an assistant-written call step: the composed text, and whether the fixed fallback would be spoken instead.",
@@ -621,7 +621,7 @@ export const voiceContract = {
         "Whether calls can be placed: the speech engine, the provider and your number.",
     },
     ai: {
-      title: "Get voice status",
+      label: "Get voice status",
       effect: "read",
       description:
         "Check whether voice calls can be placed: speech engine availability, the active provider and whether the caller saved a phone number.",
@@ -656,7 +656,7 @@ export const voiceContract = {
       idempotent: false,
     },
     ai: {
-      title: "Place a test call",
+      label: "Place a test call",
       effect: "mutate",
       description:
         "Place a test phone call of a flow to the caller's own saved number. Never calls anyone else.",
@@ -679,7 +679,7 @@ export const voiceContract = {
         "returns null unless the call was placed to the caller (a test call of their own).",
     },
     ai: {
-      title: "Get call",
+      label: "Get call",
       effect: "read",
       description: "Get the status timeline of a test call you placed.",
     },
@@ -690,4 +690,4 @@ export const voiceContract = {
 
 export type VoiceContract = typeof voiceContract;
 
-export const VoiceApi = createClientDefinition(voiceContract, pluginMetadata);
+export const VoiceApi = createClientDefinition({ plugin: pluginMetadata, contract: voiceContract });

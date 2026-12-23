@@ -26,7 +26,7 @@ describe("extending-checkstack guidance", () => {
 
   test("is included for a principal with the docs tools and not without", () => {
     const withDocs = registry.buildGuidanceSections({
-      principalTools: [{ name: "ai_getDoc" }],
+      principalTools: [{ id: "ai_getDoc" }],
     });
     expect(withDocs.map((s) => s.id)).toEqual(["ai.extending-checkstack"]);
     expect(withDocs[0]?.body).toContain("ai_getDoc");

@@ -80,7 +80,7 @@ export function useSystemHubTabs({
             <HubStateProbe
               key={`${systemKey}:tab:${extension.id}`}
               reportKey={keyOf("tab", metadata.id)}
-              readGate={metadata.readGate}
+              readGate={metadata.gate}
               useState={metadata.useTabState}
               input={input}
               onReport={report}
@@ -92,7 +92,7 @@ export function useSystemHubTabs({
             <HubStateProbe
               key={`${systemKey}:section:${extension.id}`}
               reportKey={keyOf("section", extension.id)}
-              readGate={extension.metadata.readGate}
+              readGate={extension.metadata.gate}
               useState={extension.metadata.useSectionState}
               input={input}
               onReport={report}
@@ -112,7 +112,7 @@ export function useSystemHubTabs({
               {
                 id: extension.metadata.id,
                 label: resolveText(extension.metadata.label),
-                order: extension.metadata.order,
+                order: extension.metadata.order ?? 0,
                 pinned: extension.metadata.pinned,
                 configurable: extension.metadata.configurable,
                 kind: extension.metadata.kind ?? "owned",

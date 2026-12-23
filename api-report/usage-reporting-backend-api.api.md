@@ -27,7 +27,7 @@ type MetricConsentLevel = "basic" | "usage";
 
 ### MetricDescription
 ```ts
-interface MetricDescription { name: string; label: Text; description: Text; unit?: Text; }
+interface MetricDescription { id: string; label: Text; description: Text; unit?: Text; }
 ```
 
 ### MetricLabels

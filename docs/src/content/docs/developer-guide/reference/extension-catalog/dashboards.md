@@ -29,7 +29,7 @@ Metadata (`DashboardDataSourceMetadata`, extends SlotOrdering):
 
 ```ts
 /** Qualified id, `${pluginId}.${id}` - stored in each panel query. */
-dataSourceId: string;
+id: string;
 label: Text;
 description: Text;
 icon?: DashboardIcon;
@@ -51,13 +51,13 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { DashboardDataSourceSlot } from "@checkstack/dashboards-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(DashboardDataSourceSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: DataSourceQueryEditorProps
-  metadata: { /* DashboardDataSourceMetadata: fill in dataSourceId: ..., label: ..., description: ..., produces: ..., defaultQuery: ..., normalizeQuery: ..., describeQuery: ..., useQueryData: ... */ },
+  metadata: { /* DashboardDataSourceMetadata: fill in id: ..., label: ..., description: ..., produces: ..., defaultQuery: ..., normalizeQuery: ..., describeQuery: ..., useQueryData: ... */ },
 });
 ```
 
@@ -85,7 +85,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { DashboardTemplatePanelsSlot } from "@checkstack/dashboards-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(DashboardTemplatePanelsSlot, {
@@ -124,7 +124,7 @@ Metadata (`DashboardVisualizationMetadata`, extends SlotOrdering):
 
 ```ts
 /** Qualified id, `${pluginId}.${id}` - stored as the panel `type`. */
-visualizationId: string;
+id: string;
 label: Text;
 description: Text;
 icon?: DashboardIcon;
@@ -132,13 +132,9 @@ icon?: DashboardIcon;
 acceptsQueries: boolean;
 /** Frame kinds this visualization renders well (used for suggestions). */
 accepts: DataFrameKind[];
-/** Validates the CURRENT shape of `panel.options`; every field is defaulted. */
-optionsSchema: VisualizationOptionsSchema;
-/** Current schema version of `panel.options` (stored as `$v`); default 1. */
-optionsVersion: number;
-/** Typed v1 -> `optionsVersion` chain (synchronous steps); required above 1. */
-optionsMigrations?: MigrationChain<StoredDocument>;
-/** Options a new panel starts with (typed from `optionsSchema`). */
+/** The stored `panel.options` document: schema (every field is defaulted), version (stored as `$v`) and SYNCHRONOUS migrations. */
+options: Versioned<StoredDocument>;
+/** Options a new panel starts with (typed from `options`). */
 defaultOptions: Record<string, unknown>;
 /** Default grid size for a new panel. */
 defaultSize: { w: number; h: number };
@@ -157,12 +153,12 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { DashboardVisualizationSlot } from "@checkstack/dashboards-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(DashboardVisualizationSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: VisualizationProps
-  metadata: { /* DashboardVisualizationMetadata: fill in visualizationId: ..., label: ..., description: ..., acceptsQueries: ..., accepts: ..., optionsSchema: ..., optionsVersion: ..., defaultOptions: ..., defaultSize: ... */ },
+  metadata: { /* DashboardVisualizationMetadata: fill in id: ..., label: ..., description: ..., acceptsQueries: ..., accepts: ..., options: ..., defaultOptions: ..., defaultSize: ... */ },
 });
 ```

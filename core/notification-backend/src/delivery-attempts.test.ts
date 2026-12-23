@@ -3,7 +3,7 @@ import { type NotificationSendContext } from "@checkstack/notification-backend-a
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { ORPCError } from "@orpc/server";
 import {
   dispatchWithAttempt,
@@ -133,7 +133,7 @@ describe("dispatchWithAttempt", () => {
     const logger = makeLogger();
     const strategy: SendableStrategy = {
       qualifiedId: "notification-test.send",
-      send: mock(async () => ({ success: true })),
+      send: mock(async () => ({ ok: true })),
     };
 
     await dispatchWithAttempt({
@@ -181,12 +181,12 @@ describe("dispatchWithAttempt", () => {
     expect(logger.error).toHaveBeenCalled();
   });
 
-  it("records a failure row when the strategy resolves with `{ success: false }`", async () => {
+  it("records a failure row when the strategy resolves with `{ ok: false }`", async () => {
     const { inserts, db } = createInsertCapturingDb();
     const logger = makeLogger();
     const strategy: SendableStrategy = {
       qualifiedId: "notification-smtp.send",
-      send: mock(async () => ({ success: false, error: "smtp rejected" })),
+      send: mock(async () => ({ ok: false, error: "smtp rejected" })),
     };
 
     await dispatchWithAttempt({
@@ -207,7 +207,7 @@ describe("dispatchWithAttempt", () => {
     const logger = makeLogger();
     const strategy: SendableStrategy = {
       qualifiedId: "notification-test.send",
-      send: mock(async () => ({ success: true })),
+      send: mock(async () => ({ ok: true })),
     };
 
     // The dispatch helper MUST NOT reject - the dispatch loop relies
@@ -496,7 +496,7 @@ describe("dispatchWithAttempt failure kind", () => {
       logger: { debug() {}, info() {}, warn() {}, error() {} } as never,
       strategy: {
         qualifiedId: "x.chat",
-        send: async () => ({ success: false, error: "user blocked the bot", failure: "recipient-gone" }),
+        send: async () => ({ ok: false, error: "user blocked the bot", failure: "recipient-gone" }),
       },
       sendContext: {} as never,
       notificationId: "n-1",
@@ -507,7 +507,7 @@ describe("dispatchWithAttempt failure kind", () => {
         },
       },
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(failed).toHaveLength(1);
     expect(failed[0]?.failure).toBe("recipient-gone");
   });
@@ -517,7 +517,7 @@ describe("dispatchWithAttempt failure kind", () => {
     await dispatchWithAttempt({
       database: { insert: () => ({ values: async () => {} }) } as never,
       logger: { debug() {}, info() {}, warn() {}, error() {} } as never,
-      strategy: { qualifiedId: "x.chat", send: async () => ({ success: false, error: "boom" }) },
+      strategy: { qualifiedId: "x.chat", send: async () => ({ ok: false, error: "boom" }) },
       sendContext: {} as never,
       notificationId: "n-1",
       hookSink: {

@@ -39,7 +39,7 @@ import {
   storageServiceRef,
   type StorageBackend,
 } from "@checkstack/storage-backend-api";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import {
   callRouter,
@@ -531,7 +531,7 @@ describe.skipIf(!isIntegrationEnabled())(
         const result = await strategy!.send(
           sendContext({ notificationId: "n-1", ackActionId: "handle-1" }),
         );
-        expect(result).toMatchObject({ success: true });
+        expect(result).toMatchObject({ ok: true });
         expect(await placeQueuedCalls()).toBe(1);
 
         const { rows } = await testDb.pool.query(

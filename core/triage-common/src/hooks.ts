@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { defineHook } from "@checkstack/common";
 
@@ -12,7 +13,8 @@ export const triageHooks = {
    * Delivery is best effort: a failed emit never fails the acknowledge.
    */
   systemAcknowledged: defineHook({
-    id: "triage.system.acknowledged",
+    plugin: pluginMetadata,
+    id: "system.acknowledged",
     version: 1,
     description: "A system was acknowledged in triage.",
     payload: z.object({

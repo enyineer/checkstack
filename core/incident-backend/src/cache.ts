@@ -3,7 +3,7 @@ import {
   createCachedScope,
   type CachedScope,
 } from "@checkstack/cache-utils";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { IncidentService } from "./service";
 
 /**

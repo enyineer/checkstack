@@ -1,8 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import type {
-  CallEvent,
-  PlaceCallRequest,
-} from "@checkstack/voice-backend-api";
+import type { CallEvent, PlaceCallRequest } from "@checkstack/voice-common";
 import { compileCallFlow as compileFlow } from "@checkstack/voice-backend-api";
 import { createTwilioVoiceProvider } from "./provider";
 import { createTwilioRestClient } from "./rest";
@@ -161,7 +158,7 @@ describe("Twilio provider placeCall", () => {
 describe("Twilio provider test()", () => {
   it("checks the credentials when no number is given", async () => {
     const { stub, provider } = setup();
-    const result = await provider.test!({ config: TEST_CONFIG, to: "" });
+    const result = await provider.testConnection!({ config: TEST_CONFIG, to: "" });
     expect(result).toMatchObject({ ok: true });
     expect(result.message).toContain("No call was placed");
     expect(stub.requests[0]?.method).toBe("GET");
@@ -169,7 +166,7 @@ describe("Twilio provider test()", () => {
 
   it("places a short call that says one sentence, with inline TwiML and no webhooks", async () => {
     const { stub, provider } = setup();
-    const result = await provider.test!({
+    const result = await provider.testConnection!({
       config: TEST_CONFIG,
       to: "+4915112345678",
     });
@@ -185,12 +182,12 @@ describe("Twilio provider test()", () => {
     const { provider } = setup({
       failWith: { status: 401, code: 20003, message: "Authenticate" },
     });
-    const refused = await provider.test!({ config: TEST_CONFIG, to: "" });
+    const refused = await provider.testConnection!({ config: TEST_CONFIG, to: "" });
     expect(refused.ok).toBe(false);
     expect(refused.message).toContain("20003");
     expect(refused.message).not.toContain(TEST_CONFIG.authToken);
     expect(
-      (await provider.test!({ config: { accountSid: "nope" }, to: "" })).ok,
+      (await provider.testConnection!({ config: { accountSid: "nope" }, to: "" })).ok,
     ).toBe(false);
   });
 });

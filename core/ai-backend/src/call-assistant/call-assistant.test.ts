@@ -45,8 +45,8 @@ function tool({
   run?: () => Promise<unknown>;
 }): RegisteredAiTool {
   return {
-    name,
-    title: "Test tool",
+    id: name,
+    label: "Test tool",
     description: name,
     effect,
     callAssistant,

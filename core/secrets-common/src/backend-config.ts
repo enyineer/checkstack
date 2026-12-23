@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import {
   defineConfigRegistry,
@@ -13,7 +14,8 @@ import {
  * agents render and validate the same fields.
  */
 export const secretsBackendRegistry = defineConfigRegistry({
-  id: "secrets.backends",
+  plugin: pluginMetadata,
+  id: "backends",
   label: "Secrets backend",
 });
 

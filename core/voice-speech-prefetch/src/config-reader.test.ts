@@ -1,6 +1,6 @@
 import { DecryptionError, encrypt } from "@checkstack/backend-api/host";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { Versioned, secret } from "@checkstack/backend-api";
+import { Versioned, secret } from "@checkstack/common";
 import { z } from "zod";
 import { createDatabaseConfigReader } from "./config-reader";
 

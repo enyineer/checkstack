@@ -29,10 +29,8 @@ export interface WidgetRegistry {
 
 /**
  * Create the widget registry the platform reads. Widget ids are served and
- * persisted qualified (`<pluginId>.<localId>`): the contributor passes an id it
- * qualified itself (it comes from its own definition), and an id without a dot
- * is qualified with the contributing plugin. Either way the registry VERIFIES
- * the namespace is the contributor's, so a plugin cannot register into another
+ * persisted qualified (`<pluginId>.<localId>`): the host qualified the id the
+ * contributor passed, and the registry VERIFIES the namespace is the contributor's, so a plugin cannot register into another
  * plugin's namespace (`healthcheck.health` from any other plugin throws). The
  * optional `dataSource.procedure` provenance must also belong to the
  * contributor. A duplicate id throws naming both plugins; a plugin's widgets
@@ -52,9 +50,7 @@ export function createWidgetRegistry({
   });
   return {
     register({ registration, plugin }) {
-      const qualifiedId = registration.id.includes(".")
-        ? registration.id
-        : `${plugin.pluginId}.${registration.id}`;
+      const qualifiedId = registration.id;
       const procedure = registration.dataSource?.procedure;
       // (A foreign widget id is rejected by the registry below, with its own
       // message, before the provenance check matters.)

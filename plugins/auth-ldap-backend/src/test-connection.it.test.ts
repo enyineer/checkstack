@@ -102,7 +102,7 @@ describeItService("ldap", "ldapStrategy.test hook", () => {
       bindPassword: ldap.adminPassword,
       baseDN: ldap.usersDn,
     });
-    const result = await ldapStrategy.test?.({ config: parsed });
+    const result = await ldapStrategy.testConnection?.({ config: parsed });
     expect(result?.ok).toBe(true);
     expect(result?.message).toContain("matched 2 entries");
   });

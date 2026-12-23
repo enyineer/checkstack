@@ -1,6 +1,7 @@
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
-import type { EmitHookFn, Logger } from "@checkstack/backend-api";
+import type { EmitHookFn } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { sloHooks, type AchievementType } from "@checkstack/slo-common";
 
 /**

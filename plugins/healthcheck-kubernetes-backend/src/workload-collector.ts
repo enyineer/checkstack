@@ -1,6 +1,10 @@
 import { z } from "zod";
-import { field, defineCollectorResult } from "@checkstack/common";
-import { Versioned, configString } from "@checkstack/backend-api";
+import {
+  field,
+  defineCollectorResult,
+  Versioned,
+  configString,
+} from "@checkstack/common";
 import {
   VersionedAggregated,
   aggregatedAverage,

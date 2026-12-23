@@ -5,6 +5,7 @@ import {
   CORRELATION_ID_HEADER,
   proc,
   testPluginMetadata,
+  Logger,
 } from "@checkstack/common";
 import { correlationHeaders } from "./correlation-context";
 import {
@@ -13,7 +14,6 @@ import {
   RpcContext,
 } from "./rpc";
 import { createMockRpcContext } from "./internal-test-context";
-import { Logger } from "./types";
 
 const echoLoggerProcedure = proc({
   userType: "anonymous",

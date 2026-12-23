@@ -47,8 +47,8 @@ import { inArray, ilike } from "drizzle-orm";
 import {
   createSystemAccessResolver,
   createTriageChangeNotifier,
-  triageIssuesExtensionPoint,
-  triageTasksExtensionPoint,
+  triageIssueSourceExtensionPoint,
+  triageTaskSourceExtensionPoint,
   triageTimelineExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend-api";
@@ -141,10 +141,10 @@ export default createBackendPlugin({
         env.getExtensionPoint(dashboardBlockExtensionPoint).register({
           kind: "widget",
           ...defineDashboardWidgetSpec({
-            pluginMetadata,
+            plugin: pluginMetadata,
             // Qualified by the helper: `maintenance.dashboard.upcoming`.
             id: "dashboard.upcoming",
-            title: "Upcoming maintenance",
+            label: "Upcoming maintenance",
             description:
               "Scheduled maintenance windows coming up. Renders nothing when none are scheduled.",
             defaultSize: { w: 24, h: 6 },
@@ -326,7 +326,7 @@ export default createBackendPlugin({
         // tables with the SAME deriver the dashboard filler uses; triage gates
         // them on `maintenance.read` and marks the system's failing checks as
         // expected during the window.
-        env.getExtensionPoint(triageIssuesExtensionPoint).register(
+        env.getExtensionPoint(triageIssueSourceExtensionPoint).register(
           createMaintenanceTriageSource({
             service: maintenanceService,
             notifier: triageNotifier,
@@ -337,7 +337,7 @@ export default createBackendPlugin({
           createMaintenanceTimelineProvider({ service: maintenanceService }),
         );
         // "My tasks": windows starting within 24 h, for their managers.
-        env.getExtensionPoint(triageTasksExtensionPoint).register(
+        env.getExtensionPoint(triageTaskSourceExtensionPoint).register(
           createMaintenanceTaskSource({
             service: maintenanceService,
             resolver: createSystemAccessResolver(rpcClient),
@@ -361,17 +361,17 @@ export default createBackendPlugin({
           commands: [
             {
               id: "create",
-              title: "Schedule maintenance",
+              label: "Schedule maintenance",
               subtitle: "Plan a maintenance window",
-              iconName: "Wrench",
+              icon: "Wrench",
               route: resolveRoute(maintenanceRoutes.routes.create),
               gate: { procedure: maintenanceContract.createMaintenance },
             },
             {
               id: "manage",
-              title: "Manage maintenance",
+              label: "Manage maintenance",
               subtitle: "Manage maintenance windows",
-              iconName: "Wrench",
+              icon: "Wrench",
               shortcuts: ["meta+shift+m", "ctrl+shift+m"],
               route: resolveRoute(maintenanceRoutes.routes.overview),
               gate: { procedure: maintenanceContract.updateMaintenance },

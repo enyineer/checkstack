@@ -33,7 +33,7 @@ describe("statusWidgetRenderer", () => {
       component: OtherRenderer,
     });
     defineStatusWidgetRenderer({
-      scope: extensionScope({ pluginId: "acme" }),
+      scope: extensionScope({ plugin: { pluginId: "acme" } }),
       id: "latency",
       dtoSchema: LatencyDtoSchema,
       // @ts-expect-error the component draws a different DTO than the schema parses
@@ -51,7 +51,7 @@ describe("defineStatusWidgetRenderer widget type id", () => {
 
   test("qualifies the local id with the plugin id by default", () => {
     const ext = defineStatusWidgetRenderer({
-      scope: extensionScope({ pluginId: "acme" }),
+      scope: extensionScope({ plugin: { pluginId: "acme" } }),
       id: "latency",
       ...widget,
     });
@@ -60,7 +60,7 @@ describe("defineStatusWidgetRenderer widget type id", () => {
 
   test("a plugin on the alias list contributes under the declared namespace", () => {
     const ext = defineStatusWidgetRenderer({
-      scope: extensionScope({ pluginId: "incident" }),
+      scope: extensionScope({ plugin: { pluginId: "incident" } }),
       id: "incidents",
       idNamespace: "statuspage",
       ...widget,
@@ -71,7 +71,7 @@ describe("defineStatusWidgetRenderer widget type id", () => {
   test("a plugin that is not on the alias list cannot squat another namespace", () => {
     expect(() =>
       defineStatusWidgetRenderer({
-        scope: extensionScope({ pluginId: "acme" }),
+        scope: extensionScope({ plugin: { pluginId: "acme" } }),
         id: "incidents",
         idNamespace: "statuspage",
         ...widget,

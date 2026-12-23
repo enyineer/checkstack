@@ -202,7 +202,7 @@ Register a service other plugins can depend on with a `ServiceRef`:
 ```ts
 import { createServiceRef } from "@checkstack/backend-api";
 
-export const myServiceRef = createServiceRef<MyService>("myfeature.service");
+export const myServiceRef = createServiceRef<MyService>({ plugin: pluginMetadata, id: "service" });
 
 env.registerService({ ref: myServiceRef, impl: new MyService() });
 ```
@@ -220,7 +220,7 @@ An extension point is how a plugin lets other plugins contribute behavior (a str
 `env.getExtensionPoint(ref)` returns a handle already bound to your plugin, so a contribution takes one argument and never your metadata. Call it from `init`; calls made before the owner registered the point are buffered and replayed, so initialization order does not matter.
 
 ```ts
-import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
 
 init: async () => {
   const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
@@ -246,7 +246,7 @@ export interface ThingExtensionPoint {
   register(thing: ThingDefinition): void;
 }
 export const thingExtensionPoint =
-  createExtensionPoint<ThingExtensionPoint>({ id: "myfeature.thing" });
+  createExtensionPoint<ThingExtensionPoint>({ plugin: pluginMetadata, id: "thing" });
 
 // in the owner's register()
 env.registerExtensionPoint({
@@ -279,7 +279,7 @@ export const myfeatureContract = {
     access: [myfeatureAccess.read],
     instanceAccess: { by: "global" },
     docs: { summary: "List items, newest first." },
-    ai: { title: "List items", effect: "read", description: "List items, newest first." },
+    ai: { label: "List items", effect: "read", description: "List items, newest first." },
   })
     .input(z.object({ limit: z.number().int().min(1).max(200).default(50) }))
     .output(z.array(ItemSchema)),
@@ -290,7 +290,7 @@ export const myfeatureContract = {
     instanceAccess: { by: "global" },
     docs: { summary: "Delete an item." },
     ai: {
-      title: "Delete item",
+      label: "Delete item",
       effect: "destructive",
       description: "Permanently delete an item. Find the id with {{tool:myfeature.listItems}}.",
     },
@@ -299,7 +299,7 @@ export const myfeatureContract = {
     .output(z.void()),
 };
 
-export const MyfeatureApi = createClientDefinition(myfeatureContract, pluginMetadata);
+export const MyfeatureApi = createClientDefinition({ plugin: pluginMetadata, contract: myfeatureContract });
 ```
 
 `userType` is one of:
@@ -400,7 +400,9 @@ Declare a team-scopable resource once in `*-common` with `defineResource`. The n
 import { defineResource } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
-export const incidentResource = defineResource(pluginMetadata, "incident", {
+export const incidentResource = defineResource({
+  plugin: pluginMetadata,
+  id: "incident",
   label: "Incident",
   labelPlural: "Incidents",
   levels: {
@@ -413,7 +415,7 @@ export const incidentAccess = incidentResource.rules; // read, operate, manage
 export const incidentResourceTypes = { incident: incidentResource.type };
 ```
 
-`defineResource(pluginMetadata, "healthcheck", ...)` keys grants on `healthcheck.healthcheck`. Name the noun the clean thing the user manages and use `resource.type` everywhere; never type the string by hand. The backend registers the whole resource in one call:
+`defineResource({ plugin: pluginMetadata, id: "healthcheck", ... })` keys grants on `healthcheck.healthcheck`. Name the noun the clean thing the user manages and use `resource.type` everywhere; never type the string by hand. The backend registers the whole resource in one call:
 
 ```ts
 register(env) {
@@ -441,26 +443,29 @@ register(env) {
 }
 ```
 
-`provide` may be called more than once and the parts merge. Declaring `inherits` without ever supplying `links` fails the boot. The resolver's read rule is derived from the resource. `rpc.registerRouter` registers the access rules the contract uses; call `env.registerAccessRules([...])` only for rules no procedure carries. A rule that guards no team-scopable object (a settings page) is a standalone `defineAccessRule(pluginMetadata, { resource, level, description })`.
+`provide` may be called more than once and the parts merge. Declaring `inherits` without ever supplying `links` fails the boot. The resolver's read rule is derived from the resource. `rpc.registerRouter` registers the access rules the contract uses; call `env.registerAccessRules([...])` only for rules no procedure carries. A rule that guards no team-scopable object (a settings page) is a standalone `defineAccessRule({ plugin: pluginMetadata, resource, level, description })`.
 
 ### Roles get access through capabilities
 
 Plugins do not assign rules to roles. A capability is a titled bundle of rules, and the preset roles are computed from the capability registry. A resource whose rules no capability claims gets derived view, operate and edit capabilities, so a new plugin is reachable out of the box. Declare your own with `defineCapabilities` in `*-common` and `env.registerCapabilities(Object.values(...))` for finer titles, `requires` across plugins or admin-level rules.
 
 ```ts
-export const itemCapabilities = defineCapabilities(pluginMetadata, {
-  viewItems: {
-    title: "View items",
-    description: "See items.",
-    level: "view",
-    rules: [itemAccess.read],
-  },
-  manageItems: {
-    title: "Manage items",
-    description: "Create, change and delete items.",
-    level: "edit",
-    rules: [itemAccess.manage],
-    requires: ["viewItems"],
+export const itemCapabilities = defineCapabilities({
+  plugin: pluginMetadata,
+  capabilities: {
+    viewItems: {
+      title: "View items",
+      description: "See items.",
+      level: "view",
+      rules: [itemAccess.read],
+    },
+    manageItems: {
+      title: "Manage items",
+      description: "Create, change and delete items.",
+      level: "edit",
+      rules: [itemAccess.manage],
+      requires: ["viewItems"],
+    },
   },
 });
 ```
@@ -544,7 +549,8 @@ import { defineHook } from "@checkstack/common";
 import { z } from "zod";
 
 export const itemCreatedHook = defineHook({
-  id: "myfeature.item.created",
+  plugin: pluginMetadata,
+  id: "item.created",
   payload: z.object({ itemId: z.string() }),
   // bestEffort: true,  // log and swallow a delivery failure instead of throwing at the emitter
 });
@@ -554,7 +560,8 @@ The id is persisted (queued deliveries and consumer groups derive from it). A ho
 
 ```ts
 export const itemDeletedHook = defineHook({
-  id: "myfeature.item.deleted",
+  plugin: pluginMetadata,
+  id: "item.deleted",
   description: "An item was deleted; remove data keyed by its id.",
   payload: z.object({ itemId: z.string() }),
   legacyIds: ["myfeature.item.removed"], // the id before the rename
@@ -750,8 +757,13 @@ User-facing names on definitions you register (strategies, actions, widgets, res
 ```ts
 import { defineMessages, resolveText } from "@checkstack/common";
 
-const messages = defineMessages(pluginMetadata, { widget: "Widget", widgets: "Widgets" });
-const widgetResource = defineResource(pluginMetadata, "widget", {
+const messages = defineMessages({
+  plugin: pluginMetadata,
+  messages: { widget: "Widget", widgets: "Widgets" },
+});
+const widgetResource = defineResource({
+  plugin: pluginMetadata,
+  id: "widget",
   label: messages.widget,
   labelPlural: messages.widgets,
   levels: { read: { description: "View widgets" }, manage: { description: "Edit widgets" } },

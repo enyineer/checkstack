@@ -64,10 +64,10 @@ export const maintenanceContract = {
   /** List all maintenances with optional status filter */
   listMaintenances: proc({
     ai: {
-      title: "List maintenances",
+      label: "List maintenances",
       effect: "read",
       callAssistant: true,
-      name: "maintenance.list",
+      id: "maintenance.list",
       description:
         "List planned maintenance windows, optionally filtered by status, system or a title search (query), latest start first, one page at a time (limit up to 100, default 20; offset to page on; total is the full match count). Use this to see what is scheduled or in progress or to find a maintenance id.",
       core: true,
@@ -125,10 +125,10 @@ export const maintenanceContract = {
 
   getMaintenance: proc({
     ai: {
-      title: "Get maintenance",
+      label: "Get maintenance",
       effect: "read",
       callAssistant: true,
-      name: "maintenance.get",
+      id: "maintenance.get",
       description:
         "Get one maintenance window with its updates and links. Find the maintenance id with {{tool:maintenance.list}}.",
     },
@@ -157,7 +157,7 @@ export const maintenanceContract = {
   // grant directly — no wrapper key required.
   getMaintenancesForSystem: proc({
     ai: {
-      title: "Get maintenances for system",
+      label: "Get maintenances for system",
       effect: "read",
       callAssistant: true,
       description:
@@ -181,7 +181,7 @@ export const maintenanceContract = {
   // so `parent` with `record` gates on catalog.system access for each key.
   getBulkMaintenancesForSystems: proc({
     ai: {
-      title: "Get bulk maintenances for systems",
+      label: "Get bulk maintenances for systems",
       effect: "read",
       callAssistant: true,
       description:
@@ -223,7 +223,7 @@ export const maintenanceContract = {
    */
   getBulkMaintenanceUpdates: proc({
     ai: {
-      title: "Get bulk maintenance updates",
+      label: "Get bulk maintenance updates",
       effect: "read",
       callAssistant: true,
       description:
@@ -262,7 +262,7 @@ export const maintenanceContract = {
    */
   getMaintenanceWindowsForRange: proc({
     ai: {
-      title: "Get maintenance windows for range",
+      label: "Get maintenance windows for range",
       effect: "read",
       callAssistant: true,
       description:
@@ -306,9 +306,9 @@ export const maintenanceContract = {
       idempotent: false,
     },
     ai: {
-      title: "Create maintenance",
+      label: "Create maintenance",
       effect: "mutate",
-      name: "maintenance.create",
+      id: "maintenance.create",
       description: "Schedule a new maintenance window over one or more systems with a start and end time. Provide startAt/endAt as ISO 8601 timestamps; endAt must be after startAt. Find system ids with the catalog read tools first.",
       preview: {
         summary: "Create maintenance \"{input.title}\" from {input.startAt} to {input.endAt} affecting {input.systemIds.length} system(s){input.suppressNotifications? (notifications suppressed)}.",
@@ -347,9 +347,9 @@ export const maintenanceContract = {
       idempotent: true,
     },
     ai: {
-      title: "Update maintenance",
+      label: "Update maintenance",
       effect: "mutate",
-      name: "maintenance.update",
+      id: "maintenance.update",
       description: "Update an existing maintenance window by id with a partial body (only provided fields change). Provide startAt/endAt as ISO 8601 timestamps if changing them. Find the id with the maintenance read tools first.",
       preview: {
         summary: "Update maintenance \"{current.title}\".",
@@ -399,7 +399,7 @@ export const maintenanceContract = {
       idempotent: false,
     },
     ai: {
-      title: "Add maintenance update",
+      label: "Add maintenance update",
       effect: "mutate",
       description: "Post a status update (a message, optionally changing the maintenance status) to an existing maintenance window. Find the maintenance id with the maintenance read tools first.",
       preview: {
@@ -436,7 +436,7 @@ export const maintenanceContract = {
       idempotent: true,
     },
     ai: {
-      title: "Edit maintenance update",
+      label: "Edit maintenance update",
       effect: "mutate",
       description:
         "Edit the message or visibility of an existing maintenance update in place. Find the maintenance id with {{tool:maintenance.list}} and the update id with {{tool:maintenance.get}}.",
@@ -474,7 +474,7 @@ export const maintenanceContract = {
       idempotent: true,
     },
     ai: {
-      title: "Delete maintenance update",
+      label: "Delete maintenance update",
       effect: "destructive",
       description: "Delete a published status update from a maintenance window by update id and its owning maintenanceId. Destructive and cannot be undone. Find the update id and maintenanceId with the maintenance read tools first.",
       preview: {
@@ -503,9 +503,9 @@ export const maintenanceContract = {
       ],
     },
     ai: {
-      title: "Close maintenance",
+      label: "Close maintenance",
       effect: "mutate",
-      name: "maintenance.close",
+      id: "maintenance.close",
       description: "Close a maintenance window early by id, setting its status to completed, with an optional closing message. Find the id with the maintenance read tools first.",
       preview: {
         summary: "Close maintenance \"{current.title}\" early (status -> completed)[: \"{input.message}\"].",
@@ -536,7 +536,7 @@ export const maintenanceContract = {
       idempotent: false,
     },
     ai: {
-      title: "Add maintenance link",
+      label: "Add maintenance link",
       effect: "mutate",
       description: "Attach a hotlink (e.g. a change ticket or runbook URL, with an optional label) to an existing maintenance window. Find the maintenance id with the maintenance read tools first.",
       preview: {
@@ -567,7 +567,7 @@ export const maintenanceContract = {
       idempotent: true,
     },
     ai: {
-      title: "Update maintenance link",
+      label: "Update maintenance link",
       effect: "mutate",
       description:
         "Change the label or URL of a link on a maintenance. Find the maintenance id with {{tool:maintenance.list}} and the link id with {{tool:maintenance.get}}.",
@@ -593,7 +593,7 @@ export const maintenanceContract = {
       idempotent: true,
     },
     ai: {
-      title: "Remove maintenance link",
+      label: "Remove maintenance link",
       effect: "destructive",
       description: "Remove a hotlink from a maintenance window by link id and its owning maintenanceId. Destructive and cannot be undone. Find the link id and maintenanceId with the maintenance read tools first.",
       preview: {
@@ -628,9 +628,9 @@ export const maintenanceContract = {
       idempotent: true,
     },
     ai: {
-      title: "Delete maintenance",
+      label: "Delete maintenance",
       effect: "destructive",
-      name: "maintenance.delete",
+      id: "maintenance.delete",
       description: "Delete a maintenance window by id. Destructive and cannot be undone: it also removes the maintenance's updates and links. Find the id with the maintenance read tools first.",
       preview: {
         summary: "Delete maintenance \"{current.title}\". This is permanent and also removes its updates and links.",
@@ -672,7 +672,7 @@ export const maintenanceContract = {
       idempotent: true,
     },
     ai: {
-      title: "Bulk delete maintenances",
+      label: "Bulk delete maintenances",
       effect: "destructive",
       description:
         "Permanently delete several maintenances at once, including their updates and links. Returns a per-id result; ids the caller cannot manage are reported as forbidden. Find the ids with {{tool:maintenance.list}}.",
@@ -705,7 +705,7 @@ export const maintenanceContract = {
       idempotent: false,
     },
     ai: {
-      title: "Bulk close maintenances",
+      label: "Bulk close maintenances",
       effect: "mutate",
       description:
         "Close several maintenances at once, optionally with a shared message. Returns a per-id result; already-closed or forbidden ids are reported, not fatal. Find the ids with {{tool:maintenance.list}}.",
@@ -754,7 +754,4 @@ export const maintenanceContract = {
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(MaintenanceApi);
-export const MaintenanceApi = createClientDefinition(
-  maintenanceContract,
-  pluginMetadata,
-);
+export const MaintenanceApi = createClientDefinition({ plugin: pluginMetadata, contract: maintenanceContract });

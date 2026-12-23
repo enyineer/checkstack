@@ -6,9 +6,9 @@ import {
   healthStatusDataSourceSpec,
 } from "@checkstack/healthcheck-common";
 
-const ext = extensionScope(pluginMetadata);
-const HEALTH_METRICS = healthMetricsDataSourceSpec.dataSourceId;
-const HEALTH_STATUS = healthStatusDataSourceSpec.dataSourceId;
+const ext = extensionScope({ plugin: pluginMetadata });
+const HEALTH_METRICS = healthMetricsDataSourceSpec.id;
+const HEALTH_STATUS = healthStatusDataSourceSpec.id;
 
 /** Health check panels of the dashboards "Service overview" starter template. */
 export const healthcheckOverviewTemplatePanels = ext.metadata(

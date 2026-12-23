@@ -143,7 +143,7 @@ describe("createAuditRunner", () => {
     expect(problem!.title).toBe("Vulnerable script package: lodash");
     // Managers hear about it without a follow, once, idempotently.
     expect(h.sent).toHaveLength(1);
-    expect(h.sent[0]!.alertTypeId).toBe(scriptPackageVulnerabilityAlertType.alertTypeId);
+    expect(h.sent[0]!.alertTypeId).toBe(scriptPackageVulnerabilityAlertType.id);
     expect(h.sent[0]!.defaultFollowerUserIds).toEqual(["manager-1"]);
     expect(h.sent[0]!.idempotencyKey).toMatch(/^problem:/);
     expect(h.sent[0]!.subjects).toEqual([

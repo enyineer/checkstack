@@ -18,7 +18,7 @@ import { anomalyAccess } from "./access";
  */
 export const metricAnomalyProblem = defineProblemKind({
   plugin: pluginMetadata,
-  localId: "metric-anomaly",
+  id: "metric-anomaly",
   label: "Metric anomaly",
   description: "A health-check metric left its normal range or drifts away from it.",
   icon: "Activity",

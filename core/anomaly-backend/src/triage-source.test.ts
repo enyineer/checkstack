@@ -226,7 +226,7 @@ describe("createAnomalyTriageSource", () => {
       service,
       problems: { findActiveMany, dedupeKeyOf: () => "k" } as unknown as AnomalyProblemFinder,
     });
-    expect(source.sourceId).toBe("anomaly.issues");
+    expect(source.id).toBe("anomaly.issues");
     const drafts = await source.readAll();
     expect(drafts).toHaveLength(1);
     expect(drafts[0]).toMatchObject({ systemId: "sys-1", problemHref: "/problems/p1" });

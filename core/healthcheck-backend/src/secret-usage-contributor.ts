@@ -53,8 +53,8 @@ export function createHealthCheckSecretReferenceContributor({
   db: SafeDatabase<typeof schema>;
 }): SecretReferenceContributor {
   return {
-    sourceId: "healthcheck",
-    kindLabel: "Health check",
+    id: "healthcheck",
+    label: "Health check",
     access: { pluginMetadata, rule: healthCheckAccess.configuration.read },
     async listReferences({ secretNames }) {
       const t = schema.healthCheckConfigurations;

@@ -1,8 +1,5 @@
-import type {
-  JobDefinition,
-  Logger,
-  SafeDatabase,
-} from "@checkstack/backend-api";
+import type { JobDefinition, SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { retentionJob } from "./jobs";
 import * as schema from "./schema";
 import {

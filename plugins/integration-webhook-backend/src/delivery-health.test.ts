@@ -89,7 +89,7 @@ describe("Webhook deliveries failing problem", () => {
     const [problem] = sim.problems();
     expect(problem?.state).toBe("open");
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.alertTypeId).toBe(webhookDeliveryAlertType.alertTypeId);
+    expect(sent[0]!.alertTypeId).toBe(webhookDeliveryAlertType.id);
     expect(sent[0]!.defaultFollowerUserIds).toEqual(["admin-1"]);
     expect(sent[0]!.idempotencyKey).toMatch(/^problem:/);
     expect(sent[0]!.title).toBe(`Webhook deliveries to ${ENDPOINT} are failing`);

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/storage-common";
 import { createServiceRef } from "@checkstack/backend-api";
 import type { Text } from "@checkstack/common";
 import type { StorageSizeClass } from "@checkstack/storage-common";
@@ -19,7 +20,7 @@ export interface StorageNamespaceDefinition {
    * What people call the feature ("Script packages", "Voice speech"), shown as
    * the title on the Storage page.
    */
-  title: Text;
+  label: Text;
   /** One line: what the feature keeps here (shown on the Storage page). */
   description: Text;
   /**
@@ -138,4 +139,4 @@ export interface StorageService {
  * consumed by every feature that keeps files.
  */
 export const storageServiceRef =
-  createServiceRef<StorageService>("storage.service");
+  createServiceRef<StorageService>({ plugin: pluginMetadata, id: "service" });

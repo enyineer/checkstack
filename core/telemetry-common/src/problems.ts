@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { resolveRoute, Versioned } from "@checkstack/common";
 import {
-  createAlertTypeFactory,
+  defineAlertType,
   createCollapseKeyBuilder,
   createSubjectKindBuilder,
   defineNotificationTarget,
@@ -26,7 +26,7 @@ export const TELEMETRY_SOURCE_DEFAULT_RECOVERY_MS = 5 * 60_000;
  */
 export const telemetrySourceFailingProblem = defineProblemKind({
   plugin: pluginMetadata,
-  localId: "source-failing",
+  id: "source-failing",
   label: "Telemetry source failing",
   description: "A telemetry source failed several runs in a row, so no data comes in from it.",
   icon: "Radio",
@@ -55,28 +55,25 @@ export interface TelemetrySourceFollowResource {
 
 /** Telemetry sources as a follow target (the "Source health" alerts are about one). */
 export const telemetrySourceTarget = defineNotificationTarget({
-  pluginMetadata,
-  localId: "source",
+  plugin: pluginMetadata,
+  id: "source",
   resourceKind: "telemetry-source",
   keyOf: ({ sourceId }: TelemetrySourceFollowResource) => sourceId,
   labelOf: ({ sourceName }) => sourceName,
   linkOf: () => resolveRoute(telemetryRoutes.routes.sources),
 });
 
-const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
-
 export const telemetrySourceHealthAlertType = defineAlertType({
-  localId: "source-health",
+  plugin: pluginMetadata,
+  id: "source-health",
   about: [telemetrySourceTarget],
-  display: {
-    title: "Telemetry source health",
-    description: "A telemetry source failing and recovering.",
-    iconName: "Radio",
-  },
+  label: "Telemetry source health",
+  description: "A telemetry source failing and recovering.",
+  icon: "Radio",
 });
 
 /** Names the source a notification is about (digests, chat cards). */
-export const createTelemetrySourceSubject = createSubjectKindBuilder(pluginMetadata, "source");
+export const createTelemetrySourceSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "source" });
 
 /** One thread per source. */
-export const telemetrySourceCollapseKey = createCollapseKeyBuilder(pluginMetadata, "source");
+export const telemetrySourceCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "source" });

@@ -10,11 +10,6 @@
 type CompatibilityIssue = z.infer<typeof compatibilityIssueSchema>;
 ```
 
-### GithubPluginSource
-```ts
-type GithubPluginSource = z.infer<typeof githubPluginSourceSchema>;
-```
-
 ### InstallChange
 ```ts
 type InstallChange = z.infer<typeof installChangeSchema>;
@@ -55,11 +50,6 @@ type InstallSource = z.infer<typeof installSourceSchema>;
 type InstalledPlugin = z.infer<typeof installedPluginSchema>;
 ```
 
-### NpmPluginSource
-```ts
-type NpmPluginSource = z.infer<typeof npmPluginSourceSchema>;
-```
-
 ### PluginDataConflict
 ```ts
 type PluginDataConflict = z.infer<typeof pluginDataConflictSchema>;
@@ -77,17 +67,7 @@ type PluginInstanceState = z.infer<typeof pluginInstanceStateSchema>;
 
 ### PluginManagerApi
 ```ts
-const PluginManagerApi: ClientDefinition<{ listExtensionPoints: ContractProcedureBuilderWithInputOutput<z.ZodVoid, z.ZodObject<{ extensionPoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; owner: z.ZodOptional<z.ZodString>; singleContributor: z.ZodBoolean; contributors: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; contributions: z.ZodArray<z.ZodObject<{ method: z.ZodString; id: z.ZodOptional<z.Z ...[len=11185 sha1=cfbaf5c62231]
-```
-
-### PluginSource
-```ts
-type PluginSource = z.infer<typeof pluginSourceSchema>;
-```
-
-### TarballPluginSource
-```ts
-type TarballPluginSource = z.infer<typeof tarballPluginSourceSchema>;
+const PluginManagerApi: ClientDefinition<{ listExtensionPoints: ContractProcedureBuilderWithInputOutput<z.ZodVoid, z.ZodObject<{ extensionPoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; owner: z.ZodOptional<z.ZodString>; singleContributor: z.ZodBoolean; contributors: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; contributions: z.ZodArray<z.ZodObject<{ method: z.ZodString; id: z.ZodOptional<z.Z ...[len=11185 sha1=b7d55e7a26cb]
 ```
 
 ### UninstallPreview
@@ -177,7 +157,7 @@ const pluginManagerAccess: { view: AccessRule; manage: AccessRule; }
 
 ### pluginManagerContract
 ```ts
-const pluginManagerContract: { listExtensionPoints: ContractProcedureBuilderWithInputOutput<z.ZodVoid, z.ZodObject<{ extensionPoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; owner: z.ZodOptional<z.ZodString>; singleContributor: z.ZodBoolean; contributors: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; contributions: z.ZodArray<z.ZodObject<{ method: z.ZodString; id: z.ZodOptional<z.ZodString>; } ...[len=11172 sha1=c4c359d97442]
+const pluginManagerContract: { listExtensionPoints: ContractProcedureBuilderWithInputOutput<z.ZodVoid, z.ZodObject<{ extensionPoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; owner: z.ZodOptional<z.ZodString>; singleContributor: z.ZodBoolean; contributors: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; contributions: z.ZodArray<z.ZodObject<{ method: z.ZodString; id: z.ZodOptional<z.ZodString>; } ...[len=11172 sha1=77222dd2411b]
 ```
 
 ### pluginManagerRoutes
@@ -198,11 +178,6 @@ const pluginMetadata: { pluginId: string; title: string; }
 ### pluginOriginLabel
 ```ts
 function pluginOriginLabel({ installedByYou, }: { installedByYou: boolean; }): "Built in" | "Installed by you"
-```
-
-### pluginSourceSchema
-```ts
-const pluginSourceSchema: z.ZodObject<{ type: z.ZodString; }, z.core.$loose>
 ```
 
 ### pluginmanagerCapabilities

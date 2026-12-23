@@ -27,7 +27,7 @@ function makeRpcClient() {
 describe("notify-follower tools", () => {
   it("system tool: metadata + dispatches the health alert type about the system", async () => {
     const tool = createNotifySystemFollowersTool();
-    expect(tool.name).toBe("healthcheck.notifySystemFollowers");
+    expect(tool.id).toBe("healthcheck.notifySystemFollowers");
     expect(tool.effect).toBe("mutate");
     expect(tool.requiredAccessRules).toEqual([
       "notification.notification.operate",
@@ -56,7 +56,7 @@ describe("notify-follower tools", () => {
       subjects: Array<{ kind: string; id: string; name: string }>;
       action?: { label: string; url: string };
     };
-    expect(call.alertTypeId).toBe(healthStatusAlertType.alertTypeId);
+    expect(call.alertTypeId).toBe(healthStatusAlertType.id);
     expect(call.about).toEqual([
       { targetTypeId: "catalog.system", resourceKey: "sys-1" },
     ]);
@@ -86,7 +86,7 @@ describe("notify-follower tools", () => {
 
   it("group tool: dispatches about the group itself with a group subject", async () => {
     const tool = createNotifySystemGroupFollowersTool();
-    expect(tool.name).toBe("healthcheck.notifySystemGroupFollowers");
+    expect(tool.id).toBe("healthcheck.notifySystemGroupFollowers");
     const { rpcClient, notifyMock } = makeRpcClient();
     await tool.execute({
       input: {
@@ -103,7 +103,7 @@ describe("notify-follower tools", () => {
       about: FollowSubject[];
       subjects: Array<{ kind: string; id: string }>;
     };
-    expect(call.alertTypeId).toBe(healthStatusAlertType.alertTypeId);
+    expect(call.alertTypeId).toBe(healthStatusAlertType.id);
     expect(call.about).toEqual([
       { targetTypeId: "catalog.group", resourceKey: "grp-1" },
     ]);

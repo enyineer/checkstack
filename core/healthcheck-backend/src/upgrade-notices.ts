@@ -16,7 +16,7 @@ export function healthcheckUpgradeNotices({
       id: "problems-instead-of-flips",
       since: "1.0.0",
       kind: "changed",
-      title: "A check that keeps failing and recovering sends fewer messages",
+      label: "A check that keeps failing and recovering sends fewer messages",
       body:
         "A failing check opens one problem, and the problem closes once the check stayed healthy for its recovery time. A check that goes up and down sends four messages in all instead of one per change. The number of good runs you required was converted into a recovery time.",
       link: {
@@ -28,7 +28,7 @@ export function healthcheckUpgradeNotices({
       id: "rules-keep-old-comparison",
       since: "1.0.0",
       kind: "changed",
-      title: "Your health check rules give the same results as before",
+      label: "Your health check rules give the same results as before",
       body:
         "New rules treat a missing field as a failure and never turn text into numbers. The rules you already had keep comparing the old way. A rule moves to the new comparison when you change what it compares, or with one click under its More options.",
       link: {

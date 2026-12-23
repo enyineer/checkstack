@@ -28,7 +28,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { TriageGroupActionsSlot } from "@checkstack/triage-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(TriageGroupActionsSlot, {
@@ -58,7 +58,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { TriageGroupDetailSlot } from "@checkstack/triage-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(TriageGroupDetailSlot, {
@@ -90,7 +90,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { TriageOwnerAssignSlot } from "@checkstack/triage-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(TriageOwnerAssignSlot, {
@@ -122,7 +122,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { TriageSummarySlot } from "@checkstack/triage-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(TriageSummarySlot, {
@@ -155,7 +155,7 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { WallLinkEnvironmentPickerSlot } from "@checkstack/triage-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(WallLinkEnvironmentPickerSlot, {
@@ -187,7 +187,7 @@ Metadata (`WallLinkViewMetadata`, extends SlotOrdering):
 
 ```ts
 /** The wall-link view this extension handles: the qualified id, e.g. `dashboards.dashboard`. */
-view: WallLinkView;
+viewId: WallLinkView;
 /** Sentence-case label of the choice in the create dialog ("Dashboard"). */
 label: Text;
 /** The scope a link to the picked target freezes (a dashboard view returns `{ kind: "dashboard", dashboardId }`). The view owns its scope's shape; triage only stores it and hands it back to the view's backend provider. */
@@ -204,12 +204,12 @@ Usage:
 import { extensionScope } from "@checkstack/frontend-api";
 import { WallLinkViewSlot } from "@checkstack/triage-common";
 
-const ext = extensionScope(pluginMetadata); // adds your plugin id to every id
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
 
 // in createFrontendPlugin({ extensions: [...] })
 ext.slot(WallLinkViewSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: WallLinkViewProps
-  metadata: { /* WallLinkViewMetadata: fill in view: ..., label: ..., scopeOf: ..., targetIdOf: ..., TargetPicker: ... */ },
+  metadata: { /* WallLinkViewMetadata: fill in viewId: ..., label: ..., scopeOf: ..., targetIdOf: ..., TargetPicker: ... */ },
 });
 ```

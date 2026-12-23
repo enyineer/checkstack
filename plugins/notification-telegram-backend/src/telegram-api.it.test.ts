@@ -16,7 +16,7 @@ import {
   startTestHttpServer,
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 import { createTelegramStrategy, type TelegramBotLike } from "./index";
 
@@ -84,7 +84,7 @@ describeItInProcess("notification-telegram: Telegram Bot API contract (stub)", (
   it("calls sendMessage with HTML parse mode, escaped text, a link button and previews off", async () => {
     stub.setHandler(() => ok(77));
     const result = await send();
-    expect(result).toEqual({ success: true, externalId: "77" });
+    expect(result).toEqual({ ok: true, externalId: "77" });
     const req = stub.requests[0]!;
     expect(req.method).toBe("POST");
     expect(req.path).toBe(`/bot${TOKEN}/sendMessage`);
@@ -118,7 +118,7 @@ describeItInProcess("notification-telegram: Telegram Bot API contract (stub)", (
     stub.clear();
     stub.setHandler(() => ok(101));
     const update = await send({ override: { thread: { event: "update", key: "inc.1", root: start.threadRoot } } });
-    expect(update).toEqual({ success: true, externalId: "101" });
+    expect(update).toEqual({ ok: true, externalId: "101" });
     expect((stub.requests[0]!.json as SendBody).reply_parameters).toEqual({
       message_id: 100,
       allow_sending_without_reply: true,
@@ -143,7 +143,7 @@ describeItInProcess("notification-telegram: Telegram Bot API contract (stub)", (
         : ok(200);
     });
     const result = await send({ override: { thread: { event: "update", key: "k", root: { externalId: "5" } } } });
-    expect(result).toEqual({ success: true, externalId: "200", threadRoot: { externalId: "200" } });
+    expect(result).toEqual({ ok: true, externalId: "200", threadRoot: { externalId: "200" } });
     expect((stub.requests[0]!.json as SendBody).reply_parameters?.message_id).toBe(5);
     expect((stub.requests[1]!.json as SendBody).reply_parameters).toBeUndefined();
   });
@@ -151,7 +151,7 @@ describeItInProcess("notification-telegram: Telegram Bot API contract (stub)", (
   it("surfaces Telegram's error description (403 bot blocked / 400 chat not found)", async () => {
     stub.setHandler(() => json({ ok: false, error_code: 403, description: "Forbidden: bot was blocked by the user" }, 403));
     const blocked = await send();
-    expect(blocked.success).toBe(false);
+    expect(blocked.ok).toBe(false);
     expect(blocked.error).toContain("Failed to send Telegram message");
     expect(blocked.error).toContain("Forbidden: bot was blocked by the user");
 
@@ -162,7 +162,7 @@ describeItInProcess("notification-telegram: Telegram Bot API contract (stub)", (
   it("surfaces a 401 for an invalid bot token", async () => {
     stub.setHandler(() => json({ ok: false, error_code: 401, description: "Unauthorized" }, 401));
     const result = await send({ botToken: "000:wrong" });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("Unauthorized");
     expect(stub.requests[0]!.path).toBe("/bot000:wrong/sendMessage");
   });
@@ -175,7 +175,7 @@ describeItInProcess("notification-telegram: Telegram Bot API contract (stub)", (
       ),
     );
     const result = await send();
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("retry after 7");
     expect(result.retryAfterMs).toBe(7000);
   });
@@ -200,7 +200,7 @@ describeItInProcess("notification-telegram: Telegram Bot API contract (stub)", (
       layoutConfig: undefined,
       logger,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(stub.requests).toHaveLength(1);
     const body = stub.requests[0]!.json as SendBody;
     expect(body.text).toContain("First held");

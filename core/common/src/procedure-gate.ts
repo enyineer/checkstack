@@ -222,7 +222,7 @@ export function resolveProcedureGate({
   }
 
   const ia = meta.instanceAccess;
-  const objectType = qualifyResourceType(accessRule.pluginId, accessRule.resource);
+  const objectType = qualifyResourceType({ pluginId: accessRule.pluginId, resource: accessRule.resource });
   const ownAction = teamActionForLevel({ level: accessRule.level });
 
   // No instance scoping, or the deliberate global opt-out: pure global-rule gate.

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createSlot } from "@checkstack/frontend-api";
 import type { IncidentWithSystems } from "./schemas";
 
@@ -7,4 +8,4 @@ import type { IncidentWithSystems } from "./schemas";
  */
 export const IncidentDetailsSlot = createSlot<{
   incident: IncidentWithSystems;
-}>("incident.details");
+}>({ plugin: pluginMetadata, id: "details" });

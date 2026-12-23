@@ -1,5 +1,5 @@
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
-import { integrationProviderExtensionPoint } from "@checkstack/integration-backend";
+import { integrationProviderExtensionPoint } from "@checkstack/integration-backend-api";
 import { scheduleProviderExtensionPoint } from "@checkstack/oncall-backend-api";
 import { createGoAlertIntegrationProvider } from "./integration-provider";
 import { pluginMetadata } from "./plugin-metadata";

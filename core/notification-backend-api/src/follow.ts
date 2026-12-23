@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/notification-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type {
   AlertType,
@@ -28,8 +29,9 @@ export interface NotificationFollowExtensionPoint {
 /** Make a plugin's resources followable and its notifications reach their followers. */
 export const notificationFollowExtensionPoint =
   createExtensionPoint<NotificationFollowExtensionPoint>({
-    id: "notification.follow",
-    contributions: { registerTarget: { ids: "qualified", idAt: "targetTypeId" }, registerAlertType: { ids: "qualified", idAt: "alertTypeId" } },
+    plugin: pluginMetadata,
+    id: "follow",
+    contributions: { registerTarget: { ids: "qualified" }, registerAlertType: { ids: "qualified" } },
     description: "Make a plugin's resources followable and its notifications reach their followers.",
     since: "1.0.0",
   });

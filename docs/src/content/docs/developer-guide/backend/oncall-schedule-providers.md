@@ -7,12 +7,12 @@ A schedule provider lets on-call read a rotation that lives in another tool. Thi
 
 ## The shape of a provider plugin
 
-A provider plugin depends only on platform and contract packages: `@checkstack/backend-api`, `@checkstack/common`, `@checkstack/oncall-backend-api` and, for its connection, `@checkstack/integration-backend`. It never imports `oncall-backend`. It registers two things:
+A provider plugin depends only on platform and contract packages: `@checkstack/backend-api`, `@checkstack/common`, `@checkstack/oncall-backend-api` and, for its connection, `@checkstack/integration-backend-api`. It never imports `oncall-backend`. It registers two things:
 
 | Registration | Purpose |
 | --- | --- |
 | `integrationProviderExtensionPoint` | A connection kind: URL, credentials (secrets), a connection test. Admins manage it under **Settings > Integrations**. |
-| `scheduleProviderExtensionPoint` | The `ScheduleProvider`: a label, a versioned config, declared capabilities, `test`, list schedules, list shifts and an optional alert hand-off. |
+| `scheduleProviderExtensionPoint` | The `ScheduleProvider`: a label, a versioned config, declared capabilities, `testConnection`, list schedules, list shifts and an optional alert hand-off. |
 
 ```ts
 export default createBackendPlugin({
@@ -74,7 +74,7 @@ export function createGoAlertScheduleProvider(): ScheduleProvider<GoAlertConnect
 ## Methods
 
 ```ts
-test: async ({ config }) => ({ ok: true, message: `Connected. ${n} schedules visible.` }),
+testConnection: async ({ config }) => ({ ok: true, message: `Connected. ${n} schedules visible.` }),
 listSchedules: async ({ config }) => ({ schedules: await client(config).listSchedules(), nextCursor: null }),
 listShifts: async ({ config, externalScheduleId, from, to }) => ({
   shifts: await client(config).listShifts({ scheduleId: externalScheduleId, from, to, now: now() }),
@@ -90,7 +90,7 @@ resolveAlert: ({ config, externalServiceId, externalAlertId }) =>
 
 - **Declare what you implement.** `capabilities.shifts` requires `listSchedules` and `listShifts`, `capabilities.alerts` requires `createAlert` and `resolveAlert`. Registration fails with the plugin named when a flag and its methods disagree.
 - **Lists are pages.** Return `{ schedules, nextCursor }` / `{ shifts, nextCursor }`. Return `nextCursor: null` when the answer is complete; otherwise the host calls again with the cursor you returned (at most 100 pages).
-- **`test` never throws for a bad check.** Answer `ok: false` with a sentence for people ("The API key was created for a different query"); a throw is also turned into a failed result. Never put a secret in `message` or `details`.
+- **`testConnection` never throws for a bad check.** Answer `ok: false` with a sentence for people ("The API key was created for a different query"); a throw is also turned into a failed result. Never put a secret in `message` or `details`.
 - **`listShifts` returns `[from, to)` exactly.** Clip what the API returns to the window and merge adjacent shifts of the same person. GoAlert answers from its own "now" and rounds to the minute, so the provider asks from slightly in the past (to keep the shift in progress) and clips locally. A window entirely in the past asks nothing and returns no shifts.
 - **People are `ExternalUserRef`s.** Return the provider's own id, the name and the email. Leave `checkstackUserId` null: matching to Checkstack users is on-call's job (below).
 - **Hand-off is optional.** Implement `createAlert` and `resolveAlert` only if the tool can page on its own. `externalServiceId` says where the alert goes; both methods get it, because GoAlert's generic API is keyed by the service and answers without an alert id, so the dedup key (the Checkstack page id) is the external alert id. The alert also carries the page's `severity`, a `priority` and `escalationTarget` the attachment names (both `null` when it names none) and `links` back to the page; map the ones your tool has fields for and put the rest in the details text, as GoAlert's generic API (which has none of them) does.

@@ -22,7 +22,7 @@ function automationIdOf(link: { kindId: string; resourceId: string }): string | 
  * null and the link is hidden. One read per distinct automation.
  */
 export const automationStoryLinkResolver = defineStoryLinkResolver({
-  scope: extensionScope(pluginMetadata),
+  scope: extensionScope({ plugin: pluginMetadata }),
   namespace: AUTOMATION_STORY_NAMESPACE,
   resolve: async ({ links, client }) => {
     const api = client(AutomationApi);

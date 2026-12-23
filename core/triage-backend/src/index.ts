@@ -21,18 +21,8 @@ import {
   wallLinksSettingsPage } from "@checkstack/triage-common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import * as schema from "./schema";
-import {
-  createSystemAccessResolver,
-  triageAcknowledgeExtensionPoint,
-  triageCoverageGapExtensionPoint,
-  triageIssuesExtensionPoint,
-  triageResponderExtensionPoint,
-  triageScopeExtensionPoint,
-  triageSystemDirectoryExtensionPoint,
-  triageTasksExtensionPoint,
-  triageTimelineExtensionPoint,
-  triageWallViewExtensionPoint,
-} from "@checkstack/triage-backend-api";
+import { triageSystemDirectoryExtensionPoint } from "@checkstack/triage-backend-api/host";
+import { createSystemAccessResolver, triageAcknowledgeExtensionPoint, triageCoverageGapExtensionPoint, triageIssueSourceExtensionPoint, triageResponderExtensionPoint, triageScopeExtensionPoint, triageTaskSourceExtensionPoint, triageTimelineExtensionPoint, triageWallViewExtensionPoint } from "@checkstack/triage-backend-api";
 import { createWallLinkProbeStore, createWallLinkStore } from "./wall-links";
 import { createHomePreferencesStore } from "./home-preferences-store";
 import { createCreatorViewResolver } from "./creator-view";
@@ -96,13 +86,13 @@ export default createBackendPlugin({
       | undefined;
 
     env.registerExtensionPoint({
-      ref: triageIssuesExtensionPoint,
+      ref: triageIssueSourceExtensionPoint,
       create: ({ plugin }) => ({
         register: (source) => {
           // The change subscription returns its unsubscribe; the registry calls
           // it when the contributing plugin is uninstalled.
           const unsubscribe = source.subscribe?.(({ systemIds }) =>
-            onSourceChanged?.({ sourceId: source.sourceId, systemIds }),
+            onSourceChanged?.({ sourceId: source.id, systemIds }),
           );
           registry.addSource({ source, owner: plugin, unsubscribe });
         },
@@ -128,7 +118,7 @@ export default createBackendPlugin({
       }),
     });
     env.registerExtensionPoint({
-      ref: triageTasksExtensionPoint,
+      ref: triageTaskSourceExtensionPoint,
       create: ({ plugin }) => ({
         register: (source) => registry.addTaskSource({ source, owner: plugin }),
       }),

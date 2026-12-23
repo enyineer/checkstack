@@ -1,4 +1,4 @@
-import type { ConnectionStore } from "@checkstack/integration-backend";
+import type { ConnectionStore } from "@checkstack/integration-backend-api";
 import { z } from "zod";
 import { parseStoredConfig, type Versioned } from "@checkstack/common";
 

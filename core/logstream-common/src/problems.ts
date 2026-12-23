@@ -2,7 +2,7 @@ import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { catalogSystemTarget } from "@checkstack/catalog-common";
 import {
-  createAlertTypeFactory,
+  defineAlertType,
   createCollapseKeyBuilder,
   createSubjectKindBuilder,
 } from "@checkstack/notification-common";
@@ -32,7 +32,7 @@ export const LogErrorSpikeEvidenceSchema = z.object({
  */
 export const logErrorSpikeProblem = defineProblemKind({
   plugin: pluginMetadata,
-  localId: "error-spike",
+  id: "error-spike",
   label: "Log error spike",
   description: "A log stream logged far more errors in one minute than usual.",
   icon: "ScrollText",
@@ -47,25 +47,22 @@ export const logErrorSpikeProblem = defineProblemKind({
   recovery: { defaultMs: 15 * 60_000, clear: "quiet" },
 });
 
-const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
-
 /**
  * Alerts about log streams (error spikes), delivered to followers of the
  * systems the stream is linked to.
  */
 export const logstreamAlertType = defineAlertType({
-  localId: "stream-alerts",
+  plugin: pluginMetadata,
+  id: "stream-alerts",
   about: [catalogSystemTarget],
-  display: {
-    title: "Log stream alerts",
-    description: "Error spikes in log streams linked to a system.",
-    iconName: "ScrollText",
-  },
+  label: "Log stream alerts",
+  description: "Error spikes in log streams linked to a system.",
+  icon: "ScrollText",
 });
 
 /** Collapse key of a stream's problem thread (per stream and environment). */
-export const logstreamProblemCollapseKey = createCollapseKeyBuilder(pluginMetadata, "problem");
+export const logstreamProblemCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "problem" });
 
 /** Names the log stream a problem notification is about (a chip in-app, a field in chat). */
-export const createLogStreamSubject = createSubjectKindBuilder(pluginMetadata, "stream");
+export const createLogStreamSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "stream" });
 

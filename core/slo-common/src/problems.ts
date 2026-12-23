@@ -16,7 +16,7 @@ import { SLO_TIER_LABEL } from "./status-kind";
  */
 export const sloBreachProblem = defineProblemKind({
   plugin: pluginMetadata,
-  localId: "breach",
+  id: "breach",
   label: SLO_TIER_LABEL.breaching,
   description: "An SLO used up its allowed downtime: availability is below its target.",
   icon: "Target",

@@ -246,7 +246,7 @@ export function buildAgentSdkTools({
             // confirm card; nothing commits until the human applies.
             (input) => callbacks.propose({ principal, tool: t, input });
 
-    sdkTools[t.name] = aiTool({
+    sdkTools[t.id] = aiTool({
       description: t.description,
       inputSchema,
       execute: async (input: unknown) => {
@@ -266,7 +266,7 @@ export function buildAgentSdkTools({
       // (confirm cards, applied cards) and the persisted history.
       toModelOutput: ({ output }) =>
         toUntrustedModelOutput({
-          toolName: t.name,
+          toolName: t.id,
           output: shapeAppliedResult({ tool: t, output }),
         }),
     });

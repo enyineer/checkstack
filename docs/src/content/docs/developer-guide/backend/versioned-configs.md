@@ -12,7 +12,7 @@ A stored config outlives the code that wrote it. `Versioned` names the shape of 
 The unified API for handling versioned data:
 
 ```typescript
-import { Versioned, migrationChain } from "@checkstack/backend-api";
+import { Versioned, migrationChain } from "@checkstack/common";
 
 // Define your versioned type
 const configType = new Versioned({
@@ -95,7 +95,6 @@ export type HttpCheckConfig = z.infer<typeof httpCheckConfigSchema>;
 ### 2. Create a versioned type
 
 ```typescript
-import { Versioned } from "@checkstack/backend-api";
 
 export const httpCheckConfig = new Versioned({
   version: 1,
@@ -176,7 +175,6 @@ const configV2 = z.object({
 ### Add the migration and bump the version
 
 ```typescript
-import { Versioned, migrationChain } from "@checkstack/backend-api";
 
 export const httpCheckConfig = new Versioned({
   version: 2,
@@ -201,7 +199,6 @@ omitted). A step that reads a field the previous version does not have, or a
 chain whose last step produces the wrong shape, is a compile error:
 
 ```typescript
-import { Versioned, migrationChain } from "@checkstack/backend-api";
 
 export const httpCheckConfig = new Versioned({
   version: 4,

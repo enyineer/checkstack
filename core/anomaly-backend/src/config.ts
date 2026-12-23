@@ -1,7 +1,6 @@
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
-import type { VersionedRecord } from "@checkstack/backend-api";
-import { migrationChain } from "@checkstack/common";
+import type { VersionedRecord } from "@checkstack/common";
+import { migrationChain, Versioned } from "@checkstack/common";
 import {
   AnomalySettingsSchema,
   PartialAnomalySettingsSchema,

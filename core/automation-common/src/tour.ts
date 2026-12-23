@@ -10,8 +10,8 @@ export const automationTourContribution = defineTourContribution({
   chapters: [
   defineTourChapter({
     plugin: pluginMetadata,
-    key: "automations",
-    title: "Automations",
+    id: "automations",
+    label: "Automations",
     promise: "Automations react to events and do the routine work for you.",
     order: 80,
     since: "1.0.0",

@@ -18,7 +18,7 @@
  */
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import { extractErrorMessage } from "@checkstack/common";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 import type { AutomationStore } from "../automation-store";
 import type { LatchStore } from "../dispatch/latch-store";

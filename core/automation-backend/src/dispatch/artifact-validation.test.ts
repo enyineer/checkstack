@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
@@ -35,7 +35,7 @@ function producingAction(artifact: unknown): DefinedAction {
       schema: z.object({}),
     }),
     produces: ticketType,
-    execute: async () => ({ success: true, artifact }),
+    execute: async () => ({ ok: true, artifact }),
   });
 }
 

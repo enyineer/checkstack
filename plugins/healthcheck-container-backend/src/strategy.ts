@@ -1,10 +1,6 @@
 import { z } from "zod";
-import {
-  Versioned,
-  configString,
-  MAX_URL_CHARS,
-  MAX_IDENTIFIER_CHARS,
-} from "@checkstack/backend-api";
+import { MAX_URL_CHARS, MAX_IDENTIFIER_CHARS } from "@checkstack/backend-api";
+import { Versioned, configString } from "@checkstack/common";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,

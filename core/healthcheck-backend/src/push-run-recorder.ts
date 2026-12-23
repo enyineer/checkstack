@@ -2,7 +2,6 @@ import { and, eq } from "drizzle-orm";
 import { extractErrorMessage } from "@checkstack/common";
 import type {
   AdvisoryLockService,
-  Logger,
   SafeDatabase,
 } from "@checkstack/backend-api";
 import type {
@@ -16,7 +15,7 @@ import { isPushStrategy } from "@checkstack/healthcheck-backend-api";
 import type { CollectorRunContext } from "@checkstack/healthcheck-backend-api";
 import type { CatalogApi } from "@checkstack/catalog-common";
 import type { MaintenanceApi } from "@checkstack/maintenance-common";
-import type { InferClient } from "@checkstack/common";
+import type { InferClient, Logger } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import type { EmitHookFn } from "@checkstack/backend-api";
 import type { EntityHandle } from "@checkstack/automation-backend-api";

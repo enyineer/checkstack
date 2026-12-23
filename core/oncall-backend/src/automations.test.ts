@@ -53,7 +53,7 @@ describe("on-call automation surface", () => {
       },
       logger: { info: () => {} },
     } as never);
-    expect(ok).toMatchObject({ success: true, externalId: "pg" });
+    expect(ok).toMatchObject({ ok: true, externalId: "pg" });
     expect(calls).toEqual([{ systemId: "s1", message: "m", problemId: "p" }]);
     const failed = await pageSystem!.execute({
       config: { systemId: "s1" },
@@ -66,7 +66,7 @@ describe("on-call automation surface", () => {
       },
       logger: { info: () => {} },
     } as never);
-    expect(failed).toMatchObject({ success: false, error: "nobody on call" });
+    expect(failed).toMatchObject({ ok: false, error: "nobody on call" });
   });
 
   test("assign_problem makes the first on-call person the responder", async () => {
@@ -90,7 +90,7 @@ describe("on-call automation surface", () => {
       rpcClient,
       logger: { info: () => {} },
     } as never);
-    expect(result).toMatchObject({ success: true, externalId: "u9" });
+    expect(result).toMatchObject({ ok: true, externalId: "u9" });
     expect(set).toEqual([{ id: "p1", userId: "u9" }]);
     const none = await assign.execute({
       config: { problemId: "p1" },
@@ -105,6 +105,6 @@ describe("on-call automation surface", () => {
       },
       logger: { info: () => {} },
     } as never);
-    expect(none).toMatchObject({ success: false, error: "provider missing" });
+    expect(none).toMatchObject({ ok: false, error: "provider missing" });
   });
 });

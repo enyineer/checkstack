@@ -13,8 +13,8 @@ import { ImportantEventTypeSchema } from "./schemas";
  * whole-plugin refresh with `signalScope: "plugin"`.
  */
 export const TRACESTREAM_ACTIVITY = createSignal({
-  pluginMetadata,
-  event: "activity",
+  plugin: pluginMetadata,
+  id: "activity",
   payloadSchema: z.object({
     streamId: z.string(),
     /** Approximate spans committed since the last broadcast (per pod). */
@@ -29,8 +29,8 @@ export const TRACESTREAM_ACTIVITY = createSignal({
  * the viewer's important-events timeline and any live badges.
  */
 export const TRACESTREAM_IMPORTANT_EVENT = createSignal({
-  pluginMetadata,
-  event: "important_event",
+  plugin: pluginMetadata,
+  id: "important_event",
   payloadSchema: z.object({
     streamId: z.string(),
     type: ImportantEventTypeSchema,

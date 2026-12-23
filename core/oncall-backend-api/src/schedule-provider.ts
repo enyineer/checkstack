@@ -105,7 +105,7 @@ export interface ScheduleProvider<TConfig = unknown> extends RegistryDefinition<
    * completes and fails answers `ok: false`; a thrown error is also a failed
    * check. The result never contains a secret value.
    */
-  test(args: { config: TConfig }): Promise<ConnectionTestOutcome>;
+  testConnection(args: { config: TConfig }): Promise<ConnectionTestOutcome>;
   /** `capabilities.shifts`. The provider's schedules, one page at a time. */
   listSchedules?(args: {
     config: TConfig;

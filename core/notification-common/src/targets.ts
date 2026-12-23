@@ -48,7 +48,7 @@ export interface NotificationTarget<TResource, TId extends string = string> {
    * resource shape (an alert type's `about()` rejects a target it is not
    * about at compile time).
    */
-  readonly targetTypeId: TId;
+  readonly id: TId;
   readonly ownerPlugin: string;
   readonly localId: string;
   readonly resourceKind: string;
@@ -72,12 +72,14 @@ export interface NotificationTarget<TResource, TId extends string = string> {
 /**
  * Plugin-bound input to `defineNotificationTarget`. The plugin author
  * supplies a *local* id; the factory namespaces it with the plugin's
- * id, mirroring `createAlertTypeFactory` and the existing
+ * id, mirroring `defineAlertType` and the existing
  * `createCollapseKeyBuilder` pattern.
  */
 export interface NotificationTargetInput<TResource, TLocal extends string = string> {
-  pluginMetadata: PluginMetadataLike;
-  localId: TLocal;
+  /** The owning plugin (its `pluginMetadata`). */
+  plugin: PluginMetadataLike;
+  /** Id within the plugin (no dots); the target id is `<pluginId>.<id>`. */
+  id: TLocal;
   resourceKind: string;
   keyOf: NotificationTarget<TResource>["keyOf"];
   labelOf: NotificationTarget<TResource>["labelOf"];
@@ -93,16 +95,16 @@ export interface NotificationTargetInput<TResource, TLocal extends string = stri
 export function defineNotificationTarget<TResource, const TLocal extends string>(
   input: NotificationTargetInput<TResource, TLocal>,
 ): NotificationTarget<TResource, `${string}.${TLocal}`> {
-  if (input.localId.includes(".")) {
+  if (input.id.includes(".")) {
     throw new Error(
-      `Notification target localId must not contain '.', got ${JSON.stringify(input.localId)}`,
+      `Notification target id must not contain '.', got ${JSON.stringify(input.id)}`,
     );
   }
-  const targetTypeId: `${string}.${TLocal}` = `${input.pluginMetadata.pluginId}.${input.localId}`;
+  const targetTypeId: `${string}.${TLocal}` = `${input.plugin.pluginId}.${input.id}`;
   return {
-    targetTypeId,
-    ownerPlugin: input.pluginMetadata.pluginId,
-    localId: input.localId,
+    id: targetTypeId,
+    ownerPlugin: input.plugin.pluginId,
+    localId: input.id,
     resourceKind: input.resourceKind,
     keyOf: input.keyOf,
     labelOf: input.labelOf,
@@ -153,7 +155,7 @@ export function targetToRegistration<TResource>(
   target: NotificationTarget<TResource>,
 ): RegisteredNotificationTargetRecord {
   return {
-    targetTypeId: target.targetTypeId,
+    targetTypeId: target.id,
     ownerPlugin: target.ownerPlugin,
     resourceKind: target.resourceKind,
     parentTargetTypeId: target.parents?.targetTypeId,

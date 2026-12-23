@@ -226,7 +226,7 @@ describe.skipIf(!isIntegrationEnabled())(
       ]);
 
       const outcome = await handler.handleTelemetryBatch!({
-        satelliteId: SATELLITE, version: 1,
+        satelliteId: SATELLITE,
         payload,
       });
       expect(outcome.accepted).toBe(2);
@@ -258,7 +258,7 @@ describe.skipIf(!isIntegrationEnabled())(
       ]);
 
       const outcome = await handler.handleTelemetryBatch!({
-        satelliteId: SATELLITE, version: 1,
+        satelliteId: SATELLITE,
         payload,
       });
       // Terminal rejection: nothing accepted, and no new bucket for the stream
@@ -282,7 +282,7 @@ describe.skipIf(!isIntegrationEnabled())(
       // Each stream's droppedInTransitCount must reflect only ITS OWN loss - the
       // exact over-count SAT-C #6 fixes (the old code spread one count onto both).
       const outcome = await handler.handleTelemetryBatch!({
-        satelliteId: SATELLITE, version: 1,
+        satelliteId: SATELLITE,
         payload: wireBatch([]),
         droppedByGroup: { [tokenSecret]: 3, [tokenSecret2]: 11 },
       });

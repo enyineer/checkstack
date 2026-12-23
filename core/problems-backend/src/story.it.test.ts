@@ -18,7 +18,10 @@ import * as schema from "./schema";
 import { createProblemsTestEnv, problemsMigrationsFolder } from "./testing";
 import { effectiveStory } from "./store";
 
-const msgs = defineMessages({ pluginId: "demo" }, { stopped: "{count} checks stopped", symptom: "stopped" });
+const msgs = defineMessages({
+  plugin: { pluginId: "demo" },
+  messages: { stopped: "{count} checks stopped", symptom: "stopped" },
+});
 const journalOf = (folder: string) =>
   JSON.parse(readFileSync(join(folder, "meta", "_journal.json"), "utf8")) as {
     entries: Array<{ idx: number; tag: string }>;

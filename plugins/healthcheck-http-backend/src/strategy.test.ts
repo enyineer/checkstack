@@ -8,7 +8,7 @@ import {
 } from "bun:test";
 import * as http from "node:http";
 import { AddressInfo } from "node:net";
-import { getConfigMeta } from "@checkstack/backend-api";
+import { getConfigMeta } from "@checkstack/common";
 import {
   buildAuthorizationHeader,
   HttpHealthCheckStrategy,

@@ -1,5 +1,6 @@
 import type { AfterPluginsReadyContext } from "@checkstack/backend-api";
-import type { HookUnsubscribe, Logger } from "@checkstack/backend-api";
+import type { HookUnsubscribe } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
 import { SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
 import type { SignalService } from "@checkstack/signal-common";
@@ -42,7 +43,7 @@ export function subscribeSystemHubChangeHooks({
                   signal: SYSTEM_SITUATION_CHANGED,
                   payload: {
                     systemId,
-                    sourceId: contributor.sourceId,
+                    sourceId: contributor.id,
                   },
                 });
               } catch (error) {
@@ -54,7 +55,7 @@ export function subscribeSystemHubChangeHooks({
           },
           options: {
             mode: "work-queue",
-            workerGroup: `system-hub.${contributor.sourceId}.${index}`,
+            workerGroup: `system-hub.${contributor.id}.${index}`,
             staleAfterSeconds: "never",
             maxRetries: 0,
           },

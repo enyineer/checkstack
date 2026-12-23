@@ -8,8 +8,8 @@ import {
   type MockRpcCall,
 } from "./mock-rpc-client";
 
-const AlphaApi = createClientDefinition({}, testPluginMetadata({ pluginId: "alpha" }));
-const BetaApi = createClientDefinition({}, testPluginMetadata({ pluginId: "beta" }));
+const AlphaApi = createClientDefinition({ plugin: testPluginMetadata({ pluginId: "alpha" }), contract: {} });
+const BetaApi = createClientDefinition({ plugin: testPluginMetadata({ pluginId: "beta" }), contract: {} });
 
 // The definitions here carry no procedures, so a test implementation is typed
 // loosely; real callers get their API's procedure types.

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import {
   createElement,
   type ComponentType,
@@ -117,7 +118,7 @@ export interface StatusWidgetManageLink {
 export const StatusWidgetRendererSlot = createSlot<
   StatusWidgetRendererProps,
   StatusWidgetRendererMetadata
->("statuspage.widget-renderer");
+>({ plugin: pluginMetadata, id: "widget-renderer" });
 
 /**
  * Declare a status-page widget renderer for one of your widget types. Pass the
@@ -136,7 +137,7 @@ export const StatusWidgetRendererSlot = createSlot<
  *   metadata: pluginMetadata,
  *   extensions: [
  *     defineStatusWidgetRenderer({
- *       scope: extensionScope(pluginMetadata),
+ *       scope: extensionScope({ plugin: pluginMetadata }),
  *       id: "latency", // -> resolves "myplugin.latency"
  *       dtoSchema: LatencyDtoSchema,
  *       component: LatencyRenderer, // React.FC<StatusWidgetRendererProps<LatencyDto>>
@@ -149,7 +150,7 @@ export const StatusWidgetRendererSlot = createSlot<
  * DTO) — that is what keeps a third-party widget unable to leak data.
  */
 export function defineStatusWidgetRenderer<TDto>(input: {
-  /** The contributing plugin's scope (`extensionScope(pluginMetadata)`). */
+  /** The contributing plugin's scope (`extensionScope({ plugin: pluginMetadata })`). */
   scope: ExtensionScope;
   /** Local widget-type id, e.g. `latency` (qualified to `${pluginId}.latency`). */
   id: string;
@@ -275,7 +276,7 @@ export interface StatusPageScopeSourceMetadata extends SlotOrdering {
 export const StatusPageScopeSourceSlot = createSlot<
   undefined,
   StatusPageScopeSourceMetadata
->("statuspage.builder.scope-source");
+>({ plugin: pluginMetadata, id: "builder.scope-source" });
 
 // ===========================================================================
 // Widget editor parts (bespoke editors for a group of config keys)
@@ -317,7 +318,7 @@ export interface StatusWidgetEditorPartMetadata extends SlotOrdering {
 export const StatusWidgetEditorPartSlot = createSlot<
   StatusWidgetEditorPartProps,
   StatusWidgetEditorPartMetadata
->("statuspage.widget-editor-part");
+>({ plugin: pluginMetadata, id: "widget-editor-part" });
 
 /**
  * The part's slice of a block config: parsed with the part schema (defaults
@@ -357,7 +358,7 @@ export function editorPartValue<T extends Record<string, unknown>>({
  *
  * ```tsx
  * defineStatusWidgetEditorPart({
- *   scope: extensionScope(pluginMetadata),
+ *   scope: extensionScope({ plugin: pluginMetadata }),
  *   id: "event-feed-scope.editor", // minted as "<pluginId>.event-feed-scope.editor"
  *   part: eventFeedScopeEditorPart,
  *   component: EventFeedScopeEditor,
@@ -370,7 +371,7 @@ export function defineStatusWidgetEditorPart<T extends Record<string, unknown>>(
   part,
   component,
 }: {
-  /** The contributing plugin's scope (`extensionScope(pluginMetadata)`). */
+  /** The contributing plugin's scope (`extensionScope({ plugin: pluginMetadata })`). */
   scope: ExtensionScope;
   /** Local extension id; the scope prefixes it with the plugin id. */
   id: string;

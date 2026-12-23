@@ -12,13 +12,20 @@ interface AdvertisedCapability { id: string; label: Text; description: Text; ord
 
 ### SatelliteCapabilityHandler
 ```ts
-interface SatelliteCapabilityHandler { kind: string; preVersioningKind?: string; advertises?: readonly AdvertisedCapability[]; payloadVersion: number; payloadSchema?: z.ZodType<unknown>; handleTelemetryBatch?(ctx: { satelliteId: string; version: number; payload: unknown; droppedByGroup?: Record<string, number>; }): Promise<{ accepted: number; rejected: number; retryable?: boolean; }>; buildCapabilityConfig?(ctx: { satelliteId: string; }): Promise<unknown | null>; handleCapabilityStatus?(ctx: { satelliteId: string; version: number; payload: unknown; }): Promise<void>; resolveSecret?(ctx: { satelliteId: string; version: number; payload: unknown; }): Promise<{ payload?: unknown; error?: string; }>; }
+interface SatelliteCapabilityHandler<TPayload = unknown> { id: string; preVersioningKind?: string; advertises?: readonly AdvertisedCapability[]; payload: Versioned<TPayload>; handleTelemetryBatch?(ctx: { satelliteId: string; payload: TPayload; droppedByGroup?: Record<string, number>; }): Promise<{ accepted: number; rejected: number; retryable?: boolean; }>; buildCapabilityConfig?(ctx: { satelliteId: string; }): Promise<unknown | null>; handleCapabilityStatus?(ctx: { satelliteId: string; payload: TPayload; }): Promise<void>; resolveSecret?(ctx: { satelliteId: string; payload: TPayload; }): Promise<{ payload?: unknown; error?: string; }>; }
 ```
 
 ### SatelliteCapabilityRegistry
 ```ts
-interface SatelliteCapabilityRegistry { register(handler: SatelliteCapabilityHandler): void; notifyCapabilityConfigChanged(input: { kind: string; satelliteId?: string; }): void; }
+interface SatelliteCapabilityRegistry { register<TPayload>(handler: SatelliteCapabilityHandler<TPayload>): void; notifyCapabilityConfigChanged(input: { capabilityId: string; satelliteId?: string; }): void; }
 ```
+
+### satelliteCapabilityExtensionPoint
+```ts
+const satelliteCapabilityExtensionPoint: ExtensionPoint<SatelliteCapabilityRegistry>
+```
+
+## entry ./host
 
 ### SatelliteCheckBridge
 ```ts
@@ -38,11 +45,6 @@ interface SatelliteConfigSecrets { strategy: Record<string, string>; collectors:
 ### SatelliteTestRunInput
 ```ts
 interface SatelliteTestRunInput { satelliteId: string; message: Omit<TestRunMessage, "type" | "correlationId">; timeoutMs: number; }
-```
-
-### satelliteCapabilityExtensionPoint
-```ts
-const satelliteCapabilityExtensionPoint: ExtensionPoint<SatelliteCapabilityRegistry>
 ```
 
 ### satelliteCheckBridgeExtensionPoint

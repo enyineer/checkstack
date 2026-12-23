@@ -76,7 +76,7 @@ export interface ScheduleProvider<TConfig = unknown>
   extends RegistryDefinition<TConfig, ScheduleProviderCapabilities> {
   kind?: "builtin" | "external"; // default "external"
   capabilities: { shifts: boolean; alerts: boolean };
-  test(args: { config: TConfig }): Promise<ConnectionTestOutcome>;
+  testConnection(args: { config: TConfig }): Promise<ConnectionTestOutcome>;
   /** capabilities.shifts */
   listSchedules?(args: { config: TConfig; cursor: string | null }): Promise<{
     schedules: ProviderSchedule[]; // id, name, description?, timeZone?, url?
@@ -110,7 +110,7 @@ Registration is buffered, so load order does not matter. The extension point id 
 - **Paging.** Every list returns a page and a `nextCursor`; the host walks the pages (at most 100) and fails loudly on a repeated cursor. A provider with a small answer returns everything and `nextCursor: null`.
 - **Users.** `ExternalUserRef` carries `externalId`, `name`, `email` and, when the provider already knows the Checkstack user, `checkstackUserId`. Everyone else is mapped by a manual mapping (table `external_user_mappings`), else by verified email. An unmapped person is shown by name and cannot be paged.
 - **Config.** The host resolves the integration connection a schedule points at (secrets included), parses it with the provider's versioned `config` (tolerating bounds tightened since it was saved) and hands the result to every method. A provider never sees a connection id. The stored connection config itself belongs to the integration platform. See [Writing an on-call schedule provider](/checkstack/developer-guide/backend/oncall-schedule-providers/).
-- **Test.** `test({ config })` is exposed as `testScheduleProvider`; a check that cannot connect is a failed result, not an error.
+- **Test.** `testConnection({ config })` is exposed as `testScheduleProvider`; a check that cannot connect is a failed result, not an error.
 - **Caching.** Shifts of an external schedule are read through the shared platform cache for one minute, with the window widened to a five-minute grid so nearby reads share an entry. The schedule's `updatedAt` is part of the key. Nothing is cached in process memory.
 - **Failure.** A schedule whose provider is not installed fails the read with an error. It is never answered as "nobody is on call".
 
@@ -140,7 +140,7 @@ Access follows the target: `whoIsOnCallForSystem` needs read on that system, the
 
 ## My tasks
 
-The "You are on call for X" task on Home comes from `createOnCallTaskSource`, registered by `oncall-backend` through `triageTasksExtensionPoint`, not from the catalog. It resolves the schedules the user takes part in, finds the systems whose effective attachment (system, group, owning team) is one of them, and keeps the systems the user may read. Native schedules are found with an indexed lookup on participants and overrides; external schedules go through the shared cache.
+The "You are on call for X" task on Home comes from `createOnCallTaskSource`, registered by `oncall-backend` through `triageTaskSourceExtensionPoint`, not from the catalog. It resolves the schedules the user takes part in, finds the systems whose effective attachment (system, group, owning team) is one of them, and keeps the systems the user may read. Native schedules are found with an indexed lookup on participants and overrides; external schedules go through the shared cache.
 
 ## Migration
 

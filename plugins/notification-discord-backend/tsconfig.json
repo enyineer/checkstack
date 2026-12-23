@@ -11,6 +11,9 @@
       "path": "../../core/notification-backend-api"
     },
     {
+      "path": "../../core/notification-common"
+    },
+    {
       "path": "../../core/test-utils-backend"
     }
   ]

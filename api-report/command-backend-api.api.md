@@ -7,7 +7,7 @@
 
 ### CommandDefinition
 ```ts
-interface CommandDefinition { id: string; title: Text; subtitle?: Text; iconName?: LucideIconName; shortcuts?: string[]; route: string; gate?: Gate; }
+interface CommandDefinition { id: string; label: Text; subtitle?: Text; icon?: LucideIconName; shortcuts?: string[]; route: string; gate?: Gate; }
 ```
 
 ### FilterAccessibleIds
@@ -37,7 +37,7 @@ type SearchPrincipal = { kind: "anonymous"; } | { kind: "user" | "application" |
 
 ### SearchProviderDefinition
 ```ts
-interface SearchProviderDefinition { id: string; name: Text; priority?: number; aliasNamespaces?: readonly string[]; search(args: { query: string; context: SearchContext; }): Promise<ProviderSearchResult[]> | ProviderSearchResult[]; }
+interface SearchProviderDefinition { id: string; label: Text; order?: number; aliasNamespaces?: readonly string[]; search(args: { query: string; context: SearchContext; }): Promise<ProviderSearchResult[]> | ProviderSearchResult[]; }
 ```
 
 ### SearchProviderExtensionPoint

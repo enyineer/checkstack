@@ -38,8 +38,8 @@ export function createHeartbeatTimelineProvider({
   reader: Pick<HeartbeatReader, "read">;
 }): TriageTimelineProvider {
   return {
-    sourceId: "healthcheck.timeline",
-    title: "Health checks",
+    id: "healthcheck.timeline",
+    label: "Health checks",
     accessRule: healthCheckAccess.status,
     readTimelines: async ({ systemIds, window, environmentId }) => {
       const strips = await reader.read({

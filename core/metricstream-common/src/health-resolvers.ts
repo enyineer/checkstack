@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { defineOptionsResolver } from "@checkstack/common";
 
 /**
@@ -21,7 +22,8 @@ export const METRICSTREAM_STRATEGY_ID = "metricstream";
  * many metric names.
  */
 export const METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER = defineOptionsResolver({
-  id: "metricstream.metric-names",
+  plugin: pluginMetadata,
+  id: "metric-names",
 });
 
 /**
@@ -30,7 +32,8 @@ export const METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER = defineOptionsResolver({
  * form (the resolver reads `metricName` from the collector's `formValues`).
  */
 export const METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER = defineOptionsResolver({
-  id: "metricstream.label-keys",
+  plugin: pluginMetadata,
+  id: "label-keys",
 });
 
 /**
@@ -42,7 +45,8 @@ export const METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER = defineOptionsResolver({
  * the UI investigation decision in the metricstream plan.
  */
 export const METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER = defineOptionsResolver({
-  id: "metricstream.label-values",
+  plugin: pluginMetadata,
+  id: "label-values",
 });
 
 /**
@@ -51,7 +55,8 @@ export const METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER = defineOptionsResolver({
  * `denominatorMetricName` from the collector's `formValues`.
  */
 export const METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER = defineOptionsResolver({
-  id: "metricstream.denominator-label-keys",
+  plugin: pluginMetadata,
+  id: "denominator-label-keys",
 });
 
 /**
@@ -59,5 +64,6 @@ export const METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER = defineOptions
  * for `(denominatorMetricName, row key)`, via row-scoped formValues.
  */
 export const METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER = defineOptionsResolver({
-  id: "metricstream.denominator-label-values",
+  plugin: pluginMetadata,
+  id: "denominator-label-values",
 });

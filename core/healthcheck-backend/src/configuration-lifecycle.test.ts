@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import type { EmitHookFn, Hook } from "@checkstack/backend-api";
+import type { EmitHookFn } from "@checkstack/backend-api";
+import type { Hook } from "@checkstack/common";
 import { healthCheckResourceTypes } from "@checkstack/healthcheck-common";
 import {
   announceConfigurationsUpdated,

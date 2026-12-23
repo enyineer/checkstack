@@ -1,6 +1,6 @@
 import { type NotificationDeliveryResult, type NotificationInteractionParseResult, type NotificationSendContext } from "@checkstack/notification-backend-api";
 import { describe, it, expect } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { telegramInteractions } from "./interactions";
 import {
   buildAcknowledgeButton,
@@ -230,14 +230,14 @@ describe("telegram threading", () => {
   it("a start message returns its id as the thread root", async () => {
     const { send, calls } = setup();
     const result = await send({ event: "start" });
-    expect(result).toEqual({ success: true, externalId: "100", threadRoot: { externalId: "100" } });
+    expect(result).toEqual({ ok: true, externalId: "100", threadRoot: { externalId: "100" } });
     expect(calls[0]!.options.reply_parameters).toBeUndefined();
   });
 
   it("an update replies to the root and does not replace it", async () => {
     const { send, calls } = setup();
     const result = await send({ event: "update", root: { externalId: "55" } });
-    expect(result).toEqual({ success: true, externalId: "100" });
+    expect(result).toEqual({ ok: true, externalId: "100" });
     expect(calls[0]!.options.reply_parameters).toEqual({
       message_id: 55,
       allow_sending_without_reply: true,
@@ -255,7 +255,7 @@ describe("telegram threading", () => {
     const result = await send({ event: "update", root: { externalId: "55" } });
     expect(calls).toHaveLength(2);
     expect(calls[1]!.options.reply_parameters).toBeUndefined();
-    expect(result).toEqual({ success: true, externalId: "100", threadRoot: { externalId: "100" } });
+    expect(result).toEqual({ ok: true, externalId: "100", threadRoot: { externalId: "100" } });
   });
 
   it("resolve replies and removes the root's keyboard, ignoring edit errors", async () => {
@@ -264,7 +264,7 @@ describe("telegram threading", () => {
     expect(ok.edits).toEqual([{ chatId: "42", messageId: 55 }]);
     const failing = setup({ failEdit: true });
     const result = await failing.send({ event: "resolve", root: { externalId: "55" } });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
   });
 
   it("reports other send errors as failures", async () => {
@@ -286,7 +286,7 @@ describe("telegram threading", () => {
       layoutConfig: undefined,
       logger,
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
   });
 });
 
@@ -319,7 +319,7 @@ describe("telegram sendDigest", () => {
       layoutConfig: undefined,
       logger,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.threadRoot).toBeUndefined();
     expect(calls).toHaveLength(1);
     expect(calls[0]).toContain("Daily digest");
@@ -341,7 +341,7 @@ describe("telegram sendDigest", () => {
       layoutConfig: undefined,
       logger,
     };
-    expect((await strategy.sendDigest!({ ...base, strategyConfig: { botToken: "" }, userConfig: { chatId: "1" } })).success).toBe(false);
-    expect((await strategy.sendDigest!({ ...base, strategyConfig: { botToken: "1:a" }, userConfig: undefined })).success).toBe(false);
+    expect((await strategy.sendDigest!({ ...base, strategyConfig: { botToken: "" }, userConfig: { chatId: "1" } })).ok).toBe(false);
+    expect((await strategy.sendDigest!({ ...base, strategyConfig: { botToken: "1:a" }, userConfig: undefined })).ok).toBe(false);
   });
 });

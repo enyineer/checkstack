@@ -27,7 +27,7 @@ interface CallConversationContext { connectionId: string | undefined; variables:
 
 ### CallConversationEngine
 ```ts
-interface CallConversationEngine { id: string; displayName: Text; isAvailable(args: { connectionId: string | undefined; }): Promise<boolean>; listConnections(): Promise<ReadonlyArray<CallConversationConnection>>; compose(args: CallConversationComposeArgs): Promise<{ text: string; }>; respond(args: CallConversationRespondArgs): Promise<CallConversationReply>; }
+interface CallConversationEngine { id: string; label: Text; isAvailable(args: { connectionId: string | undefined; }): Promise<boolean>; listConnections(): Promise<ReadonlyArray<CallConversationConnection>>; compose(args: CallConversationComposeArgs): Promise<{ text: string; }>; respond(args: CallConversationRespondArgs): Promise<CallConversationReply>; }
 ```
 
 ### CallConversationEngineExtensionPoint
@@ -43,16 +43,6 @@ type CallConversationReply = { kind: "action"; action: string; } | { kind: "spea
 ### CallConversationRespondArgs
 ```ts
 type CallConversationRespondArgs = CallConversationContext & { transcript: string; allowedActions: readonly string[]; prompt: string; };
-```
-
-### CallEvent
-```ts
-type CallEvent = z.infer<typeof CallEventSchema>;
-```
-
-### CallOutcome
-```ts
-type CallOutcome = z.infer<typeof CallOutcomeSchema>;
 ```
 
 ### CallResponder
@@ -185,11 +175,6 @@ interface Pcm16 { samples: Int16Array; sampleRate: number; }
 interface PlaceCallArgs<TConfig = unknown> { config: TConfig; request: PlaceCallRequest; onEvent: (event: CallEvent) => Promise<void>; tts: TtsSynthesizer; stt: SpeechTranscriber; assistant: CallResponder; flowNodes: FlowNodeRegistry; signal?: AbortSignal; }
 ```
 
-### PlaceCallRequest
-```ts
-type PlaceCallRequest = z.infer<typeof PlaceCallRequestSchema>;
-```
-
 ### PronunciationOverride
 ```ts
 interface PronunciationOverride { word: string; kind: "respelling" | "ipa"; value: string; }
@@ -235,16 +220,6 @@ const SpeechArtifactSourceSchema: z.ZodObject<{ url: z.ZodString; sha256: z.ZodS
 interface SpeechConnection { baseUrl: string; model: string; voice: string; apiKey: string | undefined; }
 ```
 
-### SpeechConnectionSchema
-```ts
-const SpeechConnectionSchema: z.ZodObject<{ fixedBaseUrl: z.ZodOptional<z.ZodString>; defaults: z.ZodObject<{ baseUrl: z.ZodDefault<z.ZodString>; model: z.ZodDefault<z.ZodString>; voice: z.ZodDefault<z.ZodString>; }, z.core.$strip>; placeholders: z.ZodDefault<z.ZodObject<{ baseUrl: z.ZodOptional<z.ZodString>; model: z.ZodOptional<z.ZodString>; voice: z.ZodOptional<z.ZodString>; secret: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
-```
-
-### SpeechConnectionShape
-```ts
-type SpeechConnectionShape = z.infer<typeof SpeechConnectionSchema>;
-```
-
 ### SpeechEngineLayout
 ```ts
 type SpeechEngineLayout = z.infer<typeof SpeechEngineLayoutSchema>;
@@ -260,14 +235,9 @@ const SpeechEngineLayoutSchema: z.ZodObject<{ binary: z.ZodString; libraryDirs: 
 type SpeechLibraryEntry = z.infer<typeof SpeechLibraryEntrySchema>;
 ```
 
-### SpeechLibraryEntryMeta
-```ts
-type SpeechLibraryEntryMeta = z.infer<typeof SpeechLibraryEntryMetaSchema>;
-```
-
 ### SpeechLibraryEntrySchema
 ```ts
-const SpeechLibraryEntrySchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOptional<z.Z ...[len=3325 sha1=b7266789760f]
+const SpeechLibraryEntrySchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOptional<z.ZodNumber>; ramMb: z.ZodNumber; diskMb: z.ZodNumber; gpu: z.ZodEnum<{ required: "required"; none: "none"; recommended: "recommended"; }>; arches: z ...[len=3326 sha1=d1c5f5093cfb]
 ```
 
 ### SpeechLibraryExtensionPoint
@@ -300,14 +270,9 @@ const SpeechPlatformSchema: z.ZodString
 interface SpeechProgram { command: string; env: Record<string, string>; }
 ```
 
-### SpeechReply
-```ts
-type SpeechReply = z.infer<typeof SpeechReplySchema>;
-```
-
 ### SpeechToTextEngine
 ```ts
-interface SpeechToTextEngine { id: string; displayName: Text; description?: Text; libraryEntryId?: string; priority?: number; locales?: readonly string[]; inputFormats?: readonly AudioFormat[]; checkAvailable(): Promise<EngineAvailability>; transcribe(args: TranscribeRequest & { signal?: AbortSignal; }): Promise<SpeechTranscript>; }
+interface SpeechToTextEngine { id: string; label: Text; description?: Text; libraryEntryId?: string; precedence?: number; locales?: readonly string[]; inputFormats?: readonly AudioFormat[]; checkAvailable(): Promise<EngineAvailability>; transcribe(args: TranscribeRequest & { signal?: AbortSignal; }): Promise<SpeechTranscript>; }
 ```
 
 ### SpeechToTextEngineExtensionPoint
@@ -372,7 +337,7 @@ interface TranscriptSegment { text: string; startMs?: number; endMs?: number; co
 
 ### TtsEngine
 ```ts
-interface TtsEngine { id: string; displayName: Text; description?: Text; libraryEntryId?: string; priority?: number; chunked?: boolean; locales?: readonly string[]; voices?: readonly TtsVoice[]; outputFormats?: readonly AudioFormat[]; pronunciations?: readonly PronunciationOverride[]; checkAvailable(): Promise<EngineAvailability>; synthesize(args: SynthesizeArgs): Promise<TtsResult>; }
+interface TtsEngine { id: string; label: Text; description?: Text; libraryEntryId?: string; precedence?: number; chunked?: boolean; locales?: readonly string[]; voices?: readonly TtsVoice[]; outputFormats?: readonly AudioFormat[]; pronunciations?: readonly PronunciationOverride[]; checkAvailable(): Promise<EngineAvailability>; synthesize(args: SynthesizeArgs): Promise<TtsResult>; }
 ```
 
 ### TtsEngineExtensionPoint
@@ -397,12 +362,12 @@ interface TtsVoice { id: string; label: Text; locales?: readonly string[]; }
 
 ### VoiceProvider
 ```ts
-interface VoiceProvider<TConfig = unknown> { id: string; displayName: Text; description?: Text; docsUrl?: string; capabilities?: VoiceProviderCapabilities; config: Versioned<TConfig>; placeCall(args: PlaceCallArgs<TConfig>): Promise<void>; test?(args: { config: TConfig; to: string; }): Promise<ConnectionTestOutcome>; }
+interface VoiceProvider<TConfig = unknown> extends RegistryDefinition<TConfig, VoiceProviderCapabilities> { placeCall(args: PlaceCallArgs<TConfig>): Promise<void>; testConnection?(args: { config: TConfig; to: string; }): Promise<ConnectionTestOutcome>; }
 ```
 
 ### VoiceProviderCapabilities
 ```ts
-interface VoiceProviderCapabilities { usesPlatformSpeech?: boolean; dtmf?: boolean; speechInput?: boolean; recording?: boolean; sip?: boolean; }
+type VoiceProviderCapabilities = RegistryCapabilities & { usesPlatformSpeech?: boolean; dtmf?: boolean; speechInput?: boolean; recording?: boolean; sip?: boolean; };
 ```
 
 ### VoiceProviderExtensionPoint

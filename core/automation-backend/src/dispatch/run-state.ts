@@ -10,7 +10,8 @@
 import { automationRunsCounter } from "../usage-counter";
 import { toRecord } from "@checkstack/common";
 import { and, desc, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   normaliseRunSubject,
   type RunSubject,

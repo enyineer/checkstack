@@ -129,7 +129,7 @@ export function buildTelemetrySourceProblemDispatch({
         "You will hear once it stayed healthy."
       : (problem.summary ?? `Telemetry source **${name}** is failing.`);
   return {
-    alertTypeId: telemetrySourceHealthAlertType.alertTypeId,
+    alertTypeId: telemetrySourceHealthAlertType.id,
     about: [telemetrySourceHealthAlertType.about(telemetrySourceTarget, problem.key.sourceId)],
     subjects: [createTelemetrySourceSubject({ id: problem.key.sourceId, name })],
     title,

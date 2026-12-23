@@ -142,7 +142,7 @@ export const createTipsRouter = (
         chapters.push({
           id: chapter.id,
           pluginId: chapter.pluginId,
-          title: resolveText(chapter.title),
+          title: resolveText(chapter.label),
           promise: chapterPromise({ chapter, level }),
           version: chapter.version,
           level,

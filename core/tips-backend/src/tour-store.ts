@@ -195,10 +195,7 @@ export async function setMuted({
   chapterId: string;
   muted: boolean;
 }): Promise<void> {
-  const tipId = qualifyTipId(
-    pluginMetadata,
-    tourMuteTipLocalId({ chapterId }),
-  );
+  const tipId = qualifyTipId({ plugin: pluginMetadata, id: tourMuteTipLocalId({ chapterId }) });
   if (muted) {
     await db
       .insert(schema.userTipDismissal)

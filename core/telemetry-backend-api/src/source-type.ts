@@ -1,4 +1,6 @@
-import { createExtensionPoint, type Logger } from "@checkstack/backend-api";
+import { pluginMetadata } from "@checkstack/telemetry-common";
+import { createExtensionPoint } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import type { RegistryDefinition, Text } from "@checkstack/common";
 import type {
   PushEndpointDescriptor,
@@ -312,7 +314,7 @@ export function defineTelemetrySourceType<Config>(
 
 /** Extension point: any plugin contributes a source type. */
 export interface TelemetrySourceExtensionPoint {
-  register(def: TelemetrySourceTypeDefinition): void;
+  register<TConfig>(definition: TelemetrySourceTypeDefinition<TConfig>): void;
 }
 
 /**
@@ -321,7 +323,8 @@ export interface TelemetrySourceExtensionPoint {
  */
 export const telemetrySourceExtensionPoint =
   createExtensionPoint<TelemetrySourceExtensionPoint>({
-    id: "telemetry.source",
+    plugin: pluginMetadata,
+    id: "source",
     contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
     description: "Register a telemetry source type (a way to pull or receive telemetry from an external system).",
     since: "1.0.0",

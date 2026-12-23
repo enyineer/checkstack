@@ -46,7 +46,7 @@ describe("Log error spike problem", () => {
     const result = await spike();
     expect(result.state).toBe("open");
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.alertTypeId).toBe(logstreamAlertType.alertTypeId);
+    expect(sent[0]!.alertTypeId).toBe(logstreamAlertType.id);
     expect(sent[0]!.about.map((a) => a.resourceKey)).toEqual(["sys-1", "sys-2"]);
     expect(sent[0]!.originEnvironmentId).toBe("prod");
     expect(sent[0]!.idempotencyKey).toMatch(/^problem:/);

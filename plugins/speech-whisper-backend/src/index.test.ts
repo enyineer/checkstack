@@ -61,7 +61,7 @@ describe("the whisper plugin registration", () => {
       else process.env.WHISPER_CLI_PATH = previous;
     }
     expect(engines.map((engine) => [engine.id, engine.libraryEntryId])).toEqual(
-      [["whisper.cpp", "whisper-cpp"]],
+      [["speech-whisper.whisper.cpp", "whisper-cpp"]],
     );
   });
 });

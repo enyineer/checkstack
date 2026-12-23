@@ -95,11 +95,11 @@ describe("flow node types are open", () => {
       "utf8",
     );
     const id =
-      /flowNodeTypeExtensionPoint\s*=\s*createExtensionPoint<[^>]+>\(\{\s*id:\s*"([^"]+)"/.exec(
+      /flowNodeTypeExtensionPoint\s*=\s*createExtensionPoint<[^>]+>\(\{\s*plugin: pluginMetadata,\s*id:\s*"([^"]+)"/.exec(
         point,
       )?.[1];
-    expect(id).toBe("voice.flowNodeType");
-    expect(registry).toContain(`name: "${id}"`);
+    expect(id).toBe("flowNodeType");
+    expect(registry).toContain(`name: "voice.${id}"`);
     expect(registry).toContain('idMode: "prefix"');
   });
 

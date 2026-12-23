@@ -78,7 +78,7 @@ export function buildAuthGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "designing-roles",
-      title: "Designing roles",
+      label: "Designing roles",
       body: DESIGNING_ROLES_INSTRUCTION,
       tools: [
         "auth.getCapabilities",
@@ -88,13 +88,13 @@ export function buildAuthGuidance(): AiGuidanceSection[] {
     },
     {
       id: "explaining-access",
-      title: "Explaining and changing who can do what",
+      label: "Explaining and changing who can do what",
       body: EXPLAINING_ACCESS_INSTRUCTION,
       tools: ["auth.explainAccess", "auth.writeRelation"],
     },
     {
       id: "account-linking",
-      title: "Account link requests and email verification",
+      label: "Account link requests and email verification",
       body: ACCOUNT_LINKING_INSTRUCTION,
       tools: [
         "auth.listAccountLinkRequests",

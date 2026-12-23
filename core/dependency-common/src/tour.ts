@@ -10,8 +10,8 @@ export const dependencyTourContribution = defineTourContribution({
   chapters: [
   defineTourChapter({
     plugin: pluginMetadata,
-    key: "map",
-    title: "Dependencies",
+    id: "map",
+    label: "Dependencies",
     promise: "Dependencies show which systems rely on each other.",
     order: 22,
     since: "1.0.0",

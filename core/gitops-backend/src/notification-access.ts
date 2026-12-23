@@ -17,7 +17,7 @@ export function createGitopsNotificationAccessResolver({
   authClient: RuleGatedAuthClient;
 }): NotificationResourceAccessResolver {
   return createRuleGatedAccessResolver({
-    targetTypeIds: [gitopsProviderTarget.targetTypeId],
+    targetTypeIds: [gitopsProviderTarget.id],
     readRule: gitopsAccess.provider.read,
     authClient,
   });

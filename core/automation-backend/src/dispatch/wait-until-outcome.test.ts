@@ -5,12 +5,16 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
 import {
   AutomationDefinitionSchema,
   type EntityChanged,
 } from "@checkstack/automation-common";
-import { definePluginMetadata, SYSTEM_ACTOR, testPluginMetadata } from "@checkstack/common";
+import {
+  definePluginMetadata,
+  SYSTEM_ACTOR,
+  testPluginMetadata,
+  Versioned,
+} from "@checkstack/common";
 import { entityKind } from "@checkstack/common";
 
 import { createActionRegistry } from "../action-registry";

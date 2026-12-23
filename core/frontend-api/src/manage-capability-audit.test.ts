@@ -15,12 +15,16 @@ const levels = {
   read: { description: "read" },
   manage: { description: "manage" },
 };
-const system = defineResource({ pluginId: "catalog" }, "system", {
+const system = defineResource({
+  plugin: { pluginId: "catalog" },
+  id: "system",
   label: "System",
   labelPlural: "Systems",
   levels,
 }).rules;
-const group = defineResource({ pluginId: "catalog" }, "group", {
+const group = defineResource({
+  plugin: { pluginId: "catalog" },
+  id: "group",
   label: "Group",
   labelPlural: "Groups",
   levels,

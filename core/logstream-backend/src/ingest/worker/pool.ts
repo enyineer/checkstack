@@ -26,7 +26,7 @@
  * unit-tested with a deterministic fake - no real threads required.
  */
 
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { DrainPatternRow, LoadPatternRows } from "../../drain/engine";
 import type { FlushPlan } from "../flush";
 import type { FlushExecutor } from "../flush-executor";

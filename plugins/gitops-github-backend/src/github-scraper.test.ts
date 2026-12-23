@@ -1,7 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { githubScraper } from "./github-scraper";
 import type { ScraperOptions, FetchFn } from "@checkstack/gitops-backend-api";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 const mockLogger: Logger = {
   info: () => {},

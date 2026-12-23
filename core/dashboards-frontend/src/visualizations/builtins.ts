@@ -49,13 +49,12 @@ function vizMeta({
   defaultSize,
   minSize,
   chrome,
-  optionsSchema,
-  optionsVersion,
-  optionsMigrations,
+  options,
   defaultOptions,
 }: DashboardVisualizationSpec) {
   return {
-    id,
+    // The scope qualifies the id again, so it takes the local part.
+    id: id.slice(pluginMetadata.pluginId.length + 1),
     label,
     description,
     acceptsQueries,
@@ -63,9 +62,7 @@ function vizMeta({
     defaultSize,
     minSize,
     chrome,
-    optionsSchema,
-    optionsVersion,
-    optionsMigrations,
+    options,
     defaultOptions,
   };
 }
@@ -83,7 +80,7 @@ export const BUILTIN_VISUALIZATION_IDS = {
   divider: "dashboards.divider",
 } as const;
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 export const builtinVisualizations = [
   defineDashboardVisualization({

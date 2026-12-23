@@ -13,6 +13,11 @@ A scaffolded plugin has the packages it needs. To add this one:
 bun add @checkstack/triage-backend-api
 ```
 
+Import from:
+
+- `@checkstack/triage-backend-api`
+- `@checkstack/triage-backend-api/host`
+
 ## Read on
 
 - [Slots and extension points of this package](https://enyineer.github.io/checkstack/developer-guide/reference/extension-catalog/triage-backend-api/)

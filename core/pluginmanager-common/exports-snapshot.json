@@ -4,7 +4,6 @@
   "entryPoints": {
     ".": {
       "CompatibilityIssue": "type",
-      "GithubPluginSource": "type",
       "InstallChange": "type",
       "InstallEvent": "type",
       "InstallEventAction": "type",
@@ -13,13 +12,10 @@
       "InstallPreview": "type",
       "InstallSource": "type",
       "InstalledPlugin": "type",
-      "NpmPluginSource": "type",
       "PluginDataConflict": "type",
       "PluginFeature": "interface",
       "PluginInstanceState": "type",
       "PluginManagerApi": "const",
-      "PluginSource": "type",
-      "TarballPluginSource": "type",
       "UninstallPreview": "type",
       "compatibilityIssueSchema": "const",
       "groupPackagesByFeature": "function",
@@ -42,7 +38,6 @@
       "pluginManagerSettingsPage": "const",
       "pluginMetadata": "const",
       "pluginOriginLabel": "function",
-      "pluginSourceSchema": "const",
       "pluginmanagerCapabilities": "const",
       "uninstallPreviewSchema": "const"
     }

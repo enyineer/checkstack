@@ -1,5 +1,4 @@
-import { testPluginMetadata } from "@checkstack/common";
-import { Versioned } from "@checkstack/backend-api";
+import { testPluginMetadata, Versioned, secret } from "@checkstack/common";
 /**
  * The "telemetry-pull" capability handler (integration): drives the REAL handler
  * against real `telemetry_sources` rows.
@@ -34,7 +33,6 @@ import {
   createMockLogger,
   type TestDb,
 } from "@checkstack/test-utils-backend";
-import { secret } from "@checkstack/backend-api";
 import {
   createSecretResolverService,
   type InternalSecretsService,
@@ -318,7 +316,7 @@ describe.skipIf(!isIntegrationEnabled())(
 
       // The advertised secret field resolves to its plaintext.
       const resolved = await handler.resolveSecret!({
-        satelliteId: SAT_A, version: 1,
+        satelliteId: SAT_A,
         payload: { instanceId: "a-secret", field: "apiToken" },
       });
       expect(resolved).toEqual({ payload: { value: "s3cr3t" } });
@@ -326,7 +324,7 @@ describe.skipIf(!isIntegrationEnabled())(
 
       // A field that is not a stored secret -> error, store not read again.
       const notSecret = await handler.resolveSecret!({
-        satelliteId: SAT_A, version: 1,
+        satelliteId: SAT_A,
         payload: { instanceId: "a-secret", field: "url" },
       });
       expect(notSecret.error).toBeTruthy();
@@ -359,7 +357,7 @@ describe.skipIf(!isIntegrationEnabled())(
 
       // resolveSecret resolves the reference via the platform resolver.
       const resolved = await handler.resolveSecret!({
-        satelliteId: SAT_A, version: 1,
+        satelliteId: SAT_A,
         payload: { instanceId: "a-ref", field: "apiToken" },
       });
       expect(resolved).toEqual({
@@ -373,7 +371,7 @@ describe.skipIf(!isIntegrationEnabled())(
         config: { url: "${{ secrets.NOT_A_SECRET_FIELD }}" },
       });
       const refused = await handler.resolveSecret!({
-        satelliteId: SAT_A, version: 1,
+        satelliteId: SAT_A,
         payload: { instanceId: "a-ref-nonsecret", field: "url" },
       });
       expect(refused.error).toBeTruthy();
@@ -391,14 +389,14 @@ describe.skipIf(!isIntegrationEnabled())(
       const { handler, getCalls } = buildHandler();
 
       const mismatched = await handler.resolveSecret!({
-        satelliteId: SAT_A, version: 1, // not the bound satellite
+        satelliteId: SAT_A, // not the bound satellite
         payload: { instanceId: "b-secret", field: "apiToken" },
       });
       expect(mismatched.payload).toBeUndefined();
       expect(mismatched.error).toBeTruthy();
 
       const unknown = await handler.resolveSecret!({
-        satelliteId: SAT_A, version: 1,
+        satelliteId: SAT_A,
         payload: { instanceId: "ghost", field: "apiToken" },
       });
       expect(unknown.error).toBeTruthy();
@@ -419,7 +417,7 @@ describe.skipIf(!isIntegrationEnabled())(
       });
       const { handler, getCalls } = buildHandler();
       const result = await handler.resolveSecret!({
-        satelliteId: SAT_A, version: 1,
+        satelliteId: SAT_A,
         payload: { instanceId: "a-off", field: "apiToken" },
       });
       expect(result.error).toBeTruthy();
@@ -429,7 +427,7 @@ describe.skipIf(!isIntegrationEnabled())(
     it("returns an error for a malformed secret request", async () => {
       const { handler } = buildHandler();
       const result = await handler.resolveSecret!({
-        satelliteId: SAT_A, version: 1,
+        satelliteId: SAT_A,
         payload: { nope: true },
       });
       expect(result.payload).toBeUndefined();
@@ -445,7 +443,7 @@ describe.skipIf(!isIntegrationEnabled())(
 
       const { handler, calls } = buildHandler();
       const outcome = await handler.handleTelemetryBatch!({
-        satelliteId: SAT_A, version: 1,
+        satelliteId: SAT_A,
         payload: [
           { instanceId: "a-bound", records: { logs: [logRecord("x"), logRecord("y")] } },
           // Bound to SAT_B -> SAT_A may not report for it.
@@ -465,7 +463,7 @@ describe.skipIf(!isIntegrationEnabled())(
     it("drops a malformed batch non-retryably", async () => {
       const { handler, calls } = buildHandler();
       const outcome = await handler.handleTelemetryBatch!({
-        satelliteId: SAT_A, version: 1,
+        satelliteId: SAT_A,
         payload: { not: "an array" },
       });
       expect(outcome).toEqual({ accepted: 0, rejected: 0, retryable: false });
@@ -479,7 +477,7 @@ describe.skipIf(!isIntegrationEnabled())(
       const { handler } = buildHandler();
 
       await handler.handleCapabilityStatus!({
-        satelliteId: SAT_A, version: 1,
+        satelliteId: SAT_A,
         payload: [
           {
             instanceId: "a-bound",
@@ -503,7 +501,7 @@ describe.skipIf(!isIntegrationEnabled())(
       await insertSource({ id: "b-bound", satelliteId: SAT_B });
       const { handler } = buildHandler();
       await handler.handleCapabilityStatus!({
-        satelliteId: SAT_A, version: 1, // not the bound satellite
+        satelliteId: SAT_A, // not the bound satellite
         payload: [
           {
             instanceId: "b-bound",
@@ -528,7 +526,7 @@ describe.skipIf(!isIntegrationEnabled())(
       await insertSource({ id: "a-off", satelliteId: SAT_A, enabled: false });
       const { handler } = buildHandler();
       await handler.handleCapabilityStatus!({
-        satelliteId: SAT_A, version: 1,
+        satelliteId: SAT_A,
         payload: [
           {
             instanceId: "a-off",
@@ -551,7 +549,7 @@ describe.skipIf(!isIntegrationEnabled())(
       const hookCalls: HookCalls = { failure: [], recovery: [] };
       const { handler } = buildHookedHandler(hookCalls);
       await handler.handleCapabilityStatus!({
-        satelliteId: SAT_A, version: 1,
+        satelliteId: SAT_A,
         payload: [
           { instanceId: "a-bound", lastError: "connection refused", consecutiveFailures: 3 },
         ],
@@ -567,7 +565,7 @@ describe.skipIf(!isIntegrationEnabled())(
       const hookCalls: HookCalls = { failure: [], recovery: [] };
       const { handler } = buildHookedHandler(hookCalls);
       await handler.handleCapabilityStatus!({
-        satelliteId: SAT_A, version: 1,
+        satelliteId: SAT_A,
         payload: [
           { instanceId: "a-bound", lastRunAt: NOW.toISOString(), consecutiveFailures: 0 },
         ],
@@ -585,7 +583,7 @@ describe.skipIf(!isIntegrationEnabled())(
       await insertSource({ id: "a-two", satelliteId: SAT_A });
       const { handler } = buildHandler();
       await handler.handleCapabilityStatus!({
-        satelliteId: SAT_A, version: 1,
+        satelliteId: SAT_A,
         payload: [
           { instanceId: "a-one", lastError: "e1", consecutiveFailures: 1 },
           { instanceId: "a-two", lastError: "e2", consecutiveFailures: 2 },

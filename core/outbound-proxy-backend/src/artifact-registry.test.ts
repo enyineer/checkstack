@@ -28,21 +28,12 @@ describe("createPinnedArtifactRegistry", () => {
     ]);
   });
 
-  it("throws on a duplicate id and lets the owner unregister one provider", () => {
+  it("throws on a duplicate id", () => {
     const registry = createPinnedArtifactRegistry();
     const voice = registry.extensionPoint({ plugin: plugin("voice") });
     voice.register({ id: "models", label: "Test label", list: () => [] });
     expect(() => voice.register({ id: "models", label: "Test label", list: () => [] })).toThrow(
       /voice\.models/,
     );
-    voice.register({ id: "voices", label: "Test label", list: () => [] });
-
-    // Another plugin cannot drop it; the owner can.
-    registry
-      .extensionPoint({ plugin: plugin("ai") })
-      .unregister({ id: "models" });
-    expect(registry.registrations()).toHaveLength(2);
-    voice.unregister({ id: "models" });
-    expect(registry.registrations().map((r) => r.id)).toEqual(["voice.voices"]);
   });
 });

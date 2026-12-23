@@ -10,9 +10,9 @@ import {
   runDeclaredProcedureEffects,
   type AuthService,
   type EmitHookFn,
-  type Logger,
   type WriteCaller,
 } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import type { EntityHandle } from "@checkstack/automation-backend-api";
 import {

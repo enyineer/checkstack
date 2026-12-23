@@ -22,7 +22,7 @@ interface CollectorOutcome { storageKey: string; success: boolean; error?: strin
 
 ### CollectorRegistryStore
 ```ts
-class CollectorRegistryStore { constructor(); getCollector(id: string): RegisteredCollector | undefined; getCollectors(): RegisteredCollector[]; getCollectorsForPlugin({ pluginId, }: { pluginId: string; }): RegisteredCollector[]; register({ collector, owner, }: { collector: CollectorStrategy<TransportClient<unknown, unknown>>; owner: PluginMetadata; }): { dispose(): void; }; unregisterByOwner({ pluginId }: { pluginId: string; }): string[] }
+class CollectorRegistryStore { constructor(); getCollector(id: string): RegisteredCollector | undefined; getCollectors(): RegisteredCollector[]; getCollectorsForPlugin({ pluginId, }: { pluginId: string; }): RegisteredCollector[]; register({ collector, owner, }: { collector: CollectorStrategy<TransportClient<unknown, unknown>>; owner: PluginMetadata; }): void; unregisterByOwner({ pluginId }: { pluginId: string; }): string[] }
 ```
 
 ### EngineCollectorResult
@@ -47,12 +47,12 @@ interface RunHealthCheckCollectionParams<TEntry> { strategy: HealthCheckStrategy
 
 ### StrategyRegistry
 ```ts
-class StrategyRegistry { constructor(); getOwnerPluginId(qualifiedId: string): string | undefined; getStrategies(): HealthCheckStrategy[]; getStrategiesWithMeta(): RegisteredStrategy[]; getStrategy(qualifiedId: string): HealthCheckStrategy | undefined; register({ strategy, owner, }: { strategy: HealthCheckStrategy; owner: PluginMetadata; }): { dispose(): void; }; unregisterByOwner({ pluginId }: { pluginId: string; }): string[] }
+class StrategyRegistry { constructor(); getOwnerPluginId(qualifiedId: string): string | undefined; getStrategies(): HealthCheckStrategy[]; getStrategiesWithMeta(): RegisteredStrategy[]; getStrategy(qualifiedId: string): HealthCheckStrategy | undefined; register({ strategy, owner, }: { strategy: HealthCheckStrategy; owner: PluginMetadata; }): void; unregisterByOwner({ pluginId }: { pluginId: string; }): string[] }
 ```
 
 ### StrategyTemplateStore
 ```ts
-class StrategyTemplateStore { constructor(); register({ strategyId, templates, owner, }: { strategyId: string; templates: ReadonlyArray<StrategyTemplate>; owner: PluginMetadata; }): { dispose(): void; }; templatesFor({ strategyId, takenIds, }: { strategyId: string; takenIds?: ReadonlyArray<string>; }): StrategyTemplate[] }
+class StrategyTemplateStore { constructor(); register({ strategyId, templates, owner, }: { strategyId: string; templates: ReadonlyArray<StrategyTemplate>; owner: PluginMetadata; }): void; templatesFor({ strategyId, takenIds, }: { strategyId: string; takenIds?: ReadonlyArray<string>; }): StrategyTemplate[] }
 ```
 
 ### buildTemplateContext

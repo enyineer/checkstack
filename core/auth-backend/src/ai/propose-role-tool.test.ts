@@ -94,7 +94,7 @@ describe("auth.proposeRole", () => {
 describe("auth guidance", () => {
   it("contributes the Designing roles section", () => {
     const [section] = buildAuthGuidance();
-    expect(section.title).toBe("Designing roles");
+    expect(section.label).toBe("Designing roles");
     expect(section.body).toContain("{{tool:auth.proposeRole}}");
   });
 });

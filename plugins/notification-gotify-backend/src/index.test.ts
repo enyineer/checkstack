@@ -1,6 +1,6 @@
 import { type NotificationSendContext } from "@checkstack/notification-backend-api";
 import { describe, it, expect, spyOn, mock } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   gotifyConfigSchemaV1,
   gotifyUserConfigSchema,
@@ -225,7 +225,7 @@ describe("Gotify Notification Strategy", () => {
         const result = await gotifyStrategy.send(
           makeContext("http://169.254.169.254"),
         );
-        expect(result.success).toBe(false);
+        expect(result.ok).toBe(false);
         expect(fetchSpy).not.toHaveBeenCalled();
       } finally {
         fetchSpy.mockRestore();
@@ -247,7 +247,7 @@ describe("Gotify Notification Strategy", () => {
       });
       // A public IP literal passes the pre-flight (no DNS, not in a denied range).
       const result = await strategy.send(makeContext("https://93.184.216.34"));
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("redirect");
       // Only the original target was requested; the Location was never followed.
       expect(requested).toHaveLength(1);
@@ -274,7 +274,7 @@ describe("Gotify Notification Strategy", () => {
       const result = await strategy.send(
         makeContext("https://rebind.example"),
       );
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(delivered).toBe(false);
       expect(lookups).toBe(2);
     });
@@ -293,7 +293,7 @@ describe("Gotify Notification Strategy", () => {
       const result = await strategy.send(
         makeContext("https://hooks.example.com"),
       );
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(method).toBe("POST");
     });
   });
@@ -334,7 +334,7 @@ describe("Gotify Notification Strategy", () => {
           type: "notification",
         },
       });
-      expect(result).toEqual({ success: true, externalId: "9" });
+      expect(result).toEqual({ ok: true, externalId: "9" });
       expect(sent).toEqual({
         title: "Incident opened: Checkout",
         message: [

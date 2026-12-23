@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import {
   createRoutes,
   IaNodes,
@@ -22,9 +23,10 @@ const settingsRoutes = settingsRouteMap(telemetrySettingsPage);
  * `/signals/<kind>` a specific one (each tab is contributed through
  * `SignalsExplorerTabSlot`). Filters live in the query string.
  */
-const explorerRoutes = createRoutes(
-  "telemetry",
-  {
+const explorerRoutes = createRoutes({
+  plugin: pluginMetadata,
+  mount: "/signals",
+  routes: {
     signals: {
       path: "/",
       ia: {
@@ -41,8 +43,7 @@ const explorerRoutes = createRoutes(
       ia: { parentRoute: "signals", label: "Signals" },
     },
   },
-  { mount: "/signals" },
-);
+});
 
 /** Route definitions for the telemetry plugin. */
 export const telemetryRoutes = mergeRoutes(settingsRoutes, explorerRoutes);

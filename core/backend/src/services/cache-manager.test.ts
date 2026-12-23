@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/common";
+import { Versioned, type Logger } from "@checkstack/common";
 import { CacheManagerImpl } from "./cache-manager";
 import { CachePluginRegistryImpl } from "./cache-plugin-registry";
 import type {
@@ -12,7 +12,6 @@ import type {
 import {
   unregisterAllRegistriesByOwner,
   type ConfigService,
-  type Logger,
 } from "@checkstack/backend-api";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 

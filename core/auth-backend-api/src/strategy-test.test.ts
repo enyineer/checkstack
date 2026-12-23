@@ -20,7 +20,7 @@ describe("runStrategyTest", () => {
       message: `bound as ${config.password}`,
     }));
     const result = await runStrategyTest({
-      strategy: { config: new Versioned({ version: 1, schema }), test },
+      strategy: { config: new Versioned({ version: 1, schema }), testConnection: test },
       draft: { url: "ldap://x" },
       stored: { url: "old", password: "stored-pw" },
       now: clock(),
@@ -35,7 +35,7 @@ describe("runStrategyTest", () => {
       message: config.url,
     }));
     const result = await runStrategyTest({
-      strategy: { config: new Versioned({ version: 1, schema }), test },
+      strategy: { config: new Versioned({ version: 1, schema }), testConnection: test },
       draft: undefined,
       stored: { url: "stored-url" },
     });
@@ -45,7 +45,7 @@ describe("runStrategyTest", () => {
   it("reports an invalid draft as a failed test without running the hook", async () => {
     const test = mock(async () => ({ ok: true, message: "never" }));
     const result = await runStrategyTest({
-      strategy: { config: new Versioned({ version: 1, schema }), test },
+      strategy: { config: new Versioned({ version: 1, schema }), testConnection: test },
       draft: { url: "" },
       stored: undefined,
     });
@@ -56,7 +56,7 @@ describe("runStrategyTest", () => {
 
   it("reports nothing to test when neither a draft nor a stored config exists", async () => {
     const result = await runStrategyTest({
-      strategy: { config: new Versioned({ version: 1, schema }), test: async () => ({ ok: true, message: "x" }) },
+      strategy: { config: new Versioned({ version: 1, schema }), testConnection: async () => ({ ok: true, message: "x" }) },
       draft: undefined,
       stored: undefined,
     });
@@ -68,7 +68,7 @@ describe("runStrategyTest", () => {
     const result = await runStrategyTest({
       strategy: {
         config: new Versioned({ version: 1, schema }),
-        test: async () => {
+        testConnection: async () => {
           throw new Error("ECONNREFUSED");
         },
       },
@@ -83,7 +83,7 @@ describe("runStrategyTest", () => {
     const result = await runStrategyTest({
       strategy: {
         config: new Versioned({ version: 1, schema }),
-        test: async () => ({ ok: false, message: "Bind rejected.", details: "49 Invalid credentials" }),
+        testConnection: async () => ({ ok: false, message: "Bind rejected.", details: "49 Invalid credentials" }),
       },
       draft: { url: "u" },
       stored: undefined,

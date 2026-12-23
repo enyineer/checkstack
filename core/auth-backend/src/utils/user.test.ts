@@ -11,11 +11,11 @@ import { User } from "better-auth/types";
 const authCache = createNoopAuthCache();
 
 // A tiny capability registry: `blog` has a view and an edit capability.
-const blogRead = defineAccessRule({ pluginId: "blog" }, { label: "Post", labelPlural: "Posts", resource: "post", level: "read", description: "Read posts" });
-const blogManage = defineAccessRule({ pluginId: "blog" }, { label: "Post", labelPlural: "Posts", resource: "post", level: "manage", description: "Manage posts" });
-const blogCapabilities = defineCapabilities(
-  testPluginMetadata({ pluginId: "blog" }),
-  {
+const blogRead = defineAccessRule({ plugin: { pluginId: "blog" }, label: "Post", labelPlural: "Posts", resource: "post", level: "read", description: "Read posts" });
+const blogManage = defineAccessRule({ plugin: { pluginId: "blog" }, label: "Post", labelPlural: "Posts", resource: "post", level: "manage", description: "Manage posts" });
+const blogCapabilities = defineCapabilities({
+  plugin: testPluginMetadata({ pluginId: "blog" }),
+  capabilities: {
     view: { title: "View posts", description: "See posts.", level: "view", rules: [blogRead] },
     edit: {
       title: "Edit posts",
@@ -25,7 +25,7 @@ const blogCapabilities = defineCapabilities(
       requires: ["view"],
     },
   },
-);
+});
 const registry = Object.values(blogCapabilities);
 const getCapabilities = () => registry;
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
-import { toJsonSchema } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
 import {
   HealthCheckStrategyDtoSchema,
   describeStrategyCategory,
@@ -58,7 +58,7 @@ describe("TraceStreamHealthStrategy DTO conformance", () => {
       description: strategy.description,
       category: strategy.category,
       categoryLabel: describeStrategyCategory({ category: strategy.category }).label,
-      categoryOrder: describeStrategyCategory({ category: strategy.category }).sortOrder,
+      categoryOrder: describeStrategyCategory({ category: strategy.category }).order,
       setupInstructions: strategy.setupInstructions === undefined ? undefined : String(strategy.setupInstructions),
       configSchema: z.toJSONSchema(strategy.config.schema) as Record<
         string,

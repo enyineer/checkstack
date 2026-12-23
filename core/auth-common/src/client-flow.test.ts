@@ -12,10 +12,10 @@ import {
   isPasswordAccountProvider,
 } from "./strategy-kind";
 
-const messages = defineMessages(
-  { pluginId: "acme" },
-  { user: "Directory user", hint: "Your corporate id" },
-);
+const messages = defineMessages({
+  plugin: { pluginId: "acme" },
+  messages: { user: "Directory user", hint: "Your corporate id" },
+});
 
 describe("resolveAuthClientFlow", () => {
   it("resolves every Text of a form to the served string", () => {

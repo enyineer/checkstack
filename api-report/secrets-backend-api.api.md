@@ -7,17 +7,17 @@
 
 ### SecretBackend
 ```ts
-interface SecretBackend<TConfig = unknown> extends RegistryDefinition<TConfig, SecretBackendCapabilities> { capabilities: SecretBackendCapabilities; get(input: { name: string; signal?: AbortSignal; }): Promise<SecretValue | undefined>; set?(input: { name: string; value: string; description?: string; createdBy?: string; }): Promise<void>; delete?(input: { name: string; }): Promise<void>; list(input: { cursor?: string; limit: number; signal?: AbortSignal; }): Promise<SecretMetadataPage>; test?(): Promise<ConnectionTestOutcome>; connection?: SecretBackendConnection; dispose?(): Promise<void> | void; }
+interface SecretBackend extends Omit<RegistryDefinition<unknown, SecretBackendCapabilities>, "config"> { capabilities: SecretBackendCapabilities; get(input: { name: string; signal?: AbortSignal; }): Promise<SecretValue | undefined>; set?(input: { name: string; value: string; description?: string; createdBy?: string; }): Promise<void>; delete?(input: { name: string; }): Promise<void>; list(input: { cursor?: string; limit: number; signal?: AbortSignal; }): Promise<SecretMetadataPage>; testConnection?(): Promise<ConnectionTestOutcome>; connection?: SecretBackendConnection; dispose?(): Promise<void> | void; }
 ```
 
 ### SecretBackendCapabilities
 ```ts
-type SecretBackendCapabilities = { write: boolean; default: boolean; versions: boolean; rotate: boolean; };
+type SecretBackendCapabilities = { write: boolean; isDefault: boolean; versions: boolean; rotate: boolean; };
 ```
 
 ### SecretBackendConnection
 ```ts
-interface SecretBackendConnection { form: FormDefinition; configure(input: { values: Record<string, unknown>; clearSecrets: string[]; }): Promise<void>; load(): Promise<SecretsBackendConfigValues | undefined>; testDraft?(input: { values: Record<string, unknown>; }): Promise<ConnectionTestOutcome>; }
+interface SecretBackendConnection { form: FormDefinition; configure(input: { values: Record<string, unknown>; clearSecrets: string[]; }): Promise<void>; load(): Promise<SecretsBackendConfigValues | undefined>; testConnection?(input: { values: Record<string, unknown>; }): Promise<ConnectionTestOutcome>; }
 ```
 
 ### SecretBackendExtensionPoint
@@ -37,7 +37,7 @@ type SecretReferenceCandidate = Omit<SecretReference, "sourceId" | "kindLabel">;
 
 ### SecretReferenceContributor
 ```ts
-interface SecretReferenceContributor { sourceId: string; kindLabel: Text; access: { pluginMetadata: Pick<PluginMetadata, "pluginId">; rule: Pick<AccessRule, "qualifiedId" | "resource" | "level">; }; listReferences(input: { secretNames?: readonly string[]; signal?: AbortSignal; }): Promise<SecretReferenceCandidate[]>; }
+interface SecretReferenceContributor { id: string; label: Text; access: { pluginMetadata: Pick<PluginMetadata, "pluginId">; rule: Pick<AccessRule, "qualifiedId" | "resource" | "level">; }; listReferences(input: { secretNames?: readonly string[]; signal?: AbortSignal; }): Promise<SecretReferenceCandidate[]>; }
 ```
 
 ### SecretReferenceExtensionPoint

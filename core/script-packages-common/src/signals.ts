@@ -8,8 +8,8 @@ import { pluginMetadata } from "./plugin-metadata";
  * without a manual reload.
  */
 export const SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL = createSignal({
-  pluginMetadata,
-  event: "script_packages_audit_completed",
+  plugin: pluginMetadata,
+  id: "script_packages_audit_completed",
   scope: "plugin",
   payloadSchema: z.object({
     lockfileHash: z.string().nullable(),

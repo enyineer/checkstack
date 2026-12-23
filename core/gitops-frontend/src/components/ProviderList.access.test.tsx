@@ -43,7 +43,7 @@ const provider = {
  */
 const sessionRef = createApiRef<{
   useSession: () => { data: null; isPending: boolean };
-}>("auth.api");
+}>({ plugin: { pluginId: "auth" }, id: "api" });
 const signedOutSession = provideApi(sessionRef, {
   useSession: () => ({ data: null, isPending: false }),
 });

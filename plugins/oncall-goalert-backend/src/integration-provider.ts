@@ -1,8 +1,5 @@
-import type {
-  IntegrationProvider,
-  TestConnectionResult,
-} from "@checkstack/integration-backend";
-import { extractErrorMessage } from "@checkstack/common";
+import type { IntegrationProvider } from "@checkstack/integration-backend-api";
+import { extractErrorMessage, type ConnectionTestOutcome } from "@checkstack/common";
 import {
   GOALERT_CONNECTION_CONFIG,
   GOALERT_READ_QUERY,
@@ -48,7 +45,7 @@ Create a GoAlert user with the **User** role and basic sign-in, then enter its u
 To page through GoAlert, add a **Generic API** integration key to the GoAlert service and use that key as the service id on the escalation step.
       `.trim(),
     },
-    testConnection: async ({ config }): Promise<TestConnectionResult> => {
+    testConnection: async ({ config }): Promise<ConnectionTestOutcome> => {
       try {
         const schedules = await createGoAlertClient({
           config,

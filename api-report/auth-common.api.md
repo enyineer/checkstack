@@ -72,7 +72,7 @@ type AccountSessionKind = z.infer<typeof accountSessionKindSchema>;
 
 ### AuthApi
 ```ts
-const AuthApi: ClientDefinition<{ listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNulla ...[len=70132 sha1=e7a181a74e35]
+const AuthApi: ClientDefinition<{ listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNulla ...[len=70132 sha1=13ae895d417f]
 ```
 
 ### AuthClientFlow
@@ -672,7 +672,7 @@ const VIEWER_ROLE_ID: "viewer"
 
 ### accessSettingsPage
 ```ts
-const accessSettingsPage: { readonly pluginId: string; readonly id: "access"; readonly group: "organization"; readonly label: "Teams and access"; readonly description: "Teams and what they own, users and their roles, and applications (service accounts) that call the API."; readonly icon: "Users"; readonly routes: { readonly page: "settings"; readonly section: "accessSection"; }; readonly subRoutes ...[len=9469 sha1=04ae15871e11]
+const accessSettingsPage: { readonly pluginId: string; readonly id: "access"; readonly group: "organization"; readonly label: "Teams and access"; readonly description: "Teams and what they own, users and their roles, and applications (service accounts) that call the API."; readonly icon: "Users"; readonly routes: { readonly page: "settings"; readonly section: "accessSection"; }; readonly subRoutes ...[len=9469 sha1=7010703eb0c6]
 ```
 
 ### accessTokenTtlSecondsSchema
@@ -722,7 +722,7 @@ const authClientFlowSchema: z.ZodType<AuthClientFlow<string>, unknown, z.core.$Z
 
 ### authContract
 ```ts
-const authContract: { listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNullable<z.ZodCoe ...[len=70119 sha1=6b1ceb0790d9]
+const authContract: { listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNullable<z.ZodCoe ...[len=70119 sha1=d50c2825ae69]
 ```
 
 ### authGrantHooks
@@ -967,7 +967,7 @@ function signInPathReturningTo({ returnPath, }: { returnPath: string; }): string
 
 ### signInSettingsPage
 ```ts
-const signInSettingsPage: { readonly pluginId: string; readonly id: "sign-in"; readonly group: "organization"; readonly label: "Sign-in"; readonly description: "How people sign in (password, single sign-on, directory or social accounts), whether they may register, and the MCP server for AI clients."; readonly icon: "LogIn"; readonly routes: { readonly page: "signIn"; readonly section: "signInSecti ...[len=5354 sha1=d97b6f8148bf]
+const signInSettingsPage: { readonly pluginId: string; readonly id: "sign-in"; readonly group: "organization"; readonly label: "Sign-in"; readonly description: "How people sign in (password, single sign-on, directory or social accounts), whether they may register, and the MCP server for AI clients."; readonly icon: "LogIn"; readonly routes: { readonly page: "signIn"; readonly section: "signInSecti ...[len=5354 sha1=b201b1a91561]
 ```
 
 ### validateGuestPresets

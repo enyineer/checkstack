@@ -9,7 +9,8 @@ import {
 import type { ProcedureWithMeta } from "./procedure-gate";
 
 const meta = { pluginId: "demo" } as const;
-const read = defineAccessRule(meta, { label: "Widget", labelPlural: "Widgets",
+const read = defineAccessRule({
+  plugin: meta, label: "Widget", labelPlural: "Widgets",
   resource: "widget",
   level: "read",
   description: "View widgets",

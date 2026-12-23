@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import {
   ResourceIdSchema,
@@ -108,7 +109,8 @@ export const ConnectionSummarySchema = z.object({
  * opaquely. integration-backend validates it for the AI dry run.
  */
 export const integrationProviderRegistry = defineConfigRegistry({
-  id: "integration.providers",
+  plugin: pluginMetadata,
+  id: "providers",
   label: "Integration provider",
 });
 

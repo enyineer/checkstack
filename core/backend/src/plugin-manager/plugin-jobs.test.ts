@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { resolveJobNames } from "@checkstack/backend-api";
 import {
   JobLabels,

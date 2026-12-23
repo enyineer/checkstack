@@ -5,8 +5,8 @@ import type {
   TransportPluginRef,
   TransportStageId,
   Text,
+  Versioned,
 } from "@checkstack/common";
-import type { Versioned } from "@checkstack/backend-api";
 import type { HealthCheckMergeResultParams, HealthStoryLink } from "./health-check";
 import type {
   VersionedAggregated,

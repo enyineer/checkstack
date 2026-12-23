@@ -1,3 +1,4 @@
+import { corePlugin } from "@checkstack/common";
 import type React from "react";
 import type { FieldKind, OptionsResolverRef, Text } from "@checkstack/common";
 
@@ -151,7 +152,7 @@ export interface FieldRendererMetadata {
 export const FieldRendererSlot = createSlot<
   FieldRendererProps<unknown>,
   FieldRendererMetadata
->("core.forms.field-renderer");
+>({ plugin: corePlugin, id: "forms.field-renderer" });
 
 /**
  * Declare a renderer for one field kind. The component's `value` is typed from
@@ -273,9 +274,7 @@ export interface OptionsResolverMetadata {
  * plugin contributes it with {@link defineOptionsResolverExtension}. Entity ids
  * (systems, health checks, streams, ...) use `field.resource` instead.
  */
-export const OptionsResolverSlot = createSlot<undefined, OptionsResolverMetadata>(
-  "core.forms.options-resolver",
-);
+export const OptionsResolverSlot = createSlot<undefined, OptionsResolverMetadata>({ plugin: corePlugin, id: "forms.options-resolver" });
 
 /**
  * Declare the resolver of an options list, typed by its reference.

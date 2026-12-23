@@ -13,7 +13,8 @@
  * calling this at init (once the sink / auth / db are built) is load-order safe.
  */
 
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { IngestAuthenticator } from "@checkstack/ingest-utils";
 import type { SatelliteCapabilityRegistry } from "@checkstack/satellite-backend-api";
 import type { PushTokenVerifier } from "@checkstack/telemetry-backend-api";

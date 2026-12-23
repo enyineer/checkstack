@@ -1,83 +1,87 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createRoutes, IaNodes } from "@checkstack/common";
 
 /**
  * Route definitions for the on-call plugin (Incidents > On-call): the
  * schedules index, the schedule editor and the escalation policies.
  */
-export const oncallRoutes = createRoutes("oncall", {
-  schedules: {
-    path: "/",
-    ia: {
-      parent: IaNodes.incidents,
-      label: "On-call",
-      icon: "PhoneCall",
-      order: 5,
-      keywords: ["rotation", "schedule", "pager", "escalation", "shift"],
+export const oncallRoutes = createRoutes({
+  plugin: pluginMetadata,
+  routes: {
+    schedules: {
+      path: "/",
+      ia: {
+        parent: IaNodes.incidents,
+        label: "On-call",
+        icon: "PhoneCall",
+        order: 5,
+        keywords: ["rotation", "schedule", "pager", "escalation", "shift"],
+      },
     },
-  },
-  pages: {
-    path: "/pages",
-    ia: {
-      parent: IaNodes.incidents,
-      label: "On-call pages",
-      icon: "BellRing",
-      order: 6,
-      keywords: [
-        "page",
-        "paging",
-        "alert",
-        "acknowledge",
-        "escalation",
-        "on-call",
-      ],
+    pages: {
+      path: "/pages",
+      ia: {
+        parent: IaNodes.incidents,
+        label: "On-call pages",
+        icon: "BellRing",
+        order: 6,
+        keywords: [
+          "page",
+          "paging",
+          "alert",
+          "acknowledge",
+          "escalation",
+          "on-call",
+        ],
+      },
     },
-  },
-  pageDetail: {
-    path: "/pages/:pageId",
-    ia: { parentRoute: "pages", label: "Page" },
-  },
-  scheduleCreate: {
-    path: "/schedules/new",
-    ia: { parentRoute: "schedules", label: "New schedule" },
-  },
-  scheduleEdit: {
-    path: "/schedules/:scheduleId",
-    ia: { parentRoute: "schedules", label: "Schedule" },
-  },
-  policies: {
-    path: "/policies",
-    ia: {
-      parent: IaNodes.incidents,
-      label: "Escalation policies",
-      icon: "ListOrdered",
-      order: 7,
-      keywords: ["escalation", "policy", "levels"],
+    pageDetail: {
+      path: "/pages/:pageId",
+      ia: { parentRoute: "pages", label: "Page" },
     },
-  },
-  pagingSync: {
-    path: "/paging-sync",
-    ia: {
-      parent: IaNodes.incidents,
-      label: "Paging sync",
-      icon: "Share2",
-      order: 8,
-      keywords: [
-        "pagerduty",
-        "opsgenie",
-        "incident",
-        "mirror",
-        "sync",
-        "paging",
-        "external",
-      ],
+    scheduleCreate: {
+      path: "/schedules/new",
+      ia: { parentRoute: "schedules", label: "New schedule" },
     },
-  },
-  policyCreate: {
-    path: "/policies/new",
-    ia: { parentRoute: "policies", label: "New policy" },
-  },
-  policyEdit: {
-    path: "/policies/:policyId",
-    ia: { parentRoute: "policies", label: "Policy" },
+    scheduleEdit: {
+      path: "/schedules/:scheduleId",
+      ia: { parentRoute: "schedules", label: "Schedule" },
+    },
+    policies: {
+      path: "/policies",
+      ia: {
+        parent: IaNodes.incidents,
+        label: "Escalation policies",
+        icon: "ListOrdered",
+        order: 7,
+        keywords: ["escalation", "policy", "levels"],
+      },
+    },
+    pagingSync: {
+      path: "/paging-sync",
+      ia: {
+        parent: IaNodes.incidents,
+        label: "Paging sync",
+        icon: "Share2",
+        order: 8,
+        keywords: [
+          "pagerduty",
+          "opsgenie",
+          "incident",
+          "mirror",
+          "sync",
+          "paging",
+          "external",
+        ],
+      },
+    },
+    policyCreate: {
+      path: "/policies/new",
+      ia: { parentRoute: "policies", label: "New policy" },
+    },
+    policyEdit: {
+      path: "/policies/:policyId",
+      ia: { parentRoute: "policies", label: "Policy" },
+    },
   },
 });

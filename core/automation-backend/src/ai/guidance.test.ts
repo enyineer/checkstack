@@ -35,8 +35,8 @@ function buildGuidance() {
     "automation.listArtifacts",
   ]) {
     registry.register({
-      name,
-      title: "Test tool",
+      id: name,
+      label: "Test tool",
       description: "stub",
       effect: "read",
       input: z.object({}),
@@ -83,7 +83,7 @@ describe("automation guidance", () => {
   test("appears only when an automation tool is available, with resolved names", () => {
     const guidance = buildGuidance();
     const sections = guidance.buildGuidanceSections({
-      principalTools: [{ name: "automation_propose" }],
+      principalTools: [{ id: "automation_propose" }],
     });
     expect(sections.map((s) => s.title)).toEqual([
       "Building automations",
@@ -107,7 +107,7 @@ describe("automation guidance", () => {
 
     expect(
       guidance.buildGuidanceSections({
-        principalTools: [{ name: "healthcheck_propose" }],
+        principalTools: [{ id: "healthcheck_propose" }],
       }),
     ).toEqual([]);
   });
@@ -151,7 +151,7 @@ describe("automation guidance", () => {
   test("the outcomes section covers target, preview, behaviour, maintenance and common mistakes", () => {
     const guidance = buildGuidance();
     const outcomes = guidance
-      .buildGuidanceSections({ principalTools: [{ name: "automation_propose" }] })
+      .buildGuidanceSections({ principalTools: [{ id: "automation_propose" }] })
       .find((s) => s.title === "Targets and outcomes");
     const body = outcomes?.body ?? "";
     expect(body).toContain("automation_searchTargetOptions");
@@ -171,7 +171,7 @@ describe("automation guidance", () => {
 
   test("continue-work section teaches find_artifact by subject, empty results and closing", () => {
     const section = buildAutomationGuidance().find((s) => s.id === "continue-work");
-    expect(section?.title).toBe("Continue work across runs");
+    expect(section?.label).toBe("Continue work across runs");
     expect(AUTOMATION_CONTINUE_WORK_INSTRUCTION).toContain('key: "subject"');
     expect(AUTOMATION_CONTINUE_WORK_INSTRUCTION).toContain("close_artifact");
     expect(AUTOMATION_CONTINUE_WORK_INSTRUCTION).toContain("can come back empty");

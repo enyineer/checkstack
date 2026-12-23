@@ -195,9 +195,10 @@ export function buildRouteDefinition({
  *
  * @example
  * ```typescript
- * export const incidentRoutes = createRoutes(
- *   "incident",
- *   {
+ * export const incidentRoutes = createRoutes({
+ *   plugin: pluginMetadata,
+ *   mount: "/incidents",
+ *   routes: {
  *     overview: {
  *       path: "/",
  *       ia: { parent: IaNodes.incidents, label: "Incidents", icon: "CircleExclamationPoint" },
@@ -209,8 +210,7 @@ export function buildRouteDefinition({
  *       legacy: ["/incident/:incidentId"],
  *     },
  *   },
- *   { mount: "/incidents" },
- * );
+ * });
  *
  * resolveRoute(incidentRoutes.routes.overview); // "/incidents"
  * resolveRoute(incidentRoutes.routes.detail, { incidentId: "123" }); // "/incidents/123"
@@ -219,14 +219,20 @@ export function buildRouteDefinition({
 export function createRoutes<
   const P extends string,
   const T extends { [K in keyof T]: RouteSpec<Extract<keyof T, string>> },
->(
-  pluginId: P,
-  routes: T,
-  options?: { mount?: MountOf<NoInfer<P>> },
-): PluginRoutes<{
+>({
+  plugin: { pluginId },
+  routes,
+  mount: declaredMount,
+}: {
+  /** The plugin that owns the routes (its `pluginMetadata`). */
+  plugin: { readonly pluginId: P };
+  routes: T;
+  /** Where the routes live; defaults to `/<pluginId>`. */
+  mount?: MountOf<NoInfer<P>>;
+}): PluginRoutes<{
   [K in keyof T]: RouteDefinition<ExtractParams<PathOf<T[K]>>>;
 }> {
-  const mount: string = options?.mount ?? `/${pluginId}`;
+  const mount: string = declaredMount ?? `/${pluginId}`;
   const violation = mountViolation({ pluginId, mount });
   if (violation !== undefined) {
     throw pluginError({ code: "CSP312", message: `createRoutes("${pluginId}"): ${violation}` });

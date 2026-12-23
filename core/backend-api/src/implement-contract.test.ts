@@ -5,10 +5,7 @@ import { defineAccessRule, proc } from "@checkstack/common";
 import { implementContract, type RpcContext } from "./rpc";
 import { createMockRpcContext } from "./internal-test-context";
 
-const adminRule = defineAccessRule(
-  { pluginId: "test-plugin" },
-  { label: "Thing", labelPlural: "Things", resource: "thing", level: "manage", description: "Manage things" },
-);
+const adminRule = defineAccessRule({ plugin: { pluginId: "test-plugin" }, label: "Thing", labelPlural: "Things", resource: "thing", level: "manage", description: "Manage things" });
 
 /** One procedure per `userType`, all behind the same output. */
 const contract = {

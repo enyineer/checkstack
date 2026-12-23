@@ -1,6 +1,9 @@
 import { z } from "zod";
-import { toJsonSchema } from "@checkstack/backend-api";
-import { resolveText, type CapabilityDefinition } from "@checkstack/common";
+import {
+  resolveText,
+  type CapabilityDefinition,
+  toJsonSchema,
+} from "@checkstack/common";
 import {
   BUILTIN_VISUALIZATION_SPECS,
   DASHBOARD_GRID_COLUMNS,
@@ -33,7 +36,7 @@ type VisualizationSpec =
 
 /** Option names with their allowed values, e.g. `style: line|area|bars`. */
 function summarizeOptions({ spec }: { spec: VisualizationSpec }): string[] {
-  const schema = toJsonSchema(spec.optionsSchema, { io: "input" }) as {
+  const schema = toJsonSchema(spec.options.schema, { io: "input" }) as {
     properties?: Record<string, { enum?: unknown[]; type?: unknown }>;
   };
   return Object.entries(schema.properties ?? {}).map(([key, property]) =>
@@ -76,16 +79,16 @@ export function describeBuildingBlockDetails({
   const dataSources = dataSourceId
     ? registry
         .dataSources()
-        .filter((spec) => spec.dataSourceId === dataSourceId)
+        .filter((spec) => spec.id === dataSourceId)
         .map((spec) => ({
-          dataSourceId: spec.dataSourceId,
+          dataSourceId: spec.id,
           label: resolveText(spec.label),
           description: resolveText(spec.description),
           produces: spec.produces,
           useFor: spec.ai.useFor,
           howToFill: renderToolNames(spec.ai.howToFill),
           requiredFields: spec.requiredFields,
-          querySchema: toJsonSchema(spec.querySchema, { io: "input" }),
+          querySchema: toJsonSchema(spec.query.schema, { io: "input" }),
           exampleQuery: spec.ai.exampleQuery,
           recommendedVisualizations: spec.ai.visualizations,
           // What a viewer must be allowed to do for this data source to
@@ -96,9 +99,9 @@ export function describeBuildingBlockDetails({
     : undefined;
   const visualizations = visualization
     ? vizSpecs
-        .filter((spec) => spec.visualizationId === visualization)
+        .filter((spec) => spec.id === visualization)
         .map((spec) => ({
-          type: spec.visualizationId,
+          type: spec.id,
           label: resolveText(spec.label),
           description: resolveText(spec.description),
           useFor: spec.useFor,
@@ -106,7 +109,7 @@ export function describeBuildingBlockDetails({
           renders: spec.accepts,
           defaultSize: spec.defaultSize,
           ...(spec.minSize ? { minSize: spec.minSize } : {}),
-          optionsSchema: toJsonSchema(spec.optionsSchema, { io: "input" }),
+          optionsSchema: toJsonSchema(spec.options.schema, { io: "input" }),
         }))
     : undefined;
   const unknown = [
@@ -165,7 +168,7 @@ export function describeBuildingBlocks({
       },
     },
     visualizations: vizSpecs.map((spec) => ({
-      type: spec.visualizationId,
+      type: spec.id,
       label: resolveText(spec.label),
       description: resolveText(spec.description),
       useFor: spec.useFor,
@@ -175,7 +178,7 @@ export function describeBuildingBlocks({
       options: summarizeOptions({ spec }),
     })),
     dataSources: registry.dataSources().map((spec) => ({
-      dataSourceId: spec.dataSourceId,
+      dataSourceId: spec.id,
       label: resolveText(spec.label),
       useFor: spec.ai.useFor,
       produces: spec.produces,
@@ -188,8 +191,8 @@ export function describeBuildingBlocks({
       usage:
         'A widget panel has type "dashboards.widget", no queries and options { widgetId, height: "auto" }. Widgets show platform-wide sections and suit global dashboards.',
       available: registry.widgets().map((widget) => ({
-        widgetId: widget.widgetId,
-        title: resolveText(widget.title),
+        widgetId: widget.id,
+        title: resolveText(widget.label),
         description: resolveText(widget.description),
         defaultSize: widget.defaultSize,
       })),
@@ -209,8 +212,8 @@ export function createGetBuildingBlocksTool({
   getCapabilities?: () => CapabilityDefinition[];
 }): RegisteredAiTool<GetBuildingBlocksInput, unknown> {
   return {
-    name: "dashboards.getBuildingBlocks",
-    title: "Get dashboard building blocks",
+    id: "dashboards.getBuildingBlocks",
+    label: "Get dashboard building blocks",
     description:
       "Describe what dashboards can be built from. Without arguments: an overview of the 24-column grid, every panel type (visualization) with its option names, every data source (health checks, metrics, logs, traces, SLOs, ...), the capabilities a viewer needs for it (guests included), and the widgets (platform-wide sections) for global dashboards. Pass dataSourceId for a data source's query schema, an example query and which tools find the ids it needs, or visualization for a panel type's full options schema. Call this before drafting a dashboard with {{tool:dashboards.propose}}.",
     effect: "read",
@@ -241,11 +244,11 @@ function examplePanelFor({ registry }: { registry: BuildingBlocksRegistry }) {
   if (!source) return;
   return {
     id: "example",
-    type: BUILTIN_VISUALIZATION_SPECS.timeseries.visualizationId,
+    type: BUILTIN_VISUALIZATION_SPECS.timeseries.id,
     title: resolveText(source.label),
     gridPos: { x: 0, y: 2, w: 12, h: 8 },
     queries: [
-      { refId: "A", dataSourceId: source.dataSourceId, query: source.ai.exampleQuery },
+      { refId: "A", dataSourceId: source.id, query: source.ai.exampleQuery },
     ],
     options: { style: "line" },
   };

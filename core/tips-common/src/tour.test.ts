@@ -27,7 +27,7 @@ import {
 } from "./tour-logic";
 
 const plugin = definePluginMetadata(testPluginMetadata({ pluginId: "demo" }));
-const access = defineResource({ pluginId: "demo" }, "widget", { label: "Widget", labelPlural: "Widgets", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
+const access = defineResource({ plugin: { pluginId: "demo" }, id: "widget", label: "Widget", labelPlural: "Widgets", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
 const gate = (rule: typeof access.read): ProcedureWithMeta => ({
   "~orpc": {
     meta: { userType: "user", operationType: "query", access: [rule] },
@@ -42,8 +42,8 @@ function chapter({
 }: { key?: string; version?: number; order?: number } = {}) {
   return defineTourChapter({
     plugin,
-    key,
-    title: "Things",
+    id: key,
+    label: "Things",
     promise: "Use things.",
     order,
     version,
@@ -75,8 +75,8 @@ describe("defineTourChapter", () => {
     expect(() =>
       defineTourChapter({
         plugin,
-        key: "one-step",
-        title: "t",
+        id: "one-step",
+        label: "t",
         promise: "p",
         order: 1,
         since: "1",
@@ -88,8 +88,8 @@ describe("defineTourChapter", () => {
     expect(() =>
       defineTourChapter({
         plugin,
-        key: "dash",
-        title: "t",
+        id: "dash",
+        label: "t",
         promise: "p",
         order: 1,
         since: "1",
@@ -137,8 +137,8 @@ describe("pickWelcomeChapters", () => {
     usable.push({
       chapter: defineTourChapter({
         plugin: definePluginMetadata(testPluginMetadata({ pluginId: "tips" })),
-        key: "first-steps",
-        title: "First steps",
+        id: "first-steps",
+        label: "First steps",
         promise: "p",
         order: 99,
         since: "1",
@@ -277,8 +277,8 @@ describe("buildTourSearch", () => {
 describe("platform-owned chapters with contributed steps", () => {
   const base = defineContributedTourChapter({
     plugin: definePluginMetadata(testPluginMetadata({ pluginId: "tips" })),
-    key: "start",
-    title: "Start",
+    id: "start",
+    label: "Start",
     promise: "p",
     order: 1,
     since: "1",
@@ -366,8 +366,8 @@ describe("sanitizeTourContribution", () => {
 describe("cumulative levels", () => {
   const two = defineTourChapter({
     plugin,
-    key: "cumulative",
-    title: "Cumulative",
+    id: "cumulative",
+    label: "Cumulative",
     promise: "p",
     order: 1,
     since: "1",
@@ -402,8 +402,8 @@ describe("cumulative levels", () => {
     expect(() =>
       defineTourChapter({
         plugin,
-        key: "flat",
-        title: "Flat",
+        id: "flat",
+        label: "Flat",
         promise: "p",
         order: 1,
         since: "1",

@@ -1,4 +1,5 @@
-import { defineHook } from "@checkstack/backend-api";
+import { pluginMetadata } from "@checkstack/notification-common";
+import { defineHook } from "@checkstack/common";
 import { z } from "zod";
 
 /**
@@ -20,7 +21,8 @@ export const notificationHooks = {
    * without forcing subscribers to round-trip the DB.
    */
   delivered: defineHook({
-    id: "notification.delivery.succeeded",
+    plugin: pluginMetadata,
+    id: "delivery.succeeded",
     legacyIds: ["notification.delivered"],
     version: 1,
     description: "A notification was delivered through a channel.",
@@ -40,7 +42,8 @@ export const notificationHooks = {
    * `onConfigChanged`, not only on the pod that served the save.
    */
   strategyConfigChanged: defineHook({
-    id: "notification.strategy.config-changed",
+    plugin: pluginMetadata,
+    id: "strategy.config-changed",
     version: 1,
     description: "A delivery strategy's configuration changed.",
     payload: z.object({
@@ -55,7 +58,8 @@ export const notificationHooks = {
    * is the same already-sanitised string written to the attempt row.
    */
   failed: defineHook({
-    id: "notification.delivery.failed",
+    plugin: pluginMetadata,
+    id: "delivery.failed",
     legacyIds: ["notification.failed"],
     version: 1,
     description: "A notification delivery attempt failed.",

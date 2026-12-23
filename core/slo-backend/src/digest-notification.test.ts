@@ -86,9 +86,9 @@ describe("deliverSloDigest", () => {
     expect(asked.toSorted()).toEqual(["sys-a", "sys-b", "sys-c"]);
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({
-      alertTypeId: sloDigestAlertType.alertTypeId,
+      alertTypeId: sloDigestAlertType.id,
       about: [
-        { targetTypeId: sloDigestTarget.targetTypeId, resourceKey: SLO_DIGEST_RESOURCE.key },
+        { targetTypeId: sloDigestTarget.id, resourceKey: SLO_DIGEST_RESOURCE.key },
       ],
       title: "Weekly SLO digest: 1 missed",
       subjects: [{ id: SLO_DIGEST_RESOURCE.key, name: SLO_DIGEST_RESOURCE.label }],
@@ -125,7 +125,7 @@ describe("createSloDigestAccessResolver", () => {
       }),
     });
     const readable = await resolver.filterReadable({
-      targetTypeId: sloDigestTarget.targetTypeId,
+      targetTypeId: sloDigestTarget.id,
       principals: ["reader", "manager", "outsider"].map((userId) => ({
         kind: "user" as const,
         userId,
@@ -153,7 +153,7 @@ describe("createSloDigestAccessResolver", () => {
       },
     });
     const readable = await resolver.filterReadable({
-      targetTypeId: sloDigestTarget.targetTypeId,
+      targetTypeId: sloDigestTarget.id,
       principals: [
         { kind: "user", userId: "u1", userType: "user", accessRules: [sloAccess.slo.read.qualifiedId] },
         { kind: "user", userId: "u2", userType: "user", accessRules: [] },
@@ -169,7 +169,7 @@ describe("createSloDigestAccessResolver", () => {
       authClient: authClient({}, { [sloAccess.slo.read.qualifiedId]: ["t_vouched"] }),
     });
     const readable = await resolver.filterReadable({
-      targetTypeId: sloDigestTarget.targetTypeId,
+      targetTypeId: sloDigestTarget.id,
       principals: [
         { kind: "team", teamId: "t_vouched" },
         { kind: "team", teamId: "t_unvouched" },

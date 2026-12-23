@@ -8,7 +8,6 @@ import {
   type VaultSession,
 } from "./vault-client";
 import {
-  vaultStoredConfig,
   type VaultConfigStore,
   type StoredVaultConfig,
 } from "./vault-config-store";
@@ -160,11 +159,10 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
     description:
       "Values stay in HashiCorp Vault. Checkstack only keeps their names. Create and rotate them in Vault.",
     icon: "ShieldCheck",
-    config: vaultStoredConfig,
     // Read-through: Checkstack never writes to Vault.
     capabilities: {
       write: false,
-      default: false,
+      isDefault: false,
       versions: false,
       rotate: false,
     },
@@ -205,7 +203,7 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
       valueCache.clear();
     },
 
-    async test() {
+    async testConnection() {
       try {
         const { client: c } = await buildClient();
         // Force a fresh login so a bad credential is reported clearly.
@@ -254,7 +252,7 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
         };
       },
 
-      async testDraft({ values }) {
+      async testConnection({ values }) {
         return checkLogin(await mergeConfig({ values }));
       },
     },

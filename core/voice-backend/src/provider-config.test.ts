@@ -62,7 +62,7 @@ const SipV2 = z.object({
 /** A provider whose config went from v1 (host) to v2 (host and port). */
 const sipProvider: VoiceProvider = {
   id: "sip",
-  displayName: "SIP trunk",
+  label: "SIP trunk",
   config: new Versioned({
     version: 2,
     schema: SipV2,

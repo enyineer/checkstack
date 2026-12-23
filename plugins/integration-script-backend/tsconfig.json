@@ -20,6 +20,9 @@
       "path": "../../core/script-packages-backend"
     },
     {
+      "path": "../../core/script-packages-backend-api"
+    },
+    {
       "path": "../../core/script-packages-common"
     },
     {

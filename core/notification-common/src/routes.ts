@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import {
   createRoutes,
   IaNodes,
@@ -15,9 +16,10 @@ import {
  * whose routes are derived from their settings descriptors.
  */
 export const notificationRoutes = mergeRoutes(
-  createRoutes(
-    "notification",
-    {
+  createRoutes({
+    plugin: pluginMetadata,
+    mount: "/notifications",
+    routes: {
       home: {
         path: "/",
         ia: {
@@ -40,8 +42,7 @@ export const notificationRoutes = mergeRoutes(
         ia: { parentRoute: { id: "auth.teams" }, label: "Edit team channel" },
       },
     },
-    { mount: "/notifications" },
-  ),
+  }),
   mergeRoutes(
     settingsRouteMap(notificationsSettingsPage),
     settingsRouteMap(notificationRoutingSettingsPage),

@@ -3,10 +3,7 @@ import {
   healthCheckStrategyExtensionPoint,
   healthCheckCollectorExtensionPoint,
 } from "@checkstack/healthcheck-backend-api";
-import {
-  resolveResolutionRootFromStore,
-  resolveScriptPackagesDir,
-} from "@checkstack/script-packages-backend";
+import { scriptPackageRootRef } from "@checkstack/script-packages-backend-api";
 import { ScriptHealthCheckStrategy } from "./strategy";
 import { pluginMetadata } from "./plugin-metadata";
 import { ExecuteCollector } from "./execute-collector";
@@ -21,8 +18,9 @@ export default createBackendPlugin({
     env.registerInit({
       deps: {
         logger: coreServices.logger,
+        packages: scriptPackageRootRef,
       },
-      init: async ({ logger }) => {
+      init: async ({ logger, packages }) => {
         const strategies = env.getExtensionPoint(
           healthCheckStrategyExtensionPoint,
         );
@@ -48,15 +46,12 @@ export default createBackendPlugin({
         const strategy = new ScriptHealthCheckStrategy();
         strategies.register(strategy);
         collectors.register(new ExecuteCollector());
-        // The inline TS collector resolves the managed npm-package tree from
-        // the local store - identical on core and satellites (same
-        // `<dataDir>/script-packages/current` convention). No RPC needed, so
-        // it works in the satellite runtime too. Execution safety is
-        // guaranteed by the runner (auto-install disabled); this just points
-        // it at the synced tree when present.
+        // The inline TS collector imports the npm packages an admin added. The
+        // service answers on core and on a satellite. A check keeps running with
+        // the installed set while a newer one is being put in place.
         collectors.register(
           new InlineScriptCollector(defaultInlineScriptExecutor, () =>
-            resolveResolutionRootFromStore(resolveScriptPackagesDir()),
+            packages.resolve({ set: "installed" }),
           ),
         );
       },

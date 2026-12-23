@@ -113,7 +113,7 @@ describe("versioned stored config", () => {
     const base = typeWith([]);
     return {
       ...base,
-      storedConfig: new Versioned({
+      config: new Versioned({
         version: 2,
         schema: z.object({ namespaces: z.array(z.string()) }),
         migrations: migrationChain<{ namespace: string }>().step({

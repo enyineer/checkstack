@@ -8,8 +8,11 @@ export const LOGSTREAM_STORY_NAMESPACE = "logstream";
 /** The `kindId` of a story link to one log stream (`resourceId` is the stream id). */
 export const LOGSTREAM_STORY_STREAM_KIND = "stream";
 
-const storyMessages = defineMessages(pluginMetadata, {
-  openStream: "Open stream",
+const storyMessages = defineMessages({
+  plugin: pluginMetadata,
+  messages: {
+    openStream: "Open stream",
+  },
 });
 
 /**

@@ -1,7 +1,31 @@
-import { SUBJECT_STATUS_EMOJI, createWebhookFetch, notificationStrategyExtensionPoint, omittedSubjectCount, postJson, toRichNotification, truncateText, type NotificationDeliveryResult, type NotificationFailureKind, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy, type NotificationThreadRef, type RichNotification, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
-import { defineForm, field } from "@checkstack/common";
+import {
+  createWebhookFetch,
+  notificationStrategyExtensionPoint,
+  omittedSubjectCount,
+  postJson,
+  toRichNotification,
+  truncateText,
+  type NotificationDeliveryResult,
+  type NotificationFailureKind,
+  type NotificationDigestSendContext,
+  type NotificationPayload,
+  type NotificationSendContext,
+  type NotificationStrategy,
+  type NotificationThreadRef,
+  type RichNotification,
+  type WebhookEgressOptions,
+  validateWebhookUrl,
+} from "@checkstack/notification-backend-api";
+import { SUBJECT_STATUS_EMOJI } from "@checkstack/notification-common";
+import {
+  defineForm,
+  field,
+  configString,
+  secret,
+  Versioned,
+} from "@checkstack/common";
 import { z } from "zod";
-import { createBackendPlugin, configString, secret, Versioned } from "@checkstack/backend-api";
+import { createBackendPlugin } from "@checkstack/backend-api";
 import { DISCORD_NO_MENTIONS, discordMessageFormat, escapeDiscordText } from "./format";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -783,7 +807,7 @@ function createDiscordStrategy({
       const { contact, userConfig, notification, logger, strategyConfig } = context;
 
       const target = await resolveTarget({ contact, userConfig, strategyConfig, logger });
-      if ("error" in target) return { success: false, failure: "permanent", error: target.error };
+      if ("error" in target) return { ok: false, failure: "permanent", error: target.error };
 
       // The button only works when the application can verify the click.
       const interactive = discordInteractionHandler.isEnabled({ strategyConfig });
@@ -808,11 +832,11 @@ function createDiscordStrategy({
           logger,
         });
         if (!result.ok) {
-          return { success: false, error: result.error, failure: result.failure, retryAfterMs: result.retryAfterMs };
+          return { ok: false, error: result.error, failure: result.failure, retryAfterMs: result.retryAfterMs };
         }
         const created = result.created;
         return {
-          success: true,
+          ok: true,
           externalId: created?.id,
           ...(thread && created
             ? {
@@ -848,8 +872,8 @@ function createDiscordStrategy({
         logger,
       });
       return followUp.ok
-        ? { success: true, externalId: followUp.created?.id }
-        : { success: false, error: followUp.error, failure: followUp.failure, retryAfterMs: followUp.retryAfterMs };
+        ? { ok: true, externalId: followUp.created?.id }
+        : { ok: false, error: followUp.error, failure: followUp.failure, retryAfterMs: followUp.retryAfterMs };
     },
 
     async sendDigest(
@@ -857,15 +881,15 @@ function createDiscordStrategy({
     ): Promise<NotificationDeliveryResult> {
       const { contact, userConfig, digest, logger, strategyConfig } = context;
       const target = await resolveTarget({ contact, userConfig, strategyConfig, logger });
-      if ("error" in target) return { success: false, failure: "permanent", error: target.error };
+      if ("error" in target) return { ok: false, failure: "permanent", error: target.error };
       const result = await post({
         target,
         message: buildDiscordDigestMessage({ digest }),
         logger,
       });
       return result.ok
-        ? { success: true, externalId: result.created?.id }
-        : { success: false, error: result.error, failure: result.failure, retryAfterMs: result.retryAfterMs };
+        ? { ok: true, externalId: result.created?.id }
+        : { ok: false, error: result.error, failure: result.failure, retryAfterMs: result.retryAfterMs };
     },
   };
 }

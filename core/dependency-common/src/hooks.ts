@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { defineHook } from "@checkstack/common";
 import { z } from "zod";
 import { DerivedStateSchema } from "./schemas";
@@ -22,7 +23,8 @@ export const dependencyHooks = {
    * from `evaluateAndNotifyDownstream` once per upstream event.
    */
   impactPropagated: defineHook({
-    id: "dependency.impact.propagated",
+    plugin: pluginMetadata,
+    id: "impact.propagated",
     legacyIds: ["dependency.impact_propagated"],
     version: 1,
     description:

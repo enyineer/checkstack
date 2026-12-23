@@ -12,8 +12,8 @@ import {
 import { decideSecretDeletion, toSecretListItems } from "./router";
 
 const checks: SecretReferenceContributor = {
-  sourceId: "healthcheck",
-  kindLabel: "Health check",
+  id: "healthcheck",
+  label: "Health check",
   access: {
     pluginMetadata: { pluginId: "healthcheck" },
     rule: { qualifiedId: "healthcheck.configuration.read", resource: "configuration", level: "read" },
@@ -29,8 +29,8 @@ const checks: SecretReferenceContributor = {
 
 const failing: SecretReferenceContributor = {
   ...checks,
-  sourceId: "telemetry",
-  kindLabel: "Telemetry source",
+  id: "telemetry",
+  label: "Telemetry source",
   async listReferences() {
     throw new Error("db down");
   },

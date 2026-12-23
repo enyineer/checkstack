@@ -30,7 +30,7 @@ An action declares its primary artifact type in `produces` and any further ones 
 
 ```ts
 return {
-  success: true,
+  ok: true,
   artifact: { issueKey: issue.key },
   artifacts: [producedArtifact({ type: commentArtifactType, data: { commentId } })],
   externalId: issue.key,
@@ -42,7 +42,7 @@ return {
 
 ### Target dimensions
 
-An outcome's targets select systems by a dimension. The catalog contributes the four built-ins (`systems`, `groups`, `environments`, `teams`) under their historical short ids. Any other plugin registers a dimension with `automationTargetProviderExtensionPoint.register({ dimension: "<pluginId>.<id>", label, icon, ... })`; the dimension id must be qualified by the registering plugin, and a target lists its ids under `extra` (`{ extra: { "oncall.schedules": ["sch-1"] } }`). An outcome names the dimensions it accepts in `targetDimensions`. An anchor that is about more than systems adds `subjects: [{ kind, id }]`.
+An outcome's targets select systems by a dimension. The catalog contributes the four built-ins (`systems`, `groups`, `environments`, `teams`) under their historical short ids. Any other plugin registers a dimension with `automationTargetProviderExtensionPoint.register({ id: "schedules", label, icon, ... })`; the platform sees the id qualified with your plugin id, and a target lists its ids under `extra` (`{ extra: { "oncall.schedules": ["sch-1"] } }`). An outcome names the dimensions it accepts in `targetDimensions`. An anchor that is about more than systems adds `subjects: [{ kind, id }]`.
 
 ## Registering a trigger
 
@@ -55,7 +55,6 @@ import {
   automationTriggerExtensionPoint,
   defineTrigger,
 } from "@checkstack/automation-backend-api";
-import { Versioned } from "@checkstack/backend-api";
 import { z } from "zod";
 
 const triggers = env.getExtensionPoint(automationTriggerExtensionPoint);
@@ -170,7 +169,7 @@ triggers.register(
 When an action or trigger config field holds the id of something a plugin owns (a system, an incident, a health check), declare it as a resource field. The automation editor renders the caller-scoped resource picker (`auth.pickResources`), which offers only what the signed-in user may read or manage, and never imports a domain plugin:
 
 ```ts
-import { configString } from "@checkstack/common";
+import { configString, Versioned, migrationChain } from "@checkstack/common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 
 const configSchema = z.object({
@@ -274,7 +273,6 @@ import {
   automationActionExtensionPoint,
   defineAction,
 } from "@checkstack/automation-backend-api";
-import { Versioned } from "@checkstack/backend-api";
 
 const actions = env.getExtensionPoint(automationActionExtensionPoint);
 actions.register(
@@ -296,7 +294,7 @@ actions.register(
       // `rpcClient` is bound to the automation's `runAs` service account.
       const issue = await jira.create(config);
       return {
-        success: true,
+        ok: true,
         externalId: issue.key,
         artifact: { issueKey: issue.key, issueUrl: issue.url },
       };
@@ -346,7 +344,7 @@ const action = defineAction({
 });
 ```
 
-A failed dry run returns `success: false` with the joined problems as `error`; the panel also lists them under the summary. Test each action for the expected summary and payload, that the write or `fetch` mock is never called, that secrets are redacted, and that a missing target or connection is reported.
+A failed dry run returns `ok: false` with the joined problems as `error`; the panel also lists them under the summary. Test each action for the expected summary and payload, that the write or `fetch` mock is never called, that secrets are redacted, and that a missing target or connection is reported.
 
 > [!NOTE]
 > Actions that run user code (`integration-script.run_shell` and `run_script`) declare no `dryRun`: the editor hides the generic **Test this step** panel for them and offers a sandboxed script test instead. Notification acknowledge actions (the Acknowledge button on a chat message) are not automation actions and have no dry run.
@@ -369,7 +367,6 @@ retired their per-action `sandbox` key (the OS sandbox is global-only)
 this way:
 
 ```ts
-import { Versioned, migrationChain } from "@checkstack/backend-api";
 
 // v1 is the current shape plus the removed key; the chain must end in the
 // current schema's input shape, which the compiler checks.
@@ -436,7 +433,7 @@ The local id is namespaced to `{pluginId}.{id}` (e.g. `integration-jira.issue`).
 Mark every field of a trigger payload or artifact schema that holds a system, group or environment id with `entityRef(kind)` (or `entityRefArray(kind)` for a list). The marker is zod metadata (`x-entity`) that survives `.describe()`, `.optional()` and `.min()` and appears in the JSON Schema, so the platform reads it without knowing your plugin:
 
 ```ts
-import { entityRef, entityRefArray } from "@checkstack/automation-backend-api";
+import { entityRef, entityRefArray } from "@checkstack/automation-common";
 
 const payloadSchema = z.object({
   systemId: entityRef("catalog.system").describe("The system that changed."),
@@ -499,7 +496,7 @@ The engine keys every artifact by what it is about (the run's single system, els
 ```ts
 execute: async (ctx) => {
   const issue = await createIssue(ctx.config);
-  return { success: true, artifact: issue, artifactKey: issue.issueKey };
+  return { ok: true, artifact: issue, artifactKey: issue.issueKey };
 },
 ```
 
@@ -597,7 +594,6 @@ Declare an outcome with `defineOutcome` and register it on `automationOutcomeExt
 
 ```ts
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
 import {
   automationOutcomeExtensionPoint,
   defineOutcome,

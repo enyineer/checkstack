@@ -18,14 +18,8 @@ import {
  * states exactly what these cases pin.
  */
 
-const hcRule = defineAccessRule(
-  { pluginId: "healthcheck" },
-  { label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "status" },
-);
-const logRule = defineAccessRule(
-  { pluginId: "logstream" },
-  { label: "Stream", labelPlural: "Streams", resource: "stream", level: "read", description: "streams" },
-);
+const hcRule = defineAccessRule({ plugin: { pluginId: "healthcheck" }, label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "status" });
+const logRule = defineAccessRule({ plugin: { pluginId: "logstream" }, label: "Stream", labelPlural: "Streams", resource: "stream", level: "read", description: "streams" });
 
 const d = (systemId: string, gateResourceId?: string): TriageIssueDraft => ({
   systemId,
@@ -287,10 +281,7 @@ describe("gateSources", () => {
 });
 
 describe("filterAccessibleIds (task-source authz)", () => {
-  const manageRule = defineAccessRule(
-    { pluginId: "incident" },
-    { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "manage", description: "x" },
-  );
+  const manageRule = defineAccessRule({ plugin: { pluginId: "incident" }, label: "Incident", labelPlural: "Incidents", resource: "incident", level: "manage", description: "x" });
   const resolver: SystemAccessResolver = {
     accessibleSystemIds: mock(
       async ({

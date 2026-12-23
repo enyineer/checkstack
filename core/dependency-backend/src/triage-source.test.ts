@@ -76,7 +76,7 @@ function build({
 
 describe("dependency triage source", () => {
   test("exposes its qualified source id", () => {
-    expect(build({ deps: [], systems: [], health: {} }).sourceId).toBe(
+    expect(build({ deps: [], systems: [], health: {} }).id).toBe(
       DEPENDENCY_TRIAGE_SOURCE_ID,
     );
   });

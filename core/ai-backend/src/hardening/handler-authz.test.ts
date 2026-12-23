@@ -43,8 +43,8 @@ function readTool(
   onExecute: () => void,
 ): RegisteredAiTool {
   return {
-    name,
-    title: "Test tool",
+    id: name,
+    label: "Test tool",
     description: name,
     effect: "read",
     input: z.object({ q: z.string() }),
@@ -63,8 +63,8 @@ function mutateTool(
   hooks: { onDryRun: () => void; onExecute: () => void },
 ): RegisteredAiTool {
   return {
-    name,
-    title: "Test tool",
+    id: name,
+    label: "Test tool",
     description: name,
     effect: "mutate",
     input: z.object({ amount: z.number().int().positive() }),
@@ -272,8 +272,8 @@ describe("HARDENING: scope-narrowing can never WIDEN the surfaced toolset", () =
       accessRules: ["incident.incident.read"], // a token granted only this
     };
 
-    const wideNames = new Set(resolver.resolveTools(wide).map((t) => t.name));
-    const narrowNames = new Set(resolver.resolveTools(narrowed).map((t) => t.name));
+    const wideNames = new Set(resolver.resolveTools(wide).map((t) => t.id));
+    const narrowNames = new Set(resolver.resolveTools(narrowed).map((t) => t.id));
 
     // Narrowed is a strict subset — never a superset.
     for (const name of narrowNames) expect(wideNames.has(name)).toBe(true);

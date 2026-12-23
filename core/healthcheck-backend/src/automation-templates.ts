@@ -8,7 +8,11 @@
  * Templates that open incidents from health changes belong to the incident
  * plugin (their purpose is the incident), not here.
  */
-import { defineAutomationTemplate, qualifiedCapabilityId, type AutomationTemplateInput } from "@checkstack/automation-backend-api";
+import {
+  defineAutomationTemplate,
+  qualifiedCapabilityId,
+  type AutomationTemplateInput,
+} from "@checkstack/automation-common";
 import { automationPrimitiveIds } from "@checkstack/automation-backend-api";
 import { pluginMetadata } from "@checkstack/healthcheck-common";
 import { HEALTH_OUTCOME_IDS } from "./automation-outcomes";
@@ -40,7 +44,7 @@ const THE_SYSTEM = { systems: ["REPLACE_SYSTEM"] };
  */
 export const recheckAfterMaintenanceOrIncident = defineAutomationTemplate({
   id: "recheck-after-maintenance-or-incident",
-  name: "Re-check a system when its maintenance ends or its incident is resolved",
+  label: "Re-check a system when its maintenance ends or its incident is resolved",
   description:
     "Runs a health check on a system right after a maintenance window on it ends or an incident on it is resolved. The status is confirmed straight away instead of at the next scheduled run, so a system that is still broken is noticed at once.",
   category: "Health",
@@ -77,7 +81,7 @@ export const recheckAfterMaintenanceOrIncident = defineAutomationTemplate({
 export const aiSeverityEscalation = defineAutomationTemplate({
   id: "ai-severity-escalation",
   legacyIds: [legacyId("ai-severity-escalation")],
-  name: "AI severity escalation",
+  label: "AI severity escalation",
   description:
     "When a system you pick becomes degraded or unhealthy, an AI classifies whether the failure is fatal and assigns a severity. Fatal failures page a responder critically, while non-fatal degradations are logged as an informational note. Systems in maintenance are skipped.",
   category: "Alerting",

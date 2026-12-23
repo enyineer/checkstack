@@ -1,10 +1,6 @@
 import { z } from "zod";
-import {
-  Versioned,
-  configString,
-  MAX_HOSTNAME_CHARS,
-  migrationChain,
-} from "@checkstack/backend-api";
+import { MAX_HOSTNAME_CHARS } from "@checkstack/backend-api";
+import { Versioned, configString, migrationChain } from "@checkstack/common";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
@@ -271,7 +267,7 @@ export class TcpHealthCheckStrategy extends HealthCheckStrategyBase<
       label: "Port",
       description: "Check that a TCP port accepts connections.",
       icon: "Network",
-      featured: 2,
+      featuredOrder: 2,
       collectors: [],
     },
   ];

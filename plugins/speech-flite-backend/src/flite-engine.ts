@@ -56,8 +56,8 @@ export function createFliteEngine({
 }): TtsEngine {
   return {
     id: "flite",
-    displayName: "Flite",
-    priority: 5,
+    label: "Flite",
+    precedence: 5,
     libraryEntryId: "flite",
     locales: ["en"],
     async checkAvailable() {

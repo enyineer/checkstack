@@ -57,7 +57,7 @@ type TelemetryDeriveDispatch = (input: { streamId: string; records: readonly Tel
 
 ### TelemetryDeriveTapExtensionPoint
 ```ts
-interface TelemetryDeriveTapExtensionPoint { register(input: { signal: TelemetrySignal; onReady(dispatch: TelemetryDeriveDispatch): void; }): () => void; }
+interface TelemetryDeriveTapExtensionPoint { register(input: { signal: TelemetrySignal; onReady(dispatch: TelemetryDeriveDispatch): void; }): void; }
 ```
 
 ### TelemetryEmitResult
@@ -112,7 +112,7 @@ interface TelemetrySinkWriteResult { accepted: number; rejected: number; retryab
 
 ### TelemetrySourceExtensionPoint
 ```ts
-interface TelemetrySourceExtensionPoint { register(def: TelemetrySourceTypeDefinition): void; }
+interface TelemetrySourceExtensionPoint { register<TConfig>(definition: TelemetrySourceTypeDefinition<TConfig>): void; }
 ```
 
 ### TelemetrySourceLifecycle
@@ -170,9 +170,9 @@ function defineTelemetrySourceType<Config>(def: TelemetrySourceTypeDefinition<Co
 const telemetryDeriveTapExtensionPoint: ExtensionPoint<TelemetryDeriveTapExtensionPoint>
 ```
 
-### telemetryPushTokenInvalidatedHook
+### telemetryHooks
 ```ts
-const telemetryPushTokenInvalidatedHook: Hook<{ sourceTypeId: string; sourceId: string; tokenHash: string; reason: "revoked" | "minted"; }>
+const telemetryHooks: { readonly pushTokenInvalidated: Hook<{ sourceTypeId: string; sourceId: string; tokenHash: string; reason: "revoked" | "minted"; }>; }
 ```
 
 ### telemetryPushTokenVerifierRef

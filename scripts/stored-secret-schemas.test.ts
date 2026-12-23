@@ -6,7 +6,8 @@ import {
   isEncrypted,
   createSettingsService,
 } from "../core/backend-api/src/host";
-import type { Logger, SafeDatabase } from "../core/backend-api/src/index";
+import type { SafeDatabase } from "../core/backend-api/src/index";
+import type { Logger } from "../core/common/src/index";
 import { backendConfigSettings } from "../core/secrets-backend/src/backend-config-store";
 import { ldapStrategy } from "../plugins/auth-ldap-backend/src/index";
 import type { SecretAuditResult } from "./lib/secret-schema-audit";

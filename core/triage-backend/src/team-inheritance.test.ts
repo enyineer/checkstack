@@ -249,8 +249,8 @@ describe("the per-source gate resolves children through their systems", () => {
     title: gateResourceId,
     gateResourceId,
   });
-  const maintenanceRule = defineAccessRule({ pluginId: "maintenance" }, { label: "Maintenance", labelPlural: "Maintenances", resource: "maintenance", level: "read", description: "m" });
-  const sloRule = defineAccessRule({ pluginId: "slo" }, { label: "Slo", labelPlural: "Slos", resource: "slo", level: "read", description: "s" });
+  const maintenanceRule = defineAccessRule({ plugin: { pluginId: "maintenance" }, label: "Maintenance", labelPlural: "Maintenances", resource: "maintenance", level: "read", description: "m" });
+  const sloRule = defineAccessRule({ plugin: { pluginId: "slo" }, label: "Slo", labelPlural: "Slos", resource: "slo", level: "read", description: "s" });
 
   function resolverFor(world: World): SystemAccessResolver {
     const auth = fakeAuth(world);
@@ -305,7 +305,7 @@ describe("the per-source gate resolves children through their systems", () => {
       inputs: [
         {
           sourceId: "test.anomaly",
-          accessRule: defineAccessRule({ pluginId: "anomaly" }, { label: "Anomaly feed", labelPlural: "Anomaly feeds", resource: "anomaly_feed", level: "read", description: "a" }),
+          accessRule: defineAccessRule({ plugin: { pluginId: "anomaly" }, label: "Anomaly feed", labelPlural: "Anomaly feeds", resource: "anomaly_feed", level: "read", description: "a" }),
           resourceType: SYSTEM,
           drafts: [
             { systemId: "S1", dedupeKey: "a1", severity: "warn", title: "a1" },

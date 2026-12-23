@@ -7,7 +7,11 @@
  * template writes one, so the last incident shows on the system and other
  * automations, scripts and the API can read it from the system record.
  */
-import { defineAutomationTemplate, qualifiedCapabilityId, type AutomationTemplateInput } from "@checkstack/automation-backend-api";
+import {
+  defineAutomationTemplate,
+  qualifiedCapabilityId,
+  type AutomationTemplateInput,
+} from "@checkstack/automation-common";
 import { pluginMetadata } from "@checkstack/catalog-common";
 
 const UPDATE_METADATA = qualifiedCapabilityId({ pluginMetadata, id: "update_metadata" });
@@ -21,7 +25,7 @@ const INCIDENT_OPENED = "incident.incident_opened";
 
 export const recordLastIncidentOnSystems = defineAutomationTemplate({
   id: "record-last-incident-on-systems",
-  name: "Record the last incident on each affected system",
+  label: "Record the last incident on each affected system",
   description:
     "When an incident is opened on the systems you pick, writes its time, id and severity into the metadata of every affected system, so each system shows when it last had an incident and other automations can use it.",
   category: "Catalog",

@@ -11,7 +11,7 @@ import {
   isSettingsPageDescriptor,
 } from "./settings";
 
-const secretAccess = defineResource({ pluginId: "secrets" }, "secret", { label: "Secret", labelPlural: "Secrets", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
+const secretAccess = defineResource({ plugin: { pluginId: "secrets" }, id: "secret", label: "Secret", labelPlural: "Secrets", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
 const teamScopable = new Set(["secrets.secret"]);
 
 /** A write procedure the backend scopes by team (a `type` mode). */

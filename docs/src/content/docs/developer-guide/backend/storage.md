@@ -9,7 +9,7 @@ Four packages make the platform, and each adapter is a plugin of its own:
 
 | Package | Role |
 | --- | --- |
-| `@checkstack/storage-common` | Access rules, schemas, the RPC contract and the settings page descriptor. |
+| `@checkstack/storage-common` | Access rules, shared types and limits, schemas, the RPC contract and the settings page descriptor. |
 | `@checkstack/storage-backend-api` | The contract other backends import: `StorageService`, `StorageAdapter`, the adapter extension point, errors and stream helpers. |
 | `@checkstack/storage-backend` | The service, the object index, moves, clean-up, pod visibility and the router. |
 | `@checkstack/storage-frontend` | The Storage settings page and the adapter setup page. |
@@ -52,6 +52,7 @@ export default createBackendPlugin({
       init: async ({ storage, logger }) => {
         storage.registerNamespace({
           id: "speech-models", // this plugin's id is "speech", so "speech-" is its namespace
+          label: "Speech models",
           sizeClass: "large",
           description: "Speech recognition models.",
           // Every SHA-256 the feature still uses, from its OWN durable tables.
@@ -148,12 +149,12 @@ A namespace that provides `listReferenced` is cleaned daily (and on demand with 
 
 ## Write an adapter
 
-An adapter is a plugin that depends on `@checkstack/storage-backend-api` **only**. It is a `RegistryDefinition`: `label`, `description`, `requirements`, `pros` and `cons` are `Text`, and `config` is the adapter's settings as a `Versioned` (version 1 until the shape changes; saved settings are read through its migration chain). Build it with `defineStorageAdapter`, the only way to produce a registrable adapter.
+Of the storage packages, an adapter depends on the two contract packages **only**: `@checkstack/storage-backend-api` for the interface and, when it needs a shared type or limit, `@checkstack/storage-common`. It is a `RegistryDefinition`: `label`, `description`, `requirements`, `pros` and `cons` are `Text`, and `config` is the adapter's settings as a `Versioned` (version 1 until the shape changes; saved settings are read through its migration chain). Build it with `defineStorageAdapter`, the only way to produce a registrable adapter.
 
 ```ts
 import { z } from "zod";
-import { configString, secret, coreServices, createBackendPlugin } from "@checkstack/backend-api";
-import { Versioned, qualifyId } from "@checkstack/common";
+import { coreServices, createBackendPlugin } from "@checkstack/backend-api";
+import { Versioned, configString, secret } from "@checkstack/common";
 import {
   Sha256Accumulator,
   defineStorageAdapter,
@@ -188,25 +189,23 @@ export default createBackendPlugin({
       init: async () => {
         env.getExtensionPoint(storageAdapterExtensionPoint).register(
           defineStorageAdapter({
-            adapter: {
-              // `<pluginId>.<id>`: PERSISTED on every stored object and in the saved settings.
-              id: qualifyId({ pluginId: pluginMetadata.pluginId, localId: "my-store" }),
-              label: "My store",
-              icon: "Cloud",
-              description: "What it is, in a sentence.",
-              sizeClasses: ["small", "large"],
-              capabilities: {
-                maxObjectBytes: null,
-                supportsMultipart: true,
-                sharedAcrossPods: "yes",
-                defaultFor: [], // the size classes it is the platform default for
-              },
-              requirements: ["A bucket and an access key"],
-              pros: ["..."],
-              cons: ["..."],
-              config: new Versioned({ version: 1, schema: configSchema }),
-              connect: ({ config }) => connectMyStore({ config }),
+            // Your local id. `<pluginId>.<id>` is PERSISTED on every stored object and in the saved settings.
+            id: "my-store",
+            label: "My store",
+            icon: "Cloud",
+            description: "What it is, in a sentence.",
+            sizeClasses: ["small", "large"],
+            capabilities: {
+              maxObjectBytes: null,
+              supportsMultipart: true,
+              sharedAcrossPods: "yes",
+              defaultFor: [], // the size classes it is the platform default for
             },
+            requirements: ["A bucket and an access key"],
+            pros: ["..."],
+            cons: ["..."],
+            config: new Versioned({ version: 1, schema: configSchema }),
+            connect: ({ config }) => connectMyStore({ config }),
           }),
         );
       },
@@ -270,4 +269,4 @@ Storage is cluster-wide infrastructure: every procedure is **global** (no team s
 - `StorageService` is tested over in-memory adapters (integrity, idempotence, lost objects, per-object caps, large class without adapter).
 - Moves, clean-up and visibility are tested with in-memory stores, including a crashed move resumed by exactly one pod.
 - A 700 MB stream generated on the fly is written through the local adapter, and a 300 MB stream through the S3 adapter against MinIO, asserting bounded memory.
-- `scripts/storage-guards.test.ts` fails when code outside the Postgres adapter writes blobs to Postgres (large objects, `bytea`, base64 text), when a package defines its own blob store, when an adapter depends on anything but the contract, or when an adapter that cannot hold large files claims the large class. Each guard is proven against a deliberately broken fixture.
+- `scripts/storage-guards.test.ts` fails when code outside the Postgres adapter writes blobs to Postgres (large objects, `bytea`, base64 text), when a package defines its own blob store, when an adapter depends on anything but the contract packages, or when an adapter that cannot hold large files claims the large class. Each guard is proven against a deliberately broken fixture.

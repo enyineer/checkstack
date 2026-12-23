@@ -228,17 +228,17 @@ export default createBackendPlugin({
           commands: [
             {
               id: "home",
-              title: "GitOps",
+              label: "GitOps",
               subtitle: "Manage Git providers and sync status",
-              iconName: "GitBranch",
+              icon: "GitBranch",
               route: resolveRoute(gitopsRoutes.routes.home),
               gate: { anyRule: [gitopsAccess.provider.read] },
             },
             {
               id: "kinds",
-              title: "Kind registry",
+              label: "Kind registry",
               subtitle: "Browse entity kind definitions and schemas",
-              iconName: "Blocks",
+              icon: "Blocks",
               route: resolveRoute(gitopsRoutes.routes.kinds),
               gate: { anyRule: [gitopsAccess.kinds.read] },
             },

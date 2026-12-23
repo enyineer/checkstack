@@ -12,8 +12,8 @@ import { pluginMetadata } from "./plugin-metadata";
  * is a `read` rule; the mutating actions are `manage`.
  */
 export const jiraAccess = {
-  createIssue: defineAccessRule(pluginMetadata, { resource: "create_issue", label: "Jira issue creation", labelPlural: "Jira issue creation", level: "manage", description: "Create Jira issues from an automation" }),
-  searchIssues: defineAccessRule(pluginMetadata, { resource: "search_issues", label: "Jira issue search", labelPlural: "Jira issue search", level: "read", description: "Search Jira issues from an automation" }),
-  transitionIssue: defineAccessRule(pluginMetadata, { resource: "transition_issue", label: "Jira issue transition", labelPlural: "Jira issue transitions", level: "manage", description: "Transition Jira issues from an automation" }),
-  addComment: defineAccessRule(pluginMetadata, { resource: "add_comment", label: "Jira comment", labelPlural: "Jira comments", level: "manage", description: "Comment on Jira issues from an automation" }),
+  createIssue: defineAccessRule({ plugin: pluginMetadata, resource: "create_issue", label: "Jira issue creation", labelPlural: "Jira issue creation", level: "manage", description: "Create Jira issues from an automation" }),
+  searchIssues: defineAccessRule({ plugin: pluginMetadata, resource: "search_issues", label: "Jira issue search", labelPlural: "Jira issue search", level: "read", description: "Search Jira issues from an automation" }),
+  transitionIssue: defineAccessRule({ plugin: pluginMetadata, resource: "transition_issue", label: "Jira issue transition", labelPlural: "Jira issue transitions", level: "manage", description: "Transition Jira issues from an automation" }),
+  addComment: defineAccessRule({ plugin: pluginMetadata, resource: "add_comment", label: "Jira comment", labelPlural: "Jira comments", level: "manage", description: "Comment on Jira issues from an automation" }),
 };

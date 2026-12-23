@@ -8,16 +8,19 @@ import {
   telemetrySourceResource,
 } from "@checkstack/telemetry-common";
 
-const messages = defineMessages(pluginMetadata, {
-  failing: 'Telemetry source "{source}" failed {count} runs in a row, so no data comes in from it',
-  recovered: 'Telemetry source "{source}" is running again',
-  symptom: "Runs keep failing",
-  source: "{source}",
-  ofType: "{type} source",
-  factFailures: "Failed runs in a row",
-  factLastError: "Last error",
-  telemetrySource: "Telemetry source",
-  openSource: "Open source",
+const messages = defineMessages({
+  plugin: pluginMetadata,
+  messages: {
+    failing: 'Telemetry source "{source}" failed {count} runs in a row, so no data comes in from it',
+    recovered: 'Telemetry source "{source}" is running again',
+    symptom: "Runs keep failing",
+    source: "{source}",
+    ofType: "{type} source",
+    factFailures: "Failed runs in a row",
+    factLastError: "Last error",
+    telemetrySource: "Telemetry source",
+    openSource: "Open source",
+  },
 });
 
 /** A fact value is capped at 200 characters by the platform. */

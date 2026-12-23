@@ -5,7 +5,7 @@
  * accepted/rejected counts, 429 when saturated, 400 on a wholly-malformed body.
  */
 
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { parseNativeTraces } from "@checkstack/tracestream-common";
 import {
   readCappedBody,

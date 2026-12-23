@@ -1,4 +1,5 @@
-import { defineHook } from "@checkstack/backend-api";
+import { pluginMetadata } from "@checkstack/logstream-common";
+import { defineHook } from "@checkstack/common";
 import { z } from "zod";
 
 /**
@@ -45,7 +46,8 @@ export type LogstreamPatternsChangedPayload = z.infer<
 >;
 
 export const logstreamPatternsChangedHook = defineHook({
-  id: "logstream.patterns.changed",
+  plugin: pluginMetadata,
+  id: "patterns.changed",
   version: 1,
   description:
     "A user pattern was created, removed, hidden or muted; every pod syncs its in-memory pattern tree.",

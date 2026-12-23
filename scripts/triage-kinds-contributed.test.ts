@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Glob } from "bun";
+import ts from "typescript";
+import { declaredIdOf } from "./lib/declared-ids";
 
 /**
  * Guard (M1 of the final architecture critique): triage issue kinds are
@@ -22,10 +24,19 @@ function isTestFile(file: string): boolean {
   return /\.(test|stories)\.tsx?$/.test(file) || file.includes(".test-utils.") || file.includes("/testing/");
 }
 
-export function contributedKindIds(source: string): string[] {
-  return [...source.matchAll(/defineTriageIssueKind\(\{\s*id:\s*"([a-z0-9_.-]+)"/g)].map(
-    (match) => match[1] ?? "",
-  );
+/** `<pluginId>.<id>` of every `defineTriageIssueKind({ plugin, id, ... })` in a file of package `dir`. */
+export function contributedKindIds({ source, dir }: { source: string; dir: string }): string[] {
+  if (!source.includes("defineTriageIssueKind(")) return [];
+  const ids: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && node.expression.getText() === "defineTriageIssueKind") {
+      const id = declaredIdOf({ call: node, root: ROOT, dir });
+      if (id) ids.push(id);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile("source.tsx", source, ts.ScriptTarget.Latest, true));
+  return ids;
 }
 
 export function namedKinds({ source, ids }: { source: string; ids: readonly string[] }): string[] {
@@ -42,7 +53,10 @@ export function namedKinds({ source, ids }: { source: string; ids: readonly stri
 
 describe("namedKinds", () => {
   it("finds comparisons, assignments and kind-keyed maps", () => {
-    const ids = contributedKindIds('defineTriageIssueKind({ id: "incident.incident", label: "x" })');
+    const ids = contributedKindIds({
+      source: 'defineTriageIssueKind({ plugin: { pluginId: "incident" }, id: "incident", label: "x" })',
+      dir: ROOT,
+    });
     expect(ids).toEqual(["incident.incident"]);
     expect(
       namedKinds({
@@ -60,7 +74,10 @@ describe("triage names no contributed kind", () => {
     for (const pattern of SOURCE_GLOBS) {
       for (const file of new Glob(pattern).scanSync({ cwd: ROOT })) {
         if (isTestFile(file)) continue;
-        for (const id of contributedKindIds(readFileSync(path.join(ROOT, file), "utf8"))) {
+        for (const id of contributedKindIds({
+          source: readFileSync(path.join(ROOT, file), "utf8"),
+          dir: path.join(ROOT, ...file.split("/").slice(0, 2)),
+        })) {
           ids.add(id);
         }
       }

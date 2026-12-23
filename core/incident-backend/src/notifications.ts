@@ -3,8 +3,7 @@ import {
   catalogRoutes,
   createSystemSubject,
 } from "@checkstack/catalog-common";
-import type { Logger } from "@checkstack/backend-api";
-import type { InferClient } from "@checkstack/common";
+import type { InferClient, Logger } from "@checkstack/common";
 import { resolveRoute } from "@checkstack/common";
 import type {
   FollowSubject,
@@ -99,7 +98,7 @@ export async function notifyAffectedSystems(props: {
 
   try {
     await notificationClient.notifyFollowers({
-      alertTypeId: incidentAlertType.alertTypeId,
+      alertTypeId: incidentAlertType.id,
       about: buildIncidentAbout({ incidentId, systemIds: uniqueSystemIds }),
       title: `Incident ${actionText}: ${incidentTitle}`,
       body: `Incident **"${incidentTitle}"** has been ${actionText}.${messageSuffix}`,
@@ -163,7 +162,7 @@ export async function removeIncidentFollowResource({
 }): Promise<void> {
   try {
     await notificationClient.removeNotificationResource({
-      targetTypeId: incidentTarget.targetTypeId,
+      targetTypeId: incidentTarget.id,
       resourceKey: incidentId,
     });
   } catch (error) {
@@ -191,7 +190,7 @@ export async function upsertIncidentFollowResource({
 }): Promise<void> {
   try {
     await notificationClient.upsertNotificationResource({
-      targetTypeId: incidentTarget.targetTypeId,
+      targetTypeId: incidentTarget.id,
       resource: {
         resourceKey: incidentTarget.keyOf({ incidentId, title }),
         displayLabel: incidentTarget.labelOf({ incidentId, title }),

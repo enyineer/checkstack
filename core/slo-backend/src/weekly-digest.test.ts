@@ -1,5 +1,6 @@
 import { describe, test, expect } from "bun:test";
-import type { Logger, EmitHookFn, Hook } from "@checkstack/backend-api";
+import type { EmitHookFn } from "@checkstack/backend-api";
+import type { Logger, Hook } from "@checkstack/common";
 import type { SloObjective, SloStatus, SloStreak } from "@checkstack/slo-common";
 import { runWeeklyDigest } from "./weekly-digest";
 import { sloHooks } from "@checkstack/slo-common";

@@ -7,7 +7,7 @@ Slots and extension points owned by `@checkstack/outbound-proxy-backend-api`. Th
 
 ## Backend extension points
 
-### `outbound-proxy.pinned-artifacts`
+### `outbound-proxy.pinnedArtifact`
 
 Features describe the artifacts they pin, so an admin can export one offline bundle (manifest + download script) for an air-gapped install.
 
@@ -20,8 +20,6 @@ Interface (`PinnedArtifactExtensionPoint`):
 ```ts
 /** Throws, naming both plugins, when the id is already registered. */
 register(provider: PinnedArtifactProvider): void;
-/** Drop one of this plugin's providers; a no-op for an unknown id. */
-unregister(args: { id: string }): void;
 ```
 
 Usage:

@@ -9,5 +9,5 @@ import { pluginMetadata } from "./plugin-metadata";
  * under `ref.name`, so the name is declared exactly once.
  */
 export const dashboardsAiTools = {
-  propose: defineAiToolRef({ pluginId: pluginMetadata.pluginId, name: "propose" }),
+  propose: defineAiToolRef({ plugin: pluginMetadata, id: "propose" }),
 };

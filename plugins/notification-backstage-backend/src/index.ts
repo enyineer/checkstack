@@ -1,6 +1,6 @@
-import { egressErrorText } from "@checkstack/common";
+import { egressErrorText, Versioned } from "@checkstack/common";
 import { failureOfStatus, buildPlainTextMessage, createWebhookFetch, notificationStrategyExtensionPoint, plainTextMessageFormat, toRichNotification, type NotificationPayload, type NotificationStrategy, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
-import { Versioned, createBackendPlugin } from "@checkstack/backend-api";
+import { createBackendPlugin } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   backstageConfig,
@@ -196,7 +196,7 @@ function createBackstageStrategy({
       const baseUrl = baseOf(strategyConfig);
       if (!baseUrl || !strategyConfig.token) {
         return {
-          success: false,
+          ok: false,
           failure: "permanent",
           error: "Backstage is not configured. Please configure baseUrl and token.",
         };
@@ -204,7 +204,7 @@ function createBackstageStrategy({
       // A person's proven user ref, or a team channel's group ref.
       const address = parseRecipientRef({ contact });
       if (!address) {
-        return { success: false, failure: "permanent", error: `Not a Backstage user or group ref: ${contact}` };
+        return { ok: false, failure: "permanent", error: `Not a Backstage user or group ref: ${contact}` };
       }
 
       // Backstage's notifications plugin takes one description string and one
@@ -232,7 +232,7 @@ function createBackstageStrategy({
       const validation = await validateWebhookUrl({ url, lookupFn: egress.lookupFn });
       if (!validation.ok) {
         logger?.warn?.(`Blocked Backstage delivery to ${url}: ${validation.error}`);
-        return { success: false, error: validation.error };
+        return { ok: false, error: validation.error };
       }
 
       try {
@@ -250,7 +250,7 @@ function createBackstageStrategy({
           const errorText = responseText.slice(0, 500);
           logger?.error?.("Backstage API error", { status: response.status, error: errorText });
           return {
-            success: false,
+            ok: false,
             failure: failureOfStatus({ status: response.status }),
             error: `Backstage API error: ${response.status} - ${errorText}`,
           };
@@ -269,7 +269,7 @@ function createBackstageStrategy({
         }
 
         return {
-          success: true,
+          ok: true,
           ...(externalId && { externalId }),
           // A stored root makes the next message of the thread an `update`
           // (topic checkstack.update); the scope does the in-place update.
@@ -281,7 +281,7 @@ function createBackstageStrategy({
         logger?.error?.("Failed to send notification to Backstage", {
           error: egressErrorText({ error }),
         });
-        return { success: false, error: egressErrorText({ error }) };
+        return { ok: false, error: egressErrorText({ error }) };
       }
     },
   };

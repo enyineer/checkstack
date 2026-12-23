@@ -10,8 +10,8 @@ export const authTourContribution = defineTourContribution({
   chapters: [
   defineTourChapter({
     plugin: pluginMetadata,
-    key: "access",
-    title: "Teams and access",
+    id: "access",
+    label: "Teams and access",
     promise: "Roles decide what you may do, teams decide which systems it applies to.",
     order: 100,
     since: "1.0.0",

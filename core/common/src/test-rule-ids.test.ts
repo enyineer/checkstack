@@ -3,7 +3,8 @@ import { defineAccessRule } from "./access-utils";
 import { testPluginMetadata } from "./plugin-metadata";
 import { testRuleIds } from "./test-rule-ids";
 
-const read = defineAccessRule(testPluginMetadata({ pluginId: "widget" }), {
+const read = defineAccessRule({
+  plugin: testPluginMetadata({ pluginId: "widget" }),
   resource: "item",
   label: "Item",
   labelPlural: "Items",

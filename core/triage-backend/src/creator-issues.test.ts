@@ -15,8 +15,8 @@ import { testKind } from "./kinds.test-utils";
  * pin that: the same system, the same issues, a different verdict per creator.
  */
 
-const incidentRule = defineAccessRule(testPluginMetadata({ pluginId: "incident" }), { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "i" });
-const checkRule = defineAccessRule(testPluginMetadata({ pluginId: "healthcheck" }), { label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" });
+const incidentRule = defineAccessRule({ plugin: testPluginMetadata({ pluginId: "incident" }), label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "i" });
+const checkRule = defineAccessRule({ plugin: testPluginMetadata({ pluginId: "healthcheck" }), label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" });
 
 const store = {
   listAcks: async () => new Map(),
@@ -36,13 +36,13 @@ function serviceWith({ teamGrants }: { teamGrants: string[] }) {
     { systemId: "s1", dedupeKey: title, severity: "error", title },
   ];
   registry.addSource({ source: {
-      sourceId: "test.healthcheck", title: "Test title",
+      id: "test.healthcheck", label: "Test title",
       kinds: [testKind("test.check")],
       accessRule: checkRule,
       readAll: async () => [],
     }, owner: meta });
   registry.addSource({ source: {
-      sourceId: "test.incident", title: "Test title",
+      id: "test.incident", label: "Test title",
       kinds: [testKind("test.incident")],
       accessRule: incidentRule,
       readAll: async () => drafts("Checkout outage"),

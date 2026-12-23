@@ -20,7 +20,7 @@ export function buildTourGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "welcome-tour",
-      title: "Welcome tour",
+      label: "Welcome tour",
       body: TOUR_INSTRUCTION,
       tools: ["tour.listMyChapters"],
     },

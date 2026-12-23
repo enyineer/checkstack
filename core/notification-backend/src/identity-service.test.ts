@@ -1,7 +1,7 @@
 import { type NotificationSendContext, type NotificationStrategyRegistry, type PersonalDirectoryEntry, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   createIdentityService,
   isProvenByPerson,
@@ -65,7 +65,7 @@ function harness(options: Options = {}) {
     contactResolution: { type: "identity" },
     send: async (ctx: NotificationSendContext<unknown, unknown, unknown>) => {
       sends.push(ctx);
-      return options.sendFails ? { success: false, error: "boom" } : { success: true };
+      return options.sendFails ? { ok: false, error: "boom" } : { ok: true };
     },
     personal: {
       address: AddressSchema,

@@ -1,5 +1,8 @@
-import type { DeletesDeclaration } from "@checkstack/common";
-import type { AuthService, Logger } from "./types";
+import type {
+  DeletesDeclaration,
+  Logger,
+} from "@checkstack/common";
+import type { AuthService } from "./types";
 
 function readPath({ source, path }: { source: unknown; path: string }): unknown {
   let current: unknown = source;

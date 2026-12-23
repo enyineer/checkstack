@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/notification-common";
 import { createServiceRef } from "@checkstack/backend-api";
 import type { NotificationInteractionOutcome } from "./strategy";
 
@@ -27,4 +28,4 @@ export interface DirectAcknowledgeService {
 }
 
 export const directAcknowledgeServiceRef =
-  createServiceRef<DirectAcknowledgeService>("notification.directAcknowledge");
+  createServiceRef<DirectAcknowledgeService>({ plugin: pluginMetadata, id: "directAcknowledge" });

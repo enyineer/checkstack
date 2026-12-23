@@ -14,15 +14,16 @@
  */
 import { defineAction, defineArtifactType } from "@checkstack/automation-backend-api";
 import { z } from "zod";
+import { coreServices, type AuthUser } from "@checkstack/backend-api";
 import {
+  extractErrorMessage,
   Versioned,
-  coreServices,
   configNumber,
   configString,
   withConfigMeta,
-  type AuthUser,
-} from "@checkstack/backend-api";
-import { APP_DOC_SLUGS, docsPath, extractErrorMessage } from "@checkstack/common";
+  APP_DOC_SLUGS,
+  docsPath,
+} from "@checkstack/common";
 import { aiAgentRunnerRef, aiSkillResolverRef } from "@checkstack/ai-backend-api";
 import {
   pluginMetadata as aiPluginMetadata,
@@ -383,7 +384,7 @@ export const aiAnalyzeAction = defineAction({
   execute: async ({ config, scope, logger, rpcClient, getService, runAs }) => {
     if (!runAs) {
       return {
-        success: false,
+        ok: false,
         error:
           "The AI action requires the automation to have a service account (runAs).",
       };
@@ -400,7 +401,7 @@ export const aiAnalyzeAction = defineAction({
         .enrichApplicationPrincipal({ applicationId: runAs });
       if (!enriched) {
         return {
-          success: false,
+          ok: false,
           error: `Service account "${runAs}" could not be resolved.`,
         };
       }
@@ -429,7 +430,7 @@ export const aiAnalyzeAction = defineAction({
       const seed = composeSkillSeed({ config, skill });
       if (!seed.prompt) {
         return {
-          success: false,
+          ok: false,
           error:
             "The AI action needs a prompt: set `prompt`, or choose a skill that provides a starter prompt.",
         };
@@ -459,7 +460,7 @@ export const aiAnalyzeAction = defineAction({
       );
 
       return {
-        success: true,
+        ok: true,
         artifact: {
           summary: result.text,
           data: result.object ?? null,
@@ -469,7 +470,7 @@ export const aiAnalyzeAction = defineAction({
     } catch (error) {
       const message = extractErrorMessage(error);
       logger.error(`ai_analyze failed: ${message}`);
-      return { success: false, error: message };
+      return { ok: false, error: message };
     }
   },
 });

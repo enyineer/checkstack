@@ -21,7 +21,7 @@ export function createSatelliteFollowResourceSync({
     upsert: async ({ id, name }) => {
       try {
         await notificationClient.upsertNotificationResource({
-          targetTypeId: satelliteTarget.targetTypeId,
+          targetTypeId: satelliteTarget.id,
           resource: { resourceKey: id, displayLabel: name },
         });
       } catch (error) {
@@ -31,7 +31,7 @@ export function createSatelliteFollowResourceSync({
     remove: async ({ id }) => {
       try {
         await notificationClient.removeNotificationResource({
-          targetTypeId: satelliteTarget.targetTypeId,
+          targetTypeId: satelliteTarget.id,
           resourceKey: id,
         });
       } catch (error) {

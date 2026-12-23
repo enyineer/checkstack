@@ -101,7 +101,7 @@ export const oncallContract = {
     instanceAccess: { by: "listFilter" },
     docs: { summary: "List the on-call schedules the caller can read." },
     ai: {
-      title: "List schedules",
+      label: "List schedules",
       effect: "read",
       callAssistant: true,
       description:
@@ -119,7 +119,7 @@ export const oncallContract = {
       summary: "Get one schedule with its layers and upcoming overrides.",
     },
     ai: {
-      title: "Get schedule",
+      label: "Get schedule",
       effect: "read",
       callAssistant: true,
       description:
@@ -142,7 +142,7 @@ export const oncallContract = {
       sideEffects: ["Grants the owning team ownership of the new schedule."],
     },
     ai: {
-      title: "Create schedule",
+      label: "Create schedule",
       effect: "mutate",
       description:
         "Create an on-call schedule: a name, a time zone and rotation layers. A native schedule needs at least one layer to have someone on call. Pass teamId to make a team the owner.",
@@ -157,7 +157,7 @@ export const oncallContract = {
     instanceAccess: { by: "id", idParam: "id" },
     docs: { summary: "Change a schedule and optionally replace its layers." },
     ai: {
-      title: "Update schedule",
+      label: "Update schedule",
       effect: "mutate",
       description:
         "Rename a schedule, change its time zone or replace its layers (first layer wins). Find the id with {{tool:oncall.listSchedules}}.",
@@ -179,7 +179,7 @@ export const oncallContract = {
       ],
     },
     ai: {
-      title: "Delete schedule",
+      label: "Delete schedule",
       effect: "destructive",
       description:
         "Permanently delete an on-call schedule, its layers and overrides. Systems, groups and teams attached to it have nobody on call afterwards. Find the id with {{tool:oncall.listSchedules}}.",
@@ -197,7 +197,7 @@ export const oncallContract = {
       summary: "Put one person on call for a period, over the rotation.",
     },
     ai: {
-      title: "Add override",
+      label: "Add override",
       effect: "mutate",
       description:
         "Add an override: one user is on call from start to end instead of the rotation. Use it for swaps and cover. Find the schedule with {{tool:oncall.listSchedules}}.",
@@ -212,7 +212,7 @@ export const oncallContract = {
     instanceAccess: { by: "id", idParam: "scheduleId" },
     docs: { summary: "Remove an override." },
     ai: {
-      title: "Remove override",
+      label: "Remove override",
       effect: "destructive",
       description:
         "Remove an override from a schedule. The rotation applies again for that period. Get the override id from {{tool:oncall.getSchedule}}.",
@@ -232,7 +232,7 @@ export const oncallContract = {
       summary: "Who is on call in a period, as final shifts and per layer.",
     },
     ai: {
-      title: "List shifts",
+      label: "List shifts",
       effect: "read",
       callAssistant: true,
       description:
@@ -250,7 +250,7 @@ export const oncallContract = {
     instanceAccess: { by: "type" },
     docs: { summary: "The caller's own on-call shifts in a period." },
     ai: {
-      title: "List my on-call shifts",
+      label: "List my on-call shifts",
       effect: "read",
       callAssistant: true,
       description:
@@ -275,7 +275,7 @@ export const oncallContract = {
         "List the secrets the caller may name as the alert hand-off service key of an attachment.",
     },
     ai: {
-      title: "List usable service secrets",
+      label: "List usable service secrets",
       effect: "read",
       description:
         "List the names of the secrets the caller may use as an alert hand-off service key (never values).",
@@ -300,7 +300,7 @@ export const oncallContract = {
         "Who is on call for a system: its own attachment, else its group's, else its owning team's.",
     },
     ai: {
-      title: "Who is on call for system",
+      label: "Who is on call for system",
       effect: "read",
       callAssistant: true,
       description:
@@ -324,7 +324,7 @@ export const oncallContract = {
         "Who is on call for a system group: its attachment, else its owning team's.",
     },
     ai: {
-      title: "Who is on call for group",
+      label: "Who is on call for group",
       effect: "read",
       callAssistant: true,
       description:
@@ -350,7 +350,7 @@ export const oncallContract = {
         "Who is on call for many system groups at once (for the groups table).",
     },
     ai: {
-      title: "Who is on call for groups",
+      label: "Who is on call for groups",
       effect: "read",
       callAssistant: true,
       description:
@@ -374,7 +374,7 @@ export const oncallContract = {
     instanceAccess: { by: "global" },
     docs: { summary: "Who is on call for a team." },
     ai: {
-      title: "Who is on call for team",
+      label: "Who is on call for team",
       effect: "read",
       callAssistant: true,
       description:
@@ -394,7 +394,7 @@ export const oncallContract = {
     instanceAccess: { by: "id", idParam: "scheduleId" },
     docs: { summary: "Where a schedule is attached." },
     ai: {
-      title: "List attachments for schedule",
+      label: "List attachments for schedule",
       effect: "read",
       callAssistant: true,
       description:
@@ -419,7 +419,7 @@ export const oncallContract = {
         "Attach a schedule (and policy) to a system, or change its attachment.",
     },
     ai: {
-      title: "Set system attachment",
+      label: "Set system attachment",
       effect: "mutate",
       description:
         "Attach an on-call schedule, and optionally an escalation policy, to one system. It takes the place of the schedule attached before; policy and hand-off fields you omit keep their value, null clears them. Needs manage rights on the system.",
@@ -439,7 +439,7 @@ export const oncallContract = {
     },
     docs: { summary: "Remove a system's own attachment." },
     ai: {
-      title: "Remove system attachment",
+      label: "Remove system attachment",
       effect: "destructive",
       description:
         "Remove the on-call attachment of one system. It then inherits from its groups and owning team.",
@@ -463,7 +463,7 @@ export const oncallContract = {
         "Attach a schedule (and policy) to a system group, or change its attachment.",
     },
     ai: {
-      title: "Set group attachment",
+      label: "Set group attachment",
       effect: "mutate",
       description:
         "Attach an on-call schedule, and optionally an escalation policy, to one system group. Systems in the group inherit it unless they have their own. Needs manage rights on the group.",
@@ -483,7 +483,7 @@ export const oncallContract = {
     },
     docs: { summary: "Remove a group's own attachment." },
     ai: {
-      title: "Remove group attachment",
+      label: "Remove group attachment",
       effect: "destructive",
       description: "Remove the on-call attachment of one system group.",
     },
@@ -502,7 +502,7 @@ export const oncallContract = {
         "Attach a schedule (and policy) to a team, or change its attachment.",
     },
     ai: {
-      title: "Set team attachment",
+      label: "Set team attachment",
       effect: "mutate",
       description:
         "Attach an on-call schedule, and optionally an escalation policy, to one team. Systems the team owns inherit it unless they or their groups have their own. Needs manage rights on the schedule.",
@@ -517,7 +517,7 @@ export const oncallContract = {
     instanceAccess: { by: "id", idParam: "scheduleId" },
     docs: { summary: "Remove a team's attachment of this schedule." },
     ai: {
-      title: "Remove team attachment",
+      label: "Remove team attachment",
       effect: "destructive",
       description: "Remove a schedule from a team it is attached to.",
     },
@@ -536,7 +536,7 @@ export const oncallContract = {
     instanceAccess: { by: "listFilter" },
     docs: { summary: "List the escalation policies the caller can read." },
     ai: {
-      title: "List policies",
+      label: "List policies",
       effect: "read",
       callAssistant: true,
       description:
@@ -554,7 +554,7 @@ export const oncallContract = {
       summary: "Get one escalation policy with the names of its people.",
     },
     ai: {
-      title: "Get policy",
+      label: "Get policy",
       effect: "read",
       callAssistant: true,
       description:
@@ -573,7 +573,7 @@ export const oncallContract = {
       sideEffects: ["Grants the owning team ownership of the new policy."],
     },
     ai: {
-      title: "Create policy",
+      label: "Create policy",
       effect: "mutate",
       description:
         "Create an escalation policy: ordered levels, each with targets (a schedule, a user or a team) and a timeout in minutes, plus how often the chain repeats.",
@@ -590,7 +590,7 @@ export const oncallContract = {
       summary: "Change an escalation policy and optionally replace its levels.",
     },
     ai: {
-      title: "Update policy",
+      label: "Update policy",
       effect: "mutate",
       description:
         "Rename an escalation policy, change its repeat count or replace its levels. Find the id with {{tool:oncall.listPolicies}}.",
@@ -609,7 +609,7 @@ export const oncallContract = {
         "Who a policy would reach that cannot acknowledge pages beyond the ones they are paged on.",
     },
     ai: {
-      title: "Preview policy warnings",
+      label: "Preview policy warnings",
       effect: "read",
       callAssistant: true,
       description:
@@ -631,7 +631,7 @@ export const oncallContract = {
       ],
     },
     ai: {
-      title: "Delete policy",
+      label: "Delete policy",
       effect: "destructive",
       description:
         "Permanently delete an escalation policy. Attachments that used it fall back to their schedule alone. Find the id with {{tool:oncall.listPolicies}}.",
@@ -658,7 +658,7 @@ export const oncallContract = {
         "List pages: the open and acknowledged ones, or the resolved and expired history.",
     },
     ai: {
-      title: "List pages",
+      label: "List pages",
       effect: "read",
       callAssistant: true,
       description:
@@ -681,7 +681,7 @@ export const oncallContract = {
         "One page with its timeline: who was notified, how, and who answered.",
     },
     ai: {
-      title: "Get page",
+      label: "Get page",
       effect: "read",
       callAssistant: true,
       description:
@@ -709,7 +709,7 @@ export const oncallContract = {
       ],
     },
     ai: {
-      title: "Page on-call for system",
+      label: "Page on-call for system",
       effect: "mutate",
       description:
         "Page the people on call for a system: they are notified immediately as a critical page that bypasses quiet hours and digests, and it escalates to the next level when nobody acknowledges. Only when the operator asks. Needs an on-call attachment for the system; pass problemId to link the page to a problem. Find the system with {{tool:catalog.listSystems}}.",
@@ -734,7 +734,7 @@ export const oncallContract = {
       ],
     },
     ai: {
-      title: "Acknowledge page",
+      label: "Acknowledge page",
       effect: "mutate",
       description:
         "Acknowledge an on-call page so it stops escalating; the caller becomes the responder. Find the page with {{tool:oncall.listPages}}.",
@@ -764,7 +764,7 @@ export const oncallContract = {
       ],
     },
     ai: {
-      title: "Acknowledge notified page",
+      label: "Acknowledge notified page",
       effect: "mutate",
       description:
         "Acknowledge an on-call page the signed-in user was paged on, so it stops escalating. Works without the operate permission, for that page only.",
@@ -790,7 +790,7 @@ export const oncallContract = {
       summary: "Close a page without waiting for the problem to recover.",
     },
     ai: {
-      title: "Resolve page",
+      label: "Resolve page",
       effect: "mutate",
       description:
         "Resolve an on-call page (no further escalation). Pages of a problem resolve by themselves when it closes. Find the page with {{tool:oncall.listPages}}.",
@@ -805,4 +805,4 @@ export const oncallContract = {
 export type OncallContract = typeof oncallContract;
 
 /** Client definition: `usePluginClient(OncallApi)` / `clients: { oncall: OncallApi }`. */
-export const OncallApi = createClientDefinition(oncallContract, pluginMetadata);
+export const OncallApi = createClientDefinition({ plugin: pluginMetadata, contract: oncallContract });

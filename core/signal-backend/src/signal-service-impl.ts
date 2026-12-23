@@ -1,4 +1,5 @@
-import type { EventBus, Logger } from "@checkstack/backend-api";
+import type { EventBus } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type {
   Signal,
   SignalMessage,

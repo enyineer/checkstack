@@ -15,8 +15,8 @@ export const notificationTourContribution = defineTourContribution({
   chapters: [
   defineTourChapter({
     plugin: pluginMetadata,
-    key: "inbox",
-    title: "Notifications",
+    id: "inbox",
+    label: "Notifications",
     promise: "Choose what Checkstack tells you about and where you hear it.",
     order: 90,
     since: "1.0.0",

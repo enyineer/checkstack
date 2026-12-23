@@ -1,10 +1,6 @@
 import { createBackendPlugin } from "@checkstack/backend-api";
 import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint } from "@checkstack/automation-backend-api";
-import {
-  resolveResolutionRoot,
-  resolveScriptPackagesDir,
-} from "@checkstack/script-packages-backend";
-import { ScriptPackagesApi } from "@checkstack/script-packages-common";
+import { scriptPackageRootRef } from "@checkstack/script-packages-backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   createScriptRunAction,
@@ -16,14 +12,11 @@ import {
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // The TS `run_script` action resolves the managed npm-package tree at
-    // run time. The desired hash comes from script-packages over RPC; the
-    // local `<store>/current` path check decides ready / notReady. Built in
-    // init so the typed `scriptPackages` client is available.
+    // The TS `run_script` action finds the npm packages an admin added at run
+    // time, and only runs with the configured set.
     env.registerInit({
-      clients: { scriptPackages: ScriptPackagesApi },
-      deps: {},
-      init: async ({ clients }) => {
+      deps: { packages: scriptPackageRootRef },
+      init: async ({ packages }) => {
         env
           .getExtensionPoint(automationArtifactTypeExtensionPoint)
           .register(shellResultArtifactType);
@@ -49,15 +42,7 @@ export default createBackendPlugin({
         // mounted its router. The runner's enforcement path is unchanged: it
         // resolves the active policy through `script-packages`' provider.
         const scriptRunAction = createScriptRunAction({
-          getResolutionRoot: async () => {
-            const state = await clients.scriptPackages
-              .getInstallState();
-            return resolveResolutionRoot({
-              desiredLockfileHash: state.lockfileHash,
-              storeRoot: resolveScriptPackagesDir(),
-              hostLabel: "central backend",
-            });
-          },
+          getResolutionRoot: () => packages.resolve({ set: "configured" }),
         });
         env
           .getExtensionPoint(automationActionExtensionPoint)

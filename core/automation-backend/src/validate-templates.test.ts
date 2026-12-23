@@ -1,11 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned, defineHook } from "@checkstack/common";
 import type { AutomationTemplate } from "@checkstack/automation-common";
 import { createActionRegistry } from "./action-registry";
 import { createTriggerRegistry } from "./trigger-registry";
 import { createArtifactTypeRegistry } from "./artifact-type-registry";
-import { defineHook } from "@checkstack/backend-api";
 import { validateTemplates } from "./validate-templates";
 import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
 
@@ -16,10 +15,10 @@ const logAction = defineAction({
   label: "Log",
   category: "Test",
   config: new Versioned({ version: 1, schema: z.object({ message: z.string().max(1000).describe("Message") }) }),
-  execute: async () => ({ success: true }),
+  execute: async () => ({ ok: true }),
 });
 
-const degradedHook = defineHook({ id: "core.system-degraded", payload: z.custom<{ systemId: string }>() });
+const degradedHook = defineHook({ plugin: { pluginId: "core" }, id: "system-degraded", payload: z.custom<{ systemId: string }>() });
 const degradedTrigger = defineTrigger({
   id: "system_degraded",
   label: "System Degraded",

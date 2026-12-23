@@ -84,7 +84,7 @@ describe("extractCollectorScriptSource", () => {
 describe("healthcheck.propose composite tool", () => {
   test("declares mutate effect + a SINGLE healthcheck manage rule", () => {
     const tool = createHealthcheckProposeTool();
-    expect(tool.name).toBe("healthcheck.propose");
+    expect(tool.id).toBe("healthcheck.propose");
     expect(tool.effect).toBe("mutate");
     expect(tool.requiredAccessRules).toEqual([
       "healthcheck.healthcheck.manage",

@@ -23,7 +23,7 @@ export const satelliteContract = {
   /** List all satellites with computed online/offline status */
   listSatellites: proc({
     ai: {
-      title: "List satellites",
+      label: "List satellites",
       effect: "read",
       description:
         "List satellites (remote probe agents) with region, tags and computed online or offline status.",
@@ -41,7 +41,7 @@ export const satelliteContract = {
    */
   listCapabilityDescriptions: proc({
     ai: {
-      title: "List capability descriptions",
+      label: "List capability descriptions",
       effect: "read",
       description:
         "List the satellite agent capabilities that plugins describe (id, label, explainer).",
@@ -63,7 +63,7 @@ export const satelliteContract = {
   /** Get a single satellite by ID */
   getSatellite: proc({
     ai: {
-      title: "Get satellite",
+      label: "Get satellite",
       effect: "read",
       description:
         "Get one satellite with its online status. Find ids with {{tool:satellite.listSatellites}}.",
@@ -81,7 +81,7 @@ export const satelliteContract = {
    */
   createSatellite: proc({
     ai: {
-      title: "Create satellite",
+      label: "Create satellite",
       effect: "mutate",
       description:
         "Create a satellite, a remote location that runs health checks. The connection token is redacted from the result; the operator rotates and copies it in the UI. Find existing satellites with {{tool:satellite.listSatellites}}.",
@@ -108,7 +108,7 @@ export const satelliteContract = {
   /** Delete a satellite by ID */
   deleteSatellite: proc({
     ai: {
-      title: "Delete satellite",
+      label: "Delete satellite",
       effect: "destructive",
       description:
         "Delete a satellite. Health checks assigned to it stop running from that location. Find ids with {{tool:satellite.listSatellites}}.",
@@ -126,7 +126,7 @@ export const satelliteContract = {
    */
   updateSatellite: proc({
     ai: {
-      title: "Update satellite",
+      label: "Update satellite",
       effect: "mutate",
       description:
         "Update a satellite's name, region, tags or offline tolerance. The token is unaffected. Find ids with {{tool:satellite.listSatellites}}.",
@@ -241,7 +241,4 @@ export const satelliteContract = {
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(SatelliteApi);
-export const SatelliteApi = createClientDefinition(
-  satelliteContract,
-  pluginMetadata,
-);
+export const SatelliteApi = createClientDefinition({ plugin: pluginMetadata, contract: satelliteContract });

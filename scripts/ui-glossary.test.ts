@@ -123,14 +123,20 @@ describe("what the guard reads", () => {
     ]);
     expect(texts(`toast.success("Changes saved.")`)).toEqual(["Changes saved."]);
     expect(texts(`const a = <Button title="Open it">Save all</Button>;`)).toEqual(["Open it", "Save all"]);
-    expect(texts(`const m = { ai: { title: "List systems", description: "for the model" } };`)).toEqual([
+    expect(texts(`const m = { ai: { label: "List systems", description: "for the model" } };`)).toEqual([
       "List systems",
+    ]);
+  });
+
+  test("every message of a catalog, whatever its key", () => {
+    expect(texts(`defineMessages({ plugin, messages: { drop: "Traffic dropped" } })`)).toEqual([
+      "Traffic dropped",
     ]);
   });
 
   test("not comments, log lines, thrown errors or descriptions for a model", () => {
     expect(texts(`// a signal\nlogger.info("signal sent"); throw new Error("signal");`)).toEqual([]);
-    expect(texts(`const t = { name: "x.y", effect: "read", description: "Reads a signal" };`)).toEqual([]);
+    expect(texts(`const t = { id: "x.y", effect: "read", description: "Reads a signal" };`)).toEqual([]);
     expect(texts(`z.string().describe("a signal")`)).toEqual([]);
   });
 

@@ -1,11 +1,6 @@
 import React from "react";
-import {
-  cn,
-  DynamicIcon,
-  Kbd,
-  ListboxOption,
-  type LucideIconName,
-} from "@checkstack/ui";
+import { cn, DynamicIcon, Kbd, ListboxOption } from "@checkstack/ui";
+import { type LucideIconName } from "@checkstack/common";
 import type { SearchResult } from "@checkstack/command-common";
 import { CornerDownLeft } from "lucide-react";
 

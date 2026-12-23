@@ -13,7 +13,8 @@
  * apply identically no matter how the log entered the platform.
  */
 
-import type { AuthService, Logger } from "@checkstack/backend-api";
+import type { AuthService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   applySeverityValueMap,
   capAttributes,

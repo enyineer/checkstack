@@ -7,14 +7,13 @@ import {
   type QueueSubscription,
 } from "@checkstack/queue-api";
 import type {
-  Hook,
   HookEventMeta,
   HookListener,
   HookSubscribeOptions,
   HookUnsubscribe,
-  Logger,
   OutboxExecutor,
 } from "@checkstack/backend-api";
+import type { Hook, Logger } from "@checkstack/common";
 import { isStale, type StaleAfter, type WorkOutcome } from "@checkstack/backend-api";
 import type { HostEventBus } from "@checkstack/backend-api/host";
 import {

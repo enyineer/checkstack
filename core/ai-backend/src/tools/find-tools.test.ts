@@ -13,8 +13,8 @@ function tool(
   extra: Partial<RegisteredAiTool> = {},
 ): RegisteredAiTool {
   return {
-    name,
-    title: "Test tool",
+    id: name,
+    label: "Test tool",
     description,
     effect: "read",
     input: z.object({}),
@@ -55,7 +55,7 @@ function setup() {
       return resolver.resolveTools(p, { transport });
     },
   });
-  registry.register({ ...find, name: "ai.findTools" } as RegisteredAiTool);
+  registry.register({ ...find, id: "ai.findTools" } as RegisteredAiTool);
   return { find, calls };
 }
 

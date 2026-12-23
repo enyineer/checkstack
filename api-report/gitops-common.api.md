@@ -72,7 +72,7 @@ const GITOPS_SYNC_DEFAULT_RECOVERY_MS: number
 
 ### GitOpsApi
 ```ts
-const GitOpsApi: ClientDefinition<{ getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: ...[len=16957 sha1=ef8a7896ef3d]
+const GitOpsApi: ClientDefinition<{ getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: ...[len=16957 sha1=ffd0797cb624]
 ```
 
 ### GitOpsFormValue
@@ -262,7 +262,7 @@ const gitopsCapabilities: Record<"view" | "manage" | "sync" | "viewProvenance", 
 
 ### gitopsContract
 ```ts
-const gitopsContract: { getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: z.ZodString ...[len=16944 sha1=9e316188b9d5]
+const gitopsContract: { getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: z.ZodString ...[len=16944 sha1=5993dd5ab72a]
 ```
 
 ### gitopsKindRegistrySection
@@ -317,7 +317,7 @@ function gitopsSchemaModeline({ origin, kind, }: { origin: string; kind: string 
 
 ### gitopsSettingsPage
 ```ts
-const gitopsSettingsPage: { readonly pluginId: string; readonly id: "gitops"; readonly group: "organization"; readonly label: "GitOps"; readonly description: "Keep systems, health checks and more in Git and sync them into Checkstack."; readonly icon: "GitBranch"; readonly routes: { readonly page: "home"; readonly section: "section"; readonly legacy: readonly ["/gitops"]; }; readonly keywords: read ...[len=2869 sha1=7a9797bda86a]
+const gitopsSettingsPage: { readonly pluginId: string; readonly id: "gitops"; readonly group: "organization"; readonly label: "GitOps"; readonly description: "Keep systems, health checks and more in Git and sync them into Checkstack."; readonly icon: "GitBranch"; readonly routes: { readonly page: "home"; readonly section: "section"; readonly legacy: readonly ["/gitops"]; }; readonly keywords: read ...[len=2869 sha1=fc0c1bccacdc]
 ```
 
 ### gitopsSyncFailingProblem

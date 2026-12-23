@@ -4,6 +4,7 @@ import {
   AnomalyApi,
   anomalyRoutes,
   type AnomalyDto,
+  pluginMetadata,
 } from "@checkstack/anomaly-common";
 import type { RpcClient } from "@checkstack/backend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
@@ -127,10 +128,11 @@ const LAYOUT = {
 };
 
 const activeOverviewWidget = defineEmbedWidget({
-  id: "anomaly.activeOverview",
+  plugin: pluginMetadata,
+  id: "activeOverview",
   surface: "home",
   scope: "instance",
-  title: "Active anomalies",
+  label: "Active anomalies",
   description: "The confirmed anomalies on the systems you can read.",
   appliesTo: {},
   dataSource: { procedure: "anomaly.listAnomaliesPage", inputMapping: { systemIds: "systemIds" } },
@@ -147,9 +149,10 @@ const activeOverviewWidget = defineEmbedWidget({
 });
 
 const activeSectionWidget = defineEmbedWidget({
-  id: "anomaly.activeSection",
+  plugin: pluginMetadata,
+  id: "activeSection",
   surface: "entity-section",
-  title: "Anomalies",
+  label: "Anomalies",
   description: "The confirmed anomalies on the systems this entity links to.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: { procedure: "anomaly.listAnomaliesPage", inputMapping: { systemIds: "systemIds" } },

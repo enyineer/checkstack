@@ -118,7 +118,7 @@ export const notificationContract = {
   // Get current user's notifications (paginated)
   getNotifications: proc({
     ai: {
-      title: "Get notifications",
+      label: "Get notifications",
       effect: "read",
       description:
         "List the current user's in-app notifications, newest first, with optional unread-only filtering and paging. Use this to see what the user has been notified about.",
@@ -132,7 +132,7 @@ export const notificationContract = {
   // Get the current user's inbox as collapsed threads (paginated by thread)
   getNotificationThreads: proc({
     ai: {
-      title: "Get notification threads",
+      label: "Get notification threads",
       effect: "read",
       description:
         "List the current user's in-app notification inbox as collapsed threads (related updates such as one incident's timeline grouped together), newest thread first, with the update count and unread count of each thread. Prefer this over {{tool:notification.getNotifications}} to see what needs attention.",
@@ -146,7 +146,7 @@ export const notificationContract = {
   // Get unread count for badge
   getUnreadCount: proc({
     ai: {
-      title: "Get unread count",
+      label: "Get unread count",
       effect: "read",
       description:
         "Get how many unread in-app notifications the current user has.",
@@ -165,7 +165,7 @@ export const notificationContract = {
       idempotent: true,
     },
     ai: {
-      title: "Mark notification as read",
+      label: "Mark notification as read",
       effect: "mutate",
       description:
         "Mark one notification as read, or all of the current user's notifications when no id is given. Find ids with {{tool:notification.getNotifications}}.",
@@ -205,7 +205,7 @@ export const notificationContract = {
       idempotent: true,
     },
     ai: {
-      title: "Delete notification",
+      label: "Delete notification",
       effect: "destructive",
       description:
         "Delete one of the current user's notifications. Find the id with {{tool:notification.getNotifications}}.",
@@ -224,7 +224,7 @@ export const notificationContract = {
   // Delete a whole inbox thread
   deleteNotificationThread: proc({
     ai: {
-      title: "Delete notification thread",
+      label: "Delete notification thread",
       effect: "destructive",
       description:
         "Delete every notification of one inbox thread of the current user. Find the thread key with {{tool:notification.getNotificationThreads}}.",
@@ -250,7 +250,7 @@ export const notificationContract = {
 
   listAlertTypes: proc({
     ai: {
-      title: "List alert types",
+      label: "List alert types",
       effect: "read",
       description:
         "List the kinds of notifications (alert types) users can follow, such as incidents, maintenance or health status, and the resource types each can be followed on.",
@@ -261,7 +261,7 @@ export const notificationContract = {
 
   getFollowStates: proc({
     ai: {
-      title: "Get follow states",
+      label: "Get follow states",
       effect: "read",
       description:
         "Check what the current user hears about each of a list of resources (systems, groups, incidents, satellites, or everything): their own follow or mute, and per alert type whether it is followed, muted or off, and through which parent (for example a followed group).",
@@ -293,7 +293,7 @@ export const notificationContract = {
       idempotent: true,
     },
     ai: {
-      title: "Set follow",
+      label: "Set follow",
       effect: "mutate",
       description:
         "Follow or mute a resource (a system, group, incident, satellite, or everything) for the current user, optionally only some alert types, only some environments (setting.environmentIds; other environments are then not covered by this follow, which is not a mute) and only from a minimum importance. Find alert types with {{tool:notification.listAlertTypes}}.",
@@ -326,7 +326,7 @@ export const notificationContract = {
       idempotent: true,
     },
     ai: {
-      title: "Unfollow",
+      label: "Unfollow",
       effect: "mutate",
       description:
         "Remove the current user's own follow or mute on a resource. Follows on its parents (for example its group) still apply. Find follows with {{tool:notification.listMyFollows}}.",
@@ -339,7 +339,7 @@ export const notificationContract = {
 
   listMyFollows: proc({
     ai: {
-      title: "List my follows",
+      label: "List my follows",
       effect: "read",
       description:
         "List everything the current user follows or has muted, with the alert types and minimum importance of each.",
@@ -372,7 +372,7 @@ export const notificationContract = {
    */
   getDeliveryAttempts: proc({
     ai: {
-      title: "Get delivery attempts",
+      label: "Get delivery attempts",
       effect: "read",
       description:
         "List per-channel delivery attempts (email, chat, webhook and so on) with their success or failure outcome, newest first. Use this to find out why a notification did not arrive; optionally scope to one notification id.",
@@ -419,7 +419,7 @@ export const notificationContract = {
   /** Lists every registered target type — used by audit/settings UIs. */
   listNotificationTargets: proc({
     ai: {
-      title: "List notification targets",
+      label: "List notification targets",
       effect: "read",
       description:
         "List the registered notification target types (the kinds of resources notifications can be about, such as systems).",
@@ -561,7 +561,7 @@ export const notificationContract = {
    */
   listNotificationResources: proc({
     ai: {
-      title: "List notification resources",
+      label: "List notification resources",
       effect: "read",
       description:
         "List the known resources of one notification target type with their keys and labels. Find target type ids with {{tool:notification.listNotificationTargets}}.",
@@ -624,7 +624,7 @@ export const notificationContract = {
       idempotent: false,
     },
     ai: {
-      title: "Notify followers",
+      label: "Notify followers",
       effect: "mutate",
       description:
         "Send a notification of an alert type about one or more resources to everyone who follows them. This notifies real people through their enabled channels. Find alert types with {{tool:notification.listAlertTypes}}.",
@@ -870,7 +870,7 @@ export const notificationContract = {
       idempotent: false,
     },
     ai: {
-      title: "Send transactional notification",
+      label: "Send transactional notification",
       effect: "mutate",
       description:
         "Send a notification directly to one user through all of their enabled delivery channels. This reaches a real person immediately; use it only when asked to message a specific user.",
@@ -917,7 +917,7 @@ export const notificationContract = {
   // Get all registered delivery strategies with current config
   getDeliveryStrategies: proc({
     ai: {
-      title: "Get delivery strategies",
+      label: "Get delivery strategies",
       effect: "read",
       description:
         "List the notification delivery strategies (email, Slack, Teams and so on) with their enabled state and redacted configuration. Use this to find strategy ids for {{tool:notification.updateDeliveryStrategy}}.",
@@ -956,7 +956,7 @@ export const notificationContract = {
   // Update strategy enabled state and config
   updateDeliveryStrategy: proc({
     ai: {
-      title: "Update delivery strategy",
+      label: "Update delivery strategy",
       effect: "mutate",
       description:
         "Enable or disable a delivery strategy and update its configuration. Find strategy ids with {{tool:notification.getDeliveryStrategies}}.",
@@ -998,7 +998,7 @@ export const notificationContract = {
       idempotent: false,
     },
     ai: {
-      title: "Test delivery strategy",
+      label: "Test delivery strategy",
       effect: "mutate",
       description:
         "Check a delivery strategy's settings before saving them: validates the draft config and sends a test message to the current user's own address on that channel. Find strategy ids with {{tool:notification.getDeliveryStrategies}}. Omit config to test the saved settings.",
@@ -1039,7 +1039,7 @@ export const notificationContract = {
   // Get available delivery channels for current user
   getUserDeliveryChannels: proc({
     ai: {
-      title: "Get user delivery channels",
+      label: "Get user delivery channels",
       effect: "read",
       description:
         "List the delivery channels available to the current user with whether each is enabled and configured.",
@@ -1070,7 +1070,7 @@ export const notificationContract = {
   // Update user's preference for a delivery channel
   setUserDeliveryPreference: proc({
     ai: {
-      title: "Set user delivery preference",
+      label: "Set user delivery preference",
       effect: "mutate",
       description:
         "Enable or disable a delivery channel for the current user and optionally set the channel's per-user settings. Find strategy ids with {{tool:notification.getUserDeliveryChannels}}.",
@@ -1117,7 +1117,7 @@ export const notificationContract = {
   // Unlink OAuth-connected delivery channel
   unlinkDeliveryChannel: proc({
     ai: {
-      title: "Unlink delivery channel",
+      label: "Unlink delivery channel",
       effect: "destructive",
       description:
         "Unlink an OAuth-connected delivery channel for the current user. The user has to re-link it through the browser to receive notifications there again. Find strategy ids with {{tool:notification.getUserDeliveryChannels}}.",
@@ -1138,7 +1138,7 @@ export const notificationContract = {
 
   getMyDeliverySchedule: proc({
     ai: {
-      title: "Get my delivery schedule",
+      label: "Get my delivery schedule",
       effect: "read",
       description:
         "Get the current user's quiet hours (window, time zone, critical bypass) and, per delivery channel, whether it delivers instantly or as an hourly or daily digest, plus how many notifications are held right now. Use this before changing the schedule.",
@@ -1149,7 +1149,7 @@ export const notificationContract = {
 
   setMyDeliverySchedule: proc({
     ai: {
-      title: "Set my delivery schedule",
+      label: "Set my delivery schedule",
       effect: "mutate",
       description:
         "Change the current user's quiet hours and/or the delivery mode of channels. During quiet hours non-critical notifications on external channels are held and delivered as one digest when the window ends; hourly and daily channels collect notifications into one digest. Critical notifications bypass both when criticalBypass is on. Send only what changes; read the current state first with {{tool:notification.getMyDeliverySchedule}} and find channel ids with {{tool:notification.getUserDeliveryChannels}}. Changing the schedule releases anything held right away.",
@@ -1177,7 +1177,7 @@ export const notificationContract = {
 
   listMyChatAccounts: proc({
     ai: {
-      title: "List my chat accounts",
+      label: "List my chat accounts",
       effect: "read",
       description:
         "List the chat accounts (Slack, Discord, Telegram) the current user linked to Checkstack so the Acknowledge button on notifications acts as them.",
@@ -1188,7 +1188,7 @@ export const notificationContract = {
 
   unlinkMyChatAccount: proc({
     ai: {
-      title: "Unlink my chat account",
+      label: "Unlink my chat account",
       effect: "destructive",
       description:
         "Unlink one of the current user's chat accounts; its Acknowledge button clicks stop working until it is linked again. Find the account with {{tool:notification.listMyChatAccounts}}.",
@@ -1317,7 +1317,7 @@ export const notificationContract = {
       idempotent: false,
     },
     ai: {
-      title: "Send test notification",
+      label: "Send test notification",
       effect: "mutate",
       description:
         "Send a test notification to the current user through one delivery strategy to check that the channel works. Find strategy ids with {{tool:notification.getUserDeliveryChannels}}.",
@@ -1348,7 +1348,4 @@ export type NotificationContract = typeof notificationContract;
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(NotificationApi);
-export const NotificationApi = createClientDefinition(
-  notificationContract,
-  pluginMetadata
-);
+export const NotificationApi = createClientDefinition({ plugin: pluginMetadata, contract: notificationContract });

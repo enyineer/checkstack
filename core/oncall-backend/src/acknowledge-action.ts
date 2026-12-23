@@ -1,5 +1,5 @@
 import { type NotificationAcknowledgeAction } from "@checkstack/notification-backend-api";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import {
   ACKNOWLEDGE_PAGE_ACTION_ID,
   AcknowledgePageActionParamsSchema,

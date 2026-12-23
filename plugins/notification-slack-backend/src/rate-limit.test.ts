@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createSlackStrategy } from "./index";
 
 const logger: Logger = {
@@ -31,7 +31,7 @@ const egress = (fetchImpl: typeof fetch) => ({
 describe("Slack 429 mapping", () => {
   it("webhook: returns the Retry-After seconds as retryAfterMs", async () => {
     const strategy = createSlackStrategy({ egress: egress(reply({ status: 429, headers: { "Retry-After": "30" } })) });
-    expect(await send({ strategy, bot: false })).toMatchObject({ success: false, retryAfterMs: 30_000 });
+    expect(await send({ strategy, bot: false })).toMatchObject({ ok: false, retryAfterMs: 30_000 });
   });
 
   it("webhook: falls back to 60s when Slack sends no hint", async () => {
@@ -41,7 +41,7 @@ describe("Slack 429 mapping", () => {
 
   it("bot: HTTP 429 returns the Retry-After seconds", async () => {
     const strategy = createSlackStrategy({ apiFetch: reply({ status: 429, headers: { "Retry-After": "5" } }) });
-    expect(await send({ strategy, bot: true })).toMatchObject({ success: false, retryAfterMs: 5000 });
+    expect(await send({ strategy, bot: true })).toMatchObject({ ok: false, retryAfterMs: 5000 });
   });
 
   it("bot: a 200 body with error ratelimited is also a rate limit", async () => {

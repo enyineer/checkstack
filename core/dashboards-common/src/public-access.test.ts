@@ -6,15 +6,15 @@ import {
   resolveDataSourceRequirement,
 } from "./public-access";
 
-const metrics = defineResource({ pluginId: "metricstream" }, "stream", { label: "Stream", labelPlural: "Streams", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
-const health = defineResource({ pluginId: "healthcheck" }, "status", { label: "Status", labelPlural: "Statuses", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
-const dash = defineResource({ pluginId: "dashboards" }, "dashboard", { label: "Dashboard", labelPlural: "Dashboards", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
+const metrics = defineResource({ plugin: { pluginId: "metricstream" }, id: "stream", label: "Stream", labelPlural: "Streams", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
+const health = defineResource({ plugin: { pluginId: "healthcheck" }, id: "status", label: "Status", labelPlural: "Statuses", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
+const dash = defineResource({ plugin: { pluginId: "dashboards" }, id: "dashboard", label: "Dashboard", labelPlural: "Dashboards", levels: { read: { description: "read" }, manage: { description: "manage" } } }).rules;
 
 const registry = [
   ...Object.values(
-    defineCapabilities(
-      testPluginMetadata({ pluginId: "dashboards" }),
-      {
+    defineCapabilities({
+      plugin: testPluginMetadata({ pluginId: "dashboards" }),
+      capabilities: {
         viewPublished: {
           title: "View public dashboards",
           description: "Open public dashboards.",
@@ -23,12 +23,12 @@ const registry = [
           publicSafe: true,
         },
       },
-    ),
+    }),
   ),
   ...Object.values(
-    defineCapabilities(
-      testPluginMetadata({ pluginId: "metricstream" }),
-      {
+    defineCapabilities({
+      plugin: testPluginMetadata({ pluginId: "metricstream" }),
+      capabilities: {
         view: {
           title: "View metric streams",
           description: "See metrics.",
@@ -36,12 +36,12 @@ const registry = [
           rules: [metrics.read],
         },
       },
-    ),
+    }),
   ),
   ...Object.values(
-    defineCapabilities(
-      testPluginMetadata({ pluginId: "healthcheck" }),
-      {
+    defineCapabilities({
+      plugin: testPluginMetadata({ pluginId: "healthcheck" }),
+      capabilities: {
         viewStatus: {
           title: "View health status",
           description: "See health.",
@@ -50,7 +50,7 @@ const registry = [
           publicSafe: true,
         },
       },
-    ),
+    }),
   ),
 ];
 
@@ -59,7 +59,7 @@ describe("resolveDataSourceRequirement", () => {
     expect(
       resolveDataSourceRequirement({
         spec: {
-          dataSourceId: "metricstream.metric",
+          id: "metricstream.metric",
           label: "Metrics",
           requiredCapabilities: ["metricstream.view"],
         },
@@ -71,7 +71,7 @@ describe("resolveDataSourceRequirement", () => {
     });
     expect(
       resolveDataSourceRequirement({
-        spec: { dataSourceId: "x.y", label: "X", requiredCapabilities: [] },
+        spec: { id: "x.y", label: "X", requiredCapabilities: [] },
       }).capabilityIds,
     ).toEqual([]);
   });
@@ -81,14 +81,14 @@ describe("findPublicAccessGaps", () => {
   const requirements = [
     resolveDataSourceRequirement({
       spec: {
-        dataSourceId: "metricstream.metric",
+        id: "metricstream.metric",
         label: "Metrics",
         requiredCapabilities: ["metricstream.view"],
       },
     }),
     resolveDataSourceRequirement({
       spec: {
-        dataSourceId: "healthcheck.metrics",
+        id: "healthcheck.metrics",
         label: "Health checks",
         requiredCapabilities: ["healthcheck.viewStatus"],
       },

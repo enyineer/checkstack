@@ -1,13 +1,14 @@
 import { describe, expect, it } from "bun:test";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { optional } from "@checkstack/backend-api";
 import { createClientDefinition, testPluginMetadata } from "@checkstack/common";
 import { collectClientEdges, resolveClients } from "./plugin-clients";
 import { sortPlugins } from "./dependency-sorter";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 
-const CatalogApi = createClientDefinition({}, testPluginMetadata({ pluginId: "clients-catalog" }));
-const NotifyApi = createClientDefinition({}, testPluginMetadata({ pluginId: "clients-notify" }));
+const CatalogApi = createClientDefinition({ plugin: testPluginMetadata({ pluginId: "clients-catalog" }), contract: {} });
+const NotifyApi = createClientDefinition({ plugin: testPluginMetadata({ pluginId: "clients-notify" }), contract: {} });
 
 const logger = {
   debug: () => {},

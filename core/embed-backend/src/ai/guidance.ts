@@ -24,7 +24,7 @@ export function buildEmbedGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "widgets",
-      title: "Embeds",
+      label: "Embeds",
       body: EMBED_WIDGET_INSTRUCTION,
       tools: EMBED_WIDGET_TOOLS,
     },

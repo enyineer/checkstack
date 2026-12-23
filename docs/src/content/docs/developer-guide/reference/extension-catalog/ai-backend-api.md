@@ -42,7 +42,7 @@ Contribute a script context (where a script lives, with its SDK module, env tabl
 Interface (`AiScriptContextExtensionPoint`):
 
 ```ts
-register(args: { context: ScriptContextDefinition }): void;
+register(context: ScriptContextDefinition): void;
 ```
 
 Usage:
@@ -52,7 +52,7 @@ import { aiScriptContextExtensionPoint } from "@checkstack/ai-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(aiScriptContextExtensionPoint).register(/* args: { context: ScriptContextDefinition } */);
+env.getExtensionPoint(aiScriptContextExtensionPoint).register(/* context: ScriptContextDefinition */);
 ```
 
 ### `ai.skill`
@@ -115,7 +115,7 @@ Register a hand-authored AI tool (a curated composite beyond the tools projected
 Interface (`AiToolExtensionPoint`):
 
 ```ts
-register<TInput, TOutput>(args: { tool: RegisteredAiTool<TInput, TOutput>; /** * Extra dotted names that keep resolving to this tool, for example the * tool's name before a rename (tool names are persisted in memories, skills * and conversations). */ aliases?: readonly string[]; }): void;
+register<TInput, TOutput>(tool: AiToolContribution<TInput, TOutput>): void;
 ```
 
 Usage:
@@ -125,5 +125,5 @@ import { aiToolExtensionPoint } from "@checkstack/ai-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(aiToolExtensionPoint).register(/* see the signature above */);
+env.getExtensionPoint(aiToolExtensionPoint).register(/* tool: AiToolContribution<TInput, TOutput> */);
 ```

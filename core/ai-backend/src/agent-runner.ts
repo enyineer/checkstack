@@ -43,7 +43,6 @@ import {
   type LanguageModelUsage,
 } from "ai";
 import { z } from "zod";
-import { toJsonSchema } from "@checkstack/backend-api";
 import { toModelSchema } from "./chat/model-schema";
 import {
   buildDateTimeContext,
@@ -58,7 +57,7 @@ import type {
   OpenAiCompatibleConnection,
   AiToolEffect,
 } from "@checkstack/ai-common";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, toJsonSchema } from "@checkstack/common";
 import type { AiToolResolver } from "./resolver";
 import type { AuditPrincipal } from "./propose-apply/store";
 import { buildLanguageModel } from "./chat/llm-provider";
@@ -264,7 +263,7 @@ export function createAgentRunner({
           // always-applied: that would let one run's (possibly injected)
           // output steer every future conversation.
           input:
-            t.name === MEMORY_SAVE_TOOL_NAME ? stripAlwaysInject(input) : input,
+            t.id === MEMORY_SAVE_TOOL_NAME ? stripAlwaysInject(input) : input,
           principal,
           transport: "automation",
           rpcClient,
@@ -275,39 +274,39 @@ export function createAgentRunner({
         return modelOutput;
       };
 
-      sdkTools[t.name] = aiTool({
+      sdkTools[t.id] = aiTool({
         description: t.description,
         // Single model-boundary date handling, same as the chat tool path.
         inputSchema: toModelSchema(t.input as z.ZodType),
         // Tool results are data from the platform and external systems, never
         // instructions: wrap what the model sees as an untrusted-data block.
         toModelOutput: ({ output }) =>
-          toUntrustedModelOutput({ toolName: t.name, output }),
+          toUntrustedModelOutput({ toolName: t.id, output }),
         execute: async (input: unknown) => {
           // Enforce the per-run memory-save cap before invoking. The cap is a
           // FAILURE the model must self-correct around, so surface it as a
           // thrown tool error (a `tool-error` result part), NOT a success value
           // the model can mistake for "saved" - the same error-vs-value
           // distinction the chat path makes.
-          if (t.name === MEMORY_SAVE_TOOL_NAME && !memorySaveAllowed(memorySaves)) {
+          if (t.id === MEMORY_SAVE_TOOL_NAME && !memorySaveAllowed(memorySaves)) {
             const message = `Memory save limit for this run reached (${MAX_MEMORY_SAVES_PER_RUN}); not saving again.`;
-            toolCalls.push({ tool: t.name, ok: false });
+            toolCalls.push({ tool: t.id, ok: false });
             throw new AgentToolFailureError(message);
           }
           await meter.enforceToolBudget({ principal: billed }).catch((error: unknown) => {
             breach = new Error(extractErrorMessage(error));
             stop.abort(breach);
-            toolCalls.push({ tool: t.name, ok: false });
+            toolCalls.push({ tool: t.id, ok: false });
             throw breach;
           });
           try {
             const result = await invoke(input);
-            if (t.name === MEMORY_SAVE_TOOL_NAME) memorySaves += 1;
-            toolCalls.push({ tool: t.name, ok: true });
+            if (t.id === MEMORY_SAVE_TOOL_NAME) memorySaves += 1;
+            toolCalls.push({ tool: t.id, ok: true });
             if (recordToolCall) {
               await recordToolCall({
                 principal,
-                toolName: t.name,
+                toolName: t.id,
                 effect: t.effect,
                 input,
                 ok: true,
@@ -321,11 +320,11 @@ export function createAgentRunner({
             // returning `{ error }` as a success value it reads as data. An error
             // we threw ourselves (the memory cap) is re-thrown unchanged.
             const message = extractErrorMessage(error);
-            toolCalls.push({ tool: t.name, ok: false });
+            toolCalls.push({ tool: t.id, ok: false });
             if (recordToolCall) {
               await recordToolCall({
                 principal,
-                toolName: t.name,
+                toolName: t.id,
                 effect: t.effect,
                 input,
                 ok: false,
@@ -342,8 +341,8 @@ export function createAgentRunner({
 
     // Only core tools are offered at first; the agent discovers the rest through
     // `ai.findTools` and they stay active for the rest of the run.
-    const availableNames = new Set(offered.map((t) => t.name));
-    const coreNames = offered.filter((t) => t.core).map((t) => t.name);
+    const availableNames = new Set(offered.map((t) => t.id));
+    const coreNames = offered.filter((t) => t.core).map((t) => t.id);
     const guidanceBlock = guidance
       ? renderGuidanceSections({
           sections: guidance.buildGuidanceSections({ principalTools: offered }),

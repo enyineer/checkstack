@@ -11,7 +11,8 @@ import { type NotificationStrategyRegistry } from "@checkstack/notification-back
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   isIntegrationEnabled,
   withTestDb,

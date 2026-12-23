@@ -16,7 +16,7 @@ import {
 } from "./problem-evidence";
 import { automationStoryLinkResolver } from "./story-links";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 // Run presentation helpers other plugins' automation surfaces reuse (e.g. the
 // catalog system hub's Automations tab), so they never re-implement them.

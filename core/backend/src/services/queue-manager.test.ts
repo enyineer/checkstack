@@ -5,6 +5,7 @@ import {
   Versioned,
   secret,
   type ConnectionTestOutcome,
+  type Logger,
 } from "@checkstack/common";
 import type {
   CreateQueueArgs,
@@ -25,7 +26,6 @@ import {
   redactConfigSecrets,
   unregisterAllRegistriesByOwner,
   type ConfigService,
-  type Logger,
 } from "@checkstack/backend-api";
 import { SkippedJobsRecorder } from "./skipped-jobs";
 import { QueueManagerImpl } from "./queue-manager";

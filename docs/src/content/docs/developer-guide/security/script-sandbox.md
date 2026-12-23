@@ -85,7 +85,7 @@ The policy is a single zod schema. Every layer is optional and defaulted, so a
 partial global override only touches the fields it sets:
 
 ```ts
-import { sandboxPolicySchema, type SandboxPolicyInput } from "@checkstack/backend-api";
+import { sandboxPolicySchema, type SandboxPolicyInput } from "@checkstack/common";
 
 const policy: SandboxPolicyInput = {
   enabled: true,

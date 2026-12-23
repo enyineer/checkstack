@@ -41,6 +41,11 @@ import {
   type PluginMetadata,
   type SettingsPageDescriptor,
 } from "../core/common/src/index.ts";
+import {
+  aiGuidanceExtensionPoint,
+  aiToolExtensionPoint,
+} from "../core/ai-backend-api/src/extension-points.ts";
+import { contributionHandle } from "../core/backend-api/src/contribution.ts";
 import { createAiToolRegistry } from "../core/ai-backend/src/tool-registry.ts";
 import type { RegisteredAiTool } from "../core/ai-backend-api/src/tool.ts";
 import { createContractToolSync } from "../core/ai-backend/src/contract-tools.ts";
@@ -310,11 +315,15 @@ function registerHandAuthored({
   }): void => {
     for (const tool of tools) {
       try {
-        toolExtensionPoint({ plugin: metadata }).register({ tool });
+        contributionHandle({
+          point: aiToolExtensionPoint,
+          handle: toolExtensionPoint({ plugin: metadata }),
+          plugin: metadata,
+        }).register(tool);
       } catch (error) {
         problems.push({
           kind: "registration",
-          subject: `${metadata.pluginId}.${tool.name}`,
+          subject: `${metadata.pluginId}.${tool.id}`,
           message: (error as Error).message,
         });
       }
@@ -405,7 +414,11 @@ function registerHandAuthored({
   ] as const) {
     for (const section of sections) {
       try {
-        guidanceFactory({ plugin: metadata }).register(section);
+        contributionHandle({
+          point: aiGuidanceExtensionPoint,
+          handle: guidanceFactory({ plugin: metadata }),
+          plugin: metadata,
+        }).register(section);
       } catch (error) {
         problems.push({
           kind: "registration",
@@ -494,7 +507,7 @@ async function main(): Promise<void> {
     await buildRealToolSet({ problems });
 
   const tools = registry.getTools();
-  const toolNames = new Set(tools.map((tool) => tool.name));
+  const toolNames = new Set(tools.map((tool) => tool.id));
   const resolveName = (name: string) => registry.resolveName(name);
 
   // Tool names and aliases are stored in AI memories, skills and conversations,
@@ -526,17 +539,17 @@ async function main(): Promise<void> {
   problems.push(
     ...settingsProblems,
     ...checkSettingsAiTools({ pages: settingsPages, resolveName }),
-    ...checkProviderSafeNames({ names: tools.map((tool) => tool.name) }),
+    ...checkProviderSafeNames({ names: tools.map((tool) => tool.id) }),
     ...checkToolTitles({
       tools: tools.map((tool) => ({
-        name: tool.name,
-        title: resolveText(tool.title),
+        name: tool.id,
+        title: resolveText(tool.label),
       })),
     }),
     ...checkAliases({ aliases: registry.listAliases(), toolNames }),
     ...checkReservedNames({
       names: [
-        ...tools.map((tool) => tool.name),
+        ...tools.map((tool) => tool.id),
         ...registry.listAliases().keys(),
       ],
       reserved: [GET_GUIDANCE_TOOL_NAME, CALL_TOOL_NAME, CALL_WRITE_TOOL_NAME],
@@ -642,14 +655,14 @@ async function main(): Promise<void> {
   problems.push(
     ...checkApprovalClaims({
       texts: tools.map((tool) => ({
-        source: `tool ${tool.name}`,
+        source: `tool ${tool.id}`,
         text: tool.description,
       })),
     }),
     ...checkBareToolReferences({
       texts: [
         ...tools.map((tool) => ({
-          source: `tool ${tool.name}`,
+          source: `tool ${tool.id}`,
           text: tool.description,
         })),
         ...rendered,
@@ -660,7 +673,7 @@ async function main(): Promise<void> {
 
   // 4. Schemas, converted with the serializer MCP and chat use.
   const schemaTools = tools.map((tool) => ({
-    name: tool.name,
+    name: tool.id,
     input: tool.input,
     output: tool.output,
   }));

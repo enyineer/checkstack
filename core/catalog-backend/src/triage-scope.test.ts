@@ -33,7 +33,7 @@ describe("teams triage scope", () => {
   test("resolves the systems the principal's teams own or edit", async () => {
     const client = authClient();
     const scope = createTeamsTriageScope({ authClient: client });
-    expect(scope.scope).toBe("catalog.teams");
+    expect(scope.id).toBe("catalog.teams");
     expect(scope.aliases).toEqual(["teams"]);
     expect(
       await scope.resolveSystemIds({

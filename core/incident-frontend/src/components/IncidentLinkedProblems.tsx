@@ -38,7 +38,7 @@ export function IncidentLinkedProblems({ incidentId }: { incidentId: string }) {
   // reader (denied renders nothing).
   const problemsClient = usePluginClient(ProblemsApi);
   const read = problemsClient.listLinkedProblems.useGatedQuery({
-    linkTypeId: incidentProblemLink.linkTypeId,
+    linkTypeId: incidentProblemLink.id,
     objectId: incidentId,
   });
   if (read.state === "error") {

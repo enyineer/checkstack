@@ -6,13 +6,10 @@
  * lookup + Graph-style response mapping.
  */
 import { describe, it, expect, beforeEach, mock } from "bun:test";
-import { toJsonSchema } from "@checkstack/backend-api";
-import type { Logger } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
+import type { Logger } from "@checkstack/common";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
-import {
-  connectionStoreRef,
-  type ConnectionStore,
-} from "@checkstack/integration-backend";
+import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend-api";
 import type { RpcClient, ServiceRef } from "@checkstack/backend-api";
 
 import {
@@ -151,8 +148,8 @@ describe("webex.post_message", () => {
         markdown: "**hello**",
       } as never,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("msg-42");
     const artifact = result.artifact as { messageId: string; roomId: string };
     expect(artifact.messageId).toBe("msg-42");
@@ -182,8 +179,8 @@ describe("webex.post_message", () => {
         markdown: "x",
       } as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/connection not found/i);
   });
 
@@ -202,8 +199,8 @@ describe("webex.post_message", () => {
         markdown: "x",
       } as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/Webex API error \(400\)/);
     expect(result.error).toMatch(/bad request/);
   });

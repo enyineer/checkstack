@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, type ConnectionTestResult } from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -25,7 +25,6 @@ import {
   prepareConfigSubmit,
   useConnectorSetup,
   useUnsavedChangesGuard,
-  type ConnectionTestResult,
   type EditorSectionDef,
   type FieldErrorMap,
   type JsonSchema,

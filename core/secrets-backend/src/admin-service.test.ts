@@ -1,6 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
 import { MIN_MASKABLE_LENGTH } from "@checkstack/secrets-common";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createSecretAdminService } from "./admin-service";
 import { createFakeSecretBackend } from "./testing/fake-backend";
 

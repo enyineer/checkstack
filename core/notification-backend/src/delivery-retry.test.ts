@@ -10,7 +10,7 @@ import {
 } from "./delivery-retry";
 
 const failed = ({ retryAfterMs }: { retryAfterMs?: number } = {}) =>
-  ({ success: false, failure: "retryable", retryAfterMs }) as const;
+  ({ ok: false, failure: "retryable", retryAfterMs }) as const;
 
 describe("deliveryRetryWorker", () => {
   /** Run a retry queued with `delaySeconds`, picked up `lateBySeconds` after it was due. */

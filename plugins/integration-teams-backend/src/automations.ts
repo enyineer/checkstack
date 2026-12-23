@@ -8,14 +8,16 @@
  */
 import { defineAction, defineArtifactType, type DefinedAction } from "@checkstack/automation-backend-api";
 import { z } from "zod";
-import { configString, Versioned, type Logger } from "@checkstack/backend-api";
 import { dryRunPlan, dryRunProblems, redactHeaders } from "@checkstack/automation-backend-api";
-import { connectionStoreRef } from "@checkstack/integration-backend";
+import { connectionStoreRef } from "@checkstack/integration-backend-api";
 import {
   APP_DOC_SLUGS,
   defineAccessRule,
   docsPath,
   extractErrorMessage,
+  configString,
+  Versioned,
+  type Logger,
 } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -33,7 +35,7 @@ import {
  * implied by being able to author automations.
  */
 export const teamsAccess = {
-  postMessage: defineAccessRule(pluginMetadata, { resource: "post_message", label: "Teams message", labelPlural: "Teams messages", level: "manage", description: "Post Microsoft Teams messages from an automation" }),
+  postMessage: defineAccessRule({ plugin: pluginMetadata, resource: "post_message", label: "Teams message", labelPlural: "Teams messages", level: "manage", description: "Post Microsoft Teams messages from an automation" }),
 };
 
 const GRAPH_API_BASE = "https://graph.microsoft.com/v1.0";
@@ -279,14 +281,14 @@ export function createTeamsActions(): DefinedAction[] {
       });
       if (!connection) {
         return {
-          success: false,
+          ok: false,
           error: `Teams connection not found: ${config.connectionId}`,
         };
       }
       const tokenResult = await getAppToken(connection.config);
       if (!tokenResult.success) {
         return {
-          success: false,
+          ok: false,
           error: `Authentication failed: ${tokenResult.error}`,
         };
       }
@@ -302,11 +304,11 @@ export function createTeamsActions(): DefinedAction[] {
         logger,
       });
       if (!result.success) {
-        return { success: false, error: result.error };
+        return { ok: false, error: result.error };
       }
       logger.info(`Posted Teams message ${result.messageId}`);
       return {
-        success: true,
+        ok: true,
         externalId: result.messageId,
         artifact: {
           messageId: result.messageId,

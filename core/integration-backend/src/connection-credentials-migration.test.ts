@@ -1,12 +1,9 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
-import { secret } from "@checkstack/backend-api";
-import { Versioned } from "@checkstack/common";
+import { Versioned, secret } from "@checkstack/common";
 import { createMockLogger } from "@checkstack/test-utils-backend";
-import type {
-  Logger,
-  ConfigService,
-} from "@checkstack/backend-api";
+import type { ConfigService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type {
   SecretResolverService,
   InternalSecretsService,

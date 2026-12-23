@@ -1,6 +1,5 @@
 import { OUTWARD_STALE_AFTER_SECONDS, isStale } from "@checkstack/backend-api";
-import type { Logger } from "@checkstack/backend-api";
-import type { InferClient } from "@checkstack/common";
+import type { InferClient, Logger } from "@checkstack/common";
 import { resolveRoute } from "@checkstack/common";
 import type { CatalogApi } from "@checkstack/catalog-common";
 import {
@@ -493,7 +492,7 @@ async function sendBatchedNotifications({
 
     try {
       await notificationClient.notifyFollowers({
-        alertTypeId: dependencyAlertType.alertTypeId,
+        alertTypeId: dependencyAlertType.id,
         about: [dependencyAlertType.about(catalogSystemTarget, entry.systemId)],
         title,
         body,

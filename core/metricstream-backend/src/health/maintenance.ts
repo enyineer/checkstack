@@ -4,11 +4,8 @@
  * persisted names live in `../jobs.ts`.
  */
 
-import type {
-  JobDefinition,
-  Logger,
-  SafeDatabase,
-} from "@checkstack/backend-api";
+import type { JobDefinition, SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { MetricStreamConfigSchema } from "@checkstack/metricstream-common";
 import * as schema from "../schema";
 import { metricStreams } from "../schema";

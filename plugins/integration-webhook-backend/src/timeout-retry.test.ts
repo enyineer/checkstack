@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 import { createWebhookSendAction } from "./automations";
 
@@ -34,7 +34,7 @@ describe("webhook.send timeout retry", () => {
         }) as unknown as typeof fetch,
       });
       const result = await action.execute({ ...ctx, config: config as never });
-      expect(result).toMatchObject({ success: false, retryAfterMs: 30_000 });
+      expect(result).toMatchObject({ ok: false, retryAfterMs: 30_000 });
     });
   }
 
@@ -46,7 +46,7 @@ describe("webhook.send timeout retry", () => {
       }) as unknown as typeof fetch,
     });
     const result = await action.execute({ ...ctx, config: config as never });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.retryAfterMs).toBeUndefined();
   });
 });

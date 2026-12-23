@@ -3,6 +3,8 @@ import {
   MAX_RESOURCE_ID_CHARS,
   field,
   defineCollectorResult,
+  Versioned,
+  configString,
 } from "@checkstack/common";
 /**
  * `pattern-occurrence` collector: assert on a single Drain pattern's activity
@@ -18,7 +20,6 @@ import {
  * unseen pattern are metrics assertions decide on.
  */
 
-import { Versioned, configString } from "@checkstack/backend-api";
 import {
   VersionedAggregated,
   aggregatedAverage,

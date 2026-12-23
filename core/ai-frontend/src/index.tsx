@@ -12,7 +12,7 @@ import {
   AiApi,
 } from "@checkstack/ai-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,

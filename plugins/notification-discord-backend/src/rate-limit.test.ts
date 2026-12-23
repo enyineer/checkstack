@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createDiscordStrategy } from "./index";
 
 const logger: Logger = {
@@ -35,7 +35,7 @@ describe("Discord 429 mapping", () => {
     const mode = bot ? "bot" : "webhook";
     it(`${mode}: prefers the body's fractional retry_after over the rounded header`, async () => {
       const fetchImpl = reply({ status: 429, headers: { "Retry-After": "2" }, body: { retry_after: 1.5, global: false } });
-      expect(await sendVia({ fetchImpl, bot })).toMatchObject({ success: false, retryAfterMs: 1500 });
+      expect(await sendVia({ fetchImpl, bot })).toMatchObject({ ok: false, retryAfterMs: 1500 });
     });
 
     it(`${mode}: uses the Retry-After header when the body has no retry_after`, async () => {

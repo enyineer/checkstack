@@ -29,11 +29,6 @@ export function createPublicPathRegistry(): PublicPathRegistry {
       register: ({ pathPrefix }) => {
         prefixes.register({ owner: plugin, definition: { pathPrefix } });
       },
-      unregister: ({ pathPrefix }) => {
-        if (prefixes.getEntry(pathPrefix)?.ownerPluginId === plugin.pluginId) {
-          prefixes.unregister({ id: pathPrefix });
-        }
-      },
     }),
     prefixes: () => prefixes.ids(),
   };

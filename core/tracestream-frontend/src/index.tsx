@@ -33,7 +33,7 @@ import { ViewTraceForRun } from "./components/ViewTraceForRun";
 import { tracesDashboardDataSource } from "./dashboards/traces-data-source";
 import { tracestreamTourContribution } from "@checkstack/tracestream-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 /**

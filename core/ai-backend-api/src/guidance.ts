@@ -9,13 +9,11 @@ import type { Text } from "@checkstack/common";
  */
 export interface AiGuidanceSection {
   /**
-   * Stable id. A local id is qualified with the contributing plugin id; a
-   * dotted id must already start with the contributing plugin's id (a plugin
-   * cannot contribute into another plugin's namespace).
+   * Stable local id; the host qualifies it with the contributing plugin id.
    */
   id: string;
   /** Short heading rendered above the body. */
-  title: Text;
+  label: Text;
   /**
    * The prose. Refer to tools with `{{tool:<plugin>.<name>}}` placeholders; they
    * resolve to the provider-safe name the model actually sees.

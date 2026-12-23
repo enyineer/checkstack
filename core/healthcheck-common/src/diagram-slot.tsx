@@ -1,6 +1,11 @@
+import { pluginMetadata } from "./plugin-metadata";
 import type React from "react";
-import { createSlot, createSlotExtension } from "@checkstack/frontend-api";
-import type { PluginMetadata } from "@checkstack/common";
+import {
+  createSlot,
+  extensionScope,
+  type Extension,
+} from "@checkstack/frontend-api";
+import type { DeclaringPlugin } from "@checkstack/common";
 import type { AggregatedBucket } from "./schemas";
 
 // =============================================================================
@@ -41,12 +46,10 @@ export interface HealthCheckDiagramSlotContext<TAggregatedResult = unknown> {
  * data source (raw, hourly, or daily) and aggregates it to a fixed
  * number of target points for consistent chart rendering.
  */
-export const HealthCheckDiagramSlot = createSlot<HealthCheckDiagramSlotContext>(
-  "healthcheck.diagram",
-);
+export const HealthCheckDiagramSlot = createSlot<HealthCheckDiagramSlotContext>({ plugin: pluginMetadata, id: "diagram" });
 
 // =============================================================================
-// DIAGRAM EXTENSION FACTORY
+// DIAGRAM EXTENSION
 // =============================================================================
 
 /**
@@ -72,56 +75,56 @@ export function diagramMatchesStrategy({
 }
 
 /**
- * Factory that creates a pre-typed diagram extension helper for a strategy.
- * Strategies call this once in their FRONTEND package to get a typed helper.
- * The diagram renders only for checks of the plugin's strategies; pass
- * `strategyId` (the strategy's unqualified id) when the plugin owns several
- * strategies and the diagram fits only one.
+ * A diagram for the checks of ONE plugin's strategies. The component gets the
+ * buckets with your aggregated result type (inferred from its props) and
+ * renders only for checks of the plugin's strategies; pass `strategyId` (the
+ * strategy's local id) when the plugin owns several strategies and the diagram
+ * fits only one.
  *
  * @example
  * ```tsx
- * // In @checkstack/healthcheck-http-frontend
- * const createHttpDiagramExtension = createDiagramExtensionFactory<
- *   HttpAggregatedResult
- * >(pluginMetadata, "http");
- *
- * createHttpDiagramExtension({
- *   id: "http-check.response-chart",
+ * // In your plugin's frontend package, under `extensions`:
+ * defineDiagramExtension({
+ *   plugin: pluginMetadata,
+ *   id: "response-chart", // -> "healthcheck-http.response-chart"
+ *   strategyId: "http",
  *   component: HttpAggregatedChart,
  * });
  * ```
  */
-export function createDiagramExtensionFactory<TAggregatedResult = unknown>(
-  strategyMetadata: PluginMetadata,
-  strategyId?: string,
-) {
-  return function createDiagramExtension(options: {
-    id: string;
-    /** Component for aggregated bucket data visualization */
-    component: React.ComponentType<
-      HealthCheckDiagramSlotContext<TAggregatedResult>
-    >;
-  }) {
-    return createSlotExtension(HealthCheckDiagramSlot, {
-      id: options.id,
-      component: (ctx: HealthCheckDiagramSlotContext) => {
-        if (
-          !diagramMatchesStrategy({
-            ctxStrategyId: ctx.strategyId,
-            pluginId: strategyMetadata.pluginId,
-            strategyId,
-          })
-        ) {
-          return;
-        }
-
-        const Component = options.component;
-        return (
-          <Component
-            {...(ctx as HealthCheckDiagramSlotContext<TAggregatedResult>)}
-          />
-        );
-      },
-    });
-  };
+export function defineDiagramExtension<TAggregatedResult = unknown>({
+  plugin,
+  id,
+  strategyId,
+  component: Component,
+}: {
+  /** The plugin that owns the strategy (its `pluginMetadata`). */
+  plugin: DeclaringPlugin;
+  /** Id within the plugin. */
+  id: string;
+  /** Local id of the one strategy the diagram fits; default: all of the plugin. */
+  strategyId?: string;
+  component: React.ComponentType<
+    HealthCheckDiagramSlotContext<TAggregatedResult>
+  >;
+}): Extension<typeof HealthCheckDiagramSlot> {
+  return extensionScope({ plugin }).slot(HealthCheckDiagramSlot, {
+    id,
+    component: (ctx: HealthCheckDiagramSlotContext) => {
+      if (
+        !diagramMatchesStrategy({
+          ctxStrategyId: ctx.strategyId,
+          pluginId: plugin.pluginId,
+          strategyId,
+        })
+      ) {
+        return;
+      }
+      return (
+        <Component
+          {...(ctx as HealthCheckDiagramSlotContext<TAggregatedResult>)}
+        />
+      );
+    },
+  });
 }

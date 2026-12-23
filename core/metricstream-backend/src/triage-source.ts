@@ -6,6 +6,7 @@ import {
   metricstreamResourceTypes,
   metricstreamRoutes,
   type MetricstreamSignalEventType,
+  pluginMetadata,
 } from "@checkstack/metricstream-common";
 import {
   createLinkedStreamTriageSource,
@@ -22,7 +23,8 @@ import { createSystemLinkOperations } from "./api/system-links";
  * The triage issue kind this plugin reports.
  */
 export const METRIC_TRIAGE_KIND = defineTriageIssueKind({
-  id: "metricstream.metric",
+  plugin: pluginMetadata,
+  id: "metric",
   label: "Metric",
   reason: "Metric alert",
 });

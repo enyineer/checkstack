@@ -9,5 +9,5 @@ import { pluginMetadata } from "./plugin-metadata";
  * under `ref.name`, so the name is declared exactly once.
  */
 export const logstreamAiTools = {
-  setPatternMuted: defineAiToolRef({ pluginId: pluginMetadata.pluginId, name: "setPatternMuted" }),
+  setPatternMuted: defineAiToolRef({ plugin: pluginMetadata, id: "setPatternMuted" }),
 };

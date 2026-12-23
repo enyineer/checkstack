@@ -20,13 +20,13 @@ describe("status page guidance", () => {
     expect(guidance.getSections().map((s) => s.id)).toEqual(["pages"]);
 
     const shown = guidance.buildGuidanceSections({
-      principalTools: [{ name: "statuspage_propose" }],
+      principalTools: [{ id: "statuspage_propose" }],
     });
     expect(shown).toHaveLength(1);
     expect(shown[0].body).toContain("statuspage_listWidgetTypes");
     expect(shown[0].body).not.toContain("{{tool:");
     expect(
-      guidance.buildGuidanceSections({ principalTools: [{ name: "catalog_listSystems" }] }),
+      guidance.buildGuidanceSections({ principalTools: [{ id: "catalog_listSystems" }] }),
     ).toEqual([]);
   });
 

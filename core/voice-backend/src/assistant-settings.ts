@@ -1,5 +1,5 @@
-import { resolveText } from "@checkstack/common";
-import { Versioned, type ConfigService } from "@checkstack/backend-api";
+import { resolveText, Versioned } from "@checkstack/common";
+import { type ConfigService } from "@checkstack/backend-api";
 import type { AssistantSettings } from "@checkstack/voice-common";
 import type { CallConversationEngine } from "@checkstack/voice-backend-api";
 import { z } from "zod";

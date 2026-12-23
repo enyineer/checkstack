@@ -4,17 +4,11 @@ import {
   redactSchema,
   secretSchemaPaths,
   secretsOptionalSchema,
+  configString,
+  secret,
 } from "@checkstack/common";
 import { z } from "zod";
-import {
-  SecretReentryError,
-  configString,
-  mergeConfigSecrets,
-  redactConfigSecrets,
-  secret,
-  storedSecretFieldsOf,
-  visitConfigSecrets,
-} from "./index";
+import { SecretReentryError, mergeConfigSecrets, redactConfigSecrets, storedSecretFieldsOf, visitConfigSecrets } from "./index";
 import {
   decryptConfigSecrets,
   encryptConfigSecrets,

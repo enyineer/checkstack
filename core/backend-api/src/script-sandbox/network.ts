@@ -1,6 +1,6 @@
+import type { NetworkPolicy } from "@checkstack/common";
 import type { MacvlanAddressing, SandboxCapabilities } from "./capabilities";
 import { isIP } from "node:net";
-import type { NetworkPolicy } from "./policy";
 
 /**
  * Network egress control (plan §5.3 / §6 D3).

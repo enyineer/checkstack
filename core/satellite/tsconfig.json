@@ -45,7 +45,13 @@
       "path": "../script-packages-backend"
     },
     {
+      "path": "../script-packages-backend-api"
+    },
+    {
       "path": "../telemetry-common"
+    },
+    {
+      "path": "../test-utils-backend"
     },
     {
       "path": "../tracestream-common"

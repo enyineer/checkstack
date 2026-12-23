@@ -1,6 +1,12 @@
 import { z } from "zod";
-import { defineForm, field, Versioned } from "@checkstack/common";
-import { configString, MAX_URL_CHARS, secret } from "@checkstack/backend-api";
+import {
+  defineForm,
+  field,
+  Versioned,
+  configString,
+  secret,
+} from "@checkstack/common";
+import { MAX_URL_CHARS } from "@checkstack/backend-api";
 import {
   buildPlainTextMessage,
   createWebhookFetch,
@@ -87,7 +93,7 @@ export function create{{localNamePascal}}Strategy({
       });
       if (!validation.ok) {
         logger.warn(`Blocked delivery to ${strategyConfig.url}: ${validation.error}`);
-        return { success: false, error: validation.error };
+        return { ok: false, error: validation.error };
       }
 
       const result = await postJson({
@@ -110,14 +116,14 @@ export function create{{localNamePascal}}Strategy({
       });
       if (!result.ok) {
         return {
-          success: false,
+          ok: false,
           error: result.error,
           // Whether repeating the send can help, and when.
           failure: result.failure,
           retryAfterMs: result.retryAfterMs,
         };
       }
-      return { success: true };
+      return { ok: true };
     },
   };
 }

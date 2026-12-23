@@ -9,10 +9,7 @@ import { createTriageService, type TriageSourceCache } from "./service";
 import { resolution, testKind, testScope } from "./kinds.test-utils";
 
 const meta = testPluginMetadata({ pluginId: "test" });
-const rule = defineAccessRule(
-  testPluginMetadata({ pluginId: "healthcheck" }),
-  { label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" },
-);
+const rule = defineAccessRule({ plugin: testPluginMetadata({ pluginId: "healthcheck" }), label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" });
 const admin: AuthUser = {
   type: "user",
   id: "admin",
@@ -76,7 +73,7 @@ function setup() {
   );
   registry.addSource({
     source: {
-      sourceId: "test.issues", title: "Test title",
+      id: "test.issues", label: "Test title",
       kinds: [testKind("test.check")],
       accessRule: rule,
       readAll,
@@ -175,11 +172,11 @@ describe("scopes", () => {
 });
 
 describe("responders from several providers", () => {
-  it("merges by provider priority, drops a repeated user and counts the rest as others", async () => {
+  it("merges by provider order, drops a repeated user and counts the rest as others", async () => {
     const { service, registry } = setup();
     registry.addResponderProvider({
       provider: {
-        priority: 50,
+        order: 50,
         respondersOf: async () =>
           new Map([["s1", [{ userId: "grace", name: "Grace" }]]]),
       },
@@ -187,7 +184,7 @@ describe("responders from several providers", () => {
     });
     registry.addResponderProvider({
       provider: {
-        priority: 10,
+        order: 10,
         respondersOf: async () =>
           new Map([
             [
@@ -203,7 +200,7 @@ describe("responders from several providers", () => {
       owner: meta,
     });
     const out = await service.getIssues({ principal: admin, input: {} });
-    // ada leads (priority 10); grace is named once; linus and the provider's own
+    // ada leads (order 10); grace is named once; linus and the provider's own
     // "1 other" count: 1 (own) + grace + linus = 3.
     expect(out.groups[0]?.responder).toEqual({
       userId: "ada",
@@ -219,13 +216,13 @@ describe("task kinds", () => {
     const warn = mock((_: string) => {});
     registry.addTaskSource({
       source: {
-        sourceId: "test.tasks", title: "Test title",
+        id: "test.tasks", label: "Test title",
         kinds: [
           {
             id: "test.soon",
             label: "Soon",
             actionLabel: "Open it",
-            rank: 1,
+            order: 1,
             dueNoun: "Window",
           },
         ],

@@ -5,7 +5,9 @@ import { pluginMetadata } from "./plugin-metadata";
  * SLOs: a team-scopable resource. Read is for viewing SLO status; manage
  * requires authentication (create, edit, delete SLOs).
  */
-export const sloResource = defineResource(pluginMetadata, "slo", {
+export const sloResource = defineResource({
+  plugin: pluginMetadata,
+  id: "slo",
   label: "SLO",
   labelPlural: "SLOs",
   levels: {

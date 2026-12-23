@@ -15,9 +15,7 @@ import {
   type TestDb,
 } from "@checkstack/test-utils-backend";
 import { eq } from "drizzle-orm";
-import {
-  type Logger,
-} from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import * as schema from "../schema";
 import { createDrizzleVerificationStore } from "./verification-store";
 import {

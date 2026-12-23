@@ -16,7 +16,7 @@ import { createTourRegistry } from "./tour-registry";
 
 const plugin = definePluginMetadata(testPluginMetadata({ pluginId: "demo" }));
 const tips = definePluginMetadata(testPluginMetadata({ pluginId: "tips" }));
-const access = defineResource({ pluginId: "demo" }, "widget", { label: "Widget", labelPlural: "Widgets", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
+const access = defineResource({ plugin: { pluginId: "demo" }, id: "widget", label: "Widget", labelPlural: "Widgets", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
 const gate: ProcedureWithMeta = {
   "~orpc": {
     meta: { userType: "user", operationType: "query", access: [access.read] },
@@ -25,8 +25,8 @@ const gate: ProcedureWithMeta = {
 const step = (id: string) => ({ id, title: id, text: "Do it." });
 const chapter = defineTourChapter({
   plugin,
-  key: "one",
-  title: "One",
+  id: "one",
+  label: "One",
   promise: "p",
   order: 1,
   since: "1",
@@ -43,7 +43,7 @@ describe("tour registry", () => {
       owner: plugin,
       contribution: defineTourContribution({ chapters: [chapter] }),
     });
-    expect(registry.get("demo.one")?.title).toBe("One");
+    expect(registry.get("demo.one")?.label).toBe("One");
     expect(() =>
       registry.register({
         owner: plugin,
@@ -129,8 +129,8 @@ describe("tour registry", () => {
     const gone = definePluginMetadata(testPluginMetadata({ pluginId: "tour-uninstalled" }));
     const goneChapter = defineTourChapter({
       plugin: gone,
-      key: "one",
-      title: "Gone",
+      id: "one",
+      label: "Gone",
       promise: "p",
       order: 2,
       since: "1",
@@ -166,8 +166,8 @@ describe("tour registry", () => {
     const other = definePluginMetadata(testPluginMetadata({ pluginId: "other" }));
     const late = defineTourChapter({
       plugin: other,
-      key: "late",
-      title: "Late",
+      id: "late",
+      label: "Late",
       promise: "p",
       order: 99,
       after: chapter.id,

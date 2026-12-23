@@ -27,7 +27,7 @@ export function authUpgradeNotices({
       id: "unstable-external-identity",
       since: "1.0.0",
       kind: "action",
-      title: "Your identity provider does not identify people reliably",
+      label: "Your identity provider does not identify people reliably",
       body:
         "At least one person arrives with a new identity at every sign-in, so Checkstack cannot recognize them and asks for approval each time. With SAML this is a transient NameID: in your identity provider, set the NameID format of the Checkstack application to persistent (urn:oasis:names:tc:SAML:2.0:nameid-format:persistent). Each person's next sign-in then needs one last approval.",
       link: { label: "Link requests", href: section("link-requests") },
@@ -62,7 +62,7 @@ export function authUpgradeNotices({
       id: "guests-see-nothing",
       since: "1.0.0",
       kind: "changed",
-      title: "Visitors who are not signed in see nothing by default",
+      label: "Visitors who are not signed in see nothing by default",
       body:
         "The upgrade removed the default permissions of guests. Published status pages, wall links and public dashboards keep working, but a public dashboard shows a guest only data guests may read. Decide what guests may see under Guest access.",
       link: { label: "Guest access", href: section("guests") },
@@ -84,7 +84,7 @@ export function authUpgradeNotices({
       id: "sign-ins-need-approval",
       since: "1.0.0",
       kind: "changed",
-      title: "A new sign-in method is never connected by email alone",
+      label: "A new sign-in method is never connected by email alone",
       body:
         "When somebody signs in through LDAP, SAML or GitHub for the first time and the email already belongs to a person here, that person or an administrator has to approve it. People who signed in that way before the upgrade are not affected.",
       link: { label: "Link requests", href: section("link-requests") },
@@ -94,7 +94,7 @@ export function authUpgradeNotices({
       id: "merged-role-permissions",
       since: "1.0.0",
       kind: "changed",
-      title: "Some permissions were merged",
+      label: "Some permissions were merged",
       body:
         "Creating, changing and deleting roles is one permission now, reading the dependency map includes reading dependencies, and sending notifications belongs to responding. A custom role that held only a part holds the whole. Check your custom roles.",
       link: { label: "Roles", href: section("roles") },
@@ -111,7 +111,7 @@ export function authUpgradeNotices({
       id: "team-roles-reach-further",
       since: "1.0.0",
       kind: "changed",
-      title: "A team's role on a system covers what belongs to it",
+      label: "A team's role on a system covers what belongs to it",
       body:
         "Incidents, maintenances, health checks and SLOs of a system follow the team's role on it, and a private system hides them from everybody else. Only a team with the Owner role on a resource can share it with other teams.",
       link: { label: "Teams", href: section("teams") },

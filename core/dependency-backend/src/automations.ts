@@ -14,22 +14,25 @@
  * factory dep) so downstream automations / caches react the same way
  * they do when the mutation comes in via RPC.
  */
-import { defineArtifactType, entityRef } from "@checkstack/automation-backend-api";
+import { defineArtifactType } from "@checkstack/automation-backend-api";
+import { entityRef } from "@checkstack/automation-common";
 import { z } from "zod";
-import {
-  configBoolean,
-  configString,
-  Versioned,
-  withConfigMeta,
-  type EmitHookFn,
-} from "@checkstack/backend-api";
+import { type EmitHookFn } from "@checkstack/backend-api";
 import {
   catalogResourceTypes,
   CatalogApi,
 } from "@checkstack/catalog-common";
 import type { DefinedAction, DefinedTrigger } from "@checkstack/automation-backend-api";
 import { defineAction, defineTrigger, dryRunPlan, dryRunProblems, defineEntityTrigger } from "@checkstack/automation-backend-api";
-import { APP_DOC_SLUGS, docsPath, extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  configBoolean,
+  configString,
+  Versioned,
+  withConfigMeta,
+  APP_DOC_SLUGS,
+  docsPath,
+} from "@checkstack/common";
 import {
   dependencyResourceTypes,
   DerivedStateSchema,
@@ -356,7 +359,7 @@ export function createDependencyActions(
         });
         logger.info(`Automation created dependency ${created.id}`);
         return {
-          success: true,
+          ok: true,
           externalId: created.id,
           artifact: {
             dependencyId: created.id,
@@ -368,7 +371,7 @@ export function createDependencyActions(
       } catch (error) {
         // Both duplicate-edge and cycle detection throw — surface the
         // user-facing message so the run-detail UI shows the reason.
-        return { success: false, error: extractErrorMessage(error) };
+        return { ok: false, error: extractErrorMessage(error) };
       }
     },
   });
@@ -411,7 +414,7 @@ export function createDependencyActions(
       const existing = await deps.service.getDependencyById(config.dependencyId);
       if (!existing) {
         return {
-          success: false,
+          ok: false,
           error: `Dependency not found: ${config.dependencyId}`,
         };
       }
@@ -423,13 +426,13 @@ export function createDependencyActions(
       });
       if (!removed) {
         return {
-          success: false,
+          ok: false,
           error: `Dependency ${config.dependencyId} disappeared mid-delete`,
         };
       }
       logger.info(`Automation removed dependency ${existing.id}`);
       return {
-        success: true,
+        ok: true,
         externalId: existing.id,
         artifact: {
           dependencyId: existing.id,

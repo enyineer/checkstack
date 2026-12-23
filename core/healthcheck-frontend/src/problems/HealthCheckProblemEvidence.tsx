@@ -19,7 +19,7 @@ import {
   evidenceSubject,
 } from "./problem-evidence.logic";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /**
  * One evidence column of a health-check problem: the run's status, its

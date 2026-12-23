@@ -20,7 +20,7 @@ import {
   sandboxPolicyChangedHook,
 } from "@checkstack/script-packages-common";
 import { resolveSatelliteRunSecrets } from "./run-secret-resolver";
-import { satelliteCheckBridgeExtensionPoint } from "@checkstack/satellite-backend-api";
+import { satelliteCheckBridgeExtensionPoint } from "@checkstack/satellite-backend-api/host";
 import { SatelliteCheckBridgeHost } from "./check-bridge";
 import { SatelliteService } from "./service";
 import { createSatelliteRouter } from "./router";
@@ -141,7 +141,7 @@ export default createBackendPlugin({
         // while a current manager of the team holds it.
         env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(
           createRuleGatedAccessResolver({
-            targetTypeIds: [satelliteTarget.targetTypeId],
+            targetTypeIds: [satelliteTarget.id],
             readRule: satelliteAccess.satellite.read,
             authClient,
           }),
@@ -251,9 +251,9 @@ export default createBackendPlugin({
           commands: [
             {
               id: "list",
-              title: "Satellites",
+              label: "Satellites",
               subtitle: "View and manage satellite agents",
-              iconName: "Satellite",
+              icon: "Satellite",
               route: resolveRoute(satelliteRoutes.routes.list),
               gate: { anyRule: [satelliteAccess.satellite.manage] },
             },
@@ -471,7 +471,7 @@ export default createBackendPlugin({
           const existing = await service.listSatellites();
           if (existing.length > 0) {
             await notificationClient.upsertNotificationResources({
-              targetTypeId: satelliteTarget.targetTypeId,
+              targetTypeId: satelliteTarget.id,
               resources: existing.map((sat) => ({
                 resourceKey: sat.id,
                 displayLabel: sat.name,

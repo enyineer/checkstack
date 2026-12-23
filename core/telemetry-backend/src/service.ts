@@ -23,13 +23,13 @@ import {
   isSecretClearSentinel,
   resolveText,
   type ReadScope,
+  type Logger,
 } from "@checkstack/common";
 import {
   emitResourceLifecycle,
   type AuthUser,
   type EmitHookFn,
   type EventBus,
-  type Logger,
   type RpcClient,
   type SafeDatabase,
   type ScopedTransaction,
@@ -55,7 +55,7 @@ import {
 import * as schema from "./schema";
 import { telemetrySources, type TelemetrySourceRow } from "./schema";
 import { telemetrySourceReconcileHook } from "./events";
-import { telemetryPushTokenInvalidatedHook } from "@checkstack/telemetry-backend-api";
+import { telemetryHooks } from "@checkstack/telemetry-backend-api";
 import {
   listSecretFields,
   stripSecretsForRead,
@@ -304,7 +304,7 @@ export function createTelemetryService({
 
   /**
    * Emit the cross-pod push-token invalidation hook so every endpoint owner's
-   * ingest-auth caches converge (see {@link telemetryPushTokenInvalidatedHook}).
+   * ingest-auth caches converge (see {@link telemetryHooks.pushTokenInvalidated}).
    * Best-effort: a bus failure is logged and never fails the mutation; the 60s
    * positive-cache TTL bounds the stale window if the event is lost.
    */
@@ -315,7 +315,7 @@ export function createTelemetryService({
     reason: "minted" | "revoked";
   }): Promise<void> {
     try {
-      await eventBus?.emit({ hook: telemetryPushTokenInvalidatedHook, payload: input });
+      await eventBus?.emit({ hook: telemetryHooks.pushTokenInvalidated, payload: input });
     } catch (error) {
       logger.warn(
         `telemetry: failed to emit push-token invalidation (${input.reason}) for ${input.sourceId}: ${String(error)}`,

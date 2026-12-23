@@ -20,12 +20,12 @@
 
 import type {
   SafeDatabase,
-  Logger,
   RpcService,
   EventBus,
   HookUnsubscribe,
   InstanceRuntime,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { CacheManager } from "@checkstack/cache-api";
 import type { CachedScope } from "@checkstack/cache-utils";
 import type { SignalService } from "@checkstack/signal-common";
@@ -38,7 +38,7 @@ import {
   type IngestAuthenticator,
 } from "@checkstack/ingest-utils";
 import {
-  telemetryPushTokenInvalidatedHook,
+  telemetryHooks,
   type PushTokenVerifier,
   type TelemetryPushTokenInvalidatedPayload,
 } from "@checkstack/telemetry-backend-api";
@@ -223,7 +223,7 @@ export function registerIngest(deps: RegisterIngestDeps): IngestHandle {
   let unsubscribeInvalidation: HookUnsubscribe | null = null;
   void eventBus
     .subscribe({
-      hook: telemetryPushTokenInvalidatedHook,
+      hook: telemetryHooks.pushTokenInvalidated,
       listener: async (payload: TelemetryPushTokenInvalidatedPayload) => {
         if (payload.sourceTypeId !== TRACESTREAM_PUSH_SOURCE_TYPE_ID) return;
         await applyPushTokenInvalidation({ payload, auth, cache });

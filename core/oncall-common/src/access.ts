@@ -6,7 +6,9 @@ import { pluginMetadata } from "./plugin-metadata";
  * part of it (one grant covers all of them). Read shows who is on call;
  * manage edits the rotation, adds overrides and attaches the schedule.
  */
-export const scheduleResource = defineResource(pluginMetadata, "schedule", {
+export const scheduleResource = defineResource({
+  plugin: pluginMetadata,
+  id: "schedule",
   label: "Schedule",
   labelPlural: "Schedules",
   levels: {
@@ -19,7 +21,9 @@ export const scheduleResource = defineResource(pluginMetadata, "schedule", {
 });
 
 /** Escalation policies: who is reached, in which order, when nobody answers. */
-export const policyResource = defineResource(pluginMetadata, "policy", {
+export const policyResource = defineResource({
+  plugin: pluginMetadata,
+  id: "policy",
   label: "Escalation policy",
   labelPlural: "Escalation policies",
   levels: {
@@ -36,12 +40,14 @@ export const policyResource = defineResource(pluginMetadata, "policy", {
  * the system (the `parent` instance mode).
  */
 export const pageAccess = {
-  read: defineAccessRule(pluginMetadata, {
+  read: defineAccessRule({
+    plugin: pluginMetadata,
     resource: "page", label: "On-call alert", labelPlural: "On-call alerts",
     level: "read",
     description: "See on-call alerts and their timeline",
   }),
-  operate: defineAccessRule(pluginMetadata, {
+  operate: defineAccessRule({
+    plugin: pluginMetadata,
     resource: "page", label: "On-call alert", labelPlural: "On-call alerts",
     level: "operate",
     description: "Alert the people on call, and acknowledge or resolve on-call alerts",

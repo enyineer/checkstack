@@ -1,5 +1,6 @@
 import { extractErrorMessage, Versioned } from "@checkstack/common";
-import type { CallEvent, VoiceProvider } from "@checkstack/voice-backend-api";
+import type { VoiceProvider } from "@checkstack/voice-backend-api";
+import type { CallEvent } from "@checkstack/voice-common";
 import {
   describeConfig,
   resolveTwilioConfig,
@@ -52,7 +53,7 @@ export function createTwilioVoiceProvider({
 }: TwilioProviderDeps): VoiceProvider {
   return {
     id: TWILIO_LOCAL_PROVIDER_ID,
-    displayName: "Twilio",
+    label: "Twilio",
     capabilities: { dtmf: true, speechInput: true },
     config: new Versioned({ version: 1, schema: twilioConfigSchema }),
 
@@ -122,7 +123,7 @@ export function createTwilioVoiceProvider({
       }
     },
 
-    async test({ config: rawConfig, to }) {
+    async testConnection({ config: rawConfig, to }) {
       const resolved = resolveTwilioConfig({ input: rawConfig });
       if (!resolved.ok) return { ok: false, message: resolved.message };
       const config: TwilioConfig = resolved.config;

@@ -9,5 +9,5 @@ import { pluginMetadata } from "./plugin-metadata";
  * instance-wide and belongs to no resource.
  */
 export const navigationAccess = {
-  findability: defineAccessRule(pluginMetadata, { resource: "findability", label: "Findability setting", labelPlural: "Findability settings", level: "manage", description: "Turn findability telemetry on or off and read its report" }),
+  findability: defineAccessRule({ plugin: pluginMetadata, resource: "findability", label: "Findability setting", labelPlural: "Findability settings", level: "manage", description: "Turn findability telemetry on or off and read its report" }),
 };

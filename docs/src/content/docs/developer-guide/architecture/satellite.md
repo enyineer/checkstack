@@ -249,10 +249,10 @@ CHECKSTACK_SATELLITE_PLUGIN_DIRS=/opt/checkstack/plugins:/srv/extra-plugins
 
 Telemetry capabilities are routed by a wire `kind` qualified by the contributing
 plugin: `logstream.forward`, `metricstream.forward`, `tracestream.forward` and
-`telemetry.pull`. A handler declares a `payloadVersion` (1 or higher) and an
-optional `payloadSchema`. Inbound payloads carry an optional `version`: a payload
+`telemetry.pull`. A handler declares its `payload` as a `Versioned`: schema, version
+and migrations. Inbound payloads carry an optional `version`: a payload
 newer than the handler's version is refused as a terminal rejection, an older one
-is passed with its `version` so the handler migrates it. See
+is migrated before the handler sees it. See
 [Satellite telemetry](/checkstack/developer-guide/backend/satellite-telemetry/#payload-versions).
 
 The advertised capability `telemetry-pull` (stored on the satellite row) is a

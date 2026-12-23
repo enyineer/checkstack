@@ -1,10 +1,9 @@
 import {
   createOwnedRegistry,
   type ExtensionPointFactory,
-  type Logger,
   type SafeDatabase,
 } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 import {
   alertTypeToRecord,
   targetToRegistration,
@@ -72,13 +71,13 @@ export function createFollowContributions() {
   const targets = createOwnedRegistry<AnyNotificationTarget>({
     name: "notification.follow.target",
     idMode: "verify",
-    idOf: (target) => target.targetTypeId,
+    idOf: (target) => target.id,
     onRemoved: (entry) => dropWaiting({ kind: "target", id: entry.id }),
   });
   const alertTypes = createOwnedRegistry<AlertType>({
     name: "notification.follow.alertType",
     idMode: "verify",
-    idOf: (alertType) => alertType.alertTypeId,
+    idOf: (alertType) => alertType.id,
     onRemoved: (entry) => dropWaiting({ kind: "alertType", id: entry.id }),
   });
 
@@ -109,7 +108,7 @@ export function createFollowContributions() {
     registerTarget: (target) => {
       if (target.ownerPlugin !== plugin.pluginId) {
         throw new Error(
-          `Plugin ${plugin.pluginId} registered notification target ${target.targetTypeId} it does not own`,
+          `Plugin ${plugin.pluginId} registered notification target ${target.id} it does not own`,
         );
       }
       targets.register({ owner: plugin, definition: target });
@@ -118,7 +117,7 @@ export function createFollowContributions() {
     registerAlertType: (alertType) => {
       if (alertType.ownerPlugin !== plugin.pluginId) {
         throw new Error(
-          `Plugin ${plugin.pluginId} registered alert type ${alertType.alertTypeId} it does not own`,
+          `Plugin ${plugin.pluginId} registered alert type ${alertType.id} it does not own`,
         );
       }
       alertTypes.register({ owner: plugin, definition: alertType });

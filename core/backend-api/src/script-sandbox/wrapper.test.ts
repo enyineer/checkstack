@@ -1,6 +1,7 @@
+import { sandboxPolicySchema } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import type { SandboxCapabilities } from "./capabilities";
-import { DEFAULT_SANDBOX_PROFILE, sandboxPolicySchema } from "./policy";
+import { DEFAULT_SANDBOX_PROFILE } from "./policy";
 import { SandboxUnavailableError } from "./report";
 import { buildSpawnHardening } from "./wrapper";
 

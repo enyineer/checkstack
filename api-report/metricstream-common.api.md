@@ -532,7 +532,7 @@ const MetricWindowResultSchema: z.ZodObject<{ lastValue: z.ZodNumber; avgValue: 
 
 ### MetricstreamApi
 ```ts
-const MetricstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softData ...[len=17366 sha1=f16d2f4ec363]
+const MetricstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softData ...[len=17354 sha1=bb99cccdf3c6]
 ```
 
 ### MetricstreamForwardBatch
@@ -882,7 +882,7 @@ const metricstreamCapabilities: Record<"view" | "edit", CapabilityDefinition>
 
 ### metricstreamContract
 ```ts
-const metricstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softDatapointsPerMin ...[len=17353 sha1=6802198ef59d]
+const metricstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softDatapointsPerMin ...[len=17341 sha1=340a897d3299]
 ```
 
 ### metricstreamProblemCollapseKey
@@ -907,7 +907,7 @@ const metricstreamRoutes: { pluginId: string; routes: { detail: RouteDefinition<
 
 ### metricstreamSettingsSection
 ```ts
-const metricstreamSettingsSection: { readonly pageId: "telemetry"; readonly pluginId: string; readonly section: { readonly id: "metric-streams"; readonly label: "Metric streams"; readonly description: "Metric streams you can change, with their ingest tokens and sources."; readonly keywords: readonly ["metrics", "ingest", "stream", "token"]; readonly gate: { readonly any: readonly [{ readonly proce ...[len=2994 sha1=15867a4a0e8b]
+const metricstreamSettingsSection: { readonly pageId: "telemetry"; readonly pluginId: string; readonly section: { readonly id: "metric-streams"; readonly label: "Metric streams"; readonly description: "Metric streams you can change, with their ingest tokens and sources."; readonly keywords: readonly ["metrics", "ingest", "stream", "token"]; readonly gate: { readonly any: readonly [{ readonly proce ...[len=2994 sha1=448f48d02aff]
 ```
 
 ### metricstreamStreamStoryLink

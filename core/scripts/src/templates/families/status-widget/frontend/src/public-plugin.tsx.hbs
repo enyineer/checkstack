@@ -7,7 +7,7 @@ import {
 } from "{{commonImport}}";
 import { {{localNamePascal}}Widget } from "./components/{{localNamePascal}}Widget";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /**
  * What a status page on a custom domain loads: the renderer and nothing else.

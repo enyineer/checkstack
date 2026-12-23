@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createSlot } from "@checkstack/frontend-api";
 import type { MaintenanceWithSystems } from "./schemas";
 
@@ -7,4 +8,4 @@ import type { MaintenanceWithSystems } from "./schemas";
  */
 export const MaintenanceDetailsSlot = createSlot<{
   maintenance: MaintenanceWithSystems;
-}>("maintenance.details");
+}>({ plugin: pluginMetadata, id: "details" });

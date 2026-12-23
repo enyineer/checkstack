@@ -1,8 +1,9 @@
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { type NotificationContactResolution, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy, type NotificationStrategyRegistry } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
 import type { UserSchedule } from "./delivery-stores";
 import {
@@ -44,7 +45,7 @@ interface Harness {
 
 function harness({
   sendResult = (n) => ({
-    success: true,
+    ok: true,
     threadRoot: { externalId: `ts-${n}` },
   }),
   withSendDigest = false,
@@ -80,7 +81,7 @@ function harness({
             ctx: NotificationDigestSendContext<unknown, unknown, unknown>,
           ) => {
             digestSends.push(ctx);
-            return { success: true };
+            return { ok: true };
           },
         }
       : {}),
@@ -557,7 +558,7 @@ describe("digest delivery", () => {
   it("reports a failed send so the flush can retry", async () => {
     const h = harness({
       withSendDigest: false,
-      sendResult: () => ({ success: false, error: "429" }),
+      sendResult: () => ({ ok: false, error: "429" }),
     }) as Harness & { schedules: Map<string, UserSchedule> };
     h.schedules.set("u1", quietBerlin());
     h.setNow(NIGHT);
@@ -600,7 +601,7 @@ describe("threads", () => {
   });
 
   it("resolve carries the stored root so the channel can mark the original", async () => {
-    const h = harness({ sendResult: () => ({ success: true }) });
+    const h = harness({ sendResult: () => ({ ok: true }) });
     h.threads.roots.set(`${THREAD}|${QID}|u1`, { externalId: "ts-9" });
     await sendOne({ h, thread: { key: THREAD, event: "resolve" } });
     expect(h.sends[0]?.notification.thread).toEqual({
@@ -612,14 +613,14 @@ describe("threads", () => {
   });
 
   it("a start for an already-threaded recipient is treated as an update", async () => {
-    const h = harness({ sendResult: () => ({ success: true }) });
+    const h = harness({ sendResult: () => ({ ok: true }) });
     h.threads.roots.set(`${THREAD}|${QID}|u1`, { externalId: "ts-9" });
     await sendOne({ h, thread: { key: THREAD, event: "start" } });
     expect(h.sends[0]?.notification.thread?.event).toBe("update");
   });
 
   it("a failed send stores nothing", async () => {
-    const h = harness({ sendResult: () => ({ success: false, error: "x" }) });
+    const h = harness({ sendResult: () => ({ ok: false, error: "x" }) });
     await sendOne({ h, thread: { key: THREAD, event: "start" } });
     expect(h.threads.roots.size).toBe(0);
   });
@@ -684,7 +685,7 @@ describe("retrying a failed send", () => {
   it("sends a retryable failure again until it arrives, then stops", async () => {
     const h = harness({
       sendResult: (n) =>
-        n < 3 ? { success: false, failure: "retryable", error: "503" } : { success: true },
+        n < 3 ? { ok: false, failure: "retryable", error: "503" } : { ok: true },
     });
     await sendOne({ h, thread: { key: THREAD, event: "start" } });
     expect(await runRetries(h)).toEqual([15, 60]);
@@ -694,7 +695,7 @@ describe("retrying a failed send", () => {
   });
 
   it("gives up after the last delay, also for a failure that names no kind", async () => {
-    const h = harness({ sendResult: () => ({ success: false, error: "?" }) });
+    const h = harness({ sendResult: () => ({ ok: false, error: "?" }) });
     await sendOne({ h });
     expect(await runRetries(h)).toEqual([15, 60, 300]);
     expect(h.sends).toHaveLength(4);
@@ -704,8 +705,8 @@ describe("retrying a failed send", () => {
     const h = harness({
       sendResult: (n) =>
         n === 1
-          ? { success: false, failure: "retryable", retryAfterMs: 90_500, error: "429" }
-          : { success: true },
+          ? { ok: false, failure: "retryable", retryAfterMs: 90_500, error: "429" }
+          : { ok: true },
     });
     await sendOne({ h });
     expect(await runRetries(h)).toEqual([91]);
@@ -713,14 +714,14 @@ describe("retrying a failed send", () => {
 
   it("never repeats a permanent failure or a recipient who is gone", async () => {
     for (const failure of ["permanent", "recipient-gone"] as const) {
-      const h = harness({ sendResult: () => ({ success: false, failure, error: "no" }) });
+      const h = harness({ sendResult: () => ({ ok: false, failure, error: "no" }) });
       await sendOne({ h });
       expect(h.retries).toEqual([]);
     }
   });
 
   it("drops a retry a newer message of the thread has overtaken", async () => {
-    const h = harness({ sendResult: () => ({ success: false, error: "503" }) });
+    const h = harness({ sendResult: () => ({ ok: false, error: "503" }) });
     await sendOne({ h, thread: { key: THREAD, event: "start" } });
     h.threads.newer.add(`${THREAD}|u1`);
     await runRetries(h);
@@ -730,7 +731,7 @@ describe("retrying a failed send", () => {
   it("drops a retry when the channel was turned off meanwhile", async () => {
     let enabled = true;
     const h = harness({
-      sendResult: () => ({ success: false, error: "503" }),
+      sendResult: () => ({ ok: false, error: "503" }),
       channelEnabled: () => enabled,
     });
     await sendOne({ h });
@@ -740,7 +741,7 @@ describe("retrying a failed send", () => {
   });
 
   it("queues neither the address nor any channel config", async () => {
-    const h = harness({ sendResult: () => ({ success: false, error: "503" }) });
+    const h = harness({ sendResult: () => ({ ok: false, error: "503" }) });
     await sendOne({ h });
     const queued = JSON.stringify(h.retries[0]);
     expect(queued).not.toContain("u1@example.com");

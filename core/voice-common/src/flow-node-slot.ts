@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createElement, type ComponentType, type ReactElement } from "react";
 import {
   createSlot,
@@ -44,7 +45,7 @@ export interface FlowNodeEditorMetadata extends SlotOrdering {
 export const FlowNodeEditorSlot = createSlot<
   FlowNodeEditorProps,
   FlowNodeEditorMetadata
->("voice.flow-node-editor");
+>({ plugin: pluginMetadata, id: "flow-node-editor" });
 
 /**
  * Declare the editor of one of your node types. Pass the LOCAL node type id
@@ -54,7 +55,7 @@ export const FlowNodeEditorSlot = createSlot<
  *
  * ```tsx
  * defineFlowNodeEditor<LookupNode>({
- *   scope: extensionScope(pluginMetadata),
+ *   scope: extensionScope({ plugin: pluginMetadata }),
  *   id: "lookup",
  *   component: LookupEditor,
  *   summary: ({ node }) => `Looks up ${node.table}`,
@@ -72,7 +73,7 @@ export function defineFlowNodeEditor<
   component,
   summary,
 }: {
-  /** The contributing plugin's scope (`extensionScope(pluginMetadata)`). */
+  /** The contributing plugin's scope (`extensionScope({ plugin: pluginMetadata })`). */
   scope: ExtensionScope;
   /** Local node type id, e.g. `lookup` (qualified to `${pluginId}.lookup`). */
   id: string;

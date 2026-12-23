@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import {
   pluginMetadata,
   TextConfigSchema,

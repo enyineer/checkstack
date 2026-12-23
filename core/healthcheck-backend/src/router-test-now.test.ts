@@ -1,8 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
 import { call } from "@orpc/server";
-import { secret, Versioned } from "@checkstack/backend-api";
-import { defineCollectorResult } from "@checkstack/common";
+import { defineCollectorResult, secret, Versioned } from "@checkstack/common";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
 import { internalSecretName } from "@checkstack/secrets-common";
 import type {

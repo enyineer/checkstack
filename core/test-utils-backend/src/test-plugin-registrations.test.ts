@@ -22,7 +22,9 @@ import {
 import { createTestPlugin } from "./create-test-plugin";
 
 const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "gadgets" });
-const gadgetResource = defineResource(pluginMetadata, "gadget", {
+const gadgetResource = defineResource({
+  plugin: pluginMetadata,
+  id: "gadget",
   label: "Gadget",
   labelPlural: "Gadgets",
   levels: {
@@ -39,13 +41,13 @@ const themeSettings = defineSettings({
 
 const gadgetContract = {
   listPublic: proc({
-    ai: { title: "Test tool", effect: "read", description: "List gadgets visible to anyone." },
+    ai: { label: "Test tool", effect: "read", description: "List gadgets visible to anyone." },
     userType: "public",
     access: [gadgetResource.rules.read],
     instanceAccess: { by: "global" },
   }).output(z.object({ who: z.string() })),
   createGadget: proc({
-    ai: { title: "Test tool", effect: "mutate", description: "Create a gadget." },
+    ai: { label: "Test tool", effect: "mutate", description: "Create a gadget." },
     userType: "authenticated",
     access: [gadgetResource.rules.manage],
     instanceAccess: { by: "create" },
@@ -53,7 +55,7 @@ const gadgetContract = {
     .input(z.object({ name: z.string().max(100), teamId: z.string().max(36).optional() }))
     .output(z.object({ name: z.string() })),
   userOnly: proc({
-    ai: { title: "Test tool", effect: "read", description: "A call for signed-in people only." },
+    ai: { label: "Test tool", effect: "read", description: "A call for signed-in people only." },
     userType: "user",
     access: [],
   }).output(z.object({ ok: z.boolean() })),

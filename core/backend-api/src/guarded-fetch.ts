@@ -1,3 +1,4 @@
+import type { Logger } from "@checkstack/common";
 /**
  * SSRF-guarded `fetch` for outbound requests to attacker-influenced URLs (a
  * config-derived vendor API, a metrics endpoint, a user-supplied target).
@@ -43,7 +44,6 @@ import {
 import { pinnedHttpRequest, type PinnedAddress } from "./pinned-http-transport";
 import { proxyEnvAppliesTo, type ProxyEnv } from "./egress-proxy-env";
 import { resolveOutboundCa } from "./outbound-tls-trust";
-import type { Logger } from "./types";
 
 /** Schemes a guarded fetch may request. */
 const ALLOWED_SCHEMES = new Set(["http:", "https:"]);

@@ -14,8 +14,8 @@
       "SystemHubSourceAccess": "type",
       "SystemHubStatusPart": "interface",
       "SystemSituationPart": "interface",
-      "situationRelay": "function",
-      "systemHubChangeHook": "function",
+      "defineSituationRelay": "function",
+      "defineSystemHubChangeHook": "function",
       "systemHubExtensionPoint": "const",
       "withSystemSituationRelay": "function"
     }

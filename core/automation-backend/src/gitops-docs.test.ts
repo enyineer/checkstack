@@ -1,7 +1,6 @@
-import { testPluginMetadata } from "@checkstack/common";
+import { testPluginMetadata, defineHook, Versioned } from "@checkstack/common";
 import { describe, it, expect, beforeEach } from "bun:test";
 import { z } from "zod";
-import { defineHook, Versioned } from "@checkstack/backend-api";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 import { type SpecSchemaDocumentationProvider } from "@checkstack/gitops-backend-api";
 import { createTriggerRegistry } from "./trigger-registry";
@@ -75,7 +74,7 @@ describe("buildAutomationSpecSchemaDocumentation", () => {
         id: "incident.created",
         label: "Incident created",
         payloadSchema: z.object({ incidentId: z.string() }),
-        hook: defineHook({ id: "incident.created", payload: z.custom<{ incidentId: string }>() }),
+        hook: defineHook({ plugin: { pluginId: "incident" }, id: "created", payload: z.custom<{ incidentId: string }>() }),
       }),
       testPlugin,
     );
@@ -111,7 +110,7 @@ describe("buildAutomationSpecSchemaDocumentation", () => {
         label: "Create Jira issue",
         description: "Creates a Jira issue.",
         config: new Versioned({ version: 1, schema: jiraConfig }),
-        execute: async () => ({ success: true }),
+        execute: async () => ({ ok: true }),
       }),
       testPlugin,
     );
@@ -143,7 +142,7 @@ describe("buildAutomationSpecSchemaDocumentation", () => {
         id: "noop",
         label: "No-op",
         config: new Versioned({ version: 1, schema: z.object({}) }),
-        execute: async () => ({ success: true }),
+        execute: async () => ({ ok: true }),
       }),
       testPlugin,
     );
@@ -206,7 +205,7 @@ describe("registerAutomationGitOpsDocumentation", () => {
         id: "late.action",
         label: "Late Action",
         config: new Versioned({ version: 1, schema: z.object({}) }),
-        execute: async () => ({ success: true }),
+        execute: async () => ({ ok: true }),
       }),
       testPlugin,
     );

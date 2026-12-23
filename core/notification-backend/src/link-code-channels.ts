@@ -1,5 +1,5 @@
 import { type ErasedNotificationSendContext, type NotificationContactResolution, type NotificationPayload, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type {
   LinkCodeChannelListing,
   LinkCodeChannelProvider,
@@ -268,7 +268,7 @@ export function createLinkCodeChannelProvider({
       };
       try {
         const result = await strategy.send(sendContext);
-        return result.success
+        return result.ok
           ? { ok: true }
           : {
               ok: false,

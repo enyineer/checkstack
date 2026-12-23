@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/automation-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 
 import type { DeclareNonReactiveState, DefineEntity } from "./define-entity";
@@ -32,7 +33,8 @@ export interface EntityExtensionPoint {
  * path to the automation engine's reactive state.
  */
 export const entityExtensionPoint = createExtensionPoint<EntityExtensionPoint>({
-  id: "automation.entity",
+  plugin: pluginMetadata,
+  id: "entity",
     contributions: { defineEntity: { ids: "given", idAt: "kind" }, declareNonReactiveState: "call", onEntityChanged: "call" },
   description: "Define reactive entity kinds and subscribe to entity changes, the typed path to the automation engine's reactive state.",
   since: "1.0.0",

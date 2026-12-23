@@ -2,9 +2,10 @@ import type { PluginMetadata } from "@checkstack/common";
 import {
   createOwnedRegistry,
   assertNoSecretTemplatableConflict,
-  validateSecretIds,
   enforceConfigBounds,
 } from "@checkstack/backend-api";
+import { validateSecretIds } from "@checkstack/common";
+import { strategyCategoryProblem } from "@checkstack/healthcheck-common";
 import type {
   HealthCheckRegistry,
   HealthCheckStrategy,
@@ -27,7 +28,17 @@ export class StrategyRegistry implements HealthCheckRegistry {
   private readonly registry = createOwnedRegistry<HealthCheckStrategy>({
     name: "healthcheck.strategy",
     idMode: "prefix",
-    validate: ({ definition, id }) => {
+    validate: ({ definition, id, owner }) => {
+      const problem = strategyCategoryProblem({
+        category: definition.category,
+        categoryLabel: definition.categoryLabel,
+        pluginId: owner.pluginId,
+      });
+      if (problem) {
+        throw new Error(
+          `Plugin '${owner.pluginId}': health check strategy "${id}" ${problem}`,
+        );
+      }
       // Load-time guard: secret + templatable on one field is a config error
       // (the two are resolved in separate ordered passes).
       assertNoSecretTemplatableConflict({
@@ -49,7 +60,7 @@ export class StrategyRegistry implements HealthCheckRegistry {
 
   /**
    * Register a strategy for its owning plugin. The strategy ID is stored as
-   * `ownerPluginId.strategyId`. The returned handle withdraws it again.
+   * `ownerPluginId.strategyId`.
    */
   register({
     strategy,
@@ -57,13 +68,8 @@ export class StrategyRegistry implements HealthCheckRegistry {
   }: {
     strategy: HealthCheckStrategy;
     owner: PluginMetadata;
-  }): { dispose(): void } {
-    const entry = this.registry.register({ owner, definition: strategy });
-    return {
-      dispose: () => {
-        this.registry.unregister({ id: entry.id, entry });
-      },
-    };
+  }): void {
+    this.registry.register({ owner, definition: strategy });
   }
 
   /** Remove every strategy a plugin registered (tests; uninstall uses the roster). */
@@ -126,12 +132,11 @@ export class StrategyTemplateStore {
     strategyId: string;
     templates: ReadonlyArray<StrategyTemplate>;
     owner: PluginMetadata;
-  }): { dispose(): void } {
-    const entry = this.registry.register({
+  }): void {
+    this.registry.register({
       owner,
       definition: { strategyId, slot: this.nextSlot++, templates },
     });
-    return { dispose: () => void this.registry.unregister({ id: entry.id, entry }) };
   }
 
   /**

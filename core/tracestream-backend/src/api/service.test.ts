@@ -1,5 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend-api";
 import { createTracestreamService } from "./service";
 import type { Storage } from "../storage";

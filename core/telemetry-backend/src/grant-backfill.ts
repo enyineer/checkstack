@@ -26,10 +26,10 @@ import { type ResourceInheritanceRegistry } from "@checkstack/backend-api/host";
 import { inArray } from "drizzle-orm";
 import type {
   AdvisoryLockService,
-  Logger,
   RpcClient,
   SafeDatabase,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import { AuthApi } from "@checkstack/auth-common";
 import {

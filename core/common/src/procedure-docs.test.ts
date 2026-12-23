@@ -59,7 +59,7 @@ describe("procedureEffect", () => {
       procedureEffect({
         meta: {
           operationType: "mutation",
-          ai: { title: "Test tool", effect: "destructive", description: "x" },
+          ai: { label: "Test tool", effect: "destructive", description: "x" },
         },
       }),
     ).toBe("destructive");
@@ -100,7 +100,7 @@ describe("resolveProcedureDocs", () => {
       meta: {
         ...base,
         ai: {
-          title: "Test tool",
+          label: "Test tool",
           effect: "read",
           description:
             "List the systems. Resolve names with {{tool:catalog.getSystem}}.",
@@ -124,7 +124,7 @@ describe("resolveProcedureDocs", () => {
           idempotent: false,
           errors: [{ code: "CONFLICT", when: "The name is taken." }],
         },
-        ai: { title: "Test tool", effect: "mutate", description: "ignored for the summary" },
+        ai: { label: "Test tool", effect: "mutate", description: "ignored for the summary" },
       },
     });
     expect(docs.source).toBe("docs");
@@ -156,7 +156,7 @@ describe("auditProcedureDocs", () => {
   it("accepts an ai.description-only procedure", () => {
     expect(
       auditProcedureDocs({
-        meta: { ...base, ai: { title: "Test tool", effect: "read", description: "Does a thing." } },
+        meta: { ...base, ai: { label: "Test tool", effect: "read", description: "Does a thing." } },
       }),
     ).toEqual([]);
   });

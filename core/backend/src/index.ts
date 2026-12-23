@@ -54,7 +54,6 @@ import {
   parsePluginAssetPath,
   pluginError,
   pluginErrorCodeOf,
-  qualifyId,
   stripApiVersionFromPath,
   DOCS_BASE_PATH,
 } from "@checkstack/common";
@@ -937,7 +936,7 @@ const init = async () => {
   pluginManager.registerService({ ref: hostServices.pluginInstallerRegistry, impl: pluginInstallerRegistry }
   );
   // Plugins contribute install sources (shown as tabs in the install UI).
-  // A contributed id is qualified `<pluginId>.<id>`; the entry leaves with the
+  // The extension point hands over a qualified id (`<pluginId>.<id>`); the entry leaves with the
   // plugin on uninstall (owned registry).
   pluginManager.registerExtensionPoint({
     ref: pluginInstallerExtensionPoint,
@@ -946,7 +945,7 @@ const init = async () => {
         pluginInstallerRegistry.register({
           owner: plugin,
           installer: {
-            id: qualifyId({ pluginId: plugin.pluginId, localId: installer.id }),
+            id: installer.id,
             label: installer.label,
             description: installer.description,
             input: installer.input,

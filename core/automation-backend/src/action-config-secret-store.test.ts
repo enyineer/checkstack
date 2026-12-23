@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { secret, validateSecretIds } from "@checkstack/backend-api";
+import { secret, validateSecretIds } from "@checkstack/common";
 import {
   AutomationDefinitionSchema,
   type Automation,

@@ -13,9 +13,10 @@ import { createWidgetRegistry } from "./widget-registry";
 const plugin = { pluginId: "demo", title: "Demo" } as PluginMetadata;
 
 const health = defineEmbedWidget({
-  id: "demo.health",
+  plugin: { pluginId: "demo" },
+  id: "health",
   surface: "entity-card",
-  title: "Health",
+  label: "Health",
   appliesTo: { entityKinds: ["component"] },
   dataSource: {
     procedure: "demo.getBulkSystemHealthStatus",
@@ -38,10 +39,11 @@ describe("defineEmbedWidget", () => {
   it("rejects a declaration outside the frozen contract at definition time", () => {
     expect(() =>
       defineEmbedWidget({
-        id: "demo.bad",
+        plugin: { pluginId: "demo" },
+        id: "bad",
         // @ts-expect-error - "sidebar" is not a WidgetSurface.
         surface: "sidebar",
-        title: "Bad",
+        label: "Bad",
         appliesTo: {},
         dataSource: { procedure: "x.y", inputMapping: {} },
         layout: { version: 1, root: { type: "text", markdown: "hi" } },
@@ -89,7 +91,8 @@ describe("createWidgetRegistry", () => {
     const registry = createWidgetRegistry();
     const foreign = defineEmbedWidget({
       ...health,
-      id: "demo.foreign",
+      plugin: { pluginId: "demo" },
+      id: "foreign",
       dataSource: { procedure: "other.list", inputMapping: {} },
     });
     expect(() => registry.register({ registration: foreign, plugin })).toThrow(
@@ -101,7 +104,7 @@ describe("createWidgetRegistry", () => {
     const registry = createWidgetRegistry();
     const { dataSource: _ignored, ...rest } = health;
     registry.register({
-      registration: defineEmbedWidget({ ...rest, id: "demo.nods" }),
+      registration: defineEmbedWidget({ ...rest, plugin: { pluginId: "demo" }, id: "nods" }),
       plugin,
     });
     expect(registry.get("demo.nods")?.dtoVersion).toBe(1);
@@ -114,7 +117,8 @@ describe("createWidgetRegistry", () => {
     registry.register({
       registration: defineEmbedWidget({
         ...health,
-        id: "other.x",
+        plugin: { pluginId: "other" },
+        id: "x",
         dataSource: { procedure: "other.list", inputMapping: {} },
       }),
       plugin: other,

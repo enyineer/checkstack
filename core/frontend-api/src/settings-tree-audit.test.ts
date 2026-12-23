@@ -9,7 +9,9 @@ import {
 import type { FrontendPlugin } from "./plugin";
 import { auditSettingsTreeRoutes } from "./settings-tree-audit";
 
-const stream = defineResource({ pluginId: "logs" }, "stream", {
+const stream = defineResource({
+  plugin: { pluginId: "logs" },
+  id: "stream",
   label: "Stream",
   labelPlural: "Streams",
   levels: {

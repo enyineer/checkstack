@@ -19,7 +19,7 @@
  * change through the same seam when the grant is on a system or group (the
  * objects the teams target reads), see {@link teamGrantChangeToMembership}.
  */
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { TeamGrantsChanged } from "@checkstack/auth-common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {

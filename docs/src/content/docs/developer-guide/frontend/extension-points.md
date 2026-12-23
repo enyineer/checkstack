@@ -177,7 +177,7 @@ interface NotificationDeliveryResult {
 }
 ```
 
-`send` receives `{ user, contact, notification, strategyConfig, userConfig, layoutConfig, logger }`. Report a failed delivery by returning `{ success: false, error }` rather than throwing.
+`send` receives `{ user, contact, notification, strategyConfig, userConfig, layoutConfig, logger }`. Report a failed delivery by returning `{ ok: false, error }` rather than throwing.
 
 #### Example: Gotify
 
@@ -185,12 +185,7 @@ Condensed from [`plugins/notification-gotify-backend/src/index.ts`](https://gith
 
 ```typescript
 import { z } from "zod";
-import {
-  createBackendPlugin,
-  configString,
-  secret,
-  Versioned,
-} from "@checkstack/backend-api";
+import { createBackendPlugin } from "@checkstack/backend-api";
 import {
   notificationStrategyExtensionPoint,
   plainTextMessageFormat,
@@ -225,14 +220,14 @@ const gotifyStrategy: NotificationStrategy<
 
   async send({ userConfig, notification, strategyConfig, logger }) {
     if (!userConfig?.appToken) {
-      return { success: false, error: "User has not configured their Gotify app token" };
+      return { ok: false, error: "User has not configured their Gotify app token" };
     }
     const serverUrl = strategyConfig.serverUrl.replace(/\/$/, "");
     const url = `${serverUrl}/message?token=${encodeURIComponent(userConfig.appToken)}`;
 
     // The URL is user-supplied: refuse internal addresses before sending.
     const validation = await validateWebhookUrl({ url });
-    if (!validation.ok) return { success: false, error: validation.error };
+    if (!validation.ok) return { ok: false, error: validation.error };
 
     const result = await postJson({
       url,
@@ -245,7 +240,7 @@ const gotifyStrategy: NotificationStrategy<
       serviceName: "Gotify",
       logger,
     });
-    return result.ok ? { success: true } : { success: false, error: result.error };
+    return result.ok ? { ok: true } : { ok: false, error: result.error };
   },
 };
 
@@ -303,8 +298,8 @@ An `oauth` strategy describes its config and its provider; the auth plugin runs 
 
 ```typescript
 import { z } from "zod";
-import { createBackendPlugin, secret } from "@checkstack/backend-api";
-import { Versioned } from "@checkstack/common";
+import { createBackendPlugin } from "@checkstack/backend-api";
+import { Versioned, configString, secret } from "@checkstack/common";
 import {
   authStrategyExtensionPoint,
   type AuthStrategy,
@@ -446,7 +441,7 @@ Home (`/`) is a stack of **sections** in two bands, contributed through `HomeSec
 ```typescript
 import { extensionScope, HomeSectionSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 ext.slot(HomeSectionSlot, {
   id: "home.on-call",
@@ -552,7 +547,7 @@ export const SystemStateBadgesSlot = createSlot<{
   system: System;
   /** The system's one resolved status, when the surface has it (the Systems list). */
   resolvedStatus?: StatusKind;
-}>("catalog.system-state-badges");
+}>({ plugin: pluginMetadata, id: "system-state-badges" });
 
 // Slot for adding actions to the system configuration page
 export const CatalogSystemActionsSlot = createSlot<{
@@ -563,7 +558,7 @@ export const CatalogSystemActionsSlot = createSlot<{
   // request keyed on this array, instead of one request per row (an N+1). Every
   // row receives the same ids, so identical-input queries collapse to one call.
   visibleSystemIds: string[];
-}>("catalog.system-actions");
+}>({ plugin: pluginMetadata, id: "system-actions" });
 ```
 
 > [!TIP]
@@ -589,7 +584,7 @@ import {
   type TriageGroupContext,
 } from "@checkstack/triage-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 const Runbook = ({ group }: TriageGroupContext) =>
   group.systemHref ? (
@@ -602,7 +597,7 @@ ext.slot(TriageGroupDetailSlot, {
 });
 ```
 
-The row slots mount only for expanded rows and get one memoized context per group, so a filler re-renders only when its group changes. Keep them lean: gate actions on your own contract (`useGatedMutation`) and never fetch per row. To add problems to the table, contribute a backend issue source (`triageIssuesExtensionPoint`, see [Triage](/checkstack/developer-guide/backend/triage/)) instead of a slot.
+The row slots mount only for expanded rows and get one memoized context per group, so a filler re-renders only when its group changes. Keep them lean: gate actions on your own contract (`useGatedMutation`) and never fetch per row. To add problems to the table, contribute a backend issue source (`triageIssueSourceExtensionPoint`, see [Triage](/checkstack/developer-guide/backend/triage/)) instead of a slot.
 
 ##### `CatalogBrowseHealthSlot` (bulk health rollup)
 
@@ -622,7 +617,10 @@ export interface CatalogBrowseHealthSlotContext {
 }
 
 export const CatalogBrowseHealthSlot =
-  createSlot<CatalogBrowseHealthSlotContext>("catalog.browse-health");
+  createSlot<CatalogBrowseHealthSlotContext>({
+    plugin: pluginMetadata,
+    id: "browse-health",
+  });
 ```
 
 Contract rules:
@@ -640,7 +638,7 @@ Example filler (the health-provider side owns all cross-plugin coupling):
 import { extensionScope } from "@checkstack/frontend-api";
 import { CatalogBrowseHealthSlot } from "@checkstack/catalog-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 ext.slot(CatalogBrowseHealthSlot, {
   id: "catalog.browse-health",
@@ -670,9 +668,7 @@ export interface CatalogBrowseDataBoundarySlotContext {
 }
 
 export const CatalogBrowseDataBoundarySlot =
-  createSlot<CatalogBrowseDataBoundarySlotContext>(
-    "catalog.browse-data-boundary",
-  );
+  createSlot<CatalogBrowseDataBoundarySlotContext>({ plugin: pluginMetadata, id: "browse-data-boundary" });
 ```
 
 Contract rules:
@@ -713,7 +709,7 @@ const CatalogBrowseHealthBadgeDataFiller = ({
   );
 };
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 ext.slot(CatalogBrowseDataBoundarySlot, {
   id: "catalog.browse-health-badge-data",
@@ -739,7 +735,7 @@ import {
   LogstreamApi,
 } from "@checkstack/logstream-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 ext.metadata(OptionsResolverSlot, {
   id: "options.logstream.patterns",
@@ -809,9 +805,7 @@ never the other way round.
 ```typescript
 import { createSlot } from "@checkstack/frontend-api";
 
-export const AboutSectionsSlot = createSlot<undefined, SlotOrdering>(
-  "about.sections",
-);
+export const AboutSectionsSlot = createSlot<undefined, SlotOrdering>({ plugin: pluginMetadata, id: "sections" });
 ```
 
 Contract rules:
@@ -827,7 +821,7 @@ Contract rules:
 import { extensionScope } from "@checkstack/frontend-api";
 import { AboutSectionsSlot } from "@checkstack/about-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 ext.slot(AboutSectionsSlot, {
   id: "about.section",
@@ -858,7 +852,7 @@ import {
 } from "@checkstack/catalog-common";
 import { pluginMetadata } from "@checkstack/myplugin-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -1020,7 +1014,9 @@ row:
 ```typescript
 export const SystemStateBadgesSlot = createSlot<
   { system: System; resolvedStatus?: StatusKind }
->("catalog.system-state-badges", {
+>({
+  plugin: pluginMetadata,
+  id: "system-state-badges",
   contextKey: ({ system, resolvedStatus }) => [
     system.id,
     system.name,
@@ -1084,8 +1080,8 @@ export interface SystemSettingsSectionContext {
 
 export const SystemSettingsSectionsSlot = createSlot<
   SystemSettingsSectionContext,
-  { order: number; title: string; readGate?: Gate }
->("catalog.system-settings-sections");
+  SlotOrdering & SlotHeading & { gate?: Gate }
+>({ plugin: pluginMetadata, id: "system-settings-sections" });
 ```
 
 Extensions for a slot whose metadata type is non-`undefined` must supply a
@@ -1112,7 +1108,7 @@ register/unregister events:
 import { useSlotExtensions } from "@checkstack/frontend-api";
 
 const sections = useSlotExtensions(SystemSettingsSectionsSlot);
-// sections[i].metadata is typed as { order; title; readGate? }
+// sections[i].metadata is typed as { order?; title; gate? }
 ```
 
 `<ExtensionSlot slot={…} context={…} />` remains the right tool when the
@@ -1167,7 +1163,7 @@ import {
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -1242,7 +1238,7 @@ The system page is built from slots defined in `@checkstack/catalog-common` (`sy
 import { extensionScope } from "@checkstack/frontend-api";
 import { SystemActionsSlot, defineSystemTab } from "@checkstack/catalog-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 // Declared before the tab: the empty state references the extension itself.
 const addDataAction = ext.metadata(SystemActionsSlot, {
@@ -1295,7 +1291,7 @@ How the page (`SystemHubPage` in `catalog-frontend`) uses the slots:
 - **Banner and header.** The status banner reads `catalog.getSystemSituation` and, when the caller may read triage issues (the `triage.issues` rule or a team grant on the system), the triage group's status (so acknowledgement and the banner agree); the read is gated on `useProcedureAccess(triageContract.getIssues)`, so a team member with a grant on the system and no global rules gets the same status. Every `SystemActionsSlot` entry's `useAction` runs in a probe; the highest-`precedence` visible, enabled `primary` action becomes the banner button, `menu` actions fill the header overflow menu grouped `respond`, `monitor`, `manage`, `danger`.
 - **Overview.** `SystemOverviewCardsSlot` cards render in a grid (`full` / `half` width) and reveal together. A card that loads data reports `onLoadingChange(sourceId, true)` and `false` when it is done, and is waited for; a card that never reports counts as settled once it renders something. The health check card draws one 96-tick `HeartbeatStrip` per check from ONE `healthcheck.getSystemCheckHeartbeats` read (hatched ticks from `maintenance.getMaintenanceWindowsForRange`); the SLO card shows one card per objective with a `SloScale` error-budget ruler. Rail rows (Depends on, Affected downstream, Recent changes) use `StatusRow` from `@checkstack/ui`: status glyph, truncating label, right-aligned mono meta from `statusMetaText`.
 - **Outage banner.** A bordered box with a 3px status-colored top rule and a two-column fact grid (Down for, Failing, Response, Reach) built by `buildOutageBanner`, then Acknowledge and the one filled primary action.
-- **Settings.** `SystemSettingsSectionsSlot` sections render under their `title` after the built-in About, Contacts, Links, Groups, Ownership and access, and Notifications sections, gated by `readGate`.
+- **Settings.** `SystemSettingsSectionsSlot` sections render under their `title` after the built-in About, Contacts, Links, Groups, Ownership and access, and Notifications sections, gated by `gate`.
 
 Contributions in the tree, as a reference:
 
@@ -1337,7 +1333,7 @@ export interface ExporterExtensionPoint {
 
 /** Register an exporter that ships reports to an external system. */
 export const exporterExtensionPoint =
-  createExtensionPoint<ExporterExtensionPoint>({ id: "my-platform.exporter" });
+  createExtensionPoint<ExporterExtensionPoint>({ plugin: pluginMetadata, id: "exporter" });
 
 // 3. A registry keyed by the qualified id `<pluginId>.<id>`.
 function createExporterRegistry() {
@@ -1396,9 +1392,7 @@ To expose a slot from your plugin that other plugins can extend:
 import { createSlot } from "@checkstack/frontend-api";
 
 // Define with typed context that extensions will receive
-export const MyPluginCustomSlot = createSlot<{ itemId: string }>(
-  "myplugin.custom.slot"
-);
+export const MyPluginCustomSlot = createSlot<{ itemId: string }>({ plugin: pluginMetadata, id: "custom.slot" });
 
 // 2. Export from your common package index
 export * from "./slots";
@@ -1426,7 +1420,7 @@ export const MyComponent = ({ itemId }: { itemId: string }) => {
 // e.g., in @checkstack/other-plugin-frontend
 import { MyPluginCustomSlot } from "@checkstack/myplugin-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -1449,7 +1443,7 @@ A slot id is permanent: it is the key every filler built against the slot carrie
 export interface MyTabMetadata extends SlotOrdering {
   label: Text; // a required field: fillers must pass metadata
 }
-export const MyTabsSlot = createSlot<{ itemId: string }, MyTabMetadata>("myplugin.item-tabs");
+export const MyTabsSlot = createSlot<{ itemId: string }, MyTabMetadata>({ plugin: pluginMetadata, id: "item-tabs" });
 ```
 
 The registry returns a slot's fillers in ONE deterministic order: `metadata.order` ascending (default 0), then plugin id, then extension id. Registration (import completion) order never matters. The registry also enforces:
@@ -1521,9 +1515,9 @@ import { extractErrorMessage } from "@checkstack/common";
 async testConnection(config) {
   try {
     await pingService(config);
-    return { success: true };
+    return { ok: true };
   } catch (error) {
-    return { success: false, message: extractErrorMessage(error) };
+    return { ok: false, message: extractErrorMessage(error) };
   }
 }
 ```
@@ -1565,13 +1559,13 @@ describe("TcpHealthCheckStrategy", () => {
 
 #### Where slots live, and the authoring helper rule
 
-A slot belongs in the owning plugin's `*-common` package (or in `@checkstack/frontend-api` for shell slots), never in a `*-frontend` package: a third-party plugin fills a slot by importing the owner's `*-common`, and a `*-frontend` dependency would bundle the whole owner frontend into its remote. `HealthCheckDiagramSlot` and its `createDiagramExtensionFactory` live in `@checkstack/healthcheck-common`, `SubjectKindSlot` and `FollowDetailsSlot` in `@checkstack/notification-common`, `TeamDetailSectionsSlot` and `SignInMethodSlot` in `@checkstack/auth-common`.
+A slot belongs in the owning plugin's `*-common` package (or in `@checkstack/frontend-api` for shell slots), never in a `*-frontend` package: a third-party plugin fills a slot by importing the owner's `*-common`, and a `*-frontend` dependency would bundle the whole owner frontend into its remote. `HealthCheckDiagramSlot` and `defineDiagramExtension` live in `@checkstack/healthcheck-common`, `SubjectKindSlot` and `FollowDetailsSlot` in `@checkstack/notification-common`, `TeamDetailSectionsSlot` and `SignInMethodSlot` in `@checkstack/auth-common`.
 
-Every `define*` helper that mints an extension (`defineStatusWidgetRenderer`, `defineStatusWidgetEditorPart`, `defineDashboardDataSource`, `defineDashboardVisualization`, `defineProblemEvidenceRenderer`, `defineFlowNodeEditor`) takes ONE object argument with `scope: extensionScope(pluginMetadata)` and a LOCAL id; the scope prefixes it with the contributing plugin id, so extension ids are minted one way and are unique per plugin.
+Every `define*` helper that mints an extension (`defineStatusWidgetRenderer`, `defineStatusWidgetEditorPart`, `defineDashboardDataSource`, `defineDashboardVisualization`, `defineProblemEvidenceRenderer`, `defineFlowNodeEditor`) takes ONE object argument with `scope: extensionScope({ plugin: pluginMetadata })` and a LOCAL id; the scope prefixes it with the contributing plugin id, so extension ids are minted one way and are unique per plugin.
 
 ```ts
 defineProblemEvidenceRenderer({
-  scope: extensionScope(pluginMetadata),
+  scope: extensionScope({ plugin: pluginMetadata }),
   kind: queueStuckProblem,
   component: QueueStuckEvidence, // id: "<pluginId>.problem-evidence.<kind id>"
 });

@@ -5,7 +5,7 @@ import {
   callRouterError,
   userPrincipal,
 } from "@checkstack/test-utils-backend";
-import { Versioned, migrationChain } from "@checkstack/backend-api";
+import { Versioned, migrationChain } from "@checkstack/common";
 import {
   compileCallFlow,
   defineFlowNodeType,

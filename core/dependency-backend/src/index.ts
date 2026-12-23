@@ -8,7 +8,7 @@ import {
 } from "@checkstack/backend-api";
 import {
   createTriageChangeNotifier,
-  triageIssuesExtensionPoint,
+  triageIssueSourceExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend-api";
 import {
@@ -212,7 +212,7 @@ export default createBackendPlugin({
         // `system.issues` tool): one issue per affected upstream, evaluated
         // globally from the shared `dependencies` table (identical on every
         // pod). Triage gates them on `dependency.read`.
-        env.getExtensionPoint(triageIssuesExtensionPoint).register(
+        env.getExtensionPoint(triageIssueSourceExtensionPoint).register(
           createDependencyTriageSource({
             service,
             warningService,
@@ -260,9 +260,9 @@ export default createBackendPlugin({
           commands: [
             {
               id: "map",
-              title: "Dependency map",
+              label: "Dependency map",
               subtitle: "View the full system-topology graph",
-              iconName: "GitBranch",
+              icon: "GitBranch",
               route: resolveRoute(dependencyRoutes.routes.map),
               gate: { anyRule: [dependencyAccess.dependency.read] },
             },

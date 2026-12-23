@@ -1,8 +1,12 @@
-import { testPluginMetadata } from "@checkstack/common";
+import {
+  testPluginMetadata,
+  secret,
+  validateSecretIds,
+  Versioned,
+} from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { call } from "@orpc/server";
-import { secret, validateSecretIds, Versioned } from "@checkstack/backend-api";
 import {
   createMockRpcContext,
   createMockSignalService,
@@ -54,7 +58,7 @@ const hookAction = defineAction({
   label: "Hook",
   category: "Test",
   config: new Versioned({ version: 1, schema: hookConfig }),
-  execute: async () => ({ success: true }),
+  execute: async () => ({ ok: true }),
 });
 
 function definition({

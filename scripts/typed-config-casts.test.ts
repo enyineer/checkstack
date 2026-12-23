@@ -16,7 +16,7 @@ import path from "node:path";
  * - `item.payload as unknown as NotificationPayload` on stored rows (parse with
  *   the payload schema),
  * - a cast of a provider / strategy to an erased generic (use
- *   `defineIntegrationProvider` / `defineNotificationStrategy`).
+ *   `eraseIntegrationProvider` / `defineNotificationStrategy`).
  *
  * Scans production sources (tests may build fakes with casts).
  */
@@ -38,7 +38,7 @@ const FORBIDDEN: Array<{ pattern: RegExp; fix: string }> = [
   {
     pattern:
       /\bas\s+(?:unknown\s+as\s+)?(?:IntegrationProvider|RegisteredIntegrationProvider|NotificationStrategy|RegisteredNotificationStrategy)</,
-    fix: "erase at the registry boundary with defineIntegrationProvider / defineNotificationStrategy",
+    fix: "erase at the registry boundary with eraseIntegrationProvider / defineNotificationStrategy",
   },
 ];
 

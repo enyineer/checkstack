@@ -118,8 +118,8 @@ describe("wavForWhisper", () => {
 describe("createWhisperEngine", () => {
   it("declares itself for the whisper-cpp entry, English, the default audio format", () => {
     const engine = engineWith(runtime());
-    expect(engine.id).toBe("whisper.cpp");
-    expect(engine.displayName).toBe("whisper.cpp (English)");
+    expect(engine.id).toBe("speech-whisper.whisper.cpp");
+    expect(engine.label).toBe("whisper.cpp (English)");
     expect(engine.libraryEntryId).toBe("whisper-cpp");
     expect(engine.locales).toEqual(["en"]);
     expect(engine.inputFormats).toBeUndefined();

@@ -1,10 +1,9 @@
 import { encrypt, decrypt } from "@checkstack/backend-api/host";
 import { type SafeDatabase } from "@checkstack/backend-api";
-import { qualifyId, Versioned } from "@checkstack/common";
+import { qualifyId } from "@checkstack/common";
 import type { SecretBackend } from "@checkstack/secrets-backend-api";
 import type { SecretMetadata } from "@checkstack/secrets-common";
 import { asc, eq, gt } from "drizzle-orm";
-import { z } from "zod";
 import { v4 as uuidv4 } from "uuid";
 import { pluginMetadata } from "./plugin-metadata";
 import * as schema from "./schema";
@@ -52,11 +51,9 @@ export function createLocalSecretBackend({ db }: { db: Db }): SecretBackend {
     description:
       "Secret values are encrypted and kept in the Checkstack database.",
     icon: "KeyRound",
-    // Nothing to configure: the local store has no connection settings.
-    config: new Versioned({ version: 1, schema: z.object({}) }),
     capabilities: {
       write: true,
-      default: true,
+      isDefault: true,
       versions: false,
       rotate: false,
     },

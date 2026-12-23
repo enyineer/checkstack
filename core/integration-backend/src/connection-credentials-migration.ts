@@ -24,13 +24,13 @@ import {
   healStoredConfigs,
   type AdvisoryLockService,
   type ConfigService,
-  type Logger,
 } from "@checkstack/backend-api";
 import {
   extractErrorMessage,
   migrationChain,
   secret,
   Versioned,
+  type Logger,
 } from "@checkstack/common";
 import type {
   SecretResolverService,

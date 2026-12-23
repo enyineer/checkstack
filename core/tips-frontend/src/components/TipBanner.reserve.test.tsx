@@ -50,12 +50,12 @@ describe("TipBanner reserves its space while loading", () => {
   });
 
   it("reserves the remembered height, and nothing for a banner hidden last time", () => {
-    writeTipHeightHint({ tipId: qualifyTipId(plugin, "reserve"), height: 140 });
+    writeTipHeightHint({ tipId: qualifyTipId({ plugin, id: "reserve" }), height: 140 });
     expect(
       (mount().container.firstElementChild as HTMLElement).style.height,
     ).toBe("140px");
     document.body.innerHTML = "";
-    writeTipHeightHint({ tipId: qualifyTipId(plugin, "reserve"), height: 0 });
+    writeTipHeightHint({ tipId: qualifyTipId({ plugin, id: "reserve" }), height: 0 });
     expect(mount().container.firstElementChild).toBeNull();
   });
 

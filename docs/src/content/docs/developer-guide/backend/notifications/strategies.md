@@ -176,7 +176,6 @@ Strategies can have up to three configuration layers:
 
 ```typescript
 import { z } from "zod";
-import { configString, configNumber, configBoolean, secret, Versioned } from "@checkstack/backend-api";
 
 // Infrastructure config (SMTP server, API keys)
 const smtpConfigSchemaV1 = z.object({
@@ -203,7 +202,6 @@ const smtpLayoutConfigSchemaV1 = z.object({
 ### 3. Implement the Strategy Interface
 
 ```typescript
-import { Versioned } from "@checkstack/backend-api";
 import {
   htmlMessageFormat,
   formatMessageBody,
@@ -257,7 +255,7 @@ const smtpStrategy: NotificationStrategy<SmtpConfig, undefined, SmtpLayoutConfig
       html,
     });
 
-    return { success: true };
+    return { ok: true };
   },
 };
 ```
@@ -402,14 +400,8 @@ To prevent kind/key clashes across plugins, never construct these strings by han
 import { createSubjectKindBuilder } from "@checkstack/notification-common";
 import { pluginMetadata } from "./plugin-metadata";
 
-export const createSystemSubject = createSubjectKindBuilder(
-  pluginMetadata,
-  "system",
-);
-export const createGroupSubject = createSubjectKindBuilder(
-  pluginMetadata,
-  "group",
-);
+export const createSystemSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "system" });
+export const createGroupSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "group" });
 ```
 
 ```typescript
@@ -417,10 +409,7 @@ export const createGroupSubject = createSubjectKindBuilder(
 import { createCollapseKeyBuilder } from "@checkstack/notification-common";
 import { pluginMetadata } from "./plugin-metadata";
 
-export const incidentCollapseKey = createCollapseKeyBuilder(
-  pluginMetadata,
-  "incident",
-);
+export const incidentCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "incident" });
 ```
 
 The builders bind the plugin id at module load, so renaming a plugin updates every produced kind/key automatically.
@@ -453,7 +442,14 @@ import {
   incidentTarget,
 } from "@checkstack/incident-common";
 import { followRef } from "@checkstack/notification-common";
-import { resolveRoute } from "@checkstack/common";
+import {
+  resolveRoute,
+  configString,
+  configNumber,
+  configBoolean,
+  secret,
+  Versioned,
+} from "@checkstack/common";
 
 const subjects = affectedSystemIds.map((systemId) =>
   createSystemSubject({
@@ -464,7 +460,7 @@ const subjects = affectedSystemIds.map((systemId) =>
 );
 
 await notificationClient.notifyFollowers({
-  alertTypeId: incidentAlertType.alertTypeId,
+  alertTypeId: incidentAlertType.id,
   about: [
     incidentAlertType.about(incidentTarget, incidentId, {
       parents: affectedSystemIds.map((id) => followRef(catalogSystemTarget, id)),
@@ -625,7 +621,7 @@ import {
 } from "@checkstack/healthcheck-common";
 
 await notificationClient.notifyFollowers({
-  alertTypeId: healthStatusAlertType.alertTypeId,
+  alertTypeId: healthStatusAlertType.id,
   about: [healthStatusAlertType.about(catalogSystemTarget, systemId)],
   title: "Health check failed",
   body: "**System:** api-server\n\nThe system is now in **degraded** state.",
@@ -893,7 +889,6 @@ interface StrategyOAuthConfig<TConfig = unknown> {
 
 ```typescript
 import { z } from "zod";
-import { configString, secret, Versioned } from "@checkstack/backend-api";
 import {
   markdownMessageFormat,
   type NotificationStrategy,
@@ -945,7 +940,7 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
   async send({ contact, notification, strategyConfig }) {
     // `contact` is the linked account's external id; the stored access token
     // is the channel's to read for its own API calls.
-    return { success: true };
+    return { ok: true };
   },
 };
 ```
@@ -1146,7 +1141,7 @@ import {
 
 async send({ userConfig, notification, logger }) {
   const url = userConfig?.webhookUrl;
-  if (!url) return { success: false, error: "No URL configured" };
+  if (!url) return { ok: false, error: "No URL configured" };
 
   // 1. Pre-flight: reject a URL that resolves to a blocked exfil/pivot target
   //    (loopback, cloud-metadata, link-local, IPv6 ULA) BEFORE any request is
@@ -1154,7 +1149,7 @@ async send({ userConfig, notification, logger }) {
   const validation = await validateWebhookUrl({ url });
   if (!validation.ok) {
     logger.warn(`Blocked delivery to ${url}: ${validation.error}`);
-    return { success: false, error: validation.error };
+    return { ok: false, error: validation.error };
   }
 
   // 2. Deliver through the pinned egress: it re-validates the host, connects
@@ -1167,7 +1162,7 @@ async send({ userConfig, notification, logger }) {
     serviceName: "MyChannel",
     logger,
   });
-  return result.ok ? { success: true } : { success: false, error: result.error };
+  return result.ok ? { ok: true } : { ok: false, error: result.error };
 }
 ```
 
@@ -1218,10 +1213,10 @@ Return descriptive error messages for debugging:
 async send(context) {
   try {
     await sendEmail(context);
-    return { success: true };
+    return { ok: true };
   } catch (error) {
     // extractErrorMessage from @checkstack/common
-    return { success: false, error: extractErrorMessage(error) };
+    return { ok: false, error: extractErrorMessage(error) };
   }
 }
 ```
@@ -1231,7 +1226,6 @@ async send(context) {
 Use platform factory functions for specialized UI and validation:
 
 ```typescript
-import { configString, secret } from "@checkstack/backend-api";
 
 const config = z.object({
   // Secrets: rendered as password inputs, encrypted at rest

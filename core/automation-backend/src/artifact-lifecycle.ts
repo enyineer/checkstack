@@ -13,7 +13,7 @@
  *   - The boot backfill is idempotent and set-based; concurrent pods writing
  *     the same marker / close is harmless.
  */
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
 
 import { lifecycleEntityMarker, type ArtifactLifecycle, type RegisteredArtifactType } from "@checkstack/automation-backend-api";

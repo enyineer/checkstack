@@ -30,15 +30,15 @@ const migrationsFolder = resolve(
   "drizzle",
 );
 
-const postRead = defineAccessRule({ pluginId: "blog" }, { label: "Post", labelPlural: "Posts", resource: "post", level: "read", description: "Read" });
-const postManage = defineAccessRule({ pluginId: "blog" }, { label: "Post", labelPlural: "Posts", resource: "post", level: "manage", description: "Manage" });
-const blog = defineCapabilities(
-  testPluginMetadata({ pluginId: "blog" }),
-  {
+const postRead = defineAccessRule({ plugin: { pluginId: "blog" }, label: "Post", labelPlural: "Posts", resource: "post", level: "read", description: "Read" });
+const postManage = defineAccessRule({ plugin: { pluginId: "blog" }, label: "Post", labelPlural: "Posts", resource: "post", level: "manage", description: "Manage" });
+const blog = defineCapabilities({
+  plugin: testPluginMetadata({ pluginId: "blog" }),
+  capabilities: {
     view: { title: "View", description: "d", level: "view", rules: [postRead] },
     edit: { title: "Edit", description: "d", level: "edit", rules: [postManage], requires: ["view"] },
   },
-);
+});
 const registry = {
   capabilities: Object.values(blog),
   accessRules: [

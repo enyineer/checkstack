@@ -7,10 +7,10 @@ type Meta = {
   ai?: {
     effect?: string;
     description?: string;
-    name?: string;
+    id?: string;
     core?: boolean;
     exclude?: string;
-    handTool?: { name: string };
+    handTool?: { id: string };
   };
 };
 
@@ -76,7 +76,7 @@ describe("auth-common AI exposure", () => {
     const names = new Set(
       exposableKeys
         .filter((key) => !metaOf(key).ai?.exclude)
-        .map((key) => metaOf(key).ai?.name ?? `auth.${key}`),
+        .map((key) => metaOf(key).ai?.id ?? `auth.${key}`),
     );
     for (const key of exposableKeys) {
       const ai = metaOf(key).ai;

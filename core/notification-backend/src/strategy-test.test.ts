@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
-import { secret } from "@checkstack/backend-api";
-import type { Logger } from "@checkstack/backend-api";
+import { secret } from "@checkstack/common";
+import type { Logger } from "@checkstack/common";
 import {
   buildTestNotification,
   testStrategyDraft,
@@ -28,7 +28,7 @@ function makeStrategy({
   return {
     qualifiedId: "test.email",
     config: { schema },
-    send: mock(send ?? (async () => ({ success: true }))),
+    send: mock(send ?? (async () => ({ ok: true }))),
   } as TestableStrategy & { send: ReturnType<typeof mock> };
 }
 
@@ -111,7 +111,7 @@ describe("testStrategyDraft", () => {
   });
 
   it("returns a strategy rejection as a failure with its error", async () => {
-    const strategy = makeStrategy({ send: async () => ({ success: false, error: "550 mailbox unavailable" }) });
+    const strategy = makeStrategy({ send: async () => ({ ok: false, error: "550 mailbox unavailable" }) });
     const result = await testStrategyDraft({ ...base, strategy, draftConfig: { host: "h" }, storedConfig: undefined });
     expect(result.ok).toBe(false);
     expect(result.details).toBe("550 mailbox unavailable");

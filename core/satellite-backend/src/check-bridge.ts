@@ -3,12 +3,7 @@ import type {
   ResultMessage,
   SatelliteAssignment,
 } from "@checkstack/satellite-common";
-import {
-  type SatelliteCheckBridge,
-  type SatelliteCheckBridgeRegistry,
-  type SatelliteConfigSecrets,
-  type SatelliteTestRunInput,
-} from "@checkstack/satellite-backend-api";
+import { type SatelliteCheckBridge, type SatelliteCheckBridgeRegistry, type SatelliteConfigSecrets, type SatelliteTestRunInput } from "@checkstack/satellite-backend-api/host";
 
 const BRIDGE_SLOT = "checkBridge";
 

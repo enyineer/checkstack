@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/auth-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { AuthStrategy } from "./strategy";
 import type { LinkCodeChannelExtensionPoint } from "./link-code";
@@ -11,7 +12,7 @@ export * from "./client-ip";
 export * from "./auth-error-redirect";
 
 export interface AuthStrategyExtensionPoint {
-  register(strategy: AuthStrategy<unknown>): void;
+  register<TConfig>(strategy: AuthStrategy<TConfig>): void;
 }
 
 /**
@@ -22,7 +23,8 @@ export interface AuthStrategyExtensionPoint {
  */
 export const authStrategyExtensionPoint =
 createExtensionPoint<AuthStrategyExtensionPoint>({
-    id: "auth.strategy",
+    plugin: pluginMetadata,
+    id: "strategy",
     contributions: { register: { ids: "legacy", boundedConfigs: ["config"], startsEmptyConfigs: ["config"] } },
     description: "Contribute a sign-in method (email and password, an OAuth / OIDC provider, LDAP, SAML, a custom protocol).",
     since: "1.0.0",
@@ -34,7 +36,8 @@ createExtensionPoint<AuthStrategyExtensionPoint>({
  */
 export const linkCodeChannelExtensionPoint =
   createExtensionPoint<LinkCodeChannelExtensionPoint>({
-    id: "auth.linkCodeChannel",
+    plugin: pluginMetadata,
+    id: "linkCodeChannel",
     contributions: { register: { ids: "local" } },
     description: "Contribute the \"deliver a link code to a user's confirmed channel\" implementation (notification-backend does).",
     since: "1.0.0",

@@ -36,7 +36,7 @@ import {
   defineAutomationTemplate,
   qualifiedCapabilityId,
   type AutomationTemplateInput,
-} from "@checkstack/automation-backend-api";
+} from "@checkstack/automation-common";
 import { pluginMetadata } from "@checkstack/healthcheck-common";
 
 // Another plugin's outcome, named by id: no package dependency needed.
@@ -44,7 +44,7 @@ const INCIDENT_RESOLVED = "incident.incident_resolved";
 
 export const recheckAfterIncident = defineAutomationTemplate({
   id: "recheck-after-incident",
-  name: "Re-check a system when its incident is resolved",
+  label: "Re-check a system when its incident is resolved",
   description: "Runs a health check right away when an incident on the system is resolved.",
   category: "Health",
   icon: "RefreshCw", // any lucide icon name

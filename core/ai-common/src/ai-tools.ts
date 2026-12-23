@@ -9,5 +9,5 @@ import { pluginMetadata } from "./plugin-metadata";
  * under `ref.name`, so the name is declared exactly once.
  */
 export const aiMemoryTools = {
-  deleteMemory: defineAiToolRef({ pluginId: pluginMetadata.pluginId, name: "deleteMemory" }),
+  deleteMemory: defineAiToolRef({ plugin: pluginMetadata, id: "deleteMemory" }),
 };

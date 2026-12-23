@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createSlot, type RpcApi, type SlotOrdering } from "@checkstack/frontend-api";
 import type { EntityRefKind } from "./entity-ref";
 
@@ -49,4 +50,4 @@ export interface AutomationEntityLinkMetadata extends SlotOrdering {
 export const AutomationEntityLinkSlot = createSlot<
   undefined,
   AutomationEntityLinkMetadata
->("automation.entity-links");
+>({ plugin: pluginMetadata, id: "entity-links" });

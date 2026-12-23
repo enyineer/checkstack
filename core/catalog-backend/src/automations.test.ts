@@ -9,9 +9,11 @@
  * failure path.
  */
 import { describe, expect, it, mock } from "bun:test";
-import { coreHooks, toJsonSchema } from "@checkstack/backend-api";
+import { coreHooks } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
 import {
@@ -253,8 +255,8 @@ describe("catalog.system.update_metadata", () => {
       } as never,
     });
 
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     const artifact = result.artifact as {
       metadata: Record<string, unknown>;
     };
@@ -336,7 +338,7 @@ describe("catalog.system.update_metadata", () => {
       consumedArtifacts: {},
       config: { systemId: "nope", strategy: "merge", metadata: { a: 1 } } as never,
     });
-    expect(failed.success).toBe(false);
+    expect(failed.ok).toBe(false);
     expect(emitMissing).not.toHaveBeenCalled();
   });
 
@@ -397,8 +399,8 @@ describe("catalog.system.update_metadata", () => {
       } as never,
     });
 
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     const artifact = result.artifact as {
       metadata: Record<string, unknown>;
     };
@@ -433,8 +435,8 @@ describe("catalog.system.update_metadata", () => {
       } as never,
     });
 
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     const artifact = result.artifact as {
       metadata: Record<string, unknown>;
     };
@@ -459,8 +461,8 @@ describe("catalog.system.update_metadata", () => {
       } as never,
     });
 
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toBe(SYSTEM_GONE_MESSAGE);
     expect(fx.updateSystemMock).not.toHaveBeenCalled();
     expect(fx.invalidateTopologyMock).not.toHaveBeenCalled();
@@ -496,8 +498,8 @@ describe("catalog.system.update_metadata", () => {
       } as never,
     });
 
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/disappeared mid-update/);
     expect(fx.invalidateTopologyMock).not.toHaveBeenCalled();
     // The probe found the row, so the write was driven — but `apply` fell
@@ -537,7 +539,7 @@ describe("catalog.system.update_metadata dry run", () => {
       } as never,
     });
 
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.dryRun?.summary).toContain("API");
     expect(result.dryRun?.payload).toEqual({
       systemId: "sys-1",
@@ -576,7 +578,7 @@ describe("catalog.system.update_metadata dry run", () => {
       consumedArtifacts: {},
       config: { systemId: "nope", strategy: "merge", metadata: {} } as never,
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toBe(SYSTEM_GONE_MESSAGE);
     expect(fx.updateSystemMock).not.toHaveBeenCalled();
   });

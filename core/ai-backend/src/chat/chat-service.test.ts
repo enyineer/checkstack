@@ -19,8 +19,8 @@ const principal: AuthUser = {
 };
 
 const readTool: RegisteredAiTool = {
-  name: "incident.list",
-  title: "Test tool",
+  id: "incident.list",
+  label: "Test tool",
   description: "list",
   effect: "read",
   input: z.object({ status: z.string().optional() }),
@@ -33,8 +33,8 @@ const readTool: RegisteredAiTool = {
  * runs it through the shared executor like every other tool.
  */
 const compositeReadTool: RegisteredAiTool = {
-  name: "ai.searchDocs",
-  title: "Test tool",
+  id: "ai.searchDocs",
+  label: "Test tool",
   description: "search docs",
   effect: "read",
   input: z.object({ query: z.string() }),
@@ -218,8 +218,8 @@ describe("runRead uses the shared executor", () => {
 
 /** A mutate tool used to exercise the per-turn propose/auto-apply dedupe. */
 const mutateTool: RegisteredAiTool = {
-  name: "healthcheck.update",
-  title: "Test tool",
+  id: "healthcheck.update",
+  label: "Test tool",
   description: "update a health check",
   effect: "mutate",
   input: z.object({

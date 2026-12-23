@@ -14,7 +14,7 @@ import {
 } from "@checkstack/problems-common";
 import { HomeChangedSection } from "./home/HomeChangedSection";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /**
  * Problems pages. Every signed-in user may open them: what each caller sees

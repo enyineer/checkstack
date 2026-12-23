@@ -2,9 +2,9 @@ import type { ReadScope } from "@checkstack/common";
 import {
   emitResourceLifecycle,
   type EmitHookFn,
-  type Logger,
   type RpcClient,
 } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import {
   acceptAnyEnvironment,
   type EnvironmentValidator,

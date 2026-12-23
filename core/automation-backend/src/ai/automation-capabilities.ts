@@ -1,5 +1,5 @@
-import { toJsonSchema, type RpcClient } from "@checkstack/backend-api";
-import { resolveText } from "@checkstack/common";
+import { type RpcClient } from "@checkstack/backend-api";
+import { resolveText, toJsonSchema } from "@checkstack/common";
 import {
   AutomationApi,
   CloseArtifactConfigSchema,
@@ -294,8 +294,8 @@ export function createAutomationListCapabilitiesTool(): RegisteredAiTool<
   ListCapabilitiesOutput
 > {
   return {
-    name: automationAiTools.listCapabilities.name,
-    title: "List automation capabilities",
+    id: automationAiTools.listCapabilities.id,
+    label: "List automation capabilities",
     description:
       "List the available automation capability kinds: outcome triggers and outcome conditions (purpose-specific, over a target of systems; prefer these), triggers, actions, artifact types and the built-in find_artifact / close_artifact steps (role step, each with an example). These are automation capabilities, not health-check ones ({{tool:healthcheck.listCapabilities}} lists those). Returns each kind's id, name, short description, and a compact config summary (field names + types + required). The summary is omitted for large catalogs (truncated=true) - pull one kind's full schema with {{tool:automation.getCapabilitySchema}} before configuring it.",
     effect: "read",
@@ -330,8 +330,8 @@ export function createAutomationGetCapabilitySchemaTool(): RegisteredAiTool<
   GetCapabilitySchemaOutput
 > {
   return {
-    name: "automation.getCapabilitySchema",
-    title: "Get an automation capability schema",
+    id: "automation.getCapabilitySchema",
+    label: "Get an automation capability schema",
     description:
       "Return the full config JSON Schema for one automation capability kind (a trigger, action or artifact type), identified by the id from {{tool:automation.listCapabilities}}. For a health-check strategy or collector use {{tool:healthcheck.getCapabilitySchema}} instead. Use this to get exact field shapes, types, required fields, and enums before drafting a config.",
     effect: "read",

@@ -1,7 +1,30 @@
-import { SUBJECT_STATUS_EMOJI, createWebhookFetch, notificationStrategyExtensionPoint, omittedSubjectCount, postJson, stripUnsafeMarkdownLinks, toRichNotification, truncateText, type NotificationDeliveryResult, type NotificationDigestSendContext, type NotificationPayload, type NotificationSendContext, type NotificationStrategy, type RichNotification, type WebhookEgressOptions, validateWebhookUrl } from "@checkstack/notification-backend-api";
+import {
+  createWebhookFetch,
+  notificationStrategyExtensionPoint,
+  omittedSubjectCount,
+  postJson,
+  stripUnsafeMarkdownLinks,
+  toRichNotification,
+  truncateText,
+  type NotificationDeliveryResult,
+  type NotificationDigestSendContext,
+  type NotificationPayload,
+  type NotificationSendContext,
+  type NotificationStrategy,
+  type RichNotification,
+  type WebhookEgressOptions,
+  validateWebhookUrl,
+} from "@checkstack/notification-backend-api";
+import { SUBJECT_STATUS_EMOJI } from "@checkstack/notification-common";
 import { z } from "zod";
-import { defineForm, field } from "@checkstack/common";
-import { createBackendPlugin, configString, Versioned, secret } from "@checkstack/backend-api";
+import {
+  defineForm,
+  field,
+  configString,
+  Versioned,
+  secret,
+} from "@checkstack/common";
+import { createBackendPlugin } from "@checkstack/backend-api";
 import { escapeSlackText, markdownToSlackMrkdwn, slackMessageFormat } from "./format";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -464,7 +487,7 @@ function createSlackStrategy({
     });
     if (!validation.ok) {
       logger.warn(`Blocked Slack delivery to ${webhookUrl}: ${validation.error}`);
-      return { success: false, error: validation.error };
+      return { ok: false, error: validation.error };
     }
     const result = await postJson({
       url: webhookUrl,
@@ -476,8 +499,8 @@ function createSlackStrategy({
       logger,
     });
     return result.ok
-      ? { success: true }
-      : { success: false, error: result.error, failure: result.failure, retryAfterMs: result.retryAfterMs };
+      ? { ok: true }
+      : { ok: false, error: result.error, failure: result.failure, retryAfterMs: result.retryAfterMs };
   };
 
   /**
@@ -529,11 +552,11 @@ function createSlackStrategy({
             logger,
           });
         }
-        return { success: true, externalId: reply.ts };
+        return { ok: true, externalId: reply.ts };
       }
       if (!SLACK_THREAD_GONE_ERRORS.has(reply.error)) {
         return {
-          success: false,
+          ok: false,
           error: `Slack rejected the message: ${reply.error}`,
           failure: reply.failure,
           retryAfterMs: reply.retryAfterMs,
@@ -551,14 +574,14 @@ function createSlackStrategy({
     });
     if (!posted.ok) {
       return {
-        success: false,
+        ok: false,
         error: `Slack rejected the message: ${posted.error}`,
         failure: posted.failure,
         retryAfterMs: posted.retryAfterMs,
       };
     }
     return {
-      success: true,
+      ok: true,
       externalId: posted.ts,
       ...(thread && posted.ts
         ? {
@@ -662,7 +685,7 @@ function createSlackStrategy({
 
       if (!target.webhookUrl) {
         return {
-          success: false,
+          ok: false,
           failure: "permanent",
           error: target.channelId
             ? "This Slack channel needs the bot token in the Slack settings (or a webhook URL)"
@@ -690,16 +713,16 @@ function createSlackStrategy({
           logger,
         });
         return posted.ok
-          ? { success: true, externalId: posted.ts }
+          ? { ok: true, externalId: posted.ts }
           : {
-              success: false,
+              ok: false,
               error: `Slack rejected the message: ${posted.error}`,
               failure: posted.failure,
               retryAfterMs: posted.retryAfterMs,
             };
       }
       return {
-        success: false,
+        ok: false,
         failure: "permanent",
         error: target.channelId
           ? "This Slack channel needs the bot token in the Slack settings (or a webhook URL)"

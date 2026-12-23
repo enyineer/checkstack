@@ -62,7 +62,9 @@ The group heading of a capability in the role editor, the Guest access page, the
 Resource types follow the same rule: give the resource a `label` and a `labelPlural` (both are required) and `auth.getResourceKinds` returns both, so a team page reads "Health checks" instead of a raw `healthcheck` id.
 
 ```ts
-defineResource(pluginMetadata, "healthcheck", {
+defineResource({
+  plugin: pluginMetadata,
+  id: "healthcheck",
   label: "Health check",
   labelPlural: "Health checks",
   levels: { read: { description: "..." }, manage: { description: "..." } },
@@ -76,22 +78,25 @@ defineResource(pluginMetadata, "healthcheck", {
 A capability id is `<pluginId>.<key>` (for example `incident.respond`). The key may use letters, digits and hyphens and never contains a dot. Capability ids live in their own namespace and are never compared with rule ids (`<pluginId>.<resource>.<level>`).
 
 ```ts
-export const incidentCapabilities = defineCapabilities(pluginMetadata, {
-  view: {
-    title: "View incidents",
-    description: "See incidents, their updates and history.",
-    level: "view",
-    rules: [incidentAccess.incident.read],
-    requires: [catalogCapabilities.viewSystems.ref],
-    publicSafe: true,
-  },
-  respond: {
-    title: "Respond to incidents",
-    description: "Declare incidents, post updates and resolve them.",
-    level: "operate",
-    rules: [incidentAccess.incident.operate],
-    requires: ["view"],
-    scopedBy: { type: "catalog.system", via: "systemIds" },
+export const incidentCapabilities = defineCapabilities({
+  plugin: pluginMetadata,
+  capabilities: {
+    view: {
+      title: "View incidents",
+      description: "See incidents, their updates and history.",
+      level: "view",
+      rules: [incidentAccess.incident.read],
+      requires: [catalogCapabilities.viewSystems.ref],
+      publicSafe: true,
+    },
+    respond: {
+      title: "Respond to incidents",
+      description: "Declare incidents, post updates and resolve them.",
+      level: "operate",
+      rules: [incidentAccess.incident.operate],
+      requires: ["view"],
+      scopedBy: { type: "catalog.system", via: "systemIds" },
+    },
   },
 });
 ```

@@ -165,10 +165,10 @@ export type AnomalyCounts = z.infer<typeof AnomalyCountsSchema>;
 export const anomalyContract = {
   getAnomalies: proc({
     ai: {
-      title: "List anomalies",
+      label: "List anomalies",
       effect: "read",
       callAssistant: true,
-      name: "anomaly.list",
+      id: "anomaly.list",
       description:
         "List detected anomalies (statistical spikes and drift). All filters are optional: call with no arguments to list every anomaly, or narrow by systemId (a system id from {{tool:catalog.listSystems}}, never a system name), state (suspicious, anomaly or recovered), kind (spike or drift) and suppression (active, suppressed or all). Each result includes the anomaly id and its systemId. There is no per-anomaly explain call, so read the returned rows directly.",
       core: true,
@@ -208,7 +208,7 @@ export const anomalyContract = {
 
   listAnomaliesPage: proc({
     ai: {
-      title: "Browse anomalies",
+      label: "Browse anomalies",
       effect: "read",
       callAssistant: true,
       description:
@@ -229,7 +229,7 @@ export const anomalyContract = {
 
   getAnomalyCounts: proc({
     ai: {
-      title: "Get anomaly counts",
+      label: "Get anomaly counts",
       effect: "read",
       callAssistant: true,
       description:
@@ -254,7 +254,7 @@ export const anomalyContract = {
 
   listAnomalyRules: proc({
     ai: {
-      title: "List anomaly rules",
+      label: "List anomaly rules",
       effect: "read",
       callAssistant: true,
       description:
@@ -276,7 +276,7 @@ export const anomalyContract = {
 
   getAnomalyBaselines: proc({
     ai: {
-      title: "Get anomaly baselines",
+      label: "Get anomaly baselines",
       effect: "read",
       callAssistant: true,
       description:
@@ -307,7 +307,7 @@ export const anomalyContract = {
 
   getAnomalyConfig: proc({
     ai: {
-      title: "Get anomaly config",
+      label: "Get anomaly config",
       effect: "read",
       callAssistant: true,
       description:
@@ -330,7 +330,7 @@ export const anomalyContract = {
 
   updateAnomalyConfig: proc({
     ai: {
-      title: "Update anomaly config",
+      label: "Update anomaly config",
       effect: "mutate",
       description:
         "Change the anomaly detection settings of a health check configuration. An omitted field keeps its value; fieldOverrides replaces every override, so read the current ones with {{tool:anomaly.getAnomalyConfig}} first.",
@@ -351,7 +351,7 @@ export const anomalyContract = {
 
   getAnomalyAssignmentConfig: proc({
     ai: {
-      title: "Get anomaly assignment config",
+      label: "Get anomaly assignment config",
       effect: "read",
       callAssistant: true,
       description:
@@ -375,7 +375,7 @@ export const anomalyContract = {
 
   updateAnomalyAssignmentConfig: proc({
     ai: {
-      title: "Update anomaly assignment config",
+      label: "Update anomaly assignment config",
       effect: "mutate",
       description:
         "Set the per-system anomaly settings override for one health check on one system. Only the fields you send are overridden; read the current override with {{tool:anomaly.getAnomalyAssignmentConfig}} first.",
@@ -402,7 +402,7 @@ export const anomalyContract = {
    */
   listAnomalyNotificationMutes: proc({
     ai: {
-      title: "List anomaly notification mutes",
+      label: "List anomaly notification mutes",
       effect: "read",
       callAssistant: true,
       description:
@@ -425,7 +425,7 @@ export const anomalyContract = {
    */
   muteAnomalyNotification: proc({
     ai: {
-      title: "Mute anomaly notification",
+      label: "Mute anomaly notification",
       effect: "mutate",
       description:
         "Mute anomaly notifications for the calling user, for a whole system (empty fieldPath) or one field. Does not change detection or the feed.",
@@ -453,7 +453,7 @@ export const anomalyContract = {
    */
   suppressAnomaly: proc({
     ai: {
-      title: "Suppress anomaly",
+      label: "Suppress anomaly",
       effect: "mutate",
       description:
         "Suppress an anomaly for everyone so it leaves the active feed until the metric changes again. Get the anomaly id and its system id from {{tool:anomaly.list}}.",
@@ -482,7 +482,7 @@ export const anomalyContract = {
    */
   unsuppressAnomaly: proc({
     ai: {
-      title: "Unsuppress anomaly",
+      label: "Unsuppress anomaly",
       effect: "mutate",
       description:
         "Return a suppressed anomaly to the active feed. Get the anomaly id and its system id from {{tool:anomaly.list}} with suppression set to suppressed.",
@@ -511,7 +511,7 @@ export const anomalyContract = {
    */
   unmuteAnomalyNotification: proc({
     ai: {
-      title: "Unmute anomaly notification",
+      label: "Unmute anomaly notification",
       effect: "mutate",
       description:
         "Remove an anomaly notification mute of the calling user. Does nothing when no matching mute exists.",
@@ -532,7 +532,4 @@ export const anomalyContract = {
     .output(z.object({ success: z.boolean() })),
 };
 
-export const AnomalyApi = createClientDefinition(
-  anomalyContract,
-  pluginMetadata
-);
+export const AnomalyApi = createClientDefinition({ plugin: pluginMetadata, contract: anomalyContract });

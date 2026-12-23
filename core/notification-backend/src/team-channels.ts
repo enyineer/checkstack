@@ -4,12 +4,21 @@ import { createHash } from "node:crypto";
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
-import { mergeConfigSecrets, redactConfigSecrets, storedSecretFieldsOf, toJsonSchema, type ConfigService, type Logger, type SafeDatabase, type VerificationService } from "@checkstack/backend-api";
+import {
+  mergeConfigSecrets,
+  redactConfigSecrets,
+  storedSecretFieldsOf,
+  type ConfigService,
+  type SafeDatabase,
+  type VerificationService,
+} from "@checkstack/backend-api";
 import {
   extractErrorMessage,
   resolveOptionalText,
   resolveText,
   type InferClient,
+  toJsonSchema,
+  type Logger,
 } from "@checkstack/common";
 import type { AuthApi } from "@checkstack/auth-common";
 import type { CachedScope } from "@checkstack/cache-utils";
@@ -770,7 +779,7 @@ export function createTeamChannelService({
           type: "notification.team-channel-verification",
         },
       });
-      if (!result.success) {
+      if (!result.ok) {
         return { status: "failed", error: extractErrorMessage(result.error ?? "Delivery failed") };
       }
     } catch (error) {
@@ -1296,9 +1305,9 @@ export function createTeamChannelService({
     try {
       result = await sendToChannel({ row, teamName: row.name, payload: retry.payload });
     } catch (error) {
-      result = { success: false, error: extractErrorMessage(error) };
+      result = { ok: false, error: extractErrorMessage(error) };
     }
-    const errorMessage = result.success
+    const errorMessage = result.ok
       ? undefined
       : extractErrorMessage(result.error ?? "Delivery failed");
     const { threadRoot } = result;
@@ -1444,9 +1453,9 @@ export function createTeamChannelService({
             logger,
           });
     } catch (error) {
-      result = { success: false, error: extractErrorMessage(error) };
+      result = { ok: false, error: extractErrorMessage(error) };
     }
-    const errorMessage = result.success
+    const errorMessage = result.ok
       ? undefined
       : extractErrorMessage(result.error ?? "Delivery failed");
     await database

@@ -114,9 +114,9 @@ export function createSystemHubService({
       systemId,
     });
     if (!allowed) {
-      return { sourceId: contributor.sourceId, outcome: "inaccessible" };
+      return { sourceId: contributor.id, outcome: "inaccessible" };
     }
-    return runSource({ sourceId: contributor.sourceId, read, timeoutMs });
+    return runSource({ sourceId: contributor.id, read, timeoutMs });
   }
 
   async function readSituation({

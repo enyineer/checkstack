@@ -17,6 +17,7 @@
   "dependencies": {
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/automation-backend-api": "workspace:*",
+    "@checkstack/automation-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/cache-utils": "workspace:*",
     "@checkstack/catalog-backend-api": "workspace:*",
@@ -24,7 +25,7 @@
     "@checkstack/command-backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/incident-common": "workspace:*",
-    "@checkstack/integration-backend": "workspace:*",
+    "@checkstack/integration-backend-api": "workspace:*",
     "@checkstack/notification-backend-api": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/oncall-backend-api": "workspace:*",

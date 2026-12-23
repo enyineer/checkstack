@@ -7,7 +7,7 @@ A paging-sync provider mirrors the life of an on-call page (opened, escalated, a
 
 ## The shape of a provider plugin
 
-A provider plugin depends only on `@checkstack/backend-api`, `@checkstack/common`, `@checkstack/oncall-backend-api` and, for its connection, `@checkstack/integration-backend`. It never imports `oncall-backend`. It registers two things, like a schedule provider:
+A provider plugin depends only on `@checkstack/backend-api`, `@checkstack/common`, `@checkstack/oncall-backend-api` and, for its connection, `@checkstack/integration-backend-api`. It never imports `oncall-backend`. It registers two things, like a schedule provider:
 
 | Registration | Purpose |
 | --- | --- |
@@ -38,7 +38,7 @@ The handle is bound to your plugin. The provider's local `id` is `pagerduty`; th
 export interface PagingSyncProvider<TConfig = unknown>
   extends RegistryDefinition<TConfig, PagingSyncCapabilities> {
   capabilities: { inbound: boolean; services: boolean };
-  test(args: { config: TConfig }): Promise<ConnectionTestOutcome>;
+  testConnection(args: { config: TConfig }): Promise<ConnectionTestOutcome>;
   syncPage(args: {
     config: TConfig;
     page: PageSyncPage;

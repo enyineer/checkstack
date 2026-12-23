@@ -294,8 +294,8 @@ function required({
 
 export const kokoroSpec: OnnxTtsSpec = {
   id: KOKORO_ENTRY_ID,
-  displayName: "Kokoro",
-  priority: 20,
+  label: "Kokoro",
+  precedence: 20,
   defaultVoice: "af_heart",
   voiceIds: KOKORO_VOICES.map((voice) => voice.id),
   phonemizerOf: kokoroPhonemizerOf,
@@ -319,8 +319,8 @@ export const kokoroSpec: OnnxTtsSpec = {
 
 export const kittenSpec: OnnxTtsSpec = {
   id: KITTEN_ENTRY_ID,
-  displayName: "Kitten TTS",
-  priority: 18,
+  label: "Kitten TTS",
+  precedence: 18,
   defaultVoice: "eleanor",
   voiceIds: KITTEN_VOICES.map((voice) => voice.id),
   async readVocab({ files }) {

@@ -13,8 +13,9 @@ import {
   startTestHttpServer,
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
-import type { Logger, ServiceRef } from "@checkstack/backend-api";
-import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend";
+import type { ServiceRef } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend-api";
 
 import { createTeamsActions } from "./automations";
 import { teamsProvider } from "./provider";
@@ -117,7 +118,7 @@ describeItInProcess("integration-teams: Entra ID + Graph contract (stub)", () =>
     stub.setHandler(handler({ graph: () => json({ id: "1700000000000" }, 201) }));
     const result = await postMessage().execute({ ...ctx(), config: config as never });
     expect(result).toMatchObject({
-      success: true,
+      ok: true,
       externalId: "1700000000000",
       artifact: { messageId: "1700000000000", teamId: "team-1", channelId: "19:chan@thread.tacv2" },
     });
@@ -154,7 +155,7 @@ describeItInProcess("integration-teams: Entra ID + Graph contract (stub)", () =>
       json({ error: "invalid_client", error_description: "AADSTS7000215: Invalid client secret provided." }, 401),
     );
     const result = await postMessage().execute({ ...ctx(), config: config as never });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("Authentication failed: Token request failed (401)");
     expect(result.error).toContain("invalid_client");
     expect(stub.requests).toHaveLength(1);
@@ -168,7 +169,7 @@ describeItInProcess("integration-teams: Entra ID + Graph contract (stub)", () =>
       }),
     );
     const result = await postMessage().execute({ ...ctx(), config: config as never });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("Graph API error (429)");
     expect(result.error).toContain("TooManyRequests");
     // The action does not read Retry-After (documented gap): no retryAfterMs is returned.

@@ -2,8 +2,9 @@
  * Behavior tests for the built-in `log` and `notify_user` actions.
  */
 import { describe, expect, it, mock } from "bun:test";
-import { toJsonSchema } from "@checkstack/backend-api";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createMockLogger, stubRpcClient } from "@checkstack/test-utils-backend";
 
 import {
@@ -40,7 +41,7 @@ describe("automation.log", () => {
       consumedArtifacts: {},
       config: { message: "hello", level: "warn" } as never,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(localLogger.warn).toHaveBeenCalledTimes(1);
     const call = (localLogger.warn as unknown as {
       mock: { calls: unknown[][] };
@@ -59,7 +60,7 @@ describe("automation.log", () => {
       consumedArtifacts: {},
       config: { message: "hi", level: "info" } as never,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(localLogger.info).toHaveBeenCalledTimes(1);
   });
 
@@ -69,7 +70,7 @@ describe("automation.log", () => {
       consumedArtifacts: {},
       config: { message: "x", level: "info" } as never,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.artifact).toBeUndefined();
   });
 });
@@ -113,8 +114,8 @@ describe("automation.notify_user", () => {
         body: "World",
       } as never,
     });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     expect(result.externalId).toBe("user-1");
     const artifact = result.artifact as NotifyUserArtifact;
     expect(artifact.userId).toBe("user-1");
@@ -145,8 +146,8 @@ describe("automation.notify_user", () => {
         body: "Hello",
       } as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.artifact).toBeDefined();
   });
 
@@ -165,8 +166,8 @@ describe("automation.notify_user", () => {
         body: "Hello",
       } as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/rpc down/);
   });
 });
@@ -199,7 +200,7 @@ describe("built-in dry runs", () => {
       consumedArtifacts: {},
       config: { message: "hello", level: "warn" } as never,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.dryRun?.payload).toEqual({ level: "warn", message: "hello" });
     expect(localLogger.warn).not.toHaveBeenCalled();
   });
@@ -212,7 +213,7 @@ describe("built-in dry runs", () => {
       consumedArtifacts: {},
       config: { userId: "u-1", title: "T", body: "B" } as never,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.dryRun?.payload).toEqual({
       userId: "u-1",
       notification: { title: "T", body: "B", importance: undefined },
@@ -226,7 +227,7 @@ describe("built-in dry runs", () => {
       consumedArtifacts: {},
       config: { userId: "  ", title: "T", body: "B" } as never,
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("No recipient");
   });
 });

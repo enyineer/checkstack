@@ -1,6 +1,6 @@
-import { parseRetryAfter, type Logger } from "@checkstack/backend-api";
+import { parseRetryAfter } from "@checkstack/backend-api";
 import { failureOfStatus } from "./delivery-failure";
-import { egressErrorText } from "@checkstack/common";
+import { egressErrorText, type Logger } from "@checkstack/common";
 import type { NotificationFailureKind } from "./strategy";
 
 /**

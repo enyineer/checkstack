@@ -1,9 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
-import type {
-  SafeDatabase,
-  Logger,
-  RpcClient,
-} from "@checkstack/backend-api";
+import type { SafeDatabase, RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend-api";
 import {
   DEFAULT_LOG_STREAM_CONFIG,

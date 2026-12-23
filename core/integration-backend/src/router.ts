@@ -1,7 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import {
-  type Logger,
   type SafeDatabase,
   implementContract,
   notFound,
@@ -13,6 +12,7 @@ import {
   type ConnectionTestResult,
   resolveOptionalText,
   resolveText,
+  type Logger,
 } from "@checkstack/common";
 import { maskSecrets } from "@checkstack/secrets-common";
 import {
@@ -23,11 +23,8 @@ import {
 
 import type { ErasedIntegrationProvider } from "./provider-types";
 import type { IntegrationProviderRegistry } from "./provider-registry";
-import {
-  ConnectionNotFoundError,
-  type ConnectionStore,
-  mergeConnectionUpdate,
-} from "./connection-store";
+import type { ConnectionStore } from "@checkstack/integration-backend-api";
+import { ConnectionNotFoundError, mergeConnectionUpdate } from "./connection-store";
 import { buildConfigValidationErrorData } from "./connection-validation-error";
 import { withTimeout } from "./with-timeout";
 import * as schema from "./schema";

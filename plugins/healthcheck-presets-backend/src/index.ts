@@ -14,7 +14,7 @@ export default createBackendPlugin({
         logger.debug("🔌 Registering health check presets (Elasticsearch, RabbitMQ)...");
         env
           .getExtensionPoint(healthCheckTemplateExtensionPoint)
-          .registerTemplates({
+          .register({
             strategyId: HTTP_STRATEGY_ID,
             templates: presetTemplates,
           });

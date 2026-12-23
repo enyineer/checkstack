@@ -45,8 +45,8 @@ function unmetered(): AgentRunnerMeter {
 
 function readTool(name: string, exec: () => Promise<unknown>): RegisteredAiTool {
   return {
-    name,
-    title: "Test tool",
+    id: name,
+    label: "Test tool",
     description: `read ${name}`,
     effect: "read",
     input: z.object({}),
@@ -67,8 +67,8 @@ describe("createAgentRunner", () => {
     );
     // A destructive tool must NOT be offered.
     registry.register({
-      name: "plugin_delete",
-      title: "Test tool",
+      id: "plugin_delete",
+      label: "Test tool",
       description: "delete",
       effect: "destructive",
       input: z.object({}),
@@ -127,8 +127,8 @@ describe("createAgentRunner", () => {
     // chat. The runner must gate date inputs through dateSafeModelSchema too.
     const registry = createAiToolRegistry();
     registry.register({
-      name: "plugin_history",
-      title: "Test tool",
+      id: "plugin_history",
+      label: "Test tool",
       description: "history",
       effect: "read",
       input: z.object({ since: z.date() }),
@@ -172,7 +172,7 @@ describe("createAgentRunner", () => {
   });
 
   it("runs a contract-projected tool through the principal's client", async () => {
-    const incidentRead = defineAccessRule({ pluginId: "incident" }, { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "View incidents" });
+    const incidentRead = defineAccessRule({ plugin: { pluginId: "incident" }, label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "View incidents" });
     const listIncidents = proc({
       operationType: "query",
       userType: "authenticated",
@@ -187,10 +187,10 @@ describe("createAgentRunner", () => {
         pluginId: "incident",
         procedureKey: "listIncidents",
         exposure: {
-          title: "Test tool",
+          label: "Test tool",
           effect: "read",
           description: "list incidents",
-          name: "incident.list",
+          id: "incident.list",
         },
       }),
     );
@@ -495,8 +495,8 @@ describe("createAgentRunner", () => {
     const registry = createAiToolRegistry();
     let received: unknown;
     registry.register({
-      name: "ai_saveMemory",
-      title: "Test tool",
+      id: "ai_saveMemory",
+      label: "Test tool",
       description: "save",
       effect: "mutate",
       input: z.object({}).passthrough(),

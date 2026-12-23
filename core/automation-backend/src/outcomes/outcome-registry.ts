@@ -2,8 +2,8 @@ import type { PluginMetadata } from "@checkstack/common";
 import {
   createOwnedRegistry,
   enforceConfigBounds,
-  toJsonSchema,
 } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
 import { TARGET_DIMENSIONS } from "@checkstack/automation-common";
 import type { OutcomeSpec, RegisteredOutcome } from "@checkstack/automation-backend-api";
 

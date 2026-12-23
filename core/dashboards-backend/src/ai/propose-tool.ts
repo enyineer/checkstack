@@ -194,8 +194,8 @@ export function createDashboardsProposeTool({
   baseUrl?: () => string;
 }): RegisteredAiTool<DashboardsProposeInput, DashboardsProposeResult> {
   return {
-    name: dashboardsAiTools.propose.name,
-    title: "Propose a dashboard",
+    id: dashboardsAiTools.propose.id,
+    label: "Propose a dashboard",
     description:
       "Create a dashboard, or edit one (pass dashboardId), from a drafted list of panels. First call {{tool:dashboards.getBuildingBlocks}} for the panel types, data sources and their query fields, and use the discovery tools it names to find real ids (never invent ids). For an edit, read the dashboard with {{tool:dashboards.getDashboard}} and send the complete new panel list. The draft is validated (known panel types and data sources, valid queries and options, panels inside the 24-column grid without overlaps) and an invalid draft is rejected with every problem listed. A system dashboard sets systemId (from {{tool:catalog.listSystems}}); a global dashboard omits it and sets systemId on each query instead. Once applied, the result has the URL to open it in a browser tool and check it visually ({{tool:dashboards.inspect}} gives the same for any dashboard).",
     effect: "mutate",

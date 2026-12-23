@@ -20,8 +20,8 @@ function signals() {
 }
 
 const OTHER = createSignal({
-  pluginMetadata: testPluginMetadata({ pluginId: "other" }),
-  event: "x",
+  plugin: testPluginMetadata({ pluginId: "other" }),
+  id: "x",
   scope: "plugin",
   payloadSchema: z.object({ maintenanceId: z.string() }),
 });
@@ -31,7 +31,7 @@ describe("maintenance mute source", () => {
     let source: ProblemMuteSource | undefined;
     wireMaintenanceProblems({
       muteSources: {
-        register: ({ source: registered }) => {
+        register: (registered) => {
           source = registered;
           return { ended: async () => {} };
         },

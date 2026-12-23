@@ -34,7 +34,7 @@ describe("env API: typed object arguments", () => {
   it("registers a service from { ref, impl }", async () => {
     const registry = new ServiceRegistry();
     const { deps } = makeDeps(registry);
-    const ref = createServiceRef<{ ping: () => string }>("provider.service");
+    const ref = createServiceRef<{ ping: () => string }>({ plugin: { pluginId: "provider" }, id: "service" });
     const impl = { ping: () => "pong" };
     await registerPlugin({
       backendPlugin: createBackendPlugin({
@@ -54,7 +54,8 @@ describe("env API: typed object arguments", () => {
   it("offers an extension point from { ref, create }", async () => {
     const { deps } = makeDeps(new ServiceRegistry());
     const ref = createExtensionPoint<{ add(args: { value: string }): void }>({
-      id: "owner.things",
+      plugin: { pluginId: "owner" },
+      id: "things",
       description: "Things.",
     });
     const added: string[] = [];
@@ -170,7 +171,7 @@ describe("env API: readiness checks", () => {
 });
 
 describe("host services", () => {
-  const ref = createHostServiceRef<{ secret: string }>("test.hostService");
+  const ref = createHostServiceRef<{ secret: string }>({ plugin: { pluginId: "test" }, id: "hostService" });
 
   it("resolves for a plugin that ships with the platform", async () => {
     const registry = new ServiceRegistry();
@@ -188,7 +189,7 @@ describe("host services", () => {
       registry.get(ref, testPluginMetadata({ pluginId: "third-party" })),
     ).rejects.toThrow(/host service/);
     // A plugin-facing service still resolves for the same plugin.
-    const plain = createServiceRef<string>("test.plain");
+    const plain = createServiceRef<string>({ plugin: { pluginId: "test" }, id: "plain" });
     registry.register(plain, "ok");
     expect(await registry.get(plain, testPluginMetadata({ pluginId: "third-party" }))).toBe("ok");
     registry.allowHostServices({ pluginId: "third-party" });

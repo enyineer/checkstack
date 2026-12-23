@@ -1,6 +1,6 @@
 import { type NotificationPayload, type NotificationSendContext } from "@checkstack/notification-backend-api";
 import { describe, it, expect, mock } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   buildDiscordMessage,
   createDiscordStrategy,
@@ -83,7 +83,7 @@ describe("discord threading", () => {
     const result = await strategy.send(ctx({ notification: { thread: { event: "start" } } }));
     expect(new URL(calls[0]!.url).searchParams.get("wait")).toBe("true");
     expect(result).toMatchObject({
-      success: true,
+      ok: true,
       externalId: "555",
       threadRoot: {
         externalId: "555",
@@ -95,7 +95,7 @@ describe("discord threading", () => {
   it("returns no root for an unthreaded notification", async () => {
     const { strategy } = scripted({ responses: [{ status: 200, json: { id: "1", channel_id: "2" } }] });
     const result = await strategy.send(ctx({ notification: {} }));
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.threadRoot).toBeUndefined();
   });
 
@@ -104,7 +104,7 @@ describe("discord threading", () => {
     const result = await strategy.send(
       ctx({ notification: { thread: { event: "update", root } } }),
     );
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.threadRoot).toBeUndefined();
     expect(calls).toHaveLength(1);
     const embeds = calls[0]!.body.embeds as Array<{ description: string }>;
@@ -133,7 +133,7 @@ describe("discord threading", () => {
     const result = await strategy.send(
       ctx({ notification: { thread: { event: "resolve", root } } }),
     );
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.threadRoot).toBeUndefined();
     expect(calls[0]!.method).toBe("PATCH");
     expect(calls[0]!.url).toBe(
@@ -156,7 +156,7 @@ describe("discord threading", () => {
     );
     expect(calls).toHaveLength(2);
     expect(result).toMatchObject({
-      success: true,
+      ok: true,
       threadRoot: { externalId: "600", meta: { channelId: "777" } },
     });
     const embeds = calls[1]!.body.embeds as Array<{ description?: string }>;
@@ -170,7 +170,7 @@ describe("discord threading", () => {
     const result = await strategy.send(
       ctx({ notification: { thread: { event: "resolve", root } } }),
     );
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(calls).toHaveLength(2);
   });
 });
@@ -245,7 +245,7 @@ describe("discord sendDigest", () => {
       layoutConfig: undefined,
       logger,
     });
-    expect(result).toMatchObject({ success: true, externalId: "9" });
+    expect(result).toMatchObject({ ok: true, externalId: "9" });
     expect(calls).toHaveLength(1);
     expect(JSON.stringify(calls[0]!.body)).toContain("Digest: 1 notification");
   });

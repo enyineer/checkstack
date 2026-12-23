@@ -92,10 +92,13 @@ describe("RouteGuard", () => {
   it("titles a refused page with its one h1, and says once who may open it", () => {
     // Regression: a team-only user opening /systems/map directly got an
     // Access denied card and a page with no h1 at all.
-    const route = createRoutes("guard-test", {
-      map: {
-        path: "/map",
-        ia: { parent: IaNodes.explore, label: "System map", icon: "Map" },
+    const route = createRoutes({
+      plugin: { pluginId: "guard-test" },
+      routes: {
+        map: {
+          path: "/map",
+          ia: { parent: IaNodes.explore, label: "System map", icon: "Map" },
+        },
       },
     }).routes.map;
     pluginRegistry.register(

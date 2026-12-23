@@ -9,7 +9,7 @@ const MIN = 60_000;
 const meta = { pluginId: "fakesatellite" };
 const fixtureSatelliteKind = defineProblemKind({
   plugin: meta,
-  localId: "disconnected",
+  id: "disconnected",
   label: "Satellite disconnected",
   description: "A satellite stopped sending heartbeats.",
   icon: "SatelliteDish",
@@ -17,7 +17,7 @@ const fixtureSatelliteKind = defineProblemKind({
   evidence: new Versioned({ version: 1, schema: z.object({ lastSeenAt: z.string() }) }),
   gate: {
     by: "rule",
-    rule: defineAccessRule(meta, { label: "Satellite", labelPlural: "Satellites", resource: "satellite", level: "read", description: "Read" }),
+    rule: defineAccessRule({ plugin: meta, label: "Satellite", labelPlural: "Satellites", resource: "satellite", level: "read", description: "Read" }),
   },
   gateId: (key) => key.satelliteId,
   recovery: { defaultMs: 2 * MIN },

@@ -55,7 +55,7 @@ import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend
 import * as schema from "./schema";
 import {
   createTriageChangeNotifier,
-  triageIssuesExtensionPoint,
+  triageIssueSourceExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend-api";
 import { createTracestreamTriageSource } from "./triage-source";
@@ -216,7 +216,7 @@ export default createBackendPlugin({
         });
         // Contribute streams with a recent signal-worthy event to triage
         // (Home + the AI `system.issues` tool), gated per stream id.
-        env.getExtensionPoint(triageIssuesExtensionPoint).register(
+        env.getExtensionPoint(triageIssueSourceExtensionPoint).register(
           createTracestreamTriageSource({ db, notifier: triageNotifier }),
         );
 

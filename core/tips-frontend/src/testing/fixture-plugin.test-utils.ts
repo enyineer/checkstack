@@ -34,7 +34,9 @@ export const widgetsPluginMetadata = definePluginMetadata({
   title: "Widgets",
 });
 
-const widgetResource = defineResource(widgetsPluginMetadata, "widget", {
+const widgetResource = defineResource({
+  plugin: widgetsPluginMetadata,
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: {
@@ -53,7 +55,7 @@ const WidgetSchema = z.object({ id: z.string(), name: z.string().max(200) });
 export const widgetsContract = {
   listWidgets: proc({
     ai: {
-      title: "Test tool",
+      label: "Test tool",
       effect: "read",
       description: "List the widgets with their ids and names.",
     },
@@ -71,7 +73,7 @@ export const widgetsContract = {
       idempotent: false,
     },
     ai: {
-      title: "Test tool",
+      label: "Test tool",
       effect: "mutate",
       description: "Create a new widget with a name.",
       preview: { summary: 'Create widget "{input.name}".' },
@@ -86,14 +88,17 @@ export const widgetsContract = {
     .output(WidgetSchema),
 };
 
-export const widgetsRoutes = createRoutes("widgets", {
-  home: {
-    path: "/",
-    ia: { parent: IaNodes.systems, icon: "Box", label: "Widgets", order: 90 },
-  },
-  galleries: {
-    path: "/galleries",
-    ia: { parent: IaNodes.systems, icon: "Boxes", label: "Galleries", order: 91 },
+export const widgetsRoutes = createRoutes({
+  plugin: { pluginId: "widgets" },
+  routes: {
+    home: {
+      path: "/",
+      ia: { parent: IaNodes.systems, icon: "Box", label: "Widgets", order: 90 },
+    },
+    galleries: {
+      path: "/galleries",
+      ia: { parent: IaNodes.systems, icon: "Boxes", label: "Galleries", order: 91 },
+    },
   },
 });
 
@@ -104,8 +109,8 @@ export const widgetsTourContribution = defineTourContribution({
   chapters: [
     defineTourChapter({
       plugin: widgetsPluginMetadata,
-      key: "widgets",
-      title: "Widgets",
+      id: "widgets",
+      label: "Widgets",
       promise: "Widgets are the things you look after.",
       order: 20,
       since: "1.0.0",
@@ -184,7 +189,9 @@ export const gadgetsPluginMetadata = definePluginMetadata({
   title: "Gadgets",
 });
 
-const gadgetResource = defineResource(gadgetsPluginMetadata, "gadget", {
+const gadgetResource = defineResource({
+  plugin: gadgetsPluginMetadata,
+  id: "gadget",
   label: "Gadget",
   labelPlural: "Gadgets",
   levels: {
@@ -203,7 +210,7 @@ export const gadgetsContract = {
       idempotent: false,
     },
     ai: {
-      title: "Test tool",
+      label: "Test tool",
       effect: "mutate",
       description: "Create a new gadget with a name.",
       preview: { summary: 'Create gadget "{input.name}".' },
@@ -218,10 +225,13 @@ export const gadgetsContract = {
     .output(z.object({ id: z.string(), name: z.string().max(200) })),
 };
 
-export const gadgetsRoutes = createRoutes("gadgets", {
-  home: {
-    path: "/",
-    ia: { parent: IaNodes.monitors, icon: "Wrench", label: "Gadgets", order: 90 },
+export const gadgetsRoutes = createRoutes({
+  plugin: { pluginId: "gadgets" },
+  routes: {
+    home: {
+      path: "/",
+      ia: { parent: IaNodes.monitors, icon: "Wrench", label: "Gadgets", order: 90 },
+    },
   },
 });
 

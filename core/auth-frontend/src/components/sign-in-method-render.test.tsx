@@ -29,7 +29,7 @@ const strategy = {
 describe("sign-in method rendering", () => {
   it("renders a custom flow through SignInMethodSlot, keyed by the strategy's slot id", () => {
     const seen: SignInMethodContext[] = [];
-    const ext = extensionScope({ pluginId: "acme" });
+    const ext = extensionScope({ plugin: { pluginId: "acme" } });
     pluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "acme" }),

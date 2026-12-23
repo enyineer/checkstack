@@ -6,6 +6,7 @@ import {
   maintenanceResourceTypes,
   maintenanceRoutes,
   type MaintenanceWithSystems,
+  pluginMetadata,
 } from "@checkstack/maintenance-common";
 import {
   defineTriageIssueKind,
@@ -27,7 +28,8 @@ import {
  * expected: triage demotes them instead of raising them.
  */
 export const MAINTENANCE_TRIAGE_KIND = defineTriageIssueKind({
-  id: "maintenance.maintenance",
+  plugin: pluginMetadata,
+  id: "maintenance",
   label: "Maintenance",
   reason: "Maintenance",
   // healthcheck's kind: ignored when health checks are not installed.
@@ -121,8 +123,8 @@ export function createMaintenanceTriageSource({
   notifier?: TriageChangeNotifier;
 }): TriageIssueSource {
   return {
-    sourceId: MAINTENANCE_TRIAGE_SOURCE_ID,
-    title: "Maintenance",
+    id: MAINTENANCE_TRIAGE_SOURCE_ID,
+    label: "Maintenance",
     kinds: [MAINTENANCE_TRIAGE_KIND],
     accessRule: maintenanceAccess.maintenance.read,
     readAll: async () =>
@@ -259,8 +261,8 @@ export function createMaintenanceTaskSource({
   now?: () => Date;
 }): TriageTaskSource {
   return {
-    sourceId: MAINTENANCE_TASK_SOURCE_ID,
-    title: "Maintenance",
+    id: MAINTENANCE_TASK_SOURCE_ID,
+    label: "Maintenance",
     kinds: [MAINTENANCE_SOON_TASK_KIND, MAINTENANCE_UPCOMING_TASK_KIND],
     readForPrincipal: async ({ principal, systemIds }) => {
       const maintenances = await service.listMaintenances({

@@ -13,7 +13,8 @@
  * resumed the run makes this a no-op (`loadWaitLock` finds nothing).
  * Mirrors the delay / dwell consumer wiring.
  */
-import type { Logger, WorkerDefinition } from "@checkstack/backend-api";
+import type { WorkerDefinition } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { z } from "zod";
 import { waitTimeoutWorker } from "../jobs";
 

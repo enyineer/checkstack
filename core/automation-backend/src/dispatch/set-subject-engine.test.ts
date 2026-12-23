@@ -6,7 +6,6 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned, defineHook } from "@checkstack/backend-api";
 import {
   AutomationDefinitionSchema,
   entityRef,
@@ -16,7 +15,12 @@ import { createActionRegistry } from "../action-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
 import { defineArtifactType, type ActionDefinition } from "@checkstack/automation-backend-api";
 import { createTriggerRegistry } from "../trigger-registry";
-import { definePluginMetadata, testPluginMetadata } from "@checkstack/common";
+import {
+  definePluginMetadata,
+  testPluginMetadata,
+  Versioned,
+  defineHook,
+} from "@checkstack/common";
 import { lookupOf, sampleCatalog } from "../outcomes/fake-target-providers";
 import { createOutcomeRegistry } from "../outcomes/outcome-registry";
 import type { DispatchDeps } from "./types";
@@ -42,7 +46,7 @@ const openIncident = defineAction({ category: "Test",
   }),
   produces: incidentArtifact,
   execute: async (ctx) => ({
-    success: true,
+    ok: true,
     artifact: { id: "inc-1", systemIds: ctx.config.systems.split(",") },
   }),
 });
@@ -88,7 +92,7 @@ function setup() {
       id: "jira_issue",
       label: "Jira issue",
       payloadSchema: z.object({ issueKey: z.string() }),
-      hook: defineHook({ id: "test.jira-issue", payload: z.object({ issueKey: z.string() }) }),
+      hook: defineHook({ plugin: { pluginId: "test" }, id: "jira-issue", payload: z.object({ issueKey: z.string() }) }),
     }),
     testPlugin,
   );
@@ -97,7 +101,7 @@ function setup() {
       id: "system_changed",
       label: "System changed",
       payloadSchema: z.object({ systemId: entityRef("catalog.system") }),
-      hook: defineHook({ id: "test.system-changed", payload: z.object({ systemId: entityRef("catalog.system") }) }),
+      hook: defineHook({ plugin: { pluginId: "test" }, id: "system-changed", payload: z.object({ systemId: entityRef("catalog.system") }) }),
     }),
     testPlugin,
   );

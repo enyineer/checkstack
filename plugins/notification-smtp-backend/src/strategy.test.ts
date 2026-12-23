@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   createSmtpStrategy,
   type SmtpMailOptions,
@@ -71,12 +71,12 @@ describe("smtp threading", () => {
   it("does not thread or return a root outside a thread", async () => {
     const { send } = setup();
     const result = await send();
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.threadRoot).toBeUndefined();
   });
 
   it("reports transport failures and missing config", async () => {
-    expect((await setup({ fail: true }).send()).success).toBe(false);
+    expect((await setup({ fail: true }).send()).ok).toBe(false);
     const strategy = createSmtpStrategy();
     const result = await strategy.send({
       user: { userId: "u" },
@@ -87,7 +87,7 @@ describe("smtp threading", () => {
       layoutConfig: undefined,
       logger,
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
   });
 });
 
@@ -110,7 +110,7 @@ describe("smtp sendDigest", () => {
       layoutConfig: undefined,
       logger,
     });
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(result.threadRoot).toBeUndefined();
     expect(mails).toHaveLength(1);
     expect(mails[0]!.subject).toBe("Digest: 1 notification");

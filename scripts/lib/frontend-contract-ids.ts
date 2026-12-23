@@ -14,6 +14,12 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
+import {
+  declaredIdOf,
+  pluginIdOfArgument,
+  propertyOf,
+  stringOf,
+} from "./declared-ids";
 
 export const CONTRACT_IDS_FIXTURE =
   "scripts/fixtures/frontend-contract-ids.json";
@@ -84,70 +90,10 @@ function packageOf({
   return undefined;
 }
 
-function pluginIdOf({ dir }: { dir: string }): string | undefined {
-  for (const candidate of ["src/plugin-metadata.ts", "src/pluginMetadata.ts"]) {
-    try {
-      const text = readFileSync(path.join(dir, candidate), "utf8");
-      const match = /pluginId:\s*"([^"]+)"/.exec(text);
-      if (match) return match[1];
-    } catch {
-      // not there
-    }
-  }
-  return undefined;
-}
-
-function stringOf({ node }: { node: ts.Node | undefined }): string | undefined {
-  return node !== undefined &&
-    (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
-    ? node.text
-    : undefined;
-}
-
 function propertyName({ name }: { name: ts.PropertyName }): string | undefined {
   return ts.isIdentifier(name) || ts.isStringLiteral(name)
     ? name.text
     : undefined;
-}
-
-function idProperty({
-  node,
-}: {
-  node: ts.Node | undefined;
-}): string | undefined {
-  if (node === undefined || !ts.isObjectLiteralExpression(node))
-    return undefined;
-  for (const property of node.properties) {
-    if (
-      ts.isPropertyAssignment(property) &&
-      propertyName({ name: property.name }) === "id"
-    ) {
-      return stringOf({ node: property.initializer });
-    }
-  }
-  return undefined;
-}
-
-/** Where a `defineMessages` call gets its plugin id: its first argument, else the package's metadata. */
-function messagesPluginId({
-  metadataArg,
-  dir,
-}: {
-  metadataArg: ts.Expression | undefined;
-  dir: string;
-}): string | undefined {
-  if (metadataArg && ts.isObjectLiteralExpression(metadataArg)) {
-    for (const property of metadataArg.properties) {
-      if (
-        ts.isPropertyAssignment(property) &&
-        propertyName({ name: property.name }) === "pluginId"
-      ) {
-        const literal = stringOf({ node: property.initializer });
-        if (literal !== undefined) return literal;
-      }
-    }
-  }
-  return pluginIdOf({ dir });
 }
 
 /** Record the ids declared by one call expression, when it is one of the id-minting calls. */
@@ -161,27 +107,38 @@ function collectCall({
   result: ContractIds;
 }): void {
   if (!ts.isIdentifier(node.expression)) return;
+  const [options] = node.arguments;
+  const declared = () =>
+    declaredIdOf({ call: node, root: ROOT, dir: owner.dir });
   switch (node.expression.text) {
     case "createSlot": {
-      const id = stringOf({ node: node.arguments[0] });
+      const id = declared();
       if (id !== undefined) result.slots[id] = owner.name;
       break;
     }
     // The platform's own kinds, whose ids predate the `<pluginId>.<name>` rule.
-    case "registerFieldKind":
+    case "registerFieldKind": {
+      const id = stringOf({ node: propertyOf({ object: options, name: "id" }) });
+      if (id !== undefined) result.fieldKinds[id] = owner.name;
+      break;
+    }
     case "defineFieldKind": {
-      const id = idProperty({ node: node.arguments[0] });
+      const id = declared();
       if (id !== undefined) result.fieldKinds[id] = owner.name;
       break;
     }
     case "defineOptionsResolver": {
-      const id = idProperty({ node: node.arguments[0] });
+      const id = declared();
       if (id !== undefined) result.optionsResolvers[id] = owner.name;
       break;
     }
     case "defineMessages": {
-      const [metadataArg, messagesArg] = node.arguments;
-      const pluginId = messagesPluginId({ metadataArg, dir: owner.dir });
+      const messagesArg = propertyOf({ object: options, name: "messages" });
+      const pluginId = pluginIdOfArgument({
+        argument: propertyOf({ object: options, name: "plugin" }),
+        root: ROOT,
+        dir: owner.dir,
+      });
       if (
         pluginId &&
         messagesArg &&

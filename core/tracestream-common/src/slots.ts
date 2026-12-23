@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createSlot } from "@checkstack/frontend-api";
 
 /**
@@ -35,4 +36,4 @@ export const TraceCorrelationsSlot = createSlot<{
   endTs: Date;
   /** Service name of the trace's root span. */
   rootServiceName: string;
-}>("tracestream.trace-correlations");
+}>({ plugin: pluginMetadata, id: "trace-correlations" });

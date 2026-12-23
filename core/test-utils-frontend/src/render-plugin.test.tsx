@@ -32,7 +32,9 @@ import {
 // ---- a small plugin under test -------------------------------------------
 
 const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "widgets" });
-const widgetResource = defineResource(pluginMetadata, "widget", {
+const widgetResource = defineResource({
+  plugin: pluginMetadata,
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: {
@@ -44,13 +46,13 @@ const widgetResource = defineResource(pluginMetadata, "widget", {
 const WidgetSchema = z.object({ id: z.string(), name: z.string() });
 const widgetContract = {
   listWidgets: proc({
-    ai: { title: "Test tool", effect: "read", description: "List widgets." },
+    ai: { label: "Test tool", effect: "read", description: "List widgets." },
     userType: "authenticated",
     access: [widgetResource.rules.read],
     instanceAccess: { by: "type" },
   }).output(z.object({ widgets: z.array(WidgetSchema) })),
   deleteWidget: proc({
-    ai: { title: "Test tool", effect: "destructive", description: "Delete a widget." },
+    ai: { label: "Test tool", effect: "destructive", description: "Delete a widget." },
     userType: "authenticated",
     access: [widgetResource.rules.manage],
     instanceAccess: { by: "id", idParam: "id" },
@@ -58,11 +60,12 @@ const widgetContract = {
     .input(z.object({ id: z.string() }))
     .output(z.object({ deleted: z.boolean() })),
 };
-const WidgetApi = createClientDefinition(widgetContract, pluginMetadata);
+const WidgetApi = createClientDefinition({ plugin: pluginMetadata, contract: widgetContract });
 
-const widgetRoutes = createRoutes(
-  "widgets",
-  {
+const widgetRoutes = createRoutes({
+  plugin: { pluginId: "widgets" },
+  mount: "/widgets",
+  routes: {
     list: {
       path: "/",
       ia: {
@@ -76,8 +79,7 @@ const widgetRoutes = createRoutes(
       ia: { parentRoute: "list", label: "Widget" },
     },
   },
-  { mount: "/widgets" },
-);
+});
 
 function WidgetsPage() {
   const client = usePluginClient(WidgetApi);
@@ -118,7 +120,7 @@ function WidgetMenuItem() {
   return <a href="/widgets">Widgets</a>;
 }
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 const widgetsPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [

@@ -77,7 +77,7 @@ type Dashboard = z.infer<typeof DashboardSchema>;
 
 ### DashboardDataSourceMetadata
 ```ts
-interface DashboardDataSourceMetadata extends SlotOrdering { dataSourceId: string; label: Text; description: Text; icon?: DashboardIcon; produces: DataFrameKind[]; defaultQuery: (args: { systemId: string; }) => QueryDocument; normalizeQuery: (query: QueryDocument) => QueryDocument; describeQuery: (query: QueryDocument) => string; useQueryData: (args: DataSourceUseQueryDataArgs) => DataSourceQueryResult; }
+interface DashboardDataSourceMetadata extends SlotOrdering { id: string; label: Text; description: Text; icon?: DashboardIcon; produces: DataFrameKind[]; defaultQuery: (args: { systemId: string; }) => QueryDocument; normalizeQuery: (query: QueryDocument) => QueryDocument; describeQuery: (query: QueryDocument) => string; useQueryData: (args: DataSourceUseQueryDataArgs) => DataSourceQueryResult; }
 ```
 
 ### DashboardDataSourceSlot
@@ -87,7 +87,7 @@ const DashboardDataSourceSlot: SlotDefinition<DataSourceQueryEditorProps, Dashbo
 
 ### DashboardDataSourceSpec
 ```ts
-interface DashboardDataSourceSpec<Q extends DataSourceQuery = DataSourceQuery> { dataSourceId: string; label: Text; description: Text; produces: DataFrameKind[]; querySchema: z.ZodType<Q>; queryVersion: number; queryMigrations?: MigrationChain<StoredDocument>; category?: Text; docsUrl?: string; since?: string; requiredFields: Array<keyof Q & string>; ai: DataSourceAiGuide<Q>; requiredCapabilities: readonly string[]; }
+interface DashboardDataSourceSpec<Q extends DataSourceQuery = DataSourceQuery> { id: string; label: Text; description: Text; produces: DataFrameKind[]; query: Versioned<Q>; category?: Text; docsUrl?: string; since?: string; requiredFields: Array<keyof Q & string>; ai: DataSourceAiGuide<Q>; requiredCapabilities: readonly string[]; }
 ```
 
 ### DashboardExport
@@ -162,7 +162,7 @@ const DashboardVisibilitySchema: z.ZodEnum<{ public: "public"; authenticated: "a
 
 ### DashboardVisualizationMetadata
 ```ts
-interface DashboardVisualizationMetadata extends SlotOrdering { visualizationId: string; label: Text; description: Text; icon?: DashboardIcon; acceptsQueries: boolean; accepts: DataFrameKind[]; optionsSchema: VisualizationOptionsSchema; optionsVersion: number; optionsMigrations?: MigrationChain<StoredDocument>; defaultOptions: Record<string, unknown>; defaultSize: { w: number; h: number; }; minSize?: { w: number; h: number; }; chrome?: "card" | "none"; newPanelTitle?: Text; OptionsEditor?: React.ComponentType<VisualizationOptionsEditorProps>; }
+interface DashboardVisualizationMetadata extends SlotOrdering { id: string; label: Text; description: Text; icon?: DashboardIcon; acceptsQueries: boolean; accepts: DataFrameKind[]; options: Versioned<StoredDocument>; defaultOptions: Record<string, unknown>; defaultSize: { w: number; h: number; }; minSize?: { w: number; h: number; }; chrome?: "card" | "none"; newPanelTitle?: Text; OptionsEditor?: React.ComponentType<VisualizationOptionsEditorProps>; }
 ```
 
 ### DashboardVisualizationSlot
@@ -172,7 +172,7 @@ const DashboardVisualizationSlot: SlotDefinition<VisualizationProps, DashboardVi
 
 ### DashboardVisualizationSpec
 ```ts
-interface DashboardVisualizationSpec { id: string; visualizationId: string; label: Text; description: Text; acceptsQueries: boolean; accepts: DataFrameKind[]; defaultSize: { w: number; h: number; }; minSize?: { w: number; h: number; }; chrome?: "card" | "none"; optionsSchema: VisualizationOptionsSchema; optionsVersion: number; optionsMigrations?: MigrationChain<StoredDocument>; defaultOptions: Record<string, unknown>; useFor: string; }
+interface DashboardVisualizationSpec { id: string; label: Text; description: Text; acceptsQueries: boolean; accepts: DataFrameKind[]; defaultSize: { w: number; h: number; }; minSize?: { w: number; h: number; }; chrome?: "card" | "none"; options: Versioned<DataSourceQuery>; defaultOptions: Record<string, unknown>; useFor: string; }
 ```
 
 ### DashboardWallPayload
@@ -197,12 +197,12 @@ const DashboardWallScopeSchema: z.ZodObject<{ kind: z.ZodLiteral<"dashboard">; d
 
 ### DashboardWidgetSpec
 ```ts
-interface DashboardWidgetSpec { widgetId: string; title: Text; description: Text; defaultSize: { w: number; h: number; }; category?: Text; docsUrl?: string; since?: string; }
+interface DashboardWidgetSpec { id: string; label: Text; description: Text; defaultSize: { w: number; h: number; }; category?: Text; docsUrl?: string; since?: string; }
 ```
 
 ### DashboardsApi
 ```ts
-const DashboardsApi: ClientDefinition<{ listDashboards: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "rol ...[len=14406 sha1=deceebdde73f]
+const DashboardsApi: ClientDefinition<{ listDashboards: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "rol ...[len=14406 sha1=9e85ea51c6f8]
 ```
 
 ### DataFrame
@@ -263,11 +263,6 @@ type DividerOptions = z.infer<typeof DividerOptionsSchema>;
 ### DividerOptionsSchema
 ```ts
 const DividerOptionsSchema: z.ZodObject<{ style: z.ZodDefault<z.ZodEnum<{ solid: "solid"; dashed: "dashed"; dotted: "dotted"; }>>; tone: z.ZodDefault<z.ZodEnum<{ subtle: "subtle"; accent: "accent"; }>>; }, z.core.$strip>
-```
-
-### DocumentVersioning
-```ts
-interface DocumentVersioning { version: number; migrations?: MigrationChain<unknown>; }
 ```
 
 ### ExploreQuerySeed
@@ -537,7 +532,7 @@ type TimeSeriesOptions = z.infer<typeof TimeSeriesOptionsSchema>;
 
 ### TimeSeriesOptionsSchema
 ```ts
-const TimeSeriesOptionsSchema: z.ZodObject<{ style: z.ZodDefault<z.ZodEnum<{ line: "line"; area: "area"; bars: "bars"; }>>; stacked: z.ZodDefault<z.ZodBoolean>; unit: z.ZodDefault<z.ZodString>; decimals: z.ZodOptional<z.ZodNumber>; min: z.ZodOptional<z.ZodNumber>; max: z.ZodOptional<z.ZodNumber>; legend: z.ZodDefault<z.ZodEnum<{ hidden: "hidden"; right: "right"; bottom: "bottom"; }>>; legendValues: z.ZodDefault<z.ZodBoolean>; lineWidth: z.ZodDefault<z.ZodNumber>; fillOpacity: z.ZodDefault<z.ZodNumber>; connectNulls: z.ZodDefault<z.ZodBoolean>; thresholds: z.ZodDefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ none: "none"; absolute: "absolute"; }>>; base: z.ZodDefault<z.ZodEnum<{ info: "info"; down: "down"; ok: "ok"; warn: "warn"; primary: "primary"; muted: "muted"; }>>; steps: z.ZodDefault<z.ZodArray<z.ZodObject<{ value: z.ZodNumber; color: z.ZodEnum<{ info: "info"; down: "down"; ok: "ok"; warn: "warn"; primary: "primary"; muted: "muted"; }>; }, z.core.$strip>>>; }, z.core.$strip>>; thresholdDisplay: z.ZodDefault<z.ZodEnum<{ line: "line"; off: "off"; area: "area"; }>>; }, z.core.$strip>
+const TimeSeriesOptionsSchema: z.ZodObject<{ style: z.ZodDefault<z.ZodEnum<{ line: "line"; area: "area"; bars: "bars"; }>>; stacked: z.ZodDefault<z.ZodBoolean>; unit: z.ZodDefault<z.ZodString>; decimals: z.ZodOptional<z.ZodNumber>; min: z.ZodOptional<z.ZodNumber>; max: z.ZodOptional<z.ZodNumber>; legend: z.ZodDefault<z.ZodEnum<{ hidden: "hidden"; bottom: "bottom"; right: "right"; }>>; legendValues: z.ZodDefault<z.ZodBoolean>; lineWidth: z.ZodDefault<z.ZodNumber>; fillOpacity: z.ZodDefault<z.ZodNumber>; connectNulls: z.ZodDefault<z.ZodBoolean>; thresholds: z.ZodDefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ none: "none"; absolute: "absolute"; }>>; base: z.ZodDefault<z.ZodEnum<{ info: "info"; down: "down"; ok: "ok"; warn: "warn"; primary: "primary"; muted: "muted"; }>>; steps: z.ZodDefault<z.ZodArray<z.ZodObject<{ value: z.ZodNumber; color: z.ZodEnum<{ info: "info"; down: "down"; ok: "ok"; warn: "warn"; primary: "primary"; muted: "muted"; }>; }, z.core.$strip>>>; }, z.core.$strip>>; thresholdDisplay: z.ZodDefault<z.ZodEnum<{ line: "line"; off: "off"; area: "area"; }>>; }, z.core.$strip>
 ```
 
 ### TimeSeriesPoint
@@ -563,11 +558,6 @@ const UpdateDashboardInputSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodOpt
 ### VisualizationOptionsEditorProps
 ```ts
 interface VisualizationOptionsEditorProps { options: Record<string, unknown>; onChange: (options: Record<string, unknown>) => void; }
-```
-
-### VisualizationOptionsSchema
-```ts
-type VisualizationOptionsSchema = z.ZodType<Record<string, unknown>, Record<string, unknown>>;
 ```
 
 ### VisualizationProps
@@ -655,11 +645,6 @@ const WidgetPanelOptionsSchema: z.ZodObject<{ widgetId: z.ZodDefault<z.ZodString
 function applyLegend({ frames, legend, }: { frames: DataFrame[]; legend: string | undefined; }): DataFrame[]
 ```
 
-### assertDocumentVersioning
-```ts
-function assertDocumentVersioning({ versioning, what, }: { versioning: DocumentVersioning; what: string; }): void
-```
-
 ### buildExploreQueryHref
 ```ts
 function buildExploreQueryHref(seed: ExploreQuerySeed): string
@@ -677,7 +662,7 @@ function collectSeries({ frames }: { frames: DataFrame[]; }): TimeSeries[]
 
 ### currentVisualizationOptions
 ```ts
-function currentVisualizationOptions({ metadata, options, }: { metadata: Pick<DashboardVisualizationMetadata, "optionsVersion" | "optionsMigrations">; options: Record<string, unknown>; }): Record<string, unknown>
+function currentVisualizationOptions({ metadata, options, }: { metadata: Pick<DashboardVisualizationMetadata, "options">; options: Record<string, unknown>; }): Record<string, unknown>
 ```
 
 ### dashboardStatusToKind
@@ -702,7 +687,7 @@ const dashboardsCapabilities: Record<"view" | "build" | "viewPublished" | "setHo
 
 ### dashboardsContract
 ```ts
-const dashboardsContract: { listDashboards: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "roles"; team: " ...[len=14393 sha1=54e71511bb13]
+const dashboardsContract: { listDashboards: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "roles"; team: " ...[len=14393 sha1=ab0f5ac41bb9]
 ```
 
 ### dashboardsHomeRule
@@ -742,22 +727,22 @@ function defineDashboardDataSource<Q extends QueryDocument>(props: { scope: Exte
 
 ### defineDashboardDataSourceSpec
 ```ts
-function defineDashboardDataSourceSpec<Q extends DataSourceQuery>({ pluginMetadata, id, queryVersion, ...rest }: { pluginMetadata: Pick<PluginMetadata, "pluginId">; id: string; queryVersion?: number; ai: DataSourceAiGuide<NoInfer<Q>>; } & Omit<DashboardDataSourceSpec<Q>, "dataSourceId" | "ai" | "queryVersion">): DashboardDataSourceSpec<Q>
+function defineDashboardDataSourceSpec<Q extends DataSourceQuery>({ plugin, id, ...rest }: { plugin: Pick<PluginMetadata, "pluginId">; id: string; ai: DataSourceAiGuide<NoInfer<Q>>; } & Omit<DashboardDataSourceSpec<Q>, "id" | "ai">): DashboardDataSourceSpec<Q>
 ```
 
 ### defineDashboardVisualization
 ```ts
-function defineDashboardVisualization<S extends VisualizationOptionsSchema>(input: { scope: ExtensionScope; id: string; optionsSchema: S; optionsVersion?: number; defaultOptions: z.input<NoInfer<S>>; } & Omit<DashboardVisualizationMetadata, "visualizationId" | "optionsSchema" | "defaultOptions" | "optionsVersion"> & ({ component: React.ComponentType<VisualizationProps>; load?: never; } | { load: () => Promise<{ default: React.ComponentType<VisualizationProps>; }>; component?: never; })): Extension<SlotDefinition<VisualizationProps, DashboardVisualizationMetadata>>
+function defineDashboardVisualization<T extends StoredDocument, TIn extends StoredDocument>(input: { scope: ExtensionScope; id: string; options: Versioned<T, TIn>; defaultOptions: NoInfer<TIn>; } & Omit<DashboardVisualizationMetadata, "id" | "options" | "defaultOptions"> & ({ component: React.ComponentType<VisualizationProps>; load?: never; } | { load: () => Promise<{ default: React.ComponentType<VisualizationProps>; }>; component?: never; })): Extension<SlotDefinition<VisualizationProps, DashboardVisualizationMetadata>>
 ```
 
 ### defineDashboardWidgetSpec
 ```ts
-function defineDashboardWidgetSpec({ pluginMetadata, id, ...rest }: { pluginMetadata: Pick<PluginMetadata, "pluginId">; id: string; } & Omit<DashboardWidgetSpec, "widgetId">): DashboardWidgetSpec
+function defineDashboardWidgetSpec({ plugin, id, ...rest }: { plugin: Pick<PluginMetadata, "pluginId">; id: string; } & Omit<DashboardWidgetSpec, "id">): DashboardWidgetSpec
 ```
 
 ### defineVisualizationSpec
 ```ts
-function defineVisualizationSpec<S extends VisualizationOptionsSchema>(spec: Omit<DashboardVisualizationSpec, "visualizationId" | "optionsSchema" | "defaultOptions" | "optionsVersion"> & { visualizationId: string; optionsSchema: S; optionsVersion?: number; defaultOptions: z.input<NoInfer<S>>; }): DashboardVisualizationSpec
+function defineVisualizationSpec<T extends DataSourceQuery, TIn extends DataSourceQuery>({ plugin, id, ...rest }: Omit<DashboardVisualizationSpec, "id" | "options" | "defaultOptions"> & { plugin: Pick<PluginMetadata, "pluginId">; id: string; options: Versioned<T, TIn>; defaultOptions: NoInfer<TIn>; }): DashboardVisualizationSpec
 ```
 
 ### describePublicAccessGap
@@ -782,7 +767,7 @@ function framesToTable({ frames, reducer, }: { frames: DataFrame[]; reducer?: Re
 
 ### migrateStoredDocument
 ```ts
-function migrateStoredDocument({ document, versioning, }: { document: StoredDocument; versioning: DocumentVersioning; }): StoredDocument
+function migrateStoredDocument({ document, versioned, }: { document: StoredDocument; versioned: Pick<Versioned<StoredDocument>, "version" | "migrations">; }): StoredDocument
 ```
 
 ### parseOptions
@@ -807,7 +792,7 @@ function reduceSeries({ points, reducer, }: { points: TimeSeriesPoint[]; reducer
 
 ### resolveDataSourceRequirement
 ```ts
-function resolveDataSourceRequirement({ spec, }: { spec: Pick<DashboardDataSourceSpec, "dataSourceId" | "label" | "requiredCapabilities">; }): DataSourceRequirement
+function resolveDataSourceRequirement({ spec, }: { spec: Pick<DashboardDataSourceSpec, "id" | "label" | "requiredCapabilities">; }): DataSourceRequirement
 ```
 
 ### stampDocumentVersion

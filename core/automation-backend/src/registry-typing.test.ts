@@ -8,8 +8,12 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { defineHook, Versioned } from "@checkstack/backend-api";
-import { entityKind, testPluginMetadata } from "@checkstack/common";
+import {
+  entityKind,
+  testPluginMetadata,
+  defineHook,
+  Versioned,
+} from "@checkstack/common";
 
 import { defineAction, defineArtifactType, defineTrigger, type DefinedAction, type DefinedTrigger } from "@checkstack/automation-backend-api";
 import { defineEntityTrigger } from "@checkstack/automation-backend-api";
@@ -43,7 +47,7 @@ describe("defineAction typing", () => {
       config,
       produces: windowArtifactType,
       execute: async ({ config: c }) => ({
-        success: true,
+        ok: true,
         artifact: { maintenanceId: c.systemId, title: "t" },
       }),
     });
@@ -62,7 +66,7 @@ describe("defineAction typing", () => {
       // The bug that motivated the rule: a different shape than declared.
       // @ts-expect-error -- `closedMaintenanceIds` is not a window artifact
       execute: async ({ config: c }) => ({
-        success: true,
+        ok: true,
         artifact: { systemId: c.systemId, closedMaintenanceIds: ["m-1"] },
       }),
     });
@@ -75,7 +79,7 @@ describe("defineAction typing", () => {
       label: "No artifact",
       config,
       // @ts-expect-error -- no `produces`, so no artifact may be returned
-      execute: async () => ({ success: true, artifact: { anything: 1 } }),
+      execute: async () => ({ ok: true, artifact: { anything: 1 } }),
     });
     expect(true).toBe(true);
   });
@@ -88,7 +92,7 @@ describe("defineAction typing", () => {
       execute: async ({ config: c }) => {
         // @ts-expect-error -- `incidentId` is not in the config schema
         void c.incidentId;
-        return { success: true };
+        return { ok: true };
       },
     });
     expect(true).toBe(true);
@@ -98,7 +102,7 @@ describe("defineAction typing", () => {
     const registry = createActionRegistry();
     registry.register(
       // @ts-expect-error -- only a `defineAction` result is accepted
-      { id: "raw", label: "Raw", config, execute: async () => ({ success: true }) },
+      { id: "raw", label: "Raw", config, execute: async () => ({ ok: true }) },
       { pluginId: "typing" },
     );
     expect(registry.hasAction("typing.raw")).toBe(true);
@@ -113,7 +117,7 @@ describe("defineTrigger typing", () => {
       id: "opened",
       label: "Opened",
       payloadSchema,
-      hook: defineHook({ id: "typing.opened", payload: payloadSchema }),
+      hook: defineHook({ plugin: { pluginId: "typing" }, id: "opened", payload: payloadSchema }),
       contextKey: ({ payload: p }) => p.incidentId,
     });
     const erased: DefinedTrigger = trigger;
@@ -127,7 +131,7 @@ describe("defineTrigger typing", () => {
       id: "opened_wrong",
       label: "Opened",
       payloadSchema,
-      hook: defineHook({ id: "typing.opened2", payload: payloadSchema }),
+      hook: defineHook({ plugin: { pluginId: "typing" }, id: "opened2", payload: payloadSchema }),
       // @ts-expect-error -- `systemId` is not in the payload schema
       contextKey: ({ payload: p }) => p.systemId,
     });
@@ -141,7 +145,8 @@ describe("defineTrigger typing", () => {
       payloadSchema,
       // @ts-expect-error -- the hook emits `{ systemId }`, the trigger documents `{ incidentId }`
       hook: defineHook({
-        id: "typing.mismatch",
+        plugin: { pluginId: "typing" },
+        id: "mismatch",
         payload: z.object({ systemId: z.string() }),
       }),
     });

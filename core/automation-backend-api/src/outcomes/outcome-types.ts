@@ -15,18 +15,19 @@
  * `outcome-compiler.ts`, gated by `dispatch/outcome-gate.ts` and validated by
  * `outcome-trigger-validation.ts`.
  */
-import type { RpcClient, Versioned } from "@checkstack/backend-api";
-import type { EntityKind, PluginIcon, Text } from "@checkstack/common";
+import type { RpcClient } from "@checkstack/backend-api";
+import type {
+  EntityKind,
+  PluginIcon,
+  Text,
+  Versioned,
+} from "@checkstack/common";
 import type {
   EntityChanged,
   TargetDimension,
   TargetOption,
 } from "@checkstack/automation-common";
 
-export type {
-  TargetDimension,
-  TargetOption,
-} from "@checkstack/automation-common";
 
 /** A loose entity state, as `defineEntity` stores it. */
 export type OutcomeEntityState = Record<string, unknown>;
@@ -188,7 +189,7 @@ export interface TargetSystemsResolution {
  * dimension has at most one provider per instance.
  */
 export interface AutomationTargetProvider {
-  dimension: TargetDimension;
+  id: TargetDimension;
   /** Sentence-case label, e.g. "Groups". */
   label: Text;
   /** Lucide icon the editor shows next to the dimension. */

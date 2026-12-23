@@ -7,14 +7,16 @@
  */
 import { defineAction, defineArtifactType, type DefinedAction } from "@checkstack/automation-backend-api";
 import { z } from "zod";
-import { configString, Versioned, type Logger } from "@checkstack/backend-api";
 import { dryRunPlan, dryRunProblems, redactHeaders } from "@checkstack/automation-backend-api";
-import { connectionStoreRef } from "@checkstack/integration-backend";
+import { connectionStoreRef } from "@checkstack/integration-backend-api";
 import {
   APP_DOC_SLUGS,
   defineAccessRule,
   docsPath,
   extractErrorMessage,
+  configString,
+  Versioned,
+  type Logger,
 } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -29,7 +31,7 @@ import {
  * automation. Enforced by the dispatch engine before the action runs.
  */
 export const webexAccess = {
-  postMessage: defineAccessRule(pluginMetadata, { resource: "post_message", label: "Webex message", labelPlural: "Webex messages", level: "manage", description: "Post Webex messages from an automation" }),
+  postMessage: defineAccessRule({ plugin: pluginMetadata, resource: "post_message", label: "Webex message", labelPlural: "Webex messages", level: "manage", description: "Post Webex messages from an automation" }),
 };
 
 const WEBEX_API_BASE = "https://webexapis.com/v1";
@@ -207,7 +209,7 @@ export function createWebexActions(): DefinedAction[] {
       });
       if (!connection) {
         return {
-          success: false,
+          ok: false,
           error: `Webex connection not found: ${config.connectionId}`,
         };
       }
@@ -218,11 +220,11 @@ export function createWebexActions(): DefinedAction[] {
         logger,
       });
       if (!result.success) {
-        return { success: false, error: result.error };
+        return { ok: false, error: result.error };
       }
       logger.info(`Posted Webex message ${result.messageId}`);
       return {
-        success: true,
+        ok: true,
         externalId: result.messageId,
         artifact: { messageId: result.messageId, roomId: config.roomId },
       };

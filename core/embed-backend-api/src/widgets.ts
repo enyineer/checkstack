@@ -1,10 +1,16 @@
 import type { z } from "zod";
 import { createExtensionPoint, type RpcClient } from "@checkstack/backend-api";
-import { resolveText, type Text } from "@checkstack/common";
+import {
+  declaredId,
+  resolveText,
+  type DeclaringPlugin,
+  type Text,
+} from "@checkstack/common";
 import {
   widgetDeclarationSchema,
   type WidgetDeclaration,
   type WidgetSurface,
+  pluginMetadata,
 } from "@checkstack/embed-common";
 
 /**
@@ -87,8 +93,11 @@ export interface EmbedWidgetDefinition extends Omit<
   WidgetDeclaration,
   "title" | "description"
 > {
-  /** Display title; a `Text` so it can be translated. */
-  title: Text;
+  /**
+   * Display name; a `Text` so it can be translated. Hosts receive it resolved,
+   * as the declaration's `title`.
+   */
+  label: Text;
   description?: Text;
   /** The public output shape (the allow-list) `resolve` returns. */
   dtoSchema: z.ZodType<unknown>;
@@ -118,10 +127,12 @@ export type EmbedWidgetRegistration = EmbedWidgetDefinition & {
 
 /** The typed authoring shape of a widget. `TDto` comes from `dtoSchema`. */
 export interface EmbedWidgetSpec<TDto> {
-  /** Widget id, qualified as `<pluginId>.<localId>` (verified against the contributing plugin). */
+  /** The contributing plugin (its `pluginMetadata`). */
+  plugin: DeclaringPlugin;
+  /** Id within the plugin; the widget id is `<pluginId>.<id>`. */
   id: string;
   surface: WidgetSurface;
-  title: Text;
+  label: Text;
   description?: Text;
   /** Which host entities the widget applies to (kinds and an optional ref glob). */
   appliesTo: WidgetDeclaration["appliesTo"];
@@ -152,9 +163,10 @@ export interface EmbedWidgetSpec<TDto> {
  *
  * ```ts
  * export const healthWidget = defineEmbedWidget({
- *   id: "healthcheck.health",
+ *   plugin: pluginMetadata,
+ *   id: "health", // -> "healthcheck.health"
  *   surface: "entity-card",
- *   title: "Health",
+ *   label: "Health",
  *   appliesTo: { entityKinds: ["component"] },
  *   layout: { version: 1, root: { type: "statusDot", tone: "success" } },
  *   dtoSchema: z.object({ status: z.string() }),
@@ -165,11 +177,16 @@ export interface EmbedWidgetSpec<TDto> {
 export function defineEmbedWidget<TDto>(
   spec: EmbedWidgetSpec<TDto>,
 ): EmbedWidgetRegistration {
-  const { dtoSchema, dtoVersion, resolve, isTruncated, ...declaration } = spec;
+  const { plugin, id, dtoSchema, dtoVersion, resolve, isTruncated, ...rest } = spec;
+  const declaration = {
+    ...rest,
+    id: declaredId({ plugin, id, what: "defineEmbedWidget" }),
+  };
   // The serializable declaration must satisfy the frozen contract.
+  const { label, ...served } = declaration;
   widgetDeclarationSchema.parse({
-    ...declaration,
-    title: resolveText(declaration.title),
+    ...served,
+    title: resolveText(label),
     ...(declaration.description === undefined
       ? {}
       : { description: resolveText(declaration.description) }),
@@ -200,8 +217,9 @@ export interface WidgetExtensionPoint {
  * a duplicate id throws naming both plugins.
  */
 export const widgetExtensionPoint = createExtensionPoint<WidgetExtensionPoint>({
-  id: "embed.widget",
-    contributions: { register: { ids: "either" } },
+  plugin: pluginMetadata,
+  id: "widget",
+    contributions: { register: { ids: "qualified" } },
   description: "Extension point so any plugin can contribute a widget to the embed platform.",
   since: "1.0.0",
 });

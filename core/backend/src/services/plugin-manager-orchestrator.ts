@@ -1,11 +1,7 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
-import {
-  coreHooks,
-  coreServices,
-  type SafeDatabase,
-} from "@checkstack/backend-api";
-import { hostServices, type FetchedTarball } from "@checkstack/backend-api/host";
+import { coreHooks, coreServices, type SafeDatabase, type FetchedTarball } from "@checkstack/backend-api";
+import { hostServices } from "@checkstack/backend-api/host";
 import {
   corePluginMetadata,
   extractErrorMessage,

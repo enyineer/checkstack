@@ -1,12 +1,13 @@
 import { z } from "zod";
-import { secret, Versioned } from "@checkstack/backend-api";
-import type {
-  IntegrationProvider,
-  GetConnectionOptionsParams,
-  ConnectionOption,
-  TestConnectionResult,
-} from "@checkstack/integration-backend";
-import { defineForm, extractErrorMessage, field } from "@checkstack/common";
+import type { IntegrationProvider, GetConnectionOptionsParams, ConnectionOption } from "@checkstack/integration-backend-api";
+import {
+  defineForm,
+  extractErrorMessage,
+  field,
+  type ConnectionTestOutcome,
+  secret,
+  Versioned,
+} from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 // ─── Provider id ─────────────────────────────────────────────────────────
@@ -154,7 +155,7 @@ export const webexProvider: IntegrationProvider<WebexConnectionConfig> = {
     return result.rooms.map((room) => ({ value: room.id, label: room.title }));
   },
 
-  async testConnection({ config }): Promise<TestConnectionResult> {
+  async testConnection({ config }): Promise<ConnectionTestOutcome> {
     try {
       const parsedConfig = WebexConnectionSchema.parse(config);
       const result = await testWebexConnection(parsedConfig.botToken);

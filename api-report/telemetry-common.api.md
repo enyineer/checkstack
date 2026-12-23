@@ -377,7 +377,7 @@ interface SignalsExplorerTabContext { kind: string; filters: SignalsFilters; set
 
 ### SignalsExplorerTabMetadata
 ```ts
-interface SignalsExplorerTabMetadata extends SlotOrdering { kind: string; label: Text; order: number; supportedFilters: readonly SignalsFilterKey[]; gate: Gate; useTabCount?: (args: SignalsTabCountArgs) => SignalsTabCount | undefined; }
+interface SignalsExplorerTabMetadata extends SlotOrdering { kind: string; label: Text; supportedFilters: readonly SignalsFilterKey[]; gate: Gate; useTabCount?: (args: SignalsTabCountArgs) => SignalsTabCount | undefined; }
 ```
 
 ### SignalsExplorerTabSlot
@@ -592,7 +592,7 @@ const TELEMETRY_STORY_SOURCE_KIND: "source"
 
 ### TelemetryApi
 ```ts
-const TelemetryApi: ClientDefinition<{ listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptio ...[len=10593 sha1=619fda77fab8]
+const TelemetryApi: ClientDefinition<{ listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptio ...[len=10593 sha1=5da70f968188]
 ```
 
 ### TelemetryCounterKindSchema
@@ -932,7 +932,7 @@ function readSignalsFilters({ params, }: { params: URLSearchParams; }): SignalsF
 
 ### resolveSignalsTab
 ```ts
-function resolveSignalsTab<T extends { kind: string; order: number; }>({ tabs, requestedKind, }: { tabs: readonly T[]; requestedKind: string | undefined; }): T | undefined
+function resolveSignalsTab<T extends { kind: string; order?: number; }>({ tabs, requestedKind, }: { tabs: readonly T[]; requestedKind: string | undefined; }): T | undefined
 ```
 
 ### resolveStreamScopeCandidates
@@ -982,7 +982,7 @@ const telemetryCapabilities: Record<"view" | "edit" | "test" | "rotateCredential
 
 ### telemetryContract
 ```ts
-const telemetryContract: { listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptional<z.ZodTyp ...[len=10580 sha1=c2d4cbca8efb]
+const telemetryContract: { listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptional<z.ZodTyp ...[len=10580 sha1=f2d938f71df2]
 ```
 
 ### telemetryCredentialManageRule
@@ -1007,7 +1007,7 @@ const telemetrySampleRateKind: FieldKind<number>
 
 ### telemetrySettingsPage
 ```ts
-const telemetrySettingsPage: { readonly pluginId: string; readonly id: "telemetry"; readonly group: "organization"; readonly label: "Telemetry"; readonly description: "Where logs, metrics and traces come in (sources) and the streams they land in."; readonly icon: "Cable"; readonly routes: { readonly page: "sources"; readonly section: "section"; readonly legacy: readonly ["/telemetry/sources", "/se ...[len=7783 sha1=c0bacda0ac9b]
+const telemetrySettingsPage: { readonly pluginId: string; readonly id: "telemetry"; readonly group: "organization"; readonly label: "Telemetry"; readonly description: "Where logs, metrics and traces come in (sources) and the streams they land in."; readonly icon: "Cable"; readonly routes: { readonly page: "sources"; readonly section: "section"; readonly legacy: readonly ["/telemetry/sources", "/se ...[len=7783 sha1=eb0133b227ac]
 ```
 
 ### telemetrySourceCollapseKey

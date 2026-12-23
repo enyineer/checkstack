@@ -65,7 +65,7 @@ export const metricstreamContract = {
    * the created `id`. */
   createStream: proc({
     ai: {
-      title: "Create metric stream",
+      label: "Create metric stream",
       effect: "mutate",
       description:
         "Create a metric stream (a named container that metrics are ingested into), optionally for one catalog environment (environmentId: the id of an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; omit it to show the stream in all environments). Add an ingestion source for it with {{tool:telemetry.createSource}}.",
@@ -79,7 +79,7 @@ export const metricstreamContract = {
 
   updateStream: proc({
     ai: {
-      title: "Update metric stream",
+      label: "Update metric stream",
       effect: "mutate",
       description:
         "Update a metric stream's name, description, environment (environmentId: must be an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; null clears it so the stream shows in all environments) or settings by id. Find the stream id with {{tool:metricstream.listStreams}}.",
@@ -94,7 +94,7 @@ export const metricstreamContract = {
 
   deleteStream: proc({
     ai: {
-      title: "Delete metric stream",
+      label: "Delete metric stream",
       effect: "destructive",
       description:
         "Delete a metric stream by id together with all of its stored metrics. This cannot be undone. Find the stream id with {{tool:metricstream.listStreams}}.",
@@ -111,10 +111,10 @@ export const metricstreamContract = {
   /** List streams the caller may read (post-filtered by grant). */
   listStreams: proc({
     ai: {
-      title: "List metric streams",
+      label: "List metric streams",
       effect: "read",
       callAssistant: true,
-      name: "metricstream.listStreams",
+      id: "metricstream.listStreams",
       description:
         "List the metric streams you can read (id, name, description). Use this first to find a stream id, then call {{tool:metricstream.listMetricNames}} to see its metrics and {{tool:metricstream.metricBuckets}} to query values.",
       projectResult: projectStreamListForModel,
@@ -131,7 +131,7 @@ export const metricstreamContract = {
    */
   listStreamSummaries: proc({
     ai: {
-      title: "List metric stream summaries",
+      label: "List metric stream summaries",
       effect: "read",
       callAssistant: true,
       description:
@@ -145,7 +145,7 @@ export const metricstreamContract = {
   /** Read a single stream, authorized against the caller's grant on its id. */
   getStream: proc({
     ai: {
-      title: "Get metric stream",
+      label: "Get metric stream",
       effect: "read",
       callAssistant: true,
       description:
@@ -167,7 +167,7 @@ export const metricstreamContract = {
    */
   listStreamsForPicker: proc({
     ai: {
-      title: "List metric streams for picker",
+      label: "List metric streams for picker",
       effect: "read",
       callAssistant: true,
       description:
@@ -189,10 +189,10 @@ export const metricstreamContract = {
   /** Metric-name autocomplete (reads metric_names; cheap). */
   listMetricNames: proc({
     ai: {
-      title: "List metric names",
+      label: "List metric names",
       effect: "read",
       callAssistant: true,
-      name: "metricstream.listMetricNames",
+      id: "metricstream.listMetricNames",
       description:
         "List the metric names registered on a stream, given its streamId (resolve it with {{tool:metricstream.listStreams}} first). Optionally filter with query and cap with limit. Returns each metric's name, type, unit and series count. Use this to discover what a stream measures before calling {{tool:metricstream.metricBuckets}}.",
     },
@@ -211,10 +211,10 @@ export const metricstreamContract = {
    */
   listMetricNamesAcrossStreams: proc({
     ai: {
-      title: "List metric names across metric streams",
+      label: "List metric names across metric streams",
       effect: "read",
       callAssistant: true,
-      name: "metricstream.listMetricNamesAcrossStreams",
+      id: "metricstream.listMetricNamesAcrossStreams",
       description:
         "List the metric names registered across several metric streams at once: the streams linked to systemIds, explicit streamIds, or every stream you can read (at most 20 per call). Each entry names its streamId, type, unit and series count. Use this to find what a system measures before calling {{tool:metricstream.metricBuckets}} on one stream.",
     },
@@ -228,10 +228,10 @@ export const metricstreamContract = {
 
   countSeriesAcrossStreams: proc({
     ai: {
-      title: "Count series across metric streams",
+      label: "Count series across metric streams",
       effect: "read",
       callAssistant: true,
-      name: "metricstream.countSeriesAcrossStreams",
+      id: "metricstream.countSeriesAcrossStreams",
       description:
         "Count the metric series that reported over a from/to window across several metric streams in one call (the number on the Signals Metrics tab; a series is one metric name with one label set): the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of one environmentId (streams without an environment always count). Returns the total and the per-stream totals. Cheap: read it before listing names with {{tool:metricstream.listMetricNamesAcrossStreams}}.",
     },
@@ -246,7 +246,7 @@ export const metricstreamContract = {
   /** DISTINCT label keys for a metric (bounded scan of metric_series). */
   listLabelKeys: proc({
     ai: {
-      title: "List metric label keys",
+      label: "List metric label keys",
       effect: "read",
       callAssistant: true,
       description:
@@ -267,7 +267,7 @@ export const metricstreamContract = {
   /** Systems this stream is explicitly linked to. */
   listSystemLinks: proc({
     ai: {
-      title: "List metric stream system links",
+      label: "List metric stream system links",
       effect: "read",
       callAssistant: true,
       description:
@@ -290,7 +290,7 @@ export const metricstreamContract = {
    */
   setSystemLinks: proc({
     ai: {
-      title: "Set metric stream system links",
+      label: "Set metric stream system links",
       effect: "mutate",
       description:
         "Replace the set of catalog systems a metric stream is linked to, by streamId. The list you send becomes the full set, so include the links you want to keep. You can only add systems you can read.",
@@ -315,7 +315,7 @@ export const metricstreamContract = {
    */
   listStreamsForSystem: proc({
     ai: {
-      title: "List metric streams for system",
+      label: "List metric streams for system",
       effect: "read",
       callAssistant: true,
       description:
@@ -335,7 +335,7 @@ export const metricstreamContract = {
    */
   listLinkedStreamStatuses: proc({
     ai: {
-      title: "List linked metric stream statuses",
+      label: "List linked metric stream statuses",
       effect: "read",
       callAssistant: true,
       description:
@@ -351,7 +351,7 @@ export const metricstreamContract = {
   /** DISTINCT label values for a (metric, key) pair (bounded + limit). */
   listLabelValues: proc({
     ai: {
-      title: "List metric label values",
+      label: "List metric label values",
       effect: "read",
       callAssistant: true,
       description:
@@ -367,7 +367,7 @@ export const metricstreamContract = {
   /** Sample concrete series for a metric (metrics browser). */
   listMetricSeries: proc({
     ai: {
-      title: "List metric series",
+      label: "List metric series",
       effect: "read",
       callAssistant: true,
       description:
@@ -383,10 +383,10 @@ export const metricstreamContract = {
   /** Windowed buckets for a metric selection (charts + overview quick-chart). */
   getMetricBuckets: proc({
     ai: {
-      title: "Get metric buckets",
+      label: "Get metric buckets",
       effect: "read",
       callAssistant: true,
-      name: "metricstream.metricBuckets",
+      id: "metricstream.metricBuckets",
       description:
         "Query a metric's values over a time window as compact time buckets (count, sum, min, max and last per bucket). Give streamId and metricName (discover them with {{tool:metricstream.listStreams}} and {{tool:metricstream.listMetricNames}}), a from/to window, optional labelFilters and an optional grain (otherwise minute or hour is picked from the window). Use this for any question about the value, trend or rate of a metric over the last hours or days.",
     },
@@ -403,10 +403,10 @@ export const metricstreamContract = {
    */
   getMetricBucketsByLabel: proc({
     ai: {
-      title: "Get metric buckets by label",
+      label: "Get metric buckets by label",
       effect: "read",
       callAssistant: true,
-      name: "metricstream.metricBucketsByLabel",
+      id: "metricstream.metricBucketsByLabel",
       description:
         "Query a metric's values over a time window split by one label (groupBy, found with {{tool:metricstream.listLabelKeys}}), one series of time buckets per label value. With many values it returns the largest ones by aggregation and adds up the rest in other. Use this to compare regions, status codes, hosts and the like; use {{tool:metricstream.metricBuckets}} for the metric as a whole.",
     },
@@ -419,7 +419,7 @@ export const metricstreamContract = {
 
   listImportantEvents: proc({
     ai: {
-      title: "List important metric events",
+      label: "List important metric events",
       effect: "read",
       callAssistant: true,
       description:
@@ -434,7 +434,7 @@ export const metricstreamContract = {
 
   getStreamOverview: proc({
     ai: {
-      title: "Get metric stream overview",
+      label: "Get metric stream overview",
       effect: "read",
       callAssistant: true,
       description:
@@ -453,7 +453,4 @@ export const metricstreamContract = {
  * Frontend: `const client = usePluginClient(MetricstreamApi);`
  * Backend:  `const client = rpcClient.forPlugin(MetricstreamApi);`
  */
-export const MetricstreamApi = createClientDefinition(
-  metricstreamContract,
-  pluginMetadata,
-);
+export const MetricstreamApi = createClientDefinition({ plugin: pluginMetadata, contract: metricstreamContract });

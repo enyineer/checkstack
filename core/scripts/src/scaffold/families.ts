@@ -17,9 +17,7 @@ import { pluginIdSchema } from "@checkstack/common";
  *
  * A family never depends on a host's `*-backend` implementation (see
  * `.claude/rules/dependencies.md`): its dependencies are the host's
- * `*-backend-api` contract and `*-common` package. The one exception is the
- * integration provider, whose contract is still owned by `integration-backend`
- * (`integrationProviderExtensionPoint`), which is recorded here.
+ * `*-backend-api` contract and `*-common` package.
  */
 
 /** The package types a family can emit (the same names as the plain scaffold). */
@@ -177,7 +175,7 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     namePrefix: "integration-",
     extensionPoint: {
       export: "integrationProviderExtensionPoint",
-      package: "@checkstack/integration-backend",
+      package: "@checkstack/integration-backend-api",
       id: "integration.provider",
     },
     modeledOn: "plugins/integration-jira-backend",
@@ -189,7 +187,7 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     },
     dependencies: {
       backend: {
-        host: ["@checkstack/integration-backend"],
+        host: ["@checkstack/integration-backend-api"],
       },
     },
   },
@@ -344,7 +342,7 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     },
     dependencies: {
       common: { host: [] },
-      backend: { host: ["@checkstack/status-page-backend-api"] },
+      backend: { host: ["@checkstack/common", "@checkstack/status-page-backend-api"] },
       frontend: { host: ["@checkstack/status-page-common", "@checkstack/ui"] },
     },
   },

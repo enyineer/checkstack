@@ -1,4 +1,4 @@
-import { testPluginMetadata } from "@checkstack/common";
+import { testPluginMetadata, Versioned } from "@checkstack/common";
 /**
  * In-memory test fixtures for the dispatch engine.
  *
@@ -7,7 +7,6 @@ import { testPluginMetadata } from "@checkstack/common";
  */
 import { defineAction, defineArtifactType, type DefinedActionOf } from "@checkstack/automation-backend-api";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
 import type { RpcClient } from "@checkstack/backend-api";
 import { createDefaultFilterRegistry } from "@checkstack/template-engine";
 
@@ -962,7 +961,7 @@ export function makeRecordingAction(opts?: { produces?: boolean }): {
           consumedArtifacts: ctx.consumedArtifacts,
         });
         return {
-          success: true,
+          ok: true,
           artifact: { recorded: ctx.config.value },
         };
       },
@@ -983,7 +982,7 @@ export function makeFailingAction(): DefinedActionOf<{ reason: string }, never> 
       schema: z.object({ reason: z.string().max(1000).describe("Reason") }),
     }),
     execute: async (ctx) => ({
-      success: false,
+      ok: false,
       error: ctx.config.reason,
     }),
   });

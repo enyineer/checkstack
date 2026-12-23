@@ -8,13 +8,7 @@
  * `@checkstack/automation-common`.
  */
 import { z } from "zod";
-import {
-  Versioned,
-  type Hook,
-  type Logger,
-  type RpcClient,
-  type ServiceRef,
-} from "@checkstack/backend-api";
+import { type RpcClient, type ServiceRef } from "@checkstack/backend-api";
 import {
   artifactTypeId,
   type AccessRule,
@@ -24,6 +18,9 @@ import {
   type PluginIcon,
   type RegistryDefinition,
   type Text,
+  Versioned,
+  type Hook,
+  type Logger,
 } from "@checkstack/common";
 import type {
   TriggerOutcomeInfo,
@@ -548,7 +545,7 @@ export interface DryRunReport {
  * - `retryAfterMs` is honoured by the queue when set.
  */
 export interface ActionResult<TArtifact = unknown> {
-  success: boolean;
+  ok: boolean;
   /**
    * Only set by an action's `dryRun`: a readable summary of what `execute`
    * would do plus the exact payload/request/diff it would send. Surfaced by the

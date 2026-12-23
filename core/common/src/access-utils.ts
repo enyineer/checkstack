@@ -338,7 +338,8 @@ function assertNoun({
  *
  * @example
  * ```typescript
- * export const queueSettingsRead = defineAccessRule(pluginMetadata, {
+ * export const queueSettingsRead = defineAccessRule({
+ *   plugin: pluginMetadata,
  *   resource: "queue", label: "Queue setting", labelPlural: "Queue settings",
  *   level: "read",
  *   description: "Read queue settings",
@@ -346,8 +347,8 @@ function assertNoun({
  * ```
  */
 export function defineAccessRule(
-  pluginMetadata: Pick<PluginMetadata, "pluginId">,
   {
+    plugin,
     resource,
     level,
     description,
@@ -355,6 +356,7 @@ export function defineAccessRule(
     label,
     labelPlural,
   }: {
+    plugin: Pick<PluginMetadata, "pluginId">;
     /** The noun, e.g. "queue" or "publication". */
     resource: string;
     level: AccessLevel;
@@ -370,13 +372,13 @@ export function defineAccessRule(
 ): AccessRule {
   return {
     id: `${resource}.${level}`,
-    qualifiedId: `${pluginMetadata.pluginId}.${resource}.${level}`,
+    qualifiedId: `${plugin.pluginId}.${resource}.${level}`,
     resource,
     resourceLabel: resolveText(label),
     resourceLabelPlural: resolveText(labelPlural),
     level,
     description: resolveText(description),
-    pluginId: pluginMetadata.pluginId,
+    pluginId: plugin.pluginId,
     isPublic,
   };
 }
@@ -448,7 +450,9 @@ export interface ResourceDefinition<
  *
  * @example
  * ```typescript
- * export const incident = defineResource(pluginMetadata, "incident", {
+ * export const incident = defineResource({
+ *   plugin: pluginMetadata,
+ *   id: "incident",
  *   label: "Incident",
  *   labelPlural: "Incidents",
  *   levels: {
@@ -464,13 +468,16 @@ export interface ResourceDefinition<
  * ```
  */
 export function defineResource<const Levels extends ResourceLevels>(
-  pluginMetadata: Pick<PluginMetadata, "pluginId">,
-  noun: string,
   {
+    plugin,
+    id: noun,
     label,
     labelPlural,
     levels,
   }: {
+    plugin: Pick<PluginMetadata, "pluginId">;
+    /** The noun the rule ids and the resource type are built from (`<pluginId>.<id>`). */
+    id: string;
     /** Singular sentence-case name of the resource type, e.g. "Health check". */
     label: Text;
     /** Plural of `label`, e.g. "Health checks" or "Escalation policies". REQUIRED. */
@@ -478,14 +485,15 @@ export function defineResource<const Levels extends ResourceLevels>(
     levels: Levels;
   },
 ): ResourceDefinition<Levels> {
-  const { pluginId } = pluginMetadata;
+  const { pluginId } = plugin;
   assertNoun({ pluginId, noun, what: "resource noun" });
   const plural = resolveText(labelPlural);
   const make = (
     level: AccessLevel,
     config: ResourceLevelConfig,
   ): ResourceAccessRule => ({
-    ...defineAccessRule(pluginMetadata, {
+    ...defineAccessRule({
+      plugin,
       resource: noun,
       level,
       description: config.description,

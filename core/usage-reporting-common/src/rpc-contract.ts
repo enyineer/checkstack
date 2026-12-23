@@ -23,7 +23,7 @@ import {
 export const usageReportingContract = {
   getStatus: proc({
     ai: {
-      title: "Get usage reporting status",
+      label: "Get usage reporting status",
       effect: "read",
       description:
         "Get the usage reporting status: the level this instance reports at (off, basic, usage or errors), whether the environment fixes it, whether an admin still needs to decide, and when and how the last anonymous usage report was sent. Usage reporting is opt-in, anonymous product usage data; it is not the OpenTelemetry telemetry feature.",
@@ -58,7 +58,7 @@ export const usageReportingContract = {
 
   previewReport: proc({
     ai: {
-      title: "Preview usage report",
+      label: "Preview usage report",
       effect: "read",
       description:
         "Preview the exact anonymous usage report this instance would send now, without sending it or changing anything. Pass a level (basic, usage or errors) to see what that level would send before opting in; omit it to see the current level (null while off). Use it to show a user what usage reporting collects.",
@@ -72,7 +72,7 @@ export const usageReportingContract = {
 
   getLastReport: proc({
     ai: {
-      title: "Get last usage report",
+      label: "Get last usage report",
       effect: "read",
       description:
         "Get the last usage report that was sent (or attempted), with when it was sent and whether it succeeded.",
@@ -131,7 +131,4 @@ export const usageReportingContract = {
  * Client definition for type-safe `forPlugin` usage:
  * `const client = rpcApi.forPlugin(UsageReportingApi);`
  */
-export const UsageReportingApi = createClientDefinition(
-  usageReportingContract,
-  pluginMetadata,
-);
+export const UsageReportingApi = createClientDefinition({ plugin: pluginMetadata, contract: usageReportingContract });

@@ -32,8 +32,8 @@ import {
   createOwnedList,
   type EventBus,
   type HookUnsubscribe,
-  type Logger,
 } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import {
   type SourceBinding,
   type TelemetryRecord,
@@ -115,7 +115,7 @@ export interface DeriveDispatcher {
 }
 
 /**
- * A buffered derive-tap extension point. A `connectTap` before {@link activate}
+ * A buffered derive-tap extension point. A `register` before {@link activate}
  * is buffered; once activated (the dispatcher exists) every buffered tap's
  * `onReady` fires with its signal-bound dispatch, and later taps resolve
  * immediately. Exported so the buffering is unit-testable without a dispatcher.
@@ -130,7 +130,7 @@ export function createDeriveTapPoint(): {
   interface Tap {
     signal: TelemetrySignal;
     onReady(d: TelemetryDeriveDispatch): void;
-    /** Cleared by `disconnect`; a disconnected tap never fires or dispatches. */
+    /** Cleared when its plugin leaves; such a tap never fires or dispatches. */
     active: boolean;
   }
   const buffered = createOwnedList<Tap>({ name: "telemetry.deriveTap" });
@@ -163,9 +163,6 @@ export function createDeriveTapPoint(): {
         connected.add({ owner, item: tap });
         if (resolveDispatch) fire({ tap, resolve: resolveDispatch });
         else buffered.add({ owner, item: tap });
-        return () => {
-          tap.active = false;
-        };
       },
     }),
     activate(resolve) {

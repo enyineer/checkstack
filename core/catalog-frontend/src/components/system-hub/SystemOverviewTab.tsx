@@ -199,9 +199,9 @@ export const SystemOverviewTab: React.FC<{
                   extension.metadata?.width === "full" && "md:col-span-2",
                 )}
               >
-                {extension.metadata?.readGate ? (
+                {extension.metadata?.gate ? (
                   <GatedCard
-                    gate={extension.metadata.readGate}
+                    gate={extension.metadata.gate}
                     extension={extension}
                     context={context}
                   />

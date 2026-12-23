@@ -9,7 +9,7 @@ import type { ProblemGate } from "./kind";
  * both sides.
  */
 export interface ProblemLinkType {
-  readonly linkTypeId: string;
+  readonly id: string;
   readonly ownerPluginId: string;
   readonly label: Text;
   /** Who may read the linked object; `gateId` is the object id itself. */
@@ -21,8 +21,8 @@ export interface ProblemLinkType {
 export interface ProblemLinkTypeInput {
   /** The owning plugin (its `pluginMetadata`). */
   plugin: Pick<PluginMetadata, "pluginId">;
-  /** Id within the plugin (no dots). The link type id is `<pluginId>.<localId>`. */
-  localId: string;
+  /** Id within the plugin (no dots). The link type id is `<pluginId>.<id>`. */
+  id: string;
   /** Sentence-case name ("Incident"). */
   label: Text;
   gate: ProblemGate;
@@ -34,14 +34,14 @@ export function defineProblemLinkType(
   input: ProblemLinkTypeInput,
 ): ProblemLinkType {
   const pluginMetadata = input.plugin;
-  if (input.localId.length === 0 || input.localId.includes(".")) {
+  if (input.id.length === 0 || input.id.includes(".")) {
     throw new Error(
-      `Problem link type localId must be non-empty and contain no '.', got ${JSON.stringify(input.localId)}`,
+      `Problem link type id must be non-empty and contain no '.', got ${JSON.stringify(input.id)}`,
     );
   }
   const href = input.href;
   return {
-    linkTypeId: `${pluginMetadata.pluginId}.${input.localId}`,
+    id: `${pluginMetadata.pluginId}.${input.id}`,
     ownerPluginId: pluginMetadata.pluginId,
     label: input.label,
     gate: input.gate,

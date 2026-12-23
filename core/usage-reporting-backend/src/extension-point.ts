@@ -163,20 +163,20 @@ export function createUsageMetricsRegistry() {
     plugin: meta,
   }) => {
     const registerSize = (definition: SizeMetricDefinition): void => {
-      const key = claim({ pluginId: meta.pluginId, name: definition.name, kind: "size" });
+      const key = claim({ pluginId: meta.pluginId, name: definition.id, kind: "size" });
       const level = definition.level ?? "basic";
       sizes.register({
         owner: meta,
-        definition: { id: definition.name, level, collect: definition.collect },
+        definition: { id: definition.id, level, collect: definition.collect },
       });
       describeMetric({ infos, kind: "size", key, level, definition });
     };
     const registerGauge = (definition: FeatureGaugeDefinition): void => {
-      const prefix = claim({ pluginId: meta.pluginId, name: definition.name, kind: "gauge" });
+      const prefix = claim({ pluginId: meta.pluginId, name: definition.id, kind: "gauge" });
       gauges.register({
         owner: meta,
         definition: {
-          id: definition.name,
+          id: definition.id,
           labels: definition.labels,
           collect: definition.collect,
         },
@@ -187,10 +187,10 @@ export function createUsageMetricsRegistry() {
       }
     };
     const registerCounter = (definition: FeatureCounterDefinition): UsageCounter => {
-      const base = claim({ pluginId: meta.pluginId, name: definition.name, kind: "counter" });
+      const base = claim({ pluginId: meta.pluginId, name: definition.id, kind: "counter" });
       counters.register({
         owner: meta,
-        definition: { id: definition.name, labels: definition.labels },
+        definition: { id: definition.id, labels: definition.labels },
       });
       describeMetric({ infos, kind: "counter", key: base, level: "usage", definition });
       if (definition.pluginScopedLabels) {

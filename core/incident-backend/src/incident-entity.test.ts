@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
-import type { EntityChanged, EntityHandle } from "@checkstack/automation-backend-api";
+import type { EntityHandle } from "@checkstack/automation-backend-api";
+import type { EntityChanged } from "@checkstack/automation-common";
 import { deriveEntityTriggerEvents, parseEntityChange } from "@checkstack/automation-backend-api";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 

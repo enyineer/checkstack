@@ -5,8 +5,7 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { defineHook, Versioned } from "@checkstack/backend-api";
-import { SYSTEM_ACTOR } from "@checkstack/common";
+import { SYSTEM_ACTOR, defineHook, Versioned } from "@checkstack/common";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { createTriggerRegistry } from "../trigger-registry";
@@ -27,7 +26,7 @@ function setup({ project }: { project: TriggerDefinition<Payload, { threshold: n
       label: "Measured",
       payloadSchema,
       config: new Versioned({ version: 1, schema: z.object({ threshold: z.number().min(0).max(1000).describe("Threshold") }) }),
-      hook: defineHook({ id: "test.measured", payload: payloadSchema }),
+      hook: defineHook({ plugin: { pluginId: "test" }, id: "measured", payload: payloadSchema }),
       evaluateConfig: ({ payload }) => payload.value >= 0,
       projectPayload: project,
     }),

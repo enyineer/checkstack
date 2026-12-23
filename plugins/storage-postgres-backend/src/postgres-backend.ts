@@ -1,12 +1,12 @@
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
-  STORAGE_POSTGRES_MAX_OBJECT_BYTES,
   Sha256Accumulator,
   StorageObjectTooLargeError,
   bytesToStream,
   type StorageBackend,
 } from "@checkstack/storage-backend-api";
+import { STORAGE_POSTGRES_MAX_OBJECT_BYTES } from "@checkstack/storage-common";
 import { storagePostgresObject } from "./schema";
 
 type Schema = { storagePostgresObject: typeof storagePostgresObject };

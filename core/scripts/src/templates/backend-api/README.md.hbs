@@ -30,7 +30,7 @@ without touching the others.
 import { {{pluginNameCamel}}ExtensionPoint } from "{{scoped pluginName}}";
 
 env.getExtensionPoint({{pluginNameCamel}}ExtensionPoint).register({
-  sourceId: "my-plugin",
+  id: "items", // {{pluginTitle}} sees "my-plugin.items"
   describe: async ({ itemId }) => `Item ${itemId}`,
 });
 ```

@@ -61,7 +61,7 @@ export function createGate({ limit, queue }: { limit: number; queue: number }) {
 }
 
 /**
- * Speech to text over the registered engines. The highest-priority AVAILABLE
+ * Speech to text over the registered engines. The highest-precedence AVAILABLE
  * engine transcribes. Every failure (no engine, a busy pod, a timeout, an
  * engine error) answers `undefined`: the answer is simply not heard and the
  * step's keys and timeout apply. It never throws, so a missing binary or model
@@ -87,7 +87,7 @@ export function createSpeechService({
   /** The engines in the order they are tried: those that understand the language first, the chosen entry's engine before the rest. */
   const ranked = async ({ locale }: { locale: string }) => {
     const byPriority = engines().toSorted(
-      (a, b) => (b.priority ?? 0) - (a.priority ?? 0),
+      (a, b) => (b.precedence ?? 0) - (a.precedence ?? 0),
     );
     const understanding = byPriority.filter((engine) =>
       supportsLocale({ declared: engine.locales, locale }),

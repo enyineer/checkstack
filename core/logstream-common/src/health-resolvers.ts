@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { defineOptionsResolver } from "@checkstack/common";
 
 /**
@@ -26,7 +27,8 @@ export const PATTERN_OCCURRENCE_COLLECTOR_ID = "pattern-occurrence";
  * The options are the Drain patterns of the stream chosen in the strategy form.
  */
 export const LOGSTREAM_PATTERN_OPTIONS_RESOLVER = defineOptionsResolver({
-  id: "logstream.patterns",
+  plugin: pluginMetadata,
+  id: "patterns",
 });
 
 /**
@@ -36,5 +38,6 @@ export const LOGSTREAM_PATTERN_OPTIONS_RESOLVER = defineOptionsResolver({
  * own `formValues`), labeled with recent samples + whether they look numeric.
  */
 export const LOGSTREAM_VARIABLE_OPTIONS_RESOLVER = defineOptionsResolver({
-  id: "logstream.pattern-variables",
+  plugin: pluginMetadata,
+  id: "pattern-variables",
 });

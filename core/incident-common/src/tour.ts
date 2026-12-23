@@ -11,8 +11,8 @@ export const incidentTourContribution = defineTourContribution({
   chapters: [
   defineTourChapter({
     plugin: pluginMetadata,
-    key: "respond",
-    title: incidentMessages.tourTitle,
+    id: "respond",
+    label: incidentMessages.tourTitle,
     promise: "Incidents tell everyone what is broken and what you are doing about it.",
     order: 40,
     since: "1.0.0",

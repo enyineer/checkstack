@@ -15,7 +15,7 @@ import {
   startTestHttpServer,
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 
 import { lookupCatalogUser, searchCatalogGroups } from "./catalog";
 import { createBackstageStrategy, UPDATE_TOPIC } from "./index";
@@ -81,7 +81,7 @@ describeItInProcess("notification-backstage: Backstage contract (stub)", () => {
   it("POSTs /api/notifications/notifications with a bearer token to an entity recipient", async () => {
     stub.setHandler(() => json([{ id: "notif-1" }]));
     const result = await send();
-    expect(result).toEqual({ success: true, externalId: "notif-1" });
+    expect(result).toEqual({ ok: true, externalId: "notif-1" });
     const req = stub.requests[0]!;
     expect(req.method).toBe("POST");
     expect(req.path).toBe("/api/notifications/notifications");
@@ -135,7 +135,7 @@ describeItInProcess("notification-backstage: Backstage contract (stub)", () => {
   it("surfaces Backstage's status and error body (401 bad token / 403 / 404)", async () => {
     stub.setHandler(() => json({ error: { name: "AuthenticationError", message: "Illegal token" } }, 401));
     const result = await send();
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("Backstage API error: 401");
     expect(result.error).toContain("Illegal token");
     stub.setHandler(() => new Response("not here", { status: 404 }));
@@ -144,19 +144,19 @@ describeItInProcess("notification-backstage: Backstage contract (stub)", () => {
 
   it("accepts a non-JSON 2xx body (notification still delivered)", async () => {
     stub.setHandler(() => new Response("accepted", { status: 200 }));
-    expect(await send()).toEqual({ success: true });
+    expect(await send()).toEqual({ ok: true });
   });
 
   it("does not follow redirects", async () => {
     stub.setHandler(() => new Response(null, { status: 302, headers: { Location: "http://169.254.169.254/" } }));
     const result = await send();
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(stub.requests).toHaveLength(1);
   });
 
   it("reports an unreachable Backstage as a delivery error", async () => {
     const result = await send({ config: { baseUrl: `http://${HOST}:1`, token: "t" } });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toBeTruthy();
   });
 
@@ -171,7 +171,7 @@ describeItInProcess("notification-backstage: Backstage contract (stub)", () => {
       layoutConfig: undefined,
       logger,
     });
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toContain("private/internal/reserved");
     expect(stub.requests).toHaveLength(0);
   });

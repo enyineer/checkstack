@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createSlot } from "@checkstack/frontend-api";
 
 /** What a team page section knows about the team it is shown on. */
@@ -18,9 +19,7 @@ export interface TeamDetailSectionContext {
  * ext.slot(TeamDetailSectionsSlot, { id: "channels", component: TeamChannelsSection });
  * ```
  */
-export const TeamDetailSectionsSlot = createSlot<TeamDetailSectionContext>(
-  "auth.team-detail.sections",
-);
+export const TeamDetailSectionsSlot = createSlot<TeamDetailSectionContext>({ plugin: pluginMetadata, id: "team-detail.sections" });
 
 /** What a custom sign-in method's filler is told. */
 export interface SignInMethodContext {
@@ -47,6 +46,4 @@ export interface SignInMethodContext {
  * ext.slot(SignInMethodSlot, { id: "passkey", component: PasskeySignIn });
  * ```
  */
-export const SignInMethodSlot = createSlot<SignInMethodContext>(
-  "auth.sign-in-method",
-);
+export const SignInMethodSlot = createSlot<SignInMethodContext>({ plugin: pluginMetadata, id: "sign-in-method" });

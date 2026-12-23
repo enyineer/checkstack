@@ -58,7 +58,7 @@ export const useTipState = ({
   plugin,
   id,
 }: UseTipStateOptions): UseTipStateResult => {
-  const tipId = useMemo(() => qualifyTipId(plugin, id), [plugin, id]);
+  const tipId = useMemo(() => qualifyTipId({ plugin, id }), [plugin, id]);
 
   const authApi = useApi(authApiRef);
   const tipsClient = usePluginClient(TipsApi);

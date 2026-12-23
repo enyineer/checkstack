@@ -13,7 +13,7 @@ import { resolveGateFacts } from "./facts";
 import { dispatchJobId, timerJobId } from "./jobs";
 
 const gates = [fixtureHealthKind, fixtureAnomalyKind, fixtureSatelliteKind].map((kind) => ({
-  id: kind.kindId,
+  id: kind.id,
   gate: kind.gate,
 }));
 

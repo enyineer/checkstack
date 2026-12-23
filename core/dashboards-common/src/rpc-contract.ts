@@ -36,7 +36,7 @@ export const dashboardsContract = {
    */
   listDashboards: proc({
     ai: {
-      title: "List dashboards",
+      label: "List dashboards",
       effect: "read",
       description:
         "List the dashboards you can open, with their system, title, tags and panel count.",
@@ -53,7 +53,7 @@ export const dashboardsContract = {
    */
   listDashboardsForSystem: proc({
     ai: {
-      title: "List dashboards for system",
+      label: "List dashboards for system",
       effect: "read",
       description:
         "List the dashboards of one system. Find the system id with {{tool:catalog.listSystems}}.",
@@ -73,7 +73,7 @@ export const dashboardsContract = {
    */
   getDashboard: proc({
     ai: {
-      title: "Get dashboard",
+      label: "Get dashboard",
       effect: "read",
       description:
         "Get one dashboard with its panels, their queries and visualization options, and its default time range. Find the dashboard id with {{tool:dashboards.listDashboards}}. Read it before changing it with {{tool:dashboards.propose}}.",
@@ -96,7 +96,7 @@ export const dashboardsContract = {
    */
   getPublicAccessGaps: proc({
     ai: {
-      title: "Get public access gaps",
+      label: "Get public access gaps",
       effect: "read",
       description:
         "Check which data sources of a dashboard would show nothing to guests when it is published publicly, and which capabilities the Anonymous role lacks for them. Pass the data source ids the panels use (from {{tool:dashboards.getBuildingBlocks}}). Run it before setting visibility to public.",
@@ -141,7 +141,7 @@ export const dashboardsContract = {
    */
   getPublishedDashboard: proc({
     ai: {
-      title: "Get published dashboard",
+      label: "Get published dashboard",
       effect: "read",
       description:
         "Get a dashboard that is published publicly, as a visitor who is not signed in sees it. Returns null when it is not public.",
@@ -206,7 +206,7 @@ export const dashboardsContract = {
   /** Delete a dashboard. */
   deleteDashboard: proc({
     ai: {
-      title: "Delete dashboard",
+      label: "Delete dashboard",
       effect: "destructive",
       description:
         "Delete a dashboard and all of its panels. Find the dashboard id with {{tool:dashboards.listDashboards}}.",
@@ -234,7 +234,7 @@ export const dashboardsContract = {
       ],
     },
     ai: {
-      title: "Get home pins",
+      label: "Get home pins",
       effect: "read",
       description:
         "List the dashboards pinned to your Home page (start page), in order, and whether they are your own pins or the pins set for everyone. Also returns the organization's default home page dashboards.",
@@ -262,7 +262,7 @@ export const dashboardsContract = {
       idempotent: true,
     },
     ai: {
-      title: "Set my home pins",
+      label: "Set my home pins",
       effect: "mutate",
       description:
         "Pin dashboards to your Home page, below what needs attention. Pass the complete ordered list of dashboard ids (it replaces your pins); to add one, read your pins with {{tool:dashboards.getHomePins}} first and append it. Find dashboard ids with {{tool:dashboards.listDashboards}}.",
@@ -289,7 +289,7 @@ export const dashboardsContract = {
       idempotent: true,
     },
     ai: {
-      title: "Reset my home pins",
+      label: "Reset my home pins",
       effect: "mutate",
       description:
         "Reset your Home page to the dashboards pinned for everyone: drops your own pinned dashboards.",
@@ -319,7 +319,7 @@ export const dashboardsContract = {
       idempotent: true,
     },
     ai: {
-      title: "Set global home pins",
+      label: "Set global home pins",
       effect: "mutate",
       description:
         "Pin dashboards to the Home page for everyone: the default home page dashboards of users who have not pinned their own. Pass the complete ordered list (it replaces the default pins; an empty list removes them). Read the current ones with {{tool:dashboards.getHomePins}} and find dashboard ids with {{tool:dashboards.listDashboards}}.",
@@ -338,7 +338,4 @@ export const dashboardsContract = {
     .output(z.object({ success: z.boolean() })),
 };
 
-export const DashboardsApi = createClientDefinition(
-  dashboardsContract,
-  pluginMetadata,
-);
+export const DashboardsApi = createClientDefinition({ plugin: pluginMetadata, contract: dashboardsContract });

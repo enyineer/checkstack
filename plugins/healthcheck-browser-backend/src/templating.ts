@@ -1,4 +1,4 @@
-import { renderTemplatePreview } from "@checkstack/backend-api";
+import { renderTemplatePreview } from "@checkstack/template-engine";
 import type { CollectorRunContext } from "@checkstack/healthcheck-backend-api";
 import type { BrowserStep } from "@checkstack/healthcheck-browser-common";
 

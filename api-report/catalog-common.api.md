@@ -47,7 +47,7 @@ type CatalogAccessCaller = { type: "user" | "application"; id: string; accessRul
 
 ### CatalogApi
 ```ts
-const CatalogApi: ClientDefinition<{ getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id ...[len=27217 sha1=d22e58dbbeef]
+const CatalogApi: ClientDefinition<{ getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id ...[len=27211 sha1=8b50c5a68480]
 ```
 
 ### CatalogBrowseDataBoundarySlot
@@ -242,7 +242,7 @@ type SystemActivityItem = z.infer<typeof SystemActivityItemSchema>;
 
 ### SystemActivityItemSchema
 ```ts
-const SystemActivityItemSchema: z.ZodObject<{ id: z.ZodString; sourceId: z.ZodString; kind: z.ZodEnum<{ status: "status"; maintenance: "maintenance"; incident: "incident"; dependency: "dependency"; "automation-run": "automation-run"; "gitops-sync": "gitops-sync"; "config-change": "config-change"; "catalog-change": "catalog-change"; }>; at: z.ZodDate; title: z.ZodString; status: z.ZodNullable<z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>>; actor: z.ZodNullable<z.ZodString>; href: z.ZodNullable<z.ZodString>; }, z.core.$strip>
+const SystemActivityItemSchema: z.ZodObject<{ id: z.ZodString; sourceId: z.ZodString; kind: z.ZodEnum<{ status: "status"; maintenance: "maintenance"; incident: "incident"; dependency: "dependency"; "automation-run": "automation-run"; "gitops-sync": "gitops-sync"; "config-change": "config-change"; "catalog-change": "catalog-change"; }>; at: z.ZodDate; title: z.ZodString; status: z.ZodNullable<z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>>; actor: z.ZodNullable<z.ZodString>; href: z.ZodNullable<z.ZodString>; }, z.core.$strip>
 ```
 
 ### SystemActivityKindSchema
@@ -257,7 +257,7 @@ type SystemActivityPage = z.infer<typeof SystemActivityPageSchema>;
 
 ### SystemActivityPageSchema
 ```ts
-const SystemActivityPageSchema: z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ id: z.ZodString; sourceId: z.ZodString; kind: z.ZodEnum<{ status: "status"; maintenance: "maintenance"; incident: "incident"; dependency: "dependency"; "automation-run": "automation-run"; "gitops-sync": "gitops-sync"; "config-change": "config-change"; "catalog-change": "catalog-change"; }>; at: z.ZodDate; title: z.ZodString; status: z.ZodNullable<z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>>; actor: z.ZodNullable<z.ZodString>; href: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; coverage: z.ZodObject<{ checkedSources: z.ZodArray<z.ZodString>; inaccessibleSources: z.ZodArray<z.ZodString>; failedSources: z.ZodArray<z.ZodString>; }, z.core.$strip>; }, z.core.$strip>
+const SystemActivityPageSchema: z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ id: z.ZodString; sourceId: z.ZodString; kind: z.ZodEnum<{ status: "status"; maintenance: "maintenance"; incident: "incident"; dependency: "dependency"; "automation-run": "automation-run"; "gitops-sync": "gitops-sync"; "config-change": "config-change"; "catalog-change": "catalog-change"; }>; at: z.ZodDate; title: z.ZodString; status: z.ZodNullable<z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>>; actor: z.ZodNullable<z.ZodString>; href: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; coverage: z.ZodObject<{ checkedSources: z.ZodArray<z.ZodString>; inaccessibleSources: z.ZodArray<z.ZodString>; failedSources: z.ZodArray<z.ZodString>; }, z.core.$strip>; }, z.core.$strip>
 ```
 
 ### SystemContact
@@ -277,7 +277,7 @@ type SystemDisplayStatus = z.infer<typeof SystemDisplayStatusSchema>;
 
 ### SystemDisplayStatusSchema
 ```ts
-const SystemDisplayStatusSchema: z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>
+const SystemDisplayStatusSchema: z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>
 ```
 
 ### SystemDownstreamItem
@@ -287,7 +287,7 @@ type SystemDownstreamItem = z.infer<typeof SystemDownstreamItemSchema>;
 
 ### SystemDownstreamItemSchema
 ```ts
-const SystemDownstreamItemSchema: z.ZodObject<{ systemId: z.ZodString; name: z.ZodString; status: z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>; since: z.ZodNullable<z.ZodDate>; depth: z.ZodNumber; }, z.core.$strip>
+const SystemDownstreamItemSchema: z.ZodObject<{ systemId: z.ZodString; name: z.ZodString; status: z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>; since: z.ZodNullable<z.ZodDate>; depth: z.ZodNumber; }, z.core.$strip>
 ```
 
 ### SystemFailingItem
@@ -297,7 +297,7 @@ type SystemFailingItem = z.infer<typeof SystemFailingItemSchema>;
 
 ### SystemFailingItemSchema
 ```ts
-const SystemFailingItemSchema: z.ZodObject<{ sourceId: z.ZodString; kind: z.ZodEnum<{ check: "check"; anomaly: "anomaly"; slo: "slo"; dependency: "dependency"; stream: "stream"; }>; id: z.ZodString; name: z.ZodString; status: z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>; since: z.ZodNullable<z.ZodDate>; locations: z.ZodNullable<z.ZodObject<{ failing: z.ZodNumber; total: z.ZodNumber; labels: z.ZodArray<z.ZodString>; }, z.core.$strip>>; lastResult: z.ZodNullable<z.ZodString>; lastResultAt: z.ZodNullable<z.ZodDate>; href: z.ZodNullable<z.ZodString>; }, z.core.$strip>
+const SystemFailingItemSchema: z.ZodObject<{ sourceId: z.ZodString; kind: z.ZodEnum<{ check: "check"; anomaly: "anomaly"; slo: "slo"; dependency: "dependency"; stream: "stream"; }>; id: z.ZodString; name: z.ZodString; status: z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>; since: z.ZodNullable<z.ZodDate>; locations: z.ZodNullable<z.ZodObject<{ failing: z.ZodNumber; total: z.ZodNumber; labels: z.ZodArray<z.ZodString>; }, z.core.$strip>>; lastResult: z.ZodNullable<z.ZodString>; lastResultAt: z.ZodNullable<z.ZodDate>; href: z.ZodNullable<z.ZodString>; }, z.core.$strip>
 ```
 
 ### SystemFailingKindSchema
@@ -327,7 +327,7 @@ interface SystemOverviewCardContext { system: System; environmentId: string | nu
 
 ### SystemOverviewCardMetadata
 ```ts
-interface SystemOverviewCardMetadata extends SlotOrdering { tabId: SystemTabId; order: number; width: "full" | "half"; readGate?: Gate; }
+interface SystemOverviewCardMetadata extends SlotOrdering { tabId: SystemTabId; width: "full" | "half"; gate?: Gate; }
 ```
 
 ### SystemOverviewCardsSlot
@@ -337,7 +337,7 @@ const SystemOverviewCardsSlot: SlotDefinition<SystemOverviewCardContext, SystemO
 
 ### SystemRailSectionsSlot
 ```ts
-const SystemRailSectionsSlot: SlotDefinition<{ system: System; situation: SystemSituation | undefined; }, SlotOrdering & { order: number; title: Text; }>
+const SystemRailSectionsSlot: SlotDefinition<{ system: System; situation: SystemSituation | undefined; }, SlotOrdering & SlotHeading>
 ```
 
 ### SystemSchema
@@ -352,22 +352,7 @@ interface SystemSettingsSectionContext { system: System; canManageSystem: boolea
 
 ### SystemSettingsSectionsSlot
 ```ts
-const SystemSettingsSectionsSlot: SlotDefinition<SystemSettingsSectionContext, SlotOrdering & { order: number; title: Text; readGate?: Gate; }>
-```
-
-### SystemSignal
-```ts
-interface SystemSignal { source: string; tone: SystemSignalTone; status?: StatusKind; label: string; detail?: string; href?: string; accessRule?: AccessRule; since?: string; iconName?: IconName; }
-```
-
-### SystemSignalTone
-```ts
-type SystemSignalTone = "error" | "warn" | "info";
-```
-
-### SystemSignalsMap
-```ts
-type SystemSignalsMap = Record<string, SystemSignal[]>;
+const SystemSettingsSectionsSlot: SlotDefinition<SystemSettingsSectionContext, SlotOrdering & SlotHeading & { gate?: Gate; }>
 ```
 
 ### SystemSituation
@@ -397,7 +382,7 @@ const SystemSituationMaintenanceSchema: z.ZodObject<{ id: z.ZodString; title: z.
 
 ### SystemSituationSchema
 ```ts
-const SystemSituationSchema: z.ZodObject<{ systemId: z.ZodString; evaluatedAt: z.ZodDate; status: z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>; since: z.ZodNullable<z.ZodDate>; sinceEnvironmentId: z.ZodNullable<z.ZodString>; environments: z.ZodArray<z.ZodObject<{ environmentId: z.ZodString; name: z.ZodString; status: z ...[len=2998 sha1=c6ae532969d5]
+const SystemSituationSchema: z.ZodObject<{ systemId: z.ZodString; evaluatedAt: z.ZodDate; status: z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>; since: z.ZodNullable<z.ZodDate>; sinceEnvironmentId: z.ZodNullable<z.ZodString>; environments: z.ZodArray<z.ZodObject<{ environmentId: z.ZodString; name: z.ZodString; status: z ...[len=2998 sha1=3c7c0f5dfa1c]
 ```
 
 ### SystemSituationSection
@@ -412,12 +397,12 @@ type SystemSituationSectionItem = z.infer<typeof SystemSituationSectionItemSchem
 
 ### SystemSituationSectionItemSchema
 ```ts
-const SystemSituationSectionItemSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; detail: z.ZodOptional<z.ZodNullable<z.ZodString>>; status: z.ZodOptional<z.ZodNullable<z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>>>; since: z.ZodOptional<z.ZodNullable<z.ZodDate>>; href: z.ZodOptional<z.ZodNullable<z.ZodString>>; }, z.core.$strip>
+const SystemSituationSectionItemSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; detail: z.ZodOptional<z.ZodNullable<z.ZodString>>; status: z.ZodOptional<z.ZodNullable<z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>>>; since: z.ZodOptional<z.ZodNullable<z.ZodDate>>; href: z.ZodOptional<z.ZodNullable<z.ZodString>>; }, z.core.$strip>
 ```
 
 ### SystemSituationSectionSchema
 ```ts
-const SystemSituationSectionSchema: z.ZodObject<{ id: z.ZodString; sourceId: z.ZodString; title: z.ZodString; items: z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString; detail: z.ZodOptional<z.ZodNullable<z.ZodString>>; status: z.ZodOptional<z.ZodNullable<z.ZodEnum<{ up: "up"; degraded: "degraded"; down: "down"; maintenance: "maintenance"; nodata: "nodata"; paused: "paused"; }>>>; since: z.ZodOptional<z.ZodNullable<z.ZodDate>>; href: z.ZodOptional<z.ZodNullable<z.ZodString>>; }, z.core.$strip>>; hiddenCount: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
+const SystemSituationSectionSchema: z.ZodObject<{ id: z.ZodString; sourceId: z.ZodString; title: z.ZodString; items: z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString; detail: z.ZodOptional<z.ZodNullable<z.ZodString>>; status: z.ZodOptional<z.ZodNullable<z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>>>; since: z.ZodOptional<z.ZodNullable<z.ZodDate>>; href: z.ZodOptional<z.ZodNullable<z.ZodString>>; }, z.core.$strip>>; hiddenCount: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### SystemStateBadgesSlot
@@ -472,7 +457,7 @@ type SystemTabMetadata = (SystemTabMetadataBase & { kind?: "owned"; useTabState:
 
 ### SystemTabMetadataBase
 ```ts
-interface SystemTabMetadataBase extends SlotOrdering { id: SystemTabId; label: Text; order: number; pinned?: "end"; readGate?: Gate; configurable?: boolean; emptyState?: SystemTabEmptyState; globalLink?: (input: { systemId: string; systemName: string; }) => SystemTabGlobalLink | null; }
+interface SystemTabMetadataBase extends SlotOrdering { id: SystemTabId; label: Text; pinned?: "end"; gate?: Gate; configurable?: boolean; emptyState?: SystemTabEmptyState; globalLink?: (input: { systemId: string; systemName: string; }) => SystemTabGlobalLink | null; }
 ```
 
 ### SystemTabProcedureSource
@@ -487,7 +472,7 @@ interface SystemTabQueryOptions { staleTime?: number; }
 
 ### SystemTabSectionMetadata
 ```ts
-interface SystemTabSectionMetadata extends SlotOrdering { tabId: SystemTabId; order: number; title?: Text; readGate?: Gate; useSectionState: (input: SystemTabStateInput) => SystemTabState; }
+interface SystemTabSectionMetadata extends SlotOrdering, Partial<SlotHeading> { tabId: SystemTabId; gate?: Gate; useSectionState: (input: SystemTabStateInput) => SystemTabState; }
 ```
 
 ### SystemTabSectionsSlot
@@ -557,7 +542,7 @@ function catalogConfigureHref({ create, created, }?: { create?: boolean; created
 
 ### catalogContract
 ```ts
-const catalogContract: { getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id: z.ZodStrin ...[len=27204 sha1=c283451fe7bb]
+const catalogContract: { getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id: z.ZodStrin ...[len=27198 sha1=8f1a92940451]
 ```
 
 ### catalogCreateEnvironmentHref
@@ -765,11 +750,6 @@ function safeLinkHref(raw: string): string | undefined
 ### scopeEnvironmentFieldsForCaller
 ```ts
 function scopeEnvironmentFieldsForCaller<E extends { id: string; metadata: Record<string, unknown> | null; }>({ user, auth, environments, }: { user: CatalogAccessCaller; auth: EnvironmentFieldsAuth; environments: E[]; }): Promise<Array<E & { fieldsHidden?: boolean; }>>
-```
-
-### signalStatusKind
-```ts
-function signalStatusKind({ signal, }: { signal: Pick<SystemSignal, "status" | "tone">; }): StatusOrNeutral
 ```
 
 ### systemBadgeOrderClass

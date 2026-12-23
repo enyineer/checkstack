@@ -20,7 +20,7 @@ const rpcClient = stubRpcClient({
 describe("ai.probeUrl tool", () => {
   test("is a read tool gated by the chat-read surface", () => {
     const tool = createProbeUrlTool();
-    expect(tool.name).toBe("probeUrl");
+    expect(tool.id).toBe("probeUrl");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules).toEqual(["ai.chat.read"]);
   });

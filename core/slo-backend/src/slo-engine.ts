@@ -6,7 +6,8 @@ import type {
   AttributionType,
   DowntimeSource,
 } from "@checkstack/slo-common";
-import type { AdvisoryLockService, Logger } from "@checkstack/backend-api";
+import type { AdvisoryLockService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import { SLO_STATUS_CHANGED } from "@checkstack/slo-common";
 

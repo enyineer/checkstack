@@ -2,10 +2,9 @@ import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import {
   mergeConfigSecrets,
-  secret,
   storedSecretFieldsOf,
 } from "@checkstack/backend-api";
-import { SECRET_CLEAR_SENTINEL } from "@checkstack/common";
+import { SECRET_CLEAR_SENTINEL, secret } from "@checkstack/common";
 import {
   createMaskingContext,
   type InternalSecretsService,

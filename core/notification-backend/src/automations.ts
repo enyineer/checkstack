@@ -17,15 +17,15 @@
 import { notificationHooks } from "@checkstack/notification-backend-api";
 import { defineArtifactType } from "@checkstack/automation-backend-api";
 import { z } from "zod";
-import {
-  configString,
-  Versioned,
-  withConfigMeta,
-} from "@checkstack/backend-api";
 import { AUTH_USER_OPTIONS_RESOLVER } from "@checkstack/auth-common";
 import type { DefinedAction, DefinedTrigger } from "@checkstack/automation-backend-api";
 import { defineAction, defineTrigger, dryRunPlan, dryRunProblems } from "@checkstack/automation-backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  configString,
+  Versioned,
+  withConfigMeta,
+} from "@checkstack/common";
 import { NotificationApi } from "@checkstack/notification-common";
 
 
@@ -253,7 +253,7 @@ export const notificationSendAction = defineAction({
         `Automation sent notification to ${config.userId} (${result.deliveredCount} delivered)`,
       );
       return {
-        success: result.deliveredCount > 0,
+        ok: result.deliveredCount > 0,
         // No single externalId — but recording the user keeps the
         // run-detail UI useful when there are several send steps.
         externalId: config.userId,
@@ -266,7 +266,7 @@ export const notificationSendAction = defineAction({
     } catch (error) {
       const message = extractErrorMessage(error);
       logger.error(`Notification send failed: ${message}`);
-      return { success: false, error: message };
+      return { ok: false, error: message };
     }
   },
 });

@@ -18,11 +18,14 @@ const TOP = {
 
 describe("createRoutes", () => {
   it("mounts at /<pluginId> by default and extracts params", () => {
-    const routes = createRoutes("myplugin", {
-      list: { path: "/", ia: TOP },
-      detail: {
-        path: "/items/:itemId",
-        ia: { parentRoute: "list", label: "Item" },
+    const routes = createRoutes({
+      plugin: { pluginId: "myplugin" },
+      routes: {
+        list: { path: "/", ia: TOP },
+        detail: {
+          path: "/items/:itemId",
+          ia: { parentRoute: "list", label: "Item" },
+        },
       },
     });
     expect(routes.routes.list.id).toBe("myplugin.list");
@@ -33,9 +36,10 @@ describe("createRoutes", () => {
   });
 
   it("resolves a local parentRoute key to the route id and keeps legacy paths", () => {
-    const routes = createRoutes(
-      "incident",
-      {
+    const routes = createRoutes({
+      plugin: { pluginId: "incident" },
+      mount: "/incidents",
+      routes: {
         overview: {
           path: "/",
           ia: { parent: IaNodes.incidents, label: "Incidents", icon: "CircleExclamationPoint" },
@@ -47,8 +51,7 @@ describe("createRoutes", () => {
           legacy: ["/incident/:incidentId"],
         },
       },
-      { mount: "/incidents" },
-    );
+    });
     expect(routes.routes.overview.fullPath).toBe("/incidents");
     expect(routes.routes.overview.ia).toEqual({
       parent: "incidents",
@@ -64,21 +67,21 @@ describe("createRoutes", () => {
   });
 
   it("takes another route object as parentRoute (another call or plugin)", () => {
-    const catalog = createRoutes(
-      "catalog",
-      { systemDetail: { path: "/:systemId", ia: TOP } },
-      { mount: "/systems" },
-    );
-    const incidents = createRoutes(
-      "incident",
-      {
+    const catalog = createRoutes({
+      plugin: { pluginId: "catalog" },
+      mount: "/systems",
+      routes: { systemDetail: { path: "/:systemId", ia: TOP } },
+    });
+    const incidents = createRoutes({
+      plugin: { pluginId: "incident" },
+      mount: "/systems",
+      routes: {
         forSystem: {
           path: "/:systemId/incidents",
           ia: { parentRoute: catalog.routes.systemDetail, label: "Incidents" },
         },
       },
-      { mount: "/systems" },
-    );
+    });
     expect(incidents.routes.forSystem.ia).toEqual({
       parentRoute: "catalog.systemDetail",
       label: "Incidents",
@@ -92,59 +95,72 @@ describe("createRoutes", () => {
         ia: { parentRoute: "missing", label: "X" },
       },
     } as unknown as Record<string, { path: string; ia: IaPlacementSpec }>;
-    expect(() => createRoutes("myplugin", spec as never)).toThrow(
+    expect(() => createRoutes({
+      plugin: { pluginId: "myplugin" },
+      routes: spec as never,
+    })).toThrow(
       /parent route "missing"/,
     );
   });
 
   it("rejects a mount outside the default and the reserved nouns", () => {
     expect(() =>
-      // @ts-expect-error only /<pluginId> or a reserved noun is allowed
-      createRoutes("thirdparty", { list: { path: "/", ia: OPEN } }, { mount: "/elsewhere" }),
+      createRoutes({
+        plugin: { pluginId: "thirdparty" },
+        // @ts-expect-error only /<pluginId> or a reserved noun is allowed
+        mount: "/elsewhere",
+        routes: { list: { path: "/", ia: OPEN } },
+      }),
     ).toThrow(/may not mount/);
   });
 
   it("lets a plugin co-mount under a reserved noun", () => {
-    const routes = createRoutes(
-      "incident",
-      {
+    const routes = createRoutes({
+      plugin: { pluginId: "incident" },
+      mount: "/systems",
+      routes: {
         forSystem: {
           path: "/:systemId/incidents",
           ia: OPEN,
         },
       },
-      { mount: "/systems" },
-    );
+    });
     expect(routes.routes.forSystem.fullPath).toBe("/systems/:systemId/incidents");
   });
 
   it("rejects a legacy path missing a canonical param", () => {
     expect(() =>
-      createRoutes("myplugin", {
-        detail: { path: "/:itemId", ia: OPEN, legacy: ["/old"] },
+      createRoutes({
+        plugin: { pluginId: "myplugin" },
+        routes: {
+          detail: { path: "/:itemId", ia: OPEN, legacy: ["/old"] },
+        },
       }),
     ).toThrow(/lacks the param/);
   });
 
   it("rejects a relative legacy path", () => {
     expect(() =>
-      createRoutes("myplugin", {
-        list: { path: "/", ia: OPEN, legacy: ["old"] },
+      createRoutes({
+        plugin: { pluginId: "myplugin" },
+        routes: {
+          list: { path: "/", ia: OPEN, legacy: ["old"] },
+        },
       }),
     ).toThrow(/must be absolute/);
   });
 });
 
 describe("resolveRoute", () => {
-  const routes = createRoutes(
-    "catalog",
-    {
+  const routes = createRoutes({
+    plugin: { pluginId: "catalog" },
+    mount: "/systems",
+    routes: {
       home: { path: "/", ia: OPEN },
       systemDetail: { path: "/:systemId", ia: OPEN },
       nested: { path: "/:system/:systemId", ia: OPEN },
     },
-    { mount: "/systems" },
-  );
+  });
 
   it("returns the mounted fullPath", () => {
     expect(resolveRoute(routes.routes.home)).toBe("/systems");
@@ -180,22 +196,25 @@ describe("helpers", () => {
   });
 
   it("mergeRoutes combines two mounts of one plugin", () => {
-    const a = createRoutes(
-      "ai",
-      { chat: { path: "/", ia: OPEN } },
-      { mount: "/assistant" },
-    );
-    const b = createRoutes(
-      "ai",
-      { skills: { path: "/skills", ia: OPEN } },
-      { mount: "/automations" },
-    );
+    const a = createRoutes({
+      plugin: { pluginId: "ai" },
+      mount: "/assistant",
+      routes: { chat: { path: "/", ia: OPEN } },
+    });
+    const b = createRoutes({
+      plugin: { pluginId: "ai" },
+      mount: "/automations",
+      routes: { skills: { path: "/skills", ia: OPEN } },
+    });
     const merged = mergeRoutes(a, b);
     expect(resolveRoute(merged.routes.chat)).toBe("/assistant");
     expect(resolveRoute(merged.routes.skills)).toBe("/automations/skills");
     expect(() => mergeRoutes(a, a)).toThrow(/defined twice/);
     expect(() =>
-      mergeRoutes(a, createRoutes("other", { x: { path: "/x", ia: OPEN } })),
+      mergeRoutes(a, createRoutes({
+        plugin: { pluginId: "other" },
+        routes: { x: { path: "/x", ia: OPEN } },
+      })),
     ).toThrow(/cannot merge/);
   });
 });

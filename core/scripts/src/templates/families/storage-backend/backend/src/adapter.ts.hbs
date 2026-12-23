@@ -41,24 +41,22 @@ export const ADAPTER_ID = qualifyId({
 
 /** The adapter, ready to register. */
 export const {{localNameCamel}}Adapter = defineStorageAdapter({
-  adapter: {
-    id: ADAPTER_ID,
-    label: "{{localTitle}}",
-    icon: "Database",
-    description: "Keeps files in the memory of this process (replace it with your store).",
-    sizeClasses: ["small"],
-    capabilities: {
-      maxObjectBytes: null,
-      supportsMultipart: false,
-      // Memory is private to one process, so other pods never see these files.
-      sharedAcrossPods: "no",
-      defaultFor: [],
-    },
-    requirements: ["Nothing: it only needs memory"],
-    pros: ["No extra service to run"],
-    cons: ["Files are lost when the process restarts and are not shared between instances"],
-    config: new Versioned({ version: 1, schema: {{localNameCamel}}ConfigSchema }),
-    connect: ({ config }) =>
-      createMemoryBackend({ maxObjectBytes: config.maxObjectMegabytes * 1024 * 1024 }),
+  id: ADAPTER_ID,
+  label: "{{localTitle}}",
+  icon: "Database",
+  description: "Keeps files in the memory of this process (replace it with your store).",
+  sizeClasses: ["small"],
+  capabilities: {
+    maxObjectBytes: null,
+    supportsMultipart: false,
+    // Memory is private to one process, so other pods never see these files.
+    sharedAcrossPods: "no",
+    defaultFor: [],
   },
+  requirements: ["Nothing: it only needs memory"],
+  pros: ["No extra service to run"],
+  cons: ["Files are lost when the process restarts and are not shared between instances"],
+  config: new Versioned({ version: 1, schema: {{localNameCamel}}ConfigSchema }),
+  connect: ({ config }) =>
+    createMemoryBackend({ maxObjectBytes: config.maxObjectMegabytes * 1024 * 1024 }),
 });

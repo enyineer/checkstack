@@ -8,7 +8,8 @@ import { pluginMetadata } from "./plugin-metadata";
  * no resource.
  */
 export const updatesAccess = {
-  settings: defineAccessRule(pluginMetadata, {
+  settings: defineAccessRule({
+    plugin: pluginMetadata,
     resource: "settings", label: "Update setting", labelPlural: "Update settings",
     level: "manage",
     description:

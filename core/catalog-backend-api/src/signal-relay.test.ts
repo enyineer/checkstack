@@ -3,17 +3,17 @@ import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
 import { createSignal, type SignalService } from "@checkstack/signal-common";
-import { situationRelay, withSystemSituationRelay } from "./signal-relay";
+import { defineSituationRelay, withSystemSituationRelay } from "./signal-relay";
 
 const DOMAIN_SIGNAL = createSignal({
-  pluginMetadata: testPluginMetadata({ pluginId: "demo" }),
-  event: "changed",
+  plugin: testPluginMetadata({ pluginId: "demo" }),
+  id: "changed",
   scope: "plugin",
   payloadSchema: z.object({ systemId: z.string() }),
 });
 const OTHER_SIGNAL = createSignal({
-  pluginMetadata: testPluginMetadata({ pluginId: "demo" }),
-  event: "other",
+  plugin: testPluginMetadata({ pluginId: "demo" }),
+  id: "other",
   scope: "plugin",
   payloadSchema: z.object({ systemId: z.string() }),
 });
@@ -41,7 +41,7 @@ function recordingService(options?: { failSituation?: boolean }) {
 }
 
 const relays = [
-  situationRelay({
+  defineSituationRelay({
     signal: DOMAIN_SIGNAL,
     sourceId: "demo",
     systemIds: (payload: { systemId: string }) => [payload.systemId],
@@ -80,7 +80,7 @@ describe("withSystemSituationRelay", () => {
     const wrapped = withSystemSituationRelay({
       signalService: service,
       relays: [
-        situationRelay({
+        defineSituationRelay({
           signal: DOMAIN_SIGNAL,
           sourceId: "demo",
           systemIds: () => ["a", "b", "a"],

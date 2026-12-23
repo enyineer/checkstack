@@ -52,7 +52,8 @@ The work of sending something to an external system lives in an automation actio
 | Package | Purpose |
 |---------|---------|
 | `integration-common` | Access rules, settings page descriptor, RPC contract for providers and connections |
-| `integration-backend` | Provider registry, `integrationProviderExtensionPoint`, connection store (`connectionStoreRef`), router |
+| `integration-backend-api` | The contract provider plugins import: `integrationProviderExtensionPoint`, `connectionStoreRef`, `IntegrationProvider` |
+| `integration-backend` | Provider registry, connection store, router |
 | `integration-frontend` | Settings pages that list providers and manage their connections |
 | `integration-jira-backend` | Jira provider, Jira actions and issue-lifecycle triggers |
 | `integration-teams-backend`, `integration-webex-backend` | Teams and Webex providers and their message actions |
@@ -65,7 +66,7 @@ Register a provider and the action that uses it from the same plugin's `init`:
 
 ```ts
 import { createBackendPlugin } from "@checkstack/backend-api";
-import { integrationProviderExtensionPoint } from "@checkstack/integration-backend";
+import { integrationProviderExtensionPoint } from "@checkstack/integration-backend-api";
 import { automationActionExtensionPoint } from "@checkstack/automation-backend-api";
 import { pluginMetadata } from "@checkstack/integration-myservice-common";
 import { myServiceProvider } from "./provider";

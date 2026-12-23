@@ -172,8 +172,8 @@ Validation:
 - **Local id** (`LocalTipIdSchema`): `[a-zA-Z0-9._-]+`, must not start or end
   with `.`, max 150 chars. The leading-dot ban is what stops a malicious or
   buggy plugin from escaping its own namespace.
-- **Fully-qualified id** (`TipIdSchema`): produced by `qualifyTipId(plugin,
-  localId)` and validated end-to-end (must match
+- **Fully-qualified id** (`TipIdSchema`): produced by `qualifyTipId({ plugin,
+  id })` and validated end-to-end (must match
   `<pluginId>.<rest>`, max 200 chars).
 
 ## Resetting tips ("replay onboarding")

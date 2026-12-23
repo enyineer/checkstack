@@ -687,7 +687,7 @@ export const catalogContract = {
     access: [catalogAccess.system.read],
     instanceAccess: { by: "id", idParam: "systemId" },
     docs: { summary: "Get one system." },
-    ai: { title: "Get system", effect: "read", description: "Get one system." },
+    ai: { label: "Get system", effect: "read", description: "Get one system." },
   })
     .input(z.object({ systemId: ResourceIdSchema }))
     .output(SystemSchema.nullable()),
@@ -698,13 +698,13 @@ export const catalogContract = {
     access: [catalogAccess.system.read],
     instanceAccess: { by: "listFilter" },
     docs: { summary: "List systems." },
-    ai: { title: "List systems", effect: "read", description: "List systems." },
+    ai: { label: "List systems", effect: "read", description: "List systems." },
   })
     .output(z.object({ systems: z.array(SystemSchema) })),
 };
 ```
 
-Resource types are derived from the access rule's `resource` and prefixed with the plugin id by the middleware, so `defineResource(pluginMetadata, "system", ...)` in the catalog plugin scopes `catalog.system`. See the `rlac` rules in the repository for the keying rule and the full checklist.
+Resource types are derived from the access rule's `resource` and prefixed with the plugin id by the middleware, so `defineResource({ plugin: pluginMetadata, id: "system", ... })` in the catalog plugin scopes `catalog.system`. See the `rlac` rules in the repository for the keying rule and the full checklist.
 
 ### Access check modes
 
@@ -1162,7 +1162,9 @@ Name the access rule's `resource` the same noun you use for the resource type, t
 // plugins/myplugin-common/src/access.ts
 import { defineResource } from "@checkstack/common";
 
-export const itemResource = defineResource(pluginMetadata, "item", {
+export const itemResource = defineResource({
+  plugin: pluginMetadata,
+  id: "item",
   label: "Item",
   labelPlural: "Items",
   levels: { read: { description: "..." }, manage: { description: "..." } },
@@ -1177,7 +1179,7 @@ export const myPluginContract = {
     access: [myPluginAccess.item.read],
     instanceAccess: { by: "id", idParam: "id" },
     docs: { summary: "Get one item." },
-    ai: { title: "Get item", effect: "read", description: "Get one item." },
+    ai: { label: "Get item", effect: "read", description: "Get one item." },
   })
     .input(z.object({ id: ResourceIdSchema }))
     .output(ItemSchema),
@@ -1187,7 +1189,7 @@ export const myPluginContract = {
     access: [myPluginAccess.item.read],
     instanceAccess: { by: "listFilter" },
     docs: { summary: "List items." },
-    ai: { title: "List items", effect: "read", description: "List items." },
+    ai: { label: "List items", effect: "read", description: "List items." },
   })
     .output(z.object({ items: z.array(ItemSchema) })),
 };
@@ -1321,7 +1323,7 @@ In **backend contracts**, use simple resource names without the plugin prefix - 
 
 ```typescript
 // ✅ Backend: Use simple name (auto-prefixed to "catalog.system")
-system: defineResource(pluginMetadata, "system", { label: "System", levels: { read: { /* ... */ }, manage: { /* ... */ } } }),
+system: defineResource({ plugin: pluginMetadata, id: "system", label: "System", levels: { read: { /* ... */ }, manage: { /* ... */ } } }),
 ```
 
 In **frontend components**, use the fully qualified type since there's no middleware context:
@@ -1333,10 +1335,10 @@ In **frontend components**, use the fully qualified type since there's no middle
 
 **Stored values** in the database are always fully qualified. The qualified type
 is `defineResource(...).type`, which equals
-`qualifyResourceType(pluginId, rule.resource)` by construction, so it always matches the key the RPC middleware checks:
+`qualifyResourceType({ pluginId, resource })` by construction, so it always matches the key the RPC middleware checks:
 - `catalog.system`
 - `healthcheck.healthcheck` (the health-check configuration rule is
-  `defineResource(pluginMetadata, "healthcheck", ...)`, so its grants key on `healthcheck.healthcheck`,
+  `defineResource({ plugin: pluginMetadata, id: "healthcheck", ... })`, so its grants key on `healthcheck.healthcheck`,
   exposed as `healthCheckResourceTypes.configuration`)
 - `incident.incident`
 - `maintenance.maintenance`

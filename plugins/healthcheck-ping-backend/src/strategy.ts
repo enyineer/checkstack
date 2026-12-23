@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { Versioned, migrationChain } from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
@@ -27,7 +26,11 @@ import {
   type PingRequest,
   type PingResult as PingResultType,
 } from "./transport-client";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  Versioned,
+  migrationChain,
+} from "@checkstack/common";
 
 // ============================================================================
 // SCHEMAS

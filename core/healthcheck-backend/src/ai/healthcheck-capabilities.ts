@@ -133,8 +133,8 @@ export function createHealthcheckListCapabilitiesTool(): RegisteredAiTool<
   ListCapabilitiesOutput
 > {
   return {
-    name: healthcheckAiTools.listCapabilities.name,
-    title: "List health check capabilities",
+    id: healthcheckAiTools.listCapabilities.id,
+    label: "List health check capabilities",
     description:
       "List the available health-check capability kinds: strategies and collectors. These are health-check capabilities, not automation ones ({{tool:automation.listCapabilities}} lists those). Returns each kind's id, name, short description, and a compact config summary (field names + types + required). The summary is omitted for large catalogs (truncated=true) - pull one kind's full schema with {{tool:healthcheck.getCapabilitySchema}} before configuring it.",
     effect: "read",
@@ -181,8 +181,8 @@ export function createHealthcheckGetCapabilitySchemaTool(): RegisteredAiTool<
   GetCapabilitySchemaOutput
 > {
   return {
-    name: "healthcheck.getCapabilitySchema",
-    title: "Get a health check capability schema",
+    id: "healthcheck.getCapabilitySchema",
+    label: "Get a health check capability schema",
     description:
       "Return the full config JSON Schema for one health-check capability kind (a strategy or collector), identified by the id from {{tool:healthcheck.listCapabilities}}. For an automation trigger, action or artifact type use {{tool:automation.getCapabilitySchema}} instead. Use this to get exact field shapes, types, required fields, and enums before drafting a config. For collectors it also returns the assertable result fields (resultSchema) and the valid assertion operators per type.",
     effect: "read",

@@ -51,7 +51,7 @@ export function buildTracestreamGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "traces",
-      title: "Working with traces",
+      label: "Working with traces",
       body: TRACE_STREAMS_INSTRUCTION,
       tools: TRACE_STREAMS_TOOLS,
     },

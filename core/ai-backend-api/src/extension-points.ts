@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/ai-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { AiSkillDefinitionInput } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "./tool";
@@ -5,27 +6,28 @@ import type { AiGuidanceSection } from "./guidance";
 import type { ScriptContextDefinition } from "./script-context";
 import type { AiSystemScopeExtensionPoint } from "./system-scope";
 
+/** What a plugin contributes: the tool, and the ids it was published under. */
+export type AiToolContribution<TInput = unknown, TOutput = unknown> =
+  RegisteredAiTool<TInput, TOutput> & {
+    /**
+     * Extra full ids that keep resolving to this tool, for example its id
+     * before a rename (tool ids are persisted in memories, skills and
+     * conversations).
+     */
+    aliases?: readonly string[];
+  };
+
 /**
  * Hand-authored tools.
  *
  * Plugins register coarser/curated tools (e.g. `automation.propose`) here when
- * the model needs a different surface than raw CRUD. A tool name without a dot
- * is qualified with the registering plugin id; a dotted name must already start
- * with the registering plugin's id (a plugin cannot publish a tool inside
- * another plugin's namespace). Everything else a user can do is exposed
+ * the model needs a different surface than raw CRUD. A tool id is
+ * local; the host qualifies it with the registering plugin id. Everything else a user can do is exposed
  * automatically from the procedure's contract `ai` metadata; there is no
  * per-plugin projection call.
  */
 export interface AiToolExtensionPoint {
-  register<TInput, TOutput>(args: {
-    tool: RegisteredAiTool<TInput, TOutput>;
-    /**
-     * Extra dotted names that keep resolving to this tool, for example the
-     * tool's name before a rename (tool names are persisted in memories, skills
-     * and conversations).
-     */
-    aliases?: readonly string[];
-  }): void;
+  register<TInput, TOutput>(tool: AiToolContribution<TInput, TOutput>): void;
 }
 
 /**
@@ -33,8 +35,9 @@ export interface AiToolExtensionPoint {
  * projected automatically from contract `ai` metadata).
  */
 export const aiToolExtensionPoint = createExtensionPoint<AiToolExtensionPoint>({
-  id: "ai.tool",
-    contributions: { register: { ids: "either", idAt: "tool.name" } },
+  plugin: pluginMetadata,
+  id: "tool",
+  contributions: { register: { ids: "qualified" } },
   description: "Register a hand-authored AI tool (a curated composite beyond the tools projected automatically from contract `ai` metadata).",
   since: "1.0.0",
 });
@@ -56,7 +59,8 @@ export interface AiSkillExtensionPoint {
  */
 export const aiSkillExtensionPoint =
 createExtensionPoint<AiSkillExtensionPoint>({
-    id: "ai.skill",
+    plugin: pluginMetadata,
+    id: "skill",
     contributions: { register: { ids: "qualified" } },
     description: "Contribute a builtin AI skill, a reusable prompt template shown in the chat skill picker.",
     since: "1.0.0",
@@ -66,7 +70,7 @@ createExtensionPoint<AiSkillExtensionPoint>({
  * Contribute a domain prompt section (see {@link AiGuidanceSection}). The
  * section is included in the chat / headless system prompt and the MCP
  * `initialize.instructions` only when the principal can use at least one of its
- * `tools`. The section id is qualified with the contributing plugin id.
+ * `tools`. The section id is local; the host qualifies it.
  *
  * Plugin-owned prose belongs here, not in ai-backend: the plugin that owns a
  * domain knows how its tools are meant to be used together.
@@ -81,8 +85,9 @@ export interface AiGuidanceExtensionPoint {
  */
 export const aiGuidanceExtensionPoint =
 createExtensionPoint<AiGuidanceExtensionPoint>({
-    id: "ai.guidance",
-    contributions: { register: { ids: "given" } },
+    plugin: pluginMetadata,
+    id: "guidance",
+    contributions: { register: { ids: "qualified" } },
     description: "Contribute a domain guidance section (how to use a plugin's AI tools well) to the chat prompt, MCP instructions and `ai.getGuidance`.",
     since: "1.0.0",
   });
@@ -95,7 +100,8 @@ createExtensionPoint<AiGuidanceExtensionPoint>({
  */
 export const aiSystemScopeExtensionPoint =
 createExtensionPoint<AiSystemScopeExtensionPoint>({
-    id: "ai.systemScope",
+    plugin: pluginMetadata,
+    id: "systemScope",
     contributions: { register: "call" },
     description: "Supply the access rules that gate acting on a scope kind (a catalog system), and the system deletions that remove its memories, so scoped AI memories can be authorized and cleaned up without ai-backend importing the...",
     since: "1.0.0",
@@ -109,7 +115,7 @@ createExtensionPoint<AiSystemScopeExtensionPoint>({
  * contexts.
  */
 export interface AiScriptContextExtensionPoint {
-  register(args: { context: ScriptContextDefinition }): void;
+  register(context: ScriptContextDefinition): void;
 }
 
 /**
@@ -117,8 +123,9 @@ export interface AiScriptContextExtensionPoint {
  */
 export const aiScriptContextExtensionPoint =
   createExtensionPoint<AiScriptContextExtensionPoint>({
-    id: "ai.scriptContext",
-    contributions: { register: { ids: "legacy", idAt: "context.id" } },
+    plugin: pluginMetadata,
+    id: "scriptContext",
+    contributions: { register: { ids: "legacy" } },
     description: "Contribute a script context (where a script lives, with its SDK module, env table and starter) so the AI assistant can ground and test scripts for it.",
     since: "1.0.0",
   });

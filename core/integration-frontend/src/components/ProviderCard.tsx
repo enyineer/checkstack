@@ -1,10 +1,6 @@
 import { ArrowRight } from "lucide-react";
-import {
-  cn,
-  DynamicIcon,
-  usePerformance,
-  type PluginIcon,
-} from "@checkstack/ui";
+import { cn, DynamicIcon, usePerformance } from "@checkstack/ui";
+import { type PluginIcon } from "@checkstack/common";
 
 export interface ProviderCardProps {
   /** Icon name from the provider definition; falls back to a webhook glyph. */

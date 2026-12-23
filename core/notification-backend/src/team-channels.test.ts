@@ -2,7 +2,10 @@ import { markdownMessageFormat } from "@checkstack/notification-backend-api";
 import { defineNotificationStrategy, type ErasedNotificationSendContext, type NotificationDeliveryResult, type NotificationStrategyRegistry, type RegisteredNotificationStrategy, principalKey, type NotificationResourceAccessResolver } from "@checkstack/notification-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned, type SafeDatabase, type VerificationService } from "@checkstack/backend-api";
+import {
+  type SafeDatabase,
+  type VerificationService,
+} from "@checkstack/backend-api";
 import { createMemoryConfig, createMockLogger } from "@checkstack/test-utils-backend";
 import {
   DEFAULT_TEAM_CHANNEL_SCHEDULE,
@@ -24,7 +27,7 @@ import {
 import type { NewHeldItem, HeldItem } from "./delivery-stores";
 import type { EnqueueDeliveryRetry } from "./delivery-retry";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
-import { secret } from "@checkstack/common";
+import { secret, Versioned } from "@checkstack/common";
 
 // ─── Fakes ──────────────────────────────────────────────────────────────────
 
@@ -96,7 +99,7 @@ function hookStrategy({
   sent,
   digestsSent,
   listMode = "none",
-  sendResult = () => ({ success: true, threadRoot: { externalId: "root-1" } }),
+  sendResult = () => ({ ok: true, threadRoot: { externalId: "root-1" } }),
 }: {
   sent: ErasedNotificationSendContext[];
   digestsSent: string[][];
@@ -134,7 +137,7 @@ function hookStrategy({
     },
     async sendDigest(context) {
       digestsSent.push(context.digest.items.map((item) => item.title));
-      return { success: true };
+      return { ok: true };
     },
     interactions: {
       handle: async () => ({
@@ -512,7 +515,7 @@ describe("team channel delivery", () => {
     const { service, sent, retries } = await setup({
       rows,
       sendResult: (call) =>
-        call === 2 ? { success: true } : { success: false, failure: "retryable", error: "503" },
+        call === 2 ? { ok: true } : { ok: false, failure: "retryable", error: "503" },
     });
     const args = {
       alertTypeId: "healthcheck.status",

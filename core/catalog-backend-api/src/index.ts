@@ -4,7 +4,7 @@ export {
 } from "./entity-kinds";
 export {
   systemHubExtensionPoint,
-  systemHubChangeHook,
+  defineSystemHubChangeHook,
   type SystemHubChangeHook,
   type SystemHubContributor,
   type SystemHubExtensionPoint,
@@ -15,7 +15,7 @@ export {
   type SystemSituationPart,
 } from "./system-hub";
 export {
-  situationRelay,
+  defineSituationRelay,
   withSystemSituationRelay,
   type SituationRelay,
 } from "./signal-relay";

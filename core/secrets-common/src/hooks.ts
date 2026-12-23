@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { defineHook } from "@checkstack/common";
 
@@ -29,7 +30,8 @@ export const secretsChangedPayloadSchema = z.object({
  * {@link SECRET_CHANGE_KINDS}).
  */
 export const secretsChangedHook = defineHook({
-  id: "secrets.secret.changed",
+  plugin: pluginMetadata,
+  id: "secret.changed",
   legacyIds: ["secrets.changed"],
   version: 1,
   description: "A secret was created, rotated or deleted (the name only, never the value).",

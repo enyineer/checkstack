@@ -1,8 +1,11 @@
-import { createExtensionPoint, defineHook } from "@checkstack/backend-api";
+import { pluginMetadata } from "@checkstack/voice-common";
+import { createExtensionPoint } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/common";
 import type {
   ConnectionTestOutcome,
+  RegistryCapabilities,
+  RegistryDefinition,
   Text,
-  Versioned,
 } from "@checkstack/common";
 import type { PronunciationOverride } from "./pronunciation";
 import type {
@@ -19,12 +22,6 @@ import type { FlowNodeRegistry } from "./flow-node";
 // `@checkstack/voice-common`; the call machinery that RUNS a flow (the node
 // type registry contract, flow compiler, interpreter, validator, preview) is
 // defined in this package, because it executes node types plugins contribute.
-export type {
-  CallEvent,
-  CallOutcome,
-  PlaceCallRequest,
-  SpeechReply,
-} from "@checkstack/voice-common";
 export * from "./flow-node";
 export {
   builtInMessages,
@@ -150,7 +147,7 @@ export interface SynthesizeArgs {
 export interface TtsEngine {
   /** Local id, unique within your plugin; stored as `<pluginId>.<id>`. */
   id: string;
-  displayName: Text;
+  label: Text;
   description?: Text;
   /**
    * The id of the speech-library entry this engine belongs to (the administrator
@@ -159,7 +156,7 @@ export interface TtsEngine {
    */
   libraryEntryId?: string;
   /** Higher wins when several engines are available. The default is 0. */
-  priority?: number;
+  precedence?: number;
   /**
    * True for a model that is slow enough that a prompt is spoken in short
    * chunks (a few words each): the platform synthesizes chunk by chunk, so the
@@ -202,7 +199,8 @@ export interface TtsEngineExtensionPoint {
 /** Contribute a text-to-speech engine that turns call prompts into telephony audio. */
 export const ttsEngineExtensionPoint =
   createExtensionPoint<TtsEngineExtensionPoint>({
-    id: "voice.ttsEngine",
+    plugin: pluginMetadata,
+    id: "ttsEngine",
     contributions: { register: { ids: "local" } },
     description:
       "Contribute a text-to-speech engine that turns call prompts into telephony audio.",
@@ -246,7 +244,7 @@ export function wholeSynthesizer({
  * DECLARED flag, never from the provider's id. Every flag is optional and
  * additive; an unset flag means "no".
  */
-export interface VoiceProviderCapabilities {
+export type VoiceProviderCapabilities = RegistryCapabilities & {
   /**
    * True when Checkstack itself speaks and listens on the call (SIP): the call
    * then runs only on a pod whose speech engines are ready. A provider with its
@@ -261,7 +259,7 @@ export interface VoiceProviderCapabilities {
   recording?: boolean;
   /** The provider speaks to a SIP trunk (a phone number is a SIP URI). */
   sip?: boolean;
-}
+};
 
 /** Everything `placeCall` receives. */
 export interface PlaceCallArgs<TConfig = unknown> {
@@ -287,21 +285,13 @@ export interface PlaceCallArgs<TConfig = unknown> {
   signal?: AbortSignal;
 }
 
-export interface VoiceProvider<TConfig = unknown> {
-  /** Local id, unique within your plugin (`"sip"`); stored as `<pluginId>.<id>` (`voice-sip.sip`). */
-  id: string;
-  displayName: Text;
-  description?: Text;
-  /** Link to the provider's documentation (an absolute https URL or a docs path). */
-  docsUrl?: string;
-  capabilities?: VoiceProviderCapabilities;
-  /**
-   * The provider's settings: schema, current version and the migrations that
-   * carry an older stored config forward. Mark secrets with `secret()`. The
-   * stored config is a version envelope, so changing the shape later is a new
-   * version with a migration, never a data break.
-   */
-  config: Versioned<TConfig>;
+/**
+ * A way to place calls, a {@link RegistryDefinition}: `id` is your local id
+ * (`"sip"`, stored as `<pluginId>.<id>`) and `config` the provider's settings.
+ * Mark secrets with `secret()`.
+ */
+export interface VoiceProvider<TConfig = unknown>
+  extends RegistryDefinition<TConfig, VoiceProviderCapabilities> {
   /**
    * Place one call and report what happens through `onEvent`. Resolves when
    * the call has been handed off or has ended; failures are reported as a
@@ -314,7 +304,7 @@ export interface VoiceProvider<TConfig = unknown> {
    * platform measures the time and turns a throw into a failed outcome (see
    * `runConnectionTest` in `@checkstack/common`).
    */
-  test?(args: { config: TConfig; to: string }): Promise<ConnectionTestOutcome>;
+  testConnection?(args: { config: TConfig; to: string }): Promise<ConnectionTestOutcome>;
 }
 
 export interface VoiceProviderExtensionPoint {
@@ -325,7 +315,8 @@ export interface VoiceProviderExtensionPoint {
 /** Contribute a voice provider (SIP, Twilio, ...) that places phone calls and reports what happens on them. */
 export const voiceProviderExtensionPoint =
   createExtensionPoint<VoiceProviderExtensionPoint>({
-    id: "voice.provider",
+    plugin: pluginMetadata,
+    id: "provider",
     contributions: { register: { ids: "local" } },
     description:
       "Contribute a voice provider (SIP, Twilio, ...) that places phone calls and reports what happens on them.",
@@ -374,12 +365,12 @@ export interface SpeechTranscript {
 export interface SpeechToTextEngine {
   /** Local id, unique within your plugin; stored as `<pluginId>.<id>`. */
   id: string;
-  displayName: Text;
+  label: Text;
   description?: Text;
   /** The id of the speech-library entry this engine belongs to (see {@link TtsEngine.libraryEntryId}). */
   libraryEntryId?: string;
   /** Higher wins when several engines are available. The default is 0. */
-  priority?: number;
+  precedence?: number;
   /** BCP-47 languages the engine understands. Absent: any language. */
   locales?: readonly string[];
   /** The audio formats `transcribe` accepts. Absent: only {@link DEFAULT_AUDIO_FORMAT}. */
@@ -399,7 +390,8 @@ export interface SpeechToTextEngineExtensionPoint {
 /** Contribute a speech-to-text engine that turns a caller's spoken answer into text. */
 export const speechToTextEngineExtensionPoint =
   createExtensionPoint<SpeechToTextEngineExtensionPoint>({
-    id: "voice.speechToText",
+    plugin: pluginMetadata,
+    id: "speechToText",
     contributions: { register: { ids: "local" } },
     description:
       "Contribute a speech-to-text engine that turns a caller's spoken answer into text.",
@@ -458,7 +450,7 @@ export interface CallConversationConnection {
 export interface CallConversationEngine {
   id: string;
   /** Name people read for the assistant engine. */
-  displayName: Text;
+  label: Text;
   /**
    * False when the engine cannot run right now: no connection chosen, or the
    * chosen one is gone. `connectionId` is the voice setting; the engine never
@@ -489,7 +481,8 @@ export interface CallConversationEngineExtensionPoint {
 /** Contribute the assistant that writes assistant-composed call texts and understands spoken replies. */
 export const callConversationEngineExtensionPoint =
   createExtensionPoint<CallConversationEngineExtensionPoint>({
-    id: "voice.callConversation",
+    plugin: pluginMetadata,
+    id: "callConversation",
     contributions: { register: { ids: "local" } },
     description:
       "Contribute the assistant that writes assistant-composed call texts and understands spoken replies.",
@@ -551,7 +544,8 @@ export const KNOWN_CALL_OUTCOMES = [
  */
 export const voiceHooks = {
   callFinished: defineHook({
-    id: "voice.call.finished",
+    plugin: pluginMetadata,
+    id: "call.finished",
     version: 1,
     description: "A voice call finished, with its outcome and final status.",
     payload: zod.object({
@@ -571,7 +565,8 @@ export const voiceHooks = {
    * volume when it arrives. Broadcast.
    */
   speechLibraryChanged: defineHook({
-    id: "voice.speech-library.changed",
+    plugin: pluginMetadata,
+    id: "speech-library.changed",
     legacyIds: ["voice.speechLibrary.changed"],
     version: 1,
     description:

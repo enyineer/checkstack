@@ -1,4 +1,5 @@
-import { defineHook } from "@checkstack/backend-api";
+import { pluginMetadata } from "@checkstack/status-page-common";
+import { defineHook } from "@checkstack/common";
 import { z } from "zod";
 
 /**
@@ -8,7 +9,8 @@ import { z } from "zod";
  */
 export const statusPageHooks = {
   published: defineHook({
-    id: "statuspage.page.published",
+    plugin: pluginMetadata,
+    id: "page.published",
     version: 1,
     description: "A status page was published and is now publicly visible.",
     payload: z.object({
@@ -27,7 +29,8 @@ export const statusPageHooks = {
    * (subscribe in work-queue mode to act once per event).
    */
   systemReferencesChanged: defineHook({
-    id: "statuspage.system-references.announced",
+    plugin: pluginMetadata,
+    id: "system-references.announced",
     version: 1,
     description:
       "A status page write changed which systems the status pages show.",

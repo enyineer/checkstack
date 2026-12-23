@@ -1,10 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
 import {
+  definePluginMetadata,
+  testPluginMetadata,
   Versioned,
-  unregisterAllRegistriesByOwner,
-} from "@checkstack/backend-api";
-import { definePluginMetadata, testPluginMetadata } from "@checkstack/common";
+} from "@checkstack/common";
 import { createOutcomeRegistry } from "./outcome-registry";
 import { createTargetProviderRegistry } from "./target-registry";
 import { createFakeProvider } from "./fake-target-providers";

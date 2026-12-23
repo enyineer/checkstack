@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Versioned, type Hook } from "@checkstack/backend-api";
+import { Versioned, type Hook } from "@checkstack/common";
 import type { Text } from "@checkstack/common";
 import type { PluginIcon } from "@checkstack/common";
 import {
@@ -87,7 +87,7 @@ export interface DefineNumericStateTriggerInput<
   describeInvalidField?(args: { field: string }): string | undefined;
   /** The durable lookup key the event is about (see `TriggerDefinition.contextKey`). */
   contextKey?: TriggerDefinition<TPayload, NumericStateConfig>["contextKey"];
-  contextKeyLabel?: string;
+  contextKeyLabel?: Text;
   /** Former qualified ids that still resolve to this trigger. */
   aliases?: readonly string[];
 }

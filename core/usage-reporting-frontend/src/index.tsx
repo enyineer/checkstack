@@ -14,7 +14,7 @@ import { ClientErrorRecorder } from "./components/ClientErrorRecorder";
 import { ConsentGate } from "./components/ConsentGate";
 import { UiEventsRecorder } from "./components/UiEventsRecorder";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 export const usageReportingPlugin = createFrontendPlugin({

@@ -1,18 +1,19 @@
-import { pluginError } from "@checkstack/common";
+import {
+  pluginError,
+  getConfigMeta,
+} from "@checkstack/common";
 import { z } from "zod";
 import {
   renderTemplatePreview,
   type TemplateContext,
 } from "@checkstack/template-engine";
 
-import { getConfigMeta } from "./zod-config";
 
 // Re-export the canonical preview helper so backend consumers can render a
 // single templatable value (editor-preview / diagnostics) without reaching
 // into `@checkstack/template-engine` directly. The frontend imports it from
 // the template engine. Both share one implementation, so previews never
 // diverge from the run-time render.
-export { renderTemplatePreview } from "@checkstack/template-engine";
 
 /**
  * Shared per-environment templating pass for collector / strategy config.

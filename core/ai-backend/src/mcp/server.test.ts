@@ -36,8 +36,8 @@ function unwrapUntrustedText(text: string): string {
 
 function readTool(name: string, rule: string): RegisteredAiTool {
   return {
-    name,
-    title: `Fixture ${name}`,
+    id: name,
+    label: `Fixture ${name}`,
     description: `${name} (read-only)`,
     effect: "read",
     input: z.object({}),
@@ -58,8 +58,8 @@ function writeTool({
   onExecute?: (input: unknown) => void;
 }): RegisteredAiTool {
   return {
-    name,
-    title: `Fixture ${name}`,
+    id: name,
+    label: `Fixture ${name}`,
     description: `${name} (${effect})`,
     effect,
     input: z.object({ id: z.string() }),
@@ -295,7 +295,7 @@ function buildHarness({
       policyFails ? Promise.reject(new Error("down")) : Promise.resolve(policy),
     getGuidanceSections: ({ principalTools }) =>
       withGuidance &&
-      principalTools.some((tool) => tool.name === "incident_list")
+      principalTools.some((tool) => tool.id === "incident_list")
         ? [{ id: "incident.guide", title: "Incident guide", body: "Use incident tools." }]
         : [],
     listSkills: () => Promise.resolve(skills),
@@ -936,8 +936,8 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
 
     test("no tool advertises an outputSchema and no call returns structuredContent", async () => {
       const withOutput: RegisteredAiTool = {
-        name: "system_issues",
-        title: "Test tool",
+        id: "system_issues",
+        label: "Test tool",
         description: "issues (read-only)",
         effect: "read",
         input: z.object({}),
@@ -976,8 +976,8 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
         MAX_TOOL_RESULT_CHARS,
       );
       const bigTool: RegisteredAiTool = {
-        name: "incident_search",
-        title: "Test tool",
+        id: "incident_search",
+        label: "Test tool",
         description: "search (read-only)",
         effect: "read",
         input: z.object({}),
@@ -1019,7 +1019,7 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
     test("ai_getDoc pages every docs page through the production clamp without truncation", async () => {
       const getDoc: RegisteredAiTool = {
         ...(createGetDocTool() as unknown as RegisteredAiTool),
-        name: "ai_getDoc",
+        id: "ai_getDoc",
         requiredAccessRules: ["incident.incident.read"],
       };
       const clampingExecutor: McpToolExecutor = {
@@ -1142,7 +1142,7 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
     };
     const findInvoke: FakeInvoke = ({ tool }) =>
       Promise.resolve(
-        tool.name === "ai_findTools"
+        tool.id === "ai_findTools"
           ? {
               tools: [
                 {

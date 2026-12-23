@@ -14,7 +14,9 @@ import {
 } from "./persona";
 
 const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "widgets" });
-const widget = defineResource(pluginMetadata, "widget", {
+const widget = defineResource({
+  plugin: pluginMetadata,
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: {
@@ -25,13 +27,13 @@ const widget = defineResource(pluginMetadata, "widget", {
 
 const contract = {
   create: proc({
-    ai: { title: "Test tool", effect: "mutate", description: "Create a widget." },
+    ai: { label: "Test tool", effect: "mutate", description: "Create a widget." },
     userType: "authenticated",
     access: [widget.rules.manage],
     instanceAccess: { by: "create" },
   }).output(z.object({ id: z.string() })),
   update: proc({
-    ai: { title: "Test tool", effect: "mutate", description: "Update a widget." },
+    ai: { label: "Test tool", effect: "mutate", description: "Update a widget." },
     userType: "authenticated",
     access: [widget.rules.manage],
     instanceAccess: { by: "id", idParam: "id" },
@@ -39,19 +41,19 @@ const contract = {
     .input(z.object({ id: z.string() }))
     .output(z.object({ id: z.string() })),
   helper: proc({
-    ai: { title: "Test tool", effect: "read", description: "An editor helper." },
+    ai: { label: "Test tool", effect: "read", description: "An editor helper." },
     userType: "authenticated",
     access: [widget.rules.manage],
     instanceAccess: { by: "type" },
   }).output(z.object({ ok: z.boolean() })),
   settings: proc({
-    ai: { title: "Test tool", effect: "read", description: "Read the settings." },
+    ai: { label: "Test tool", effect: "read", description: "Read the settings." },
     userType: "authenticated",
     access: [widget.rules.read],
     instanceAccess: { by: "global" },
   }).output(z.object({ ok: z.boolean() })),
   self: proc({
-    ai: { title: "Test tool", effect: "read", description: "A personal read." },
+    ai: { label: "Test tool", effect: "read", description: "A personal read." },
     userType: "authenticated",
     access: [],
   }).output(z.object({ ok: z.boolean() })),

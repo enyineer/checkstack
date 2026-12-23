@@ -12,7 +12,7 @@ export type ConnectionSource = () => Promise<SpeechConnection | undefined>;
 export const NOT_CONFIGURED =
   "Not configured. Save the connection in the speech library.";
 const SYNTHESIS_TIMEOUT_MS = 20_000;
-const REMOTE_PRIORITY = 10;
+const REMOTE_PRECEDENCE = 10;
 
 export interface RemoteEngineOptions {
   /** The library entry the engine belongs to; the engine's local id is `<entryId>-tts` / `<entryId>-stt`. */
@@ -41,9 +41,9 @@ export function createRemoteTtsEngine({
 }: RemoteEngineOptions): TtsEngine {
   return {
     id: `${entryId}-tts`,
-    displayName,
+    label: displayName,
     libraryEntryId: entryId,
-    priority: REMOTE_PRIORITY,
+    precedence: REMOTE_PRECEDENCE,
     checkAvailable: () => availability({ connection }),
     async synthesize({ text, voice }) {
       const config = await connection();
@@ -67,9 +67,9 @@ export function createRemoteSttEngine({
 }: RemoteEngineOptions): SpeechToTextEngine {
   return {
     id: `${entryId}-stt`,
-    displayName,
+    label: displayName,
     libraryEntryId: entryId,
-    priority: REMOTE_PRIORITY,
+    precedence: REMOTE_PRECEDENCE,
     checkAvailable: () => availability({ connection }),
     async transcribe({ audio, format, locale, hints, signal }) {
       const config = await connection();

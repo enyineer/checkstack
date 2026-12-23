@@ -1,18 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import {
-  toInputJsonSchema,
-  toJsonSchema,
-  secret,
-} from "@checkstack/backend-api";
+import { toInputJsonSchema, toJsonSchema, secret } from "@checkstack/common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { serializeTool, serializeTools } from "./serializer";
 
 describe("serializeTool", () => {
   const inputSchema = z.object({ status: z.string().optional() });
   const tool: RegisteredAiTool = {
-    name: "incident.list",
-    title: "Test tool",
+    id: "incident.list",
+    label: "Test tool",
     description: "List incidents.",
     effect: "read",
     input: inputSchema,
@@ -75,8 +71,8 @@ describe("serializeTool", () => {
     // checks, anomalies) carry `z.date()` fields. Projecting the tool list must
     // not throw - it runs on every chat turn before the model is even called.
     const dateTool: RegisteredAiTool = {
-      name: "incident.get",
-      title: "Test tool",
+      id: "incident.get",
+      label: "Test tool",
       description: "Get an incident.",
       effect: "read",
       input: z.object({ id: z.string() }),
@@ -95,8 +91,8 @@ describe("serializeTool", () => {
   test("serializes z.date() and z.coerce.date() INPUT fields as date-time strings", () => {
     // slo.getDailySnapshots-style inputs: the same serializer MCP tools/list uses.
     const tool: RegisteredAiTool = {
-      name: "slo.getDailySnapshots",
-      title: "Test tool",
+      id: "slo.getDailySnapshots",
+      label: "Test tool",
       description: "Daily trend.",
       effect: "read",
       input: z.object({
@@ -122,8 +118,8 @@ describe("serializeTool", () => {
     // A tool whose input has an x-secret field: the schema describes the field
     // but the descriptor must never contain a concrete secret value.
     const secretTool: RegisteredAiTool = {
-      name: "thing.configure",
-      title: "Test tool",
+      id: "thing.configure",
+      label: "Test tool",
       description: "Configure a thing.",
       effect: "read",
       input: z.object({ apiKey: secret() }),
@@ -142,8 +138,8 @@ describe("serializeTools", () => {
   test("serializes each tool", () => {
     const tools: RegisteredAiTool[] = [
       {
-        name: "a.one",
-        title: "Test tool",
+        id: "a.one",
+        label: "Test tool",
         description: "a",
         effect: "read",
         input: z.object({}),
@@ -151,8 +147,8 @@ describe("serializeTools", () => {
         execute: () => Promise.resolve({}),
       },
       {
-        name: "b.two",
-        title: "Test tool",
+        id: "b.two",
+        label: "Test tool",
         description: "b",
         effect: "mutate",
         input: z.object({}),

@@ -1,4 +1,5 @@
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
 import type { DirectAcknowledgeService } from "@checkstack/notification-backend-api";
 import { readAckParams } from "./ack-params";

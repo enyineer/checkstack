@@ -8,8 +8,11 @@ export const CATALOG_STORY_NAMESPACE = "catalog";
 /** The `kindId` of a story link to a system. */
 export const CATALOG_STORY_SYSTEM_KIND = "system";
 
-const storyMessages = defineMessages(pluginMetadata, {
-  storySystem: "System",
+const storyMessages = defineMessages({
+  plugin: pluginMetadata,
+  messages: {
+    storySystem: "System",
+  },
 });
 
 /**

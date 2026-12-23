@@ -121,7 +121,7 @@ function CreateWallLinkDialog({
   );
   const systemSource = useWallLinkSystemSource({ onNamesChange: onSystemNames });
   const teamSource = useLocalResourceSource({ items: teams });
-  const viewExtension = viewChoices.find((entry) => entry.metadata.view === view);
+  const viewExtension = viewChoices.find((entry) => entry.metadata.viewId === view);
   const TargetPicker = viewExtension?.metadata.TargetPicker;
   const scopeKind = viewExtension ? resolveText(viewExtension.metadata.label).toLowerCase() : kind;
   const selectedIds = viewExtension
@@ -228,7 +228,7 @@ function CreateWallLinkDialog({
               if (viewExtension && targetId) {
                 createMutation.mutate({
                   name: name.trim(),
-                  view: viewExtension.metadata.view,
+                  view: viewExtension.metadata.viewId,
                   scope: viewExtension.metadata.scopeOf({ targetId }),
                   ...expiry,
                 });
@@ -280,7 +280,7 @@ function CreateWallLinkDialog({
                   options={[
                     { value: "home", label: "Home" },
                     ...viewChoices.map((entry) => ({
-                      value: entry.metadata.view,
+                      value: entry.metadata.viewId,
                       label: resolveText(entry.metadata.label),
                     })),
                   ]}
@@ -404,7 +404,7 @@ function viewTargetOf({
   link: WallLink;
   viewChoices: ReadonlyArray<{ metadata: WallLinkViewMetadata }>;
 }): { label: string; targetId: string | undefined } | undefined {
-  const entry = viewChoices.find((choice) => choice.metadata.view === link.view);
+  const entry = viewChoices.find((choice) => choice.metadata.viewId === link.view);
   if (!entry) return undefined;
   return {
     label: resolveText(entry.metadata.label),

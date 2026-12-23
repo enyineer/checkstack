@@ -61,9 +61,9 @@ const existing: Dashboard = {
 describe("describeBuildingBlocks: what each data source needs", () => {
   it("names the capabilities a viewer needs, as the data source declares them", () => {
     const capabilities = Object.values(
-      defineCapabilities(
-        testPluginMetadata({ pluginId: "metricstream" }),
-        {
+      defineCapabilities({
+        plugin: testPluginMetadata({ pluginId: "metricstream" }),
+        capabilities: {
           view: {
             title: "View metric streams",
             description: "See metrics.",
@@ -71,7 +71,7 @@ describe("describeBuildingBlocks: what each data source needs", () => {
             rules: [],
           },
         },
-      ),
+      }),
     );
     const blocks = describeBuildingBlocks({
       registry: testRegistry(),
@@ -336,7 +336,7 @@ describe("describeBuildingBlocks: fits a model's result budget", () => {
     const registry = createBuildingBlocksRegistry();
     const [source] = testRegistry().dataSources();
     for (let i = 0; i < count; i++) {
-      registry.registerDataSource({ ...source, dataSourceId: `plugin${i}.source` });
+      registry.registerDataSource({ ...source, id: `plugin${i}.source` });
     }
     for (const widget of testRegistry().widgets()) registry.registerWidget(widget);
     return registry;
@@ -355,7 +355,7 @@ describe("describeBuildingBlocks: fits a model's result budget", () => {
     const blocks = describeBuildingBlocks({ registry: testRegistry() });
     const types = blocks.visualizations?.map((v) => v.type) ?? [];
     expect(types).toEqual(
-      Object.values(BUILTIN_VISUALIZATION_SPECS).map((s) => s.visualizationId),
+      Object.values(BUILTIN_VISUALIZATION_SPECS).map((s) => s.id),
     );
     const timeseries = blocks.visualizations?.find((v) => v.type === "dashboards.timeseries");
     expect(timeseries?.options).toContain("style: line|area|bars");
@@ -385,7 +385,7 @@ describe("describeBuildingBlocks: fits a model's result budget", () => {
     for (const spec of Object.values(BUILTIN_VISUALIZATION_SPECS)) {
       const blocks = describeBuildingBlockDetails({
         registry: testRegistry(),
-        visualization: spec.visualizationId,
+        visualization: spec.id,
       });
       expect(JSON.stringify(blocks).length).toBeLessThan(MAX_TOOL_RESULT_CHARS);
     }

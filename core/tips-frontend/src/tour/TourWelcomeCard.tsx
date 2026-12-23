@@ -28,7 +28,7 @@ export function TourWelcomeCard({
       }).map(
         ({ chapter, level }) => ({
           id: chapter.id,
-          title: resolveText(chapter.title),
+          title: resolveText(chapter.label),
           promise: chapterPromise({ chapter, level }),
           level,
           state: "new" as const,

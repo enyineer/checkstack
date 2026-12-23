@@ -1,11 +1,4 @@
-import {
-  createBackendPlugin,
-  migrationChain,
-  configString,
-  coreServices,
-  configBoolean,
-  secret,
-} from "@checkstack/backend-api";
+import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   authStrategyExtensionPoint,
@@ -40,7 +33,19 @@ import {
   resolveAcsLinkIntent,
   samlLinkBindingCookieHeader,
 } from "./helpers";
-import { APP_DOC_SLUGS, docsPath, extractErrorMessage, resolveRoute, defineForm, field, Versioned } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  resolveRoute,
+  defineForm,
+  field,
+  Versioned,
+  migrationChain,
+  configString,
+  configBoolean,
+  secret,
+  APP_DOC_SLUGS,
+  docsPath,
+} from "@checkstack/common";
 import { testSamlConfig } from "./test-connection";
 import { resolveSamlBaseUrl, samlAcsUrl, samlSetupUrls } from "./urls";
 
@@ -453,7 +458,7 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
     target: "/api/auth-saml/saml/login",
   },
   // Reads the IdP metadata (or the manual certificate) and reports its expiry.
-  test: ({ config }) => testSamlConfig({ config }),
+  testConnection: ({ config }) => testSamlConfig({ config }),
   // The ACS and SP metadata URLs, built where the real sign-in builds them.
   setup: ({ baseUrl }) => ({ urls: samlSetupUrls({ baseUrl }) }),
   adminInstructions: `

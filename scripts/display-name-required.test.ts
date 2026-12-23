@@ -127,14 +127,14 @@ describe("display names are required", () => {
     expect(tools.length).toBeGreaterThan(100);
     const titleProblems = checkToolTitles({
       tools: tools.map((tool) => ({
-        name: tool.name,
-        title: textOf(tool.title) ?? "",
+        name: tool.id,
+        title: textOf(tool.label) ?? "",
       })),
     });
     expect(titleProblems.map((p) => `${p.subject}: ${p.message}`)).toEqual([]);
     // Fails when a title is blanked.
     expect(
-      checkToolTitles({ tools: [{ name: tools[0]!.name, title: "" }] }),
+      checkToolTitles({ tools: [{ name: tools[0]!.id, title: "" }] }),
     ).toHaveLength(1);
   }, 120_000);
 });

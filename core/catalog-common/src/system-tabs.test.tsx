@@ -88,7 +88,9 @@ describe("SystemSituationSchema", () => {
 });
 
 describe("defineSystemTab / defineSystemTabSection", () => {
-  const widgetAccess = defineResource({ pluginId: "widgets" }, "widget", {
+  const widgetAccess = defineResource({
+    plugin: { pluginId: "widgets" },
+    id: "widget",
     label: "Widget",
     labelPlural: "Widgets",
     levels: { read: { description: "read" }, manage: { description: "manage" } },
@@ -96,7 +98,7 @@ describe("defineSystemTab / defineSystemTabSection", () => {
   const listWidgets = {
     "~orpc": { meta: { access: [widgetAccess.read] } },
   } as ProcedureWithMeta;
-  const scope = extensionScope({ pluginId: "widgets" });
+  const scope = extensionScope({ plugin: { pluginId: "widgets" } });
   const load = () => Promise.resolve({ default: () => null });
 
   type Widgets = ReadonlyArray<{ bad: boolean }>;
@@ -130,13 +132,13 @@ describe("defineSystemTab / defineSystemTabSection", () => {
     });
   }
 
-  it("derives readGate from the source procedure, not a hand-typed rule", () => {
+  it("derives gate from the source procedure, not a hand-typed rule", () => {
     const ext = tab();
-    expect(ext.metadata?.readGate).toEqual({ procedure: listWidgets });
+    expect(ext.metadata?.gate).toEqual({ procedure: listWidgets });
     expect(ext.metadata?.label).toBe("Widgets");
   });
 
-  it("section keeps tabId/order/title and derives readGate", () => {
+  it("section keeps tabId/order/title and derives gate", () => {
     const ext = defineSystemTabSection({
       scope,
       extensionId: "system-tab-section.widgets",
@@ -148,7 +150,7 @@ describe("defineSystemTab / defineSystemTabSection", () => {
     });
     expect(ext.metadata?.tabId).toBe("signals");
     expect(ext.metadata?.title).toBe("Widgets");
-    expect(ext.metadata?.readGate).toEqual({ procedure: listWidgets });
+    expect(ext.metadata?.gate).toEqual({ procedure: listWidgets });
   });
 
   it("generated state hook maps data, defaults visible to count > 0, and forwards loading", () => {

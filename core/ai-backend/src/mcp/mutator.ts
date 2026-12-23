@@ -50,7 +50,7 @@ export function createProposeApplyMutator({
       const rpcClient = clients.forBearer(bearerToken);
       const proposal = await proposeApply.propose({
         principal,
-        toolName: tool.name,
+        toolName: tool.id,
         input,
         transport: "mcp",
         rpcClient,

@@ -35,7 +35,7 @@ export interface DraftValidation {
 const VISUALIZATIONS: Record<string, DashboardVisualizationSpec> =
   Object.fromEntries(
     Object.values(BUILTIN_VISUALIZATION_SPECS).map((spec) => [
-      spec.visualizationId,
+      spec.id,
       spec,
     ]),
   );
@@ -114,7 +114,7 @@ function validateQueries({
 
     const source = registry.getDataSource(query.dataSourceId);
     if (!source) {
-      const ids = registry.dataSources().map((s) => s.dataSourceId);
+      const ids = registry.dataSources().map((s) => s.id);
       errors.push({
         path: `${qPath}.dataSourceId`,
         message: `Unknown data source "${query.dataSourceId}". Available: ${ids.join(", ") || "none"}.`,
@@ -128,15 +128,15 @@ function validateQueries({
       });
     }
     const current = parseStoredQuery({ spec: source, query: query.query });
-    const parsed = source.querySchema.safeParse(current);
+    const parsed = source.query.safeValidate(current);
     if (!parsed.success) {
       errors.push(...zodIssues({ error: parsed.error, prefix: `${qPath}.query` }));
       continue;
     }
-    for (const key of unknownKeys({ schema: source.querySchema, value: current })) {
+    for (const key of unknownKeys({ schema: source.query.schema, value: current })) {
       warnings.push({
         path: `${qPath}.query.${key}`,
-        message: `"${key}" is not a field of ${source.dataSourceId} and is ignored.`,
+        message: `"${key}" is not a field of ${source.id} and is ignored.`,
       });
     }
     const missing = source.requiredFields.filter((field) => {
@@ -146,13 +146,13 @@ function validateQueries({
     if (missing.length > 0) {
       errors.push({
         path: `${qPath}.query`,
-        message: `${source.dataSourceId} needs ${missing.map((f) => `"${f}"`).join(" and ")}. ${renderToolNames(source.ai.howToFill)}`,
+        message: `${source.id} needs ${missing.map((f) => `"${f}"`).join(" and ")}. ${renderToolNames(source.ai.howToFill)}`,
       });
     }
     if (!source.produces.some((kind) => viz.accepts.includes(kind))) {
       warnings.push({
         path: qPath,
-        message: `${source.dataSourceId} produces ${source.produces.join("/")} data, which "${resolveText(viz.label)}" does not render well. Better: ${source.ai.visualizations.join(", ")}.`,
+        message: `${source.id} produces ${source.produces.join("/")} data, which "${resolveText(viz.label)}" does not render well. Better: ${source.ai.visualizations.join(", ")}.`,
       });
     }
   }
@@ -182,7 +182,7 @@ function validatePanelBody({
     if (panel.queries.length > 0) {
       errors.push({ path: `${path}.queries`, message: "Widget panels fetch their own data; remove the queries." });
     }
-    const widgetIds = registry.widgets().map((w) => w.widgetId);
+    const widgetIds = registry.widgets().map((w) => w.id);
     if (options.data.widgetId === "") {
       errors.push({ path: `${path}.options.widgetId`, message: `Set options.widgetId to one of: ${widgetIds.join(", ")}.` });
     } else if (!registry.getWidget(options.data.widgetId)) {
@@ -201,14 +201,14 @@ function validatePanelBody({
   }
   const currentOptions = migrateStoredDocument({
     document: panel.options,
-    versioning: { version: viz.optionsVersion, migrations: viz.optionsMigrations },
+    versioned: viz.options,
   });
-  const options = viz.optionsSchema.safeParse(currentOptions);
+  const options = viz.options.safeValidate(currentOptions);
   if (!options.success) {
     errors.push(...zodIssues({ error: options.error, prefix: `${path}.options` }));
   }
-  for (const key of unknownKeys({ schema: viz.optionsSchema, value: currentOptions })) {
-    warnings.push({ path: `${path}.options.${key}`, message: `"${key}" is not an option of ${viz.visualizationId} and is ignored.` });
+  for (const key of unknownKeys({ schema: viz.options.schema, value: currentOptions })) {
+    warnings.push({ path: `${path}.options.${key}`, message: `"${key}" is not an option of ${viz.id} and is ignored.` });
   }
   if (!viz.acceptsQueries) {
     if (panel.queries.length > 0) {

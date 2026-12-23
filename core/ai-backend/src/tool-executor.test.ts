@@ -15,12 +15,12 @@ import {
 } from "./tool-executor";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 
-const incidentRead = defineAccessRule({ pluginId: "incident" }, { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "View incidents" });
+const incidentRead = defineAccessRule({ plugin: { pluginId: "incident" }, label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "View incidents" });
 
 const listIncidents = proc({
   userType: "authenticated",
   access: [incidentRead],
-  ai: { title: "Test tool", effect: "read", description: "List incidents." },
+  ai: { label: "Test tool", effect: "read", description: "List incidents." },
 }).input(
   z.object({ since: z.date().optional() }),
 ) as unknown as AnyContractProcedure;
@@ -75,7 +75,7 @@ function projected(
     procedure: listIncidents,
     pluginId: "incident",
     procedureKey: "listIncidents",
-    exposure: { title: "Test tool", effect: "read", description: "List incidents.", ...overrides },
+    exposure: { label: "Test tool", effect: "read", description: "List incidents.", ...overrides },
   });
 }
 
@@ -117,8 +117,8 @@ describe("executeTool", () => {
   test("a hand-authored tool runs its own execute with the same user-scoped client", async () => {
     const calls: Call[] = [];
     const handAuthored: RegisteredAiTool = {
-      name: "incident.summarize",
-      title: "Test tool",
+      id: "incident.summarize",
+      label: "Test tool",
       description: "hand-authored",
       effect: "read",
       input: z.object({}),
@@ -260,7 +260,7 @@ describe("executeTool", () => {
     const coerceProc = proc({
       userType: "authenticated",
       access: [incidentRead],
-      ai: { title: "Test tool", effect: "read", description: "Daily trend." },
+      ai: { label: "Test tool", effect: "read", description: "Daily trend." },
     }).input(
       z.object({ startDate: z.coerce.date(), endDate: z.coerce.date() }),
     ) as unknown as AnyContractProcedure;
@@ -268,7 +268,7 @@ describe("executeTool", () => {
       procedure: coerceProc,
       pluginId: "incident",
       procedureKey: "trend",
-      exposure: { title: "Test tool", effect: "read", description: "Daily trend." },
+      exposure: { label: "Test tool", effect: "read", description: "Daily trend." },
     });
     const calls: Call[] = [];
     await executeTool({
@@ -302,8 +302,8 @@ describe("executeTool", () => {
 
   test("a mutate result goes through projectResult for the model; the raw output is kept", async () => {
     const mutate: RegisteredAiTool = {
-      name: "telemetry.createSource",
-      title: "Test tool",
+      id: "telemetry.createSource",
+      label: "Test tool",
       description: "Create a source.",
       effect: "mutate",
       input: z.object({}),
@@ -328,8 +328,8 @@ describe("executeTool", () => {
 
   test("a mutate result without projectResult is returned as is", async () => {
     const mutate: RegisteredAiTool = {
-      name: "incident.resolve",
-      title: "Test tool",
+      id: "incident.resolve",
+      label: "Test tool",
       description: "Resolve.",
       effect: "mutate",
       input: z.object({}),

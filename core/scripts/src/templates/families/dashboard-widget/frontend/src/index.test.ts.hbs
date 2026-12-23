@@ -6,7 +6,7 @@ describe("{{pluginBaseName}} frontend", () => {
   it("contributes the dashboard widget under the id its spec declares", () => {
     expect(plugin.metadata.pluginId).toBe("{{pluginBaseName}}");
     expect(plugin.extensions?.map((extension) => extension.id)).toEqual([
-      {{localNameCamel}}WidgetSpec.widgetId,
+      {{localNameCamel}}WidgetSpec.id,
     ]);
   });
 });

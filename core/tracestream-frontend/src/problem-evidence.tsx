@@ -4,7 +4,7 @@ import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
 import { traceErrorSpikeProblem } from "@checkstack/tracestream-common";
 import { FactList, formatDateTime } from "@checkstack/ui";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /** "Trace error spike" evidence: the spiking minute against the stream's usual rate. */
 export const traceErrorSpikeEvidence = defineProblemEvidenceRenderer({

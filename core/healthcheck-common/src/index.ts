@@ -66,10 +66,10 @@ import { pluginMetadata } from "./plugin-metadata";
  * Frontend components listening to this signal can update live activity feeds.
  */
 export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
-  pluginMetadata,
+  plugin: pluginMetadata,
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: healthCheckAccess.status,
-  event: "run.completed",
+  id: "run.completed",
   scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
@@ -95,10 +95,10 @@ export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
  * like dashboard badges and dependency map node statuses.
  */
 export const SYSTEM_STATUS_CHANGED = createSignal({
-  pluginMetadata,
+  plugin: pluginMetadata,
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: healthCheckAccess.status,
-  event: "system.status_changed",
+  id: "system.status_changed",
   scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
@@ -124,8 +124,8 @@ export const SYSTEM_STATUS_CHANGED = createSignal({
  * this tick, NOT that the check failed.
  */
 export const ENVIRONMENT_RESOLUTION_FAILED = createSignal({
-  pluginMetadata,
-  event: "environment.resolution_failed",
+  plugin: pluginMetadata,
+  id: "environment.resolution_failed",
   scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
@@ -147,8 +147,8 @@ export const ENVIRONMENT_RESOLUTION_FAILED = createSignal({
  * refreshes the `[[healthcheck]]` react-query cache from it.
  */
 export const HEALTHCHECK_CONFIG_CHANGED = createSignal({
-  pluginMetadata,
-  event: "config.changed",
+  plugin: pluginMetadata,
+  id: "config.changed",
   scope: "plugin",
   payloadSchema: z.object({
     /** What changed: a check configuration or a system assignment. */

@@ -8,7 +8,7 @@ export function buildTriageGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "triage",
-      title: "Triage: what needs attention",
+      label: "Triage: what needs attention",
       body: [
         "Start every \"is anything wrong?\" question with {{tool:system.issues}}. It returns every current problem grouped by system, worst first: one issue per failing health check, open incidents (with the check failures they explain folded in), SLOs, anomalies, maintenances, dependency problems, log/metric/trace spikes and failed automation runs.",
         "Report the systems in the order returned and say which ones someone already acknowledged. If `inaccessibleSources` or `failedSources` is not empty, say those sources could not be checked; never call a system healthy because a source you could not read is silent.",

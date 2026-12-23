@@ -3,7 +3,18 @@ import { type ErasedNotificationSendContext, type NotificationPayload, type Noti
 import { summarizeAttemptCounts } from "./delivery-attempts";
 import { ORPCError } from "@orpc/server";
 import { and, count, desc, eq, gte, lt, sql } from "drizzle-orm";
-import { type RpcContext, type RealUser, type ConfigService, toJsonSchema, type RpcClient, type Logger, signOAuthState, implementContract, notFound, type VerificationService, redactConfigSecrets, storedSecretFieldsOf, Versioned } from "@checkstack/backend-api";
+import {
+  type RpcContext,
+  type RealUser,
+  type ConfigService,
+  type RpcClient,
+  signOAuthState,
+  implementContract,
+  notFound,
+  type VerificationService,
+  redactConfigSecrets,
+  storedSecretFieldsOf,
+} from "@checkstack/backend-api";
 import {
   CHAT_LINK_PURPOSE,
   CHAT_LINK_TTL_MS,
@@ -30,6 +41,9 @@ import {
   resolveOptionalText,
   resolveRoute,
   resolveText,
+  toJsonSchema,
+  type Logger,
+  type Versioned,
 } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import { createTeamChannelService, type TeamChannelService } from "./team-channels";
@@ -1625,7 +1639,7 @@ export const createNotificationRouter = ({
           const result = await strategy.send(sendContext);
           results.push({
             strategyId: strategy.qualifiedId,
-            success: result.success,
+            success: result.ok,
             error: result.error,
           });
         } catch (error) {
@@ -1710,7 +1724,7 @@ export const createNotificationRouter = ({
           const result = await strategy.send(sendContext);
           results.push({
             strategyId: strategy.qualifiedId,
-            success: result.success,
+            success: result.ok,
             error: result.error,
           });
         } catch (error) {
@@ -2404,7 +2418,7 @@ export const createNotificationRouter = ({
         // Send via strategy
         try {
           const result = await strategy.send(sendContext);
-          return { success: result.success, error: result.error };
+          return { success: result.ok, error: result.error };
         } catch (error) {
           return {
             success: false,

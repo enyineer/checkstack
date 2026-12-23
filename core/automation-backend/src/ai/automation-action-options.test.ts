@@ -72,7 +72,7 @@ function fakeRpcClient({
 
 describe("automation.resolveActionOptions tool", () => {
   test("is a read tool gated by the automation read rule", () => {
-    expect(tool.name).toBe("automation.resolveActionOptions");
+    expect(tool.id).toBe("automation.resolveActionOptions");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules).toEqual(["automation.automation.read"]);
     expect(tool.dryRun).toBeUndefined();

@@ -1,4 +1,5 @@
-import { defineHook } from "@checkstack/backend-api";
+import { pluginMetadata } from "@checkstack/auth-common";
+import { defineHook } from "@checkstack/common";
 import { z } from "zod";
 
 /**
@@ -15,7 +16,8 @@ export const authInternalHooks = {
    * all pods converge.
    */
   authConfigChanged: defineHook({
-    id: "auth.config.reload-requested",
+    plugin: pluginMetadata,
+    id: "config.reload-requested",
     version: 1,
     description: "An auth config reload was requested.",
     internal: true,

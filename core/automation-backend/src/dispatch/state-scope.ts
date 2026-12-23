@@ -16,10 +16,11 @@
  * `uses_state` escape hatch. The resolved set is bounded; truncation is
  * logged, never silent.
  */
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
 import { subjectFromScope } from "@checkstack/automation-common";
-import type { AutomationHealthStateProvider as HealthStateProvider } from "@checkstack/automation-backend-api";
+import type { AutomationHealthStateProvider as HealthStateProvider } from "@checkstack/automation-backend-api/host";
 import {
   collectOutcomeConditions,
   OUTCOME_SCOPE_ROOT,

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/command-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { SearchResult } from "@checkstack/command-common";
 import type {
@@ -70,9 +71,12 @@ export interface SearchProviderDefinition {
   /** Local id; stored as `<pluginId>.<id>`. */
   id: string;
   /** Display name of the provider. */
-  name: Text;
-  /** Higher priority = appears first (default 0; commands use 80, entities 100). */
-  priority?: number;
+  label: Text;
+  /**
+   * Position of the provider's group in the palette, lower first (default 100;
+   * entities use 0, commands 20).
+   */
+  order?: number;
   /**
    * Extra id namespaces this provider's results may use (ids that predate the
    * plugin owning them). Without it a dotted result id must be prefixed by the
@@ -94,10 +98,11 @@ export interface SearchProviderDefinition {
 export interface CommandDefinition {
   /** Local command id (stored as `<pluginId>.<id>`). */
   id: string;
-  title: Text;
+  label: Text;
   subtitle?: Text;
   /** Icon name (Lucide PascalCase, e.g., 'AlertCircle') */
-  iconName?: LucideIconName;
+  // closed-icon: a command is a verb in the shell's palette, drawn from its glyph set.
+  icon?: LucideIconName;
   /** Keyboard shortcuts, e.g. ["meta+shift+i", "ctrl+shift+i"] */
   shortcuts?: string[];
   /** Route to navigate to when executed */
@@ -149,7 +154,8 @@ export interface SearchProviderExtensionPoint {
  */
 export const searchProviderExtensionPoint =
   createExtensionPoint<SearchProviderExtensionPoint>({
-    id: "command.searchProvider",
+    plugin: pluginMetadata,
+    id: "searchProvider",
     contributions: { register: "call" },
     description: "Contribute command palette search results (entities, pages, settings) that the palette and the `command.findSettings` agent tool query.",
     since: "1.0.0",

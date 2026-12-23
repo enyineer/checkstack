@@ -1,5 +1,8 @@
-import { sharedState } from "@checkstack/common";
-import { sandboxPolicySchema, type SandboxPolicy } from "./policy";
+import {
+  sharedState,
+  sandboxPolicySchema,
+  type SandboxPolicy,
+} from "@checkstack/common";
 
 /**
  * Process-wide active sandbox policy provider.

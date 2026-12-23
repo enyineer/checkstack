@@ -1,5 +1,5 @@
 import { PluginInstallError } from "./plugin-install-error";
-import { type InstalledArtifact } from "@checkstack/backend-api/host";
+import { type InstalledArtifact } from "@checkstack/backend-api";
 import path from "node:path";
 import fs from "node:fs/promises";
 import os from "node:os";

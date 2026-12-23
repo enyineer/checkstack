@@ -23,8 +23,8 @@ import { DeliveryModeSchema, QuietHoursSchema, TimeOfDaySchema } from "./schemas
 /** Hand-authored AI tools of team channels (registered by notification-backend). */
 export const notificationTeamAiTools = {
   proposeTeamChannel: defineAiToolRef({
-    pluginId: pluginMetadata.pluginId,
-    name: "proposeTeamChannel",
+    plugin: pluginMetadata,
+    id: "proposeTeamChannel",
   }),
 };
 
@@ -178,7 +178,7 @@ const manageAccessNote = {
 export const teamChannelProcedures = {
   getTeamChannelAccess: proc({
     ai: {
-      title: "Get team channel access",
+      label: "Get team channel access",
       effect: "read",
       description:
         "Check whether the current user may see (every team member) or manage (team managers and notification admins) a team's notification channels and follows.",
@@ -195,7 +195,7 @@ export const teamChannelProcedures = {
 
   listTeamChannelStrategies: proc({
     ai: {
-      title: "List team channel strategies",
+      label: "List team channel strategies",
       effect: "read",
       description:
         "List the delivery channels (Slack, Discord, email, webhook, Telegram and so on) a team can send its alerts to on this instance, with the address schema of each. Use before {{tool:notification.proposeTeamChannel}}.",
@@ -209,7 +209,7 @@ export const teamChannelProcedures = {
 
   searchTeamDestinations: proc({
     ai: {
-      title: "Search team destinations",
+      label: "Search team destinations",
       effect: "read",
       description:
         "Search the destinations a team channel strategy can find on its own (for example Backstage groups), to pick a team channel address instead of typing it.",
@@ -230,7 +230,7 @@ export const teamChannelProcedures = {
 
   listTeamChannels: proc({
     ai: {
-      title: "List team channels",
+      label: "List team channels",
       effect: "read",
       description:
         "List a team's notification channels (shared Slack channels, mailing lists, webhooks) with whether each is verified and enabled, its schedule (instant or digest, quiet hours) and when it last delivered.",
@@ -277,7 +277,7 @@ export const teamChannelProcedures = {
       idempotent: true,
     },
     ai: {
-      title: "Update team channel",
+      label: "Update team channel",
       effect: "mutate",
       description:
         "Rename a team channel, turn it on or off, set its schedule (instant, hourly or daily digest, quiet hours), or change its address (a code is sent there; ask the user to read it back for {{tool:notification.confirmTeamChannel}}). Find channel ids with {{tool:notification.listTeamChannels}}.",
@@ -310,7 +310,7 @@ export const teamChannelProcedures = {
       idempotent: true,
     },
     ai: {
-      title: "Delete team channel",
+      label: "Delete team channel",
       effect: "destructive",
       description:
         "Remove a channel from a team; its alerts stop going there. Find channel ids with {{tool:notification.listTeamChannels}}.",
@@ -329,7 +329,7 @@ export const teamChannelProcedures = {
       errors: [{ code: "FORBIDDEN", when: "The caller does not manage the team." }],
     },
     ai: {
-      title: "Send team channel code",
+      label: "Send team channel code",
       effect: "mutate",
       description:
         "Send a fresh 6-digit verification code to a team channel (for example after it expired). Limited to 5 sends per team per minute.",
@@ -347,7 +347,7 @@ export const teamChannelProcedures = {
       sideEffects: ["Marks the channel verified; it receives alerts from now on."],
     },
     ai: {
-      title: "Confirm team channel",
+      label: "Confirm team channel",
       effect: "mutate",
       description:
         "Confirm a team channel with the 6-digit code that arrived there. Only the person who sent the code can confirm it, so ask the user to read the code from the channel.",
@@ -367,7 +367,7 @@ export const teamChannelProcedures = {
 
   getTeamFollowStates: proc({
     ai: {
-      title: "Get team follow states",
+      label: "Get team follow states",
       effect: "read",
       description:
         "Check what a team hears about each of a list of resources (systems, groups, incidents): its follow or mute and, per alert type, whether it is followed, muted or off.",
@@ -399,7 +399,7 @@ export const teamChannelProcedures = {
       idempotent: true,
     },
     ai: {
-      title: "Set team follow",
+      label: "Set team follow",
       effect: "mutate",
       description:
         "Follow or mute a resource (a system, group or incident) for a team so the team's channels get its notifications, optionally only some alert types, environments or a minimum importance. Find alert types with {{tool:notification.listAlertTypes}} and teams with {{tool:auth.getMyManagingTeams}}.",
@@ -424,7 +424,7 @@ export const teamChannelProcedures = {
       idempotent: true,
     },
     ai: {
-      title: "Unfollow team",
+      label: "Unfollow team",
       effect: "mutate",
       description:
         "Remove a team's own follow or mute on a resource. Find them with {{tool:notification.listTeamFollows}}.",
@@ -438,7 +438,7 @@ export const teamChannelProcedures = {
 
   listTeamFollows: proc({
     ai: {
-      title: "List team follows",
+      label: "List team follows",
       effect: "read",
       description:
         "List everything a team follows or has muted for its channels, with the alert types and minimum importance of each.",

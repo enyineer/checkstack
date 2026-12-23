@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { defineOptionsResolver } from "@checkstack/common";
 
 /**
@@ -6,4 +7,4 @@ import { defineOptionsResolver } from "@checkstack/common";
  * declares `"x-options-resolver": AUTH_USER_OPTIONS_RESOLVER.id`), and
  * auth-frontend contributes the list through `OptionsResolverSlot`.
  */
-export const AUTH_USER_OPTIONS_RESOLVER = defineOptionsResolver({ id: "auth.users" });
+export const AUTH_USER_OPTIONS_RESOLVER = defineOptionsResolver({ plugin: pluginMetadata, id: "users" });

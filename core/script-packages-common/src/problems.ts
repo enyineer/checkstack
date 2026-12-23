@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { resolveRoute, Versioned } from "@checkstack/common";
 import {
-  createAlertTypeFactory,
+  defineAlertType,
   createCollapseKeyBuilder,
   createSubjectKindBuilder,
   defineNotificationTarget,
@@ -21,7 +21,7 @@ import { AuditSeveritySchema, type AuditSeverity } from "./schemas";
  */
 export const scriptPackageVulnerabilityProblem = defineProblemKind({
   plugin: pluginMetadata,
-  localId: "vulnerability",
+  id: "vulnerability",
   label: "Script package vulnerability",
   description:
     "The vulnerability audit found a security advisory in an installed script package.",
@@ -64,8 +64,8 @@ export interface ScriptPackagesFollowResource {
 
 /** The script-packages tree as a follow target (one resource: the tree). */
 export const scriptPackagesTarget = defineNotificationTarget({
-  pluginMetadata,
-  localId: "packages",
+  plugin: pluginMetadata,
+  id: "packages",
   resourceKind: "script-packages",
   keyOf: ({ scope }: ScriptPackagesFollowResource) => scope,
   labelOf: ({ label }) => label,
@@ -75,23 +75,17 @@ export const scriptPackagesTarget = defineNotificationTarget({
 /** The follow resource key of the installed script-packages tree. */
 export const SCRIPT_PACKAGES_TREE_SCOPE = "installed";
 
-const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
-
 export const scriptPackageVulnerabilityAlertType = defineAlertType({
-  localId: "vulnerability",
+  plugin: pluginMetadata,
+  id: "vulnerability",
   about: [scriptPackagesTarget],
-  display: {
-    title: "Script package vulnerabilities",
-    description: "A security advisory found in, or gone from, the installed script packages.",
-    iconName: "ShieldExclamationPoint",
-  },
+  label: "Script package vulnerabilities",
+  description: "A security advisory found in, or gone from, the installed script packages.",
+  icon: "ShieldExclamationPoint",
 });
 
 /** Names the vulnerable package a notification is about. */
-export const createScriptPackageSubject = createSubjectKindBuilder(pluginMetadata, "package");
+export const createScriptPackageSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "package" });
 
 /** One thread per advisory. */
-export const scriptPackageAdvisoryCollapseKey = createCollapseKeyBuilder(
-  pluginMetadata,
-  "advisory",
-);
+export const scriptPackageAdvisoryCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "advisory" });

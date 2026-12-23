@@ -6,12 +6,10 @@ import {
   defineConfigRegistry,
   proc as typedProc,
   registryConfig,
-} from "@checkstack/common";
-import {
   Versioned,
   migrationChain,
-  type ConfigRegistryValidator,
-} from "@checkstack/backend-api";
+} from "@checkstack/common";
+import { type ConfigRegistryValidator } from "@checkstack/backend-api";
 import type { AnyContractProcedure } from "@orpc/contract";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 import {
@@ -24,7 +22,8 @@ import { ToolValidationError } from "@checkstack/ai-backend-api";
 import { OpenAiCompatibleConnectionSchema } from "./openai-provider";
 
 const providers = defineConfigRegistry({
-  id: "test.providers",
+  plugin: { pluginId: "test" },
+  id: "providers",
   label: "Test provider",
 });
 
@@ -272,17 +271,14 @@ describe("configs inside array items (layout blocks)", () => {
 });
 
 describe("generated dry run", () => {
-  const manage = defineAccessRule(
-    { pluginId: "test" },
-    { label: "Connection", labelPlural: "Connections", resource: "connection", level: "manage", description: "Manage connections" },
-  );
+  const manage = defineAccessRule({ plugin: { pluginId: "test" }, label: "Connection", labelPlural: "Connections", resource: "connection", level: "manage", description: "Manage connections" });
   const createConnection = typedProc({
     operationType: "mutation",
     userType: "authenticated",
     docs: { summary: "Create a connection" },
     access: [manage],
     instanceAccess: { by: "global" },
-    ai: { title: "Create connection", effect: "mutate", description: "Create a connection." },
+    ai: { label: "Create connection", effect: "mutate", description: "Create a connection." },
   } as never).input(CreateInput) as unknown as AnyContractProcedure;
 
   const principal = { type: "user" as const, id: "u1", accessRules: [] };
@@ -292,7 +288,7 @@ describe("generated dry run", () => {
       procedure: createConnection,
       pluginId: "test",
       procedureKey: "createConnection",
-      exposure: { title: "Test tool", effect: "mutate", description: "Create a connection." },
+      exposure: { label: "Test tool", effect: "mutate", description: "Create a connection." },
       registryValidators: validators,
     });
     const error = await Promise.resolve()
@@ -318,7 +314,7 @@ describe("generated dry run", () => {
       procedure: createConnection,
       pluginId: "test",
       procedureKey: "createConnection",
-      exposure: { title: "Test tool", effect: "mutate", description: "Create a connection." },
+      exposure: { label: "Test tool", effect: "mutate", description: "Create a connection." },
       registryValidators: validators,
     });
     const preview = await tool.dryRun?.({

@@ -51,10 +51,10 @@ describe("catalog-common AI exposure", () => {
   });
 
   it("keeps the established tool names and core flags", () => {
-    expect(exposed("listSystems").name).toBe("catalog.listSystems");
+    expect(exposed("listSystems").id).toBe("catalog.listSystems");
     expect(exposed("listSystems").core).toBe(true);
-    expect(exposed("listGroups").name).toBe("catalog.listGroups");
-    expect(exposed("listEnvironments").name).toBe("catalog.listEnvironments");
+    expect(exposed("listGroups").id).toBe("catalog.listGroups");
+    expect(exposed("listEnvironments").id).toBe("catalog.listEnvironments");
     expect(Boolean(exposed("listGroups").core)).toBe(false);
   });
 
@@ -80,7 +80,7 @@ describe("catalog-common AI exposure", () => {
     for (const [key, expected] of Object.entries(GENERATED_WRITE_TOOLS)) {
       const ai = exposed(key);
       expect(ai.effect, key).toBe(expected.effect);
-      expect(ai.name ?? `${PLUGIN_ID}.${key}`, key).toBe(expected.tool);
+      expect(ai.id ?? `${PLUGIN_ID}.${key}`, key).toBe(expected.tool);
     }
   });
 
@@ -88,7 +88,7 @@ describe("catalog-common AI exposure", () => {
     const known = new Set<string>(HAND_AUTHORED_TOOLS);
     for (const key of Object.keys(procedures)) {
       const ai = metaOf(key).ai;
-      if (ai && "effect" in ai) known.add(ai.name ?? `${PLUGIN_ID}.${key}`);
+      if (ai && "effect" in ai) known.add(ai.id ?? `${PLUGIN_ID}.${key}`);
     }
     for (const key of Object.keys(procedures)) {
       const ai = metaOf(key).ai;

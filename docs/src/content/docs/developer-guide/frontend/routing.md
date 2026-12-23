@@ -7,26 +7,29 @@ A frontend plugin's routes are data: a `*-common` package declares every path on
 
 ## Define routes in the common package
 
-`createRoutes(pluginId, routes, options?)` takes a map of route names to a `RouteSpec` (`{ path, ia, legacy? }`). `ia` is required:
+`createRoutes({ plugin, routes, mount? })` takes your `pluginMetadata` and a map of route names to a `RouteSpec` (`{ path, ia, legacy? }`). `ia` is required:
 
 ```ts
 // your-plugin-common/src/routes.ts
 import { createRoutes, IaNodes } from "@checkstack/common";
 
-export const yourPluginRoutes = createRoutes("your-plugin", {
-  home: {
-    path: "/",
-    ia: {
-      parent: IaNodes.explore,
-      label: "Your plugin",
-      icon: "Boxes",
-      keywords: ["example"],
+export const yourPluginRoutes = createRoutes({
+  plugin: pluginMetadata,
+  routes: {
+    home: {
+      path: "/",
+      ia: {
+        parent: IaNodes.explore,
+        label: "Your plugin",
+        icon: "Boxes",
+        keywords: ["example"],
+      },
+      legacy: ["/your-plugin/overview"],
     },
-    legacy: ["/your-plugin/overview"],
-  },
-  detail: {
-    path: "/items/:itemId",
-    ia: { parentRoute: "home", label: "Item" },
+    detail: {
+      path: "/items/:itemId",
+      ia: { parentRoute: "home", label: "Item" },
+    },
   },
 });
 ```
@@ -64,17 +67,17 @@ Labels are glossary names in sentence case ("Health checks", not "Health Checks"
 Core plugins that own a top-level noun pass a `mount`:
 
 ```ts
-export const sloRoutes = createRoutes(
-  "slo",
-  {
+export const sloRoutes = createRoutes({
+  plugin: pluginMetadata,
+  mount: "/slos",
+  routes: {
     overview: {
       path: "/",
       ia: { parent: IaNodes.monitors, label: "SLOs", icon: "Target", order: 1 },
     },
     detail: { path: "/:sloId", ia: { parentRoute: "overview", label: "SLO" } },
   },
-  { mount: "/slos" },
-);
+});
 ```
 
 The reserved nouns (`/systems`, `/health-checks`, `/settings`, ...) are listed in `RESERVED_MOUNT_NOUNS` (`core/common/src/ia.ts`). A plugin bundled with Checkstack may mount under one; a plugin installed at runtime may only use its default `/<pluginId>` mount, and the plugin registry rejects its routes otherwise. `mount` is typed as `/<pluginId>` or a reserved noun, and `createRoutes` throws on any other mount at runtime. A plugin that serves pages under two mounts (for example `/notifications` and `/settings`) calls `createRoutes` once per mount and combines the results with `mergeRoutes(a, b)`.
@@ -163,7 +166,10 @@ import { mergeRoutes, createRoutes, settingsRouteMap } from "@checkstack/common"
 import { yourPluginSettingsPage } from "./settings";
 
 export const yourPluginRoutes = mergeRoutes(
-  createRoutes("your-plugin", { /* non-settings routes */ }),
+  createRoutes({
+    plugin: pluginMetadata,
+    routes: { /* non-settings routes */ },
+  }),
   settingsRouteMap(yourPluginSettingsPage),
 );
 ```

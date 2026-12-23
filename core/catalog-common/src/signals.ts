@@ -19,10 +19,10 @@ import { pluginMetadata } from "./plugin-metadata";
  * descriptive only (debugging / future targeted consumers).
  */
 export const CATALOG_CHANGED = createSignal({
-  pluginMetadata,
+  plugin: pluginMetadata,
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: catalogAccess.system.read,
-  event: "changed",
+  id: "changed",
   scope: "plugin",
   payloadSchema: z.object({
     /** Which kind of catalog entity changed. */
@@ -45,10 +45,10 @@ export const CATALOG_CHANGED = createSignal({
  * any foreign signal. `systemId` is the resource key for targeted consumers.
  */
 export const SYSTEM_SITUATION_CHANGED = createSignal({
-  pluginMetadata,
+  plugin: pluginMetadata,
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: catalogAccess.system.read,
-  event: "system.situation_changed",
+  id: "system.situation_changed",
   scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),

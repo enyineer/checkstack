@@ -199,7 +199,7 @@ Fix: install the plugin the id names and list the service in `registerInit({ dep
 
 **The service is already provided.** A service has one provider. A plugin can never replace a service of the platform or of another plugin.
 
-Fix: give yours an id under your own plugin id: `createServiceRef("<pluginId>.<name>")`.
+Fix: give yours an id under your own plugin id: `createServiceRef({ plugin: pluginMetadata, id: "<name>" })`.
 
 ### CSP212
 
@@ -233,7 +233,7 @@ Fix: follow the example in the message.
 
 **An id outside the plugin's namespace.** A plugin contributes only ids that start with its own plugin id.
 
-Fix: rename the id to `<pluginId>.<name>`.
+Fix: write the local id only (`"nats"`), and the platform adds your plugin id.
 
 ### CSP303
 
@@ -459,7 +459,7 @@ These appear in the browser console, naming the plugin. The other plugins keep w
 
 **An extension id outside the plugin's namespace.**
 
-Fix: build extensions with `extensionScope(pluginMetadata)` and pass the local id only.
+Fix: build extensions with `extensionScope({ plugin: pluginMetadata })` and pass the local id only.
 
 ### CSP602
 

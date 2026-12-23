@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import {
   telemetrySampleRateKind,
   NormalizedSpanEventSchema,
@@ -89,7 +90,8 @@ export type TraceSamplingConfig = z.infer<typeof TraceSamplingConfigSchema>;
  * sample rate as a percentage) with a plain-language summary.
  */
 export const traceSamplingPolicyKind = defineFieldKind({
-  id: "tracestream.sampling-policy",
+  plugin: pluginMetadata,
+  id: "sampling-policy",
   valueSchema: TraceSamplingConfigSchema,
 });
 

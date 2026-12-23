@@ -14,12 +14,13 @@ import type {
   AutomationMode,
   Trigger,
 } from "@checkstack/automation-common";
-import { coreHooks, type Logger, type WorkOutcome } from "@checkstack/backend-api";
+import { coreHooks, type WorkOutcome } from "@checkstack/backend-api";
 import { automationResourceTypes } from "@checkstack/automation-common";
 import {
   SYSTEM_ACTOR,
   extractErrorMessage,
   type Actor,
+  type Logger,
 } from "@checkstack/common";
 
 import type { AutomationStore } from "../automation-store";

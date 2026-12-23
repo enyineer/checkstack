@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { getConfigMeta } from "@checkstack/backend-api";
+import { getConfigMeta } from "@checkstack/common";
 import { JiraConnectionConfigSchema } from "./provider";
 import { jiraCreateIssueConfigSchema, jiraSearchIssuesConfigSchema } from "./automations";
 

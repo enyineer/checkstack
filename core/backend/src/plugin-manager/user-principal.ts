@@ -1,6 +1,6 @@
-import type { AuthUser, Logger, RpcClient } from "@checkstack/backend-api";
+import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import type { AuthApi } from "@checkstack/auth-common";
-import type { InferClient } from "@checkstack/common";
+import type { InferClient, Logger } from "@checkstack/common";
 
 /**
  * Resolve a verified `userPrincipal` token into a real `user` principal.

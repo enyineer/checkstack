@@ -18,7 +18,7 @@ export const themeContract = {
   // User-only - each user reads their own theme
   getTheme: proc({
     ai: {
-      title: "Get theme",
+      label: "Get theme",
       effect: "read",
       description:
         "Get the current user's theme preference (light, dark or system).",
@@ -35,7 +35,7 @@ export const themeContract = {
   // User-only - each user sets their own theme
   setTheme: proc({
     ai: {
-      title: "Set theme",
+      label: "Set theme",
       effect: "mutate",
       description:
         "Set the current user's theme preference to light, dark or system.",
@@ -54,7 +54,7 @@ export const themeContract = {
   // User-only - each user reads their own preferences
   getUiPreferences: proc({
     ai: {
-      title: "Get UI preferences",
+      label: "Get UI preferences",
       effect: "read",
       description:
         "Get the current user's interface preferences: layout density (comfortable or compact), the display time zone for charts and timestamps (local, utc or an IANA zone) and whether reduce motion is on (animations, blurs and transitions turned off). For dark mode or light mode use {{tool:theme.getTheme}}.",
@@ -67,7 +67,7 @@ export const themeContract = {
   // User-only - each user changes their own preferences
   setUiPreferences: proc({
     ai: {
-      title: "Set UI preferences",
+      label: "Set UI preferences",
       effect: "mutate",
       description:
         "Change the current user's interface preferences: switch layout density between comfortable and compact, set the display time zone for charts and timestamps (local, utc or an IANA zone such as Europe/Berlin), or turn reduce motion on or off. Only the fields you pass change. For dark mode or light mode use {{tool:theme.setTheme}}.",
@@ -81,4 +81,4 @@ export const themeContract = {
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(ThemeApi);
-export const ThemeApi = createClientDefinition(themeContract, pluginMetadata);
+export const ThemeApi = createClientDefinition({ plugin: pluginMetadata, contract: themeContract });

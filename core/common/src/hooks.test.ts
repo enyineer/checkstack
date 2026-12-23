@@ -5,7 +5,8 @@ import { defineHook } from "./hooks";
 describe("defineHook", () => {
   it("keeps the id and the payload schema, and defaults to a regular hook", () => {
     const hook = defineHook({
-      id: "demo.happened",
+      plugin: { pluginId: "demo" },
+      id: "happened",
       payload: z.object({ id: z.string() }),
     });
     expect(hook.id).toBe("demo.happened");
@@ -15,22 +16,23 @@ describe("defineHook", () => {
   });
 
   it("is public unless marked internal", () => {
-    expect(defineHook({ id: "demo.a.b", payload: z.object({}) }).internal).toBe(false);
+    expect(defineHook({ plugin: { pluginId: "demo" }, id: "a.b", payload: z.object({}) }).internal).toBe(false);
     expect(
-      defineHook({ id: "demo.a.b", payload: z.object({}), internal: true }).internal,
+      defineHook({ plugin: { pluginId: "demo" }, id: "a.b", payload: z.object({}), internal: true }).internal,
     ).toBe(true);
   });
 
   it("pins the queue to the original id across renames", () => {
-    expect(defineHook({ id: "a.b.c", payload: z.object({}) }).queueId).toBe("a.b.c");
+    expect(defineHook({ plugin: { pluginId: "a" }, id: "b.c", payload: z.object({}) }).queueId).toBe("a.b.c");
     expect(
-      defineHook({ id: "a.b.d", payload: z.object({}), legacyIds: ["a.b.old", "a.b.older"] }).queueId,
+      defineHook({ plugin: { pluginId: "a" }, id: "b.d", payload: z.object({}), legacyIds: ["a.b.old", "a.b.older"] }).queueId,
     ).toBe("a.b.old");
   });
 
   it("marks a best-effort hook", () => {
     const hook = defineHook({
-      id: "demo.signal",
+      plugin: { pluginId: "demo" },
+      id: "signal",
       payload: z.object({}),
       bestEffort: true,
     });
@@ -38,13 +40,14 @@ describe("defineHook", () => {
   });
 
   it("defaults to version 1 and carries an optional description and legacy ids", () => {
-    const plain = defineHook({ id: "demo.a", payload: z.object({}) });
+    const plain = defineHook({ plugin: { pluginId: "demo" }, id: "a", payload: z.object({}) });
     expect(plain.version).toBe(1);
     expect(plain.description).toBeUndefined();
     expect(plain.legacyIds).toBeUndefined();
 
     const renamed = defineHook({
-      id: "demo.deleted",
+      plugin: { pluginId: "demo" },
+      id: "deleted",
       payload: z.object({}),
       version: 2,
       description: "Something was deleted.",

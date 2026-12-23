@@ -47,7 +47,7 @@ export async function captureBuiltins(): Promise<
     ),
     "telemetry.derive-sources": sources.map((source) => ({ id: source.id })),
     "dashboards.core-home-widgets": CORE_DASHBOARD_WIDGETS.map((widget) => ({
-      id: widget.widgetId,
+      id: widget.id,
     })),
   };
 }

@@ -20,12 +20,12 @@ describe("createScriptPackagesNotificationAccessResolver", () => {
   });
 
   it("governs the scriptPackagesTarget target", () => {
-    expect(resolver.targetTypeIds).toEqual([scriptPackagesTarget.targetTypeId]);
+    expect(resolver.targetTypeIds).toEqual([scriptPackagesTarget.id]);
   });
 
   it("allows the global rule holder and a vouched team, denies everyone else", async () => {
     const result = await resolver.filterReadable({
-      targetTypeId: scriptPackagesTarget.targetTypeId,
+      targetTypeId: scriptPackagesTarget.id,
       principals: [
         { kind: "user", userId: "known", userType: "user", accessRules: [rule.qualifiedId] },
         { kind: "user", userId: "role-holder", userType: "user" },

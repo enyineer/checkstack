@@ -18,7 +18,8 @@ interface Handle {
 }
 
 const point = createExtensionPoint<Handle>({
-  id: "host.thing",
+  plugin: { pluginId: "host" },
+  id: "thing",
   contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
 });
 
@@ -84,7 +85,8 @@ describe("createTestPlugin refuses what the host refuses", () => {
 
   it("a hook payload its schema refuses, on both ends", async () => {
     const hook = defineHook({
-      id: "acme.thing.changed",
+      plugin: { pluginId: "acme" },
+      id: "thing.changed",
       payload: z.object({ id: z.string().max(5) }),
     });
     const received: unknown[] = [];
@@ -115,8 +117,8 @@ describe("createTestPlugin refuses what the host refuses", () => {
   });
 
   it("two subscriptions of one worker group, and a hook of another plugin", async () => {
-    const own = defineHook({ id: "acme.thing.changed", payload: z.object({}) });
-    const foreign = defineHook({ id: "catalog.system.created", payload: z.object({}) });
+    const own = defineHook({ plugin: { pluginId: "acme" }, id: "thing.changed", payload: z.object({}) });
+    const foreign = defineHook({ plugin: { pluginId: "catalog" }, id: "system.created", payload: z.object({}) });
     const boot = (
       afterPluginsReady: (context: AfterPluginsReadyContext) => Promise<void>,
     ) =>

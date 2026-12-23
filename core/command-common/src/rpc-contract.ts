@@ -23,7 +23,7 @@ export const SearchResultSchema = z.object({
   subtitle: z.string().optional(),
   /**
    * Ranking hint from the provider (higher first within a provider). The
-   * registry orders providers by priority; the score orders inside one.
+   * registry orders providers by their `order`; the score orders inside one.
    */
   score: z.number().optional(),
   /** Icon name (resolved by frontend) */
@@ -71,18 +71,6 @@ export type FoundSettingsPage = z.infer<typeof FoundSettingsPageSchema>;
 // =============================================================================
 
 /**
- * A result as the v1 procedures declare it. The two extra fields are part of the
- * frozen v1 output and are never filled: the server decides who sees a result
- * and does not tell the client why. They go with the next contract version.
- */
-const SearchResultWireSchema = SearchResultSchema.extend({
-  requiredAccessRules: z.array(z.string()).optional(),
-  manageCapability: z
-    .object({ objectType: z.string(), parentType: z.string().optional() })
-    .optional(),
-});
-
-/**
  * Command palette RPC contract.
  * Provides search functionality across all registered providers.
  */
@@ -112,7 +100,7 @@ export const commandContract = {
           .describe("Text typed into the command palette."),
       }),
     )
-    .output(z.array(SearchResultWireSchema)),
+    .output(z.array(SearchResultSchema)),
 
   /**
    * Get all registered commands (for browsing without a query).
@@ -130,7 +118,7 @@ export const commandContract = {
     operationType: "query",
     userType: "public",
     access: [],
-  }).output(z.array(SearchResultWireSchema)),
+  }).output(z.array(SearchResultSchema)),
 
   /**
    * Find where a setting lives. Lists the settings pages (and their sections)
@@ -140,7 +128,7 @@ export const commandContract = {
    */
   findSettings: proc({
     ai: {
-      title: "Find a setting",
+      label: "Find a setting",
       effect: "read",
       description:
         "Find where a setting lives in Settings (profile, notifications, appearance, API tokens, teams and access, sign-in, secrets, integrations, GitOps, telemetry sources, queue and cache, script packages, satellites, plugins) and which tools change it. Pass a query like 'rotation' or 'retention'; returns deep links you can give the user plus the tool names for each section. Only lists what the caller can change: Organization and Platform pages the caller can merely read are omitted, so an empty result does not mean the setting does not exist.",

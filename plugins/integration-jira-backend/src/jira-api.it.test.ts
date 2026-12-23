@@ -14,8 +14,9 @@ import {
   startTestHttpServer,
   type TestHttpServer,
 } from "@checkstack/test-utils-backend";
-import type { Logger, ServiceRef } from "@checkstack/backend-api";
-import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend";
+import type { ServiceRef } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import { connectionStoreRef, type ConnectionStore } from "@checkstack/integration-backend-api";
 
 import { createJiraActions } from "./automations";
 import { createJiraClient } from "./jira-client";
@@ -143,7 +144,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
           priorityId: "2",
         } as never,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(result.externalId).toBe("OPS-42");
       expect(result.artifact).toEqual({
         issueKey: "OPS-42",
@@ -183,7 +184,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
           description: "plain",
         } as never,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       const req = jira.requests[0]!;
       expect(req.path).toBe("/rest/api/2/issue");
       expect(req.headers.authorization).toBe("Bearer pat-token");
@@ -218,7 +219,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
           fieldMappings: [{ fieldKey: "labels", value: '["checkstack","sys-1"]' }],
         } as never,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(jira.requests[0]!.method).toBe("GET");
       const create = jira.requests.find((r) => r.method === "POST")!;
       expect(create.path).toBe("/rest/api/3/issue");
@@ -231,7 +232,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
         ...makeCtx({ authMode: "cloud" }),
         config: { connectionId: "conn-1", projectKey: "OPS", issueTypeId: "1", summary: "s" } as never,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("Rate limited by Jira");
       expect(result.retryAfterMs).toBe(60_000);
     });
@@ -242,7 +243,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
         ...makeCtx({ authMode: "cloud" }),
         config: { connectionId: "conn-1", projectKey: "OPS", issueTypeId: "1", summary: "s" } as never,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("400");
       expect(result.error).toContain("You must specify a summary");
     });
@@ -284,7 +285,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
         ...makeCtx({ authMode: "cloud" }),
         config: { connectionId: "conn-1", issueKey: "OPS-1", transitionId: "31", comment: "Fixed in 1.2" } as never,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect((result.artifact as { status?: string }).status).toBe("Done");
       const post = jira.requests.find((r) => r.method === "POST")!;
       expect(post.path).toBe("/rest/api/3/issue/OPS-1/transitions");
@@ -315,7 +316,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
         ...makeCtx({ authMode: "cloud" }),
         config: { connectionId: "conn-1", issueKey: "OPS-1", transitionId: "31" } as never,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(jira.requests.filter((r) => r.method === "POST")).toHaveLength(0);
     });
 
@@ -326,7 +327,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
         ...makeCtx({ authMode: "cloud" }),
         config: { connectionId: "conn-1", issueKey: "OPS-1", transitionId: "99" } as never,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("Transition 99 is not available on OPS-1");
       expect(jira.requests.filter((r) => r.method === "POST")).toHaveLength(0);
     });
@@ -340,7 +341,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
         ...makeCtx({ authMode: "cloud" }),
         config: { connectionId: "conn-1", issueKey: "OPS-1", transitionId: "31" } as never,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("Field 'resolution' is required");
     });
   });
@@ -352,7 +353,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
         ...makeCtx({ authMode: "cloud" }),
         config: { connectionId: "conn-1", issueKey: "OPS-9", body: "Recovered" } as never,
       });
-      expect(result).toMatchObject({ success: true, externalId: "10500" });
+      expect(result).toMatchObject({ ok: true, externalId: "10500" });
       const req = jira.requests[0]!;
       expect(req.method).toBe("POST");
       expect(req.path).toBe("/rest/api/3/issue/OPS-9/comment");
@@ -367,7 +368,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
         ...makeCtx({ authMode: "cloud" }),
         config: { connectionId: "conn-1", issueKey: "OPS-404", body: "x" } as never,
       });
-      expect(result.success).toBe(false);
+      expect(result.ok).toBe(false);
       expect(result.error).toContain("Issue Does Not Exist");
     });
   });
@@ -381,7 +382,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
         ...makeCtx({ authMode: "cloud" }),
         config: { connectionId: "conn-1", projectKey: "OPS", labels: "checkstack-sys-1" } as never,
       });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
       expect(result.artifact).toMatchObject({ found: true, count: 1, firstIssueKey: "OPS-5" });
       const req = jira.requests[0]!;
       expect(req.method).toBe("POST");
@@ -415,7 +416,7 @@ describeItInProcess("integration-jira: Jira REST contract (stub)", () => {
         ...makeCtx({ authMode: "cloud" }),
         config: { connectionId: "conn-1", jql: "x = y" } as never,
       });
-      expect(bad.success).toBe(false);
+      expect(bad.ok).toBe(false);
       expect(bad.error).toContain("bad jql");
     });
   });

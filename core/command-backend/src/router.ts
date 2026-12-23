@@ -1,8 +1,4 @@
-import {
-  type RpcContext,
-  type Logger,
-  implementContract,
-} from "@checkstack/backend-api";
+import { type RpcContext, implementContract } from "@checkstack/backend-api";
 import {
   evaluateGate,
   extractErrorMessage,
@@ -14,6 +10,7 @@ import {
   type GatePrincipal,
   type TeamGrantLevel,
   type TeamGrantTypes,
+  type Logger,
 } from "@checkstack/common";
 import {
   commandContract,
@@ -276,7 +273,7 @@ export const createCommandRouter = ({
   /**
    * Search across all registered search providers.
    * Results are aggregated from all providers, filtered by access rules,
-   * and returned in priority order.
+   * and returned in provider order.
    */
   const search = os.search.handler(async ({ input, context }) => {
     const providers = registry.list();

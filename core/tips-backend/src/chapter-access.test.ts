@@ -13,7 +13,9 @@ import {
 import { resolveChapterAccess, type TeamFetchers } from "./chapter-access";
 
 const plugin = definePluginMetadata(testPluginMetadata({ pluginId: "demo" }));
-const access = defineResource({ pluginId: "demo" }, "widget", { label: "Widget", labelPlural: "Widgets", levels: {
+const access = defineResource({
+  plugin: { pluginId: "demo" },
+  id: "widget", label: "Widget", labelPlural: "Widgets", levels: {
     read: { description: "r" },
     operate: { description: "o" },
     manage: { description: "m" },
@@ -35,8 +37,8 @@ const step = (id: string) => ({ id, title: id, text: "Do it." });
 
 const chapter: TourChapterDef = defineTourChapter({
   plugin,
-  key: "widgets",
-  title: "Widgets",
+  id: "widgets",
+  label: "Widgets",
   promise: "p",
   order: 1,
   since: "1",
@@ -112,7 +114,7 @@ describe("resolveChapterAccess (server verdict, team-aware)", () => {
 });
 
 describe("First steps: steps contributed by other plugins, gated per step", () => {
-  const other = defineResource({ pluginId: "gadgets" }, "gadget", { label: "Gadget", labelPlural: "Gadgets", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
+  const other = defineResource({ plugin: { pluginId: "gadgets" }, id: "gadget", label: "Gadget", labelPlural: "Gadgets", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
   const createWidget = proc(access.manage, {
     by: "create", teamIdParam: "teamId", idField: "id",
   });
@@ -124,8 +126,8 @@ describe("First steps: steps contributed by other plugins, gated per step", () =
   };
   const base = defineContributedTourChapter({
     plugin,
-    key: "first-steps",
-    title: "First steps",
+    id: "first-steps",
+    label: "First steps",
     promise: "p",
     order: 1,
     since: "1",

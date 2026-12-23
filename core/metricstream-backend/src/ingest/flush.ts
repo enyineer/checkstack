@@ -20,7 +20,6 @@ import type { ScopedQueryRunner } from "@checkstack/backend-api";
 import {
   withScopedTransaction,
   type SafeDatabase,
-  type Logger,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import {
@@ -30,7 +29,7 @@ import {
   type MetricType,
   type NormalizedDatapoint,
 } from "@checkstack/metricstream-common";
-import { countLabel } from "@checkstack/common";
+import { countLabel, type Logger } from "@checkstack/common";
 import * as schema from "../schema";
 import type { StoredExemplar } from "../schema";
 import {

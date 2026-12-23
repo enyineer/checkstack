@@ -13,7 +13,7 @@ const REMOTE_PRIVACY_SELF =
 export const selfHostedEntry: SpeechLibraryEntry = {
   meta: {
     id: SELF_HOSTED_ENTRY_ID,
-    name: "Self-hosted server (OpenAI-compatible)",
+    label: "Self-hosted server (OpenAI-compatible)",
     kind: "both",
     setup: "self-hosted",
     summary:
@@ -59,7 +59,7 @@ export const selfHostedEntry: SpeechLibraryEntry = {
 export const openAiEntry: SpeechLibraryEntry = {
   meta: {
     id: OPENAI_ENTRY_ID,
-    name: "OpenAI audio API",
+    label: "OpenAI audio API",
     kind: "both",
     setup: "cloud",
     summary: "OpenAI text to speech and Whisper transcription with an API key.",

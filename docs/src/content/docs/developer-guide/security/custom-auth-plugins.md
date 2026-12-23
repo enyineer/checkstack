@@ -46,7 +46,7 @@ The platform never branches on a strategy id. How a method behaves is declared:
 | `supportsLinkIntent` | Whether a signed-in user can Connect an `external` method (see below). An `oauth` method always supports Connect; a `local-credential` method never does. |
 | `clientFlow` | How the browser starts the sign-in; required for `external`. |
 | `oauth` | Required for `oauth`: the better-auth provider definition (see below). |
-| `setup`, `adminInstructions`, `test` | The setup page (see below). |
+| `setup`, `adminInstructions`, `testConnection` | The setup page (see below). |
 | `onConfigChanged`, `dispose` | Lifecycle (see below). |
 
 ### Ids and ownership
@@ -213,7 +213,7 @@ With a `linkIntent`, do NOT create a session: the user is already signed in.
 OAuth strategies registered with better-auth support Connect automatically
 (`linkSocial`).
 
-## Setup page hooks: test, setup URLs and lifecycle
+## Setup page hooks: connection test, setup URLs and lifecycle
 
 Each sign-in method has its own setup page under **Settings > Organization > Sign-in** (`/settings/sign-in/strategy/<id>`), built from your strategy's config schema (its `x-sections` become the page's sections). Optional members of `AuthStrategy` fill the rest of the page and its lifecycle:
 
@@ -231,7 +231,7 @@ const strategy: AuthStrategy<Config> = {
   }),
   // "Test": check a DRAFT config against the real system. The config is
   // already parsed against your schema and has its stored secrets filled in.
-  test: async ({ config }) => {
+  testConnection: async ({ config }) => {
     try {
       await connect(config.url);
       return { ok: true, message: "Connected." };
@@ -251,7 +251,7 @@ const strategy: AuthStrategy<Config> = {
 };
 ```
 
-`test` backs the `auth.testStrategy` procedure (`{ id, config? }` returning `{ ok, message, details?, durationMs? }`). It uses the same access rule as `auth.updateStrategy` (`auth.strategies` manage, global). Resolve with `ok: false` for a transport or handshake failure instead of throwing, never put a secret or a directory entry in the result, and omit `test` when there is nothing to check: the page then shows no Test section. `adminInstructions` (a static `Text`) renders as markdown in **Before you start**; `setup().instructions` replaces it when it needs the instance's own URLs. A throwing `onConfigChanged` or `dispose` is logged and never fails the save or the uninstall. The built-in strategies keep their test in a separate module (`testLdapConfig`, `testSamlConfig`, `testGithubConfig`) that takes the parsed config, so a real-protocol test can call it directly; `runStrategyTest` from `@checkstack/auth-backend-api` runs a strategy's `test` the way the RPC does (draft parsed, blank secrets filled from the stored config).
+`testConnection` backs the `auth.testStrategy` procedure (`{ id, config? }` returning `{ ok, message, details?, durationMs? }`). It uses the same access rule as `auth.updateStrategy` (`auth.strategies` manage, global). Resolve with `ok: false` for a transport or handshake failure instead of throwing, never put a secret or a directory entry in the result, and omit `test` when there is nothing to check: the page then shows no Test section. `adminInstructions` (a static `Text`) renders as markdown in **Before you start**; `setup().instructions` replaces it when it needs the instance's own URLs. A throwing `onConfigChanged` or `dispose` is logged and never fails the save or the uninstall. The built-in strategies keep their test in a separate module (`testLdapConfig`, `testSamlConfig`, `testGithubConfig`) that takes the parsed config, so a real-protocol test can call it directly; `runStrategyTest` from `@checkstack/auth-backend-api` runs a strategy's `test` the way the RPC does (draft parsed, blank secrets filled from the stored config).
 
 ## Delivering link codes
 

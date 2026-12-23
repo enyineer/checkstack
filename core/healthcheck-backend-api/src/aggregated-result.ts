@@ -7,7 +7,12 @@
  */
 
 import { z, type ZodTypeAny } from "zod";
-import { sharedState, type HealthResultMeta } from "@checkstack/common";
+import {
+  sharedState,
+  type HealthResultMeta,
+  Versioned,
+  type MigrationChain,
+} from "@checkstack/common";
 import { healthResultRegistry } from "@checkstack/healthcheck-common";
 import {
   mergeAverageStates,
@@ -23,7 +28,6 @@ import {
   type MinMaxState,
   type MinMaxStateInput,
 } from "./incremental-aggregation";
-import { Versioned, type MigrationChain } from "@checkstack/backend-api";
 
 // =============================================================================
 // AGGREGATION TYPE ENUM

@@ -1,13 +1,15 @@
 import { z } from "zod";
 import RCON from "rcon-srcds";
 import {
+  MAX_HOSTNAME_CHARS,
+  MAX_CREDENTIAL_CHARS,
+} from "@checkstack/backend-api";
+import {
   Versioned,
   configString,
   secret,
   configNumber,
-  MAX_HOSTNAME_CHARS,
-  MAX_CREDENTIAL_CHARS,
-} from "@checkstack/backend-api";
+} from "@checkstack/common";
 import {
   HealthCheckStrategyBase,
   HealthCheckRunForAggregation,

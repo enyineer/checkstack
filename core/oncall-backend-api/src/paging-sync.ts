@@ -157,7 +157,7 @@ export interface PagingSyncProvider<
 > extends RegistryDefinition<TConfig, PagingSyncCapabilities> {
   capabilities: PagingSyncCapabilities;
   /** Check that `config` reaches the system and signs in (see `ConnectionTestOutcome`). */
-  test(args: { config: TConfig }): Promise<ConnectionTestOutcome>;
+  testConnection(args: { config: TConfig }): Promise<ConnectionTestOutcome>;
   /**
    * Mirror one lifecycle event. `link` is where the page already lives in the
    * external system (`null` before the first successful sync); return the link

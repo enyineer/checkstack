@@ -8,7 +8,7 @@ import type { SafeDatabase } from "@checkstack/backend-api";
 import { z } from "zod";
 import {
   createTriageChangeNotifier,
-  triageIssuesExtensionPoint,
+  triageIssueSourceExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend-api";
 import { catalogSystemResource } from "@checkstack/catalog-common";
@@ -31,7 +31,15 @@ import {
   namesToResources,
 } from "@checkstack/backend-api";
 import { inArray, ilike } from "drizzle-orm";
-import { automationTemplateExtensionPoint, automationOutcomeExtensionPoint, automationTriggerExtensionPoint, defineTrigger, entityExtensionPoint, entityRef, type EntityHandle } from "@checkstack/automation-backend-api";
+import {
+  automationTemplateExtensionPoint,
+  automationOutcomeExtensionPoint,
+  automationTriggerExtensionPoint,
+  defineTrigger,
+  entityExtensionPoint,
+  type EntityHandle,
+} from "@checkstack/automation-backend-api";
+import { entityRef } from "@checkstack/automation-common";
 import { sloAutomationTemplates } from "./automation-templates";
 import { SLO_TRIGGER_IDS } from "./trigger-ids";
 import { SloService } from "./service";
@@ -51,7 +59,7 @@ import {
 } from "@checkstack/incident-common";
 import {
   CATALOG_SYSTEM_ENTITY_KIND,
-  situationRelay,
+  defineSituationRelay,
   systemHubExtensionPoint,
   withSystemSituationRelay,
 } from "@checkstack/catalog-backend-api";
@@ -189,7 +197,7 @@ export default createBackendPlugin({
           notifier: triageNotifier,
         }),
         relays: [
-          situationRelay({
+          defineSituationRelay({
             signal: SLO_STATUS_CHANGED,
             sourceId: SLO_HUB_SOURCE_ID,
             systemIds: (payload) => [payload.systemId],
@@ -295,7 +303,7 @@ export default createBackendPlugin({
         // SLO_STATUS_CHANGED broadcast (router edits and the engine's breach /
         // budget transitions, in init AND afterPluginsReady) also tells triage
         // its SLO issues may have changed.
-        const triageIssuesExt = env.getExtensionPoint(triageIssuesExtensionPoint);
+        const triageIssuesExt = env.getExtensionPoint(triageIssueSourceExtensionPoint);
         const signalService = notifyingSignals(rawSignalService);
 
         const typedDb = database as SafeDatabase<typeof schema>;
@@ -454,17 +462,17 @@ export default createBackendPlugin({
           commands: [
             {
               id: "create-slo",
-              title: "New SLO",
+              label: "New SLO",
               subtitle: "Define a new Service Level Objective",
-              iconName: "Target",
+              icon: "Target",
               route: resolveRoute(sloRoutes.routes.create),
               gate: { procedure: sloContract.createObjective },
             },
             {
               id: "manage-slos",
-              title: "Manage SLOs",
+              label: "Manage SLOs",
               subtitle: "View and configure Service Level Objectives",
-              iconName: "Target",
+              icon: "Target",
               shortcuts: ["meta+shift+l", "ctrl+shift+l"],
               route: resolveRoute(sloRoutes.routes.overview),
               gate: { procedure: sloContract.getObjective },
@@ -905,7 +913,7 @@ export default createBackendPlugin({
             targetToRegistration(sloDigestTarget),
           );
           await notificationClient.upsertNotificationResources({
-            targetTypeId: sloDigestTarget.targetTypeId,
+            targetTypeId: sloDigestTarget.id,
             resources: [
               {
                 resourceKey: SLO_DIGEST_RESOURCE.key,

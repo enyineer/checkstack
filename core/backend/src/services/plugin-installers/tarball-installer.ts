@@ -3,12 +3,8 @@ import {
   type PluginSource,
 } from "@checkstack/common";
 import { parseInstallerSource } from "./parse-source";
-import {
-  type PluginInstaller,
-  type FetchedTarball,
-  type InstalledArtifact,
-  type PluginArtifactStore,
-} from "@checkstack/backend-api/host";
+import { type PluginInstaller, type FetchedTarball, type InstalledArtifact } from "@checkstack/backend-api";
+import { type PluginArtifactStore } from "@checkstack/backend-api/host";
 import { extractPackageJson, tryExtractBundle } from "./tarball-utils";
 import { installFromArtifact } from "./install-from-tarball";
 import { extractErrorMessage } from "@checkstack/common";

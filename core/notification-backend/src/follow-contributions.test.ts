@@ -1,12 +1,10 @@
 import { describe, it, expect } from "bun:test";
 import {
-  createAlertTypeFactory,
+  defineAlertType,
   defineNotificationTarget,
 } from "@checkstack/notification-common";
-import {
-  unregisterAllRegistriesByOwner,
-  type Logger,
-} from "@checkstack/backend-api";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import type { PluginMetadata } from "@checkstack/common";
 import { createFollowContributions } from "./follow-contributions";
 
@@ -14,8 +12,8 @@ const meta = (pluginId: string) => ({ pluginId }) as PluginMetadata;
 
 function makeTarget(pluginId: string) {
   return defineNotificationTarget({
-    pluginMetadata: meta(pluginId),
-    localId: "thing",
+    plugin: meta(pluginId),
+    id: "thing",
     resourceKind: "thing",
     keyOf: (r: { id: string }) => r.id,
     labelOf: (r: { id: string }) => r.id,
@@ -29,10 +27,11 @@ function makeAlertType({
   pluginId: string;
   target: ReturnType<typeof makeTarget>;
 }) {
-  const { defineAlertType } = createAlertTypeFactory(meta(pluginId));
-  return defineAlertType({
-    localId: "changed",
-    display: { title: "Changed", description: "Changed" },
+    return defineAlertType({
+    plugin: meta(pluginId),
+  id: "changed",
+    label: "Changed",
+    description: "Changed",
     about: [target],
   });
 }
@@ -128,6 +127,6 @@ describe("createFollowContributions", () => {
     await expect(attempt()).rejects.toThrow("1 follow target(s) and alert type(s) are left");
     down = false;
     await attempt();
-    expect(persisted).toEqual([target.targetTypeId]);
+    expect(persisted).toEqual([target.id]);
   });
 });

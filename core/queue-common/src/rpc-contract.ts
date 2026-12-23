@@ -24,7 +24,7 @@ export const queueContract = {
   // Queue plugin queries - Read access
   getPlugins: proc({
     ai: {
-      title: "List queue backends",
+      label: "List queue backends",
       effect: "read",
       description:
         "List the available queue backends (in-memory, BullMQ and so on) with their config schemas.",
@@ -35,7 +35,7 @@ export const queueContract = {
 
   getConfiguration: proc({
     ai: {
-      title: "Get queue configuration",
+      label: "Get queue configuration",
       effect: "read",
       description:
         "Get the active queue backend and its configuration, with secrets redacted.",
@@ -47,7 +47,7 @@ export const queueContract = {
   // Queue configuration updates - Manage access
   updateConfiguration: proc({
     ai: {
-      title: "Update queue configuration",
+      label: "Update queue configuration",
       effect: "mutate",
       description:
         "Switch the queue backend or change its configuration. Changing the backend affects how every background job runs; read {{tool:queue.getConfiguration}} first.",
@@ -62,7 +62,7 @@ export const queueContract = {
   // Test a candidate backend without saving it - Manage access (it connects)
   testConnection: proc({
     ai: {
-      title: "Test queue connection",
+      label: "Test queue connection",
       effect: "read",
       description:
         "Check that a queue backend can be reached with a candidate configuration, without saving it. Use it before {{tool:queue.updateConfiguration}}.",
@@ -77,7 +77,7 @@ export const queueContract = {
   // Queue statistics - Read access
   getStats: proc({
     ai: {
-      title: "Get queue statistics",
+      label: "Get queue statistics",
       effect: "read",
       description:
         "Get queue statistics: pending, active, completed and failed job counts.",
@@ -89,7 +89,7 @@ export const queueContract = {
   // Queue lag status (includes thresholds) - Read access
   getLagStatus: proc({
     ai: {
-      title: "Get queue lag status",
+      label: "Get queue lag status",
       effect: "read",
       description:
         "Get the current queue lag status (none, warning or critical) with the thresholds in effect. Use this when background work seems delayed.",
@@ -101,7 +101,7 @@ export const queueContract = {
   // Update lag thresholds - Manage access
   updateLagThresholds: proc({
     ai: {
-      title: "Update queue lag thresholds",
+      label: "Update queue lag thresholds",
       effect: "mutate",
       description:
         "Change the pending-job counts at which queue lag becomes a warning or critical. Read {{tool:queue.getLagStatus}} for the current values.",
@@ -116,7 +116,7 @@ export const queueContract = {
   // List jobs in a state — read access. Payloads omitted by design.
   listJobs: proc({
     ai: {
-      title: "List queue jobs",
+      label: "List queue jobs",
       effect: "read",
       description:
         "List jobs in one state (for example failed or waiting) with paging. Payloads are omitted. Use this to investigate stuck or failing background work.",
@@ -130,4 +130,4 @@ export const queueContract = {
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(QueueApi);
-export const QueueApi = createClientDefinition(queueContract, pluginMetadata);
+export const QueueApi = createClientDefinition({ plugin: pluginMetadata, contract: queueContract });

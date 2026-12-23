@@ -7,8 +7,8 @@ import { createAiToolResolver } from "./resolver";
 
 function tool(name: string, extra: Partial<RegisteredAiTool> = {}): RegisteredAiTool {
   return {
-    name,
-    title: "Test tool",
+    id: name,
+    label: "Test tool",
     description: name,
     effect: "read",
     input: z.object({}),
@@ -28,10 +28,10 @@ describe("resolver transport filtering", () => {
     const resolver = createAiToolResolver({ registry });
 
     expect(
-      resolver.resolveTools(principal, { transport: "chat" }).map((t) => t.name),
+      resolver.resolveTools(principal, { transport: "chat" }).map((t) => t.id),
     ).toEqual(["ai_askOperator", "incident_list"]);
     expect(
-      resolver.resolveTools(principal, { transport: "mcp" }).map((t) => t.name),
+      resolver.resolveTools(principal, { transport: "mcp" }).map((t) => t.id),
     ).toEqual(["incident_list"]);
     // No transport given: no transport filtering (introspection / admin views).
     expect(resolver.resolveTools(principal)).toHaveLength(2);

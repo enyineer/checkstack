@@ -48,7 +48,7 @@ import { eq, inArray } from "drizzle-orm";
 import * as schema from "./schema";
 import {
   createTriageChangeNotifier,
-  triageIssuesExtensionPoint,
+  triageIssueSourceExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend-api";
 import { createLogstreamTriageSource } from "./triage-source";
@@ -251,7 +251,7 @@ export default createBackendPlugin({
         });
         // Contribute streams with a recent signal-worthy event to triage
         // (Home + the AI `system.issues` tool), gated per stream id.
-        env.getExtensionPoint(triageIssuesExtensionPoint).register(
+        env.getExtensionPoint(triageIssueSourceExtensionPoint).register(
           createLogstreamTriageSource({ db, notifier: triageNotifier }),
         );
         const drain = createDrainEngine({
@@ -390,7 +390,7 @@ export default createBackendPlugin({
         // `muteForHours` instead of an absolute timestamp.
         env
           .getExtensionPoint(aiToolExtensionPoint)
-          .register({ tool: createSetPatternMutedTool() });
+          .register(createSetPatternMutedTool());
 
 
         logger.debug("✅ Logstream backend init complete.");

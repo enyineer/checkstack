@@ -83,9 +83,12 @@ Every label on a definition (a route's `ia.label`, a settings page and section, 
 import { defineMessages } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
-export const incidentMessages = defineMessages(pluginMetadata, {
-  incidents: "Incidents", // key: incident.incidents
-  incident: "Incident",
+export const incidentMessages = defineMessages({
+  plugin: pluginMetadata,
+  messages: {
+    incidents: "Incidents", // key: incident.incidents
+    incident: "Incident",
+  },
 });
 
 // incident-common/src/routes.ts

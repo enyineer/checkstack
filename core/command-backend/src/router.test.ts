@@ -19,7 +19,9 @@ import { createCommandRouter } from "./router";
  * It used to count only manage-level grants, and only when the author repeated
  * the resource type by hand, so a team Responder never saw "Create incident".
  */
-const incident = defineResource({ pluginId: "incident" }, "incident", {
+const incident = defineResource({
+  plugin: { pluginId: "incident" },
+  id: "incident",
   label: "Incident",
   labelPlural: "Incidents",
   levels: {
@@ -28,7 +30,9 @@ const incident = defineResource({ pluginId: "incident" }, "incident", {
     manage: { description: "m" },
   },
 });
-const system = defineResource({ pluginId: "catalog" }, "system", {
+const system = defineResource({
+  plugin: { pluginId: "catalog" },
+  id: "system",
   label: "System",
   labelPlural: "Systems",
   levels: { read: { description: "r" }, manage: { description: "m" } },
@@ -71,15 +75,15 @@ function setup() {
     plugin: { pluginId: "incident", title: "Incidents" },
     contribution: {
       commands: [
-        { id: "list", title: "Incidents", route: "/i", gate: { procedure: contract.list } },
-        { id: "create", title: "Create incident", route: "/i/new", gate: { procedure: contract.create } },
-        { id: "manage", title: "Manage incidents", route: "/i", gate: { procedure: contract.update } },
-        { id: "mine", title: "My incident settings", route: "/me" },
+        { id: "list", label: "Incidents", route: "/i", gate: { procedure: contract.list } },
+        { id: "create", label: "Create incident", route: "/i/new", gate: { procedure: contract.create } },
+        { id: "manage", label: "Manage incidents", route: "/i", gate: { procedure: contract.update } },
+        { id: "mine", label: "My incident settings", route: "/me" },
       ],
       providers: [
         {
           id: "incidents",
-          name: "Incidents",
+          label: "Incidents",
           search: async ({ context }) => {
             const visible = await context.filterAccessibleIds({
               pluginMetadata: { pluginId: "incident" },

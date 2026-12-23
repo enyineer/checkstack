@@ -195,11 +195,6 @@ type ListServices = z.infer<typeof ListServicesSchema>;
 const ListServicesAcrossStreamsResultSchema: z.ZodObject<{ streams: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; deniedStreamIds: z.ZodArray<z.ZodString>; truncated: z.ZodBoolean; services: z.ZodArray<z.ZodObject<{ serviceName: z.ZodString; operationCount: z.ZodNumber; lastSeenAt: z.ZodDate; streamIds: z.ZodArray<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
-### ListServicesAcrossStreamsSchema
-```ts
-const ListServicesAcrossStreamsSchema: z.ZodObject<{ streamIds: z.ZodOptional<z.ZodArray<z.ZodString>>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
-```
-
 ### ListServicesResult
 ```ts
 type ListServicesResult = z.infer<typeof ListServicesResultSchema>;
@@ -647,7 +642,7 @@ const TracesQuerySchema: z.ZodObject<{ streamId: z.ZodDefault<z.ZodString>; mode
 
 ### TracestreamApi
 ```ts
-const TracestreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ hotRetentionHours: z.ZodDefault<z.ZodNumber>; retainedTraceRetentionDays: z.ZodDefault<z.ZodNumber>; summaryRetentionDays: z.ZodDefault<z.ZodNum ...[len=23016 sha1=c21634c14713]
+const TracestreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ hotRetentionHours: z.ZodDefault<z.ZodNumber>; retainedTraceRetentionDays: z.ZodDefault<z.ZodNumber>; summaryRetentionDays: z.ZodDefault<z.ZodNum ...[len=23002 sha1=51fdb001c160]
 ```
 
 ### TracestreamSignalEventType
@@ -822,7 +817,7 @@ const tracestreamCapabilities: Record<"view" | "edit", CapabilityDefinition>
 
 ### tracestreamContract
 ```ts
-const tracestreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ hotRetentionHours: z.ZodDefault<z.ZodNumber>; retainedTraceRetentionDays: z.ZodDefault<z.ZodNumber>; summaryRetentionDays: z.ZodDefault<z.ZodNumber>; minute ...[len=23003 sha1=7e36e6058a65]
+const tracestreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ hotRetentionHours: z.ZodDefault<z.ZodNumber>; retainedTraceRetentionDays: z.ZodDefault<z.ZodNumber>; summaryRetentionDays: z.ZodDefault<z.ZodNumber>; minute ...[len=22989 sha1=d49d32e2b22d]
 ```
 
 ### tracestreamProblemCollapseKey
@@ -847,7 +842,7 @@ const tracestreamRoutes: { pluginId: string; routes: { detail: RouteDefinition<"
 
 ### tracestreamSettingsSection
 ```ts
-const tracestreamSettingsSection: { readonly pageId: "telemetry"; readonly pluginId: string; readonly section: { readonly id: "trace-streams"; readonly label: "Trace streams"; readonly description: "Trace streams you can change, with their ingest tokens and sources."; readonly keywords: readonly ["traces", "ingest", "stream", "token"]; readonly gate: { readonly any: readonly [{ readonly procedure: ...[len=5402 sha1=1c70fa59b996]
+const tracestreamSettingsSection: { readonly pageId: "telemetry"; readonly pluginId: string; readonly section: { readonly id: "trace-streams"; readonly label: "Trace streams"; readonly description: "Trace streams you can change, with their ingest tokens and sources."; readonly keywords: readonly ["traces", "ingest", "stream", "token"]; readonly gate: { readonly any: readonly [{ readonly procedure: ...[len=5402 sha1=f9ff4170bca4]
 ```
 
 ### tracestreamStreamStoryLink

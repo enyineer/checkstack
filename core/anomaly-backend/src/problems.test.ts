@@ -51,7 +51,7 @@ describe("Metric anomaly problem", () => {
     expect(result.state).toBe("open");
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
-      alertTypeId: anomalyAlertType.alertTypeId,
+      alertTypeId: anomalyAlertType.id,
       about: [{ targetTypeId: "catalog.system", resourceKey: "sys-1" }],
       excludeUserIds: ["muted-user"],
       originEnvironmentId: "env-prod",

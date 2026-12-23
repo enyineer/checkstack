@@ -21,7 +21,6 @@ import { eq } from "drizzle-orm";
 import {
   emitResourceLifecycle,
   type EmitHookFn,
-  type Logger,
   type SafeDatabase,
   type RpcClient,
 } from "@checkstack/backend-api";
@@ -32,7 +31,7 @@ import {
   type AutomationDefinition,
   type ConditionInput,
 } from "@checkstack/automation-common";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 
 import * as schema from "../schema";
 

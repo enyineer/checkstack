@@ -1,7 +1,7 @@
 import { automationHooks } from "@checkstack/automation-backend-api";
 import { gitopsHooks } from "@checkstack/gitops-backend-api";
 import { statusPageHooks } from "@checkstack/status-page-backend-api";
-import { systemHubChangeHook } from "@checkstack/catalog-backend-api";
+import { defineSystemHubChangeHook } from "@checkstack/catalog-backend-api";
 import { GITOPS_SYSTEM_KIND, PLATFORM_SOURCE_IDS } from "./platform-sources";
 import type { RegisteredSystemHubContributor } from "./registry";
 
@@ -18,10 +18,10 @@ export function createPlatformChangeContributors(): RegisteredSystemHubContribut
     {
       pluginId: "status-page",
       contributor: {
-        sourceId: PLATFORM_SOURCE_IDS.statusPages,
+        id: PLATFORM_SOURCE_IDS.statusPages,
         access: { kind: "delegated" },
         changeHooks: [
-          systemHubChangeHook({
+          defineSystemHubChangeHook({
             hook: statusPageHooks.systemReferencesChanged,
             systemIds: (payload) => payload.systemIds,
           }),
@@ -31,10 +31,10 @@ export function createPlatformChangeContributors(): RegisteredSystemHubContribut
     {
       pluginId: "automation",
       contributor: {
-        sourceId: PLATFORM_SOURCE_IDS.automations,
+        id: PLATFORM_SOURCE_IDS.automations,
         access: { kind: "delegated" },
         changeHooks: [
-          systemHubChangeHook({
+          defineSystemHubChangeHook({
             hook: automationHooks.runChanged,
             // System-scoped runs use the system id as their context key.
             systemIds: (payload) => [payload.contextKey],
@@ -45,10 +45,10 @@ export function createPlatformChangeContributors(): RegisteredSystemHubContribut
     {
       pluginId: "gitops",
       contributor: {
-        sourceId: PLATFORM_SOURCE_IDS.gitops,
+        id: PLATFORM_SOURCE_IDS.gitops,
         access: { kind: "delegated" },
         changeHooks: [
-          systemHubChangeHook({
+          defineSystemHubChangeHook({
             hook: gitopsHooks.syncEventRecorded,
             // Only the System kind has a hub; other kinds change nothing here.
             systemIds: (payload) =>

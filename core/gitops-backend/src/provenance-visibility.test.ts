@@ -24,12 +24,16 @@ import {
  * this.
  */
 
-const systems = defineResource({ pluginId: "catalog" }, "system", {
+const systems = defineResource({
+  plugin: { pluginId: "catalog" },
+  id: "system",
   label: "System",
   labelPlural: "Systems",
   levels: { read: { description: "View systems" }, manage: { description: "Edit" } },
 });
-const checks = defineResource({ pluginId: "healthcheck" }, "healthcheck", {
+const checks = defineResource({
+  plugin: { pluginId: "healthcheck" },
+  id: "healthcheck",
   label: "Health check",
   labelPlural: "Health checks",
   levels: { read: { description: "View checks" }, manage: { description: "Edit" } },

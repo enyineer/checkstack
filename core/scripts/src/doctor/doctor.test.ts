@@ -96,12 +96,12 @@ export const fixtureContract = {
     userType: "user",
     access: [],
     docs: { summary: "List the things." },
-    ai: { title: "List things", effect: "read", description: "List the things." },
+    ai: { label: "List things", effect: "read", description: "List the things." },
   })
     .input(z.object({ query: z.string().max(100).describe("Search text.") }))
     .output(z.array(z.string())),
 };
-export const FixtureApi = createClientDefinition(fixtureContract, pluginMetadata);
+export const FixtureApi = createClientDefinition({ plugin: pluginMetadata, contract: fixtureContract });
 `;
 
 function commonFiles({
@@ -281,12 +281,12 @@ export const fixtureContract = {
     userType: "user",
     access: [],
     docs: { summary: "" },
-    ai: { title: "List things", effect: "read", description: "" },
+    ai: { label: "List things", effect: "read", description: "" },
   } as never)
     .input(z.object({ query: z.string() }))
     .output(z.array(z.string())),
 };
-export const FixtureApi = createClientDefinition(fixtureContract, pluginMetadata);
+export const FixtureApi = createClientDefinition({ plugin: pluginMetadata, contract: fixtureContract });
 `,
         }),
       },
@@ -384,10 +384,13 @@ import { createRoutes, definePluginMetadata, IaNodes } from "@checkstack/common"
 import { createFrontendPlugin } from "@checkstack/frontend-api";
 
 const pluginMetadata = definePluginMetadata({ pluginId: "fixture", title: "Fixture" });
-const routes = createRoutes("fixture", {
-  home: {
-    path: "/",
-    ia: { parent: IaNodes.explore, label: "Bad Label Here", icon: "Boxes" },
+const routes = createRoutes({
+  plugin: pluginMetadata,
+  routes: {
+    home: {
+      path: "/",
+      ia: { parent: IaNodes.explore, label: "Bad Label Here", icon: "Boxes" },
+    },
   },
 });
 export default createFrontendPlugin({
@@ -613,7 +616,9 @@ import { coreServices, createBackendPlugin, implementContract } from "@checkstac
 import { definePluginMetadata, defineResource, proc } from "@checkstack/common";
 import { z } from "zod";
 export const pluginMetadata = definePluginMetadata({ pluginId: "fixture", title: "Fixture" });
-const item = defineResource(pluginMetadata, "item", {
+const item = defineResource({
+  plugin: pluginMetadata,
+  id: "item",
   label: "Item",
   labelPlural: "Items",
   levels: { read: { description: "See." }, manage: { description: "Edit." } },

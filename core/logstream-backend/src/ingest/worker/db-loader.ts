@@ -10,7 +10,7 @@
  */
 
 import { desc, eq } from "drizzle-orm";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   HYDRATION_ROW_LIMIT,
   toDrainPatternRow,

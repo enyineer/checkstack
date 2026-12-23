@@ -4,22 +4,19 @@ import { defineAccessRule, testPluginMetadata } from "@checkstack/common";
 import { defineTriageIssueKind } from "@checkstack/triage-common";
 import { createTriageRegistry } from "./registry";
 
-const rule = defineAccessRule(
-  testPluginMetadata({ pluginId: "healthcheck" }),
-  { label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" },
-);
+const rule = defineAccessRule({ plugin: testPluginMetadata({ pluginId: "healthcheck" }), label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" });
 const kindOf = (pluginId: string) =>
-  defineTriageIssueKind({ id: `${pluginId}.thing`, label: "T", reason: "T" });
+  defineTriageIssueKind({ plugin: { pluginId }, id: "thing", label: "T", reason: "T" });
 const source = (pluginId: string) => ({
-  sourceId: `${pluginId}.issues`,
-  title: "Test issues",
+  id: `${pluginId}.issues`,
+  label: "Test issues",
   kinds: [kindOf(pluginId)] as const,
   accessRule: rule,
   readAll: async () => [],
 });
 const taskSource = (pluginId: string) => ({
-  sourceId: `${pluginId}.tasks`,
-  title: "Test tasks",
+  id: `${pluginId}.tasks`,
+  label: "Test tasks",
   kinds: [{ id: `${pluginId}.task`, label: "Task" }] as const,
   readForPrincipal: async () => ({ accessible: true, tasks: [] }),
 });
@@ -41,8 +38,8 @@ describe("triage registry ownership", () => {
     ).toThrow(/first/);
 
     const timeline = {
-      sourceId: "first.tl",
-      title: "Test timeline",
+      id: "first.tl",
+      label: "Test timeline",
       accessRule: rule,
       readTimelines: async () => ({}),
     };
@@ -60,7 +57,7 @@ describe("triage registry ownership", () => {
     expect(() => registry.addCoverageGap({ gap, owner: b })).toThrow();
 
     const view = {
-      view: "first.view",
+      id: "first.view",
       authorizeCreate: async () => ({ ok: true as const }),
       read: async () => ({ state: "unavailable" as const, revoke: false }),
     };
@@ -96,7 +93,7 @@ describe("triage registry ownership", () => {
     expect(() =>
       registry.addScope({
         provider: {
-          scope: "other.teams",
+          id: "other.teams",
           label: "T",
           summary: "T",
           resolveSystemIds: async () => ({ kind: "unavailable" }),
@@ -122,7 +119,7 @@ describe("triage registry ownership", () => {
     registry.addSource({ source: source("triage-kept"), owner: kept });
     registry.addScope({
       provider: {
-        scope: "triage-uninstalled.teams",
+        id: "triage-uninstalled.teams",
         label: "T",
         summary: "T",
         resolveSystemIds: async () => ({ kind: "unavailable" }),
@@ -131,7 +128,7 @@ describe("triage registry ownership", () => {
     });
     registry.addScope({
       provider: {
-        scope: "triage-kept.starred",
+        id: "triage-kept.starred",
         label: "S",
         summary: "S",
         aliases: ["starred"],
@@ -162,7 +159,7 @@ describe("triage registry ownership", () => {
 
     unregisterAllRegistriesByOwner(testPluginMetadata({ pluginId: gone.pluginId }));
 
-    expect(registry.sources.map((s) => s.sourceId)).toEqual([
+    expect(registry.sources.map((s) => s.id)).toEqual([
       "triage-kept.issues",
     ]);
     expect(registry.kinds.map((k) => k.id)).toEqual(["triage-kept.thing"]);
@@ -188,7 +185,8 @@ describe("triage registry ownership", () => {
         ...source("m"),
         kinds: [
           defineTriageIssueKind({
-            id: "m.thing",
+            plugin: { pluginId: "m" },
+            id: "thing",
             label: "T",
             reason: "T",
             demotes: ["h.check"],

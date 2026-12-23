@@ -4,14 +4,13 @@ import { and, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import type {
   SafeDatabase,
   ScopedQueryRunner,
-  Logger,
   RpcClient,
   EmitHookFn,
 } from "@checkstack/backend-api";
 import { emitResourceLifecycle, readScopeSql, withScopedTransaction, notFound,
   containsPattern,
 } from "@checkstack/backend-api";
-import type { ReadScope } from "@checkstack/common";
+import type { ReadScope, Logger } from "@checkstack/common";
 import {
   acceptAnyEnvironment,
   type EnvironmentValidator,

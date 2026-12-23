@@ -82,7 +82,7 @@ type PagingSyncInboundStatus = "applied" | "already-applied" | "page-closed" | "
 
 ### PagingSyncProvider
 ```ts
-interface PagingSyncProvider<TConfig = unknown> extends RegistryDefinition<TConfig, PagingSyncCapabilities> { capabilities: PagingSyncCapabilities; test(args: { config: TConfig; }): Promise<ConnectionTestOutcome>; syncPage(args: { config: TConfig; page: PageSyncPage; event: PageSyncEvent; link: ExternalPageLink | null; externalServiceId: string | null; idempotencyKey: string; }): Promise<ExternalPageLink | null>; listServices?(args: { config: TConfig; cursor: string | null; }): Promise<PagingSyncServicePage>; bindInbound?(args: { inbound: PagingSyncInbound; }): void; }
+interface PagingSyncProvider<TConfig = unknown> extends RegistryDefinition<TConfig, PagingSyncCapabilities> { capabilities: PagingSyncCapabilities; testConnection(args: { config: TConfig; }): Promise<ConnectionTestOutcome>; syncPage(args: { config: TConfig; page: PageSyncPage; event: PageSyncEvent; link: ExternalPageLink | null; externalServiceId: string | null; idempotencyKey: string; }): Promise<ExternalPageLink | null>; listServices?(args: { config: TConfig; cursor: string | null; }): Promise<PagingSyncServicePage>; bindInbound?(args: { inbound: PagingSyncInbound; }): void; }
 ```
 
 ### PagingSyncProviderExtensionPoint
@@ -122,7 +122,7 @@ interface ProviderShiftPage { shifts: ReadonlyArray<ProviderShift>; nextCursor: 
 
 ### ScheduleProvider
 ```ts
-interface ScheduleProvider<TConfig = unknown> extends RegistryDefinition<TConfig, ScheduleProviderCapabilities> { kind?: ScheduleProviderKind; capabilities: ScheduleProviderCapabilities; test(args: { config: TConfig; }): Promise<ConnectionTestOutcome>; listSchedules?(args: { config: TConfig; cursor: string | null; }): Promise<ProviderSchedulePage>; listShifts?(args: { config: TConfig; externalScheduleId: string; from: Date; to: Date; cursor: string | null; }): Promise<ProviderShiftPage>; createAlert?(args: CreateAlertArgs<TConfig>): Promise<{ externalAlertId: string; }>; resolveAlert?(args: { config: TConfig; externalServiceId: string; externalAlertId: string; }): Promise<void>; }
+interface ScheduleProvider<TConfig = unknown> extends RegistryDefinition<TConfig, ScheduleProviderCapabilities> { kind?: ScheduleProviderKind; capabilities: ScheduleProviderCapabilities; testConnection(args: { config: TConfig; }): Promise<ConnectionTestOutcome>; listSchedules?(args: { config: TConfig; cursor: string | null; }): Promise<ProviderSchedulePage>; listShifts?(args: { config: TConfig; externalScheduleId: string; from: Date; to: Date; cursor: string | null; }): Promise<ProviderShiftPage>; createAlert?(args: CreateAlertArgs<TConfig>): Promise<{ externalAlertId: string; }>; resolveAlert?(args: { config: TConfig; externalServiceId: string; externalAlertId: string; }): Promise<void>; }
 ```
 
 ### ScheduleProviderCapabilities

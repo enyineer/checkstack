@@ -11,7 +11,7 @@ import { MaintenanceRenderer } from "./MaintenanceWidget";
 import { PublicMaintenanceDetailView } from "./MaintenanceDetailView";
 import { MAINTENANCE_DETAIL_KIND } from "./public-status";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /**
  * What maintenance contributes to the PUBLIC status page: the renderer of the

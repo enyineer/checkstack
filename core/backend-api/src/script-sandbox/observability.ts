@@ -1,13 +1,11 @@
+import { type SandboxPolicy } from "@checkstack/common";
 import {
   detectSandboxCapabilities,
   type SandboxCapabilities,
 } from "./capabilities";
 import { buildSpawnHardening } from "./wrapper";
 import { pickSafeEnv } from "./env-guard";
-import {
-  resolveDefaultSandboxProfile,
-  type SandboxPolicy,
-} from "./policy";
+import { resolveDefaultSandboxProfile } from "./policy";
 import type { EffectiveSandbox } from "./report";
 
 /**

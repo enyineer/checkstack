@@ -3,7 +3,7 @@ import type {
   ResultMessage,
   SatelliteEnvironment,
 } from "@checkstack/satellite-common";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type {
   CollectorRunContext,
   HealthCheckRegistry,

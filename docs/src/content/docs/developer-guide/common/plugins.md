@@ -137,7 +137,9 @@ The generated plugin is a working example. Customize it for your domain:
 import { defineResource } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
-export const myFeatureResource = defineResource(pluginMetadata, "myfeature", {
+export const myFeatureResource = defineResource({
+  plugin: pluginMetadata,
+  id: "myfeature",
   label: "My feature",
   labelPlural: "My features",
   levels: {
@@ -264,7 +266,9 @@ interface ResourceAccessRule extends AccessRule {
 import { defineResource } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
-const catalogResource = defineResource(pluginMetadata, "catalog", {
+const catalogResource = defineResource({
+  plugin: pluginMetadata,
+  id: "catalog",
   label: "Catalog entry",
   labelPlural: "Catalog entries",
   levels: {
@@ -278,7 +282,7 @@ catalogResource.rules;     // { read, manage } with ids "catalog.read" and "cata
 catalogResource.allRules;  // [read, manage], for registration
 ```
 
-`defineAccessRule(pluginMetadata, { resource, label, labelPlural, level, description })` declares ONE rule that guards no team-scopable resource (a settings page, an admin surface). `flattenAccessRules(record)` returns every rule found in a record.
+`defineAccessRule({ plugin: pluginMetadata, resource, label, labelPlural, level, description })` declares ONE rule that guards no team-scopable resource (a settings page, an admin surface). `flattenAccessRules(record)` returns every rule found in a record.
 
 ### rule.qualifiedId
 
@@ -405,7 +409,9 @@ import { catalogAccess, SystemSchema } from "./index";
 import { defineResource } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
-export const catalogResource = defineResource(pluginMetadata, "catalog", {
+export const catalogResource = defineResource({
+  plugin: pluginMetadata,
+  id: "catalog",
   label: "Catalog entry",
   labelPlural: "Catalog entries",
   levels: {
@@ -600,9 +606,9 @@ export const incidentContract = {
     userType: "public",
     access: [incidentAccess.incident.read],
     ai: {
-      title: "List incidents", // REQUIRED human name, never derived from the tool id
+      label: "List incidents", // REQUIRED human name, never derived from the tool id
       effect: "read", // "read" | "mutate" | "destructive", never inferred
-      name: "incident.list", // optional, default `<pluginId>.<procedureKey>`
+      id: "incident.list", // optional, default `<pluginId>.<procedureKey>`
       description:
         "List incidents, optionally filtered by status or system. Find ids for {{tool:incident.get}} here.",
       core: true, // always offered without discovery, keep this set small
@@ -640,7 +646,7 @@ updateSystem: proc({
   access: [catalogAccess.system.manage],
   instanceAccess: { by: "id", idParam: "id" },
   ai: {
-    title: "Update system",
+    label: "Update system",
     effect: "mutate",
     description: "Rename or re-describe a system. Find the id with {{tool:catalog.listSystems}}.",
     preview: {
@@ -694,7 +700,9 @@ This approach:
 import { defineResource } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
-export const catalogResource = defineResource(pluginMetadata, "catalog", {
+export const catalogResource = defineResource({
+  plugin: pluginMetadata,
+  id: "catalog",
   label: "Catalog entry",
   labelPlural: "Catalog entries",
   levels: {

@@ -1,13 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
 import {
   defineAction,
   defineNumericStateTrigger,
   defineTrigger,
   numericStatePayloadFields,
 } from "@checkstack/automation-backend-api";
-import { defineHook } from "@checkstack/common";
+import { defineHook, Versioned } from "@checkstack/common";
 import {
   AutomationDefinitionSchema,
   type Automation,
@@ -29,7 +28,8 @@ const checkPayload = z.object({
   ...numericStatePayloadFields,
 });
 const checkCompleted = defineHook({
-  id: "demo.check.completed",
+  plugin: { pluginId: "demo" },
+  id: "check.completed",
   version: 1,
   description: "A check completed.",
   payload: checkPayload,
@@ -98,7 +98,7 @@ function registries() {
             .describe("Script"),
         }),
       }),
-      execute: async () => ({ success: true }),
+      execute: async () => ({ ok: true }),
     }),
     plugin,
   );

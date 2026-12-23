@@ -1,4 +1,4 @@
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type {
   ProblemEvidence,
   ProblemKey,
@@ -73,7 +73,7 @@ export function deferProblemKind<
       rejected++;
       return Promise.reject(
         new Error(
-          `Problem kind ${kind.kindId} is not registered yet and ${maxPending} calls already wait for it; ` +
+          `Problem kind ${kind.id} is not registered yet and ${maxPending} calls already wait for it; ` +
             "this call is rejected. Register the kind with registerOn() at the start of init.",
         ),
       );
@@ -86,7 +86,7 @@ export function deferProblemKind<
         rejected++;
         reject(
           new Error(
-            `Problem kind ${kind.kindId} was not registered within ${waitMs} ms; ` +
+            `Problem kind ${kind.id} was not registered within ${waitMs} ms; ` +
               "call registerOn() at the start of init.",
           ),
         );
@@ -137,7 +137,7 @@ export function deferProblemKind<
       logger: Pick<Logger, "warn" | "error">;
     }) => {
       if (real)
-        throw new Error(`Problem kind ${kind.kindId} is already registered`);
+        throw new Error(`Problem kind ${kind.id} is already registered`);
       real = extensionPoint.register({ kind, ...(notify ? { notify } : {}) });
       const registered = real;
       const released = waiters.size;
@@ -145,13 +145,13 @@ export function deferProblemKind<
       waiters.clear();
       if (rejected > 0) {
         logger.error(
-          `Problem kind ${kind.kindId}: ${rejected} call(s) made before init were rejected ` +
+          `Problem kind ${kind.id}: ${rejected} call(s) made before init were rejected ` +
             `(more than ${maxPending} waiting, or waiting longer than ${waitMs} ms); those reports are lost.`,
         );
       }
       if (released > 0) {
         logger.warn(
-          `Problem kind ${kind.kindId}: ${released} call(s) were made before init and waited for registration.`,
+          `Problem kind ${kind.id}: ${released} call(s) were made before init and waited for registration.`,
         );
       }
       return registered;

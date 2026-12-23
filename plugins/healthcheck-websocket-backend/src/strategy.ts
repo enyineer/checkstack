@@ -1,18 +1,20 @@
 import { z } from "zod";
 import {
-  Versioned,
-  configString,
-  configBoolean,
-  secret,
   MAX_URL_CHARS,
   MAX_KEY_CHARS,
   MAX_VALUE_CHARS,
   MAX_LIST_ENTRIES,
   resolveEgressProxy,
   MAX_CREDENTIAL_CHARS,
-  migrationChain,
   resolveOutboundCaIf,
 } from "@checkstack/backend-api";
+import {
+  Versioned,
+  configString,
+  configBoolean,
+  secret,
+  migrationChain,
+} from "@checkstack/common";
 import {
   HealthCheckStrategyBase,
   type HealthCheckRunForAggregation,

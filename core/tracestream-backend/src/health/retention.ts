@@ -6,7 +6,7 @@
  * the DB, so any pod may run any pass.
  */
 
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { Storage } from "../storage";
 import { computeRetentionCutoffs } from "../storage";
 import { SWEEP_BATCH } from "./constants";

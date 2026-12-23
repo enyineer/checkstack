@@ -1,4 +1,4 @@
-import { assertDottedId } from "@checkstack/common";
+import { declaredId, type DeclaringPlugin } from "@checkstack/common";
 export type ServiceRef<T> = {
   id: string;
   T: T;
@@ -11,8 +11,30 @@ export type ServiceRef<T> = {
   toString(): string;
 };
 
-export function createServiceRef<T>(id: string): ServiceRef<T> {
-  assertDottedId({ id, what: "createServiceRef" });
+/** What a service ref is declared with. */
+export interface CreateServiceRefInput {
+  /** The plugin that provides the service (its `pluginMetadata`). */
+  plugin: DeclaringPlugin;
+  /** The local id; the service id is `<pluginId>.<id>`. */
+  id: string;
+}
+
+/**
+ * Declare a service other plugins may depend on.
+ *
+ * @example
+ * ```ts
+ * export const stationsRef = createServiceRef<Stations>({
+ *   plugin: pluginMetadata,
+ *   id: "stations",
+ * });
+ * ```
+ */
+export function createServiceRef<T>({
+  plugin,
+  id: localId,
+}: CreateServiceRefInput): ServiceRef<T> {
+  const id = declaredId({ plugin, id: localId, what: "createServiceRef" });
   return {
     id,
     T: undefined as T,
@@ -28,6 +50,8 @@ export function createServiceRef<T>(id: string): ServiceRef<T> {
  * plugin's contract, impersonate a user, install plugin code), so the host
  * resolves it for platform plugins only.
  */
-export function createHostServiceRef<T>(id: string): ServiceRef<T> {
-  return { ...createServiceRef<T>(id), scope: "host" };
+export function createHostServiceRef<T>(
+  input: CreateServiceRefInput,
+): ServiceRef<T> {
+  return { ...createServiceRef<T>(input), scope: "host" };
 }

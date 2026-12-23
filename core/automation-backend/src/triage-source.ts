@@ -3,7 +3,7 @@ import { resolveRoute } from "@checkstack/common";
 import {
   automationAccess,
   automationResourceTypes,
-  automationRoutes } from "@checkstack/automation-common";
+  automationRoutes, pluginMetadata } from "@checkstack/automation-common";
 import {
   defineTriageIssueKind,
   type TriageIssueDraft,
@@ -24,7 +24,8 @@ import { automationRuns, automations } from "./schema";
  * The triage issue kind this plugin reports.
  */
 export const AUTOMATION_TRIAGE_KIND = defineTriageIssueKind({
-  id: "automation.automation",
+  plugin: pluginMetadata,
+  id: "automation",
   label: "Automation",
   reason: "Failed automation",
 });
@@ -155,8 +156,8 @@ export function createAutomationTriageSource({
 }): TriageIssueSource {
   return {
     subscribe: notifier ? (listener) => notifier.subscribe(listener) : undefined,
-    sourceId: AUTOMATION_TRIAGE_SOURCE_ID,
-    title: "Automation runs",
+    id: AUTOMATION_TRIAGE_SOURCE_ID,
+    label: "Automation runs",
     kinds: [AUTOMATION_TRIAGE_KIND],
     accessRule: automationAccess.read,
     resourceType: automationResourceTypes.automation,
@@ -235,8 +236,8 @@ export function createAutomationTaskSource({
   now?: () => Date;
 }): TriageTaskSource {
   return {
-    sourceId: AUTOMATION_TASK_SOURCE_ID,
-    title: "Automation runs",
+    id: AUTOMATION_TASK_SOURCE_ID,
+    label: "Automation runs",
     kinds: [AUTOMATION_FAILED_TASK_KIND],
     readForPrincipal: async ({ principal, systemIds }) => {
       const candidates = deriveAutomationFailedTasks({

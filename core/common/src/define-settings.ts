@@ -166,7 +166,7 @@ function buildGetProcedure<Redacted>({
     access: [access],
     instanceAccess: readScope === "type" ? { by: "type" } : { by: "global" },
     settings: { id: settingsId, kind: "get" } as const,
-    ai: { effect: "read", title, description },
+    ai: { effect: "read", label: title, description },
   }).output(output);
 }
 
@@ -190,7 +190,7 @@ function buildUpdateProcedure<Input, Redacted>({
     access: [access],
     instanceAccess: { by: "global" },
     settings: { id: settingsId, kind: "update" } as const,
-    ai: { effect: "mutate", title, description },
+    ai: { effect: "mutate", label: title, description },
   })
     .input(input)
     .output(output);

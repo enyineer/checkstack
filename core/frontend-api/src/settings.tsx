@@ -1,3 +1,4 @@
+import { corePlugin } from "@checkstack/common";
 import React, { createContext, useContext, useSyncExternalStore } from "react";
 import type {
   ContributedSettingsSection,
@@ -151,9 +152,7 @@ export function useSettingsSectionShown(sectionId: string): boolean {
  * wraps every page under `/settings` with the section nav, search and page
  * gate. Without a filler the app renders settings pages bare.
  */
-export const SettingsShellSlot = createSlot<{ children: React.ReactNode }>(
-  "core.settings.shell",
-);
+export const SettingsShellSlot = createSlot<{ children: React.ReactNode }>({ plugin: corePlugin, id: "settings.shell" });
 
 interface SettingsRegistrySource {
   subscribe(listener: () => void): () => void;

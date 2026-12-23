@@ -43,7 +43,7 @@ describe("dashboards-common AI exposure", () => {
     const known = new Set<string>(HAND_AUTHORED);
     for (const key of Object.keys(procedures)) {
       const ai = metaOf(key).ai;
-      if (ai && "effect" in ai) known.add(ai.name ?? `${PLUGIN_ID}.${key}`);
+      if (ai && "effect" in ai) known.add(ai.id ?? `${PLUGIN_ID}.${key}`);
     }
     for (const key of Object.keys(procedures)) {
       const ai = metaOf(key).ai;
@@ -71,7 +71,7 @@ describe("dashboards-common AI exposure", () => {
   it("routes create and update through the validating propose tool", () => {
     expect(metaOf("createDashboard").ai).toEqual({ handTool: dashboardsAiTools.propose });
     expect(metaOf("updateDashboard").ai).toEqual({ handTool: dashboardsAiTools.propose });
-    expect(dashboardsAiTools.propose.name).toBe("dashboards.propose");
+    expect(dashboardsAiTools.propose.id).toBe("dashboards.propose");
   });
 
   it("excludes nothing", () => {

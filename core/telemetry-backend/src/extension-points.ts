@@ -2,12 +2,12 @@ import { z } from "zod";
 import {
   createOwnedRegistry,
   enforceConfigBounds,
-  toJsonSchema,
 } from "@checkstack/backend-api";
 import {
   assertQualifiedBy,
   resolveText,
   type PluginMetadata,
+  toJsonSchema,
 } from "@checkstack/common";
 import type {
   SourceTypeDescriptor,

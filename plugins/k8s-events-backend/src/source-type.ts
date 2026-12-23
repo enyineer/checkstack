@@ -1,5 +1,5 @@
 import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
-import { secret, Versioned } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/common";
 import {
   K8S_EVENTS_TYPE_ID,
   k8sEventsConfigSchema,

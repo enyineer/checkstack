@@ -24,6 +24,7 @@
     "@checkstack/problems-backend-api": "workspace:*",
     "@checkstack/problems-common": "workspace:*",
     "@checkstack/satellite-common": "workspace:*",
+    "@checkstack/script-packages-backend-api": "workspace:*",
     "@checkstack/script-packages-common": "workspace:*",
     "@checkstack/sdk": "workspace:*",
     "@checkstack/secrets-backend": "workspace:*",

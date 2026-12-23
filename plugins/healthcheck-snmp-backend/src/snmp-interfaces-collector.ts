@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, Versioned } from "@checkstack/common";
 import { defineCollectorResult, field } from "@checkstack/common";
-import { Versioned, MAX_IDENTIFIER_CHARS } from "@checkstack/backend-api";
+import { MAX_IDENTIFIER_CHARS } from "@checkstack/backend-api";
 import {
   aggregatedAverage,
   aggregatedCounter,

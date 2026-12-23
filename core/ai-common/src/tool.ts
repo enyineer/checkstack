@@ -70,6 +70,22 @@ export interface AiPreviewDetail {
 }
 
 /**
+ * Text the model reads, never a person: English, not translated, so a plain
+ * string and not a `Text`.
+ */
+export type ModelText = string;
+
+/** How a team grant can stand in for a tool's global access rule. */
+export interface AiToolTeamGate {
+  /** Fully qualified id of the rule the gate stands in for. */
+  ruleId: string;
+  /** Qualified resource type team grants are keyed on. */
+  objectType: string;
+  /** Grant level the caller needs on that type. */
+  action: "read" | "operate" | "manage";
+}
+
+/**
  * A transport-agnostic, callable AI tool — the spine of the AI platform.
  *
  * The same descriptor backs both transports: the internal chat agent loop
@@ -83,16 +99,6 @@ export interface AiPreviewDetail {
  *   concrete `AuthUser` type. Kept generic here so `ai-common` does not depend
  *   on `@checkstack/backend-api`.
  */
-/** How a team grant can stand in for a tool's global access rule. */
-export interface AiToolTeamGate {
-  /** Fully qualified id of the rule the gate stands in for. */
-  ruleId: string;
-  /** Qualified resource type team grants are keyed on. */
-  objectType: string;
-  /** Grant level the caller needs on that type. */
-  action: "read" | "operate" | "manage";
-}
-
 export interface AiTool<
   TInput = unknown,
   TOutput = unknown,
@@ -100,9 +106,9 @@ export interface AiTool<
   TRpc = unknown,
 > {
   /** Auto-qualified by plugin id on registration, e.g. "automation.propose". */
-  name: string;
-  /** Model-facing description (becomes the OpenAI / MCP tool description). */
-  description: string;
+  id: string;
+  /** What the tool does and when to call it (the OpenAI / MCP tool description). */
+  description: ModelText;
   /** zod input; serialized to JSON Schema via `toJsonSchema()` for both transports. */
   input: z.ZodType<TInput>;
   /** Optional zod output; documents the tool result shape to the model. */
@@ -146,7 +152,7 @@ export interface AiTool<
    * Shown in the chat status line, the approval / propose UI and tool pickers.
    * Never derived from `name`.
    */
-  title: Text;
+  label: Text;
   /** Group the tool is listed under in pickers and approval UI. */
   category?: Text;
   /** Icon shown next to the title. */

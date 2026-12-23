@@ -22,23 +22,24 @@
  *     covers a given system. The convenient "let it back into rotation
  *     even if maintenance was over-scheduled" operation.
  */
-import { defineArtifactType, entityRefArray } from "@checkstack/automation-backend-api";
+import { defineArtifactType } from "@checkstack/automation-backend-api";
+import { entityRefArray } from "@checkstack/automation-common";
 import { z } from "zod";
-import {
-  configBoolean,
-  configNumber,
-  configString,
-  Versioned,
-  withConfigMeta,
-  type PlainConfigMeta,
-} from "@checkstack/backend-api";
 import {
   catalogResourceTypes,
   CatalogApi,
 } from "@checkstack/catalog-common";
 import type { DefinedAction, EntityHandle } from "@checkstack/automation-backend-api";
 import { defineAction, defineTrigger, dryRunPlan, dryRunProblems, defineEntityTrigger } from "@checkstack/automation-backend-api";
-import { SYSTEM_ACTOR } from "@checkstack/common";
+import {
+  SYSTEM_ACTOR,
+  configBoolean,
+  configNumber,
+  configString,
+  Versioned,
+  withConfigMeta,
+  type PlainConfigMeta,
+} from "@checkstack/common";
 import {
   MAINTENANCE_STATUS_LABELS,
   MaintenanceStatusEnum,
@@ -628,7 +629,7 @@ export function createMaintenanceActions(
       const artifact = toArtifact(created);
       logger.info(`Automation scheduled maintenance ${created.id}`);
       return {
-        success: true,
+        ok: true,
         externalId: created.id,
         artifact,
       };
@@ -683,7 +684,7 @@ export function createMaintenanceActions(
       const exists = await deps.service.getMaintenance(config.maintenanceId);
       if (!exists) {
         return {
-          success: false,
+          ok: false,
           error: `Maintenance not found: ${config.maintenanceId}`,
         };
       }
@@ -715,7 +716,7 @@ export function createMaintenanceActions(
       });
       const artifact = toArtifact(updated);
       logger.info(`Automation updated maintenance ${updated.id}`);
-      return { success: true, externalId: updated.id, artifact };
+      return { ok: true, externalId: updated.id, artifact };
     },
   });
 
@@ -783,7 +784,7 @@ export function createMaintenanceActions(
       });
       if (!refreshed) {
         return {
-          success: false,
+          ok: false,
           error: `Maintenance ${config.maintenanceId} not found after update`,
         };
       }
@@ -794,7 +795,7 @@ export function createMaintenanceActions(
       });
       const artifact = toArtifact(refreshed);
       logger.info(`Automation added update to maintenance ${refreshed.id}`);
-      return { success: true, externalId: refreshed.id, artifact };
+      return { ok: true, externalId: refreshed.id, artifact };
     },
   });
 
@@ -848,7 +849,7 @@ export function createMaintenanceActions(
       logger.info(
         `Automation parked system ${config.systemId} via maintenance ${created.id}`,
       );
-      return { success: true, externalId: created.id, artifact };
+      return { ok: true, externalId: created.id, artifact };
     },
   });
 
@@ -914,7 +915,7 @@ export function createMaintenanceActions(
         `Automation cleared maintenance for system ${config.systemId} (${closedIds.length} window(s))`,
       );
       return {
-        success: true,
+        ok: true,
         externalId: config.systemId,
         artifact: { systemId: config.systemId, closedMaintenanceIds: closedIds },
       };

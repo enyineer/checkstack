@@ -34,9 +34,9 @@ import {
   useEditorSections,
   useSaveShortcut,
   useUnsavedChangesGuard,
-  type LucideIconName,
   type DynamicFormProps,
 } from "@checkstack/ui";
+import { type LucideIconName } from "@checkstack/common";
 import {
   TeamOwnershipPicker,
   teamCreateErrorMessage,

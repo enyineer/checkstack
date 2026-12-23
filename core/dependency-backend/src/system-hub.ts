@@ -111,7 +111,7 @@ export function createDependencyHubContributor({
   }) => Promise<Map<string, StatusKind>>;
 }): SystemHubContributor {
   return {
-    sourceId: DEPENDENCY_HUB_SOURCE_ID,
+    id: DEPENDENCY_HUB_SOURCE_ID,
     // The per-system dependency endpoints are `parent` on catalog.system.
     access: { kind: "system", rule: dependencyAccess.dependency.read },
     readSituation: async ({ systemId, environmentId, user, auth }) => {

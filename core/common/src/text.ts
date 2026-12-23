@@ -36,24 +36,27 @@ export type Text = string | MessageRef;
  *
  * @example
  * ```ts
- * export const messages = defineMessages(pluginMetadata, {
- *   incidents: "Incidents",
- *   create: "Create incident",
+ * export const messages = defineMessages({
+ *   plugin: pluginMetadata,
+ *   messages: { incidents: "Incidents", create: "Create incident" },
  * });
  * // messages.incidents.key === "incident.incidents"
  * ia: { parent: IaNodes.incidents, label: messages.incidents, icon: "Siren" }
  * ```
  */
-export function defineMessages<const T extends Record<string, string>>(
-  metadata: Pick<PluginMetadata, "pluginId">,
-  messages: T,
-): { readonly [K in keyof T]: MessageRef } {
+export function defineMessages<const T extends Record<string, string>>({
+  plugin,
+  messages,
+}: {
+  plugin: Pick<PluginMetadata, "pluginId">;
+  messages: T;
+}): { readonly [K in keyof T]: MessageRef } {
   const out: Record<string, MessageRef> = {};
   for (const [key, text] of Object.entries(messages)) {
     if (key.includes(".")) {
-      throw pluginError({ code: "CSP310", message: `defineMessages(${metadata.pluginId}): message key "${key}" must not contain a dot` });
+      throw pluginError({ code: "CSP310", message: `defineMessages(${plugin.pluginId}): message key "${key}" must not contain a dot` });
     }
-    const ref = { key: `${metadata.pluginId}.${key}`, default: text };
+    const ref = { key: `${plugin.pluginId}.${key}`, default: text };
     // Safety net: a ref interpolated into a template string or concatenated
     // renders its English default instead of "[object Object]". Not
     // enumerable, so equality checks and JSON see only `{ key, default }`.

@@ -1,8 +1,5 @@
 import { createOwnedRegistry } from "@checkstack/backend-api";
-import type {
-  AutomationHealthStateExtensionPoint,
-  AutomationHealthStateProvider,
-} from "@checkstack/automation-backend-api";
+import type { AutomationHealthStateExtensionPoint, AutomationHealthStateProvider } from "@checkstack/automation-backend-api/host";
 
 /**
  * Holds the contributed provider (load-order independent). `current()` is

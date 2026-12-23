@@ -22,7 +22,7 @@ import { TourWelcomeCard } from "./tour/TourWelcomeCard";
 import { guardTour } from "./tour/TourErrorBoundary";
 import { HomeGetStartedSection } from "./home/HomeGetStartedSection";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 const GuardedTourController = guardTour<unknown>({ Component: TourController, label: "controller" });
 const GuardedTourWelcomeCard = guardTour<HomeSectionContext>({ Component: TourWelcomeCard, label: "welcome card" });

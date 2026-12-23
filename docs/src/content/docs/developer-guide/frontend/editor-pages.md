@@ -17,10 +17,13 @@ Give the editor a create route and an edit route in your plugin's `*-common` rou
 
 ```ts
 // *-common/src/routes.ts
-export const fooRoutes = createRoutes("foo", {
-  list: { path: "/", ia: { parent: IaNodes.incidents, label: "Foos" } },
-  create: { path: "/new", ia: { parentRoute: "list", label: "New foo" } },
-  edit: { path: "/:fooId/edit", ia: { parentRoute: "list", label: "Edit foo" } },
+export const fooRoutes = createRoutes({
+  plugin: pluginMetadata,
+  routes: {
+    list: { path: "/", ia: { parent: IaNodes.incidents, label: "Foos" } },
+    create: { path: "/new", ia: { parentRoute: "list", label: "New foo" } },
+    edit: { path: "/:fooId/edit", ia: { parentRoute: "list", label: "Edit foo" } },
+  },
 });
 ```
 

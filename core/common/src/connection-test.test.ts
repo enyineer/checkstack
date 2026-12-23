@@ -6,7 +6,10 @@ import {
 } from "./connection-test";
 import { defineMessages } from "./text";
 
-const messages = defineMessages({ pluginId: "demo" }, { fine: "Connected." });
+const messages = defineMessages({
+  plugin: { pluginId: "demo" },
+  messages: { fine: "Connected." },
+});
 
 describe("toConnectionTestResult", () => {
   it("resolves the message and keeps details and duration", () => {

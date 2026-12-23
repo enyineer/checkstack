@@ -8,7 +8,9 @@ import { incidentMessages } from "./messages";
  * your own updates, resolve, add links. Manage edits any incident, deletes, and
  * runs the bulk actions. Scoping is declared per procedure (`instanceAccess`).
  */
-export const incidentResource = defineResource(pluginMetadata, "incident", {
+export const incidentResource = defineResource({
+  plugin: pluginMetadata,
+  id: "incident",
   label: incidentMessages.incident,
   labelPlural: incidentMessages.incidents,
   levels: {
@@ -31,7 +33,8 @@ export const incidentResource = defineResource(pluginMetadata, "incident", {
  * capability requires the View internal incident updates capability instead.
  * Enforced in the read handlers (audience grading), not on a procedure.
  */
-export const incidentInternalRule = defineAccessRule(pluginMetadata, {
+export const incidentInternalRule = defineAccessRule({
+  plugin: pluginMetadata,
   resource: "incident-internal", label: "Incident internals", labelPlural: "Incident internals",
   level: "read",
   description: "View internal incident updates, internal links and edit history",

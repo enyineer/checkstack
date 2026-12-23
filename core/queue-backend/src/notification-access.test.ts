@@ -20,12 +20,12 @@ describe("createQueueNotificationAccessResolver", () => {
   });
 
   it("governs the queueTarget target", () => {
-    expect(resolver.targetTypeIds).toEqual([queueTarget.targetTypeId]);
+    expect(resolver.targetTypeIds).toEqual([queueTarget.id]);
   });
 
   it("allows the global rule holder and a vouched team, denies everyone else", async () => {
     const result = await resolver.filterReadable({
-      targetTypeId: queueTarget.targetTypeId,
+      targetTypeId: queueTarget.id,
       principals: [
         { kind: "user", userId: "known", userType: "user", accessRules: [rule.qualifiedId] },
         { kind: "user", userId: "role-holder", userType: "user" },

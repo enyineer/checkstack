@@ -1,9 +1,7 @@
+import { pluginMetadata } from "@checkstack/status-page-common";
 import { z } from "zod";
-import {
-  createExtensionPoint,
-  type RpcClient,
-  type Versioned,
-} from "@checkstack/backend-api";
+import { createExtensionPoint, type RpcClient } from "@checkstack/backend-api";
+import { type Versioned } from "@checkstack/common";
 import type { RegistryDefinition, Text } from "@checkstack/common";
 
 /**
@@ -433,7 +431,8 @@ export interface StatusWidgetTypeExtensionPoint {
  */
 export const statusWidgetTypeExtensionPoint =
   createExtensionPoint<StatusWidgetTypeExtensionPoint>({
-    id: "statuspage.widgetType",
+    plugin: pluginMetadata,
+    id: "widgetType",
     contributions: { register: { ids: "local" } },
     description: "Register a status page widget type owned by a domain plugin.",
     since: "1.0.0",

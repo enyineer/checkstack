@@ -10,8 +10,8 @@ export const metricstreamTourContribution = defineTourContribution({
   chapters: [
   defineTourChapter({
     plugin: pluginMetadata,
-    key: "metrics",
-    title: "Metrics",
+    id: "metrics",
+    label: "Metrics",
     promise: "Explore the numbers your systems report over time.",
     order: 71,
     since: "1.0.0",

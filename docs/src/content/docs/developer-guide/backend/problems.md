@@ -50,7 +50,7 @@ import { pluginMetadata } from "./plugin-metadata";
 
 export const queueStuckProblem = defineProblemKind({
   plugin: pluginMetadata,
-  localId: "queue-stuck",
+  id: "queue-stuck",
   label: "Queue stuck",
   description: "A queue has not drained for longer than its limit.",
   icon: "Hourglass",
@@ -261,10 +261,13 @@ Pass `story` as a top-level field of `report()`. It is **required** on a `condit
 ```ts
 import { defineMessages, toStoredText } from "@checkstack/common";
 
-const messages = defineMessages("metricstream", {
-  headline: { default: "{stalled} of {total} metrics stopped reporting" },
-  stalled: { default: "Stopped receiving samples" },
-  age: { default: "Last sample age" },
+const messages = defineMessages({
+  plugin: pluginMetadata,
+  messages: {
+    headline: "{stalled} of {total} metrics stopped reporting",
+    stalled: "Stopped receiving samples",
+    age: "Last sample age",
+  },
 });
 
 await metricWindowKind.report({
@@ -406,7 +409,7 @@ import { pluginMetadata, queueStuckProblem } from "@checkstack/queue-watch-commo
 
 // The extension id is minted by the scope: "queue-watch.problem-evidence.<kind id>".
 const queueStuckEvidence = defineProblemEvidenceRenderer({
-  scope: extensionScope(pluginMetadata),
+  scope: extensionScope({ plugin: pluginMetadata }),
   kind: queueStuckProblem,
   component: ({ evidence, moment }) => (
     <p className="text-sm">
@@ -495,7 +498,7 @@ import { resolveRoute } from "@checkstack/common";
 
 export const incidentProblemLink = defineProblemLinkType({
   plugin: pluginMetadata,
-  localId: "incident",
+  id: "incident",
   label: "Incident",
   gate: { by: "resource", resourceType: incidentResource.type, rule: incidentAccess.incident.read },
   href: (incidentId) => resolveRoute(incidentRoutes.routes.detail, { incidentId }),
@@ -535,7 +538,6 @@ Maintenance windows and incident suppression silence problems without the platfo
 ```ts
 // core/maintenance-backend/src/problems.ts
 const mute = env.getExtensionPoint(problemMuteSourceExtensionPoint).register({
-  source: {
     id: "window", // the mute kind is maintenance.window
     noun: "maintenance window", // how the timeline names one mute (a `Text`)
     mutedFor: async ({ systemId }) => {
@@ -543,8 +545,7 @@ const mute = env.getExtensionPoint(problemMuteSourceExtensionPoint).register({
       const window = await service.findSuppressingMaintenance(systemId);
       return window ? { id: window.id, label: window.title } : null;
     },
-  },
-});
+  });
 
 // AFTER the write that may have ended the mute committed (completed, closed,
 // suppression switched off, a system removed, deleted):
@@ -569,7 +570,6 @@ Set `linkType` on the source to link every problem it silences to the mute's obj
 
 ```ts
 muteSources.register({
-  source: {
     id: "suppression",
     noun: "incident",
     linkType: incidentProblemLink, // must be a link type of the same plugin
@@ -577,8 +577,7 @@ muteSources.register({
       const incident = systemId ? await service.findSuppressingIncident(systemId) : null;
       return incident ? { id: incident.id, label: `INC-${incident.number} ${incident.title}` } : null;
     },
-  },
-});
+  });
 ```
 
 ## Test your contribution

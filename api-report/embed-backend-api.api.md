@@ -7,7 +7,7 @@
 
 ### EmbedWidgetDefinition
 ```ts
-interface EmbedWidgetDefinition extends Omit<WidgetDeclaration, "title" | "description"> { title: Text; description?: Text; dtoSchema: z.ZodType<unknown>; dtoVersion: number; resolve(args: { context: EmbedWidgetResolveContext; }): Promise<unknown>; isTruncated?(data: unknown): boolean; }
+interface EmbedWidgetDefinition extends Omit<WidgetDeclaration, "title" | "description"> { label: Text; description?: Text; dtoSchema: z.ZodType<unknown>; dtoVersion: number; resolve(args: { context: EmbedWidgetResolveContext; }): Promise<unknown>; isTruncated?(data: unknown): boolean; }
 ```
 
 ### EmbedWidgetPrincipal
@@ -27,7 +27,7 @@ interface EmbedWidgetResolveContext { systemIds: readonly string[]; rpcClient: R
 
 ### EmbedWidgetSpec
 ```ts
-interface EmbedWidgetSpec<TDto> { id: string; surface: WidgetSurface; title: Text; description?: Text; appliesTo: WidgetDeclaration["appliesTo"]; dataSource?: WidgetDeclaration["dataSource"]; layout: WidgetDeclaration["layout"]; dtoSchema: z.ZodType<TDto>; dtoVersion?: number; scope?: WidgetDeclaration["scope"]; resolve(args: { context: EmbedWidgetResolveContext; }): Promise<NoInfer<TDto>>; isTruncated?(data: NoInfer<TDto>): boolean; }
+interface EmbedWidgetSpec<TDto> { plugin: DeclaringPlugin; id: string; surface: WidgetSurface; label: Text; description?: Text; appliesTo: WidgetDeclaration["appliesTo"]; dataSource?: WidgetDeclaration["dataSource"]; layout: WidgetDeclaration["layout"]; dtoSchema: z.ZodType<TDto>; dtoVersion?: number; scope?: WidgetDeclaration["scope"]; resolve(args: { context: EmbedWidgetResolveContext; }): Promise<NoInfer<TDto>>; isTruncated?(data: NoInfer<TDto>): boolean; }
 ```
 
 ### EntityLinkProvider

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { defineHook } from "@checkstack/common";
 import { AnomalyKindSchema } from "./schema";
@@ -28,7 +29,8 @@ export const anomalyHooks = {
    * recovered one came back). Fires once per cluster per transition.
    */
   detected: defineHook({
-    id: "anomaly.anomaly.detected",
+    plugin: pluginMetadata,
+    id: "anomaly.detected",
     version: 1,
     description: "An anomaly was confirmed on a system's health-check signal.",
     payload: AnomalyHookPayloadSchema,
@@ -39,7 +41,8 @@ export const anomalyHooks = {
    * removed (its system was deleted).
    */
   cleared: defineHook({
-    id: "anomaly.anomaly.cleared",
+    plugin: pluginMetadata,
+    id: "anomaly.cleared",
     version: 1,
     description: "A confirmed anomaly ended (the signal recovered or it was removed).",
     payload: AnomalyHookPayloadSchema,

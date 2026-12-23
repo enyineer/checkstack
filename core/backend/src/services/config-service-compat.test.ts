@@ -1,12 +1,13 @@
 import { encrypt } from "@checkstack/backend-api/host";
 import { beforeAll, describe, expect, it } from "bun:test";
 import { z } from "zod";
+import { type SafeDatabase } from "@checkstack/backend-api";
 import {
+  Versioned,
+  migrationChain,
   secret,
   type Logger,
-  type SafeDatabase,
-} from "@checkstack/backend-api";
-import { Versioned, migrationChain } from "@checkstack/common";
+} from "@checkstack/common";
 import { ConfigServiceImpl } from "./config-service";
 
 const logger: Logger = {

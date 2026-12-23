@@ -60,7 +60,7 @@ export async function aggregateSecretUsage({
         return { contributor, candidates, readable, failed: false };
       } catch (error) {
         onError?.({
-          sourceId: contributor.sourceId,
+          sourceId: contributor.id,
           message: extractErrorMessage(error),
         });
         return {
@@ -78,15 +78,15 @@ export async function aggregateSecretUsage({
   const inaccessibleSources: string[] = [];
   for (const { contributor, candidates, readable, failed } of results) {
     if (failed) {
-      inaccessibleSources.push(contributor.sourceId);
+      inaccessibleSources.push(contributor.id);
       continue;
     }
     for (const candidate of candidates) {
       if (readable.has(candidate.objectId)) {
         references.push({
           ...candidate,
-          sourceId: contributor.sourceId,
-          kindLabel: resolveText(contributor.kindLabel),
+          sourceId: contributor.id,
+          kindLabel: resolveText(contributor.label),
         });
       } else {
         hiddenCounts[candidate.secretName] =
@@ -118,7 +118,7 @@ export function createSecretReferenceRegistry() {
   const contributors = createOwnedRegistry<SecretReferenceContributor>({
     name: "secrets.reference",
     idMode: "global", notNamespaced: "the id is the plugin id, checked in validate",
-    idOf: (contributor) => contributor.sourceId,
+    idOf: (contributor) => contributor.id,
     validate: ({ id, owner }) => {
       if (id !== owner.pluginId && !id.startsWith(`${owner.pluginId}.`)) {
         throw new Error(

@@ -4,7 +4,7 @@ import { collectOutcomeSpecs, validateTemplateContributions } from "@checkstack/
 
 /** The catalog's `systems` dimension, as on a real instance (validation reads only its presence). */
 const systemsProvider: AutomationTargetProvider = {
-  dimension: "systems",
+  id: "systems",
   label: "Systems",
   search: async () => [],
   describe: async () => [],

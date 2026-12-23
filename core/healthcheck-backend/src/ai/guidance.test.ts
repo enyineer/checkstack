@@ -15,8 +15,8 @@ import {
 /** A foreign tool (owned by another plugin) the onboarding prose refers to. */
 function stub(name: string): RegisteredAiTool {
   return {
-    name,
-    title: "Test tool",
+    id: name,
+    label: "Test tool",
     description: name,
     effect: "read",
     input: z.object({}),
@@ -68,7 +68,7 @@ describe("healthcheck guidance", () => {
   test("the onboarding section appears only when a setup tool is available", () => {
     const guidance = buildGuidance();
     const withSetup = guidance.buildGuidanceSections({
-      principalTools: [{ name: "healthcheck_propose" }],
+      principalTools: [{ id: "healthcheck_propose" }],
     });
     expect(withSetup.map((s) => s.title)).toEqual(["Setting up monitoring"]);
     expect(withSetup[0]?.body).toContain("healthcheck_propose");
@@ -76,7 +76,7 @@ describe("healthcheck guidance", () => {
     expect(withSetup[0]?.body).not.toContain("{{tool:");
 
     const readOnly = guidance.buildGuidanceSections({
-      principalTools: [{ name: "catalog_listSystems" }],
+      principalTools: [{ id: "catalog_listSystems" }],
     });
     expect(readOnly).toEqual([]);
   });

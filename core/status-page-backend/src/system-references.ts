@@ -1,6 +1,6 @@
 import type { CacheManager } from "@checkstack/cache-api";
 import { createCachedScope } from "@checkstack/cache-utils";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
 import {
   pluginMetadata,

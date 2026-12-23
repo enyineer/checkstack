@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { describe, it, expect, beforeEach } from "bun:test";
 import { EventBus } from "../services/event-bus";
-import { defineHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/common";
 import {
   createMockLogger,
   createMockQueueManager,
 } from "@checkstack/test-utils-backend";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { QueueManager } from "@checkstack/queue-api";
 
 describe("EventBus Integration Tests", () => {
@@ -23,7 +23,7 @@ describe("EventBus Integration Tests", () => {
   describe("Access Rule Sync Scenario", () => {
     it("should sync access rules across plugins using work-queue mode", async () => {
       // Simulate the accessRulesRegistered hook
-      const accessRulesRegistered = defineHook({ id: "core.accessRulesRegistered", payload: z.custom<{
+      const accessRulesRegistered = defineHook({ plugin: { pluginId: "core" }, id: "accessRulesRegistered", payload: z.custom<{
         pluginId: string;
         accessRules: Array<{ id: string; description?: string }>;
       }>() });
@@ -88,7 +88,7 @@ describe("EventBus Integration Tests", () => {
     });
 
     it("should distribute jobs across instances in work-queue mode", async () => {
-      const testHook = defineHook({ id: "test.hook", payload: z.custom<{ data: string }>() });
+      const testHook = defineHook({ plugin: { pluginId: "test" }, id: "hook", payload: z.custom<{ data: string }>() });
 
       let instance1Count = 0;
       let instance2Count = 0;
@@ -138,7 +138,7 @@ describe("EventBus Integration Tests", () => {
 
   describe("Broadcast Scenario", () => {
     it("should notify all plugin instances in broadcast mode", async () => {
-      const configUpdated = defineHook({ id: "core.configUpdated", payload: z.custom<{ key: string; value: string }>() });
+      const configUpdated = defineHook({ plugin: { pluginId: "core" }, id: "configUpdated", payload: z.custom<{ key: string; value: string }>() });
 
       const plugin1Notifications: string[] = [];
       const plugin2Notifications: string[] = [];
@@ -181,7 +181,7 @@ describe("EventBus Integration Tests", () => {
 
   describe("Mixed Mode Scenario", () => {
     it("should handle both broadcast and work-queue for same hook", async () => {
-      const dataProcessed = defineHook({ id: "data.processed", payload: z.custom<{ id: string }>() });
+      const dataProcessed = defineHook({ plugin: { pluginId: "data" }, id: "processed", payload: z.custom<{ id: string }>() });
 
       const broadcastNotifications: string[] = [];
       const workQueueProcessed: string[] = [];
@@ -239,7 +239,7 @@ describe("EventBus Integration Tests", () => {
 
   describe("Error Resilience", () => {
     it("should continue processing other listeners if one fails", async () => {
-      const testHook = defineHook({ id: "test.hook", payload: z.custom<{ value: number }>() });
+      const testHook = defineHook({ plugin: { pluginId: "test" }, id: "hook", payload: z.custom<{ value: number }>() });
 
       const successful: number[] = [];
 
@@ -286,8 +286,8 @@ describe("EventBus Integration Tests", () => {
 
   describe("Lifecycle", () => {
     it("should properly clean up on shutdown", async () => {
-      const hook1 = defineHook({ id: "test.hook1", payload: z.custom<{ test: string }>() });
-      const hook2 = defineHook({ id: "test.hook2", payload: z.custom<{ test: string }>() });
+      const hook1 = defineHook({ plugin: { pluginId: "test" }, id: "hook1", payload: z.custom<{ test: string }>() });
+      const hook2 = defineHook({ plugin: { pluginId: "test" }, id: "hook2", payload: z.custom<{ test: string }>() });
 
       await eventBus.subscribe({
         pluginId: "test-plugin",
@@ -309,7 +309,7 @@ describe("EventBus Integration Tests", () => {
     });
 
     it("should allow unsubscribe and re-subscribe with same workerGroup", async () => {
-      const testHook = defineHook({ id: "test.hook", payload: z.custom<{ value: number }>() });
+      const testHook = defineHook({ plugin: { pluginId: "test" }, id: "hook", payload: z.custom<{ value: number }>() });
       const values: number[] = [];
 
       // Subscribe

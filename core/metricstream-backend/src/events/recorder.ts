@@ -1,8 +1,5 @@
-import type {
-  SafeDatabase,
-  Logger,
-  ScopedQueryRunner,
-} from "@checkstack/backend-api";
+import type { SafeDatabase, ScopedQueryRunner } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import {
   METRICSTREAM_IMPORTANT_EVENT,

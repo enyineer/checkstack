@@ -17,12 +17,7 @@ import { z } from "zod";
 import { call } from "@orpc/server";
 import { AuthApi } from "@checkstack/auth-common";
 import { resolveProcedureEmissions } from "@checkstack/backend-api";
-import {
-  defineHook,
-  Versioned,
-  type RpcClient,
-  type RpcContext,
-} from "@checkstack/backend-api";
+import { type RpcClient, type RpcContext } from "@checkstack/backend-api";
 import { createMockRpcContext, createMockSignalService, type MockSignalService, mockClient } from "@checkstack/test-utils-backend";
 import {
   AUTOMATION_DEFINITION_CHANGED,
@@ -33,7 +28,12 @@ import {
   type CreateAutomationInput,
   type UpdateAutomationInput,
 } from "@checkstack/automation-common";
-import { entityKind, testPluginMetadata } from "@checkstack/common";
+import {
+  entityKind,
+  testPluginMetadata,
+  defineHook,
+  Versioned,
+} from "@checkstack/common";
 
 import {
   createActionRegistry,
@@ -67,7 +67,7 @@ const testPlugin = testPluginMetadata({ pluginId: "test" });
 // ─── Sample fixtures ─────────────────────────────────────────────────────
 
 const samplePayloadSchema = z.object({ incidentId: z.string() });
-const sampleHook = defineHook({ id: "incident.created", payload: z.custom<{ incidentId: string }>() });
+const sampleHook = defineHook({ plugin: { pluginId: "incident" }, id: "created", payload: z.custom<{ incidentId: string }>() });
 
 const sampleTrigger = defineTrigger({
   id: "incident.created",
@@ -96,7 +96,7 @@ const sampleAction = defineAction({
   }),
   // The registry qualifies the artifact id to `test.thing`.
   produces: sampleArtifactType,
-  execute: async () => ({ success: true, artifact: { id: "x" } }),
+  execute: async () => ({ ok: true, artifact: { id: "x" } }),
 });
 
 
@@ -344,7 +344,7 @@ function makeRouter({
     {
       id: "sample-template",
       legacyIds: ["automation.sample-template"],
-      name: "Sample template",
+      label: "Sample template",
       description: "A template",
       category: "Test",
       definition: sampleDefinition,

@@ -13,7 +13,7 @@ import {
 import { catalogSystemTarget } from "@checkstack/catalog-common";
 
 const sysRef = (id: string) => ({
-  targetTypeId: catalogSystemTarget.targetTypeId,
+  targetTypeId: catalogSystemTarget.id,
   resourceKey: id,
 });
 
@@ -202,10 +202,10 @@ describe("notifyAffectedSystems", () => {
         mockNotificationClient.notifyFollowers,
       ).toHaveBeenCalledWith(
         expect.objectContaining({
-          alertTypeId: incidentAlertType.alertTypeId,
+          alertTypeId: incidentAlertType.id,
           about: [
             {
-              targetTypeId: incidentTarget.targetTypeId,
+              targetTypeId: incidentTarget.id,
               resourceKey: "inc-1",
               parents: [sysRef("sys-1"), sysRef("sys-2"), sysRef("sys-3")],
             },
@@ -235,7 +235,7 @@ describe("notifyAffectedSystems", () => {
         expect.objectContaining({
           about: [
             {
-              targetTypeId: incidentTarget.targetTypeId,
+              targetTypeId: incidentTarget.id,
               resourceKey: "inc-1",
               parents: [sysRef("sys-1"), sysRef("sys-2")],
             },
@@ -621,7 +621,7 @@ describe("buildIncidentAbout", () => {
       }),
     ).toEqual([
       {
-        targetTypeId: incidentTarget.targetTypeId,
+        targetTypeId: incidentTarget.id,
         resourceKey: "inc-7",
         parents: [sysRef("sys-a"), sysRef("sys-b")],
       },
@@ -629,8 +629,8 @@ describe("buildIncidentAbout", () => {
   });
 
   it("names the incident target and the catalog system target", () => {
-    expect(incidentTarget.targetTypeId).toBe("incident.incident");
-    expect(catalogSystemTarget.targetTypeId).toBe("catalog.system");
+    expect(incidentTarget.id).toBe("incident.incident");
+    expect(catalogSystemTarget.id).toBe("catalog.system");
   });
 });
 

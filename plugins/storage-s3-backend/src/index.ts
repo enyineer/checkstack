@@ -14,51 +14,49 @@ import { createS3Client } from "./s3-client";
  * drive the very object the plugin contributes.
  */
 export const s3StorageAdapter = defineStorageAdapter<S3Config>({
-  adapter: {
-    id: S3_ADAPTER_ID,
-    label: "S3-compatible storage",
-    icon: "Cloud",
-    description:
-      "Keeps files in an S3 bucket: AWS S3, MinIO, Cloudflare R2 or Google Cloud Storage (interoperability keys). Built for large files and several instances.",
-    sizeClasses: ["small", "large"],
-    capabilities: {
-      maxObjectBytes: null,
-      supportsMultipart: true,
-      sharedAcrossPods: "yes",
-      defaultFor: [],
-    },
-    requirements: [
-      "A bucket that already exists, and an access key with read, write, list and delete rights on it",
-      "A network path from every Checkstack instance to the S3 endpoint (set a proxy or a custom certificate authority if your network needs one)",
-    ],
-    pros: [
-      "Every instance sees the same files, nothing to mount",
-      "Large files upload in parts and stream with the memory of one part",
-      "Replication, versioning and backup are the bucket's job",
-    ],
-    cons: [
-      "An extra service and credentials to run and rotate",
-      "Network round trips on every read",
-    ],
-    config: new Versioned({ version: 1, schema: s3ConfigSchema }),
-    connect: ({ config }) =>
-      createS3Backend({
-        client: createS3Client({
-          ...(config.endpoint ? { endpoint: config.endpoint } : {}),
-          region: config.region,
-          bucket: config.bucket,
-          forcePathStyle: config.forcePathStyle,
-          accessKeyId: config.accessKeyId,
-          secretAccessKey: config.secretAccessKey,
-          ...(config.sessionToken ? { sessionToken: config.sessionToken } : {}),
-          trustCheckstackCertificates: config.trustCheckstackCertificates,
-          ...(config.caCertificate
-            ? { caCertificate: config.caCertificate }
-            : {}),
-        }),
-        prefix: normalizePrefix({ prefix: config.prefix }),
-      }),
+  id: S3_ADAPTER_ID,
+  label: "S3-compatible storage",
+  icon: "Cloud",
+  description:
+    "Keeps files in an S3 bucket: AWS S3, MinIO, Cloudflare R2 or Google Cloud Storage (interoperability keys). Built for large files and several instances.",
+  sizeClasses: ["small", "large"],
+  capabilities: {
+    maxObjectBytes: null,
+    supportsMultipart: true,
+    sharedAcrossPods: "yes",
+    defaultFor: [],
   },
+  requirements: [
+    "A bucket that already exists, and an access key with read, write, list and delete rights on it",
+    "A network path from every Checkstack instance to the S3 endpoint (set a proxy or a custom certificate authority if your network needs one)",
+  ],
+  pros: [
+    "Every instance sees the same files, nothing to mount",
+    "Large files upload in parts and stream with the memory of one part",
+    "Replication, versioning and backup are the bucket's job",
+  ],
+  cons: [
+    "An extra service and credentials to run and rotate",
+    "Network round trips on every read",
+  ],
+  config: new Versioned({ version: 1, schema: s3ConfigSchema }),
+  connect: ({ config }) =>
+    createS3Backend({
+      client: createS3Client({
+        ...(config.endpoint ? { endpoint: config.endpoint } : {}),
+        region: config.region,
+        bucket: config.bucket,
+        forcePathStyle: config.forcePathStyle,
+        accessKeyId: config.accessKeyId,
+        secretAccessKey: config.secretAccessKey,
+        ...(config.sessionToken ? { sessionToken: config.sessionToken } : {}),
+        trustCheckstackCertificates: config.trustCheckstackCertificates,
+        ...(config.caCertificate
+          ? { caCertificate: config.caCertificate }
+          : {}),
+      }),
+      prefix: normalizePrefix({ prefix: config.prefix }),
+    }),
 });
 
 export default createBackendPlugin({

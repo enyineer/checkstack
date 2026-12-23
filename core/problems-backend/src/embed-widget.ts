@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { RpcClient } from "@checkstack/backend-api";
-import { ProblemsApi } from "@checkstack/problems-common";
+import { ProblemsApi, pluginMetadata } from "@checkstack/problems-common";
 import {
   chunkIds,
   defineEmbedWidget,
@@ -68,9 +68,10 @@ async function resolveOpenProblems(
 }
 
 const openProblemsSection = defineEmbedWidget({
-  id: "problems.openSection",
+  plugin: pluginMetadata,
+  id: "openSection",
   surface: "entity-section",
-  title: "Open problems",
+  label: "Open problems",
   description: "The active problems on the systems this entity links to.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: { procedure: "problems.listProblems", inputMapping: { systemIds: "systemIds" } },
@@ -100,9 +101,10 @@ const openProblemsSection = defineEmbedWidget({
 });
 
 const openProblemsHome = defineEmbedWidget({
-  id: "problems.openHome",
+  plugin: pluginMetadata,
+  id: "openHome",
   surface: "home",
-  title: "Open problems",
+  label: "Open problems",
   description: "The active problems across the systems you can read.",
   appliesTo: {},
   dataSource: { procedure: "problems.listProblems", inputMapping: { systemIds: "systemIds" } },
@@ -234,10 +236,11 @@ export async function resolveProblemsOverview({
 }
 
 const openProblemsOverview = defineEmbedWidget({
-  id: "problems.openOverview",
+  plugin: pluginMetadata,
+  id: "openOverview",
   surface: "home",
   scope: "instance",
-  title: "Open problems",
+  label: "Open problems",
   description: "The open problems across every system you can read.",
   appliesTo: {},
   dataSource: { procedure: "problems.listProblems", inputMapping: { systemIds: "systemIds" } },

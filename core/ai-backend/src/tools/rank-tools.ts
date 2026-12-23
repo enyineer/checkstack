@@ -59,9 +59,9 @@ export function rankTools({
 
   const scored: RankedTool[] = [];
   for (const tool of tools) {
-    const name = countTerms(tokenizeForToolSearch(tool.name));
+    const name = countTerms(tokenizeForToolSearch(tool.id));
     const plugin = countTerms(
-      tokenizeForToolSearch(tool.name.split(/[._]/)[0] ?? ""),
+      tokenizeForToolSearch(tool.id.split(/[._]/)[0] ?? ""),
     );
     const description = countTerms(tokenizeForToolSearch(tool.description));
     let score = 0;
@@ -75,7 +75,7 @@ export function rankTools({
   return scored
     .toSorted((a, b) =>
       b.score === a.score
-        ? a.tool.name.localeCompare(b.tool.name)
+        ? a.tool.id.localeCompare(b.tool.id)
         : b.score - a.score,
     )
     .slice(0, limit);

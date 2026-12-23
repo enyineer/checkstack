@@ -70,7 +70,7 @@ describe("buildActionMenu", () => {
 });
 
 describe("findEmptyStateAction", () => {
-  const ext = extensionScope({ pluginId: "healthcheck" });
+  const ext = extensionScope({ plugin: { pluginId: "healthcheck" } });
   const addCheck = ext.metadata(SystemActionsSlot, {
     id: "system-action.add-check",
     metadata: {

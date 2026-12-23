@@ -1,4 +1,5 @@
-import { createExtensionPoint, defineHook } from "@checkstack/backend-api";
+import { createExtensionPoint } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/common";
 import { {{pluginNamePascal}}ItemSchema } from "{{commonImport}}";
 import { z } from "zod";
 
@@ -8,8 +9,8 @@ import { z } from "zod";
  * plugin implements it.
  */
 export interface {{pluginNamePascal}}Contributor {
-  /** Stable source id, starting with your plugin id, e.g. `"my-plugin.items"`. */
-  sourceId: string;
+  /** Your local id, e.g. `"items"`; {{pluginTitle}} sees `"my-plugin.items"`. */
+  id: string;
   /** A one-line description of an item, shown next to it. */
   describe(args: { itemId: string }): Promise<string>;
 }
@@ -24,12 +25,13 @@ export interface {{pluginNamePascal}}ExtensionPoint {
  */
 export const {{pluginNameCamel}}ExtensionPoint =
   createExtensionPoint<{{pluginNamePascal}}ExtensionPoint>({
-    id: "{{pluginBaseName}}.contributors",
+    plugin: { pluginId: "{{pluginBaseName}}" },
+    id: "contributor",
     description: "Contribute to {{pluginTitle}}.",
     since: "{{version}}",
-    // Checked in a contributor's unit tests and by `doctor`: the source id
-    // starts with the contributor's plugin id, and nobody uses one twice.
-    contributions: { register: { ids: "qualified", idAt: "sourceId" } },
+    // Your backend receives the id qualified with the contributor's plugin id.
+    // A contributor's unit tests and `doctor` check that nobody uses one twice.
+    contributions: { register: { ids: "qualified" } },
   });
 
 /**
@@ -38,7 +40,8 @@ export const {{pluginNameCamel}}ExtensionPoint =
  */
 export const {{pluginNameCamel}}Hooks = {
   itemCreated: defineHook({
-    id: "{{pluginBaseName}}.item.created",
+    plugin: { pluginId: "{{pluginBaseName}}" },
+    id: "item.created",
     description: "An item was created.",
     payload: z.object({ itemId: {{pluginNamePascal}}ItemSchema.shape.id }),
   }),

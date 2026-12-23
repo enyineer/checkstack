@@ -80,7 +80,7 @@ Incident and maintenance pass `thread` from their lifecycle: created starts, upd
 A caller passes `acknowledge: { actionId, params }`. The `actionId` names an action a domain plugin registered; `triage-backend` registers `triage.acknowledge` (params: `{ systemIds }`).
 
 ```ts
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { notificationAcknowledgeActionExtensionPoint } from "@checkstack/notification-backend-api";
 
 env

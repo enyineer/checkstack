@@ -1,10 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
-  STORAGE_POSTGRES_MAX_OBJECT_BYTES,
   StorageObjectTooLargeError,
   bytesToStream,
 } from "@checkstack/storage-backend-api";
+import { STORAGE_POSTGRES_MAX_OBJECT_BYTES } from "@checkstack/storage-common";
 import { createPostgresBackend } from "./postgres-backend";
 
 describe("postgres storage backend (cap, no database)", () => {

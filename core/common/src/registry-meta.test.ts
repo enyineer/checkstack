@@ -10,10 +10,10 @@ import {
 import { defineMessages } from "./text";
 import type { RegistryDefinition } from "./registry-definition";
 
-const messages = defineMessages(
-  { pluginId: "demo" },
-  { name: "Demo", why: "Use the new one" },
-);
+const messages = defineMessages({
+  plugin: { pluginId: "demo" },
+  messages: { name: "Demo", why: "Use the new one" },
+});
 
 const base: RegistryDefinition = {
   id: "demo",

@@ -1,6 +1,6 @@
 import React from "react";
 import { Inbox } from "lucide-react";
-import { emptyStateTitle, type ReadScope } from "@checkstack/frontend-api";
+import { emptyStateTitle, type ReadCoverage } from "@checkstack/frontend-api";
 import { EmptyState } from "./EmptyState";
 
 interface ListEmptyStateProps {
@@ -34,7 +34,7 @@ interface ListEmptyStateProps {
    * headline "No {resource} you can see": an empty filtered list is not a
    * global all-clear. Default `all`.
    */
-  scope?: ReadScope;
+  scope?: ReadCoverage;
   /**
    * `actions` IS the page's "Create X" call to action: the page's header
    * `createAction` is hidden while this shows (see {@link EmptyState}). Leave

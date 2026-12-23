@@ -24,7 +24,8 @@
  */
 
 import { eq } from "drizzle-orm";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { PushTokenVerifier } from "@checkstack/telemetry-backend-api";
 import * as schema from "./schema";
 import { telemetrySources } from "./schema";

@@ -16,19 +16,22 @@
 import { defineAction, defineArtifactType } from "@checkstack/automation-backend-api";
 import { z } from "zod";
 import {
-  configNumber,
-  configString,
   createGuardedFetch,
-  withConfigMeta,
-  type PlainConfigMeta,
   DEFAULT_EGRESS_DENY_CIDRS,
   requestTimeoutMs,
-  Versioned,
   type GuardedLookupFn,
-  secret,
 } from "@checkstack/backend-api";
 import { dryRunPlan, dryRunProblems, REDACTED, redactHeaders, type DefinedActionOf } from "@checkstack/automation-backend-api";
-import { extractErrorMessage, field } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  field,
+  configNumber,
+  configString,
+  withConfigMeta,
+  type PlainConfigMeta,
+  Versioned,
+  secret,
+} from "@checkstack/common";
 import type { DeliveryHealthTracker, DeliveryOutcome } from "./delivery-health";
 
 type FieldHelp = NonNullable<PlainConfigMeta["x-help"]>;
@@ -387,7 +390,7 @@ export function createWebhookSendAction({
             ? Number.parseInt(retryAfter, 10) * 1000
             : 30_000;
           return {
-            success: false,
+            ok: false,
             error: `Received status ${response.status} (retryable)`,
             retryAfterMs,
           };
@@ -400,7 +403,7 @@ export function createWebhookSendAction({
             error: `HTTP ${response.status}: ${responseText.slice(0, 200)}`,
           });
           return {
-            success: false,
+            ok: false,
             error: `HTTP ${response.status}: ${responseText.slice(0, 200)}`,
           };
         }
@@ -417,7 +420,7 @@ export function createWebhookSendAction({
         await observe({ ok: true, status: response.status });
         logger.debug(`Webhook delivered to ${config.url}: ${response.status}`);
         return {
-          success: true,
+          ok: true,
           externalId,
           artifact: {
             url: config.url,
@@ -437,9 +440,9 @@ export function createWebhookSendAction({
           message.includes("ECONNREFUSED") ||
           message.includes("ENOTFOUND")
         ) {
-          return { success: false, error: message, retryAfterMs: 30_000 };
+          return { ok: false, error: message, retryAfterMs: 30_000 };
         }
-        return { success: false, error: message };
+        return { ok: false, error: message };
       }
     },
   });

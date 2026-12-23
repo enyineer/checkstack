@@ -4,15 +4,15 @@ import { createGuidanceRegistry } from "@checkstack/ai-backend";
 import { tracestreamContract } from "@checkstack/tracestream-common";
 import { buildTracestreamGuidance } from "./ai-guidance";
 
-/** Every tool name the trace contract exposes: procedure keys and `ai.name` overrides. */
+/** Every tool name the trace contract exposes: procedure keys and `ai.id` overrides. */
 function tracestreamToolNames(): Set<string> {
   const names = new Set<string>();
   for (const [key, procedure] of Object.entries(tracestreamContract)) {
     names.add(`tracestream.${key}`);
-    const ai = (procedure as unknown as { "~orpc": { meta: { ai?: { name?: string } } } })[
+    const ai = (procedure as unknown as { "~orpc": { meta: { ai?: { id?: string } } } })[
       "~orpc"
     ].meta.ai;
-    if (ai?.name) names.add(ai.name);
+    if (ai?.id) names.add(ai.id);
   }
   return names;
 }
@@ -30,10 +30,10 @@ describe("trace stream guidance", () => {
     expect(guidance.validate()).toEqual([]);
     expect(guidance.getSections().map((s) => s.id)).toEqual(["traces"]);
     expect(
-      guidance.buildGuidanceSections({ principalTools: [{ name: "tracestream_listStreams" }] }),
+      guidance.buildGuidanceSections({ principalTools: [{ id: "tracestream_listStreams" }] }),
     ).toHaveLength(1);
     expect(
-      guidance.buildGuidanceSections({ principalTools: [{ name: "catalog_listSystems" }] }),
+      guidance.buildGuidanceSections({ principalTools: [{ id: "catalog_listSystems" }] }),
     ).toEqual([]);
   });
 

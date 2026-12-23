@@ -33,8 +33,8 @@ export function createFindToolsTool({
   }) => RegisteredAiTool[] | Promise<RegisteredAiTool[]>;
 }): RegisteredAiTool<FindToolsInput, FindToolsOutput> {
   return {
-    name: "findTools",
-    title: "Find tools",
+    id: "findTools",
+    label: "Find tools",
     description:
       "Find tools by keyword. Only a small set of core tools is available at first; " +
       "use this whenever you need to read or change something and have no tool " +
@@ -55,7 +55,7 @@ export function createFindToolsTool({
     async execute({ input, principal, transport }) {
       const allowed = await getCandidates({ principal, transport });
       const candidates = allowed.filter(
-        (tool) => tool.name !== FIND_TOOLS_TOOL_NAME,
+        (tool) => tool.id !== FIND_TOOLS_TOOL_NAME,
       );
       const hits = rankTools({
         tools: candidates,
@@ -64,7 +64,7 @@ export function createFindToolsTool({
       });
       return {
         tools: hits.map(({ tool }) => ({
-          name: tool.name,
+          name: tool.id,
           description: tool.description,
           effect: tool.effect,
         })),

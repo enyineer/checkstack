@@ -34,7 +34,7 @@ import { createApiRouteHandler, registerApiRoute } from "./api-router";
  * bypassed.
  */
 
-const manageRule = defineAccessRule(testPluginMetadata({ pluginId: "target" }), { label: "Thing", labelPlural: "Things", resource: "thing", level: "manage", description: "Manage things" });
+const manageRule = defineAccessRule({ plugin: testPluginMetadata({ pluginId: "target" }), label: "Thing", labelPlural: "Things", resource: "thing", level: "manage", description: "Manage things" });
 
 const targetContract = {
   // Gated by `thing.manage`. autoAuthMiddleware qualifies it to

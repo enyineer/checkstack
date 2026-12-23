@@ -9,12 +9,14 @@ export const cacheAccess = {
    * Cache settings access.
    */
   settings: {
-    read: defineAccessRule(pluginMetadata, {
+    read: defineAccessRule({
+      plugin: pluginMetadata,
       resource: "cache", label: "Cache setting", labelPlural: "Cache settings",
       level: "read",
       description: "Read cache settings",
     }),
-    manage: defineAccessRule(pluginMetadata, {
+    manage: defineAccessRule({
+      plugin: pluginMetadata,
       resource: "cache", label: "Cache setting", labelPlural: "Cache settings",
       level: "manage",
       description: "Update cache settings",

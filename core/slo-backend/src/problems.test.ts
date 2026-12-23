@@ -68,7 +68,7 @@ describe("SLO missed problem", () => {
     expect(result.state).toBe("open");
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
-      alertTypeId: sloBreachAlertType.alertTypeId,
+      alertTypeId: sloBreachAlertType.id,
       about: [{ targetTypeId: "catalog.system", resourceKey: "sys-1" }],
       importance: "critical",
       title: "SLO missed: Payments API (99.9% over 30 days)",

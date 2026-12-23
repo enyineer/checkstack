@@ -5,16 +5,6 @@
 
 ## entry .
 
-### CAPABILITY_LEVELS
-```ts
-const CAPABILITY_LEVELS: readonly ["view", "operate", "edit", "admin"]
-```
-
-### CapabilityLevel
-```ts
-type CapabilityLevel = (typeof CAPABILITY_LEVELS)[number];
-```
-
 ### DismissedTipSchema
 ```ts
 const DismissedTipSchema: z.ZodObject<{ tipId: z.ZodString; dismissedAt: z.ZodDate; }, z.core.$strip>
@@ -87,12 +77,12 @@ const TipIdSchema: z.ZodString
 
 ### TipsApi
 ```ts
-const TipsApi: ClientDefinition<{ getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; o ...[len=3472 sha1=1b129e113cba]
+const TipsApi: ClientDefinition<{ getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; o ...[len=3466 sha1=f4cd0116221f]
 ```
 
 ### TourChapterDef
 ```ts
-interface TourChapterDef { id: TourChapterId; pluginId: string; title: Text; promise: Text; order: number; after?: TourChapterId; before?: TourChapterId; version: number; since: string; levels: TourLevelDef[]; contributed?: { level: CapabilityLevel; promise: Text; }; covers: RouteDefinition[]; }
+interface TourChapterDef { id: TourChapterId; pluginId: string; label: Text; promise: Text; order: number; after?: TourChapterId; before?: TourChapterId; version: number; since: string; levels: TourLevelDef[]; contributed?: { level: CapabilityLevel; promise: Text; }; covers: RouteDefinition[]; }
 ```
 
 ### TourChapterId
@@ -220,11 +210,6 @@ function buildTourSearch({ chapterId, }: { chapterId?: string; }): string
 function canonicalChapterId({ chapterId }: { chapterId: string; }): string
 ```
 
-### capabilityLevelRank
-```ts
-function capabilityLevelRank({ level, }: { level: CapabilityLevel; }): number
-```
-
 ### chapterPromise
 ```ts
 function chapterPromise({ chapter, level, }: { chapter: TourChapterDef; level: CapabilityLevel; }): string
@@ -242,12 +227,12 @@ function computeNewForYou({ usable, progress, muted, baselineTaken, now, }: { us
 
 ### defineContributedTourChapter
 ```ts
-function defineContributedTourChapter({ plugin, key, title, promise, levelPromise, level, order, version, since, }: { plugin: Pick<PluginMetadata, "pluginId">; key: string; title: Text; promise: Text; levelPromise?: Text; level?: CapabilityLevel; order: number; version?: number; since: string; }): TourChapterDef
+function defineContributedTourChapter({ plugin, id: localId, label, promise, levelPromise, level, order, version, since, }: { plugin: Pick<PluginMetadata, "pluginId">; id: string; label: Text; promise: Text; levelPromise?: Text; level?: CapabilityLevel; order: number; version?: number; since: string; }): TourChapterDef
 ```
 
 ### defineTourChapter
 ```ts
-function defineTourChapter({ plugin, key, title, promise, order, after, before, version, since, levels, covers, }: { plugin: Pick<PluginMetadata, "pluginId">; key: string; title: Text; promise: Text; order: number; after?: TourChapterId; before?: TourChapterId; version?: number; since: string; levels: TourLevelDef[]; covers?: RouteDefinition[]; }): TourChapterDef
+function defineTourChapter({ plugin, id: localId, label, promise, order, after, before, version, since, levels, covers, }: { plugin: Pick<PluginMetadata, "pluginId">; id: string; label: Text; promise: Text; order: number; after?: TourChapterId; before?: TourChapterId; version?: number; since: string; levels: TourLevelDef[]; covers?: RouteDefinition[]; }): TourChapterDef
 ```
 
 ### defineTourChapters
@@ -307,7 +292,7 @@ const pluginMetadata: { pluginId: string; title: string; }
 
 ### qualifyTipId
 ```ts
-const qualifyTipId: (plugin: Pick<PluginMetadata, "pluginId">, localId: string) => TipId
+const qualifyTipId: ({ plugin, id, }: { plugin: Pick<PluginMetadata, "pluginId">; id: string; }) => TipId
 ```
 
 ### resolveContributedChapters
@@ -337,7 +322,7 @@ const tipsAppearanceSection: { readonly pageId: "appearance"; readonly pluginId:
 
 ### tipsContract
 ```ts
-const tipsContract: { getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; operate: "ope ...[len=3459 sha1=0c935e0ea294]
+const tipsContract: { getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; operate: "ope ...[len=3453 sha1=ca2c986232b5]
 ```
 
 ### tipsTourContribution
@@ -347,7 +332,7 @@ const tipsTourContribution: TourContribution
 
 ### tourContract
 ```ts
-const tourContract: { getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; operate: "ope ...[len=2589 sha1=560c1d146439]
+const tourContract: { getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; operate: "ope ...[len=2583 sha1=80abbbae026d]
 ```
 
 ### tourMuteTipLocalId

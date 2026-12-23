@@ -1,7 +1,8 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import {
   defineDashboardDataSourceSpec,
-  type DataSourceQuery,
+  type DashboardDataSourceSpec,
   type Panel,
 } from "@checkstack/dashboards-common";
 import {
@@ -20,12 +21,12 @@ const MetricQuerySchema = z.object({
 export function testRegistry(): BuildingBlocksRegistry {
   const registry = createBuildingBlocksRegistry();
   const spec = defineDashboardDataSourceSpec({
-    pluginMetadata: { pluginId: "metricstream" },
+    plugin: { pluginId: "metricstream" },
     id: "metric",
     label: "Metrics",
     description: "Metric time series",
     produces: ["timeseries"],
-    querySchema: MetricQuerySchema,
+    query: new Versioned({ version: 1, schema: MetricQuerySchema }),
     requiredFields: ["streamId", "metricName"],
     requiredCapabilities: ["metricstream.view"],
     ai: {
@@ -37,7 +38,7 @@ export function testRegistry(): BuildingBlocksRegistry {
   });
   registry.registerDataSource({
     ...spec,
-    querySchema: spec.querySchema as z.ZodType<DataSourceQuery>,
+    query: spec.query as unknown as DashboardDataSourceSpec["query"],
     requiredFields: [...spec.requiredFields],
   });
   for (const widget of CORE_DASHBOARD_WIDGETS) registry.registerWidget(widget);

@@ -74,7 +74,7 @@ describe("createIncidentTriageSource", () => {
         })),
       },
     });
-    expect(source.sourceId).toBe("incident.issues");
+    expect(source.id).toBe("incident.issues");
     expect((await source.readAll()).map((d) => d.systemId)).toEqual(["sys-1"]);
   });
 });

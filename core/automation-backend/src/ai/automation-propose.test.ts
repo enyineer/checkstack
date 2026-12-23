@@ -50,7 +50,7 @@ function fakeRpcClient({
 describe("automation.propose composite tool", () => {
   test("declares mutate effect + automation manage rule", () => {
     const tool = createAutomationProposeTool();
-    expect(tool.name).toBe("automation.propose");
+    expect(tool.id).toBe("automation.propose");
     expect(tool.effect).toBe("mutate");
     expect(tool.requiredAccessRules).toEqual(["automation.automation.manage"]);
     expect(typeof tool.dryRun).toBe("function");

@@ -11,8 +11,8 @@ import {
   useConfirm,
   DynamicIcon,
   formatRelativeTime,
-  type LucideIconName,
 } from "@checkstack/ui";
+import { type LucideIconName } from "@checkstack/common";
 import {
   Pencil,
   Trash,

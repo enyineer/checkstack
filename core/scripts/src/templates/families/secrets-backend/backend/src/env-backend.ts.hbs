@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { Versioned, qualifyId } from "@checkstack/common";
+import { qualifyId } from "@checkstack/common";
 import type { SecretBackend } from "@checkstack/secrets-backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -8,9 +7,6 @@ export const BACKEND_ID = qualifyId({
   pluginId: pluginMetadata.pluginId,
   localId: "{{localName}}",
 });
-
-/** This backend keeps no settings of its own: what it reads is the process environment. */
-export const {{localNameCamel}}ConfigSchema = z.object({});
 
 /** The environment variables a secret name maps to: `DB_PASSWORD` is read from `<prefix>DB_PASSWORD`. */
 export const DEFAULT_PREFIX = "CHECKSTACK_SECRET_";
@@ -41,10 +37,9 @@ export function createEnvSecretBackend({
     label: "{{localTitle}}",
     description: `Reads secrets from environment variables named ${prefix}<NAME>`,
     icon: "KeyRound",
-    config: new Versioned({ version: 1, schema: {{localNameCamel}}ConfigSchema }),
     capabilities: {
       write: false,
-      default: false,
+      isDefault: false,
       versions: false,
       rotate: false,
     },
@@ -76,7 +71,7 @@ export function createEnvSecretBackend({
       };
     },
 
-    async test() {
+    async testConnection() {
       const count = names().length;
       return {
         ok: true,

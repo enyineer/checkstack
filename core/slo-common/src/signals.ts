@@ -1,5 +1,5 @@
 import { countLabel, resolveRoute } from "@checkstack/common";
-import type { SystemSignal } from "@checkstack/catalog-common";
+import type { SystemSignal } from "@checkstack/triage-common";
 import { sloAccess } from "./access";
 import { sloRoutes } from "./routes";
 import type { SloObjective, SloStatus } from "./schemas";

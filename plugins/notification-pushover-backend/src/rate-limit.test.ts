@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, mock } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { pushoverStrategy } from "./index";
 
 const logger: Logger = {
@@ -31,7 +31,7 @@ describe("Pushover 429 mapping", () => {
   it("uses the default 60s when Pushover sends no hint (monthly limit)", async () => {
     const body = JSON.stringify({ errors: ["over its monthly limit"], status: 0 });
     expect(await sendWith({ response: new Response(body, { status: 429 }) })).toMatchObject({
-      success: false,
+      ok: false,
       retryAfterMs: 60_000,
     });
   });

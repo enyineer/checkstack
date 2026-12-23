@@ -21,11 +21,8 @@
  * database; the interactive test serves the real webhook handler from memory.
  */
 import { describe, expect, it } from "bun:test";
-import {
-  compileCallFlow as compileFlow,
-  type CallEvent,
-} from "@checkstack/voice-backend-api";
-import { defaultCallFlowGraph } from "@checkstack/voice-common";
+import { compileCallFlow as compileFlow } from "@checkstack/voice-backend-api";
+import { defaultCallFlowGraph, type CallEvent } from "@checkstack/voice-common";
 import { createTwilioVoiceProvider } from "./provider";
 import { createFakeHost } from "./test-support/fake-host";
 import { createMemoryCallStore } from "./test-support/memory-store";
@@ -70,12 +67,12 @@ describe.skipIf(!smokeConfigured)("Twilio smoke (real account)", () => {
   });
 
   it("accepts the credentials without placing a call", async () => {
-    const result = await provider.test!({ config: config(), to: "" });
+    const result = await provider.testConnection!({ config: config(), to: "" });
     expect(result).toMatchObject({ ok: true });
   });
 
   it("places the one-sentence test call to your phone", async () => {
-    const result = await provider.test!({
+    const result = await provider.testConnection!({
       config: config(),
       to: env("TWILIO_TO_NUMBER"),
     });

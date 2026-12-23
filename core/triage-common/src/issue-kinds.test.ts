@@ -6,28 +6,34 @@ import {
 } from "./issue-kinds";
 
 describe("defineTriageIssueKind", () => {
-  it("accepts a qualified id and returns the definition", () => {
-    const kind = {
+  it("builds the qualified id from the plugin", () => {
+    expect(
+      defineTriageIssueKind({
+        plugin: { pluginId: "logstream" },
+        id: "log_pattern",
+        label: "Log pattern",
+        reason: "Log alert",
+      }),
+    ).toEqual({
       id: "logstream.log_pattern",
       label: "Log pattern",
       reason: "Log alert",
-    };
-    expect(defineTriageIssueKind(kind)).toBe(kind);
+    });
     expect(TriageIssueKindSchema.safeParse("logstream.log_pattern").success).toBe(true);
   });
 
-  it("rejects an unqualified id, a bad id and a kind that relates to itself", () => {
-    expect(() => defineTriageIssueKind({ id: "check", label: "x", reason: "x" })).toThrow();
-    expect(() => defineTriageIssueKind({ id: "Bad.Id", label: "x", reason: "x" })).toThrow();
+  it("rejects a dotted id, a bad id and a kind that relates to itself", () => {
+    expect(() => defineTriageIssueKind({ plugin: { pluginId: "a" }, id: "a.b.c", label: "x", reason: "x" })).toThrow();
+    expect(() => defineTriageIssueKind({ plugin: { pluginId: "Bad" }, id: "Id", label: "x", reason: "x" })).toThrow();
     expect(() =>
-      defineTriageIssueKind({ id: "a.a", label: "x", reason: "x", absorbs: ["a.a"] }),
+      defineTriageIssueKind({ plugin: { pluginId: "a" }, id: "a", label: "x", reason: "x", absorbs: ["a.a"] }),
     ).toThrow();
     expect(TriageIssueKindSchema.safeParse("Not ok").success).toBe(false);
   });
 
   it("rejects an unqualified demotes / absorbs reference", () => {
     expect(() =>
-      defineTriageIssueKind({ id: "a.a", label: "x", reason: "x", demotes: ["check"] }),
+      defineTriageIssueKind({ plugin: { pluginId: "a" }, id: "a", label: "x", reason: "x", demotes: ["check"] }),
     ).toThrow(/qualified/);
   });
 });
@@ -35,12 +41,13 @@ describe("defineTriageIssueKind", () => {
 describe("danglingKindReferences", () => {
   it("lists references no declared kind satisfies", () => {
     const a = defineTriageIssueKind({
-      id: "m.maintenance",
+      plugin: { pluginId: "m" },
+      id: "maintenance",
       label: "M",
       reason: "M",
       demotes: ["h.check", "x.gone"],
     });
-    const b = defineTriageIssueKind({ id: "h.check", label: "C", reason: "C" });
+    const b = defineTriageIssueKind({ plugin: { pluginId: "h" }, id: "check", label: "C", reason: "C" });
     expect(danglingKindReferences({ kinds: [a, b] })).toEqual([
       { kind: "m.maintenance", references: "x.gone" },
     ]);

@@ -8,13 +8,13 @@ import {
   formatAudit,
 } from "./capabilities.logic";
 
-const read = defineAccessRule({ pluginId: "w" }, { label: "Widget", labelPlural: "Widgets", resource: "widget", level: "read", description: "See" });
-const manage = defineAccessRule({ pluginId: "w" }, { label: "Widget", labelPlural: "Widgets", resource: "widget", level: "manage", description: "Change" });
-const orphan = defineAccessRule({ pluginId: "w" }, { label: "Gadget", labelPlural: "Gadgets", resource: "gadget", level: "read", description: "See" });
+const read = defineAccessRule({ plugin: { pluginId: "w" }, label: "Widget", labelPlural: "Widgets", resource: "widget", level: "read", description: "See" });
+const manage = defineAccessRule({ plugin: { pluginId: "w" }, label: "Widget", labelPlural: "Widgets", resource: "widget", level: "manage", description: "Change" });
+const orphan = defineAccessRule({ plugin: { pluginId: "w" }, label: "Gadget", labelPlural: "Gadgets", resource: "gadget", level: "read", description: "See" });
 
-const caps = defineCapabilities(
-  { pluginId: "w", title: "W" },
-  {
+const caps = defineCapabilities({
+  plugin: { pluginId: "w", title: "W" },
+  capabilities: {
     view: { title: "View widgets", description: "See.", level: "view", rules: [read] },
     admin: {
       title: "Manage widgets",
@@ -24,7 +24,7 @@ const caps = defineCapabilities(
       requires: ["view"],
     },
   },
-);
+});
 
 describe("collectors", () => {
   test("collect capabilities and rules from nested exports, once each", () => {
@@ -68,10 +68,10 @@ describe("auditCapabilities and exit codes", () => {
   });
 
   test("registry issues and unknown rules fail", () => {
-    const broken = defineCapabilities(
-      { pluginId: "b", title: "B" },
-      { x: { title: "", description: "d", level: "view", rules: [read] } },
-    );
+    const broken = defineCapabilities({
+      plugin: { pluginId: "b", title: "B" },
+      capabilities: { x: { title: "", description: "d", level: "view", rules: [read] } },
+    });
     const audit = auditCapabilities({
       capabilities: Object.values(broken),
       ruleIds: [],

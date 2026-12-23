@@ -6,11 +6,10 @@ import {
 import tls from "node:tls";
 import { z } from "zod";
 import {
-  Versioned,
-  migrationChain,
   resolveOutboundCaIf,
   DEFAULT_EGRESS_DENY_CIDRS,
 } from "@checkstack/backend-api";
+import { Versioned, migrationChain } from "@checkstack/common";
 import { detectSandboxCapabilities } from "@checkstack/backend-api/sandbox";
 import {
   HealthCheckStrategyBase,
@@ -136,7 +135,7 @@ export class BrowserHealthCheckStrategy extends HealthCheckStrategyBase<
       description:
         "Open a page in a real browser, click through a flow and check what it shows.",
       icon: "AppWindow",
-      featured: 3,
+      featuredOrder: 3,
       collectors: [{ collectorId: "healthcheck-browser.flow" }],
     },
   ];

@@ -2,9 +2,9 @@ import { eq } from "drizzle-orm";
 import type {
   AdvisoryLockService,
   EmitHookFn,
-  Logger,
   SafeDatabase,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type {
   HealthCheckRegistry,
   CollectorRegistry,

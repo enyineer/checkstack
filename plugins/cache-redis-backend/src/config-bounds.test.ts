@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import { isSecretSchema } from "@checkstack/backend-api";
+import { isSecretSchema } from "@checkstack/common";
 import type { z } from "zod";
 import { RedisCachePlugin } from "./plugin";
 

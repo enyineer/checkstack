@@ -23,11 +23,16 @@
  * such wait, so the condition re-resolves its target and re-reads the
  * durable state (`reEnrichWaitScope`) like after an entity change.
  */
-import { defineHook, type Logger } from "@checkstack/backend-api";
-import { SYSTEM_ACTOR, extractErrorMessage } from "@checkstack/common";
+import {
+  SYSTEM_ACTOR,
+  extractErrorMessage,
+  defineHook,
+  type Logger,
+} from "@checkstack/common";
 import {
   TargetMembershipChangedSchema,
   type TargetMembershipChanged,
+  pluginMetadata,
 } from "@checkstack/automation-common";
 
 import type { DispatchJob } from "@checkstack/automation-common";
@@ -38,7 +43,8 @@ import type { DispatchDeps } from "../dispatch/types";
 
 /** Internal, work-queue hook carrying a membership change. */
 export const TARGET_MEMBERSHIP_CHANGED_HOOK = defineHook({
-  id: "automation.target.membership-changed",
+  plugin: pluginMetadata,
+  id: "target.membership-changed",
   legacyIds: ["automation.target.membershipChanged"],
   internal: true,
   version: 1,

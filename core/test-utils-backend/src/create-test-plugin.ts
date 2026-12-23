@@ -12,6 +12,7 @@ import path from "node:path";
 import {
   clientDefinitionOf,
   checkContribution,
+  contributionHandle,
   coreServices,
   createJobClaims,
   implementContract,
@@ -36,12 +37,15 @@ import {
   type ServiceRef,
   type ShutdownHook,
   type UserDeletedContext,
-  type Versioned,
   type WorkerDefinition,
   type WorkerHandle,
   type WorkOutcome,
 } from "@checkstack/backend-api";
-import { pluginError, testPluginMetadata } from "@checkstack/common";
+import {
+  pluginError,
+  testPluginMetadata,
+  type Versioned,
+} from "@checkstack/common";
 import { z } from "zod";
 import type {
   AccessRule,
@@ -50,9 +54,9 @@ import type {
   ResourceDefinition,
   ResourceLevels,
   SettingsDefinition,
+  Hook,
 } from "@checkstack/common";
 import type { AnyContractRouter } from "@orpc/contract";
-import type { Hook } from "@checkstack/backend-api";
 import { createFakeAuth } from "./fake-auth";
 import { createMockDb } from "./mock-db";
 import { createMockEventBus } from "./mock-event-bus";
@@ -771,7 +775,11 @@ export function createTestPlugin({
           `${metadata.pluginId} did not register the extension point ${ref.id}.`,
         );
       }
-      return owned.create({ plugin: contributor }) as T;
+      return contributionHandle({
+        point: ref,
+        handle: owned.create({ plugin: contributor }) as T,
+        plugin: contributor,
+      });
     },
     init: async () => {
       await registered;

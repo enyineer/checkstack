@@ -3,7 +3,7 @@ import { defineAccessRule } from "@checkstack/common";
 import type { CatalogAccessAuth } from "@checkstack/catalog-common";
 import { resolveSourceAccess } from "./source-access";
 
-const rule = defineAccessRule({ pluginId: "dependency" }, { label: "Dependency", labelPlural: "Dependencies", resource: "dependency", level: "read", description: "Read dependencies" });
+const rule = defineAccessRule({ plugin: { pluginId: "dependency" }, label: "Dependency", labelPlural: "Dependencies", resource: "dependency", level: "read", description: "Read dependencies" });
 
 const QUALIFIED = "dependency.dependency.read";
 
@@ -51,7 +51,7 @@ describe("resolveSourceAccess", () => {
   });
 
   describe("system-scoped sources (feature rule OR team grant on the system)", () => {
-    const featureRule = defineAccessRule({ pluginId: "incident" }, { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "Read incidents" });
+    const featureRule = defineAccessRule({ plugin: { pluginId: "incident" }, label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "Read incidents" });
     const FEATURE = "incident.incident.read";
     const gate = { kind: "system" as const, rule: featureRule };
 

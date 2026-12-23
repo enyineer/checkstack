@@ -4,10 +4,8 @@ import {
   secretsOptionalSchema,
   type RegistryConfigHint,
 } from "@checkstack/common";
-import type {
-  ConfigRegistryValidator,
-  Versioned,
-} from "@checkstack/backend-api";
+import type { ConfigRegistryValidator } from "@checkstack/backend-api";
+import type { Versioned } from "@checkstack/common";
 import type { ToolValidationIssue } from "@checkstack/ai-backend-api";
 
 /**

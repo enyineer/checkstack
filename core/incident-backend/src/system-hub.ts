@@ -5,7 +5,7 @@ import {
 } from "@checkstack/backend-api";
 import { resolveRoute, type StatusKind } from "@checkstack/common";
 import {
-  systemHubChangeHook,
+  defineSystemHubChangeHook,
   type SystemHubContributor,
   type SystemSituationPart,
 } from "@checkstack/catalog-backend-api";
@@ -156,7 +156,7 @@ export function createIncidentHubContributor({
   getIncidentsForSystem: (systemId: string) => Promise<IncidentWithSystems[]>;
 }): SystemHubContributor {
   return {
-    sourceId: INCIDENT_HUB_SOURCE_ID,
+    id: INCIDENT_HUB_SOURCE_ID,
     access: { kind: "system", rule: incidentAccess.incident.read },
     readSituation: async ({ systemId, user, auth }) => {
       // Private incidents stay hidden from callers who cannot read them.
@@ -269,7 +269,7 @@ export function createIncidentHubContributor({
       };
     },
     changeHooks: Object.values(incidentHooks).map((hook) =>
-      systemHubChangeHook({
+      defineSystemHubChangeHook({
         hook,
         systemIds: (payload) => payload.systemIds,
       }),

@@ -9,7 +9,7 @@ import {
 } from "{{commonImport}}";
 {{#if monorepo}}
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /**
  * Every listed page of this repository belongs to a chapter of the welcome tour
@@ -48,8 +48,8 @@ export default createFrontendPlugin({
   //     },
   //   ],
   //
-  // The definition itself must declare its name (`label` / `title` /
-  // `displayName`, required by its interface) and `pluginMetadata.title` names
+  // The definition itself must declare its name (`label`,
+  // required by its interface) and `pluginMetadata.title` names
   // this plugin. See the developer guide: "Display names for ids".
 
   // Register routes using typed route definitions. Each route declares a `load`

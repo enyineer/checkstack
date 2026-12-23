@@ -8,7 +8,7 @@ import type {
   JobDefinition,
 } from "@checkstack/backend-api";
 import type { AutomationTriggerConfigReader } from "@checkstack/automation-backend-api";
-import type { ConnectionStore } from "@checkstack/integration-backend";
+import type { ConnectionStore } from "@checkstack/integration-backend-api";
 import { createJiraClientFromConfig } from "../jira-client";
 import { jiraProvider } from "../provider";
 import { issuePollJob } from "./jobs";

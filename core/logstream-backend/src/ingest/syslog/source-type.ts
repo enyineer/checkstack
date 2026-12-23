@@ -1,4 +1,4 @@
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 /**
  * Syslog as the FIRST telemetry platform LISTENER source type.
  *

@@ -10,8 +10,8 @@ import { ImportantEventTypeSchema } from "./schemas";
  * a high-volume stream from flooding the signal bus.
  */
 export const LOGSTREAM_ACTIVITY = createSignal({
-  pluginMetadata,
-  event: "activity",
+  plugin: pluginMetadata,
+  id: "activity",
   payloadSchema: z.object({
     streamId: z.string(),
     /** Approximate lines committed since the last broadcast (per pod). */
@@ -31,8 +31,8 @@ export const LOGSTREAM_ACTIVITY = createSignal({
  * timeline and any live badges.
  */
 export const LOGSTREAM_IMPORTANT_EVENT = createSignal({
-  pluginMetadata,
-  event: "important_event",
+  plugin: pluginMetadata,
+  id: "important_event",
   payloadSchema: z.object({
     streamId: z.string(),
     type: ImportantEventTypeSchema,

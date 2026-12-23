@@ -252,7 +252,7 @@ export function createSystemsTargetProvider({
   };
 
   return {
-    dimension: "systems",
+    id: "systems",
     label: "Systems",
     search: async ({ query, limit, reader }) => {
       const catalog = reader.rpcClient.forPlugin(CatalogApi);
@@ -315,7 +315,7 @@ export function createGroupsTargetProvider({
   };
 
   return {
-    dimension: "groups",
+    id: "groups",
     label: "Groups",
     search: async ({ query, limit, reader }) =>
       optionsOf(await visibleGroups(reader, { query, limit })),
@@ -398,7 +398,7 @@ export function createEnvironmentsTargetProvider({
   };
 
   return {
-    dimension: "environments",
+    id: "environments",
     label: "Environments",
     search: async ({ query, limit, reader }) =>
       optionsOf(await visibleEnvironments(reader, { query, limit })),
@@ -491,7 +491,7 @@ export function createTeamsTargetProvider({
   };
 
   return {
-    dimension: "teams",
+    id: "teams",
     label: "Teams",
     search: async ({ query, limit, reader }) =>
       optionsOf(matchByName({ rows: await visibleTeams(reader), query, limit })),

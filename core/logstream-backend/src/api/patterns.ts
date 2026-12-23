@@ -17,11 +17,11 @@ import {
   withScopedTransaction,
   type EmitHookFn,
   type EventBus,
-  type Logger,
   type SafeDatabase,
   type ScopedTransaction,
   notFound,
 } from "@checkstack/backend-api";
+import { type Logger } from "@checkstack/common";
 import {
   bandFromSeverityNumber,
   LogStreamConfigSchema,

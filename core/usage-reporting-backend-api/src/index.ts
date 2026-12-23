@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/usage-reporting-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { Text } from "@checkstack/common";
 
@@ -42,7 +43,7 @@ export interface PluginScopedLabels {
 /** What every metric declares so the consent preview can describe it. */
 export interface MetricDescription {
   /** The local metric name; reported as `<pluginId>.<name>`. */
-  name: string;
+  id: string;
   /** Short human name shown in the consent preview. */
   label: Text;
   /** What is counted and why it is not personal data. */
@@ -107,7 +108,8 @@ export interface UsageMetricsExtensionPoint {
  */
 export const usageMetricsExtensionPoint =
   createExtensionPoint<UsageMetricsExtensionPoint>({
-    id: "usage-reporting.metric",
+    plugin: pluginMetadata,
+    id: "metric",
     contributions: { register: "call" },
     description: "Contribute usage metrics (sizes, gauges, counters) to opt-in usage reporting.",
     since: "1.0.0",

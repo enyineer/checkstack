@@ -467,7 +467,7 @@ interface LogsWallSummary { frames: TimeSeriesFrame[]; summary?: string; }
 
 ### LogstreamApi
 ```ts
-const LogstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; info ...[len=35458 sha1=3931a71431d5]
+const LogstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; info ...[len=35442 sha1=baf0a5fe2086]
 ```
 
 ### LogstreamSignalEventType
@@ -493,11 +493,6 @@ const MAX_LOG_LINE_CHARS: 32768
 ### MAX_LOG_SEARCH_TEXT_CHARS
 ```ts
 const MAX_LOG_SEARCH_TEXT_CHARS: 1024
-```
-
-### MAX_OTLP_VALUE_DEPTH
-```ts
-const MAX_OTLP_VALUE_DEPTH: 32
 ```
 
 ### MAX_PAST_LAG_MS
@@ -1157,7 +1152,7 @@ const logstreamCapabilities: Record<"view" | "operate" | "edit", CapabilityDefin
 
 ### logstreamContract
 ```ts
-const logstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; infoSampleRate:  ...[len=35445 sha1=988312ae31c5]
+const logstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; infoSampleRate:  ...[len=35429 sha1=7c1d543a6af4]
 ```
 
 ### logstreamProblemCollapseKey
@@ -1182,7 +1177,7 @@ const logstreamRoutes: { pluginId: string; routes: { detail: RouteDefinition<"st
 
 ### logstreamSettingsSection
 ```ts
-const logstreamSettingsSection: { readonly pageId: "telemetry"; readonly pluginId: string; readonly section: { readonly id: "log-streams"; readonly label: "Log streams"; readonly description: "Log streams you can change, with their ingest tokens and sources."; readonly keywords: readonly ["logs", "ingest", "stream", "token"]; readonly gate: { readonly any: readonly [{ readonly procedure: ContractP ...[len=6694 sha1=25df1b3c4f2c]
+const logstreamSettingsSection: { readonly pageId: "telemetry"; readonly pluginId: string; readonly section: { readonly id: "log-streams"; readonly label: "Log streams"; readonly description: "Log streams you can change, with their ingest tokens and sources."; readonly keywords: readonly ["logs", "ingest", "stream", "token"]; readonly gate: { readonly any: readonly [{ readonly procedure: ContractP ...[len=6694 sha1=3c77eb312bc9]
 ```
 
 ### logstreamStreamStoryLink

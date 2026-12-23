@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/outbound-proxy-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { Text } from "@checkstack/common";
 import type { PinnedArtifactInput } from "@checkstack/outbound-proxy-common";
@@ -7,7 +8,7 @@ import type { PinnedArtifactInput } from "@checkstack/outbound-proxy-common";
  * downloads (URL, SHA-256, size, license). `list` runs on demand (the offline
  * bundle export), so it may read the feature's own catalog. The id qualifies as
  * `<pluginId>.<id>`: a feature with several catalogs registers one provider per
- * catalog, and can drop one again with `unregister`.
+ * catalog.
  */
 export interface PinnedArtifactProvider {
   /** Local id, unique within the contributing plugin (`"speech-models"`). */
@@ -24,8 +25,6 @@ export interface PinnedArtifactProvider {
 export interface PinnedArtifactExtensionPoint {
   /** Throws, naming both plugins, when the id is already registered. */
   register(provider: PinnedArtifactProvider): void;
-  /** Drop one of this plugin's providers; a no-op for an unknown id. */
-  unregister(args: { id: string }): void;
 }
 
 /**
@@ -35,14 +34,16 @@ export interface PinnedArtifactExtensionPoint {
  * ```ts
  * env.getExtensionPoint(pinnedArtifactExtensionPoint).register({
  *   id: "speech-models",
+ *   label: "Speech models",
  *   list: () => catalog,
  * });
  * ```
  */
 export const pinnedArtifactExtensionPoint =
   createExtensionPoint<PinnedArtifactExtensionPoint>({
-    id: "outbound-proxy.pinned-artifacts",
-    contributions: { register: { ids: "local" }, unregister: "call" },
+    plugin: pluginMetadata,
+    id: "pinnedArtifact",
+    contributions: { register: { ids: "local" } },
     description:
       "List the artifacts a feature downloads (URL, hash, size, license) for the offline bundle.",
     since: "1.0.0",

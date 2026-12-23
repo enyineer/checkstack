@@ -34,7 +34,7 @@ export const EXTENDING_CHECKSTACK_TOOLS = ["ai.getDoc", "ai.searchDocs"];
 /** The platform guidance section about extending Checkstack. */
 export const EXTENDING_GUIDANCE: AiGuidanceSection = {
   id: "ai.extending-checkstack",
-  title: "Extending Checkstack",
+  label: "Extending Checkstack",
   body: EXTENDING_CHECKSTACK_INSTRUCTION,
   tools: EXTENDING_CHECKSTACK_TOOLS,
 };

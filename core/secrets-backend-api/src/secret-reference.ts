@@ -1,10 +1,11 @@
+import { pluginMetadata } from "@checkstack/secrets-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { AccessRule, PluginMetadata, Text } from "@checkstack/common";
 import type { SecretReference } from "@checkstack/secrets-common";
 
 /**
  * A reference candidate as reported by its owning plugin. The aggregator adds
- * the contributor's `sourceId` / `kindLabel` and decides, per caller, whether
+ * the contributor's `id` / `label` and decides, per caller, whether
  * it is shown or only counted.
  */
 export type SecretReferenceCandidate = Omit<
@@ -32,9 +33,9 @@ export interface SecretReferenceContributor {
    * than one kind of reference (for example `healthcheck` or `healthcheck.run`).
    * The registry rejects an id outside the contributing plugin's namespace.
    */
-  sourceId: string;
+  id: string;
   /** Name of the referencing kind people read, e.g. "Check". */
-  kindLabel: Text;
+  label: Text;
   /** The read rule guarding the referencing objects (by `objectId`). */
   access: {
     pluginMetadata: Pick<PluginMetadata, "pluginId">;
@@ -57,8 +58,9 @@ export interface SecretReferenceExtensionPoint {
  */
 export const secretReferenceExtensionPoint =
   createExtensionPoint<SecretReferenceExtensionPoint>({
-    id: "secrets.reference",
-    contributions: { register: { ids: "given", idAt: "sourceId" } },
+    plugin: pluginMetadata,
+    id: "reference",
+    contributions: { register: { ids: "given" } },
     description: "Report the `${{ secrets.NAME }}` references a plugin stores, so secret usage can be listed and checked before deletion.",
     since: "1.0.0",
   });

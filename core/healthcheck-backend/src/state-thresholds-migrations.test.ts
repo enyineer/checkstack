@@ -44,7 +44,7 @@ describe("stored state thresholds v1 -> v2", () => {
   test("every declared v1 example migrates to the current schema", async () => {
     for (const example of stateThresholds.migrationExamples) {
       const result = await stateThresholds.safeParse({ version: 1, data: example });
-      expect(result.success).toBe(true);
+      expect(result.ok).toBe(true);
     }
   });
 });

@@ -15,7 +15,7 @@ function exposureOf(key: string) {
   return (procedures[key]["~orpc"].meta as { ai?: unknown }).ai as
     | {
         effect: string;
-        name?: string;
+        id?: string;
         description: string;
         core?: boolean;
         exclude?: string;
@@ -28,7 +28,7 @@ describe("logstream-common AI exposure", () => {
     it(`${key} is exposed as the read tool ${name}`, () => {
       const ai = exposureOf(key);
       expect(ai?.effect).toBe("read");
-      expect(ai?.name).toBe(name);
+      expect(ai?.id).toBe(name);
       expect(Boolean(ai?.core)).toBe(core);
       expect(ai?.description?.trim().length).toBeGreaterThan(0);
       // Calm prose: no "Read-only." suffix (annotations carry that).
@@ -66,7 +66,7 @@ describe("logstream-common AI exposure completeness", () => {
       expect(ai.description).not.toContain("Read-only");
       expect(ai.description).not.toMatch(/[A-Z]{5,}/);
       extractAiToolPlaceholders({ text: ai.description });
-      const name = ai.name ?? `logstream.${key}`;
+      const name = ai.id ?? `logstream.${key}`;
       expect(names.has(name), name).toBe(false);
       names.add(name);
     }

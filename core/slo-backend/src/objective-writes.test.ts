@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
-import type { EmitHookFn, Hook } from "@checkstack/backend-api";
+import type { EmitHookFn } from "@checkstack/backend-api";
+import type { Hook } from "@checkstack/common";
 import { sloResourceTypes, type SloObjective } from "@checkstack/slo-common";
 import {
   changedObjectiveFields,

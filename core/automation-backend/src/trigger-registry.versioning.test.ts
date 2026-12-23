@@ -1,14 +1,19 @@
-import { testPluginMetadata } from "@checkstack/common";
+import {
+  testPluginMetadata,
+  Versioned,
+  defineHook,
+  migrationChain,
+} from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned, defineHook, migrationChain } from "@checkstack/backend-api";
 import { defineTrigger } from "@checkstack/automation-backend-api";
 import { createTriggerRegistry } from "./trigger-registry";
 import { migrateTriggerPayload } from "./dispatch/trigger-payload-version";
 
 const plugin = testPluginMetadata({ pluginId: "owner" });
 const hook = defineHook({
-  id: "owner.thing",
+  plugin: { pluginId: "owner" },
+  id: "thing",
   payload: z.object({ id: z.string() }),
 });
 
@@ -89,7 +94,8 @@ describe("trigger payload versions", () => {
         label: "Versioned",
         payloadSchema: v2,
         hook: defineHook({
-          id: "owner.v2",
+          plugin: { pluginId: "owner" },
+          id: "v2",
           payload: z.object({ id: z.string(), severity: z.string() }),
         }),
       }),
@@ -107,7 +113,8 @@ describe("trigger payload versions", () => {
         label: "Versioned",
         payloadSchema: v2,
         hook: defineHook({
-          id: "owner.v2",
+          plugin: { pluginId: "owner" },
+          id: "v2",
           payload: z.object({ id: z.string(), severity: z.string() }),
         }),
       }),

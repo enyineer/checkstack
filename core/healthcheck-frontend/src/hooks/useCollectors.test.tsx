@@ -29,11 +29,11 @@ import { useStrategySchemas } from "@checkstack/healthcheck-common";
 
 afterEach(() => cleanup());
 
-const routes = createRoutes(
-  "collectorprobe",
-  { page: { path: "/", ia: { parent: IaNodes.settings, label: "Collector probe", icon: "Box" } } },
-  { mount: "/collectorprobe" },
-);
+const routes = createRoutes({
+  plugin: { pluginId: "collectorprobe" },
+  mount: "/collectorprobe",
+  routes: { page: { path: "/", ia: { parent: IaNodes.settings, label: "Collector probe", icon: "Box" } } },
+});
 
 function Probe() {
   const { collectors, loading } = useCollectors("http");

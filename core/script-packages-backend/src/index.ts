@@ -72,6 +72,8 @@ import { resolveRegistryRequestConfig } from "./registry-request-config";
 import { createReconcileFsDeps } from "./reconcile-fs";
 import { packageSync } from "./package-sync";
 import { reconcileToHash } from "./reconciler";
+import { createScriptPackageRootService } from "./resolution-root";
+import { scriptPackageRootRef } from "@checkstack/script-packages-backend-api";
 import { serializeCalls } from "./serialize";
 import { convergeOnStartup } from "./reconcile-self-heal";
 import {
@@ -182,7 +184,7 @@ export default createBackendPlugin({
           id: "s3-variables-unused",
           since: "1.0.0",
           kind: "changed",
-          title: "Script package archives moved out of your S3 bucket",
+          label: "Script package archives moved out of your S3 bucket",
           body:
             "The archives were copied into Checkstack's own file storage, and the CHECKSTACK_SCRIPT_PACKAGES_S3_* variables are only read to do that. You can remove them. To keep files in S3, connect the bucket under Storage and move them there.",
           link: { label: "Storage", href: resolveRoute(storageRoutes.routes.home) },
@@ -201,6 +203,18 @@ export default createBackendPlugin({
         const installState = createInstallStateStore(database);
         const installerLock = createInstallerLock(advisoryLock);
 
+        env.registerService({
+          ref: scriptPackageRootRef,
+          impl: createScriptPackageRootService({
+            storeRoot,
+            hostLabel: "central backend",
+            configuredHash: async () => {
+              const state = await installState.load();
+              return state.lockfileHash;
+            },
+          }),
+        });
+
         // Package archives live in the Storage platform (namespace
         // `script-packages`, small class). The platform's clean-up asks which
         // archives are still referenced: those of the current install and the
@@ -209,7 +223,7 @@ export default createBackendPlugin({
         storage.registerNamespace({
           id: SCRIPT_PACKAGES_NAMESPACE,
           sizeClass: "small",
-          title: "Script packages",
+          label: "Script packages",
           description: "Package archives that scripts import (one per package version).",
           listReferenced: async () => {
             const current = await installState.load();
@@ -422,17 +436,17 @@ export default createBackendPlugin({
           commands: [
             {
               id: "settings",
-              title: "Script packages",
+              label: "Script packages",
               subtitle: "Manage the package allowlist, registry and size limits",
-              iconName: "Package",
+              icon: "Package",
               route: resolveRoute(scriptPackagesRoutes.routes.settings),
               gate: { anyRule: [scriptPackagesAccess.manage] },
             },
             {
               id: "sandbox",
-              title: "Script sandbox",
+              label: "Script sandbox",
               subtitle: "Edit the global script-sandbox policy",
-              iconName: "ShieldCheck",
+              icon: "ShieldCheck",
               route: resolveRoute(scriptPackagesRoutes.routes.sandbox),
               gate: { anyRule: [scriptSandboxAccess.manage] },
             },
@@ -741,7 +755,7 @@ export {
 export {
   resolveResolutionRoot,
   resolveResolutionRootFromStore,
-  type ResolutionRootStatus,
+  createScriptPackageRootService,
 } from "./resolution-root";
 export {
   runInstallNow,

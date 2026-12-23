@@ -29,12 +29,12 @@ describe("createAutomationNotificationAccessResolver", () => {
   });
 
   it("governs the automationTarget target", () => {
-    expect(resolver.targetTypeIds).toEqual([automationTarget.targetTypeId]);
+    expect(resolver.targetTypeIds).toEqual([automationTarget.id]);
   });
 
   it("allows global rule holders, grantees and granted teams; denies the rest", async () => {
     const result = await resolver.filterReadable({
-      targetTypeId: automationTarget.targetTypeId,
+      targetTypeId: automationTarget.id,
       principals: [
         { kind: "user", userId: "known", userType: "user", accessRules: [rule.qualifiedId] },
         { kind: "user", userId: "role-holder", userType: "user" },

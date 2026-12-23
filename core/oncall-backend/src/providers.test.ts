@@ -26,7 +26,7 @@ function provider(
     label: "GoAlert",
     capabilities: { shifts: true, alerts: false },
     config: new Versioned({ version: 1, schema: configSchema }),
-    test: async () => ({ ok: true, message: "ok" }),
+    testConnection: async () => ({ ok: true, message: "ok" }),
     listSchedules: async () => ({ schedules: [], nextCursor: null }),
     listShifts: async () => ({ shifts: [], nextCursor: null }),
     ...overrides,
@@ -282,7 +282,7 @@ describe("connection-resolving external providers", () => {
   const calls: unknown[] = [];
   const spy = provider({
     capabilities: { shifts: true, alerts: true },
-    test: async ({ config }) => {
+    testConnection: async ({ config }) => {
       calls.push(config);
       return { ok: true, message: "reachable" };
     },
@@ -401,7 +401,7 @@ describe("connection-resolving external providers", () => {
       registry: failing,
       pluginId: "oncall-goalert",
       definition: provider({
-        test: async () => {
+        testConnection: async () => {
           throw new Error("401 from the provider");
         },
       }),

@@ -52,8 +52,8 @@ export function createAutomationSecretReferenceContributor({
   db: SafeDatabase<typeof schema>;
 }): SecretReferenceContributor {
   return {
-    sourceId: "automation",
-    kindLabel: "Automation",
+    id: "automation",
+    label: "Automation",
     access: { pluginMetadata, rule: automationAccess.read },
     async listReferences({ secretNames }) {
       const t = schema.automations;

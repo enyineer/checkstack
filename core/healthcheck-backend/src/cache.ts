@@ -1,6 +1,6 @@
 import type { CacheManager } from "@checkstack/cache-api";
 import { createCachedScope, type CachedScope } from "@checkstack/cache-utils";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { SystemHealthStatusResponse } from "@checkstack/healthcheck-common";
 import { statusVectorChanged } from "./status-fingerprint";
 

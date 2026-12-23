@@ -6,6 +6,7 @@ import {
   InferClient,
   ProcedureWithMeta,
   ResourceType,
+  corePlugin,
 } from "@checkstack/common";
 import { createApiRef } from "./api-ref";
 
@@ -23,8 +24,8 @@ export interface FetchApi {
   };
 }
 
-export const loggerApiRef = createApiRef<LoggerApi>("core.logger");
-export const fetchApiRef = createApiRef<FetchApi>("core.fetch");
+export const loggerApiRef = createApiRef<LoggerApi>({ plugin: corePlugin, id: "logger" });
+export const fetchApiRef = createApiRef<FetchApi>({ plugin: corePlugin, id: "fetch" });
 
 /**
  * The caller's access could not be asked for: the request got no answer, or the
@@ -234,14 +235,14 @@ export interface AccessApi {
   ): { loading: boolean; allowed: boolean };
 }
 
-export const accessApiRef = createApiRef<AccessApi>("core.access");
+export const accessApiRef = createApiRef<AccessApi>({ plugin: corePlugin, id: "access" });
 
 export interface RpcApi {
   client: unknown;
   forPlugin<T extends ClientDefinition>(def: T): InferClient<T>;
 }
 
-export const rpcApiRef = createApiRef<RpcApi>("core.rpc");
+export const rpcApiRef = createApiRef<RpcApi>({ plugin: corePlugin, id: "rpc" });
 
 /**
  * Api refs the host owns: no plugin may provide an implementation for one of

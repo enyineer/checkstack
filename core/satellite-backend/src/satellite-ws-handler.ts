@@ -1,5 +1,4 @@
 import { type WebSocketRouteHandler, type WsConnection, type WsConnectionHandlers } from "@checkstack/backend-api/host";
-import type { Logger } from "@checkstack/backend-api";
 
 import { countLabel, extractErrorMessage } from "@checkstack/common";
 import type { SatelliteService } from "./service";
@@ -20,10 +19,10 @@ import {
   type TestResultMessage,
   type TestRunMessage,
 } from "@checkstack/satellite-common";
-import type { SandboxPolicy } from "@checkstack/common";
+import type { SandboxPolicy, Logger } from "@checkstack/common";
 import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
 import {
-  checkCapabilityPayload,
+  readCapabilityPayload,
   type SatelliteCapabilityRouter,
 } from "./capability-registry";
 
@@ -921,16 +920,16 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
     // instead of being processed a second time.
     conn.telemetryDedupe.set(msg.batchId, { status: "processing" });
 
-    const checked = checkCapabilityPayload({
+    const read = await readCapabilityPayload({
       handler,
       version: msg.version,
       payload: msg.payload,
     });
-    if (!checked.ok) {
+    if (!read.ok) {
       // A payload the handler cannot read will never be readable on a resend:
       // terminal, non-retryable, and loud.
       this.logger.warn(
-        `Satellite ${satellite.name} sent a telemetry batch core cannot accept: ${checked.reason}`,
+        `Satellite ${satellite.name} sent a telemetry batch core cannot accept: ${read.reason}`,
       );
       this.finalizeTelemetry(conn, msg.batchId, {
         accepted: 0,
@@ -943,8 +942,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
     try {
       const outcome = await handler.handleTelemetryBatch({
         satelliteId: satellite.id,
-        version: checked.version,
-        payload: msg.payload,
+        payload: read.payload,
         // Forward the envelope's per-group in-transit drop counts so the handler
         // can attribute the loss to the exact stream (a satellite-buffer drop,
         // distinct from any core drop).
@@ -1027,24 +1025,23 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
       });
       return;
     }
-    const checked = checkCapabilityPayload({
+    const read = await readCapabilityPayload({
       handler,
       version: msg.version,
       payload: msg.payload,
     });
-    if (!checked.ok) {
+    if (!read.ok) {
       this.sendMessage(conn.ws, {
         type: "capability_secret_response",
         requestId: msg.requestId,
-        error: checked.reason,
+        error: read.reason,
       });
       return;
     }
     try {
       const resolved = await handler.resolveSecret({
         satelliteId: satellite.id,
-        version: checked.version,
-        payload: msg.payload,
+        payload: read.payload,
       });
       this.sendMessage(conn.ws, {
         type: "capability_secret_response",
@@ -1073,22 +1070,21 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
   ): Promise<void> {
     const handler = this.capabilityRouter?.getHandler(msg.kind);
     if (!handler?.handleCapabilityStatus) return;
-    const checked = checkCapabilityPayload({
+    const read = await readCapabilityPayload({
       handler,
       version: msg.version,
       payload: msg.payload,
     });
-    if (!checked.ok) {
+    if (!read.ok) {
       this.logger.warn(
-        `Satellite ${satellite.name} sent a capability status core cannot accept: ${checked.reason}`,
+        `Satellite ${satellite.name} sent a capability status core cannot accept: ${read.reason}`,
       );
       return;
     }
     try {
       await handler.handleCapabilityStatus({
         satelliteId: satellite.id,
-        version: checked.version,
-        payload: msg.payload,
+        payload: read.payload,
       });
     } catch (error) {
       this.logger.error(
@@ -1148,13 +1144,13 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
       this.sendMessage(conn.ws, {
         type: "capability_config",
         kind:
-          (conn.preVersioningAgent ? handler.preVersioningKind : undefined) ?? handler.kind,
-        version: handler.payloadVersion,
+          (conn.preVersioningAgent ? handler.preVersioningKind : undefined) ?? handler.id,
+        version: handler.payload.version,
         payload,
       });
     } catch (error) {
       this.logger.error(
-        `Failed to build capability_config for kind "${handler.kind}" ` +
+        `Failed to build capability_config for kind "${handler.id}" ` +
           `(satellite ${conn.satellite.name}):`,
         error,
       );

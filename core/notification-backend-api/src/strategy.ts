@@ -1,19 +1,16 @@
 import type {
-  Logger,
-  Versioned,
-  VersionedRecord,
-} from "@checkstack/backend-api";
-import type {
   ConnectionTestOutcome,
   RegistryDefinition,
   Text,
+  Logger,
+  Versioned,
+  VersionedRecord,
 } from "@checkstack/common";
 import type {
   Importance,
   NotificationSubject,
 } from "@checkstack/notification-common";
 
-export type { NotificationSubject } from "@checkstack/notification-common";
 import type { NotificationPersonalChannel } from "./identity";
 import type { NotificationMessageFormat } from "./message-format";
 
@@ -267,7 +264,7 @@ export type NotificationFailureKind =
  */
 export interface NotificationDeliveryResult {
   /** Whether the notification was sent successfully */
-  success: boolean;
+  ok: boolean;
   /** Strategy-specific external message ID for tracking */
   externalId?: string;
   /**

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { configString, Versioned } from "@checkstack/backend-api";
+import { configString, Versioned } from "@checkstack/common";
 import {
   defineAction,
   dryRunPlan,
@@ -51,6 +51,6 @@ export const {{localNameCamel}}Action = defineAction({
 
   execute: async ({ config, logger, runId }) => {
     logger.info(`[{{pluginBaseName}}] ${config.message}`);
-    return { success: true, externalId: runId };
+    return { ok: true, externalId: runId };
   },
 });

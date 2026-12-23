@@ -26,7 +26,7 @@ describe("tracestream triage source", () => {
         listLinkedStreamStatuses: async () => [],
       },
     });
-    expect(source.sourceId).toBe(TRACESTREAM_TRIAGE_SOURCE_ID);
+    expect(source.id).toBe(TRACESTREAM_TRIAGE_SOURCE_ID);
     expect(source.kinds[0].id).toBe("tracestream.trace");
     expect(source.accessRule.pluginId).toBe("tracestream");
     expect(source.accessRule.resource).toBe("stream");

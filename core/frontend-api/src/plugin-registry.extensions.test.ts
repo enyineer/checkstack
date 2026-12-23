@@ -8,7 +8,7 @@ import { createApiResolver } from "./api-resolver";
 import { loggerApiRef } from "./core-apis";
 
 const Noop = () => null;
-const ListSlot = createSlot("test-plugin.registry-list");
+const ListSlot = createSlot({ plugin: { pluginId: "test-plugin" }, id: "registry-list" });
 
 function plugin({
   pluginId,
@@ -100,7 +100,7 @@ describe("extension id uniqueness", () => {
   });
 
   it("allows the same extension id on different slots", () => {
-    const Other = createSlot("test-plugin.registry-other");
+    const Other = createSlot({ plugin: { pluginId: "test-plugin" }, id: "registry-other" });
     pluginRegistry.register(plugin({ pluginId: "one", ids: ["same"] }));
     pluginRegistry.register(
       createFrontendPlugin({
@@ -177,7 +177,7 @@ describe("plugin identity", () => {
 });
 
 describe("plugin apis", () => {
-  const widgetApiRef = createApiRef<{ n: number }>("acme.widget");
+  const widgetApiRef = createApiRef<{ n: number }>({ plugin: { pluginId: "acme" }, id: "widget" });
   beforeEach(() => pluginRegistry.reset());
   afterEach(() => pluginRegistry.reset());
 
@@ -215,7 +215,7 @@ describe("plugin apis", () => {
           pluginId: "acme",
           ids: [],
           firstParty: false,
-          apis: [api(createApiRef("core.access"))],
+          apis: [api(createApiRef({ plugin: { pluginId: "core" }, id: "access" }))],
         }),
       ),
     ).toThrow(/reserved for the platform/);
@@ -225,7 +225,7 @@ describe("plugin apis", () => {
           pluginId: "acme",
           ids: [],
           firstParty: false,
-          apis: [api(createApiRef("other.widget"))],
+          apis: [api(createApiRef({ plugin: { pluginId: "other" }, id: "widget" }))],
         }),
       ),
     ).toThrow(/must start with "acme\."/);
@@ -244,7 +244,7 @@ describe("plugin apis", () => {
       plugin({
         pluginId: "auth",
         ids: [],
-        apis: [api(createApiRef("core.access"))],
+        apis: [api(createApiRef({ plugin: { pluginId: "core" }, id: "access" }))],
       }),
     );
     expect(pluginRegistry.hasPlugin("auth")).toBe(true);
@@ -252,8 +252,8 @@ describe("plugin apis", () => {
 });
 
 describe("createApiResolver", () => {
-  const aRef = createApiRef<{ b: unknown; tag: string }>("test.a");
-  const bRef = createApiRef<{ tag: string }>("test.b");
+  const aRef = createApiRef<{ b: unknown; tag: string }>({ plugin: { pluginId: "test" }, id: "a" });
+  const bRef = createApiRef<{ tag: string }>({ plugin: { pluginId: "test" }, id: "b" });
 
   it("resolves dependencies whatever the plugin order", () => {
     const resolver = createApiResolver();
@@ -299,7 +299,7 @@ describe("createApiResolver", () => {
     const first = resolver.resolve({ hostApis: [], plugins: [p1] });
     const unrelated = createFrontendPlugin({
       metadata: testPluginMetadata({ pluginId: "p2" }),
-      apis: [defineApi({ ref: createApiRef("test.c"), factory: () => ({}) })],
+      apis: [defineApi({ ref: createApiRef({ plugin: { pluginId: "test" }, id: "c" }), factory: () => ({}) })],
     });
     const second = resolver.resolve({ hostApis: [], plugins: [p1, unrelated] });
     expect(builds).toBe(1);
@@ -320,13 +320,13 @@ describe("createApiResolver", () => {
     const real = { real: true };
     const replaced = resolver.resolve({
       hostApis: [
-        { ref: createApiRef("core.access") as never, impl: placeholder },
+        { ref: createApiRef({ plugin: { pluginId: "core" }, id: "access" }) as never, impl: placeholder },
       ],
       plugins: [
         createFrontendPlugin({
           metadata: testPluginMetadata({ pluginId: "auth" }),
           apis: [
-            defineApi({ ref: createApiRef("core.access"), factory: () => real }),
+            defineApi({ ref: createApiRef({ plugin: { pluginId: "core" }, id: "access" }), factory: () => real }),
           ],
         }),
       ],
@@ -364,7 +364,7 @@ describe("mention providers and settings page ids", () => {
     pluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "owner" }),
-        mentions: [{ type: "owner.thing", displayName: "Things", toRoute }],
+        mentions: [{ type: "owner.thing", label: "Things", toRoute }],
       }),
     );
     expect(getMentionProvider({ type: "owner.thing" })).toBeDefined();
@@ -374,7 +374,7 @@ describe("mention providers and settings page ids", () => {
     pluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "owner" }),
-        mentions: [{ type: "owner.thing", displayName: "Things", toRoute }],
+        mentions: [{ type: "owner.thing", label: "Things", toRoute }],
       }),
     );
     pluginRegistry.reset();
@@ -385,14 +385,14 @@ describe("mention providers and settings page ids", () => {
     pluginRegistry.register(
       createFrontendPlugin({
         metadata: testPluginMetadata({ pluginId: "one" }),
-        mentions: [{ type: "thing", displayName: "Things", toRoute }],
+        mentions: [{ type: "thing", label: "Things", toRoute }],
       }),
     );
     expect(() =>
       pluginRegistry.register(
         createFrontendPlugin({
           metadata: testPluginMetadata({ pluginId: "two" }),
-          mentions: [{ type: "thing", displayName: "Things", toRoute }],
+          mentions: [{ type: "thing", label: "Things", toRoute }],
         }),
       ),
     ).toThrow(/"thing" is declared by both plugin "one" and plugin "two"/);
@@ -400,7 +400,7 @@ describe("mention providers and settings page ids", () => {
       pluginRegistry.register(
         createFrontendPlugin({
           metadata: testPluginMetadata({ pluginId: "acme", firstParty: false }),
-          mentions: [{ type: "gadget", displayName: "Gadgets", toRoute }],
+          mentions: [{ type: "gadget", label: "Gadgets", toRoute }],
         }),
       ),
     ).toThrow(/must start with "acme\."/);
@@ -450,16 +450,16 @@ describe("reserved platform URL nouns", () => {
     pluginId: string;
     mount?: "/systems";
   }) =>
-    createRoutes(
-      pluginId,
-      {
+    createRoutes({
+      plugin: { pluginId: pluginId },
+      ...mount === undefined ? undefined : { mount },
+      routes: {
         list: {
           path: "/",
           ia: { parent: IaNodes.systems, label: "Things", icon: "Box" },
         },
       },
-      mount === undefined ? undefined : { mount },
-    );
+    });
 
   it("lets a bundled plugin mount under a reserved noun and rejects a runtime plugin there", () => {
     const bundled = routesFor({ pluginId: "bundled", mount: "/systems" });

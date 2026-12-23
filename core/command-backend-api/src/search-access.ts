@@ -50,10 +50,7 @@ export function createFilterAccessibleIds({
   return async ({ pluginMetadata, rule, ids }) => {
     if (ids.length === 0) return new Set();
     const qualifiedRuleId = rule.qualifiedId;
-    const objectType = qualifyResourceType(
-      pluginMetadata.pluginId,
-      rule.resource,
-    );
+    const objectType = qualifyResourceType({ pluginId: pluginMetadata.pluginId, resource: rule.resource });
 
     if (user?.type === "service") return new Set(ids);
 

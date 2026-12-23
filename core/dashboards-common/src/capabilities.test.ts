@@ -7,9 +7,9 @@ import { dashboardsContract } from "./rpc-contract";
 
 // Stand-in for catalog's "View systems" until the catalog capabilities are
 // wired in; it only has to exist so `requires` resolves.
-const catalogStub = defineCapabilities(
-  testPluginMetadata({ pluginId: "catalog" }),
-  {
+const catalogStub = defineCapabilities({
+  plugin: testPluginMetadata({ pluginId: "catalog" }),
+  capabilities: {
     viewSystems: {
       title: "View systems",
       description: "See systems.",
@@ -18,7 +18,7 @@ const catalogStub = defineCapabilities(
       publicSafe: true,
     },
   },
-);
+});
 const all = [
   ...Object.values(catalogCapabilities),
   ...Object.values(dashboardsCapabilities),

@@ -2,7 +2,7 @@ import { createFrontendPlugin, extensionScope } from "@checkstack/frontend-api";
 import { pluginMetadata, WIDGET_ID, {{localNameCamel}}WidgetSpec } from "{{commonImport}}";
 import { {{localNamePascal}}Widget } from "./components/{{localNamePascal}}Widget";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -11,7 +11,7 @@ export default createFrontendPlugin({
     // id stored in saved dashboards, so it must match the spec the backend registers.
     ext.dashboardWidget({
       id: WIDGET_ID,
-      title: {{localNameCamel}}WidgetSpec.title,
+      title: {{localNameCamel}}WidgetSpec.label,
       description: {{localNameCamel}}WidgetSpec.description,
       defaultSize: {{localNameCamel}}WidgetSpec.defaultSize,
       component: {{localNamePascal}}Widget,

@@ -170,7 +170,7 @@ A list that is not a team-scoped resource (users, metric names, log patterns) is
 // my-plugin-common
 import { defineOptionsResolver } from "@checkstack/common";
 
-export const METRIC_NAME_OPTIONS = defineOptionsResolver({ id: "myplugin.metric-names" });
+export const METRIC_NAME_OPTIONS = defineOptionsResolver({ plugin: pluginMetadata, id: "metric-names" });
 
 // my-plugin-backend (or -common) schema
 const config = z.object({
@@ -217,7 +217,8 @@ When none of the builders fits, define a field kind in your `*-common` and contr
 import { defineFieldKind, field } from "@checkstack/common";
 
 export const scopeTreeKind = defineFieldKind({
-  id: "myplugin.scope-tree",
+  plugin: pluginMetadata,
+  id: "scope-tree",
   valueSchema: z.array(z.string()),
   fallback: "json",
 });
@@ -245,7 +246,8 @@ A platform contract that stores a plugin's config opaquely (an integration conne
 import { defineConfigRegistry, registryConfig } from "@checkstack/common";
 
 export const integrationProviderRegistry = defineConfigRegistry({
-  id: "integration.providers",
+  plugin: pluginMetadata,
+  id: "providers",
   label: "Integration provider",
 });
 

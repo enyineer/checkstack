@@ -8,13 +8,6 @@ export {
 } from "./rpc-contract";
 // Re-export source types from `@checkstack/common` so consumers only need
 // one import for the contract + its inputs/outputs.
-export {
-  pluginSourceSchema,
-  type PluginSource,
-  type NpmPluginSource,
-  type TarballPluginSource,
-  type GithubPluginSource,
-} from "@checkstack/common";
 
 export {
   compatibilityIssueSchema,
