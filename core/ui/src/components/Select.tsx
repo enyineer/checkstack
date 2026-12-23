@@ -163,7 +163,7 @@ const SelectItem = React.forwardRef<
     <span className="min-w-0 break-words">
       <span id={nameId}>
         <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-      </span>
+      </span>{" "}
       {description && (
         <span id={descriptionId} className="block text-xs text-muted-foreground">
           {description}
