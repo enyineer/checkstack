@@ -1,4 +1,4 @@
-import { assertDottedId } from "@checkstack/common";
+import { corePlugin, declaredId, type DeclaringPlugin } from "@checkstack/common";
 import type React from "react";
 import type { Signal } from "@checkstack/signal-common";
 import type {
@@ -50,7 +50,7 @@ export interface SlotDefinition<TContext = undefined, TMetadata = undefined> {
   readonly id: string;
   /**
    * Per-row slots only: the values that decide whether a filler must re-render
-   * (see {@link CreateSlotOptions.contextKey}). Declared as a method so slots
+   * (see {@link CreateSlotInput.contextKey}). Declared as a method so slots
    * of different context types stay assignable to `SlotDefinition<unknown>`.
    */
   contextKey?(context: TContext): readonly unknown[];
@@ -66,9 +66,10 @@ export interface SlotDefinition<TContext = undefined, TMetadata = undefined> {
  * @example
  * // Render-only slot: metadata defaults to `SlotOrdering` (`order?: number`),
  * // so fillers may omit it and `order` can be set per filler.
- * export const MyPanelSlot = createSlot<{ systemId: string }>(
- *   "my-plugin.panel"
- * );
+ * export const MyPanelSlot = createSlot<{ systemId: string }>({
+ *   plugin: pluginMetadata,
+ *   id: "panel", // -> "my-plugin.panel"
+ * });
  *
  * @example
  * // Slot whose extensions declare metadata at registration time
@@ -81,20 +82,19 @@ export interface SlotDefinition<TContext = undefined, TMetadata = undefined> {
  * export const InfrastructureTabsSlot = createSlot<
  *   { canUpdate: boolean },
  *   InfrastructureTabMetadata
- * >("my-plugin.infrastructure-tabs");
+ * >({ plugin: pluginMetadata, id: "infrastructure-tabs" });
  */
 export function createSlot<TContext = undefined, TMetadata = SlotOrdering>(
-  id: string,
-  ...options: CreateSlotArgs<TContext, TMetadata>
+  ...args: CreateSlotArgs<TContext, TMetadata>
 ): SlotDefinition<TContext, TMetadata>;
-export function createSlot<TContext, TMetadata>(
-  id: string,
-  options: CreateSlotOptions<TContext> = {},
-): SlotDefinition<TContext, TMetadata> {
-  assertDottedId({ id, what: "createSlot" });
+export function createSlot<TContext, TMetadata>({
+  plugin,
+  id,
+  contextKey,
+}: CreateSlotInput<TContext>): SlotDefinition<TContext, TMetadata> {
   return {
-    id,
-    ...(options.contextKey ? { contextKey: options.contextKey } : {}),
+    id: declaredId({ plugin, id, what: "createSlot" }),
+    ...(contextKey ? { contextKey } : {}),
   } as SlotDefinition<TContext, TMetadata>;
 }
 
@@ -147,7 +147,7 @@ export type CreateSlotArgs<TContext, TMetadata> =
         never,
       ]
     : [Extract<keyof NonNullable<TContext>, ReservedContextKey>] extends [never]
-      ? [options?: CreateSlotOptions<TContext>]
+      ? [input: CreateSlotInput<TContext>]
       : [
           slotContextError: "Slot context must not declare `key` or `ref`: a filler receives the context as React props and React reserves both",
           never,
@@ -161,8 +161,15 @@ export type CreateSlotArgs<TContext, TMetadata> =
  */
 export type ReservedContextKey = "key" | "ref";
 
-/** Options of {@link createSlot}. */
-export interface CreateSlotOptions<TContext> {
+/** What {@link createSlot} takes. */
+export interface CreateSlotInput<TContext> {
+  /** The plugin that owns the slot (its `pluginMetadata`). */
+  plugin: DeclaringPlugin;
+  /**
+   * The local id: lowercase kebab-case segments separated by dots
+   * (`"system-tabs"` -> `catalog.system-tabs`).
+   */
+  id: string;
   /**
    * Declare this on a slot mounted PER ROW of a list or table (every visible
    * row hosts every registered filler, so a wasted render is multiplied by rows
@@ -179,10 +186,11 @@ export interface CreateSlotOptions<TContext> {
    * slot when a context value is rebuilt on every render.
    *
    * @example
-   * createSlot<{ system: System; resolvedStatus?: StatusKind }>(
-   *   "catalog.system-state-badges",
-   *   { contextKey: ({ system, resolvedStatus }) => [system.id, String(system.updatedAt), resolvedStatus] },
-   * );
+   * createSlot<{ system: System; resolvedStatus?: StatusKind }>({
+   *   plugin: pluginMetadata,
+   *   id: "system-state-badges",
+   *   contextKey: ({ system, resolvedStatus }) => [system.id, String(system.updatedAt), resolvedStatus],
+   * });
    */
   contextKey?: (context: TContext) => readonly unknown[];
 }
@@ -196,9 +204,7 @@ export interface CreateSlotOptions<TContext> {
  * defaults to 0. This lets plugins position their dashboard contributions
  * relative to the platform-owned sections without a fixed slot per position.
  */
-export const DashboardSlot = createSlot<undefined, DashboardSectionMetadata>(
-  "core.dashboard",
-);
+export const DashboardSlot = createSlot<undefined, DashboardSectionMetadata>({ plugin: corePlugin, id: "dashboard" });
 
 /**
  * Metadata of a {@link DashboardSlot} section. Besides its position, a section
@@ -255,17 +261,13 @@ export interface HomeSectionContext {
 export const HomeSectionSlot = createSlot<
   HomeSectionContext,
   HomeSectionMetadata
->("core.home.section");
+>({ plugin: corePlugin, id: "home.section" });
 
 /** One compact line (or nothing) between the verdict and "Needs attention". */
-export const HomeAttentionInsertSlot = createSlot<undefined, SlotOrdering>(
-  "core.home.attention-insert",
-);
+export const HomeAttentionInsertSlot = createSlot<undefined, SlotOrdering>({ plugin: corePlugin, id: "home.attention-insert" });
 
 /** Warning chips in the verdict bar (queue lag). */
-export const HomeVerdictWarningSlot = createSlot<undefined, SlotOrdering>(
-  "core.home.verdict-warning",
-);
+export const HomeVerdictWarningSlot = createSlot<undefined, SlotOrdering>({ plugin: corePlugin, id: "home.verdict-warning" });
 
 /**
  * Context for {@link AppStatusSlot}: a filler reports the worst status it
@@ -284,16 +286,14 @@ export interface AppStatusSlotContext {
  * domains register (dependency direction: the platform defines the slot,
  * the owning plugin supplies the data).
  */
-export const AppStatusSlot = createSlot<AppStatusSlotContext>(
-  "core.layout.app-status",
-);
+export const AppStatusSlot = createSlot<AppStatusSlotContext>({ plugin: corePlugin, id: "layout.app-status" });
 
 /**
  * Headless components mounted ONCE by the app shell (synchronizers, guards,
  * registrars). They render nothing visible. Use this instead of hiding a
  * headless component inside a visible slot. Also mounted in kiosk mode.
  */
-export const ShellHeadlessSlot = createSlot("core.shell.headless");
+export const ShellHeadlessSlot = createSlot({ plugin: corePlugin, id: "shell.headless" });
 
 /** Metadata of a {@link ForeignSignalsSlot} extension. */
 export interface ForeignSignalsMetadata extends SlotOrdering {
@@ -316,9 +316,7 @@ export interface ForeignSignalsMetadata extends SlotOrdering {
  * })
  * ```
  */
-export const ForeignSignalsSlot = createSlot<undefined, ForeignSignalsMetadata>(
-  "core.signals.foreign",
-);
+export const ForeignSignalsSlot = createSlot<undefined, ForeignSignalsMetadata>({ plugin: corePlugin, id: "signals.foreign" });
 
 /**
  * Global banners rendered above the whole app chrome (announcements, a
@@ -326,14 +324,10 @@ export const ForeignSignalsSlot = createSlot<undefined, ForeignSignalsMetadata>(
  * `order`; a filler renders nothing when it has nothing to say. The shell
  * imports no plugin: the owner of a banner contributes it here.
  */
-export const AppBannerSlot = createSlot<undefined, SlotOrdering>(
-  "core.shell.banner",
-);
+export const AppBannerSlot = createSlot<undefined, SlotOrdering>({ plugin: corePlugin, id: "shell.banner" });
 
 /** The top bar's search entry (the command palette trigger). */
-export const TopBarSearchSlot = createSlot<undefined, SlotOrdering>(
-  "core.shell.topbar.search",
-);
+export const TopBarSearchSlot = createSlot<undefined, SlotOrdering>({ plugin: corePlugin, id: "shell.topbar.search" });
 
 /** Metadata of a {@link TopBarScopeSlot} extension. */
 export interface TopBarScopeMetadata extends SlotOrdering {
@@ -351,9 +345,7 @@ export interface TopBarScopeMetadata extends SlotOrdering {
  * data (the environment picker is contributed by the catalog plugin). Shown on
  * every app page whose route keeps `scope.environment` on (the default).
  */
-export const TopBarScopeSlot = createSlot<undefined, TopBarScopeMetadata>(
-  "core.shell.topbar.scope",
-);
+export const TopBarScopeSlot = createSlot<undefined, TopBarScopeMetadata>({ plugin: corePlugin, id: "shell.topbar.scope" });
 
 /** Metadata of a {@link TopBarActionsSlot} extension. */
 export interface TopBarActionsMetadata extends SlotOrdering {
@@ -365,9 +357,7 @@ export interface TopBarActionsMetadata extends SlotOrdering {
 }
 
 /** Right-hand top bar actions: notification bell and account menu. */
-export const TopBarActionsSlot = createSlot<undefined, TopBarActionsMetadata>(
-  "core.shell.topbar.actions",
-);
+export const TopBarActionsSlot = createSlot<undefined, TopBarActionsMetadata>({ plugin: corePlugin, id: "shell.topbar.actions" });
 
 /**
  * Content rendered at the top of Home (`/`), right under the page title and
@@ -376,7 +366,7 @@ export const TopBarActionsSlot = createSlot<undefined, TopBarActionsMetadata>(
  * section that renders Home's title (`pageTitle` in
  * {@link HomeSectionMetadata}) mounts it; otherwise the shell does.
  */
-export const HomeTopSlot = createSlot<undefined, SlotOrdering>("core.home.top");
+export const HomeTopSlot = createSlot<undefined, SlotOrdering>({ plugin: corePlugin, id: "home.top" });
 
 /** Metadata of a {@link ShellRightPanelSlot} extension. */
 export interface ShellRightPanelMetadata extends SlotOrdering {
@@ -459,7 +449,7 @@ export interface ShellRightPanelContext {
 export const ShellRightPanelSlot = createSlot<
   ShellRightPanelContext,
   ShellRightPanelMetadata
->("core.shell.right-panel");
+>({ plugin: corePlugin, id: "shell.right-panel" });
 
 /** Context of a {@link SidebarTopBandSlot} extension. */
 export interface SidebarTopBandContext {
@@ -476,7 +466,7 @@ export type SidebarTopBandMetadata = SlotOrdering;
 export const SidebarTopBandSlot = createSlot<
   SidebarTopBandContext,
   SidebarTopBandMetadata
->("core.shell.sidebar.top");
+>({ plugin: corePlugin, id: "shell.sidebar.top" });
 
 /** Context of a {@link SidebarModeSlot} extension. */
 export interface SidebarModeContext {
@@ -518,7 +508,7 @@ export interface SidebarModeMetadata extends SlotOrdering {
 export const SidebarModeSlot = createSlot<
   SidebarModeContext,
   SidebarModeMetadata
->("core.shell.sidebar.mode");
+>({ plugin: corePlugin, id: "shell.sidebar.mode" });
 
 /** Context of an {@link IaBadgeSlot} extension. */
 export interface IaBadgeContext {
@@ -536,9 +526,7 @@ export interface IaBadgeMetadata extends SlotOrdering {
  * A live badge on a level-1 sidebar entry (e.g. open incidents). The filler
  * renders nothing when there is nothing to report.
  */
-export const IaBadgeSlot = createSlot<IaBadgeContext, IaBadgeMetadata>(
-  "core.shell.ia-badge",
-);
+export const IaBadgeSlot = createSlot<IaBadgeContext, IaBadgeMetadata>({ plugin: corePlugin, id: "shell.ia-badge" });
 
 /** Context of a {@link NavItemDecoratorSlot} extension. */
 export interface NavItemDecoratorContext {
@@ -567,7 +555,9 @@ export interface NavItemDecoratorMetadata extends SlotOrdering {
 export const NavItemDecoratorSlot = createSlot<
   NavItemDecoratorContext,
   NavItemDecoratorMetadata
->("core.shell.nav-item.decorator", {
+>({
+  plugin: corePlugin,
+  id: "shell.nav-item.decorator",
   // Mounted once per Starred / Recent row: re-render only when the row or the
   // (referentially stable) sibling list changes.
   contextKey: ({ resourceType, resourceId, siblingIds }) => [
@@ -617,17 +607,13 @@ export interface PaletteResultsContext {
  * Rows from a source come first while the query is empty and after the page
  * results once the user types; sources are mounted in `order`.
  */
-export const PaletteResultsSlot = createSlot<PaletteResultsContext, SlotOrdering>(
-  "core.shell.palette.results",
-);
+export const PaletteResultsSlot = createSlot<PaletteResultsContext, SlotOrdering>({ plugin: corePlugin, id: "shell.palette.results" });
 
 /**
  * Small actions at the end of the shell's breadcrumb row (the navigation
  * plugin's star toggle). Read the current page via `usePageContext()`.
  */
-export const BreadcrumbActionsSlot = createSlot<undefined, SlotOrdering>(
-  "core.shell.breadcrumb.actions",
-);
+export const BreadcrumbActionsSlot = createSlot<undefined, SlotOrdering>({ plugin: corePlugin, id: "shell.breadcrumb.actions" });
 
 /** Context of an {@link IaLandingStatSlot} extension. */
 export interface IaLandingStatContext {
@@ -649,7 +635,7 @@ export interface IaLandingStatMetadata extends SlotOrdering {
 export const IaLandingStatSlot = createSlot<
   IaLandingStatContext,
   IaLandingStatMetadata
->("core.shell.landing.stat");
+>({ plugin: corePlugin, id: "shell.landing.stat" });
 
 /**
  * Context for user menu item slots. The menu only renders for a signed-in
@@ -680,4 +666,4 @@ export type UserMenuItemsMetadata = SlotOrdering;
 export const UserMenuItemsSlot = createSlot<
   UserMenuItemsContext,
   UserMenuItemsMetadata
->("core.layout.navbar.user-menu.items");
+>({ plugin: corePlugin, id: "layout.navbar.user-menu.items" });

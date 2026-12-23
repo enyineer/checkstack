@@ -27,7 +27,7 @@ export const SLO_MODE_LABELS: Record<SloQueryMode, string> = {
 /** `slo.objectives`: SLO status table or daily availability / budget trends. */
 export const sloObjectivesDataSourceSpec =
   defineDashboardDataSourceSpec<SloObjectivesQuery>({
-    pluginMetadata,
+    plugin: pluginMetadata,
     id: "objectives",
     label: "SLOs",
     description:

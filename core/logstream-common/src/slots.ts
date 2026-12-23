@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createSlot } from "@checkstack/frontend-api";
 import type { LogEvent } from "./schemas";
 
@@ -25,4 +26,4 @@ import type { LogEvent } from "./schemas";
 export const LogEventDetailSlot = createSlot<{
   /** The expanded log event (already loaded by the host row). */
   event: LogEvent;
-}>("logstream.event-detail");
+}>({ plugin: pluginMetadata, id: "event-detail" });

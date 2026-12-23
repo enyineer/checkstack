@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createSlot } from "@checkstack/frontend-api";
 import type { StatusKind } from "@checkstack/common";
 import type { System } from "./types";
@@ -37,7 +38,9 @@ export const CatalogSystemActionsSlot = createSlot<{
    * rather than an N+1 fan-out. On a single-system surface this is `[systemId]`.
    */
   visibleSystemIds: string[];
-}>("catalog.system-actions", {
+}>({
+  plugin: pluginMetadata,
+  id: "system-actions",
   // Mounted once per table row: re-render the fillers only when the row's
   // identity or the (memoized) visible list changes.
   contextKey: ({ systemId, systemName, visibleSystemIds }) => [
@@ -69,7 +72,9 @@ export const CatalogGroupRowSlot = createSlot<{
   groupName: string;
   /** Every group id currently visible in the table (stable between renders). */
   visibleGroupIds: string[];
-}>("catalog.group-row", {
+}>({
+  plugin: pluginMetadata,
+  id: "group-row",
   contextKey: ({ groupId, groupName, visibleGroupIds }) => [
     groupId,
     groupName,
@@ -99,7 +104,7 @@ export const CatalogGroupRowSlot = createSlot<{
 export const CatalogSystemBulkActionsSlot = createSlot<{
   systems: Array<{ id: string; name: string }>;
   onDone: () => void;
-}>("catalog.system-bulk-actions");
+}>({ plugin: pluginMetadata, id: "system-bulk-actions" });
 
 /**
  * Slot for displaying system state badges.
@@ -136,7 +141,9 @@ export const SystemStateBadgesSlot = createSlot<{
    * badge) renders nothing; it still shows hints that add information.
    */
   statusShown?: boolean;
-}>("catalog.system-state-badges", {
+}>({
+  plugin: pluginMetadata,
+  id: "system-state-badges",
   // Mounted once per system row, and `system` is a fresh object whenever the
   // list refetches: key on what identifies and versions the record, not on the
   // object, so an unchanged row does not re-render its badges.
@@ -223,9 +230,7 @@ export interface CatalogBrowseHealthSlotContext {
  * ]
  */
 export const CatalogBrowseHealthSlot =
-  createSlot<CatalogBrowseHealthSlotContext>(
-    "catalog.browse-health"
-  );
+  createSlot<CatalogBrowseHealthSlotContext>({ plugin: pluginMetadata, id: "browse-health" });
 
 // The system-signal shapes are owned by the triage platform (a leaf package the
 // platform plugins may depend on); catalog re-exports them for its existing
@@ -291,7 +296,5 @@ export interface CatalogBrowseDataBoundarySlotContext {
  * ]
  */
 export const CatalogBrowseDataBoundarySlot =
-  createSlot<CatalogBrowseDataBoundarySlotContext>(
-    "catalog.browse-data-boundary"
-  );
+  createSlot<CatalogBrowseDataBoundarySlotContext>({ plugin: pluginMetadata, id: "browse-data-boundary" });
 

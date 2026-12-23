@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/problems-common";
 import { createExtensionPoint, type AuthUser } from "@checkstack/backend-api";
 import type { Text } from "@checkstack/common";
 import type {
@@ -309,7 +310,8 @@ export interface ProblemMuteSourceExtensionPoint {
 /** Register problem kinds. */
 export const problemKindExtensionPoint =
   createExtensionPoint<ProblemKindExtensionPoint>({
-    id: "problems.kind",
+    plugin: pluginMetadata,
+    id: "kind",
     contributions: { register: { ids: "qualified", idAt: "kind.kindId" } },
     description: "Register problem kinds.",
     since: "1.0.0",
@@ -318,7 +320,8 @@ export const problemKindExtensionPoint =
 /** Register problem link types. */
 export const problemLinkTypeExtensionPoint =
   createExtensionPoint<ProblemLinkTypeExtensionPoint>({
-    id: "problems.linkType",
+    plugin: pluginMetadata,
+    id: "linkType",
     contributions: { register: { ids: "qualified", idAt: "linkType.linkTypeId" } },
     description: "Register problem link types.",
     since: "1.0.0",
@@ -327,7 +330,8 @@ export const problemLinkTypeExtensionPoint =
 /** Register problem mute sources. */
 export const problemMuteSourceExtensionPoint =
   createExtensionPoint<ProblemMuteSourceExtensionPoint>({
-    id: "problems.muteSource",
+    plugin: pluginMetadata,
+    id: "muteSource",
     contributions: { register: { ids: "local", idAt: "source.id" } },
     description: "Register problem mute sources.",
     since: "1.0.0",

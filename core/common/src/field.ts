@@ -1,5 +1,5 @@
 import { sharedState } from "./shared-state";
-import { assertDottedId } from "./qualified-id";
+import { declaredId, type DeclaringPlugin } from "./qualified-id";
 import { pluginError } from "./plugin-errors";
 import { z } from "zod";
 
@@ -221,7 +221,8 @@ function registerFieldKind<T>(kind: {
  * @example
  * ```ts
  * export const scopeTreeKind = defineFieldKind({
- *   id: "statuspage.scope-tree",
+ *   plugin: pluginMetadata,
+ *   id: "scope-tree", // -> "statuspage.scope-tree"
  *   valueSchema: z.array(z.string()),
  *   fallback: "json",
  * });
@@ -229,16 +230,21 @@ function registerFieldKind<T>(kind: {
  * ```
  */
 export function defineFieldKind<T>({
+  plugin,
   id,
   valueSchema,
   fallback = "json",
 }: {
+  plugin: DeclaringPlugin;
   id: string;
   valueSchema: z.ZodType<T>;
   fallback?: "text" | "json";
 }): FieldKind<T> {
-  assertDottedId({ id, what: "defineFieldKind" });
-  return registerFieldKind({ id, valueSchema, fallback });
+  return registerFieldKind({
+    id: declaredId({ plugin, id, what: "defineFieldKind" }),
+    valueSchema,
+    fallback,
+  });
 }
 
 /** Every field kind defined in this process (guards and boot checks). */
@@ -263,8 +269,14 @@ const definedOptionsResolvers = sharedState({
 });
 
 /** Define an options resolver reference. Ids are `<pluginId>.<name>`. */
-export function defineOptionsResolver({ id }: { id: string }): OptionsResolverRef {
-  assertDottedId({ id, what: "defineOptionsResolver" });
+export function defineOptionsResolver({
+  plugin,
+  id: localId,
+}: {
+  plugin: DeclaringPlugin;
+  id: string;
+}): OptionsResolverRef {
+  const id = declaredId({ plugin, id: localId, what: "defineOptionsResolver" });
   const existing = definedOptionsResolvers.get(id);
   if (existing) return existing;
   const ref = { id } as OptionsResolverRef;
@@ -293,14 +305,18 @@ export interface ConfigRegistryRef {
 
 /** Define a config registry reference in the owning platform `*-common`. */
 export function defineConfigRegistry({
+  plugin,
   id,
   label,
 }: {
+  plugin: DeclaringPlugin;
   id: string;
   label: string;
 }): ConfigRegistryRef {
-  assertDottedId({ id, what: "defineConfigRegistry" });
-  return { id, label } as ConfigRegistryRef;
+  return {
+    id: declaredId({ plugin, id, what: "defineConfigRegistry" }),
+    label,
+  } as ConfigRegistryRef;
 }
 
 /**

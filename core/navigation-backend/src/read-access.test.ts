@@ -6,10 +6,7 @@ import { createReadableIds, decideGlobalRead } from "./read-access";
 /** A resolver whose read rule is `<pluginId>.<resource>.read`. */
 const readRuleOf = (qualifiedId: string) => {
   const [pluginId = "x", resource = "y"] = qualifiedId.split(".");
-  return defineAccessRule(
-    { pluginId },
-    { label: "Test", labelPlural: "Tests", resource, level: "read", description: "Read" },
-  );
+  return defineAccessRule({ plugin: { pluginId }, label: "Test", labelPlural: "Tests", resource, level: "read", description: "Read" });
 };
 const resolver = (readAccessRuleId?: string): ResourceResolver => ({
   readAccess: readAccessRuleId === undefined ? undefined : readRuleOf(readAccessRuleId),

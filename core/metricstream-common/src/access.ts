@@ -12,7 +12,9 @@ import { pluginMetadata } from "./plugin-metadata";
  *   caps/retention config. Ingest tokens and scrape targets live on telemetry
  *   sources.
  */
-export const metricstreamResource = defineResource(pluginMetadata, "stream", {
+export const metricstreamResource = defineResource({
+  plugin: pluginMetadata,
+  id: "stream",
   label: "Metric stream",
   labelPlural: "Metric streams",
   levels: {

@@ -10,15 +10,15 @@ import type { EventBus, Logger } from "@checkstack/backend-api";
 const fixturePlugin = testPluginMetadata({ pluginId: "test" });
 
 const TEST_BROADCAST_SIGNAL = createSignal({
-  pluginMetadata: fixturePlugin,
-  event: "broadcast",
+  plugin: fixturePlugin,
+  id: "broadcast",
   scope: "plugin",
   payloadSchema: z.object({ message: z.string() }),
 });
 
 const TEST_USER_SIGNAL = createSignal({
-  pluginMetadata: fixturePlugin,
-  event: "user",
+  plugin: fixturePlugin,
+  id: "user",
   scope: "plugin",
   payloadSchema: z.object({ notification: z.string(), count: z.number() }),
 });

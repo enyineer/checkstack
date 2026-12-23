@@ -53,8 +53,8 @@ wrong target to an alert type is a compile error.
 ```ts
 // incident-common/src/notifications.ts
 export const incidentTarget = defineNotificationTarget({
-  pluginMetadata,
-  localId: "incident", // targetTypeId: "incident.incident"
+  plugin: pluginMetadata,
+  id: "incident", // targetTypeId: "incident.incident"
   resourceKind: "incident",
   keyOf: ({ incidentId }: { incidentId: string; title: string }) => incidentId,
   labelOf: ({ title }: { incidentId: string; title: string }) => title,
@@ -99,10 +99,9 @@ stored edges: pass their parents inline with each alert and Follow button.
 
 ```ts
 // incident-common/src/notifications.ts
-const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
-
 export const incidentAlertType = defineAlertType({
-  localId: "incidents", // alertTypeId: "incident.incidents"
+  plugin: pluginMetadata,
+  id: "incidents", // alertTypeId: "incident.incidents"
   about: [incidentTarget],
   display: {
     title: "Incidents",
@@ -342,7 +341,7 @@ Before 1.0 users subscribed to notification groups per plugin and resource
 
 ```ts
 defineAlertType({
-  localId: "incidents",
+  id: "incidents",
   about: [incidentTarget],
   display: { title: "Incidents" },
   replacesSpecLocalIds: ["system", "group"],

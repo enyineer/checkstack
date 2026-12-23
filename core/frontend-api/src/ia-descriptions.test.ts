@@ -21,9 +21,10 @@ describe("IA hub descriptions", () => {
   });
 
   it("a listed page's description reaches its landing card", () => {
-    const routes = createRoutes(
-      "demo",
-      {
+    const routes = createRoutes({
+      plugin: { pluginId: "demo" },
+      mount: "/explore",
+      routes: {
         overview: {
           path: "/",
           ia: {
@@ -34,8 +35,7 @@ describe("IA hub descriptions", () => {
           },
         },
       },
-      { mount: "/explore" },
-    );
+    });
     const resolved = resolveAppRoute({ route: routes.routes.overview, load: async () => ({ default: () => null }) } as never);
     expect(resolved.nav?.description).toBe("What the demo page is for.");
   });

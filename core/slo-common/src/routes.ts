@@ -1,12 +1,14 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createRoutes, IaNodes } from "@checkstack/common";
 
 /**
  * Route definitions for the SLO plugin (Monitors > SLOs): the index, the
  * full-page editor (`/slos/new`, `/slos/:sloId/edit`) and an SLO's detail.
  */
-export const sloRoutes = createRoutes(
-  "slo",
-  {
+export const sloRoutes = createRoutes({
+  plugin: pluginMetadata,
+  mount: "/slos",
+  routes: {
     overview: {
       path: "/",
       ia: {
@@ -39,5 +41,4 @@ export const sloRoutes = createRoutes(
       ia: { parentRoute: "detail", label: "Edit SLO" },
     },
   },
-  { mount: "/slos" },
-);
+});

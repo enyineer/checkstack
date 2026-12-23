@@ -11,7 +11,7 @@ import {
 } from "@checkstack/pluginmanager-common";
 import { DataConflictBanner } from "./components/DataConflictBanner";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,

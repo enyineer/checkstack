@@ -9,10 +9,7 @@ import { createTriageService, type TriageSourceCache } from "./service";
 import { resolution, testKind, testScope } from "./kinds.test-utils";
 
 const meta = testPluginMetadata({ pluginId: "test" });
-const rule = defineAccessRule(
-  testPluginMetadata({ pluginId: "healthcheck" }),
-  { label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" },
-);
+const rule = defineAccessRule({ plugin: testPluginMetadata({ pluginId: "healthcheck" }), label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" });
 const admin: AuthUser = {
   type: "user",
   id: "admin",

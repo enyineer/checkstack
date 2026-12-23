@@ -581,7 +581,4 @@ export const statusPageContract = {
     .output(z.object({ deleted: z.boolean() })),
 } as const;
 
-export const StatusPageApi = createClientDefinition(
-  statusPageContract,
-  pluginMetadata,
-);
+export const StatusPageApi = createClientDefinition({ plugin: pluginMetadata, contract: statusPageContract });

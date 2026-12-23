@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { RpcClient } from "@checkstack/backend-api";
-import { DashboardsApi } from "@checkstack/dashboards-common";
+import { DashboardsApi, pluginMetadata } from "@checkstack/dashboards-common";
 import {
   defineEmbedWidget,
   type WidgetExtensionPoint,
@@ -41,7 +41,8 @@ async function resolveDashboards(
 }
 
 const savedDashboardsWidget = defineEmbedWidget({
-  id: "dashboards.saved",
+  plugin: pluginMetadata,
+  id: "saved",
   surface: "home",
   title: "Your dashboards",
   description: "The saved dashboards you can open, as a host widget.",

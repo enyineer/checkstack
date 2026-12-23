@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/satellite-common";
 import { defineHook } from "@checkstack/backend-api";
 import { z } from "zod";
 
@@ -22,7 +23,8 @@ import { z } from "zod";
  * regardless, so a missed event self-heals.
  */
 export const satelliteCapabilityConfigChangedHook = defineHook({
-  id: "satellite.capability-config.changed",
+  plugin: pluginMetadata,
+  id: "capability-config.changed",
   legacyIds: ["satellite.capabilityConfigChanged"],
   version: 1,
   description: "A capability's config changed; pods push it to connected satellites.",
@@ -41,7 +43,8 @@ export const satelliteCapabilityConfigChangedHook = defineHook({
  * (broadcast); the one holding the satellite's socket delivers it.
  */
 export const satelliteTestRunRequestedHook = defineHook({
-  id: "satellite.test-run.requested",
+  plugin: pluginMetadata,
+  id: "test-run.requested",
   legacyIds: ["satellite.testRunRequested"],
   version: 1,
   description: "A pod asked for an ad-hoc test run on a satellite.",

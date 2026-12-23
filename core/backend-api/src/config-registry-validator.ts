@@ -51,7 +51,8 @@ export interface ConfigRegistryValidatorExtensionPoint {
  */
 export const configRegistryValidatorExtensionPoint =
   createExtensionPoint<ConfigRegistryValidatorExtensionPoint>({
-    id: "ai.configRegistryValidator",
+    plugin: { pluginId: "ai" },
+    id: "configRegistryValidator",
     contributions: { register: { ids: "qualified", idAt: "registry.id" } },
     description: "Contribute the validator of a config registry your plugin owns.",
     since: "1.0.0",

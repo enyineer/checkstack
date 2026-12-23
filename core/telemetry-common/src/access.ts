@@ -15,7 +15,9 @@ import { pluginMetadata } from "./plugin-metadata";
  *   Binding a source to a stream ADDITIONALLY requires manage on that stream,
  *   enforced via the owning sink's `assertBindable`.
  */
-export const telemetrySourceResource = defineResource(pluginMetadata, "source", {
+export const telemetrySourceResource = defineResource({
+  plugin: pluginMetadata,
+  id: "source",
   label: "Telemetry source",
   labelPlural: "Telemetry sources",
   levels: {
@@ -38,7 +40,8 @@ export const telemetrySourceResource = defineResource(pluginMetadata, "source", 
  * signing secret. The new credential is shown once and grants ingest access, so
  * this is an admin permission (global, not team-scoped).
  */
-export const telemetryCredentialManageRule = defineAccessRule(pluginMetadata, {
+export const telemetryCredentialManageRule = defineAccessRule({
+  plugin: pluginMetadata,
   resource: "source-credential", label: "Telemetry source credential", labelPlural: "Telemetry source credentials",
   level: "manage",
   description:

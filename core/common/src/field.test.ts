@@ -58,10 +58,10 @@ describe("field helpers serialize their hints into JSON Schema", () => {
   });
 
   it("serves message refs as resolved strings and records their keys in x-messages", () => {
-    const messages = defineMessages(
-      { pluginId: "demo" },
-      { host: "Host", hostHelp: "Where it connects", hostPlaceholder: "example.com" },
-    );
+    const messages = defineMessages({
+      plugin: { pluginId: "demo" },
+      messages: { host: "Host", hostHelp: "Where it connects", hostPlaceholder: "example.com" },
+    });
     const schema = z.object({
       host: field.text({
         label: messages.host,
@@ -161,8 +161,8 @@ describe("field helpers serialize their hints into JSON Schema", () => {
   });
 
   it("references options resolvers and custom kinds by their typed ids", () => {
-    const spans = defineOptionsResolver({ id: "test.spans" });
-    const scopeKind = defineFieldKind({ id: "test.scope", valueSchema: z.array(z.string()) });
+    const spans = defineOptionsResolver({ plugin: { pluginId: "test" }, id: "spans" });
+    const scopeKind = defineFieldKind({ plugin: { pluginId: "test" }, id: "scope", valueSchema: z.array(z.string()) });
     const json = props(
       z.object({
         span: field.options(spans, { label: "Span", dependsOn: ["service"], searchable: true }),
@@ -305,7 +305,7 @@ describe("defineForm", () => {
 });
 
 describe("registryConfig", () => {
-  const providers = defineConfigRegistry({ id: "test.providers", label: "Provider" });
+  const providers = defineConfigRegistry({ plugin: { pluginId: "test" }, id: "providers", label: "Provider" });
 
   it("marks an opaque config with where its part type comes from", () => {
     const input = z.object({
@@ -355,7 +355,7 @@ describe("type safety", () => {
     field.enum(["a", "b"], { labels: { a: "A" } });
     // @ts-expect-error - an options field takes a defined resolver ref, not a string
     field.options("catalog.systems");
-    const kind = defineFieldKind({ id: "test.typed", valueSchema: z.number() });
+    const kind = defineFieldKind({ plugin: { pluginId: "test" }, id: "typed", valueSchema: z.number() });
     const schema = field.custom(kind);
     const value: number = schema.parse(1);
     expect(value).toBe(1);

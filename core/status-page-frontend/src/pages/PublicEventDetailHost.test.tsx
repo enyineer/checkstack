@@ -56,7 +56,7 @@ const deploysPlugin = () =>
   createFrontendPlugin({
     metadata: testPluginMetadata({ pluginId: "acme-deploys" }),
     extensions: [
-      extensionScope({ pluginId: "acme-deploys" }).slot(PublicEventDetailSlot, {
+      extensionScope({ plugin: { pluginId: "acme-deploys" } }).slot(PublicEventDetailSlot, {
         id: "public-detail.deploy",
         component: ({ id }: PublicEventDetailContext) => <p>Deploy {id}</p>,
         metadata: { kind: "deploy" },

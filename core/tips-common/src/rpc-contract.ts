@@ -160,4 +160,4 @@ export const tipsContract = {
 /**
  * Client definition for type-safe `rpcApi.forPlugin(TipsApi)` usage.
  */
-export const TipsApi = createClientDefinition(tipsContract, pluginMetadata);
+export const TipsApi = createClientDefinition({ plugin: pluginMetadata, contract: tipsContract });

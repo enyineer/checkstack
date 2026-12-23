@@ -131,7 +131,4 @@ export const usageReportingContract = {
  * Client definition for type-safe `forPlugin` usage:
  * `const client = rpcApi.forPlugin(UsageReportingApi);`
  */
-export const UsageReportingApi = createClientDefinition(
-  usageReportingContract,
-  pluginMetadata,
-);
+export const UsageReportingApi = createClientDefinition({ plugin: pluginMetadata, contract: usageReportingContract });

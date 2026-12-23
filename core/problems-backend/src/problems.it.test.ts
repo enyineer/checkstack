@@ -224,7 +224,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     // (and so the dedupe key) is unchanged, so the open problem continues.
     const evolved = defineProblemKind({
       plugin: { pluginId: fixtureHealthKind.ownerPluginId },
-      localId: fixtureHealthKind.localId,
+      id: fixtureHealthKind.localId,
       label: fixtureHealthKind.label,
       description: fixtureHealthKind.description,
       icon: fixtureHealthKind.icon,

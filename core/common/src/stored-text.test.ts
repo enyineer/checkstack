@@ -9,10 +9,10 @@ import {
   toStoredText,
 } from "./stored-text";
 
-const messages = defineMessages(
-  { pluginId: "demo" },
-  { stopped: "{count} of {total} metrics stopped reporting", plain: "Plain" },
-);
+const messages = defineMessages({
+  plugin: { pluginId: "demo" },
+  messages: { stopped: "{count} of {total} metrics stopped reporting", plain: "Plain" },
+});
 
 describe("StoredText", () => {
   it("freezes a message ref with its params", () => {

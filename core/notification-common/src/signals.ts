@@ -8,8 +8,8 @@ import { pluginMetadata } from "./plugin-metadata";
  * Used to update the notification bell count and show realtime notifications.
  */
 export const NOTIFICATION_RECEIVED = createSignal({
-  pluginMetadata,
-  event: "received",
+  plugin: pluginMetadata,
+  id: "received",
   scope: "plugin",
   payloadSchema: z.object({
     id: z.string(),
@@ -23,8 +23,8 @@ export const NOTIFICATION_RECEIVED = createSignal({
  * Signal emitted when a notification is marked as read.
  */
 export const NOTIFICATION_READ = createSignal({
-  pluginMetadata,
-  event: "read",
+  plugin: pluginMetadata,
+  id: "read",
   scope: "plugin",
   payloadSchema: z.object({
     notificationId: z.string().optional(), // undefined means all marked as read

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createRoutes, IaNodes, mergeRoutes } from "@checkstack/common";
 
 /**
@@ -5,9 +6,10 @@ import { createRoutes, IaNodes, mergeRoutes } from "@checkstack/common";
  * `/assistant`; its memory and skills are Automations pages.
  */
 export const aiRoutes = mergeRoutes(
-  createRoutes(
-    "ai",
-    {
+  createRoutes({
+    plugin: pluginMetadata,
+    mount: "/assistant",
+    routes: {
       chat: {
         path: "/",
         // The Assistant is the top bar's right-hand panel (mod+J); this full
@@ -22,11 +24,11 @@ export const aiRoutes = mergeRoutes(
         legacy: ["/ai/chat"],
       },
     },
-    { mount: "/assistant" },
-  ),
-  createRoutes(
-    "ai",
-    {
+  }),
+  createRoutes({
+    plugin: pluginMetadata,
+    mount: "/automations",
+    routes: {
       memories: {
         path: "/assistant/memory",
         ia: {
@@ -50,6 +52,5 @@ export const aiRoutes = mergeRoutes(
         legacy: ["/ai/skills"],
       },
     },
-    { mount: "/automations" },
-  ),
+  }),
 );

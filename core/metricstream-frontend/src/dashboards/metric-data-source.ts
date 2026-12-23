@@ -10,7 +10,7 @@ import {
 } from "@checkstack/metricstream-common";
 import { useMetricQueryData } from "./useMetricQueryData";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /**
  * `metricstream.metric` dashboard data source: a metric from one of the

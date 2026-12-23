@@ -25,7 +25,7 @@ import { METRICS_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { metricDashboardDataSource } from "./dashboards/metric-data-source";
 import { metricstreamTourContribution } from "@checkstack/metricstream-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 /**

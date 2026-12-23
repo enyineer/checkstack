@@ -14,7 +14,7 @@ import {
   type StoryLinkResolver,
 } from "@checkstack/problems-common";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /**
  * Resolve a health-check story's links: the check (its CURRENT name) and a

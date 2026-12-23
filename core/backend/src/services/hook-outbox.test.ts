@@ -47,7 +47,8 @@ function fakeStore() {
 const logger = createMockLogger();
 const executor = { execute: async () => undefined };
 const hook = defineHook({
-  id: "test.thing.created",
+  plugin: { pluginId: "test" },
+  id: "thing.created",
   version: 1,
   description: "x",
   outbox: true,
@@ -141,7 +142,7 @@ describe("hook outbox", () => {
 
   it("a non-outbox hook still enqueues directly", async () => {
     const { rows, store } = fakeStore();
-    const direct = defineHook({ id: "test.thing.deleted", payload: z.object({ id: z.string() }) });
+    const direct = defineHook({ plugin: { pluginId: "test" }, id: "thing.deleted", payload: z.object({ id: z.string() }) });
     const queueManager = createMockQueueManager();
     const bus = new EventBus(queueManager, logger);
     bus.configureOutbox({ store, executor });

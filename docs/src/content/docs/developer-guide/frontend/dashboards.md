@@ -104,7 +104,7 @@ export const FooQuerySchema = z.object({
 export type FooQuery = z.infer<typeof FooQuerySchema>;
 
 export const fooDataSourceSpec = defineDashboardDataSourceSpec<FooQuery>({
-  pluginMetadata,
+  plugin: pluginMetadata,
   id: "queues", // stored as "foo.queues"
   label: "Queues",
   description: "Queue depth and message age",
@@ -152,7 +152,7 @@ import { fooDataSourceSpec, type FooQuery } from "@checkstack/foo-common";
 
 // Pass `FooQuery` explicitly: a schema with .default()s does not infer it.
 export const fooDataSource = defineDashboardDataSource<FooQuery>({
-  scope: extensionScope(pluginMetadata), // mints "<pluginId>.<id>.dataSource"
+  scope: extensionScope({ plugin: pluginMetadata }), // mints "<pluginId>.<id>.dataSource"
   spec: fooDataSourceSpec,
   icon: ListOrdered,
   defaultQuery: () => ({ queueId: "", metric: "depth" }),
@@ -208,7 +208,7 @@ import { defineDashboardVisualization } from "@checkstack/dashboards-common";
 import { Network } from "lucide-react";
 
 export const topologyVisualization = defineDashboardVisualization({
-  scope: extensionScope(pluginMetadata),
+  scope: extensionScope({ plugin: pluginMetadata }),
   id: "topology", // panel type "foo.topology"
   label: "Topology",
   description: "Queues and consumers as a graph",
@@ -278,7 +278,7 @@ init: async () => {
   blocks.register({
     kind: "widget",
     ...defineDashboardWidgetSpec({
-      pluginMetadata,
+      plugin: pluginMetadata,
       id: "dashboard.queues",
       title: "Queues",
       description: "Backlog of every queue",

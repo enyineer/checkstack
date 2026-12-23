@@ -700,7 +700,4 @@ export const logstreamContract = {
  * Frontend: `const client = usePluginClient(LogstreamApi);`
  * Backend:  `const client = rpcClient.forPlugin(LogstreamApi);`
  */
-export const LogstreamApi = createClientDefinition(
-  logstreamContract,
-  pluginMetadata,
-);
+export const LogstreamApi = createClientDefinition({ plugin: pluginMetadata, contract: logstreamContract });

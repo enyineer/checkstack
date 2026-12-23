@@ -1,3 +1,4 @@
+import { corePlugin } from "@checkstack/common";
 import { createExtensionPoint } from "./extension-point";
 
 /**
@@ -29,7 +30,8 @@ export interface PublicPathExtensionPoint {
  */
 export const publicPathExtensionPoint =
 createExtensionPoint<PublicPathExtensionPoint>({
-    id: "core.publicPath",
+    plugin: corePlugin,
+    id: "publicPath",
     contributions: { register: { ids: "given", idAt: "pathPrefix" }, unregister: "call" },
     description: "Declare a same-origin path prefix whose pages are public and render through the lean public bundle.",
     since: "1.0.0",

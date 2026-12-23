@@ -10,14 +10,14 @@ import { assertCapabilitiesOwnedBy } from "@checkstack/backend-api/host";
 import { createTestHostState } from "./testing";
 import type { PendingInit } from "./types";
 
-const own = defineCapabilities(
-  testPluginMetadata({ pluginId: "mine" }),
-  { view: { title: "View", description: "See.", level: "view", rules: [] } },
-);
-const other = defineCapabilities(
-  testPluginMetadata({ pluginId: "theirs" }),
-  { view: { title: "View", description: "See.", level: "view", rules: [] } },
-);
+const own = defineCapabilities({
+  plugin: testPluginMetadata({ pluginId: "mine" }),
+  capabilities: { view: { title: "View", description: "See.", level: "view", rules: [] } },
+});
+const other = defineCapabilities({
+  plugin: testPluginMetadata({ pluginId: "theirs" }),
+  capabilities: { view: { title: "View", description: "See.", level: "view", rules: [] } },
+});
 
 describe("assertCapabilitiesOwnedBy", () => {
   it("accepts capabilities owned by the registering plugin", async () => {

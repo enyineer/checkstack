@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { createSlot, type SlotOrdering } from "@checkstack/frontend-api";
 import {
@@ -415,7 +416,7 @@ export function needsFilterOptions({
 export const SignalsExplorerTabSlot = createSlot<
   SignalsExplorerTabContext,
   SignalsExplorerTabMetadata
->("telemetry.signals-explorer.tab");
+>({ plugin: pluginMetadata, id: "signals-explorer.tab" });
 
 /** Pick the tab to show: the requested kind if registered, else the first by order. */
 export function resolveSignalsTab<T extends { kind: string; order: number }>({
@@ -455,16 +456,14 @@ const STREAM_KIND_NAMES = {
 >;
 
 const streamReadRules: AccessRule[] = STREAM_PLUGIN_IDS.map((pluginId) =>
-  defineAccessRule(
-    { pluginId },
-    {
+  defineAccessRule({
+    plugin: { pluginId },
       resource: STREAM_ACCESS_RESOURCE,
       label: STREAM_KIND_NAMES[pluginId].label,
       labelPlural: STREAM_KIND_NAMES[pluginId].plural,
       level: "read",
       description: `Read ${STREAM_KIND_NAMES[pluginId].plural.toLowerCase()}`,
-    },
-  ),
+    }),
 );
 
 /**

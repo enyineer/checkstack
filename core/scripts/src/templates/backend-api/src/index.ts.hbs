@@ -38,7 +38,8 @@ export const {{pluginNameCamel}}ExtensionPoint =
  */
 export const {{pluginNameCamel}}Hooks = {
   itemCreated: defineHook({
-    id: "{{pluginBaseName}}.item.created",
+    plugin: { pluginId: "{{pluginBaseName}}" },
+    id: "item.created",
     description: "An item was created.",
     payload: z.object({ itemId: {{pluginNamePascal}}ItemSchema.shape.id }),
   }),

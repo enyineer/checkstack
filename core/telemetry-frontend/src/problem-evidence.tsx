@@ -5,7 +5,7 @@ import { DefinitionName, FactList } from "@checkstack/ui";
 import { TELEMETRY_SOURCE_TYPE_NAMES } from "./story-links";
 import { telemetrySourceFailingProblem } from "@checkstack/telemetry-common";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /** "Telemetry source failing" evidence: which source, how often it failed, why. */
 export const telemetrySourceFailingEvidence = defineProblemEvidenceRenderer({

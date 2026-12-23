@@ -8,8 +8,8 @@ import { RunStatusSchema } from "./schemas";
  * Frontends use this to invalidate caches.
  */
 export const AUTOMATION_DEFINITION_CHANGED = createSignal({
-  pluginMetadata,
-  event: "automation_definition_changed",
+  plugin: pluginMetadata,
+  id: "automation_definition_changed",
   scope: "plugin",
   payloadSchema: z.object({
     action: z.enum(["created", "updated", "deleted"]),
@@ -21,8 +21,8 @@ export const AUTOMATION_DEFINITION_CHANGED = createSignal({
  * Fired when a run transitions to a terminal state.
  */
 export const AUTOMATION_RUN_COMPLETED = createSignal({
-  pluginMetadata,
-  event: "automation_run_completed",
+  plugin: pluginMetadata,
+  id: "automation_run_completed",
   scope: "plugin",
   payloadSchema: z.object({
     runId: z.string(),

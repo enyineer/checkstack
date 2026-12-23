@@ -27,7 +27,7 @@ import {
 } from "./tour-logic";
 
 const plugin = definePluginMetadata(testPluginMetadata({ pluginId: "demo" }));
-const access = defineResource({ pluginId: "demo" }, "widget", { label: "Widget", labelPlural: "Widgets", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
+const access = defineResource({ plugin: { pluginId: "demo" }, id: "widget", label: "Widget", labelPlural: "Widgets", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
 const gate = (rule: typeof access.read): ProcedureWithMeta => ({
   "~orpc": {
     meta: { userType: "user", operationType: "query", access: [rule] },
@@ -42,7 +42,7 @@ function chapter({
 }: { key?: string; version?: number; order?: number } = {}) {
   return defineTourChapter({
     plugin,
-    key,
+    id: key,
     title: "Things",
     promise: "Use things.",
     order,
@@ -75,7 +75,7 @@ describe("defineTourChapter", () => {
     expect(() =>
       defineTourChapter({
         plugin,
-        key: "one-step",
+        id: "one-step",
         title: "t",
         promise: "p",
         order: 1,
@@ -88,7 +88,7 @@ describe("defineTourChapter", () => {
     expect(() =>
       defineTourChapter({
         plugin,
-        key: "dash",
+        id: "dash",
         title: "t",
         promise: "p",
         order: 1,
@@ -137,7 +137,7 @@ describe("pickWelcomeChapters", () => {
     usable.push({
       chapter: defineTourChapter({
         plugin: definePluginMetadata(testPluginMetadata({ pluginId: "tips" })),
-        key: "first-steps",
+        id: "first-steps",
         title: "First steps",
         promise: "p",
         order: 99,
@@ -366,7 +366,7 @@ describe("sanitizeTourContribution", () => {
 describe("cumulative levels", () => {
   const two = defineTourChapter({
     plugin,
-    key: "cumulative",
+    id: "cumulative",
     title: "Cumulative",
     promise: "p",
     order: 1,
@@ -402,7 +402,7 @@ describe("cumulative levels", () => {
     expect(() =>
       defineTourChapter({
         plugin,
-        key: "flat",
+        id: "flat",
         title: "Flat",
         promise: "p",
         order: 1,

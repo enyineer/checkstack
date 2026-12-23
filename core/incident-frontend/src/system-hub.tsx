@@ -29,7 +29,7 @@ import {
   declareIncidentHref,
 } from "./system-hub.logic";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 

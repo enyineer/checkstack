@@ -224,4 +224,4 @@ export const embedContract = {
 };
 
 /** Client definition for type-safe `usePluginClient` / `forPlugin` usage. */
-export const EmbedApi = createClientDefinition(embedContract, pluginMetadata);
+export const EmbedApi = createClientDefinition({ plugin: pluginMetadata, contract: embedContract });

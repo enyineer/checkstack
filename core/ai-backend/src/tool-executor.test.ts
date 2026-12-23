@@ -15,7 +15,7 @@ import {
 } from "./tool-executor";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 
-const incidentRead = defineAccessRule({ pluginId: "incident" }, { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "View incidents" });
+const incidentRead = defineAccessRule({ plugin: { pluginId: "incident" }, label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "View incidents" });
 
 const listIncidents = proc({
   userType: "authenticated",

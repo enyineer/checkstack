@@ -110,7 +110,8 @@ export interface PluginInstallerExtensionPoint {
  */
 export const pluginInstallerExtensionPoint =
   createExtensionPoint<PluginInstallerExtensionPoint>({
-    id: "pluginmanager.installer",
+    plugin: { pluginId: "pluginmanager" },
+    id: "installer",
     contributions: { register: { ids: "given", idAt: "id" } },
     description: "Register a plugin install source (a registry, an artifact store, ...) that the install UI offers next to npm, tarball upload and GitHub releases.",
     since: "1.0.0",

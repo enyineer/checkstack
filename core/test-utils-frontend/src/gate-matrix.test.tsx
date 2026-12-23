@@ -20,7 +20,9 @@ import {
 } from "./gate-matrix";
 
 const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "widgets" });
-const widget = defineResource(pluginMetadata, "widget", {
+const widget = defineResource({
+  plugin: pluginMetadata,
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: {
@@ -28,12 +30,14 @@ const widget = defineResource(pluginMetadata, "widget", {
     manage: { description: "Edit widgets" },
   },
 });
-const adminRule = defineAccessRule(pluginMetadata, { label: "Admin", labelPlural: "Admins",
+const adminRule = defineAccessRule({
+  plugin: pluginMetadata, label: "Admin", labelPlural: "Admins",
   resource: "admin",
   level: "manage",
   description: "Administer widgets",
 });
-const publicRule = defineAccessRule(pluginMetadata, { label: "Board", labelPlural: "Boards",
+const publicRule = defineAccessRule({
+  plugin: pluginMetadata, label: "Board", labelPlural: "Boards",
   resource: "board",
   level: "read",
   description: "See the public board",
@@ -47,9 +51,10 @@ const createWidget = proc({
   instanceAccess: { by: "create" },
 }).output(z.object({ id: z.string() }));
 
-const routes = createRoutes(
-  "widgets",
-  {
+const routes = createRoutes({
+  plugin: { pluginId: "widgets" },
+  mount: "/widgets",
+  routes: {
     home: {
       path: "/",
       ia: { parent: IaNodes.settings, label: "Widgets", icon: "Box" },
@@ -75,8 +80,7 @@ const routes = createRoutes(
       ia: { parentRoute: "home", label: "Open" },
     },
   },
-  { mount: "/widgets" },
-);
+});
 
 const Nothing = () => null;
 

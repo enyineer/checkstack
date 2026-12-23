@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/secrets-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type {
   ConnectionTestOutcome,
@@ -166,7 +167,8 @@ export interface SecretBackendExtensionPoint {
  */
 export const secretBackendExtensionPoint =
 createExtensionPoint<SecretBackendExtensionPoint>({
-    id: "secrets.backend",
+    plugin: pluginMetadata,
+    id: "backend",
     contributions: { register: { ids: "qualified" } },
     description: "Register a secret backend (built-in encrypted store, Vault, ...) that resolves secret values.",
     since: "1.0.0",

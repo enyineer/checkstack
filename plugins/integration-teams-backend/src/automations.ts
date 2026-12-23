@@ -31,7 +31,7 @@ import {
  * implied by being able to author automations.
  */
 export const teamsAccess = {
-  postMessage: defineAccessRule(pluginMetadata, { resource: "post_message", label: "Teams message", labelPlural: "Teams messages", level: "manage", description: "Post Microsoft Teams messages from an automation" }),
+  postMessage: defineAccessRule({ plugin: pluginMetadata, resource: "post_message", label: "Teams message", labelPlural: "Teams messages", level: "manage", description: "Post Microsoft Teams messages from an automation" }),
 };
 
 const GRAPH_API_BASE = "https://graph.microsoft.com/v1.0";

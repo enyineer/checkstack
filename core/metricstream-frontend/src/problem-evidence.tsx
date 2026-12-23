@@ -4,7 +4,7 @@ import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
 import { FactList } from "@checkstack/ui";
 import { metricScrapeFailingProblem } from "@checkstack/metricstream-common";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /** "Metric scrape failing" evidence: which scrape target, how often, and why. */
 export const metricScrapeFailingEvidence = defineProblemEvidenceRenderer({

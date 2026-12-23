@@ -22,7 +22,9 @@ import {
 import { createTestPlugin } from "./create-test-plugin";
 
 const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "gadgets" });
-const gadgetResource = defineResource(pluginMetadata, "gadget", {
+const gadgetResource = defineResource({
+  plugin: pluginMetadata,
+  id: "gadget",
   label: "Gadget",
   labelPlural: "Gadgets",
   levels: {

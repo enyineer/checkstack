@@ -49,7 +49,7 @@ export type MetricQuery = z.infer<typeof MetricQuerySchema>;
 
 /** `metricstream.metric`: a metric from a linked metric stream over time. */
 export const metricDataSourceSpec = defineDashboardDataSourceSpec<MetricQuery>({
-  pluginMetadata,
+  plugin: pluginMetadata,
   id: "metric",
   label: "Metrics",
   description: "Time series from a metric stream linked to this system",

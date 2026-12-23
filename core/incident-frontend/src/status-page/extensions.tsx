@@ -11,7 +11,7 @@ import { IncidentsRenderer } from "./IncidentsWidget";
 import { PublicIncidentDetailView } from "./IncidentDetailView";
 import { INCIDENT_DETAIL_KIND } from "./public-status";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /**
  * What incident contributes to the PUBLIC status page: the renderer of the

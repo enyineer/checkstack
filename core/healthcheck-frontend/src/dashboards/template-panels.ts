@@ -6,7 +6,7 @@ import {
   healthStatusDataSourceSpec,
 } from "@checkstack/healthcheck-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 const HEALTH_METRICS = healthMetricsDataSourceSpec.dataSourceId;
 const HEALTH_STATUS = healthStatusDataSourceSpec.dataSourceId;
 

@@ -27,9 +27,9 @@ import { stubRpcClient } from "@checkstack/test-utils-backend";
  */
 const proc = (meta: object) => typedProc(meta as never);
 
-const proposeTool = defineAiToolRef({ pluginId: "automation", name: "propose" });
+const proposeTool = defineAiToolRef({ plugin: { pluginId: "automation" }, id: "propose" });
 
-const incidentRead = defineAccessRule({ pluginId: "incident" }, { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "View incidents" });
+const incidentRead = defineAccessRule({ plugin: { pluginId: "incident" }, label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "View incidents" });
 
 function exposure(overrides: Partial<AiToolExposure> = {}): AiToolExposure {
   return { title: "Test tool", effect: "read", description: "List incidents.", ...overrides };
@@ -417,7 +417,7 @@ describe("collectContractExposures", () => {
 });
 
 describe("deriveTeamGate", () => {
-  const hcManage = defineAccessRule({ pluginId: "healthcheck" }, { label: "Healthcheck", labelPlural: "Healthchecks", resource: "healthcheck", level: "manage", description: "Manage" });
+  const hcManage = defineAccessRule({ plugin: { pluginId: "healthcheck" }, label: "Healthcheck", labelPlural: "Healthchecks", resource: "healthcheck", level: "manage", description: "Manage" });
   const make = ({
     instanceAccess,
   }: {
@@ -465,7 +465,7 @@ describe("deriveTeamGate", () => {
   });
 
   test("an operate-level procedure gates on the operate team action", () => {
-    const incOperate = defineAccessRule({ pluginId: "incident" }, { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "operate", description: "Operate" });
+    const incOperate = defineAccessRule({ plugin: { pluginId: "incident" }, label: "Incident", labelPlural: "Incidents", resource: "incident", level: "operate", description: "Operate" });
     const procedure = proc({
       operationType: "mutation",
       userType: "authenticated",

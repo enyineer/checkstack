@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { defineHook } from "@checkstack/common";
 import { MaintenanceStatusEnum } from "./schemas";
@@ -45,7 +46,8 @@ export type MaintenanceWindowEndedPayload = z.infer<
  */
 export const maintenanceHooks = {
   windowStarted: defineHook({
-    id: "maintenance.window.started",
+    plugin: pluginMetadata,
+    id: "window.started",
     version: 1,
     outbox: true,
     description:
@@ -53,7 +55,8 @@ export const maintenanceHooks = {
     payload: MaintenanceWindowEventPayloadSchema,
   }),
   windowEnded: defineHook({
-    id: "maintenance.window.ended",
+    plugin: pluginMetadata,
+    id: "window.ended",
     version: 1,
     outbox: true,
     description:

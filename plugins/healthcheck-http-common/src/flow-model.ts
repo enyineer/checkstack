@@ -6,6 +6,7 @@
  * lives in `@checkstack/healthcheck-http-backend`; a future step editor imports
  * the same schemas, so the stored shape and the editor can never drift.
  */
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import {
   RULE_ID_MAX,
@@ -438,7 +439,8 @@ export const flowStepsSchema = z
  * it through `FieldRendererSlot`; without one the form shows the JSON editor.
  */
 export const httpStepsKind = defineFieldKind({
-  id: "healthcheck-http.steps",
+  plugin: pluginMetadata,
+  id: "steps",
   valueSchema: flowStepsSchema,
   fallback: "json",
 });

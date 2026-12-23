@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/usage-reporting-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { Text } from "@checkstack/common";
 
@@ -107,7 +108,8 @@ export interface UsageMetricsExtensionPoint {
  */
 export const usageMetricsExtensionPoint =
   createExtensionPoint<UsageMetricsExtensionPoint>({
-    id: "usage-reporting.metric",
+    plugin: pluginMetadata,
+    id: "metric",
     contributions: { register: "call" },
     description: "Contribute usage metrics (sizes, gauges, counters) to opt-in usage reporting.",
     since: "1.0.0",

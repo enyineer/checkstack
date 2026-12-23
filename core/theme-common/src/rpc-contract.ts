@@ -81,4 +81,4 @@ export const themeContract = {
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(ThemeApi);
-export const ThemeApi = createClientDefinition(themeContract, pluginMetadata);
+export const ThemeApi = createClientDefinition({ plugin: pluginMetadata, contract: themeContract });

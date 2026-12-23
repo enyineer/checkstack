@@ -233,7 +233,7 @@ export const IncidentsConfigSchema = withWidgetEditorParts(
 // *-frontend: the renderer, typed from the part schema
 extensions: [
   defineStatusWidgetEditorPart({
-    scope: extensionScope(pluginMetadata),
+    scope: extensionScope({ plugin: pluginMetadata }),
     id: "event-feed-scope.editor", // minted as "<pluginId>.event-feed-scope.editor"
     part: scopeEditorPart,
     component: EventFeedScopeEditor, // value: { systemIds, groupIds }
@@ -348,7 +348,7 @@ export default createFrontendPlugin({
   metadata: pluginMetadata,
   extensions: [
     defineStatusWidgetRenderer({
-      scope: extensionScope(pluginMetadata),
+      scope: extensionScope({ plugin: pluginMetadata }),
       id: "latency", // same local id as the backend type -> "myplugin.latency"
       dtoSchema: LatencyDtoSchema,
       component: LatencyRenderer,
@@ -365,7 +365,7 @@ A widget that is persisted under the `statuspage.*` namespace (the ones that exi
 
 ```tsx
 defineStatusWidgetRenderer({
-  scope: extensionScope(pluginMetadata),
+  scope: extensionScope({ plugin: pluginMetadata }),
   idNamespace: "statuspage", // only plugins on WIDGET_ID_NAMESPACE_ALIASES; others throw
   id: "incidents",
   dtoSchema: IncidentsDtoSchema,

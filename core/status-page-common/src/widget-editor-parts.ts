@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { defineConfigRegistry } from "@checkstack/common";
 
@@ -9,7 +10,8 @@ import { defineConfigRegistry } from "@checkstack/common";
  * against its widget's schema.
  */
 export const statusWidgetConfigRegistry = defineConfigRegistry({
-  id: "statuspage.widget-types",
+  plugin: pluginMetadata,
+  id: "widget-types",
   label: "Status page widget",
 });
 

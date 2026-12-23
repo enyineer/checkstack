@@ -10,8 +10,5 @@ export { commandMessages, COMMAND_CATEGORY } from "./messages";
  * Client definition for type-safe forPlugin usage.
  * Use: `const client = rpcApi.forPlugin(CommandApi);`
  */
-export const CommandApi = createClientDefinition(
-  commandContract,
-  pluginMetadata,
-);
+export const CommandApi = createClientDefinition({ plugin: pluginMetadata, contract: commandContract });
 

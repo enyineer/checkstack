@@ -6,10 +6,7 @@ import {
   keepReadableObjectsByKey,
 } from "./readable-object-ids";
 
-const rule = defineAccessRule(
-  { pluginId: "incident" },
-  { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "View incidents" },
-);
+const rule = defineAccessRule({ plugin: { pluginId: "incident" }, label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "View incidents" });
 const OBJECT_TYPE = "incident.incident";
 
 /**

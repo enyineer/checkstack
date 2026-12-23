@@ -6,7 +6,7 @@ import { fixtureHealthKind } from "./test-fixtures";
 describe("defineProblemEvidenceRenderer", () => {
   it("mints the id from the CONTRIBUTING plugin's scope, not the problems plugin", () => {
     const extension = defineProblemEvidenceRenderer({
-      scope: extensionScope({ pluginId: "acme" }),
+      scope: extensionScope({ plugin: { pluginId: "acme" } }),
       kind: fixtureHealthKind,
       component: () => null,
     });

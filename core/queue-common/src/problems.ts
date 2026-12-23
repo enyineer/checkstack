@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { resolveRoute, Versioned } from "@checkstack/common";
 import {
-  createAlertTypeFactory,
+  defineAlertType,
   createCollapseKeyBuilder,
   createSubjectKindBuilder,
   defineNotificationTarget,
@@ -23,7 +23,7 @@ export const QUEUE_PLATFORM_SCOPE = "platform";
  */
 export const queueLagProblem = defineProblemKind({
   plugin: pluginMetadata,
-  localId: "lag",
+  id: "lag",
   label: "Queue lag",
   description: "More jobs are waiting than the queue lag threshold, so work runs late.",
   icon: "Hourglass",
@@ -48,18 +48,17 @@ export interface QueueFollowResource {
 
 /** The platform job queue as a follow target. */
 export const queueTarget = defineNotificationTarget({
-  pluginMetadata,
-  localId: "queue",
+  plugin: pluginMetadata,
+  id: "queue",
   resourceKind: "queue",
   keyOf: ({ scope }: QueueFollowResource) => scope,
   labelOf: ({ label }) => label,
   linkOf: () => resolveRoute(queueRoutes.routes.settings),
 });
 
-const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
-
 export const queueLagAlertType = defineAlertType({
-  localId: "lag",
+  plugin: pluginMetadata,
+  id: "lag",
   about: [queueTarget],
   display: {
     title: "Queue lag",
@@ -69,7 +68,7 @@ export const queueLagAlertType = defineAlertType({
 });
 
 /** Names the queue a notification is about. */
-export const createQueueSubject = createSubjectKindBuilder(pluginMetadata, "queue");
+export const createQueueSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "queue" });
 
 /** One thread for the queue's lag. */
-export const queueLagCollapseKey = createCollapseKeyBuilder(pluginMetadata, "lag");
+export const queueLagCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "lag" });

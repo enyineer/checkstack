@@ -20,7 +20,7 @@ import { dependencyMapGate } from "./gates";
 import { CatalogBrowseDependencyDataFiller } from "./components/CatalogBrowseDependencyDataFiller";
 import { dependencyTourContribution } from "@checkstack/dependency-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 export default createFrontendPlugin({

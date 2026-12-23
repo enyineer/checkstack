@@ -23,6 +23,7 @@ import {
   type FlowNodeTypeInfo,
   type InterpreterEvent,
   type PortDeclaration,
+  pluginMetadata,
 } from "@checkstack/voice-common";
 
 /**
@@ -344,7 +345,8 @@ export interface FlowNodeTypeExtensionPoint {
 /** Contribute a node type that call flows can use: its configuration, ports, compile and run behavior. */
 export const flowNodeTypeExtensionPoint =
   createExtensionPoint<FlowNodeTypeExtensionPoint>({
-    id: "voice.flowNodeType",
+    plugin: pluginMetadata,
+    id: "flowNodeType",
     contributions: { register: { ids: "local" } },
     description:
       "Contribute a node type that call flows can use: its configuration, ports, compile and run behavior.",

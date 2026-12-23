@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { defineHook } from "@checkstack/common";
 import { AchievementTypeSchema } from "./schemas";
@@ -44,7 +45,8 @@ export type SloWeeklyDigestGeneratedPayload = z.infer<
 export const sloHooks = {
   /** Emitted when a system unlocks a new reliability achievement. */
   achievementUnlocked: defineHook({
-    id: "slo.achievement.unlocked",
+    plugin: pluginMetadata,
+    id: "achievement.unlocked",
     version: 1,
     description: "A system unlocked a new reliability achievement.",
     payload: sloAchievementUnlockedPayloadSchema,
@@ -55,7 +57,8 @@ export const sloHooks = {
    * Delivered through configured notification channels (Slack, Teams, etc.).
    */
   weeklyDigestGenerated: defineHook({
-    id: "slo.weekly-digest.generated",
+    plugin: pluginMetadata,
+    id: "weekly-digest.generated",
     version: 1,
     description:
       "The weekly SLO digest was generated: a summary of objective health across all systems.",

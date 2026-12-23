@@ -792,7 +792,8 @@ If your plugin OFFERS an extension point, give contributors the same help: decla
 
 ```ts
 export const pagingExtensionPoint = createExtensionPoint<PagingExtensionPoint>({
-  id: "paging.provider",
+  plugin: pluginMetadata,
+  id: "provider",
   // ids are written without the plugin id; the config is checked for bounds
   contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
 });

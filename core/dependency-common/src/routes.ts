@@ -1,11 +1,13 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createRoutes, IaNodes } from "@checkstack/common";
 
 /**
  * Route definitions for the dependency plugin (Systems > Dependency map).
  */
-export const dependencyRoutes = createRoutes(
-  "dependency",
-  {
+export const dependencyRoutes = createRoutes({
+  plugin: pluginMetadata,
+  mount: "/systems",
+  routes: {
     map: {
       path: "/map",
       ia: {
@@ -18,5 +20,4 @@ export const dependencyRoutes = createRoutes(
       legacy: ["/dependency/map"],
     },
   },
-  { mount: "/systems" },
-);
+});

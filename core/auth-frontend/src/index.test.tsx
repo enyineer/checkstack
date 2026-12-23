@@ -148,8 +148,8 @@ const otherAccess: AccessRule = {
 };
 
 // Typed resource-type constants for the capability hooks (no raw strings).
-const TEST_TYPE = defineResource({ pluginId: "test" }, "test", { label: "Test", labelPlural: "Tests", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
-const CATALOG_SYSTEM_TYPE = defineResource({ pluginId: "catalog" }, "system", { label: "System", labelPlural: "Systems", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
+const TEST_TYPE = defineResource({ plugin: { pluginId: "test" }, id: "test", label: "Test", labelPlural: "Tests", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
+const CATALOG_SYSTEM_TYPE = defineResource({ plugin: { pluginId: "catalog" }, id: "system", label: "System", labelPlural: "Systems", levels: { read: { description: "read" }, manage: { description: "manage" } } }).type;
 
 /**
  * Build a contract-procedure stand-in gated on `testManageAccess` with the given

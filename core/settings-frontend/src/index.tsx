@@ -12,7 +12,7 @@ import { pluginMetadata } from "./plugin-metadata";
 
 export { pluginMetadata } from "./plugin-metadata";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /**
  * Settings shell (Porcelain): wraps every page under `/settings` with the

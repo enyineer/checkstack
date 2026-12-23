@@ -3,7 +3,7 @@ import { resolveRoute } from "@checkstack/common";
 import {
   automationAccess,
   automationResourceTypes,
-  automationRoutes } from "@checkstack/automation-common";
+  automationRoutes, pluginMetadata } from "@checkstack/automation-common";
 import {
   defineTriageIssueKind,
   type TriageIssueDraft,
@@ -24,7 +24,8 @@ import { automationRuns, automations } from "./schema";
  * The triage issue kind this plugin reports.
  */
 export const AUTOMATION_TRIAGE_KIND = defineTriageIssueKind({
-  id: "automation.automation",
+  plugin: pluginMetadata,
+  id: "automation",
   label: "Automation",
   reason: "Failed automation",
 });

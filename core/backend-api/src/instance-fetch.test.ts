@@ -102,12 +102,9 @@ describe("a fetch that carries a Checkstack credential", () => {
   });
 
   it("protects every RPC client that carries a credential", async () => {
-    const DemoApi = createClientDefinition(
-      {
+    const DemoApi = createClientDefinition({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "demo" })), contract: {
         ping: oc.output(z.object({ ok: z.boolean() })),
-      },
-      definePluginMetadata(testPluginMetadata({ pluginId: "demo" })),
-    );
+      } });
     for (const rpc of [
       createUserScopedRpcClient({
         internalUrl: baseUrl,

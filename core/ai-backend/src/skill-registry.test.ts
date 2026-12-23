@@ -64,7 +64,10 @@ describe("createAiSkillRegistry", () => {
 
   it("resolves translatable name and description to plain strings and keeps the version", () => {
     const registry = createAiSkillRegistry();
-    const ref = defineMessages({ pluginId: "demo" }, { name: "Summarize" });
+    const ref = defineMessages({
+      plugin: { pluginId: "demo" },
+      messages: { name: "Summarize" },
+    });
     registry.register({
       skill: def({ name: ref.name, version: 3 }),
       plugin,

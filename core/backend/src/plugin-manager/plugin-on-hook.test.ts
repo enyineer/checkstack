@@ -8,7 +8,7 @@ import {
   settleSubscriptions,
 } from "./plugin-on-hook";
 
-const hook = defineHook({ id: "test.hook", payload: z.unknown() });
+const hook = defineHook({ plugin: { pluginId: "test" }, id: "hook", payload: z.unknown() });
 
 function fakeBus({ fail = false }: { fail?: boolean } = {}) {
   const calls = { subscribed: 0, unsubscribed: 0 };

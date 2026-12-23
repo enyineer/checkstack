@@ -159,10 +159,10 @@ describe("buildBreadcrumbs", () => {
 });
 
 describe("buildBreadcrumbs with message refs", () => {
-  const messages = defineMessages(
-    { pluginId: "demo" },
-    { systems: "Systems", system: "System" },
-  );
+  const messages = defineMessages({
+    plugin: { pluginId: "demo" },
+    messages: { systems: "Systems", system: "System" },
+  });
   const refTree = buildIaTree({
     routes: [
       {

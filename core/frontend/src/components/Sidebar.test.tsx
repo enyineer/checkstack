@@ -80,9 +80,10 @@ function pluginOf({
 }
 
 function registerNav(): void {
-  const incidents = createRoutes(
-    "incident",
-    {
+  const incidents = createRoutes({
+    plugin: { pluginId: "incident" },
+    mount: "/incidents",
+    routes: {
       overview: {
         path: "/",
         ia: {
@@ -100,11 +101,11 @@ function registerNav(): void {
         },
       },
     },
-    { mount: "/incidents" },
-  );
-  const systems = createRoutes(
-    "catalog",
-    {
+  });
+  const systems = createRoutes({
+    plugin: { pluginId: "catalog" },
+    mount: "/systems",
+    routes: {
       overview: {
         path: "/",
         ia: { parent: IaNodes.systems, label: "Systems", icon: "Server" },
@@ -114,8 +115,7 @@ function registerNav(): void {
         ia: { parent: IaNodes.systems, label: "System groups", icon: "Boxes" },
       },
     },
-    { mount: "/systems" },
-  );
+  });
   pluginRegistry.register(
     pluginOf({ pluginId: "incident", routes: Object.values(incidents.routes) }),
   );

@@ -50,7 +50,7 @@ export const widgetContract = {
     .output(ItemSchema),
 };
 
-export const WidgetApi = createClientDefinition(widgetContract, pluginMetadata);
+export const WidgetApi = createClientDefinition({ plugin: pluginMetadata, contract: widgetContract });
 ```
 
 `instanceAccess: { by: "global" }` means that only the access rule decides. To let teams manage single items, see [Teams](/checkstack/developer-guide/backend/teams/).
@@ -102,7 +102,9 @@ import { pluginMetadata } from "./plugin-metadata";
  * The team-scopable resource, declared once. Rule ids, the resource type and
  * (in the backend) the resolver and default capabilities derive from it.
  */
-export const widgetResource = defineResource(pluginMetadata, "widget", {
+export const widgetResource = defineResource({
+  plugin: pluginMetadata,
+  id: "widget",
   label: "Widget",
   levels: {
     read: { description: "View items" },
@@ -122,10 +124,13 @@ export const widgetResourceTypes = { widget: widgetResource.type };
 // widget-common/src/routes.ts
 import { createRoutes, IaNodes } from "@checkstack/common";
 
-export const widgetRoutes = createRoutes("widget", {
-  home: {
-    path: "/",
-    ia: { parent: IaNodes.explore, label: "Widgets", icon: "Boxes" },
+export const widgetRoutes = createRoutes({
+  plugin: pluginMetadata,
+  routes: {
+    home: {
+      path: "/",
+      ia: { parent: IaNodes.explore, label: "Widgets", icon: "Boxes" },
+    },
   },
 });
 ```
@@ -189,9 +194,9 @@ export interface WidgetContributor {
   describe(args: { itemId: string }): Promise<string>;
 }
 export const widgetExtensionPoint =
-  createExtensionPoint<WidgetExtensionPoint>({ id: "widget.contributors" });
+  createExtensionPoint<WidgetExtensionPoint>({ plugin: pluginMetadata, id: "contributors" });
 export const widgetHooks = {
-  itemCreated: defineHook({ id: "widget.item.created", payload: z.object({ itemId: z.string() }) }),
+  itemCreated: defineHook({ plugin: pluginMetadata, id: "item.created", payload: z.object({ itemId: z.string() }) }),
 } as const;
 ```
 

@@ -1,3 +1,4 @@
+import { corePlugin } from "@checkstack/common";
 import type { GitOpsLockService } from "./gitops-lock";
 import { createServiceRef } from "./service-ref";
 import type { RpcService } from "./rpc";
@@ -32,45 +33,43 @@ export type { ResourceInheritanceEdge } from "./resource-inheritance";
 
 export const coreServices = {
   database:
-    createServiceRef<SafeDatabase<Record<string, unknown>>>("core.database"),
-  logger: createServiceRef<Logger>("core.logger"),
-  fetch: createServiceRef<Fetch>("core.fetch"),
-  auth: createServiceRef<AuthService>("core.auth"),
-  rpc: createServiceRef<RpcService>("core.rpc"),
+    createServiceRef<SafeDatabase<Record<string, unknown>>>({ plugin: corePlugin, id: "database" }),
+  logger: createServiceRef<Logger>({ plugin: corePlugin, id: "logger" }),
+  fetch: createServiceRef<Fetch>({ plugin: corePlugin, id: "fetch" }),
+  auth: createServiceRef<AuthService>({ plugin: corePlugin, id: "auth" }),
+  rpc: createServiceRef<RpcService>({ plugin: corePlugin, id: "rpc" }),
   /**
    * Every capability the loaded plugins registered through
    * `env.registerCapabilities` (read-only). Roles, presets and the assistant's
    * building blocks resolve against it.
    */
-  capabilities: createServiceRef<CapabilityRegistryService>(
-    "core.capabilities",
-  ),
-  rpcClient: createServiceRef<RpcClient>("core.rpcClient"),
-  queueManager: createServiceRef<QueueManager>("core.queueManager"),
-  config: createServiceRef<ConfigService>("core.config"),
+  capabilities: createServiceRef<CapabilityRegistryService>({ plugin: corePlugin, id: "capabilities" }),
+  rpcClient: createServiceRef<RpcClient>({ plugin: corePlugin, id: "rpcClient" }),
+  queueManager: createServiceRef<QueueManager>({ plugin: corePlugin, id: "queueManager" }),
+  config: createServiceRef<ConfigService>({ plugin: corePlugin, id: "config" }),
   /** Typed reads/writes of the plugin's `defineSettings` definitions. */
-  settings: createServiceRef<SettingsService>("core.settings"),
+  settings: createServiceRef<SettingsService>({ plugin: corePlugin, id: "settings" }),
   /**
    * The one secrets facade: resolve `${{ secrets.NAME }}` references and a
    * run's secret env, and read or write platform-internal credentials.
    * Provided by the secrets plugin. See {@link SecretsService}.
    */
-  secrets: createServiceRef<SecretsService>("core.secrets"),
-  eventBus: createServiceRef<EventBus>("core.eventBus"),
-  signalService: createServiceRef<SignalService>("core.signalService"),
+  secrets: createServiceRef<SecretsService>({ plugin: corePlugin, id: "secrets" }),
+  eventBus: createServiceRef<EventBus>({ plugin: corePlugin, id: "eventBus" }),
+  signalService: createServiceRef<SignalService>({ plugin: corePlugin, id: "signalService" }),
   /**
    * Whether an object is managed by a GitOps repository. Provided by the
    * GitOps plugin; the RPC pipeline reads it to enforce a procedure's
    * `meta.gitops` lock. See {@link GitOpsLockService}.
    */
-  gitopsLock: createServiceRef<GitOpsLockService>("core.gitopsLock"),
-  cacheManager: createServiceRef<CacheManager>("core.cacheManager"),
+  gitopsLock: createServiceRef<GitOpsLockService>({ plugin: corePlugin, id: "gitopsLock" }),
+  cacheManager: createServiceRef<CacheManager>({ plugin: corePlugin, id: "cacheManager" }),
   /**
    * Postgres advisory-lock service backed by a dedicated pooled client, so
    * session-level locks keep connection affinity across acquire/release.
    * See {@link AdvisoryLockService}.
    */
-  advisoryLock: createServiceRef<AdvisoryLockService>("core.advisoryLock"),
+  advisoryLock: createServiceRef<AdvisoryLockService>({ plugin: corePlugin, id: "advisoryLock" }),
   /**
    * Identifies which INSTANCE this backend runs as, so plugins can namespace
    * any state they keep on shared external infrastructure (redis/BullMQ keys,
@@ -78,22 +77,22 @@ export const coreServices = {
    * empty namespace; a secondary instance (e.g. the PR-preview instance)
    * carries a non-empty slug. See {@link InstanceRuntime}.
    */
-  instanceRuntime: createServiceRef<InstanceRuntime>("core.instanceRuntime"),
+  instanceRuntime: createServiceRef<InstanceRuntime>({ plugin: corePlugin, id: "instanceRuntime" }),
   /**
    * Read-only platform facts (release version, loaded plugins) for platform
    * plugins that cannot import `@checkstack/backend`. See {@link PlatformInfo}.
    */
-  platformInfo: createServiceRef<PlatformInfo>("core.platformInfo"),
+  platformInfo: createServiceRef<PlatformInfo>({ plugin: corePlugin, id: "platformInfo" }),
   /**
    * Generic 6-digit verification codes bound to a signed-in user: issue,
    * hashed storage, expiry, attempt limits, shared rate limits and an audit
    * trail. The caller delivers the code. See {@link VerificationService}.
    */
-  verification: createServiceRef<VerificationService>("core.verification"),
+  verification: createServiceRef<VerificationService>({ plugin: corePlugin, id: "verification" }),
   /**
    * Cluster-wide fixed-window rate limits, counted atomically in Postgres
    * (the verification issue limits' primitive), keys namespaced per plugin.
    * See {@link RateLimiterService}.
    */
-  rateLimiter: createServiceRef<RateLimiterService>("core.rateLimiter"),
+  rateLimiter: createServiceRef<RateLimiterService>({ plugin: corePlugin, id: "rateLimiter" }),
 };

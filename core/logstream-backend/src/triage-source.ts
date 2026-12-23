@@ -6,6 +6,7 @@ import {
   logstreamResourceTypes,
   logstreamRoutes,
   type LogstreamSignalEventType,
+  pluginMetadata,
 } from "@checkstack/logstream-common";
 import {
   createLinkedStreamTriageSource,
@@ -22,7 +23,8 @@ import { createSystemLinkOperations } from "./api/system-links";
  * The triage issue kind this plugin reports.
  */
 export const LOG_PATTERN_TRIAGE_KIND = defineTriageIssueKind({
-  id: "logstream.log_pattern",
+  plugin: pluginMetadata,
+  id: "log_pattern",
   label: "Log pattern",
   reason: "Log alert",
 });

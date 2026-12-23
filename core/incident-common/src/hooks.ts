@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { defineHook } from "@checkstack/common";
 import { IncidentSeverityEnum, IncidentStatusEnum } from "./schemas";
@@ -52,14 +53,16 @@ export type IncidentDeletedPayload = z.infer<typeof incidentDeletedPayloadSchema
 
 export const incidentHooks = {
   created: defineHook({
-    id: "incident.incident.created",
+    plugin: pluginMetadata,
+    id: "incident.created",
     version: 1,
     description: "An incident was opened.",
     payload: incidentCreatedPayloadSchema,
     outbox: true,
   }),
   updated: defineHook({
-    id: "incident.incident.updated",
+    plugin: pluginMetadata,
+    id: "incident.updated",
     version: 1,
     description:
       "An incident changed without resolving: its fields, systems, health override, timeline or links (a reopen is an update).",
@@ -67,14 +70,16 @@ export const incidentHooks = {
     outbox: true,
   }),
   resolved: defineHook({
-    id: "incident.incident.resolved",
+    plugin: pluginMetadata,
+    id: "incident.resolved",
     version: 1,
     description: "An incident moved to the resolved status.",
     payload: incidentResolvedPayloadSchema,
     outbox: true,
   }),
   deleted: defineHook({
-    id: "incident.incident.deleted",
+    plugin: pluginMetadata,
+    id: "incident.deleted",
     version: 1,
     description:
       "An incident was deleted. The payload is the incident as it was just before.",

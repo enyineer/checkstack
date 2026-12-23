@@ -24,7 +24,8 @@ import {
 const plugin = { pluginId: "demo", title: "Demo" } as PluginMetadata;
 
 const health = defineEmbedWidget({
-  id: "demo.health",
+  plugin: { pluginId: "demo" },
+  id: "health",
   surface: "entity-card",
   title: "Health",
   appliesTo: { entityKinds: ["component"] },
@@ -40,7 +41,8 @@ const health = defineEmbedWidget({
 });
 
 const problems = defineEmbedWidget({
-  id: "demo.problems",
+  plugin: { pluginId: "demo" },
+  id: "problems",
   surface: "entity-section",
   title: "Open problems",
   appliesTo: { entityKinds: ["component"] },
@@ -53,7 +55,8 @@ const problems = defineEmbedWidget({
 });
 
 const homeWidget = defineEmbedWidget({
-  id: "demo.home",
+  plugin: { pluginId: "demo" },
+  id: "home",
   surface: "home",
   title: "Home thing",
   appliesTo: {},
@@ -237,7 +240,8 @@ describe("dedupeEntityLinks", () => {
 
 describe("resolveInstanceWidgetData", () => {
   const instance = defineEmbedWidget({
-    id: "demo.fleet",
+    plugin: { pluginId: "demo" },
+    id: "fleet",
     surface: "home",
     scope: "instance",
     title: "Fleet",

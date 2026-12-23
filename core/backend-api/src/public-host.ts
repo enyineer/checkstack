@@ -1,3 +1,4 @@
+import { corePlugin } from "@checkstack/common";
 import { createExtensionPoint } from "./extension-point";
 import type { Text } from "@checkstack/common";
 
@@ -85,7 +86,8 @@ export interface PublicHostResolverExtensionPoint {
  */
 export const publicHostResolverExtensionPoint =
   createExtensionPoint<PublicHostResolverExtensionPoint>({
-    id: "core.publicHost",
+    plugin: corePlugin,
+    id: "publicHost",
     contributions: { register: { ids: "local" }, unregister: "call" },
     description: "Register a resolver that maps a custom-domain Host header to a public surface (for example a status page).",
     since: "1.0.0",

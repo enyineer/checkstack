@@ -2516,6 +2516,7 @@
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/oncall-common": "workspace:*",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -2883,6 +2884,7 @@
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
@@ -3509,6 +3511,7 @@
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/status-page-common": "workspace:*",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -4280,6 +4283,7 @@
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/updates-common": "workspace:*",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -4373,6 +4377,7 @@
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/usage-reporting-common": "workspace:*",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",

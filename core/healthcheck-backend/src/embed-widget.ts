@@ -8,7 +8,7 @@ import {
   STATUS_WORD,
   type StatusKind,
 } from "@checkstack/common";
-import { HealthCheckApi, MAX_BULK_SYSTEM_IDS } from "@checkstack/healthcheck-common";
+import { HealthCheckApi, MAX_BULK_SYSTEM_IDS, pluginMetadata } from "@checkstack/healthcheck-common";
 import { resolveSystemStatus } from "@checkstack/triage-common";
 import {
   chunkIds,
@@ -171,7 +171,8 @@ async function resolveHealthSummary({
 }
 
 const healthCardWidget = defineEmbedWidget({
-  id: "healthcheck.health",
+  plugin: pluginMetadata,
+  id: "health",
   surface: "entity-card",
   title: "Health",
   description: "The status of the Checkstack system this entity links to.",
@@ -201,7 +202,8 @@ const healthCardWidget = defineEmbedWidget({
 });
 
 const healthSectionWidget = defineEmbedWidget({
-  id: "healthcheck.healthSection",
+  plugin: pluginMetadata,
+  id: "healthSection",
   surface: "entity-section",
   title: "Health",
   description: "The status of the systems this entity links to, and their checks summary.",
@@ -261,7 +263,8 @@ async function systemNames({
 }
 
 const checksWidget = defineEmbedWidget({
-  id: "healthcheck.checks",
+  plugin: pluginMetadata,
+  id: "checks",
   surface: "entity-section",
   title: "Health checks",
   description: "Each check of the linked systems, with its human result and last run.",
@@ -317,7 +320,8 @@ const recentRunsSchema = z.object({
 });
 
 const recentRunsWidget = defineEmbedWidget({
-  id: "healthcheck.recentRuns",
+  plugin: pluginMetadata,
+  id: "recentRuns",
   surface: "home",
   title: "Recent runs",
   description: "The latest health-check runs across the systems you can read.",
@@ -458,7 +462,8 @@ export async function resolveFleetHealth({
 }
 
 const fleetHealthWidget = defineEmbedWidget({
-  id: "healthcheck.fleetHealth",
+  plugin: pluginMetadata,
+  id: "fleetHealth",
   surface: "home",
   scope: "instance",
   title: "Fleet health",
@@ -549,7 +554,8 @@ export async function resolveSystemsOverview({
 }
 
 const systemsOverviewWidget = defineEmbedWidget({
-  id: "healthcheck.systemsOverview",
+  plugin: pluginMetadata,
+  id: "systemsOverview",
   surface: "home",
   scope: "instance",
   title: "Systems",
@@ -668,7 +674,8 @@ export async function resolveCheckHistory({
 }
 
 const checkHistoryWidget = defineEmbedWidget({
-  id: "healthcheck.checkHistory",
+  plugin: pluginMetadata,
+  id: "checkHistory",
   surface: "entity-section",
   title: "Check history",
   description: "The recent runs of each check on the systems this entity links to.",

@@ -102,4 +102,4 @@ export const cacheContract = {
 };
 
 // Export client definition for type-safe forPlugin usage
-export const CacheApi = createClientDefinition(cacheContract, pluginMetadata);
+export const CacheApi = createClientDefinition({ plugin: pluginMetadata, contract: cacheContract });

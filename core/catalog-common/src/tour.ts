@@ -15,7 +15,7 @@ export const catalogTourContribution = defineTourContribution({
   chapters: [
   defineTourChapter({
     plugin: pluginMetadata,
-    key: "systems",
+    id: "systems",
     title: "Systems",
     promise: "Systems are the services you monitor; everything else attaches to them.",
     order: 20,

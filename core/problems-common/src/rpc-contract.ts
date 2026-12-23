@@ -177,4 +177,4 @@ export const problemsContract = {
   ...problemRetentionSettings.procedures,
 };
 
-export const ProblemsApi = createClientDefinition(problemsContract, pluginMetadata);
+export const ProblemsApi = createClientDefinition({ plugin: pluginMetadata, contract: problemsContract });

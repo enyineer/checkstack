@@ -418,7 +418,4 @@ export const scriptPackagesContract = {
     ),
 };
 
-export const ScriptPackagesApi = createClientDefinition(
-  scriptPackagesContract,
-  pluginMetadata,
-);
+export const ScriptPackagesApi = createClientDefinition({ plugin: pluginMetadata, contract: scriptPackagesContract });

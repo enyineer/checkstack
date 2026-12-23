@@ -122,36 +122,42 @@ const CAPABILITY_KEY_PATTERN = /^[a-z][a-zA-Z0-9-]*$/;
  *
  * @example
  * ```ts
- * export const incidentCapabilities = defineCapabilities(pluginMetadata, {
- *   view: {
- *     title: "View incidents",
- *     description: "See incidents, their updates and history.",
- *     level: "view",
- *     rules: [incidentAccess.incident.read],
- *     requires: [catalogCapabilities.viewSystems.ref],
- *     publicSafe: true,
- *   },
- *   respond: {
- *     title: "Respond to incidents",
- *     description: "Declare incidents, post updates and resolve them.",
- *     level: "operate",
- *     rules: [incidentAccess.incident.operate],
- *     requires: ["view"],
+ * export const incidentCapabilities = defineCapabilities({
+ *   plugin: pluginMetadata,
+ *   capabilities: {
+ *     view: {
+ *       title: "View incidents",
+ *       description: "See incidents, their updates and history.",
+ *       level: "view",
+ *       rules: [incidentAccess.incident.read],
+ *       requires: [catalogCapabilities.viewSystems.ref],
+ *       publicSafe: true,
+ *     },
+ *     respond: {
+ *       title: "Respond to incidents",
+ *       description: "Declare incidents, post updates and resolve them.",
+ *       level: "operate",
+ *       rules: [incidentAccess.incident.operate],
+ *       requires: ["view"],
+ *     },
  *   },
  * });
  * ```
  */
-export function defineCapabilities<LocalKey extends string>(
-  pluginMetadata: Pick<PluginMetadata, "pluginId" | "title">,
-  definitions: Record<LocalKey, CapabilityInput<LocalKey>>,
-): Record<LocalKey, CapabilityDefinition> {
-  const { pluginId } = pluginMetadata;
+export function defineCapabilities<LocalKey extends string>({
+  plugin,
+  capabilities,
+}: {
+  plugin: Pick<PluginMetadata, "pluginId" | "title">;
+  capabilities: Record<LocalKey, CapabilityInput<LocalKey>>;
+}): Record<LocalKey, CapabilityDefinition> {
+  const { pluginId } = plugin;
   const result = {} as Record<LocalKey, CapabilityDefinition>;
-  for (const key of Object.keys(definitions) as LocalKey[]) {
+  for (const key of Object.keys(capabilities) as LocalKey[]) {
     if (!CAPABILITY_KEY_PATTERN.test(key)) {
       throw pluginError({ code: "CSP301", message: `Invalid capability key "${key}" in plugin "${pluginId}": use letters, digits and hyphens, starting with a lowercase letter (no dots).` });
     }
-    const input = definitions[key];
+    const input = capabilities[key];
     const id = `${pluginId}.${key}` as CapabilityId;
     const requires = (input.requires ?? []).map((required) =>
       typeof required === "string"
@@ -161,7 +167,7 @@ export function defineCapabilities<LocalKey extends string>(
     result[key] = {
       id,
       pluginId,
-      pluginTitle: pluginMetadata.title,
+      pluginTitle: plugin.title,
       key,
       title: resolveText(input.title),
       description: resolveText(input.description),
@@ -560,5 +566,8 @@ export function deriveResourceCapabilities({
       requires: [rules.operate ? operateKey : viewKey],
     },
   };
-  return Object.values(defineCapabilities(pluginMetadata, definitions));
+  return Object.values(defineCapabilities({
+    plugin: pluginMetadata,
+    capabilities: definitions,
+  }));
 }

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/satellite-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { Text } from "@checkstack/common";
 import type { z } from "zod";
@@ -163,7 +164,8 @@ export interface SatelliteCapabilityRegistry {
  */
 export const satelliteCapabilityExtensionPoint =
   createExtensionPoint<SatelliteCapabilityRegistry>({
-    id: "satellite.capability",
+    plugin: pluginMetadata,
+    id: "capability",
     contributions: { register: { ids: "qualified", idAt: "kind" }, notifyCapabilityConfigChanged: "call" },
     description:
       "Contribute a satellite capability handler: ingest the telemetry a satellite forwards for one qualified kind and build the config pushed back to it.",

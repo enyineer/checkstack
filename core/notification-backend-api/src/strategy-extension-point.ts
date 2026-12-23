@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/notification-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { NotificationStrategy } from "./strategy";
 
@@ -28,7 +29,8 @@ export interface NotificationStrategyExtensionPoint {
  */
 export const notificationStrategyExtensionPoint =
   createExtensionPoint<NotificationStrategyExtensionPoint>({
-    id: "notification.strategy",
+    plugin: pluginMetadata,
+    id: "strategy",
     contributions: { register: { ids: "local", boundedConfigs: ["config", "userConfig"] } },
     description: "Register a notification delivery strategy (email, chat, push, ...).",
     since: "1.0.0",

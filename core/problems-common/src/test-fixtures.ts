@@ -23,7 +23,9 @@ const fakeHealth = { pluginId: "fakehealth" };
 const fakeAnomaly = { pluginId: "fakeanomaly" };
 const fakeSatellite = { pluginId: "fakesatellite" };
 
-export const fixtureSystemResource = defineResource(fakeCatalog, "system", {
+export const fixtureSystemResource = defineResource({
+  plugin: fakeCatalog,
+  id: "system",
   label: "System",
   labelPlural: "Systems",
   levels: { read: { description: "Read systems" }, manage: { description: "Manage systems" } },
@@ -31,13 +33,15 @@ export const fixtureSystemResource = defineResource(fakeCatalog, "system", {
 export const fixtureSystemType: ResourceType = fixtureSystemResource.type;
 export const fixtureSystemRead: AccessRule = fixtureSystemResource.rules.read;
 
-export const fixtureAnomalyRule = defineAccessRule(fakeAnomaly, { label: "Anomaly feed", labelPlural: "Anomaly feeds",
+export const fixtureAnomalyRule = defineAccessRule({
+  plugin: fakeAnomaly, label: "Anomaly feed", labelPlural: "Anomaly feeds",
   resource: "anomaly_feed",
   level: "read",
   description: "Read anomalies",
 });
 
-export const fixtureSatelliteRule = defineAccessRule(fakeSatellite, { label: "Satellite", labelPlural: "Satellites",
+export const fixtureSatelliteRule = defineAccessRule({
+  plugin: fakeSatellite, label: "Satellite", labelPlural: "Satellites",
   resource: "satellite",
   level: "read",
   description: "Read satellites",
@@ -47,7 +51,7 @@ const systemKey = z.object({ systemId: z.string(), environmentId: z.string().nul
 
 export const fixtureHealthKind = defineProblemKind({
   plugin: fakeHealth,
-  localId: "system-health",
+  id: "system-health",
   label: "Health check failing",
   description: "A system's health checks fail.",
   icon: "HeartPulse",
@@ -61,7 +65,7 @@ export const fixtureHealthKind = defineProblemKind({
 
 export const fixtureAnomalyKind = defineProblemKind({
   plugin: fakeAnomaly,
-  localId: "metric-anomaly",
+  id: "metric-anomaly",
   label: "Metric anomaly",
   description: "A metric left its normal range.",
   icon: "Activity",
@@ -80,7 +84,7 @@ export const fixtureAnomalyKind = defineProblemKind({
 
 export const fixtureSatelliteKind = defineProblemKind({
   plugin: fakeSatellite,
-  localId: "disconnected",
+  id: "disconnected",
   label: "Satellite disconnected",
   description: "A satellite stopped sending heartbeats.",
   icon: "SatelliteDish",

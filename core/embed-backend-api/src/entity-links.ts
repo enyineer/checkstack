@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/embed-common";
 import { createExtensionPoint, type RpcClient } from "@checkstack/backend-api";
 import type { Text } from "@checkstack/common";
 import type {
@@ -120,7 +121,8 @@ export interface EntityLinkProviderExtensionPoint {
 /** Extension point so a host plugin can resolve its entity refs to subjects. */
 export const entityLinkProviderExtensionPoint =
   createExtensionPoint<EntityLinkProviderExtensionPoint>({
-    id: "embed.entityLink",
+    plugin: pluginMetadata,
+    id: "entityLink",
     contributions: { register: { ids: "local" } },
     description: "Extension point so a host plugin can resolve its entity refs to subjects.",
     since: "1.0.0",

@@ -40,7 +40,7 @@ describe("typed contributions", () => {
   });
 
   it("keys an options resolver by its reference", () => {
-    const ref = defineOptionsResolver({ id: "test.options" });
+    const ref = defineOptionsResolver({ plugin: { pluginId: "test" }, id: "options" });
     const metadata = defineOptionsResolverExtension({
       resolver: ref,
       resolve: async () => ({ items: [{ value: "a", label: "A" }] }),

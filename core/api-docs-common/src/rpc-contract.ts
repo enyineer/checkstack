@@ -73,4 +73,4 @@ export const apiDocsContract = {
     .output(EndpointDetailSchema),
 };
 
-export const ApiDocsApi = createClientDefinition(apiDocsContract, pluginMetadata);
+export const ApiDocsApi = createClientDefinition({ plugin: pluginMetadata, contract: apiDocsContract });

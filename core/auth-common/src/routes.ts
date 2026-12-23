@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import {
   createRoutes,
   mergeRoutes,
@@ -21,29 +22,32 @@ const AUTH_FLOW = {
  * (emailed links and the OAuth consent page must never move); profile and
  * access management are Settings pages.
  */
-const authFlowRoutes = createRoutes("auth", {
-    login: { path: "/login", ia: AUTH_FLOW },
-    register: { path: "/register", ia: AUTH_FLOW },
-    error: { path: "/error", ia: AUTH_FLOW },
-    forgotPassword: { path: "/forgot-password", ia: AUTH_FLOW },
-    resetPassword: { path: "/reset-password", ia: AUTH_FLOW },
-    onboarding: { path: "/onboarding", ia: AUTH_FLOW },
-    /**
-     * OAuth 2.1 consent screen for the AI platform's Authorization Server.
-     * Better Auth's OAuth Provider redirects the interactive authorization-code
-     * flow here (`consentPage: "/auth/oauth-consent"`) with `consent_code`,
-     * `client_id`, and `scope` query params; the page POSTs the decision to
-     * `/api/auth/oauth2/consent` and follows the returned `redirectURI`.
-     */
-    oauthConsent: { path: "/oauth-consent", ia: AUTH_FLOW },
-    /**
-     * "This wasn't me": a link code message links here so the owner of the
-     * existing account can deny a sign-in that tried to connect to it.
-     */
-    linkRequestNotMe: {
-      path: "/link-requests/:requestId/not-me",
-      ia: AUTH_FLOW,
-    },
+const authFlowRoutes = createRoutes({
+  plugin: pluginMetadata,
+  routes: {
+      login: { path: "/login", ia: AUTH_FLOW },
+      register: { path: "/register", ia: AUTH_FLOW },
+      error: { path: "/error", ia: AUTH_FLOW },
+      forgotPassword: { path: "/forgot-password", ia: AUTH_FLOW },
+      resetPassword: { path: "/reset-password", ia: AUTH_FLOW },
+      onboarding: { path: "/onboarding", ia: AUTH_FLOW },
+      /**
+       * OAuth 2.1 consent screen for the AI platform's Authorization Server.
+       * Better Auth's OAuth Provider redirects the interactive authorization-code
+       * flow here (`consentPage: "/auth/oauth-consent"`) with `consent_code`,
+       * `client_id`, and `scope` query params; the page POSTs the decision to
+       * `/api/auth/oauth2/consent` and follows the returned `redirectURI`.
+       */
+      oauthConsent: { path: "/oauth-consent", ia: AUTH_FLOW },
+      /**
+       * "This wasn't me": a link code message links here so the owner of the
+       * existing account can deny a sign-in that tried to connect to it.
+       */
+      linkRequestNotMe: {
+        path: "/link-requests/:requestId/not-me",
+        ia: AUTH_FLOW,
+      },
+  },
 });
 
 // The settings pages' routes come from their descriptors (see `settings.ts`):

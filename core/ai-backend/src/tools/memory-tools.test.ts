@@ -49,7 +49,9 @@ function fakeStore(over: Partial<AiMemoryStore> = {}): AiMemoryStore {
 }
 
 /** Stand-in for the system access rules the owning plugin contributes. */
-const testSystemAccess = defineResource({ pluginId: "catalog" }, "system", { label: "System", labelPlural: "Systems", levels: {
+const testSystemAccess = defineResource({
+  plugin: { pluginId: "catalog" },
+  id: "system", label: "System", labelPlural: "Systems", levels: {
     read: { description: "View systems" },
     manage: { description: "Manage systems" },
   } }).rules;

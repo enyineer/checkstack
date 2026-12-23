@@ -37,7 +37,7 @@ let pool: TestDb<typeof schema>["pool"];
 const fakeIncidents = { pluginId: "fakeincident" };
 const fakeIncidentLink = defineProblemLinkType({
   plugin: fakeIncidents,
-  localId: "incident",
+  id: "incident",
   label: "Incident",
   gate: { by: "resource", resourceType: fixtureSystemType, rule: fixtureSystemRead },
   href: (id) => `/incidents/${id}`,

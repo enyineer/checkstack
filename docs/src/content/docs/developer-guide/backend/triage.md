@@ -66,7 +66,8 @@ Triage names no domain kind. Each source declares its kinds with `defineTriageIs
 import { defineTriageIssueKind } from "@checkstack/triage-common";
 
 export const INCIDENT_TRIAGE_KIND = defineTriageIssueKind({
-  id: "incident.incident",
+  plugin: pluginMetadata,
+  id: "incident",
   label: "Incident", // row label on Home
   reason: "Open incident", // the verdict reason when it drives a status
   primaryActionLabel: "Open incident", // the group's primary action links here
@@ -74,7 +75,8 @@ export const INCIDENT_TRIAGE_KIND = defineTriageIssueKind({
 });
 
 export const MAINTENANCE_TRIAGE_KIND = defineTriageIssueKind({
-  id: "maintenance.maintenance",
+  plugin: pluginMetadata,
+  id: "maintenance",
   label: "Maintenance",
   reason: "Maintenance",
   demotes: ["healthcheck.check"], // check issues are expected during a maintenance

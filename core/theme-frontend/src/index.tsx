@@ -13,7 +13,7 @@ import { NavbarThemeToggle } from "./components/NavbarThemeToggle";
 import { NavbarPerformanceToggle } from "./components/NavbarPerformanceToggle";
 import { UiPreferencesSynchronizer } from "./components/UiPreferencesSynchronizer";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 export {
   useUiPreferences,

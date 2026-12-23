@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/voice-common";
 import { createExtensionPoint, defineHook } from "@checkstack/backend-api";
 import type {
   ConnectionTestOutcome,
@@ -202,7 +203,8 @@ export interface TtsEngineExtensionPoint {
 /** Contribute a text-to-speech engine that turns call prompts into telephony audio. */
 export const ttsEngineExtensionPoint =
   createExtensionPoint<TtsEngineExtensionPoint>({
-    id: "voice.ttsEngine",
+    plugin: pluginMetadata,
+    id: "ttsEngine",
     contributions: { register: { ids: "local" } },
     description:
       "Contribute a text-to-speech engine that turns call prompts into telephony audio.",
@@ -325,7 +327,8 @@ export interface VoiceProviderExtensionPoint {
 /** Contribute a voice provider (SIP, Twilio, ...) that places phone calls and reports what happens on them. */
 export const voiceProviderExtensionPoint =
   createExtensionPoint<VoiceProviderExtensionPoint>({
-    id: "voice.provider",
+    plugin: pluginMetadata,
+    id: "provider",
     contributions: { register: { ids: "local" } },
     description:
       "Contribute a voice provider (SIP, Twilio, ...) that places phone calls and reports what happens on them.",
@@ -399,7 +402,8 @@ export interface SpeechToTextEngineExtensionPoint {
 /** Contribute a speech-to-text engine that turns a caller's spoken answer into text. */
 export const speechToTextEngineExtensionPoint =
   createExtensionPoint<SpeechToTextEngineExtensionPoint>({
-    id: "voice.speechToText",
+    plugin: pluginMetadata,
+    id: "speechToText",
     contributions: { register: { ids: "local" } },
     description:
       "Contribute a speech-to-text engine that turns a caller's spoken answer into text.",
@@ -489,7 +493,8 @@ export interface CallConversationEngineExtensionPoint {
 /** Contribute the assistant that writes assistant-composed call texts and understands spoken replies. */
 export const callConversationEngineExtensionPoint =
   createExtensionPoint<CallConversationEngineExtensionPoint>({
-    id: "voice.callConversation",
+    plugin: pluginMetadata,
+    id: "callConversation",
     contributions: { register: { ids: "local" } },
     description:
       "Contribute the assistant that writes assistant-composed call texts and understands spoken replies.",
@@ -551,7 +556,8 @@ export const KNOWN_CALL_OUTCOMES = [
  */
 export const voiceHooks = {
   callFinished: defineHook({
-    id: "voice.call.finished",
+    plugin: pluginMetadata,
+    id: "call.finished",
     version: 1,
     description: "A voice call finished, with its outcome and final status.",
     payload: zod.object({
@@ -571,7 +577,8 @@ export const voiceHooks = {
    * volume when it arrives. Broadcast.
    */
   speechLibraryChanged: defineHook({
-    id: "voice.speech-library.changed",
+    plugin: pluginMetadata,
+    id: "speech-library.changed",
     legacyIds: ["voice.speechLibrary.changed"],
     version: 1,
     description:

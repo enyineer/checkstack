@@ -67,7 +67,7 @@ const testPlugin = testPluginMetadata({ pluginId: "test" });
 // ─── Sample fixtures ─────────────────────────────────────────────────────
 
 const samplePayloadSchema = z.object({ incidentId: z.string() });
-const sampleHook = defineHook({ id: "incident.created", payload: z.custom<{ incidentId: string }>() });
+const sampleHook = defineHook({ plugin: { pluginId: "incident" }, id: "created", payload: z.custom<{ incidentId: string }>() });
 
 const sampleTrigger = defineTrigger({
   id: "incident.created",

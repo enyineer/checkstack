@@ -12,7 +12,7 @@ import {
 import { queueLagEvidence } from "./problem-evidence";
 import { queueStoryLinkResolver } from "./story-links";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 const loadPage = () =>
   import("./pages/QueueAndCachePage").then((m) => ({

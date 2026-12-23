@@ -75,7 +75,7 @@ describe("buildAutomationSpecSchemaDocumentation", () => {
         id: "incident.created",
         label: "Incident created",
         payloadSchema: z.object({ incidentId: z.string() }),
-        hook: defineHook({ id: "incident.created", payload: z.custom<{ incidentId: string }>() }),
+        hook: defineHook({ plugin: { pluginId: "incident" }, id: "created", payload: z.custom<{ incidentId: string }>() }),
       }),
       testPlugin,
     );

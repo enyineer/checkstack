@@ -15,7 +15,7 @@ import {
 } from "@checkstack/command-common";
 import { NavbarSearch } from "./components/NavbarSearch";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 // =============================================================================

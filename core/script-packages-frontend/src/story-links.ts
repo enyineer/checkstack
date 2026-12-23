@@ -13,7 +13,7 @@ import {
  * the caller may read script packages (one call) and supplies the page.
  */
 export const scriptPackagesStoryLinkResolver = defineStoryLinkResolver({
-  scope: extensionScope(pluginMetadata),
+  scope: extensionScope({ plugin: pluginMetadata }),
   namespace: "script-packages",
   resolve: async ({ links, client }) => {
     const readable = await client(ScriptPackagesApi)

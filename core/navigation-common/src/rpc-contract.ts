@@ -228,7 +228,4 @@ export const navigationContract = {
  * Client definition for type-safe `forPlugin` usage:
  * `const client = rpcApi.forPlugin(NavigationApi);`
  */
-export const NavigationApi = createClientDefinition(
-  navigationContract,
-  pluginMetadata,
-);
+export const NavigationApi = createClientDefinition({ plugin: pluginMetadata, contract: navigationContract });

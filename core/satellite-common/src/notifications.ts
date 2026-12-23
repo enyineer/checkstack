@@ -1,7 +1,7 @@
 import {
   createCollapseKeyBuilder,
   createSubjectKindBuilder,
-  createAlertTypeFactory,
+  defineAlertType,
   defineNotificationTarget,
 } from "@checkstack/notification-common";
 import { pluginMetadata } from "./plugin-metadata";
@@ -20,10 +20,7 @@ export interface SatelliteResource {
  * Keyed per satellite so a flapping link replaces its own previous notice
  * rather than stacking one per transition.
  */
-export const satelliteCollapseKey = createCollapseKeyBuilder(
-  pluginMetadata,
-  "connection",
-);
+export const satelliteCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "connection" });
 
 /**
  * The "satellite" target type. Resources are the rows of the satellites table;
@@ -31,8 +28,8 @@ export const satelliteCollapseKey = createCollapseKeyBuilder(
  * create/rename/delete.
  */
 export const satelliteTarget = defineNotificationTarget({
-  pluginMetadata,
-  localId: "satellite",
+  plugin: pluginMetadata,
+  id: "satellite",
   resourceKind: "satellite",
   keyOf: ({ satelliteId }: SatelliteResource) => satelliteId,
   labelOf: ({ satelliteName }) => satelliteName,
@@ -43,15 +40,11 @@ export const satelliteTarget = defineNotificationTarget({
  * Names the satellite a notification is ABOUT, so a digest or a chat card can
  * group and label it without parsing the body.
  */
-export const createSatelliteSubject = createSubjectKindBuilder(
-  pluginMetadata,
-  "satellite",
-);
-
-const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
+export const createSatelliteSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "satellite" });
 
 export const satelliteAlertType = defineAlertType({
-  localId: "connectivity",
+  plugin: pluginMetadata,
+  id: "connectivity",
   about: [satelliteTarget],
   display: {
     title: "Satellite connectivity",

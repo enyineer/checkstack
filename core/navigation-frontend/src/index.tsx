@@ -19,7 +19,7 @@ import {
 } from "./components/Headless";
 import { FindabilityRecorder } from "./components/FindabilityRecorder";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 export { hrefForTarget, targetForPage } from "./nav-target.logic";

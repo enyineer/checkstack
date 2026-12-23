@@ -33,7 +33,7 @@ const incidentPayload = z.object({
   incidentId: z.string(),
   severity: z.enum(["info", "degraded", "critical"]),
 });
-const incidentHook = defineHook({ id: "incident.created", payload: z.custom<z.infer<typeof incidentPayload>>() });
+const incidentHook = defineHook({ plugin: { pluginId: "incident" }, id: "created", payload: z.custom<z.infer<typeof incidentPayload>>() });
 
 const jiraConfig = z.object({
   projectKey: z.string().max(100).describe("Project"),

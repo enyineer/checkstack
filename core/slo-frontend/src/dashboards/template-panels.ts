@@ -5,7 +5,7 @@ import {
   sloObjectivesDataSourceSpec,
 } from "@checkstack/slo-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 const SLO = sloObjectivesDataSourceSpec.dataSourceId;
 
 /** The SLO panel of the dashboards "Service overview" starter template. */

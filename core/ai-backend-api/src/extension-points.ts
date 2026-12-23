@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/ai-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { AiSkillDefinitionInput } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "./tool";
@@ -33,7 +34,8 @@ export interface AiToolExtensionPoint {
  * projected automatically from contract `ai` metadata).
  */
 export const aiToolExtensionPoint = createExtensionPoint<AiToolExtensionPoint>({
-  id: "ai.tool",
+  plugin: pluginMetadata,
+  id: "tool",
     contributions: { register: { ids: "either", idAt: "tool.name" } },
   description: "Register a hand-authored AI tool (a curated composite beyond the tools projected automatically from contract `ai` metadata).",
   since: "1.0.0",
@@ -56,7 +58,8 @@ export interface AiSkillExtensionPoint {
  */
 export const aiSkillExtensionPoint =
 createExtensionPoint<AiSkillExtensionPoint>({
-    id: "ai.skill",
+    plugin: pluginMetadata,
+    id: "skill",
     contributions: { register: { ids: "qualified" } },
     description: "Contribute a builtin AI skill, a reusable prompt template shown in the chat skill picker.",
     since: "1.0.0",
@@ -81,7 +84,8 @@ export interface AiGuidanceExtensionPoint {
  */
 export const aiGuidanceExtensionPoint =
 createExtensionPoint<AiGuidanceExtensionPoint>({
-    id: "ai.guidance",
+    plugin: pluginMetadata,
+    id: "guidance",
     contributions: { register: { ids: "given" } },
     description: "Contribute a domain guidance section (how to use a plugin's AI tools well) to the chat prompt, MCP instructions and `ai.getGuidance`.",
     since: "1.0.0",
@@ -95,7 +99,8 @@ createExtensionPoint<AiGuidanceExtensionPoint>({
  */
 export const aiSystemScopeExtensionPoint =
 createExtensionPoint<AiSystemScopeExtensionPoint>({
-    id: "ai.systemScope",
+    plugin: pluginMetadata,
+    id: "systemScope",
     contributions: { register: "call" },
     description: "Supply the access rules that gate acting on a scope kind (a catalog system), and the system deletions that remove its memories, so scoped AI memories can be authorized and cleaned up without ai-backend importing the...",
     since: "1.0.0",
@@ -117,7 +122,8 @@ export interface AiScriptContextExtensionPoint {
  */
 export const aiScriptContextExtensionPoint =
   createExtensionPoint<AiScriptContextExtensionPoint>({
-    id: "ai.scriptContext",
+    plugin: pluginMetadata,
+    id: "scriptContext",
     contributions: { register: { ids: "legacy", idAt: "context.id" } },
     description: "Contribute a script context (where a script lives, with its SDK module, env table and starter) so the AI assistant can ground and test scripts for it.",
     since: "1.0.0",

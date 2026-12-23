@@ -9,10 +9,7 @@ import { createSlot, type CarriesBareAccessRule } from "./slots";
  * route admits saw a dead link or a missing section. `createSlot` rejects such
  * metadata at compile time; these cases prove it (`bun run typecheck`).
  */
-const rule = defineAccessRule(
-  { pluginId: "widgets" },
-  { label: "Widget", labelPlural: "Widgets", resource: "widget", level: "read", description: "View widgets" },
-);
+const rule = defineAccessRule({ plugin: { pluginId: "widgets" }, label: "Widget", labelPlural: "Widgets", resource: "widget", level: "read", description: "View widgets" });
 
 interface GoodMetadata {
   id: string;
@@ -41,25 +38,25 @@ interface ListedRuleMetadata {
 }
 
 // A gate is fine, even one that names rules (`anyRule`).
-const good = createSlot<undefined, GoodMetadata>("test.good");
-const gateWithRules = createSlot<undefined, { gate: Gate }>("test.gate-rules");
+const good = createSlot<undefined, GoodMetadata>({ plugin: { pluginId: "test" }, id: "good" });
+const gateWithRules = createSlot<undefined, { gate: Gate }>({ plugin: { pluginId: "test" }, id: "gate-rules" });
 
 // @ts-expect-error a bare AccessRule property
-const bare = createSlot<undefined, BareRuleMetadata>("test.bare");
+const bare = createSlot<undefined, BareRuleMetadata>({ plugin: { pluginId: "test" }, id: "bare" });
 // @ts-expect-error an AccessRule nested in an object property
-const nested = createSlot<undefined, NestedRuleMetadata>("test.nested");
+const nested = createSlot<undefined, NestedRuleMetadata>({ plugin: { pluginId: "test" }, id: "nested" });
 // @ts-expect-error an AccessRule returned by a function property
-const returned = createSlot<undefined, ReturnedRuleMetadata>("test.returned");
+const returned = createSlot<undefined, ReturnedRuleMetadata>({ plugin: { pluginId: "test" }, id: "returned" });
 // @ts-expect-error an array of AccessRules
-const listed = createSlot<undefined, ListedRuleMetadata>("test.listed");
+const listed = createSlot<undefined, ListedRuleMetadata>({ plugin: { pluginId: "test" }, id: "listed" });
 
 // A context field named `key` or `ref` would be swallowed by React (the context
 // is spread into the filler's props).
 // @ts-expect-error `key` is reserved by React
-const keyedContext = createSlot<{ key: string }>("test.keyed-context");
+const keyedContext = createSlot<{ key: string }>({ plugin: { pluginId: "test" }, id: "keyed-context" });
 // @ts-expect-error `ref` is reserved by React
-const refContext = createSlot<{ ref: string }>("test.ref-context");
-const fineContext = createSlot<{ systemKey: string; children: string }>("test.fine-context");
+const refContext = createSlot<{ ref: string }>({ plugin: { pluginId: "test" }, id: "ref-context" });
+const fineContext = createSlot<{ systemKey: string; children: string }>({ plugin: { pluginId: "test" }, id: "fine-context" });
 
 describe("slot context guard", () => {
   it("keeps the slots declared above as plain definitions at runtime", () => {

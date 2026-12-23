@@ -53,7 +53,7 @@ export interface SignalsExplorerTabMetadata {
 export const SignalsExplorerTabSlot = createSlot<
   SignalsExplorerTabContext,
   SignalsExplorerTabMetadata
->("telemetry.signals-explorer.tab");
+>({ plugin: pluginMetadata, id: "signals-explorer.tab" });
 ```
 
 - **`access`** gates the tab with `useCanAccessType`: the global rule OR any team grant on `objectType`. Use your stream type's read rule and resource type; the multi-stream reads are `listKey`-scoped, so a team grant on one stream is enough.
@@ -120,7 +120,7 @@ Log search is one keyset-paginated SQL query over `(stream_id, ts desc, id desc)
 import { extensionScope } from "@checkstack/frontend-api";
 import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 ext.slot(SignalsExplorerTabSlot, {
   id: "signals-tab",

@@ -2,7 +2,7 @@ import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { catalogSystemTarget } from "@checkstack/catalog-common";
 import {
-  createAlertTypeFactory,
+  defineAlertType,
   createCollapseKeyBuilder,
   createSubjectKindBuilder,
 } from "@checkstack/notification-common";
@@ -30,7 +30,7 @@ export const TraceErrorSpikeEvidenceSchema = z.object({
  */
 export const traceErrorSpikeProblem = defineProblemKind({
   plugin: pluginMetadata,
-  localId: "error-spike",
+  id: "error-spike",
   label: "Trace error spike",
   description: "A trace stream recorded far more error spans in one minute than usual.",
   icon: "Waypoints",
@@ -45,14 +45,13 @@ export const traceErrorSpikeProblem = defineProblemKind({
   recovery: { defaultMs: 15 * 60_000, clear: "quiet" },
 });
 
-const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
-
 /**
  * Alerts about trace streams (error spikes), delivered to followers of the
  * systems the stream is linked to.
  */
 export const tracestreamAlertType = defineAlertType({
-  localId: "stream-alerts",
+  plugin: pluginMetadata,
+  id: "stream-alerts",
   about: [catalogSystemTarget],
   display: {
     title: "Trace stream alerts",
@@ -62,7 +61,7 @@ export const tracestreamAlertType = defineAlertType({
 });
 
 /** Collapse key of a stream's problem thread (per stream and environment). */
-export const tracestreamProblemCollapseKey = createCollapseKeyBuilder(pluginMetadata, "problem");
+export const tracestreamProblemCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "problem" });
 
 /** Names the trace stream a problem notification is about. */
-export const createTraceStreamSubject = createSubjectKindBuilder(pluginMetadata, "stream");
+export const createTraceStreamSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "stream" });

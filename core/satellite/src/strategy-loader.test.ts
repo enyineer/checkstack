@@ -62,7 +62,7 @@ describe("loadStrategies", () => {
   test("a service the satellite does not have fails the load by name", () => {
     expect(() =>
       resolveSatelliteDeps({
-        deps: { other: createServiceRef<object>("acme.other") },
+        deps: { other: createServiceRef<object>({ plugin: { pluginId: "acme" }, id: "other" }) },
         services,
         logger: createMockLogger(),
       }),

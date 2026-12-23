@@ -2,6 +2,7 @@
 // RPC PROCEDURE METADATA
 // =============================================================================
 
+import type { PluginMetadata } from "./plugin-metadata";
 import type { Text } from "./text";
 import type { AccessRule, InstanceAccess, ResourceType } from "./access-utils";
 
@@ -63,24 +64,24 @@ declare const AI_TOOL_REF: unique symbol;
  * A typed reference to a hand-authored AI tool. Declared ONCE with
  * {@link defineAiToolRef} in the owning plugin's `*-common`; the contract names
  * it (`ai: { handTool: ref }`) and the backend registers the tool under
- * `ref.name`, so renaming the tool is one edit and a stale reference fails to
+ * `ref.id`, so renaming the tool is one edit and a stale reference fails to
  * compile (there is no string to drift).
  */
 export interface AiToolRef {
   readonly [AI_TOOL_REF]: true;
-  /** Fully qualified tool name, `<pluginId>.<name>`. */
-  readonly name: string;
+  /** The full tool id, `<pluginId>.<id>` (also its name on MCP). */
+  readonly id: string;
 }
 
-/** Declare the hand-authored tool `<pluginId>.<name>`. */
+/** Declare the hand-authored tool `<pluginId>.<id>`. */
 export function defineAiToolRef({
-  pluginId,
-  name,
+  plugin,
+  id,
 }: {
-  pluginId: string;
-  name: string;
+  plugin: Pick<PluginMetadata, "pluginId">;
+  id: string;
 }): AiToolRef {
-  return { name: `${pluginId}.${name}` } as AiToolRef;
+  return { id: `${plugin.pluginId}.${id}` } as AiToolRef;
 }
 
 /**

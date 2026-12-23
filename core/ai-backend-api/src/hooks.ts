@@ -1,5 +1,5 @@
 import { defineHook } from "@checkstack/backend-api";
-import { AiToolEffectSchema } from "@checkstack/ai-common";
+import { AiToolEffectSchema, pluginMetadata } from "@checkstack/ai-common";
 import { z } from "zod";
 
 /**
@@ -36,7 +36,8 @@ export const AiToolCalledPayloadSchema = z.object({
 export const aiHooks = {
   /** Emitted for every tool invocation (propose / apply / read). */
   toolCalled: defineHook({
-    id: "ai.tool.called",
+    plugin: pluginMetadata,
+    id: "tool.called",
     legacyIds: ["ai.toolCalled"],
     version: 1,
     description: "An AI tool was called.",

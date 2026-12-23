@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/auth-common";
 import { createApiRef, type AccessFailure } from "@checkstack/frontend-api";
 import type {
   AuthStrategyDto,
@@ -85,7 +86,7 @@ export interface AuthApi {
   };
 }
 
-export const authApiRef = createApiRef<AuthApi>("auth.api");
+export const authApiRef = createApiRef<AuthApi>({ plugin: pluginMetadata, id: "api" });
 
 /**
  * A safe, inert default implementation registered by the host BEFORE the auth

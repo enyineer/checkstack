@@ -130,4 +130,4 @@ export const queueContract = {
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(QueueApi);
-export const QueueApi = createClientDefinition(queueContract, pluginMetadata);
+export const QueueApi = createClientDefinition({ plugin: pluginMetadata, contract: queueContract });

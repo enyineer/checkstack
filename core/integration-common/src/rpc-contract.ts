@@ -318,7 +318,4 @@ export const integrationContract = {
   ),
 };
 
-export const IntegrationApi = createClientDefinition(
-  integrationContract,
-  pluginMetadata,
-);
+export const IntegrationApi = createClientDefinition({ plugin: pluginMetadata, contract: integrationContract });

@@ -408,4 +408,4 @@ export const backstageContract = {
 };
 
 /** Client definition for type-safe `usePluginClient` usage. */
-export const BackstageApi = createClientDefinition(backstageContract, pluginMetadata);
+export const BackstageApi = createClientDefinition({ plugin: pluginMetadata, contract: backstageContract });

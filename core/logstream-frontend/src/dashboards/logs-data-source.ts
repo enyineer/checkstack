@@ -10,7 +10,7 @@ import {
 } from "./logs-data-source.logic";
 import { useLogsQueryData } from "./useLogsQueryData";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /**
  * `logstream.logs` - log lines, severity volume and top-pattern volume of a

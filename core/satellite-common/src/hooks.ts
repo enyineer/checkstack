@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { defineHook } from "@checkstack/common";
 
@@ -13,7 +14,8 @@ export const satelliteHooks = {
    * scrub this satellite's ID from all systemHealthChecks.satelliteIds arrays.
    */
   satelliteRemoved: defineHook({
-    id: "satellite.satellite.removed",
+    plugin: pluginMetadata,
+    id: "satellite.removed",
     legacyIds: ["satellite.removed"],
     version: 1,
     description: "A satellite was removed.",

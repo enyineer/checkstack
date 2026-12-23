@@ -2,7 +2,7 @@ import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { catalogSystemTarget } from "@checkstack/catalog-common";
 import {
-  createAlertTypeFactory,
+  defineAlertType,
   createCollapseKeyBuilder,
   createSubjectKindBuilder,
 } from "@checkstack/notification-common";
@@ -28,7 +28,7 @@ export const MetricScrapeFailingEvidenceSchema = z.object({
  */
 export const metricScrapeFailingProblem = defineProblemKind({
   plugin: pluginMetadata,
-  localId: "scrape-failing",
+  id: "scrape-failing",
   label: "Metric scrape failing",
   description: "A scrape target of a metric stream keeps failing, so the stream gets no data.",
   icon: "ChartNoAxesColumn",
@@ -47,14 +47,13 @@ export const metricScrapeFailingProblem = defineProblemKind({
   recovery: { defaultMs: 5 * 60_000 },
 });
 
-const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
-
 /**
  * Alerts about metric streams (failing scrapes), delivered to followers of
  * the systems the stream is linked to.
  */
 export const metricstreamAlertType = defineAlertType({
-  localId: "stream-alerts",
+  plugin: pluginMetadata,
+  id: "stream-alerts",
   about: [catalogSystemTarget],
   display: {
     title: "Metric stream alerts",
@@ -64,7 +63,7 @@ export const metricstreamAlertType = defineAlertType({
 });
 
 /** Collapse key of a stream's problem thread (per stream and source). */
-export const metricstreamProblemCollapseKey = createCollapseKeyBuilder(pluginMetadata, "problem");
+export const metricstreamProblemCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "problem" });
 
 /** Names the metric stream a problem notification is about. */
-export const createMetricStreamSubject = createSubjectKindBuilder(pluginMetadata, "stream");
+export const createMetricStreamSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "stream" });

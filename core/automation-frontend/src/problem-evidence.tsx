@@ -7,7 +7,7 @@ import {
   automationRunFailingProblem,
 } from "@checkstack/automation-common";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /** "Automation failing" evidence: the failing run and its error. */
 export const automationRunFailingEvidence = defineProblemEvidenceRenderer({

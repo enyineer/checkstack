@@ -6,6 +6,7 @@ import {
   tracestreamResourceTypes,
   tracestreamRoutes,
   type TracestreamSignalEventType,
+  pluginMetadata,
 } from "@checkstack/tracestream-common";
 import {
   createLinkedStreamTriageSource,
@@ -22,7 +23,8 @@ import { createSystemLinkStore } from "./storage/postgres/system-links";
  * The triage issue kind this plugin reports.
  */
 export const TRACE_TRIAGE_KIND = defineTriageIssueKind({
-  id: "tracestream.trace",
+  plugin: pluginMetadata,
+  id: "trace",
   label: "Trace",
   reason: "Trace alert",
 });

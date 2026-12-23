@@ -10,7 +10,7 @@ export const logstreamTourContribution = defineTourContribution({
   chapters: [
   defineTourChapter({
     plugin: pluginMetadata,
-    key: "logs",
+    id: "logs",
     title: "Logs",
     promise: "Search the logs your systems write and spot repeating messages.",
     order: 70,

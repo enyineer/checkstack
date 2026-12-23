@@ -10,7 +10,7 @@ import { defineContributedTourChapter, defineTourContribution } from "./tour";
  */
 export const firstStepsChapter = defineContributedTourChapter({
   plugin: pluginMetadata,
-  key: "first-steps",
+  id: "first-steps",
   title: "First steps",
   promise: "The first things to do in Checkstack, picked for your access.",
   levelPromise: "A few steps to bring Checkstack to life.",

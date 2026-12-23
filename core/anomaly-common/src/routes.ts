@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createRoutes, IaNodes } from "@checkstack/common";
 
 /**
@@ -5,9 +6,10 @@ import { createRoutes, IaNodes } from "@checkstack/common";
  * with two tabs: Detected (the default) and Settings (`?tab=rules`). Filters
  * live in the URL (`?system=<id>`, `?view=`).
  */
-export const anomalyRoutes = createRoutes(
-  "anomaly",
-  {
+export const anomalyRoutes = createRoutes({
+  plugin: pluginMetadata,
+  mount: "/anomalies",
+  routes: {
     index: {
       path: "/",
       ia: {
@@ -24,5 +26,4 @@ export const anomalyRoutes = createRoutes(
       },
     },
   },
-  { mount: "/anomalies" },
-);
+});

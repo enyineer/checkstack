@@ -32,7 +32,7 @@ import { ProblemsApi } from "@checkstack/problems-common";
 import { triageContract } from "@checkstack/triage-common";
 import { HomeReliabilitySection } from "./home/HomeReliabilitySection";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 export default createFrontendPlugin({

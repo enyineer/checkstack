@@ -34,7 +34,7 @@ describe("defineFlowNodeEditor", () => {
   it("qualifies the local id with the plugin and fills the slot's metadata", () => {
     const Editor = (_props: FlowNodeEditorProps) => null;
     const extension = defineFlowNodeEditor({
-      scope: extensionScope(pluginMetadata),
+      scope: extensionScope({ plugin: pluginMetadata }),
       id: "menu",
       component: Editor,
       summary: ({ node }) => `Menu ${String(node.message)}`,
@@ -52,7 +52,7 @@ describe("defineFlowNodeEditor", () => {
 
   it("leaves the summary out when the plugin gives none (the editor falls back to the node type's text field)", () => {
     const extension = defineFlowNodeEditor({
-      scope: extensionScope(pluginMetadata),
+      scope: extensionScope({ plugin: pluginMetadata }),
       id: "menu",
       component: () => null,
     });

@@ -10,20 +10,20 @@ import {
 } from "./roles-service";
 import type { RoleRecord, RoleRepository } from "./role-repository";
 
-const read = defineAccessRule({ pluginId: "blog" }, { label: "Post", labelPlural: "Posts", resource: "post", level: "read", description: "Read" });
-const operate = defineAccessRule({ pluginId: "blog" }, { label: "Post", labelPlural: "Posts", resource: "post", level: "operate", description: "Operate" });
-const manage = defineAccessRule({ pluginId: "blog" }, { label: "Post", labelPlural: "Posts", resource: "post", level: "manage", description: "Manage" });
-const pageRead = defineAccessRule({ pluginId: "blog" }, { label: "Page", labelPlural: "Pages", resource: "page", level: "read", description: "Pages" });
-const caps = defineCapabilities(
-  testPluginMetadata({ pluginId: "blog" }),
-  {
+const read = defineAccessRule({ plugin: { pluginId: "blog" }, label: "Post", labelPlural: "Posts", resource: "post", level: "read", description: "Read" });
+const operate = defineAccessRule({ plugin: { pluginId: "blog" }, label: "Post", labelPlural: "Posts", resource: "post", level: "operate", description: "Operate" });
+const manage = defineAccessRule({ plugin: { pluginId: "blog" }, label: "Post", labelPlural: "Posts", resource: "post", level: "manage", description: "Manage" });
+const pageRead = defineAccessRule({ plugin: { pluginId: "blog" }, label: "Page", labelPlural: "Pages", resource: "page", level: "read", description: "Pages" });
+const caps = defineCapabilities({
+  plugin: testPluginMetadata({ pluginId: "blog" }),
+  capabilities: {
     view: { title: "View", description: "d", level: "view", rules: [read] },
     respond: { title: "Respond", description: "d", level: "operate", rules: [operate], requires: ["view"] },
     edit: { title: "Edit", description: "d", level: "edit", rules: [manage], requires: ["respond"] },
     admin: { title: "Admin posts", description: "d", level: "admin", rules: [manage], requires: ["edit"] },
     pages: { title: "Pages", description: "d", level: "view", rules: [pageRead], publicSafe: true },
   },
-);
+});
 const registry = Object.values(caps);
 const accessRules = [
   { id: "blog.post.read" },

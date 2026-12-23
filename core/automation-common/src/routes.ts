@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import {
   createRoutes,
   IaNodes,
@@ -15,9 +16,10 @@ import { automationSettingsPage } from "./settings";
  * are derived from `automationSettingsPage`.
  */
 export const automationRoutes = mergeRoutes(
-  createRoutes(
-    "automation",
-    {
+  createRoutes({
+    plugin: pluginMetadata,
+    mount: "/automations",
+    routes: {
       list: {
         path: "/",
         ia: {
@@ -75,7 +77,6 @@ export const automationRoutes = mergeRoutes(
         legacy: ["/automation/playground"],
       },
     },
-    { mount: "/automations" },
-  ),
+  }),
   settingsRouteMap(automationSettingsPage),
 );

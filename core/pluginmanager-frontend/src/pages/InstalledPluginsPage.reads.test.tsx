@@ -23,9 +23,7 @@ afterEach(() => cleanup());
 // The install tip reads the session through the auth API (by ref id, so this
 // package needs no dependency on auth-frontend). No session: no tip read.
 const signedOutSession = provideApi(
-  createApiRef<{ useSession: () => { data: null; isPending: boolean } }>(
-    "auth.api",
-  ),
+  createApiRef<{ useSession: () => { data: null; isPending: boolean } }>({ plugin: { pluginId: "auth" }, id: "api" }),
   { useSession: () => ({ data: null, isPending: false }) },
 );
 

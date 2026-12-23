@@ -144,10 +144,7 @@ describe("automation runs as its `runAs` service account", () => {
  * `rpcClient`. Without this, merely being able to author automations would grant
  * the ability to act on any integration.
  */
-const thingManageRule = defineAccessRule(
-  definePluginMetadata(testPluginMetadata({ pluginId: "test" })),
-  { label: "Thing", labelPlural: "Things", resource: "thing", level: "manage", description: "Manage things" },
-);
+const thingManageRule = defineAccessRule({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "test" })), label: "Thing", labelPlural: "Things", resource: "thing", level: "manage", description: "Manage things" });
 
 describe("action requiredAccessRules enforced against runAs", () => {
   /** A probe action that requires `test.thing.manage` to run. */

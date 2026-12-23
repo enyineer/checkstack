@@ -42,7 +42,7 @@ const FOUNDATION_ENTRIES = [
  */
 const ENTRIES = [
   ...FOUNDATION_ENTRIES,
-  ...[...new Bun.Glob("core/*-backend-api/package.json").scanSync({ cwd: ROOT })]
+  ...[...new Bun.Glob("{core,plugins}/{*-backend-api,*-common,common,frontend-api}/package.json").scanSync({ cwd: ROOT })]
     .map((manifest) => path.dirname(manifest))
     .toSorted(),
 ]

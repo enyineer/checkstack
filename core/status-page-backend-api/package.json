@@ -19,6 +19,7 @@
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/status-page-common": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {

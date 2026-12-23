@@ -10,7 +10,7 @@ export const WIDGET_ID = "{{localName}}";
  * widget). The id is PERSISTED in saved dashboard layouts: never change it.
  */
 export const {{localNameCamel}}WidgetSpec = defineDashboardWidgetSpec({
-  pluginMetadata,
+  plugin: pluginMetadata,
   id: WIDGET_ID,
   title: "{{localTitle}}",
   description: "A short greeting for the team. Renders a configurable text.",

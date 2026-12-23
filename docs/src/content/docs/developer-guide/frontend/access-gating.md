@@ -269,7 +269,9 @@ of its `defineResource(...)` declaration (the only place a `ResourceType` is min
 import { defineResource } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
-export const catalogSystemResource = defineResource(pluginMetadata, "system", {
+export const catalogSystemResource = defineResource({
+  plugin: pluginMetadata,
+  id: "system",
   label: "System",
   levels: { read: { description: "View systems" }, manage: { description: "Manage systems" } },
 });

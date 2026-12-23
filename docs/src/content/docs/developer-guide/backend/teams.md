@@ -701,7 +701,7 @@ export const catalogContract = {
 };
 ```
 
-Resource types are derived from the access rule's `resource` and prefixed with the plugin id by the middleware, so `defineResource(pluginMetadata, "system", ...)` in the catalog plugin scopes `catalog.system`. See the `rlac` rules in the repository for the keying rule and the full checklist.
+Resource types are derived from the access rule's `resource` and prefixed with the plugin id by the middleware, so `defineResource({ plugin: pluginMetadata, id: "system", ... })` in the catalog plugin scopes `catalog.system`. See the `rlac` rules in the repository for the keying rule and the full checklist.
 
 ### Access check modes
 
@@ -1159,7 +1159,9 @@ Name the access rule's `resource` the same noun you use for the resource type, t
 // plugins/myplugin-common/src/access.ts
 import { defineResource } from "@checkstack/common";
 
-export const itemResource = defineResource(pluginMetadata, "item", {
+export const itemResource = defineResource({
+  plugin: pluginMetadata,
+  id: "item",
   label: "Item",
   labelPlural: "Items",
   levels: { read: { description: "..." }, manage: { description: "..." } },
@@ -1318,7 +1320,7 @@ In **backend contracts**, use simple resource names without the plugin prefix - 
 
 ```typescript
 // ✅ Backend: Use simple name (auto-prefixed to "catalog.system")
-system: defineResource(pluginMetadata, "system", { label: "System", levels: { read: { /* ... */ }, manage: { /* ... */ } } }),
+system: defineResource({ plugin: pluginMetadata, id: "system", label: "System", levels: { read: { /* ... */ }, manage: { /* ... */ } } }),
 ```
 
 In **frontend components**, use the fully qualified type since there's no middleware context:
@@ -1333,7 +1335,7 @@ is `defineResource(...).type`, which equals
 `qualifyResourceType(pluginId, rule.resource)` by construction, so it always matches the key the RPC middleware checks:
 - `catalog.system`
 - `healthcheck.healthcheck` (the health-check configuration rule is
-  `defineResource(pluginMetadata, "healthcheck", ...)`, so its grants key on `healthcheck.healthcheck`,
+  `defineResource({ plugin: pluginMetadata, id: "healthcheck", ... })`, so its grants key on `healthcheck.healthcheck`,
   exposed as `healthCheckResourceTypes.configuration`)
 - `incident.incident`
 - `maintenance.maintenance`

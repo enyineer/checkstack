@@ -754,7 +754,4 @@ export const maintenanceContract = {
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(MaintenanceApi);
-export const MaintenanceApi = createClientDefinition(
-  maintenanceContract,
-  pluginMetadata,
-);
+export const MaintenanceApi = createClientDefinition({ plugin: pluginMetadata, contract: maintenanceContract });

@@ -4,7 +4,7 @@ import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
 import { satelliteOfflineProblem } from "@checkstack/satellite-common";
 import { FactList, formatDateTime } from "@checkstack/ui";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /** "Satellite offline" evidence: which satellite and when it was last heard from. */
 export const satelliteOfflineEvidence = defineProblemEvidenceRenderer({

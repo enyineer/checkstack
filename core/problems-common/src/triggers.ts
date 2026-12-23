@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pluginMetadata } from "./plugin-metadata";
 import { defineHook, type Hook } from "@checkstack/common";
 import {
   ProblemSeveritySchema,
@@ -71,7 +72,8 @@ const HOOK_EVENT_SEGMENT: Record<ProblemTriggerEvent, string> = {
 
 function problemHook(event: ProblemTriggerEvent): Hook<ProblemTriggerPayload> {
   return defineHook({
-    id: `problems.problem.${HOOK_EVENT_SEGMENT[event]}`,
+    plugin: pluginMetadata,
+    id: `problem.${HOOK_EVENT_SEGMENT[event]}`,
     version: 1,
     // A renamed hook keeps its original id: queued deliveries drain through it
     // and the delivery queue stays pinned to the oldest id.

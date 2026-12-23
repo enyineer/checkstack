@@ -141,7 +141,4 @@ export const outboundProxyContract = {
  * Client definition for type-safe `forPlugin` usage:
  * `const client = rpcApi.forPlugin(OutboundProxyApi);`
  */
-export const OutboundProxyApi = createClientDefinition(
-  outboundProxyContract,
-  pluginMetadata,
-);
+export const OutboundProxyApi = createClientDefinition({ plugin: pluginMetadata, contract: outboundProxyContract });

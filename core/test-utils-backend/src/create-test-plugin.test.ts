@@ -21,7 +21,9 @@ import { createMockRpcClient, mockApi } from "./mock-rpc-client";
 // ---- a small plugin under test -------------------------------------------
 
 const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "widgets" });
-const widgetResource = defineResource(pluginMetadata, "widget", {
+const widgetResource = defineResource({
+  plugin: pluginMetadata,
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: {
@@ -61,27 +63,25 @@ function createWidgetRouter() {
 }
 type WidgetRouter = ReturnType<typeof createWidgetRouter>;
 
-const OtherApi = createClientDefinition(
-  {
+const OtherApi = createClientDefinition({ plugin: testPluginMetadata({ pluginId: "other" }), contract: {
     ping: proc({
       docs: { summary: "Backend-only call", description: "Used by the test." },
       operationType: "query",
       userType: "service",
       access: [],
     }).output(z.object({ pong: z.string() })),
-  },
-  testPluginMetadata({ pluginId: "other" }),
-);
+  } });
 
 interface WidgetsExtensionPoint {
   addKind(kind: { id: string }): void;
 }
 const widgetKindExtensionPoint =
-  createExtensionPoint<WidgetsExtensionPoint>({ id: "widgets.kinds" });
-const someOtherPoint = createExtensionPoint<{ announce(id: string): void }>({ id: "elsewhere.announce" }
+  createExtensionPoint<WidgetsExtensionPoint>({ plugin: { pluginId: "widgets" }, id: "kinds" });
+const someOtherPoint = createExtensionPoint<{ announce(id: string): void }>({ plugin: { pluginId: "elsewhere" }, id: "announce" }
 );
 const userCreated = defineHook({
-  id: "widgets.test.userCreated",
+  plugin: { pluginId: "widgets" },
+  id: "test.userCreated",
   payload: z.object({ userId: z.string() }),
 });
 
@@ -389,7 +389,7 @@ describe("callRouter through a registered router", () => {
 
 describe("createTestPlugin: bound service factories", () => {
   it("records a service the plugin binds per consumer, built for the plugin under test", async () => {
-    const boundRef = createServiceRef<{ owner: string }>("widgets.bound");
+    const boundRef = createServiceRef<{ owner: string }>({ plugin: { pluginId: "widgets" }, id: "bound" });
     const plugin = createBackendPlugin({
       metadata: pluginMetadata,
       register(env) {

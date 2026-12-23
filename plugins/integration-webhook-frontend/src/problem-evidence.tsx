@@ -7,7 +7,7 @@ import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
 import { FactList } from "@checkstack/ui";
 import { webhookDeliveryProblem } from "@checkstack/integration-webhook-common";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /** "Webhook deliveries failing" evidence: the endpoint, the streak and the last error. */
 export const webhookDeliveryEvidence = defineProblemEvidenceRenderer({

@@ -9,7 +9,7 @@ import {
 } from "{{commonImport}}";
 {{#if monorepo}}
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /**
  * Every listed page of this repository belongs to a chapter of the welcome tour

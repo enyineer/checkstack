@@ -10,7 +10,7 @@ import { gitopsTourContribution } from "@checkstack/gitops-common";
 import { gitopsSyncFailingEvidence } from "./problem-evidence";
 import { gitopsStoryLinkResolver } from "./story-links";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 const loadGitOpsPage = () =>
   import("./pages/GitOpsPage").then((m) => ({ default: m.GitOpsPage }));

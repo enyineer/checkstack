@@ -8,7 +8,7 @@ const metadata: PluginMetadata = testPluginMetadata({ pluginId: "core" });
 
 describe("ServiceRegistry resolution precedence", () => {
   it("resolves a factory before a plain instance for the same ref", async () => {
-    const ref = createServiceRef<string>("test.svc");
+    const ref = createServiceRef<string>({ plugin: { pluginId: "test" }, id: "svc" });
     const registry = new ServiceRegistry();
     registry.register(ref, "instance");
     registry.registerFactory(ref, () => "factory");
@@ -18,7 +18,7 @@ describe("ServiceRegistry resolution precedence", () => {
   });
 
   it("returns the registered instance when no factory exists", async () => {
-    const ref = createServiceRef<string>("test.svc.instance-only");
+    const ref = createServiceRef<string>({ plugin: { pluginId: "test" }, id: "svc.instance-only" });
     const registry = new ServiceRegistry();
     registry.register(ref, "instance");
     expect(await registry.get(ref, metadata)).toBe("instance");
@@ -32,7 +32,7 @@ describe("ServiceRegistry resolution precedence", () => {
   // API request 401ed. The fix registers the dev auth as a FACTORY so it
   // wins. This test models that exact wiring on the auth ref.
   it("dev auth registered as a factory overrides a pre-existing production auth factory", async () => {
-    const authRef = createServiceRef<{ kind: string }>("checkstack.auth");
+    const authRef = createServiceRef<{ kind: string }>({ plugin: { pluginId: "checkstack" }, id: "auth" });
     const registry = new ServiceRegistry();
 
     // Production setup: real auth registered as a factory.
@@ -51,7 +51,7 @@ describe("ServiceRegistry resolution precedence", () => {
   });
 
   it("the last provision by the platform wins, instance or factory", async () => {
-    const authRef = createServiceRef<{ kind: string }>("checkstack.auth.legacy");
+    const authRef = createServiceRef<{ kind: string }>({ plugin: { pluginId: "checkstack" }, id: "auth.legacy" });
     const registry = new ServiceRegistry();
     registry.registerFactory(authRef, () => ({ kind: "production" }));
     registry.register(authRef, { kind: "dev" });
@@ -60,11 +60,11 @@ describe("ServiceRegistry resolution precedence", () => {
 });
 
 describe("ServiceRegistry ownership", () => {
-  const ref = createServiceRef<{ v: string }>("acme.store");
+  const ref = createServiceRef<{ v: string }>({ plugin: { pluginId: "acme" }, id: "store" });
 
   it("never lets a plugin replace a service of the platform", () => {
     const registry = new ServiceRegistry();
-    const auth = createServiceRef<{ v: string }>("core.auth");
+    const auth = createServiceRef<{ v: string }>({ plugin: { pluginId: "core" }, id: "auth" });
     registry.register(auth, { v: "real" });
     expect(() => registry.register(auth, { v: "evil" }, { owner: "acme" })).toThrow(
       "Service 'core.auth' is already provided by the platform, so plugin 'acme' cannot provide it too.",

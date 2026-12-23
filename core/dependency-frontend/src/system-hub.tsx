@@ -26,7 +26,7 @@ import { TriageApi } from "@checkstack/triage-common";
 import { addDependencyHref } from "./system-hub.logic";
 import { dependencyMapGate } from "./gates";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 /**

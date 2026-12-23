@@ -23,8 +23,8 @@ import { DeliveryModeSchema, QuietHoursSchema, TimeOfDaySchema } from "./schemas
 /** Hand-authored AI tools of team channels (registered by notification-backend). */
 export const notificationTeamAiTools = {
   proposeTeamChannel: defineAiToolRef({
-    pluginId: pluginMetadata.pluginId,
-    name: "proposeTeamChannel",
+    plugin: pluginMetadata,
+    id: "proposeTeamChannel",
   }),
 };
 

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/telemetry-common";
 import { defineHook } from "@checkstack/backend-api";
 import { z } from "zod";
 
@@ -34,7 +35,8 @@ export type TelemetryPushTokenInvalidatedPayload = z.infer<
 >;
 
 export const telemetryPushTokenInvalidatedHook = defineHook({
-  id: "telemetry.push-token.invalidated",
+  plugin: pluginMetadata,
+  id: "push-token.invalidated",
   version: 1,
   description:
     "A push token's cached ingest verdict must be reconverged on every pod (minted or revoked).",

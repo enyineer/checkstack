@@ -4,6 +4,7 @@ import {
   SystemTabIds,
   defineSystemTab,
   defineSystemTabSection,
+  pluginMetadata,
 } from "@checkstack/catalog-common";
 import {
   AutomationApi,
@@ -16,7 +17,7 @@ import {
   systemRecordsQueryInput,
 } from "./automation-records.logic";
 
-const ext = extensionScope({ pluginId: "catalog", idPrefix: "automation" });
+const ext = extensionScope({ plugin: pluginMetadata, idPrefix: "automation" });
 
 /**
  * Every system hub contribution of the automation plugin: the Automations tab

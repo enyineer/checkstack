@@ -2,7 +2,7 @@ import { createFrontendPlugin, extensionScope } from "@checkstack/frontend-api";
 import { pluginMetadata, WIDGET_ID, {{localNameCamel}}WidgetSpec } from "{{commonImport}}";
 import { {{localNamePascal}}Widget } from "./components/{{localNamePascal}}Widget";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,

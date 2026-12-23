@@ -448,4 +448,4 @@ export const sloContract = {
     ),
 };
 
-export const SloApi = createClientDefinition(sloContract, pluginMetadata);
+export const SloApi = createClientDefinition({ plugin: pluginMetadata, contract: sloContract });

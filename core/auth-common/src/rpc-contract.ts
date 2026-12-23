@@ -3655,7 +3655,7 @@ export const authContract = {
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(AuthApi);
-export const AuthApi = createClientDefinition(authContract, pluginMetadata);
+export const AuthApi = createClientDefinition({ plugin: pluginMetadata, contract: authContract });
 
 /**
  * The caller's own access facts: what the frontend gate evaluator

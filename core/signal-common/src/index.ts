@@ -90,7 +90,7 @@ export type SignalScope<T> =
 /**
  * Factory function for creating type-safe signals.
  *
- * The signal id is constructed as `${pluginMetadata.pluginId}.${event}`
+ * The signal id is constructed as `<pluginId>.<id>`
  * so the owning plugin is encoded into the wire format and the frontend
  * can route invalidations to `[[pluginId]]` automatically.
  *
@@ -99,26 +99,29 @@ export type SignalScope<T> =
  * import { pluginMetadata } from "./plugin-metadata";
  *
  * export const NOTIFICATION_RECEIVED = createSignal({
- *   pluginMetadata,
- *   event: "received",
+ *   plugin: pluginMetadata,
+ *   id: "received", // -> "notification.received"
+ *   scope: "plugin",
  *   payloadSchema: z.object({ id: z.string(), title: z.string() }),
  * });
  * ```
  */
 export function createSignal<T>(props: {
-  pluginMetadata: PluginMetadata;
-  event: string;
+  /** The plugin that sends the signal (its `pluginMetadata`). */
+  plugin: Pick<PluginMetadata, "pluginId">;
+  /** The local id, a past-tense verb or `<noun>.<verb>`. */
+  id: string;
   payloadSchema: z.ZodType<T>;
   /** How the frontend narrows its cache invalidation. See {@link SignalScope}. */
   scope: SignalScope<T>;
   /** See {@link Signal.accessRule}. Omit to keep the signal off anonymous sockets. */
   accessRule?: SignalAccessRule;
 }): Signal<T> {
-  const { pluginMetadata, event, payloadSchema, scope, accessRule } = props;
+  const { plugin, id, payloadSchema, scope, accessRule } = props;
   const resourceKey = scope === "plugin" ? undefined : scope.resourceKey;
   return {
-    id: `${pluginMetadata.pluginId}.${event}`,
-    pluginId: pluginMetadata.pluginId,
+    id: `${plugin.pluginId}.${id}`,
+    pluginId: plugin.pluginId,
     payloadSchema,
     ...(accessRule
       ? {
@@ -306,8 +309,8 @@ const coreSignalsPluginMetadata: PluginMetadata = corePluginMetadata;
  * Never sent for backend-only or common packages.
  */
 export const PLUGIN_INSTALLED = createSignal({
-  pluginMetadata: coreSignalsPluginMetadata,
-  event: "plugin.installed",
+  plugin: coreSignalsPluginMetadata,
+  id: "plugin.installed",
   scope: "plugin",
   payloadSchema: z.object({
     /** npm package name of the frontend remote (resolves `/assets/plugins/<name>/`). */
@@ -327,8 +330,8 @@ export const PLUGIN_INSTALLED = createSignal({
  * registered when it loaded the remote.
  */
 export const PLUGIN_DEREGISTERED = createSignal({
-  pluginMetadata: coreSignalsPluginMetadata,
-  event: "plugin.deregistered",
+  plugin: coreSignalsPluginMetadata,
+  id: "plugin.deregistered",
   scope: "plugin",
   payloadSchema: z.object({
     /** npm package name of the frontend remote that was removed. */

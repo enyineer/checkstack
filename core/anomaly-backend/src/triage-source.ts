@@ -9,6 +9,7 @@ import {
   describeAnomalyObservation,
   type AnomalyDirectionWord,
   type metricAnomalyProblem,
+  pluginMetadata,
 } from "@checkstack/anomaly-common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
@@ -31,7 +32,8 @@ import type { ActiveTriageAnomalyRow } from "./service";
 export const ANOMALY_TRIAGE_SOURCE_ID = "anomaly.issues";
 
 export const ANOMALY_TRIAGE_KIND = defineTriageIssueKind({
-  id: "anomaly.anomaly",
+  plugin: pluginMetadata,
+  id: "anomaly",
   label: "Anomaly",
   reason: "Anomaly",
 });

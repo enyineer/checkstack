@@ -498,4 +498,4 @@ export const triageContract = {
 };
 
 /** Typed client definition: `rpcApi.forPlugin(TriageApi)`. */
-export const TriageApi = createClientDefinition(triageContract, pluginMetadata);
+export const TriageApi = createClientDefinition({ plugin: pluginMetadata, contract: triageContract });

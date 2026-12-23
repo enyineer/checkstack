@@ -22,7 +22,7 @@ export interface PersonaSessionApi {
   signOut: () => Promise<void>;
 }
 
-export const personaSessionApiRef = createApiRef<PersonaSessionApi>("auth.api");
+export const personaSessionApiRef = createApiRef<PersonaSessionApi>({ plugin: { pluginId: "auth" }, id: "api" });
 
 const refused = () =>
   Promise.reject(new Error("Signing in is not available in a rendered test."));

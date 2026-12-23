@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { defineHook } from "@checkstack/common";
 
@@ -32,7 +33,8 @@ export const pageOpenedPayloadSchema = z.object({
   userIds: z.array(z.string()),
 });
 export const pageOpenedHook = defineHook({
-  id: "oncall.page.opened",
+  plugin: pluginMetadata,
+  id: "page.opened",
   version: 1,
   description: "A page was raised by a problem, a person or an automation.",
   payload: pageOpenedPayloadSchema,
@@ -47,7 +49,8 @@ export const pageAcknowledgedPayloadSchema = z.object({
   acknowledgedAt: z.string(),
 });
 export const pageAcknowledgedHook = defineHook({
-  id: "oncall.page.acknowledged",
+  plugin: pluginMetadata,
+  id: "page.acknowledged",
   version: 1,
   description: "Somebody acknowledged a page (fires once per page).",
   payload: pageAcknowledgedPayloadSchema,
@@ -67,7 +70,8 @@ export const pageEscalatedPayloadSchema = z.object({
   reason: z.string().optional(),
 });
 export const pageEscalatedHook = defineHook({
-  id: "oncall.page.escalated",
+  plugin: pluginMetadata,
+  id: "page.escalated",
   version: 1,
   description: "A page moved on to a later level or the next pass because nobody answered in time or somebody asked for it in a phone call.",
   payload: pageEscalatedPayloadSchema,
@@ -82,7 +86,8 @@ export const pageDeclinedPayloadSchema = z.object({
   cycle: z.number().int(),
 });
 export const pageDeclinedHook = defineHook({
-  id: "oncall.page.declined",
+  plugin: pluginMetadata,
+  id: "page.declined",
   version: 1,
   description:
     "Somebody declined a page on a phone call (once per person and level).",
@@ -92,7 +97,8 @@ export const pageDeclinedHook = defineHook({
 /** Nobody answered after the last level of the last pass. */
 export const pageExpiredPayloadSchema = z.object(PageRefPayload);
 export const pageExpiredHook = defineHook({
-  id: "oncall.page.expired",
+  plugin: pluginMetadata,
+  id: "page.expired",
   version: 1,
   description: "Nobody answered a page after the last level of the last pass.",
   payload: pageExpiredPayloadSchema,
@@ -111,7 +117,8 @@ export const onCallChangedPayloadSchema = z.object({
   at: z.string(),
 });
 export const onCallChangedHook = defineHook({
-  id: "oncall.on-call.changed",
+  plugin: pluginMetadata,
+  id: "on-call.changed",
   legacyIds: ["oncall.on-call-changed"],
   version: 1,
   description:

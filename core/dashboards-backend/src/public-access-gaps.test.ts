@@ -3,14 +3,14 @@ import { defineResource, defineCapabilities, testPluginMetadata } from "@checkst
 import { computePublicAccessGaps } from "./public-access-gaps";
 import { testRegistry } from "./ai/test-fixtures";
 
-const dashboardsRules = defineResource({ pluginId: "dashboards" }, "dashboard", { label: "Dashboard", labelPlural: "Dashboards", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
-const metricRules = defineResource({ pluginId: "metricstream" }, "stream", { label: "Stream", labelPlural: "Streams", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
+const dashboardsRules = defineResource({ plugin: { pluginId: "dashboards" }, id: "dashboard", label: "Dashboard", labelPlural: "Dashboards", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
+const metricRules = defineResource({ plugin: { pluginId: "metricstream" }, id: "stream", label: "Stream", labelPlural: "Streams", levels: { read: { description: "r" }, manage: { description: "m" } } }).rules;
 
 const capabilities = [
   ...Object.values(
-    defineCapabilities(
-      testPluginMetadata({ pluginId: "dashboards" }),
-      {
+    defineCapabilities({
+      plugin: testPluginMetadata({ pluginId: "dashboards" }),
+      capabilities: {
         viewPublished: {
           title: "View public dashboards",
           description: "Open public dashboards.",
@@ -19,12 +19,12 @@ const capabilities = [
           publicSafe: true,
         },
       },
-    ),
+    }),
   ),
   ...Object.values(
-    defineCapabilities(
-      testPluginMetadata({ pluginId: "metricstream" }),
-      {
+    defineCapabilities({
+      plugin: testPluginMetadata({ pluginId: "metricstream" }),
+      capabilities: {
         view: {
           title: "View metric streams",
           description: "See metrics.",
@@ -32,7 +32,7 @@ const capabilities = [
           rules: [metricRules.read],
         },
       },
-    ),
+    }),
   ),
 ];
 

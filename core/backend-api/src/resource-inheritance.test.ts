@@ -8,7 +8,9 @@ import {
 
 /** A branded resource type for a test fixture (only `defineResource` mints one). */
 const typeOf = (pluginId: string, noun: string) =>
-  defineResource({ pluginId }, noun, {
+  defineResource({
+    plugin: { pluginId },
+    id: noun,
     label: noun,
     labelPlural: `${noun}s`,
     levels: { read: { description: "read" }, manage: { description: "manage" } },

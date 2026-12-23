@@ -7,12 +7,14 @@ import {
 import { defineTriageIssueKind } from "@checkstack/triage-common";
 
 const testKind = (id: string) =>
-  defineTriageIssueKind({ id, label: id, reason: id });
+  defineTriageIssueKind({
+    plugin: { pluginId: id.split(".")[0] },
+    id: id.split(".")[1],
+    label: id,
+    reason: id,
+  });
 
-const rule = defineAccessRule(
-  { pluginId: "logstream" },
-  { label: "Stream", labelPlural: "Streams", resource: "stream", level: "read", description: "x" },
-);
+const rule = defineAccessRule({ plugin: { pluginId: "logstream" }, label: "Stream", labelPlural: "Streams", resource: "stream", level: "read", description: "x" });
 const events = {
   spike: { severity: "warn" as const, title: "Log error spike" },
 };

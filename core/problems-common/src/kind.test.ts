@@ -14,7 +14,7 @@ describe("defineProblemKind", () => {
     expect(() =>
       defineProblemKind({
         plugin: { pluginId: "p" },
-        localId: "a.b",
+        id: "a.b",
         label: "x",
         description: "x",
         icon: "X",
@@ -44,7 +44,7 @@ describe("defineProblemKind", () => {
   it("types key, evidence and gateId from the definition", () => {
     defineProblemKind({
       plugin: { pluginId: "p" },
-      localId: "typed",
+      id: "typed",
       label: "x",
       description: "x",
       icon: "X",
@@ -109,7 +109,7 @@ describe("problem kind versioned key and evidence", () => {
   });
   const evolved = defineProblemKind({
     plugin: { pluginId: "p" },
-    localId: "evolved",
+    id: "evolved",
     label: "x",
     description: "x",
     icon: "X",

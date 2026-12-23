@@ -157,23 +157,19 @@ type TypedAggregatedBucket<TAggregatedResult> = AggregatedBucketBase & {
 
 ### Register a diagram extension
 
-Create a pre-typed helper with `createDiagramExtensionFactory` in your strategy's FRONTEND package and register one aggregated component with it. The slot, its context types and the factory live in `@checkstack/healthcheck-common`, so a third-party strategy plugin never depends on `@checkstack/healthcheck-frontend` (and never bundles it into its remote). The names below are placeholders for your own plugin:
+Declare the diagram with `defineDiagramExtension` in your strategy's FRONTEND package and register it. The slot, its context types and the helper live in `@checkstack/healthcheck-common`, so a third-party strategy plugin never depends on `@checkstack/healthcheck-frontend` (and never bundles it into its remote). The names below are placeholders for your own plugin:
 
 ```tsx
 // @checkstack/healthcheck-myproto-frontend/src/index.tsx
 import { createFrontendPlugin } from "@checkstack/frontend-api";
-import { createDiagramExtensionFactory } from "@checkstack/healthcheck-common";
-import {
-  pluginMetadata,
-  type MyProtoAggregatedResult,
-} from "@checkstack/healthcheck-myproto-common";
+import { defineDiagramExtension } from "@checkstack/healthcheck-common";
+import { pluginMetadata } from "@checkstack/healthcheck-myproto-common";
 import { MyProtoStatusDistribution } from "./charts/MyProtoStatusDistribution";
 
-const createMyProtoDiagramExtension =
-  createDiagramExtensionFactory<MyProtoAggregatedResult>(pluginMetadata);
-
-const statusDiagram = createMyProtoDiagramExtension({
-  id: "healthcheck-myproto.status-distribution",
+const statusDiagram = defineDiagramExtension({
+  plugin: pluginMetadata,
+  id: "status-distribution", // -> "healthcheck-myproto.status-distribution"
+  // Its props are typed `HealthCheckDiagramSlotContext<MyProtoAggregatedResult>`.
   component: MyProtoStatusDistribution,
 });
 
@@ -183,7 +179,7 @@ export default createFrontendPlugin({
 });
 ```
 
-The factory only renders the component for checks of your plugin's strategies (`ctx.strategyId` is qualified, `<pluginId>.<strategy id>`), so an extension never leaks into another plugin's charts. When your plugin owns several strategies and the diagram fits only one, pass its unqualified id as the second argument: `createDiagramExtensionFactory<MyProtoAggregatedResult>(pluginMetadata, "myproto")`.
+The component renders only for checks of your plugin's strategies (`ctx.strategyId` is qualified, `<pluginId>.<strategy id>`), so an extension never leaks into another plugin's charts. When your plugin owns several strategies and the diagram fits only one, pass the strategy's local id as `strategyId: "myproto"`.
 
 ### Accessing the data directly
 

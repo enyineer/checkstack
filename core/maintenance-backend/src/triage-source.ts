@@ -6,6 +6,7 @@ import {
   maintenanceResourceTypes,
   maintenanceRoutes,
   type MaintenanceWithSystems,
+  pluginMetadata,
 } from "@checkstack/maintenance-common";
 import {
   defineTriageIssueKind,
@@ -27,7 +28,8 @@ import {
  * expected: triage demotes them instead of raising them.
  */
 export const MAINTENANCE_TRIAGE_KIND = defineTriageIssueKind({
-  id: "maintenance.maintenance",
+  plugin: pluginMetadata,
+  id: "maintenance",
   label: "Maintenance",
   reason: "Maintenance",
   // healthcheck's kind: ignored when health checks are not installed.

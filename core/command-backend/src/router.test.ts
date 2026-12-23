@@ -19,7 +19,9 @@ import { createCommandRouter } from "./router";
  * It used to count only manage-level grants, and only when the author repeated
  * the resource type by hand, so a team Responder never saw "Create incident".
  */
-const incident = defineResource({ pluginId: "incident" }, "incident", {
+const incident = defineResource({
+  plugin: { pluginId: "incident" },
+  id: "incident",
   label: "Incident",
   labelPlural: "Incidents",
   levels: {
@@ -28,7 +30,9 @@ const incident = defineResource({ pluginId: "incident" }, "incident", {
     manage: { description: "m" },
   },
 });
-const system = defineResource({ pluginId: "catalog" }, "system", {
+const system = defineResource({
+  plugin: { pluginId: "catalog" },
+  id: "system",
   label: "System",
   labelPlural: "Systems",
   levels: { read: { description: "r" }, manage: { description: "m" } },

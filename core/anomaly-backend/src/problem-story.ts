@@ -11,23 +11,26 @@ import {
 } from "@checkstack/anomaly-common";
 import type { ProblemStoryInput } from "@checkstack/problems-common";
 
-const messages = defineMessages(pluginMetadata, {
-  spikeAbove: "{metric} on {system} is above normal ({observed}, usually {baseline})",
-  spikeBelow: "{metric} on {system} is below normal ({observed}, usually {baseline})",
-  spikeUnusual: "{metric} on {system} is unusual (now {observed})",
-  driftUp: "{metric} on {system} is drifting up (now {observed}, usually {baseline})",
-  driftDown: "{metric} on {system} is drifting down (now {observed}, usually {baseline})",
-  driftUnusual: "{metric} on {system} is drifting away from normal (now {observed})",
-  recovered: "{metric} on {system} is back to normal",
-  accepted: "The new level of {metric} on {system} was accepted as normal",
-  symptomSpike: "Outside its normal range",
-  symptomDrift: "Trending away from normal",
-  metric: "{metric}",
-  onSystem: "on {system}",
-  factNow: "Now",
-  factNormal: "Usually",
-  factProjected: "Projected change",
-  openFeed: "Open anomalies",
+const messages = defineMessages({
+  plugin: pluginMetadata,
+  messages: {
+    spikeAbove: "{metric} on {system} is above normal ({observed}, usually {baseline})",
+    spikeBelow: "{metric} on {system} is below normal ({observed}, usually {baseline})",
+    spikeUnusual: "{metric} on {system} is unusual (now {observed})",
+    driftUp: "{metric} on {system} is drifting up (now {observed}, usually {baseline})",
+    driftDown: "{metric} on {system} is drifting down (now {observed}, usually {baseline})",
+    driftUnusual: "{metric} on {system} is drifting away from normal (now {observed})",
+    recovered: "{metric} on {system} is back to normal",
+    accepted: "The new level of {metric} on {system} was accepted as normal",
+    symptomSpike: "Outside its normal range",
+    symptomDrift: "Trending away from normal",
+    metric: "{metric}",
+    onSystem: "on {system}",
+    factNow: "Now",
+    factNormal: "Usually",
+    factProjected: "Projected change",
+    openFeed: "Open anomalies",
+  },
 });
 
 /** What the story builder needs of one anomaly edge. */

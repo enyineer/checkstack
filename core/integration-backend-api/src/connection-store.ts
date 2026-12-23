@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/integration-common";
 import { createServiceRef } from "@checkstack/backend-api";
 import type {
   ProviderConnection,
@@ -69,6 +70,4 @@ export interface ConnectionStore {
  * credentials when one of its automation actions runs:
  * `deps: { connections: connectionStoreRef }`.
  */
-export const connectionStoreRef = createServiceRef<ConnectionStore>(
-  "integration.connectionStore",
-);
+export const connectionStoreRef = createServiceRef<ConnectionStore>({ plugin: pluginMetadata, id: "connectionStore" });

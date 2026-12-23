@@ -92,7 +92,7 @@ describe("registerPlugin pluginPath threading (migrations)", () => {
 describe("plugin env.getService", () => {
   it("resolves a service registered by another plugin through the real ServiceRegistry", async () => {
     const registry = new ServiceRegistry();
-    const ref = createServiceRef<{ ping: () => string }>("other.service");
+    const ref = createServiceRef<{ ping: () => string }>({ plugin: { pluginId: "other" }, id: "service" });
     const impl = { ping: () => "pong" };
     registry.register(ref, impl);
 
@@ -106,7 +106,7 @@ describe("plugin env.getService", () => {
   it("resolves a service the SAME plugin registered via env.registerService", async () => {
     const registry = new ServiceRegistry();
     const env = await captureEnv(makeDeps(registry));
-    const ref = createServiceRef<{ n: number }>("consumer-plugin.self");
+    const ref = createServiceRef<{ n: number }>({ plugin: { pluginId: "consumer-plugin" }, id: "self" });
 
     env.registerService({ ref, impl: { n: 42 } });
     const resolved = await env.getService(ref);
@@ -118,7 +118,7 @@ describe("plugin env.getService", () => {
     const registry = new ServiceRegistry();
     const env = await captureEnv(makeDeps(registry));
     const missing: ServiceRef<{ x: number }> =
-      createServiceRef<{ x: number }>("missing.service");
+      createServiceRef<{ x: number }>({ plugin: { pluginId: "missing" }, id: "service" });
 
     let error: unknown;
     try {
@@ -136,7 +136,7 @@ describe("plugin env.getService", () => {
 describe("plugin env.registerServiceFactory", () => {
   it("gives each consuming plugin its own service, bound to that plugin", async () => {
     const registry = new ServiceRegistry();
-    const ref = createServiceRef<{ owner: string }>("provider-plugin.bound");
+    const ref = createServiceRef<{ owner: string }>({ plugin: { pluginId: "provider-plugin" }, id: "bound" });
     const providedBy = new Map<string, string>();
     const provider = createBackendPlugin({
       metadata: testPluginMetadata({ pluginId: "provider-plugin" }),
@@ -163,7 +163,7 @@ describe("plugin env.registerServiceFactory", () => {
 
   it("is resolved for the plugin that asks through env.getService", async () => {
     const registry = new ServiceRegistry();
-    const ref = createServiceRef<{ owner: string }>("consumer-plugin.bound");
+    const ref = createServiceRef<{ owner: string }>({ plugin: { pluginId: "consumer-plugin" }, id: "bound" });
     const env = await captureEnv(makeDeps(registry));
     env.registerServiceFactory({ ref, factory: ({ consumer }) => ({ owner: consumer.pluginId }) });
     expect(await env.getService(ref)).toEqual({ owner: "consumer-plugin" });

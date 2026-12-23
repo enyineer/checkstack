@@ -8,18 +8,21 @@ import {
   sloResourceTypes,
 } from "@checkstack/slo-common";
 
-const messages = defineMessages(pluginMetadata, {
-  breached:
-    "{system} fell below its {target} availability goal ({availability} over {days} days)",
-  breachedNoAvailability:
-    "{system} used up the error budget of its {target} availability goal over {days} days",
-  recovered: "{system} is back within its {target} availability goal over {days} days",
-  symptom: "Error budget used up",
-  objective: "{target} availability over {days} days",
-  onSystem: "on {system}",
-  factAvailability: "Availability",
-  factBudget: "Error budget left",
-  openObjective: "Open objective",
+const messages = defineMessages({
+  plugin: pluginMetadata,
+  messages: {
+    breached:
+      "{system} fell below its {target} availability goal ({availability} over {days} days)",
+    breachedNoAvailability:
+      "{system} used up the error budget of its {target} availability goal over {days} days",
+    recovered: "{system} is back within its {target} availability goal over {days} days",
+    symptom: "Error budget used up",
+    objective: "{target} availability over {days} days",
+    onSystem: "on {system}",
+    factAvailability: "Availability",
+    factBudget: "Error budget left",
+    openObjective: "Open objective",
+  },
 });
 
 /** A percentage with at most 3 decimals ("99.823%"). */

@@ -88,7 +88,9 @@ describe("SystemSituationSchema", () => {
 });
 
 describe("defineSystemTab / defineSystemTabSection", () => {
-  const widgetAccess = defineResource({ pluginId: "widgets" }, "widget", {
+  const widgetAccess = defineResource({
+    plugin: { pluginId: "widgets" },
+    id: "widget",
     label: "Widget",
     labelPlural: "Widgets",
     levels: { read: { description: "read" }, manage: { description: "manage" } },
@@ -96,7 +98,7 @@ describe("defineSystemTab / defineSystemTabSection", () => {
   const listWidgets = {
     "~orpc": { meta: { access: [widgetAccess.read] } },
   } as ProcedureWithMeta;
-  const scope = extensionScope({ pluginId: "widgets" });
+  const scope = extensionScope({ plugin: { pluginId: "widgets" } });
   const load = () => Promise.resolve({ default: () => null });
 
   type Widgets = ReadonlyArray<{ bad: boolean }>;

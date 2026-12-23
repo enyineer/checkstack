@@ -78,7 +78,7 @@ The platform defines the contract (an extension point, a registry or a slot, plu
 ```ts
 // platform-backend: define the point and a buffered registry
 export const fooExtensionPoint =
-  createExtensionPoint<FooRegistry>({ id: "platform.foo" });
+  createExtensionPoint<FooRegistry>({ plugin: pluginMetadata, id: "foo" });
 
 // domain-backend: import the PLATFORM and contribute
 env.getExtensionPoint(fooExtensionPoint).registerFoo(impl);

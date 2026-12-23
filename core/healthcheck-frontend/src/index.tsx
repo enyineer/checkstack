@@ -55,7 +55,7 @@ import { FIRST_STEPS_CHAPTER_ID } from "@checkstack/tips-common";
 import { useHasAssignedCheck } from "./first-steps-done";
 import { healthcheckTourContribution } from "@checkstack/healthcheck-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /**
  * The manager surfaces of the health check editor: global `configuration.manage`

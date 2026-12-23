@@ -11,15 +11,15 @@ import { z } from "zod";
 const fixturePlugin = testPluginMetadata({ pluginId: "test" });
 
 const TEST_SIGNAL_A = createSignal({
-  pluginMetadata: fixturePlugin,
-  event: "signalA",
+  plugin: fixturePlugin,
+  id: "signalA",
   scope: "plugin",
   payloadSchema: z.object({ value: z.string() }),
 });
 
 const TEST_SIGNAL_B = createSignal({
-  pluginMetadata: fixturePlugin,
-  event: "signalB",
+  plugin: fixturePlugin,
+  id: "signalB",
   scope: "plugin",
   payloadSchema: z.object({ count: z.number() }),
 });

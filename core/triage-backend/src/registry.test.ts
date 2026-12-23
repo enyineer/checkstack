@@ -4,12 +4,9 @@ import { defineAccessRule, testPluginMetadata } from "@checkstack/common";
 import { defineTriageIssueKind } from "@checkstack/triage-common";
 import { createTriageRegistry } from "./registry";
 
-const rule = defineAccessRule(
-  testPluginMetadata({ pluginId: "healthcheck" }),
-  { label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" },
-);
+const rule = defineAccessRule({ plugin: testPluginMetadata({ pluginId: "healthcheck" }), label: "Status", labelPlural: "Statuses", resource: "status", level: "read", description: "s" });
 const kindOf = (pluginId: string) =>
-  defineTriageIssueKind({ id: `${pluginId}.thing`, label: "T", reason: "T" });
+  defineTriageIssueKind({ plugin: { pluginId }, id: "thing", label: "T", reason: "T" });
 const source = (pluginId: string) => ({
   sourceId: `${pluginId}.issues`,
   title: "Test issues",
@@ -188,7 +185,8 @@ describe("triage registry ownership", () => {
         ...source("m"),
         kinds: [
           defineTriageIssueKind({
-            id: "m.thing",
+            plugin: { pluginId: "m" },
+            id: "thing",
             label: "T",
             reason: "T",
             demotes: ["h.check"],

@@ -44,14 +44,16 @@ export const DemoStepSchema = z.object({
 export type DemoStep = z.infer<typeof DemoStepSchema>;
 
 export const demoStepsKind = defineFieldKind({
-  id: "demo.steps",
+  plugin: { pluginId: "demo" },
+  id: "steps",
   valueSchema: z.array(DemoStepSchema),
   fallback: "json",
 });
 
 /** A kind nobody registers a renderer for: always shows the text editor. */
 export const demoUnrenderedKind = defineFieldKind({
-  id: "demo.unrendered-steps",
+  plugin: { pluginId: "demo" },
+  id: "unrendered-steps",
   valueSchema: z.array(DemoStepSchema),
   fallback: "json",
 });

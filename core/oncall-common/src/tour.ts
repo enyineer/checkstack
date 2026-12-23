@@ -12,7 +12,7 @@ export const oncallTourContribution = defineTourContribution({
   chapters: [
     defineTourChapter({
       plugin: pluginMetadata,
-      key: "schedules",
+      id: "schedules",
       title: "On-call",
       promise:
         "On-call says who answers for a system right now, and who is next when nobody does.",

@@ -7,7 +7,7 @@ import { pluginRegistry } from "../plugin-registry";
 import { createSlot } from "../slots";
 import { ExtensionSlot } from "./ExtensionSlot";
 
-const BoundarySlot = createSlot("test-plugin.boundary");
+const BoundarySlot = createSlot({ plugin: { pluginId: "test-plugin" }, id: "boundary" });
 
 describe("eager slot components", () => {
   beforeEach(() => pluginRegistry.reset());

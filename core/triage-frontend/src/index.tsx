@@ -17,7 +17,7 @@ import { problemsContract } from "@checkstack/problems-common";
 import { triageTourContribution } from "@checkstack/triage-common";
 import { HomeTriageSkeleton } from "./components/HomeTriageSkeleton";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /**
  * Home (`/`): the triage queue, the Home sidebar badge and the live favicon.

@@ -61,10 +61,10 @@ import { pluginMetadata } from "./plugin-metadata";
  * Frontend components can refetch SLO data for the affected system.
  */
 export const SLO_STATUS_CHANGED = createSignal({
-  pluginMetadata,
+  plugin: pluginMetadata,
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: sloSignalAccess.slo.read,
-  event: "status.changed",
+  id: "status.changed",
   scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/secrets-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { AccessRule, PluginMetadata, Text } from "@checkstack/common";
 import type { SecretReference } from "@checkstack/secrets-common";
@@ -57,7 +58,8 @@ export interface SecretReferenceExtensionPoint {
  */
 export const secretReferenceExtensionPoint =
   createExtensionPoint<SecretReferenceExtensionPoint>({
-    id: "secrets.reference",
+    plugin: pluginMetadata,
+    id: "reference",
     contributions: { register: { ids: "given", idAt: "sourceId" } },
     description: "Report the `${{ secrets.NAME }}` references a plugin stores, so secret usage can be listed and checked before deletion.",
     since: "1.0.0",

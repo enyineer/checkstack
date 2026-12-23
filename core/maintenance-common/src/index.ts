@@ -68,10 +68,10 @@ import { pluginMetadata } from "./plugin-metadata";
  * Frontend components listening to this signal can refetch state for affected systems.
  */
 export const MAINTENANCE_UPDATED = createSignal({
-  pluginMetadata,
+  plugin: pluginMetadata,
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: maintenanceSignalAccess.maintenance.read,
-  event: "updated",
+  id: "updated",
   scope: "plugin",
   payloadSchema: z.object({
     maintenanceId: z.string(),

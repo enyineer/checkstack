@@ -2,7 +2,7 @@ import { extensionScope } from "@checkstack/frontend-api";
 import { SystemTabIds, defineSystemTabSection } from "@checkstack/catalog-common";
 import { pluginMetadata, MetricstreamApi } from "@checkstack/metricstream-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /** The metrics section of the system hub's Signals tab. */
 export const metricstreamSystemHubExtensions = [

@@ -4,7 +4,7 @@ import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
 import { metricAnomalyProblem } from "@checkstack/anomaly-common";
 import { FactList, formatDateTime } from "@checkstack/ui";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /** "Metric anomaly" evidence: the field, what was seen against its baseline, since when. */
 export const metricAnomalyEvidence = defineProblemEvidenceRenderer({

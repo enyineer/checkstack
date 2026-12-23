@@ -453,7 +453,4 @@ export const metricstreamContract = {
  * Frontend: `const client = usePluginClient(MetricstreamApi);`
  * Backend:  `const client = rpcClient.forPlugin(MetricstreamApi);`
  */
-export const MetricstreamApi = createClientDefinition(
-  metricstreamContract,
-  pluginMetadata,
-);
+export const MetricstreamApi = createClientDefinition({ plugin: pluginMetadata, contract: metricstreamContract });

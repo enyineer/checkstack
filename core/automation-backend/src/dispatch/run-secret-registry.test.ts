@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import type { ServiceRef } from "@checkstack/backend-api";
+import { createServiceRef, type ServiceRef } from "@checkstack/backend-api";
 import {
   createRunSecretRegistry,
   wrapGetServiceForRun,
@@ -98,8 +98,8 @@ describe("wrapGetServiceForRun", () => {
       getService: constGetService({ resolver, internal: {} }),
       runId: RUN,
       registry: reg,
-      resolverRefId: "secrets.resolver",
-      connectionStoreRefId: "integration.connectionStore",
+      resolverRef: createServiceRef({ plugin: { pluginId: "secrets" }, id: "resolver" }),
+      connectionStoreRef: createServiceRef({ plugin: { pluginId: "integration" }, id: "connectionStore" }),
     });
     const { resolver: svc } = await wrapped(
       ref("secrets.resolver") as ServiceRef<{ resolver: ResolverShape }>,
@@ -137,8 +137,8 @@ describe("wrapGetServiceForRun", () => {
       getService: constGetService({ resolver, internal: {} }),
       runId: RUN,
       registry: reg,
-      resolverRefId: "secrets.resolver",
-      connectionStoreRefId: "integration.connectionStore",
+      resolverRef: createServiceRef({ plugin: { pluginId: "secrets" }, id: "resolver" }),
+      connectionStoreRef: createServiceRef({ plugin: { pluginId: "integration" }, id: "connectionStore" }),
     });
     const { resolver: svc } = (await wrapped(
       ref("secrets.resolver") as ServiceRef<{ resolver: typeof resolver }>,
@@ -164,8 +164,8 @@ describe("wrapGetServiceForRun", () => {
       getService: constGetService(store),
       runId: RUN,
       registry: reg,
-      resolverRefId: "secrets.resolver",
-      connectionStoreRefId: "integration.connectionStore",
+      resolverRef: createServiceRef({ plugin: { pluginId: "secrets" }, id: "resolver" }),
+      connectionStoreRef: createServiceRef({ plugin: { pluginId: "integration" }, id: "connectionStore" }),
     });
     const svc = await wrapped(
       ref("integration.connectionStore") as ServiceRef<StoreShape>,
@@ -183,8 +183,8 @@ describe("wrapGetServiceForRun", () => {
       getService: constGetService(other),
       runId: RUN,
       registry: reg,
-      resolverRefId: "secrets.resolver",
-      connectionStoreRefId: "integration.connectionStore",
+      resolverRef: createServiceRef({ plugin: { pluginId: "secrets" }, id: "resolver" }),
+      connectionStoreRef: createServiceRef({ plugin: { pluginId: "integration" }, id: "connectionStore" }),
     });
     expect(await wrapped(ref("some.other.service"))).toBe(other);
   });

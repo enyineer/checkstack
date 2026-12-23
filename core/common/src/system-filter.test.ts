@@ -76,10 +76,13 @@ describe("writeSystemFilter / withoutSystemFilter", () => {
 });
 
 describe("systemFilterHref", () => {
-  const routes = createRoutes("widgets", {
-    index: {
-      path: "/",
-      ia: { parent: IaNodes.systems, label: "Widgets", icon: "Box" },
+  const routes = createRoutes({
+    plugin: { pluginId: "widgets" },
+    routes: {
+      index: {
+        path: "/",
+        ia: { parent: IaNodes.systems, label: "Widgets", icon: "Box" },
+      },
     },
   });
 

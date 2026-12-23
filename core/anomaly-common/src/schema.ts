@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { defineFieldKind, defineForm, field } from "@checkstack/common";
 import { anomalySensitivityField } from "./sensitivity";
@@ -59,7 +60,8 @@ export type AnomalyMetadata = z.infer<typeof AnomalyMetadataSchema>;
  * agents see a non-negative number.
  */
 export const anomalyRelativeChangeKind = defineFieldKind({
-  id: "anomaly.relative-change",
+  plugin: pluginMetadata,
+  id: "relative-change",
   valueSchema: z.number().nonnegative(),
   fallback: "json",
 });

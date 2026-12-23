@@ -32,7 +32,7 @@ const EventFeedScopeEditor = React.lazy(() =>
   })),
 );
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,

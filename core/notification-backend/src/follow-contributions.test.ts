@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import {
-  createAlertTypeFactory,
+  defineAlertType,
   defineNotificationTarget,
 } from "@checkstack/notification-common";
 import {
@@ -14,8 +14,8 @@ const meta = (pluginId: string) => ({ pluginId }) as PluginMetadata;
 
 function makeTarget(pluginId: string) {
   return defineNotificationTarget({
-    pluginMetadata: meta(pluginId),
-    localId: "thing",
+    plugin: meta(pluginId),
+    id: "thing",
     resourceKind: "thing",
     keyOf: (r: { id: string }) => r.id,
     labelOf: (r: { id: string }) => r.id,
@@ -29,9 +29,9 @@ function makeAlertType({
   pluginId: string;
   target: ReturnType<typeof makeTarget>;
 }) {
-  const { defineAlertType } = createAlertTypeFactory(meta(pluginId));
-  return defineAlertType({
-    localId: "changed",
+    return defineAlertType({
+    plugin: meta(pluginId),
+  id: "changed",
     display: { title: "Changed", description: "Changed" },
     about: [target],
   });

@@ -7,10 +7,9 @@ import { pluginMetadata } from "./plugin-metadata";
  * places a test call to your own number; manage creates, edits and deletes
  * flows (global flows, or the flows of a team you may create for).
  */
-export const voiceCallFlowResource = defineResource(
-  pluginMetadata,
-  "call-flow",
-  {
+export const voiceCallFlowResource = defineResource({
+  plugin: pluginMetadata,
+  id: "call-flow",
     label: "Call flow",
     labelPlural: "Call flows",
     levels: {
@@ -18,15 +17,15 @@ export const voiceCallFlowResource = defineResource(
       operate: { description: "Place a test call to your own number" },
       manage: { description: "Create, edit and delete call flows" },
     },
-  },
-);
+  });
 
 /**
  * Voice providers and the platform voice settings (which provider places
  * calls, its credentials). Global-only: provider credentials are an
  * instance-wide decision, not a team's.
  */
-export const voiceProviderManageRule = defineAccessRule(pluginMetadata, {
+export const voiceProviderManageRule = defineAccessRule({
+  plugin: pluginMetadata,
   resource: "provider", label: "Voice provider", labelPlural: "Voice providers",
   level: "manage",
   description: "Choose the voice provider and manage its credentials",

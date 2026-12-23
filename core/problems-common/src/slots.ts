@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createElement, type ComponentType } from "react";
 import {
   createSlot,
@@ -33,7 +34,7 @@ export interface ProblemEvidenceMetadata extends SlotOrdering {
 export const ProblemEvidenceSlot = createSlot<
   ProblemEvidenceContext,
   ProblemEvidenceMetadata
->("problems.evidence");
+>({ plugin: pluginMetadata, id: "evidence" });
 
 /** Props a kind's evidence renderer receives, typed from the kind. */
 export interface ProblemEvidenceRendererProps<
@@ -96,9 +97,7 @@ export interface ProblemActionsContext {
  * Actions in the problem page header, next to Follow (e.g. "Open incident"
  * from incident-frontend). A filler gates itself on its own contract.
  */
-export const ProblemActionsSlot = createSlot<ProblemActionsContext>(
-  "problems.detail.actions",
-);
+export const ProblemActionsSlot = createSlot<ProblemActionsContext>({ plugin: pluginMetadata, id: "detail.actions" });
 
 /** Metadata of a {@link ProblemStoryLinkSlot} filler. */
 export type ProblemStoryLinkMetadata = StoryLinkResolver;
@@ -111,9 +110,7 @@ export type ProblemStoryLinkMetadata = StoryLinkResolver;
  * (current name, href, and whether the viewer may read the target; unreadable
  * links are hidden).
  */
-export const ProblemStoryLinkSlot = createSlot<undefined, ProblemStoryLinkMetadata>(
-  "problems.story-links",
-);
+export const ProblemStoryLinkSlot = createSlot<undefined, ProblemStoryLinkMetadata>({ plugin: pluginMetadata, id: "story-links" });
 
 /**
  * The link resolver of one namespace, for `createFrontendPlugin({ extensions })`.

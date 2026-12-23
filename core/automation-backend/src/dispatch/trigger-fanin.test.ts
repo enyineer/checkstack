@@ -31,7 +31,7 @@ function triggerFor(id: string): DefinedTriggerOf<{ id: string }, void> {
     id,
     label: id,
     payloadSchema,
-    hook: defineHook({ id: `test.${id}`, payload: payloadSchema }),
+    hook: defineHook({ plugin: { pluginId: "test" }, id, payload: payloadSchema }),
     contextKey: ({ payload: p }) => p.id,
   });
 }

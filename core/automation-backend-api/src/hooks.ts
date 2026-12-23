@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/automation-common";
 import { defineHook } from "@checkstack/backend-api";
 import { z } from "zod";
 
@@ -11,7 +12,8 @@ import { z } from "zod";
  */
 export const automationHooks = {
   runChanged: defineHook({
-    id: "automation.run.changed",
+    plugin: pluginMetadata,
+    id: "run.changed",
     description:
       "An automation run with a context key was created or changed status.",
     // The id was `automation.run.announced` before 1.0 (it never matched its

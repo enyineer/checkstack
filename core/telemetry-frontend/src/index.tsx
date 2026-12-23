@@ -20,7 +20,7 @@ import {
 import { SampleRateField } from "./components/SampleRateField";
 import { telemetryTourContribution } from "@checkstack/telemetry-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 /**

@@ -17,7 +17,7 @@ type Key = { scope: string };
 type Evidence = { pending: number };
 const kind = defineProblemKind({
   plugin: meta,
-  localId: "lag",
+  id: "lag",
   label: "Queue lag",
   description: "Jobs wait too long.",
   icon: "Hourglass",
@@ -28,7 +28,8 @@ const kind = defineProblemKind({
   }),
   gate: {
     by: "rule",
-    rule: defineAccessRule(meta, { label: "Queue", labelPlural: "Queues",
+    rule: defineAccessRule({
+      plugin: meta, label: "Queue", labelPlural: "Queues",
       resource: "queue",
       level: "read",
       description: "Read",

@@ -9,17 +9,23 @@ import { createRoutes, IaNodes, PUBLIC_GATE, testPluginMetadata } from "@checkst
 import React from "react";
 
 // Create test slots
-const slotA = createSlot("test.slot-a");
-const sharedSlot = createSlot("test.shared-slot");
+const slotA = createSlot({ plugin: { pluginId: "test" }, id: "slot-a" });
+const sharedSlot = createSlot({ plugin: { pluginId: "test" }, id: "shared-slot" });
 
 // Create test routes using the new pattern
-const testRoutes = createRoutes("test", {
-  home: { path: "/", ia: { exempt: "public", reason: "test" } },
-  config: { path: "/config", ia: { exempt: "public", reason: "test" } },
+const testRoutes = createRoutes({
+  plugin: { pluginId: "test" },
+  routes: {
+    home: { path: "/", ia: { exempt: "public", reason: "test" } },
+    config: { path: "/config", ia: { exempt: "public", reason: "test" } },
+  },
 });
 
-const pluginBRoutes = createRoutes("plugin-b", {
-  home: { path: "/", ia: { exempt: "public", reason: "test" } },
+const pluginBRoutes = createRoutes({
+  plugin: { pluginId: "plugin-b" },
+  routes: {
+    home: { path: "/", ia: { exempt: "public", reason: "test" } },
+  },
 });
 
 describe("PluginRegistry", () => {
@@ -167,9 +173,10 @@ describe("PluginRegistry", () => {
   });
 
   describe("IA routes", () => {
-    const mounted = createRoutes(
-      "incident",
-      {
+    const mounted = createRoutes({
+      plugin: { pluginId: "incident" },
+      mount: "/incidents",
+      routes: {
         overview: {
           path: "/",
           ia: { parent: IaNodes.incidents, label: "Incidents", icon: "Activity" },
@@ -181,8 +188,7 @@ describe("PluginRegistry", () => {
           legacy: ["/incident/:incidentId"],
         },
       },
-      { mount: "/incidents" },
-    );
+    });
     const incidentPlugin: FrontendPlugin = {
       metadata: testPluginMetadata({ pluginId: "incident" }),
       routes: [

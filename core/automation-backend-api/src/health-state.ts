@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/automation-common";
 import { createSingleOwnerExtensionPoint } from "@checkstack/backend-api";
 
 /**
@@ -56,7 +57,8 @@ export interface AutomationHealthStateExtensionPoint {
  */
 export const automationHealthStateExtensionPoint =
   createSingleOwnerExtensionPoint<AutomationHealthStateExtensionPoint>({
-    id: "automation.healthState",
+    plugin: pluginMetadata,
+    id: "healthState",
     contributions: { register: "call" },
     description: "Supply the live health state that the automation sensing layer reads, so automation-backend needs no health-check import.",
     since: "1.0.0",

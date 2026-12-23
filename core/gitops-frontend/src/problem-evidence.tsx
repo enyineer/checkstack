@@ -4,7 +4,7 @@ import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
 import { FactList } from "@checkstack/ui";
 import { gitopsSyncFailingProblem } from "@checkstack/gitops-common";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /** "GitOps sync failing" evidence: which provider and why it could not sync. */
 export const gitopsSyncFailingEvidence = defineProblemEvidenceRenderer({

@@ -6,26 +6,29 @@ import { pluginMetadata } from "./plugin-metadata";
  * Translatable sentences of the automation problem stories. Keys are
  * `automation.<name>`; `{name}` placeholders are filled from the stored params.
  */
-export const automationProblemMessages = defineMessages(pluginMetadata, {
-  failedAtStep: "Automation {automation} failed at step {step}",
-  failedRepeatedAtStep: "Automation {automation} failed {times} in a row at step {step}",
-  failed: "Automation {automation} failed",
-  failedRepeated: "Automation {automation} failed {times} in a row",
-  symptomStepFailed: "A step failed",
-  itemRun: "Latest run",
-  stepName: "{name}",
-  itemBuiltInStep: "A built-in step",
-  itemStepContext: "In automation {automation}",
-  factError: "Error",
-  factFailedInARow: "Failed runs in a row",
-  factStep: "Step",
-  userProblemTitle: "{title}",
-  userSymptom: "Reported by automation {automation}",
-  userItemDetails: "Details the automation attached",
-  userFactField: "{name}",
-  linkAutomation: "Automation {automation}",
-  linkOpenRun: "Open run",
-  linkOpenAutomation: "Open automation",
+export const automationProblemMessages = defineMessages({
+  plugin: pluginMetadata,
+  messages: {
+    failedAtStep: "Automation {automation} failed at step {step}",
+    failedRepeatedAtStep: "Automation {automation} failed {times} in a row at step {step}",
+    failed: "Automation {automation} failed",
+    failedRepeated: "Automation {automation} failed {times} in a row",
+    symptomStepFailed: "A step failed",
+    itemRun: "Latest run",
+    stepName: "{name}",
+    itemBuiltInStep: "A built-in step",
+    itemStepContext: "In automation {automation}",
+    factError: "Error",
+    factFailedInARow: "Failed runs in a row",
+    factStep: "Step",
+    userProblemTitle: "{title}",
+    userSymptom: "Reported by automation {automation}",
+    userItemDetails: "Details the automation attached",
+    userFactField: "{name}",
+    linkAutomation: "Automation {automation}",
+    linkOpenRun: "Open run",
+    linkOpenAutomation: "Open automation",
+  },
 });
 
 /** The link namespace the automation frontend resolves. */

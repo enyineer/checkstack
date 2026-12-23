@@ -22,7 +22,7 @@ import {
 import { slosIndexGate } from "./gates";
 import { addSloHref, slosTabState } from "./system-hub.logic";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 /** Header menu: "Add SLO" for who may create one. */

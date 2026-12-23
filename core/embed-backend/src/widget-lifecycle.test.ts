@@ -31,7 +31,8 @@ function recorder() {
 
 const plugin = { pluginId: "demo", title: "Demo" } as PluginMetadata;
 const widget = defineEmbedWidget({
-  id: "demo.health",
+  plugin: { pluginId: "demo" },
+  id: "health",
   surface: "entity-card",
   title: "Health",
   appliesTo: { entityKinds: ["component"] },

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createRoutes, IaNodes, mergeRoutes, settingsRouteMap } from "@checkstack/common";
 import { problemsSettingsPage } from "./settings";
 
@@ -9,20 +10,23 @@ import { problemsSettingsPage } from "./settings";
  * - `/settings/problems`: retention (derived from `problemsSettingsPage`).
  */
 export const problemsRoutes = mergeRoutes(
-  createRoutes("problems", {
-    list: {
-      path: "/",
-      ia: {
-        parent: IaNodes.problems,
-        label: "Problems",
-        icon: "CircleExclamationPoint",
-        order: 0,
-        keywords: ["open problems", "failing", "alerts", "flapping", "recovering"],
+  createRoutes({
+    plugin: pluginMetadata,
+    routes: {
+      list: {
+        path: "/",
+        ia: {
+          parent: IaNodes.problems,
+          label: "Problems",
+          icon: "CircleExclamationPoint",
+          order: 0,
+          keywords: ["open problems", "failing", "alerts", "flapping", "recovering"],
+        },
       },
-    },
-    detail: {
-      path: "/:problemId",
-      ia: { parentRoute: "list", label: "Problem" },
+      detail: {
+        path: "/:problemId",
+        ia: { parentRoute: "list", label: "Problem" },
+      },
     },
   }),
   settingsRouteMap(problemsSettingsPage),

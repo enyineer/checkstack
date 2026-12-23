@@ -125,7 +125,7 @@ export const myWidgetReader: DashboardWidgetSnapshotReader = {
 env.getExtensionPoint(dashboardBlockExtensionPoint).register({
   kind: "widget",
   ...defineDashboardWidgetSpec({
-    pluginMetadata,
+    plugin: pluginMetadata,
     id: "dashboard.widget", // stored as "my.dashboard.widget"
     title: "My widget",
     description: "What the widget shows.",

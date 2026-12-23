@@ -10,7 +10,7 @@ export const telemetryTourContribution = defineTourContribution({
   chapters: [
   defineTourChapter({
     plugin: pluginMetadata,
-    key: "sources",
+    id: "sources",
     title: "Telemetry sources",
     promise: "Sources connect Checkstack to the places your logs, metrics and traces come from.",
     order: 75,

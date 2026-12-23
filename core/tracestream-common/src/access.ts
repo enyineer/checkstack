@@ -11,7 +11,9 @@ import { pluginMetadata } from "./plugin-metadata";
  * - `manage`: create/update/delete streams, link them to systems, and edit
  *   sampling/retention/caps config. Ingest tokens live on telemetry sources.
  */
-export const tracestreamResource = defineResource(pluginMetadata, "stream", {
+export const tracestreamResource = defineResource({
+  plugin: pluginMetadata,
+  id: "stream",
   label: "Trace stream",
   labelPlural: "Trace streams",
   levels: {

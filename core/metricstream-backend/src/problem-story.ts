@@ -13,19 +13,22 @@ import {
   telemetrySourceResource,
 } from "@checkstack/telemetry-common";
 
-const messages = defineMessages(pluginMetadata, {
-  failing:
-    'Scrape target "{source}" failed {count} times in a row, so metric stream "{stream}" gets no data',
-  recovered: 'Scrape target "{source}" is scraping again, so metric stream "{stream}" gets data',
-  symptom: "Scrape target is failing",
-  target: "{source}",
-  feeds: "feeds {stream}",
-  factFailures: "Failed scrapes in a row",
-  factLastError: "Last error",
-  openStream: "Open stream",
-  metricStream: "Metric stream",
-  scrapeTarget: "Scrape target",
-  linkedSystem: "Linked system",
+const messages = defineMessages({
+  plugin: pluginMetadata,
+  messages: {
+    failing:
+      'Scrape target "{source}" failed {count} times in a row, so metric stream "{stream}" gets no data',
+    recovered: 'Scrape target "{source}" is scraping again, so metric stream "{stream}" gets data',
+    symptom: "Scrape target is failing",
+    target: "{source}",
+    feeds: "feeds {stream}",
+    factFailures: "Failed scrapes in a row",
+    factLastError: "Last error",
+    openStream: "Open stream",
+    metricStream: "Metric stream",
+    scrapeTarget: "Scrape target",
+    linkedSystem: "Linked system",
+  },
 });
 
 /** At most this many linked systems are named as places to look. */

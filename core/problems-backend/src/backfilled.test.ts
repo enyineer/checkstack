@@ -127,7 +127,7 @@ describe("backfilled problems (the condition predates tracking)", () => {
     const meta = { pluginId: "fakehealth" };
     const fakeKind = defineProblemKind({
       plugin: meta,
-      localId: "failing",
+      id: "failing",
       label: "Check failing",
       description: "A check fails.",
       icon: "HeartPulse",
@@ -135,7 +135,7 @@ describe("backfilled problems (the condition predates tracking)", () => {
       evidence: new Versioned({ version: 1, schema: z.object({}) }),
       gate: {
         by: "rule",
-        rule: defineAccessRule(meta, { label: "Check", labelPlural: "Checks", resource: "check", level: "read", description: "Read" }),
+        rule: defineAccessRule({ plugin: meta, label: "Check", labelPlural: "Checks", resource: "check", level: "read", description: "Read" }),
       },
       gateId: (key) => key.checkId,
       recovery: { defaultMs: 2 * MIN },

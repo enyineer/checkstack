@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createSlot, type SlotOrdering } from "@checkstack/frontend-api";
 
 /**
@@ -25,6 +26,4 @@ import { createSlot, type SlotOrdering } from "@checkstack/frontend-api";
  *     import("./MyAboutSection").then((m) => ({ default: m.MyAboutSection })),
  * });
  */
-export const AboutSectionsSlot = createSlot<undefined, SlotOrdering>(
-  "about.sections",
-);
+export const AboutSectionsSlot = createSlot<undefined, SlotOrdering>({ plugin: pluginMetadata, id: "sections" });

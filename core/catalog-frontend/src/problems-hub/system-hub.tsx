@@ -1,6 +1,6 @@
 import { extensionScope } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
-import { SystemTabIds, defineSystemTab } from "@checkstack/catalog-common";
+import { SystemTabIds, defineSystemTab, pluginMetadata } from "@checkstack/catalog-common";
 import {
   ProblemsApi,
   problemsContract,
@@ -8,7 +8,7 @@ import {
 } from "@checkstack/problems-common";
 import { problemsTabState, systemProblemCountsInput } from "./problems-tab.logic";
 
-const ext = extensionScope({ pluginId: "catalog", idPrefix: "problems" });
+const ext = extensionScope({ plugin: pluginMetadata, idPrefix: "problems" });
 
 /**
  * The system hub's Problems tab. Problems is a platform plugin and cannot

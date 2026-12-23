@@ -529,4 +529,4 @@ export const gitopsContract = {
 };
 
 /** Export client definition for type-safe forPlugin usage. */
-export const GitOpsApi = createClientDefinition(gitopsContract, pluginMetadata);
+export const GitOpsApi = createClientDefinition({ plugin: pluginMetadata, contract: gitopsContract });

@@ -24,7 +24,8 @@ import { ToolValidationError } from "@checkstack/ai-backend-api";
 import { OpenAiCompatibleConnectionSchema } from "./openai-provider";
 
 const providers = defineConfigRegistry({
-  id: "test.providers",
+  plugin: { pluginId: "test" },
+  id: "providers",
   label: "Test provider",
 });
 
@@ -272,10 +273,7 @@ describe("configs inside array items (layout blocks)", () => {
 });
 
 describe("generated dry run", () => {
-  const manage = defineAccessRule(
-    { pluginId: "test" },
-    { label: "Connection", labelPlural: "Connections", resource: "connection", level: "manage", description: "Manage connections" },
-  );
+  const manage = defineAccessRule({ plugin: { pluginId: "test" }, label: "Connection", labelPlural: "Connections", resource: "connection", level: "manage", description: "Manage connections" });
   const createConnection = typedProc({
     operationType: "mutation",
     userType: "authenticated",

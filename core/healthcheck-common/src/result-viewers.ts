@@ -5,6 +5,7 @@
  * then Raw. Each kind is typed with the result shape it reads, so a collector
  * whose result lacks those fields cannot pick it (compile error).
  */
+import { pluginMetadata } from "./plugin-metadata";
 import { defineResultViewerKind } from "@checkstack/common";
 
 /**
@@ -17,7 +18,8 @@ export const tlsCertificateChainViewer = defineResultViewerKind<{
   validTo: string;
   daysRemaining: number;
   chain?: string;
-}>({ id: "healthcheck.tlsCertificateChain" });
+}>({ plugin: pluginMetadata,
+id: "tlsCertificateChain" });
 
 /** One certificate of a TLS chain, as serialized into the `chain` field. */
 export interface TlsChainEntry {
@@ -35,7 +37,8 @@ export interface TlsChainEntry {
 /** DNS records: the resolved values of one lookup. */
 export const dnsRecordsViewer = defineResultViewerKind<{
   values: string[];
-}>({ id: "healthcheck.dnsRecords" });
+}>({ plugin: pluginMetadata,
+id: "dnsRecords" });
 
 /**
  * SQL result grid. `rows` is the JSON text of the first rows the query
@@ -44,7 +47,8 @@ export const dnsRecordsViewer = defineResultViewerKind<{
 export const sqlResultGridViewer = defineResultViewerKind<{
   rowCount: number;
   rows?: string;
-}>({ id: "healthcheck.sqlResultGrid" });
+}>({ plugin: pluginMetadata,
+id: "sqlResultGrid" });
 
 /** Every built-in viewer kind id, for the frontend registry and guards. */
 export const BUILT_IN_RESULT_VIEWER_IDS = [

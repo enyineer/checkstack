@@ -241,7 +241,4 @@ export const satelliteContract = {
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(SatelliteApi);
-export const SatelliteApi = createClientDefinition(
-  satelliteContract,
-  pluginMetadata,
-);
+export const SatelliteApi = createClientDefinition({ plugin: pluginMetadata, contract: satelliteContract });

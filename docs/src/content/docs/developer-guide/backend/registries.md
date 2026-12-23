@@ -153,14 +153,17 @@ A `ConfigRegistryValidator` may implement `configOf({ typeId })` (use `versioned
 
 ## Translatable text
 
-`label` and `description` are `Text`: a plain English string or a `MessageRef` made by `defineMessages(pluginMetadata, { ... })` in `@checkstack/common`. The registry that serves a definition to the UI, the API or an AI agent resolves it with `resolveText` (English in 1.0), so the wire DTOs keep plain strings:
+`label` and `description` are `Text`: a plain English string or a `MessageRef` made by `defineMessages({ plugin: pluginMetadata, messages })` in `@checkstack/common`. The registry that serves a definition to the UI, the API or an AI agent resolves it with `resolveText` (English in 1.0), so the wire DTOs keep plain strings:
 
 ```ts
 import { defineMessages, resolveText } from "@checkstack/common";
 
-const messages = defineMessages(pluginMetadata, {
-  http: "HTTP",
-  httpDescription: "Check an HTTP endpoint.",
+const messages = defineMessages({
+  plugin: pluginMetadata,
+  messages: {
+    http: "HTTP",
+    httpDescription: "Check an HTTP endpoint.",
+  },
 });
 
 // healthCheckStrategyExtensionPoint comes from @checkstack/healthcheck-backend-api
@@ -200,7 +203,7 @@ export interface DefaultExporterExtensionPoint {
 }
 
 export const defaultExporterExtensionPoint =
-  createSingleOwnerExtensionPoint<DefaultExporterExtensionPoint>({ id: "my-plugin.defaultExporter" });
+  createSingleOwnerExtensionPoint<DefaultExporterExtensionPoint>({ plugin: pluginMetadata, id: "defaultExporter" });
 ```
 
 A second plugin asking for the handle fails its own boot:

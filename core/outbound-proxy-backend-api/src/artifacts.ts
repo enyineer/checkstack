@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/outbound-proxy-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { Text } from "@checkstack/common";
 import type { PinnedArtifactInput } from "@checkstack/outbound-proxy-common";
@@ -41,7 +42,8 @@ export interface PinnedArtifactExtensionPoint {
  */
 export const pinnedArtifactExtensionPoint =
   createExtensionPoint<PinnedArtifactExtensionPoint>({
-    id: "outbound-proxy.pinned-artifacts",
+    plugin: pluginMetadata,
+    id: "pinned-artifacts",
     contributions: { register: { ids: "local" }, unregister: "call" },
     description:
       "List the artifacts a feature downloads (URL, hash, size, license) for the offline bundle.",

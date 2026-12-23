@@ -15,11 +15,11 @@ import { useProvenanceLocks } from "./useProvenanceLocks";
 
 afterEach(() => cleanup());
 
-const routes = createRoutes(
-  "lockprobe",
-  { page: { path: "/", ia: { parent: IaNodes.settings, label: "Lock probe", icon: "Lock" } } },
-  { mount: "/lockprobe" },
-);
+const routes = createRoutes({
+  plugin: { pluginId: "lockprobe" },
+  mount: "/lockprobe",
+  routes: { page: { path: "/", ia: { parent: IaNodes.settings, label: "Lock probe", icon: "Lock" } } },
+});
 
 function LockProbe() {
   const single = useProvenanceLock({ kind: "System", entityId: "sys-1" });

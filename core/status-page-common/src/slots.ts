@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import {
   createElement,
   type ComponentType,
@@ -117,7 +118,7 @@ export interface StatusWidgetManageLink {
 export const StatusWidgetRendererSlot = createSlot<
   StatusWidgetRendererProps,
   StatusWidgetRendererMetadata
->("statuspage.widget-renderer");
+>({ plugin: pluginMetadata, id: "widget-renderer" });
 
 /**
  * Declare a status-page widget renderer for one of your widget types. Pass the
@@ -275,7 +276,7 @@ export interface StatusPageScopeSourceMetadata extends SlotOrdering {
 export const StatusPageScopeSourceSlot = createSlot<
   undefined,
   StatusPageScopeSourceMetadata
->("statuspage.builder.scope-source");
+>({ plugin: pluginMetadata, id: "builder.scope-source" });
 
 // ===========================================================================
 // Widget editor parts (bespoke editors for a group of config keys)
@@ -317,7 +318,7 @@ export interface StatusWidgetEditorPartMetadata extends SlotOrdering {
 export const StatusWidgetEditorPartSlot = createSlot<
   StatusWidgetEditorPartProps,
   StatusWidgetEditorPartMetadata
->("statuspage.widget-editor-part");
+>({ plugin: pluginMetadata, id: "widget-editor-part" });
 
 /**
  * The part's slice of a block config: parsed with the part schema (defaults

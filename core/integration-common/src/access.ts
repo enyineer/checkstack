@@ -12,18 +12,21 @@ import { pluginMetadata } from "./plugin-metadata";
  * - `manage`: create, change and delete connections, which carry credentials.
  */
 export const integrationAccess = {
-  read: defineAccessRule(pluginMetadata, {
+  read: defineAccessRule({
+    plugin: pluginMetadata,
     resource: "integration", label: "Integration connection", labelPlural: "Integration connections",
     level: "read",
     description:
       "View integration providers and connections (secrets are never shown)",
   }),
-  operate: defineAccessRule(pluginMetadata, {
+  operate: defineAccessRule({
+    plugin: pluginMetadata,
     resource: "integration", label: "Integration connection", labelPlural: "Integration connections",
     level: "operate",
     description: "Test a saved integration connection",
   }),
-  manage: defineAccessRule(pluginMetadata, {
+  manage: defineAccessRule({
+    plugin: pluginMetadata,
     resource: "integration", label: "Integration connection", labelPlural: "Integration connections",
     level: "manage",
     description: "Create, change and delete integration connections",

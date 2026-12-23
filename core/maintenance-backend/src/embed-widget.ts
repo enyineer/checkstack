@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { RpcClient } from "@checkstack/backend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { resolveRoute } from "@checkstack/common";
-import { MaintenanceApi, maintenanceRoutes } from "@checkstack/maintenance-common";
+import { MaintenanceApi, maintenanceRoutes, pluginMetadata } from "@checkstack/maintenance-common";
 import {
   chunkIds,
   defineEmbedWidget,
@@ -104,7 +104,8 @@ export async function resolveWindows(
 }
 
 const maintenanceSection = defineEmbedWidget({
-  id: "maintenance.forEntity",
+  plugin: pluginMetadata,
+  id: "forEntity",
   surface: "entity-section",
   title: "Maintenance",
   description: "The maintenance windows on the systems this entity links to.",
@@ -134,7 +135,8 @@ const maintenanceSection = defineEmbedWidget({
 });
 
 const upcomingMaintenanceHome = defineEmbedWidget({
-  id: "maintenance.upcomingHome",
+  plugin: pluginMetadata,
+  id: "upcomingHome",
   surface: "home",
   title: "Upcoming maintenance",
   description: "The maintenance windows on the systems you can read.",
@@ -246,7 +248,8 @@ export async function resolveMaintenanceOverview({
 }
 
 const maintenanceOverview = defineEmbedWidget({
-  id: "maintenance.overview",
+  plugin: pluginMetadata,
+  id: "overview",
   surface: "home",
   scope: "instance",
   title: "Maintenance",

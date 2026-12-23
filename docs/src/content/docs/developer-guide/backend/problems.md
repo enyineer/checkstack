@@ -50,7 +50,7 @@ import { pluginMetadata } from "./plugin-metadata";
 
 export const queueStuckProblem = defineProblemKind({
   plugin: pluginMetadata,
-  localId: "queue-stuck",
+  id: "queue-stuck",
   label: "Queue stuck",
   description: "A queue has not drained for longer than its limit.",
   icon: "Hourglass",
@@ -261,10 +261,13 @@ Pass `story` as a top-level field of `report()`. It is **required** on a `condit
 ```ts
 import { defineMessages, toStoredText } from "@checkstack/common";
 
-const messages = defineMessages("metricstream", {
-  headline: { default: "{stalled} of {total} metrics stopped reporting" },
-  stalled: { default: "Stopped receiving samples" },
-  age: { default: "Last sample age" },
+const messages = defineMessages({
+  plugin: pluginMetadata,
+  messages: {
+    headline: "{stalled} of {total} metrics stopped reporting",
+    stalled: "Stopped receiving samples",
+    age: "Last sample age",
+  },
 });
 
 await metricWindowKind.report({
@@ -406,7 +409,7 @@ import { pluginMetadata, queueStuckProblem } from "@checkstack/queue-watch-commo
 
 // The extension id is minted by the scope: "queue-watch.problem-evidence.<kind id>".
 const queueStuckEvidence = defineProblemEvidenceRenderer({
-  scope: extensionScope(pluginMetadata),
+  scope: extensionScope({ plugin: pluginMetadata }),
   kind: queueStuckProblem,
   component: ({ evidence, moment }) => (
     <p className="text-sm">
@@ -495,7 +498,7 @@ import { resolveRoute } from "@checkstack/common";
 
 export const incidentProblemLink = defineProblemLinkType({
   plugin: pluginMetadata,
-  localId: "incident",
+  id: "incident",
   label: "Incident",
   gate: { by: "resource", resourceType: incidentResource.type, rule: incidentAccess.incident.read },
   href: (incidentId) => resolveRoute(incidentRoutes.routes.detail, { incidentId }),

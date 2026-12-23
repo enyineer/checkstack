@@ -4,10 +4,7 @@ import { defineAccessRule } from "./access-utils";
 import { defineAiToolRef } from "./types";
 import { proc, resolveOperationType } from "./procedure-builder";
 
-const rule = defineAccessRule(
-  { pluginId: "demo" },
-  { label: "Thing", labelPlural: "Things", resource: "thing", level: "manage", description: "Manage things" },
-);
+const rule = defineAccessRule({ plugin: { pluginId: "demo" }, label: "Thing", labelPlural: "Things", resource: "thing", level: "manage", description: "Manage things" });
 
 type OperationOf<T> = T extends {
   "~orpc": { meta: { operationType: infer Op } };
@@ -74,7 +71,7 @@ describe("proc() operationType", () => {
       access: [rule],
       instanceAccess: { by: "global" },
       docs: { summary: "Create via the workflow" },
-      ai: { handTool: defineAiToolRef({ pluginId: "demo", name: "propose" }) },
+      ai: { handTool: defineAiToolRef({ plugin: { pluginId: "demo" }, id: "propose" }) },
     });
     expect(covered["~orpc"].meta.operationType).toBe("mutation");
 

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import React from "react";
 import type { z } from "zod";
 import type {
@@ -102,7 +103,7 @@ export interface DashboardDataSourceMetadata extends SlotOrdering {
 export const DashboardDataSourceSlot = createSlot<
   DataSourceQueryEditorProps,
   DashboardDataSourceMetadata
->("dashboards.data-source");
+>({ plugin: pluginMetadata, id: "data-source" });
 
 /** Typed props of a data source's own query editor. */
 export interface TypedQueryEditorProps<Q extends QueryDocument> {
@@ -313,7 +314,7 @@ export interface DashboardVisualizationMetadata extends SlotOrdering {
 export const DashboardVisualizationSlot = createSlot<
   VisualizationProps,
   DashboardVisualizationMetadata
->("dashboards.visualization");
+>({ plugin: pluginMetadata, id: "visualization" });
 
 /**
  * Declare a dashboard visualization; see {@link DashboardVisualizationSlot}.
@@ -430,4 +431,4 @@ export interface DashboardTemplatePanelsMetadata extends SlotOrdering {
 export const DashboardTemplatePanelsSlot = createSlot<
   undefined,
   DashboardTemplatePanelsMetadata
->("dashboards.template-panels");
+>({ plugin: pluginMetadata, id: "template-panels" });

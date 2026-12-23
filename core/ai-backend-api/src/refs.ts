@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/ai-common";
 import {
   createServiceRef,
   type AuthUser,
@@ -63,7 +64,7 @@ export type AiAgentRunner = (input: AgentTaskInput) => Promise<AgentTaskResult>;
 
 /** Service ref so `automation-backend` can resolve the runner at action time. */
 export const aiAgentRunnerRef =
-  createServiceRef<AiAgentRunner>("ai.agentRunner");
+  createServiceRef<AiAgentRunner>({ plugin: pluginMetadata, id: "agentRunner" });
 
 /**
  * Merges the two skill sources - builtin (code) + user (DB) - into one
@@ -82,7 +83,7 @@ export interface AiSkillResolver {
  * without importing ai-backend internals.
  */
 export const aiSkillResolverRef =
-  createServiceRef<AiSkillResolver>("ai.skillResolver");
+  createServiceRef<AiSkillResolver>({ plugin: pluginMetadata, id: "skillResolver" });
 
 /** Read access to the contributed script contexts. */
 export interface AiScriptContextCatalog {
@@ -97,4 +98,4 @@ export interface AiScriptContextCatalog {
  * shell, automation script and shell, and any third party's).
  */
 export const aiScriptContextCatalogRef =
-  createServiceRef<AiScriptContextCatalog>("ai.scriptContextCatalog");
+  createServiceRef<AiScriptContextCatalog>({ plugin: pluginMetadata, id: "scriptContextCatalog" });

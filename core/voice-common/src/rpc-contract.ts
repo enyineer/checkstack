@@ -690,4 +690,4 @@ export const voiceContract = {
 
 export type VoiceContract = typeof voiceContract;
 
-export const VoiceApi = createClientDefinition(voiceContract, pluginMetadata);
+export const VoiceApi = createClientDefinition({ plugin: pluginMetadata, contract: voiceContract });

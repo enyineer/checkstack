@@ -83,7 +83,7 @@ export const BUILTIN_VISUALIZATION_IDS = {
   divider: "dashboards.divider",
 } as const;
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 export const builtinVisualizations = [
   defineDashboardVisualization({

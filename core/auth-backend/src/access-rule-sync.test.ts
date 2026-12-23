@@ -80,10 +80,10 @@ function createSeqMockDb(selectResults: unknown[][]): SafeDatabase<typeof schema
 
 const silentLogger = { debug: () => {} };
 
-const pubRead = defineAccessRule({ pluginId: "x" }, { label: "Pub", labelPlural: "Pubs", resource: "pub", level: "read", description: "Public read" });
-const pubCapabilities = defineCapabilities(
-  testPluginMetadata({ pluginId: "x" }),
-  {
+const pubRead = defineAccessRule({ plugin: { pluginId: "x" }, label: "Pub", labelPlural: "Pubs", resource: "pub", level: "read", description: "Public read" });
+const pubCapabilities = defineCapabilities({
+  plugin: testPluginMetadata({ pluginId: "x" }),
+  capabilities: {
     viewPublic: {
       title: "View public",
       description: "See public things.",
@@ -92,7 +92,7 @@ const pubCapabilities = defineCapabilities(
       publicSafe: true,
     },
   },
-);
+});
 
 describe("syncAccessRulesToDb fullSync cache invalidation", () => {
   it("invalidates the anonymous entry when a new public default is granted", async () => {

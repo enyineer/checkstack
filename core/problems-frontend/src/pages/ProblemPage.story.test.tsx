@@ -141,7 +141,7 @@ function problem(overrides: Partial<ProblemDetail> = {}): ProblemDetail {
   };
 }
 
-const scope = extensionScope({ pluginId: "story-test" });
+const scope = extensionScope({ plugin: { pluginId: "story-test" } });
 afterEach(() => pluginRegistry.reset());
 const linkResolver = defineStoryLinkResolver({
   scope,
@@ -160,7 +160,7 @@ const linkResolver = defineStoryLinkResolver({
 
 const rendererKind = defineProblemKind({
   plugin: { pluginId: "metricstream" },
-  localId: "metric-window",
+  id: "metric-window",
   label: "Metric window",
   description: "A metric stopped reporting.",
   icon: "Activity",

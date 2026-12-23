@@ -20,7 +20,6 @@ export {
 // Step model
 export {
   ALL_MATCHERS,
-  BROWSER_STEPS_KIND_ID,
   browserStepsKind,
   BROWSER_STEPS_VERSION,
   BROWSER_STEP_TYPES,

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/storage-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { RegisteredStorageAdapter } from "./adapter";
 
@@ -28,7 +29,8 @@ export interface StorageAdapterExtensionPoint {
  */
 export const storageAdapterExtensionPoint =
 createExtensionPoint<StorageAdapterExtensionPoint>({
-    id: "storage.adapter",
+    plugin: pluginMetadata,
+    id: "adapter",
     contributions: { register: { ids: "qualified" } },
     description: "Contribute a storage adapter (S3-compatible storage, a local folder, Postgres, ...).",
     since: "1.0.0",

@@ -378,4 +378,4 @@ export const secretsContract = {
 };
 
 /** Type-safe client definition for `forPlugin` usage. */
-export const SecretsApi = createClientDefinition(secretsContract, pluginMetadata);
+export const SecretsApi = createClientDefinition({ plugin: pluginMetadata, contract: secretsContract });

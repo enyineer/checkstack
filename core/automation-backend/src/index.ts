@@ -788,8 +788,8 @@ export default createBackendPlugin({
           // to register resolved secrets here, and the run store masks step
           // / run output before persistence.
           secretRegistry,
-          secretResolverRefId: coreServices.secrets.id,
-          connectionStoreRefId: connectionStoreRef.id,
+          secretResolverRef: coreServices.secrets,
+          connectionStoreRef,
           // Serialize the concurrency-mode check-then-create with a
           // transaction-scoped advisory lock (blocks until granted,
           // auto-releases at COMMIT) so racing fires can't double-run a

@@ -26,7 +26,8 @@ import {
 } from "@checkstack/automation-backend-api";
 
 const testCheckHook = defineHook({
-  id: "test.check.completed",
+  plugin: { pluginId: "test" },
+  id: "check.completed",
   payload: z.object({ systemId: z.string(), latencyMs: z.number().optional() }),
 });
 const createNumericStateTrigger = () =>

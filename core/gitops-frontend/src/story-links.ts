@@ -9,7 +9,7 @@ import { defineStoryLinkResolver, isAccessDeniedError, storyLinkKey } from "@che
  * was deleted, or that the caller may not read, resolves to null (hidden).
  */
 export const gitopsStoryLinkResolver = defineStoryLinkResolver({
-  scope: extensionScope(pluginMetadata),
+  scope: extensionScope({ plugin: pluginMetadata }),
   namespace: "gitops",
   resolve: async ({ links, client }) => {
     const providers = await client(GitOpsApi)

@@ -8,8 +8,8 @@ import { pluginMetadata } from "./plugin-metadata";
  * Frontend listens to update lag warning UI in real-time.
  */
 export const QUEUE_LAG_CHANGED = createSignal({
-  pluginMetadata,
-  event: "lag.changed",
+  plugin: pluginMetadata,
+  id: "lag.changed",
   scope: "plugin",
   payloadSchema: z.object({
     pending: z.number(),

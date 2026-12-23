@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { defineOptionsResolver } from "@checkstack/common";
 
 /**
@@ -21,7 +22,8 @@ export const TRACESTREAM_STRATEGY_ID = "tracestream";
  * form.
  */
 export const TRACESTREAM_SERVICE_OPTIONS_RESOLVER = defineOptionsResolver({
-  id: "tracestream.service-names",
+  plugin: pluginMetadata,
+  id: "service-names",
 });
 
 /**
@@ -31,5 +33,6 @@ export const TRACESTREAM_SERVICE_OPTIONS_RESOLVER = defineOptionsResolver({
  * collector's own `formValues`).
  */
 export const TRACESTREAM_OPERATION_OPTIONS_RESOLVER = defineOptionsResolver({
-  id: "tracestream.span-names",
+  plugin: pluginMetadata,
+  id: "span-names",
 });

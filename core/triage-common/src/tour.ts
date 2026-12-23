@@ -10,7 +10,7 @@ export const triageTourContribution = defineTourContribution({
   chapters: [
   defineTourChapter({
     plugin: pluginMetadata,
-    key: "home",
+    id: "home",
     title: "Home and triage",
     promise: "Home shows what needs attention right now, worst first.",
     order: 10,

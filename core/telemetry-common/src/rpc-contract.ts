@@ -312,7 +312,4 @@ export const telemetryContract = {
 };
 
 // Client definition for type-safe usePluginClient / rpcClient.forPlugin usage.
-export const TelemetryApi = createClientDefinition(
-  telemetryContract,
-  pluginMetadata,
-);
+export const TelemetryApi = createClientDefinition({ plugin: pluginMetadata, contract: telemetryContract });

@@ -11,8 +11,8 @@ describe("createSignal", () => {
   it("constructs id as `${pluginId}.${event}` and stores pluginId", () => {
     const schema = z.object({ message: z.string() });
     const signal = createSignal({
-      pluginMetadata: testPlugin,
-      event: "test",
+      plugin: testPlugin,
+      id: "test",
       scope: "plugin",
       payloadSchema: schema,
     });
@@ -24,14 +24,14 @@ describe("createSignal", () => {
 
   it("creates signals with different payload types and pluginIds", () => {
     const stringSignal = createSignal({
-      pluginMetadata: testPlugin,
-      event: "string",
+      plugin: testPlugin,
+      id: "string",
       scope: "plugin",
       payloadSchema: z.string(),
     });
     const numberSignal = createSignal({
-      pluginMetadata: otherPlugin,
-      event: "number",
+      plugin: otherPlugin,
+      id: "number",
       scope: "plugin",
       payloadSchema: z.number(),
     });
@@ -44,8 +44,8 @@ describe("createSignal", () => {
 
   it("validates payload against schema", () => {
     const signal = createSignal({
-      pluginMetadata: testPlugin,
-      event: "received",
+      plugin: testPlugin,
+      id: "received",
       scope: "plugin",
       payloadSchema: z.object({
         id: z.string(),
@@ -70,8 +70,8 @@ describe("createSignal", () => {
 
   it("supports multi-segment event names", () => {
     const signal = createSignal({
-      pluginMetadata: testPluginMetadata({ pluginId: "healthcheck" }),
-      event: "system.status_changed",
+      plugin: testPluginMetadata({ pluginId: "healthcheck" }),
+      id: "system.status_changed",
       scope: "plugin",
       payloadSchema: z.object({ systemId: z.string() }),
     });
@@ -84,8 +84,8 @@ describe("createSignal", () => {
 describe("Signal type inference", () => {
   it("infers payload type from schema", () => {
     const signal = createSignal({
-      pluginMetadata: testPlugin,
-      event: "typed",
+      plugin: testPlugin,
+      id: "typed",
       scope: "plugin",
       payloadSchema: z.object({ count: z.number(), name: z.string() }),
     });
@@ -116,20 +116,20 @@ describe("Signal ID conventions", () => {
   it("follows dot-notation naming convention", () => {
     const signals: Signal<unknown>[] = [
       createSignal({
-        pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
-        event: "received",
+        plugin: testPluginMetadata({ pluginId: "notification" }),
+        id: "received",
         scope: "plugin",
         payloadSchema: z.string(),
       }),
       createSignal({
-        pluginMetadata: testPluginMetadata({ pluginId: "notification" }),
-        event: "read",
+        plugin: testPluginMetadata({ pluginId: "notification" }),
+        id: "read",
         scope: "plugin",
         payloadSchema: z.string(),
       }),
       createSignal({
-        pluginMetadata: testPluginMetadata({ pluginId: "system" }),
-        event: "maintenance.scheduled",
+        plugin: testPluginMetadata({ pluginId: "system" }),
+        id: "maintenance.scheduled",
         scope: "plugin",
         payloadSchema: z.string(),
       }),
@@ -150,8 +150,8 @@ describe("signal scope is required", () => {
       createSignal(
         // @ts-expect-error - `scope` is required
         {
-          pluginMetadata: testPluginMetadata({ pluginId: "scoped" }),
-          event: "forgot",
+          plugin: testPluginMetadata({ pluginId: "scoped" }),
+          id: "forgot",
           payloadSchema: z.string(),
         },
       ),
@@ -160,8 +160,8 @@ describe("signal scope is required", () => {
 
   it("puts a resourceKey extractor on the signal for a scoped one", () => {
     const signal = createSignal({
-      pluginMetadata: testPluginMetadata({ pluginId: "scoped" }),
-      event: "one",
+      plugin: testPluginMetadata({ pluginId: "scoped" }),
+      id: "one",
       payloadSchema: z.object({ id: z.string() }),
       scope: { resourceKey: (payload) => payload.id },
     });
@@ -170,8 +170,8 @@ describe("signal scope is required", () => {
 
   it("has no extractor for a plugin-wide one", () => {
     const signal = createSignal({
-      pluginMetadata: testPluginMetadata({ pluginId: "scoped" }),
-      event: "wide",
+      plugin: testPluginMetadata({ pluginId: "scoped" }),
+      id: "wide",
       payloadSchema: z.string(),
       scope: "plugin",
     });

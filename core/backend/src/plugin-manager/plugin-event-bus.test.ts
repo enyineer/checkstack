@@ -5,7 +5,8 @@ import { z } from "zod";
 import { createPluginEventBus } from "./plugin-event-bus";
 
 const pinged = defineHook({
-  id: "demo.pinged",
+  plugin: { pluginId: "demo" },
+  id: "pinged",
   payload: z.object({ n: z.number() }),
 });
 

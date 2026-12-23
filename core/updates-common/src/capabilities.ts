@@ -7,12 +7,15 @@ import { pluginMetadata } from "./plugin-metadata";
  * belong to no resource, so the decision is an `admin` capability (never
  * team-scoped).
  */
-export const updatesCapabilities = defineCapabilities(pluginMetadata, {
-  manage: {
-    title: "Manage updates",
-    description:
-      "Check for Checkstack updates and configure the outbound proxy for update checks and usage reports.",
-    level: "admin",
-    rules: [updatesAccess.settings],
+export const updatesCapabilities = defineCapabilities({
+  plugin: pluginMetadata,
+  capabilities: {
+    manage: {
+      title: "Manage updates",
+      description:
+        "Check for Checkstack updates and configure the outbound proxy for update checks and usage reports.",
+      level: "admin",
+      rules: [updatesAccess.settings],
+    },
   },
 });

@@ -25,7 +25,7 @@ export default createFrontendPlugin({
   routes: [],
   extensions: [
     defineStatusWidgetRenderer({
-      scope: extensionScope(pluginMetadata),
+      scope: extensionScope({ plugin: pluginMetadata }),
       id: ANNOUNCEMENTS_WIDGET_ID,
       dtoSchema: AnnouncementsWidgetDtoSchema,
       component: StatusAnnouncementsWidget,

@@ -1,6 +1,6 @@
 import {
   createCollapseKeyBuilder,
-  createAlertTypeFactory,
+  defineAlertType,
   defineNotificationTarget,
   followRef,
   type FollowSubject,
@@ -10,12 +10,7 @@ import { pluginMetadata } from "./plugin-metadata";
 import { maintenanceRoutes } from "./routes";
 import { resolveRoute } from "@checkstack/common";
 
-export const maintenanceCollapseKey = createCollapseKeyBuilder(
-  pluginMetadata,
-  "maintenance",
-);
-
-const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
+export const maintenanceCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "maintenance" });
 
 /**
  * A maintenance window people can follow on its own page. Its parents are the
@@ -23,8 +18,8 @@ const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
  * following a system or group covers its maintenance.
  */
 export const maintenanceTarget = defineNotificationTarget({
-  pluginMetadata,
-  localId: "maintenance",
+  plugin: pluginMetadata,
+  id: "maintenance",
   resourceKind: "maintenance",
   keyOf: ({ maintenanceId }: { maintenanceId: string; title: string }) => maintenanceId,
   labelOf: ({ title }: { maintenanceId: string; title: string }) => title,
@@ -33,7 +28,8 @@ export const maintenanceTarget = defineNotificationTarget({
 });
 
 export const maintenanceAlertType = defineAlertType({
-  localId: "maintenance",
+  plugin: pluginMetadata,
+  id: "maintenance",
   about: [maintenanceTarget],
   display: {
     title: "Maintenance",

@@ -23,10 +23,9 @@ import { pluginMetadata } from "./plugin-metadata";
  * read rule was removed: it created a three-way gate drift (route vs page vs
  * procedure) and could not be satisfied by team-scoped managers at all.
  */
-export const healthCheckResource = defineResource(
-  pluginMetadata,
-  "healthcheck",
-  {
+export const healthCheckResource = defineResource({
+  plugin: pluginMetadata,
+  id: "healthcheck",
     label: "Health check",
     labelPlural: "Health checks",
     levels: {
@@ -40,15 +39,15 @@ export const healthCheckResource = defineResource(
           "Full management of Health Check Configurations, including detailed run history (Warning: run data may expose sensitive details, depending on the health check strategy)",
       },
     },
-  },
-);
+  });
 
 /**
  * Status-only access for viewing health check status. Anonymous visitors get it
  * only when an admin adds it to the Anonymous role. Bulk endpoints use the same
  * rule with an instanceAccess override at the contract level.
  */
-export const healthCheckStatusRule = defineAccessRule(pluginMetadata, {
+export const healthCheckStatusRule = defineAccessRule({
+  plugin: pluginMetadata,
   resource: "healthcheck.status",
   level: "read",
   description: "View Health Check Status",

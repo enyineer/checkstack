@@ -7,7 +7,9 @@ import {
 } from "./resource-resolver";
 
 const typeOf = (pluginId: string, noun: string) =>
-  defineResource({ pluginId }, noun, {
+  defineResource({
+    plugin: { pluginId },
+    id: noun,
     label: noun,
     labelPlural: `${noun}s`,
     levels: {

@@ -68,7 +68,7 @@ describe("stored dashboard documents", () => {
     ).toThrow(/x: Migration chain incomplete/);
     expect(() =>
       defineDashboardDataSourceSpec({
-        pluginMetadata: { pluginId: "demo" },
+        plugin: { pluginId: "demo" },
         id: "src",
         queryVersion: 2,
         label: "L",
@@ -86,7 +86,7 @@ describe("stored dashboard documents", () => {
 describe("defineDashboardWidgetSpec", () => {
   it("qualifies the id with the plugin id", () => {
     const spec = defineDashboardWidgetSpec({
-      pluginMetadata: { pluginId: "demo" },
+      plugin: { pluginId: "demo" },
       id: "dashboard.cards",
       title: "T",
       description: "D",

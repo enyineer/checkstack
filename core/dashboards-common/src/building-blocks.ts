@@ -100,7 +100,7 @@ export interface DashboardDataSourceSpec<
  *
  * ```ts
  * export const metricDataSourceSpec = defineDashboardDataSourceSpec<MetricQuery>({
- *   pluginMetadata,
+ *   plugin: pluginMetadata,
  *   id: "metric", // -> "metricstream.metric"
  *   label: "Metrics",
  *   description: "Time series from a metric stream",
@@ -112,7 +112,7 @@ export interface DashboardDataSourceSpec<
  * ```
  */
 export function defineDashboardDataSourceSpec<Q extends DataSourceQuery>({
-  pluginMetadata,
+  plugin,
   id,
   queryVersion = 1,
   ...rest
@@ -123,7 +123,7 @@ export function defineDashboardDataSourceSpec<Q extends DataSourceQuery>({
    * the plugin that actually registers the block, so passing another plugin's
    * metadata fails at registration.
    */
-  pluginMetadata: Pick<PluginMetadata, "pluginId">;
+  plugin: Pick<PluginMetadata, "pluginId">;
   id: string;
   queryVersion?: number;
   /** The AI guide; `exampleQuery` is checked against `querySchema`'s type. */
@@ -132,7 +132,7 @@ export function defineDashboardDataSourceSpec<Q extends DataSourceQuery>({
   DashboardDataSourceSpec<Q>,
   "dataSourceId" | "ai" | "queryVersion"
 >): DashboardDataSourceSpec<Q> {
-  const dataSourceId = `${pluginMetadata.pluginId}.${id}`;
+  const dataSourceId = `${plugin.pluginId}.${id}`;
   assertDocumentVersioning({
     versioning: { version: queryVersion, migrations: rest.queryMigrations },
     what: `Dashboard data source ${dataSourceId} query`,
@@ -164,14 +164,14 @@ export interface DashboardWidgetSpec {
  * the plugin that registers the block.
  */
 export function defineDashboardWidgetSpec({
-  pluginMetadata,
+  plugin,
   id,
   ...rest
 }: {
-  pluginMetadata: Pick<PluginMetadata, "pluginId">;
+  plugin: Pick<PluginMetadata, "pluginId">;
   id: string;
 } & Omit<DashboardWidgetSpec, "widgetId">): DashboardWidgetSpec {
-  return { ...rest, widgetId: `${pluginMetadata.pluginId}.${id}` };
+  return { ...rest, widgetId: `${plugin.pluginId}.${id}` };
 }
 
 // =============================================================================

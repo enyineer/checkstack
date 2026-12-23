@@ -6,18 +6,21 @@ import { pluginMetadata } from "./plugin-metadata";
  * Capabilities of the queue plugin. Queue statistics and the job list can carry
  * job payloads and the settings choose the queue backend, so both are `admin`.
  */
-export const queueCapabilities = defineCapabilities(pluginMetadata, {
-  view: {
-    title: "View queue status",
-    description: "See queue backlog, lag, statistics and recent jobs.",
-    level: "admin",
-    rules: [queueAccess.settings.read],
-  },
-  manage: {
-    title: "Manage queue settings",
-    description: "Choose the queue backend and change its configuration and lag thresholds.",
-    level: "admin",
-    rules: [queueAccess.settings.manage],
-    requires: ["view"],
+export const queueCapabilities = defineCapabilities({
+  plugin: pluginMetadata,
+  capabilities: {
+    view: {
+      title: "View queue status",
+      description: "See queue backlog, lag, statistics and recent jobs.",
+      level: "admin",
+      rules: [queueAccess.settings.read],
+    },
+    manage: {
+      title: "Manage queue settings",
+      description: "Choose the queue backend and change its configuration and lag thresholds.",
+      level: "admin",
+      rules: [queueAccess.settings.manage],
+      requires: ["view"],
+    },
   },
 });

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createSlot, type SlotOrdering } from "@checkstack/frontend-api";
 import type { HealthCheckRun } from "./schemas";
 
@@ -18,7 +19,7 @@ import type { HealthCheckRun } from "./schemas";
  */
 export const HealthCheckConfigDetailsSlot = createSlot<{
   configurationId: string;
-}>("healthcheck.config-details");
+}>({ plugin: pluginMetadata, id: "config-details" });
 
 /**
  * Slot on the run detail panel (single-run view) for other plugins to add
@@ -42,7 +43,7 @@ export const HealthCheckConfigDetailsSlot = createSlot<{
 export const RunDetailExtrasSlot = createSlot<{
   /** The run shown in the detail panel (already loaded by the host). */
   run: HealthCheckRun;
-}>("healthcheck.run-detail-extras");
+}>({ plugin: pluginMetadata, id: "run-detail-extras" });
 
 /** What a {@link ResultViewerSlot} filler receives: one collector's result. */
 export interface ResultViewerSlotContext {
@@ -91,7 +92,7 @@ export interface ResultViewerSlotMetadata extends SlotOrdering {
 export const ResultViewerSlot = createSlot<
   ResultViewerSlotContext,
   ResultViewerSlotMetadata
->("healthcheck.result-viewer");
+>({ plugin: pluginMetadata, id: "result-viewer" });
 
 /**
  * Pick the filler for a viewer kind: the highest `precedence` among the fillers

@@ -5,10 +5,7 @@ import { signalToDraft } from "./legacy";
 import { withTriageNotify } from "./notify";
 import { createTriageChangeNotifier } from "./extension-points";
 
-const rule = defineAccessRule(
-  { pluginId: "incident" },
-  { label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "x" },
-);
+const rule = defineAccessRule({ plugin: { pluginId: "incident" }, label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "x" });
 
 describe("signalToDraft", () => {
   it("maps a legacy signal and qualifies its access rule", () => {

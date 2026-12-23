@@ -10,7 +10,7 @@ export const sloTourContribution = defineTourContribution({
   chapters: [
   defineTourChapter({
     plugin: pluginMetadata,
-    key: "objectives",
+    id: "objectives",
     title: "SLOs",
     promise: "SLOs set a reliability target and show how much error budget is left.",
     order: 50,

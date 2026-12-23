@@ -26,7 +26,7 @@ import {
 import { healthChecksIndexGate } from "./gates";
 import { addHealthCheckHref, checksTabState } from "./system-hub.logic";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 /** Header menu: "Add health check" for who may author one. */

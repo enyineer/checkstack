@@ -8,15 +8,15 @@ import { createMockRpcContext } from "./internal-test-context";
 import { resolveProcedureEmissions } from "./procedure-emits";
 
 const ITEM_CHANGED = createSignal({
-  pluginMetadata: testPluginMetadata({ pluginId: "widget" }),
-  event: "changed",
+  plugin: testPluginMetadata({ pluginId: "widget" }),
+  id: "changed",
   payloadSchema: z.object({ id: z.string() }),
   scope: { resourceKey: (payload) => payload.id },
 });
 
 const ITEM_REMOVED = createSignal({
-  pluginMetadata: testPluginMetadata({ pluginId: "widget" }),
-  event: "removed",
+  plugin: testPluginMetadata({ pluginId: "widget" }),
+  id: "removed",
   payloadSchema: z.object({ id: z.string(), reason: z.string() }),
   scope: "plugin",
 });

@@ -9,36 +9,39 @@ import { pluginMetadata } from "./plugin-metadata";
  * system at read time, so an admin grants "View problems" together with the
  * domain view capabilities (the Viewer preset does).
  */
-export const triageCapabilities = defineCapabilities(pluginMetadata, {
-  viewIssues: {
-    title: "View problems",
-    description:
-      "See the current problems across systems on Home and in system pages, and your own tasks and snoozes.",
-    level: "view",
-    rules: [triageAccess.issues],
-    publicSafe: true,
-  },
-  acknowledgeIssues: {
-    title: "Acknowledge problems",
-    description:
-      "Acknowledge a system's current problems so others see someone is on it.",
-    level: "operate",
-    rules: [triageAccess.acknowledge],
-    requires: ["viewIssues"],
-  },
-  viewWalls: {
-    title: "View wall screens",
-    description: "Open wall screens that were shared by link, without signing in.",
-    level: "view",
-    rules: [triageAccess.wallView],
-    publicSafe: true,
-  },
-  manageWallLinks: {
-    title: "Manage wall links",
-    description:
-      "Create and revoke wall links, which show systems to anyone holding the link.",
-    level: "admin",
-    rules: [triageAccess.wallLinks],
-    requires: ["viewIssues"],
+export const triageCapabilities = defineCapabilities({
+  plugin: pluginMetadata,
+  capabilities: {
+    viewIssues: {
+      title: "View problems",
+      description:
+        "See the current problems across systems on Home and in system pages, and your own tasks and snoozes.",
+      level: "view",
+      rules: [triageAccess.issues],
+      publicSafe: true,
+    },
+    acknowledgeIssues: {
+      title: "Acknowledge problems",
+      description:
+        "Acknowledge a system's current problems so others see someone is on it.",
+      level: "operate",
+      rules: [triageAccess.acknowledge],
+      requires: ["viewIssues"],
+    },
+    viewWalls: {
+      title: "View wall screens",
+      description: "Open wall screens that were shared by link, without signing in.",
+      level: "view",
+      rules: [triageAccess.wallView],
+      publicSafe: true,
+    },
+    manageWallLinks: {
+      title: "Manage wall links",
+      description:
+        "Create and revoke wall links, which show systems to anyone holding the link.",
+      level: "admin",
+      rules: [triageAccess.wallLinks],
+      requires: ["viewIssues"],
+    },
   },
 });

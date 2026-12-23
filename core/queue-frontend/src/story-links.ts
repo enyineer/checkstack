@@ -12,7 +12,7 @@ import { QueueApi, pluginMetadata, queueRoutes } from "@checkstack/queue-common"
  * settings gets null and the link is hidden.
  */
 export const queueStoryLinkResolver = defineStoryLinkResolver({
-  scope: extensionScope(pluginMetadata),
+  scope: extensionScope({ plugin: pluginMetadata }),
   namespace: "queue",
   resolve: async ({ links, client }) => {
     const readable = await client(QueueApi)

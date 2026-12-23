@@ -99,10 +99,10 @@ describe("sectionRoute", () => {
 });
 
 describe("page index with message refs", () => {
-  const messages = defineMessages(
-    { pluginId: "demo" },
-    { page: "Findability", section: "Collection" },
-  );
+  const messages = defineMessages({
+    plugin: { pluginId: "demo" },
+    messages: { page: "Findability", section: "Collection" },
+  });
   const refIndex = buildPageIndex({
     routes: [
       {

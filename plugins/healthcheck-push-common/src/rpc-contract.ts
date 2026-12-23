@@ -88,4 +88,4 @@ export const pushContract = {
 
 export type PushContract = typeof pushContract;
 
-export const PushApi = createClientDefinition(pushContract, pluginMetadata);
+export const PushApi = createClientDefinition({ plugin: pluginMetadata, contract: pushContract });

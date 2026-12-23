@@ -1348,7 +1348,4 @@ export type NotificationContract = typeof notificationContract;
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(NotificationApi);
-export const NotificationApi = createClientDefinition(
-  notificationContract,
-  pluginMetadata
-);
+export const NotificationApi = createClientDefinition({ plugin: pluginMetadata, contract: notificationContract });

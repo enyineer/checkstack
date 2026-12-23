@@ -129,7 +129,8 @@ import { z } from "zod";
 import { defineFieldKind, field } from "@checkstack/common";
 
 export const httpStepsKind = defineFieldKind({
-  id: "healthcheck-http.steps",
+  plugin: pluginMetadata,
+  id: "steps",
   valueSchema: z.array(HttpStepSchema),
   fallback: "json",
 });

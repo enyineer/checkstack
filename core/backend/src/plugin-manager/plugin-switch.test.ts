@@ -70,7 +70,7 @@ function createHoldingQueueManager() {
 }
 
 describe("events during a switch", () => {
-  const hook = defineHook({ id: "acme.thing.changed", payload: z.object({ n: z.number() }) });
+  const hook = defineHook({ plugin: { pluginId: "acme" }, id: "thing.changed", payload: z.object({ n: z.number() }) });
   const listen = ({ bus, heard }: { bus: EventBus; heard: number[] }) =>
     bus.subscribe({
       pluginId: "acme",

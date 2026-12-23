@@ -16,20 +16,23 @@ import { pluginMetadata } from "./plugin-metadata";
  * - `manage` configures delivery strategies and retention and reads delivery
  *   attempts (which show recipients and provider errors).
  */
-export const notificationCapabilities = defineCapabilities(pluginMetadata, {
-  send: {
-    title: "Send notifications",
-    description:
-      "Send a message to a chosen user, or to the subscribers of a system or group, through their enabled channels.",
-    level: "admin",
-    rules: [notificationAccess.send],
-  },
-  manage: {
-    title: "Manage notification settings",
-    description:
-      "Configure delivery strategies and retention and see delivery attempts.",
-    level: "admin",
-    rules: [notificationAccess.admin],
-    requires: ["send"],
+export const notificationCapabilities = defineCapabilities({
+  plugin: pluginMetadata,
+  capabilities: {
+    send: {
+      title: "Send notifications",
+      description:
+        "Send a message to a chosen user, or to the subscribers of a system or group, through their enabled channels.",
+      level: "admin",
+      rules: [notificationAccess.send],
+    },
+    manage: {
+      title: "Manage notification settings",
+      description:
+        "Configure delivery strategies and retention and see delivery attempts.",
+      level: "admin",
+      rules: [notificationAccess.admin],
+      requires: ["send"],
+    },
   },
 });

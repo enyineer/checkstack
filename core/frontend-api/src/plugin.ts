@@ -9,6 +9,7 @@ import {
 } from "./slots";
 import type { FrontendSettingsRegistrations } from "./settings";
 import type {
+  DeclaringPlugin,
   Gate,
   RouteDefinition,
   PluginMetadata,
@@ -260,10 +261,11 @@ export interface ExtensionScope {
  * `automation.system-tab.automations`).
  */
 export function extensionScope({
-  pluginId,
-  idPrefix = pluginId,
+  plugin,
+  idPrefix = plugin.pluginId,
 }: {
-  pluginId: string;
+  /** The contributing plugin (its `pluginMetadata`). */
+  plugin: DeclaringPlugin;
   idPrefix?: string;
 }): ExtensionScope {
   const fullId = (localId: string): string => {

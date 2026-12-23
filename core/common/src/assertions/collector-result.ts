@@ -1,4 +1,4 @@
-import { assertDottedId } from "../qualified-id";
+import { declaredId, type DeclaringPlugin } from "../qualified-id";
 /**
  * `defineCollectorResult`: one declaration per collector of what its result
  * looks like to a user. It names the fields a rule may read (labels, units,
@@ -100,12 +100,13 @@ export interface ResultViewerKind<TNeeds = unknown> {
 
 /** Create a branded result viewer kind. */
 export function defineResultViewerKind<TNeeds = unknown>({
+  plugin,
   id,
 }: {
+  plugin: DeclaringPlugin;
   id: string;
 }): ResultViewerKind<TNeeds> {
-  assertDottedId({ id, what: "defineResultViewerKind" });
-  return { id };
+  return { id: declaredId({ plugin, id, what: "defineResultViewerKind" }) };
 }
 
 /**

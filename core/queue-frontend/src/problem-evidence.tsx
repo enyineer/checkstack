@@ -4,7 +4,7 @@ import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
 import { FactList } from "@checkstack/ui";
 import { queueLagProblem } from "@checkstack/queue-common";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /** "Queue lag" evidence: how many jobs waited against the thresholds. */
 export const queueLagEvidence = defineProblemEvidenceRenderer({

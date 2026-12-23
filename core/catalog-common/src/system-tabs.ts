@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import {
   createSlot,
   usePluginClient,
@@ -185,9 +186,7 @@ export type SystemTabMetadata =
     });
 
 /** One tab of the system hub: the component is the tab body. */
-export const SystemTabsSlot = createSlot<SystemTabContext, SystemTabMetadata>(
-  "catalog.system-tabs",
-);
+export const SystemTabsSlot = createSlot<SystemTabContext, SystemTabMetadata>({ plugin: pluginMetadata, id: "system-tabs" });
 
 /** Metadata of a {@link SystemTabSectionsSlot} contribution. */
 export interface SystemTabSectionMetadata extends SlotOrdering {
@@ -204,7 +203,7 @@ export interface SystemTabSectionMetadata extends SlotOrdering {
 export const SystemTabSectionsSlot = createSlot<
   SystemTabContext,
   SystemTabSectionMetadata
->("catalog.system-tab-sections");
+>({ plugin: pluginMetadata, id: "system-tab-sections" });
 
 /** Context passed to an Overview summary card. */
 export interface SystemOverviewCardContext {
@@ -241,7 +240,7 @@ export interface SystemOverviewCardMetadata extends SlotOrdering {
 export const SystemOverviewCardsSlot = createSlot<
   SystemOverviewCardContext,
   SystemOverviewCardMetadata
->("catalog.system-overview-cards");
+>({ plugin: pluginMetadata, id: "system-overview-cards" });
 
 /** What a {@link SystemActionMetadata.useAction} hook returns. */
 export interface SystemActionState {
@@ -278,7 +277,7 @@ export interface SystemActionMetadata extends SlotOrdering {
 export const SystemActionsSlot = createSlot<
   { system: System },
   SystemActionMetadata
->("catalog.system-actions-menu");
+>({ plugin: pluginMetadata, id: "system-actions-menu" });
 
 /** Context of a {@link SystemSettingsSectionsSlot} section. */
 export interface SystemSettingsSectionContext {
@@ -294,13 +293,13 @@ export interface SystemSettingsSectionContext {
 export const SystemSettingsSectionsSlot = createSlot<
   SystemSettingsSectionContext,
   SlotOrdering & { order: number; title: Text; readGate?: Gate }
->("catalog.system-settings-sections");
+>({ plugin: pluginMetadata, id: "system-settings-sections" });
 
 /** Extra right-rail sections (e.g. a future on-call integration). */
 export const SystemRailSectionsSlot = createSlot<
   { system: System; situation: SystemSituation | undefined },
   SlotOrdering & { order: number; title: Text }
->("catalog.system-rail-sections");
+>({ plugin: pluginMetadata, id: "system-rail-sections" });
 
 /**
  * Order the tabs for the tab bar: ascending `order`, `pinned: "end"` tabs last

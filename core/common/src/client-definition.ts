@@ -9,7 +9,7 @@ import { declareClientApiVersion, resolveApiVersion } from "./api-version";
  * @example
  * ```typescript
  * // Define in auth-common
- * export const AuthApi = createClientDefinition(authContract, pluginMetadata);
+ * export const AuthApi = createClientDefinition({ plugin: pluginMetadata, contract: authContract });
  *
  * // Use in frontend with TanStack Query hooks
  * const authClient = usePluginClient(AuthApi);
@@ -53,8 +53,6 @@ export type InferClient<T extends ClientDefinition> =
  * TanStack Query hooks that expose only .useQuery() or .useMutation() based
  * on the procedure's operationType.
  *
- * @param contract - The RPC contract object
- * @param metadata - The plugin metadata from the plugin's plugin-metadata.ts
  * @returns A ClientDefinition object that can be passed to usePluginClient()
  *
  * @example
@@ -63,7 +61,7 @@ export type InferClient<T extends ClientDefinition> =
  * import { authContract } from "./rpc-contract";
  * import { pluginMetadata } from "./plugin-metadata";
  *
- * export const AuthApi = createClientDefinition(authContract, pluginMetadata);
+ * export const AuthApi = createClientDefinition({ plugin: pluginMetadata, contract: authContract });
  *
  * // In consumer (frontend)
  * const authClient = usePluginClient(AuthApi);
@@ -71,15 +69,20 @@ export type InferClient<T extends ClientDefinition> =
  * const mutation = authClient.deleteUser.useMutation(); // Type-safe!
  * ```
  */
-export function createClientDefinition<TContract extends AnyContractRouter>(
-  contract: TContract,
-  metadata: PluginMetadata,
-  options: { version?: number } = {},
-): ClientDefinition<TContract> {
-  const version = options.version ?? resolveApiVersion({ metadata });
-  declareClientApiVersion({ pluginId: metadata.pluginId, version });
+export function createClientDefinition<TContract extends AnyContractRouter>({
+  plugin,
+  contract,
+  version = resolveApiVersion({ metadata: plugin }),
+}: {
+  /** The plugin that serves the contract (its `pluginMetadata`). */
+  plugin: PluginMetadata;
+  contract: TContract;
+  /** The contract version to call; defaults to the plugin's `apiVersion`. */
+  version?: number;
+}): ClientDefinition<TContract> {
+  declareClientApiVersion({ pluginId: plugin.pluginId, version });
   return {
-    pluginId: metadata.pluginId,
+    pluginId: plugin.pluginId,
     contract,
     version,
   } as ClientDefinition<TContract>;

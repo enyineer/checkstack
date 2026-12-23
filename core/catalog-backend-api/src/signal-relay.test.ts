@@ -6,14 +6,14 @@ import { createSignal, type SignalService } from "@checkstack/signal-common";
 import { situationRelay, withSystemSituationRelay } from "./signal-relay";
 
 const DOMAIN_SIGNAL = createSignal({
-  pluginMetadata: testPluginMetadata({ pluginId: "demo" }),
-  event: "changed",
+  plugin: testPluginMetadata({ pluginId: "demo" }),
+  id: "changed",
   scope: "plugin",
   payloadSchema: z.object({ systemId: z.string() }),
 });
 const OTHER_SIGNAL = createSignal({
-  pluginMetadata: testPluginMetadata({ pluginId: "demo" }),
-  event: "other",
+  plugin: testPluginMetadata({ pluginId: "demo" }),
+  id: "other",
   scope: "plugin",
   payloadSchema: z.object({ systemId: z.string() }),
 });

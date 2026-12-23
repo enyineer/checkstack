@@ -16,41 +16,44 @@ import { catalogCapabilities } from "@checkstack/catalog-common";
  *   and notifies followers, so it is an `edit` capability (Editor preset), not
  *   something every on-call Responder gets by default.
  */
-export const maintenanceCapabilities = defineCapabilities(pluginMetadata, {
-  view: {
-    title: "View maintenances",
-    description: "See planned maintenances, their public updates and their links.",
-    level: "view",
-    rules: [maintenanceAccess.maintenance.read],
-    requires: [catalogCapabilities.viewSystems.ref],
-    publicSafe: true,
-    scopedBy: { type: "catalog.system", via: "systemIds" },
-  },
-  viewInternal: {
-    title: "View internal maintenance updates",
-    description:
-      "See internal-only updates, internal links and the edit history of maintenance updates.",
-    level: "operate",
-    rules: [maintenanceAccess.internal],
-    requires: ["view"],
-    scopedBy: { type: "catalog.system", via: "systemIds" },
-  },
-  respond: {
-    title: "Respond to maintenances",
-    description:
-      "Post and edit your own updates on a maintenance, close it and add links.",
-    level: "operate",
-    rules: [maintenanceAccess.maintenance.operate],
-    requires: ["view", "viewInternal"],
-    scopedBy: { type: "catalog.system", via: "systemIds" },
-  },
-  manage: {
-    title: "Manage maintenances",
-    description:
-      "Schedule and reschedule maintenances, edit any update, delete maintenances and use the bulk actions.",
-    level: "edit",
-    rules: [maintenanceAccess.maintenance.manage],
-    requires: ["respond"],
-    scopedBy: { type: "catalog.system", via: "systemIds" },
+export const maintenanceCapabilities = defineCapabilities({
+  plugin: pluginMetadata,
+  capabilities: {
+    view: {
+      title: "View maintenances",
+      description: "See planned maintenances, their public updates and their links.",
+      level: "view",
+      rules: [maintenanceAccess.maintenance.read],
+      requires: [catalogCapabilities.viewSystems.ref],
+      publicSafe: true,
+      scopedBy: { type: "catalog.system", via: "systemIds" },
+    },
+    viewInternal: {
+      title: "View internal maintenance updates",
+      description:
+        "See internal-only updates, internal links and the edit history of maintenance updates.",
+      level: "operate",
+      rules: [maintenanceAccess.internal],
+      requires: ["view"],
+      scopedBy: { type: "catalog.system", via: "systemIds" },
+    },
+    respond: {
+      title: "Respond to maintenances",
+      description:
+        "Post and edit your own updates on a maintenance, close it and add links.",
+      level: "operate",
+      rules: [maintenanceAccess.maintenance.operate],
+      requires: ["view", "viewInternal"],
+      scopedBy: { type: "catalog.system", via: "systemIds" },
+    },
+    manage: {
+      title: "Manage maintenances",
+      description:
+        "Schedule and reschedule maintenances, edit any update, delete maintenances and use the bulk actions.",
+      level: "edit",
+      rules: [maintenanceAccess.maintenance.manage],
+      requires: ["respond"],
+      scopedBy: { type: "catalog.system", via: "systemIds" },
+    },
   },
 });

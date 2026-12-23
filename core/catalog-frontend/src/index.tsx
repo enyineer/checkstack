@@ -68,7 +68,7 @@ import {
 import { useHasSystem } from "./first-steps-done";
 import { catalogTourContribution } from "@checkstack/catalog-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /** Who may add a telemetry source is who may start feeding signals. */
 function useAddTelemetrySourceAction(): SystemActionState {

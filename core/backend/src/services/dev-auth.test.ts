@@ -57,7 +57,9 @@ const { createDevAuthService } = await import("./dev-auth");
 // rules and the relation-tuple engine (`evaluateAccess`) for object checks.
 // ---------------------------------------------------------------------------
 
-const widgetResource = defineResource({ pluginId: "widgets" }, "widget", {
+const widgetResource = defineResource({
+  plugin: { pluginId: "widgets" },
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: {
@@ -65,14 +67,11 @@ const widgetResource = defineResource({ pluginId: "widgets" }, "widget", {
     manage: { description: "Edit widgets" },
   },
 });
-const settingsRule = defineAccessRule(
-  { pluginId: "widgets" },
-  { label: "Settings", labelPlural: "Settingses", resource: "settings", level: "manage", description: "Change settings" },
-);
+const settingsRule = defineAccessRule({ plugin: { pluginId: "widgets" }, label: "Settings", labelPlural: "Settingses", resource: "settings", level: "manage", description: "Change settings" });
 
-const capabilities = defineCapabilities(
-  { pluginId: "widgets", title: "Widgets" },
-  {
+const capabilities = defineCapabilities({
+  plugin: { pluginId: "widgets", title: "Widgets" },
+  capabilities: {
     view: {
       title: "View widgets",
       description: "See widgets.",
@@ -87,7 +86,7 @@ const capabilities = defineCapabilities(
       requires: ["view"],
     },
   },
-);
+});
 const registry = Object.values(capabilities);
 const viewerRules = rulesForCapabilities({
   ids: presetForLevel({ level: "view", registry }).capabilityIds,

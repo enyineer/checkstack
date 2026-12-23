@@ -1874,7 +1874,4 @@ export const healthCheckContract = {
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(HealthCheckApi);
-export const HealthCheckApi = createClientDefinition(
-  healthCheckContract,
-  pluginMetadata,
-);
+export const HealthCheckApi = createClientDefinition({ plugin: pluginMetadata, contract: healthCheckContract });

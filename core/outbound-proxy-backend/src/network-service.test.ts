@@ -795,10 +795,10 @@ describe("offline artifacts", () => {
 
 describe("offline artifacts: translatable titles", () => {
   it("resolves a MessageRef title to its text and keeps a plain string", async () => {
-    const messages = defineMessages(
-      { pluginId: "voice" },
-      { whisper: "Whisper small" },
-    );
+    const messages = defineMessages({
+      plugin: { pluginId: "voice" },
+      messages: { whisper: "Whisper small" },
+    });
     const service = createNetworkService({
       loadConfig: createConfigStore({}).load,
       secrets: { resolveSecret: async () => "x" },

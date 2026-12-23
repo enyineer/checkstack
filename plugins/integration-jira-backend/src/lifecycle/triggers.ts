@@ -88,7 +88,7 @@ export const issueLifecyclePayloadSchema = issueChangedPayloadSchema.extend({
 });
 
 export const issueChangedHook = defineHook({
-  id: `${pluginMetadata.pluginId}.issue.changed`,
+  plugin: pluginMetadata, id: "issue.changed",
   version: 1,
   description: "The poller observed a change of a watched Jira issue.",
   // Plumbing between the poller and this plugin's own triggers; automations

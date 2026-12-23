@@ -28,22 +28,28 @@ Turn each bare path into a `RouteSpec`:
 
 ```ts
 // before
-export const myPluginRoutes = createRoutes("my-plugin", {
-  home: "/",
-  detail: "/item/:itemId",
+export const myPluginRoutes = createRoutes({
+  plugin: pluginMetadata,
+  routes: {
+    home: "/",
+    detail: "/item/:itemId",
+  },
 });
 
 // after
 import { createRoutes, IaNodes } from "@checkstack/common";
 
-export const myPluginRoutes = createRoutes("my-plugin", {
-  home: {
-    path: "/",
-    ia: { parent: IaNodes.explore, label: "My plugin", icon: "Boxes" },
-  },
-  detail: {
-    path: "/item/:itemId",
-    ia: { parentRoute: "home", label: "Item" },
+export const myPluginRoutes = createRoutes({
+  plugin: pluginMetadata,
+  routes: {
+    home: {
+      path: "/",
+      ia: { parent: IaNodes.explore, label: "My plugin", icon: "Boxes" },
+    },
+    detail: {
+      path: "/item/:itemId",
+      ia: { parentRoute: "home", label: "Item" },
+    },
   },
 });
 ```

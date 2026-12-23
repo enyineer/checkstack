@@ -13,7 +13,7 @@ import {
 import { UpgradeNoticeBanner } from "./components/UpgradeNoticeBanner";
 import { AboutUpdateAvailable } from "./components/AboutUpdateAvailable";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 export const updatesPlugin = createFrontendPlugin({
   metadata: pluginMetadata,

@@ -6,8 +6,8 @@ import { collectClientEdges, resolveClients } from "./plugin-clients";
 import { sortPlugins } from "./dependency-sorter";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 
-const CatalogApi = createClientDefinition({}, testPluginMetadata({ pluginId: "clients-catalog" }));
-const NotifyApi = createClientDefinition({}, testPluginMetadata({ pluginId: "clients-notify" }));
+const CatalogApi = createClientDefinition({ plugin: testPluginMetadata({ pluginId: "clients-catalog" }), contract: {} });
+const NotifyApi = createClientDefinition({ plugin: testPluginMetadata({ pluginId: "clients-notify" }), contract: {} });
 
 const logger = {
   debug: () => {},

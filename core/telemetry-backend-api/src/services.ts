@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/telemetry-common";
 import { createServiceRef } from "@checkstack/backend-api";
 import type { TelemetrySignal } from "@checkstack/telemetry-common";
 import type { PushTokenVerifier } from "./push-token-lookup";
@@ -36,7 +37,7 @@ export interface TelemetrySourceLifecycle {
  * after a successful delivery. Backend-only - never exposed to a browser.
  */
 export const telemetryPushTokenVerifierRef =
-  createServiceRef<PushTokenVerifier>("telemetry.pushTokenVerifier");
+  createServiceRef<PushTokenVerifier>({ plugin: pluginMetadata, id: "pushTokenVerifier" });
 
 /**
  * Cross-plugin source-lifecycle service. A SIGNAL-OWNING plugin (logstream,
@@ -47,4 +48,4 @@ export const telemetryPushTokenVerifierRef =
  * Idempotent and safe to call after the stream row is already gone. Backend-only.
  */
 export const telemetrySourceLifecycleRef =
-  createServiceRef<TelemetrySourceLifecycle>("telemetry.sourceLifecycle");
+  createServiceRef<TelemetrySourceLifecycle>({ plugin: pluginMetadata, id: "sourceLifecycle" });

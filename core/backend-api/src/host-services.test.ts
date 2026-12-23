@@ -41,7 +41,8 @@ describe("hostServices", () => {
 describe("extension point options", () => {
   it("builds the reference from one options object", () => {
     const ref = createExtensionPoint<{ add(): void }>({
-      id: "owner.point",
+      plugin: { pluginId: "owner" },
+      id: "point",
       description: "Add things.",
       since: "1.0.0",
     });
@@ -54,7 +55,8 @@ describe("extension point options", () => {
 
   it("marks a single-owner point", () => {
     const ref = createSingleOwnerExtensionPoint<{ set(): void }>({
-      id: "owner.slot",
+      plugin: { pluginId: "owner" },
+      id: "slot",
     });
     expect(ref.singleContributor).toBe(true);
   });

@@ -187,7 +187,7 @@ const EM_DASH = "—";
  */
 export function defineTourChapter({
   plugin,
-  key,
+  id: localId,
   title,
   promise,
   order,
@@ -199,7 +199,8 @@ export function defineTourChapter({
   covers = [],
 }: {
   plugin: Pick<PluginMetadata, "pluginId">;
-  key: string;
+  /** Id within the plugin (kebab-case); the chapter id is `<pluginId>.<id>`. */
+  id: string;
   title: Text;
   promise: Text;
   order: number;
@@ -210,10 +211,10 @@ export function defineTourChapter({
   levels: TourLevelDef[];
   covers?: RouteDefinition[];
 }): TourChapterDef {
-  if (!KEY_PATTERN.test(key)) {
-    throw new Error(`Tour chapter key "${key}" must be lowercase kebab-case`);
+  if (!KEY_PATTERN.test(localId)) {
+    throw new Error(`Tour chapter id "${localId}" must be lowercase kebab-case`);
   }
-  const id = TourChapterIdSchema.parse(`${plugin.pluginId}.${key}`);
+  const id = TourChapterIdSchema.parse(`${plugin.pluginId}.${localId}`);
   if (levels.length === 0) {
     throw new Error(`Tour chapter ${id} needs at least one level`);
   }
@@ -311,7 +312,7 @@ function assertStepText({
  */
 export function defineContributedTourChapter({
   plugin,
-  key,
+  id: localId,
   title,
   promise,
   levelPromise = promise,
@@ -321,7 +322,8 @@ export function defineContributedTourChapter({
   since,
 }: {
   plugin: Pick<PluginMetadata, "pluginId">;
-  key: string;
+  /** Id within the plugin (kebab-case); the chapter id is `<pluginId>.<id>`. */
+  id: string;
   title: Text;
   promise: Text;
   /** The card line once the chapter is assembled (defaults to `promise`). */
@@ -332,10 +334,10 @@ export function defineContributedTourChapter({
   version?: number;
   since: string;
 }): TourChapterDef {
-  if (!KEY_PATTERN.test(key)) {
-    throw new Error(`Tour chapter key "${key}" must be lowercase kebab-case`);
+  if (!KEY_PATTERN.test(localId)) {
+    throw new Error(`Tour chapter id "${localId}" must be lowercase kebab-case`);
   }
-  const id = TourChapterIdSchema.parse(`${plugin.pluginId}.${key}`);
+  const id = TourChapterIdSchema.parse(`${plugin.pluginId}.${localId}`);
   return {
     id,
     pluginId: plugin.pluginId,

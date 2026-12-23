@@ -15,7 +15,7 @@ import {
   UptimeRenderer,
 } from "./HealthWidgets";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /**
  * The status-page widget renderers healthcheck owns: the overall banner, system

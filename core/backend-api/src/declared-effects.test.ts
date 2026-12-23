@@ -9,8 +9,8 @@ import { runDeclaredProcedureEffects } from "./declared-effects";
 import type { Logger } from "./types";
 
 const signal = createSignal({
-  pluginMetadata: testPluginMetadata({ pluginId: "widget" }),
-  event: "changed",
+  plugin: testPluginMetadata({ pluginId: "widget" }),
+  id: "changed",
   scope: "plugin",
   payloadSchema: z.object({ id: z.string() }),
 });

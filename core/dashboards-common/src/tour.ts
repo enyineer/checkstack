@@ -10,7 +10,7 @@ export const dashboardsTourContribution = defineTourContribution({
   chapters: [
   defineTourChapter({
     plugin: pluginMetadata,
-    key: "dashboards",
+    id: "dashboards",
     title: "Dashboards",
     promise: "Dashboards put the charts and numbers you care about on one page.",
     order: 25,

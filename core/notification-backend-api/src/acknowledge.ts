@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/notification-common";
 import {
   createExtensionPoint,
   type Logger,
@@ -58,7 +59,8 @@ export interface NotificationAcknowledgeActionExtensionPoint {
  */
 export const notificationAcknowledgeActionExtensionPoint =
   createExtensionPoint<NotificationAcknowledgeActionExtensionPoint>({
-    id: "notification.acknowledgeAction",
+    plugin: pluginMetadata,
+    id: "acknowledgeAction",
     contributions: { register: { ids: "qualified" } },
     description: "Register an acknowledge action a notification can offer as a button, executed as the clicking user.",
     since: "1.0.0",

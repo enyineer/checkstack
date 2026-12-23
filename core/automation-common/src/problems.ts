@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { resolveRoute, Versioned } from "@checkstack/common";
 import {
-  createAlertTypeFactory,
+  defineAlertType,
   createCollapseKeyBuilder,
   createSubjectKindBuilder,
   defineNotificationTarget,
@@ -22,7 +22,7 @@ export const AUTOMATION_PROBLEM_KEY_MAX = 200;
  */
 export const automationRunFailingProblem = defineProblemKind({
   plugin: pluginMetadata,
-  localId: "run-failing",
+  id: "run-failing",
   label: "Automation failing",
   description: "The latest run of an automation failed.",
   icon: "Workflow",
@@ -54,7 +54,7 @@ export const automationRunFailingProblem = defineProblemKind({
  */
 export const automationProblem = defineProblemKind({
   plugin: pluginMetadata,
-  localId: "problem",
+  id: "problem",
   label: "Automation problem",
   description: "A problem an automation opened with the Open problem action.",
   icon: "CircleExclamationPoint",
@@ -107,19 +107,18 @@ export interface AutomationFollowResource {
 
 /** Automations as a follow target (problems an automation raises are about it). */
 export const automationTarget = defineNotificationTarget({
-  pluginMetadata,
-  localId: "automation",
+  plugin: pluginMetadata,
+  id: "automation",
   resourceKind: "automation",
   keyOf: ({ automationId }: AutomationFollowResource) => automationId,
   labelOf: ({ name }) => name,
   linkOf: (automationId) => resolveRoute(automationRoutes.routes.edit, { automationId }),
 });
 
-const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
-
 /** Messages of both automation problem kinds. */
 export const automationProblemsAlertType = defineAlertType({
-  localId: "problems",
+  plugin: pluginMetadata,
+  id: "problems",
   about: [automationTarget],
   display: {
     title: "Automation problems",
@@ -129,7 +128,7 @@ export const automationProblemsAlertType = defineAlertType({
 });
 
 /** Names the automation a notification is about. */
-export const createAutomationSubject = createSubjectKindBuilder(pluginMetadata, "automation");
+export const createAutomationSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "automation" });
 
 /** One thread per automation problem. */
-export const automationProblemCollapseKey = createCollapseKeyBuilder(pluginMetadata, "problem");
+export const automationProblemCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "problem" });

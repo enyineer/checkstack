@@ -24,26 +24,31 @@ import { z } from "zod";
 import { proc } from "../core/common/src/index.ts";
 
 const metadata = definePluginMetadata(testPluginMetadata({ pluginId: "demo" }));
-const routes = createRoutes("demo", {
-  list: {
-    path: "/",
-    ia: { parent: IaNodes.systems, label: "Demo things", icon: "Box" },
+const routes = createRoutes({
+  plugin: { pluginId: "demo" },
+  mount: "/demo",
+  routes: {
+    list: {
+      path: "/",
+      ia: { parent: IaNodes.systems, label: "Demo things", icon: "Box" },
+    },
+    extra: {
+      path: "/extra",
+      ia: { parent: IaNodes.systems, label: "Extra", icon: "Box" },
+    },
+    hidden: {
+      path: "/hidden",
+      ia: { parent: IaNodes.systems, label: "Hidden", listed: false },
+    },
+    prefs: {
+      path: "/prefs",
+      ia: { parent: IaNodes.settingsPersonal, label: "Demo preferences", icon: "Box" },
+    },
   },
-  extra: {
-    path: "/extra",
-    ia: { parent: IaNodes.systems, label: "Extra", icon: "Box" },
-  },
-  hidden: {
-    path: "/hidden",
-    ia: { parent: IaNodes.systems, label: "Hidden", listed: false },
-  },
-  prefs: {
-    path: "/prefs",
-    ia: { parent: IaNodes.settingsPersonal, label: "Demo preferences", icon: "Box" },
-  },
-}, { mount: "/demo" });
+});
 
-const thingRead = defineAccessRule(metadata, { label: "Thing", labelPlural: "Things",
+const thingRead = defineAccessRule({
+  plugin: metadata, label: "Thing", labelPlural: "Things",
   resource: "thing",
   level: "read",
   description: "r",
@@ -63,7 +68,7 @@ const gate = proc({
 function chapterFor({ anchor }: { anchor?: string }) {
   return defineTourChapter({
     plugin: metadata,
-    key: "things",
+    id: "things",
     title: "Things",
     promise: "Things.",
     order: 1,
@@ -104,7 +109,7 @@ function pluginWith({
     ],
     extensions: [
       defineTourChapters({
-        scope: extensionScope(metadata),
+        scope: extensionScope({ plugin: metadata }),
         contribution: defineTourContribution({
           chapters: [chapterFor({ anchor })],
           exempt,
@@ -215,7 +220,7 @@ describe("auditTour: contributed steps", () => {
       ],
       extensions: [
         defineTourChapters({
-          scope: extensionScope(metadata),
+          scope: extensionScope({ plugin: metadata }),
           contribution: defineTourContribution({
             chapters: [chapterFor({}), ...chapters],
             steps,

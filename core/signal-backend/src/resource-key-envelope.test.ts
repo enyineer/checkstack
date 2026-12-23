@@ -8,22 +8,22 @@ import { SignalServiceImpl } from "./signal-service-impl";
 const pluginMetadata = testPluginMetadata({ pluginId: "streams" });
 
 const SCOPED = createSignal({
-  pluginMetadata,
-  event: "activity",
+  plugin: pluginMetadata,
+  id: "activity",
   payloadSchema: z.object({ streamId: z.string() }),
   scope: { resourceKey: (payload) => payload.streamId },
 });
 
 const PLUGIN_WIDE = createSignal({
-  pluginMetadata,
-  event: "reindexed",
+  plugin: pluginMetadata,
+  id: "reindexed",
   payloadSchema: z.object({ total: z.number() }),
   scope: "plugin",
 });
 
 const THROWING = createSignal({
-  pluginMetadata,
-  event: "boom",
+  plugin: pluginMetadata,
+  id: "boom",
   payloadSchema: z.object({ streamId: z.string() }),
   scope: {
     resourceKey: () => {

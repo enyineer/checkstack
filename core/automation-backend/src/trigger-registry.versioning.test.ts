@@ -8,7 +8,8 @@ import { migrateTriggerPayload } from "./dispatch/trigger-payload-version";
 
 const plugin = testPluginMetadata({ pluginId: "owner" });
 const hook = defineHook({
-  id: "owner.thing",
+  plugin: { pluginId: "owner" },
+  id: "thing",
   payload: z.object({ id: z.string() }),
 });
 
@@ -89,7 +90,8 @@ describe("trigger payload versions", () => {
         label: "Versioned",
         payloadSchema: v2,
         hook: defineHook({
-          id: "owner.v2",
+          plugin: { pluginId: "owner" },
+          id: "v2",
           payload: z.object({ id: z.string(), severity: z.string() }),
         }),
       }),
@@ -107,7 +109,8 @@ describe("trigger payload versions", () => {
         label: "Versioned",
         payloadSchema: v2,
         hook: defineHook({
-          id: "owner.v2",
+          plugin: { pluginId: "owner" },
+          id: "v2",
           payload: z.object({ id: z.string(), severity: z.string() }),
         }),
       }),

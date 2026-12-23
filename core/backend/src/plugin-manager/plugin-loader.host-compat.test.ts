@@ -97,7 +97,7 @@ afterAll(() => {
 
 const { loadPlugins } = await import("./plugin-loader");
 
-const sharedService = createServiceRef<{ hello: () => string }>("alpha.shared");
+const sharedService = createServiceRef<{ hello: () => string }>({ plugin: { pluginId: "alpha" }, id: "shared" });
 
 function pluginWithMigrations({
   root,
@@ -424,7 +424,7 @@ describe("boot: a plugin that fails", () => {
   });
 
   it("leaves out both plugins of a circle, by name, and starts the rest", async () => {
-    const other = createServiceRef<{ hello: () => string }>("beta.shared");
+    const other = createServiceRef<{ hello: () => string }>({ plugin: { pluginId: "beta" }, id: "shared" });
     const circle = (pluginId: string, provides: typeof other, needs: typeof other) =>
       createBackendPlugin({
         metadata: testPluginMetadata({ pluginId }),

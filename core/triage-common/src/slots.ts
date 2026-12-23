@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import type React from "react";
 import { createSlot, type SlotOrdering } from "@checkstack/frontend-api";
 import type { Text } from "@checkstack/common";
@@ -23,9 +24,7 @@ export interface TriageSummaryContext {
  * To add PROBLEMS to the table, do not use this slot: contribute an issue
  * source through the backend `triageIssuesExtensionPoint` instead.
  */
-export const TriageSummarySlot = createSlot<TriageSummaryContext>(
-  "triage.home.summary",
-);
+export const TriageSummarySlot = createSlot<TriageSummaryContext>({ plugin: pluginMetadata, id: "home.summary" });
 
 /** Context of a {@link TriageOwnerAssignSlot} filler. */
 export interface TriageOwnerAssignContext {
@@ -47,9 +46,7 @@ export interface TriageOwnerAssignContext {
  * a caller who may not manage the system, the row just says "No owner".
  * Mounted for ownerless rows only; keep it lean (see the per-row slot rule).
  */
-export const TriageOwnerAssignSlot = createSlot<TriageOwnerAssignContext>(
-  "triage.home.owner-assign",
-);
+export const TriageOwnerAssignSlot = createSlot<TriageOwnerAssignContext>({ plugin: pluginMetadata, id: "home.owner-assign" });
 
 /** Context of a {@link TriageGroupActionsSlot} or {@link TriageGroupDetailSlot} filler. */
 export interface TriageGroupContext {
@@ -68,9 +65,7 @@ export interface TriageGroupContext {
  * expanded rows, so it costs nothing for collapsed ones; keep it lean anyway
  * (no per-row queries; see the performance rule on per-row slot fillers).
  */
-export const TriageGroupActionsSlot = createSlot<TriageGroupContext>(
-  "triage.home.group-actions",
-);
+export const TriageGroupActionsSlot = createSlot<TriageGroupContext>({ plugin: pluginMetadata, id: "home.group-actions" });
 
 /**
  * Extra content at the bottom of an EXPANDED row of Home's table, below the
@@ -78,9 +73,7 @@ export const TriageGroupActionsSlot = createSlot<TriageGroupContext>(
  * filler renders nothing when it has nothing to say. Mounted only for expanded
  * rows.
  */
-export const TriageGroupDetailSlot = createSlot<TriageGroupContext>(
-  "triage.home.group-detail",
-);
+export const TriageGroupDetailSlot = createSlot<TriageGroupContext>({ plugin: pluginMetadata, id: "home.group-detail" });
 
 /**
  * Frontend extension points of the wall-link pages. Triage is a platform
@@ -105,7 +98,7 @@ export interface WallLinkEnvironmentPickerProps {
  * link covers every environment.
  */
 export const WallLinkEnvironmentPickerSlot =
-  createSlot<WallLinkEnvironmentPickerProps>("triage.wall-link.environment-picker");
+  createSlot<WallLinkEnvironmentPickerProps>({ plugin: pluginMetadata, id: "wall-link.environment-picker" });
 
 // --- Non-Home views (filled by the dashboards plugin) -----------------------
 
@@ -161,4 +154,4 @@ export interface WallLinkViewProps {
 export const WallLinkViewSlot = createSlot<
   WallLinkViewProps,
   WallLinkViewMetadata
->("triage.wall-link.view");
+>({ plugin: pluginMetadata, id: "wall-link.view" });

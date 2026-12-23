@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/healthcheck-common";
 import type { PluginMetadata, TransportClient } from "@checkstack/common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { AggregatedResultShape } from "./aggregated-result";
@@ -68,7 +69,8 @@ export interface HealthCheckCollectorExtensionPoint {
  */
 export const healthCheckCollectorExtensionPoint =
   createExtensionPoint<HealthCheckCollectorExtensionPoint>({
-    id: "healthcheck.collector",
+    plugin: pluginMetadata,
+    id: "collector",
     contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
     description:
       "Contribute a collector: an extra metric probe that runs inside a health check's transport.",

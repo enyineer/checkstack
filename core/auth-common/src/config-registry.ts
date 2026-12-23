@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { defineConfigRegistry } from "@checkstack/common";
 
 /**
@@ -5,6 +6,7 @@ import { defineConfigRegistry } from "@checkstack/common";
  * auth-backend validates it for the AI dry run.
  */
 export const authStrategyRegistry = defineConfigRegistry({
-  id: "auth.strategies",
+  plugin: pluginMetadata,
+  id: "strategies",
   label: "Sign-in strategy",
 });

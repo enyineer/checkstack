@@ -33,7 +33,7 @@ export type LogsQuery = z.infer<typeof LogsQuerySchema>;
 
 /** `logstream.logs`: log lines and log volume of a linked log stream. */
 export const logsDataSourceSpec = defineDashboardDataSourceSpec<LogsQuery>({
-  pluginMetadata,
+  plugin: pluginMetadata,
   id: "logs",
   label: "Logs",
   description:

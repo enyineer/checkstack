@@ -156,8 +156,8 @@ function withRunSecretCapture(
 ): DispatchDeps {
   if (
     !deps.secretRegistry ||
-    !deps.secretResolverRefId ||
-    !deps.connectionStoreRefId
+    !deps.secretResolverRef ||
+    !deps.connectionStoreRef
   ) {
     return deps;
   }
@@ -167,8 +167,8 @@ function withRunSecretCapture(
       getService: deps.getService,
       runId,
       registry: deps.secretRegistry,
-      resolverRefId: deps.secretResolverRefId,
-      connectionStoreRefId: deps.connectionStoreRefId,
+      resolverRef: deps.secretResolverRef,
+      connectionStoreRef: deps.connectionStoreRef,
     }),
   };
 }
@@ -259,8 +259,8 @@ async function reseedRunMaskSet(
 ): Promise<void> {
   if (
     !deps.secretRegistry ||
-    !deps.secretResolverRefId ||
-    !deps.connectionStoreRefId
+    !deps.secretResolverRef ||
+    !deps.connectionStoreRef
   ) {
     return;
   }
@@ -271,8 +271,8 @@ async function reseedRunMaskSet(
     registry: deps.secretRegistry,
     runId,
     definition: automation.definition,
-    resolverRefId: deps.secretResolverRefId,
-    connectionStoreRefId: deps.connectionStoreRefId,
+    resolverRef: deps.secretResolverRef,
+    connectionStoreRef: deps.connectionStoreRef,
     logger: deps.logger,
   });
   // Action-config `secret()` fields (inline values extracted on save, or

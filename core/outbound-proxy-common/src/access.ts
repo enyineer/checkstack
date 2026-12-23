@@ -7,7 +7,8 @@ import { pluginMetadata } from "./plugin-metadata";
  * instance-wide and belongs to no resource.
  */
 export const outboundProxyAccess = {
-  settings: defineAccessRule(pluginMetadata, {
+  settings: defineAccessRule({
+    plugin: pluginMetadata,
     resource: "settings", label: "Outbound proxy setting", labelPlural: "Outbound proxy settings",
     level: "manage",
     description:

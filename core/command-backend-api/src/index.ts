@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/command-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { SearchResult } from "@checkstack/command-common";
 import type {
@@ -149,7 +150,8 @@ export interface SearchProviderExtensionPoint {
  */
 export const searchProviderExtensionPoint =
   createExtensionPoint<SearchProviderExtensionPoint>({
-    id: "command.searchProvider",
+    plugin: pluginMetadata,
+    id: "searchProvider",
     contributions: { register: "call" },
     description: "Contribute command palette search results (entities, pages, settings) that the palette and the `command.findSettings` agent tool query.",
     since: "1.0.0",

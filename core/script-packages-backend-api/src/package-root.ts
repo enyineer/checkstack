@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/script-packages-common";
 import { createServiceRef } from "@checkstack/backend-api";
 
 /**
@@ -39,6 +40,4 @@ export interface ScriptPackageRootService {
 }
 
 /** Depend on it with `deps: { packages: scriptPackageRootRef }`. */
-export const scriptPackageRootRef = createServiceRef<ScriptPackageRootService>(
-  "script-packages.packageRoot",
-);
+export const scriptPackageRootRef = createServiceRef<ScriptPackageRootService>({ plugin: pluginMetadata, id: "packageRoot" });

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/gitops-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type {
   FormDefinition,
@@ -106,7 +107,8 @@ export interface GitOpsProviderTypeExtensionPoint {
 /** Register a repository provider type (config form and scraper) with GitOps. */
 export const gitopsProviderTypeExtensionPoint =
   createExtensionPoint<GitOpsProviderTypeExtensionPoint>({
-    id: "gitops.providerType",
+    plugin: pluginMetadata,
+    id: "providerType",
     contributions: { register: { ids: "local" } },
     description:
       "Add a repository host (config form, scraper, source links) GitOps can sync from.",

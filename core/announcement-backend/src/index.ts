@@ -43,7 +43,7 @@ export default createBackendPlugin({
         env.getExtensionPoint(dashboardBlockExtensionPoint).register({
           kind: "widget",
           ...defineDashboardWidgetSpec({
-            pluginMetadata,
+            plugin: pluginMetadata,
             // Qualified by the helper: `announcement.dashboard.cards`.
             id: "dashboard.cards",
             title: "Announcements",

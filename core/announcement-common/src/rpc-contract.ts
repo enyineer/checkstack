@@ -183,7 +183,4 @@ export const announcementContract = {
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(AnnouncementApi);
-export const AnnouncementApi = createClientDefinition(
-  announcementContract,
-  pluginMetadata,
-);
+export const AnnouncementApi = createClientDefinition({ plugin: pluginMetadata, contract: announcementContract });

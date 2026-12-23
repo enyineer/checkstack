@@ -481,7 +481,4 @@ export const tracestreamContract = {
  * Frontend: `const client = usePluginClient(TracestreamApi);`
  * Backend:  `const client = rpcClient.forPlugin(TracestreamApi);`
  */
-export const TracestreamApi = createClientDefinition(
-  tracestreamContract,
-  pluginMetadata,
-);
+export const TracestreamApi = createClientDefinition({ plugin: pluginMetadata, contract: tracestreamContract });

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { integrationAccess } from "@checkstack/integration-common";
 import { defineProblemKind } from "@checkstack/problems-common";
 import {
-  createAlertTypeFactory,
+  defineAlertType,
   createCollapseKeyBuilder,
   createSubjectKindBuilder,
 } from "@checkstack/notification-common";
@@ -38,7 +38,7 @@ export function webhookEndpointOf({ url }: { url: string }): string | null {
  */
 export const webhookDeliveryProblem = defineProblemKind({
   plugin: pluginMetadata,
-  localId: "delivery-failing",
+  id: "delivery-failing",
   label: "Webhook deliveries failing",
   description: "Webhook deliveries to an endpoint keep failing.",
   icon: "Webhook",
@@ -65,12 +65,10 @@ export const webhookDeliveryProblem = defineProblemKind({
 });
 
 /** Names the endpoint a notification is about (digests and chat cards). */
-export const createWebhookEndpointSubject = createSubjectKindBuilder(pluginMetadata, "endpoint");
+export const createWebhookEndpointSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "endpoint" });
 
 /** Thread notifications of one endpoint. */
-export const webhookDeliveryCollapseKey = createCollapseKeyBuilder(pluginMetadata, "delivery");
-
-const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
+export const webhookDeliveryCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "delivery" });
 
 /**
  * Alert type of webhook delivery problems. It is about no followable resource
@@ -78,7 +76,8 @@ const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
  * the integration managers by default.
  */
 export const webhookDeliveryAlertType = defineAlertType({
-  localId: "delivery",
+  plugin: pluginMetadata,
+  id: "delivery",
   about: [],
   display: {
     title: "Webhook deliveries",

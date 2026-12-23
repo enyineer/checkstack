@@ -21,7 +21,7 @@ import {
   systemMaintenancesQueryInput,
 } from "./system-hub.logic";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 /** Banner primary: "Open maintenance" while a window is in progress. */

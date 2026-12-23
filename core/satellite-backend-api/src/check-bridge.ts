@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/satellite-common";
 import { createSingleOwnerExtensionPoint } from "@checkstack/backend-api";
 import type {
   ResultMessage,
@@ -81,7 +82,8 @@ export interface SatelliteCheckBridgeRegistry {
  */
 export const satelliteCheckBridgeExtensionPoint =
   createSingleOwnerExtensionPoint<SatelliteCheckBridgeRegistry>({
-    id: "satellite.checkBridge",
+    plugin: pluginMetadata,
+    id: "checkBridge",
     contributions: { register: "call", notifyAssignmentsChanged: "call", runTest: "call" },
     description:
       "Supply the one bridge that hands check assignments to satellites, ingests the results they report and resolves their config secrets.",

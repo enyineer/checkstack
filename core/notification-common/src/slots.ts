@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import type { ComponentType } from "react";
 import type { Text } from "@checkstack/common";
 import { createSlot, type SlotOrdering } from "@checkstack/frontend-api";
@@ -38,9 +39,7 @@ export interface SubjectKindMetadata extends SubjectKindRenderer, SlotOrdering {
  *   metadata: { kind: `${pluginMetadata.pluginId}.system`, label: "System", icon: Server },
  * });
  */
-export const SubjectKindSlot = createSlot<undefined, SubjectKindMetadata>(
-  "notification.subject-kind",
-);
+export const SubjectKindSlot = createSlot<undefined, SubjectKindMetadata>({ plugin: pluginMetadata, id: "subject-kind" });
 
 /** A panel in the Follow menu; receives the followed resource's key. */
 export type FollowDetailsComponent = ComponentType<{ resourceKey: string }>;
@@ -68,9 +67,7 @@ export interface FollowDetailsMetadata extends SlotOrdering {
  * }),
  * ```
  */
-export const FollowDetailsSlot = createSlot<undefined, FollowDetailsMetadata>(
-  "notification.follow-details",
-);
+export const FollowDetailsSlot = createSlot<undefined, FollowDetailsMetadata>({ plugin: pluginMetadata, id: "follow-details" });
 
 /** Build the metadata of a {@link FollowDetailsSlot} contribution. */
 export function followDetails({

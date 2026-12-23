@@ -11,7 +11,7 @@ import {
 const Query = z.object({ streamId: z.string().default("s1") });
 
 const valid = defineDashboardDataSourceSpec<z.infer<typeof Query>>({
-  pluginMetadata: { pluginId: "demo" },
+  plugin: { pluginId: "demo" },
   id: "things",
   label: "Things",
   description: "Demo data source",
@@ -49,7 +49,7 @@ describe("checkDataSourceSpec: requiredCapabilities", () => {
 describe("type level: shapes are checked against their schema", () => {
   it("rejects an example query field the query schema does not have", () => {
     defineDashboardDataSourceSpec({
-      pluginMetadata: { pluginId: "demo" },
+      plugin: { pluginId: "demo" },
       id: "things",
       label: "Things",
       description: "Demo data source",

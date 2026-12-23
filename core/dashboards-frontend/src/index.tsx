@@ -23,7 +23,7 @@ import {
 import { builtinVisualizations } from "./visualizations/builtins";
 import { dashboardsTourContribution } from "@checkstack/dashboards-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 export default createFrontendPlugin({

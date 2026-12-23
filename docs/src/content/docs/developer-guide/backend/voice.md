@@ -167,7 +167,7 @@ export default createFrontendPlugin({
   metadata: pluginMetadata,
   extensions: [
     defineFlowNodeEditor<MenuConfig>({
-      scope: extensionScope(pluginMetadata),
+      scope: extensionScope({ plugin: pluginMetadata }),
       id: "menu", // the same local id as on the backend
       component: MenuEditor, // ({ node, onChange, locale, idPrefix, info }) => ReactElement
       summary: ({ node }) => `Menu: ${node.message}`, // the line on the node card

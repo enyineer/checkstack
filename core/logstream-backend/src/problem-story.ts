@@ -8,17 +8,20 @@ import {
   pluginMetadata,
 } from "@checkstack/logstream-common";
 
-const messages = defineMessages(pluginMetadata, {
-  headline:
-    'Log stream "{stream}" logged {count} error lines in one minute, far more than its usual {usual} a minute',
-  symptom: "More error lines than usual",
-  item: "Error and fatal lines",
-  inStream: "in {stream}",
-  factCount: "In the spiking minute",
-  factUsual: "Usual per minute",
-  openStream: "Open stream",
-  logStream: "Log stream",
-  linkedSystem: "Linked system",
+const messages = defineMessages({
+  plugin: pluginMetadata,
+  messages: {
+    headline:
+      'Log stream "{stream}" logged {count} error lines in one minute, far more than its usual {usual} a minute',
+    symptom: "More error lines than usual",
+    item: "Error and fatal lines",
+    inStream: "in {stream}",
+    factCount: "In the spiking minute",
+    factUsual: "Usual per minute",
+    openStream: "Open stream",
+    logStream: "Log stream",
+    linkedSystem: "Linked system",
+  },
 });
 
 /** At most this many linked systems are named as places to look. */

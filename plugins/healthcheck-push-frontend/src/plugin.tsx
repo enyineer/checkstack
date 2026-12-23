@@ -8,7 +8,7 @@ import {
 } from "@checkstack/healthcheck-common";
 import { PushApi, pluginMetadata } from "@checkstack/healthcheck-push-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /**
  * The ping URL of a push check: a section in the health check editor's

@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/healthcheck-common";
 import type {
   AssertionSetInput,
   PluginIcon,
@@ -370,7 +371,8 @@ export interface HealthCheckTemplateExtensionPoint {
  */
 export const healthCheckTemplateExtensionPoint =
   createExtensionPoint<HealthCheckTemplateExtensionPoint>({
-    id: "healthcheck.template",
+    plugin: pluginMetadata,
+    id: "template",
     contributions: { registerTemplates: "call" },
     description:
       "Contribute ready-made templates (a preset config plus starting rules) to a health-check strategy owned by another plugin.",
@@ -426,7 +428,8 @@ export interface HealthCheckStrategyExtensionPoint {
  */
 export const healthCheckStrategyExtensionPoint =
   createExtensionPoint<HealthCheckStrategyExtensionPoint>({
-    id: "healthcheck.strategy",
+    plugin: pluginMetadata,
+    id: "strategy",
     contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
     description:
       "Contribute a kind of health check (HTTP, TCP, SQL, ...): its config schema, transport client and result aggregation.",
@@ -439,16 +442,10 @@ export const healthCheckStrategyExtensionPoint =
  * strategy or collector up by its qualified id.
  */
 export const healthcheckServices = {
-  healthCheckRegistry: createServiceRef<HealthCheckRegistry>(
-    "healthcheck.healthCheckRegistry",
-  ),
-  collectorRegistry: createServiceRef<CollectorRegistry>(
-    "healthcheck.collectorRegistry",
-  ),
+  healthCheckRegistry: createServiceRef<HealthCheckRegistry>({ plugin: pluginMetadata, id: "healthCheckRegistry" }),
+  collectorRegistry: createServiceRef<CollectorRegistry>({ plugin: pluginMetadata, id: "collectorRegistry" }),
   /** Records runs for `execution: "push"` strategies (see {@link PushRunRecorder}). */
-  pushRunRecorder: createServiceRef<PushRunRecorder>(
-    "healthcheck.pushRunRecorder",
-  ),
+  pushRunRecorder: createServiceRef<PushRunRecorder>({ plugin: pluginMetadata, id: "pushRunRecorder" }),
 };
 
 /**

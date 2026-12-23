@@ -1,5 +1,5 @@
 import { defineHook } from "@checkstack/backend-api";
-import { EntityChangedSchema } from "@checkstack/automation-common";
+import { EntityChangedSchema, pluginMetadata } from "@checkstack/automation-common";
 
 /**
  * INTERNAL entity-change hook (reactive automation engine §6.1).
@@ -15,7 +15,8 @@ import { EntityChangedSchema } from "@checkstack/automation-common";
  * Stage-1 routing in a later phase; this phase only emits it.
  */
 export const ENTITY_CHANGED_HOOK = defineHook({
-  id: "automation.entity.changed",
+  plugin: pluginMetadata,
+  id: "entity.changed",
   description:
     "Internal: a reactive entity changed; routed by the engine, not for plugin subscribers (use onEntityChanged).",
   version: 1,

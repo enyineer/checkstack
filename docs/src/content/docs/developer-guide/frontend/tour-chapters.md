@@ -30,7 +30,7 @@ export const incidentTourContribution = defineTourContribution({
   chapters: [
     defineTourChapter({
       plugin: pluginMetadata,
-      key: "respond",
+      id: "respond",
       title: "Incidents",
       promise: "Incidents tell everyone what is broken and what you are doing about it.",
       order: 40,
@@ -146,7 +146,7 @@ Frontend: list `defineTourChapters` (from `@checkstack/tips-common`) in the `ext
 import { defineTourChapters } from "@checkstack/tips-common";
 import { incidentTourContribution } from "@checkstack/incident-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,

@@ -28,6 +28,7 @@ import { SYSTEM_ACTOR, extractErrorMessage } from "@checkstack/common";
 import {
   TargetMembershipChangedSchema,
   type TargetMembershipChanged,
+  pluginMetadata,
 } from "@checkstack/automation-common";
 
 import type { DispatchJob } from "@checkstack/automation-common";
@@ -38,7 +39,8 @@ import type { DispatchDeps } from "../dispatch/types";
 
 /** Internal, work-queue hook carrying a membership change. */
 export const TARGET_MEMBERSHIP_CHANGED_HOOK = defineHook({
-  id: "automation.target.membership-changed",
+  plugin: pluginMetadata,
+  id: "target.membership-changed",
   legacyIds: ["automation.target.membershipChanged"],
   internal: true,
   version: 1,

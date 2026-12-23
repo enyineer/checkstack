@@ -12,17 +12,20 @@ export const gitopsAccess = {
    * grant `provider.read` explicitly to roles that should see it.
    */
   provider: {
-    read: defineAccessRule(pluginMetadata, {
+    read: defineAccessRule({
+      plugin: pluginMetadata,
       resource: "provider", label: "GitOps provider", labelPlural: "GitOps providers",
       level: "read",
       description: "View GitOps providers and sync status",
     }),
-    operate: defineAccessRule(pluginMetadata, {
+    operate: defineAccessRule({
+      plugin: pluginMetadata,
       resource: "provider", label: "GitOps provider", labelPlural: "GitOps providers",
       level: "operate",
       description: "Trigger a sync of a GitOps provider now",
     }),
-    manage: defineAccessRule(pluginMetadata, {
+    manage: defineAccessRule({
+      plugin: pluginMetadata,
       resource: "provider", label: "GitOps provider", labelPlural: "GitOps providers",
       level: "manage",
       description:
@@ -38,7 +41,8 @@ export const gitopsAccess = {
    * PAGE (providers, sync status) stays admin-granted.
    */
   provenance: {
-    read: defineAccessRule(pluginMetadata, {
+    read: defineAccessRule({
+      plugin: pluginMetadata,
       resource: "provenance", label: "GitOps provenance", labelPlural: "GitOps provenance",
       level: "read",
       description: "View GitOps provenance (which entities are managed from Git)",
@@ -47,7 +51,8 @@ export const gitopsAccess = {
 
   /** Kind registry browsing. */
   kinds: {
-    read: defineAccessRule(pluginMetadata, {
+    read: defineAccessRule({
+      plugin: pluginMetadata,
       resource: "kinds", label: "GitOps kind", labelPlural: "GitOps kinds",
       level: "read",
       description: "View entity kind definitions and schemas",

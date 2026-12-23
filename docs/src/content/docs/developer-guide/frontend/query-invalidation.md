@@ -172,8 +172,8 @@ the whole plugin to only the queries that concern that resource.
 
 ```ts
 export const LOGSTREAM_ACTIVITY = createSignal({
-  pluginMetadata,
-  event: "activity",
+  plugin: pluginMetadata,
+  id: "activity",
   payloadSchema: z.object({ streamId: z.string(), linesDelta: z.number() }),
   // Scope invalidation to the ingesting stream.
   resourceKey: (payload) => payload.streamId,

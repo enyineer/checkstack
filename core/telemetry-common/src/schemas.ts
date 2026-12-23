@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { TelemetrySignalSchema } from "./signal-model";
 
@@ -131,7 +132,8 @@ export type TelemetrySource = z.infer<typeof TelemetrySourceSchema>;
  * telemetry-backend validates it for the AI dry run.
  */
 export const telemetrySourceTypeRegistry = defineConfigRegistry({
-  id: "telemetry.source-types",
+  plugin: pluginMetadata,
+  id: "source-types",
   label: "Telemetry source type",
 });
 

@@ -1,5 +1,6 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
-import type { StatusKind, Text } from "@checkstack/common";
+import type { DeclaringPlugin, StatusKind, Text } from "@checkstack/common";
 
 /**
  * Issue kinds are CONTRIBUTED: the plugin that owns a source declares its kinds
@@ -55,9 +56,20 @@ export interface TriageIssueKindDefinition {
 }
 
 /** Check a kind definition at declaration time (id format, no self reference). */
-export function defineTriageIssueKind(
-  definition: TriageIssueKindDefinition,
-): TriageIssueKindDefinition {
+export function defineTriageIssueKind({
+  plugin,
+  id,
+  ...rest
+}: Omit<TriageIssueKindDefinition, "id"> & {
+  /** The plugin that reports the kind (its `pluginMetadata`). */
+  plugin: DeclaringPlugin;
+  /** Id within the plugin; the kind id is `<pluginId>.<id>`. */
+  id: string;
+}): TriageIssueKindDefinition {
+  const definition: TriageIssueKindDefinition = {
+    ...rest,
+    id: `${plugin.pluginId}.${id}`,
+  };
   if (!TRIAGE_ISSUE_KIND_ID.test(definition.id)) {
     throw new Error(
       `Invalid triage issue kind id "${definition.id}": use "<pluginId>.<kind>"`,
@@ -101,7 +113,8 @@ export function danglingKindReferences({
 
 /** The fallback for an issue whose kind no source declared. */
 export const OTHER_TRIAGE_ISSUE_KIND = defineTriageIssueKind({
-  id: "triage.other",
+  plugin: pluginMetadata,
+  id: "other",
   label: "Other",
   reason: "Issue",
 });

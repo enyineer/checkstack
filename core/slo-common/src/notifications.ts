@@ -1,7 +1,7 @@
 import {
   createCollapseKeyBuilder,
   createSubjectKindBuilder,
-  createAlertTypeFactory,
+  defineAlertType,
   defineNotificationTarget,
 } from "@checkstack/notification-common";
 import { pluginMetadata } from "./plugin-metadata";
@@ -31,18 +31,17 @@ export const SLO_DIGEST_RESOURCE: SloDigestResource = {
  * resource on boot; the SLO page shows its Follow button.
  */
 export const sloDigestTarget = defineNotificationTarget({
-  pluginMetadata,
-  localId: "digest",
+  plugin: pluginMetadata,
+  id: "digest",
   resourceKind: "slo-digest",
   keyOf: ({ key }: SloDigestResource) => key,
   labelOf: ({ label }) => label,
   linkOf: () => resolveRoute(sloRoutes.routes.overview),
 });
 
-const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
-
 export const sloDigestAlertType = defineAlertType({
-  localId: "digest",
+  plugin: pluginMetadata,
+  id: "digest",
   about: [sloDigestTarget],
   display: {
     title: "SLO digest",
@@ -53,17 +52,15 @@ export const sloDigestAlertType = defineAlertType({
 });
 
 /** Collapse key for the digest: each week's digest replaces the previous one. */
-export const sloDigestCollapseKey = createCollapseKeyBuilder(
-  pluginMetadata,
-  "digest",
-);
+export const sloDigestCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "digest" });
 
 /**
  * "SLO missed": an objective's error budget is used up. About the objective's
  * system, so followers of the system (or its groups, or everything) hear it.
  */
 export const sloBreachAlertType = defineAlertType({
-  localId: "breach",
+  plugin: pluginMetadata,
+  id: "breach",
   about: [catalogSystemTarget],
   display: {
     title: SLO_TIER_LABEL.breaching,
@@ -73,10 +70,7 @@ export const sloBreachAlertType = defineAlertType({
 });
 
 /** Collapse key for breach notifications: one card per objective. */
-export const sloBreachCollapseKey = createCollapseKeyBuilder(pluginMetadata, "breach");
+export const sloBreachCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "breach" });
 
 /** Names the digest a notification is about (the "All SLOs" resource). */
-export const createSloDigestSubject = createSubjectKindBuilder(
-  pluginMetadata,
-  "digest",
-);
+export const createSloDigestSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "digest" });

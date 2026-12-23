@@ -40,7 +40,7 @@ export type TracesQuery = z.infer<typeof TracesQuerySchema>;
 
 /** `tracestream.traces`: span throughput, errors, latency or a trace list. */
 export const tracesDataSourceSpec = defineDashboardDataSourceSpec<TracesQuery>({
-  pluginMetadata,
+  plugin: pluginMetadata,
   id: "traces",
   label: "Traces",
   description:

@@ -9,7 +9,7 @@ import {
 } from "@checkstack/slo-common";
 import { useSloObjectivesData } from "./useSloObjectivesData";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /** `slo.objectives`: SLO status table or daily availability / budget trends. */
 export const sloObjectivesDataSource =

@@ -898,7 +898,4 @@ export const automationContract = {
  * Client definition for typed `rpcApi.forPlugin(AutomationApi)` calls
  * from the frontend.
  */
-export const AutomationApi = createClientDefinition(
-  automationContract,
-  pluginMetadata,
-);
+export const AutomationApi = createClientDefinition({ plugin: pluginMetadata, contract: automationContract });

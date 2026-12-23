@@ -32,9 +32,10 @@ import { PluginManager } from "./plugin-manager";
  */
 
 const things = createExtensionPoint<{ register(id: string): void }>({
-  id: "widget.things",
+  plugin: { pluginId: "widget" },
+  id: "things",
 });
-const service = createServiceRef<{ ping(): string }>("widget.pinger");
+const service = createServiceRef<{ ping(): string }>({ plugin: { pluginId: "widget" }, id: "pinger" });
 const ownedRegistry = createOwnedRegistry<{ id: string }>({
   name: "test.deregistration",
   idMode: "prefix",
@@ -66,19 +67,22 @@ function widget({ onCleanup }: { onCleanup: (reason: string) => void }): Backend
       env.registerService({ ref: service, impl: { ping: () => "pong" } });
       env.registerExtensionPoint({ ref: things, create: () => ({ register: () => {} }) });
       env.registerResource({
-        resource: defineResource(metadata, "gadget", {
+        resource: defineResource({ plugin: metadata, id: "gadget", ...{
           label: "Gadget",
           labelPlural: "Gadgets",
           levels: {
             read: { description: "See gadgets." },
             manage: { description: "Edit gadgets." },
           },
-        } as never),
+        } as never }),
       });
       env.registerCapabilities(
         Object.values(
-          defineCapabilities(metadata, {
-            look: { title: "Look", description: "Look.", level: "view", rules: [] },
+          defineCapabilities({
+            plugin: metadata,
+            capabilities: {
+              look: { title: "Look", description: "Look.", level: "view", rules: [] },
+            },
           }),
         ),
       );

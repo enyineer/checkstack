@@ -10,7 +10,7 @@ export const maintenanceTourContribution = defineTourContribution({
   chapters: [
   defineTourChapter({
     plugin: pluginMetadata,
-    key: "windows",
+    id: "windows",
     title: "Maintenance",
     promise: "Maintenance windows announce planned work and quiet the noise it causes.",
     order: 45,

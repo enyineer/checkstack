@@ -29,7 +29,8 @@ const checkPayload = z.object({
   ...numericStatePayloadFields,
 });
 const checkCompleted = defineHook({
-  id: "demo.check.completed",
+  plugin: { pluginId: "demo" },
+  id: "check.completed",
   version: 1,
   description: "A check completed.",
   payload: checkPayload,

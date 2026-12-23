@@ -3,7 +3,9 @@ import { describe, it, expect } from "bun:test";
 import { defineResource } from "@checkstack/common";
 import { AiSystemScopeRegistry } from "./system-scope";
 
-const rules = defineResource({ pluginId: "catalog" }, "system", { label: "System", labelPlural: "Systems", levels: {
+const rules = defineResource({
+  plugin: { pluginId: "catalog" },
+  id: "system", label: "System", labelPlural: "Systems", levels: {
     read: { description: "View systems" },
     manage: { description: "Manage systems" },
   } }).rules;

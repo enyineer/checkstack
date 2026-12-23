@@ -20,7 +20,8 @@ import { defineHook } from "@checkstack/common";
 import { z } from "zod";
 
 export const incidentResolvedHook = defineHook({
-  id: "incident.incident.resolved",
+  plugin: pluginMetadata,
+  id: "incident.resolved",
   version: 1,
   description: "An incident was resolved.",
   payload: z.object({ incidentId: z.string(), systemIds: z.array(z.string()) }),

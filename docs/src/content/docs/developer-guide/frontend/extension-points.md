@@ -437,7 +437,7 @@ Home (`/`) is a stack of **sections** in two bands, contributed through `HomeSec
 ```typescript
 import { extensionScope, HomeSectionSlot } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 ext.slot(HomeSectionSlot, {
   id: "home.on-call",
@@ -543,7 +543,7 @@ export const SystemStateBadgesSlot = createSlot<{
   system: System;
   /** The system's one resolved status, when the surface has it (the Systems list). */
   resolvedStatus?: StatusKind;
-}>("catalog.system-state-badges");
+}>({ plugin: pluginMetadata, id: "system-state-badges" });
 
 // Slot for adding actions to the system configuration page
 export const CatalogSystemActionsSlot = createSlot<{
@@ -554,7 +554,7 @@ export const CatalogSystemActionsSlot = createSlot<{
   // request keyed on this array, instead of one request per row (an N+1). Every
   // row receives the same ids, so identical-input queries collapse to one call.
   visibleSystemIds: string[];
-}>("catalog.system-actions");
+}>({ plugin: pluginMetadata, id: "system-actions" });
 ```
 
 > [!TIP]
@@ -580,7 +580,7 @@ import {
   type TriageGroupContext,
 } from "@checkstack/triage-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 const Runbook = ({ group }: TriageGroupContext) =>
   group.systemHref ? (
@@ -613,7 +613,10 @@ export interface CatalogBrowseHealthSlotContext {
 }
 
 export const CatalogBrowseHealthSlot =
-  createSlot<CatalogBrowseHealthSlotContext>("catalog.browse-health");
+  createSlot<CatalogBrowseHealthSlotContext>({
+    plugin: pluginMetadata,
+    id: "browse-health",
+  });
 ```
 
 Contract rules:
@@ -631,7 +634,7 @@ Example filler (the health-provider side owns all cross-plugin coupling):
 import { extensionScope } from "@checkstack/frontend-api";
 import { CatalogBrowseHealthSlot } from "@checkstack/catalog-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 ext.slot(CatalogBrowseHealthSlot, {
   id: "catalog.browse-health",
@@ -661,9 +664,7 @@ export interface CatalogBrowseDataBoundarySlotContext {
 }
 
 export const CatalogBrowseDataBoundarySlot =
-  createSlot<CatalogBrowseDataBoundarySlotContext>(
-    "catalog.browse-data-boundary",
-  );
+  createSlot<CatalogBrowseDataBoundarySlotContext>({ plugin: pluginMetadata, id: "browse-data-boundary" });
 ```
 
 Contract rules:
@@ -704,7 +705,7 @@ const CatalogBrowseHealthBadgeDataFiller = ({
   );
 };
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 ext.slot(CatalogBrowseDataBoundarySlot, {
   id: "catalog.browse-health-badge-data",
@@ -730,7 +731,7 @@ import {
   LogstreamApi,
 } from "@checkstack/logstream-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 ext.metadata(OptionsResolverSlot, {
   id: "options.logstream.patterns",
@@ -800,9 +801,7 @@ never the other way round.
 ```typescript
 import { createSlot } from "@checkstack/frontend-api";
 
-export const AboutSectionsSlot = createSlot<undefined, SlotOrdering>(
-  "about.sections",
-);
+export const AboutSectionsSlot = createSlot<undefined, SlotOrdering>({ plugin: pluginMetadata, id: "sections" });
 ```
 
 Contract rules:
@@ -818,7 +817,7 @@ Contract rules:
 import { extensionScope } from "@checkstack/frontend-api";
 import { AboutSectionsSlot } from "@checkstack/about-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 ext.slot(AboutSectionsSlot, {
   id: "about.section",
@@ -849,7 +848,7 @@ import {
 } from "@checkstack/catalog-common";
 import { pluginMetadata } from "@checkstack/myplugin-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -1011,7 +1010,9 @@ row:
 ```typescript
 export const SystemStateBadgesSlot = createSlot<
   { system: System; resolvedStatus?: StatusKind }
->("catalog.system-state-badges", {
+>({
+  plugin: pluginMetadata,
+  id: "system-state-badges",
   contextKey: ({ system, resolvedStatus }) => [
     system.id,
     system.name,
@@ -1076,7 +1077,7 @@ export interface SystemSettingsSectionContext {
 export const SystemSettingsSectionsSlot = createSlot<
   SystemSettingsSectionContext,
   { order: number; title: string; readGate?: Gate }
->("catalog.system-settings-sections");
+>({ plugin: pluginMetadata, id: "system-settings-sections" });
 ```
 
 Extensions for a slot whose metadata type is non-`undefined` must supply a
@@ -1158,7 +1159,7 @@ import {
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -1233,7 +1234,7 @@ The system page is built from slots defined in `@checkstack/catalog-common` (`sy
 import { extensionScope } from "@checkstack/frontend-api";
 import { SystemActionsSlot, defineSystemTab } from "@checkstack/catalog-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 // Declared before the tab: the empty state references the extension itself.
 const addDataAction = ext.metadata(SystemActionsSlot, {
@@ -1328,7 +1329,7 @@ export interface ExporterExtensionPoint {
 
 /** Register an exporter that ships reports to an external system. */
 export const exporterExtensionPoint =
-  createExtensionPoint<ExporterExtensionPoint>({ id: "my-platform.exporter" });
+  createExtensionPoint<ExporterExtensionPoint>({ plugin: pluginMetadata, id: "exporter" });
 
 // 3. A registry keyed by the qualified id `<pluginId>.<id>`.
 function createExporterRegistry() {
@@ -1387,9 +1388,7 @@ To expose a slot from your plugin that other plugins can extend:
 import { createSlot } from "@checkstack/frontend-api";
 
 // Define with typed context that extensions will receive
-export const MyPluginCustomSlot = createSlot<{ itemId: string }>(
-  "myplugin.custom.slot"
-);
+export const MyPluginCustomSlot = createSlot<{ itemId: string }>({ plugin: pluginMetadata, id: "custom.slot" });
 
 // 2. Export from your common package index
 export * from "./slots";
@@ -1417,7 +1416,7 @@ export const MyComponent = ({ itemId }: { itemId: string }) => {
 // e.g., in @checkstack/other-plugin-frontend
 import { MyPluginCustomSlot } from "@checkstack/myplugin-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -1440,7 +1439,7 @@ A slot id is permanent: it is the key every filler built against the slot carrie
 export interface MyTabMetadata extends SlotOrdering {
   label: Text; // a required field: fillers must pass metadata
 }
-export const MyTabsSlot = createSlot<{ itemId: string }, MyTabMetadata>("myplugin.item-tabs");
+export const MyTabsSlot = createSlot<{ itemId: string }, MyTabMetadata>({ plugin: pluginMetadata, id: "item-tabs" });
 ```
 
 The registry returns a slot's fillers in ONE deterministic order: `metadata.order` ascending (default 0), then plugin id, then extension id. Registration (import completion) order never matters. The registry also enforces:
@@ -1556,13 +1555,13 @@ describe("TcpHealthCheckStrategy", () => {
 
 #### Where slots live, and the authoring helper rule
 
-A slot belongs in the owning plugin's `*-common` package (or in `@checkstack/frontend-api` for shell slots), never in a `*-frontend` package: a third-party plugin fills a slot by importing the owner's `*-common`, and a `*-frontend` dependency would bundle the whole owner frontend into its remote. `HealthCheckDiagramSlot` and its `createDiagramExtensionFactory` live in `@checkstack/healthcheck-common`, `SubjectKindSlot` and `FollowDetailsSlot` in `@checkstack/notification-common`, `TeamDetailSectionsSlot` and `SignInMethodSlot` in `@checkstack/auth-common`.
+A slot belongs in the owning plugin's `*-common` package (or in `@checkstack/frontend-api` for shell slots), never in a `*-frontend` package: a third-party plugin fills a slot by importing the owner's `*-common`, and a `*-frontend` dependency would bundle the whole owner frontend into its remote. `HealthCheckDiagramSlot` and `defineDiagramExtension` live in `@checkstack/healthcheck-common`, `SubjectKindSlot` and `FollowDetailsSlot` in `@checkstack/notification-common`, `TeamDetailSectionsSlot` and `SignInMethodSlot` in `@checkstack/auth-common`.
 
 Every `define*` helper that mints an extension (`defineStatusWidgetRenderer`, `defineStatusWidgetEditorPart`, `defineDashboardDataSource`, `defineDashboardVisualization`, `defineProblemEvidenceRenderer`, `defineFlowNodeEditor`) takes ONE object argument with `scope: extensionScope(pluginMetadata)` and a LOCAL id; the scope prefixes it with the contributing plugin id, so extension ids are minted one way and are unique per plugin.
 
 ```ts
 defineProblemEvidenceRenderer({
-  scope: extensionScope(pluginMetadata),
+  scope: extensionScope({ plugin: pluginMetadata }),
   kind: queueStuckProblem,
   component: QueueStuckEvidence, // id: "<pluginId>.problem-evidence.<kind id>"
 });

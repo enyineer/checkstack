@@ -57,8 +57,8 @@ export type ProblemKey = Record<string, unknown>;
 export interface ProblemKindInput<TKey extends ProblemKey, TEvidence extends ProblemEvidence> {
   /** The owning plugin (its `pluginMetadata`): the kind id is `<pluginId>.<localId>`. */
   plugin: Pick<PluginMetadata, "pluginId">;
-  /** Id within the plugin (no dots). The kind id is `<pluginId>.<localId>`. */
-  localId: string;
+  /** Id within the plugin (no dots). The kind id is `<pluginId>.<id>`. */
+  id: string;
   /** Sentence-case name of the kind ("Health check failing"). */
   label: Text;
   /** One sentence: what this kind of problem means. */
@@ -165,7 +165,7 @@ export const MAX_RECOVERY_MS = 24 * 60 * 60_000;
  * ```ts
  * export const queueStuckProblem = defineProblemKind({
  *   plugin: pluginMetadata,
- *   localId: "queue-stuck",
+ *   id: "queue-stuck",
  *   label: "Queue stuck",
  *   description: "A queue has not drained for longer than its limit.",
  *   icon: "Hourglass",
@@ -188,23 +188,23 @@ export function defineProblemKind<TKey extends ProblemKey, TEvidence extends Pro
   input: ProblemKindInput<TKey, TEvidence>,
 ): ProblemKind<TKey, TEvidence> {
   const pluginMetadata = input.plugin;
-  if (input.localId.length === 0 || input.localId.includes(".")) {
+  if (input.id.length === 0 || input.id.includes(".")) {
     throw new Error(
-      `Problem kind localId must be non-empty and contain no '.', got ${JSON.stringify(input.localId)}`,
+      `Problem kind id must be non-empty and contain no '.', got ${JSON.stringify(input.id)}`,
     );
   }
   if (input.recovery.defaultMs < 0 || input.recovery.defaultMs > MAX_RECOVERY_MS) {
     throw new Error(
-      `Problem kind ${input.localId}: recovery.defaultMs must be between 0 and ${MAX_RECOVERY_MS}`,
+      `Problem kind ${input.id}: recovery.defaultMs must be between 0 and ${MAX_RECOVERY_MS}`,
     );
   }
   const systemIdOf = input.systemId;
   const environmentIdOf = input.environmentId;
   const dedupeKeyOf = input.dedupeKey;
   return {
-    kindId: `${pluginMetadata.pluginId}.${input.localId}`,
+    kindId: `${pluginMetadata.pluginId}.${input.id}`,
     ownerPluginId: pluginMetadata.pluginId,
-    localId: input.localId,
+    localId: input.id,
     label: input.label,
     description: input.description,
     icon: input.icon,

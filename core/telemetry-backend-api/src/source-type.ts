@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/telemetry-common";
 import { createExtensionPoint, type Logger } from "@checkstack/backend-api";
 import type { RegistryDefinition, Text } from "@checkstack/common";
 import type {
@@ -321,7 +322,8 @@ export interface TelemetrySourceExtensionPoint {
  */
 export const telemetrySourceExtensionPoint =
   createExtensionPoint<TelemetrySourceExtensionPoint>({
-    id: "telemetry.source",
+    plugin: pluginMetadata,
+    id: "source",
     contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
     description: "Register a telemetry source type (a way to pull or receive telemetry from an external system).",
     since: "1.0.0",

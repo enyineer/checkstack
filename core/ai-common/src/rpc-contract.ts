@@ -525,10 +525,7 @@ export const aiContract = {
  * Client definition for typed cross-plugin / frontend access to the AI
  * contract.
  */
-export const aiClientDefinition = createClientDefinition(
-  aiContract,
-  pluginMetadata,
-);
+export const aiClientDefinition = createClientDefinition({ plugin: pluginMetadata, contract: aiContract });
 
 /** Conventional `*Api` alias for frontend `usePluginClient(AiApi)` usage. */
 export const AiApi = aiClientDefinition;

@@ -36,7 +36,7 @@ function hookTrigger(id: string, payloadSchema: z.ZodType) {
     id,
     label: id,
     payloadSchema,
-    hook: defineHook({ id: `test.${id.replaceAll("_", "-")}`, payload: payloadSchema }),
+    hook: defineHook({ plugin: { pluginId: "test" }, id: id.replaceAll("_", "-"), payload: payloadSchema }),
   });
 }
 

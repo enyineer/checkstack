@@ -140,7 +140,4 @@ export type {{pluginNamePascal}}Contract = typeof {{pluginNameCamel}}Contract;
 // Frontend: const client = usePluginClient({{pluginNamePascal}}Api);
 // Backend:  registerInit({ clients: { {{pluginNameCamel}}: {{pluginNamePascal}}Api }, ... })
 //           then `init: async ({ clients: { {{pluginNameCamel}} } }) => ...`
-export const {{pluginNamePascal}}Api = createClientDefinition(
-  {{pluginNameCamel}}Contract,
-  pluginMetadata
-);
+export const {{pluginNamePascal}}Api = createClientDefinition({ plugin: {pluginNameCamel}, contract: {, ...Contract });

@@ -1,6 +1,6 @@
 import { resolveRoute } from "@checkstack/common";
 import {
-  createAlertTypeFactory,
+  defineAlertType,
   createCollapseKeyBuilder,
   createSubjectKindBuilder,
   defineNotificationTarget,
@@ -22,15 +22,13 @@ export interface UpdatesFollowResource {
  * act on a release, so its link points there.
  */
 export const updatesTarget = defineNotificationTarget({
-  pluginMetadata,
-  localId: "updates",
+  plugin: pluginMetadata,
+  id: "updates",
   resourceKind: "updates",
   keyOf: ({ scope }: UpdatesFollowResource) => scope,
   labelOf: ({ label }: UpdatesFollowResource) => label,
   linkOf: () => resolveRoute(updatesRoutes.routes.settings),
 });
-
-const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
 
 /**
  * "Checkstack updates": a newer Checkstack release is available. One
@@ -38,7 +36,8 @@ const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
  * alert type.
  */
 export const updatesAvailableAlertType = defineAlertType({
-  localId: "available",
+  plugin: pluginMetadata,
+  id: "available",
   about: [updatesTarget],
   display: {
     title: "Checkstack updates",
@@ -48,13 +47,7 @@ export const updatesAvailableAlertType = defineAlertType({
 });
 
 /** One thread for the platform's update notifications. */
-export const updatesCollapseKey = createCollapseKeyBuilder(
-  pluginMetadata,
-  "available",
-);
+export const updatesCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "available" });
 
 /** Names the release a notification is about. */
-export const createUpdatesSubject = createSubjectKindBuilder(
-  pluginMetadata,
-  "release",
-);
+export const createUpdatesSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "release" });

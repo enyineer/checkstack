@@ -80,7 +80,10 @@ function makeProviderAction(opts?: { storeRefId?: string }): {
   const storeRefId = opts?.storeRefId ?? connectionStoreRef.id;
   // Ref typed to the minimal shape the action uses; same id as the real
   // `connectionStoreRef` so the run-secret masking interceptor matches.
-  const storeRef = createServiceRef<FakeConnectionStore>(storeRefId);
+  const storeRef = createServiceRef<FakeConnectionStore>({
+    plugin: { pluginId: storeRefId.split(".")[0] },
+    id: storeRefId.split(".").slice(1).join("."),
+  });
   const artifactType = defineArtifactType({
     id: "issue",
     label: "Issue (fake provider)",
@@ -199,8 +202,8 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
       ...deps,
       getService: makeRegistryBackedGetService(registry),
       secretRegistry,
-      secretResolverRefId: coreServices.secrets.id,
-      connectionStoreRefId: connectionStoreRef.id,
+      secretResolverRef: coreServices.secrets,
+      connectionStoreRef,
     };
 
     const result = await dispatchTrigger(wired, {
@@ -288,7 +291,7 @@ describe("assembleDispatchGetService (production dispatchDeps.getService)", () =
 
   it("is NOT a throwing stub — resolves a registered ref", async () => {
     const registry = new ServiceRegistry();
-    const ref = createServiceRef<{ ok: boolean }>("some.service");
+    const ref = createServiceRef<{ ok: boolean }>({ plugin: { pluginId: "some" }, id: "service" });
     registry.register(ref, { ok: true });
 
     const getService = assembleDispatchGetService({
@@ -303,7 +306,7 @@ describe("assembleDispatchGetService (production dispatchDeps.getService)", () =
     const getService = assembleDispatchGetService({
       envGetService: envGetServiceFor(registry),
     });
-    const ref = createServiceRef<{ ok: boolean }>("absent.service");
+    const ref = createServiceRef<{ ok: boolean }>({ plugin: { pluginId: "absent" }, id: "service" });
 
     let error: unknown;
     try {

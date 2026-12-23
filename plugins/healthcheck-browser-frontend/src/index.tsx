@@ -8,7 +8,7 @@ import { browserStepsKind, pluginMetadata } from "@checkstack/healthcheck-browse
 import { secretPickerReads } from "@checkstack/secrets-frontend";
 import { BrowserStepsField } from "./components/BrowserStepsField";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /**
  * The browser check editor. It draws the collector's `healthcheck-browser.steps` field as

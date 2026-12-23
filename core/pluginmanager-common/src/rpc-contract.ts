@@ -302,7 +302,4 @@ export const pluginManagerContract = {
     .output(z.object({ events: z.array(installEventSchema) })),
 };
 
-export const PluginManagerApi = createClientDefinition(
-  pluginManagerContract,
-  pluginMetadata,
-);
+export const PluginManagerApi = createClientDefinition({ plugin: pluginMetadata, contract: pluginManagerContract });

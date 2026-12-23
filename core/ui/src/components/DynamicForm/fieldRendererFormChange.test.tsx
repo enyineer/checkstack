@@ -22,7 +22,7 @@ beforeAll(async () => {
   await loadAjv();
 });
 
-const patchKind = defineFieldKind({ id: "test.patch", valueSchema: z.array(z.string()), fallback: "json" });
+const patchKind = defineFieldKind({ plugin: { pluginId: "test" }, id: "patch", valueSchema: z.array(z.string()), fallback: "json" });
 
 /** A renderer that changes its own field and a sibling at once, and shows what it was handed. */
 const PatchField: React.FC<FieldRendererProps<string[]>> = ({

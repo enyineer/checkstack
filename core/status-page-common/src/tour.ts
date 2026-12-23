@@ -10,7 +10,7 @@ export const statusPageTourContribution = defineTourContribution({
   chapters: [
   defineTourChapter({
     plugin: pluginMetadata,
-    key: "pages",
+    id: "pages",
     title: "Status pages",
     promise: "Status pages tell your users what is up, without giving them access.",
     order: 60,

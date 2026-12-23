@@ -4,7 +4,7 @@ import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
 import { FactList, IdText} from "@checkstack/ui";
 import { scriptPackageVulnerabilityProblem } from "@checkstack/script-packages-common";
 
-const scope = extensionScope(pluginMetadata);
+const scope = extensionScope({ plugin: pluginMetadata });
 
 /** "Script package vulnerability" evidence: the package and its advisory. */
 export const scriptPackageVulnerabilityEvidence = defineProblemEvidenceRenderer(

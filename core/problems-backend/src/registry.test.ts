@@ -53,7 +53,7 @@ describe("problems registry", () => {
     const registry = createProblemsRegistry();
     const linkType = defineProblemLinkType({
       plugin: { pluginId: "linkowner" },
-      localId: "thing",
+      id: "thing",
       label: "Thing",
       gate,
     });
@@ -99,7 +99,7 @@ describe("problems registry", () => {
     });
     const linkType = defineProblemLinkType({
       plugin: { pluginId: "fakehealth" },
-      localId: "thing",
+      id: "thing",
       label: "Thing",
       gate,
     });
@@ -124,7 +124,7 @@ describe("problems registry", () => {
   it("hands notify the stored key and evidence migrated from the version they were written at", async () => {
     const kind = defineProblemKind({
       plugin: { pluginId: "fakehealth" },
-      localId: "evolving",
+      id: "evolving",
       label: "Evolving",
       description: "A kind whose evidence gained a field.",
       icon: "X",

@@ -1,6 +1,6 @@
 import {
   createCollapseKeyBuilder,
-  createAlertTypeFactory,
+  defineAlertType,
   defineNotificationTarget,
   followRef,
   type FollowSubject,
@@ -10,12 +10,7 @@ import { pluginMetadata } from "./plugin-metadata";
 import { incidentRoutes } from "./routes";
 import { resolveRoute } from "@checkstack/common";
 
-export const incidentCollapseKey = createCollapseKeyBuilder(
-  pluginMetadata,
-  "incident",
-);
-
-const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
+export const incidentCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "incident" });
 
 /**
  * An incident people can follow on its own page. Its parents are the systems
@@ -23,8 +18,8 @@ const { defineAlertType } = createAlertTypeFactory(pluginMetadata);
  * a system or group covers its incidents.
  */
 export const incidentTarget = defineNotificationTarget({
-  pluginMetadata,
-  localId: "incident",
+  plugin: pluginMetadata,
+  id: "incident",
   resourceKind: "incident",
   keyOf: ({ incidentId }: { incidentId: string; title: string }) => incidentId,
   labelOf: ({ title }: { incidentId: string; title: string }) => title,
@@ -33,7 +28,8 @@ export const incidentTarget = defineNotificationTarget({
 });
 
 export const incidentAlertType = defineAlertType({
-  localId: "incidents",
+  plugin: pluginMetadata,
+  id: "incidents",
   about: [incidentTarget],
   display: {
     title: "Incidents",

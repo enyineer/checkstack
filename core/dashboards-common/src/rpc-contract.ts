@@ -338,7 +338,4 @@ export const dashboardsContract = {
     .output(z.object({ success: z.boolean() })),
 };
 
-export const DashboardsApi = createClientDefinition(
-  dashboardsContract,
-  pluginMetadata,
-);
+export const DashboardsApi = createClientDefinition({ plugin: pluginMetadata, contract: dashboardsContract });

@@ -1,10 +1,16 @@
 import type { z } from "zod";
 import { createExtensionPoint, type RpcClient } from "@checkstack/backend-api";
-import { resolveText, type Text } from "@checkstack/common";
+import {
+  declaredId,
+  resolveText,
+  type DeclaringPlugin,
+  type Text,
+} from "@checkstack/common";
 import {
   widgetDeclarationSchema,
   type WidgetDeclaration,
   type WidgetSurface,
+  pluginMetadata,
 } from "@checkstack/embed-common";
 
 /**
@@ -118,7 +124,9 @@ export type EmbedWidgetRegistration = EmbedWidgetDefinition & {
 
 /** The typed authoring shape of a widget. `TDto` comes from `dtoSchema`. */
 export interface EmbedWidgetSpec<TDto> {
-  /** Widget id, qualified as `<pluginId>.<localId>` (verified against the contributing plugin). */
+  /** The contributing plugin (its `pluginMetadata`). */
+  plugin: DeclaringPlugin;
+  /** Id within the plugin; the widget id is `<pluginId>.<id>`. */
   id: string;
   surface: WidgetSurface;
   title: Text;
@@ -152,7 +160,8 @@ export interface EmbedWidgetSpec<TDto> {
  *
  * ```ts
  * export const healthWidget = defineEmbedWidget({
- *   id: "healthcheck.health",
+ *   plugin: pluginMetadata,
+ *   id: "health", // -> "healthcheck.health"
  *   surface: "entity-card",
  *   title: "Health",
  *   appliesTo: { entityKinds: ["component"] },
@@ -165,7 +174,11 @@ export interface EmbedWidgetSpec<TDto> {
 export function defineEmbedWidget<TDto>(
   spec: EmbedWidgetSpec<TDto>,
 ): EmbedWidgetRegistration {
-  const { dtoSchema, dtoVersion, resolve, isTruncated, ...declaration } = spec;
+  const { plugin, id, dtoSchema, dtoVersion, resolve, isTruncated, ...rest } = spec;
+  const declaration = {
+    ...rest,
+    id: declaredId({ plugin, id, what: "defineEmbedWidget" }),
+  };
   // The serializable declaration must satisfy the frozen contract.
   widgetDeclarationSchema.parse({
     ...declaration,
@@ -200,7 +213,8 @@ export interface WidgetExtensionPoint {
  * a duplicate id throws naming both plugins.
  */
 export const widgetExtensionPoint = createExtensionPoint<WidgetExtensionPoint>({
-  id: "embed.widget",
+  plugin: pluginMetadata,
+  id: "widget",
     contributions: { register: { ids: "either" } },
   description: "Extension point so any plugin can contribute a widget to the embed platform.",
   since: "1.0.0",

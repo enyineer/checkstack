@@ -402,14 +402,8 @@ To prevent kind/key clashes across plugins, never construct these strings by han
 import { createSubjectKindBuilder } from "@checkstack/notification-common";
 import { pluginMetadata } from "./plugin-metadata";
 
-export const createSystemSubject = createSubjectKindBuilder(
-  pluginMetadata,
-  "system",
-);
-export const createGroupSubject = createSubjectKindBuilder(
-  pluginMetadata,
-  "group",
-);
+export const createSystemSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "system" });
+export const createGroupSubject = createSubjectKindBuilder({ plugin: pluginMetadata, id: "group" });
 ```
 
 ```typescript
@@ -417,10 +411,7 @@ export const createGroupSubject = createSubjectKindBuilder(
 import { createCollapseKeyBuilder } from "@checkstack/notification-common";
 import { pluginMetadata } from "./plugin-metadata";
 
-export const incidentCollapseKey = createCollapseKeyBuilder(
-  pluginMetadata,
-  "incident",
-);
+export const incidentCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "incident" });
 ```
 
 The builders bind the plugin id at module load, so renaming a plugin updates every produced kind/key automatically.

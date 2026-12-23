@@ -68,9 +68,12 @@ export const pluginMetadata = definePluginMetadata({
 });
 
 // User-facing labels are `Text` = a plain string or a message reference.
-export const messages = defineMessages(pluginMetadata, {
-  widgets: "Widgets",
-  create: "Create widget",
+export const messages = defineMessages({
+  plugin: pluginMetadata,
+  messages: {
+    widgets: "Widgets",
+    create: "Create widget",
+  },
 });
 ```
 
@@ -81,7 +84,9 @@ Every user-facing `label`, `description` or `title` on a plugin definition (rout
 ```ts
 import { defineResource } from "@checkstack/common";
 
-export const widgetResource = defineResource(pluginMetadata, "widget", {
+export const widgetResource = defineResource({
+  plugin: pluginMetadata,
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: {
@@ -101,18 +106,21 @@ export const widgetResourceTypes = { widget: widgetResource.type };
 ```ts
 import { createRoutes, IaNodes } from "@checkstack/common";
 
-export const widgetRoutes = createRoutes("widget", {
-  home: {
-    path: "/",
-    ia: {
-      parent: IaNodes.explore,
-      label: messages.widgets,
-      icon: "Boxes",
+export const widgetRoutes = createRoutes({
+  plugin: pluginMetadata,
+  routes: {
+    home: {
+      path: "/",
+      ia: {
+        parent: IaNodes.explore,
+        label: messages.widgets,
+        icon: "Boxes",
+      },
     },
-  },
-  detail: {
-    path: "/:widgetId",
-    ia: { parentRoute: "home", label: "Widget" },
+    detail: {
+      path: "/:widgetId",
+      ia: { parentRoute: "home", label: "Widget" },
+    },
   },
 });
 ```
@@ -153,7 +161,7 @@ export const widgetContract = {
     .output(z.void()),
 };
 
-export const WidgetApi = createClientDefinition(widgetContract, pluginMetadata);
+export const WidgetApi = createClientDefinition({ plugin: pluginMetadata, contract: widgetContract });
 ```
 
 `docs` and `ai` are required by type on every `user`, `public` and `authenticated` procedure. A rule that comes from `defineResource` also needs an `instanceAccess` mode, again by type. The mode decides how team grants apply:
@@ -217,7 +225,10 @@ export const widgetSettingsPage = defineSettingsPage({
 
 // Combine the settings routes with the plugin's other routes.
 export const widgetRoutes = mergeRoutes(
-  createRoutes("widget", { /* home, detail, ... */ }),
+  createRoutes({
+    plugin: pluginMetadata,
+    routes: { /* home, detail, ... */ },
+  }),
   settingsRouteMap(widgetSettingsPage),
 );
 ```

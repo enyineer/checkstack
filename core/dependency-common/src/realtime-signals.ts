@@ -8,10 +8,10 @@ import { pluginMetadata } from "./plugin-metadata";
  * Frontend components can refetch the dependency graph.
  */
 export const DEPENDENCY_CHANGED = createSignal({
-  pluginMetadata,
+  plugin: pluginMetadata,
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: dependencySignalAccess.dependency.read,
-  event: "changed",
+  id: "changed",
   scope: "plugin",
   payloadSchema: z.object({
     dependencyId: z.string(),
@@ -26,10 +26,10 @@ export const DEPENDENCY_CHANGED = createSignal({
  * Badge components listen to this to refresh without polling.
  */
 export const DEPENDENCY_WARNINGS_CHANGED = createSignal({
-  pluginMetadata,
+  plugin: pluginMetadata,
   // Anonymous sockets get it only when the Anonymous role holds this rule.
   accessRule: dependencySignalAccess.dependency.read,
-  event: "warnings.changed",
+  id: "warnings.changed",
   scope: "plugin",
   payloadSchema: z.object({
     affectedSystemIds: z.array(z.string()),

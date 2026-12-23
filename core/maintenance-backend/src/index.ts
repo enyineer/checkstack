@@ -141,7 +141,7 @@ export default createBackendPlugin({
         env.getExtensionPoint(dashboardBlockExtensionPoint).register({
           kind: "widget",
           ...defineDashboardWidgetSpec({
-            pluginMetadata,
+            plugin: pluginMetadata,
             // Qualified by the helper: `maintenance.dashboard.upcoming`.
             id: "dashboard.upcoming",
             title: "Upcoming maintenance",

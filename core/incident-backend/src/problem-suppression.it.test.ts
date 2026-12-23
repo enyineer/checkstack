@@ -54,7 +54,7 @@ const noopAdvisoryLock: AdvisoryLockService = {
 /** A health-like kind (R = 2 min, so W = 1 h and S = 30 min). */
 const checkKind = defineProblemKind({
   plugin: { pluginId: "fakehealth" },
-  localId: "check",
+  id: "check",
   label: "Check failing",
   description: "A check fails.",
   icon: "HeartPulse",

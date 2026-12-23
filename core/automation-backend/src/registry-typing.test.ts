@@ -113,7 +113,7 @@ describe("defineTrigger typing", () => {
       id: "opened",
       label: "Opened",
       payloadSchema,
-      hook: defineHook({ id: "typing.opened", payload: payloadSchema }),
+      hook: defineHook({ plugin: { pluginId: "typing" }, id: "opened", payload: payloadSchema }),
       contextKey: ({ payload: p }) => p.incidentId,
     });
     const erased: DefinedTrigger = trigger;
@@ -127,7 +127,7 @@ describe("defineTrigger typing", () => {
       id: "opened_wrong",
       label: "Opened",
       payloadSchema,
-      hook: defineHook({ id: "typing.opened2", payload: payloadSchema }),
+      hook: defineHook({ plugin: { pluginId: "typing" }, id: "opened2", payload: payloadSchema }),
       // @ts-expect-error -- `systemId` is not in the payload schema
       contextKey: ({ payload: p }) => p.systemId,
     });
@@ -141,7 +141,8 @@ describe("defineTrigger typing", () => {
       payloadSchema,
       // @ts-expect-error -- the hook emits `{ systemId }`, the trigger documents `{ incidentId }`
       hook: defineHook({
-        id: "typing.mismatch",
+        plugin: { pluginId: "typing" },
+        id: "mismatch",
         payload: z.object({ systemId: z.string() }),
       }),
     });

@@ -12,11 +12,11 @@ import {
 } from "./capabilities";
 
 const rule = ({ pluginId, resource, level }: { pluginId: string; resource: string; level: "read" | "operate" | "manage" }) =>
-  defineAccessRule({ pluginId: pluginId }, { label: "Test", labelPlural: "Tests", resource: resource, level: level, description: "x" });
+  defineAccessRule({ plugin: { pluginId: pluginId }, label: "Test", labelPlural: "Tests", resource: resource, level: level, description: "x" });
 
-const catalog = defineCapabilities(
-  { pluginId: "catalog", title: "Catalog" },
-  {
+const catalog = defineCapabilities({
+  plugin: { pluginId: "catalog", title: "Catalog" },
+  capabilities: {
     viewSystems: {
       title: "View systems",
       description: "See systems.",
@@ -25,11 +25,11 @@ const catalog = defineCapabilities(
       publicSafe: true,
     },
   },
-);
+});
 
-const incident = defineCapabilities(
-  { pluginId: "incident", title: "Incident" },
-  {
+const incident = defineCapabilities({
+  plugin: { pluginId: "incident", title: "Incident" },
+  capabilities: {
     view: {
       title: "View incidents",
       description: "See incidents.",
@@ -54,7 +54,7 @@ const incident = defineCapabilities(
       requires: ["respond"],
     },
   },
-);
+});
 
 const registry: CapabilityDefinition[] = [
   ...Object.values(catalog),
@@ -77,9 +77,9 @@ describe("defineCapabilities", () => {
   });
 
   test("qualifies a rule by its own plugin, not the capability's plugin", () => {
-    const cross = defineCapabilities(
-      { pluginId: "mine", title: "Mine" },
-      {
+    const cross = defineCapabilities({
+      plugin: { pluginId: "mine", title: "Mine" },
+      capabilities: {
         x: {
           title: "X",
           description: "X.",
@@ -87,16 +87,16 @@ describe("defineCapabilities", () => {
           rules: [rule({ pluginId: "theirs", resource: "thing", level: "read" })],
         },
       },
-    );
+    });
     expect(cross.x.ruleIds).toEqual(["theirs.thing.read"]);
   });
 
   test("rejects keys with dots", () => {
     expect(() =>
-      defineCapabilities(
-        { pluginId: "p", title: "P" },
-        { "a.b": { title: "t", description: "d", level: "view", rules: [] } },
-      ),
+      defineCapabilities({
+        plugin: { pluginId: "p", title: "P" },
+        capabilities: { "a.b": { title: "t", description: "d", level: "view", rules: [] } },
+      }),
     ).toThrow(/Invalid capability key/);
   });
 });
@@ -162,31 +162,31 @@ describe("validateCapabilityRegistry", () => {
   });
 
   test("defineCapabilities carries the plugin's display title on every capability", () => {
-    const defined = defineCapabilities(
-      { pluginId: "gitops", title: "GitOps" },
-      { a: { title: "A", description: "A", level: "view", rules: [] } },
-    );
+    const defined = defineCapabilities({
+      plugin: { pluginId: "gitops", title: "GitOps" },
+      capabilities: { a: { title: "A", description: "A", level: "view", rules: [] } },
+    });
     expect(defined.a.pluginTitle).toBe("GitOps");
   });
 
   test("a plugin without a display title is reported with a fix", () => {
-    const untitled = defineCapabilities(
-      { pluginId: "raw", title: "" },
-      { a: { title: "A", description: "A", level: "view", rules: [] } },
-    );
+    const untitled = defineCapabilities({
+      plugin: { pluginId: "raw", title: "" },
+      capabilities: { a: { title: "A", description: "A", level: "view", rules: [] } },
+    });
     const issues = validateCapabilityRegistry({ capabilities: [untitled.a] });
     expect(issues.map((i) => i.code)).toEqual(["missing-plugin-title"]);
     expect(issues[0]!.fix).toContain("title");
   });
 
   test("reports unknown requires, missing text, duplicates", () => {
-    const broken = defineCapabilities(
-      { pluginId: "x", title: "X" },
-      {
+    const broken = defineCapabilities({
+      plugin: { pluginId: "x", title: "X" },
+      capabilities: {
         a: { title: "", description: "", level: "view", rules: [], requires: [catalog.viewSystems.ref] },
         b: { title: "B", description: "B", level: "view", rules: [], requires: [{ capabilityId: "ghost.cap" }] },
       },
-    );
+    });
     const list = [...Object.values(broken), broken.a];
     expect(codes(list).toSorted()).toEqual(
       [
@@ -200,13 +200,13 @@ describe("validateCapabilityRegistry", () => {
   });
 
   test("reports a cycle once", () => {
-    const cyc = defineCapabilities(
-      { pluginId: "c", title: "C" },
-      {
+    const cyc = defineCapabilities({
+      plugin: { pluginId: "c", title: "C" },
+      capabilities: {
         a: { title: "A", description: "A", level: "view", rules: [], requires: ["b"] },
         b: { title: "B", description: "B", level: "view", rules: [], requires: ["a"] },
       },
-    );
+    });
     const issues = validateCapabilityRegistry({
       capabilities: Object.values(cyc),
     });
@@ -215,45 +215,45 @@ describe("validateCapabilityRegistry", () => {
 
   test("reports a rule claimed by two capabilities", () => {
     const shared = rule({ pluginId: "s", resource: "r", level: "read" });
-    const two = defineCapabilities(
-      { pluginId: "s", title: "S" },
-      {
+    const two = defineCapabilities({
+      plugin: { pluginId: "s", title: "S" },
+      capabilities: {
         a: { title: "A", description: "A", level: "view", rules: [shared] },
         b: { title: "B", description: "B", level: "view", rules: [shared] },
       },
-    );
+    });
     expect(codes(Object.values(two))).toEqual(["rule-claimed-twice"]);
   });
 
   test("reports a publicSafe capability requiring a non-publicSafe one", () => {
-    const mixed = defineCapabilities(
-      { pluginId: "m", title: "M" },
-      {
+    const mixed = defineCapabilities({
+      plugin: { pluginId: "m", title: "M" },
+      capabilities: {
         base: { title: "Base", description: "Base", level: "view", rules: [] },
         pub: { title: "Pub", description: "Pub", level: "view", rules: [], publicSafe: true, requires: ["base"] },
       },
-    );
+    });
     expect(codes(Object.values(mixed))).toEqual(["public-safe-requires-unsafe"]);
   });
 
   test("reports a requirement on a higher level", () => {
-    const up = defineCapabilities(
-      { pluginId: "u", title: "U" },
-      {
+    const up = defineCapabilities({
+      plugin: { pluginId: "u", title: "U" },
+      capabilities: {
         hi: { title: "Hi", description: "Hi", level: "edit", rules: [] },
         lo: { title: "Lo", description: "Lo", level: "view", rules: [], requires: ["hi"] },
       },
-    );
+    });
     expect(codes(Object.values(up))).toEqual(["requires-higher-level"]);
   });
 
   test("returns every issue at once, each with a fix", () => {
-    const bad = defineCapabilities(
-      { pluginId: "z", title: "Z" },
-      {
+    const bad = defineCapabilities({
+      plugin: { pluginId: "z", title: "Z" },
+      capabilities: {
         a: { title: "", description: "d", level: "view", rules: [], requires: [{ capabilityId: "q.q" }] },
       },
-    );
+    });
     const issues = validateCapabilityRegistry({ capabilities: Object.values(bad) });
     expect(issues.length).toBe(2);
     expect(issues.every((i) => i.fix.length > 0 && i.capabilityId === "z.a")).toBe(true);

@@ -805,4 +805,4 @@ export const oncallContract = {
 export type OncallContract = typeof oncallContract;
 
 /** Client definition: `usePluginClient(OncallApi)` / `clients: { oncall: OncallApi }`. */
-export const OncallApi = createClientDefinition(oncallContract, pluginMetadata);
+export const OncallApi = createClientDefinition({ plugin: pluginMetadata, contract: oncallContract });

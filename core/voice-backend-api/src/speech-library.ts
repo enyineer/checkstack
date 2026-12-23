@@ -9,6 +9,7 @@ import {
   SpeechLanguagesSchema,
   SpeechConnectionSchema,
   SpeechLibraryEntryMetaSchema,
+  pluginMetadata,
 } from "@checkstack/voice-common";
 import { z } from "zod";
 
@@ -277,7 +278,8 @@ export interface SpeechLibraryExtensionPoint {
  */
 export const speechLibraryExtensionPoint =
   createExtensionPoint<SpeechLibraryExtensionPoint>({
-    id: "voice.speechLibrary",
+    plugin: pluginMetadata,
+    id: "speechLibrary",
     contributions: { register: { ids: "legacy", idAt: "entry.meta.id" } },
     description:
       "Contribute a text-to-speech or speech-to-text engine to the speech library.",

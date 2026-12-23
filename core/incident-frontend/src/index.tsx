@@ -36,7 +36,7 @@ import { HomeActiveIncidentsLine } from "./home/HomeActiveIncidentsLine";
 
 import { incidentStatusPageExtensions } from "./status-page/extensions";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 /** One loader for the create and edit routes, so switching between them keeps the page mounted. */
 const loadIncidentEditorPage = () =>

@@ -17,6 +17,7 @@ import {
   dependencyAccess,
   deriveDependencySignals,
   type DependencyWarning,
+  pluginMetadata,
 } from "@checkstack/dependency-common";
 import type { DependencyService } from "./services/dependency-service";
 import type {
@@ -31,7 +32,8 @@ import type {
 export const DEPENDENCY_TRIAGE_SOURCE_ID = "dependency.issues";
 
 export const DEPENDENCY_TRIAGE_KIND = defineTriageIssueKind({
-  id: "dependency.dependency",
+  plugin: pluginMetadata,
+  id: "dependency",
   label: "Dependency",
   reason: "Dependency problem",
 });

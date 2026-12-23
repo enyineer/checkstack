@@ -14,7 +14,9 @@ import {
 } from "./persona";
 
 const pluginMetadata: PluginMetadata = testPluginMetadata({ pluginId: "widgets" });
-const widget = defineResource(pluginMetadata, "widget", {
+const widget = defineResource({
+  plugin: pluginMetadata,
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: {

@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { RpcClient } from "@checkstack/backend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { resolveRoute } from "@checkstack/common";
-import { IncidentApi, incidentRoutes } from "@checkstack/incident-common";
+import { IncidentApi, incidentRoutes, pluginMetadata } from "@checkstack/incident-common";
 import {
   chunkIds,
   defineEmbedWidget,
@@ -47,7 +47,8 @@ const incidentsSchema = z.object({
 });
 
 const incidentsWidget = defineEmbedWidget({
-  id: "incident.open",
+  plugin: pluginMetadata,
+  id: "open",
   surface: "entity-section",
   title: "Incidents",
   description: "The open incidents on the systems this entity links to.",
@@ -169,7 +170,8 @@ export async function resolveIncidentsOverview({
 }
 
 const incidentsOverviewWidget = defineEmbedWidget({
-  id: "incident.activeOverview",
+  plugin: pluginMetadata,
+  id: "activeOverview",
   surface: "home",
   scope: "instance",
   title: "Active incidents",

@@ -3,7 +3,9 @@ import { defineAccessRule, defineResource } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /** Automations: a team-scopable resource with read, operate and manage levels. */
-export const automationResource = defineResource(pluginMetadata, "automation", {
+export const automationResource = defineResource({
+  plugin: pluginMetadata,
+  id: "automation",
   label: "Automation",
   labelPlural: "Automations",
   levels: {
@@ -29,7 +31,8 @@ export const automationResourceTypes = {
  * artifacts are kept). A standalone rule, not team-scoped: the settings belong
  * to no automation. Not granted by default (admins hold every rule).
  */
-export const automationSettingsAccess = defineAccessRule(pluginMetadata, {
+export const automationSettingsAccess = defineAccessRule({
+  plugin: pluginMetadata,
   resource: "settings", label: "Automation setting", labelPlural: "Automation settings",
   level: "manage",
   description: "Change instance-wide automation settings such as run retention",

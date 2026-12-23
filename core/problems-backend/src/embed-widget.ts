@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { RpcClient } from "@checkstack/backend-api";
-import { ProblemsApi } from "@checkstack/problems-common";
+import { ProblemsApi, pluginMetadata } from "@checkstack/problems-common";
 import {
   chunkIds,
   defineEmbedWidget,
@@ -68,7 +68,8 @@ async function resolveOpenProblems(
 }
 
 const openProblemsSection = defineEmbedWidget({
-  id: "problems.openSection",
+  plugin: pluginMetadata,
+  id: "openSection",
   surface: "entity-section",
   title: "Open problems",
   description: "The active problems on the systems this entity links to.",
@@ -100,7 +101,8 @@ const openProblemsSection = defineEmbedWidget({
 });
 
 const openProblemsHome = defineEmbedWidget({
-  id: "problems.openHome",
+  plugin: pluginMetadata,
+  id: "openHome",
   surface: "home",
   title: "Open problems",
   description: "The active problems across the systems you can read.",
@@ -234,7 +236,8 @@ export async function resolveProblemsOverview({
 }
 
 const openProblemsOverview = defineEmbedWidget({
-  id: "problems.openOverview",
+  plugin: pluginMetadata,
+  id: "openOverview",
   surface: "home",
   scope: "instance",
   title: "Open problems",

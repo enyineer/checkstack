@@ -13,7 +13,9 @@ import { pluginMetadata } from "./plugin-metadata";
  * Anonymous role: every read only returns edges whose systems the caller may
  * read, so team-private systems never reach a guest.
  */
-export const dependencyResource = defineResource(pluginMetadata, "dependency", {
+export const dependencyResource = defineResource({
+  plugin: pluginMetadata,
+  id: "dependency",
   label: "Dependency",
   labelPlural: "Dependencies",
   levels: {

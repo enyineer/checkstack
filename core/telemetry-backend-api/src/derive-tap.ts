@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/telemetry-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type {
   TelemetryRecord,
@@ -59,7 +60,8 @@ export interface TelemetryDeriveTapExtensionPoint {
  */
 export const telemetryDeriveTapExtensionPoint =
   createExtensionPoint<TelemetryDeriveTapExtensionPoint>({
-    id: "telemetry.deriveTap",
+    plugin: pluginMetadata,
+    id: "deriveTap",
     contributions: { register: "call" },
     description: "Connect a signal's post-flush record tap to the platform's derive dispatcher so derive sources can read it.",
     since: "1.0.0",

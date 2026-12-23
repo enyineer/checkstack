@@ -19,7 +19,7 @@ import type { PendingInit } from "./types";
 interface Probe {
   contribute(): void;
 }
-const probePoint = createExtensionPoint<Probe>({ id: "test.firstPartyProbe" });
+const probePoint = createExtensionPoint<Probe>({ plugin: { pluginId: "test" }, id: "firstPartyProbe" });
 
 async function metadataSeenByExtensionPoint({
   pluginName,

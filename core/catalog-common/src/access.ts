@@ -15,7 +15,9 @@ import { pluginMetadata } from "./plugin-metadata";
  * to it (or edit it) receive (see `decideEnvironmentFieldsScope`). Views remain
  * global.
  */
-export const catalogSystemResource = defineResource(pluginMetadata, "system", {
+export const catalogSystemResource = defineResource({
+  plugin: pluginMetadata,
+  id: "system",
   label: "System",
   labelPlural: "Systems",
   levels: {
@@ -29,7 +31,9 @@ export const catalogSystemResource = defineResource(pluginMetadata, "system", {
  * team-scoped (create-mode owner grant + per-instance manage). A system
  * creator may also create groups (create proc's `alsoAcceptCreatorOf`).
  */
-export const catalogGroupResource = defineResource(pluginMetadata, "group", {
+export const catalogGroupResource = defineResource({
+  plugin: pluginMetadata,
+  id: "group",
   label: "Group",
   labelPlural: "Groups",
   levels: {
@@ -45,18 +49,16 @@ export const catalogGroupResource = defineResource(pluginMetadata, "group", {
  * per-instance manage). A system creator may also create environments (create
  * proc's `alsoAcceptCreatorOf`).
  */
-export const catalogEnvironmentResource = defineResource(
-  pluginMetadata,
-  "environment",
-  {
+export const catalogEnvironmentResource = defineResource({
+  plugin: pluginMetadata,
+  id: "environment",
     label: "Environment",
     labelPlural: "Environments",
     levels: {
       read: { description: "View environments" },
       manage: { description: "Create, update, and delete environments" },
     },
-  },
-);
+  });
 
 /** Rules by name, for `proc({ access: [...] })`. */
 export const catalogAccess = {

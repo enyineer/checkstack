@@ -18,7 +18,8 @@
   },
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/common": "workspace:*"
+    "@checkstack/common": "workspace:*",
+    "@checkstack/updates-common": "workspace:*"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",

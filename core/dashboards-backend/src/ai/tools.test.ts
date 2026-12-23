@@ -61,9 +61,9 @@ const existing: Dashboard = {
 describe("describeBuildingBlocks: what each data source needs", () => {
   it("names the capabilities a viewer needs, as the data source declares them", () => {
     const capabilities = Object.values(
-      defineCapabilities(
-        testPluginMetadata({ pluginId: "metricstream" }),
-        {
+      defineCapabilities({
+        plugin: testPluginMetadata({ pluginId: "metricstream" }),
+        capabilities: {
           view: {
             title: "View metric streams",
             description: "See metrics.",
@@ -71,7 +71,7 @@ describe("describeBuildingBlocks: what each data source needs", () => {
             rules: [],
           },
         },
-      ),
+      }),
     );
     const blocks = describeBuildingBlocks({
       registry: testRegistry(),

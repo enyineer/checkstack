@@ -11,13 +11,13 @@ import {
   type RoleConversionInput,
 } from "./role-conversion";
 
-const postRead = defineAccessRule({ pluginId: "blog" }, { label: "Post", labelPlural: "Posts", resource: "post", level: "read", description: "Read posts" });
-const postManage = defineAccessRule({ pluginId: "blog" }, { label: "Post", labelPlural: "Posts", resource: "post", level: "manage", description: "Manage posts" });
-const pubRead = defineAccessRule({ pluginId: "blog" }, { label: "Page", labelPlural: "Pages", resource: "page", level: "read", description: "Read pages" });
+const postRead = defineAccessRule({ plugin: { pluginId: "blog" }, label: "Post", labelPlural: "Posts", resource: "post", level: "read", description: "Read posts" });
+const postManage = defineAccessRule({ plugin: { pluginId: "blog" }, label: "Post", labelPlural: "Posts", resource: "post", level: "manage", description: "Manage posts" });
+const pubRead = defineAccessRule({ plugin: { pluginId: "blog" }, label: "Page", labelPlural: "Pages", resource: "page", level: "read", description: "Read pages" });
 
-const blog = defineCapabilities(
-  testPluginMetadata({ pluginId: "blog" }),
-  {
+const blog = defineCapabilities({
+  plugin: testPluginMetadata({ pluginId: "blog" }),
+  capabilities: {
     view: { title: "View posts", description: "See posts.", level: "view", rules: [postRead] },
     edit: {
       title: "Edit posts",
@@ -34,7 +34,7 @@ const blog = defineCapabilities(
       publicSafe: true,
     },
   },
-);
+});
 const registry = Object.values(blog);
 
 /** The rules a role effectively grants: capabilities' rules plus raw rules. */

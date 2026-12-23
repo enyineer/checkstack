@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/catalog-common";
 import { createExtensionPoint, type Hook } from "@checkstack/backend-api";
 import type { AccessRule, Text } from "@checkstack/common";
 import type {
@@ -172,7 +173,8 @@ export interface SystemHubExtensionPoint {
  */
 export const systemHubExtensionPoint =
 createExtensionPoint<SystemHubExtensionPoint>({
-    id: "catalog.systemHub",
+    plugin: pluginMetadata,
+    id: "systemHub",
     contributions: { register: { ids: "given", idAt: "sourceId" } },
     description: "Contribute a source to the system hub: the situation and recent-activity slices shown for a system.",
     since: "1.0.0",

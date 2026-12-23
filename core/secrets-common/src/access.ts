@@ -15,7 +15,9 @@ import { pluginMetadata } from "./plugin-metadata";
  * global manage rule, and a team with a `creator` grant may create new secrets
  * it then owns. Backend configuration stays global-only.
  */
-export const secretsResource = defineResource(pluginMetadata, "secret", {
+export const secretsResource = defineResource({
+  plugin: pluginMetadata,
+  id: "secret",
   label: "Secret",
   labelPlural: "Secrets",
   levels: {
@@ -42,7 +44,8 @@ export const secretsResource = defineResource(pluginMetadata, "secret", {
  *
  * Qualified id: `secrets.secret-reference.operate`.
  */
-export const secretsReferenceRule = defineAccessRule(pluginMetadata, {
+export const secretsReferenceRule = defineAccessRule({
+  plugin: pluginMetadata,
   resource: "secret-reference", label: "Secret reference", labelPlural: "Secret references",
   level: "operate",
   description:

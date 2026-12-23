@@ -13,7 +13,8 @@ const contract = {
     operationType: "query",
     userType: "user",
     access: [
-      defineAccessRule(metadata, {
+      defineAccessRule({
+        plugin: metadata,
         resource: "thing",
         label: "Thing",
         labelPlural: "Things",

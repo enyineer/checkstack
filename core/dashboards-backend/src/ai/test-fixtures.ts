@@ -20,7 +20,7 @@ const MetricQuerySchema = z.object({
 export function testRegistry(): BuildingBlocksRegistry {
   const registry = createBuildingBlocksRegistry();
   const spec = defineDashboardDataSourceSpec({
-    pluginMetadata: { pluginId: "metricstream" },
+    plugin: { pluginId: "metricstream" },
     id: "metric",
     label: "Metrics",
     description: "Metric time series",

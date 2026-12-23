@@ -11,12 +11,15 @@ import { pluginMetadata } from "./plugin-metadata";
  * platform-wide broadcast that every visitor sees, which keeps today's
  * "admin-only" behaviour instead of handing it to the Editor preset.
  */
-export const announcementCapabilities = defineCapabilities(pluginMetadata, {
-  manage: {
-    title: "Manage announcements",
-    description:
-      "Create, edit, reorder and delete the announcements shown to every visitor.",
-    level: "admin",
-    rules: [announcementAccess.manage],
+export const announcementCapabilities = defineCapabilities({
+  plugin: pluginMetadata,
+  capabilities: {
+    manage: {
+      title: "Manage announcements",
+      description:
+        "Create, edit, reorder and delete the announcements shown to every visitor.",
+      level: "admin",
+      rules: [announcementAccess.manage],
+    },
   },
 });

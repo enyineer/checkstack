@@ -64,7 +64,9 @@ describe("slotContextEquals", () => {
 
 describe("slotContextUnchanged with a contextKey (per-row slots)", () => {
   type Row = { system: { id: string; updatedAt: string }; status?: string };
-  const RowSlot = createSlot<Row>("test.row", {
+  const RowSlot = createSlot<Row>({
+    plugin: { pluginId: "test" },
+    id: "row",
     contextKey: ({ system, status }) => [system.id, system.updatedAt, status],
   });
 
@@ -96,7 +98,7 @@ describe("slotContextUnchanged with a contextKey (per-row slots)", () => {
   });
 
   it("falls back to shallow equality for a slot without a key", () => {
-    const Plain = createSlot<{ id: string }>("test.plain");
+    const Plain = createSlot<{ id: string }>({ plugin: { pluginId: "test" }, id: "plain" });
     expect(
       slotContextUnchanged({ slot: Plain, prev: { id: "a" }, next: { id: "a" } }),
     ).toBe(true);
@@ -134,8 +136,10 @@ describe("unstable context detection (development warning)", () => {
 
   it("warns once per slot, and never for a slot with a contextKey", () => {
     const warn = spyOn(console, "warn").mockImplementation(() => {});
-    const Slot = createSlot<{ ids: string[] }>("test.unstable");
-    const Keyed = createSlot<{ ids: string[] }>("test.unstable-keyed", {
+    const Slot = createSlot<{ ids: string[] }>({ plugin: { pluginId: "test" }, id: "unstable" });
+    const Keyed = createSlot<{ ids: string[] }>({
+      plugin: { pluginId: "test" },
+      id: "unstable-keyed",
       contextKey: ({ ids }) => [ids.length],
     });
     for (let render = 0; render < 3; render += 1) {

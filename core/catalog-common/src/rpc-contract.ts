@@ -1220,7 +1220,4 @@ export type CatalogContract = typeof catalogContract;
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(CatalogApi);
-export const CatalogApi = createClientDefinition(
-  catalogContract,
-  pluginMetadata,
-);
+export const CatalogApi = createClientDefinition({ plugin: pluginMetadata, contract: catalogContract });

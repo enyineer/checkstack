@@ -40,7 +40,7 @@ import { AnomalyLandingStat } from "./components/AnomalyLandingStat";
 import { RelativeChangeField } from "./components/RelativeChangeField";
 import { anomalyTourContribution } from "@checkstack/anomaly-common";
 
-const ext = extensionScope(pluginMetadata);
+const ext = extensionScope({ plugin: pluginMetadata });
 
 
 export const plugin = createFrontendPlugin({

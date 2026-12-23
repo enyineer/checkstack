@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { defineConfigRegistry } from "@checkstack/common";
 
 /**
@@ -5,6 +6,7 @@ import { defineConfigRegistry } from "@checkstack/common";
  * opaquely. notification-backend validates it for the AI dry run.
  */
 export const notificationStrategyRegistry = defineConfigRegistry({
-  id: "notification.strategies",
+  plugin: pluginMetadata,
+  id: "strategies",
   label: "Delivery strategy",
 });

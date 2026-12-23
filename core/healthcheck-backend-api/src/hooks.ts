@@ -1,5 +1,5 @@
 import { defineHook } from "@checkstack/backend-api";
-import { HealthCheckStatusSchema } from "@checkstack/healthcheck-common";
+import { HealthCheckStatusSchema, pluginMetadata } from "@checkstack/healthcheck-common";
 import { z } from "zod";
 
 const checkRunPayloadSchema = z.object({
@@ -52,7 +52,8 @@ export const healthCheckHooks = {
    * updated assignments to connected satellites.
    */
   assignmentChanged: defineHook({
-    id: "healthcheck.assignment.changed",
+    plugin: pluginMetadata,
+    id: "assignment.changed",
     version: 1,
     description: "A health check to system assignment changed.",
     payload: z.object({ systemId: z.string(), configurationId: z.string() }),
@@ -63,7 +64,8 @@ export const healthCheckHooks = {
    * This is used by the anomaly detection engine to run the inline fast detector.
    */
   checkCompleted: defineHook({
-    id: "healthcheck.check.completed",
+    plugin: pluginMetadata,
+    id: "check.completed",
     version: 1,
     description: "A health check run completed.",
     payload: checkRunPayloadSchema,
@@ -79,7 +81,8 @@ export const healthCheckHooks = {
    * to read at a glance than a typed `check_failed` entry point.
    */
   checkFailed: defineHook({
-    id: "healthcheck.check.failed",
+    plugin: pluginMetadata,
+    id: "check.failed",
     version: 1,
     description: "A health check run completed with a non-healthy status.",
     payload: checkRunPayloadSchema,

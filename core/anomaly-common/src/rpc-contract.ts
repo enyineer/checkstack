@@ -532,7 +532,4 @@ export const anomalyContract = {
     .output(z.object({ success: z.boolean() })),
 };
 
-export const AnomalyApi = createClientDefinition(
-  anomalyContract,
-  pluginMetadata
-);
+export const AnomalyApi = createClientDefinition({ plugin: pluginMetadata, contract: anomalyContract });

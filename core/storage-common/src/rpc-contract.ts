@@ -135,7 +135,4 @@ export const storageContract = {
 
 export type StorageContract = typeof storageContract;
 
-export const StorageApi = createClientDefinition(
-  storageContract,
-  pluginMetadata,
-);
+export const StorageApi = createClientDefinition({ plugin: pluginMetadata, contract: storageContract });

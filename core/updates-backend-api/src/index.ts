@@ -1,3 +1,4 @@
+import { pluginMetadata } from "@checkstack/updates-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { Text } from "@checkstack/common";
 
@@ -47,7 +48,8 @@ export interface UpgradeNoticeExtensionPoint {
  * });
  */
 export const upgradeNoticeExtensionPoint = createExtensionPoint<UpgradeNoticeExtensionPoint>({
-  id: "updates.upgradeNotice",
+  plugin: pluginMetadata,
+  id: "upgradeNotice",
   description:
     "Tell administrators once what an upgrade changed for their instance, with the exact fix when a person has to act.",
   since: "1.0.0",

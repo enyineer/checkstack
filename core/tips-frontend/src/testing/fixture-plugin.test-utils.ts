@@ -34,7 +34,9 @@ export const widgetsPluginMetadata = definePluginMetadata({
   title: "Widgets",
 });
 
-const widgetResource = defineResource(widgetsPluginMetadata, "widget", {
+const widgetResource = defineResource({
+  plugin: widgetsPluginMetadata,
+  id: "widget",
   label: "Widget",
   labelPlural: "Widgets",
   levels: {
@@ -86,14 +88,17 @@ export const widgetsContract = {
     .output(WidgetSchema),
 };
 
-export const widgetsRoutes = createRoutes("widgets", {
-  home: {
-    path: "/",
-    ia: { parent: IaNodes.systems, icon: "Box", label: "Widgets", order: 90 },
-  },
-  galleries: {
-    path: "/galleries",
-    ia: { parent: IaNodes.systems, icon: "Boxes", label: "Galleries", order: 91 },
+export const widgetsRoutes = createRoutes({
+  plugin: { pluginId: "widgets" },
+  routes: {
+    home: {
+      path: "/",
+      ia: { parent: IaNodes.systems, icon: "Box", label: "Widgets", order: 90 },
+    },
+    galleries: {
+      path: "/galleries",
+      ia: { parent: IaNodes.systems, icon: "Boxes", label: "Galleries", order: 91 },
+    },
   },
 });
 
@@ -104,7 +109,7 @@ export const widgetsTourContribution = defineTourContribution({
   chapters: [
     defineTourChapter({
       plugin: widgetsPluginMetadata,
-      key: "widgets",
+      id: "widgets",
       title: "Widgets",
       promise: "Widgets are the things you look after.",
       order: 20,
@@ -184,7 +189,9 @@ export const gadgetsPluginMetadata = definePluginMetadata({
   title: "Gadgets",
 });
 
-const gadgetResource = defineResource(gadgetsPluginMetadata, "gadget", {
+const gadgetResource = defineResource({
+  plugin: gadgetsPluginMetadata,
+  id: "gadget",
   label: "Gadget",
   labelPlural: "Gadgets",
   levels: {
@@ -218,10 +225,13 @@ export const gadgetsContract = {
     .output(z.object({ id: z.string(), name: z.string().max(200) })),
 };
 
-export const gadgetsRoutes = createRoutes("gadgets", {
-  home: {
-    path: "/",
-    ia: { parent: IaNodes.monitors, icon: "Wrench", label: "Gadgets", order: 90 },
+export const gadgetsRoutes = createRoutes({
+  plugin: { pluginId: "gadgets" },
+  routes: {
+    home: {
+      path: "/",
+      ia: { parent: IaNodes.monitors, icon: "Wrench", label: "Gadgets", order: 90 },
+    },
   },
 });
 

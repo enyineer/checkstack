@@ -72,7 +72,7 @@ export type HealthCheckProblemEvidence = z.infer<typeof HealthCheckProblemEviden
  */
 export const healthCheckProblem = defineProblemKind({
   plugin: pluginMetadata,
-  localId: "check-failing",
+  id: "check-failing",
   label: "Health check failing",
   description:
     "A health check is degraded or unhealthy on a system (and environment) after its failure thresholds were reached.",

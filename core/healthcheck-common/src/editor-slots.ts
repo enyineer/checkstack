@@ -1,3 +1,4 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { useEffect, useRef } from "react";
 import { createSlot } from "@checkstack/frontend-api";
 import type { Text } from "@checkstack/common";
@@ -67,7 +68,7 @@ export interface HealthCheckEditorSectionContext {
  * content and saves through `registerPart` - never with its own Save button.
  */
 export const HealthCheckEditorSectionSlot =
-  createSlot<HealthCheckEditorSectionContext>("healthcheck.editor.section");
+  createSlot<HealthCheckEditorSectionContext>({ plugin: pluginMetadata, id: "editor.section" });
 
 /** Context of {@link AssignmentSettingsSectionSlot}. */
 export interface AssignmentSettingsSectionContext {
@@ -89,9 +90,7 @@ export interface AssignmentSettingsSectionContext {
  * holds for {@link HealthCheckEditorSectionSlot} in a collapsed area.
  */
 export const AssignmentSettingsSectionSlot =
-  createSlot<AssignmentSettingsSectionContext>(
-    "healthcheck.editor.assignment-section",
-  );
+  createSlot<AssignmentSettingsSectionContext>({ plugin: pluginMetadata, id: "editor.assignment-section" });
 
 
 /**

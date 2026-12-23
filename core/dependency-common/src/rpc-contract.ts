@@ -361,7 +361,4 @@ export const dependencyContract = {
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(DependencyApi);
-export const DependencyApi = createClientDefinition(
-  dependencyContract,
-  pluginMetadata,
-);
+export const DependencyApi = createClientDefinition({ plugin: pluginMetadata, contract: dependencyContract });

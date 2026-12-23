@@ -13,7 +13,9 @@ import { pluginMetadata } from "./plugin-metadata";
  *   streams to systems, and edit sampling/retention config. Ingest tokens live
  *   on telemetry sources.
  */
-export const logstreamResource = defineResource(pluginMetadata, "stream", {
+export const logstreamResource = defineResource({
+  plugin: pluginMetadata,
+  id: "stream",
   label: "Log stream",
   labelPlural: "Log streams",
   levels: {

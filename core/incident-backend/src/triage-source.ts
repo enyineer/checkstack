@@ -5,6 +5,7 @@ import {
   incidentResourceTypes,
   incidentRoutes,
   type IncidentWithSystems,
+  pluginMetadata,
 } from "@checkstack/incident-common";
 import {
   defineTriageIssueKind,
@@ -27,7 +28,8 @@ import {
  * and is the group's primary action.
  */
 export const INCIDENT_TRIAGE_KIND = defineTriageIssueKind({
-  id: "incident.incident",
+  plugin: pluginMetadata,
+  id: "incident",
   label: "Incident",
   reason: "Open incident",
   primaryActionLabel: "View incident",

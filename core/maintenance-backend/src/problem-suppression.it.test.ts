@@ -39,7 +39,7 @@ const MIN = 60_000;
 
 const checkKind = defineProblemKind({
   plugin: { pluginId: "fakehealth" },
-  localId: "check",
+  id: "check",
   label: "Check failing",
   description: "A check fails.",
   icon: "HeartPulse",
