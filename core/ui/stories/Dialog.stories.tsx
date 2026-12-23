@@ -11,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "../src/components/Dialog";
+import { pressToOpen } from "./support/play";
 
 const meta: Meta = {
   title: "Components/Overlays/Dialog",
@@ -43,6 +44,7 @@ export const Default: Story = {
       </DialogContent>
     </Dialog>
   ),
+  play: pressToOpen({ name: "Open dialog" }),
 };
 
 /**
@@ -75,6 +77,7 @@ export const TopAnchored: Story = {
       </DialogContent>
     </Dialog>
   ),
+  play: pressToOpen({ name: "Open top-anchored dialog" }),
 };
 
 export const LargeSize: Story = {
@@ -94,6 +97,7 @@ export const LargeSize: Story = {
       </DialogContent>
     </Dialog>
   ),
+  play: pressToOpen({ name: "Open large dialog" }),
 };
 
 /**
@@ -118,6 +122,7 @@ export const Cancel: StoryObj = {
       </DialogContent>
     </Dialog>
   ),
+  play: pressToOpen({ name: "Open dialog" }),
 };
 
 /**

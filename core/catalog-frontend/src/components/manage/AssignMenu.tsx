@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
-import { Button, DropdownMenuItem, EmptyHint, Popover, PopoverTrigger, PopoverContent, cn } from "@checkstack/ui";
+import { Button, DropdownMenuItem, EmptyHint, MenuList, Popover, PopoverTrigger, PopoverContent, cn } from "@checkstack/ui";
 
 export interface AssignMenuItem {
   id: string;
@@ -56,18 +56,20 @@ export function AssignMenu({
         {items.length === 0 ? (
           <EmptyHint className="px-2 py-1.5 text-xs">{emptyLabel}</EmptyHint>
         ) : (
-          items.map((item) => (
-            <DropdownMenuItem
-              key={item.id}
-              dense
-              onClick={() => {
-                onSelect(item.id);
-                setOpen(false);
-              }}
-            >
-              {item.label}
-            </DropdownMenuItem>
-          ))
+          <MenuList label={triggerLabel}>
+            {items.map((item) => (
+              <DropdownMenuItem
+                key={item.id}
+                dense
+                onClick={() => {
+                  onSelect(item.id);
+                  setOpen(false);
+                }}
+              >
+                {item.label}
+              </DropdownMenuItem>
+            ))}
+          </MenuList>
         )}
       </PopoverContent>
     </Popover>

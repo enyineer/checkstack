@@ -22,7 +22,7 @@ type Story = StoryObj<typeof ActionCard>;
 const FullFeaturedDemo = () => {
   const [enabled, setEnabled] = useState(true);
   return (
-    <div className="w-[680px] p-4">
+    <div className="w-full max-w-[680px] p-4">
       <ActionCard
         id="notify-1"
         title="Notify user"
@@ -51,7 +51,7 @@ export const FullFeatured: Story = {
 
 export const MinimalNoToggle: Story = {
   render: () => (
-    <div className="w-[680px] p-4">
+    <div className="w-full max-w-[680px] p-4">
       <ActionCard id="log-1" title="Log" icon="FileText">
         <p className="text-sm text-muted-foreground">
           Write a single line to the run logger.
@@ -71,7 +71,7 @@ export const MinimalNoToggle: Story = {
 const CollapsedSummaryDemo = () => {
   const [enabled, setEnabled] = useState(true);
   return (
-    <div className="w-[680px] space-y-2 p-4">
+    <div className="w-full max-w-[680px] space-y-2 p-4">
       <ActionCard
         id="notify-1"
         title="Notify user"

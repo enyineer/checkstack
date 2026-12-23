@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { CategoryRibbon } from "../../src/components/charts";
+import { LightAndDarkPanes } from "../support/ThemePane";
 
 const meta: Meta<typeof CategoryRibbon> = {
   title: "Charts/CategoryRibbon",
@@ -55,19 +56,9 @@ export const Empty: Story = {
 
 export const LightAndDark: Story = {
   render: () => (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {(["light", "dark"] as const).map((theme) => (
-        <div
-          key={theme}
-          className={`${theme} rounded-xl border bg-surface p-4 text-foreground`}
-        >
-          <p className="mb-3 text-xs font-semibold capitalize text-muted-foreground">
-            {theme}
-          </p>
-          <CategoryRibbon cells={roleCells} />
-        </div>
-      ))}
-    </div>
+    <LightAndDarkPanes>
+      <CategoryRibbon cells={roleCells} />
+    </LightAndDarkPanes>
   ),
 };
 

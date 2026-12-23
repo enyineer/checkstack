@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { ChartTooltip } from "../../src/components/charts";
+import { LightAndDarkPanes } from "../support/ThemePane";
 
 const meta: Meta<typeof ChartTooltip> = {
   title: "Charts/ChartTooltip",
@@ -40,25 +41,15 @@ export const NoTitle: Story = {
 
 export const LightAndDark: Story = {
   render: () => (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {(["light", "dark"] as const).map((theme) => (
-        <div
-          key={theme}
-          className={`${theme} rounded-xl border bg-surface p-6 text-foreground`}
-        >
-          <p className="mb-3 text-xs font-semibold capitalize text-muted-foreground">
-            {theme}
-          </p>
-          <ChartTooltip
-            title="Apr 3, 14:00 – 15:00"
-            rows={[
-              { id: "ok", label: "Healthy", value: "58", tone: "ok" },
-              { id: "down", label: "Unhealthy", value: "1", tone: "down" },
-            ]}
-            footer="59 runs"
-          />
-        </div>
-      ))}
-    </div>
+    <LightAndDarkPanes>
+      <ChartTooltip
+        title="Apr 3, 14:00 – 15:00"
+        rows={[
+          { id: "ok", label: "Healthy", value: "58", tone: "ok" },
+          { id: "down", label: "Unhealthy", value: "1", tone: "down" },
+        ]}
+        footer="59 runs"
+      />
+    </LightAndDarkPanes>
   ),
 };

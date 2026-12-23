@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "../src/components/Button";
 import { Dialog, DialogPortal } from "../src/components/Dialog";
 import { ModalScrim } from "../src/components/ModalScrim";
+import { pressToOpen } from "./support/play";
 
 /**
  * The backdrop `DialogContent` and `SheetContent` render behind themselves.
@@ -28,7 +29,12 @@ const ScrimDemo = () => {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogPortal>
           <ModalScrim />
-          <div className="fixed left-1/2 top-1/2 z-[60] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-card p-4 shadow-lg">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Scrim"
+            className="fixed left-1/2 top-1/2 z-[60] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-card p-4 shadow-lg"
+          >
             <p className="mb-3 text-sm">The page behind is veiled by the scrim.</p>
             <Button onClick={() => setOpen(false)}>Close</Button>
           </div>
@@ -38,4 +44,7 @@ const ScrimDemo = () => {
   );
 };
 
-export const Default: Story = { render: () => <ScrimDemo /> };
+export const Default: Story = {
+  render: () => <ScrimDemo />,
+  play: pressToOpen({ name: "Show scrim" }),
+};

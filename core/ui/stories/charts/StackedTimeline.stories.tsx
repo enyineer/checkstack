@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { StackedTimeline } from "../../src/components/charts";
 import { dailyStatusBuckets, stackedStatusBuckets } from "./sample-data";
 import { LowPowerScope } from "./LowPowerScope";
+import { LightAndDarkPanes } from "../support/ThemePane";
 
 const meta: Meta<typeof StackedTimeline> = {
   title: "Charts/StackedTimeline",
@@ -67,32 +68,31 @@ export const Downsampled: Story = {
   ),
 };
 
+/** No buckets, and buckets without a run: the same to a reader. */
 export const Empty: Story = {
   render: () => (
-    <div className="max-w-2xl">
+    <div className="max-w-2xl space-y-4">
       <StackedTimeline unit="run" buckets={[]} ariaLabel="Run status distribution" />
+      <StackedTimeline
+        unit="run"
+        buckets={stackedStatusBuckets({ buckets: 12 }).map((bucket) => ({
+          ...bucket,
+          counts: { ok: 0, warn: 0, down: 0 },
+        }))}
+        ariaLabel="No runs"
+      />
     </div>
   ),
 };
 
 export const LightAndDark: Story = {
   render: () => (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {(["light", "dark"] as const).map((theme) => (
-        <div
-          key={theme}
-          className={`${theme} rounded-xl border bg-surface p-4 text-foreground`}
-        >
-          <p className="mb-3 text-xs font-semibold capitalize text-muted-foreground">
-            {theme}
-          </p>
-          <StackedTimeline unit="run"
-            buckets={roughDay}
-            ariaLabel="Run status distribution over the last 24 hours"
-          />
-        </div>
-      ))}
-    </div>
+    <LightAndDarkPanes>
+      <StackedTimeline unit="run"
+        buckets={roughDay}
+        ariaLabel="Run status distribution over the last 24 hours"
+      />
+    </LightAndDarkPanes>
   ),
 };
 
@@ -103,21 +103,6 @@ export const SingleBucket: Story = {
       <StackedTimeline unit="run"
         buckets={stackedStatusBuckets({ buckets: 1 })}
         ariaLabel="A single bucket"
-      />
-    </div>
-  ),
-};
-
-/** Buckets that all report zero runs read as "No data", not an empty axis. */
-export const AllZero: Story = {
-  render: () => (
-    <div className="max-w-2xl">
-      <StackedTimeline unit="run"
-        buckets={stackedStatusBuckets({ buckets: 12 }).map((b) => ({
-          ...b,
-          counts: { ok: 0, warn: 0, down: 0 },
-        }))}
-        ariaLabel="No runs"
       />
     </div>
   ),

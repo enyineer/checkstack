@@ -25,7 +25,7 @@ description: "The shared @checkstack/ui components that replace hand-rolled butt
 | A static label pill or `<code>` badge | `Badge` (`size="sm"`, `mono`, `truncate`, `as="span"`) |
 | A combobox popover row (`role="option"`) | `ListboxOption` |
 | A list row that is one button with free-form content (opens a drawer or detail) | `RowButton` |
-| A popover menu row (`role="menuitem"`) | `DropdownMenuItem` (`disabled`, `tone`, `dense`, `selected`) |
+| A popover menu row (`role="menuitem"`) | `DropdownMenuItem` (`disabled`, `tone`, `dense`, `selected`) inside a `MenuList` (`label`, `onClose`), which names the menu and brings the arrow keys |
 | `<dl>` label/value grid | `FactList` (`size`, `layout`, `columns`, `divided`, `mono`, `labelWidth`) |
 | `<table>` | `Table` (`density="compact"`, `bare`) |
 | `<details>` or a hand-written `aria-expanded` row | `Disclosure` (`variant="row"`), `useDisclosure`, `SectionCard collapsible` |

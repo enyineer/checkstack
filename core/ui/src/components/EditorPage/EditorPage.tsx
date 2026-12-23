@@ -9,6 +9,7 @@ import {
   getShellStickyTopInset,
   isShellAtBottom,
   subscribeShellScroll,
+  useShellBottomBar,
 } from "../../shell-scroll";
 import {
   activeSectionAt,
@@ -492,6 +493,7 @@ export function EditorSaveBar({
   compact = false,
 }: EditorSaveBarProps): React.ReactElement {
   const [expanded, setExpanded] = React.useState(false);
+  const barRef = useShellBottomBar();
   // Blockers stay hidden on an untouched form until the first save attempt
   // (the button or Ctrl/Cmd+S, which pages handle themselves, so it is observed
   // here without being consumed).
@@ -521,6 +523,7 @@ export function EditorSaveBar({
   });
   return (
     <div
+      ref={barRef}
       className={cn(
         "sticky bottom-0 z-10 mt-6 rounded-t-lg border border-border bg-card px-4",
         // The bottom padding extends by the safe-area inset (0 on desktop) so

@@ -19,4 +19,10 @@ type Story = StoryObj<typeof VisibilityBadge>;
 
 export const Internal: Story = { args: { visibility: "internal" } };
 export const LoggedIn: Story = { args: { visibility: "logged_in" } };
-export const Public: Story = { args: { visibility: "public" } };
+/** Public is the normal case, so it carries no mark. */
+export const Public: Story = {
+  args: { visibility: "public" },
+  parameters: {
+    rendersNothing: "Everybody can see a public item, so it has no badge. Only restricted items are marked.",
+  },
+};

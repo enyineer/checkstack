@@ -179,15 +179,10 @@ In `@checkstack/healthcheck-frontend`, `useCollectorCustomView({ result, viewerK
 
 ### Script test panel
 
-`ScriptTestPanel` (`@checkstack/ui`) renders a script test run through `ResultViewer`. By default an error or timeout fails the run. A host with its own semantics passes `toEnvelope` (map the run to an envelope), `outcomeNote` (one line on how to read the result) and `onPick` (pick mode). The health-check script collectors use this: a non-zero exit is a completed run whose `exitCode` the rules grade, and the returned fields land in a pickable **Result** section.
+`ScriptTestPanel` (`@checkstack/ui`) renders a script test run through `ResultViewer`. The page passes `onRun`; the panel fails the run on an error, on a timeout and on an exit code other than 0, and shows the return value, stdout and stderr as sections.
 
 ```tsx
-<ScriptTestPanel
-  onRun={run}
-  toEnvelope={(result) => collectorScriptEnvelope({ kind: "shell", run: result })}
-  outcomeNote="A non-zero exit code is a result your rules grade."
-  onPick={addRuleFromPick}
-/>
+<ScriptTestPanel onRun={run} disabled={script.trim() === ""} secretEnv={secretEnv} />
 ```
 
 ## Pictures

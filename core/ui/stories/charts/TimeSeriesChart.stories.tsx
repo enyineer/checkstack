@@ -15,6 +15,7 @@ import {
   p95Series,
 } from "./sample-data";
 import { LowPowerScope } from "./LowPowerScope";
+import { LightAndDarkPanes } from "../support/ThemePane";
 
 const p50 = latencySeries();
 const p95 = p95Series({ p50 });
@@ -29,20 +30,6 @@ export default meta;
 type Story = StoryObj<typeof TimeSeriesChart>;
 
 const formatMs = (v: number) => `${Math.round(v)} ms`;
-
-/** Theme panel: renders the same chart on light and dark surfaces. */
-const DualTheme: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="grid gap-4 sm:grid-cols-2">
-    <div className="light rounded-xl border bg-surface p-4 text-foreground">
-      <p className="mb-2 text-xs font-semibold text-muted-foreground">Light</p>
-      {children}
-    </div>
-    <div className="dark rounded-xl border bg-surface p-4 text-foreground">
-      <p className="mb-2 text-xs font-semibold text-muted-foreground">Dark</p>
-      {children}
-    </div>
-  </div>
-);
 
 export const P50WithP95: Story = {
   args: {
@@ -93,7 +80,7 @@ export const Empty: Story = {
 
 export const LightAndDark: Story = {
   render: () => (
-    <DualTheme>
+    <LightAndDarkPanes>
       <TimeSeriesChart
         primary={{ id: "p50", label: "p50 latency", points: p50 }}
         secondary={{ id: "p95", label: "p95 latency", points: p95 }}
@@ -102,7 +89,7 @@ export const LightAndDark: Story = {
         formatY={formatMs}
         height={220}
       />
-    </DualTheme>
+    </LightAndDarkPanes>
   ),
 };
 

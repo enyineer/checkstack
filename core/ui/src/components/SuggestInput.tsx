@@ -106,7 +106,7 @@ export const SuggestInput = React.forwardRef<HTMLInputElement, SuggestInputProps
                   // `mousemove`, not `mouseenter` (see ResourcePicker).
                   onMouseMove={() => setActive(index)}
                   className={cn(
-                    "cursor-pointer truncate rounded-sm px-2 py-1.5 text-sm",
+                    "cursor-pointer truncate rounded-sm px-2 py-1.5 text-sm [@media(pointer:coarse)]:leading-8",
                     index === active && "bg-hover",
                   )}
                 >

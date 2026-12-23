@@ -139,7 +139,7 @@ describe("the built-in card", () => {
   it("has the name as a link, the status and at most three facts with labels", () => {
     const { card } = firstCard();
     const link = within(card).getByRole("link", { name: "api" });
-    expect(link.className).toContain("line-clamp-2");
+    expect(link.firstElementChild?.className).toContain("line-clamp-2");
     expect(link.getAttribute("href")).toBe("/services/1");
     expect(card.textContent).toContain("Up");
     expect([...card.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual([

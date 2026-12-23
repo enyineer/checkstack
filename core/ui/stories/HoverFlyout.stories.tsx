@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { HoverFlyout } from "../src/components/HoverFlyout";
+import { hoverToOpen } from "./support/play";
 
 const meta: Meta<typeof HoverFlyout> = {
   title: "Components/Navigation/HoverFlyout",
@@ -37,4 +38,5 @@ export const RailEntry: Story = {
       </HoverFlyout>
     </div>
   ),
+  play: hoverToOpen({ name: "Systems", role: "link" }),
 };

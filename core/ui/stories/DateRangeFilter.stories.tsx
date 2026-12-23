@@ -15,8 +15,8 @@ const meta: Meta<typeof DateRangeFilter> = {
 export default meta;
 type Story = StoryObj<typeof DateRangeFilter>;
 
-const Demo = () => {
-  const [range, setRange] = useState<DateRange>(getDefaultDateRange());
+const Demo = ({ initial = getDefaultDateRange() }: { initial?: DateRange }) => {
+  const [range, setRange] = useState<DateRange>(initial);
   return (
     <div className="space-y-3">
       <DateRangeFilter value={range} onChange={setRange} />
@@ -28,3 +28,15 @@ const Demo = () => {
 };
 
 export const Default: Story = { render: () => <Demo /> };
+
+/** A range that no preset covers: two date pickers. */
+export const CustomRange: Story = {
+  render: () => (
+    <Demo
+      initial={{
+        startDate: new Date("2026-03-02T09:00:00Z"),
+        endDate: new Date("2026-03-20T17:00:00Z"),
+      }}
+    />
+  ),
+};

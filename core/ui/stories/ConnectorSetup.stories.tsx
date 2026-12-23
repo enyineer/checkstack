@@ -17,6 +17,7 @@ import {
 import type { ConnectionTestResult } from "../src/components/ConnectorSetup/connection-test.logic";
 import type { JsonSchema } from "../src/components/DynamicForm/types";
 import { applySchemaDefaults } from "../src/components/DynamicForm/utils";
+import { press } from "./support/play";
 
 const meta: Meta = {
   title: "Components/Layout/ConnectorSetup",
@@ -90,6 +91,7 @@ export const TestRunning: Story = {
       <ConnectionTestPanel onTest={() => new Promise<ConnectionTestResult>(() => {})} />
     </div>
   ),
+  play: press({ name: "Run test", shows: /Testing|Running/ }),
 };
 
 /** Press Run test: a green result with the duration. */
@@ -99,6 +101,7 @@ export const TestSuccess: Story = {
       <ConnectionTestPanel onTest={result({ ok: true, message: "Authenticated as checkstack-bot.", durationMs: 842 })} />
     </div>
   ),
+  play: press({ name: "Run test", shows: /Authenticated as checkstack-bot/ }),
 };
 
 /** Press Run test: a red result with collapsible details. */
@@ -115,6 +118,7 @@ export const TestFailure: Story = {
       />
     </div>
   ),
+  play: press({ name: "Run test", shows: /Slack rejected the token/ }),
 };
 
 const SLACK_SCHEMA = {
@@ -134,6 +138,9 @@ const SLACK_SCHEMA = {
   },
   required: ["workspaceName", "botToken"],
 } as unknown as JsonSchema;
+
+/** Before a type is chosen there is nothing to fill in. */
+const NO_SETTINGS: JsonSchema = { type: "object", properties: {} };
 
 function DemoSetup({ mode }: { mode: "create" | "edit" }) {
   const [typeId, setTypeId] = React.useState<string | undefined>(mode === "edit" ? "slack" : undefined);
@@ -170,7 +177,7 @@ function DemoSetup({ mode }: { mode: "create" | "edit" }) {
           description: "Each type has its own settings below.",
         }}
         form={{
-          schema: SLACK_SCHEMA,
+          schema: typeId ? SLACK_SCHEMA : NO_SETTINGS,
           value,
           onChange: setValue,
           idPrefix: "demo-field",
@@ -191,7 +198,7 @@ function DemoSetup({ mode }: { mode: "create" | "edit" }) {
           dirty: true,
           saving: false,
           createLabel: "Add channel",
-          summary: [saved ? "Saved." : "Adds a Slack channel."],
+          summary: [saved ? "Saved." : typeId ? "Adds a Slack channel." : "Choose a type first."],
           onSave: () => setSaved(true),
           onCancel: () => setSaved(false),
         }}

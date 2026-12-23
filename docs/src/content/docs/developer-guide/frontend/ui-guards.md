@@ -11,6 +11,7 @@ The Porcelain redesign comes with a set of automated guards so the UI stays flat
 | No raw ids in the UI | `bun run lint` (rule `checkstack/no-raw-id-display`) and the E2E id-leak guard | Lint, E2E |
 | Story coverage | `bun run check:story-coverage` | Repository checks |
 | Storybook render and accessibility | `bun run storybook:test` in `core/ui` | Storybook |
+| Menus in popovers | `bun run test scripts/popover-menus.test.ts` | Unit tests |
 | Docs UI locations | `bun run check:docs-ui-paths` | Repository checks |
 | UI kit consistency | `bun run check:ui-kit` (also `bun run test scripts/ui-kit-consistency.guard.test.ts`) | Repository checks, Unit tests |
 | No false all-clear | `bun run test scripts/no-false-all-clear.test.ts` | Unit tests |
@@ -138,8 +139,10 @@ export const Up: StoryObj<typeof StatusGlyph> = { args: { status: "up" } };
 The Storybook CI job builds the static Storybook of `@checkstack/ui` and renders every story in Chromium, once in the light and once in the dark theme:
 
 - A story that throws (or never finishes rendering) fails.
-- axe-core checks `#storybook-root` against WCAG 2.x A and AA. Every violation fails: there is no baseline and no per-story opt-out.
+- axe-core checks the page, open menus, dialogs and toasts included, against WCAG 2.x A and AA. Every violation fails: there is no baseline and no per-story opt-out.
 - Every story opens once more on an emulated phone, where each control must give a finger 44 by 44 px (`touch-target`). A small control with an invisible hit area around it passes, and so does a link or button inside a sentence. Stories whose controls are still too small are listed in `TOUCH_PENDING` (`storybook-a11y.logic.ts`); an entry that is no longer needed fails.
+- A story shows what its name says (see [Stories that show their state](#stories-that-show-their-state)).
+- On a 320px wide phone no story may be wider than the window (`story-too-wide`). Components that do not fit yet are listed in `NARROW_PENDING` (`story-state.logic.ts`); an entry that is no longer needed fails.
 - A story that fails is checked once more with a longer settle time before it counts, because async content (Monaco, virtualised lists) can make single axe runs differ.
 
 Run it locally from `core/ui`:
@@ -153,6 +156,40 @@ bun run storybook:test -- --only=touch
 ```
 
 The preview sets `parameters.a11y.test` to `"error"` for every story, which also makes the Storybook a11y panel fail on a violation. A story may not override it (`storybook-a11y.logic.test.ts` fails on `a11y: { test: "off" }` or `"todo"`). Fix the component, or the story's misuse of it: label every control, give a scrollable region a focusable, named container, and keep text at 4.5:1 without dimming it with opacity.
+
+### Stories that show their state
+
+The runner reads what each story shows and compares it with the story's name. The rules are in `core/ui/scripts/story-state.logic.ts`:
+
+| Rule | Fails when |
+| --- | --- |
+| `story-blank` | Nothing is drawn. When that is right, say why in `parameters.rendersNothing`: a note then appears on the canvas. |
+| `story-not-blank` | `rendersNothing` is set, but the story draws something. |
+| `story-theme` | The theme picked in the toolbar does not reach `useTheme()`. |
+| `story-state-<state>` | The name promises a state (dark, open, error, loading, disabled, success) and the story does not show it. |
+| `story-raw-status` | A status badge prints a stored value such as `in_progress` instead of a word. |
+| `story-same-picture` | Two stories of one component look identical. |
+
+Use these parameters and helpers to reach the state:
+
+```tsx
+import { LightAndDarkPanes } from "./support/ThemePane";
+import { pressToOpen } from "./support/play";
+
+// Presses the button named "Open dialog" and waits for the overlay.
+export const Default: Story = { render: () => <Demo />, play: pressToOpen({ name: "Open dialog" }) };
+
+// Dark, whatever the toolbar says. A `dark` or `light` class on a div does not do this.
+export const DarkTheme: Story = { parameters: { themePane: "dark" }, render: () => <Demo /> };
+
+// Both themes side by side.
+export const LightAndDark: Story = { render: () => <LightAndDarkPanes><Demo /></LightAndDarkPanes> };
+
+// A layout that needs a 1440px window ("phone" is 390px).
+export const SectionIndex: Story = { globals: { viewport: { value: "wide" } }, render: () => <Demo /> };
+```
+
+A story about a width that no phone has carries `parameters.widerThanPhone` with the reason.
 
 `bun run check:storybook` at the repo root builds the static Storybook and runs this check; `bun run check` includes it.
 

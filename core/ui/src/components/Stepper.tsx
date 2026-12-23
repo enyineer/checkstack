@@ -133,7 +133,7 @@ export function Stepper({
           return (
             <li
               key={step.id}
-              className="relative flex flex-1 flex-col items-center"
+              className="relative flex min-w-0 flex-1 flex-col items-center"
               aria-current={status === "current" ? "step" : undefined}
             >
               <div className="flex w-full items-center">
@@ -147,15 +147,15 @@ export function Stepper({
                   className={connectorClass(rightFilled, isLast)}
                 />
               </div>
-              <div className="mt-2 flex min-w-0 flex-col items-center gap-0.5 px-2 text-center">
-                <span className={cn("text-sm font-medium break-words", titleStatusClass[status])}>
+              <div className="mt-2 flex w-full min-w-0 flex-col items-center gap-0.5 px-1 text-center sm:px-2">
+                <span className={cn("text-xs font-medium hyphens-auto [overflow-wrap:anywhere] sm:text-sm", titleStatusClass[status])}>
                   {step.title}
                 </span>
                 {step.optional && (
                   <span className="text-xs text-muted-foreground">Optional</span>
                 )}
                 {step.description && (
-                  <span className="text-xs text-muted-foreground break-words">
+                  <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                     {step.description}
                   </span>
                 )}

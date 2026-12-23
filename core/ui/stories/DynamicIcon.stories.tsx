@@ -6,6 +6,14 @@ const meta: Meta<typeof DynamicIcon> = {
   title: "Components/Display/DynamicIcon",
   component: DynamicIcon,
   tags: ["autodocs"],
+  decorators: [
+    (Story, { name }) => (
+      <figure className="flex flex-wrap items-center gap-3">
+        <Story />
+        <figcaption className="text-xs text-muted-foreground">{name}</figcaption>
+      </figure>
+    ),
+  ],
 };
 
 export default meta;

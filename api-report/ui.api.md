@@ -1565,6 +1565,16 @@ type MentionResolver = (ref: { type: string; id: string; }) => string | undefine
 const MenuCloseContext: React.Context<{ onClose?: () => void; }>
 ```
 
+### MenuList
+```ts
+function MenuList({ label, onClose, className, children }: MenuListProps): React.ReactElement
+```
+
+### MenuListProps
+```ts
+interface MenuListProps { label: string; onClose?: () => void; className?: string; children: React.ReactNode; }
+```
+
 ### MinWidthColumn
 ```ts
 interface MinWidthColumn { width?: string; truncate?: boolean; }
@@ -2135,6 +2145,16 @@ const SECTION_ROW_HEIGHT_CLASS: "min-h-10"
 const SERIES_TOKEN_ORDER: readonly number[]
 ```
 
+### SHELL_BOTTOM_BAR_ATTR
+```ts
+const SHELL_BOTTOM_BAR_ATTR: "data-shell-bottom-bar"
+```
+
+### SHELL_BOTTOM_OFFSET_VAR
+```ts
+const SHELL_BOTTOM_OFFSET_VAR: "--shell-bottom-offset"
+```
+
 ### SHELL_DESKTOP_QUERY
 ```ts
 const SHELL_DESKTOP_QUERY: "(min-width: 1024px)"
@@ -2232,7 +2252,7 @@ const ScriptTestPanel: React.FC<ScriptTestPanelProps>
 
 ### ScriptTestPanelProps
 ```ts
-interface ScriptTestPanelProps { onRun: (args: ScriptTestRunArgs) => Promise<ScriptTestPanelResult>; disabled?: boolean; secretEnv?: Record<string, string>; contextEditor?: React.ReactNode; note?: React.ReactNode; defaultOpen?: boolean; toEnvelope?: (result: ScriptTestPanelResult) => ResultEnvelope; outcomeNote?: React.ReactNode; onPick?: (pick: ResultPick) => void; className?: string; }
+interface ScriptTestPanelProps { onRun: (args: ScriptTestRunArgs) => Promise<ScriptTestPanelResult>; disabled?: boolean; secretEnv?: Record<string, string>; contextEditor?: React.ReactNode; note?: React.ReactNode; defaultOpen?: boolean; className?: string; }
 ```
 
 ### ScriptTestPanelResult
@@ -4878,6 +4898,11 @@ function useSchemaFormSections({ schema, value, stored, keptSecrets, idPrefix, }
 ### useSeedFormOnOpen
 ```ts
 function useSeedFormOnOpen(open: boolean, onOpen: () => void): void
+```
+
+### useShellBottomBar
+```ts
+function useShellBottomBar(): (element: HTMLElement | null) => (() => void) | undefined
 ```
 
 ### useShellScrollContainer
