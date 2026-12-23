@@ -25,6 +25,7 @@ import { APP_DOC_SLUGS, countLabel, docsPath } from "@checkstack/common";
 import { TipBanner } from "@checkstack/tips-frontend";
 import {
   useConfirm,
+  type ConfirmDeleteOptions,
   LoadingSpinner,
   AccessDenied,
   QueryErrorState,
@@ -60,7 +61,7 @@ const CatalogLearnMore = () => (
 import { newSystemNextStepHref } from "@checkstack/catalog-common";
 import { GroupEditor } from "../GroupEditor";
 import { useCatalogBrowseState } from "../../hooks/useCatalogBrowseState";
-import { groupDeleteDescription } from "./deleteCopy.logic";
+import { groupDeleteLoses } from "./deleteCopy.logic";
 import { CatalogBrowseToolbar } from "../browse/CatalogBrowseToolbar";
 import { CatalogBrowseHealth } from "../browse/CatalogBrowseHealth";
 import {
@@ -114,23 +115,14 @@ export const CatalogManagement = ({
   const [editingGroup, setEditingGroup] = useState<Group | undefined>();
 
   const confirm = useConfirm();
-  /** Ask for confirmation, then run `onConfirm` (every delete here is "danger"). */
-  const confirmDelete = async ({
-    title,
-    description,
+  /** Ask for confirmation, then run `onConfirm`. */
+  const confirmThenDelete = async ({
     onConfirm,
-  }: {
-    title: string;
-    description: string;
+    ...facts
+  }: Pick<ConfirmDeleteOptions, "type" | "name" | "loses"> & {
     onConfirm: () => void;
   }) => {
-    const confirmed = await confirm({
-      title,
-      description,
-      confirmLabel: "Delete",
-      tone: "danger",
-    });
-    if (confirmed) onConfirm();
+    if (await confirm.confirmDelete(facts)) onConfirm();
   };
 
   const systemsRead = catalogClient.listSystems.useGatedQuery({});
@@ -345,9 +337,10 @@ export const CatalogManagement = ({
 
   const handleDeleteSystem = (id: string) => {
     const system = systems.find((s) => s.id === id);
-    void confirmDelete({
-      title: "Delete system",
-      description: `Are you sure you want to delete "${system?.name}"? This will remove the system from all groups as well.`,
+    void confirmThenDelete({
+      type: "system",
+      name: system?.name ?? "this system",
+      loses: "It is taken out of every group.",
       onConfirm: () => deleteSystemMutation.mutate({ id }),
     });
   };
@@ -358,12 +351,10 @@ export const CatalogManagement = ({
       handleDeleteSystem(ids[0]);
       return;
     }
-    void confirmDelete({
-      title: `Delete ${countLabel({ count: ids.length, singular: "system" })}`,
-      description:
-        ids.length === 1
-          ? "Are you sure you want to delete this system? This will remove it from all groups as well."
-          : `Are you sure you want to delete these ${countLabel({ count: ids.length, singular: "system" })}? This will remove them from all groups as well.`,
+    void confirmThenDelete({
+      type: "systems",
+      name: countLabel({ count: ids.length, singular: "system" }),
+      loses: "They are taken out of every group.",
       onConfirm: () => {
         for (const id of ids) deleteSystemMutation.mutate({ id });
       },
@@ -372,12 +363,10 @@ export const CatalogManagement = ({
 
   const handleDeleteGroup = (id: string) => {
     const group = groups.find((g) => g.id === id);
-    void confirmDelete({
-      title: "Delete group",
-      description: groupDeleteDescription({
-        name: group?.name,
-        systemCount: group?.systemIds?.length ?? 0,
-      }),
+    void confirmThenDelete({
+      type: "group",
+      name: group?.name ?? "this group",
+      loses: groupDeleteLoses({ systemCount: group?.systemIds?.length ?? 0 }),
       onConfirm: () => deleteGroupMutation.mutate({ id }),
     });
   };
@@ -388,12 +377,10 @@ export const CatalogManagement = ({
       handleDeleteGroup(ids[0]);
       return;
     }
-    void confirmDelete({
-      title: `Delete ${countLabel({ count: ids.length, singular: "group" })}`,
-      description:
-        ids.length === 1
-          ? "Are you sure you want to delete this group? This action cannot be undone."
-          : `Are you sure you want to delete these ${countLabel({ count: ids.length, singular: "group" })}? This action cannot be undone.`,
+    void confirmThenDelete({
+      type: "groups",
+      name: countLabel({ count: ids.length, singular: "group" }),
+      loses: "The systems in them stay.",
       onConfirm: () => {
         for (const id of ids) deleteGroupMutation.mutate({ id });
       },
@@ -410,9 +397,10 @@ export const CatalogManagement = ({
 
   const handleDeleteEnvironment = (id: string) => {
     const environment = environments.find((e) => e.id === id);
-    void confirmDelete({
-      title: "Delete environment",
-      description: `Are you sure you want to delete "${environment?.name}"? This will remove it from all systems.`,
+    void confirmThenDelete({
+      type: "environment",
+      name: environment?.name ?? "this environment",
+      loses: "It is taken off every system.",
       onConfirm: () => deleteEnvironmentMutation.mutate({ environmentId: id }),
     });
   };
@@ -423,12 +411,10 @@ export const CatalogManagement = ({
       handleDeleteEnvironment(ids[0]);
       return;
     }
-    void confirmDelete({
-      title: `Delete ${countLabel({ count: ids.length, singular: "environment" })}`,
-      description:
-        ids.length === 1
-          ? "Are you sure you want to delete this environment? This will remove it from all systems."
-          : `Are you sure you want to delete these ${countLabel({ count: ids.length, singular: "environment" })}? This will remove them from all systems.`,
+    void confirmThenDelete({
+      type: "environments",
+      name: countLabel({ count: ids.length, singular: "environment" }),
+      loses: "They are taken off every system.",
       onConfirm: () => {
         for (const id of ids) deleteEnvironmentMutation.mutate({ environmentId: id });
       },

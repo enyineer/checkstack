@@ -168,11 +168,10 @@ export const ProvenanceStatus = () => {
     id: string;
     entityName: string;
   }) => {
-    const confirmed = await confirm({
-      title: "Confirm orphan deletion",
-      description: `Are you sure you want to permanently delete "${entry.entityName}"? This will remove the entity from the system.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "from Checkstack",
+      name: entry.entityName,
+      loses: "It is deleted from Checkstack.",
     });
     if (confirmed) confirmDeleteMutation.mutate({ provenanceId: entry.id });
   };

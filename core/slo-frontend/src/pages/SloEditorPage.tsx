@@ -116,14 +116,7 @@ const SloEditorPageContent: React.FC = () => {
   });
   const fieldErrors = attempted ? sloFieldErrors({ problems }) : undefined;
 
-  const guard = useUnsavedChangesGuard({
-    dirty: editor.dirty || ownerTeamId !== null,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: "You have unsaved changes to this SLO. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty: editor.dirty || ownerTeamId !== null });
 
   // Names for the summaries; a denied or failed read only loses the label.
   const systemsData = readyData(catalogClient.listSystems.useGatedQuery({}));

@@ -87,11 +87,10 @@ export const ProviderList = () => {
     toast: { ok: "Provider deleted successfully", fail: "Failed to delete provider" },
   });
   const requestDelete = async (provider: { id: string; name: string }) => {
-    const confirmed = await confirm({
-      title: "Delete provider",
-      description: `Are you sure you want to delete the provider for "${provider.name}"? All provenance tracking will be removed.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "provider",
+      name: provider.name,
+      loses: "Syncing stops. What it created stays, but Checkstack no longer knows which file it came from.",
     });
     if (confirmed) deleteMutation.mutate({ id: provider.id });
   };

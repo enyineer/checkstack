@@ -255,17 +255,7 @@ function PolicyEditorForm({
   });
 
   const dirty = isPolicyDraftDirty({ draft, baseline });
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard changes?",
-      description:
-        "You have unsaved changes. If you leave now, they will be lost.",
-      confirmLabel: "Discard",
-      cancelLabel: "Keep editing",
-      tone: "warning",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
   const show = <T,>(value: T | undefined): T | undefined =>
     touched || submitAttempted ? value : undefined;
 

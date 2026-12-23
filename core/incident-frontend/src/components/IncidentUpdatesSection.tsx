@@ -125,13 +125,10 @@ export const IncidentUpdatesSection: React.FC<Props> = ({
     },
   });
   const requestDeleteUpdate = async (update: IncidentUpdate) => {
-    const confirmed = await confirm({
-      title: "Delete update?",
-      description:
-        "This permanently removes the status update. This cannot be undone.",
-      confirmLabel: "Delete",
-      cancelLabel: "Cancel",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "update",
+      name: "this update",
+      loses: "It disappears from the incident for everyone.",
     });
     if (confirmed) deleteUpdateMutation.mutate({ id: update.id, incidentId });
   };

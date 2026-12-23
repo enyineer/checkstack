@@ -55,11 +55,11 @@ const SchedulesPageContent: React.FC = () => {
     toast: { ok: "Schedule deleted", fail: "Failed to delete the schedule" },
   });
   const requestDelete = async (schedule: ScheduleSummary) => {
-    const ok = await confirm({
-      title: "Delete schedule",
-      description: `Delete "${schedule.name}"? Systems, groups and teams attached to it have nobody on call afterwards, and escalation levels that name it lose that target. This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const ok = await confirm.confirmDelete({
+      type: "schedule",
+      name: schedule.name,
+      loses:
+        "Systems, groups and teams attached to it have nobody on call afterwards, and escalation steps that name it lose that target.",
     });
     if (ok) remove.mutate({ id: schedule.id });
   };

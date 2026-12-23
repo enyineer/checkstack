@@ -1,6 +1,6 @@
 import "@checkstack/test-dom-setup";
 import { afterEach, describe, expect, it, mock } from "bun:test";
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { ConfirmProvider } from "./ConfirmProvider";
 import { DangerZone } from "./DangerZone";
 
@@ -12,7 +12,7 @@ function setup({ onConfirm = () => {}, pending = false } = {}) {
       <DangerZone
         description="Deleting removes everything."
         actionLabel="Delete stream"
-        confirm={{ title: "Delete stream?", confirmLabel: "Delete" }}
+        confirm={{ type: "stream", name: "checkout-logs", loses: "Its lines are deleted." }}
         onConfirm={onConfirm}
         pending={pending}
       />
@@ -32,7 +32,8 @@ describe("DangerZone", () => {
     const { getByRole } = setup({ onConfirm });
     fireEvent.click(getByRole("button", { name: "Delete stream" }));
     expect(onConfirm).not.toHaveBeenCalled();
-    fireEvent.click(await waitFor(() => getByRole("button", { name: "Delete" })));
+    const dialog = await waitFor(() => getByRole("dialog", { name: "Delete checkout-logs?" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete stream" }));
     await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
   });
 

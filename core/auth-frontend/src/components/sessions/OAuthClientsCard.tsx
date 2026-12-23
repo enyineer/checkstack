@@ -35,11 +35,10 @@ export const OAuthClientsCard: React.FC = () => {
     toast: { ok: "Client deleted", fail: "Failed to delete client" },
   });
   const requestDelete = async (client: OAuthClientSummary) => {
-    const confirmed = await confirm({
-      title: `Delete ${client.name ?? "Unnamed client"}?`,
-      description: `Every user connected through this client (${client.connectedUsers}) loses access immediately, and the registration is removed. This cannot be undone.`,
-      confirmLabel: "Delete client",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "app",
+      name: client.name ?? "this app without a name",
+      loses: `Every user connected through it (${client.connectedUsers}) loses access at once.`,
     });
     if (confirmed) deleteMutation.mutate({ clientId: client.clientId });
   };

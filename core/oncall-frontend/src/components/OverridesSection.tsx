@@ -126,12 +126,10 @@ export const OverridesSection: React.FC<{
                   aria-label={`Remove the override for ${nameOf(override.userId)}`}
                   disabled={remove.isPending}
                   onClick={async () => {
-                    const ok = await confirm({
-                      title: "Remove override",
-                      description:
-                        "The rotation applies again for this period.",
-                      confirmLabel: "Remove",
-                      tone: "danger",
+                    const ok = await confirm.confirmDelete({
+                      type: "override",
+                      name: `the override for ${nameOf(override.userId)}`,
+                      loses: "The rotation applies again for this period.",
                     });
                     if (ok)
                       remove.mutate({ scheduleId, overrideId: override.id });

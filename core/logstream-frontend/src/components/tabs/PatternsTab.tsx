@@ -137,19 +137,12 @@ export function PatternsTab({
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const confirm = useConfirm();
   const requestDelete = async (pattern: LogPattern) => {
-    const confirmed = await confirm({
-      title: "Delete pattern",
-      description: (
-        <>
-          This permanently deletes the user pattern{" "}
-          <code className="font-mono text-xs">{pattern.template}</code>. Lines
-          already classified into it keep their label; new lines will be
-          re-mined. A pattern still referenced by a health check cannot be
-          deleted.
-        </>
-      ),
-      confirmLabel: "Delete pattern",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "pattern",
+      name: "this pattern",
+      loses:
+        "Lines that already belong to it keep their label. New lines are sorted into patterns again. A pattern that a health check still uses cannot be deleted.",
+      details: <code className="font-mono text-xs [overflow-wrap:anywhere]">{pattern.template}</code>,
     });
     if (confirmed) {
       deleteMutation.mutate({ streamId, patternId: pattern.id });

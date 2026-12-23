@@ -256,11 +256,11 @@ const PagingSyncPageContent: React.FC = () => {
   });
 
   const requestDelete = async (target: PagingSyncTarget) => {
-    const ok = await confirm({
-      title: "Remove paging-sync target",
-      description: `Stop mirroring pages to ${describeTarget({ target, providers })}? Deliveries still waiting are dropped. Incidents already created there stay.`,
-      confirmLabel: "Remove",
-      tone: "danger",
+    const ok = await confirm.confirmDelete({
+      type: "sync target",
+      name: `the sync with ${describeTarget({ target, providers })}`,
+      loses:
+        "On-call alerts are no longer sent there, and those still waiting are dropped. Incidents already created there stay.",
     });
     if (ok) remove.mutate({ id: target.id });
   };

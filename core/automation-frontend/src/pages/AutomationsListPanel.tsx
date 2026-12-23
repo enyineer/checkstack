@@ -183,12 +183,10 @@ const AutomationListContent: React.FC = () => {
   });
   const requestDelete = async (id: string) => {
     const name = automations.find((automation) => automation.id === id)?.name;
-    const confirmed = await confirm({
-      title: name ? `Delete "${name}"?` : "Delete automation?",
-      description:
-        "It stops running right away. Its run history is kept.",
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "automation",
+      name: name ?? "this automation",
+      loses: "It stops running right away. Its past runs are kept.",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };

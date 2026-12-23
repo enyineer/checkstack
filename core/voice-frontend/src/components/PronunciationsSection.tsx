@@ -379,11 +379,10 @@ export function PronunciationsSection(): React.ReactElement {
         const word =
           list.data.custom.find((entry) => entry.id === id)?.word ??
           "this word";
-        const ok = await confirm({
-          title: "Remove pronunciation",
-          description: `Remove the pronunciation of "${word}"? Calls go back to the built-in reading.`,
-          confirmLabel: "Remove",
-          tone: "danger",
+        const ok = await confirm.confirmDelete({
+          type: "pronunciation",
+          name: `the pronunciation of ${word}`,
+          loses: "Calls go back to the built-in reading.",
         });
         if (ok) remove.mutate({ id });
       }}

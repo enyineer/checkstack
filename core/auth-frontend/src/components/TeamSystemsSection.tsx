@@ -89,11 +89,11 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
       (roleCan({ role: row.role, action: "manage" }) &&
         !roleCan({ role, action: "manage" }));
     if (callerInTeam && !isAdmin && lowers) {
-      const confirmed = await confirm({
-        title: "Lower your own team's role?",
-        description: `You belong to this team. If you set ${row.name} to ${teamRoleLabel({ role })} you may no longer be able to ${roleCan({ role, action: "manage" }) ? "share it" : "change it"}, and you cannot restore the role yourself. An administrator or another Owner would have to.`,
-        confirmLabel: "Lower role",
-        tone: "warning",
+      const confirmed = await confirm.confirmAction({
+        action: "lower",
+        type: "role",
+        name: "your own team's role",
+        effect: `You belong to this team. If you set ${row.name} to ${teamRoleLabel({ role })} you may no longer be able to ${roleCan({ role, action: "manage" }) ? "share it" : "change it"}, and you cannot restore the role yourself. An administrator or another Owner would have to.`,
       });
       if (!confirmed) return;
     }

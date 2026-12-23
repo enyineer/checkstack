@@ -552,11 +552,11 @@ export function WallLinksSettingsPage(): React.ReactElement {
     toast: { ok: "Wall link revoked", fail: "Could not revoke the wall link" },
   });
   const requestRevoke = async (link: WallLink) => {
-    const confirmed = await confirm({
-      title: "Revoke this wall link?",
-      description: `The screen using "${link.name}" stops updating within a minute. This cannot be undone.`,
-      confirmLabel: "Revoke link",
-      tone: "danger",
+    const confirmed = await confirm.confirmAction({
+      action: "revoke",
+      type: "wall link",
+      name: link.name,
+      effect: "The screen that uses it stops updating within a minute. This cannot be undone.",
     });
     if (confirmed) revokeMutation.mutate({ id: link.id });
   };

@@ -31,6 +31,7 @@ import {
   readSystemFilter,
   resolveRoute,
   withoutSystemFilter,
+  countLabel,
 } from "@checkstack/common";
 import {
   Button,
@@ -286,34 +287,31 @@ const MaintenancesPageContent: React.FC = () => {
 
   const handleDelete = async (id: string) => {
     const title = maintenances.find((m) => m.id === id)?.title;
-    const confirmed = await confirm({
-      title: "Delete maintenance",
-      description: `Delete ${title ? `"${title}"` : "this maintenance window"}? This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "maintenance window",
+      name: title ?? "this maintenance window",
+      loses: "Its updates are deleted too.",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };
 
   const handleComplete = async (id: string) => {
     const title = maintenances.find((m) => m.id === id)?.title;
-    const confirmed = await confirm({
-      title: "Complete maintenance",
-      description: `End ${title ? `"${title}"` : "this maintenance window"} now? Followers get a completed update.`,
-      confirmLabel: "Complete",
-      tone: "info",
+    const confirmed = await confirm.confirmAction({
+      action: "complete",
+      type: "maintenance window",
+      name: title ?? "this maintenance window",
+      effect: "It ends now. Followers get a completed update.",
     });
     if (confirmed) completeMutation.mutate({ id });
   };
 
   const handleBulkDelete = async () => {
-    const confirmed = await confirm({
-      title: "Delete maintenance windows",
-      description: `Delete ${deletableSelected.length} selected ${
-        deletableSelected.length === 1 ? "window" : "windows"
-      }? This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const count = deletableSelected.length;
+    const confirmed = await confirm.confirmDelete({
+      type: count === 1 ? "maintenance window" : "maintenance windows",
+      name: countLabel({ count, singular: "maintenance window" }),
+      loses: count === 1 ? "Its updates are deleted too." : "Their updates are deleted too.",
     });
     if (!confirmed) return;
     const ids = deletableSelected.filter((id) => selectableIds.includes(id));
@@ -322,13 +320,12 @@ const MaintenancesPageContent: React.FC = () => {
   };
 
   const handleBulkComplete = async () => {
-    const confirmed = await confirm({
-      title: "Complete maintenance windows",
-      description: `Mark ${completableSelected.length} selected ${
-        completableSelected.length === 1 ? "window" : "windows"
-      } as completed?`,
-      confirmLabel: "Complete",
-      tone: "info",
+    const count = completableSelected.length;
+    const confirmed = await confirm.confirmAction({
+      action: "complete",
+      type: count === 1 ? "maintenance window" : "maintenance windows",
+      name: countLabel({ count, singular: "maintenance window" }),
+      effect: count === 1 ? "It ends now." : "They end now.",
     });
     if (!confirmed) return;
     if (completableSelected.length === 0) return;

@@ -146,14 +146,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
     issues,
   });
   const [saving, setSaving] = useState(false);
-  const guard = useUnsavedChangesGuard({
-    dirty: editor.dirty,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: "You have unsaved changes to this announcement. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty: editor.dirty });
 
   const save = async () => {
     const first = issues[0];

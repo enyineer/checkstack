@@ -158,11 +158,10 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   };
 
   const handleDeleteTeam = async (id: string) => {
-    const confirmed = await confirm({
-      title: "Delete team",
-      description:
-        "Are you sure you want to delete this team? All resource access grants associated with this team will be removed. This action cannot be undone.",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "team",
+      name: teams.find((team) => team.id === id)?.name ?? "this team",
+      loses: "Its members lose the access it gives them.",
     });
     if (confirmed) deleteTeamMutation.mutate({ id });
   };

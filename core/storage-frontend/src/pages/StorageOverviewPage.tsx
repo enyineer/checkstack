@@ -1,6 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, countLabel } from "@checkstack/common";
 import { usePluginClient, wrapInSuspense } from "@checkstack/frontend-api";
 import {
   StorageApi,
@@ -100,11 +100,11 @@ const OverviewBody: React.FC<{ overview: StorageOverview }> = ({
     const target = overview.classes.find(
       (entry) => entry.sizeClass === sizeClass,
     )?.adapterId;
-    const confirmed = await confirm({
-      title: `Move ${sizeClassLabel({ sizeClass }).toLowerCase()}`,
-      description: `Copy ${pending.objects} ${pending.objects === 1 ? "file" : "files"} (${formatBytes(pending.bytes)}) to ${target}. Each file is verified by its SHA-256 before the old copy is removed. Files stay readable while they move.`,
-      confirmLabel: "Start move",
-      tone: "warning",
+    const confirmed = await confirm.confirmAction({
+      action: "move",
+      type: "files",
+      name: sizeClassLabel({ sizeClass }).toLowerCase(),
+      effect: `${countLabel({ count: pending.objects, singular: "file" })} (${formatBytes(pending.bytes)}) ${pending.objects === 1 ? "is" : "are"} copied to ${target}. Each file is checked before the old copy is deleted, and files stay readable while they move.`,
     });
     if (!confirmed) return;
     try {
@@ -116,12 +116,12 @@ const OverviewBody: React.FC<{ overview: StorageOverview }> = ({
 
   const onCleanUp = async ({ namespace }: { namespace: NamespaceInfo }) => {
     setNotice(undefined);
-    const confirmed = await confirm({
-      title: "Clean up unused files",
-      description:
-        "Delete stored files that this feature no longer uses and that are older than the grace period (24 hours by default). This cannot be undone.",
-      confirmLabel: "Delete unused files",
-      tone: "danger",
+    const confirmed = await confirm.confirmAction({
+      action: "cleanUp",
+      type: "files",
+      name: "unused files",
+      effect:
+        "Files that this feature no longer uses and that are older than the grace period (24 hours by default) are deleted. This cannot be undone.",
     });
     if (!confirmed) return;
     try {

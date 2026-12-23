@@ -739,14 +739,7 @@ const HealthCheckEditorPageContent = () => {
     Object.keys(staged.rows).length > 0 ||
     staged.removed.length > 0 ||
     editorParts.dirty.length > 0;
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: "You have unsaved changes to this health check. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
 
   /** Expand the anchor's section first, then scroll once that is committed. */
   const jumpTo = React.useCallback(
@@ -942,11 +935,11 @@ const HealthCheckEditorPageContent = () => {
       resumeConfiguration.mutate({ id: routeConfigId });
       return;
     }
-    const ok = await confirm({
-      title: "Pause this check now?",
-      description: "It stops running on every system right away. Unsaved changes on this page stay unsaved.",
-      confirmLabel: "Pause now",
-      tone: "warning",
+    const ok = await confirm.confirmAction({
+      action: "pause",
+      type: "health check",
+      name: savedConfig?.name ?? "this health check",
+      effect: "It stops running on every system right away. Unsaved changes on this page stay unsaved.",
     });
     if (ok) pauseConfiguration.mutate({ id: routeConfigId });
   };

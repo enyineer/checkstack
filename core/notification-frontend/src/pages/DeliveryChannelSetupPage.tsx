@@ -165,14 +165,7 @@ const ChannelSetupForm: React.FC<{
 
   const draft = { config, layout, enabled };
   const dirty = channelDraftDirty({ initial, draft });
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: "You have unsaved changes to this channel. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
 
   const onSaved = () => {
     guard.markSaved();

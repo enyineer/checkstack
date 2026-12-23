@@ -168,11 +168,10 @@ const SettingsContent: React.FC = () => {
                             size="sm"
                             disabled={remove.isPending}
                             onClick={async () => {
-                              const ok = await confirm({
-                                title: "Delete call flow",
-                                description: `Delete "${flow.name}"? This cannot be undone.`,
-                                confirmLabel: "Delete",
-                                tone: "danger",
+                              const ok = await confirm.confirmDelete({
+                                type: "call flow",
+                                name: flow.name,
+                                loses: "Escalation policies that use it go back to the default call flow.",
                               });
                               if (ok) remove.mutate({ id: flow.id });
                             }}

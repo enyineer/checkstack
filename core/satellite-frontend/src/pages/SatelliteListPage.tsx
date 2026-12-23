@@ -88,11 +88,10 @@ const SatelliteListPageContent: React.FC = () => {
   });
 
   const handleDelete = async (satellite: SatelliteWithStatus) => {
-    const confirmed = await confirm({
-      title: "Delete satellite",
-      description: `Are you sure you want to delete satellite "${satellite.name}"? This will remove all satellite assignments from health checks.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "satellite",
+      name: satellite.name,
+      loses: "It is taken out of every health check that runs on it.",
     });
     if (confirmed) deleteMutation.mutate({ id: satellite.id });
   };

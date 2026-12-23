@@ -242,17 +242,7 @@ function CallBuilderForm({
   });
 
   const dirty = isFlowDraftDirty({ draft, baseline });
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard changes?",
-      description:
-        "You have unsaved changes. If you leave now, they will be lost.",
-      confirmLabel: "Discard",
-      cancelLabel: "Keep editing",
-      tone: "warning",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
   const saving = createMutation.isPending || updateMutation.isPending;
 
   const save = () => {

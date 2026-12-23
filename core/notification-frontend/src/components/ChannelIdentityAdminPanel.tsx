@@ -4,7 +4,7 @@ import {
   Button,
   Card,
   Checkbox,
-  ConfirmationModal,
+  useConfirm,
   CopyableValue,
   Input,
   Label,
@@ -62,7 +62,7 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
   const admin = readyData(adminRead);
   const [draft, setDraft] = useState<DiscoveryDraft | undefined>();
   const [draftError, setDraftError] = useState<string | undefined>();
-  const [confirmInvite, setConfirmInvite] = useState(false);
+  const confirm = useConfirm();
 
   // Seed the form once per loaded channel (background refetches keep edits).
   useInitOnceForKey({
@@ -93,12 +93,19 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
     toast: { ok: "Sync started", fail: "Could not start a sync" },
   });
   const invite = client.inviteToChannel.useMutation({
-    toast: { fail: "Could not invite people" },
     onSuccess: ({ invited }) => {
-      setConfirmInvite(false);
       toastSuccess(toast, `Invited ${invited} ${invited === 1 ? "person" : "people"}`);
     },
   });
+
+  const requestInvite = () =>
+    void confirm.confirmAction({
+      action: "invite",
+      type: "people",
+      name: `people to ${channel}`,
+      effect: `Everyone who has not connected ${channel} yet gets an in-app message with the steps (and their suggestion, if one was found). Nothing is sent to ${channel}.`,
+      run: () => invite.mutateAsync({ strategyId }),
+    });
 
   // A caller who may not administer the channel gets no admin block.
   if (adminRead.state === "denied" || adminRead.state === "idle") return null;
@@ -291,24 +298,13 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
               <RefreshCw className="mr-1 h-4 w-4" />
               Sync now
             </Button>
-            <Button size="sm" variant="secondary" onClick={() => setConfirmInvite(true)}>
+            <Button size="sm" variant="secondary" onClick={requestInvite}>
               <Users className="mr-1 h-4 w-4" />
               Invite people
             </Button>
           </div>
         </div>
       )}
-
-      <ConfirmationModal
-        open={confirmInvite}
-        onOpenChange={() => setConfirmInvite(false)}
-        onConfirm={() => invite.mutate({ strategyId })}
-        title={`Invite people to ${channel}`}
-        description={`Everyone who has not connected ${channel} yet gets an in-app message with the steps (and their suggestion, if one was found). Nothing is sent to ${channel}.`}
-        confirmLabel="Invite"
-        tone="info"
-        pending={invite.isPending}
-      />
     </Card>
   );
 }

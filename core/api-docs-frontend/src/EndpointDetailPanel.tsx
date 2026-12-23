@@ -193,11 +193,11 @@ function TryIt({
 
   const onClick = async () => {
     if (plan.requiresConfirmation && plan.confirmation) {
-      const confirmed = await confirm({
-        title: plan.confirmation.title,
-        description: plan.confirmation.message,
-        confirmLabel: "Send",
-        tone: plan.confirmation.variant,
+      const confirmed = await confirm.confirmAction({
+        action: plan.confirmation.action,
+        type: "request",
+        name: "this request",
+        effect: plan.confirmation.effect,
       });
       if (!confirmed) return;
     }

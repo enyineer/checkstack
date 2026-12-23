@@ -147,11 +147,10 @@ export const ProviderConnectionsPage = () => {
   };
 
   const openDeleteConfirm = async (connection: ProviderConnectionRedacted) => {
-    const confirmed = await confirm({
-      title: "Delete connection",
-      description: `Are you sure you want to delete "${connection.name}"? This action cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "connection",
+      name: connection.name,
+      loses: "Its address and credentials are deleted. Whatever still uses it stops working.",
     });
     if (confirmed) deleteMutation.mutate({ id: connection.id });
   };

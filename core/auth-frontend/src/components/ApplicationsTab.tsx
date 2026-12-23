@@ -150,10 +150,10 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   };
 
   const handleDeleteApplication = async (id: string) => {
-    const confirmed = await confirm({
-      title: "Delete application",
-      description:
-        "Are you sure you want to delete this application? Its API key will stop working immediately.",
+    const confirmed = await confirm.confirmDelete({
+      type: "application",
+      name: applications.find((entry) => entry.id === id)?.name ?? "this application",
+      loses: "Its secret stops working at once.",
     });
     if (confirmed) deleteApplicationMutation.mutate({ id });
   };
@@ -162,9 +162,11 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
     id: string;
     name: string;
   }) => {
-    const confirmed = await confirm({
-      title: "Regenerate application secret",
-      description: `Are you sure you want to regenerate the secret for "${application.name}"? The current secret will stop working immediately and all calling applications will break until updated.`,
+    const confirmed = await confirm.confirmAction({
+      action: "replace",
+      type: "secret",
+      name: `the secret of ${application.name}`,
+      effect: "The current secret stops working at once. Whatever uses it fails until it has the new one.",
     });
     if (!confirmed) return;
     regenerateSecretMutation.mutate(

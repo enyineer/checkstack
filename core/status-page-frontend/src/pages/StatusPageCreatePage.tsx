@@ -94,14 +94,7 @@ export const StatusPageCreatePage: React.FC = () => {
     draft.slug !== "" ||
     draft.publishedEnvironmentIds.length > 0 ||
     draft.teamId !== null;
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard this status page?",
-      description: "The page has not been created yet. Leaving now discards it.",
-      confirmLabel: "Discard",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
 
   const createMutation = client.createStatusPage.useMutation();
   const publicPath = publicPathFor({ slug: draft.slug });

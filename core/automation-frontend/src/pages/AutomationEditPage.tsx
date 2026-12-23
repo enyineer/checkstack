@@ -768,15 +768,7 @@ const AutomationEditContent: React.FC = () => {
 
   // Unsaved-changes guard: native prompt on tab close / refresh and an in-app
   // confirm on navigation while there are pending edits.
-  const guard = useUnsavedChangesGuard({
-    dirty: editor.dirty || sideDirty,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description:
-        "You have unsaved changes to this automation. Leaving now will discard them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty: editor.dirty || sideDirty });
 
   if (!isNew && loadQuery.isError && isRefusal(loadQuery.error)) {
     return (

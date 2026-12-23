@@ -147,11 +147,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [widgetPickerOpen, setWidgetPickerOpen] = useState(false);
   const confirm = useConfirm();
   const requestDelete = async () => {
-    const confirmed = await confirm({
-      title: "Delete dashboard?",
-      description: `"${dashboard.title}" and all its panels will be deleted. This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "dashboard",
+      name: dashboard.title,
+      loses: "All its panels are deleted.",
     });
     if (confirmed) onDelete?.();
   };

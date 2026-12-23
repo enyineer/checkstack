@@ -51,11 +51,11 @@ const PoliciesPageContent: React.FC = () => {
     toast: { ok: "Policy deleted", fail: "Failed to delete the policy" },
   });
   const requestDelete = async (policy: EscalationPolicy) => {
-    const ok = await confirm({
-      title: "Delete escalation policy",
-      description: `Delete "${policy.name}"? Systems, groups and teams that use it keep their schedule and fall back to one level. This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const ok = await confirm.confirmDelete({
+      type: "escalation policy",
+      name: policy.name,
+      loses:
+        "Systems, groups and teams that use it keep their schedule and fall back to one step.",
     });
     if (ok) remove.mutate({ id: policy.id });
   };

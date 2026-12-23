@@ -35,9 +35,9 @@ import { ShieldExclamationPoint} from "lucide-react";
 import { InstallFailure } from "../components/PluginProblems";
 import { SourceForm } from "../components/SourceForm";
 import {
-  INSTALL_VERB,
+  INSTALL_ACTION,
   installOutcome,
-  installTitle,
+  installEffect,
 } from "../components/pluginDisplay.logic";
 
 const InstallPluginPageContent: React.FC = () => {
@@ -79,13 +79,13 @@ const InstallPluginPageContent: React.FC = () => {
     source: PluginSource;
     preview: InstallPreview;
   }) => {
-    const blockable = preview.compatibilityIssues.length > 0;
-    const confirmed = await confirm({
-      title: installTitle({ preview }),
-      description: <InstallDescription preview={preview} />,
-      confirmPhrase: preview.primary.name,
-      confirmLabel: blockable ? "Compatibility issues - fix first" : INSTALL_VERB[preview.change],
-      tone: "warning",
+    const confirmed = await confirm.confirmAction({
+      action: INSTALL_ACTION[preview.change],
+      type: "plugin",
+      name: preview.primary.name,
+      effect: installEffect({ preview }),
+      details: <InstallDescription preview={preview} />,
+      typeToConfirm: true,
     });
     if (confirmed) {
       installMutation.mutate({ source, confirm: preview.primary.name });

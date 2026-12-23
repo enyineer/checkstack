@@ -151,11 +151,11 @@ const CustomDomainSection: React.FC<{
     // A verified domain may be serving real visitors; confirm before pulling
     // it. An unverified domain serves nothing, so remove it without a prompt.
     if (customDomain?.verified) {
-      const confirmed = await confirm({
-        title: "Remove custom domain?",
-        description: `Remove ${customDomain.domain}? The page will stop serving on it.`,
-        confirmLabel: "Remove",
-        tone: "danger",
+      const confirmed = await confirm.confirmAction({
+        action: "remove",
+        type: "domain",
+        name: customDomain.domain,
+        effect: "Visitors can no longer open the page at this address.",
       });
       if (!confirmed) return;
     }

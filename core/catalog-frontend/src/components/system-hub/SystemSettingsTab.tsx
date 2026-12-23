@@ -142,14 +142,7 @@ function useSystemAboutEditor({ system }: { system: System }) {
     toast: { ok: "System updated" },
     gateInput: { id: system.id },
   });
-  const guard = useUnsavedChangesGuard({
-    dirty: dirty && !updateSystem.isPending,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: "You have unsaved changes to this system. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty: dirty && !updateSystem.isPending });
   const issues = catalogDraftIssues({
     draft,
     anchors: ABOUT_ANCHORS,
@@ -435,9 +428,9 @@ export const SystemSettingsTab: React.FC<{
           description="Deleting a system removes it from every group and environment. This cannot be undone."
           actionLabel="Delete system"
           confirm={{
-            title: "Delete system",
-            description: `Delete "${system.name}"? It is removed from every group and environment.`,
-            confirmLabel: "Delete",
+            type: "system",
+            name: system.name,
+            loses: "It is taken out of every group and environment.",
           }}
           onConfirm={() => deleteSystem.mutate({ id: system.id })}
           pending={deleteSystem.isPending}

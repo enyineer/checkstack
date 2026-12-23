@@ -280,12 +280,10 @@ const AnnouncementManageContent: React.FC = () => {
     );
 
   const handleDelete = async (id: string) => {
-    const confirmed = await confirm({
-      title: "Delete announcement",
-      description:
-        "Are you sure you want to delete this announcement? This action cannot be undone.",
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "announcement",
+      name: announcements.find((entry) => entry.id === id)?.title ?? "this announcement",
+      loses: "Nobody sees it anymore.",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };

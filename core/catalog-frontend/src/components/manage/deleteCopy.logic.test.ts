@@ -1,15 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { groupDeleteDescription } from "./deleteCopy.logic";
+import { groupDeleteLoses } from "./deleteCopy.logic";
 
-describe("groupDeleteDescription", () => {
+describe("groupDeleteLoses", () => {
   test("says the systems stay", () => {
-    expect(groupDeleteDescription({ name: "Payments", systemCount: 2 })).toBe(
-      'Delete "Payments"? Its 2 systems stay, they just leave this group. This cannot be undone.',
+    expect(groupDeleteLoses({ systemCount: 2 })).toBe(
+      "Its 2 systems stay, they just leave this group.",
+    );
+    expect(groupDeleteLoses({ systemCount: 1 })).toBe(
+      "Its 1 system stays, it just leaves this group.",
     );
   });
-  test("an empty group has nothing to explain", () => {
-    expect(groupDeleteDescription({ name: "Empty", systemCount: 0 })).toBe(
-      'Delete "Empty"? This cannot be undone.',
-    );
+  test("says that an empty group holds nothing", () => {
+    expect(groupDeleteLoses({ systemCount: 0 })).toBe("No system is in it.");
   });
 });

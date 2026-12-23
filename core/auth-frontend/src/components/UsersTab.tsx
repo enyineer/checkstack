@@ -1,3 +1,4 @@
+import { countLabel } from "@checkstack/common";
 import React, { useState } from "react";
 import {
   Card,
@@ -114,12 +115,16 @@ export const UsersTab: React.FC<UsersTabProps> = ({
     });
 
   const handleMarkVerified = async (userIds: string[]) => {
-    const confirmed = await confirm({
-      title: "Mark email verified",
-      description:
+    const confirmed = await confirm.confirmAction({
+      action: "markVerified",
+      name:
+        userIds.length === 1
+          ? (users.find((entry) => entry.id === userIds[0])?.email ?? "this email address")
+          : countLabel({ count: userIds.length, singular: "email address", plural: "email addresses" }),
+      effect:
         userIds.length === 1
           ? "Only do this if you trust the address, for example because it comes from your company directory. It is recorded in the identity audit log."
-          : `Mark ${userIds.length} email addresses verified? Only do this if you trust them, for example because they come from your company directory. Each change is recorded in the identity audit log.`,
+          : "Only do this if you trust the addresses, for example because they come from your company directory. Each change is recorded in the identity audit log.",
     });
     if (!confirmed) return;
     markVerifiedMutation.mutate(
@@ -138,10 +143,11 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   const canManageRoles = updateRolesMutation.allowed;
 
   const handleDeleteUser = async (id: string) => {
-    const confirmed = await confirm({
-      title: "Delete user",
-      description:
-        "Are you sure you want to delete this user? This action cannot be undone.",
+    const user = users.find((entry) => entry.id === id);
+    const confirmed = await confirm.confirmDelete({
+      type: "user",
+      name: user?.name || user?.email || "this user",
+      loses: "They are signed out and can no longer sign in with this account.",
     });
     if (confirmed) deleteUserMutation.mutate({ id });
   };

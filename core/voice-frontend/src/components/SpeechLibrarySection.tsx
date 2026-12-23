@@ -1505,11 +1505,12 @@ export function SpeechLibrarySection(): React.ReactElement {
           const name =
             status.data.entries.find((entry) => entry.meta.id === entryId)?.meta
               .name ?? "Unknown speech provider";
-          const ok = await confirm({
-            title: "Remove speech provider",
-            description: `Remove ${name}? Every server deletes its local copy. Calls that use it fall back to another engine.`,
-            confirmLabel: "Remove",
-            tone: "danger",
+          const ok = await confirm.confirmAction({
+            action: "uninstall",
+            type: "speech provider",
+            name,
+            effect:
+              "Every server deletes its own copy. Calls that use it switch to another speech provider.",
           });
           if (ok) uninstall.mutate({ entryId });
         },

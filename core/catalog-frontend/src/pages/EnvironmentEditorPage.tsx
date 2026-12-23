@@ -190,14 +190,7 @@ const EnvironmentForm: React.FC<{
   const dirty = editing
     ? isDraftDirty({ draft, baseline: savedBaseline })
     : isDraftDirty({ draft, baseline: EMPTY_CATALOG_DRAFT }) || ownerTeamId !== null || mode === "clone";
-  const guard = useUnsavedChangesGuard({
-    dirty: dirty && !saving,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: "You have unsaved changes to this environment. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty: dirty && !saving });
 
   const patch = (next: Partial<CatalogDraft>) =>
     setDraft((current) => ({ ...current, ...next }));

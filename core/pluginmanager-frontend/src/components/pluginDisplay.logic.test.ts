@@ -7,7 +7,7 @@ import type {
 import {
   anyAction,
   installOutcome,
-  installTitle,
+  installEffect,
   isInstalledByYou,
   originOf,
   pluginProblems,
@@ -109,11 +109,10 @@ describe("install texts", () => {
     }) as InstallPreview;
 
   it("names an upgrade and a downgrade with both versions", () => {
-    expect(installTitle({ preview: preview("install") })).toBe("Install @acme/x 1.1.0");
-    expect(installTitle({ preview: preview("upgrade") })).toBe(
-      "Upgrade @acme/x from 1.0.0 to 1.1.0",
-    );
-    expect(installTitle({ preview: preview("downgrade") })).toContain("Downgrade");
+    expect(installEffect({ preview: preview("install") })).toBe("Version 1.1.0 is installed.");
+    expect(installEffect({ preview: preview("upgrade") })).toBe("Version 1.1.0 replaces 1.0.0.");
+    expect(installEffect({ preview: preview("downgrade") })).toBe("Version 1.1.0 replaces 1.0.0.");
+    expect(installEffect({ preview: preview("reinstall") })).toBe("Version 1.1.0 is installed again.");
   });
 
   it("calls an install complete only when every instance runs it", () => {

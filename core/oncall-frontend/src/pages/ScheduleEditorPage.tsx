@@ -329,17 +329,7 @@ function ScheduleEditorForm({
       : source.providerId !== baselineSource.providerId ||
         source.connectionId !== baselineSource.connectionId ||
         source.externalScheduleId !== baselineSource.externalScheduleId);
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard changes?",
-      description:
-        "You have unsaved changes. If you leave now, they will be lost.",
-      confirmLabel: "Discard",
-      cancelLabel: "Keep editing",
-      tone: "warning",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
 
   const showError = <T,>(value: T | undefined): T | undefined =>
     touched || submitAttempted ? value : undefined;

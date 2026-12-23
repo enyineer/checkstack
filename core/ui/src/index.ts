@@ -20,6 +20,7 @@ export * from "./components/ConfirmationModal";
 export * from "./components/ConfirmProvider";
 export {
   CONFIRM_ACTIONS,
+  actionWording,
   type ConfirmActionName,
   type ConfirmActionOptions,
   type ConfirmDeleteOptions,

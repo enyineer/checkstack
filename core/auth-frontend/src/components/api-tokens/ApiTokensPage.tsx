@@ -237,11 +237,11 @@ export function ApiTokensPage(): React.ReactElement {
     toast: { ok: "Token revoked", fail: "Could not revoke the token" },
   });
   const requestRevoke = async (token: PersonalAccessToken) => {
-    const confirmed = await confirm({
-      title: "Revoke this token?",
-      description: `Anything using "${token.name}" stops working immediately. This cannot be undone.`,
-      confirmLabel: "Revoke token",
-      tone: "danger",
+    const confirmed = await confirm.confirmAction({
+      action: "revoke",
+      type: "token",
+      name: token.name,
+      effect: "Anything that uses it stops working at once. This cannot be undone.",
     });
     if (confirmed) revokeMutation.mutate({ id: token.id });
   };

@@ -93,16 +93,10 @@ export function SourcesPage() {
     toast: { ok: "Source deleted", fail: "Failed to delete source" },
   });
   const requestDelete = async (source: TelemetrySource) => {
-    const confirmed = await confirm({
-      title: "Delete source",
-      description: (
-        <>
-          Delete <strong>{source.name}</strong>? Checkstack will stop ingesting
-          telemetry from it. This cannot be undone.
-        </>
-      ),
-      confirmLabel: "Delete source",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "source",
+      name: source.name,
+      loses: "Checkstack stops receiving data from it.",
     });
     if (confirmed) deleteMutation.mutate({ id: source.id });
   };

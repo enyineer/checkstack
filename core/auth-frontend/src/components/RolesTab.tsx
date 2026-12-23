@@ -69,10 +69,10 @@ export const RolesTab: React.FC<RolesTabProps> = ({
   });
   const confirm = useConfirm();
   const requestDeleteRole = async (id: string) => {
-    const confirmed = await confirm({
-      title: "Delete role",
-      description:
-        "Are you sure you want to delete this role? People who hold it lose the access it gives. This cannot be undone.",
+    const confirmed = await confirm.confirmDelete({
+      type: "role",
+      name: roles.find((role) => role.id === id)?.name ?? "this role",
+      loses: "People who hold it lose the access it gives.",
     });
     if (confirmed) deleteRole.mutate({ id });
   };

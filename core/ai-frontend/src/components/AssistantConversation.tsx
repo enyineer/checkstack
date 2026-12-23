@@ -524,13 +524,10 @@ export function AssistantConversation({
   // Delete = soft archive: the row is retained server-side for abuse
   // introspection but disappears from the list. Labeled "Delete".
   const requestDelete = async (target: { id: string; title: string | null }) => {
-    const confirmed = await confirm({
-      title: "Delete chat",
-      description: `Delete "${
-        target.title ?? "Untitled chat"
-      }"? This removes it from your list.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "chat",
+      name: target.title ?? "Untitled chat",
+      loses: "It disappears from your list.",
     });
     if (!confirmed) return;
     await archiveConversation.mutateAsync({ id: target.id });

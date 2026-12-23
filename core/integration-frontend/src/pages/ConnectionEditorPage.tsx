@@ -220,14 +220,7 @@ const ConnectionEditorForm: React.FC<{
     initial: { name: "", config: initial.config },
     value: { name: "", config },
   });
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: "You have unsaved changes to this connection. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
 
   const backToList = () => void navigate(connectionsPath(provider.qualifiedId));
   const onSaved = () => {

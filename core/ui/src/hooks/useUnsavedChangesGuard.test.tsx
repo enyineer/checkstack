@@ -52,12 +52,26 @@ describe("useUnsavedChangesGuard", () => {
 });
 
 describe("the discard prompt of every editor", () => {
-  it("makes staying the filled, focused button even when a page brings its own words", async () => {
+  it("makes staying the filled, focused button", () => {
+    const { guard, view } = mountGuard({ dirty: true });
+    act(() => {
+      void guard().confirmDiscard();
+    });
+    const stay = view.getByRole("button", { name: "Keep editing" });
+    expect(document.activeElement).toBe(stay);
+    expect(stay.className).toContain("bg-primary");
+    expect(view.getByRole("button", { name: "Discard changes" }).className).not.toContain("bg-destructive");
+    view.unmount();
+  });
+});
+
+describe("a last step that is still open", () => {
+  it("asks about the step and does not speak of lost changes", async () => {
     let guard: UnsavedChangesGuard | undefined;
     const Probe = () => {
       guard = useUnsavedChangesGuard({
         dirty: true,
-        prompt: { title: "Discard this SLO?", confirmLabel: "Discard SLO", tone: "danger" },
+        unfinished: { name: "confirming the channel", effect: "It receives nothing until then." },
       });
       return null;
     };
@@ -66,13 +80,15 @@ describe("the discard prompt of every editor", () => {
         <Probe />
       </ConfirmProvider>,
     );
+    let result: Promise<boolean> | undefined;
     act(() => {
-      void guard?.confirmDiscard();
+      result = guard?.confirmDiscard();
     });
-    const stay = view.getByRole("button", { name: "Keep editing" });
-    expect(document.activeElement).toBe(stay);
-    expect(stay.className).toContain("bg-primary");
-    expect(view.getByRole("button", { name: "Discard SLO" }).className).not.toContain("bg-destructive");
+    expect(view.getByRole("dialog", { name: "Leave without confirming the channel?" })).toBeDefined();
+    expect(view.queryByText("Discard changes?")).toBeNull();
+    expect(document.activeElement).toBe(view.getByRole("button", { name: "Stay here" }));
+    fireEvent.click(view.getByRole("button", { name: "Leave" }));
+    expect(await result).toBe(true);
     view.unmount();
   });
 });

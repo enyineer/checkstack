@@ -61,12 +61,10 @@ function CollectionSection(): React.ReactElement {
   });
   const confirm = useConfirm();
   const requestClear = async () => {
-    const confirmed = await confirm({
-      title: "Delete collected data?",
-      description:
-        "Every findability counter is deleted. The settings stay as they are. This cannot be undone.",
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "data",
+      name: "the collected data",
+      loses: "Every count starts again at zero. The settings stay as they are.",
     });
     if (confirmed) clear.mutate({});
   };

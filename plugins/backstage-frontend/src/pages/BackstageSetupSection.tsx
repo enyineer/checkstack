@@ -372,12 +372,13 @@ function TeamSyncSection({
           size="sm"
           disabled={providerId === "" || plan === null || apply.isPending}
           onClick={async () => {
-            const ok = await confirm({
-              title: "Apply the team sync?",
-              description:
-                "Creates the teams the import manages and adds/removes the members a sync would. A member added by hand is never removed.",
-              confirmLabel: "Apply team sync",
-            });
+            const ok = await confirm.confirmAction({
+                action: "apply",
+                type: "team sync",
+                name: "the team sync",
+                effect:
+                  "Creates the teams the import manages and adds or removes the members a sync would. A member added by hand is never removed.",
+              });
             if (!ok) return;
             setStatus(null);
             try {
@@ -648,12 +649,13 @@ function IdentitySection({
           preview={preview}
           busy={confirmMatches.isPending}
           onConfirm={async (matches) => {
-            const ok = await confirm({
-              title: `Link ${matches.length} account(s)?`,
-              description:
-                "Each match is stored as an admin-mapped (vouched) link, labeled 'linked by admin mapping'. It is not proof by the person.",
-              confirmLabel: "Confirm links",
-            });
+            const ok = await confirm.confirmAction({
+                action: "link",
+                type: matches.length === 1 ? "account" : "accounts",
+                name: countLabel({ count: matches.length, singular: "account" }),
+                effect:
+                  "Each match is stored as linked by an administrator. It is not proof by the person.",
+              });
             if (!ok) return;
             setStatus(null);
             try {

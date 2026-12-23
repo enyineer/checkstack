@@ -65,11 +65,10 @@ export const StatusPagesListPage: React.FC = () => {
     toast: { ok: "Status page deleted", fail: "Couldn't delete status page" },
   });
   const requestDelete = async (id: string) => {
-    const confirmed = await confirm({
-      title: "Delete status page?",
-      description: "This permanently deletes the page and unpublishes it.",
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "status page",
+      name: pages.find((page) => page.id === id)?.title ?? "this status page",
+      loses: "Visitors can no longer open it.",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };

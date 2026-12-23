@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { BellOff, Hash, Pencil, Plus, Trash} from "lucide-react";
 import { lucideIconSchema, resolveRoute } from "@checkstack/common";
@@ -9,7 +8,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  ConfirmationModal,
+  useConfirm,
   DynamicIcon,
   formatRelativeTime,
   LoadingSpinner,
@@ -134,7 +133,7 @@ function TeamChannelsCard({
   );
 }
 
-/** One channel of the list: what it is, its state, Edit and Remove. */
+/** One channel of the list: what it is, its state, Edit and Delete. */
 function TeamChannelRow({
   teamId,
   readOnly,
@@ -149,11 +148,19 @@ function TeamChannelRow({
   const client = usePluginClient(NotificationApi);
   const navigate = useNavigate();
   const status = teamChannelStatus(channel);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const { confirmDelete } = useConfirm();
   const remove = client.deleteTeamChannel.useGatedMutation({
     gateInput: { id: channel.id },
-    toast: { ok: "Channel removed", fail: "Could not remove the channel" },
+    toast: { ok: "Channel deleted.", fail: "Could not delete the channel." },
   });
+  const requestDelete = async () => {
+    const confirmed = await confirmDelete({
+      type: "channel",
+      name: channel.name,
+      loses: "It stops receiving the team's alerts. What the team follows stays.",
+    });
+    if (confirmed) remove.mutate({ id: channel.id });
+  };
 
   const badgeVariant =
     status.kind === "active" ? "outline" : status.kind === "off" ? "secondary" : "destructive";
@@ -201,8 +208,8 @@ function TeamChannelRow({
             <Button
               size="icon"
               variant="ghost"
-              aria-label={`Remove ${channel.name}`}
-              onClick={() => setConfirmDelete(true)}
+              aria-label={`Delete ${channel.name}`}
+              onClick={() => void requestDelete()}
             >
               <Trash className="h-4 w-4" aria-hidden />
             </Button>
@@ -210,20 +217,6 @@ function TeamChannelRow({
         )}
       </div>
       <p className="text-xs text-muted-foreground">{status.hint}</p>
-
-      <ConfirmationModal
-        open={confirmDelete}
-        onOpenChange={() => setConfirmDelete(false)}
-        onConfirm={() => {
-          remove.mutate({ id: channel.id });
-          setConfirmDelete(false);
-        }}
-        title="Remove channel"
-        description={`${channel.name} stops receiving the team's alerts. What the team follows stays.`}
-        confirmLabel="Remove"
-        tone="danger"
-        pending={remove.isPending}
-      />
     </li>
   );
 }

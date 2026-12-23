@@ -5,8 +5,8 @@ export interface StreamDangerZoneProps {
   /** The stream's name: shown in, and typed to confirm, the delete. */
   streamName: string;
   /**
-   * What the delete cascades through, for the confirmation sentence "...and
-   * every {owned} it owns" (e.g. "log line, pattern, aggregate and source token").
+   * What the delete takes with it, for the confirmation sentence "Every
+   * {owned} it owns is deleted too." (e.g. "log line, pattern, aggregate and source token").
    */
   owned: string;
   /** The section description: what is removed and who is affected. */
@@ -38,20 +38,10 @@ export function StreamDangerZone({
       pending={pending}
       onConfirm={onDelete}
       confirm={{
-        title: `Delete ${streamName}`,
-        description: (
-          <>
-            This permanently deletes <strong>{streamName}</strong> and every{" "}
-            {owned} it owns. This action cannot be undone.
-          </>
-        ),
-        confirmPhrase: streamName,
-        confirmPhraseLabel: (
-          <>
-            Type <strong>{streamName}</strong> to confirm:
-          </>
-        ),
-        confirmLabel: "Delete stream",
+        type: "stream",
+        name: streamName,
+        loses: `Every ${owned} it owns is deleted too.`,
+        typeToConfirm: true,
       }}
     />
   );

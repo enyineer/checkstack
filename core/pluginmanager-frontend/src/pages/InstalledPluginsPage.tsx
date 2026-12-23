@@ -12,6 +12,7 @@ import {
   RowAction,
   Checkbox,
   Label,
+  actionWording,
   ConfirmationModal,
   LoadingSpinner,
   QueryBoundary,
@@ -95,6 +96,12 @@ const InstalledPluginsPageContent: React.FC = () => {
     { enabled: !!target },
   );
 
+  const uninstallWording = actionWording({
+    action: "uninstall",
+    type: "plugin",
+    name: target?.name ?? "this plugin",
+    effect: "",
+  });
   const uninstallMutation = client.uninstall.useMutation({
     toast: { ok: ({ uninstalledPackages }) => `Uninstalled ${uninstalledPackages.length} package${
           uninstalledPackages.length === 1 ? "" : "s"
@@ -300,9 +307,10 @@ const InstalledPluginsPageContent: React.FC = () => {
             confirm: target.name,
           });
         }}
-        title={`Uninstall ${target?.name}`}
+        title={uninstallWording.title}
         confirmPhrase={target?.name ?? ""}
-        confirmLabel="Uninstall"
+        confirmLabel={uninstallWording.button}
+        pendingLabel={uninstallWording.running}
         tone="danger"
         pending={uninstallMutation.isPending}
         description={

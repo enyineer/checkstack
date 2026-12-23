@@ -35,6 +35,7 @@ import {
   readSystemFilter,
   withoutSystemFilter,
   resolveRoute,
+  countLabel,
 } from "@checkstack/common";
 import {
   Button,
@@ -349,34 +350,31 @@ const IncidentsPageContent: React.FC = () => {
 
   const handleDelete = async (id: string) => {
     const title = incidents.find((incident) => incident.id === id)?.title;
-    const confirmed = await confirm({
-      title: "Delete incident",
-      description: `Delete ${title ? `"${title}"` : "this incident"}? This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "incident",
+      name: title ?? "this incident",
+      loses: "Its updates are deleted too.",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };
 
   const handleResolve = async (id: string) => {
     const title = incidents.find((incident) => incident.id === id)?.title;
-    const confirmed = await confirm({
-      title: "Resolve incident",
-      description: `Resolve ${title ? `"${title}"` : "this incident"}? Followers get a resolved update.`,
-      confirmLabel: "Resolve",
-      tone: "info",
+    const confirmed = await confirm.confirmAction({
+      action: "resolve",
+      type: "incident",
+      name: title ?? "this incident",
+      effect: "Followers get a resolved update.",
     });
     if (confirmed) resolveMutation.mutate({ id });
   };
 
   const handleBulkDelete = async () => {
-    const confirmed = await confirm({
-      title: "Delete incidents",
-      description: `Delete ${deletableSelected.length} selected ${
-        deletableSelected.length === 1 ? "incident" : "incidents"
-      }? This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const count = deletableSelected.length;
+    const confirmed = await confirm.confirmDelete({
+      type: count === 1 ? "incident" : "incidents",
+      name: countLabel({ count, singular: "incident" }),
+      loses: count === 1 ? "Its updates are deleted too." : "Their updates are deleted too.",
     });
     if (!confirmed) return;
     const ids = deletableSelected.filter((id) => selectableIds.includes(id));
@@ -385,13 +383,12 @@ const IncidentsPageContent: React.FC = () => {
   };
 
   const handleBulkResolve = async () => {
-    const confirmed = await confirm({
-      title: "Resolve incidents",
-      description: `Mark ${resolvableSelected.length} selected ${
-        resolvableSelected.length === 1 ? "incident" : "incidents"
-      } as resolved?`,
-      confirmLabel: "Resolve",
-      tone: "info",
+    const count = resolvableSelected.length;
+    const confirmed = await confirm.confirmAction({
+      action: "resolve",
+      type: count === 1 ? "incident" : "incidents",
+      name: countLabel({ count, singular: "incident" }),
+      effect: count === 1 ? "It is marked as resolved." : "They are marked as resolved.",
     });
     if (!confirmed) return;
     if (resolvableSelected.length === 0) return;

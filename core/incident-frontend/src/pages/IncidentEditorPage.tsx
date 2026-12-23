@@ -198,16 +198,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
   const systemPickAction = allowGlobal ? "read" : "manage";
 
   const dirty = isIncidentDraftDirty({ baseline, draft });
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard changes?",
-      description: "You have unsaved changes. Are you sure you want to discard them?",
-      confirmLabel: "Discard",
-      cancelLabel: "Keep editing",
-      tone: "warning",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
 
   // An override feeds healthcheck's derived system health (another plugin's
   // data), so it is invalidated explicitly; linked problems show the incident.

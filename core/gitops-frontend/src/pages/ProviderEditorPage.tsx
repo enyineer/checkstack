@@ -159,14 +159,7 @@ const ProviderEditorForm: React.FC<{
   // render), after opening the issue's section.
 
   const dirty = providerEditorDirty({ initial, value: config });
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: "You have unsaved changes to this provider. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
 
   const onSaved = () => {
     guard.markSaved();

@@ -155,14 +155,7 @@ const BackendSetupForm: React.FC<{
     hasTest: true,
   });
 
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: "You have unsaved changes to the storage backend. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
 
   const pickType = (id: string) => {
     if (id === typeId) return;

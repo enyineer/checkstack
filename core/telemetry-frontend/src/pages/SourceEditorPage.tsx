@@ -352,17 +352,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
     showErrors && descriptor ? validateSourceEditor({ descriptor, values, configValid }) : {};
 
   const dirty = mode === "create" ? descriptor !== null || values.name.trim() !== "" : !isDeepEqual(values, seed);
-  const guard = useUnsavedChangesGuard({
-    dirty: dirty && reveal.reveal === null,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description:
-        mode === "create"
-          ? "This source has not been created yet. Leaving now discards it."
-          : "You have unsaved changes to this source. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty: dirty && reveal.reveal === null });
 
   const leave = () => {
     guard.markSaved();

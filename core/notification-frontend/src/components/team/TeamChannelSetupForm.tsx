@@ -230,18 +230,13 @@ export function TeamChannelSetupForm({
   const waitingForCode = mode === "create" && progress.created && !progress.verified;
   const guard = useUnsavedChangesGuard({
     dirty,
-    prompt: waitingForCode
+    unfinished: waitingForCode
       ? {
-          title: "Leave without confirming?",
-          description:
-            "The channel was added, but it receives nothing until you confirm its code. Finish later with its Edit button on the team page.",
-          confirmLabel: "Leave",
+          name: "confirming the channel",
+          effect:
+            "It was created, but it receives nothing until you confirm its code. You can finish later with its Edit button on the team page.",
         }
-      : {
-          title: "Discard unsaved changes?",
-          description: "You have unsaved changes to this channel. Leaving now discards them.",
-          confirmLabel: "Discard changes",
-        },
+      : undefined,
   });
   const back = () => void navigate(teamPagePath({ teamId }));
   const leave = async () => {

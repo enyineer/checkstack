@@ -168,11 +168,10 @@ const SlosPageContent: React.FC = () => {
     toast: { ok: "SLO deleted", fail: "Failed to delete SLO" },
   });
   const requestDelete = async ({ id, identity }: { id: string; identity: string }) => {
-    const confirmed = await confirm({
-      title: "Delete SLO",
-      description: `Delete the SLO for ${identity}? Its history is deleted too. This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "SLO",
+      name: `the SLO for ${identity}`,
+      loses: "Its history is deleted too.",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };

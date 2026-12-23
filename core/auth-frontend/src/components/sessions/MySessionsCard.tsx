@@ -15,9 +15,9 @@ import {
   authRoutes,
   type AccountSession,
 } from "@checkstack/auth-common";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, countLabel } from "@checkstack/common";
 import { SessionList } from "./SessionList";
-import { revokeConfirmationMessage } from "./sessions.logic";
+import { endSessionQuestion } from "./sessions.logic";
 
 /**
  * "Sessions and connected apps" on the profile page: every browser session and
@@ -32,22 +32,15 @@ export const MySessionsCard: React.FC = () => {
   const sessionsRead = authClient.listMySessions.useGatedQuery({});
 
   const revokeMutation = authClient.revokeMySession.useMutation({
-    toast: { ok: (result) => result.revoked ? "Access revoked" : "That sign-in had already ended", fail: "Failed to revoke access" },
+    toast: { ok: (result) => result.revoked ? "Signed out." : "It had already ended.", fail: "Could not sign out." },
   });
 
   const revokeAllMutation = authClient.revokeAllMyOtherSessions.useMutation({
-    toast: { ok: ({ revokedBrowserSessions, revokedOAuthClients }) => `Signed out of ${revokedBrowserSessions} other session(s) and ${revokedOAuthClients} app(s)`, fail: "Failed to sign out other sessions" },
+    toast: { ok: ({ revokedBrowserSessions, revokedOAuthClients }) => `Signed out ${countLabel({ count: revokedBrowserSessions, singular: "other session" })} and ${countLabel({ count: revokedOAuthClients, singular: "app" })}.`, fail: "Could not sign out the other sessions." },
   });
 
   const requestRevoke = async (session: AccountSession) => {
-    const confirmed = await confirm({
-      title: session.current
-        ? "Sign out of this browser?"
-        : `Revoke ${session.label}?`,
-      description: revokeConfirmationMessage({ session }),
-      confirmLabel: session.current ? "Sign out" : "Revoke",
-      tone: "danger",
-    });
+    const confirmed = await confirm.confirmAction(endSessionQuestion({ session }));
     if (!confirmed) return;
     revokeMutation.mutate(
       { kind: session.kind, id: session.id },
@@ -64,12 +57,12 @@ export const MySessionsCard: React.FC = () => {
   };
 
   const requestRevokeAll = async () => {
-    const confirmed = await confirm({
-      title: "Sign out of all other sessions?",
-      description:
-        "Every other browser session and every connected OAuth / MCP app is signed out immediately, including apps with offline access. This browser stays signed in.",
-      confirmLabel: "Sign out everywhere else",
-      tone: "danger",
+    const confirmed = await confirm.confirmAction({
+      action: "signOut",
+      type: "other sessions",
+      name: "all other sessions",
+      effect:
+        "Every other browser and every connected app is signed out at once, including apps with offline access. This browser stays signed in.",
     });
     if (confirmed) revokeAllMutation.mutate({ includeOAuthClients: true });
   };
@@ -89,8 +82,8 @@ export const MySessionsCard: React.FC = () => {
               Sessions and connected apps
             </CardTitle>
             <CardDescription>
-              Everywhere your account is signed in. Revoke anything you don't
-              recognize.
+              Everywhere your account is signed in. Sign out or disconnect anything
+              you don't recognize.
             </CardDescription>
           </div>
           <Button
@@ -100,7 +93,7 @@ export const MySessionsCard: React.FC = () => {
             disabled={others.length === 0 || revokeAllMutation.isPending}
           >
             <LogOut className="mr-2 h-4 w-4" />
-            Sign out of all other sessions
+            Sign out all other sessions
           </Button>
         </div>
       </CardHeader>

@@ -4,7 +4,7 @@ import type { AccountSession } from "@checkstack/auth-common";
 import {
   describeSessionExpiry,
   groupAccountSessions,
-  revokeConfirmationMessage,
+  endSessionQuestion,
   visibleSessions,
 } from "./sessions.logic";
 
@@ -64,17 +64,22 @@ describe("describeSessionExpiry", () => {
   });
 });
 
-describe("revokeConfirmationMessage", () => {
-  it("warns that revoking the current session signs you out", () => {
-    expect(
-      revokeConfirmationMessage({ session: { ...base, current: true } }),
-    ).toBe("This signs you out of this browser.");
+describe("endSessionQuestion", () => {
+  it("signs a browser out, this one or another", () => {
+    expect(endSessionQuestion({ session: { ...base, current: true } })).toMatchObject({
+      action: "signOut",
+      name: "of this browser",
+    });
+    expect(endSessionQuestion({ session: base })).toMatchObject({
+      action: "signOut",
+      name: base.label,
+    });
   });
 
-  it("says a revoked client must re-authorize", () => {
-    expect(revokeConfirmationMessage({ session: client })).toContain(
-      "must ask for permission again",
-    );
+  it("disconnects an app, which must ask for permission again", () => {
+    const question = endSessionQuestion({ session: client });
+    expect(question).toMatchObject({ action: "disconnect", type: "app", name: client.label });
+    expect(question.effect).toContain("must ask for permission again");
   });
 });
 

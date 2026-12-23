@@ -159,14 +159,7 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
   const draftDirty = strategyDraftDirty({ initial, value: { enabled, config } });
   // A method that was never saved has defaults to save even when untouched.
   const dirty = draftDirty || (hasSettings && !configured);
-  const guard = useUnsavedChangesGuard({
-    dirty: draftDirty,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: `You have unsaved changes to ${strategy.label}. Leaving now discards them.`,
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty: draftDirty });
 
   const onSaved = () => {
     guard.markSaved();

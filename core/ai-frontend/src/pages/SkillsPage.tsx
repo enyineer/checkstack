@@ -112,11 +112,10 @@ const SkillsContent: React.FC = () => {
     toast: { ok: "Skill deleted", fail: "Failed to delete skill" },
   });
   const requestDelete = async (skill: AiSkill) => {
-    const confirmed = await confirm({
-      title: "Delete skill",
-      description: `Delete "${skill.name}"? This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "skill",
+      name: skill.name,
+      loses: "The assistant can no longer use it.",
     });
     if (confirmed) deleteMutation.mutate({ id: skill.id });
   };

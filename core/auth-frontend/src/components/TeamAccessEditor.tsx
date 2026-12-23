@@ -191,14 +191,14 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
     teamName: string;
     lost: "change" | "share";
   }) =>
-    confirm({
-      title: "Remove your own team's access?",
-      description:
+    confirm.confirmAction({
+      action: "remove",
+      type: "access",
+      name: "your own team's access",
+      effect:
         lost === "share"
           ? `${teamName} is the only team of yours that is an Owner of ${subject}. If you continue you will no longer be able to share it with other teams or restore this role yourself. An administrator would have to grant it back.`
           : `${teamName} is the only team of yours that can edit ${subject}. If you continue you will no longer be able to change it or restore this role yourself. An administrator would have to grant it back.`,
-      confirmLabel: "Remove access",
-      tone: "warning",
     });
 
   const loading =

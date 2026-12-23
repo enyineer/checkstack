@@ -287,14 +287,7 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
       ...(initial.extraRules.length > 0 ? (["advanced"] as const) : []),
     ],
   });
-  const guard = useUnsavedChangesGuard({
-    dirty: dirty && !lockedByOwnRole,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description: "You have unsaved changes to this role. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty: dirty && !lockedByOwnRole });
 
   const sections = useMemo(
     () =>

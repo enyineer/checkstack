@@ -363,11 +363,10 @@ const HealthChecksPageContent = ({
         : systemCount === 0
           ? "no systems"
           : `${systemCount} ${systemCount === 1 ? "system" : "systems"}`;
-    const confirmed = await confirm({
-      title: target ? `Delete "${target.name}"?` : "Delete health check",
-      description: `It stops running on ${stopsOn}. Its past runs are deleted too. This cannot be undone.`,
-      confirmLabel: "Delete",
-      tone: "danger",
+    const confirmed = await confirm.confirmDelete({
+      type: "health check",
+      name: target?.name ?? "this health check",
+      loses: `It stops running on ${stopsOn}. Its past runs are deleted too.`,
     });
     if (confirmed) deleteMutation.mutate({ id });
   };

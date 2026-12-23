@@ -195,15 +195,7 @@ const AdapterSetupForm: React.FC<{
   });
 
   const dirty = withForm && settingsDirty({ initial, value });
-  const guard = useUnsavedChangesGuard({
-    dirty,
-    prompt: {
-      title: "Discard unsaved changes?",
-      description:
-        "You have unsaved changes to this adapter. Leaving now discards them.",
-      confirmLabel: "Discard changes",
-    },
-  });
+  const guard = useUnsavedChangesGuard({ dirty });
 
   const saveMutation = client.saveAdapterConfig.useGatedMutation({
     toast: { ok: "Adapter settings saved" },
