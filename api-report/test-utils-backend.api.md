@@ -50,6 +50,11 @@ interface FakeAuth { auth: RpcContext["auth"]; setTuples(args: { objectType: str
 interface FakeAuthOptions { inheritance?: { childType: string; kind: InheritanceKind; }; anonymousRules?: string[]; }
 ```
 
+### FakeCacheManager
+```ts
+type FakeCacheManager = CacheManager & { entries: Map<string, { value: unknown; expiresAt?: number; }>; };
+```
+
 ### FakeRateLimiter
 ```ts
 type FakeRateLimiter = RateLimiterService & { windows: Map<string, { count: number; windowStart: number; }>; };
@@ -278,6 +283,11 @@ function createCallContext({ principal, auth, context, }: { principal: Principal
 ### createFakeAuth
 ```ts
 function createFakeAuth({ inheritance, anonymousRules, }?: FakeAuthOptions): FakeAuth
+```
+
+### createFakeCacheManager
+```ts
+function createFakeCacheManager({ now, }?: { now?: () => number; }): FakeCacheManager
 ```
 
 ### createFakeRateLimiter

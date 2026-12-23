@@ -4602,7 +4602,7 @@ const selectKeptPrevious: <T>({ data, previous, isFetching, }: { data: T[]; prev
 
 ### selectTriggerClass
 ```ts
-const selectTriggerClass: "flex w-full min-w-0 items-center justify-between gap-2 rounded border border-input bg-card px-2.5 py-1 text-sm text-left placeholder:text-muted-foreground aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:opacity-50 [&>span]:min-w-0 [&>span]:line-clamp-1"
+const selectTriggerClass: "flex w-full min-w-0 items-center justify-between gap-2 rounded border border-input bg-card px-2.5 py-1 text-sm text-left placeholder:text-muted-foreground data-[placeholder]:text-muted-foreground aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:opacity-50 [&>span]:min-w-0 [&>span]:line-clamp-1"
 ```
 
 ### selectVisibleToasts
