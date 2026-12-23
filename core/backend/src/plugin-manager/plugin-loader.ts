@@ -25,6 +25,7 @@ import {
 import { createApiRouteHandler, createRestRouteHandler, registerApiRoute, registerRestRoute } from "./api-router";
 import { importBackendModule } from "./backend-module";
 import { bootstrapRuntimePlugins } from "./bootstrap-runtime-plugins";
+import { recordDeclaredPluginIds, recordPluginId } from "./declared-plugin-ids";
 import { createPackageMigrationsReader } from "../services/plugin-installers/package-migrations";
 import { PluginCycleError, sortPlugins } from "./dependency-sorter";
 import {
@@ -120,6 +121,8 @@ interface PluginRow {
   isUninstallable: boolean;
   /** Set when a built-in plugin took over this package's id. */
   dataSchema?: string | null;
+  /** Not recorded by releases before 1.0. */
+  metadataPluginId?: string | null;
 }
 
 /** The package name of a plugin loaded from a directory (the dev server). */
@@ -220,7 +223,7 @@ export async function loadPlugins({
     row,
     load,
   }: {
-    row: Pick<PluginRow, "name" | "path" | "isUninstallable" | "dataSchema">;
+    row: Pick<PluginRow, "name" | "path" | "isUninstallable" | "dataSchema" | "metadataPluginId">;
     load: () => Promise<BackendPlugin | undefined>;
   }) => {
     let pluginId: string | undefined;
@@ -228,6 +231,10 @@ export async function loadPlugins({
       const backendPlugin = await load();
       const declaredId = backendPlugin?.metadata?.pluginId;
       if (backendPlugin && declaredId !== undefined) {
+        // Before the check: a refused plugin owns its data all the same.
+        if (row.isUninstallable && !row.metadataPluginId) {
+          await recordPluginId({ db: deps.db, packageName: row.name, pluginId: declaredId });
+        }
         assertIdFree({
           backendPlugin,
           packageName: row.name,
@@ -511,6 +518,8 @@ async function discoverPluginRows({
   ];
   rootLogger.debug(`   -> Found ${localPlugins.length} local plugin package(s)`);
   await syncPluginsToDatabase({ localPlugins, db: deps.db });
+
+  await recordDeclaredPluginIds({ db: deps.db });
 
   // Host compatibility, BEFORE anything of a runtime plugin is fetched,
   // imported, registered, sorted or migrated. Migrations are forward-only: a

@@ -17,6 +17,11 @@
  *              the new satellite against the REAL old core, then the core upgrades
  *   history    a large run history and log volume, timed
  *
+ * Every old release also leaves BullMQ jobs in Redis (waiting, delayed,
+ * repeating, failed, finished; some weeks old, see queue-leftovers.ts), and two
+ * plugins installed at runtime, one with the id of a plugin that is built in
+ * since 1.0 (installed-plugins.ts).
+ *
  * Options:
  *   --to <image>            image under test (required)
  *   --from <image>          default ghcr.io/enyineer/checkstack:0.149.0
@@ -40,13 +45,16 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { createClient, signIn } from "./client";
 import { browserPass, candidatePass } from "./browser";
-import { ADMIN, MEMBER, seedOld, type Seeded } from "./seed-0.149";
+import { ADMIN, LDAP_CA, MEMBER, seedOld, type Seeded } from "./seed-0.149";
 import { seedCandidate, type CandidateSeeded, type Read } from "./seed-candidate";
 import { docker, startStack, type Pod, type Stack } from "./stack";
 import { withNextVersion } from "./stamp";
 import { startUpstream, type Upstream } from "./upstream";
 import { createChecks, eventually, expectThat, pushTelemetry, verifyUpgraded, type Checks } from "./verify";
 import { verifyCandidate } from "./verify-candidate";
+import { verifyPlugins } from "./verify-plugins";
+import { CLASHING, installPlugin, NOTES, NOTES_RENAMED, PLUGIN_CONFIG, pluginState } from "./installed-plugins";
+import { leaveOldJobs, QUEUE_PREFIX, runsPerMinute, seedRedisQueue, verifyLeftovers, type QueueSeed } from "./queue-leftovers";
 
 const PATHS = ["direct", "rolling", "candidate", "candidate-fresh", "new-satellite", "history"] as const;
 type PathName = (typeof PATHS)[number];
@@ -141,6 +149,8 @@ interface Scenario {
   seeded: Seeded;
   port: number;
   checks: Checks;
+  /** The old release with the plugins that were installed on it. */
+  oldImage: string;
 }
 
 /** Points the seed's credentials at the address the pod answers on. */
@@ -224,6 +234,16 @@ async function runDirect({ stack, upstream, seeded, port, checks }: Scenario): P
     );
     expectThat(JSON.stringify(one) === JSON.stringify(other), "the pods disagree about the roles");
   });
+  await verifyLeftovers({
+    checks, baseUrl: first.baseUrl, adminHeaders: seeded.adminHeaders, stack, upstream, queue: seeded.queue,
+  });
+  await checks.check("two pods run a check of a 10 second interval as often as one", async () => {
+    const runs = await runsPerMinute({ stack, configurationId: seeded.ids.flakyCheck ?? "" });
+    expectThat(runs >= 4 && runs <= 8, `${runs} runs in a minute`);
+  });
+  await verifyPlugins({
+    checks, baseUrl: first.baseUrl, otherPods: [second.baseUrl], adminHeaders: seeded.adminHeaders, stack, installedOn: "0.x",
+  });
   await assertCleanLogs({ checks, pod: first, what: "first pod" });
   await assertCleanLogs({ checks, pod: second, what: "second pod" });
 
@@ -253,15 +273,35 @@ async function runDirect({ stack, upstream, seeded, port, checks }: Scenario): P
   }
 }
 
-async function runRolling({ stack, upstream, seeded, port, checks }: Scenario): Promise<void> {
+async function runRolling({ stack, upstream, seeded, port, checks, oldImage }: Scenario): Promise<void> {
   step("rolling: one old and one new pod");
-  const oldPod = await stack.startPod({ image: options.from, label: "rolling-old", port });
+  const oldPod = await stack.startPod({ image: oldImage, label: "rolling-old", port });
   await oldPod.ready();
   const newPod = await stack.startPod({ image: target, label: "rolling-new" });
   timed({ what: "new pod next to a running old pod, until ready", ms: await newPod.ready() });
 
   const oldAdmin = createClient({ baseUrl: oldPod.baseUrl, headers: seeded.adminHeaders });
   const newAdmin = createClient({ baseUrl: newPod.baseUrl, headers: seeded.adminHeaders });
+  await checks.check("the new pod leaves configs as they are, so the old one can read them", async () => {
+    // It encrypts what 0.x stored in the clear only after ten minutes.
+    await newAdmin.call({ path: "auth/v1/getStrategies" });
+    const stored = await stack.sql({ text: "select data::text from plugin_configs where plugin_id in ('auth-ldap', 'auth') and config_id like '%ldap%'" });
+    expectThat(stored.includes(LDAP_CA), "the certificate of LDAP was rewritten");
+    const strategies = JSON.stringify(await oldAdmin.call({ path: "auth/getStrategies" }));
+    expectThat(strategies.includes("cn=admin,dc=example,dc=com"), strategies.slice(0, 400));
+  });
+  await checks.check("an installed plugin keeps working on the old pod", async () => {
+    const state = await pluginState({ client: oldAdmin, pluginId: NOTES.pluginId });
+    expectThat(state.notes.length === 1 && Bun.deepEquals(state.config, PLUGIN_CONFIG), JSON.stringify(state));
+  });
+  await verifyLeftovers({
+    checks, baseUrl: newPod.baseUrl, adminHeaders: seeded.adminHeaders, stack, upstream, queue: seeded.queue, oldPodRuns: true,
+  });
+  // From here on both use the same queue in Redis.
+  await oldAdmin.call({
+    path: "queue/updateConfiguration",
+    input: { pluginId: "bullmq", config: { host: "host.docker.internal", port: stack.redisPort, keyPrefix: QUEUE_PREFIX, concurrency: 10 } },
+  });
   await checks.check("the old pod keeps serving while the new one runs", async () => {
     const systems = JSON.stringify(await oldAdmin.call({ path: "catalog/getSystems", input: {} }));
     expectThat(systems.includes("Checkout API"), systems.slice(0, 300));
@@ -297,6 +337,12 @@ async function runRolling({ stack, upstream, seeded, port, checks }: Scenario): 
         return true;
       },
     });
+    await Bun.sleep(5000);
+    // 0.x could lose an event to another receiver. Nothing may happen twice.
+    const twice = [0, 1, 2, 3].filter(
+      (index) => upstream.webhooks.filter((hook) => hook.path === seeded.queue.hookPath && hook.body.includes(incidents[index] ?? "")).length > 1,
+    );
+    expectThat(twice.length === 0, `the automation ran twice for ${twice.map((index) => `Rolling ${index}`).join(", ")}`);
     for (const id of incidents) await newAdmin.call({ path: "incident/v1/resolveIncident", input: { id } });
   });
   await checks.check("what one pod writes, the other reads", async () => {
@@ -321,6 +367,15 @@ async function runRolling({ stack, upstream, seeded, port, checks }: Scenario): 
     const rolf = await signIn({ baseUrl: newPod.baseUrl, email: person.email, password: person.password });
     const systems = JSON.stringify(await rolf.call({ path: "catalog/v1/listSystems", input: {} }));
     expectThat(systems.includes("Checkout API"), "the person sees nothing on the new pod");
+  });
+
+  await checks.check("a plugin gets its 1.0 version and a new id while an old pod still runs", async () => {
+    await installPlugin({ admin: newAdmin, plugin: NOTES_RENAMED });
+    const state = await pluginState({ client: newAdmin, pluginId: NOTES_RENAMED.pluginId });
+    expectThat(state.notes.length === 1 && Bun.deepEquals(state.config, PLUGIN_CONFIG), JSON.stringify(state));
+    expectThat(await oldPod.isRunning(), "the old pod stopped");
+    const systems = JSON.stringify(await oldAdmin.call({ path: "catalog/getSystems", input: {} }));
+    expectThat(systems.includes("Checkout API"), systems.slice(0, 300));
   });
 
   step("rolling: the old pod stops");
@@ -362,23 +417,39 @@ async function upgradeCandidate({
   checks,
   label,
   image,
+  candidateImage,
   browser,
 }: Pick<Scenario, "stack" | "upstream" | "port" | "checks"> & {
   candidate: Pod;
   admin: ReturnType<typeof createClient>;
   label: string;
   image: string;
+  candidateImage: string;
   browser: boolean;
 }): Promise<{ pod: Pod; seeded: CandidateSeeded }> {
   let seeded: CandidateSeeded;
+  let queue: QueueSeed;
   try {
     seeded = await seedCandidate({ pod: candidate, upstream, admin });
+    queue = await seedRedisQueue({
+      pod: candidate, admin, stack, image: candidateImage, upstream, versioned: true,
+      runAs: seeded.ids.application ?? "", systemId: seeded.ids.billing ?? "",
+    });
+    // Last: with the id of a built-in plugin the candidate runs until its next start.
+    for (const plugin of [NOTES, CLASHING]) {
+      await installPlugin({ admin, plugin: { ...plugin, api: "rc" } });
+      await pluginState({ client: admin, pluginId: plugin.pluginId, add: `from-${plugin.pluginId}` });
+      await pluginState({ client: admin, pluginId: plugin.pluginId, config: PLUGIN_CONFIG });
+    }
   } finally {
     await keepLogs({ pod: candidate });
   }
   await candidate.stop();
   await keepLogs({ pod: candidate });
   await candidate.remove();
+  await leaveOldJobs({ stack, image: candidateImage, seed: queue, positional: false });
+
+  const since = upstream.webhooks.length;
 
   step(`${label}: -> new`);
   const pod = await stack.startPod({ image, label: `${label}-new`, port, browser });
@@ -390,6 +461,10 @@ async function upgradeCandidate({
     upstream,
     browser,
   });
+  await verifyLeftovers({
+    checks, baseUrl: pod.baseUrl, adminHeaders: seeded.adminHeaders, stack, upstream, queue, since,
+  });
+  await verifyPlugins({ checks, baseUrl: pod.baseUrl, adminHeaders: seeded.adminHeaders, stack, installedOn: "rc" });
   if (!options["no-browser"]) {
     await candidatePass({ checks, baseUrl: pod.baseUrl, seeded, shotsDir: options.logs });
   }
@@ -398,6 +473,14 @@ async function upgradeCandidate({
 
 async function runCandidate({ stack, upstream, seeded, port, checks }: Scenario): Promise<void> {
   step(`candidate: 0.149.0 -> ${options.candidate}`);
+  // The candidate does not start next to a plugin with the id of a built-in one,
+  // so whoever came this far had uninstalled it. It installs its own below.
+  await stack.sql({
+    text: `drop schema if exists plugin_voice cascade; drop schema if exists "plugin_acme-notes" cascade;
+      delete from plugin_configs where plugin_id in ('voice', 'acme-notes'); delete from plugins where name like '@acme/%'`,
+  });
+  // What 0.x left in Redis is for the direct path; the candidate leaves its own.
+  await stack.redis({ command: ["FLUSHDB"] });
   const candidate = await stack.startPod({ image: options.candidate, label: "rc", port });
   await candidate.ready();
   // Let its boot work (follow conversion, role conversion, archive import) finish.
@@ -411,6 +494,7 @@ async function runCandidate({ stack, upstream, seeded, port, checks }: Scenario)
     checks,
     label: "candidate",
     image: target,
+    candidateImage: options.candidate,
     browser: false,
   });
   const satellite = await startOldSatellite({ stack, seeded, port, label: "rc-sat" });
@@ -437,6 +521,7 @@ async function runFreshCandidate({ stack, upstream, port, checks }: Scenario): P
     checks,
     label: "candidate-fresh",
     image: browserTarget,
+    candidateImage: options["candidate-browser"],
     browser: true,
   });
   await checks.check("the admin is not told that 0.x behavior changed here", async () => {
@@ -453,9 +538,9 @@ async function runFreshCandidate({ stack, upstream, port, checks }: Scenario): P
 }
 
 /** Core and satellites are updated independently: the new satellite serves the real old core. */
-async function runNewSatellite({ stack, seeded, port, checks }: Scenario): Promise<void> {
+async function runNewSatellite({ stack, seeded, port, checks, oldImage }: Scenario): Promise<void> {
   step(`new-satellite: ${newSatellite} against ${options.from}`);
-  const oldCore = await stack.startPod({ image: options.from, label: "old-core", port });
+  const oldCore = await stack.startPod({ image: oldImage, label: "old-core", port });
   await oldCore.ready();
   const startedAt = Date.now();
   const satellite = await startSatellite({ image: newSatellite, stack, seeded, port, label: "new-sat" });
@@ -558,26 +643,36 @@ const RUNNERS: Record<PathName, (scenario: Scenario) => Promise<void>> = {
 
 const upstream = await startUpstream();
 const stack = await startStack();
-const stamped = await withNextVersion({ image: options.to, runId: stack.runId });
-const target = stamped.image;
-const stampedBrowser = browserImage ? await withNextVersion({ image: browserImage, runId: stack.runId }) : undefined;
-const browserTarget = stampedBrowser?.image ?? "";
+const cleanUps: (() => Promise<void>)[] = [];
 const stop = async (): Promise<void> => {
   await stack.close();
-  await stamped.cleanUp();
-  await stampedBrowser?.cleanUp();
+  for (const cleanUp of cleanUps) await cleanUp();
   await upstream.close();
 };
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => void stop().finally(() => process.kill(process.pid, "SIGKILL")));
 }
 
+/** The image to start for `image`, removed again at the end. */
+const stamp = async ({ image }: { image: string }): Promise<string> => {
+  const stamped = await withNextVersion({ image, runId: stack.runId });
+  cleanUps.push(stamped.cleanUp);
+  return stamped.image;
+};
+let target = "";
+let browserTarget = "";
+
 const failures: string[] = [];
 try {
+  target = await stamp({ image: options.to });
+  if (browserImage) browserTarget = await stamp({ image: browserImage });
   step(`seed: ${options.from}`);
   const old = await stack.startPod({ image: options.from, label: "seed" });
   timed({ what: "0.149.0 first start, until ready", ms: await old.ready() });
-  const seeded = await seedOld({ pod: old, stack, upstream });
+  const seeded = await seedOld({ pod: old, image: options.from, stack, upstream }).catch(async (error: unknown) => {
+    await keepLogs({ pod: old });
+    throw error;
+  });
   const port = Number(new URL(old.baseUrl).port);
   const satellite = await startOldSatellite({ stack, seeded, port, label: "seed-sat" });
   // A while of real operation: healthy and failing runs, notifications, runs of
@@ -590,8 +685,10 @@ try {
   await satellite.stop();
   await old.stop();
   await keepLogs({ pod: old });
+  const oldImage = await stack.commit({ pod: old, label: "old" });
   await old.remove();
   await satellite.remove();
+  await leaveOldJobs({ stack, image: options.from, seed: seeded.queue, positional: true });
   await stack.snapshot({ name: "seeded" });
 
   for (const name of paths) {
@@ -599,7 +696,7 @@ try {
     upstream.webhooks.length = 0;
     const checks = createChecks();
     try {
-      await RUNNERS[name]({ stack, upstream, seeded, port, checks });
+      await RUNNERS[name]({ stack, upstream, seeded, port, checks, oldImage });
     } catch (error) {
       checks.results.push({ name: "the path completes", error: String(error) });
     }

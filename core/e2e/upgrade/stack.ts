@@ -72,6 +72,13 @@ export interface Stack {
   /** Start over with an empty database and Redis. */
   empty(): Promise<void>;
   redis(args: { command: string[] }): Promise<string>;
+  /** Run a script with the code of an image, next to Postgres and Redis; returns what it printed. */
+  runScript(args: { image: string; script: string; workdir: string; env: Record<string, string> }): Promise<string>;
+  /**
+   * An image of a stopped pod, to start it again later. 0.x installs a plugin
+   * into the container and cannot restore it in a new one.
+   */
+  commit(args: { pod: Pod; label: string }): Promise<string>;
   startPod(args: {
     image: string;
     label: string;
@@ -130,12 +137,15 @@ export async function startStack(): Promise<Stack> {
   const redis = `${runId}-redis`;
   const containers = new Set<string>();
 
+  const committed = new Set<string>();
   const close = async (): Promise<void> => {
     const names = [...containers].toReversed();
     if (names.length > 0) {
       await docker({ args: ["rm", "-fv", ...names], allowFailure: true });
     }
     containers.clear();
+    if (committed.size > 0) await docker({ args: ["rmi", "-f", ...committed], allowFailure: true });
+    committed.clear();
   };
 
   const runningPod = ({ name, baseUrl }: { name: string; baseUrl: string }): Pod => {
@@ -258,6 +268,15 @@ export async function startStack(): Promise<Stack> {
       redisPort,
       sql,
       redis: redisCli,
+      runScript: ({ image, script, workdir, env }) =>
+        docker({
+          args: [
+            "run", "--rm",
+            "--add-host", "host.docker.internal:host-gateway",
+            ...Object.entries(env).flatMap(([key, value]) => ["-e", `${key}=${value}`]),
+            "-w", workdir, "--entrypoint", "bun", image, "-e", script,
+          ],
+        }),
       snapshot: async ({ name }) => {
         await admin({ text: `CREATE DATABASE "snapshot_${name}" TEMPLATE checkstack` });
         for (const [live, kept] of REDIS_DATABASES) await copyRedis({ from: live, to: kept });
@@ -271,6 +290,12 @@ export async function startStack(): Promise<Stack> {
         await admin({ text: "DROP DATABASE IF EXISTS checkstack WITH (FORCE)" });
         await admin({ text: "CREATE DATABASE checkstack" });
         for (const [live] of REDIS_DATABASES) await redisCli({ command: ["-n", String(live), "FLUSHDB"] });
+      },
+      commit: async ({ pod, label }) => {
+        const image = `checkstack-upgrade-test:${runId}-${label}`;
+        committed.add(image);
+        await docker({ args: ["commit", pod.name, image] });
+        return image;
       },
       startPod: async ({ image, label, env = {}, port, browser = false }) => {
         const name = `${runId}-${label}`;

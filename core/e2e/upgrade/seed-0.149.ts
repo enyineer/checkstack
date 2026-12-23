@@ -10,6 +10,8 @@ import { z } from "zod";
 import type { Pod, Stack } from "./stack";
 import type { Upstream } from "./upstream";
 import { createClient, signIn } from "./client";
+import { CLASHING, installPlugin, NOTES, PLUGIN_CONFIG, pluginState } from "./installed-plugins";
+import { seedRedisQueue, type QueueSeed } from "./queue-leftovers";
 
 export const ADMIN = { name: "Ada Admin", email: "ada@example.com", password: "Upgrade-Test-1!" };
 export const MEMBER = { name: "Max Member", email: "max@example.com", password: "Upgrade-Test-2!" };
@@ -18,6 +20,7 @@ export const OPERATOR = { name: "Olga Operator", email: "olga@example.com", pass
 const idSchema = z.object({ id: z.string() });
 const created = (value: unknown): string => idSchema.parse(value).id;
 
+export const LDAP_CA = "-----BEGIN CERTIFICATE-----upgrade-test-----END CERTIFICATE-----";
 export const WAITED_HOOK = "/hook/waited";
 
 export interface Seeded {
@@ -31,6 +34,7 @@ export interface Seeded {
   satellite: { id: string; clientId: string; token: string };
   ids: Record<string, string>;
   webhookPath: string;
+  queue: QueueSeed;
 }
 
 /** The custom role of the seed: one of the three split role rules, one renamed rule, one removed rule. */
@@ -50,10 +54,12 @@ export const CUSTOM_ROLE_RULES = [
 
 export async function seedOld({
   pod,
+  image,
   stack,
   upstream,
 }: {
   pod: Pod;
+  image: string;
   stack: Stack;
   upstream: Upstream;
 }): Promise<Seeded> {
@@ -134,6 +140,8 @@ export async function seedOld({
         defaultRole: "users",
       },
       linkExistingAccountsByEmail: true,
+      // Below the top level behind an optional group: 0.x stored it in the clear.
+      tlsOptions: { rejectUnauthorized: true, ca: LDAP_CA },
     },
   });
   await call("auth/updateStrategy", {
@@ -591,9 +599,20 @@ export async function seedOld({
   // The service account is not part of the manifest; it is assigned in the app.
   await call("automation/updateAutomation", { id: ids.gitAutomation, runAs });
 
+  // --- Plugins installed at runtime -------------------------------------------------------------------------
+  for (const plugin of [NOTES, CLASHING]) {
+    await installPlugin({ admin, plugin: { ...plugin, api: "0.x" }, versioned: false });
+    await pluginState({ client: admin, pluginId: plugin.pluginId, add: `from-${plugin.pluginId}` });
+    await pluginState({ client: admin, pluginId: plugin.pluginId, config: PLUGIN_CONFIG });
+  }
+
   // Time triggers of automations created above register on the next boot.
   await pod.restart();
   await pod.ready();
+
+  const queue = await seedRedisQueue({
+    pod, admin, stack, image, upstream, runAs, systemId: ids.database, versioned: false,
+  });
 
   // A run that waits while the platform is upgraded: its job sits in the queue
   // of the old release and must go on in the new one.
@@ -626,5 +645,6 @@ export async function seedOld({
     satellite: { id: ids.satellite, clientId: ids.satellite, token: satellite.token },
     ids,
     webhookPath,
+    queue,
   };
 }

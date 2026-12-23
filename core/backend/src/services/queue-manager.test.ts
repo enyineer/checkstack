@@ -22,6 +22,7 @@ import type {
   ListJobsResult,
 } from "@checkstack/queue-api";
 import {
+  redactConfigSecrets,
   unregisterAllRegistriesByOwner,
   type ConfigService,
   type Logger,
@@ -198,7 +199,11 @@ function memoryConfigService(): ConfigService & {
       store.set(id, data);
     },
     get: async ({ id }) => store.get(id) as never,
-    getRedacted: async () => undefined,
+    getRedacted: async <T,>({ id, config }: { id: string; config: Versioned<T> }) => {
+      if (!store.has(id)) return;
+      const data = z.record(z.string(), z.unknown()).parse(store.get(id));
+      return redactConfigSecrets({ schema: config.schema, data }) as Partial<T>;
+    },
     delete: async ({ id }) => {
       store.delete(id);
     },
@@ -613,7 +618,7 @@ describe("QueueManagerImpl - a saved config above a tightened limit", () => {
       configSchema: z.object({
         host: z.string().max(maxHost).describe("Host"),
         password: secret().max(200).optional().describe("Password"),
-        concurrency: z.number().default(10).describe("Concurrency"),
+        concurrency: z.number().min(1).max(100).default(10).describe("Concurrency"),
       }),
       queueFactory: () => new FakeQueue({}),
     });

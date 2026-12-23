@@ -63,6 +63,7 @@
       "logSandboxStartupReadiness": "function",
       "meetsThreshold": "function",
       "packDir": "function",
+      "packageSync": "const",
       "parseBunAudit": "function",
       "parseBunLock": "function",
       "performInstall": "function",

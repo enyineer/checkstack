@@ -22,7 +22,7 @@ describe("registerHttpHandler called the 0.x way", () => {
     const rpc = await registry.get(coreServices.rpc, { pluginId: "acme" });
     const handler = async () => new Response("ok");
     expect(() => Reflect.apply(rpc.registerHttpHandler, rpc, [handler, "/hook"])).toThrow(
-      "Plugin 'acme' calls registerHttpHandler(handler, path). Since Checkstack 1.0 it takes one object",
+      /^Plugin 'acme' .*Since Checkstack 1\.0 it takes one object/,
     );
     expect(() => rpc.registerHttpHandler({ handler, path: "/hook" })).not.toThrow();
   });

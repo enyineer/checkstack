@@ -1,6 +1,7 @@
 import {
   reconcileToHash,
   createReconcileFsDeps,
+  packageSync,
 } from "@checkstack/script-packages-backend";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -72,7 +73,7 @@ export class SatelliteScriptPackages {
         const target = this.pendingHash;
         if (target === undefined || target === this.readyHash) break;
         this.pendingHash = undefined;
-        await this.reconcileOnce(target);
+        await packageSync.track({ work: this.reconcileOnce(target) });
       }
     } finally {
       this.running = false;

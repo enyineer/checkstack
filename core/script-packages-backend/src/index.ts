@@ -70,6 +70,7 @@ import { runInstallNow } from "./install-controller";
 import { createCentralResolver } from "./resolver";
 import { resolveRegistryRequestConfig } from "./registry-request-config";
 import { createReconcileFsDeps } from "./reconcile-fs";
+import { packageSync } from "./package-sync";
 import { reconcileToHash } from "./reconciler";
 import { serializeCalls } from "./serialize";
 import { convergeOnStartup } from "./reconcile-self-heal";
@@ -111,6 +112,9 @@ let storedEmitChanged: ((lockfileHash: string) => Promise<void>) | undefined;
 let storedEmitSandboxPolicyChanged:
   | ((policy: SandboxPolicy) => Promise<void>)
   | undefined;
+
+// Scripts wait for the packages from init until the sync below has ended.
+let finishStartupSync: (() => void) | undefined;
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -164,6 +168,7 @@ export default createBackendPlugin({
         secrets,
         storage,
       }) => {
+        finishStartupSync = packageSync.begin();
         // Problem kinds are contributed from init (register() only declares).
         vulnerabilityProblems.registerOn({ extensionPoint: env.getExtensionPoint(problemKindExtensionPoint), logger });
         // The installed tree is one resource with no per-object grants: a
@@ -564,10 +569,12 @@ export default createBackendPlugin({
             logger,
             fetchBlob: (input) => archives.fetchBlob(input),
           });
-          await reconcileToHash({
-            lockfileHash: input.lockfileHash,
-            manifest: input.manifest,
-            deps,
+          await packageSync.track({
+            work: reconcileToHash({
+              lockfileHash: input.lockfileHash,
+              manifest: input.manifest,
+              deps,
+            }),
           });
         });
 
@@ -615,6 +622,8 @@ export default createBackendPlugin({
           logger.error(
             `Startup script-package reconcile failed: ${extractErrorMessage(error)}`,
           );
+        } finally {
+          finishStartupSync?.();
         }
 
         // Scheduled recurring vulnerability audit: run `bun audit` against the
@@ -696,6 +705,7 @@ export {
   BlobIntegrityError,
   BlobUnavailableError,
 } from "./blob-hash";
+export { packageSync } from "./package-sync";
 export { computeMissingBlobs } from "./reconcile-diff";
 export { atomicSymlinkSwap, readCurrentTarget } from "./atomic-symlink";
 export {

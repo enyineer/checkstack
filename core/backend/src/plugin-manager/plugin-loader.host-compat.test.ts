@@ -173,6 +173,7 @@ function dbReturning(rows: Row[]) {
   });
   return {
     select: () => ({ from: () => ({ where: () => result }) }),
+    update: () => ({ set: () => ({ where: async () => {} }) }),
   } as never;
 }
 

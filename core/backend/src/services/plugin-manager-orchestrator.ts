@@ -717,13 +717,13 @@ export async function previewUninstallOriginator({
   db: Db;
 }): Promise<UninstallPreview> {
   const { target, rows, installed } = await uninstallScope({ pluginName, db });
-  const { pluginIds, schemasToDrop, schemasKept } = dataTargets({ rows, installed });
+  const { configOwners, schemasToDrop, schemasKept } = dataTargets({ rows, installed });
   const [configs] =
-    pluginIds.length > 0
+    configOwners.length > 0
       ? await db
           .select({ count: sql<string>`count(*)` })
           .from(pluginConfigs)
-          .where(inArray(pluginConfigs.pluginId, pluginIds))
+          .where(inArray(pluginConfigs.pluginId, configOwners))
       : [];
   const siblings = rows.map((row) => row.name);
   return uninstallPreviewSchema.parse({
@@ -872,10 +872,10 @@ async function uninstallLocked({
           rootLogger.info(`   -> Dropped schema: ${schema}`);
         }
       }
-      if (deleteConfigs && targets.pluginIds.length > 0) {
+      if (deleteConfigs && targets.configOwners.length > 0) {
         await db
           .delete(pluginConfigs)
-          .where(inArray(pluginConfigs.pluginId, targets.pluginIds));
+          .where(inArray(pluginConfigs.pluginId, targets.configOwners));
       }
       const store = await registry.get(
         hostServices.pluginArtifactStore,
