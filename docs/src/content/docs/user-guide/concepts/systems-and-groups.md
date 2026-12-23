@@ -13,7 +13,7 @@ Every system carries:
 
 - A **name** (required) and an optional **description**.
 - **Contacts**, which are either platform users or free-form mailboxes (email addresses). Contacts surface on the system page so anyone responding to an incident knows who owns it.
-- **Links**, which are free-form URL hotlinks (runbooks, Jira boards, dashboards) shown alongside the system.
+- **Links** (runbooks, Jira boards, dashboards) shown alongside the system.
 - Membership in zero or more **Groups**.
 
 > [!TIP]

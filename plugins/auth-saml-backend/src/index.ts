@@ -268,7 +268,7 @@ const samlConfigV3 = samlConfigV2.extend({
 });
 
 // SAML Configuration Schema V4 - Drops `linkExistingAccountsByEmail`: a SAML
-// login is never linked to an existing user by email any more. Users who
+// login is never linked to an existing user by email anymore. Users who
 // relied on it get an admin-approved link request instead (or Connect).
 // Only metadata (sections, labels, help) is added on top: every field keeps the
 // type, bounds and default it has in V2, so stored configs are unchanged.

@@ -131,7 +131,7 @@ test.describe("integrations & connections", () => {
     await expect(blockers).not.toContainText("Enter a connection name");
     await expect(blockers).toContainText(/Bot access token/);
 
-    // Fill the required secret field => nothing blocks the save any more. We
+    // Fill the required secret field => nothing blocks the save anymore. We
     // do NOT submit (that would attempt a real connection); the point is that
     // client-side validation gates the action.
     await page.getByRole("textbox", { name: /Bot access token/ }).fill("test-bot-token");

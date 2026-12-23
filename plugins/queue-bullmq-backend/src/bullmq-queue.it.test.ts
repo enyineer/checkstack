@@ -215,7 +215,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)("BullMQQueue (real Redis)", () => {
       const start = Date.now();
       await expect(queue.enqueue({ data: "during" })).rejects.toThrow();
       expect(Date.now() - start).toBeLessThan(10_000);
-      // Once it has been down for long enough, nobody waits any more.
+      // Once it has been down for long enough, nobody waits anymore.
       await sleep(5500);
       const again = Date.now();
       await expect(queue.enqueue({ data: "during" })).rejects.toThrow();
@@ -324,7 +324,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)("BullMQQueue (real Redis)", () => {
       unusedQueueMs: 1500,
     };
 
-    it("deletes a queue nobody opens any more, and only that", async () => {
+    it("deletes a queue nobody opens anymore, and only that", async () => {
       const gone = open({ name: "gone", timings });
       await collect({ queue: gone, group: "g" });
       await gone.scheduleRecurring({

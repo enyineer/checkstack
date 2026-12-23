@@ -705,7 +705,7 @@ export class RuntimePlugins {
         code: "CSP714",
         message:
           `Plugin '${name}' ${versionOf(rows)} did not start: ${extractErrorMessage(cause)} ` +
-          `It has a new plugin id ('${newId}') and its data was moved there, so version ${versionOf(previous.plugin.rows)} cannot run any more. ` +
+          `It has a new plugin id ('${newId}') and its data was moved there, so version ${versionOf(previous.plugin.rows)} cannot run anymore. ` +
           `The plugin is not running on this instance; its data is kept. Restart the instance, or install a version that works.`,
         cause,
       });

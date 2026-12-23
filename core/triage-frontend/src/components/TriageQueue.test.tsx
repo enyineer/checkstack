@@ -162,7 +162,7 @@ describe("TriageQueue", () => {
     expect(
       checkout.getByRole("link", { name: "View system: checkout-api" }).getAttribute("href"),
     ).toBe("/systems/s1");
-    expect(within(rowOf(view, "b")).getByText("Acked by Nico")).toBeTruthy();
+    expect(within(rowOf(view, "b")).getByText("Nico is handling it")).toBeTruthy();
   });
 
   it("puts acknowledged rows below the rest and dims them", async () => {

@@ -277,7 +277,7 @@ describe("template expressions", () => {
     expect(withEnd(new Date(Date.now() + 60 * 60_000).toISOString())).toBe(true);
     // Upstream ended on schedule: the dependent window ended with it.
     expect(withEnd(new Date(Date.now() - 60_000).toISOString())).toBe(false);
-    // Nothing relies on swallowing a failure any more.
+    // Nothing relies on swallowing a failure anymore.
     expect(JSON.stringify(extendMaintenanceToDependentSystem.definition)).not.toContain(
       "continue_on_error",
     );

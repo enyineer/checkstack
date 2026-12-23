@@ -271,7 +271,7 @@ export function createPluginJobs({
     for (const jobId of orphans) {
       await queue.cancelRecurring({ jobId });
       logger.info(
-        `Canceled orphaned schedule '${jobId}' on queue '${binding.queue}': no job of plugin '${pluginId}' claims it any more.`,
+        `Canceled orphaned schedule '${jobId}' on queue '${binding.queue}': no job of plugin '${pluginId}' claims it anymore.`,
       );
     }
   };

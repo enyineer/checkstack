@@ -192,6 +192,7 @@ const ADD_CREATED = new RegExp(`(?:^|["'\`>{(?:]\\s*|\\n\\s*)Add (?:an? |your fi
 const ADDS_EXISTING: Readonly<Record<string, string>> = {
   "core/auth-frontend/src/components/TeamAccessEditor.tsx": "gives an existing team access",
   "core/catalog-frontend/src/components/ContactsEditor.tsx": "makes an existing user a contact",
+  "core/dashboards-frontend/src/components/PinnedDashboardsSection.tsx": "pins an existing dashboard to home",
   "core/healthcheck-frontend/src/components/rules/RuleEditor.tsx": "adds a group of rules to the rules on screen",
   "core/ui/src/components/DynamicForm/SecretEnvEditor.tsx": "maps an existing secret to a variable",
 };

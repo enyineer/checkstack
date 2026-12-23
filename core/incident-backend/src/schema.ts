@@ -45,7 +45,7 @@ export const incidentHealthOverrideEnum = pgEnum("incident_health_override", [
 ]);
 
 /**
- * Audience for an incident update or hotlink. Filtered server-side on the read
+ * Audience for an incident update or link. Filtered server-side on the read
  * path: anonymous / public-status-page reads see only `public`; authenticated
  * non-managers additionally see `logged_in`; managers see everything.
  */
@@ -151,7 +151,7 @@ export const incidentUpdates = pgTable(
 );
 
 /**
- * Hotlinks attached to an incident — e.g. a Jira ticket, runbook, or chat
+ * Links attached to an incident — e.g. a Jira ticket, runbook, or chat
  * thread. Free-form URL + optional human label.
  */
 export const incidentLinks = pgTable(

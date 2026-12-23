@@ -45,7 +45,7 @@ Click **Schedule maintenance** in the save bar at the bottom of the page (or pre
 Each affected system's page now lists the window on its **Incidents** tab (`/systems/<id>/incidents?kind=maintenance`). On Home, the window appears under **Your tasks** for people whose systems it touches once it starts within a day.
 
 > [!NOTE]
-> The editor carries only the fields that save together (title, description, schedule, affected systems, and notification suppression). To change them later, click **Edit** on the maintenance's page (or the row's edit action in the list), which opens `/maintenance/<id>/edit`. Status updates, hotlinks, and team access are living data that you manage on the maintenance's page (`/maintenance/<id>`); each change there saves immediately.
+> The editor carries only the fields that save together (title, description, schedule, affected systems, and notification suppression). To change them later, click **Edit** on the maintenance's page (or the row's edit action in the list), which opens `/maintenance/<id>/edit`. Status updates, links, and team access are living data that you manage on the maintenance's page (`/maintenance/<id>`); each change there saves immediately.
 
 ## 5. Recurring vs one-off windows
 

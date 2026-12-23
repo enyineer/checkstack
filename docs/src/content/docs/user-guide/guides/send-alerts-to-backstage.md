@@ -123,6 +123,6 @@ A team manager can also point a team's alerts at a Backstage group, so everyone 
 ## Upgrading from an earlier release
 
 - A Backstage user you saved in the channel settings keeps receiving alerts.
-- People who saved nothing used to get alerts at a user guessed from their email. That guess is not used any more: it stays active only when the catalog confirms it for that person's verified email. Everyone else sees a suggestion and an in-app prompt.
+- People who saved nothing used to get alerts at a user guessed from their email. That guess is not used anymore: it stays active only when the catalog confirms it for that person's verified email. Everyone else sees a suggestion and an in-app prompt.
 - If Backstage cannot be reached during the upgrade, nothing changes and the check retries.
 - The channel setting **Default entity prefix** is now **Legacy entity prefix** and only affects that one-time upgrade check.

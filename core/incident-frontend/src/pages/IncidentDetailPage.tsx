@@ -155,7 +155,7 @@ const IncidentDetailPageContent: React.FC = () => {
     },
   });
 
-  // Hotlink mutations - self-persisting on this detail page (moved off the edit
+  // Link mutations - self-persisting on this detail page (moved off the edit
   // dialog). Each refetches the incident so the links list reflects the change.
   const addLinkMutation = incidentClient.addLink.useMutation({
     toast: { fail: "Could not add the link" },

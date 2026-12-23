@@ -111,7 +111,7 @@ export function effectiveFieldConfig({
  * did not set is written only when the person changed it away from the
  * default, so opening a row never turns defaults into overrides. A cleared
  * key (`undefined`, e.g. Behavior "None") falls back to the default. Returns
- * `undefined` when nothing is overridden any more.
+ * `undefined` when nothing is overridden anymore.
  */
 export function nextFieldOverride({
   override,

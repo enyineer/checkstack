@@ -84,7 +84,7 @@ you can tell them apart in the downtime history.
 | **Monitors > SLOs** (`/slos`) | One table of every objective: status, system, target, error budget left and burn rate, worst first. **New SLO** and the row actions (edit, delete) appear when you hold the SLO manage permission or manage the system through a team. Add `?system=<id>` to the URL to list one system's objectives. |
 | **New SLO** (`/slos/new`) | The SLO editor for a new objective. Add `?system=<id>` to preselect the system. |
 | **An objective's page** (`/slos/<id>`) | Drill into one objective: trend, downtime timeline, attribution, streaks. **Edit SLO** in the header opens the editor. |
-| **Edit SLO** (`/slos/<id>/edit`) | The SLO editor for an existing objective. |
+| **SLO editor** (`/slos/<id>/edit`) | The SLO editor for an existing objective. |
 | **System page, SLOs tab** (`/systems/<id>/slos`) | The system's objectives and their error budgets. **New SLO** in the system's header menu opens the editor with the system preselected. |
 
 The **Monitors** landing page shows how many SLOs are breaching. The old management URL, `/slos/config`, redirects to `/slos`, and `/slos?action=create` opens `/slos/new`.

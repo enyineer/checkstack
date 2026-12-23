@@ -41,7 +41,7 @@ export const IncidentHealthOverrideEnum = z.enum(["degraded", "unhealthy"]);
 export type IncidentHealthOverride = z.infer<typeof IncidentHealthOverrideEnum>;
 
 /**
- * Audience for an incident update or hotlink.
+ * Audience for an incident update or link.
  *
  * - `public`: visible to everyone, including anonymous visitors and the public
  *   status page.
@@ -145,14 +145,14 @@ export const IncidentUpdateSchema = z.object({
 export type IncidentUpdate = z.infer<typeof IncidentUpdateSchema>;
 
 /**
- * Free-form hotlink attached to an incident (e.g. Jira ticket, runbook).
+ * Free-form link attached to an incident (e.g. Jira ticket, runbook).
  */
 export const IncidentLinkSchema = z.object({
   id: z.string(),
   incidentId: z.string(),
   label: z.string().nullable(),
   url: z.string(),
-  /** Audience for this hotlink; see {@link IncidentVisibilityEnum}. */
+  /** Audience for this link; see {@link IncidentVisibilityEnum}. */
   visibility: IncidentVisibilityEnum,
   createdAt: z.date(),
 });
@@ -168,7 +168,7 @@ export const AddIncidentLinkInputSchema = z.object({
 export type AddIncidentLinkInput = z.infer<typeof AddIncidentLinkInputSchema>;
 
 /**
- * Edit an existing hotlink in place. Scoped by `incidentId` in the handler
+ * Edit an existing link in place. Scoped by `incidentId` in the handler
  * (anti-spoof, mirrors removeLink). Only the provided fields change; omitting a
  * field leaves it unchanged.
  */
@@ -184,7 +184,7 @@ export type UpdateIncidentLinkInput = z.infer<
 >;
 
 /**
- * Full incident detail with systems, updates, and hotlinks
+ * Full incident detail with systems, updates, and links
  */
 export const IncidentDetailSchema = IncidentWithSystemsSchema.extend({
   updates: z.array(IncidentUpdateSchema),

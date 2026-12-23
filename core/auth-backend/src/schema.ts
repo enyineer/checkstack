@@ -200,7 +200,7 @@ export const userRole = pgTable(
 
 /**
  * LEGACY (pre-1.0 "Users" role): authenticated default rules an admin had
- * removed from the old default role. Nothing writes it any more; the one-time
+ * removed from the old default role. Nothing writes it anymore; the one-time
  * role conversion reads it to decide whether the old "Users" role was
  * customized. Kept (not dropped) so a rolling deploy with pods still on the old
  * release keeps working; a later release can drop it.

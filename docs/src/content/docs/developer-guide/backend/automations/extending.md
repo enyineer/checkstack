@@ -80,7 +80,7 @@ setup: async ({ config, identity, fire }) => {
   const watcher = watchFolder({ path: config.path, onChange: (file) => fire({ file }) });
   return async ({ reason }) => {
     await watcher.close(); // this process stops in both cases
-    // Shared state only when no automation uses it any more:
+    // Shared state only when no automation uses it anymore:
     if (reason === "removed") await forgetCursor({ id: identity.automationId });
   };
 },

@@ -104,7 +104,7 @@ const problemsApi = mockApi(ProblemsApi, {
 });
 
 describe("Home triage queue", () => {
-  it("shows a failed issues read as 'Couldn't check' with a Retry, never zeros or all clear", async () => {
+  it("shows a failed issues read as 'Could not check' with a Retry, never zeros or all clear", async () => {
     const view = await renderPlugin({
       ui: home,
       as: userPersona({ rules: [issuesRule] }),
@@ -120,7 +120,7 @@ describe("Home triage queue", () => {
         }),
       ],
     });
-    expect(await view.findByText("Couldn't check")).toBeTruthy();
+    expect(await view.findByText("Could not check")).toBeTruthy();
     expect(view.getByRole("button", { name: "Retry" })).toBeTruthy();
     expect(view.queryByRole("group", { name: "Health verdict" })).toBeNull();
     expect(view.queryByText(/systems you can see are up/)).toBeNull();

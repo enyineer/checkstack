@@ -1231,7 +1231,7 @@ export class MaintenanceService {
   }
 
   /**
-   * Add a hotlink to a maintenance.
+   * Add a link to a maintenance.
    */
   async addLink(input: AddMaintenanceLinkInput): Promise<MaintenanceLink> {
     const id = generateId();
@@ -1259,7 +1259,7 @@ export class MaintenanceService {
   }
 
   /**
-   * Edit a hotlink in place. Scoped by `maintenanceId` (anti-spoof, mirrors
+   * Edit a link in place. Scoped by `maintenanceId` (anti-spoof, mirrors
    * `removeLink`): a link belonging to a different maintenance cannot be edited
    * by pairing its id with a maintenance the caller manages. Only the provided
    * fields change; returns the updated row, or undefined if the pair did not
@@ -1308,7 +1308,7 @@ export class MaintenanceService {
   }
 
   /**
-   * Remove a hotlink. Returns the parent maintenanceId so the caller can
+   * Remove a link. Returns the parent maintenanceId so the caller can
    * invalidate the right cache entry, or undefined if the link did not
    * exist.
    */

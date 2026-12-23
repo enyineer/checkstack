@@ -432,7 +432,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   label="schedule"
                 />
                 {/* A check that has gone quiet is showing a status nobody is
-                    verifying any more, so the age is warned rather than stated
+                    verifying anymore, so the age is warned rather than stated
                     flatly - otherwise a dead probe reads like a passing one. */}
                 <BannerStat
                   value={

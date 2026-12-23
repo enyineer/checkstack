@@ -850,7 +850,7 @@ async function uninstallLocked({
     },
   });
 
-  // 2. Nobody uses it any more: remove what belongs to it.
+  // 2. Nobody uses it anymore: remove what belongs to it.
   await step({
     phase: "destructive-cleanup",
     run: async () => {

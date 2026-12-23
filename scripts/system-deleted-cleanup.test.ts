@@ -88,7 +88,7 @@ describe("deleting a catalog system cleans up every plugin that stores its id", 
     expect(unclassified).toEqual([]);
   });
 
-  test("no classified plugin has gone stale (no system column any more)", async () => {
+  test("no classified plugin has gone stale (no system column anymore)", async () => {
     const discovered = new Set(await discoverSystemReferencingPlugins());
     const stale = Object.keys(PLUGINS).filter((plugin) => !discovered.has(plugin));
     expect(stale).toEqual([]);

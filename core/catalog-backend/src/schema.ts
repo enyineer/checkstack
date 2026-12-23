@@ -163,7 +163,7 @@ export const systemsEnvironments = pgTable(
 );
 
 /**
- * Free-form hotlinks attached to a system — e.g. Jira board, dashboard URL,
+ * Free-form links attached to a system — e.g. Jira board, dashboard URL,
  * runbook. Sits alongside contacts but is purely URL-based, no user/email.
  */
 export const systemLinks = pgTable(

@@ -5,7 +5,7 @@
  * Only the one-time role conversion (`role-conversion.ts`) reads it, to tell an
  * UNCUSTOMIZED old Users role (its members move to Viewer) from a customized one
  * (kept exactly). The flag itself no longer exists on rules: nothing grants
- * access by default any more, new users get the Viewer preset. The list is
+ * access by default anymore, new users get the Viewer preset. The list is
  * intentionally static: a database upgraded from an old version holds the old
  * Users role as it was, so the rules a NEW release adds must not count.
  *

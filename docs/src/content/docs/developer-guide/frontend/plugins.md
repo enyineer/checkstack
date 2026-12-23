@@ -288,7 +288,7 @@ export const MyfeatureListPage = () => {
 
   // Mutations invalidate this plugin's queries on success: no manual refetch.
   const deleteItem = client.deleteItem.useMutation({
-    toast: { ok: "Item deleted", fail: "Failed to delete item" },
+    toast: { ok: "Item deleted.", fail: "Could not delete the item" },
   });
 
   const onDelete = async (item: { id: string; name: string }) => {
@@ -328,7 +328,7 @@ A control the caller may not use should be hidden or disabled by the same rule t
 
 ```tsx
 const create = client.createItem.useGatedMutation({
-  toast: { ok: "Item created", fail: "Failed to create item" },
+  toast: { ok: "Item created.", fail: "Could not create the item" },
 });
 // create.allowed and create.accessLoading come with the mutation result.
 

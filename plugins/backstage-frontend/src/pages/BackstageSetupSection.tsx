@@ -480,7 +480,7 @@ function TeamSyncPlanView({ plan }: { plan: TeamSyncPlan }): React.ReactElement 
       )}
       {plan.orphanTeamIds.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          {plan.orphanTeamIds.length} managed team(s) no group maps to any more. They are kept for
+          {plan.orphanTeamIds.length} managed team(s) no group maps to anymore. They are kept for
           review.
         </p>
       )}

@@ -285,7 +285,7 @@ export function createTimeTriggerScheduler({
 
 /**
  * Handle one tick, on whichever instance received it. `fire` starts the run and
- * says whether the automation still wants it; a schedule nobody wants any more
+ * says whether the automation still wants it; a schedule nobody wants anymore
  * is canceled.
  */
 export async function runTimeTriggerTick({

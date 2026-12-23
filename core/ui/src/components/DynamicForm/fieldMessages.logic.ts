@@ -444,7 +444,7 @@ export function problemFromIssue({
     return { path, kind: "other", message: own ?? "Choose one of the options." };
   }
   if (code === "unrecognized_keys") {
-    return { path, kind: "other", message: "This has settings that do not exist (any more)." };
+    return { path, kind: "other", message: "This has settings that do not exist (anymore)." };
   }
   // Only an author writes the text of a `custom` issue.
   if (code === "custom") return { path, kind: "format", message: issue.message };

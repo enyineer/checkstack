@@ -175,13 +175,13 @@ const columns: ListColumns<Row> = {
 ## Mutation toasts
 
 Report a mutation's outcome with the `toast` option of `useMutation`, not
-with hand-written `onSuccess` / `onError` handlers. `ok` is a verb phrase
-(or a function of the result), `fail` is the action; the failure toast reads
+with hand-written `onSuccess` / `onError` handlers. `ok` is a short sentence with a full stop
+(or a function of the result), `fail` is "Could not ..." without one; the failure toast reads
 `"{fail}: {error message}"`, truncated to 100 characters.
 
 ```tsx
 const create = healthCheckClient.create.useMutation({
-  toast: { ok: "Check created", fail: "Failed to create check" },
+  toast: { ok: "Health check created.", fail: "Could not create the health check" },
 });
 ```
 
@@ -445,9 +445,10 @@ Render dates with `formatDate` / `formatDateTime` from `@checkstack/ui`: they ap
 
 ## Toast voice convention
 
-The failure toast is `"{action}: {message}"`; the action is a verb phrase
-ending **without** a colon, because the `": "` separator is added for you.
-Set it on the mutation (`toast: { fail: "Failed to create secret" }`). For a
+The failure toast is `"{action}: {message}"`; the action is always "Could not
+{verb} {thing}", ending **without** a colon, because the `": "` separator is
+added for you. Set it on the mutation
+(`toast: { fail: "Could not create the secret" }`). For a
 flow that is not a single mutation use `withToast`, which applies the same
 voice and the same 100-character truncation.
 
@@ -457,12 +458,12 @@ import { useToast, withToast } from "@checkstack/ui";
 const toast = useToast();
 
 const saved = await withToast(toast, updateConfig(payload), {
-  ok: "Configuration saved",
-  fail: "Failed to save configuration",
+  ok: CHANGES_SAVED, // "Changes saved.", from @checkstack/common
+  fail: "Could not save the configuration",
 });
 ```
 
-Leave terse one-liners like `toast.error("Title is required")` alone.
+See [Sentences that repeat](/checkstack/developer-guide/frontend/plugin-ux-hooks/#sentences-that-repeat) for the helpers behind these texts.
 
 ## Disclosures
 

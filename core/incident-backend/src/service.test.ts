@@ -271,7 +271,7 @@ describe("IncidentService.getIncident (batched detail read)", () => {
           createdBy: null,
         },
       ],
-      // 4th: hotlinks.
+      // 4th: links.
       [
         {
           id: "lnk-1",

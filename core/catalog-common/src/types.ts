@@ -46,7 +46,7 @@ export const SystemContactSchema = z.discriminatedUnion("type", [
 ]);
 export type SystemContact = z.infer<typeof SystemContactSchema>;
 
-// System Links — free-form hotlinks attached to a system (Jira board, dashboards, etc.)
+// System Links — free-form links attached to a system (Jira board, dashboards, etc.)
 export const SystemLinkSchema = z.object({
   id: z.string(),
   systemId: z.string(),

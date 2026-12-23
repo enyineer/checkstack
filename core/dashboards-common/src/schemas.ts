@@ -253,7 +253,7 @@ export const HomePinsSchema = z.object({
   source: HomePinsSourceSchema,
   /**
    * The dashboards Home shows below the triage list, in order. Pins the caller
-   * cannot open (any more) are left out.
+   * cannot open (anymore) are left out.
    */
   dashboards: z.array(DashboardSummarySchema),
   /** The organization's default pins the caller can open, in order. */

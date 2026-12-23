@@ -78,7 +78,7 @@ import {
  * "Open incident"), `/incidents/:incidentId/edit` changes one. One scrolling
  * page, sections in the order a responder decides them, one Save.
  *
- * Status updates, hotlinks and team access are living data that save as you
+ * Status updates, links and team access are living data that save as you
  * go on the incident page; this editor holds only the deferred-save fields.
  */
 const IncidentEditorPageContent: React.FC = () => {

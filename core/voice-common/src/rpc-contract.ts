@@ -509,7 +509,7 @@ export const voiceContract = {
       ],
     },
     ai: {
-      label: "Add pronunciation",
+      label: "Create pronunciation",
       effect: "mutate",
       description:
         "Add a pronunciation for a word that voice calls mispronounce.",

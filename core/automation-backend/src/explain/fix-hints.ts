@@ -57,7 +57,7 @@ const RULES: readonly Rule[] = [
   {
     pattern: /\b404\b|not found/i,
     hint: {
-      reason: "The thing the step points at does not exist (any more).",
+      reason: "The thing the step points at does not exist (anymore).",
       suggestion:
         "Check the id, key or URL the step uses. If it comes from the trigger, look at the payload on this page.",
     },

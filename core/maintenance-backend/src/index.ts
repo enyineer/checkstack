@@ -439,7 +439,7 @@ export default createBackendPlugin({
                   message: "Maintenance started automatically",
                   statusChange: "in_progress",
                   // The window's own time, not the (late) job's: after a long
-                  // downtime nobody is told about it any more.
+                  // downtime nobody is told about it anymore.
                   occurredAt: new Date(maintenance.startAt),
                 });
                 logger.info(
@@ -464,7 +464,7 @@ export default createBackendPlugin({
                   message: "Maintenance completed automatically",
                   statusChange: "completed",
                   // The window's own time, not the (late) job's: after a long
-                  // downtime nobody is told about it any more.
+                  // downtime nobody is told about it anymore.
                   occurredAt: new Date(maintenance.endAt),
                 });
                 logger.info(

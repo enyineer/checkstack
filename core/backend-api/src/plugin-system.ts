@@ -315,7 +315,7 @@ export type BackendPluginRegistry = {
    * and the job `id` (pin them with `names` when the job predates the
    * convention), schedules it under a stable key so N pods keep exactly one
    * schedule, catches and logs failures, and cancels schedules of this plugin
-   * that no job claims any more. Call it from `init` or `register`; the job is
+   * that no job claims anymore. Call it from `init` or `register`; the job is
    * activated once every plugin has initialized.
    */
   registerJob: (job: JobDefinition) => void;

@@ -552,7 +552,7 @@ export const catalogContract = {
   addSystemLink: proc({
     gitops: { kind: "System", idParam: "systemId" },
     docs: {
-      summary: "Add a hotlink (runbook, dashboard, repo) to a system",
+      summary: "Add a link (runbook, dashboard, repo) to a system",
       sideEffects: [
         "Stores the link and invalidates the system's cached links.",
       ],

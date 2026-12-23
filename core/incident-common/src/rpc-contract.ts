@@ -519,10 +519,10 @@ export const incidentContract = {
     .input(z.object({ id: ResourceIdSchema, message: z.string().max(10_000).optional() }))
     .output(IncidentWithSystemsSchema),
 
-  /** Add a hotlink (e.g. Jira ticket, runbook) to an incident */
+  /** Add a link (e.g. Jira ticket, runbook) to an incident */
   addLink: proc({
     docs: {
-      summary: "Attach a hotlink (ticket, runbook) to an incident",
+      summary: "Attach a link (ticket, runbook) to an incident",
       sideEffects: [
         "Stores the link and invalidates the incident caches.",
       ],
@@ -537,7 +537,7 @@ export const incidentContract = {
     ai: {
       label: "Add incident link",
       effect: "mutate",
-      description: "Attach a hotlink (e.g. Jira ticket, runbook, status page) to an incident with an optional label and a URL. Find the incidentId with the incident read tools first.",
+      description: "Attach a link (e.g. Jira ticket, runbook, status page) to an incident with an optional label and a URL. Find the incidentId with the incident read tools first.",
       preview: {
         summary: "Add link[ \"{input.label}\"] ({input.url}) to incident {input.incidentId}.",
       },
@@ -552,7 +552,7 @@ export const incidentContract = {
     .output(IncidentLinkSchema),
 
   /**
-   * Edit a hotlink in place. Object-scoped on the OWNING incident via
+   * Edit a link in place. Object-scoped on the OWNING incident via
    * `incidentId` (mirrors removeLink), so a team-scoped incident manager may
    * edit links on their own incident without the global rule. The handler
    * additionally scopes the update by `incidentId`, so a link id cannot be
@@ -583,7 +583,7 @@ export const incidentContract = {
     .input(UpdateIncidentLinkInputSchema)
     .output(IncidentLinkSchema),
 
-  /** Remove a hotlink from an incident */
+  /** Remove a link from an incident */
   removeLink: proc({
     docs: {
       summary: "Remove a link from an incident",
@@ -598,7 +598,7 @@ export const incidentContract = {
     ai: {
       label: "Remove incident link",
       effect: "destructive",
-      description: "Remove a hotlink from an incident by link id and its owning incidentId. Destructive and cannot be undone. Find the link id and incidentId by reading the incident's details first.",
+      description: "Remove a link from an incident by link id and its owning incidentId. Destructive and cannot be undone. Find the link id and incidentId by reading the incident's details first.",
       preview: {
         summary: "Remove link {input.id} from incident {input.incidentId}. This is permanent.",
       },

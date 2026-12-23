@@ -424,7 +424,7 @@ Annotate the return type with `ContractRouter<typeof contract>`, as above, so th
 
 ### The signed-in user
 
-`RealUser` (`context.user` of a signed-in person) lists every field it has: `id`, `email`, `name`, `accessRules`, `roles`, `teamIds` and `credential`. It has no index signature any more, so a misspelled field no longer compiles, and other columns of the user record are not on it. `credential` is set when a personal access token or an OAuth token signed the request in; check it before you let a request create another credential:
+`RealUser` (`context.user` of a signed-in person) lists every field it has: `id`, `email`, `name`, `accessRules`, `roles`, `teamIds` and `credential`. It has no index signature anymore, so a misspelled field no longer compiles, and other columns of the user record are not on it. `credential` is set when a personal access token or an OAuth token signed the request in; check it before you let a request create another credential:
 
 ```ts
 if (user.credential) {
@@ -440,7 +440,7 @@ Database migrations are managed with Drizzle and are append-only. `bun run gener
 
 ### Auth strategies
 
-An `AuthStrategy` is now a `RegistryDefinition` from the new package `@checkstack/auth-backend-api`, and `@checkstack/auth-backend` exports no extension point or helper any more. Move your imports (`authStrategyExtensionPoint`, `linkCodeChannelExtensionPoint`, `linkPendingResponse`, `redirectToAuthError`, `resolveClientIp`, `trustedProxyHopsFromEnv`) to `@checkstack/auth-backend-api` and replace the `@checkstack/auth-backend` dependency in your `package.json`. `AuthStrategy` and `AuthStrategySetupUrl` left `@checkstack/backend-api`.
+An `AuthStrategy` is now a `RegistryDefinition` from the new package `@checkstack/auth-backend-api`, and `@checkstack/auth-backend` exports no extension point or helper anymore. Move your imports (`authStrategyExtensionPoint`, `linkCodeChannelExtensionPoint`, `linkPendingResponse`, `redirectToAuthError`, `resolveClientIp`, `trustedProxyHopsFromEnv`) to `@checkstack/auth-backend-api` and replace the `@checkstack/auth-backend` dependency in your `package.json`. `AuthStrategy` and `AuthStrategySetupUrl` left `@checkstack/backend-api`.
 
 - `displayName` is `label` (a `Text`); `configVersion`, `configSchema` and `migrations` fold into `config: new Versioned({ version, schema, migrations })`.
 - Declare `kind: "local-credential" | "oauth" | "external"`. An `oauth` strategy declares `oauth: { protocol: "generic", describe }` for any OAuth or OIDC provider, without a core edit. An `external` strategy keeps its `clientFlow`; the `credential` flow is gone, a password method is `kind: "local-credential"`. `defaultEnabled` replaces the platform's hard-coded "credential is on by default".
@@ -487,7 +487,7 @@ export default createFrontendPlugin({
 - **Times and durations** come from one formatter each: `formatRelativeTime(date)` for "5 min ago" (`{ style: "long" }` in a sentence) and `formatDuration` for a length of time. `formatCompactAgo` and `formatCompactSpan` are gone. `InstanceScopeBanner` takes `{ scope, subject }`. See [Theming and UI](/checkstack/developer-guide/frontend/theming/).
 - **Other fields** are optional and plain: `redirects` for query-aware old URLs, `mentions`, and `apis` (omit it when you provide none). An entry of `apis` is `defineApi({ ref, factory })` instead of a raw object, so a factory that returns another type than its ref promises no longer compiles.
 
-- **Reads and writes have Checkstack's own options and results.** The plugin client takes no option of TanStack Query any more, and `useQueryClient`, `QueryClient`, `QueryClientProvider` and `AppQueryClient` are gone from `@checkstack/frontend-api`:
+- **Reads and writes have Checkstack's own options and results.** The plugin client takes no option of TanStack Query anymore, and `useQueryClient`, `QueryClient`, `QueryClientProvider` and `AppQueryClient` are gone from `@checkstack/frontend-api`:
 
 | Before | Now |
 |--------|-----|
@@ -528,7 +528,9 @@ The compiler reports almost all of these. It does not report an old `aria-label`
 | Nothing selected or entered (`Select`, `RadioGroup`, `OptionCardGroup`, `Accordion`, `NumberInput`, `DurationInput`, `TimeOfDayInput`) | `""` or `undefined` | `null` |
 | An action runs | `isLoading` (`ConfirmationModal`), `saving` (`SchemaForm`, `SettingsForm`, `EditorSaveBar`), `busy` (`LinksEditor`), `running` (`ResultViewer`) | `pending` |
 | `ConfirmationModal` | `isOpen`, `onClose`, `message`, `confirmText`, `cancelText`, `loadingText`, `variant` | `open`, `onOpenChange`, `description`, `confirmLabel`, `cancelLabel`, `pendingLabel`, `tone` |
-| `useConfirm()` options | `runningLabel`, `variant` | `pendingLabel`, `tone` |
+| `useConfirm()` | `confirm({ title, description, ... })` | `confirmDelete`, `confirmAction` or `confirmDiscard`, which write the texts |
+| `useUnsavedChangesGuard` | `prompt` | nothing, or `unfinished: { name, effect }` when only a last step is open |
+| `useUnsavedChanges` | `message`, `DEFAULT_DISCARD_MESSAGE` | nothing: every editor asks the same question |
 | `ShownOnceDialog` | `onClose` | `onOpenChange(open)` |
 | Color by meaning: `Alert`, `Toast`, `useToast().show`, terminal entries | `variant` | `tone` |
 | Tone words | `default`, `primary`; `ok`; `warn`, `degraded`; `down`, `error`, `destructive`; `unknown` | `neutral`; `success`; `warning`; `danger`; `muted` |

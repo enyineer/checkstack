@@ -53,7 +53,7 @@ const HARMLESS: Readonly<Record<string, string>> = {
     ),
   ),
   "notification.getDeliveryStrategies output [].contactResolution.provider":
-    "named the OAuth provider of a social contact lookup, which no strategy declares any more",
+    "named the OAuth provider of a social contact lookup, which no strategy declares anymore",
   "notification.listNotificationTargets output [].legacyGroupIdTemplate":
     "an internal id template of the removed groups",
   "gitops.listSecrets": "secrets.listSecrets returns every field gitops.listSecrets did",

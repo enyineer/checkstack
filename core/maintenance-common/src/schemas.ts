@@ -25,7 +25,7 @@ export const MAINTENANCE_STATUS_LABELS: Record<
 };
 
 /**
- * Audience for a maintenance update or hotlink.
+ * Audience for a maintenance update or link.
  *
  * - `public`: visible to everyone, including anonymous visitors and the public
  *   status page.
@@ -118,14 +118,14 @@ export const MaintenanceUpdateSchema = z.object({
 export type MaintenanceUpdate = z.infer<typeof MaintenanceUpdateSchema>;
 
 /**
- * Free-form hotlink attached to a maintenance (e.g. change ticket, runbook).
+ * Free-form link attached to a maintenance (e.g. change ticket, runbook).
  */
 export const MaintenanceLinkSchema = z.object({
   id: z.string(),
   maintenanceId: z.string(),
   label: z.string().nullable(),
   url: z.string(),
-  /** Audience for this hotlink; see {@link MaintenanceVisibilityEnum}. */
+  /** Audience for this link; see {@link MaintenanceVisibilityEnum}. */
   visibility: MaintenanceVisibilityEnum,
   createdAt: z.date(),
 });
@@ -143,7 +143,7 @@ export type AddMaintenanceLinkInput = z.infer<
 >;
 
 /**
- * Edit an existing hotlink in place. Scoped by `maintenanceId` in the handler
+ * Edit an existing link in place. Scoped by `maintenanceId` in the handler
  * (anti-spoof, mirrors removeLink). Only the provided fields change; omitting a
  * field leaves it unchanged.
  */
@@ -159,7 +159,7 @@ export type UpdateMaintenanceLinkInput = z.infer<
 >;
 
 /**
- * Full maintenance detail with systems, updates, and hotlinks
+ * Full maintenance detail with systems, updates, and links
  */
 export const MaintenanceDetailSchema = MaintenanceWithSystemsSchema.extend({
   updates: z.array(MaintenanceUpdateSchema),

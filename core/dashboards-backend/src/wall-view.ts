@@ -87,7 +87,7 @@ export function visibleQueries(panel: Panel): PanelQuery[] {
 
 /** What the wall view needs from the rest of the plugin (injected, so it is testable). */
 export interface DashboardWallViewDeps {
-  /** The dashboard, or `undefined` when it does not exist (any more). */
+  /** The dashboard, or `undefined` when it does not exist (anymore). */
   getDashboard(args: { id: string }): Promise<Dashboard | undefined>;
   /**
    * May `principal` view `dashboard` right now: a team grant, the manage rule

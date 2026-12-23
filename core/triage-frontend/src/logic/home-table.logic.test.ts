@@ -151,7 +151,7 @@ describe("ownerCell", () => {
           },
         }),
       }),
-    ).toEqual({ owner: "Payments", responder: null, acknowledged: "Acked by Nico" });
+    ).toEqual({ owner: "Payments", responder: null, acknowledged: "Nico is handling it" });
   });
 
   it("adds the responder next to the owning team, never instead of it", () => {

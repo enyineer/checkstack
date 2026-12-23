@@ -125,7 +125,7 @@ export const storageContract = {
       label: "Run storage garbage collection",
       effect: "destructive",
       description:
-        "Delete stored files that no feature references any more and that are older than the grace period. Without a namespace every namespace is cleaned. Find namespaces with {{tool:storage.getOverview}}.",
+        "Delete stored files that no feature references anymore and that are older than the grace period. Without a namespace every namespace is cleaned. Find namespaces with {{tool:storage.getOverview}}.",
       preview: { summary: "Delete unreferenced stored files." },
     },
   })

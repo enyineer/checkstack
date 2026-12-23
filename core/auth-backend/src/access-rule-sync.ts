@@ -20,7 +20,7 @@ import {
  * role. Runs during plugin init against a cold cache, so no invalidation is
  * needed. The presets are read-only and computed live from the capability
  * registry; their rows only exist so users and applications can hold them.
- * (The pre-1.0 "users" role is not created any more: new users get Viewer.)
+ * (The pre-1.0 "users" role is not created anymore: new users get Viewer.)
  */
 export async function seedSystemRoles({
   database,

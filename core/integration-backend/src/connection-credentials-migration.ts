@@ -82,7 +82,7 @@ export const backupConfig = new Versioned({
 
 /**
  * Encrypt every backup an older release wrote in the clear, also those of a
- * provider that is not installed any more (reading a row migrates it).
+ * provider that is not installed anymore (reading a row migrates it).
  */
 export async function encryptCredentialBackups({
   configService,

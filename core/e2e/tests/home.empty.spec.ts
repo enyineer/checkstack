@@ -67,7 +67,7 @@ test.describe("home on a fresh install", () => {
       page.getByRole("button", { name: /Customize home/ }),
     ).toBeVisible();
 
-    // Home has no view switch and no built-in dashboard any more.
+    // Home has no view switch and no built-in dashboard anymore.
     await expect(page.getByLabel("Home view")).toHaveCount(0);
     await expect(
       page.getByRole("heading", { name: "Recent activity" }),

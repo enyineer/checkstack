@@ -103,7 +103,7 @@ export interface LinksEditorProps<T extends HotLink> {
 }
 
 /**
- * Inline editor for a list of free-form URL "hotlinks" (e.g. Jira tickets,
+ * Inline editor for a list of free-form links (e.g. Jira tickets,
  * dashboards, runbooks). Used by the incident, maintenance, and catalog
  * plugins — the parent owns the data + mutation wiring; this component is
  * pure presentation.

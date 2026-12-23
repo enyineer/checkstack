@@ -199,7 +199,7 @@ function DemoSetup({ mode }: { mode: "create" | "edit" }) {
         saveBar={{
           dirty: true,
           pending: false,
-          createLabel: "Create channel",
+          createLabel: "Create team channel",
           summary: [saved ? "Saved." : typeId ? "Adds a Slack channel." : "Choose a type first."],
           onSave: () => setSaved(true),
           onCancel: () => setSaved(false),

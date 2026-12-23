@@ -524,7 +524,7 @@ describe("Queue-Based Health Check Executor", () => {
     it("records nothing when the satellites are removed from the assignment", async () => {
       const { capturedHandler, mockLogger } = await setupSatelliteOnlyWorker({
         // No satellite is online at all - but the assignment no longer names
-        // any, so this check is simply not satellite-only any more.
+        // any, so this check is simply not satellite-only anymore.
         getOnlineSatelliteIds: async () => [],
         configRow: { satelliteIds: [] },
       });

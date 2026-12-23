@@ -143,7 +143,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
     toast: { ok: doneText({ thing: "Maintenance", done: "completed" }), fail: "Could not complete" },
   });
 
-  // Hotlink mutations - self-persisting on this detail page (moved off the edit
+  // Link mutations - self-persisting on this detail page (moved off the edit
   // dialog). Each refetches the maintenance so the links list reflects the
   // change.
   const addLinkMutation = maintenanceClient.addLink.useMutation({

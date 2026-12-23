@@ -5,7 +5,7 @@ import { CHECKSTACK_API_VERSION } from "../core/gitops-common/src";
 
 /**
  * The current GitOps apiVersion is `checkstack.io/v1`. `checkstack.io/v1alpha1`
- * stays accepted FOREVER as an alias, but nothing should ADVERTISE it any more:
+ * stays accepted FOREVER as an alias, but nothing should ADVERTISE it anymore:
  * docs, kind examples, stories and placeholders all write the current version.
  *
  * This guard fails when `checkstack.io/v1alpha1` (the value, not prose about
