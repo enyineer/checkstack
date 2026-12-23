@@ -36,7 +36,6 @@ describe("SectionCard", () => {
     const view = renderInRouter(
       <SectionCard
         title="Platform problems"
-        icon={<svg data-testid="icon" />}
         badge={<span data-testid="badge">3</span>}
         meta="last 7 days"
         action={<SectionCardAction to="/problems">View all</SectionCardAction>}
@@ -47,7 +46,6 @@ describe("SectionCard", () => {
     const heading = view.getByRole("heading", { name: "Platform problems" });
     expect(heading.className).toContain("text-sm");
     expect(heading.className).toContain("font-semibold");
-    expect(view.getByTestId("icon")).toBeTruthy();
     expect(view.getByTestId("badge").textContent).toBe("3");
     expect(view.getByText("last 7 days").className).toContain("truncate");
     const action = view.getByRole("link", { name: "View all" });
@@ -183,7 +181,7 @@ describe("SectionCardSkeleton", () => {
   it("has the final frame's header and row height, so nothing moves on load", () => {
     const rows = 3;
     const skeleton = renderInRouter(
-      <SectionCardSkeleton title="Reliability" rows={rows} icon={<svg />} />,
+      <SectionCardSkeleton title="Reliability" rows={rows} />,
     );
     const skeletonFrame = skeleton.container.querySelector("[data-section-frame]");
     const skeletonHeader = skeleton.container.querySelector("header");
@@ -193,7 +191,7 @@ describe("SectionCardSkeleton", () => {
     cleanup();
 
     const real = renderInRouter(
-      <SectionCard title="Reliability" icon={<svg />}>
+      <SectionCard title="Reliability">
         <SectionCardList>
           {Array.from({ length: rows }, (_, index) => (
             <SectionCardRow key={index} title={`Row ${index}`} />
@@ -283,45 +281,23 @@ describe("collapsible", () => {
   });
 });
 
-describe("SectionCard header order", () => {
-  const order = (html: Element) => {
-    const heading = html.querySelector("h2") as HTMLElement;
-    const icon = html.querySelector('[data-testid="icon"]') as HTMLElement;
-    const chevron = html.querySelector("svg.lucide-chevron-right");
-    const nodes = [...(heading.closest("header") as HTMLElement).querySelectorAll("*")];
-    return {
-      icon: nodes.indexOf(icon),
-      heading: nodes.indexOf(heading),
-      chevron: chevron ? nodes.indexOf(chevron) : -1,
-    };
-  };
-
-  it("a plain section reads icon, then title", () => {
-    const view = renderInRouter(
-      <SectionCard title="Reliability" icon={<svg data-testid="icon" />}>
-        body
-      </SectionCard>,
-    );
-    const { icon, heading } = order(view.container);
-    expect(icon).toBeGreaterThanOrEqual(0);
-    expect(icon).toBeLessThan(heading);
-  });
-
-  it("a foldable section reads chevron, then icon, then title (never icon, chevron, title)", () => {
-    const view = renderInRouter(
+describe("SectionCard group variant", () => {
+  const frameOf = (collapsed: boolean) =>
+    renderInRouter(
       <SectionCard
-        title="Reliability"
-        icon={<svg data-testid="icon" />}
+        title="Your dashboards"
+        variant="group"
         collapsible
-        collapsed={false}
+        collapsed={collapsed}
         onCollapsedChange={() => {}}
       >
         body
       </SectionCard>,
-    );
-    const { chevron, icon } = order(view.container);
-    expect(chevron).toBeGreaterThanOrEqual(0);
-    expect(chevron).toBeLessThan(icon);
+    ).container.querySelector("[data-section-frame]")?.className;
+
+  it("draws the card frame while folded, like every other folded section", () => {
+    expect(frameOf(true)).toContain("bg-card");
+    cleanup();
+    expect(frameOf(false)).not.toContain("bg-card");
   });
 });
-

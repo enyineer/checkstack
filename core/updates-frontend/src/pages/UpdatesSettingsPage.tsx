@@ -20,7 +20,6 @@ import {
 import {
   readyData,
   usePluginClient,
-  useSettingsSectionShown,
 } from "@checkstack/frontend-api";
 import {
   UpdatesApi,
@@ -31,20 +30,15 @@ import { LastUpgradeSection } from "../components/LastUpgradeSection";
 import { describeUpdateStatus, updateStatusText } from "../logic/status-text";
 
 /**
- * Settings > Platform > Updates: the update check (status, Check now and the
+ * The Updates tab of Settings > About this installation: the update check (status, Check now and the
  * check settings). The outbound proxy has its own page, linked below.
  */
 export function UpdatesSettingsPage(): React.ReactElement {
   const client = usePluginClient(UpdatesApi);
   const status = client.getStatus.useGatedQuery();
-  const showUpdateCheck = useSettingsSectionShown("update-check");
-  const showLastUpgrade = useSettingsSectionShown("last-upgrade");
 
   return (
-    <SettingsPageLayout
-      title="Updates"
-      description="Check for Checkstack updates."
-    >
+    <SettingsPageLayout title="About this installation">
       <QueryBoundary
         query={status}
         resource="the update status"
@@ -56,8 +50,8 @@ export function UpdatesSettingsPage(): React.ReactElement {
       >
         {(data) => (
           <div className="space-y-6">
-            {showUpdateCheck && <UpdateCheckSection status={data} />}
-            {showLastUpgrade && <LastUpgradeSection />}
+            <UpdateCheckSection status={data} />
+            <LastUpgradeSection />
             <p className="text-sm text-muted-foreground">
               Calls this instance makes to the public internet, including this
               update check and usage reports, go through the proxy and trusted certificates configured in{" "}

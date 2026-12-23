@@ -507,7 +507,7 @@ export function createTeamChannelService({
     if (!available) {
       issues.push({
         path: "strategyQualifiedId",
-        message: `${resolveText(registered.label)} is disabled or not configured. Ask a notification admin to enable it under Settings > Notifications.`,
+        message: `${resolveText(registered.label)} is disabled or not configured. Ask a notification admin to enable it under Settings > Organization > Notification routing.`,
       });
     }
     // Fresh input at the current version: validate, never migrate.

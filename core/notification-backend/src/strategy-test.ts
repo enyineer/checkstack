@@ -165,12 +165,12 @@ export async function testStrategyDraft({
     if (connection) {
       return {
         ...connection,
-        message: `${connection.message} Add your address under Settings > Notifications > Your channels to also send a test message.`,
+        message: `${connection.message} Add your address under Settings > Personal > Notification settings > Your channels to also send a test message.`,
       };
     }
     return {
       ok: false,
-      message: `You have no address on ${channelLabel} yet, so there is nowhere to send the test. Add yours under Settings > Notifications > Your channels, then test again.`,
+      message: `You have no address on ${channelLabel} yet, so there is nowhere to send the test. Add yours under Settings > Personal > Notification settings > Your channels, then test again.`,
     };
   }
 

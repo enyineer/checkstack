@@ -61,7 +61,7 @@ Every link decision is written to an identity audit log (the connect, the vouche
 
 ## The admin setup page
 
-Settings > Organization > Backstage setup gathers the three admin surfaces, each gated on the procedure it writes:
+The **Setup** tab of **Settings > Organization > Backstage** gathers the three admin surfaces, each gated on the procedure it writes:
 
 - Import preview: choose a Backstage provider (by name, with its URL as secondary text) and see the import plan. Each row shows the system's display name and, below it, the stable folded key.
 - Team sync: preview the plan (target, add, remove and the unresolved members with the reason) and apply it. The status of each action is reported inline, one line per section, so results never overlap.
@@ -71,4 +71,4 @@ Every section has an AI tool, so an agent can discover, understand, propose and 
 
 ## Review component links
 
-Settings > Organization > Backstage links lists the components that claim your systems. A claim's source reads as a file ("catalog-info.yaml in acme/payments") with a link to it. To reject a claim, use the "Reject link" action: it is persisted on the rejected list and checked before the annotation is re-applied, so a rejected claim does not silently re-appear. The same word, "Reject link", is used in the UI, the procedure docs and the AI tools.
+The **Links** tab of **Settings > Organization > Backstage** lists the components that claim your systems. A claim's source reads as a file ("catalog-info.yaml in acme/payments") with a link to it. To reject a claim, use the "Reject link" action: it is persisted on the rejected list and checked before the annotation is re-applied, so a rejected claim does not silently re-appear. The same word, "Reject link", is used in the UI, the procedure docs and the AI tools.

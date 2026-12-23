@@ -19,7 +19,7 @@ import { ReferenceLink } from "./ReferenceLink";
 import { hiddenUsageLabel, parseRotateEveryDays } from "./secrets.logic";
 import { deriveAddSecretErrors, hasAddSecretErrors } from "./secret-dialogs.logic";
 
-/** Create a secret: name, value, description, rotation policy, owner team. */
+/** Create a secret: name, value, description, rotation policy, owning team. */
 export function AddSecretDialog({
   open,
   onOpenChange,
@@ -156,7 +156,7 @@ export function AddSecretDialog({
               value={teamId}
               onChange={setTeamId}
               allowGlobal={allowGlobal}
-              label="Owner team"
+              label="Owning team"
               error={ownerError}
             />
           </div>

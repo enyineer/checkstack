@@ -25,7 +25,7 @@ description: "The shared @checkstack/ui components that replace hand-rolled butt
 | A static label pill or `<code>` badge | `Badge` (`size="sm"`, `mono`, `truncate`, `as="span"`) |
 | A combobox popover row (`role="option"`) | `ListboxOption` |
 | A list row that is one button with free-form content (opens a drawer or detail) | `RowButton` |
-| A popover menu row (`role="menuitem"`) | `DropdownMenuItem` (`disabled`, `tone`, `dense`, `selected`) |
+| A popover menu row (`role="menuitem"`) | `DropdownMenuItem` (`disabled`, `tone`, `dense`, `selected`) inside a `MenuList` (`label`, `onClose`), which names the menu and brings the arrow keys |
 | `<dl>` label/value grid | `FactList` (`size`, `layout`, `columns`, `divided`, `mono`, `labelWidth`) |
 | `<table>` | `Table` (`density="compact"`, `bare`) |
 | `<details>` or a hand-written `aria-expanded` row | `Disclosure` (`variant="row"`), `useDisclosure`, `SectionCard collapsible` |
@@ -191,6 +191,45 @@ A value that is shown once goes into [`ShownOnceDialog`](/checkstack/developer-g
 `ProgressBar` is a `role="progressbar"` meter; give `label` and show the value as text next to it, because tone alone is not a signal. A stacked bar is `DistributionBar`.
 
 `Badge` takes `size="sm"`, `mono`, `truncate` and `as="span"` (use `span` inside a sentence). `KpiValue` gains `size="lg"` (30px).
+
+## The page frame
+
+Every page starts with `PageLayout` (or `SettingsPageLayout` under Settings). The title row has one order everywhere: name, status, facts, main button, further buttons, star, "...".
+
+```tsx
+<PageLayout
+  title={incident.title}
+  status={{ kind: "neutral", label: "Investigating" }}
+  meta="Payments API, since 14:02"
+  allowed={allowed}
+  loading={loading}
+  createAction={<Button onClick={resolve}>Resolve</Button>}
+  actions={<FollowButton systemId={systemId} />}
+  moreActions={<IncidentMenu incident={incident} />}
+>
+  ...
+</PageLayout>
+```
+
+| Prop | Use |
+|---|---|
+| `status` | The object's status: a status (`"down"`), or `{ kind, label }` when its states have their own words. The only place for it on a detail page. |
+| `meta` | One line of facts under the name |
+| `createAction` | The main button. Hidden while an empty state with `ownsCreateAction` carries it. A tab reports its own with `usePageCreateAction`. |
+| `actions`, `moreActions` | Further buttons, then the "..." menu |
+| `allowed` with `loading` | The access verdict. The types take both or neither. A refused page shows its title and `AccessDenied`, without facts or buttons. |
+
+`NotFound` REPLACES the page of an object that is not there. `backTo` is required. Render it for a refused read of that one object too: the text is the same, so nobody learns that an object exists which they may not see.
+
+```tsx
+if (isObjectMissing(read)) {
+  return <NotFound subject="incident" backTo={{ label: "incidents", to: resolveRoute(incidentRoutes.routes.list) }} />;
+}
+```
+
+`PageBleed` runs a block to both edges of the page (a sticky action bar). Never write a negative margin for it: the gutter differs per screen, and the page would scroll sideways.
+
+`SettingsLink` names a settings page inside a sentence and links to it. A person who may not open the page reads the name without a link.
 
 ## States
 

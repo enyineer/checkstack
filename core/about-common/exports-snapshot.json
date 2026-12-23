@@ -5,6 +5,7 @@
     ".": {
       "AboutSectionsSlot": "const",
       "aboutRoutes": "const",
+      "aboutSettingsPage": "const",
       "pluginMetadata": "const"
     }
   },

@@ -75,6 +75,7 @@ export function DangerZone({
           variant="destructive"
           onClick={() => void run()}
           disabled={pending || disabled}
+          aria-busy={pending || undefined}
         >
           {actionIcon}
           {actionLabel}

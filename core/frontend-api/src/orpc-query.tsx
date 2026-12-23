@@ -32,6 +32,7 @@ import {
   type AccessApi,
   type AccessFailure,
 } from "./core-apis";
+import { SHELL_QUERY_META, useQueryScopeMeta } from "./query-scope";
 import {
   MutationFeedbackContext,
   notifyMutationFailure,
@@ -735,6 +736,8 @@ function useAccessFact<TOutput>({
     ...options,
     queryKey,
     queryFn: () => queryFn({ signal: AbortSignal.timeout(ACCESS_FACT_TIMEOUT_MS) }),
+    // Access facts decide what is shown; they are not the page's data.
+    meta: SHELL_QUERY_META,
     networkMode: "always",
     retry: (_count, error) => !isDefinitiveError({ error }),
     retryDelay: (attempt) => Math.min(30_000, backoffMs({ attempt, baseMs: 1000 })),
@@ -871,7 +874,8 @@ function useGatedRead<TOutput>({
     callerEnabled: options?.enabled,
     gateAllowed: gate.allowed,
   });
-  const query = useQuery({ ...queryOptions, ...options, enabled: fire });
+  const meta = useQueryScopeMeta();
+  const query = useQuery({ ...queryOptions, ...options, enabled: fire, meta });
   return gatedReadOf({
     procedure,
     gate,

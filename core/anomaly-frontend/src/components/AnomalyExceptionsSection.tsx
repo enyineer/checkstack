@@ -7,7 +7,6 @@ import {
   Panel,
   Spinner,
 } from "@checkstack/ui";
-import { Activity } from "lucide-react";
 import {
   useEditorPartRegistration,
   type AssignmentSettingsSectionContext,
@@ -144,7 +143,6 @@ export function AnomalyExceptionsSection({
     >
       <SectionHeader
         className="mb-0"
-        icon={<Activity className="h-5 w-5" />}
         title="Anomaly exceptions"
         description="Override the check's anomaly defaults for this system only."
       />

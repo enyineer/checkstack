@@ -69,7 +69,7 @@ export const backstageImportProviderForm = defineForm(
       .text({
         label: "Provider name",
         description:
-          "A name admins read in the provider picker on the Backstage setup page, instead of the raw URL.",
+          "A name admins read in the provider picker on the Backstage settings page, instead of the raw URL.",
         placeholder: "Backstage (production)",
         section: "connection",
       })

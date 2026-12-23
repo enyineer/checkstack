@@ -23,7 +23,7 @@ const DialogClose = DialogPrimitive.Close;
 const DialogOverlay = ModalScrim;
 
 const dialogContentVariants = cva(
-  "w-full outline-none border border-border bg-card text-foreground p-6 shadow-float sm:rounded-lg max-h-[85dvh] overflow-y-auto overflow-x-visible [--shell-top-offset:0px]",
+  "w-full outline-none border border-border bg-card text-foreground p-6 shadow-float sm:rounded-lg max-h-[85dvh] overflow-y-auto overflow-x-visible [--page-gutter:0px] [--shell-top-offset:0px]",
   {
     variants: {
       size: {
@@ -169,6 +169,7 @@ const DialogFooter = ({
       // the scrolling dialog instead of below the fold (UX critic M16). It
       // sticks to the dialog's bottom EDGE, not its padding edge, and covers
       // the bottom padding itself, so the form never shows through below it.
+      // shell-sticky-ok: pins inside the dialog, not to the page
       "sticky -bottom-6 z-10 -mx-6 -mb-6 mt-6 flex flex-col-reverse gap-2 border-t border-border bg-card px-6 pb-6 pt-4 sm:flex-row sm:justify-end sm:gap-0 sm:space-x-2",
       className,
     )}

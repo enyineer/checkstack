@@ -23,6 +23,7 @@ export const GitOpsPage = () => {
 
   return (
     <SettingsPageLayout
+      width="table"
       title="GitOps"
       loading={accessLoading}
       allowed={canRead}

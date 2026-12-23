@@ -34,7 +34,7 @@ const Demo: React.FC<{ issues?: Array<{ path: Array<string | number>; message: s
 }) => {
   const [value, setValue] = React.useState<unknown>([{ id: "login", url: "https://example.com" }]);
   return (
-    <div className="w-[560px] max-w-full space-y-1">
+    <div className="w-full max-w-[560px] max-w-full space-y-1">
       <Label htmlFor="structured-demo">Steps</Label>
       <StructuredField
         id="structured-demo"

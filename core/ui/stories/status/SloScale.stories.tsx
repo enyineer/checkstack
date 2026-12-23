@@ -8,7 +8,7 @@ const meta: Meta<typeof SloScale> = {
   tags: ["autodocs"],
   args: { remainingPercent: 72, status: "up" },
   render: (args) => (
-    <div className="w-[320px]">
+    <div className="w-full max-w-[320px]">
       <SloScale {...args} />
     </div>
   ),
@@ -25,7 +25,7 @@ export const NoData: Story = { args: { remainingPercent: null, status: "nodata" 
 /** The generic ruler underneath, with a target marker. */
 export const GenericWithMarker: Story = {
   render: () => (
-    <div className="w-[320px]">
+    <div className="w-full max-w-[320px]">
       <GraduatedScale percent={64} status="up" marker={80} ariaLabel="Disk free: 64%" />
     </div>
   ),
@@ -34,7 +34,7 @@ export const GenericWithMarker: Story = {
 /** Out-of-range input clamps to the ruler (no bar sticking out of the track). */
 export const GraduatedScaleEdges: Story = {
   render: () => (
-    <div className="w-[320px] space-y-3">
+    <div className="w-full max-w-[320px] space-y-3">
       <GraduatedScale percent={0} status="down" ariaLabel="Empty: 0%" />
       <GraduatedScale percent={100} status="up" ariaLabel="Full: 100%" />
       <GraduatedScale percent={140} status="up" ariaLabel="Over range, clamped to 100%" />

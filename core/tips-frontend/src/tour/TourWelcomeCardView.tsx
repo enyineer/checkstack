@@ -1,4 +1,3 @@
-import { Compass } from "lucide-react";
 import {
   SectionCard,
   SectionCardAction,
@@ -32,7 +31,6 @@ export function TourWelcomeCardView({
   return (
     <SectionCard
       title="Welcome to Checkstack"
-      icon={<Compass />}
       collapsible={onCollapsedChange !== undefined}
       collapsed={collapsed}
       onCollapsedChange={onCollapsedChange}

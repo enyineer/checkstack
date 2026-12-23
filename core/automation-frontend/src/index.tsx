@@ -131,7 +131,7 @@ export default createFrontendPlugin({
     automationDefinitionBrokenEvidence,
     automationStoryLinkResolver,
   ],
-  // Settings > Organization > Automations (run retention).
+  // Settings > Organization > Automation settings (run retention).
   settings: {
     pages: [{ descriptor: automationSettingsPage, load: loadSettingsPage }],
   },

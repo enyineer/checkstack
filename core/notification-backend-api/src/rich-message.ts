@@ -155,18 +155,19 @@ export function stripUnsafeMarkdownLinks({
 }): string {
   let out = "";
   let copied = 0;
+  const nextClose = forwardSearch({ text: markdown, char: ")" });
   let index = markdown.indexOf("[");
   while (index !== -1) {
-    const link = matchMarkdownLink({ text: markdown, start: index });
-    if (link) {
-      if (!safeHttpUrl({ url: link.url })) {
-        out += markdown.slice(copied, index) + link.label;
-        copied = link.end;
-      }
-      index = markdown.indexOf("[", link.end);
-    } else {
-      index = markdown.indexOf("[", index + 1);
+    const labelEnd = markdown.indexOf("]", index + 1);
+    if (labelEnd === -1) break;
+    const link = matchMarkdownLink({ text: markdown, start: index, labelEnd, nextClose });
+    if (link && !safeHttpUrl({ url: link.url })) {
+      out += markdown.slice(copied, index) + link.label;
+      copied = link.end;
     }
+    // Every "[" before this "]" has the same rest, so it fails the same way.
+    // Trying each of them made "[[[[...]" quadratic.
+    index = markdown.indexOf("[", link ? link.end : labelEnd + 1);
   }
   return copied === 0 ? markdown : out + markdown.slice(copied);
 }
@@ -174,6 +175,29 @@ export function stripUnsafeMarkdownLinks({
 /** The characters `\s` matches (`String#trim` strips the same set). */
 const isWhitespace = (char: string): boolean =>
   char !== "" && char.trim() === "";
+
+/**
+ * `indexOf(char, from)` for a `from` that only grows. It remembers its last
+ * answer, so all searches together read the text once.
+ */
+function forwardSearch({
+  text,
+  char,
+}: {
+  text: string;
+  char: string;
+}): (from: number) => number {
+  let searchedFrom = Number.POSITIVE_INFINITY;
+  let found = -1;
+  return (from) => {
+    const known = from >= searchedFrom && (found === -1 || from <= found);
+    if (!known) {
+      searchedFrom = from;
+      found = text.indexOf(char, from);
+    }
+    return found;
+  };
+}
 
 /**
  * Match one markdown link `[label](url "title")` starting at `start`, the same
@@ -187,12 +211,17 @@ const isWhitespace = (char: string): boolean =>
 function matchMarkdownLink({
   text,
   start,
+  labelEnd,
+  nextClose,
 }: {
   text: string;
   start: number;
+  /** The first "]" after `start`. */
+  labelEnd: number;
+  /** The first ")" at or after a position. */
+  nextClose: (from: number) => number;
 }): { label: string; url: string; end: number } | undefined {
-  const labelEnd = text.indexOf("]", start + 1);
-  if (labelEnd === -1 || text[labelEnd + 1] !== "(") return undefined;
+  if (text[labelEnd + 1] !== "(") return undefined;
   const label = text.slice(start + 1, labelEnd);
   let pos = labelEnd + 2;
   while (pos < text.length && isWhitespace(text[pos] ?? "")) pos++;
@@ -223,7 +252,7 @@ function matchMarkdownLink({
       pos++;
     }
   }
-  const close = text.indexOf(")", pos);
+  const close = nextClose(pos);
   if (close !== -1) {
     return { label, url: text.slice(urlStart, pos), end: close + 1 };
   }

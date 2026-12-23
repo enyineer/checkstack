@@ -248,6 +248,7 @@ export function ApiTokensPage(): React.ReactElement {
 
   return (
     <SettingsPageLayout
+      width="table"
       title="API tokens"
       loading={tokensRead.state === "loading"}
       createAction={<Button onClick={() => setCreating(true)}>

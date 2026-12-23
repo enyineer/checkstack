@@ -7,7 +7,6 @@ import {
   Panel,
   Spinner,
 } from "@checkstack/ui";
-import { Activity } from "lucide-react";
 import {
   useEditorPartRegistration,
   type HealthCheckEditorSectionContext,
@@ -106,7 +105,6 @@ export function AnomalyDefaultsSection({
     >
       <SectionHeader
         className="mb-0"
-        icon={<Activity className="h-5 w-5" />}
         title="Anomaly defaults"
         description="How anomaly detection learns this check's normal behavior. Applies to every system unless a system has its own exceptions."
       />

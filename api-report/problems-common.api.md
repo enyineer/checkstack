@@ -702,7 +702,7 @@ const problemsSettingsAccess: AccessRule
 
 ### problemsSettingsPage
 ```ts
-const problemsSettingsPage: { readonly pluginId: string; readonly id: "problems"; readonly group: "platform"; readonly label: "Problems"; readonly description: "How long closed problems, their timeline and their links are kept."; readonly icon: "CircleExclamationPoint"; readonly keywords: readonly ["problems", "retention", "cleanup", "history", "delete old"]; readonly order: 20; readonly sections: ...[len=1452 sha1=603a4ef85fe2]
+const problemsSettingsPage: { readonly pluginId: string; readonly id: "problems"; readonly group: "platform"; readonly label: "Problem settings"; readonly description: "How long closed problems, their timeline and their links are kept."; readonly icon: "CircleExclamationPoint"; readonly keywords: readonly ["problems", "retention", "cleanup", "history", "delete old"]; readonly order: 20; readonly s ...[len=1460 sha1=9feff8add37b]
 ```
 
 ### problemsTourContribution

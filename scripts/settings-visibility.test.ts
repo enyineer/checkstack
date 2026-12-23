@@ -11,6 +11,7 @@ import { Glob } from "bun";
 import { beforeAll, describe, expect, it } from "bun:test";
 import {
   buildSettingsRegistry,
+  describeWhoCanOpen,
   evaluateGate,
   gateTeamTypes,
   filterVisibleSettings,
@@ -121,7 +122,10 @@ function qualified(rule: RuleLike): string {
   return `${rule.pluginId}.${rule.id}`;
 }
 
-/** Page id -> visible section ids, for the Organization and Platform groups. */
+/**
+ * Page id -> visible section ids, for every group but Personal. The version tab
+ * of the Installation page is for everyone, so it says nothing here.
+ */
 function visibleAdminSettings(
   who: GatePrincipal,
 ): Record<string, string[]> {
@@ -129,7 +133,11 @@ function visibleAdminSettings(
   return Object.fromEntries(
     visible
       .filter((page) => page.group !== "personal")
-      .map((page) => [page.id, page.sections.map((section) => section.id)]),
+      .map((page): [string, string[]] => [
+        page.id,
+        page.sections.map((section) => section.id).filter((id) => id !== "version"),
+      ])
+      .filter(([, sections]) => sections.length > 0),
   );
 }
 
@@ -294,5 +302,22 @@ describe("settings show only what you can change", () => {
     expect(qualifyResourceType("secrets", "secret")).toBe(
       secretsResourceTypes.secret as string,
     );
+  });
+});
+
+describe("a closed settings page says one thing (X-5)", () => {
+  it("gives exactly one reason, that names the right, and one person to ask", () => {
+    const vague: string[] = [];
+    for (const page of pages.filter((candidate) => candidate.group !== "personal")) {
+      const { reason, ask } = describeWhoCanOpen({
+        gate: { any: page.sections.map((section) => section.gate) },
+      });
+      const oneSentence = (text: string) => /^[A-Z][^.]*\.$/.test(text);
+      // The version tab is open to everyone signed in; such a page is never closed.
+      const open = page.sections.some((section) => "signedIn" in section.gate);
+      if (!open && !/^You need (the right )?to /.test(reason)) vague.push(`${page.id}: ${reason}`);
+      if (!oneSentence(reason) || !oneSentence(ask)) vague.push(`${page.id}: ${reason} ${ask}`);
+    }
+    expect(vague).toEqual([]);
   });
 });

@@ -6,6 +6,7 @@ import {
   Button,
   DropdownMenuItem,
   Popover,
+  MenuList,
   PopoverContent,
   PopoverTrigger,
 } from "@checkstack/ui";
@@ -86,7 +87,7 @@ export const SystemActionsMenu: React.FC<{
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-60 p-1">
-        <div role="menu" aria-label={`Actions for ${systemName}`}>
+        <MenuList label={`Actions for ${systemName}`}>
           {sections.map((section, index) => (
             <div
               // Sections are positional groups in a fixed order.
@@ -96,7 +97,7 @@ export const SystemActionsMenu: React.FC<{
               {section}
             </div>
           ))}
-        </div>
+        </MenuList>
       </PopoverContent>
     </Popover>
   );

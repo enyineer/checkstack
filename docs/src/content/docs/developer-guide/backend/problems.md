@@ -12,7 +12,7 @@ The problems platform turns a stream of "this is bad" / "this is fine again" sig
 | `@checkstack/problems-common` | `defineProblemKind`, `defineProblemLinkType`, `defineProblemEvidenceRenderer`, `defineStoryLinkResolver`, `ProblemStorySchema`, `diffStories`, the slots, the window math, routes, the RPC contract and the schemas. |
 | `@checkstack/problems-backend-api` | The contract a contributing plugin imports: the three extension points `problemKindExtensionPoint`, `problemLinkTypeExtensionPoint` and `problemMuteSourceExtensionPoint` (each with the one verb `register`), the handles, `deferProblemKind` and the notify types. |
 | `@checkstack/problems-backend` | The implementation: the lifecycle engine, storage, queue jobs, the outbox dispatcher and the read API. Contributors never import it, except its `/testing` harness in tests. |
-| `@checkstack/problems-frontend` | The problems list page (`/problems`), the permalink page (`/problems/:problemId`), Settings > Platform > Problems and the reusable `ProblemsList` component. |
+| `@checkstack/problems-frontend` | The problems list page (`/problems`), the permalink page (`/problems/:problemId`), Settings > Platform > Problem settings and the reusable `ProblemsList` component. |
 
 `problems` is a platform plugin (see [dependency direction](/checkstack/developer-guide/architecture/dependency-direction/)): a domain plugin depends on `problems-common` and `problems-backend-api`, never the other way round. A plugin author never needs the implementation package, so its default-export plugin and Drizzle schema stay out of your dependency tree.
 
@@ -707,7 +707,7 @@ const result = await problemsClient.setProblemResponder({
 | `problem_links` | Links to other objects. |
 | `problem_source_events` | Applied `sourceEventId`s (dedupe), swept after 7 days. |
 
-Closed problems, their timelines and links are deleted after the retention set in **Settings > Platform > Problems** (default 180 days). Open, recovering and flapping problems are never deleted by retention.
+Closed problems, their timelines and links are deleted after the retention set in **Settings > Platform > Problem settings** (default 180 days). Open, recovering and flapping problems are never deleted by retention.
 
 ## Guards
 

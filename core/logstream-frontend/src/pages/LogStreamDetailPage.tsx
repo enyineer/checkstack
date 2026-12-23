@@ -1,9 +1,13 @@
+import { resolveRoute } from "@checkstack/common";
+import { telemetryRoutes } from "@checkstack/telemetry-common";
 import {
+  isObjectMissing,
   readyData,
   useBreadcrumbLabel,
   usePluginClient,
 } from "@checkstack/frontend-api";
 import {
+  NotFound,
   PageLayout,
   Tabs,
   TabPanel,
@@ -120,13 +124,21 @@ export function LogStreamDetailPage() {
   const initialFrom = searchParams.get(EXPLORE_PARAMS.from);
   const initialTo = searchParams.get(EXPLORE_PARAMS.to);
 
+  if (streamQuery.state === "idle" || isObjectMissing(streamQuery)) {
+    return (
+      <NotFound
+        subject="log stream"
+        backTo={{ label: "logs and metrics", to: resolveRoute(telemetryRoutes.routes.signals) }}
+      />
+    );
+  }
+
   return (
     <PageLayout
       title={stream?.name ?? "Log stream"}
       subtitle={stream?.description ?? undefined}
       loading={streamQuery.state === "loading"}
-      // A caller who may not read the stream gets the access-denied page.
-      allowed={streamQuery.state !== "denied"}
+      loadingKind="detail"
     >
       <div className="space-y-4">
         <QueryBoundary
@@ -138,7 +150,6 @@ export function LogStreamDetailPage() {
               <Skeleton variant="chart" />
             </div>
           }
-          isMissing={(record) => !record}
         >
           {(record) => (
           <>

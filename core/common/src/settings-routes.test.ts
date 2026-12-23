@@ -26,9 +26,9 @@ describe("settingsRoutes sub-route parents", () => {
       icon: "Box",
       sections: [section],
       subRoutes: [
-        { path: "/:providerId", label: "Connections", key: "connections" },
+        { path: "/provider/:providerId", label: "Connections", key: "connections" },
         {
-          path: "/:providerId/new",
+          path: "/provider/:providerId/new",
           label: "New connection",
           key: "connectionCreate",
           parent: "connections",
@@ -36,11 +36,11 @@ describe("settingsRoutes sub-route parents", () => {
       ],
     });
     const set = settingsRoutes(page);
-    const list = set.subRoutes["/:providerId"];
-    const create = set.subRoutes["/:providerId/new"];
+    const list = set.subRoutes["/provider/:providerId"];
+    const create = set.subRoutes["/provider/:providerId/new"];
     expect(list?.ia).toMatchObject({ parentRoute: set.page.id });
     expect(create?.ia).toMatchObject({ parentRoute: "x.connections" });
-    expect(create?.path).toBe("/things/:providerId/new");
+    expect(create?.path).toBe("/things/provider/:providerId/new");
   });
 
   it("rejects a parent that is not a sub-route declared before it", () => {

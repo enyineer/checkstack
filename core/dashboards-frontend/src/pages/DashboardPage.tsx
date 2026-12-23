@@ -1,7 +1,7 @@
 import React from "react";
 import { useNavigate, useParams } from "react-router";
-import { LayoutDashboard } from "lucide-react";
 import {
+  isObjectMissing,
   accessApiRef,
   readyData,
   useApi,
@@ -20,7 +20,7 @@ import {
   dashboardsRoutes,
   type Dashboard,
 } from "@checkstack/dashboards-common";
-import { EmptyState, PageLayout, QueryErrorState } from "@checkstack/ui";
+import { NotFound, PageLayout, QueryErrorState } from "@checkstack/ui";
 import { DashboardView, type DashboardViewProps } from "../components/DashboardView";
 import { HomePinMenu } from "../components/HomePinMenu";
 
@@ -131,6 +131,14 @@ export const DashboardPage: React.FC = () => {
     ),
   );
 
+  if (read.state === "idle" || isObjectMissing(read)) {
+    return (
+      <NotFound
+        subject="dashboard"
+        backTo={{ label: "dashboards", to: resolveRoute(dashboardsRoutes.routes.list, {}) }}
+      />
+    );
+  }
   if (read.state === "error") {
     return (
       <PageLayout title="Dashboard" allowed={allowed} loading={accessLoading}>
@@ -138,24 +146,6 @@ export const DashboardPage: React.FC = () => {
           error={read.error}
           onRetry={() => void read.refetch()}
           resource="this dashboard"
-        />
-      </PageLayout>
-    );
-  }
-  if (read.state === "denied") {
-    return (
-      <PageLayout title="Dashboard" allowed={false} loading={false}>
-        {null}
-      </PageLayout>
-    );
-  }
-  if ((read.state === "ready" || read.state === "idle") && !dashboard) {
-    return (
-      <PageLayout title="Dashboard not found" allowed={allowed} loading={accessLoading}>
-        <EmptyState
-          icon={<LayoutDashboard className="h-10 w-10" />}
-          title="Dashboard not found"
-          description="It may have been deleted, or it is not shared with you."
         />
       </PageLayout>
     );

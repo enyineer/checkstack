@@ -5,6 +5,7 @@ import {
   TableSkeletonRows,
 } from "../src/components/LoadingSkeleton";
 import { Panel } from "../src/components/Panel";
+import { waitForText } from "./support/play";
 
 const meta: Meta<typeof LoadingSkeleton> = {
   title: "Components/Feedback/LoadingSkeleton",
@@ -25,10 +26,14 @@ export const Form: Story = { args: { kind: "form" } };
 export const RowsOnly: Story = {
   render: () => (
     <Panel padding="none">
+      <p className="border-b border-border px-4 py-2 text-sm font-medium">Health checks</p>
       <TableSkeletonRows rows={3} />
     </Panel>
   ),
 };
 
 /** The line alone, under a loading frame of your own. It appears after three seconds. */
-export const LineOnly: Story = { render: () => <StillLoading /> };
+export const LineOnly: Story = {
+  render: () => <StillLoading />,
+  play: waitForText("Still loading..."),
+};

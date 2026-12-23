@@ -6,6 +6,7 @@ import {
   DropdownMenuSeparator,
 } from "../src/components/Menu";
 import { UserMenu } from "../src/components/UserMenu";
+import { pressToOpen } from "./support/play";
 
 const meta: Meta<typeof UserMenu> = {
   title: "Components/Navigation/UserMenu",
@@ -32,4 +33,5 @@ export const Default: Story = {
       </DropdownMenuItem>
     </UserMenu>
   ),
+  play: pressToOpen({ name: /Account menu for Nico/ }),
 };

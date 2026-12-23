@@ -236,7 +236,7 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
   const activeId = open && items[active] ? `${listId}-option-${active}` : undefined;
 
   return (
-    <div ref={containerRef} className="relative space-y-1.5" onBlur={handleBlur}>
+    <div ref={containerRef} className="relative min-w-0 space-y-1.5" onBlur={handleBlur}>
       {selected.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label={`Selected ${noun}s`}>
           {selected.map((resource) => (
@@ -252,7 +252,7 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
               {!disabled && (
                 <button
                   type="button"
-                  className={cn(focusRing, touchTarget, "inline-flex items-center justify-center rounded-sm text-muted-foreground hover:text-foreground")}
+                  className={cn(focusRing, touchTarget, "inline-flex shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground")}
                   aria-label={`Remove ${selectedLabel(resource)}`}
                   onClick={() => onChange(removeValue({ value, id: resource.id, multiple }))}
                 >
@@ -332,6 +332,7 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
                   onMouseMove={() => setActive(index)}
                   className={cn(
                     "flex cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-sm",
+                    touchTargetHeight,
                     index === active && "bg-hover",
                   )}
                 >

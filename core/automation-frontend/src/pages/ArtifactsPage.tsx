@@ -3,6 +3,7 @@ import { useAutomationCrumbLabel } from "./automation-crumb";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ChevronLeft, Package, X } from "lucide-react";
 import {
+  isObjectMissing,
   accessApiRef,
   readyData,
   useApi,
@@ -19,6 +20,7 @@ import {
 } from "@checkstack/automation-common";
 import { APP_DOC_SLUGS, docsPath, resolveRoute } from "@checkstack/common";
 import {
+  NotFound,
   Button,
   Card,
   CardContent,
@@ -91,16 +93,14 @@ const ArtifactsPageContent: React.FC = () => {
   );
   const enabled = automationId !== "" && access.allowed;
 
-  // Title / crumb only (labels, never the list's empty state): an unreadable
-  // automation keeps the generic "Artifacts" title.
-  const automation = readyData(
-    client.getAutomation.useGatedQuery(
-      { id: automationId },
-      // The editor seeds its form from this cache key once; drop the entry on
-      // unmount so a lingering copy cannot seed it stale (see RunsPage).
-      { enabled, gcTime: 0 },
-    ),
+  // Title / crumb only (labels, never the list's empty state).
+  const automationRead = client.getAutomation.useGatedQuery(
+    { id: automationId },
+    // The editor seeds its form from this cache key once; drop the entry on
+    // unmount so a lingering copy cannot seed it stale (see RunsPage).
+    { enabled, gcTime: 0 },
   );
+  const automation = readyData(automationRead);
   useAutomationCrumbLabel({ name: automation?.name });
   // Type labels and filter options only: an unreadable type list shows the
   // raw type id.
@@ -144,6 +144,15 @@ const ArtifactsPageContent: React.FC = () => {
     ? (entityLinks[filters.key]?.label ?? filters.key)
     : undefined;
   const filtered = filters.state !== "open" || !!filters.type || !!filters.key;
+
+  if (isObjectMissing(automationRead)) {
+    return (
+      <NotFound
+        subject="automation"
+        backTo={{ label: "automations", to: resolveRoute(automationRoutes.routes.list) }}
+      />
+    );
+  }
 
   return (
     <PageLayout

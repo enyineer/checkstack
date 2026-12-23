@@ -10,10 +10,10 @@ import {
 } from "@checkstack/frontend-api";
 import { AuthApi, authContract, authRoutes } from "@checkstack/auth-common";
 import {
+  NotFound,
   ConnectorSetupLayout,
   CopyableValue,
   EditorSection,
-  EmptyState,
   type FieldErrorMap,
   LoadingSpinner,
   MarkdownBlock,
@@ -71,7 +71,7 @@ export const SignInMethodSetupPage: React.FC = () => {
   const title = "Sign-in method";
   if (strategiesRead.state === "error") {
     return (
-      <PageLayout title={title} allowed={gate.allowed}>
+      <PageLayout title={title} allowed={gate.allowed} loading={gate.loading}>
         <QueryErrorState
           error={strategiesRead.error}
           resource="sign-in methods"
@@ -89,12 +89,10 @@ export const SignInMethodSetupPage: React.FC = () => {
   }
   if (!strategy) {
     return (
-      <PageLayout title={title} allowed={gate.allowed}>
-        <EmptyState
-          title="Sign-in method not found"
-          description="No sign-in method has this id. It may not be installed on this instance."
-        />
-      </PageLayout>
+      <NotFound
+        subject="sign-in method"
+        backTo={{ label: "sign-in methods", to: strategiesPath() }}
+      />
     );
   }
   return <SignInMethodSetupForm strategy={strategy as AuthStrategy} allowed={gate.allowed} />;
@@ -264,6 +262,7 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
       title={strategy.label}
       subtitle={`Sign-in method${strategy.description ? `. ${strategy.description}` : ""}`}
       allowed={allowed}
+      loading={false}
       setup={setup}
       lead={
         hasBefore ? (

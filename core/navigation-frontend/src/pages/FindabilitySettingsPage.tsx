@@ -39,7 +39,7 @@ import {
  */
 export function FindabilitySettingsPage(): React.ReactElement {
   return (
-    <SettingsPageLayout title="Findability">
+    <SettingsPageLayout width="table" title="Findability">
       <div className="space-y-6">
         <CollectionSection />
         <ReportSection />

@@ -14,6 +14,7 @@ import {
   notificationRoutes,
 } from "@checkstack/notification-common";
 import {
+  NotFound,
   ConnectorSetupLayout,
   CopyableValue,
   DynamicForm,
@@ -77,7 +78,7 @@ export const DeliveryChannelSetupPage: React.FC = () => {
   const title = strategy?.displayName ?? "Delivery channel";
   if (strategiesRead.state === "error") {
     return (
-      <PageLayout title={title} allowed={gate.allowed}>
+      <PageLayout title={title} allowed={gate.allowed} loading={gate.loading}>
         <QueryErrorState
           error={strategiesRead.error}
           resource="delivery channels"
@@ -95,15 +96,10 @@ export const DeliveryChannelSetupPage: React.FC = () => {
   }
   if (!strategy) {
     return (
-      <PageLayout
-        title="Channel not found"
-        subtitle="The requested delivery channel could not be found."
-        allowed={gate.allowed}
-      >
-        <p className="py-12 text-center text-muted-foreground">
-          It may belong to a plugin that is no longer installed.
-        </p>
-      </PageLayout>
+      <NotFound
+        subject="channel"
+        backTo={{ label: "notification routing", to: routingPath() }}
+      />
     );
   }
   return <ChannelSetupForm strategy={strategy} allowed={gate.allowed} />;
@@ -254,6 +250,7 @@ const ChannelSetupForm: React.FC<{
       title={strategy.displayName}
       {...(strategy.description ? { subtitle: strategy.description } : {})}
       allowed={allowed}
+      loading={false}
       setup={setup}
       lead={
         guide === "" ? undefined : (

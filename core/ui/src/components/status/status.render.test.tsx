@@ -219,6 +219,17 @@ describe("CountPill", () => {
 });
 
 describe("FreshnessIndicator", () => {
+  it("says that a read failed, never Live, and offers to try again", () => {
+    const onRetry = mock(() => {});
+    const { getByRole, queryByText } = render(
+      <FreshnessIndicator mode="failed" updatedAt={new Date()} onRetry={onRetry} />,
+    );
+    expect(getByRole("status").textContent).toContain("Some data could not be loaded");
+    expect(queryByText(/Live/)).toBeNull();
+    fireEvent.click(getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
   it("shows live text with a static square (no pulse)", () => {
     const { container, getByText } = render(
       <FreshnessIndicator mode="live" updatedAt={new Date()} />,

@@ -77,7 +77,7 @@ const Harness: React.FC<{
         defaults={defaults}
         idPrefix="story"
       />
-      <p className="text-xs text-muted-foreground">{valid ? "All rules are valid." : "Some rules need attention."}</p>
+      <p className="text-xs text-muted-foreground">{valid ? "Every rule is filled in." : "Some rules need attention."}</p>
       <ResultValue value={value} label="Stored rules" />
     </div>
   );

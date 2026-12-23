@@ -300,9 +300,9 @@ test.describe("backstage setup", () => {
       },
     });
 
-    await page.goto("/settings/backstage-setup", { timeout: NAV });
+    await page.goto("/settings/backstage/setup", { timeout: NAV });
     await expect(
-      page.getByRole("heading", { name: "Backstage setup", level: 1 }),
+      page.getByRole("heading", { name: "Backstage", level: 1 }),
     ).toBeVisible({ timeout: NAV });
 
     const main = page.getByRole("main");

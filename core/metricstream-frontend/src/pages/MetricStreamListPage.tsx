@@ -215,9 +215,9 @@ export function MetricStreamListPage() {
 
   return (
     <SettingsPageLayout
+      width="table"
       title="Telemetry"
-
-      actions={streams.length > 0 ? createButton : undefined}
+      createAction={createButton}
     >
       <QueryBoundary
         query={streamsRead}
@@ -232,6 +232,7 @@ export function MetricStreamListPage() {
             icon={<Gauge className="h-8 w-8" />}
             title="No metric streams you can see"
             description="Streams shared with your teams appear here."
+            ownsCreateAction
             actions={createButton}
           />
         ) : (<EmptyState
@@ -243,6 +244,7 @@ export function MetricStreamListPage() {
             "Add a source, then point your monitoring tool at it or let Checkstack read it.",
             "Add a Metric Stream health check and assert on the metrics.",
           ]}
+          ownsCreateAction
           actions={createButton}
         />)}
         isEmpty={(page) => page.streams.length === 0}

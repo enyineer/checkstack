@@ -122,6 +122,7 @@ export const Default: Story = {
  * Storybook check fails when any of them scrolls sideways.
  */
 const atWidth = ({ width, data = longNames }: { width: number; data?: Service[] }): Story => ({
+  ...(width > 320 && { parameters: { widerThanPhone: `The list is ${width}px wide on every screen.` } }),
   render: () => (
     <div style={{ width, maxWidth: "none" }}>
       <DataTable data={data} columns={nineColumns} noun={noun} getRowId={(service) => service.id} />

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { ArrowDown, ArrowUp, Gauge, Layers, PinOff } from "lucide-react";
+import { ArrowDown, ArrowUp, PinOff } from "lucide-react";
 import { Badge } from "../src/components/Badge";
 import {
   SectionCard,
@@ -14,6 +14,7 @@ import {
   SectionCardSubheading,
   SectionFooterRow,
 } from "../src/components/SectionCard";
+import { LightAndDarkPanes } from "./support/ThemePane";
 
 const meta: Meta<typeof SectionCard> = {
   title: "Components/Layout/SectionCard",
@@ -23,7 +24,7 @@ const meta: Meta<typeof SectionCard> = {
     docs: {
       description: {
         component:
-          "The shared frame of every Home section: one header (icon, title, badge, meta, ONE action), one row, one action style, one empty/error line, one skeleton and one collapsed form. Plugins that contribute a `HomeSectionSlot` filler render through it.",
+          "The shared frame of every Home section: one header (title, badge, meta, ONE action), one row, one action style, one empty/error line, one skeleton and one collapsed form. Plugins that contribute a `HomeSectionSlot` filler render through it.",
       },
     },
   },
@@ -57,7 +58,6 @@ export const WithRows: Story = {
     <div className="max-w-2xl">
       <SectionCard
         title="Platform problems"
-        icon={<Gauge />}
         badge={<Badge variant="secondary">3</Badge>}
         meta="Not tied to a system"
         action={<SectionCardAction to="/problems">View all</SectionCardAction>}
@@ -103,7 +103,6 @@ export const RowActionsAndFooter: Story = {
     <div className="max-w-2xl">
       <SectionCard
         title="Your dashboards"
-        icon={<Layers />}
         meta="Pinned for everyone by your admins"
         action={<SectionCardAction onClick={() => {}}>Pin for everyone…</SectionCardAction>}
         footer={
@@ -144,9 +143,9 @@ export const GroupVariant: Story = {
 };
 
 export const WrapsOnAPhone: Story = {
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+  globals: { viewport: { value: "phone" } },
   render: () => (
-    <div className="w-[358px]">
+    <div className="w-full max-w-[358px]">
       <SectionCard
         title="Your dashboards"
         meta="Pinned for everyone by your admins"
@@ -161,7 +160,7 @@ export const WrapsOnAPhone: Story = {
 export const Loading: Story = {
   render: () => (
     <div className="max-w-2xl">
-      <SectionCardSkeleton title="Reliability" icon={<Gauge />} rows={3} />
+      <SectionCardSkeleton title="Reliability" rows={3} />
     </div>
   ),
 };
@@ -202,27 +201,23 @@ export const FooterRowAlone: Story = {
 /** Both themes side by side (the toolbar switches the whole canvas too). */
 export const LightAndDark: Story = {
   render: () => (
-    <div className="grid gap-4 md:grid-cols-2">
-      {(["light", "dark"] as const).map((theme) => (
-        <div key={theme} className={`${theme} space-y-3 rounded-lg bg-background p-4 text-foreground`}>
-          <SectionCard
-            title="Needs attention"
-            badge={<Badge variant="secondary">3</Badge>}
-            action={<SectionCardAction onClick={() => {}}>Keyboard shortcuts</SectionCardAction>}
-          >
-            <Rows />
-          </SectionCard>
-          <SectionCard title="Coverage gaps">
-            <SectionCardMessage>Every system has an owner.</SectionCardMessage>
-          </SectionCard>
-          <SectionCard title="Changed" collapsible defaultCollapsed summary="1 new">
-            <SectionCardList>
-              <SectionCardRow title="Checkout slow" />
-            </SectionCardList>
-          </SectionCard>
-        </div>
-      ))}
-    </div>
+    <LightAndDarkPanes className="space-y-3">
+      <SectionCard
+        title="Needs attention"
+        badge={<Badge variant="secondary">3</Badge>}
+        action={<SectionCardAction onClick={() => {}}>Keyboard shortcuts</SectionCardAction>}
+      >
+        <Rows />
+      </SectionCard>
+      <SectionCard title="Coverage gaps">
+        <SectionCardMessage>Every system has an owner.</SectionCardMessage>
+      </SectionCard>
+      <SectionCard title="Changed" collapsible defaultCollapsed summary="1 new">
+        <SectionCardList>
+          <SectionCardRow title="Checkout slow" />
+        </SectionCardList>
+      </SectionCard>
+    </LightAndDarkPanes>
   ),
 };
 
@@ -234,6 +229,20 @@ export const SubheadingAndSkeletonRows: Story = {
           <SectionCardSubheading count={2}>New</SectionCardSubheading>
           <SectionCardSkeletonRows rows={2} label="Loading changes" />
         </div>
+      </SectionCard>
+    </div>
+  ),
+};
+
+/** Without a frame while open, with the frame of every other card while folded. */
+export const FoldedGroup: Story = {
+  render: () => (
+    <div className="max-w-2xl space-y-4">
+      <SectionCard title="Your dashboards" variant="group" collapsible defaultCollapsed summary="2 pinned">
+        <p className="text-sm text-muted-foreground">Dashboards</p>
+      </SectionCard>
+      <SectionCard title="Reliability" collapsible defaultCollapsed summary="1 SLO at risk">
+        <SectionCardMessage>All fine.</SectionCardMessage>
       </SectionCard>
     </div>
   ),

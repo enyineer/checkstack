@@ -1,12 +1,27 @@
-import { settingsRouteMap } from "@checkstack/common";
+import { resolveRoute, settingsRouteMap } from "@checkstack/common";
 
-import {
-  backstageLinksSettingsPage,
-  backstageSetupSettingsPage,
-} from "./settings";
+import { backstageSettingsPage } from "./settings";
 
-/** Routes for the Backstage links settings page (`/settings/backstage-links`). */
-export const backstageRoutes = settingsRouteMap(backstageLinksSettingsPage);
+/**
+ * Routes of the Backstage settings page: `settings` is `/settings/backstage`,
+ * `backstageSetup` and `backstageLinks` its two tabs.
+ */
+export const backstageRoutes = settingsRouteMap(backstageSettingsPage);
 
-/** Routes for the Backstage setup settings page (`/settings/backstage-setup`). */
-export const backstageSetupRoutes = settingsRouteMap(backstageSetupSettingsPage);
+/**
+ * The old setup page had sections with their own address
+ * (`/settings/backstage-setup/team-sync`). They are cards of the Setup tab now,
+ * so the address opens the tab and scrolls to the card.
+ */
+export const backstageLegacyRedirects: ReadonlyArray<{
+  from: string;
+  to: (context: { params: Record<string, string>; search: URLSearchParams }) => string;
+}> = [
+  {
+    from: "/settings/backstage-setup/:section",
+    to: ({ params, search }) => {
+      const query = search.toString();
+      return `${resolveRoute(backstageRoutes.routes.backstageSetup)}${query === "" ? "" : `?${query}`}#section-${params.section}`;
+    },
+  },
+];

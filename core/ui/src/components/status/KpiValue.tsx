@@ -50,7 +50,7 @@ export const KpiValue: React.FC<KpiValueProps> = ({
 }) => (
   <span
     className={cn(
-      "inline-flex items-center gap-2 font-bold",
+      "inline-flex max-w-full items-center gap-2 font-bold",
       looksNumeric(value) ? "font-mono numeric" : "font-sans",
       sizeClass[size],
       status ? statusKindStyles[status].text : "text-foreground",
@@ -58,7 +58,8 @@ export const KpiValue: React.FC<KpiValueProps> = ({
     )}
   >
     {status && <StatusGlyph status={status} size={glyphSize[size]} />}
-    <span>
+    {/* A number wider than its tile breaks instead of leaving it. */}
+    <span className="min-w-0 break-words">
       {value}
       {unit && <span className="unit font-medium">{unit}</span>}
     </span>

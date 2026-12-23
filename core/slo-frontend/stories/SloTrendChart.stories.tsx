@@ -77,8 +77,9 @@ export const LowTargetRoughMonth: Story = {
 /** Dark theme. */
 export const Dark: Story = {
   args: { snapshots: snapshots({ values: healthy }), target: 99.9 },
+  parameters: { themePane: "dark" },
   render: (args) => (
-    <div className="dark max-w-2xl rounded-lg border bg-card p-4 text-foreground">
+    <div className="max-w-2xl rounded-lg border bg-card p-4">
       <SloTrendChart {...args} />
     </div>
   ),

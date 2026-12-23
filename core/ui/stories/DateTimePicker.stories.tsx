@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
 import { DateTimePicker } from "../src/components/DateTimePicker";
+import { pressToOpen } from "./support/play";
 
 const meta: Meta<typeof DateTimePicker> = {
   title: "Components/Inputs/DateTimePicker",
@@ -23,4 +24,7 @@ const Demo = () => {
   );
 };
 
-export const Default: Story = { render: () => <Demo /> };
+export const Default: Story = {
+  render: () => <Demo />,
+  play: pressToOpen({ name: "Open calendar" }),
+};

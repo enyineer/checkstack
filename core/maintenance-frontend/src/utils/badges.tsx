@@ -1,6 +1,6 @@
 import React from "react";
 import type { StatusOrNeutral } from "@checkstack/common";
-import { StatusBadge } from "@checkstack/ui";
+import { StatusBadge, type PageHeaderStatus } from "@checkstack/ui";
 import type { MaintenanceStatus } from "@checkstack/maintenance-common";
 
 /**
@@ -52,6 +52,12 @@ export function getMaintenanceStatusBadge(
 ): React.ReactNode {
   const { status: pillStatus, label } = presentMaintenanceStatus(status);
   return <StatusBadge status={pillStatus} size="sm" label={label} />;
+}
+
+/** The status of a maintenance for its page header. */
+export function maintenancePageStatus(status: MaintenanceStatus): PageHeaderStatus {
+  const { status: kind, label } = presentMaintenanceStatus(status);
+  return { kind, label };
 }
 
 /**

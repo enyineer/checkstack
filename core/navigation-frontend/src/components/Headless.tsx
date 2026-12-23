@@ -26,7 +26,9 @@ export function RecentVisitRecorder() {
   labelRef.current = label;
   const mutateRef = useRef(recordVisit.mutate);
   mutateRef.current = recordVisit.mutate;
-  const key = target ? navTargetKey({ target }) : undefined;
+  // A missing or closed page is no visit: "Recent" must not offer it again.
+  const key =
+    target && page.hasContent ? navTargetKey({ target }) : undefined;
   const targetRef = useRef(target);
   targetRef.current = target;
 

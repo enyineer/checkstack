@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import React, { useLayoutEffect, useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import {
   getTimeZonePreference,
   setTimeZonePreference,
@@ -73,14 +73,27 @@ const Panel: React.FC<{
   width?: number;
   height?: number;
   children: (props: Pick<VisualizationProps, "width" | "height" | "timeRange">) => React.ReactNode;
-}> = ({ width = 620, height = 260, children }) => (
-  <div
-    className="shrink-0 overflow-hidden rounded-lg border border-border bg-card p-2"
-    style={{ width, height }}
-  >
-    {children({ width: width - 16, height: height - 16, timeRange })}
-  </div>
-);
+}> = ({ width = 620, height = 260, children }) => {
+  // The panel is as wide as asked, or as the window: like a grid cell on a phone.
+  const box = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState(width);
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setRoom(element.offsetWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div
+      ref={box}
+      className="max-w-full shrink-0 overflow-hidden rounded-lg border border-border bg-card p-2"
+      style={{ width, height }}
+    >
+      {children({ width: room - 16, height: height - 16, timeRange })}
+    </div>
+  );
+};
 
 function TimeSeriesPanel({
   frames,
@@ -137,7 +150,12 @@ const ZoneScope: React.FC<{ zone: string; children: React.ReactNode }> = ({ zone
     setReady(true);
     return () => setTimeZonePreference({ preference: previous });
   }, [zone]);
-  return ready ? <>{children}</> : null;
+  return ready ? (
+    <figure className="space-y-2">
+      {children}
+      <figcaption className="text-xs text-muted-foreground">Time zone: {zone}</figcaption>
+    </figure>
+  ) : null;
 };
 
 /**
@@ -321,7 +339,7 @@ export const StatWithSparkline: Story = {
 
 export const StatNoDataAndSinglePoint: Story = {
   render: () => (
-    <div className="flex gap-4">
+    <div className="flex flex-wrap gap-4">
       <StatPanel frames={[]} options={{ unit: "ms" }} />
       <StatPanel frames={frame({ id: "a", name: "One", unit: "ms", points: [{ t: NOW, v: 12.5 }] })} options={{ unit: "ms" }} />
     </div>
@@ -330,7 +348,7 @@ export const StatNoDataAndSinglePoint: Story = {
 
 export const StatHugeAndTinyValues: Story = {
   render: () => (
-    <div className="flex gap-4">
+    <div className="flex flex-wrap gap-4">
       <StatPanel
         frames={frame(series({ id: "a", name: "Bytes", unit: "bytes", base: 4_200_000_000_000, amp: 1e11 }))}
         options={{ unit: "bytes" }}
@@ -351,7 +369,7 @@ const GaugePanel: React.FC<{ frames: DataFrame[]; options?: Record<string, unkno
 
 export const GaugeThresholds: Story = {
   render: () => (
-    <div className="flex gap-4">
+    <div className="flex flex-wrap gap-4">
       {[34, 78, 96].map((v) => (
         <GaugePanel key={v} frames={frame({ id: "cpu", name: "CPU", unit: "percent", points: [{ t: NOW, v }] })} options={{ unit: "percent" }} />
       ))}
@@ -361,7 +379,7 @@ export const GaugeThresholds: Story = {
 
 export const GaugeEdges: Story = {
   render: () => (
-    <div className="flex gap-4">
+    <div className="flex flex-wrap gap-4">
       <GaugePanel frames={frame({ id: "z", name: "Zero", unit: "percent", points: [{ t: NOW, v: 0 }] })} options={{ unit: "percent" }} />
       <GaugePanel frames={frame({ id: "o", name: "Over max", unit: "percent", points: [{ t: NOW, v: 140 }] })} options={{ unit: "percent" }} />
       <GaugePanel frames={[]} options={{ unit: "percent" }} />
@@ -377,7 +395,7 @@ export const BarGaugeSegmentedAndBasic: Story = {
       ),
     );
     return (
-      <div className="flex gap-4">
+      <div className="flex flex-wrap gap-4">
         <Panel width={380} height={240}>
           {(size) => <BarGaugeViz frames={frames} options={{ unit: "percent", max: 100, thresholds: { mode: "absolute", base: "ok", steps: [{ value: 60, color: "warn" }, { value: 85, color: "down" }] } }} {...size} />}
         </Panel>
@@ -391,7 +409,7 @@ export const BarGaugeSegmentedAndBasic: Story = {
 
 export const BarGaugeEmptyAndSingle: Story = {
   render: () => (
-    <div className="flex gap-4">
+    <div className="flex flex-wrap gap-4">
       <Panel width={300} height={160}>
         {(size) => <BarGaugeViz frames={[]} options={{ unit: "percent" }} {...size} />}
       </Panel>
@@ -409,29 +427,27 @@ export const BarGaugeEmptyAndSingle: Story = {
 };
 
 export const DarkTheme: Story = {
+  parameters: { themePane: "dark" },
   render: () => (
-    <div className="dark rounded-xl border bg-background p-4 text-foreground">
-      <TimeSeriesPanel
-        frames={frame(latency, series({ id: "p95", name: "p95 latency", unit: "ms", base: 260, amp: 70 }))}
-        options={{ unit: "ms", style: "area" }}
-      />
-    </div>
+    <TimeSeriesPanel
+      frames={frame(latency, series({ id: "p95", name: "p95 latency", unit: "ms", base: 260, amp: 70 }))}
+      options={{ unit: "ms", style: "area" }}
+    />
   ),
 };
 
 export const DarkThemeManySeries: Story = {
+  parameters: { themePane: "dark" },
   render: () => (
-    <div className="dark rounded-xl border bg-background p-4 text-foreground">
-      <TimeSeriesPanel
-        height={340}
-        frames={frame(
-          ...Array.from({ length: 12 }, (_, i) =>
-            series({ id: `d${i}`, name: `node-${String(i + 1).padStart(2, "0")}`, unit: "ms", base: 60 + i * 9, amp: 12 }),
-          ),
-        )}
-        options={{ unit: "ms", style: "line" }}
-      />
-    </div>
+    <TimeSeriesPanel
+      height={340}
+      frames={frame(
+        ...Array.from({ length: 12 }, (_, i) =>
+          series({ id: `d${i}`, name: `node-${String(i + 1).padStart(2, "0")}`, unit: "ms", base: 60 + i * 9, amp: 12 }),
+        ),
+      )}
+      options={{ unit: "ms", style: "line" }}
+    />
   ),
 };
 

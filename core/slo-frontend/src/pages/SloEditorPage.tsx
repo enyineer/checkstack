@@ -1,9 +1,11 @@
-import { describeMeasures } from "../components/sloDisplay.logic";
+import { describeMeasures, sloIdentity } from "../components/sloDisplay.logic";
 import { useCheckNames } from "../useCheckNames";
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
+  isRefusal,
   readyData,
+  useBreadcrumbLabel,
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
@@ -20,6 +22,7 @@ import {
   teamCreateErrorMessage,
 } from "@checkstack/auth-frontend";
 import {
+  NotFound,
   EditorBody,
   EditorSaveBar,
   EditorSection,
@@ -130,6 +133,20 @@ const SloEditorPageContent: React.FC = () => {
     ? (systemsData?.systems.find((system) => system.id === scopeSystemId)?.name ??
       HIDDEN_SYSTEM_LABEL)
     : undefined;
+  useBreadcrumbLabel({
+    routeId: sloRoutes.routes.detail.id,
+    label:
+      objective &&
+      sloIdentity({
+        systemName: systemName ?? HIDDEN_SYSTEM_LABEL,
+        measures: describeMeasures({
+          healthCheckConfigurationId: objective.healthCheckConfigurationId,
+          checkName: checkNames.get(objective.healthCheckConfigurationId ?? ""),
+        }),
+        target: objective.target,
+        windowDays: objective.windowDays,
+      }),
+  });
   const hasHealthCheck =
     mode === "edit"
       ? !!objective?.healthCheckConfigurationId
@@ -192,6 +209,12 @@ const SloEditorPageContent: React.FC = () => {
         ? `For ${systemName}`
         : undefined;
 
+  const notFound = (
+    <NotFound
+      subject="SLO"
+      backTo={{ label: "SLOs", to: resolveRoute(sloRoutes.routes.overview) }}
+    />
+  );
   if (mode === "edit" && (editor.isLoading || gate.accessLoading)) {
     return (
       <PageLayout title={title} loading>
@@ -199,6 +222,7 @@ const SloEditorPageContent: React.FC = () => {
       </PageLayout>
     );
   }
+  if (mode === "edit" && editor.isError && isRefusal(editor.error)) return notFound;
   if (mode === "edit" && editor.isError) {
     return (
       <PageLayout title={title}>
@@ -207,13 +231,7 @@ const SloEditorPageContent: React.FC = () => {
     );
   }
   if (mode === "edit" && !objective) {
-    return (
-      <PageLayout title="SLO not found">
-        <p className="py-12 text-center text-muted-foreground">
-          This SLO does not exist or has been deleted.
-        </p>
-      </PageLayout>
-    );
+    return notFound;
   }
 
   const formProps = {
@@ -233,6 +251,7 @@ const SloEditorPageContent: React.FC = () => {
       subtitle={subtitle}
       maxWidth="full"
       loading={gate.accessLoading}
+      loadingKind="form"
       allowed={gate.allowed}
     >
       <EditorBody index={editorSections.indexProps}>

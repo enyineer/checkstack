@@ -3,8 +3,6 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "AccessRequestHint": "const",
-      "AccessRequestHintProps": "interface",
       "AuthApi": "interface",
       "BulkScopeToTeamAction": "const",
       "BulkScopeToTeamActionProps": "interface",

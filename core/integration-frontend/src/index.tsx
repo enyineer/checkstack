@@ -29,14 +29,14 @@ export const integrationPlugin = createFrontendPlugin({
           })),
         // One provider's connections: the same gate as the page.
         subRouteLoads: {
-          "/:providerId": () =>
+          "/provider/:providerId": () =>
             import("./pages/ProviderConnectionsPage").then((m) => ({
               default: m.ProviderConnectionsPage,
             })),
           // Create / edit one connection on a full page (gated on the
           // create / update procedure).
-          "/:providerId/new": loadConnectionEditor,
-          "/:providerId/:connectionId": loadConnectionEditor,
+          "/provider/:providerId/new": loadConnectionEditor,
+          "/provider/:providerId/:connectionId": loadConnectionEditor,
         },
       },
     ],

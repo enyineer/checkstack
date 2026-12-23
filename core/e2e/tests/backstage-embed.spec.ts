@@ -10,7 +10,7 @@ import { setDarkAndSettle, setLight } from "./support/theme";
  * Two surfaces against the real boot-once backend:
  *  1. Settings > Organization > Embeds (`/settings/embeds`): the three host
  *     surfaces and the widgets each contributes.
- *  2. Settings > Organization > Backstage links (`/settings/backstage-links`):
+ *  2. Settings > Organization > Backstage > Links (`/settings/backstage/links`):
  *     the link review.
  *
  * The component-to-system links are NO LONGER seeded with SQL: the test stands
@@ -290,9 +290,9 @@ test.describe("embed and backstage settings", () => {
     });
     expect(suggestClaim.provenance).toBe("annotation");
 
-    await page.goto("/settings/backstage-links", { timeout: NAV });
+    await page.goto("/settings/backstage/links", { timeout: NAV });
     await expect(
-      page.getByRole("heading", { name: "Backstage links", level: 1 }),
+      page.getByRole("heading", { name: "Backstage", level: 1 }),
     ).toBeVisible({ timeout: NAV });
 
     // Claims: the annotation link the manager sees, scoped to their systems.
@@ -340,7 +340,7 @@ test.describe("embed and backstage settings", () => {
     await orpc({ page, plugin: "gitops", proc: "triggerSync", input: { providerId } });
     await linkEntry({ page, entityRef: rejectRef, systemId });
 
-    await page.goto("/settings/backstage-links", { timeout: NAV });
+    await page.goto("/settings/backstage/links", { timeout: NAV });
     const row = page.getByRole("row", { name: new RegExp(`reject-${NS}`) });
     await expect(row).toBeVisible({ timeout: NAV });
     await row.getByRole("button", { name: "Reject link", exact: true }).click();

@@ -8,6 +8,7 @@ import {
   type DateRange,
 } from "../../src/components/DateRangeFilter";
 import { sparkValues } from "./sample-data";
+import { LightAndDarkPanes } from "../support/ThemePane";
 
 const meta: Meta<typeof ChartCard> = {
   title: "Charts/ChartCard",
@@ -101,23 +102,13 @@ export const WideActionsWrap: Story = {
 
 export const LightAndDark: Story = {
   render: () => (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {(["light", "dark"] as const).map((theme) => (
-        <div
-          key={theme}
-          className={`${theme} rounded-xl border bg-background p-4 text-foreground`}
-        >
-          <p className="mb-3 text-xs font-semibold capitalize text-muted-foreground">
-            {theme}
-          </p>
-          <ChartCard title="Average execution duration" heroValue="142ms">
-            <Sparkline
-              values={values}
-              ariaLabel="Latency over the last 40 buckets"
-            />
-          </ChartCard>
-        </div>
-      ))}
-    </div>
+    <LightAndDarkPanes>
+      <ChartCard title="Average execution duration" heroValue="142ms">
+        <Sparkline
+          values={values}
+          ariaLabel="Latency over the last 40 buckets"
+        />
+      </ChartCard>
+    </LightAndDarkPanes>
   ),
 };

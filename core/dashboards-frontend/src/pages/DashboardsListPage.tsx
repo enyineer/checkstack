@@ -86,6 +86,7 @@ export const DashboardsListPage: React.FC = () => {
       subtitle="Charts for your systems from health checks, metrics, logs, traces and SLOs"
       allowed={allowed}
       loading={accessLoading}
+      loadingKind="cards"
       createAction={
         canCreate ? (
           <Button className="gap-1.5" onClick={() => setCreateOpen(true)}>

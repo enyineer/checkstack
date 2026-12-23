@@ -42,7 +42,7 @@ const ANOMALY_SENSITIVITY_LEVELS: readonly ["very-high", "high", "normal", "redu
 
 ### ANOMALY_SENSITIVITY_MULTIPLIER
 ```ts
-const ANOMALY_SENSITIVITY_MULTIPLIER: Readonly<Record<"very-high" | "high" | "normal" | "reduced" | "low" | "very-low" | "minimal", 1 | 2 | 3 | 0.5 | 0.7 | 1.5 | 2.5>>
+const ANOMALY_SENSITIVITY_MULTIPLIER: Readonly<Record<"very-high" | "high" | "normal" | "reduced" | "low" | "very-low" | "minimal", 1 | 3 | 2 | 0.5 | 0.7 | 1.5 | 2.5>>
 ```
 
 ### ANOMALY_SIGNAL_SOURCE_ID

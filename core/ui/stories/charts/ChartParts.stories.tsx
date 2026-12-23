@@ -61,7 +61,10 @@ export const FillPatterns: Story = {
   render: () => (
     <div className="flex flex-wrap gap-2 rounded-lg border border-border bg-card p-4">
       {[0, 5, 7, 10, 11, 20].map((index) => (
-        <Bar key={index} index={index} />
+        <figure key={index} className="space-y-1 text-center">
+          <Bar index={index} />
+          <figcaption className="text-xs text-muted-foreground">Series {index + 1}</figcaption>
+        </figure>
       ))}
     </div>
   ),

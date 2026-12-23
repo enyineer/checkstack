@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { EmptyState } from "./EmptyState";
 import { ListEmptyState } from "./ListEmptyState";
 import { PageLayout } from "./PageLayout";
+import { usePageCreateAction } from "./pageCreateAction";
 
 afterEach(() => cleanup());
 
@@ -21,11 +22,11 @@ const page = ({ empty }: { empty?: React.ReactNode }) => (
 );
 
 describe("PageLayout createAction", () => {
-  it("shows the header create action next to the other actions when the list has rows", () => {
+  it("puts the create action first, before the other actions", () => {
     const view = render(page({}));
     expect(view.getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "Follow",
       "Report incident",
+      "Follow",
     ]);
   });
 
@@ -81,5 +82,47 @@ describe("PageLayout createAction", () => {
     );
     expect(view.getByText("Report incident")).toBeTruthy();
     expect(view.getByText("Clear filters")).toBeTruthy();
+  });
+});
+
+describe("usePageCreateAction", () => {
+  const Tab = ({ name, empty = false }: { name: string; empty?: boolean }) => {
+    usePageCreateAction(<button type="button">New {name}</button>);
+    return empty ? (
+      <EmptyState
+        title="None"
+        ownsCreateAction
+        actions={<button type="button">New {name}</button>}
+      />
+    ) : (
+      <p>{name} rows</p>
+    );
+  };
+  const tabs = (tab: React.ReactNode) => (
+    <MemoryRouter>
+      <PageLayout title="Access" moreActions={<button type="button">More</button>}>
+        {tab}
+      </PageLayout>
+    </MemoryRouter>
+  );
+
+  it("shows the open tab's button in the header and changes it with the tab", () => {
+    const view = render(tabs(<Tab key="team" name="team" />));
+    expect(view.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "New team",
+      "More",
+    ]);
+    view.rerender(tabs(<Tab key="role" name="role" />));
+    expect(view.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "New role",
+      "More",
+    ]);
+    view.rerender(tabs(<p>no button</p>));
+    expect(view.queryByText(/^New/)).toBeNull();
+  });
+
+  it("offers the button once while the tab's empty state carries it", () => {
+    const view = render(tabs(<Tab name="team" empty />));
+    expect(view.getAllByText("New team")).toHaveLength(1);
   });
 });

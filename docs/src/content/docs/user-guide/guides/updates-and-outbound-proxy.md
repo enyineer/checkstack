@@ -3,7 +3,7 @@ title: Updates and outbound proxy
 description: Keep Checkstack up to date, choose the release line, and route its outbound calls to the public internet through a proxy.
 ---
 
-Checkstack can tell you when a newer release is available, and it can route the few calls it makes to the public internet through a proxy. This guide covers the daily update check, the release line and admin notifications (on **Settings > Platform > Updates**, `/settings/updates`), and the proxy for update checks and usage reports (on **Settings > Platform > Outbound network**, `/settings/outbound-proxy`).
+Checkstack can tell you when a newer release is available, and it can route the few calls it makes to the public internet through a proxy. This guide covers the daily update check, the release line and admin notifications (on the **Updates** tab of **Settings > About this installation**, `/settings/about/updates`), and the proxy for update checks and usage reports (on **Settings > Platform > Outbound network**, `/settings/outbound-proxy`).
 
 You need the `updates.settings.manage` access rule for the update check and the `outbound-proxy.settings.manage` rule for the proxy. Both are part of the administrator role.
 
@@ -27,7 +27,7 @@ When this variable is set, the page shows "Turned off by the server configuratio
 
 ## Admin notifications
 
-When a newer release is available and **Notify admins** is on, every user holding the `updates.settings.manage` rule (platform admins) receives one in-app notification, titled `Checkstack <version> is available`, with a link to the release notes. Like any alert type, it appears in **Settings > Personal > Notifications** (or **Profile > Notifications**) where each person can follow or mute it.
+When a newer release is available and **Notify admins** is on, every user holding the `updates.settings.manage` rule (platform admins) receives one in-app notification, titled `Checkstack <version> is available`, with a link to the release notes. Like any alert type, it appears in **Settings > Personal > Notification settings** where each person can follow or mute it.
 
 ## The outbound proxy
 

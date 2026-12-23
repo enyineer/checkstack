@@ -6,6 +6,7 @@ import {
   useSearchParams,
 } from "react-router";
 import {
+  isObjectMissing,
   usePluginClient,
   wrapInSuspense,
   accessApiRef,
@@ -35,6 +36,7 @@ import {
   readFromSystemParam,
 } from "@checkstack/catalog-common";
 import {
+  NotFound,
   Card,
   CardHeader,
   CardHeaderRow,
@@ -42,7 +44,6 @@ import {
   CardContent,
   Badge,
   LoadingSpinner,
-  EmptyState,
   PageLayout,
   BackLink,
   Button,
@@ -72,7 +73,7 @@ import {
 import { MaintenanceUpdatesSection } from "../components/MaintenanceUpdatesSection";
 import { MaintenanceWindowHero } from "../components/MaintenanceWindowHero";
 import {
-  getMaintenanceStatusBadge,
+  maintenancePageStatus,
 } from "../utils/badges";
 
 // Updates and descriptions may embed HTML: fetch its parser while the page's
@@ -171,13 +172,15 @@ const MaintenanceDetailPageContent: React.FC = () => {
     return resolveSystemLabel({ systems, systemId });
   };
 
+  // Missing and hidden read the same: nobody learns that a window exists.
+  const notFound = (
+    <NotFound
+      subject="maintenance"
+      backTo={{ label: "maintenance", to: resolveRoute(maintenanceRoutes.routes.overview) }}
+    />
+  );
   if (!maintenanceId) {
-    return (
-      <EmptyState
-        title="Maintenance not found"
-        description="No maintenance ID was provided."
-      />
-    );
+    return notFound;
   }
 
   if (loading) {
@@ -188,6 +191,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
     );
   }
 
+  if (isObjectMissing(maintenanceRead)) return notFound;
   if (maintenanceRead.state === "error") {
     return (
       <div className="p-12">
@@ -200,23 +204,8 @@ const MaintenanceDetailPageContent: React.FC = () => {
     );
   }
 
-  if (maintenanceRead.state === "denied") {
-    return (
-      <div className="p-12 text-center">
-        <p className="text-muted-foreground">
-          You do not have access to this maintenance.
-        </p>
-      </div>
-    );
-  }
-
   if (!maintenance) {
-    return (
-      <EmptyState
-        title="Maintenance not found"
-        description="The requested maintenance could not be found."
-      />
-    );
+    return notFound;
   }
 
   // Use 'from' query param for back navigation, fallback to first affected system
@@ -234,7 +223,16 @@ const MaintenanceDetailPageContent: React.FC = () => {
   return (
     <PageLayout
       title={maintenance.title}
+      status={maintenancePageStatus(maintenance.status)}
       subtitle="Maintenance details and status history"
+      createAction={
+        canComplete ? (
+          <Button onClick={handleComplete} disabled={completeMutation.isPending}>
+            <CheckCircle2 className="h-4 w-4" />
+            Complete
+          </Button>
+        ) : undefined
+      }
       loading={false}
       allowed={true}
       actions={
@@ -302,20 +300,6 @@ const MaintenanceDetailPageContent: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Wrench className="h-5 w-5 text-muted-foreground" />
                 <CardTitle>Maintenance details</CardTitle>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {getMaintenanceStatusBadge(maintenance.status)}
-                {canComplete && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={handleComplete}
-                    disabled={completeMutation.isPending}
-                  >
-                    <CheckCircle2 className="h-4 w-4 mr-1" />
-                    Complete
-                  </Button>
-                )}
               </div>
             </CardHeaderRow>
           </CardHeader>

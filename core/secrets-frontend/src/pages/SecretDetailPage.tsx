@@ -19,16 +19,16 @@ import {
   type SecretListItem,
 } from "@checkstack/secrets-common";
 import {
+  NotFound,
+  NoValue,
   Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
-  EmptyState,
   QueryErrorState,
   PageLayout,
   Skeleton,
-  StatusBadge,
   formatDate,
   formatRelativeTime,
   FactList,
@@ -147,35 +147,20 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
   const manageable = canAccess(name);
   const loading = secretsQuery.state === "loading";
 
-  if (secretsQuery.state === "denied") {
-    return (
-      <PageLayout title={name}>
-        <EmptyState
-          title="You cannot see secrets"
-          description="Ask an administrator for access to secrets."
-        />
-      </PageLayout>
-    );
+  if (
+    secretsQuery.state === "denied" ||
+    (secretsQuery.state === "ready" && !secret)
+  ) {
+    return <SecretNotFound />;
   }
 
   if (secretsQuery.state === "error") {
     return (
-      <PageLayout title={name}>
+      <PageLayout title="Secret">
         <QueryErrorState
           error={secretsQuery.error}
           onRetry={() => void secretsQuery.refetch()}
           resource="secret"
-        />
-      </PageLayout>
-    );
-  }
-
-  if (secretsQuery.state === "ready" && !secret) {
-    return (
-      <PageLayout title={name}>
-        <EmptyState
-          title="Secret not found"
-          description={`There is no secret named ${name}, or you cannot see it.`}
         />
       </PageLayout>
     );
@@ -235,8 +220,14 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
   return (
     <PageLayout
       title={name}
+      status={
+        rotation && secret?.rotateEveryDays != null
+          ? { kind: rotation.status, label: rotation.label }
+          : undefined
+      }
       subtitle={secret?.description ?? undefined}
       loading={loading}
+      loadingKind="detail"
       actions={actions}
     >
       {secret && rotation && (
@@ -272,11 +263,12 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
                     value: secret.hasValue ? "Stored (never shown)" : "No value stored",
                   },
                   owners.canReadTeams && {
-                    label: "Owner team",
-                    value: owners.getOwnership(name) ? (
-                      <ResourceOwnerBadge ownership={owners.getOwnership(name)} />
-                    ) : (
-                      <span className="text-muted-foreground">No owner team</span>
+                    label: "Owning team",
+                    value: (
+                      <ResourceOwnerBadge
+                        ownership={owners.getOwnership(name)}
+                        empty={<NoValue word="No owning team" />}
+                      />
                     ),
                   },
                   { label: "Created", value: <DateFact date={secret.createdAt} /> },
@@ -285,15 +277,10 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
                   {
                     label: "Rotation policy",
                     value: (
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span>
-                          {rotationPolicyLine({
-                            rotateEveryDays: secret.rotateEveryDays,
-                          })}
-                        </span>
-                        {secret.rotateEveryDays !== null && (
-                          <StatusBadge status={rotation.status} size="sm" label={rotation.label} />
-                        )}
+                      <span>
+                        {rotationPolicyLine({
+                          rotateEveryDays: secret.rotateEveryDays,
+                        })}
                       </span>
                     ),
                   },
@@ -415,6 +402,14 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
   );
 };
 
+/** Missing and hidden read the same: nobody learns that a secret exists. */
+const SecretNotFound: React.FC = () => (
+  <NotFound
+    subject="secret"
+    backTo={{ label: "secrets", to: resolveRoute(secretsRoutes.routes.home) }}
+  />
+);
+
 /**
  * Settings > Organization > Secrets > one secret: its metadata, rotation
  * policy and due state, and every object that uses it. Values are write-only
@@ -425,14 +420,7 @@ const DetailRoute: React.FC = () => {
   // A name that cannot be a secret (a typo, an internal marker, a stale link)
   // is "not found". It never reaches the API, which would answer 400.
   if (!secretNameSchema.safeParse(name).success) {
-    return (
-      <PageLayout title="Secret not found">
-        <EmptyState
-          title="Secret not found"
-          description="There is no secret with that name, or you cannot see it."
-        />
-      </PageLayout>
-    );
+    return <SecretNotFound />;
   }
   return <DetailContent name={name} />;
 };

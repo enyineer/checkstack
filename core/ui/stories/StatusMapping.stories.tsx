@@ -22,8 +22,8 @@ export const AllStatuses: Story = {
     <div className="flex flex-col gap-3">
       {STATUSES.map((status) => (
         <div key={status} className="flex items-center gap-4">
-          <StatusBadge status={status} label={status} />
-          <span className={cn("text-sm", statusKindStyles[status].text)}>
+          <StatusBadge status={status} label={status === "neutral" ? "Any word" : undefined} />
+          <span className={cn("font-mono text-sm", statusKindStyles[status].text)}>
             {status}
           </span>
         </div>
@@ -37,25 +37,27 @@ export const AllStatuses: Story = {
  * The severity ramp is neutral(minor) -> degraded(major) -> down(critical);
  * incident status "monitoring" and maintenance "scheduled" read as a word only.
  */
-const MAPPING: Array<{ label: string; status: StatusOrNeutral }> = [
-  { label: "severity: minor", status: "neutral" },
-  { label: "severity: major", status: "degraded" },
-  { label: "severity: critical", status: "down" },
-  { label: "status: monitoring / scheduled", status: "neutral" },
-  { label: "status: resolved / completed", status: "up" },
-  { label: "status: cancelled", status: "nodata" },
-  { label: "announcement severity: info", status: "neutral" },
-  { label: "announcement severity: warning", status: "degraded" },
-  { label: "announcement severity: critical", status: "down" },
+const MAPPING: Array<{ stored: string; word: string; status: StatusOrNeutral }> = [
+  { stored: "severity: minor", word: "Informational", status: "neutral" },
+  { stored: "severity: major", word: "Major", status: "degraded" },
+  { stored: "severity: critical", word: "Critical", status: "down" },
+  { stored: "status: monitoring", word: "Monitoring", status: "neutral" },
+  { stored: "status: scheduled", word: "Scheduled", status: "neutral" },
+  { stored: "status: resolved", word: "Resolved", status: "up" },
+  { stored: "status: completed", word: "Completed", status: "up" },
+  { stored: "status: cancelled", word: "Canceled", status: "nodata" },
+  { stored: "announcement severity: info", word: "Info", status: "neutral" },
+  { stored: "announcement severity: warning", word: "Warning", status: "degraded" },
+  { stored: "announcement severity: critical", word: "Critical", status: "down" },
 ];
 
 export const DomainMapping: Story = {
   render: () => (
     <div className="flex flex-col gap-3">
-      {MAPPING.map(({ label, status }) => (
-        <div key={label} className="flex items-center gap-3">
-          <StatusBadge status={status} label={status} />
-          <span className="text-sm text-muted-foreground">{label}</span>
+      {MAPPING.map(({ stored, word, status }) => (
+        <div key={stored} className="flex items-center gap-3">
+          <StatusBadge status={status} label={word} />
+          <span className="font-mono text-sm text-muted-foreground">{stored}</span>
         </div>
       ))}
     </div>

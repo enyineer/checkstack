@@ -3,7 +3,7 @@ import { pluginMetadata } from "./plugin-metadata";
 import { problemsContract } from "./rpc-contract";
 
 /**
- * Settings > Platform > Problems (`/settings/problems`): how long closed
+ * Settings > Platform > Problem settings (`/settings/problems`): how long closed
  * problems are kept. One definition shared by the settings UI, the command
  * palette and `command.findSettings`.
  */
@@ -11,7 +11,7 @@ export const problemsSettingsPage = defineSettingsPage({
   pluginId: pluginMetadata.pluginId,
   id: "problems",
   group: "platform",
-  label: "Problems",
+  label: "Problem settings",
   description: "How long closed problems, their timeline and their links are kept.",
   icon: "CircleExclamationPoint",
   keywords: ["problems", "retention", "cleanup", "history", "delete old"],

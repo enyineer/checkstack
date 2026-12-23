@@ -29,7 +29,7 @@ export const CustomLabel: Story = {
 };
 
 export const AsLink: Story = {
-  args: { to: "/catalog" },
+  args: { to: "/catalog", children: "Back to the catalog" },
 };
 
 /** `asChild` wraps the router `Link`, so navigation stays in the SPA. */

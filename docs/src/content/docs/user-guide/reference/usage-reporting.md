@@ -128,7 +128,7 @@ The dialog is only shown to administrators with the usage reporting manage rule,
 
 ## Change the level, preview and review
 
-Open **Settings > Platform > Usage reporting** (`/settings/usage-reporting`). You need the `usage-reporting.settings.manage` access rule; administrators hold it. The page has three sections:
+Open **Settings > About this installation** and pick the **Usage reports** tab (`/settings/about/usage-reports`). You need the `usage-reporting.settings.manage` access rule; administrators hold it. The tab has three cards:
 
 - **Level** shows the current level, who set it (an administrator or the environment) and lets you pick `off`, `basic`, `usage` or `errors`.
 - **Next report** shows exactly what a report would contain right now at the level you pick, without changing anything or sending it. It covers the current day so far, so you can see a level's payload before opting in.

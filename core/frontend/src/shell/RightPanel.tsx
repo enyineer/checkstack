@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { PUBLIC_GATE } from "@checkstack/common";
 import {
   ExtensionComponent,
+  ShellQueries,
   ShellRightPanelSlot,
   accessApiRef,
   resolveMobilePresentation,
@@ -167,7 +168,12 @@ export function RightPanel({
 >): React.ReactElement | null {
   const panel = panels.find((candidate) => candidate.metadata?.id === openId);
   if (!panel) return null;
-  return <OpenPanel key={panel.id} panel={panel} close={close} />;
+  return (
+    // The panel's data is not the page's (see the freshness marker).
+    <ShellQueries>
+      <OpenPanel key={panel.id} panel={panel} close={close} />
+    </ShellQueries>
+  );
 }
 
 /** Below Tailwind's `lg` (1024px): where the sidebar is no longer beside a wide page. */
@@ -348,7 +354,10 @@ function OpenPanel({
           icon={<X />}
         />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">{body}</div>
+      {/* Its own scroll area: nothing in it pins below the app's top bar. */}
+      <div className="min-h-0 flex-1 overflow-y-auto [--page-gutter:0px] [--shell-top-offset:0px]">
+        {body}
+      </div>
     </aside>
   );
 }

@@ -33,7 +33,7 @@ import { DeliveryScheduleSection } from "../components/DeliveryScheduleSection";
 import { ChatAccountsSection } from "../components/ChatAccountsSection";
 
 /**
- * Settings > Personal > Notifications: how you are reached (your channels)
+ * Settings > Personal > Notification settings: how you are reached (your channels)
  * and what about (your subscriptions). Organization-wide delivery channels,
  * retention and delivery attempts live on Settings > Notification routing.
  */

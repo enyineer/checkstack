@@ -247,7 +247,7 @@ type AutomationTemplateInput = z.input<typeof AutomationTemplateInputSchema>;
 
 ### AutomationTemplateInputSchema
 ```ts
-const AutomationTemplateInputSchema: z.ZodObject<{ description: z.ZodString; icon: z.ZodOptional<z.ZodType<IconName, unknown, z.core.$ZodTypeInternals<IconName, unknown>>>; name: z.ZodString; category: z.ZodString; id: z.ZodString; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodStr ...[len=2459 sha1=76317546c330]
+const AutomationTemplateInputSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodString; category: z.ZodString; icon: z.ZodOptional<z.ZodType<IconName, unknown, z.core.$ZodTypeInternals<IconName, unknown>>>; id: z.ZodString; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodStr ...[len=2459 sha1=6b56bdcc8cb2]
 ```
 
 ### AutomationTemplateRequirement
@@ -1362,7 +1362,7 @@ const automationSettingsAccess: AccessRule
 
 ### automationSettingsPage
 ```ts
-const automationSettingsPage: { readonly pluginId: string; readonly id: "automations"; readonly group: "organization"; readonly label: "Automations"; readonly description: "How long finished automation runs and their artifacts are kept."; readonly icon: "Workflow"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; }; readonly keywords: readonly ["automation", "runs ...[len=1809 sha1=982231d804a6]
+const automationSettingsPage: { readonly pluginId: string; readonly id: "automations"; readonly group: "organization"; readonly label: "Automation settings"; readonly description: "How long finished automation runs and their artifacts are kept."; readonly icon: "Workflow"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; }; readonly keywords: readonly ["automation ...[len=1817 sha1=75dbe09190de]
 ```
 
 ### automationStoryLink

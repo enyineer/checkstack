@@ -26,6 +26,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SettingsLink,
   useConfirm,
   type DataTableColumn,
   IdText,
@@ -33,6 +34,7 @@ import {
   FormRow,
   Panel,
 } from "@checkstack/ui";
+import { integrationSettingsPage } from "@checkstack/integration-common";
 import type { PagingSyncTarget } from "@checkstack/oncall-common";
 import { OncallApi } from "../api";
 import {
@@ -122,7 +124,12 @@ const NewTargetForm: React.FC = () => {
           required
           help={
             connectionsRead.state === "ready" && connections.length === 0
-              ? "There is no connection for this tool yet. Add one under Settings, Integrations."
+              ? (
+                <>
+                  There is no connection for this tool yet. Add one in{" "}
+                  <SettingsLink page={integrationSettingsPage} />.
+                </>
+              )
               : undefined
           }
         >

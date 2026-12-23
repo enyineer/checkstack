@@ -6,7 +6,8 @@ import { AboutSectionsSlot } from "@checkstack/about-common";
 import {
   pluginMetadata,
   usageReportingContract,
-  usageReportingSettingsPage,
+  usageReportingLegacyRedirects,
+  usageReportingSettingsSection,
 } from "@checkstack/usage-reporting-common";
 import { AboutUsageReporting } from "./components/AboutUsageReporting";
 import { ClientErrorRecorder } from "./components/ClientErrorRecorder";
@@ -18,13 +19,13 @@ const ext = extensionScope(pluginMetadata);
 
 export const usageReportingPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
+  redirects: [...usageReportingLegacyRedirects],
   settings: {
-    pages: [
+    sections: [
       {
-        // Settings > Platform > Usage reporting. Global-only (no team grant):
-        // every section needs the manage rule itself.
-        descriptor: usageReportingSettingsPage,
-        sectionLayout: "stack",
+        // The Usage reports tab of Settings > About this installation.
+        // Global-only (no team grant): it needs the manage rule itself.
+        contribution: usageReportingSettingsSection,
         load: () =>
           import("./pages/UsageReportingPage").then((m) => ({
             default: m.UsageReportingPage,

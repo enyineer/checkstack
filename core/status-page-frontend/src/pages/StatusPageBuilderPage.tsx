@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router";
 import {
+  NotFound,
   PageLayout,
   Button,
   Card,
@@ -58,11 +59,13 @@ import {
   Globe,
 } from "lucide-react";
 import {
+  isObjectMissing,
   readyData,
   usePluginClient,
   useSlotExtensions,
   useText,
   useApi,
+  useBreadcrumbLabel,
   accessApiRef,
 } from "@checkstack/frontend-api";
 import { Link } from "react-router";
@@ -525,6 +528,10 @@ export const StatusPageBuilderPage: React.FC = () => {
 
   const pageRead = client.getStatusPage.useGatedQuery({ id }, { gcTime: 0 });
   const page = readyData(pageRead);
+  useBreadcrumbLabel({
+    routeId: statusPageRoutes.routes.builder.id,
+    label: page?.title,
+  });
   // The saved draft resolved with real data (refetched after each save: the
   // update mutation invalidates this plugin's queries). A preview that cannot
   // be loaded shows the blocks as "save to preview" (a neutral fallback).
@@ -834,6 +841,13 @@ export const StatusPageBuilderPage: React.FC = () => {
       </div>
     );
   }
+  const notFound = (
+    <NotFound
+      subject="status page"
+      backTo={{ label: "status pages", to: resolveRoute(statusPageRoutes.routes.list) }}
+    />
+  );
+  if (isObjectMissing(pageRead)) return notFound;
   if (pageRead.state === "error") {
     return (
       <PageLayout title="Status page">
@@ -844,23 +858,8 @@ export const StatusPageBuilderPage: React.FC = () => {
       </PageLayout>
     );
   }
-  if (pageRead.state === "denied") {
-    return (
-      <PageLayout title="Status page">
-        <p className="text-sm text-muted-foreground">
-          You cannot open this status page.
-        </p>
-      </PageLayout>
-    );
-  }
   if (!page) {
-    return (
-      <PageLayout title="Status page">
-        <p className="text-sm text-muted-foreground">
-          This status page no longer exists.
-        </p>
-      </PageLayout>
-    );
+    return notFound;
   }
 
   const leave = () => navigate(resolveRoute(statusPageRoutes.routes.list));
@@ -1287,7 +1286,6 @@ const PreviewBlock: React.FC<{
     </Card>
   );
 };
-
 
 /**
  * Marks a section that saves on its own, outside Save draft / Publish (UX

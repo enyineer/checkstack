@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
 import { CodeEditor } from "../src/components/CodeEditor";
 import { TypefoxEditor } from "../src/components/CodeEditor/TypefoxEditor";
+import { pressToOpen } from "./support/play";
 
 const meta: Meta<typeof CodeEditor> = {
   title: "Components/Inputs/CodeEditor",
@@ -96,6 +97,7 @@ export default async function run({ context }) {
 }`}
     />
   ),
+  play: pressToOpen({ name: /expand/i }),
 };
 
 /** Shell scripts get a "Edit script - Shell" overlay title. */

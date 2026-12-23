@@ -27,6 +27,10 @@ export const SHELL_TOPBAR_ATTR = "data-shell-topbar";
 export const SHELL_MAIN_ID = "main-content";
 /** Marks a page that fills the viewport and scrolls inside (see `PageLayout fillHeight`). */
 export const SHELL_FILL_HEIGHT_ATTR = "data-fill-height";
+/** Marks a bar pinned to the bottom of the page (see `useShellBottomBar`). */
+export const SHELL_BOTTOM_BAR_ATTR = "data-shell-bottom-bar";
+/** CSS variable with the height a pinned bottom bar covers; unset without one. */
+export const SHELL_BOTTOM_OFFSET_VAR = "--shell-bottom-offset";
 /** The lg breakpoint: at this width and up `<main>` scrolls, below it the document does. */
 export const SHELL_DESKTOP_QUERY = "(min-width: 1024px)";
 /**

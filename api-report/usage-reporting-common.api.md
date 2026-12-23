@@ -440,14 +440,19 @@ const usageReportingCapabilities: Record<"manage", CapabilityDefinition>
 const usageReportingContract: { getStatus: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodObject<{ level: ZodEnum<{ errors: "errors"; off: "off"; basic: "basic"; usage: "usage"; }>; source: ZodEnum<{ admin: "admin"; environment: "environment"; }>; needsDecision: ZodBoolean; schemaVersion: ZodNumber; categories: ZodArray<ZodObject<{ id: ZodEnum<{ errors: "errors"; basic: "basic"; u ...[len=8895 sha1=2d6b20e4efac]
 ```
 
-### usageReportingRoutes
+### usageReportingLegacyRedirects
 ```ts
-const usageReportingRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "usage-reporting"; readonly group: "platform"; readonly label: "Usage reporting"; readonly description: "Choose what anonymous usage data this instance shares, and see exactly what is sent."; readonly icon: "ChartColumn"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly [ ...[len=1714 sha1=4bb6d04f9472]
+const usageReportingLegacyRedirects: readonly { from: string; to: (context: { params: Record<string, string>; search: URLSearchParams; }) => string; }[]
 ```
 
-### usageReportingSettingsPage
+### usageReportingRoutes
 ```ts
-const usageReportingSettingsPage: { readonly pluginId: string; readonly id: "usage-reporting"; readonly group: "platform"; readonly label: "Usage reporting"; readonly description: "Choose what anonymous usage data this instance shares, and see exactly what is sent."; readonly icon: "ChartColumn"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly ["telemetry", "analytics" ...[len=1688 sha1=c49bcf2670df]
+const usageReportingRoutes: PluginRoutes<{ settings: RouteDefinition<never>; }>
+```
+
+### usageReportingSettingsSection
+```ts
+const usageReportingSettingsSection: { readonly pageId: "about"; readonly pluginId: string; readonly section: { readonly id: "usage-reports"; readonly label: "Usage reports"; readonly description: "Choose what anonymous usage data is shared, and see exactly what is sent."; readonly keywords: readonly ["usage reporting", "telemetry", "analytics", "privacy", "opt in", "opt out", "do not track", "DO_NOT_TRACK", "usage data", "anonymous", "consent", "next report", "last report", "preview", "what is sent"]; readonly gate: { readonly anyRule: readonly [AccessRule]; }; readonly route: { readonly key: "settings"; readonly legacy: readonly ["/settings/usage-reporting"]; }; readonly fields: readonly [{ readonly id: "level"; readonly label: "Reporting level"; }]; readonly aiTools: readonly ["usage-reporting.getStatus", "usage-reporting.previewReport", "usage-reporting.getLastReport"]; readonly order: 2; }; }
 ```
 
 ## entry ./report

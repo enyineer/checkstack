@@ -80,11 +80,12 @@ describe("app shell scrolling contract", () => {
 
   it("defines --shell-top-offset as 0 on desktop and the bar's bottom edge below lg", () => {
     const css = read("index.css");
-    expect(css).toMatch(/:root\s*{\s*--shell-top-offset:\s*0px;\s*}/);
+    expect(css).toMatch(/:root\s*{\s*--shell-top-offset:\s*0px;/);
     expect(css).toMatch(
       /@media not all and \(min-width: 1024px\)\s*{\s*:root\s*{\s*--shell-top-offset:\s*calc\(3\.5rem \+ env\(safe-area-inset-top\)\);/,
     );
     expect(css).toContain("scroll-padding-top");
+    expect(css).toMatch(/html,\s*\[data-shell-scroll\]\s*{\s*scroll-padding-bottom:\s*calc\(var\(--shell-bottom-offset, 0px\)/);
   });
 
   it("keeps the sidebar and a docked right panel pinned beside a document-scrolled page (md to lg)", () => {

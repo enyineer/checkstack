@@ -19,7 +19,7 @@ This page covers what users see, how a chat account is linked, and what an admin
 Checkstack must know which Checkstack user a chat account belongs to. A chat platform's user id is never trusted on its own, so you confirm the link while signed in, with a code only your chat account sees:
 
 1. Click **Acknowledge** on an alert that was sent to you. If your chat account is not linked you get a private reply with a link and a 6-digit code.
-2. Open the link and sign in as the person the alert was sent to. You land on **Settings > Personal > Notifications** and a dialog asks for the code.
+2. Open the link and sign in as the person the alert was sent to. You land on **Settings > Personal > Notification settings** and a dialog asks for the code.
 3. Enter the code, click **Link this account**, then click **Acknowledge** in chat again.
 
 On a **team channel** the alert was not sent to one person, so linking is confirmed on both sides:

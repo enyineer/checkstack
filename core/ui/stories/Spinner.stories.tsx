@@ -22,7 +22,14 @@ const meta: Meta<typeof Spinner> = {
 export default meta;
 type Story = StoryObj<typeof Spinner>;
 
-export const Default: Story = {};
+/** Beside words, which say what is going on. */
+export const Default: Story = {
+  render: (args) => (
+    <p className="flex items-center gap-2 text-sm">
+      <Spinner {...args} /> Saving...
+    </p>
+  ),
+};
 
 export const Sizes: Story = {
   render: () => (

@@ -6,8 +6,9 @@ import { integrationContract } from "./rpc-contract";
 /**
  * Settings > Organization > Integrations (`/settings/integrations`): the
  * available providers and their connections. A provider's connections open on
- * the `:providerId` sub-route; a connection is created and edited on its own
- * full page below that list (`/:providerId/new`, `/:providerId/:connectionId`).
+ * the `/provider/:providerId` sub-route; a connection is created and edited on its own
+ * full page below that list (`/provider/:providerId/new`,
+ * `/provider/:providerId/:connectionId`).
  */
 export const integrationSettingsPage = defineSettingsPage({
   pluginId: pluginMetadata.pluginId,
@@ -39,22 +40,27 @@ export const integrationSettingsPage = defineSettingsPage({
   ],
   subRoutes: [
     {
-      path: "/:providerId",
+      path: "/provider/:providerId",
       label: "Connections",
       key: "connections",
-      legacy: ["/integration/connections/:providerId"],
+      legacy: [
+        "/integration/connections/:providerId",
+        "/settings/integrations/:providerId",
+      ],
     },
     {
-      path: "/:providerId/new",
+      path: "/provider/:providerId/new",
       label: "New connection",
       key: "connectionCreate",
+      legacy: ["/settings/integrations/:providerId/new"],
       parent: "connections",
       gate: { procedure: integrationContract.createConnection },
     },
     {
-      path: "/:providerId/:connectionId",
+      path: "/provider/:providerId/:connectionId",
       label: "Connection",
       key: "connectionEdit",
+      legacy: ["/settings/integrations/:providerId/:connectionId"],
       parent: "connections",
       gate: { procedure: integrationContract.updateConnection },
     },

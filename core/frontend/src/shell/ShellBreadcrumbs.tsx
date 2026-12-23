@@ -1,125 +1,48 @@
 import React, { useContext } from "react";
 import { Link, useLocation } from "react-router";
-import { ChevronRight } from "lucide-react";
 import {
-  BreadcrumbActionsSlot,
-  ExtensionSlot,
   markNavigationSourceFromClick,
   readNavigationOrigin,
+  usePageContext,
 } from "@checkstack/frontend-api";
-import {
-  cn,
-  focusRing,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  BackLink,
-} from "@checkstack/ui";
+import { BackLink, Breadcrumb, cn, hasBreadcrumbTrail } from "@checkstack/ui";
 import { BreadcrumbsContext } from "./page-context/PageContextProvider";
-import { shouldShowBreadcrumbTrail } from "./page-context/breadcrumbs.logic";
 
 /**
- * The breadcrumb row under the top bar: IA trail (never history), a
- * "Back to <page>" link when a cross-area link carried an origin in history
- * state, and the breadcrumb actions (e.g. the star toggle).
+ * The row above the page title: the trail from the IA (never from history) and
+ * a "Back to <page>" link when a link from another area carried its origin in
+ * the history state. No row when there is neither, so the title is the first
+ * thing under the top bar. On a phone it is ONE back link: to the origin when
+ * there is one, else to the page above. "Not found" and "no access" bring
+ * their own way back, so there is no trail above them.
  */
 export function ShellBreadcrumbs(): React.ReactElement | null {
   const crumbs = useContext(BreadcrumbsContext);
+  const { hasContent } = usePageContext();
   const location = useLocation();
   const origin = readNavigationOrigin(location.state);
-  if (crumbs.length === 0 && origin === undefined) return null;
-  // A trail of one crumb is just this page's name, which the page title right
-  // below already says ("Home" over a "Home" heading): no trail, only the
-  // row's actions (the star). `more` crumbs are a real choice, so they stay.
-  const showTrail = shouldShowBreadcrumbTrail({ crumbs });
+  const showTrail = hasContent && hasBreadcrumbTrail({ items: crumbs });
+  if (!showTrail && origin === undefined) return null;
 
   return (
-    <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 pb-3 text-sm">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-2 text-sm">
       {origin && (
         <BackLink asChild>
           <Link to={origin.href}>Back to {origin.label}</Link>
         </BackLink>
       )}
       {showTrail && (
-      <nav
-        aria-label="Breadcrumb"
-        data-nav-ok="breadcrumb trail"
-        className="min-w-0 flex-1"
-        onClickCapture={(event) =>
-          markNavigationSourceFromClick({
-            source: "breadcrumb",
-            target: event.target,
-          })
-        }
-      >
-        <ol className="flex flex-nowrap items-center gap-1 text-muted-foreground">
-          {crumbs.map((crumb, index) => {
-            const last = index === crumbs.length - 1;
-            return (
-              <li
-                key={`${index}:${crumb.label}`}
-                className="flex min-w-0 items-center gap-1"
-              >
-                {index > 0 && (
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                )}
-                {crumb.to && !last ? (
-                  <Link
-                    to={crumb.to}
-                    className={cn("truncate hover:text-link hover:underline", focusRing)}
-                  >
-                    {crumb.label}
-                  </Link>
-                ) : (
-                  <span
-                    className={cn("truncate", last && "font-bold text-foreground")}
-                    aria-current={last ? "page" : undefined}
-                  >
-                    {crumb.label}
-                  </span>
-                )}
-                {crumb.more && crumb.more.length > 0 && (
-                  <Popover>
-                    <PopoverTrigger
-                      className={cn(
-                        "rounded border border-border bg-card px-1 text-xs hover:text-link",
-                        focusRing,
-                      )}
-                      aria-label={`${crumb.more.length} more: ${crumb.more
-                        .map((item) => item.label)
-                        .join(", ")}`}
-                    >
-                      +{crumb.more.length}
-                    </PopoverTrigger>
-                    <PopoverContent align="start" className="w-48 p-1">
-                      <ul>
-                        {crumb.more.map((item) => (
-                          <li key={item.to}>
-                            <Link
-                              to={item.to}
-                              className={cn(
-                                "block truncate rounded px-2 py-1 text-sm text-foreground hover:bg-surface-inset hover:text-link",
-                                focusRing,
-                              )}
-                            >
-                              {item.label}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    </PopoverContent>
-                  </Popover>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
+        <Breadcrumb
+          items={crumbs}
+          className={cn("flex-1", origin && "max-md:hidden")}
+          onClickCapture={(event) =>
+            markNavigationSourceFromClick({
+              source: "breadcrumb",
+              target: event.target,
+            })
+          }
+        />
       )}
-      {/* Never wraps under the trail on a phone: the trail truncates instead. */}
-      <div className="ml-auto flex shrink-0 items-center gap-1">
-        <ExtensionSlot slot={BreadcrumbActionsSlot} />
-      </div>
     </div>
   );
 }

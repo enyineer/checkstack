@@ -15,7 +15,7 @@ import { Toggle } from "./Toggle";
 import { DynamicIcon, type PluginIcon } from "./DynamicIcon";
 import { Badge, type BadgeProps } from "./Badge";
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
-import { DropdownMenuItem, MenuCloseContext } from "./Menu";
+import { DropdownMenuItem, MenuList } from "./Menu";
 import { cn, focusRing, touchTarget, touchTargetHeight } from "../utils";
 
 /**
@@ -207,7 +207,9 @@ export const ActionCard: React.FC<ActionCardProps> = ({
         className,
       )}
     >
-      <CardHeader className="flex flex-row items-center gap-2 p-3 space-y-0">
+      {/* On a phone the controls drop under the title: beside it, they would
+          leave no room for the title and run out of the card. */}
+      <CardHeader className="flex flex-row flex-wrap items-center gap-2 p-3 space-y-0">
         {dragHandleProps && (
           <button
             type="button"
@@ -226,7 +228,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
         <button
           type="button"
           onClick={handleHeaderClick}
-          className={cn("flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left", focusRing, touchTargetHeight)}
+          className={cn("flex min-w-0 flex-1 basis-40 items-center gap-2 rounded-sm text-left", focusRing, touchTargetHeight)}
           aria-expanded={sheetMode ? selected : isExpanded}
           aria-controls={sheetMode ? undefined : `${id}-body`}
         >
@@ -283,93 +285,95 @@ export const ActionCard: React.FC<ActionCardProps> = ({
             )}
           </div>
         </button>
-        {trailing}
-        {reorder && (
-          <div className="flex shrink-0 items-center">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-muted-foreground hover:text-foreground"
-              aria-label={`Move ${reorder.label ?? title} up`}
-              data-step-move="up"
-              disabled={!reorder.onMoveUp}
-              onClick={reorder.onMoveUp}
-            >
-              <ArrowUp className="h-3.5 w-3.5" aria-hidden />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-muted-foreground hover:text-foreground"
-              aria-label={`Move ${reorder.label ?? title} down`}
-              data-step-move="down"
-              disabled={!reorder.onMoveDown}
-              onClick={reorder.onMoveDown}
-            >
-              <ArrowDown className="h-3.5 w-3.5" aria-hidden />
-            </Button>
-          </div>
-        )}
-        {onEnabledChange && (
-          <Toggle
-            checked={isEnabled}
-            onCheckedChange={onEnabledChange}
-            aria-label={isEnabled ? "Disable action" : "Enable action"}
-          />
-        )}
-        {actions && actions.length > 0 && (
-          <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-            <PopoverTrigger asChild>
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 empty:hidden">
+          {trailing}
+          <div className="flex max-w-full flex-wrap items-center justify-end gap-2 empty:hidden">
+            {reorder && (
+              <div className="flex shrink-0 items-center">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                  aria-label={`Move ${reorder.label ?? title} up`}
+                  data-step-move="up"
+                  disabled={!reorder.onMoveUp}
+                  onClick={reorder.onMoveUp}
+                >
+                  <ArrowUp className="h-3.5 w-3.5" aria-hidden />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                  aria-label={`Move ${reorder.label ?? title} down`}
+                  data-step-move="down"
+                  disabled={!reorder.onMoveDown}
+                  onClick={reorder.onMoveDown}
+                >
+                  <ArrowDown className="h-3.5 w-3.5" aria-hidden />
+                </Button>
+              </div>
+            )}
+            {onEnabledChange && (
+              <Toggle
+                checked={isEnabled}
+                onCheckedChange={onEnabledChange}
+                aria-label={isEnabled ? "Disable action" : "Enable action"}
+              />
+            )}
+            {actions && actions.length > 0 && (
+              <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="w-8 h-8 text-muted-foreground hover:text-foreground shrink-0"
+                    aria-label="More actions"
+                  >
+                    <MoreVertical className="w-4 h-4" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-48 p-1">
+                  <MenuList label={`Actions for ${title}`} onClose={() => setMenuOpen(false)}>
+                    {actions.map((item) => (
+                      <DropdownMenuItem
+                        key={item.label}
+                        onClick={item.onClick}
+                        icon={
+                          item.icon ? (
+                            <DynamicIcon name={item.icon} className="w-4 h-4" />
+                          ) : undefined
+                        }
+                        className={
+                          item.variant === "destructive"
+                            ? "text-destructive hover:text-destructive"
+                            : undefined
+                        }
+                      >
+                        {item.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </MenuList>
+                </PopoverContent>
+              </Popover>
+            )}
+            {onDelete && (
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="w-8 h-8 text-muted-foreground hover:text-foreground shrink-0"
-                aria-label="More actions"
+                onClick={onDelete}
+                className="w-8 h-8 text-destructive hover:text-destructive/90 hover:bg-destructive/10 shrink-0"
+                aria-label="Delete action"
               >
-                <MoreVertical className="w-4 h-4" />
+                <Trash className="w-4 h-4" />
               </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-48 p-1">
-              <MenuCloseContext.Provider
-                value={{ onClose: () => setMenuOpen(false) }}
-              >
-                {actions.map((item) => (
-                  <DropdownMenuItem
-                    key={item.label}
-                    onClick={item.onClick}
-                    icon={
-                      item.icon ? (
-                        <DynamicIcon name={item.icon} className="w-4 h-4" />
-                      ) : undefined
-                    }
-                    className={
-                      item.variant === "destructive"
-                        ? "text-destructive hover:text-destructive"
-                        : undefined
-                    }
-                  >
-                    {item.label}
-                  </DropdownMenuItem>
-                ))}
-              </MenuCloseContext.Provider>
-            </PopoverContent>
-          </Popover>
-        )}
-        {onDelete && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={onDelete}
-            className="w-8 h-8 text-destructive hover:text-destructive/90 hover:bg-destructive/10 shrink-0"
-            aria-label="Delete action"
-          >
-            <Trash className="w-4 h-4" />
-          </Button>
-        )}
+            )}
+          </div>
+        </div>
       </CardHeader>
       {isExpanded && children && (
         <CardContent id={`${id}-body`} className="p-3 border-t border-border">

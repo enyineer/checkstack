@@ -24,6 +24,34 @@ import {
 import { loadFrontendPlugins } from "./lib/load-frontend-plugins.ts";
 import { buildMatrixPrincipals } from "./lib/visibility-principals.ts";
 
+/**
+ * Settings pages that became tabs of another page. The new tab is compared
+ * with everything that is on it now: whoever saw ONE of the old sections sees
+ * the tab, nobody else does.
+ */
+const MOVED_SECTIONS: Readonly<Record<string, readonly string[]>> = {
+  "about/updates": ["updates/update-check"],
+  "about/usage-reports": [
+    "usage-reporting/last-report",
+    "usage-reporting/level",
+    "usage-reporting/next-report",
+  ],
+  "backstage/links": ["backstage-links/links"],
+  "backstage/setup": [
+    "backstage-setup/identity-matching",
+    "backstage-setup/import-preview",
+    "backstage-setup/team-sync",
+  ],
+};
+
+/** The `:section` route of a page that is gone (its address redirects). */
+const RETIRED_ROUTES: ReadonlySet<string> = new Set(["updates.settingsSection"]);
+
+/** A page that had no sections: the section is compared with its old route. */
+const SECTION_OF_ROUTE: Readonly<Record<string, string>> = {
+  "about/version": "about.page",
+};
+
 interface Baseline {
   rules: string[];
   types: string[];
@@ -202,7 +230,9 @@ function difference({
 }
 
 describe("route gates keep every principal's verdict", () => {
-  const ids = Object.keys(baseline.routes).toSorted();
+  const ids = Object.keys(baseline.routes)
+    .filter((id) => !RETIRED_ROUTES.has(id))
+    .toSorted();
 
   it("covers a principal of every kind", () => {
     const kinds = new Set(
@@ -263,7 +293,22 @@ describe("settings section gates keep every principal's verdict", () => {
     );
   }
 
-  it.each(Object.keys(baseline.settingsSections).toSorted().map((key) => [key] as const))(
+  const moved = new Set(Object.values(MOVED_SECTIONS).flat());
+  const expectedByKey = new Map<string, number[]>([
+    ...Object.entries(baseline.settingsSections).filter(([key]) => !moved.has(key)),
+    ...Object.entries(MOVED_SECTIONS).map(([key, old]): [string, number[]] => [
+      key,
+      [...new Set(old.flatMap((entry) => baseline.settingsSections[entry] ?? []))].toSorted(
+        (a, b) => a - b,
+      ),
+    ]),
+    ...Object.entries(SECTION_OF_ROUTE).map(([key, route]): [string, number[]] => [
+      key,
+      baseline.routes[route]?.route ?? [],
+    ]),
+  ]);
+
+  it.each([...expectedByKey.keys()].toSorted().map((key) => [key] as const))(
     "%s",
     (key) => {
       const section = sections.get(key);
@@ -271,7 +316,7 @@ describe("settings section gates keep every principal's verdict", () => {
       if (section === undefined) return;
       assertVerdict({
         gate: section.gate,
-        expected: baseline.settingsSections[key] ?? [],
+        expected: expectedByKey.get(key) ?? [],
         allowance: SECTION_CHANGES[key],
       });
     },
@@ -279,7 +324,7 @@ describe("settings section gates keep every principal's verdict", () => {
 
   it("adds no section the baseline did not have", () => {
     expect([...sections.keys()].toSorted()).toEqual(
-      Object.keys(baseline.settingsSections).toSorted(),
+      [...expectedByKey.keys()].toSorted(),
     );
   });
 });

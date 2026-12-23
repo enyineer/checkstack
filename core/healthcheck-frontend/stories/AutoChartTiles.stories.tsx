@@ -354,23 +354,22 @@ export const AssertionTiles: Story = {
 
 /** The same grid in the dark theme (toolbar theme switcher also works). */
 export const DarkTheme: Story = {
+  parameters: { themePane: "dark" },
   render: () => (
-    <div className="dark rounded-xl border bg-background p-4 text-foreground">
-      <Demo
-        properties={{
-          responseTime: number({ "x-chart-label": "Response time", "x-chart-unit": "ms" }),
-          successRate: { type: "number", "x-chart-type": "gauge", "x-chart-label": "Success rate", "x-chart-unit": "%", "x-chart-good-direction": "up" },
-          connected: { type: "boolean", "x-chart-type": "boolean", "x-chart-label": "Connected" },
-        }}
-        data={buckets({
-          count: 36,
-          fields: (i) => ({
-            responseTime: wave({ i, base: 140, amp: 40 }),
-            successRate: 98.4,
-            connected: i !== 12,
-          }),
-        })}
-      />
-    </div>
+    <Demo
+      properties={{
+        responseTime: number({ "x-chart-label": "Response time", "x-chart-unit": "ms" }),
+        successRate: { type: "number", "x-chart-type": "gauge", "x-chart-label": "Success rate", "x-chart-unit": "%", "x-chart-good-direction": "up" },
+        connected: { type: "boolean", "x-chart-type": "boolean", "x-chart-label": "Connected" },
+      }}
+      data={buckets({
+        count: 36,
+        fields: (i) => ({
+          responseTime: wave({ i, base: 140, amp: 40 }),
+          successRate: 98.4,
+          connected: i !== 12,
+        }),
+      })}
+    />
   ),
 };

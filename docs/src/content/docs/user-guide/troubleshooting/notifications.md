@@ -26,9 +26,9 @@ You only receive a notification about something you follow, directly or through 
 
 1. Open the page of the affected thing (the system, incident, health check, ...) and look at its **Follow** button. It shows **Following**, **Following via `<name>`** when a parent you follow covers it, or **Muted**.
 2. Open the chevron menu and check that the alert type you expect (Health status, Incidents, ...) is on, and that the minimum importance (**Everything**, **Warnings+**, **Critical**) is not above the alert's importance.
-3. Check for a mute. A mute on the thing itself, or on its system or group, blocks the alert even when you follow something else that covers it. **Settings > Personal > Notifications > Following** (`/settings/notifications/subscriptions`) lists everything you follow or muted.
+3. Check for a mute. A mute on the thing itself, or on its system or group, blocks the alert even when you follow something else that covers it. **Settings > Personal > Notification settings > Following** (`/settings/notifications/subscriptions`) lists everything you follow or muted.
 4. Confirm you can read the thing. You only hear about what you have access to.
-5. For external channels, open **Settings > Personal > Notifications** (`/settings/notifications`) and confirm the channel (email, Slack, ...) is linked and the address is correct.
+5. For external channels, open **Settings > Personal > Notification settings** (`/settings/notifications`) and confirm the channel (email, Slack, ...) is linked and the address is correct.
 
 Following a group covers systems added to it later, so a new system in a followed group needs no extra step.
 
@@ -80,7 +80,7 @@ If steps 1-4 all look fine and you still got nothing, sanity-check that the even
 
 ## Step 6: duplicate notifications
 
-If you're getting *too many*, narrow what you follow rather than looking for duplicates: following both a group and a system in it does not send the same alert twice. Open the Follow menu and turn off alert types you do not need, raise the minimum importance to **Warnings+** or **Critical**, or **Mute** a noisy system. **Settings > Personal > Notifications > Following** lists everything you follow.
+If you're getting *too many*, narrow what you follow rather than looking for duplicates: following both a group and a system in it does not send the same alert twice. Open the Follow menu and turn off alert types you do not need, raise the minimum importance to **Warnings+** or **Critical**, or **Mute** a noisy system. **Settings > Personal > Notification settings > Following** lists everything you follow.
 
 Each notification strategy (Slack, Teams, etc.) also de-duplicates within a short window, but cross-target duplicates (one Slack + one email for the same event) are by design - that is what linking two channels does.
 

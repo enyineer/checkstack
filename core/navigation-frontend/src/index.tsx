@@ -1,5 +1,5 @@
 import {
-  BreadcrumbActionsSlot,
+  PageActionsSlot,
   createFrontendPlugin,
   extensionScope,
   PaletteResultsSlot,
@@ -53,7 +53,7 @@ export const navigationPlugin = createFrontendPlugin({
       metadata: { order: 0 },
       component: StarredRecentBand,
     }),
-    ext.slot(BreadcrumbActionsSlot, {
+    ext.slot(PageActionsSlot, {
       id: "breadcrumb.star",
       reads: [navigationContract.listStarred],
       component: StarToggle,

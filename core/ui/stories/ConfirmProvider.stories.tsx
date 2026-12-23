@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../src/components/Button";
 import { ConfirmProvider, useConfirm, type ConfirmFn } from "../src/components/ConfirmProvider";
+import { pressInDialog, pressToOpen } from "./support/play";
 
 const meta: Meta<typeof ConfirmProvider> = {
   title: "Components/Overlays/ConfirmProvider",
@@ -43,6 +44,7 @@ export const Default: Story = {
       <Demo />
     </ConfirmProvider>
   ),
+  play: pressToOpen({ name: "Restart satellite" }),
 };
 
 /** Asks as soon as the story opens, so the dialog itself is what the story shows. */
@@ -170,6 +172,7 @@ export const DeleteFailed: Story = {
       }
     />
   ),
+  play: pressInDialog({ name: "Delete team", shows: /still owns 2 systems/ }),
 };
 
 /** `confirmDiscard`: staying is the main answer, so it is the filled, focused button. */

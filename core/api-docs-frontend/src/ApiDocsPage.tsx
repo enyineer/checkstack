@@ -269,7 +269,7 @@ function OverviewView({
         <CardContent>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {overview.plugins.map((plugin) => (
-              <li key={plugin.id}>
+              <li key={plugin.id} className="min-w-0">
                 <Button
                   variant="secondary"
                   onClick={() => onPickPlugin(plugin.id)}
@@ -381,7 +381,7 @@ export function ApiDocsPage() {
   };
 
   return (
-    <SettingsPageLayout title="Developer tools" loading={loading} allowed={!denied}>
+    <SettingsPageLayout width="table" title="Developer tools" loading={loading} allowed={!denied}>
       {failure ? (
         <QueryErrorState error={failure} resource="the API reference" onRetry={retry} />
       ) : (

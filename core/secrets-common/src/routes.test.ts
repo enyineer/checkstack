@@ -7,7 +7,19 @@ describe("secretsRoutes", () => {
     expect(resolveRoute(secretsRoutes.routes.home)).toBe("/settings/secrets");
     expect(
       resolveRoute(secretsRoutes.routes.detail, { name: "jira_token" }),
-    ).toBe("/settings/secrets/jira_token");
+    ).toBe("/settings/secrets/secret/jira_token");
+  });
+
+  it("opens a secret that is named like a section of the page", () => {
+    for (const name of ["list", "storage"]) {
+      expect(resolveRoute(secretsRoutes.routes.detail, { name })).toBe(
+        `/settings/secrets/secret/${name}`,
+      );
+    }
+  });
+
+  it("keeps the old address of a secret", () => {
+    expect(secretsRoutes.routes.detail.legacy).toContain("/settings/secrets/:name");
   });
 
   it("places the detail page under the list (breadcrumb parent)", () => {

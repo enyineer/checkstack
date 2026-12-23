@@ -347,12 +347,12 @@ const secretsResourceTypes: { secret: ResourceType; }
 
 ### secretsRoutes
 ```ts
-const secretsRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "secrets"; readonly group: "organization"; readonly label: "Secrets"; readonly description: "One list for health checks, automations, integrations and GitOps providers."; readonly icon: "KeyRound"; readonly routes: { readonly page: "home"; readonly legacy: readonly ["/secrets"]; }; readonly subRoutes: read ...[len=4306 sha1=91943a0347c2]
+const secretsRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "secrets"; readonly group: "organization"; readonly label: "Secrets"; readonly description: "One list for health checks, automations, integrations and GitOps providers."; readonly icon: "KeyRound"; readonly routes: { readonly page: "home"; readonly legacy: readonly ["/secrets"]; }; readonly subRoutes: read ...[len=4370 sha1=aa2840129a3a]
 ```
 
 ### secretsSettingsPage
 ```ts
-const secretsSettingsPage: { readonly pluginId: string; readonly id: "secrets"; readonly group: "organization"; readonly label: "Secrets"; readonly description: "One list for health checks, automations, integrations and GitOps providers."; readonly icon: "KeyRound"; readonly routes: { readonly page: "home"; readonly legacy: readonly ["/secrets"]; }; readonly subRoutes: readonly [{ readonly path: " ...[len=4280 sha1=d6eba2b0b892]
+const secretsSettingsPage: { readonly pluginId: string; readonly id: "secrets"; readonly group: "organization"; readonly label: "Secrets"; readonly description: "One list for health checks, automations, integrations and GitOps providers."; readonly icon: "KeyRound"; readonly routes: { readonly page: "home"; readonly legacy: readonly ["/secrets"]; }; readonly subRoutes: readonly [{ readonly path: " ...[len=4344 sha1=f8b28e3e58cd]
 ```
 
 ### setBackendConfigInputSchema

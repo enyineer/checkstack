@@ -25,7 +25,7 @@ import { TableScroller } from "../TableScroller";
 import { Button } from "../Button";
 import { StatusBadge } from "../status/StatusBadge";
 import { Popover, PopoverContent, PopoverTrigger } from "../Popover";
-import { DropdownMenuItem, MenuCloseContext } from "../Menu";
+import { DropdownMenuItem, MenuList } from "../Menu";
 import {
   orderRuleBlocks,
   ruleBlocksByItem,
@@ -142,7 +142,7 @@ export function VerdictHeader({
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-48 p-1">
-          <MenuCloseContext.Provider value={{ onClose: () => setMenuOpen(false) }}>
+          <MenuList label="Result actions" onClose={() => setMenuOpen(false)}>
             <DropdownMenuItem
               icon={<Copy className="size-4" aria-hidden />}
               onClick={() => {
@@ -151,7 +151,7 @@ export function VerdictHeader({
             >
               {copied ? "Copied" : "Copy JSON"}
             </DropdownMenuItem>
-          </MenuCloseContext.Provider>
+          </MenuList>
         </PopoverContent>
       </Popover>
     </div>

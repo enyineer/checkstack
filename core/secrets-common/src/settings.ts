@@ -16,11 +16,16 @@ export const secretsSettingsPage = defineSettingsPage({
   icon: "KeyRound",
   routes: { page: "home", legacy: ["/secrets"] },
   // One secret: metadata, rotation state and every place it is used. The value
-  // is never shown. `:name` is the secret name (letters, digits, `_` and `-`).
+  // is never shown. `:name` is the secret name (letters, digits, `_` and `-`);
+  // the word in front lets a secret be called "list" or "storage".
   subRoutes: [
-    { path: "/:name", label: "Secret", key: "detail" },
-    // Choose and set up where secret values are kept. Two segments so it can
-    // never shadow a secret called "backend"; the head is not a section id.
+    {
+      path: "/secret/:name",
+      label: "Secret",
+      key: "detail",
+      legacy: ["/settings/secrets/:name"],
+    },
+    // Choose and set up where secret values are kept.
     {
       path: "/backend/setup",
       label: "Storage backend",
@@ -43,7 +48,7 @@ export const secretsSettingsPage = defineSettingsPage({
       id: "list",
       label: "Secrets",
       description:
-        "Every secret with where it is used, its owner team and its rotation state.",
+        "Every secret with where it is used, its owning team and its rotation state.",
       keywords: ["used by", "owner", "overdue", "due"],
       // Change-level: `secrets.read` is a default rule every signed-in user
       // holds (secret pickers still read names), so it must NOT reveal the
@@ -56,7 +61,7 @@ export const secretsSettingsPage = defineSettingsPage({
       },
       fields: [
         { id: "rotate-every-days", label: "Rotate every (days)" },
-        { id: "owner-team", label: "Owner team" },
+        { id: "owner-team", label: "Owning team" },
       ],
       aiTools: [
         "secrets.listSecrets",

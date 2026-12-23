@@ -185,9 +185,9 @@ export function TraceStreamListPage() {
 
   return (
     <SettingsPageLayout
+      width="table"
       title="Telemetry"
-
-      actions={streams.length > 0 ? createButton : undefined}
+      createAction={createButton}
     >
       <QueryBoundary
         query={streamsRead}
@@ -211,6 +211,7 @@ export function TraceStreamListPage() {
             "Point your OpenTelemetry exporter at the stream.",
             "Search traces and open a waterfall to inspect spans.",
           ]}
+          ownsCreateAction
           actions={createButton}
         />}
         isEmpty={() => streams.length === 0}

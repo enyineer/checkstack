@@ -29,9 +29,25 @@
  * `scrollIntoView` / anchor jumps / focus never land under it
  * (`scroll-padding-top`). From lg up the bar sits above `<main>`, which
  * scrolls itself, so the offset is 0.
+ *
+ * `--shell-bottom-offset` is the height of a bar pinned to the bottom of the
+ * page (a save bar); `useShellBottomBar` sets it while the bar is mounted.
+ * Whatever scrolls the page keeps that much free, too.
  */
 :root {
   --shell-top-offset: 0px;
+  /* The space left and right of the page column. The shell pads with it and
+     `PageBleed` takes it back, so the two can never differ. */
+  --page-gutter: 0.75rem;
+}
+@media (min-width: 768px) {
+  :root {
+    --page-gutter: 2rem;
+  }
+}
+html,
+[data-shell-scroll] {
+  scroll-padding-bottom: calc(var(--shell-bottom-offset, 0px) + 0.5rem);
 }
 @media not all and (min-width: 1024px) {
   :root {

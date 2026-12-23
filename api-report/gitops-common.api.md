@@ -267,7 +267,7 @@ const gitopsContract: { getProvenance: ContractProcedureBuilderWithInputOutput<z
 
 ### gitopsKindRegistrySection
 ```ts
-const gitopsKindRegistrySection: ContributedSettingsSection
+const gitopsKindRegistrySection: { readonly pageId: "developer"; readonly pluginId: string; readonly section: { readonly id: "kind-registry"; readonly label: "Kind registry"; readonly description: "Every kind GitOps understands: what it is, a full example, every field, and a validator for your YAML."; readonly keywords: readonly ["kinds", "schema", "yaml", "apiVersion"]; readonly gate: { readonly anyRule: readonly [AccessRule]; }; readonly route: { readonly key: "kinds"; readonly legacy: readonly ["/gitops/kinds", "/settings/kind-registry"]; }; readonly aiTools: readonly ["gitops.listKinds", "gitops.getKind", "gitops.getKindVariant", "gitops.validateManifest"]; readonly order: 1; }; }
 ```
 
 ### gitopsKindSchemaPath

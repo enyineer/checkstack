@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../src/components/Select";
+import { pressToOpen } from "./support/play";
 
 const meta: Meta = {
   title: "Components/Inputs/Select",
@@ -37,7 +38,10 @@ const Demo = () => {
   );
 };
 
-export const Default: Story = { render: () => <Demo /> };
+export const Default: Story = {
+  render: () => <Demo />,
+  play: pressToOpen({ name: "Environment", role: "combobox" }),
+};
 
 const GroupedDemo = () => {
   const [value, setValue] = useState("");
@@ -66,4 +70,7 @@ const GroupedDemo = () => {
 };
 
 /** Options grouped under labels, with a separator between groups. */
-export const Grouped: Story = { render: () => <GroupedDemo /> };
+export const Grouped: Story = {
+  render: () => <GroupedDemo />,
+  play: pressToOpen({ name: "Region", role: "combobox" }),
+};

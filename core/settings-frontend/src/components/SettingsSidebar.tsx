@@ -1,9 +1,7 @@
 import React from "react";
 import { Link, useLocation } from "react-router";
-import { resolveRoute } from "@checkstack/common";
 import type { SidebarModeContext } from "@checkstack/frontend-api";
-import { aboutRoutes } from "@checkstack/about-common";
-import { BackLink, cn, focusRing, linkClass } from "@checkstack/ui";
+import { BackLink } from "@checkstack/ui";
 import { parseSettingsPath } from "../settings-route.logic";
 import { useSettingsModel } from "../useSettingsModel";
 import { SettingsNav } from "./SettingsNav";
@@ -12,9 +10,8 @@ import { SettingsSearch } from "./SettingsSearch";
 /**
  * The sidebar while the URL is under `/settings` (the `SidebarModeSlot`
  * filler): "Back to app" on top, "Search settings" (desktop; on a phone the
- * search sits at the top of the page body), the Personal / Organization /
- * Platform page list and the About link. It REPLACES the app sidebar's
- * contents; the shell keeps the column (width, scroll, mobile drawer).
+ * search sits at the top of the page body) and the page list by group. It
+ * REPLACES the app sidebar's contents; the shell keeps the column (width, scroll, mobile drawer).
  */
 export function SettingsSidebar({
   mode,
@@ -36,14 +33,6 @@ export function SettingsSidebar({
         activePageId={parseSettingsPath(pathname).pageId}
         onNavigate={onNavigate}
       />
-      <div className="min-h-2 flex-1" />
-      <Link
-        to={resolveRoute(aboutRoutes.routes.page)}
-        onClick={onNavigate}
-        className={cn(linkClass, "px-2 text-sm", focusRing)}
-      >
-        About Checkstack
-      </Link>
     </div>
   );
 }

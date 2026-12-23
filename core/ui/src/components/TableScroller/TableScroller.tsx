@@ -153,6 +153,7 @@ export function TableScroller({
             aria-hidden="true"
             tabIndex={-1}
             data-table-scrollbar=""
+            // shell-sticky-ok: only as high as a scrollbar
             className="sticky bottom-0 z-10 w-full overflow-x-auto overflow-y-hidden border-t border-border bg-card"
           >
             <div ref={proxyTrackRef} className="h-px" />

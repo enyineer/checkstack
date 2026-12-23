@@ -1,5 +1,4 @@
 import React from "react";
-import { CheckCircle2, Mic } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   evaluateSpeechReadiness,
@@ -69,13 +68,6 @@ export function SpeechRequirementStepView({
   return (
     <SectionCard
       title="Step 1: Install a voice"
-      icon={
-        ready ? (
-          <CheckCircle2 className="text-success" aria-hidden />
-        ) : (
-          <Mic aria-hidden />
-        )
-      }
       badge={
         ready ? <Badge>Ready</Badge> : <Badge variant="outline">Required</Badge>
       }

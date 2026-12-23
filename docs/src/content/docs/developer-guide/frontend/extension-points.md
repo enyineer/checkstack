@@ -790,7 +790,7 @@ The anomaly plugin's **Anomaly defaults** and per-system **Anomaly exceptions** 
 
 ##### `AboutSectionsSlot` (platform About page)
 
-The **About Checkstack** page (`@checkstack/about-frontend`) is a general,
+The **About this installation** page (`@checkstack/about-frontend`) is a general,
 platform-owned surface, so it must not depend on any specific plugin. It exposes
 `AboutSectionsSlot` (from `@checkstack/about-common`) for plugins to CONTRIBUTE
 self-contained section cards; the About page only renders whatever is registered.
@@ -1140,7 +1140,7 @@ export function AboutMenuItem() {
       onClick={() => navigate(resolveRoute(aboutRoutes.routes.page))}
       icon={<Info className="h-4 w-4" />}
     >
-      About Checkstack
+      About this installation
     </DropdownMenuItem>
   );
 }
@@ -1184,7 +1184,7 @@ contributions leave gaps for third-party plugins to slot between them:
 |---|---|
 | `10` | Settings (`auth-frontend`) |
 | `40` | Help: Open the tour and Documentation (`tips-frontend`) |
-| `50` | About Checkstack (`about-frontend`) |
+| `50` | About this installation (`about-frontend`) |
 | `100` | Sign out (`auth-frontend`) |
 
 To render a visual divider above your section, emit a `DropdownMenuSeparator`
