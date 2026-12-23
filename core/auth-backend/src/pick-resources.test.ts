@@ -41,6 +41,17 @@ async function pageFor(scope: PickScope) {
   return pickPage({ scope, query: "", limit: 10, offset: 0, search, resolveNames });
 }
 
+describe("pickRuleId", () => {
+  it("asks for the rule of the action, so a responder is not asked to manage", () => {
+    // Regression: the picker of "Report incident" knew only read and manage, so
+    // a team responder saw no system although the save accepts them.
+    const args = { resourceType: "catalog.system", readAccessRuleId: undefined };
+    expect(pickRuleId({ ...args, action: "read" })).toBe("catalog.system.read");
+    expect(pickRuleId({ ...args, action: "operate" })).toBe("catalog.system.operate");
+    expect(pickRuleId({ ...args, action: "manage" })).toBe("catalog.system.manage");
+  });
+});
+
 describe("pickResources authorization", () => {
   it("a service sees every resource", async () => {
     const scope = await resolvePickScope({ principal: { kind: "service" }, readScope });

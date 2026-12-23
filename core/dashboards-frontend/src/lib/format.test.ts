@@ -25,7 +25,7 @@ describe("formatValue", () => {
     expect(formatValue({ value: 12.5, unit: "reqps" })).toBe("12.5 req/s");
   });
 
-  it("honours explicit decimals and custom units", () => {
+  it("honors explicit decimals and custom units", () => {
     expect(formatValue({ value: 3.14159, decimals: 2 })).toBe("3.14");
     expect(formatValue({ value: 3, unit: "rpm" })).toBe("3 rpm");
   });

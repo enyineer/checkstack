@@ -335,3 +335,19 @@ export function parseHealthChoice(value: string): IncidentHealthChoice {
   const parsed = IncidentHealthOverrideEnum.safeParse(value);
   return parsed.success ? parsed.data : "none";
 }
+
+/**
+ * Which systems the picker offers. The GLOBAL incident rule covers every
+ * system the caller can see; otherwise exactly what the backend accepts on a
+ * referenced system: Respond to report an incident, Manage to edit one.
+ */
+export function systemPickAction({
+  mode,
+  allowGlobal,
+}: {
+  mode: "create" | "edit";
+  allowGlobal: boolean;
+}): "read" | "operate" | "manage" {
+  if (allowGlobal) return "read";
+  return mode === "edit" ? "manage" : "operate";
+}

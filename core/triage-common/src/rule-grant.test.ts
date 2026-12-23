@@ -34,7 +34,7 @@ describe("isQualifiedRuleGranted", () => {
     expect(isQualifiedRuleGranted({ granted: [], ruleId: "healthcheck.status" })).toBe(false);
   });
 
-  it("honours level implication: operate and manage imply read, read does not imply manage", () => {
+  it("honors level implication: operate and manage imply read, read does not imply manage", () => {
     expect(
       isQualifiedRuleGranted({ granted: ["incident.incident.operate"], ruleId: "incident.incident.read" }),
     ).toBe(true);

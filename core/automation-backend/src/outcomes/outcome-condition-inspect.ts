@@ -1,6 +1,6 @@
 /**
  * The sync half of an outcome condition: read its pre-resolved snapshot from
- * `scope.outcomes[<key>]` and decide `any` / `all`, honouring `for`.
+ * `scope.outcomes[<key>]` and decide `any` / `all`, honoring `for`.
  *
  * `evaluateCondition` returns only `passed` (and throws on `error`); the
  * explainer shows the rest. Both call this one function, so the run's verdict

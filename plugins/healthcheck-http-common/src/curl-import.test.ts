@@ -9,7 +9,7 @@ function parseOk(command: string) {
 }
 
 describe("tokenizeShell", () => {
-  it("honours single, double and ANSI-C quotes and line continuations", () => {
+  it("honors single, double and ANSI-C quotes and line continuations", () => {
     expect(
       tokenizeShell({ command: `curl -H 'a: b c' "x \\"y\\"" $'t\\tab' \\\n  z` }),
     ).toEqual(["curl", "-H", "a: b c", 'x "y"', "t\tab", "z"]);

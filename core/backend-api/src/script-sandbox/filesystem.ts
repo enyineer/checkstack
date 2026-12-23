@@ -72,7 +72,7 @@ export interface FilesystemRunInputs {
    * supervisor model, where the child INHERITS the supervisor's non-root uid by
    * construction (and a rootless `--uid` to a DIFFERENT id is impossible without
    * subuid/newuidmap, and unnecessary). The runner never passes `uid`/`gid` to
-   * `Bun.spawn` either: Bun silently ignores those, and honouring them would
+   * `Bun.spawn` either: Bun silently ignores those, and honoring them would
    * spawn the wrapper itself as the dropped id and break userns creation.
    */
   dropUid?: number;

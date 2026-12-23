@@ -127,7 +127,7 @@ describe("ai.searchDocs tool", () => {
     expect(out.note).toMatch(/listDocs/);
   });
 
-  test("honours the limit cap", async () => {
+  test("honors the limit cap", async () => {
     const tool = createSearchDocsTool({ index: FIXTURE_INDEX });
     const out = await tool.execute({
       input: { query: "docs the assistant health", limit: 1 },

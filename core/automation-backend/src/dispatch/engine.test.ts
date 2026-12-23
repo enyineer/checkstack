@@ -127,7 +127,7 @@ describe("dispatch engine — action primitive", () => {
     expect(runs.steps[0]?.status).toBe("failed");
   });
 
-  it("honours continue_on_error", async () => {
+  it("honors continue_on_error", async () => {
     const actionsReg = createActionRegistry();
     actionsReg.register(makeFailingAction(), testPlugin);
     const rec = makeRecordingAction();
@@ -480,7 +480,7 @@ describe("dispatch engine — repeat primitive", () => {
     expect(rec.calls.map((c) => c.value)).toEqual(["s1", "s2", "s3"]);
   });
 
-  it("while mode honours max_iterations safety", async () => {
+  it("while mode honors max_iterations safety", async () => {
     const actionsReg = createActionRegistry();
     actionsReg.register(makeRecordingAction().definition, testPlugin);
     const { deps } = makeDispatchDeps({ actions: actionsReg });

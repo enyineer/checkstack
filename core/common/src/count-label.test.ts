@@ -12,7 +12,7 @@ describe("countLabel", () => {
     expect(countLabel({ count: 3, singular: "run" })).toBe("3 runs");
   });
 
-  it("honours an explicit plural for irregular nouns", () => {
+  it("honors an explicit plural for irregular nouns", () => {
     expect(countLabel({ count: 1, singular: "series", plural: "series" })).toBe(
       "1 series",
     );

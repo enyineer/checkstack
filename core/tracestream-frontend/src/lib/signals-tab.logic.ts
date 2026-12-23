@@ -9,7 +9,7 @@ import {
   type StreamScopeInput,
 } from "@checkstack/telemetry-common";
 
-/** Filter keys the Traces tab honours. */
+/** Filter keys the Traces tab honors. */
 export const TRACES_SIGNALS_FILTERS = [
   "system",
   "stream",

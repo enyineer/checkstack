@@ -149,7 +149,7 @@ describe("classifyClassToken", () => {
     expect(family("motion-safe:animate-bounce")).toBe("animation");
   });
 
-  it("honours allowedClasses for the full token or its base", () => {
+  it("honors allowedClasses for the full token or its base", () => {
     const allowedClasses = new Set(["rounded-full"]);
     expect(
       classifyClassToken("rounded-full", { allowedClasses }),

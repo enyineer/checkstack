@@ -25,7 +25,7 @@ describe("ResourceField logic", () => {
     expect(resourceNoun({ label: undefined })).toBe("resource");
   });
 
-  it("shows templates as templates and honours the person's choice", () => {
+  it("shows templates as templates and honors the person's choice", () => {
     expect(resourceFieldMode({ templatable: false, value: "{{ x }}", chosenTemplate: undefined })).toBe("pick");
     expect(resourceFieldMode({ templatable: true, value: "{{ x }}", chosenTemplate: undefined })).toBe("template");
     expect(resourceFieldMode({ templatable: true, value: "id", chosenTemplate: true })).toBe("template");

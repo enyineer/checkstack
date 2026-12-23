@@ -11,7 +11,7 @@ describe("resolveMobilePresentation", () => {
     expect(resolveMobilePresentation({ metadata: undefined })).toBe("sheet");
     expect(resolveMobilePresentation({ metadata: {} })).toBe("sheet");
   });
-  it("honours a declared bottom dock", () => {
+  it("honors a declared bottom dock", () => {
     expect(
       resolveMobilePresentation({
         metadata: { mobilePresentation: "bottom-dock" },

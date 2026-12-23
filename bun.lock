@@ -875,7 +875,7 @@
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
-        "@checkstack/test-utils-frontend": "^0.1.5",
+        "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
@@ -3565,7 +3565,7 @@
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
-        "@checkstack/test-utils-frontend": "^0.1.5",
+        "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",

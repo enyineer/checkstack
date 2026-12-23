@@ -136,7 +136,7 @@ describe("count pill logic", () => {
     expect(countPillText({})).toBe("");
   });
 
-  it("honours a forced variant", () => {
+  it("honors a forced variant", () => {
     expect(countPillText({ problems: 0, total: 4, variant: "problem" })).toBe("0/4");
     expect(countPillIsProblem({ problems: 3, variant: "total" })).toBe(false);
     expect(countPillText({ problems: 3, total: 4, variant: "total" })).toBe("4");

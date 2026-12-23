@@ -147,7 +147,7 @@ async function resolveArmedStatus(args: {
 }
 
 /**
- * Callback that starts a run for a fired dwell, honouring the
+ * Callback that starts a run for a fired dwell, honoring the
  * automation's concurrency mode + pre-run conditions. Supplied by the
  * trigger subscriber so the dwell module stays free of the concurrency /
  * condition machinery.

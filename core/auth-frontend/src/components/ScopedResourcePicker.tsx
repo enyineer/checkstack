@@ -21,8 +21,12 @@ const PICK_PAGE_SIZE = 20;
 export interface PickResourcesSourceArgs {
   /** The branded type from the owner's `*-common` (`catalogResourceTypes.system`). */
   resourceType: ResourceType | string;
-  /** `read`: point at a resource; `manage`: the caller must be able to change it. */
-  action: "read" | "manage";
+  /**
+   * `read`: point at a resource; `operate`: the caller must be able to respond
+   * to it (report an incident); `manage`: to change it. Use the level the
+   * backend checks, or the picker hides what a save would accept.
+   */
+  action: "read" | "operate" | "manage";
   /** Ids the form rules out (the edited object itself, already linked ones). */
   excludeIds?: readonly string[];
   /**

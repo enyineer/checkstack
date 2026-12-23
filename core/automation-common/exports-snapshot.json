@@ -38,6 +38,7 @@
       "AutomationGroupSchema": "const",
       "AutomationListItem": "type",
       "AutomationListItemSchema": "const",
+      "AutomationManifestSchema": "const",
       "AutomationMode": "type",
       "AutomationModeSchema": "const",
       "AutomationRun": "type",

@@ -180,6 +180,11 @@ type AutomationListItem = z.infer<typeof AutomationListItemSchema>;
 const AutomationListItemSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodOptional<z.ZodString>; group: z.ZodOptional<z.ZodString>; status: z.ZodEnum<{ enabled: "enabled"; disabled: "disabled"; }>; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodString; fil ...[len=2951 sha1=df86f58373cf]
 ```
 
+### AutomationManifestSchema
+```ts
+const AutomationManifestSchema: z.ZodObject<{ description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodString; filter: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; for: z.ZodOptional<z.ZodUnion<readonly [z.ZodObject<{ seconds: z.ZodNumber; }, z.core.$strip>, z.ZodObject<{ minutes: z.ZodNumb ...[len=2191 sha1=de04aba60987]
+```
+
 ### AutomationMode
 ```ts
 type AutomationMode = z.infer<typeof AutomationModeSchema>;

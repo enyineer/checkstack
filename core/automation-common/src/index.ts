@@ -19,6 +19,7 @@ export {
   AutomationArtifactSchema,
   type AutomationDefinition,
   AutomationDefinitionSchema,
+  AutomationManifestSchema,
   AutomationGroupSchema,
   type AutomationListItem,
   AutomationListItemSchema,

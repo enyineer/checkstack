@@ -27,7 +27,7 @@ export type QueueCapabilities = {
   distributed: boolean;
   /** Pending jobs survive a restart of the process or the backend. */
   persistent: boolean;
-  /** `scheduleRecurring` (interval and cron) is honoured. */
+  /** `scheduleRecurring` (interval and cron) is honored. */
   recurring: boolean;
   /** `startDelay` holds a job back until the delay expired. */
   delay: boolean;

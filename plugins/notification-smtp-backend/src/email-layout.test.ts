@@ -64,7 +64,7 @@ describe("wrapInEmailLayout Porcelain chrome", () => {
     expect(html).toContain(`a { color: ${EMAIL_COLORS.link}; }`);
   });
 
-  it("renders the CTA in ink by default and honours a brand override", () => {
+  it("renders the CTA in ink by default and honors a brand override", () => {
     const action = { label: "Open", url: "https://example.com/x" };
     const ink = wrapInEmailLayout({ ...base, action });
     expect(ink).toContain(`bgcolor="${EMAIL_COLORS.ink}"`);

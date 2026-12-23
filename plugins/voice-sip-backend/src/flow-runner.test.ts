@@ -206,7 +206,7 @@ describe("runFlow", () => {
     expect(reported).toEqual([]);
   });
 
-  it("follows connections and pause nodes and honours a say-only flow", async () => {
+  it("follows connections and pause nodes and honors a say-only flow", async () => {
     const flow = await compileCallFlow({
       flow: {
         id: "multi",

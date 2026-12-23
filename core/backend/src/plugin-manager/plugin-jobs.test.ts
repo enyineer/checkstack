@@ -188,7 +188,7 @@ describe("resolveJobNames", () => {
       });
   });
 
-  it("honours pinned names, deriving the rest from the pinned queue", () => {
+  it("honors pinned names, deriving the rest from the pinned queue", () => {
     expect(
       resolveJobNames({
         pluginId: "maintenance",

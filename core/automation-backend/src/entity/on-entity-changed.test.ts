@@ -107,7 +107,7 @@ describe("onEntityChanged", () => {
     expect(fake.subs[0]?.options).toEqual({ mode: "broadcast" });
   });
 
-  it("honours work-queue delivery with a worker group", () => {
+  it("honors work-queue delivery with a worker group", () => {
     const svc = createEntityChangedSubscriptions();
     svc.onEntityChanged({
       kind: "incident",

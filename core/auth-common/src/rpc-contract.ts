@@ -709,7 +709,7 @@ export const authContract = {
       label: "Pick resources",
       effect: "read",
       description:
-        "Search the resources of one type that the current user may pick in a form (systems, health checks, streams, ...), by name, a page at a time. Use it to find the id a config field expects. `action: \"manage\"` lists only resources the user may change. Get valid resource types from {{tool:auth.getResourceKinds}}.",
+        "Search the resources of one type that the current user may pick in a form (systems, health checks, streams, ...), by name, a page at a time. Use it to find the id a config field expects. `action: \"manage\"` lists only resources the user may change, `action: \"operate\"` those the user may respond to. Get valid resource types from {{tool:auth.getResourceKinds}}.",
     },
     userType: "authenticated",
     access: [], // caller-scoped: handler authorizes per principal - see auth-backend pick-resources.ts
@@ -728,9 +728,9 @@ export const authContract = {
           "Resource type, as the resource kinds tool lists it (e.g. catalog.system).",
         ),
         action: z
-          .enum(["read", "manage"])
+          .enum(["read", "operate", "manage"])
           .default("read")
-          .describe("read: resources the caller may view; manage: may change."),
+          .describe("read: resources the caller may view; operate: may respond to; manage: may change."),
         query: z.string().max(200).default("").describe("Name fragment to search for."),
         limit: z.number().int().min(1).max(50).default(20).describe("Page size."),
         offset: z.number().int().min(0).max(1000).default(0).describe("Results to skip."),

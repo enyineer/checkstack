@@ -86,7 +86,7 @@ describe("buildTargetUri", () => {
     ).toBe("sip:4915112345678@trunk.example.com");
   });
 
-  it("passes SIP URIs through, keeps a custom port and honours the domain", () => {
+  it("passes SIP URIs through, keeps a custom port and honors the domain", () => {
     const config = sipConfigSchema.parse({ ...BASE, port: 5080 });
     expect(buildTargetUri({ to: "sip:oncall@pbx.example.com", config })).toBe(
       "sip:oncall@pbx.example.com",

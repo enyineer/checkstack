@@ -324,7 +324,7 @@ describe("messages", () => {
     expect(messages[1]?.message).toContain("shadow-float");
   });
 
-  it("honours an eslint-disable comment with a reason", () => {
+  it("honors an eslint-disable comment with a reason", () => {
     const linter = new Linter({ configType: "flat" });
     const messages = linter.verify(
       `// eslint-disable-next-line checkstack/porcelain-visual-rules -- spinner hidden when isLowPower upstream

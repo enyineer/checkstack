@@ -128,7 +128,7 @@ describe("getEnabledStrategies", () => {
     });
   });
 
-  it("honours the admin turning the declared-default method off", async () => {
+  it("honors the admin turning the declared-default method off", async () => {
     const router = makeRouter({
       registry,
       stored: { "acme.pw.meta": { enabled: false } },

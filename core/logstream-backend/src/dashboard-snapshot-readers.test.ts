@@ -180,7 +180,7 @@ describe("logsSnapshotReader", () => {
     expectNoRawContent(result);
   });
 
-  it("honours the severity filter of the query", async () => {
+  it("honors the severity filter of the query", async () => {
     const calls: string[] = [];
     const result = await logsSnapshotReader.read(
       args({

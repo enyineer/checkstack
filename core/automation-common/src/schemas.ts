@@ -1004,11 +1004,7 @@ export type ConcurrencyScope = z.infer<typeof ConcurrencyScopeSchema>;
 
 // ─── Automation definition (top-level) ────────────────────────────────────
 
-/**
- * The full definition of an automation. Persisted as JSON in
- * `automations.definition`. Round-trippable to YAML.
- */
-export const AutomationDefinitionSchema = z.object({
+const AutomationDefinitionObjectSchema = z.object({
   /** Operator-visible name. */
   name: z.string().min(1).max(200),
   /** Optional description for the UI / docs. */
@@ -1063,22 +1059,45 @@ export const AutomationDefinitionSchema = z.object({
     .describe(
       "Window (minutes) for health.*.transitions_in_window. Default 60.",
     ),
-})
-  // Expression fields (`when`, `conditions`, a `condition` guard,
-  // `wait_until.condition`, a trigger / `wait_for_trigger` `filter`,
-  // `window.partitionBy`, `repeat.for_each|while|until`, `numeric_state.value`)
-  // are parsed as BARE expressions — they must not contain `{{ }}` template
-  // delimiters. Catching it here blocks the save (create / update / GitOps /
-  // editor) instead of letting it throw a parse error at dispatch time.
-  .superRefine((definition, ctx) => {
-    for (const issue of collectExpressionDelimiterIssues(definition)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: issue.path,
-        message: issue.message,
-      });
-    }
-  });
+});
+
+/**
+ * Expression fields (`when`, `conditions`, a `condition` guard,
+ * `wait_until.condition`, a trigger / `wait_for_trigger` `filter`,
+ * `window.partitionBy`, `repeat.for_each|while|until`, `numeric_state.value`)
+ * are parsed as BARE expressions: they must not contain `{{ }}` template
+ * delimiters. Catching it here blocks the save (create / update / GitOps /
+ * editor) instead of letting it throw a parse error at dispatch time.
+ */
+function refineExpressions(
+  definition: z.infer<typeof AutomationDefinitionObjectSchema>,
+  ctx: z.RefinementCtx,
+): void {
+  for (const issue of collectExpressionDelimiterIssues(definition)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: issue.path,
+      message: issue.message,
+    });
+  }
+}
+
+/**
+ * The full definition of an automation. Persisted as JSON in
+ * `automations.definition`. Round-trippable to YAML.
+ */
+export const AutomationDefinitionSchema =
+  AutomationDefinitionObjectSchema.superRefine(refineExpressions);
+
+/**
+ * The definition as a GitOps file carries it. The name comes from the file's
+ * metadata, like for every other kind, so `name` may be left out.
+ */
+export const AutomationManifestSchema = AutomationDefinitionObjectSchema.extend({
+  name: AutomationDefinitionObjectSchema.shape.name
+    .default("")
+    .describe("Leave it out: the automation is named by metadata.title (or metadata.name)."),
+}).superRefine(refineExpressions);
 
 export type AutomationDefinition = z.infer<typeof AutomationDefinitionSchema>;
 

@@ -542,7 +542,7 @@ export interface DryRunReport {
  *   `produces` schema) and continues dispatch.
  * - `success: false` triggers either a halt or, if the action has
  *   `continue_on_error: true`, logged-and-skipped behaviour.
- * - `retryAfterMs` is honoured by the queue when set.
+ * - `retryAfterMs` is honored by the queue when set.
  */
 export interface ActionResult<TArtifact = unknown> {
   ok: boolean;

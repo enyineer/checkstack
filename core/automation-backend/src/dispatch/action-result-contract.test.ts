@@ -1,5 +1,5 @@
 /**
- * The action result contract the engine honours: structured failures, several
+ * The action result contract the engine honors: structured failures, several
  * artifacts from one step, and artifact data migrated to the type's current
  * schema version when it is consumed.
  */

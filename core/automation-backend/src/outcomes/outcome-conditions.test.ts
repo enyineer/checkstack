@@ -199,7 +199,7 @@ describe("outcome condition: for (heldSince)", () => {
     s3: { active: true },
   };
 
-  it("any honours for: one member held long enough", async () => {
+  it("any honors for: one member held long enough", async () => {
     const { enrich } = setup({ states });
     const b = body({ for: { minutes: 5 } });
     const scope = await enrich({ conditions: [b] });

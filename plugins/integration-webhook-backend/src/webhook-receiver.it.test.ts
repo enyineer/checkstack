@@ -75,7 +75,7 @@ describeItInProcess("integration-webhook: real HTTP receiver", () => {
     expect(outcomes).toEqual([{ ok: true, status: 201 }]);
   });
 
-  it("honours PUT and PATCH", async () => {
+  it("honors PUT and PATCH", async () => {
     await send({ method: "PUT", body: "{}" });
     await send({ method: "PATCH", body: "{}" });
     expect(receiver.requests.map((r) => r.method)).toEqual(["PUT", "PATCH"]);

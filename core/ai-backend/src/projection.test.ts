@@ -151,7 +151,7 @@ describe("buildProjectedTool", () => {
     expect(tool.requiredAccessRules).toEqual(["incident.incident.read"]);
   });
 
-  test("derives the tool name as <pluginId>.<procedureKey>, honouring an override", () => {
+  test("derives the tool name as <pluginId>.<procedureKey>, honoring an override", () => {
     expect(
       buildProjectedTool({
         procedure: listIncidents,
