@@ -14,7 +14,6 @@ const TEXT_KEYS = new Set([
   "cancelLabel",
   "caption",
   "confirmLabel",
-  "confirmText",
   "description",
   "emptyDescription",
   "emptyTitle",

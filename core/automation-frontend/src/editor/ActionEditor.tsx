@@ -267,8 +267,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
             is fixed at creation; to change it, add a new step and delete this
             one. Enable/disable lives on the card header, not here. */}
         <Accordion
-          type="single"
-          collapsible
+          mode="optional"
           defaultValue={hasAdvancedMeta ? "advanced" : undefined}
           className="w-full"
         >

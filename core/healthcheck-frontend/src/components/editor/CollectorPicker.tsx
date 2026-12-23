@@ -110,7 +110,7 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
         <div className="space-y-6">
           {builtInCollectors.length > 0 && (
             <section>
-              <Subheading tone="label" className="mb-3">
+              <Subheading variant="label" className="mb-3">
                 Built-in
               </Subheading>
               {renderCollectorCards({ collectors: builtInCollectors, label: "Built-in collectors" })}
@@ -119,7 +119,7 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
 
           {externalCollectors.length > 0 && (
             <section>
-              <Subheading tone="label" className="mb-3">External</Subheading>
+              <Subheading variant="label" className="mb-3">External</Subheading>
               {renderCollectorCards({ collectors: externalCollectors, label: "External collectors" })}
             </section>
           )}

@@ -110,7 +110,7 @@ describe("Chip", () => {
     expect(getByRole("button", { name: "3 systems" }).getAttribute("aria-expanded")).toBe("false");
     cleanup();
     const toned = render(
-      <Chip tone="down" selected onClick={() => {}} icon={<svg data-testid="i" />}>
+      <Chip tone="danger" selected onClick={() => {}} icon={<svg data-testid="i" />}>
         Error
       </Chip>,
     );

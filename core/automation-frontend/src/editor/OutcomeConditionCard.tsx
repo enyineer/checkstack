@@ -185,7 +185,7 @@ export const OutcomeConditionCard: React.FC<OutcomeConditionCardProps> = ({
           <DynamicForm
             schema={paramsSchema}
             value={value.outcome.config ?? {}}
-            onChange={(next) => patch({ config: next })}
+            onValueChange={(next) => patch({ config: next })}
             onDefaultsFilled={fillStepDefaults}
           />
         </fieldset>

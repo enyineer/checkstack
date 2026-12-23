@@ -8,8 +8,8 @@ import { Input } from "./Input";
 import { Popover, PopoverAnchor, PopoverContent } from "./Popover";
 import {
   appendPage,
-  nextValue,
-  removeValue,
+  toggleId,
+  removeId,
   resolveLocalResources,
   searchLocalResources,
   selectedIds,
@@ -55,13 +55,8 @@ export type {
   SelectedResource,
 } from "./ResourcePicker.logic";
 
-export interface ResourcePickerProps {
+interface ResourcePickerBaseProps {
   id?: string;
-  /** Pick several resources (the value is an array of ids). */
-  multiple?: boolean;
-  /** `null` while nothing is selected (`[]` with `multiple`). */
-  value: string | readonly string[] | null;
-  onChange: (next: string | string[] | null) => void;
   /**
    * Search the resources the person may pick, a page at a time. The server
    * decides what is offered (caller-scoped), so the picker never filters.
@@ -78,10 +73,26 @@ export interface ResourcePickerProps {
   disabled?: boolean;
   invalid?: boolean;
   /** Accessible name of the search field, when no `<label>` names it. */
-  "aria-label"?: string;
-  "aria-describedby"?: string;
+  ariaLabel?: string;
+  ariaDescribedBy?: string;
   onBlur?: () => void;
 }
+
+export type ResourcePickerProps = ResourcePickerBaseProps &
+  (
+    | {
+        /** `single` (default): one resource id, `null` before a choice and after it was removed. */
+        mode?: "single";
+        value: string | null;
+        onValueChange: (value: string | null) => void;
+      }
+    | {
+        /** `multiple`: any number of resource ids, `[]` for none. */
+        mode: "multiple";
+        value: readonly string[];
+        onValueChange: (value: string[]) => void;
+      }
+  );
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -116,20 +127,21 @@ export function useLocalResourceSource({
  * animation or blur of its own (the popover's entry animation is already
  * gated on `usePerformance`).
  */
-export const ResourcePicker: React.FC<ResourcePickerProps> = ({
-  id,
-  multiple = false,
-  value,
-  onChange,
-  search,
-  resolveSelected,
-  noun = "resource",
-  placeholder,
-  disabled,
-  invalid,
-  onBlur,
-  ...rest
-}) => {
+export const ResourcePicker: React.FC<ResourcePickerProps> = (props) => {
+  const {
+    id,
+    value,
+    search,
+    resolveSelected,
+    noun = "resource",
+    placeholder,
+    disabled,
+    invalid,
+    onBlur,
+    ariaLabel,
+    ariaDescribedBy,
+  } = props;
+  const multiple = props.mode === "multiple";
   const listId = React.useId();
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
@@ -209,8 +221,14 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
     onBlur?.();
   };
 
+  const remove = (removedId: string) => {
+    if (props.mode === "multiple") props.onValueChange(removeId({ value: props.value, id: removedId }));
+    else props.onValueChange(null);
+  };
+
   const pick = (resource: PickableResource) => {
-    onChange(nextValue({ value, id: resource.id, multiple }));
+    if (props.mode === "multiple") props.onValueChange(toggleId({ value: props.value, id: resource.id }));
+    else props.onValueChange(resource.id);
     if (!multiple) {
       setOpen(false);
       setQuery("");
@@ -247,7 +265,7 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
                 removeLabel={`Remove ${selectedLabel(resource)}`}
                 {...(disabled
                   ? {}
-                  : { onRemove: () => onChange(removeValue({ value, id: resource.id, multiple })) })}
+                  : { onRemove: () => remove(resource.id) })}
                 className={cn(!resource.accessible && "text-muted-foreground")}
               >
                 {resource.accessible
@@ -272,8 +290,8 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = ({
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={activeId}
-        aria-label={rest["aria-label"]}
-        aria-describedby={rest["aria-describedby"]}
+        aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
         autoComplete="off"
         value={query}
         disabled={disabled}

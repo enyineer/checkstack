@@ -21,7 +21,7 @@ describe("progressPercent", () => {
 describe("ProgressBar", () => {
   it("exposes a named progressbar with its value range", () => {
     const { getByRole } = render(
-      <ProgressBar value={3} max={10} label="Storage used" valueText="3 of 10 GB" tone="warn" />,
+      <ProgressBar value={3} max={10} ariaLabel="Storage used" valueText="3 of 10 GB" tone="warning" />,
     );
     const bar = getByRole("progressbar", { name: "Storage used" });
     expect(bar.getAttribute("aria-valuenow")).toBe("3");

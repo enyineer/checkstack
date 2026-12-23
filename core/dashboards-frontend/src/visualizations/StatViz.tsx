@@ -5,7 +5,7 @@ import {
   reduceSeries,
   type VisualizationProps,
 } from "@checkstack/dashboards-common";
-import { Sparkline, cn, type SparklineTone } from "@checkstack/ui";
+import { Sparkline, cn, type Tone } from "@checkstack/ui";
 import { formatValue } from "../lib/format";
 import {
   THRESHOLD_CSS,
@@ -23,6 +23,16 @@ import { PANEL_NOTE_PX, PanelNote } from "../components/PanelNote";
 const MAX_STATS = 12;
 /** `gap-1` between the tiles. */
 const TILE_GAP_PX = 4;
+
+/** The sparkline's tone for a stored threshold color. */
+const SPARKLINE_TONE: Record<ThresholdColor, Tone> = {
+  ok: "success",
+  warn: "warning",
+  down: "danger",
+  muted: "muted",
+  info: "neutral",
+  primary: "neutral",
+};
 
 /** Font size that keeps the value inside its box. */
 function valueFontSize({
@@ -161,9 +171,7 @@ export const StatViz: React.FC<VisualizationProps> = ({
   );
 };
 
-/** The sparkline follows the value's threshold color (primary when none). */
-function sparklineTone(tone: ThresholdColor | undefined): SparklineTone {
-  if (tone === "ok" || tone === "warn" || tone === "down" || tone === "muted")
-    return tone;
-  return "primary";
+/** The sparkline follows the value's threshold color (neutral when none). */
+function sparklineTone(color: ThresholdColor | undefined): Tone {
+  return color === undefined ? "neutral" : SPARKLINE_TONE[color];
 }

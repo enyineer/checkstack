@@ -71,15 +71,15 @@ export function ThresholdsEditor({
         </Label>
         <NumberInput
           id={id}
-          size="sm"
+          controlSize="sm"
           integer
           min={1}
           value={runs}
           invalid={error !== undefined}
           disabled={disabled}
           className="w-20"
-          aria-label={`${status === "degraded" ? STATUS_WORD.degraded : STATUS_WORD.down} after this many failed runs`}
-          onChange={(next) =>
+          ariaLabel={`${status === "degraded" ? STATUS_WORD.degraded : STATUS_WORD.down} after this many failed runs`}
+          onValueChange={(next) =>
             onChange({ ...thresholds, [status]: { minFailureCount: next ?? 1 } } as StateThresholds)
           }
         />
@@ -116,7 +116,7 @@ export function ThresholdsEditor({
           </Label>
           <NumberInput
             id={`${idPrefix}-window`}
-            size="sm"
+            controlSize="sm"
             integer
             min={3}
             max={100}
@@ -124,7 +124,7 @@ export function ThresholdsEditor({
             value={thresholds.windowSize}
             disabled={disabled}
             className="w-28"
-            onChange={(next) => onChange({ ...thresholds, windowSize: next ?? 10 })}
+            onValueChange={(next) => onChange({ ...thresholds, windowSize: next ?? 10 })}
           />
         </div>
       )}
@@ -170,8 +170,8 @@ export function RecoveryEditor({
           id={`${idPrefix}-recovery`}
           storedAs="s"
           value={value}
-          onChange={(next) => {
-            if (next !== undefined) onChange(clampRecoverySeconds({ seconds: next }));
+          onValueChange={(next) => {
+            if (next !== null) onChange(clampRecoverySeconds({ seconds: next }));
           }}
           presets={["2m", "5m", "15m", "30m", "1h"]}
           min="1m"
@@ -240,13 +240,13 @@ export function LocationsEditor({
       )}
       {satellites.length > 0 && (
         <ResourcePicker
-          multiple
+          mode="multiple"
           noun="satellite"
-          aria-label="Satellites"
+          ariaLabel="Satellites"
           placeholder="Add satellites"
           value={satelliteIds}
           disabled={disabled}
-          onChange={(next) => onChange({ includeLocal, satelliteIds: pickedIds(next) })}
+          onValueChange={(next) => onChange({ includeLocal, satelliteIds: pickedIds(next) })}
           search={source.search}
           resolveSelected={source.resolveSelected}
         />
@@ -324,13 +324,13 @@ export function EnvironmentsEditor({
         <div className="space-y-1.5">
           {environments.length > 0 && (
             <ResourcePicker
-              multiple
+              mode="multiple"
               noun="environment"
-              aria-label="Environments to run in"
+              ariaLabel="Environments to run in"
               placeholder="Add environments"
               value={value ?? []}
               disabled={disabled}
-              onChange={(next) => onChange(pickedIds(next))}
+              onValueChange={(next) => onChange(pickedIds(next))}
               search={source.search}
               resolveSelected={source.resolveSelected}
             />
@@ -366,7 +366,7 @@ export function NotificationPolicyEditor({
         schema={schema}
         value={value}
         idPrefix={idPrefix}
-        onChange={(next) => {
+        onValueChange={(next) => {
           const parsed = NotificationPolicySchema.safeParse(next);
           if (parsed.success) onChange(parsed.data);
         }}
@@ -410,8 +410,8 @@ export function RetentionEditor({
               id={id}
               storedAs="d"
               value={value[tier.field]}
-              onChange={(next) => {
-                if (next !== undefined) onChange(clampRetention({ value, field: tier.field, days: next }));
+              onValueChange={(next) => {
+                if (next !== null) onChange(clampRetention({ value, field: tier.field, days: next }));
               }}
               presets={tier.presets}
               min={`${bounds.min}d`}

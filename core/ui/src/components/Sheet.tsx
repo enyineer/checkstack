@@ -38,20 +38,20 @@ const sheetContentVariants = cva(
   {
     variants: {
       size: {
-        default: "w-full sm:max-w-lg",
+        md: "w-full sm:max-w-lg",
         lg: "w-full sm:max-w-2xl",
         xl: "w-full sm:max-w-4xl",
         full: "w-full",
       },
     },
     defaultVariants: {
-      size: "default",
+      size: "md",
     },
   },
 );
 
 interface SheetContentProps extends LayerContentProps {
-  size?: "default" | "lg" | "xl" | "full";
+  size?: "md" | "lg" | "xl" | "full";
 
   /**
    * Which edge the sheet rises from. `right` (default) is a drawer; `bottom`

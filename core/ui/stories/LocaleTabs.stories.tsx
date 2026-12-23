@@ -12,7 +12,7 @@ type Story = StoryObj<typeof LocaleTabs>;
 
 function Demo({ locales }: { locales: LocaleTabItem[] }) {
   const [active, setActive] = useState(locales[0]?.code ?? "en");
-  return <LocaleTabs locales={locales} active={active} onChange={setActive} />;
+  return <LocaleTabs locales={locales} value={active} onValueChange={setActive} />;
 }
 
 export const SingleLanguage: Story = {

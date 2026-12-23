@@ -43,7 +43,7 @@ export const Inline: Story = {
       return (
         <div className="max-w-sm">
           <FormRow label="Show legend" inline size="sm">
-            <Toggle checked={checked} onCheckedChange={setChecked} aria-label="Show legend" />
+            <Toggle checked={checked} onCheckedChange={setChecked} ariaLabel="Show legend" />
           </FormRow>
         </div>
       );
@@ -56,7 +56,7 @@ export const Inline: Story = {
 export const Groups: Story = {
   render: () => {
     const Demo = () => {
-      const [decimals, setDecimals] = useState<number | undefined>();
+      const [decimals, setDecimals] = useState<number | null>(null);
       return (
         <div className="max-w-xs rounded-md border border-border bg-card p-3">
           <FieldGroup title="Panel">
@@ -66,7 +66,7 @@ export const Groups: Story = {
           </FieldGroup>
           <FieldGroup title="Standard options">
             <FormRow label="Decimals" size="sm">
-              <NumberInput size="sm" value={decimals} onChange={setDecimals} optional placeholder="auto" />
+              <NumberInput controlSize="sm" value={decimals} onValueChange={setDecimals} optional placeholder="auto" />
             </FormRow>
           </FieldGroup>
         </div>

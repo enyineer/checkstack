@@ -263,7 +263,7 @@ export interface TemplateValueInputProps {
   /** Current value. */
   value: string;
   /** Called whenever the value changes. */
-  onChange: (value: string) => void;
+  onValueChange: (value: string) => void;
   /** Placeholder text. */
   placeholder?: string;
   /**
@@ -290,7 +290,7 @@ export interface TemplateValueInputProps {
   /** Forwarded to the input. */
   autoFocus?: boolean;
   /** Accessible name of the input when no `<label>` points at it. */
-  "aria-label"?: string;
+  ariaLabel?: string;
   /**
    * Receives the underlying input element, so a caller can read the caret or
    * selection (an "Insert variable" button writes at the caret).
@@ -301,7 +301,7 @@ export interface TemplateValueInputProps {
   /** The form shows a problem at this field. */
   invalid?: boolean;
   /** Id of the text that describes the input (its error message). */
-  "aria-describedby"?: string;
+  ariaDescribedBy?: string;
 }
 
 export interface TemplateValueInputActions {
@@ -326,7 +326,7 @@ export interface TemplateValueInputActions {
 export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
   id,
   value,
-  onChange,
+  onValueChange,
   placeholder,
   mode = "template",
   templateProperties,
@@ -334,11 +334,11 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
   className,
   disabled,
   autoFocus,
-  "aria-label": ariaLabel,
+  ariaLabel,
   inputRef: externalRef,
   actionsRef,
   invalid = false,
-  "aria-describedby": ariaDescribedBy,
+  ariaDescribedBy,
 }) => {
   const [focused, setFocused] = React.useState(false);
   const inputRef = React.useRef<HTMLInputElement | null>(null);
@@ -384,7 +384,7 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = event.target.value;
-    onChange(newValue);
+    onValueChange(newValue);
     refresh(newValue, event.target.selectionStart ?? newValue.length);
   };
 
@@ -424,7 +424,7 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
       value.slice(0, result.replaceStart) +
       item.insertText +
       value.slice(result.replaceEnd);
-    onChange(newValue);
+    onValueChange(newValue);
     const caret =
       result.replaceStart + item.insertText.length + (item.caretOffset ?? 0);
     setShowPopup(false);
@@ -444,7 +444,7 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
       const end = input?.selectionEnd ?? start;
       const opening = "{{ ";
       const newValue = value.slice(0, start) + opening + value.slice(end);
-      onChange(newValue);
+      onValueChange(newValue);
       const caret = start + opening.length;
       setTimeout(() => {
         inputRef.current?.focus();
@@ -652,7 +652,7 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
             <button
               type="button"
               className="font-medium underline underline-offset-2 hover:no-underline"
-              onClick={() => onChange(stripTemplateDelimiters(value))}
+              onClick={() => onValueChange(stripTemplateDelimiters(value))}
             >
               Remove them for me
             </button>

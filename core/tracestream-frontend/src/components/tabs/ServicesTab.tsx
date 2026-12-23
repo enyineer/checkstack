@@ -31,7 +31,7 @@ export interface ServicesTabProps {
 export function ServicesTab({ streamId }: ServicesTabProps) {
   const client = usePluginClient(TracestreamApi);
   const read = client.listServices.useGatedQuery({ streamId });
-  const [openService, setOpenService] = useState<string>("");
+  const [openService, setOpenService] = useState<string | null>(null);
 
   // A stable 24h window for the per-operation buckets (quantized to the minute
   // so the query key does not churn on every re-render).
@@ -78,8 +78,7 @@ export function ServicesTab({ streamId }: ServicesTabProps) {
     <Card>
       <CardContent className="pt-4">
         <Accordion
-          type="single"
-          collapsible
+          mode="optional"
           value={openService}
           onValueChange={setOpenService}
         >

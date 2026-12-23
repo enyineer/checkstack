@@ -20,7 +20,7 @@ A step editor edits an ordered list of steps: the actions of an automation, the 
 
 ## A step list
 
-`useStepList` owns the keys and the operations; `StepList` renders. Every edit goes through `onChange` with a new array, so the value stays the single source of truth.
+`useStepList` owns the keys and the operations; `StepList` renders. Every edit goes through `onStepsChange` with a new array, so the value stays the single source of truth.
 
 ```tsx
 import {
@@ -32,7 +32,7 @@ import {
 
 const list = useStepList<MyStep>({
   steps: value,
-  onChange,
+  onStepsChange: onChange,
   keyPrefix: "http",
   noun: "Step",
   // Omit cloneStep to hide Duplicate. You own id rules (unique slugs).
@@ -114,7 +114,7 @@ const provider = createTemplateCompletionProvider({
   filters: [],
   mode: "template",
 });
-<TemplateValueInput value={url} onChange={setUrl} completionProvider={provider} />;
+<TemplateValueInput value={url} onValueChange={setUrl} completionProvider={provider} />;
 ```
 
 Typing `${{ steps.` offers `steps.<id>.<name>`. An id or name that is not a plain identifier is written as `steps["log-in"].token`. The automation editor uses the same provider with its own fields.

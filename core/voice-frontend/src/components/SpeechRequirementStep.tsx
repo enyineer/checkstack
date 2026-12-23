@@ -113,7 +113,7 @@ export function SpeechRequirementStepView({
       )}
 
       {!ready && readiness.state === "failed" && (
-        <Alert variant="error">
+        <Alert tone="danger">
           <AlertTitle>The voice could not be installed</AlertTitle>
           <AlertDescription className="break-words">
             {readiness.message}

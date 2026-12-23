@@ -98,7 +98,7 @@ const save = client.setRetentionSettings.useMutation();
       settings={retentionSettings}
       value={value}
       onSave={(next) => save.mutateAsync(next)}
-      saving={save.isPending}
+      pending={save.isPending}
       saveLabel="Save retention"
     />
   )}

@@ -92,7 +92,7 @@ export const ToggleField: React.FC<{
   onChange: (checked: boolean) => void;
 }> = ({ label, checked, onChange }) => (
   <FormRow label={label} inline size="sm">
-    <Toggle checked={checked} onCheckedChange={onChange} aria-label={label} />
+    <Toggle checked={checked} onCheckedChange={onChange} ariaLabel={label} />
   </FormRow>
 );
 
@@ -109,10 +109,10 @@ export const NumberField: React.FC<{
 }> = ({ label, value, onChange, optional, placeholder, min, max, integer }) => (
   <FormRow label={label} size="sm">
     <NumberInput
-      size="sm"
-      aria-label={label}
-      value={value}
-      onChange={onChange}
+      controlSize="sm"
+      ariaLabel={label}
+      value={value ?? null}
+      onValueChange={(next) => onChange(next ?? undefined)}
       optional={optional}
       placeholder={placeholder ?? (optional ? "auto" : undefined)}
       min={min}
@@ -233,12 +233,12 @@ export const ThresholdsField: React.FC<{
                   }
                 />
                 <NumberInput
-                  size="sm"
+                  controlSize="sm"
                   className="flex-1"
-                  aria-label="Threshold value"
+                  ariaLabel="Threshold value"
                   value={step.value}
-                  onChange={(n) => {
-                    if (n === undefined) return;
+                  onValueChange={(n) => {
+                    if (n === null) return;
                     onChange({
                       ...value,
                       steps: value.steps.map((s, i) => (i === index ? { ...s, value: n } : s)),

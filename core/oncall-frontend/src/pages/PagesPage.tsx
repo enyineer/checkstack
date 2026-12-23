@@ -156,10 +156,10 @@ const PagesPageContent: React.FC = () => {
             noun={{ singular: "on-call alert", plural: "on-call alerts" }}
             data={pages}
             view={{
-              label: "Pages to show",
+              ariaLabel: "Pages to show",
               options: PAGES_VIEW_OPTIONS,
               value: view,
-              onChange: setView,
+              onValueChange: setView,
             }}
             columns={columns}
             getRowId={(p) => p.id}

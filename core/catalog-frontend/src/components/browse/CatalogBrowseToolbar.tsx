@@ -87,8 +87,8 @@ export const CatalogBrowseToolbar: React.FC<CatalogBrowseToolbarProps> = ({
       {density !== undefined && onDensityChange && (
         <Tabs
           items={DENSITY_TABS}
-          activeTab={density}
-          onTabChange={(id) => onDensityChange(DensitySchema.parse(id))}
+          value={density}
+          onValueChange={(id) => onDensityChange(DensitySchema.parse(id))}
           className="md:w-auto"
         />
       )}

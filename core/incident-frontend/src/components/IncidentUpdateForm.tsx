@@ -124,13 +124,13 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
   const pending = addUpdateMutation.isPending || editUpdateMutation.isPending;
 
   return (
-    <Panel tone="inset" padding="lg" className="space-y-3">
+    <Panel surface="inset" padding="lg" className="space-y-3">
       <div className="grid gap-2">
         <Label htmlFor="updateMessage">Update message</Label>
         <MarkdownEditor
           id="updateMessage"
           value={message}
-          onChange={setMessage}
+          onValueChange={setMessage}
           onMentionSearch={onMentionSearch}
           placeholder="Describe the status update..."
           rows={3}
@@ -193,7 +193,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
       {isEditing && (
         <div className="grid gap-2">
           <Label>Published date &amp; time</Label>
-          <DateTimePicker value={publishedAt} onChange={setPublishedAt} />
+          <DateTimePicker value={publishedAt} onValueChange={setPublishedAt} />
           <p className="text-xs text-muted-foreground">
             Adjust when this update was published. Changing it re-orders the
             timeline.

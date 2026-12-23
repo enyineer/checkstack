@@ -252,7 +252,7 @@ export function ExploreTab({
           </div>
           <DateRangeFilter
             value={rangeValue}
-            onChange={(r) =>
+            onValueChange={(r) =>
               setFilters((f) => ({ ...f, from: r.startDate, to: r.endDate }))
             }
           />

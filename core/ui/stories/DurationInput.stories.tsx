@@ -22,17 +22,17 @@ const Demo = ({
   initial?: DurationValue;
   defaultUnit?: "seconds" | "minutes" | "hours";
 }) => {
-  const [value, setValue] = useState<DurationValue | undefined>(initial);
+  const [value, setValue] = useState<DurationValue | null>(initial ?? null);
   return (
     <div className="max-w-sm space-y-2">
       <Label>Fire only if state holds for</Label>
       <DurationInput
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
         defaultUnit={defaultUnit}
       />
       <pre className="text-xs text-muted-foreground">
-        {JSON.stringify(value ?? null)}
+        {JSON.stringify(value)}
       </pre>
     </div>
   );
@@ -53,7 +53,7 @@ export const SecondsDefault: Story = {
 };
 
 const NumberDemo = () => {
-  const [value, setValue] = useState<number | undefined>(30_000);
+  const [value, setValue] = useState<number | null>(30_000);
   return (
     <div className="max-w-sm space-y-2">
       <Label htmlFor="timeout">Timeout</Label>
@@ -64,10 +64,10 @@ const NumberDemo = () => {
         min="1s"
         max="10m"
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
       />
       <pre className="text-xs text-muted-foreground">
-        {JSON.stringify(value ?? null)} (stored in milliseconds)
+        {JSON.stringify(value)} (stored in milliseconds)
       </pre>
     </div>
   );
@@ -80,6 +80,6 @@ export const StoredAsMillisecondsWithPresets: Story = {
 
 export const Disabled: Story = {
   render: () => (
-    <DurationInput value={{ minutes: 10 }} onChange={() => {}} disabled />
+    <DurationInput value={{ minutes: 10 }} onValueChange={() => {}} disabled />
   ),
 };

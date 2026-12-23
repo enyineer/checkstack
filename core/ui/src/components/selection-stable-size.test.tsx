@@ -135,8 +135,8 @@ describe("selection never changes a control's size", () => {
               { id: "a", label: "Overview" },
               { id: "b", label: "Settings" },
             ]}
-            activeTab={value}
-            onTabChange={() => {}}
+            value={value}
+            onValueChange={() => {}}
           />
         ),
         find: (container) => {
@@ -157,7 +157,7 @@ describe("selection never changes a control's size", () => {
             storedAs="s"
             presets={["30s", "1m"]}
             value={value === "a" ? 30 : 60}
-            onChange={() => {}}
+            onValueChange={() => {}}
           />
         ),
         find: (container) => {
@@ -230,7 +230,7 @@ describe("selection never changes a control's size", () => {
       { id: "b", label: "Email", description: "Send mail" },
     ];
     const card = classesInBothStates({
-      renderWith: (value) => <ConnectorTypePicker options={options} value={value} onSelect={() => {}} />,
+      renderWith: (value) => <ConnectorTypePicker options={options} value={value} onValueChange={() => {}} />,
       find: (container) => {
         const match = container.querySelector('[role="radio"]');
         if (!match) throw new Error("no card");
@@ -240,7 +240,7 @@ describe("selection never changes a control's size", () => {
     expect(sizeAffectingClassDiff(card)).toEqual([]);
     // The name inside the card keeps its weight too.
     const name = classesInBothStates({
-      renderWith: (value) => <ConnectorTypePicker options={options} value={value} onSelect={() => {}} />,
+      renderWith: (value) => <ConnectorTypePicker options={options} value={value} onValueChange={() => {}} />,
       find: (container) => byText(container, "Slack"),
     });
     expect(sizeAffectingClassDiff(name)).toEqual([]);

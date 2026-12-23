@@ -10,9 +10,38 @@ import type {
   PrimitiveButtonProps,
 } from "./primitive-props";
 
-const Accordion: React.ForwardRefExoticComponent<
-  AccordionProps & React.RefAttributes<HTMLDivElement>
-> = AccordionPrimitive.Root;
+/**
+ * Sections that open and close. `mode` says how many are open at a time; the
+ * library behind it calls "nothing open" `""`, this kit calls it `null`.
+ */
+function Accordion<TValue extends string = string>(
+  props: AccordionProps<TValue> & React.RefAttributes<HTMLDivElement>,
+): React.ReactElement {
+  if (props.mode === "multiple") {
+    const { mode: _mode, onValueChange, ...rest } = props;
+    return (
+      <AccordionPrimitive.Root
+        type="multiple"
+        onValueChange={onValueChange && ((value) => onValueChange(value as TValue[]))}
+        {...rest}
+      />
+    );
+  }
+  const { mode, value, onValueChange, ...rest } = props;
+  const emit = (next: string) => {
+    if (next !== "") (props.onValueChange as ((value: TValue) => void) | undefined)?.(next as TValue);
+    else if (props.mode === "optional") props.onValueChange?.(null);
+  };
+  return (
+    <AccordionPrimitive.Root
+      type="single"
+      collapsible={mode === "optional"}
+      value={value === null ? "" : value}
+      onValueChange={onValueChange && emit}
+      {...rest}
+    />
+  );
+}
 
 const AccordionItem = React.forwardRef<
   HTMLDivElement,

@@ -62,7 +62,7 @@ export const GlobalPinsDialog: React.FC<{
             </DialogDescription>
           </DialogHeader>
           {ids.length === 0 ? (
-            <Panel tone="inset" padding="lg">
+            <Panel surface="inset" padding="lg">
               <EmptyHint className="justify-center text-center">
                 Nothing is pinned for everyone. Home shows no dashboard by default.
               </EmptyHint>

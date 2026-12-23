@@ -62,6 +62,7 @@ export * from "./components/SettingsForm";
 export * from "./components/PluginConfigForm";
 export * from "./components/Toast";
 export * from "./components/ToastProvider";
+export type { Tone } from "./components/tone";
 export { ShownOnceDialog, type ShownOnceDialogProps } from "./components/ShownOnceDialog";
 export * from "./components/Dialog";
 export type * from "./components/primitive-props";

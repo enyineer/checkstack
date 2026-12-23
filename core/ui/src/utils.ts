@@ -74,7 +74,7 @@ export const controlHeight = `h-8 ${touchTargetHeight}`;
 /** The dense variant (`controlSize="sm"`): toolbars, filter bars, table cells. */
 export const controlHeightSm = `h-7 ${touchTargetHeight}`;
 
-export type ControlSize = "default" | "sm";
+export type ControlSize = "sm" | "md";
 
 /** The height class for a control size; the only place a control height is chosen. */
 export function controlHeightFor({ size }: { size?: ControlSize }): string {

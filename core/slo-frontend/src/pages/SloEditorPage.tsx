@@ -237,7 +237,7 @@ const SloEditorPageContent: React.FC = () => {
   const formProps = {
     idPrefix: SLO_FIELD_PREFIX,
     value,
-    onChange: (next: Record<string, unknown>) => editor.setForm(next),
+    onValueChange: (next: Record<string, unknown>) => editor.setForm(next),
     onSubmit: noSubmit,
     saveBar: "none" as const,
     ...(fieldErrors ? { serverErrors: fieldErrors } : {}),
@@ -298,7 +298,7 @@ const SloEditorPageContent: React.FC = () => {
           description="How often the system must be healthy, and over which rolling window."
         >
           <SchemaForm form={sloTargetForm} {...formProps} />
-          <Panel tone="inset" className="text-sm text-muted-foreground" aria-live="polite">
+          <Panel surface="inset" className="text-sm text-muted-foreground" aria-live="polite">
             {targetSummary}.
           </Panel>
         </EditorSection>
@@ -333,7 +333,7 @@ const SloEditorPageContent: React.FC = () => {
           summary={[`${targetSummary}.`, `Measures ${scopeSummary}.`]}
           issues={problems}
           dirty={editor.dirty}
-          saving={saving}
+          pending={saving}
           onSave={() => void save()}
           onDiscard={mode === "edit" ? editor.reset : undefined}
           onCancel={() => void navigate(backHref)}

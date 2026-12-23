@@ -87,7 +87,7 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
           </DialogHeader>
 
           <div className="grid gap-4">
-            <Alert variant="warning">
+            <Alert tone="warning">
               Update the satellite&apos;s configuration with this token. Any
               running satellite still using the previous token will be
               disconnected.
@@ -95,12 +95,12 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
 
             <div className="grid gap-2">
               <Label>Client ID</Label>
-              <CopyableValue value={credentials.clientId} label="client ID" />
+              <CopyableValue value={credentials.clientId} noun="client ID" />
             </div>
 
             <div className="grid gap-2">
               <Label>New token</Label>
-              <CopyableValue value={credentials.token} label="token" />
+              <CopyableValue value={credentials.token} noun="token" />
             </div>
 
             <div className="grid gap-2 mt-2">
@@ -123,7 +123,7 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
 
   return (
     <Dialog open onOpenChange={handleClose}>
-      <DialogContent size="default">
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>Rotate satellite token</DialogTitle>
           <DialogDescription>
@@ -132,7 +132,7 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
           </DialogDescription>
         </DialogHeader>
 
-        <Alert variant="warning">
+        <Alert tone="warning">
           Any running satellite using the previous token will be disconnected
           until reconfigured with the new one.
         </Alert>

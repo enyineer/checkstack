@@ -26,7 +26,7 @@ export const AuthCardHeader: React.FC<AuthCardHeaderProps> = ({
         {icon}
       </div>
     )}
-    <CardTitle as="h1">{title}</CardTitle>
+    <CardTitle headingLevel={1}>{title}</CardTitle>
     {description && <CardDescription>{description}</CardDescription>}
   </CardHeader>
 );

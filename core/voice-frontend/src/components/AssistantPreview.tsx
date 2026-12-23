@@ -66,7 +66,7 @@ export function AssistantPreviewView({
   return (
     <Panel
       as="section"
-      tone="inset"
+      surface="inset"
       aria-label="Preview with a recent problem"
       className="space-y-3"
     >
@@ -89,7 +89,7 @@ export function AssistantPreviewView({
         <div className="flex flex-wrap items-end gap-3">
           <div className="grid min-w-64 flex-1 gap-1">
             <Label id="vc-preview-problem-label">Problem</Label>
-            <Select value={selectedId ?? ""} onValueChange={onSelect}>
+            <Select value={selectedId ?? null} onValueChange={onSelect}>
               <SelectTrigger aria-labelledby="vc-preview-problem-label">
                 <SelectValue placeholder="Choose a problem" />
               </SelectTrigger>
@@ -131,7 +131,7 @@ export function AssistantPreviewView({
             {result.text}
           </blockquote>
           {result.usedFallback && result.reason && (
-            <Alert variant="warning">
+            <Alert tone="warning">
               <AlertDescription>{result.reason}</AlertDescription>
             </Alert>
           )}

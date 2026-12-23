@@ -108,7 +108,7 @@ export const CategoryRibbon: React.FC<CategoryRibbonProps> = ({
   if (cells.length === 0) {
     return (
       <ChartNoData
-        label={ariaLabel ?? "Category history"}
+        ariaLabel={ariaLabel ?? "Category history"}
         height={height}
         className={className}
       />

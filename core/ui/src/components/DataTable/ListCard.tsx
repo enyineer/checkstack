@@ -77,7 +77,7 @@ export function ListCard<TData>({
   );
 
   return onRowClick ? (
-    <ClickableCard label={`Open ${name}`} onActivate={() => onRowClick(row)} className={surface}>
+    <ClickableCard ariaLabel={`Open ${name}`} onActivate={() => onRowClick(row)} className={surface}>
       {content}
     </ClickableCard>
   ) : (

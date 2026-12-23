@@ -162,7 +162,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
       title: "Delete team",
       description:
         "Are you sure you want to delete this team? All resource access grants associated with this team will be removed. This action cannot be undone.",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) deleteTeamMutation.mutate({ id });
   };
@@ -485,7 +485,7 @@ const TeamActions: React.FC<TeamActionsProps> = ({
     <RowAction
       icon={Trash}
       label={`Delete ${team.name}`}
-      tone="destructive"
+      tone="danger"
       onClick={() => onDelete(team.id)}
       disabled={!canManageTeams}
       title={

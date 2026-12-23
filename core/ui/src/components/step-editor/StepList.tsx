@@ -32,7 +32,7 @@ import {
  * the same controller to add steps (`append` returns the key the new step
  * will render under, so its editor can be opened right away).
  *
- * Every edit goes through `onChange` with a NEW array; the hook never keeps a
+ * Every edit goes through `onStepsChange` with a NEW array; the hook never keeps a
  * second copy of the steps. Keys are client-side only and follow a step across
  * edits, deletes, reorders and undo (see `useStableKeys`): they are never
  * written into the saved config.
@@ -68,14 +68,14 @@ export interface StepListController<T> {
 
 export function useStepList<T>({
   steps,
-  onChange,
+  onStepsChange,
   keyPrefix = "step",
   noun = "Step",
   cloneStep,
   getLabel,
 }: {
   steps: readonly T[];
-  onChange: (next: T[]) => void;
+  onStepsChange: (next: T[]) => void;
   /** Prefix of the generated keys (keep unique per list on a page). */
   keyPrefix?: string;
   noun?: string;
@@ -99,17 +99,17 @@ export function useStepList<T>({
     ({ index, step }: { index: number; step: T }): string => {
       const at = Math.max(0, Math.min(steps.length, index));
       const key = claim({ item: step, index: at });
-      onChange([...steps.slice(0, at), step, ...steps.slice(at)]);
+      onStepsChange([...steps.slice(0, at), step, ...steps.slice(at)]);
       return key;
     },
-    [claim, onChange, steps],
+    [claim, onStepsChange, steps],
   );
 
   const move = React.useCallback(
     ({ from, to, announce = true }: { from: number; to: number; announce?: boolean }) => {
       const target = Math.max(0, Math.min(steps.length - 1, to));
       if (from === target || from < 0 || from >= steps.length) return;
-      onChange(moveItem({ items: steps, from, to: target }));
+      onStepsChange(moveItem({ items: steps, from, to: target }));
       if (!announce) return;
       setAnnouncement((current) => ({
         nonce: current.nonce + 1,
@@ -122,7 +122,7 @@ export function useStepList<T>({
         }),
       }));
     },
-    [labelOf, noun, onChange, steps],
+    [labelOf, noun, onStepsChange, steps],
   );
 
   return {
@@ -142,9 +142,9 @@ export function useStepList<T>({
     update: ({ index, step }) => {
       const next = [...steps];
       next[index] = step;
-      onChange(next);
+      onStepsChange(next);
     },
-    removeAt: (index) => onChange(steps.filter((_, i) => i !== index)),
+    removeAt: (index) => onStepsChange(steps.filter((_, i) => i !== index)),
     move,
     // A trailing zero-width space on every other message makes a repeated
     // identical sentence still count as a change for the live region.
@@ -177,7 +177,7 @@ export interface StepRenderArgs<T> {
   reorder:
     | { onMoveUp?: () => void; onMoveDown?: () => void; label?: string }
     | undefined;
-  onChange: (next: T) => void;
+  onStepChange: (next: T) => void;
   onDelete: () => void;
   /** Undefined when the list was given no `cloneStep`, or is disabled. */
   onDuplicate: (() => void) | undefined;
@@ -330,7 +330,7 @@ export function StepList<T>({
                           ? () => list.move({ from: index, to: index + 1 })
                           : undefined,
                       },
-                  onChange: (next) => list.update({ index, step: next }),
+                  onStepChange: (next) => list.update({ index, step: next }),
                   onDelete: () => list.removeAt(index),
                   onDuplicate:
                     disabled || !list.canDuplicate

@@ -87,7 +87,7 @@ export const SubheadingsAndMessages: Story = {
         </SectionCardBlock>
         <SectionCardBlock heading="Next maintenance">
           <SectionCardMessage
-            tone="error"
+            kind="error"
             action={<SectionCardAction onClick={() => {}}>Retry</SectionCardAction>}
           >
             Couldn&apos;t load maintenance
@@ -227,7 +227,7 @@ export const SubheadingAndSkeletonRows: Story = {
       <SectionCard title="Changed" meta="since your last visit">
         <div>
           <SectionCardSubheading count={2}>New</SectionCardSubheading>
-          <SectionCardSkeletonRows rows={2} label="Loading changes" />
+          <SectionCardSkeletonRows rows={2} ariaLabel="Loading changes" />
         </div>
       </SectionCard>
     </div>

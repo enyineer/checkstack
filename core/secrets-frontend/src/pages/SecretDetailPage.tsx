@@ -319,7 +319,7 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
                       aria-label={group.kindLabel}
                       className="space-y-1"
                     >
-                      <Subheading tone="label" count={group.references.length}>
+                      <Subheading variant="label" count={group.references.length}>
                         {group.kindLabel}
                       </Subheading>
                       <ul className="divide-y divide-border rounded-md border border-border bg-card">

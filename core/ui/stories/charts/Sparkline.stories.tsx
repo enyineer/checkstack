@@ -20,9 +20,9 @@ export const Inline: Story = {
   render: () => (
     <p className="max-w-md text-sm text-foreground">
       p95 latency has trended{" "}
-      <Sparkline values={a} tone="ok" ariaLabel="p95 latency, gently rising" width={72} /> up
+      <Sparkline values={a} tone="success" ariaLabel="p95 latency, gently rising" width={72} /> up
       over the last day, while error rate{" "}
-      <Sparkline values={b} tone="warn" ariaLabel="error rate, declining" width={72} /> has eased.
+      <Sparkline values={b} tone="warning" ariaLabel="error rate, declining" width={72} /> has eased.
     </p>
   ),
 };
@@ -49,7 +49,7 @@ export const SharedScaleSmallMultiples: Story = {
                 <Sparkline
                   values={r.values}
                   domain={domain}
-                  tone="primary"
+                  tone="neutral"
                   width={120}
                   ariaLabel={`${r.name} latency trend`}
                 />
@@ -65,7 +65,7 @@ export const SharedScaleSmallMultiples: Story = {
 export const Tones: Story = {
   render: () => (
     <div className="flex flex-col gap-2">
-      {(["primary", "ok", "warn", "down", "muted"] as const).map((tone) => (
+      {(["neutral", "success", "warning", "danger", "muted", "info"] as const).map((tone) => (
         <Sparkline
           key={tone}
           values={c}
@@ -81,7 +81,7 @@ export const Tones: Story = {
 export const LightAndDark: Story = {
   render: () => (
     <LightAndDarkPanes>
-      <Sparkline values={c} tone="primary" width={200} ariaLabel="latency trend" />
+      <Sparkline values={c} tone="neutral" width={200} ariaLabel="latency trend" />
     </LightAndDarkPanes>
   ),
 };

@@ -46,7 +46,7 @@ export const MySessionsCard: React.FC = () => {
         : `Revoke ${session.label}?`,
       description: revokeConfirmationMessage({ session }),
       confirmLabel: session.current ? "Sign out" : "Revoke",
-      variant: "danger",
+      tone: "danger",
     });
     if (!confirmed) return;
     revokeMutation.mutate(
@@ -69,7 +69,7 @@ export const MySessionsCard: React.FC = () => {
       description:
         "Every other browser session and every connected OAuth / MCP app is signed out immediately, including apps with offline access. This browser stays signed in.",
       confirmLabel: "Sign out everywhere else",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) revokeAllMutation.mutate({ includeOAuthClients: true });
   };

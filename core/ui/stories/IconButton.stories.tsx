@@ -41,8 +41,8 @@ export const Variants: Story = {
 export const Copy: Story = {
   render: () => (
     <div className="flex items-center gap-3">
-      <CopyButton value="https://checkstack.example.com/s/abc" label="Public link" />
-      <CopyButton value="https://checkstack.example.com/s/abc" label="Public link" text="Copy link" />
+      <CopyButton value="https://checkstack.example.com/s/abc" noun="Public link" />
+      <CopyButton value="https://checkstack.example.com/s/abc" noun="Public link" text="Copy link" />
     </div>
   ),
 };

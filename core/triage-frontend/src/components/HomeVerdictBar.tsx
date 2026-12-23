@@ -101,7 +101,7 @@ export const HomeVerdictBar: React.FC<HomeVerdictBarProps> = (props) => {
         <SegmentedControl<TriageTone>
           ariaLabel="Filter systems by health"
           size="sm"
-          allowDeselect
+          mode="optional"
           value={activeTone}
           onValueChange={onToneChange}
           options={buckets.map((item) => ({

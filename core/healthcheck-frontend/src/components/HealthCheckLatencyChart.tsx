@@ -127,7 +127,7 @@ export const HealthCheckLatencyChart: React.FC<
         healthyBand={band ? { from: band.from, to: band.to } : undefined}
         referenceLine={
           band
-            ? { value: band.to, label: "Expected max", tone: "warn" }
+            ? { value: band.to, label: "Expected max", tone: "warning" }
             : undefined
         }
         unit="ms"

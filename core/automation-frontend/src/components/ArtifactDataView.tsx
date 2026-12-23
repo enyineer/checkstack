@@ -63,7 +63,7 @@ export const ArtifactDataView: React.FC<{
     [data, schema],
   );
   return (
-    <Panel tone="inset" className="space-y-2">
+    <Panel surface="inset" className="space-y-2">
       {entries.length === 0 ? (
         <EmptyHint>This artifact has no data.</EmptyHint>
       ) : (

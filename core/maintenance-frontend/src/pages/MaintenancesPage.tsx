@@ -290,7 +290,7 @@ const MaintenancesPageContent: React.FC = () => {
       title: "Delete maintenance",
       description: `Delete ${title ? `"${title}"` : "this maintenance window"}? This cannot be undone.`,
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };
@@ -301,7 +301,7 @@ const MaintenancesPageContent: React.FC = () => {
       title: "Complete maintenance",
       description: `End ${title ? `"${title}"` : "this maintenance window"} now? Followers get a completed update.`,
       confirmLabel: "Complete",
-      variant: "info",
+      tone: "info",
     });
     if (confirmed) completeMutation.mutate({ id });
   };
@@ -313,7 +313,7 @@ const MaintenancesPageContent: React.FC = () => {
         deletableSelected.length === 1 ? "window" : "windows"
       }? This cannot be undone.`,
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (!confirmed) return;
     const ids = deletableSelected.filter((id) => selectableIds.includes(id));
@@ -328,7 +328,7 @@ const MaintenancesPageContent: React.FC = () => {
         completableSelected.length === 1 ? "window" : "windows"
       } as completed?`,
       confirmLabel: "Complete",
-      variant: "info",
+      tone: "info",
     });
     if (!confirmed) return;
     if (completableSelected.length === 0) return;
@@ -404,7 +404,7 @@ const MaintenancesPageContent: React.FC = () => {
           <RowAction
             icon={Trash}
             label={`Delete ${maintenance.title}`}
-            tone="destructive"
+            tone="danger"
             onClick={() => void handleDelete(maintenance.id)}
           />
         )}
@@ -436,7 +436,7 @@ const MaintenancesPageContent: React.FC = () => {
               {
                 label: "Delete",
                 icon: Trash,
-                tone: "destructive",
+                tone: "danger",
                 onClick: () => void handleDelete(maintenance.id),
               },
             ]}

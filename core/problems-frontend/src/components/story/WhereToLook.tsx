@@ -28,7 +28,7 @@ export const WhereToLook: React.FC<{
   if (state === "ready" && !hasAny && !incomplete) return null;
   return (
     <Panel as="section" aria-labelledby="problem-where-title" data-testid="problem-where-to-look">
-      <Subheading id="problem-where-title" level={2} className="mb-2">
+      <Subheading id="problem-where-title" headingLevel={2} className="mb-2">
         Where to look
       </Subheading>
       {state === "loading" && <Skeleton variant="text" className="h-5 w-40" />}

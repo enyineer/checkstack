@@ -141,7 +141,7 @@ const PageDetailPageContent: React.FC = () => {
     <PageLayout
       title={detail?.page.title ?? "Page"}
       actions={
-        detail ? <PageActions page={detail.page} size="default" /> : undefined
+        detail ? <PageActions page={detail.page} size="md" /> : undefined
       }
       status={detail ? pageStatus({ status: detail.page.status }) : undefined}
     >

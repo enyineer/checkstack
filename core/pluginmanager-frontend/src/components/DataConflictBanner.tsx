@@ -43,7 +43,7 @@ export const DataConflictBanner: React.FC = () => {
       {conflicts.map((conflict) => (
         <Alert
           key={`${conflict.pluginId}/${conflict.previousPluginId}`}
-          variant="warning"
+          tone="warning"
         >
           <AlertTriangle className="h-5 w-5" />
           <div className="min-w-0 flex-1">

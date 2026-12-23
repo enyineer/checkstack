@@ -15,7 +15,7 @@ const NO_OVERFLOW: HorizontalScrollState = {
 
 export interface TableScrollerProps {
   /** Accessible name of the scroll region, e.g. "Systems". */
-  label?: string;
+  ariaLabel?: string;
   className?: string;
   children: React.ReactNode;
 }
@@ -39,7 +39,7 @@ export interface TableScrollerProps {
  * use `overflow-clip` for rounded corners instead (development builds warn).
  */
 export function TableScroller({
-  label = "Table",
+  ariaLabel = "Table",
   className,
   children,
 }: TableScrollerProps): React.ReactElement {
@@ -118,7 +118,7 @@ export function TableScroller({
         ref={scrollerRef}
         onScroll={measure}
         role={state.overflowing ? "region" : undefined}
-        aria-label={state.overflowing ? label : undefined}
+        aria-label={state.overflowing ? ariaLabel : undefined}
         tabIndex={state.overflowing ? 0 : undefined}
         className={cn(
           "w-full overflow-x-auto",

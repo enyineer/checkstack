@@ -86,7 +86,7 @@ const SystemSelect: React.FC<{
   systems: ReadonlyArray<{ id: string; name: string }>;
   onChange: (systemId: string) => void;
 }> = ({ value, systems, onChange }) => (
-  <Select value={value ?? ""} onValueChange={onChange}>
+  <Select value={value ?? null} onValueChange={onChange}>
     <SelectTrigger className="w-full min-w-0 text-sm sm:w-56" aria-label="System">
       <SelectValue placeholder="Pick a system" />
     </SelectTrigger>

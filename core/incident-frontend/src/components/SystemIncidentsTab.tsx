@@ -162,7 +162,7 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
         }
         renderMobileCard={(incident) => (
           <ClickableCard
-            label={`Open ${incident.title}`}
+            ariaLabel={`Open ${incident.title}`}
             className="rounded-lg border border-border bg-card p-3 text-card-foreground"
             onActivate={() => openIncident(incident)}
           >

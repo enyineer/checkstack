@@ -944,13 +944,13 @@ const AutomationEditContent: React.FC = () => {
               <div className="mb-2 flex items-end justify-between gap-2">
                 <Tabs
                   items={tabItems}
-                  activeTab={tab}
-                  onTabChange={(id) => switchTab(id as EditTab)}
+                  value={tab}
+                  onValueChange={(id) => switchTab(id as EditTab)}
                 />
                 {canManage && <UndoRedoButtons history={history} />}
               </div>
               {loadQuery.data?.needsAttention && (
-                <Alert variant="warning" className="mb-2">
+                <Alert tone="warning" className="mb-2">
                   <AlertTitle>
                     This automation cannot run as it is written
                   </AlertTitle>
@@ -964,7 +964,7 @@ const AutomationEditContent: React.FC = () => {
                 </Alert>
               )}
               {validationWarnings.length > 0 && (
-                <Alert variant="warning" className="mb-2">
+                <Alert tone="warning" className="mb-2">
                   <AlertTitle>
                     You can save this, but it may not do what you expect
                   </AlertTitle>
@@ -982,7 +982,7 @@ const AutomationEditContent: React.FC = () => {
                     save was attempted (the header still counts the blockers
                     neutrally, UX critic M9). */}
                 {unattributedIssues.length > 0 && (!isNew || visibility.submitted) && (
-                  <Alert variant="error" className="mb-2">
+                  <Alert tone="danger" className="mb-2">
                     <AlertTitle>Definition issues</AlertTitle>
                     <AlertDescription>
                       <ul className="space-y-1 text-xs font-mono">
@@ -1025,7 +1025,7 @@ const AutomationEditContent: React.FC = () => {
                   <CardContent className="p-0">
                     <CodeEditor
                       value={yamlText}
-                      onChange={(next) => {
+                      onValueChange={(next) => {
                         // Monaco echoes a value set from outside (undo).
                         if (next === yamlText) return;
                         history.record();
@@ -1090,7 +1090,7 @@ const AutomationEditContent: React.FC = () => {
                             setStatusEnabled(next);
                           }}
                           disabled={!canManage}
-                          aria-label="Enable automation"
+                          ariaLabel="Enable automation"
                         />
                       </div>
                     </div>
@@ -1256,7 +1256,7 @@ const MetadataRow: React.FC<{ title?: string; children: React.ReactNode }> = ({
 }) => (
   <section aria-label={title} className="space-y-3 p-4">
     {title !== undefined && (
-      <Subheading tone="label">{title}</Subheading>
+      <Subheading variant="label">{title}</Subheading>
     )}
     <div className="grid grid-cols-1 items-start gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
       {children}

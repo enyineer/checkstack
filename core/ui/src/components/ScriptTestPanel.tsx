@@ -246,7 +246,7 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
               result={envelope}
               density="compact"
               onRunAgain={() => void handleRun()}
-              running={running}
+              pending={running}
             />
           )}
         </div>
@@ -260,7 +260,7 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
 export interface ContextSampleEditorProps {
   /** Current sample-context JSON string. */
   value: string;
-  onChange: (value: string) => void;
+  onValueChange: (value: string) => void;
   /** Label above the editor. Defaults to "Sample context". */
   label?: string;
   disabled?: boolean;
@@ -283,7 +283,7 @@ export interface ContextSampleEditorProps {
  */
 export const ContextSampleEditor: React.FC<ContextSampleEditorProps> = ({
   value,
-  onChange,
+  onValueChange,
   label = "Sample context",
   disabled,
   runPicker,
@@ -303,7 +303,7 @@ export const ContextSampleEditor: React.FC<ContextSampleEditorProps> = ({
       </div>
       <CodeEditor
         value={value}
-        onChange={onChange}
+        onValueChange={onValueChange}
         language="json"
         minHeight="120px"
         readOnly={disabled}

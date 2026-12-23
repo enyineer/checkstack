@@ -110,7 +110,7 @@ beforeAll(async () => {
         value: draft,
         revealAllErrors: reveal,
         idPrefix: "f",
-        onChange: (next: Config) => {
+        onValueChange: (next: Config) => {
           state.changes++;
           setDraft(next);
         },

@@ -62,7 +62,7 @@ export const MaintenanceRenderer: React.FC<RendererProps<MaintenanceDto>> = ({
                   href={hrefFor(m.id)}
                   className="font-semibold hover:text-link hover:underline"
                 >
-                  <Subheading level={4}>{m.title}</Subheading>
+                  <Subheading headingLevel={4}>{m.title}</Subheading>
                 </MaybeLink>
                 {/* Maintenance carries no severity, so its LIFECYCLE gets the
                     hue - one coloured dimension per row (see `StatusBadge`). */}

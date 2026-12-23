@@ -102,11 +102,11 @@ export interface PopoverAnchorProps extends PrimitiveBoxProps {
   virtualRef?: React.RefObject<{ getBoundingClientRect: () => DOMRect } | null>;
 }
 
-export interface SelectProps extends OpenStateProps {
-  value?: string;
-  defaultValue?: string;
-  // A method, so a handler of the narrower union of its item values fits.
-  onValueChange?(value: string): void;
+export interface SelectProps<TValue extends string = string> extends OpenStateProps {
+  /** The chosen item's value. `null` = nothing selected, so the placeholder shows. */
+  value?: TValue | null;
+  defaultValue?: TValue;
+  onValueChange?: (value: TValue) => void;
   dir?: "ltr" | "rtl";
   name?: string;
   autoComplete?: string;
@@ -146,22 +146,28 @@ interface AccordionBaseProps
   orientation?: "horizontal" | "vertical";
 }
 
-/** One open item at a time (`single`), or any number of them (`multiple`). */
-export type AccordionProps =
+/**
+ * How many items are open: always one (`single`, the default), one or none
+ * (`optional`, `null` while all are closed), or any number (`multiple`).
+ */
+export type AccordionProps<TValue extends string = string> =
   | (AccordionBaseProps & {
-      type: "single";
-      value?: string;
-      defaultValue?: string;
-      // A method, so a handler of the narrower union of its item values fits.
-  onValueChange?(value: string): void;
-      /** The open item can be closed again. Default false. */
-      collapsible?: boolean;
+      mode?: "single";
+      value?: TValue | null;
+      defaultValue?: TValue;
+      onValueChange?: (value: TValue) => void;
     })
   | (AccordionBaseProps & {
-      type: "multiple";
-      value?: string[];
-      defaultValue?: string[];
-      onValueChange?: (value: string[]) => void;
+      mode: "optional";
+      value?: TValue | null;
+      defaultValue?: TValue;
+      onValueChange?: (value: TValue | null) => void;
+    })
+  | (AccordionBaseProps & {
+      mode: "multiple";
+      value?: TValue[];
+      defaultValue?: TValue[];
+      onValueChange?: (value: TValue[]) => void;
     });
 
 export interface AccordionItemProps extends PrimitiveBoxProps {

@@ -265,7 +265,7 @@ const ChannelSetupForm: React.FC<{
                 <p className="text-sm text-muted-foreground">
                   Give this address to {strategy.displayName} where the guide asks for it.
                 </p>
-                <CopyableValue label="Address" value={strategy.interactionsUrl} />
+                <CopyableValue noun="Address" value={strategy.interactionsUrl} />
               </div>
             )}
           </EditorSection>
@@ -274,7 +274,7 @@ const ChannelSetupForm: React.FC<{
       form={{
         schema,
         value: config,
-        onChange: setConfig,
+        onValueChange: setConfig,
         onDefaultsFilled: (fill) => {
           setConfig(fill);
           setInitial((previous) => ({ ...previous, config: fill(previous.config) }));
@@ -304,7 +304,7 @@ const ChannelSetupForm: React.FC<{
       {...(formError ? { formError } : {})}
       saveBar={{
         dirty,
-        saving: updateMutation.isPending,
+        pending: updateMutation.isPending,
         summary: [
           channelSaveSummary({
             name: strategy.displayName,
@@ -327,7 +327,7 @@ const ChannelSetupForm: React.FC<{
             key={`layout-${formKey}`}
             schema={layoutSchema}
             value={layout}
-            onChange={setLayout}
+            onValueChange={setLayout}
             onDefaultsFilled={(fill) => {
               setLayout(fill);
               setInitial((previous) => ({ ...previous, layout: fill(previous.layout) }));

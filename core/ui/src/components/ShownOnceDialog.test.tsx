@@ -15,7 +15,7 @@ function setup() {
       <ConfirmProvider>
         <ShownOnceDialog
           open
-          onClose={onClose}
+          onOpenChange={onClose}
           noun="token"
           value="cst_example"
           hint="Set it on the satellite."
@@ -80,8 +80,8 @@ describe("ShownOnceDialog", () => {
     const view = render(
       <ToastProvider>
         <ConfirmProvider>
-          <ShownOnceDialog open onClose={onClose} noun="ping URL" value="https://x/abc">
-            {({ markCopied }) => <CopyableValue label="curl" value="curl https://x/abc" onCopied={markCopied} />}
+          <ShownOnceDialog open onOpenChange={onClose} noun="ping URL" value="https://x/abc">
+            {({ markCopied }) => <CopyableValue noun="curl" value="curl https://x/abc" onCopied={markCopied} />}
           </ShownOnceDialog>
         </ConfirmProvider>
       </ToastProvider>,

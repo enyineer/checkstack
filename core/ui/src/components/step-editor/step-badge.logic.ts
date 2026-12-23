@@ -33,7 +33,7 @@ export interface StepBadgeDescription {
   /** The visible parts, in order: ["Passed", "142 ms", "3 variables"]. */
   parts: string[];
   /** One sentence for assistive tech. */
-  accessibleLabel: string;
+  ariaLabel: string;
 }
 
 /**
@@ -63,6 +63,6 @@ export function describeStepBadge({
   return {
     status: STATUS_KIND[status],
     parts,
-    accessibleLabel: `Last run: ${parts.join(", ").toLowerCase()}`,
+    ariaLabel: `Last run: ${parts.join(", ").toLowerCase()}`,
   };
 }

@@ -375,7 +375,7 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
       allowed={flow.allowed}
     >
       {lockedByOwnRole && (
-        <Alert variant="info" className="mb-4">
+        <Alert tone="info" className="mb-4">
           <AlertContent>
             <AlertDescription>
               You hold this role yourself, so you cannot change it. This prevents
@@ -558,7 +558,7 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
           summary={roleEditorSummary({ mode, state, catalog })}
           issues={issues}
           dirty={dirty}
-          saving={flow.saving}
+          pending={flow.saving}
           readOnlyReason={lockedByOwnRole ? "You hold this role, so it is read-only for you." : undefined}
           onSave={save}
           onDiscard={() => {

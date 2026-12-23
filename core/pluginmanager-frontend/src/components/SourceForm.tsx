@@ -62,8 +62,8 @@ export const SourceForm: React.FC<Props> = ({ onSubmit, isLoading }) => {
     <div className="space-y-4">
       <Tabs
         items={sources.map((s) => ({ id: s.id, label: s.label }))}
-        activeTab={active.id}
-        onTabChange={setSelected}
+        value={active.id}
+        onValueChange={setSelected}
       />
       {active.description ? (
         <p className="text-sm text-muted-foreground">{active.description}</p>
@@ -100,7 +100,7 @@ const FieldsSourceForm: React.FC<Props & { source: InstallSource }> = ({
       <DynamicForm
         schema={source.fields ?? { type: "object", properties: {} }}
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
         onDefaultsFilled={setValue}
         onValidChange={setValid}
       />

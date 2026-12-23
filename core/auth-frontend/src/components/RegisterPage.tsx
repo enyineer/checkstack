@@ -153,7 +153,7 @@ export const RegisterPage = () => {
             title="Registration disabled"
           />
           <CardContent>
-            <Alert variant="warning">
+            <Alert tone="warning">
               <AlertIcon>
                 <AlertCircle className="h-4 w-4" />
               </AlertIcon>
@@ -216,7 +216,7 @@ export const RegisterPage = () => {
             title="Registration unavailable"
           />
           <CardContent>
-            <Alert variant="warning">
+            <Alert tone="warning">
               <AlertIcon>
                 <AlertCircle className="h-4 w-4" />
               </AlertIcon>

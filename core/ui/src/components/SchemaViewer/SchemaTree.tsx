@@ -99,18 +99,18 @@ function hasChildren(node: SchemaNode): boolean {
 function Toggle({
   open,
   onToggle,
-  label,
+  name,
 }: {
   open: boolean;
   onToggle: () => void;
-  label: string;
+  name: string;
 }) {
   return (
     <button
       type="button"
       onClick={onToggle}
       aria-expanded={open}
-      aria-label={`${open ? "Collapse" : "Expand"} ${label}`}
+      aria-label={`${open ? "Collapse" : "Expand"} ${name}`}
       className={cn("-ml-1 inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground", focusRing, touchTarget, "[@media(pointer:coarse)]:-mx-3")}
     >
       <ChevronRight className={cn("size-3.5", open && "rotate-90")} />
@@ -154,7 +154,7 @@ function Row({
           row's left edge. */}
       <div className="flex items-start gap-1">
         {expandable ? (
-          <Toggle open={open} onToggle={() => setOpen(!open)} label={label} />
+          <Toggle open={open} onToggle={() => setOpen(!open)} name={label} />
         ) : (
           <span className="size-5 shrink-0" aria-hidden />
         )}
@@ -216,7 +216,7 @@ function VariantBlock({
     <li className="py-1">
       <div className="flex items-start gap-1">
         {expandable ? (
-          <Toggle open={open} onToggle={() => setOpen(!open)} label={variant.label} />
+          <Toggle open={open} onToggle={() => setOpen(!open)} name={variant.label} />
         ) : (
           <span className="size-5 shrink-0" aria-hidden />
         )}

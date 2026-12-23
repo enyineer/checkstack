@@ -59,29 +59,29 @@ const CASES: ControlCase[] = [
     frame: "button",
     expected: controlHeightSm,
   },
-  { name: "NumberInput", element: <NumberInput value={1} onChange={noop} />, frame: "input" },
+  { name: "NumberInput", element: <NumberInput value={1} onValueChange={noop} />, frame: "input" },
   {
     name: "NumberInput (dense)",
-    element: <NumberInput value={1} onChange={noop} size="sm" />,
+    element: <NumberInput value={1} onValueChange={noop} controlSize="sm" />,
     frame: "input",
     expected: controlHeightSm,
   },
-  { name: "DurationInput number", element: <DurationInput value={{ seconds: 5 }} onChange={noop} />, frame: "input" },
-  { name: "DurationInput unit", element: <DurationInput value={{ seconds: 5 }} onChange={noop} />, frame: "button" },
-  { name: "TemplateValueInput", element: <TemplateValueInput value="" onChange={noop} aria-label="t" />, frame: "input" },
-  { name: "ColorPicker field", element: <ColorPicker value="#112233" onChange={noop} />, frame: "input[type=text]" },
-  { name: "ColorPicker swatch", element: <ColorPicker value="#112233" onChange={noop} />, frame: "button" },
-  { name: "TimeOfDayInput", element: <TimeOfDayInput value="10:00" onChange={noop} />, frame: "div" },
-  { name: "DateTimePicker", element: <DateTimePicker value={new Date()} onChange={noop} />, frame: "div > div > div" },
+  { name: "DurationInput number", element: <DurationInput value={{ seconds: 5 }} onValueChange={noop} />, frame: "input" },
+  { name: "DurationInput unit", element: <DurationInput value={{ seconds: 5 }} onValueChange={noop} />, frame: "button" },
+  { name: "TemplateValueInput", element: <TemplateValueInput value="" onValueChange={noop} ariaLabel="t" />, frame: "input" },
+  { name: "ColorPicker field", element: <ColorPicker value="#112233" onValueChange={noop} />, frame: "input[type=text]" },
+  { name: "ColorPicker swatch", element: <ColorPicker value="#112233" onValueChange={noop} />, frame: "button" },
+  { name: "TimeOfDayInput", element: <TimeOfDayInput value="10:00" onValueChange={noop} />, frame: "div" },
+  { name: "DateTimePicker", element: <DateTimePicker value={new Date()} onValueChange={noop} />, frame: "div > div > div" },
   {
     name: "ResourcePicker search",
     element: (
       <ResourcePicker
         value={null}
-        onChange={noop}
+        onValueChange={noop}
         search={async () => ({ items: [], hasMore: false })}
         resolveSelected={async () => []}
-        aria-label="r"
+        ariaLabel="r"
       />
     ),
     frame: "input",

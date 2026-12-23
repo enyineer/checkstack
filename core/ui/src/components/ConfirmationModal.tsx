@@ -15,24 +15,26 @@ import { Input } from "./Input";
 import { Label } from "./Label";
 import { Spinner } from "./Spinner";
 import { AlertTriangle, Info } from "lucide-react";
+import type { Tone } from "./tone";
 import type { IconComponent } from "./primitive-props";
 
 export interface ConfirmationModalProps {
-  isOpen: boolean;
-  onClose: () => void;
+  open: boolean;
+  /** Asks to close with `false`; never called while `pending`. */
+  onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
   /** The question: "Verb name?". */
   title: string;
   /** One sentence on what happens. Leave it out rather than repeat the title. */
-  message?: React.ReactNode;
+  description?: React.ReactNode;
   /** The verb of the title: "Delete team". */
-  confirmText?: string;
-  cancelText?: string;
-  variant?: "danger" | "warning" | "info";
+  confirmLabel?: string;
+  cancelLabel?: string;
+  tone?: Extract<Tone, "danger" | "warning" | "info">;
   /** The action runs: the dialog cannot be closed and the button shows a spinner. */
-  isLoading?: boolean;
-  /** Button text while `isLoading`: "Deleting...". Default: `confirmText`. */
-  loadingText?: string;
+  pending?: boolean;
+  /** Button text while `pending`: "Deleting...". Default: `confirmLabel`. */
+  pendingLabel?: string;
   /** Why the last try failed, shown above the buttons. */
   error?: string;
   /**
@@ -70,10 +72,10 @@ export const isConfirmPhraseSatisfied = ({
   typedValue: string;
 }): boolean => confirmPhrase === undefined || typedValue === confirmPhrase;
 
-type ConfirmationVariant = NonNullable<ConfirmationModalProps["variant"]>;
+type ConfirmationTone = NonNullable<ConfirmationModalProps["tone"]>;
 
 export const confirmationVariantStyles: Record<
-  ConfirmationVariant,
+  ConfirmationTone,
   { icon: string; Icon: IconComponent }
 > = {
   // Porcelain: the icon carries the status colour on its own (no tinted
@@ -99,14 +101,14 @@ export const confirmationVariantStyles: Record<
  * lost), dark otherwise. When staying is the main action it is outlined in red.
  */
 export const confirmButtonVariant = ({
-  variant,
+  tone,
   mainAction = "confirm",
 }: {
-  variant: ConfirmationVariant;
+  tone: ConfirmationTone;
   mainAction?: ConfirmationModalProps["mainAction"];
 }): "destructiveSolid" | "destructive" | "primary" => {
   if (mainAction === "cancel") return "destructive";
-  return variant === "danger" ? "destructiveSolid" : "primary";
+  return tone === "danger" ? "destructiveSolid" : "primary";
 };
 
 /**
@@ -116,23 +118,23 @@ export const confirmButtonVariant = ({
  * dialog body holds live inputs.
  */
 export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
-  isOpen,
-  onClose,
+  open,
+  onOpenChange,
   onConfirm,
   title,
-  message,
-  confirmText = "Confirm",
-  cancelText = "Cancel",
-  variant = "danger",
-  isLoading = false,
-  loadingText,
+  description,
+  confirmLabel = "Confirm",
+  cancelLabel = "Cancel",
+  tone = "danger",
+  pending = false,
+  pendingLabel,
   error,
   mainAction = "confirm",
   confirmPhrase,
   confirmPhraseLabel,
   confirmPhrasePlaceholder,
 }) => {
-  const styles = confirmationVariantStyles[variant];
+  const styles = confirmationVariantStyles[tone];
   const inputId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const [typedValue, setTypedValue] = useState("");
@@ -141,8 +143,8 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
   // Reset the typed challenge whenever the modal (re)opens so a previous
   // attempt never carries over into a fresh confirmation.
   useEffect(() => {
-    if (isOpen) setTypedValue("");
-  }, [isOpen]);
+    if (open) setTypedValue("");
+  }, [open]);
 
   const phraseSatisfied = isConfirmPhraseSatisfied({
     confirmPhrase,
@@ -153,40 +155,40 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
     <DialogCancel
       key="cancel"
       ref={cancelRef}
-      disabled={isLoading}
+      disabled={pending}
       variant={stayIsMain ? "primary" : "secondary"}
     >
-      {cancelText}
+      {cancelLabel}
     </DialogCancel>
   );
   const confirmButton = (
     <Button
       key="confirm"
-      variant={confirmButtonVariant({ variant, mainAction })}
+      variant={confirmButtonVariant({ tone, mainAction })}
       onClick={onConfirm}
-      disabled={isLoading || !phraseSatisfied}
+      disabled={pending || !phraseSatisfied}
       type="button"
     >
-      {isLoading && <Spinner />}
+      {pending && <Spinner />}
       {/* Live, so the change to "Deleting..." is read out. */}
       <span aria-live="polite">
-        {isLoading ? (loadingText ?? confirmText) : confirmText}
+        {pending ? (pendingLabel ?? confirmLabel) : confirmLabel}
       </span>
     </Button>
   );
 
   return (
     <Dialog
-      open={isOpen}
+      open={open}
       onOpenChange={(next) => {
         // One signal for Escape, a click outside and the close button. None of
         // them ends a running action.
-        if (!next && !isLoading) onClose();
+        if (!next && !pending) onOpenChange(false);
       }}
     >
       <DialogContent
         size="sm"
-        closeDisabled={isLoading}
+        closeDisabled={pending}
         onOpenAutoFocus={(event) => {
           if (!stayIsMain) return;
           event.preventDefault();
@@ -200,7 +202,7 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
             </div>
             <div className="flex-1 min-w-0">
               <DialogTitle>{title}</DialogTitle>
-              <ConfirmationMessage message={message} />
+              <ConfirmationMessage message={description} />
             </div>
           </div>
         </DialogHeader>
@@ -221,14 +223,14 @@ export const ConfirmationModal: React.FC<ConfirmationModalProps> = ({
               id={inputId}
               value={typedValue}
               onChange={(e) => setTypedValue(e.target.value)}
-              disabled={isLoading}
+              disabled={pending}
               autoFocus
               autoComplete="off"
               placeholder={confirmPhrasePlaceholder}
             />
           </div>
         )}
-        {error && !isLoading ? <FormError>{error}</FormError> : undefined}
+        {error && !pending ? <FormError>{error}</FormError> : undefined}
         <DialogFooter>
           {/* The main button is last: right on a wide screen, on top on a phone. */}
           {stayIsMain ? [confirmButton, cancelButton] : [cancelButton, confirmButton]}

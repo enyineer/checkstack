@@ -458,7 +458,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
           {/* Zone 2 — Timeline Charts */}
           <div className="space-y-6">
             {/* Filters */}
-            <Accordion type="single" collapsible className="w-full">
+            <Accordion mode="optional" className="w-full">
               <AccordionItem value="filters" className="border-none">
                 <AccordionTrigger className="py-2 text-sm text-muted-foreground hover:no-underline hover:text-foreground">
                   <div className="flex items-center gap-3 text-xs">
@@ -484,8 +484,8 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                     <div className="flex items-center gap-3 flex-wrap">
                       <DateRangeFilter
                         value={pendingCustomRange ?? dateRange}
-                        onChange={handleDateRangeChange}
-                        onCustomChange={handleCustomDateChange}
+                        onValueChange={handleDateRangeChange}
+                        onCustomValueChange={handleCustomDateChange}
                         disabled={chartFetching}
                       />
                       {pendingCustomRange && (

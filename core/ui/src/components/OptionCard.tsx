@@ -3,7 +3,7 @@ import * as React from "react";
 import { cn, focusRing } from "../utils";
 
 interface OptionCardContextValue {
-  mode: "single" | "toggle" | "action";
+  mode: "single" | "multiple" | "action";
   /**
    * Whether a card of THIS group is selected (none: every card is a tab
    * stop). A value that matches no card of the group counts as no selection.
@@ -30,7 +30,7 @@ interface OptionCardGroupBaseProps {
   children: React.ReactNode;
 }
 
-export type OptionCardGroupProps = OptionCardGroupBaseProps &
+export type OptionCardGroupProps<TValue extends string = string> = OptionCardGroupBaseProps &
   (
     | {
         /**
@@ -38,19 +38,19 @@ export type OptionCardGroupProps = OptionCardGroupBaseProps &
          * widget, add this collector); nothing is ever selected.
          */
         mode: "action";
-        onAction: (value: string) => void;
+        onAction: (value: TValue) => void;
       }
     | {
-        /** `single` (default): exactly one card is selected (a radio group). */
+        /** `single` (default): one card is selected (a radio group), none yet while `value` is `null`. */
         mode?: "single";
-        value: string | null | undefined;
-        onValueChange: (value: string) => void;
+        value: TValue | null;
+        onValueChange: (value: TValue) => void;
       }
     | {
-        /** `toggle`: any number of cards are selected (a set of toggle buttons). */
-        mode: "toggle";
-        values: readonly string[];
-        onValuesChange: (values: string[]) => void;
+        /** `multiple`: any number of cards are selected (a set of toggle buttons). */
+        mode: "multiple";
+        value: readonly TValue[];
+        onValueChange: (value: TValue[]) => void;
       }
   );
 
@@ -114,26 +114,25 @@ function optionCardContext({
       register,
     };
   }
-  if (props.mode === "toggle") {
-    const { values, onValuesChange } = props;
+  if (props.mode === "multiple") {
+    const { value: selected, onValueChange } = props;
     return {
-      mode: "toggle",
-      hasSelection: values.some((value) => registered.has(value)),
+      mode: "multiple",
+      hasSelection: selected.some((value) => registered.has(value)),
       register,
-      isSelected: (value) => values.includes(value),
+      isSelected: (value) => selected.includes(value),
       select: (value) =>
-        onValuesChange(
-          values.includes(value)
-            ? values.filter((entry) => entry !== value)
-            : [...values, value],
+        onValueChange(
+          selected.includes(value)
+            ? selected.filter((entry) => entry !== value)
+            : [...selected, value],
         ),
     };
   }
   const { value, onValueChange } = props;
   return {
     mode: "single",
-    hasSelection:
-      value !== null && value !== undefined && registered.has(value),
+    hasSelection: value !== null && registered.has(value),
     register,
     isSelected: (candidate) => candidate === value,
     select: onValueChange,
@@ -144,12 +143,14 @@ function optionCardContext({
 /**
  * A group of selectable cards: pick a provider, a visibility level, a
  * template. `single` mode is a radio group (`role="radiogroup"`, roving
- * focus, arrow keys select); `toggle` mode is a set of independent toggle
+ * focus, arrow keys select); `multiple` mode is a set of independent toggle
  * buttons (`aria-pressed`); `action` mode is a set of one-shot buttons that
  * run `onAction(value)` and never hold a selection. Selected = ink border + selection fill, in every
  * place, so a choice reads the same on every page.
  */
-export function OptionCardGroup(props: OptionCardGroupProps): React.ReactElement {
+export function OptionCardGroup<TValue extends string = string>(
+  props: OptionCardGroupProps<TValue>,
+): React.ReactElement {
   const { id, ariaLabel, columns = 1, className, children } = props;
   const groupRef = React.useRef<HTMLDivElement>(null);
   const mode = props.mode ?? "single";
@@ -166,7 +167,12 @@ export function OptionCardGroup(props: OptionCardGroupProps): React.ReactElement
         return next;
       });
   }, []);
-  const context = optionCardContext({ props, registered, register });
+  // The cards know their values as plain strings; the caller's `TValue` is the list it renders.
+  const context = optionCardContext({
+    props: props as unknown as OptionCardGroupProps,
+    registered,
+    register,
+  });
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (mode !== "single") return;
@@ -253,7 +259,7 @@ export function OptionCard({
           // Roving focus: the selected card is the one tab stop.
           tabIndex: selected || !group.hasSelection ? 0 : -1,
         }
-      : group.mode === "toggle"
+      : group.mode === "multiple"
         ? { "aria-pressed": selected }
         : {};
   return (

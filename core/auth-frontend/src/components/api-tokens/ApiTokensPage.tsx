@@ -88,7 +88,7 @@ function CreateTokenDialog({
           </DialogDescription>
         </DialogHeader>
         {created ? (
-          <CopyableValue value={created} label="API token" shownOnce />
+          <CopyableValue value={created} noun="API token" shownOnce />
         ) : (
           <form noValidate
             id="create-api-token"
@@ -241,7 +241,7 @@ export function ApiTokensPage(): React.ReactElement {
       title: "Revoke this token?",
       description: `Anything using "${token.name}" stops working immediately. This cannot be undone.`,
       confirmLabel: "Revoke token",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) revokeMutation.mutate({ id: token.id });
   };

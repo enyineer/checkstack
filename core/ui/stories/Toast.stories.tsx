@@ -56,12 +56,12 @@ export const LongAddress: Story = {
     <div className="max-w-md space-y-2">
       <Toast
         id="long-address"
-        variant="error"
+        tone="danger"
         duration={0}
         onDismiss={() => {}}
         message={`Could not reach https://${"a".repeat(200)}.example.com`}
       />
-      <Toast id="short" variant="success" duration={0} onDismiss={() => {}} message="Changes saved." />
+      <Toast id="short" tone="success" duration={0} onDismiss={() => {}} message="Changes saved." />
     </div>
   ),
 };

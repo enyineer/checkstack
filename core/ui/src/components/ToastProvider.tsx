@@ -1,14 +1,13 @@
 import React, { useContext, useState, useCallback } from "react";
 import { MutationFeedbackContext } from "@checkstack/frontend-api";
 import { Toast } from "./Toast";
+import type { Tone } from "./tone";
 import { createRegisteredContext } from "../utils/registered-context";
-
-type ToastVariant = "default" | "success" | "error" | "warning" | "info";
 
 interface ToastItem {
   id: string;
   message: string;
-  variant: ToastVariant;
+  tone: Tone;
   duration?: number;
 }
 
@@ -41,11 +40,11 @@ export const selectVisibleToasts = <T,>({
 interface ToastContextValue {
   show: ({
     message,
-    variant,
+    tone,
     duration,
   }: {
     message: string;
-    variant?: ToastVariant;
+    tone?: Tone;
     duration?: number;
   }) => void;
   success: (message: string, duration?: number) => void;
@@ -80,15 +79,15 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
   const show = useCallback(
     ({
       message,
-      variant = "default",
+      tone = "neutral",
       duration = 4000,
     }: {
       message: string;
-      variant?: ToastVariant;
+      tone?: Tone;
       duration?: number;
     }) => {
       const id = `toast-${crypto.randomUUID()}`;
-      const newToast: ToastItem = { id, message, variant, duration };
+      const newToast: ToastItem = { id, message, tone, duration };
       setToasts((prev) => [...prev, newToast]);
     },
     []
@@ -96,28 +95,28 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const success = useCallback(
     (message: string, duration?: number) => {
-      show({ message, variant: "success", duration });
+      show({ message, tone: "success", duration });
     },
     [show]
   );
 
   const error = useCallback(
     (message: string, duration?: number) => {
-      show({ message, variant: "error", duration });
+      show({ message, tone: "danger", duration });
     },
     [show]
   );
 
   const warning = useCallback(
     (message: string, duration?: number) => {
-      show({ message, variant: "warning", duration });
+      show({ message, tone: "warning", duration });
     },
     [show]
   );
 
   const info = useCallback(
     (message: string, duration?: number) => {
-      show({ message, variant: "info", duration });
+      show({ message, tone: "info", duration });
     },
     [show]
   );
@@ -161,7 +160,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
             <Toast
               id={toast.id}
               message={toast.message}
-              variant={toast.variant}
+              tone={toast.tone}
               duration={toast.duration}
               onDismiss={dismissToast}
             />

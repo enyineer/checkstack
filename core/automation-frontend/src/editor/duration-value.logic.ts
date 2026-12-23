@@ -26,7 +26,7 @@ export function fixedDuration(value: Duration | undefined): FixedDuration | unde
  * "at least 1 second" message instead of the whole dwell vanishing.
  */
 export function nextFixedDuration(
-  next: Partial<Record<"seconds" | "minutes" | "hours", number>> | undefined,
+  next: Partial<Record<"seconds" | "minutes" | "hours", number>> | null,
 ): FixedDuration {
   if (next?.hours !== undefined) return { hours: next.hours };
   if (next?.minutes !== undefined) return { minutes: next.minutes };

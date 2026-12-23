@@ -61,16 +61,16 @@ export const ArrayItemRow: React.FC<{
         </div>
       )}
       <ConfirmationModal
-        isOpen={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
+        open={confirmOpen}
+        onOpenChange={() => setConfirmOpen(false)}
         onConfirm={() => {
           setConfirmOpen(false);
           onRemove();
         }}
         title="Remove item?"
-        message={`This will remove "${label}" and its values. This cannot be undone.`}
-        confirmText="Remove"
-        variant="danger"
+        description={`This will remove "${label}" and its values. This cannot be undone.`}
+        confirmLabel="Remove"
+        tone="danger"
       />
     </div>
   );

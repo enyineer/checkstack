@@ -42,20 +42,23 @@ describe("auditDisclosure", () => {
 
   test("flags a single accordion that cannot be closed", () => {
     expect(
-      audit(`const a = <Accordion type="single"><x /></Accordion>;`)
+      audit(`const a = <Accordion mode="single"><x /></Accordion>;`)
         .violations[0]?.kind,
-    ).toBe("single-accordion-not-collapsible");
+    ).toBe("accordion-cannot-close");
+    expect(audit(`const a = <Accordion />;`).violations[0]?.kind).toBe(
+      "accordion-cannot-close",
+    );
     expect(
-      audit(`const a = <Accordion type="single" collapsible />;`).violations,
+      audit(`const a = <Accordion mode="optional" />;`).violations,
     ).toEqual([]);
     expect(
-      audit(`const a = <Accordion type="multiple" />;`).violations,
+      audit(`const a = <Accordion mode="multiple" />;`).violations,
     ).toEqual([]);
   });
 
   test("flags an accordion with a key", () => {
     const report = audit(
-      "const a = <Accordion key={ids.join(',')} type=\"multiple\" />;",
+      "const a = <Accordion key={ids.join(',')} mode=\"multiple\" />;",
     );
     expect(report.violations.map((v) => v.kind)).toEqual(["accordion-key"]);
   });

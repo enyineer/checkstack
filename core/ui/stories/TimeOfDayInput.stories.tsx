@@ -14,13 +14,13 @@ export default meta;
 type Story = StoryObj<typeof TimeOfDayInput>;
 
 const Demo = ({ initial }: { initial?: string }) => {
-  const [value, setValue] = useState<string | undefined>(initial);
+  const [value, setValue] = useState<string | null>(initial ?? null);
   return (
     <div className="flex max-w-sm flex-col items-start gap-2">
       <Label>On-call window starts at</Label>
-      <TimeOfDayInput value={value} onChange={setValue} />
+      <TimeOfDayInput value={value} onValueChange={setValue} />
       <pre className="text-xs text-muted-foreground">
-        {JSON.stringify(value ?? null)}
+        {JSON.stringify(value)}
       </pre>
     </div>
   );
@@ -51,5 +51,5 @@ export const TwentyFourHourClock: Story = {
 };
 
 export const Disabled: Story = {
-  render: () => <TimeOfDayInput value="09:30" onChange={() => {}} disabled />,
+  render: () => <TimeOfDayInput value="09:30" onValueChange={() => {}} disabled />,
 };

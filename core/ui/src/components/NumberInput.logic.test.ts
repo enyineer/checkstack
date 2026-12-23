@@ -22,7 +22,7 @@ describe("commitNumber", () => {
   it("clears an optional field when blank", () => {
     expect(commitNumber({ draft: "  ", current: 5, optional: true })).toEqual({
       kind: "commit",
-      value: undefined,
+      value: null,
     });
   });
 
@@ -37,7 +37,7 @@ describe("commitNumber", () => {
 
 describe("numberToDraft", () => {
   it("shows nothing for an unset value", () => {
-    expect(numberToDraft(undefined)).toBe("");
+    expect(numberToDraft(null)).toBe("");
     expect(numberToDraft(3)).toBe("3");
   });
 });

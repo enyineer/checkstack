@@ -33,8 +33,8 @@ const buttonClasses = cva(
         link: linkClass,
       },
       size: {
-        default: `h-8 px-3 ${touchTarget}`,
         sm: `h-7 px-2.5 text-xs ${touchTarget}`,
+        md: `h-8 px-3 ${touchTarget}`,
         lg: `h-9 px-4 ${touchTarget}`,
         icon: `size-8 ${touchTarget}`,
         // No box of its own: for a link-style button INSIDE a sentence
@@ -47,7 +47,7 @@ const buttonClasses = cva(
     },
     defaultVariants: {
       variant: "primary",
-      size: "default",
+      size: "md",
     },
   }
 );
@@ -55,7 +55,7 @@ const buttonClasses = cva(
 /** The look of a {@link Button}. */
 export interface ButtonLook {
   variant?: "primary" | "secondary" | "ghost" | "destructive" | "destructiveSolid" | "link";
-  size?: "default" | "sm" | "lg" | "icon" | "inline";
+  size?: "sm" | "md" | "lg" | "icon" | "inline";
 }
 
 /**

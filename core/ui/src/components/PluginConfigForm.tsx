@@ -81,7 +81,7 @@ export const PluginConfigForm: React.FC<PluginConfigFormProps> = ({
           <DynamicForm
             schema={selectedPlugin.configSchema}
             value={config}
-            onChange={onConfigChange}
+            onValueChange={onConfigChange}
             onDefaultsFilled={onDefaultsFilled}
             onValidChange={onValidChange}
             keepExistingSecretFields={storedSecretFields}

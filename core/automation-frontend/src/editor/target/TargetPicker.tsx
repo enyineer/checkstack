@@ -197,7 +197,7 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
         onRemove={({ dimension, id }) => toggle({ dimension, id, inMode: "include" })}
       />
       {(excludeOpen || hasExclude) && (
-        <Panel tone="inset" padding="sm" className="space-y-1.5">
+        <Panel surface="inset" padding="sm" className="space-y-1.5">
           <p className="text-xs font-medium">Exclude</p>
           <TargetChips
             value={value}

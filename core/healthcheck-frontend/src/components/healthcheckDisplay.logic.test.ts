@@ -27,7 +27,7 @@ describe("bucketsToStacked", () => {
       {
         start: Date.parse("2026-07-01T00:00:00.000Z"),
         end: Date.parse("2026-07-01T01:00:00.000Z"),
-        counts: { ok: 58, warn: 3, down: 1 },
+        counts: { success: 58, warning: 3, danger: 1 },
       },
     ]);
   });

@@ -30,8 +30,8 @@ export function shownOnceCloseQuestion({
 
 export interface ShownOnceDialogProps {
   open: boolean;
-  /** The user saved the value, or chose to close without it. Forget the value here. */
-  onClose: () => void;
+  /** Called with `false` when the user saved the value, or chose to close without it. Forget the value here. */
+  onOpenChange: (open: boolean) => void;
   /** What it is, in lower case: "token", "secret", "wall link". Title: "Copy your token now". */
   noun: string;
   /** The value. It exists only in this dialog. */
@@ -58,7 +58,7 @@ export interface ShownOnceDialogProps {
  */
 export function ShownOnceDialog({
   open,
-  onClose,
+  onOpenChange,
   noun,
   value,
   hint,
@@ -80,12 +80,12 @@ export function ShownOnceDialog({
         ...question,
         confirmLabel: "Close",
         cancelLabel: "Go back",
-        variant: "warning",
+        tone: "warning",
         mainAction: "cancel",
       });
       if (!confirmed) return;
     }
-    onClose();
+    onOpenChange(false);
   };
 
   return (
@@ -96,7 +96,7 @@ export function ShownOnceDialog({
       }}
     >
       {/* Wide with a command: it is long and must stay readable. */}
-      <DialogContent size={command ? "lg" : "default"}>
+      <DialogContent size={command ? "lg" : "md"}>
         <DialogHeader>
           <DialogTitle>{`Copy your ${noun} now`}</DialogTitle>
           <DialogDescription>
@@ -105,11 +105,11 @@ export function ShownOnceDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="grid min-w-0 gap-4">
-          <CopyableValue value={value} label={noun} selectOnMount onCopied={markCopied} />
+          <CopyableValue value={value} noun={noun} selectOnMount onCopied={markCopied} />
           {details.map((detail) => (
             <div key={detail.label} className="grid min-w-0 gap-1.5">
               <Label>{detail.label}</Label>
-              <CopyableValue value={detail.value} label={detail.label} />
+              <CopyableValue value={detail.value} noun={detail.label} />
             </div>
           ))}
           {typeof children === "function" ? children({ markCopied }) : children}
@@ -119,7 +119,7 @@ export function ShownOnceDialog({
               <CodeBlock
                 code={command.code}
                 ariaLabel={command.label}
-                copyLabel={command.label}
+                copyNoun={command.label}
                 maxHeight="none"
                 onCopied={markCopied}
               />
@@ -127,7 +127,7 @@ export function ShownOnceDialog({
           ) : undefined}
         </div>
         <DialogFooter>
-          <Button onClick={onClose}>I have saved it</Button>
+          <Button onClick={() => onOpenChange(false)}>I have saved it</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

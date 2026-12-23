@@ -198,7 +198,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
           ? `${teamName} is the only team of yours that is an Owner of ${subject}. If you continue you will no longer be able to share it with other teams or restore this role yourself. An administrator would have to grant it back.`
           : `${teamName} is the only team of yours that can edit ${subject}. If you continue you will no longer be able to change it or restore this role yourself. An administrator would have to grant it back.`,
       confirmLabel: "Remove access",
-      variant: "warning",
+      tone: "warning",
     });
 
   const loading =
@@ -452,7 +452,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
         checked={teamOnly}
         onCheckedChange={handleUpdateSettings}
         disabled={!canEdit || noTeamsYet || (noManagerYet && !teamOnly)}
-        aria-label="Private (hide from everyone else)"
+        ariaLabel="Private (hide from everyone else)"
       />
     </div>
   );

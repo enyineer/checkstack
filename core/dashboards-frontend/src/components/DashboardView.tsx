@@ -151,7 +151,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       title: "Delete dashboard?",
       description: `"${dashboard.title}" and all its panels will be deleted. This cannot be undone.`,
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) onDelete?.();
   };

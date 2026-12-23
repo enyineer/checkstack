@@ -73,7 +73,7 @@ export const DistributionBar: React.FC<DistributionBarProps> = ({
     useSliceHover({ slices: layout.slices });
 
   if (layout.slices.length === 0) {
-    return <ChartNoData label={ariaLabel} height={52} className={className} />;
+    return <ChartNoData ariaLabel={ariaLabel} height={52} className={className} />;
   }
 
   const hovered = hoverIndex === null ? undefined : layout.slices[hoverIndex];

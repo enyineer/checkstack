@@ -103,7 +103,7 @@ export function AnomalySettingsForm({
             {enabled ? "Enabled" : "Disabled"}
           </span>
           <Toggle
-            aria-label={copy.enabledLabel}
+            ariaLabel={copy.enabledLabel}
             checked={enabled}
             onCheckedChange={(val) => onChange("enabled", val)}
             disabled={isLocked}

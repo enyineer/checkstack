@@ -26,17 +26,17 @@ import { useBandHover } from "./use-band-hover";
 import { useBarBudget } from "./use-bar-budget";
 
 const toneFill: Record<StackTone, string> = {
-  ok: "hsl(var(--status-ok))",
-  warn: "hsl(var(--status-warn))",
-  down: "hsl(var(--status-down))",
-  unknown: "hsl(var(--status-unknown))",
+  success: "hsl(var(--status-ok))",
+  warning: "hsl(var(--status-warn))",
+  danger: "hsl(var(--status-down))",
+  muted: "hsl(var(--status-unknown))",
 };
 
 const DEFAULT_TONE_LABELS: Record<StackTone, string> = {
-  ok: "Passed",
-  warn: "Degraded",
-  down: "Failed",
-  unknown: "Unknown",
+  success: "Passed",
+  warning: "Degraded",
+  danger: "Failed",
+  muted: "Unknown",
 };
 
 export interface StackedTimelineTooltipContent {
@@ -211,7 +211,7 @@ export const StackedTimeline: React.FC<StackedTimelineProps> = ({
 
   if (bars.length === 0 || maxTotal === 0) {
     return (
-      <ChartNoData label={ariaLabel} height={height} className={className} />
+      <ChartNoData ariaLabel={ariaLabel} height={height} className={className} />
     );
   }
 

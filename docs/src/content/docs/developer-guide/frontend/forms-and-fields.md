@@ -104,7 +104,7 @@ export function ProbeSettings({ initial, onSave }: ProbeSettingsProps) {
     <SchemaForm
       form={httpProbeForm}
       value={value}
-      onChange={setValue}
+      onValueChange={setValue}
       initialValue={initial}
       onDiscard={() => setValue(initial)}
       onSubmit={async (parsed) => onSave(parsed)}
@@ -320,7 +320,7 @@ With a Save button, Save stays off until something changed. A `SchemaForm` of yo
 
 Some surfaces stay hand-built (a builder canvas, a dependency graph editor). They use the same pieces:
 
-- **Caller-scoped pickers.** `ScopedResourcePicker` from `@checkstack/auth-frontend` (`resourceType`, `action: "read" | "manage"`, `excludeIds`, `multiple`) is the shared `ResourcePicker` over `auth.pickResources`, the same source a `field.resource` field uses. `excludeIds` is applied on the server before paging. To show names for ids you already hold, use `useResourceNames({ resourceType, ids })` instead of loading the whole list.
+- **Caller-scoped pickers.** `ScopedResourcePicker` from `@checkstack/auth-frontend` (`resourceType`, `action: "read" | "manage"`, `excludeIds`, `mode="multiple"`) is the shared `ResourcePicker` over `auth.pickResources`, the same source a `field.resource` field uses. `excludeIds` is applied on the server before paging. To show names for ids you already hold, use `useResourceNames({ resourceType, ids })` instead of loading the whole list.
 - **Nothing selected is `null`.** Every picker (`ResourcePicker`, `ScopedResourcePicker`, `TeamOwnershipPicker`, `DateTimePicker`, ...) takes and reports `null` while nothing is picked, and `[]` when it picks several. Write your own picker the same way: `useState<string | null>(null)`. Send `value ?? undefined` for an optional field of a procedure. `scripts/picker-empty-value.test.ts` checks it.
 - **Short local lists.** To pick from a list you already hold (your own teams, the environments a scope source returns), give `ResourcePicker` the pair from `useLocalResourceSource({ items })` (`@checkstack/ui`): it sorts by name, filters by substring and keeps a selected id that left the list visible. Memoize `items`. Never hand-roll a search box over a checkbox list.
 - **Layout.** Fields side by side go in `FormGrid` with `FormRow` children, never a hand-rolled `grid` / `flex` row; see [Form layout](/checkstack/developer-guide/frontend/form-layout/).

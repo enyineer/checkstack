@@ -104,7 +104,7 @@ function Harness({
       onDefaultsFilled={setValue}
       schema={schema}
       value={value}
-      onChange={setValue}
+      onValueChange={setValue}
       optionsResolvers={resolvers}
     />
   );

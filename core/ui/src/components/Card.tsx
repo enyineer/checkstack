@@ -43,21 +43,24 @@ export const CardHeaderRow = ({
 
 export interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
   /**
-   * Heading level. A card that IS the screen (sign-in, onboarding: no
-   * PageHeader around it) passes "h1" so the page has its one h1.
+   * The heading element, default 3. A card that IS the screen (sign-in,
+   * onboarding: no PageHeader around it) passes 1 so the page has its one h1.
    */
-  as?: "h1" | "h2" | "h3";
+  headingLevel?: 1 | 2 | 3;
 }
 
-export const CardTitle = ({ className, as: Heading = "h3", ...props }: CardTitleProps) => (
-  <Heading
-    className={cn(
-      "text-sm font-bold leading-snug",
-      className,
-    )}
-    {...props}
-  />
-);
+export const CardTitle = ({ className, headingLevel = 3, ...props }: CardTitleProps) => {
+  const Heading = `h${headingLevel}` as "h1" | "h2" | "h3";
+  return (
+    <Heading
+      className={cn(
+        "text-sm font-bold leading-snug",
+        className,
+      )}
+      {...props}
+    />
+  );
+};
 
 export const CardDescription = ({
   className,

@@ -498,13 +498,59 @@ export default createFrontendPlugin({
 | `queryClient.invalidateQueries({ queryKey: [["catalog"]] })` | `const refreshPlugin = usePluginQueryInvalidation()`, then `refreshPlugin(CatalogApi)` |
 | `queryClient.setQueryData(...)` for an optimistic update | `client.getX.useCachedRead(input)` with `patch` and `invalidate` |
 
-- **Every picker uses `null` for "nothing selected"**, both in `value` and in `onChange`: `ResourcePicker`, `ScopedResourcePicker`, `DateTimePicker`, `ConnectorTypePicker` and the wall-link picker slots used `undefined`. Keep the selection in `useState<string | null>(null)`, and send `value ?? undefined` for an optional field.
+- **Every picker uses `null` for "nothing selected"**, both in `value` and in the callback: `ResourcePicker`, `ScopedResourcePicker`, `DateTimePicker`, `ConnectorTypePicker` and the wall-link picker slots used `undefined`. Keep the selection in `useState<string | null>(null)`, and send `value ?? undefined` for an optional field.
 - **`Badge` is always a `span`**, so it is valid inside a paragraph. Drop its `as` prop.
 - **UI kit props are Checkstack's own types** too: `Dialog`, `Sheet`, `Popover`, `Select` and `Accordion` take the same common props as before, and no longer those of the library behind them. Import a prop type such as `DialogProps` or `SelectProps` from `@checkstack/ui`.
+- **UI kit props use one word per thing**: see [Names of the UI kit](#names-of-the-ui-kit).
 
 See [Query invalidation](/checkstack/developer-guide/frontend/query-invalidation/) and [Optimistic updates](/checkstack/developer-guide/frontend/optimistic-updates/).
 
 In components, `usePluginClient(WidgetApi)` gives a typed client. Queries and mutations invalidate your own plugin's queries on success, and a mutation can report its outcome with `useMutation({ toast: { ok, fail } })`. A delete confirmation is `const { confirmDelete } = useConfirm()` and `if (await confirmDelete({ type, name, loses })) ...`. See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/).
+
+### Names of the UI kit
+
+The compiler reports almost all of these. It does not report an old `aria-label` on a kit control such as `Toggle`, because TypeScript accepts any attribute with a hyphen, so search for those by hand. The rules are on [The UI kit](/checkstack/developer-guide/frontend/ui-kit/#names-of-props).
+
+| Topic | Before | 1.0 |
+| --- | --- | --- |
+| Name only a screen reader reads | `label` (`ClickableCard`, `HoverFlyout`, `ListView`, `LocaleTabs`, `MenuList`, `ProgressBar`, `SchemaViewer`, `SectionCardSkeletonRows`, `TableScroller`, `VirtualList`, `ChartNoData`), `srLabel` (`NoValue`), `accessibleLabel` (`StepBadgeDescription`), `scrollLabel` (`Table`) | `ariaLabel`, on `Table` `scrollAriaLabel` |
+| ARIA props of the kit's own controls (`Toggle`, `NumberInput`, `DurationInput`, `ResourcePicker`, `TemplateValueInput`, `SectionCardRow`, `Spinner`) | `aria-label`, `aria-labelledby`, `aria-describedby` | `ariaLabel`, `ariaLabelledBy`, `ariaDescribedBy` |
+| What a copy button copies | `label` (`CopyButton`, `CopyableValue`, `useCopyToClipboard`), `copyLabel` (`CodeBlock`) | `noun`, on `CodeBlock` `copyNoun` |
+| A value goes out | `onChange` (`NumberInput`, `DurationInput`, `TimeOfDayInput`, `DateTimePicker`, `SuggestInput`, `ColorPicker`, `MarkdownEditor`, `CodeEditor`, `TemplateValueInput`, `ResourcePicker`, `KeyValueEditor`, `SecretEnvEditor`, `ContextSampleEditor`, `LocaleTabs`, `DynamicForm`, `SchemaForm`, `SchemaFormSections`, `MultiTypeEditorField`), `onSelect` (`ConnectorTypePicker`) | `onValueChange` |
+| `ConnectorTypePicker`, the "Change" button | `onChange` | `onChangeClick` |
+| `Tabs` | `activeTab`, `onTabChange` | `value`, `onValueChange` |
+| `DateRangeFilter` | `onCustomChange` | `onCustomValueChange` |
+| `Stepper`, `useStepList`, `ListSelection`, `StatTile` | `onStepSelect`, `onChange`, `onChange`, `onToggleExpand()` | `onActiveStepChange`, `onStepsChange`, `onSelectedChange`, `onExpandedChange(expanded)` |
+| How many can be picked: `SegmentedControl` | `allowDeselect`, `multiple` | `mode="optional"`, `mode="multiple"` |
+| `OptionCardGroup` | `mode="toggle"` with `values`, `onValuesChange` | `mode="multiple"` with `value`, `onValueChange` |
+| `Accordion` | `type="single" collapsible`, `type="multiple"` | `mode="optional"`, `mode="multiple"` |
+| `ResourcePicker`, `ScopedResourcePicker` | `multiple` | `mode="multiple"` |
+| Nothing selected or entered (`Select`, `RadioGroup`, `OptionCardGroup`, `Accordion`, `NumberInput`, `DurationInput`, `TimeOfDayInput`) | `""` or `undefined` | `null` |
+| An action runs | `isLoading` (`ConfirmationModal`), `saving` (`SchemaForm`, `SettingsForm`, `EditorSaveBar`), `busy` (`LinksEditor`), `running` (`ResultViewer`) | `pending` |
+| `ConfirmationModal` | `isOpen`, `onClose`, `message`, `confirmText`, `cancelText`, `loadingText`, `variant` | `open`, `onOpenChange`, `description`, `confirmLabel`, `cancelLabel`, `pendingLabel`, `tone` |
+| `useConfirm()` options | `runningLabel`, `variant` | `pendingLabel`, `tone` |
+| `ShownOnceDialog` | `onClose` | `onOpenChange(open)` |
+| Color by meaning: `Alert`, `Toast`, `useToast().show`, terminal entries | `variant` | `tone` |
+| Tone words | `default`, `primary`; `ok`; `warn`, `degraded`; `down`, `error`, `destructive`; `unknown` | `neutral`; `success`; `warning`; `danger`; `muted` |
+| `StatTile` delta, and its helper | `sentiment: "good"`, `deltaSentiment` | `tone: "success"`, `deltaTone` |
+| Tone types | `AlertVariant`, `ChipTone`, `ProgressTone`, `SparklineTone`, `StatTileTone`, `ChartTooltipTone` | `Tone` |
+| Not a tone | `Panel tone`, `Subheading tone`, `SectionCardMessage tone` | `surface`, `variant`, `kind` |
+| Middle size | `size="default"`, `size="base"` | `size="md"` |
+| `NumberInput` height | `size` | `controlSize` |
+| Heading level | `Subheading level={3}`, `CardTitle as="h2"` | `headingLevel={3}`, `headingLevel={2}` |
+| Import paths | `@checkstack/ui/src/vite-monaco`, `@checkstack/ui/src/components/CodeEditor/generateTypeDefinitions`, `@checkstack/ui/src/fonts.css`, `@checkstack/ui/src/themes.css` | `@checkstack/ui/vite-monaco`, `/type-definitions`, `/fonts.css`, `/themes.css` |
+
+```tsx
+// Before
+<Toggle checked={on} onCheckedChange={setOn} aria-label="Send alerts" />
+<NumberInput value={retries} onChange={setRetries} size="sm" />
+<Alert variant="error">Could not save.</Alert>
+
+// 1.0
+<Toggle checked={on} onCheckedChange={setOn} ariaLabel="Send alerts" />
+<NumberInput value={retries} onValueChange={setRetries} controlSize="sm" />
+<Alert tone="danger">Could not save.</Alert>
+```
 
 ### Federation helper
 

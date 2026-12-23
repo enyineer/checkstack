@@ -122,19 +122,19 @@ export function StreamSystemLinksEditor({
       <div className="space-y-1.5">
         <Label id="stream-system-links-label">Linked systems</Label>
         <ScopedResourcePicker
-          multiple
+          mode="multiple"
           resourceType={catalogResourceTypes.system}
           action={allowAnyReadable ? "read" : "manage"}
           noun="system"
           value={value}
-          onChange={onChange}
+          onValueChange={onChange}
           disabled={disabled}
-          aria-label="Linked systems"
+          ariaLabel="Linked systems"
         />
       </div>
 
       {matched.length > 0 && (
-        <Panel tone="inset" className="space-y-2">
+        <Panel surface="inset" className="space-y-2">
           <p className="text-xs text-muted-foreground">
             Suggested from observed service names
           </p>
@@ -157,7 +157,7 @@ export function StreamSystemLinksEditor({
       )}
 
       {suggestionsLoading && (
-        <Panel tone="inset">
+        <Panel surface="inset">
           <p className="text-xs text-muted-foreground">
             Looking for observed service names&hellip;
           </p>

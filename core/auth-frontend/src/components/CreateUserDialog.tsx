@@ -114,7 +114,7 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Top-anchored: the password rules and inline errors appear while the
           dialog is open. */}
-      <DialogContent size="default" anchor="top">
+      <DialogContent size="md" anchor="top">
         <DialogHeader>
           <DialogTitle>Add user</DialogTitle>
           <DialogDescription>

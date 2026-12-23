@@ -29,11 +29,11 @@ import {
  */
 export interface ListView<TView extends string> {
   /** Accessible name of the switch: "Which problems to show". */
-  label: string;
+  ariaLabel: string;
   /** Each option may carry a `count`. */
   options: readonly SegmentedControlOption<TView>[];
   value: TView;
-  onChange: (view: TView) => void;
+  onValueChange: (view: TView) => void;
 }
 
 /**
@@ -95,10 +95,10 @@ export function DataTableFilterBar<TView extends string = string>({
       {view && (
         <SegmentedControl
           size="sm"
-          ariaLabel={view.label}
+          ariaLabel={view.ariaLabel}
           options={view.options}
           value={view.value}
-          onValueChange={view.onChange}
+          onValueChange={view.onValueChange}
         />
       )}
 

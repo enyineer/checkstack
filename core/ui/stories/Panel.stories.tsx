@@ -20,7 +20,7 @@ export const Tones: Story = {
         <Subheading>Raised</Subheading>
         <p className="mt-1 text-sm text-muted-foreground">A form fragment or a group of facts.</p>
       </Panel>
-      <Panel tone="inset">
+      <Panel surface="inset">
         <Subheading>Inset</Subheading>
         <p className="mt-1 text-sm text-muted-foreground">Read-only output or a note.</p>
       </Panel>

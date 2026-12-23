@@ -34,12 +34,12 @@ describe("severityBandToTone", () => {
 
 describe("severityBandToStackTone", () => {
   it("folds bands into the three visible stacks", () => {
-    expect(severityBandToStackTone("fatal")).toBe("down");
-    expect(severityBandToStackTone("error")).toBe("down");
-    expect(severityBandToStackTone("warn")).toBe("warn");
-    expect(severityBandToStackTone("info")).toBe("ok");
-    expect(severityBandToStackTone("debug")).toBe("unknown");
-    expect(severityBandToStackTone("trace")).toBe("unknown");
+    expect(severityBandToStackTone("fatal")).toBe("danger");
+    expect(severityBandToStackTone("error")).toBe("danger");
+    expect(severityBandToStackTone("warn")).toBe("warning");
+    expect(severityBandToStackTone("info")).toBe("success");
+    expect(severityBandToStackTone("debug")).toBe("muted");
+    expect(severityBandToStackTone("trace")).toBe("muted");
   });
 });
 

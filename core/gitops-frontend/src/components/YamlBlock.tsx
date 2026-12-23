@@ -36,7 +36,7 @@ export function YamlBlock({ value, label, fileName }: YamlBlockProps) {
           </Button>
         </div>
       )}
-      <CodeBlock code={value} ariaLabel={label} copyLabel={label} maxHeight="lg" />
+      <CodeBlock code={value} ariaLabel={label} copyNoun={label} maxHeight="lg" />
     </div>
   );
 }

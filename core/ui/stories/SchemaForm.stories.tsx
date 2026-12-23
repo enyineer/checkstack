@@ -58,7 +58,7 @@ const Demo = ({ initial }: { initial: Record<string, unknown> }) => {
       <SchemaForm
         form={httpCheckForm}
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
         initialValue={initial}
         onDiscard={() => setValue(initial)}
         onSubmit={(parsed) => setSaved(parsed)}
@@ -94,7 +94,7 @@ export const ExternalSubmit: Story = {
         <SchemaForm
           form={httpCheckForm}
           value={value}
-          onChange={setValue}
+          onValueChange={setValue}
           onSubmit={(parsed) => setSaved(parsed)}
           saveBar="none"
           formId="story-external-submit"
@@ -133,7 +133,7 @@ export const WithHostValues: Story = {
     return (
       <FormHostProvider value={HOST}>
         <div className="max-w-2xl">
-          <SchemaForm form={webhookForm} value={value} onChange={setValue} onSubmit={() => {}} saveBar="static" />
+          <SchemaForm form={webhookForm} value={value} onValueChange={setValue} onSubmit={() => {}} saveBar="static" />
         </div>
       </FormHostProvider>
     );
@@ -146,7 +146,7 @@ const CardDemo = () => {
   const [value, setValue] = useState<Record<string, unknown>>({ url: "https://example.com" });
   return (
     <div className="max-w-2xl">
-      <SchemaForm form={httpCheckForm} value={value} onChange={setValue} onSubmit={() => {}} saveBar="static" card />
+      <SchemaForm form={httpCheckForm} value={value} onValueChange={setValue} onSubmit={() => {}} saveBar="static" card />
     </div>
   );
 };

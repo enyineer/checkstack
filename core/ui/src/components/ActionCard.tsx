@@ -320,7 +320,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
               <Toggle
                 checked={isEnabled}
                 onCheckedChange={onEnabledChange}
-                aria-label={isEnabled ? "Disable action" : "Enable action"}
+                ariaLabel={isEnabled ? "Disable action" : "Enable action"}
               />
             )}
             {actions && actions.length > 0 && (
@@ -337,7 +337,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-48 p-1">
-                  <MenuList label={`Actions for ${title}`} onClose={() => setMenuOpen(false)}>
+                  <MenuList ariaLabel={`Actions for ${title}`} onClose={() => setMenuOpen(false)}>
                     {actions.map((item) => (
                       <DropdownMenuItem
                         key={item.label}

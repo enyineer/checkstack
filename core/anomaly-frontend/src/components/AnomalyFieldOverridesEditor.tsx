@@ -70,11 +70,11 @@ export function AnomalyFieldOverridesEditor({
   return (
     <div className="mt-10 space-y-6">
       <div>
-        <Subheading level={3}>{title}</Subheading>
+        <Subheading headingLevel={3}>{title}</Subheading>
         <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       </div>
 
-      <Accordion type="multiple" defaultValue={overriddenFields} className="w-full space-y-3">
+      <Accordion mode="multiple" defaultValue={overriddenFields} className="w-full space-y-3">
         {availableFields.map((meta, index) => (
           <FieldOverrideRow
             key={meta.path}
@@ -196,7 +196,7 @@ function FieldOverrideRow({
               value={value}
               idPrefix={`anomaly-field-${index}`}
               fieldErrors={errors}
-              onChange={(next) => onChange(nextFieldOverride({ override, previous: value, next }))}
+              onValueChange={(next) => onChange(nextFieldOverride({ override, previous: value, next }))}
               // A default is not an override: the row shows it and stores nothing.
               onDefaultsFilled={() => {}}
             />

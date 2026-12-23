@@ -83,7 +83,7 @@ export function OpBucketsSparkline({
       <div className="min-w-0 flex-1">
         <Sparkline
           values={stats.values.length > 0 ? stats.values : [0, 0]}
-          tone={hasError ? "warn" : "primary"}
+          tone={hasError ? "warning" : "neutral"}
           height={28}
           ariaLabel={`${spanName} span volume over time`}
         />

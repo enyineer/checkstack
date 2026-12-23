@@ -128,7 +128,7 @@ export const CatalogManagement = ({
       title,
       description,
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) onConfirm();
   };
@@ -541,7 +541,7 @@ export const CatalogManagement = ({
       {/* Follow-through after "Create system" (UX critic M5): the next step
           is a health check for that system. Its Checks tab offers one. */}
       {section === "systems" && justCreated && (
-        <Alert variant="success" className="mb-4">
+        <Alert tone="success" className="mb-4">
           <AlertContent>
             <AlertTitle>{justCreated.name} created</AlertTitle>
             <AlertDescription>

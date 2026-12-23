@@ -92,7 +92,7 @@ export const ExternalSourceSection: React.FC<{
               {label} connection
             </Label>
             <Select
-              value={source.connectionId ?? ""}
+              value={source.connectionId ?? null}
               onValueChange={(connectionId) =>
                 onChange(changeSource({ source, patch: { connectionId } }))
               }
@@ -112,7 +112,7 @@ export const ExternalSourceSection: React.FC<{
               </SelectContent>
             </Select>
             {connectionsRead.state === "ready" && connections.length === 0 && (
-              <Alert variant="info">
+              <Alert tone="info">
                 <AlertDescription>
                   There is no {label} connection yet. Add one in{" "}
                   <SettingsLink page={integrationSettingsPage} /> (URL and credentials), then come back.
@@ -128,7 +128,7 @@ export const ExternalSourceSection: React.FC<{
               {schedulesRead.state === "loading" ? (
                 <LoadingSpinner />
               ) : schedulesRead.state === "error" ? (
-                <Alert variant="error">
+                <Alert tone="danger">
                   <AlertDescription>
                     {extractErrorMessage(
                       schedulesRead.error,
@@ -138,7 +138,7 @@ export const ExternalSourceSection: React.FC<{
                 </Alert>
               ) : (
                 <Select
-                  value={source.externalScheduleId ?? ""}
+                  value={source.externalScheduleId ?? null}
                   onValueChange={(externalScheduleId) => {
                     const picked = schedules.find(
                       (s) => s.id === externalScheduleId,

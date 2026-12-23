@@ -82,7 +82,7 @@ import { ResultViewer } from "@checkstack/ui";
 <ResultViewer
   result={result}
   onRunAgain={() => rerun.mutate()}
-  running={rerun.isPending}
+  pending={rerun.isPending}
 />;
 ```
 
@@ -97,7 +97,7 @@ interface ResultViewerProps {
   compareTo?: ResultEnvelope;
   compareLabel?: string; // "the last healthy run"
   onRunAgain?: () => void;
-  running?: boolean;
+  pending?: boolean; // a re-run is in flight
   density?: "comfortable" | "compact";
   renderCustomView?: (props: ResultCustomViewProps) => ReactNode | undefined;
   stickyHeader?: boolean; // default true

@@ -7,8 +7,8 @@ export interface CommitNumberArgs {
   /** The text in the input. */
   draft: string;
   /** The value before the edit (restored when the text is not a number). */
-  current: number | undefined;
-  /** An empty input commits `undefined` (else the previous value is kept). */
+  current: number | null;
+  /** An empty input commits `null` (else the previous value is kept). */
   optional?: boolean;
   min?: number;
   max?: number;
@@ -17,8 +17,8 @@ export interface CommitNumberArgs {
 }
 
 export type CommitNumberResult =
-  /** Commit this value (`undefined` clears an optional field). */
-  | { kind: "commit"; value: number | undefined }
+  /** Commit this value (`null` clears an optional field). */
+  | { kind: "commit"; value: number | null }
   /** Nothing usable was typed: show `current` again. */
   | { kind: "revert" };
 
@@ -37,7 +37,7 @@ export function commitNumber({
 }: CommitNumberArgs): CommitNumberResult {
   const trimmed = draft.trim();
   if (trimmed === "") {
-    return optional ? { kind: "commit", value: undefined } : { kind: "revert" };
+    return optional ? { kind: "commit", value: null } : { kind: "revert" };
   }
   const parsed = Number(trimmed.replace(",", "."));
   if (!Number.isFinite(parsed)) return { kind: "revert" };
@@ -49,6 +49,6 @@ export function commitNumber({
 }
 
 /** The text an input shows for a value. */
-export function numberToDraft(value: number | undefined): string {
-  return value === undefined ? "" : String(value);
+export function numberToDraft(value: number | null): string {
+  return value === null ? "" : String(value);
 }

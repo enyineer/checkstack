@@ -14,7 +14,7 @@ export function HealthStatusQueryEditor({
         onCheckedChange={(checked) =>
           onChange({ ...query, includeSystemRow: checked })
         }
-        aria-label="Include system row"
+        ariaLabel="Include system row"
       />
       <Label>Include the overall system status as the first row</Label>
     </div>

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { Tone } from "./tone";
 
 /**
  * The wording of every question the app asks before it does something:
@@ -15,7 +16,7 @@ interface ActionWording {
   /** The button while it runs: "Revoking...". */
   running: string;
   /** `danger` (red) when something is lost, `default` (dark) otherwise. */
-  tone: "danger" | "default";
+  tone: Extract<Tone, "danger" | "neutral">;
 }
 
 function plainVerb({
@@ -68,23 +69,23 @@ export const CONFIRM_ACTIONS = {
     title: ({ name }) => `Make ${name} an administrator?`,
     button: () => "Make administrator",
     running: "Saving...",
-    tone: "default",
+    tone: "neutral",
   },
   alertOnCall: {
     title: ({ name }) => `Alert the people on call for ${name}?`,
     button: () => "Alert the people on call",
     running: "Alerting...",
-    tone: "default",
+    tone: "neutral",
   },
-  resolve: plainVerb({ verb: "Resolve", running: "Resolving", tone: "default" }),
-  complete: plainVerb({ verb: "Complete", running: "Completing", tone: "default" }),
-  install: plainVerb({ verb: "Install", running: "Installing", tone: "default" }),
-  update: plainVerb({ verb: "Update", running: "Updating", tone: "default" }),
-  apply: plainVerb({ verb: "Apply", running: "Applying", tone: "default" }),
-  publish: plainVerb({ verb: "Publish", running: "Publishing", tone: "default" }),
-  send: plainVerb({ verb: "Send", running: "Sending", tone: "default" }),
-  move: plainVerb({ verb: "Move", running: "Moving", tone: "default" }),
-  run: plainVerb({ verb: "Run", running: "Starting", tone: "default" }),
+  resolve: plainVerb({ verb: "Resolve", running: "Resolving", tone: "neutral" }),
+  complete: plainVerb({ verb: "Complete", running: "Completing", tone: "neutral" }),
+  install: plainVerb({ verb: "Install", running: "Installing", tone: "neutral" }),
+  update: plainVerb({ verb: "Update", running: "Updating", tone: "neutral" }),
+  apply: plainVerb({ verb: "Apply", running: "Applying", tone: "neutral" }),
+  publish: plainVerb({ verb: "Publish", running: "Publishing", tone: "neutral" }),
+  send: plainVerb({ verb: "Send", running: "Sending", tone: "neutral" }),
+  move: plainVerb({ verb: "Move", running: "Moving", tone: "neutral" }),
+  run: plainVerb({ verb: "Run", running: "Starting", tone: "neutral" }),
 } as const satisfies Record<string, ActionWording>;
 
 /** An action `confirmAction` can ask about. */

@@ -14,6 +14,7 @@ The Porcelain redesign comes with a set of automated guards so the UI stays flat
 | Menus in popovers | `bun run test scripts/popover-menus.test.ts` | Unit tests |
 | Docs UI locations | `bun run check:docs-ui-paths` | Repository checks |
 | UI kit consistency | `bun run check:ui-kit` (also `bun run test scripts/ui-kit-consistency.guard.test.ts`) | Repository checks, Unit tests |
+| UI kit prop names | `bun run test scripts/ui-prop-names.test.ts` | Unit tests |
 | Page frame | `bun run test scripts/page-frame.test.ts` | Unit tests |
 | No false all-clear | `bun run test scripts/no-false-all-clear.test.ts` | Unit tests |
 | Gated query usage | `bun run test scripts/gated-query-usage.test.ts` | Unit tests |
@@ -102,6 +103,16 @@ A spot that must stay raw (a diff renderer's `<pre>`, a canvas node) carries a c
 ```tsx
 {/* ui-kit-allow: raw-pre side-by-side diff rendering, one row per line */}
 <pre className="...">{line}</pre>
+```
+
+## UI kit prop names
+
+`scripts/ui-prop-names.test.ts` reads the props of everything `@checkstack/ui` exports, with the types the compiler sees, and fails on a name outside [the rules of the kit](/checkstack/developer-guide/frontend/ui-kit/#names-of-props): a busy word other than `pending`, an `onChange` that passes a value, an `aria-label` in a props type of the kit, a `tone` with a word that is not in `Tone`, a `label` that no one can see, and so on. It has no baseline. Rename the prop; there is no marker to allow one.
+
+It also fails on an `aria-*` attribute on a kit component that does not take it, for example `<Toggle aria-label="...">`. TypeScript accepts every attribute with a hyphen, so the name would be lost without an error.
+
+```bash
+bun run test scripts/ui-prop-names.test.ts
 ```
 
 ## Page frame

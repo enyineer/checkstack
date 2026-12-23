@@ -142,7 +142,7 @@ A section renders through the shared frame, `SectionCard` from `@checkstack/ui`,
 | --- | --- |
 | `SectionCardList` + `SectionCardRow` | Every list. A row has a `title`, `secondary` text, `trailing` meta, an optional `status` dot or `leading` content, and becomes a link with `to` or a button with `onClick`. Controls such as move or unpin go in `actions` as `SectionCardIconButton`s (the `label` is required). |
 | `SectionCardBlock` / `SectionCardSubheading` | A sub-heading inside a section ("Recurring"). |
-| `SectionCardMessage` | One muted line for an empty part, or `tone="error"` for a failed read (with a "Retry" `SectionCardAction`). An error is never worded as empty. |
+| `SectionCardMessage` | One muted line for an empty part, or `kind="error"` for a failed read (with a "Retry" `SectionCardAction`). An error is never worded as empty. |
 | `SectionCardAction` | The one action style: a link-colored text action. A router link with `to`, else a button. Use it in the header `action`, the `footer`, and messages. |
 | `SectionCardSkeleton` | The loading form: the same header over skeleton rows of the real row height, so the data arriving moves nothing. |
 | `collapsible` (+ `collapsed`, `onCollapsedChange`, `summary`) | Makes the whole section foldable to its header. Built on `useDisclosure`, so the toggle is always honest (see [Disclosures](/checkstack/developer-guide/frontend/list-states/#disclosures)). |

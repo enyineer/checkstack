@@ -18,7 +18,7 @@ export const RailEntry: Story = {
   render: () => (
     <div className="h-48 w-[88px]">
       <HoverFlyout
-        label="Systems"
+        ariaLabel="Systems"
         heading="Systems"
         trigger={
           <a href="#systems" className="flex min-h-[52px] w-[76px] items-center justify-center rounded text-sm hover:bg-hover">

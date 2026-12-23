@@ -1,5 +1,5 @@
-@import "@checkstack/ui/src/fonts.css";
-@import "@checkstack/ui/src/themes.css";
+@import "@checkstack/ui/fonts.css";
+@import "@checkstack/ui/themes.css";
 
 @tailwind base;
 @tailwind components;

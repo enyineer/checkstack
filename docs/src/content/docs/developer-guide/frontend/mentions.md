@@ -226,7 +226,7 @@ with no lifecycle is not demoted below every other type's live records.
 const { onMentionSearch } = useMentions();
 const { resolveMention } = useMentionResolution({ documents: [description] });
 
-<MarkdownEditor value={message} onChange={setMessage} onMentionSearch={onMentionSearch} />
+<MarkdownEditor value={message} onValueChange={setMessage} onMentionSearch={onMentionSearch} />
 <MarkdownBlock resolveMention={resolveMention}>{description}</MarkdownBlock>
 ```
 

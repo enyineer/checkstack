@@ -13,10 +13,10 @@
     "./code-editor": "./src/components/CodeEditor/index.ts",
     "./package.json": "./package.json",
     "./tailwind-preset": "./tailwind-preset.js",
-    "./src/vite-monaco": "./src/vite-monaco.ts",
-    "./src/components/CodeEditor/generateTypeDefinitions": "./src/components/CodeEditor/generateTypeDefinitions.ts",
-    "./src/fonts.css": "./src/fonts.css",
-    "./src/themes.css": "./src/themes.css"
+    "./vite-monaco": "./src/vite-monaco.ts",
+    "./type-definitions": "./src/components/CodeEditor/generateTypeDefinitions.ts",
+    "./fonts.css": "./src/fonts.css",
+    "./themes.css": "./src/themes.css"
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",

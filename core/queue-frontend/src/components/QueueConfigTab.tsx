@@ -90,7 +90,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
         </CardHeader>
         <CardContent className="space-y-6">
           {unavailableReason !== undefined && (
-            <Alert variant="error">
+            <Alert tone="danger">
               <AlertTriangle className="h-5 w-5" />
               <div>
                 <AlertTitle>Queue backend unavailable</AlertTitle>
@@ -103,7 +103,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
           )}
 
           {handoverWarnings.length > 0 && (
-            <Alert variant="warning">
+            <Alert tone="warning">
               <AlertTriangle className="h-5 w-5" />
               <div>
                 <AlertTitle>The new queue is active, with a problem</AlertTitle>
@@ -120,7 +120,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
           )}
 
           {warning && (
-            <Alert variant="warning">
+            <Alert tone="warning">
               <AlertTriangle className="h-5 w-5" />
               <div>
                 <AlertTitle>{warning.title}</AlertTitle>
@@ -181,7 +181,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-2">
-              <Subheading level={4} icon={<Gauge />}>
+              <Subheading headingLevel={4} icon={<Gauge />}>
                 Concurrency settings
               </Subheading>
               <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
@@ -201,7 +201,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             </div>
 
             <div className="space-y-2">
-              <Subheading level={4} icon={<Activity />}>
+              <Subheading headingLevel={4} icon={<Activity />}>
                 Bottleneck indicators
               </Subheading>
               <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">

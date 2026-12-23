@@ -190,7 +190,7 @@ export const NotificationsPage = () => {
                 </Button>
               </PopoverTrigger>
               <PopoverContent align="start" className="w-56 p-1">
-                <MenuList label="Show notifications" onClose={() => setFilterDropdownOpen(false)}>
+                <MenuList ariaLabel="Show notifications" onClose={() => setFilterDropdownOpen(false)}>
                   <DropdownMenuItem
                     onClick={() => {
                       setFilter("all");
@@ -389,7 +389,7 @@ export const NotificationsPage = () => {
                             {
                               label: "Delete",
                               icon: Trash,
-                              tone: "destructive" as const,
+                              tone: "danger" as const,
                               onClick: () => handleDeleteThread(group.key),
                               disabled: deleteMutation.isPending,
                             },

@@ -172,7 +172,7 @@ const PickOrTemplateDemo = () => {
 export const PickOrTemplate: Story = { render: () => <PickOrTemplateDemo /> };
 
 const MultiTypeDemo = () => {
-  const [value, setValue] = useState<string | undefined>('{\n  "status": "ok"\n}');
+  const [value, setValue] = useState<string | null>('{\n  "status": "ok"\n}');
   return (
     <div className="max-w-xl">
       <MultiTypeEditorField
@@ -185,7 +185,7 @@ const MultiTypeDemo = () => {
         }}
         value={value}
         editorTypes={["none", "raw", "json", "yaml"]}
-        onChange={setValue}
+        onValueChange={setValue}
       />
     </div>
   );

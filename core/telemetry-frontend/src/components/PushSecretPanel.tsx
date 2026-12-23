@@ -22,7 +22,7 @@ export function PushSecretPanel({ info, signals }: PushSecretPanelProps) {
     <div className="space-y-3">
       <CopyableValue
         value={info.token}
-        label="Source token"
+        noun="Source token"
         shownOnce
         warningMessage="Store this token securely. It authenticates telemetry pushed to this source and will not be shown again."
       />

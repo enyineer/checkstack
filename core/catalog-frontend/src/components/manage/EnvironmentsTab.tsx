@@ -579,7 +579,7 @@ function EnvironmentActions({
       {canManage && (
         <RowAction
           icon={Trash}
-          tone="destructive"
+          tone="danger"
           label={`Delete ${environment.name}`}
           disabled={isLocked}
           title={lockTitle}

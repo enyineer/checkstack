@@ -108,7 +108,7 @@ interface ConnectorSetupLayoutBaseProps {
   /** From `useConnectorSetup`. */
   setup: ConnectorSetup;
   /** The "Type" section (create only): the type picker. */
-  type?: Pick<ConnectorTypePickerProps, "options" | "value" | "onSelect" | "ariaLabel"> & {
+  type?: Pick<ConnectorTypePickerProps, "options" | "value" | "onValueChange" | "ariaLabel"> & {
     description?: string;
   };
   /** Custom sections before the schema's (register them via `leadSections`). */
@@ -189,7 +189,7 @@ export function ConnectorSetupLayout({
               id={connectorTypeAnchor({ prefix })}
               options={type.options}
               value={type.value}
-              {...(type.onSelect ? { onSelect: type.onSelect } : {})}
+              {...(type.onValueChange ? { onValueChange: type.onValueChange } : {})}
               {...(type.ariaLabel ? { ariaLabel: type.ariaLabel } : {})}
             />
           </EditorSection>

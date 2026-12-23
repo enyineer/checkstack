@@ -129,7 +129,7 @@ export function MetricQueryEditor({
       <FormGrid>
         <FormRow label="Stream">
           <Select
-            value={query.streamId || undefined}
+            value={query.streamId || null}
             onValueChange={(streamId) =>
               patch({ streamId, metricName: "", labelFilters: [], groupBy: "" })
             }
@@ -184,7 +184,7 @@ export function MetricQueryEditor({
             disabled={!query.streamId}
           />
           <Select
-            value={query.metricName || undefined}
+            value={query.metricName || null}
             onValueChange={(metricName) =>
               patch({ metricName, labelFilters: [], groupBy: "" })
             }
@@ -327,7 +327,7 @@ function LabelFilterRow({
 
   return (
     <div className="flex items-center gap-2">
-      <Select value={filter.key || undefined} onValueChange={onKeyChange}>
+      <Select value={filter.key || null} onValueChange={onKeyChange}>
         <SelectTrigger className="min-w-0 flex-1">
           <SelectValue placeholder="Label" />
         </SelectTrigger>
@@ -344,7 +344,7 @@ function LabelFilterRow({
       </Select>
       <span className="text-sm text-muted-foreground">=</span>
       <Select
-        value={filter.value || undefined}
+        value={filter.value || null}
         onValueChange={onValueChange}
         disabled={!filter.key}
       >

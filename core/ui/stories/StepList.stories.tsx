@@ -40,7 +40,7 @@ const Demo: React.FC<{ disabled?: boolean; start?: Step[] }> = ({
   const [steps, setSteps] = React.useState(start);
   const list = useStepList<Step>({
     steps,
-    onChange: setSteps,
+    onStepsChange: setSteps,
     keyPrefix: "story",
     noun: "Step",
     cloneStep: ({ step }) => ({ ...step, id: `${step.id}-copy`, name: `${step.name} copy` }),

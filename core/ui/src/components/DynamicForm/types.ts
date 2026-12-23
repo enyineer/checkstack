@@ -197,7 +197,7 @@ export interface DynamicFormProps {
   schema: JsonSchema;
   value: Record<string, unknown>;
   /** Called when the person changes a field. Never called by the form itself. */
-  onChange: (value: Record<string, unknown>) => void;
+  onValueChange: (value: Record<string, unknown>) => void;
   /**
    * Called when the form opens on a value that lacks something the schema
    * knows: a default (a field a newer version added) or a fixed key. It gets a

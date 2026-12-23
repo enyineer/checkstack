@@ -202,7 +202,7 @@ export const ResourceManagedBy: React.FC<ResourceManagedByProps> = ({
 
   return (
     <div className="mt-3">
-      <Subheading tone="label" className="mb-1">
+      <Subheading variant="label" className="mb-1">
         Who can manage this
       </Subheading>
       {hasDirect && (

@@ -105,7 +105,7 @@ export const WidgetConfigEditor: React.FC<WidgetConfigEditorProps> = ({
         <DynamicForm
           schema={formSchema}
           value={config}
-          onChange={onChange}
+          onValueChange={onChange}
           // The page fills a stored block before it compares (`withWidgetDefaults`);
           // this is for a block just added.
           onDefaultsFilled={(fill) => onChange(fill(config))}

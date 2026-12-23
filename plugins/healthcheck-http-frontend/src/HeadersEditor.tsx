@@ -60,7 +60,7 @@ export const HeadersEditor: React.FC<{
                   value={header.name}
                   invalid={own.some((issue) => issue.path[2] === "name")}
                   disabled={disabled}
-                  onChange={(name) => update(index, { name })}
+                  onValueChange={(name) => update(index, { name })}
                   className="col-span-1"
                 />
                 <Button

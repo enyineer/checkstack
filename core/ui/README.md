@@ -14,9 +14,9 @@ Import from:
 
 - `@checkstack/ui`
 - `@checkstack/ui/code-editor`
-- `@checkstack/ui/src/components/CodeEditor/generateTypeDefinitions`
-- `@checkstack/ui/src/vite-monaco`
 - `@checkstack/ui/tailwind-preset`
+- `@checkstack/ui/type-definitions`
+- `@checkstack/ui/vite-monaco`
 
 ## Read on
 

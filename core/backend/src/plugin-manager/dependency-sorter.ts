@@ -1,6 +1,7 @@
 import type { ExtensionPoint, ServiceRef } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import {
+  parseQualifiedId,
   PluginRuleError,
   type PluginMetadata,
 } from "@checkstack/common";
@@ -114,7 +115,10 @@ export function sortPlugins({
     const consumerId = p.metadata.pluginId;
     for (const [, ref] of Object.entries(p.deps)) {
       const serviceId = ref.id;
-      const providerId = providedBy.get(serviceId);
+      // A service registered from the provider's own `init` is not known yet;
+      // its id names the plugin that will provide it.
+      const providerId =
+        providedBy.get(serviceId) ?? parseQualifiedId({ id: serviceId })?.pluginId;
 
       if (providerId && providerId !== consumerId) {
         addEdge({

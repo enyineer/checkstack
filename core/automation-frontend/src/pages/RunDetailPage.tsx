@@ -245,7 +245,7 @@ const RunDetailContent: React.FC = () => {
           <RunHeader run={data.run} />
 
           {data.run.errorMessage && (
-            <Alert variant="error">
+            <Alert tone="danger">
               <AlertTitle>Run failed</AlertTitle>
               <AlertDescription
                 className="line-clamp-3 whitespace-pre-wrap font-mono text-xs"
@@ -301,7 +301,7 @@ const RunDetailContent: React.FC = () => {
                   </p>
                 ) : (
                   data.artifacts.map((artifact) => (
-                    <Panel key={artifact.id} tone="inset" padding="none">
+                    <Panel key={artifact.id} surface="inset" padding="none">
                       <Disclosure
                         variant="row"
                         label={

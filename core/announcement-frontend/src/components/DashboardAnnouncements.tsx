@@ -158,7 +158,7 @@ export const DashboardAnnouncements: React.FC<{
     return (
       <SectionCard title="Announcements">
         <SectionCardMessage
-          tone="error"
+          kind="error"
           action={
             <SectionCardAction onClick={() => void announcementsRead.refetch()}>
               Retry

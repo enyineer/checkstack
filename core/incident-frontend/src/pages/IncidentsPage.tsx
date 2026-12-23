@@ -353,7 +353,7 @@ const IncidentsPageContent: React.FC = () => {
       title: "Delete incident",
       description: `Delete ${title ? `"${title}"` : "this incident"}? This cannot be undone.`,
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };
@@ -364,7 +364,7 @@ const IncidentsPageContent: React.FC = () => {
       title: "Resolve incident",
       description: `Resolve ${title ? `"${title}"` : "this incident"}? Followers get a resolved update.`,
       confirmLabel: "Resolve",
-      variant: "info",
+      tone: "info",
     });
     if (confirmed) resolveMutation.mutate({ id });
   };
@@ -376,7 +376,7 @@ const IncidentsPageContent: React.FC = () => {
         deletableSelected.length === 1 ? "incident" : "incidents"
       }? This cannot be undone.`,
       confirmLabel: "Delete",
-      variant: "danger",
+      tone: "danger",
     });
     if (!confirmed) return;
     const ids = deletableSelected.filter((id) => selectableIds.includes(id));
@@ -391,7 +391,7 @@ const IncidentsPageContent: React.FC = () => {
         resolvableSelected.length === 1 ? "incident" : "incidents"
       } as resolved?`,
       confirmLabel: "Resolve",
-      variant: "info",
+      tone: "info",
     });
     if (!confirmed) return;
     if (resolvableSelected.length === 0) return;
@@ -469,7 +469,7 @@ const IncidentsPageContent: React.FC = () => {
           <RowAction
             icon={Trash}
             label={`Delete ${incident.title}`}
-            tone="destructive"
+            tone="danger"
             onClick={() => void handleDelete(incident.id)}
           />
         )}
@@ -501,7 +501,7 @@ const IncidentsPageContent: React.FC = () => {
               {
                 label: "Delete",
                 icon: Trash,
-                tone: "destructive",
+                tone: "danger",
                 onClick: () => void handleDelete(incident.id),
               },
             ]}

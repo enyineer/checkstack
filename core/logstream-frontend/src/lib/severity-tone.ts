@@ -1,6 +1,7 @@
 import type { SeverityBand } from "@checkstack/logstream-common";
 import type { ImportantEventType } from "@checkstack/logstream-common";
 import type { StatusOrNeutral } from "@checkstack/common";
+import type { StackTone } from "@checkstack/ui";
 import {
   Bug,
   CircleExclamationPoint,
@@ -74,27 +75,25 @@ export function severityBandLabel(band: SeverityBand): string {
 }
 
 /**
- * Map the `StatusUpdateTimeline`'s status tone to the `StackTone` used by the
- * severity `StackedTimeline` (`ok | warn | down | unknown`). Severity bands
- * fold into three visual stacks so the chart stays legible.
+ * Map a severity band to the `StackTone` used by the severity
+ * `StackedTimeline`. The bands fold into a few stacks, so the chart stays
+ * legible.
  */
-export function severityBandToStackTone(
-  band: SeverityBand,
-): "ok" | "warn" | "down" | "unknown" {
+export function severityBandToStackTone(band: SeverityBand): StackTone {
   switch (band) {
     case "fatal":
     case "error": {
-      return "down";
+      return "danger";
     }
     case "warn": {
-      return "warn";
+      return "warning";
     }
     case "info": {
-      return "ok";
+      return "success";
     }
     case "debug":
     case "trace": {
-      return "unknown";
+      return "muted";
     }
   }
 }

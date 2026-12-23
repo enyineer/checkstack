@@ -77,7 +77,7 @@ export const RunAsServiceAccountPicker: React.FC<
       <div className="space-y-1">
         <HelpLabel helpId="automation.runAs" htmlFor="runAs" className="text-sm" subject="Run as">Run as (service account)</HelpLabel>
         <Select
-          value={value ?? ""}
+          value={value ?? null}
           onValueChange={onValueChange}
           onOpenChange={(open) => {
             if (!open) onTouched?.();

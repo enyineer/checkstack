@@ -122,7 +122,7 @@ export const ResponderControl: React.FC<{
             <ResourcePicker
               noun="person"
               value={problem.responderUserId ?? null}
-              onChange={(next) => {
+              onValueChange={(next) => {
                 if (typeof next !== "string" || next === "") return;
                 set.mutate(
                   { id: problem.id, userId: next },
@@ -131,7 +131,7 @@ export const ResponderControl: React.FC<{
               }}
               search={search}
               resolveSelected={resolveSelected}
-              aria-label="Responder"
+              ariaLabel="Responder"
             />
           </div>
           <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>

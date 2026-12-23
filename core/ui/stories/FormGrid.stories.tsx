@@ -51,7 +51,7 @@ export const MismatchedLabelsHintsAndIcons: Story = {
               <SuggestInput
                 id="fg-header"
                 value={header}
-                onChange={setHeader}
+                onValueChange={setHeader}
                 suggestions={["Accept", "Authorization", "Content-Type"]}
               />
             </FormRow>
@@ -70,16 +70,16 @@ export const MismatchedLabelsHintsAndIcons: Story = {
               </Select>
             </FormRow>
             <FormRow label="Retries" htmlFor="fg-retries">
-              <NumberInput id="fg-retries" value={3} onChange={() => {}} />
+              <NumberInput id="fg-retries" value={3} onValueChange={() => {}} />
             </FormRow>
             <FormRow label="Timeout" htmlFor="fg-timeout">
-              <DurationInput id="fg-timeout" value={duration} onChange={(next) => setDuration(next ?? {})} />
+              <DurationInput id="fg-timeout" value={duration} onValueChange={(next) => setDuration(next ?? {})} />
             </FormRow>
             <FormRow label="Quiet from" htmlFor="fg-quiet">
-              <TimeOfDayInput id="fg-quiet" value="22:00" onChange={() => {}} />
+              <TimeOfDayInput id="fg-quiet" value="22:00" onValueChange={() => {}} />
             </FormRow>
             <FormRow label="Value" htmlFor="fg-value" hint="Short">
-              <TemplateValueInput id="fg-value" value="" onChange={() => {}} aria-label="Value" />
+              <TemplateValueInput id="fg-value" value="" onValueChange={() => {}} ariaLabel="Value" />
             </FormRow>
           </FormGrid>
         </div>
@@ -94,7 +94,7 @@ export const ThreeColumns: Story = {
     <div className="max-w-4xl bg-card p-4">
       <FormGrid columns={3}>
         <FormRow label="Rotate every" htmlFor="fg3-length">
-          <NumberInput id="fg3-length" value={1} onChange={() => {}} />
+          <NumberInput id="fg3-length" value={1} onValueChange={() => {}} />
         </FormRow>
         <FormRow label="Unit" htmlFor="fg3-unit" hint="Days, weeks or hours.">
           <Select defaultValue="days">
@@ -107,7 +107,7 @@ export const ThreeColumns: Story = {
           </Select>
         </FormRow>
         <FormRow label="Handoff at" htmlFor="fg3-handoff">
-          <TimeOfDayInput id="fg3-handoff" value="09:00" onChange={() => {}} />
+          <TimeOfDayInput id="fg3-handoff" value="09:00" onValueChange={() => {}} />
         </FormRow>
       </FormGrid>
     </div>

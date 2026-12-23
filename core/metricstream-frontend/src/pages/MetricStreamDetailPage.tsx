@@ -102,8 +102,8 @@ export function MetricStreamDetailPage() {
           <>
             <Tabs
               items={TAB_ITEMS}
-              activeTab={activeTab}
-              onTabChange={selectTab}
+              value={activeTab}
+              onValueChange={selectTab}
             />
 
             <TabPanel id="overview" activeTab={activeTab}>

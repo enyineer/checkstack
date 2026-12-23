@@ -453,7 +453,7 @@ import { automationScriptTestRenderer } from "./editor/ScriptTestRenderer";
 <DynamicForm
   schema={configSchema}
   value={formValue}
-  onChange={setFormValue}
+  onValueChange={setFormValue}
   onDefaultsFilled={fillDefaults}
   typeDefinitions={typeDefinitions}
   shellEnvVars={shellEnvVars}
@@ -495,7 +495,7 @@ show suggestions when typing `{{`:
 <DynamicForm
   schema={configSchema}
   value={formValue}
-  onChange={setFormValue}
+  onValueChange={setFormValue}
   onDefaultsFilled={fillDefaults}
   templateProperties={[
     { path: "payload.incident.title", type: "string" },

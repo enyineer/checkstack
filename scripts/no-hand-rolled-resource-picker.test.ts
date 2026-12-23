@@ -2,7 +2,7 @@
  * Guard: no hand-rolled searchable checkbox list outside `@checkstack/ui`.
  *
  * Picking several items from a list with a text filter is what
- * `ResourcePicker` (`multiple`) does, with `useLocalResourceSource` for a list
+ * `ResourcePicker` (`mode="multiple"`) does, with `useLocalResourceSource` for a list
  * the caller already holds. A hand-rolled copy (a search `Input` plus a mapped
  * `Checkbox` list) drifts from it: no keyboard navigation, no paging, a
  * selection that silently disappears when filtered, its own empty states.
@@ -21,7 +21,7 @@ import { Glob } from "bun";
 const ROOT = path.resolve(import.meta.dir, "..");
 
 const SEARCH_FIELD =
-  /placeholder=["{`][^"\n]*\bSearch|aria-label=["{`][^"\n]*\bSearch|type="search"|\.toLowerCase\(\)\.includes\(/;
+  /placeholder=["{`][^"\n]*\bSearch|(?:aria-label|ariaLabel)=["{`][^"\n]*\bSearch|type="search"|\.toLowerCase\(\)\.includes\(/;
 const MAPPED_CHECKBOX = /\.map\(\s*\([^)]*\)\s*=>[\s\S]{0,600}?<Checkbox\b/;
 
 /** Whether a component source hand-rolls a searchable checkbox list. */

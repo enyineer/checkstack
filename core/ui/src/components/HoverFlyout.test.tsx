@@ -7,7 +7,7 @@ afterEach(() => cleanup());
 
 function renderFlyout() {
   const view = render(
-    <HoverFlyout label="Systems" heading="Systems" trigger={<a href="/systems">Systems</a>}>
+    <HoverFlyout ariaLabel="Systems" heading="Systems" trigger={<a href="/systems">Systems</a>}>
       <a href="/systems/groups" role="menuitem">
         Groups
       </a>
@@ -48,7 +48,7 @@ describe("HoverFlyout", () => {
 
   it("stays open for an inline action that is not a link", () => {
     const { getByRole } = render(
-      <HoverFlyout label="Starred" trigger={<button type="button">Starred</button>}>
+      <HoverFlyout ariaLabel="Starred" trigger={<button type="button">Starred</button>}>
         <button type="button">Remove</button>
       </HoverFlyout>,
     );
@@ -64,7 +64,7 @@ describe("HoverFlyout", () => {
   });
 
   it("renders only the trigger without children", () => {
-    const { queryByRole } = render(<HoverFlyout label="Home" trigger={<a href="/">Home</a>} />);
+    const { queryByRole } = render(<HoverFlyout ariaLabel="Home" trigger={<a href="/">Home</a>} />);
     expect(queryByRole("menu", { hidden: true })).toBeNull();
   });
 });

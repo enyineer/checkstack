@@ -11,17 +11,17 @@ describe("ConfirmationModal - confirm button variant mapping", () => {
     // The whole point of the rebuild: the confirm button must go through the
     // shared Button variant system, not a re-implemented class string, so a
     // token change to destructive buttons reaches every confirmation.
-    expect(confirmButtonVariant({ variant: "danger" })).toBe("destructiveSolid");
+    expect(confirmButtonVariant({ tone: "danger" })).toBe("destructiveSolid");
   });
 
   it("maps warning and info to the primary variant (no dedicated variants)", () => {
-    expect(confirmButtonVariant({ variant: "warning" })).toBe("primary");
-    expect(confirmButtonVariant({ variant: "info" })).toBe("primary");
+    expect(confirmButtonVariant({ tone: "warning" })).toBe("primary");
+    expect(confirmButtonVariant({ tone: "info" })).toBe("primary");
   });
 
   it("outlines the confirm button when staying is the main answer", () => {
     for (const variant of ["danger", "warning", "info"] as const) {
-      expect(confirmButtonVariant({ variant, mainAction: "cancel" })).toBe("destructive");
+      expect(confirmButtonVariant({ tone: variant, mainAction: "cancel" })).toBe("destructive");
     }
   });
 });

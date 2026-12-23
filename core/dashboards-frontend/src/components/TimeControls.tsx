@@ -129,7 +129,7 @@ export const TimeRangePicker: React.FC<{
                 onApply={apply}
               />
             </div>
-            <MenuList label="Time range" className="max-h-80 overflow-y-auto p-1">
+            <MenuList ariaLabel="Time range" className="max-h-80 overflow-y-auto p-1">
               {TIME_RANGE_PRESETS.map((preset) => {
                 const active =
                   preset.range.from === range.from &&
@@ -199,7 +199,7 @@ export const RefreshPicker: React.FC<{
           <p className="px-3 py-1.5 text-xs font-medium text-muted-foreground">
             Auto refresh
           </p>
-          <MenuList label="Auto refresh">
+          <MenuList ariaLabel="Auto refresh">
             {REFRESH_INTERVALS.map((interval) => (
               <DropdownMenuItem
                 key={interval.seconds}
