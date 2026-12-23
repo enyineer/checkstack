@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import { readBootstrap } from "./bootstrap";
-import { backoffMs } from "./app-query-client";
+import { backoffMs } from "./backoff";
 import type { AccessFailure } from "./core-apis";
 
 // =============================================================================

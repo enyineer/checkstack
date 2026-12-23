@@ -121,11 +121,6 @@ export function authErrorChrome({
   };
 }
 
-/** The slice of the react-query client {@link refreshAfterFormConnect} needs. */
-export interface QueryInvalidator {
-  invalidateQueries(filters: { queryKey: readonly unknown[] }): Promise<void>;
-}
-
 /**
  * After a form strategy (LDAP) connected: the connect is a plain `fetch` to
  * the strategy's endpoint, not an oRPC mutation, so nothing invalidated the
@@ -134,13 +129,12 @@ export interface QueryInvalidator {
  * profile's "Not verified" badge reads it from `getCurrentUserProfile`.
  */
 export async function refreshAfterFormConnect({
-  queryClient,
+  refreshPlugin,
 }: {
-  queryClient: QueryInvalidator;
+  /** `usePluginQueryInvalidation()`. */
+  refreshPlugin: (plugin: { pluginId: string }) => Promise<void>;
 }): Promise<void> {
-  await queryClient.invalidateQueries({
-    queryKey: [[authPluginMetadata.pluginId]],
-  });
+  await refreshPlugin(authPluginMetadata);
 }
 
 export const CONNECT_HINT_TEXT =

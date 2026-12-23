@@ -10,7 +10,7 @@ import { ImportantEventTypeSchema } from "./schemas";
  * `resourceKey` scopes invalidation to the ingesting stream (v2 signal
  * mechanism): a viewer on stream A's detail page must not refetch when stream B
  * ingests. The list page opts its resource-agnostic summaries back into
- * whole-plugin refresh with `meta: { signalScope: "plugin" }`.
+ * whole-plugin refresh with `signalScope: "plugin"`.
  */
 export const TRACESTREAM_ACTIVITY = createSignal({
   pluginMetadata,

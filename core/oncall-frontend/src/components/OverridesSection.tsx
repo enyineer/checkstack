@@ -50,18 +50,18 @@ export const OverridesSection: React.FC<{
 }> = ({ scheduleId, timeZone, overrides, names, onNamePicked }) => {
   const client = usePluginClient(OncallApi);
   const confirm = useConfirm();
-  const [userId, setUserId] = useState<string | undefined>();
-  const [start, setStart] = useState<Date | undefined>();
-  const [end, setEnd] = useState<Date | undefined>();
+  const [userId, setUserId] = useState<string | null>(null);
+  const [start, setStart] = useState<Date | null>(null);
+  const [end, setEnd] = useState<Date | null>(null);
   const [attempted, setAttempted] = useState(false);
 
   const add = client.addOverride.useGatedMutation({
     toast: { ok: "Override added", fail: "Failed to add the override" },
     gateInput: { scheduleId },
     onSuccess: () => {
-      setUserId(undefined);
-      setStart(undefined);
-      setEnd(undefined);
+      setUserId(null);
+      setStart(null);
+      setEnd(null);
       setAttempted(false);
     },
   });
@@ -70,19 +70,25 @@ export const OverridesSection: React.FC<{
     gateInput: { scheduleId },
   });
 
+  const issueOf = ({ start: from, end: to }: { start: Date | null; end: Date | null }) =>
+    overrideIssue({
+      userId: userId ?? undefined,
+      start: from ?? undefined,
+      end: to ?? undefined,
+    });
   const submit = ({
     from,
     to,
   }: {
-    from: Date | undefined;
-    to: Date | undefined;
+    from: Date | null;
+    to: Date | null;
   }) => {
     setAttempted(true);
-    if (overrideIssue({ userId, start: from, end: to }) !== null) return;
+    if (issueOf({ start: from, end: to }) !== null) return;
     if (!userId || !from || !to) return;
     add.mutate({ scheduleId, userId, start: from, end: to });
   };
-  const issue = attempted ? overrideIssue({ userId, start, end }) : null;
+  const issue = attempted ? issueOf({ start, end }) : null;
   const nameOf = (id: string) => names.get(id) ?? "Unknown person";
 
   if (!add.allowed && !add.accessLoading && overrides.length === 0) {
@@ -186,7 +192,7 @@ export const OverridesSection: React.FC<{
               <DateTimePicker value={start} onChange={setStart} />
             </FormRow>
             <FormRow label="Until">
-              <DateTimePicker value={end} onChange={setEnd} minDate={start} />
+              <DateTimePicker value={end} onChange={setEnd} minDate={start ?? undefined} />
             </FormRow>
           </FormGrid>
           <FormError>

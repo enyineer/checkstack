@@ -24,10 +24,10 @@ let strictOff: AjvInstance | undefined;
 /** @perCopy a lazily loaded validator and who waits for it. */
 const listeners = new Set<() => void>();
 /** @perCopy a lazily loaded validator and who waits for it. */
-let strictOffLoading: Promise<AjvInstance> | undefined;
+let strictOffLoading: Promise<void> | undefined;
 
-/** Start (idempotently) loading Ajv; resolves with the shared instance. */
-export function loadAjv(): Promise<AjvInstance> {
+/** Start (idempotently) loading Ajv; resolves once {@link getAjv} has it. */
+export function loadAjv(): Promise<void> {
   strictOffLoading ??= Promise.all([import("ajv"), import("ajv-formats")]).then(
     ([ajvModule, formatsModule]) => {
       // ajv / ajv-formats are CJS: depending on the bundler's interop the
@@ -42,7 +42,6 @@ export function loadAjv(): Promise<AjvInstance> {
       unwrapDefault(formatsModule.default)(instance);
       strictOff = instance;
       for (const listener of listeners) listener();
-      return instance;
     },
   );
   return strictOffLoading;

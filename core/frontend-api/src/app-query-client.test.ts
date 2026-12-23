@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import {
   AppQueryClient,
-  backoffMs,
   retryRead,
   retryReadOnMount,
 } from "./app-query-client";
+import { backoffMs } from "./backoff";
 
 const KEY = [["auth", "getTeams"]];
 

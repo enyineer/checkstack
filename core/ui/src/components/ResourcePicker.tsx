@@ -58,8 +58,9 @@ export interface ResourcePickerProps {
   id?: string;
   /** Pick several resources (the value is an array of ids). */
   multiple?: boolean;
-  value: string | readonly string[] | undefined;
-  onChange: (next: string | string[] | undefined) => void;
+  /** `null` while nothing is selected (`[]` with `multiple`). */
+  value: string | readonly string[] | null;
+  onChange: (next: string | string[] | null) => void;
   /**
    * Search the resources the person may pick, a page at a time. The server
    * decides what is offered (caller-scoped), so the picker never filters.

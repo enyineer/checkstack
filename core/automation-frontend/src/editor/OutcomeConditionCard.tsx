@@ -103,7 +103,7 @@ export const OutcomeConditionCard: React.FC<OutcomeConditionCardProps> = ({
                 patch({
                   target: target ?? {},
                   // ifNoSubject only belongs to a condition on this run's system.
-                  ...(isSubjectTarget(target) ? {} : { ifNoSubject: undefined }),
+                  ...(isSubjectTarget(target ?? undefined) ? {} : { ifNoSubject: undefined }),
                 })
         }
         disabled={disabled}

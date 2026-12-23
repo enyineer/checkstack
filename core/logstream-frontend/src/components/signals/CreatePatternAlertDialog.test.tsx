@@ -21,7 +21,7 @@ const state = {
   validateCalls: [] as unknown[],
   createCalls: [] as unknown[],
   createAllowed: true,
-  invalidated: [] as unknown[],
+  invalidated: [] as string[],
 };
 
 const SYSTEMS = [
@@ -31,12 +31,9 @@ const SYSTEMS = [
 
 mock.module("@checkstack/frontend-api", () => ({
   ...realFrontendApiModule,
-  useQueryClient: () => ({
-    invalidateQueries: (options: unknown) => {
-      state.invalidated.push(options);
-      return Promise.resolve();
-    },
-  }),
+  usePluginQueryInvalidation: () => async ({ pluginId }: { pluginId: string }) => {
+    state.invalidated.push(pluginId);
+  },
   usePluginClient: (api: { pluginId: string }) => {
     if (api.pluginId === "logstream") {
       return {
@@ -211,7 +208,7 @@ describe("CreatePatternAlertDialog", () => {
     const link = view.getByRole("link", { name: "Log alert: boom (api)" });
     expect(link.getAttribute("href")).toContain("check-9");
     // The pattern's alert lists refresh.
-    expect(state.invalidated).toContainEqual({ queryKey: [["logstream"]] });
+    expect(state.invalidated).toContain("logstream");
   });
 
   it("shows and links the existing alert instead of creating another", () => {

@@ -109,8 +109,8 @@ export const ExternalPeopleSection: React.FC<{
                             aria-label={`Map ${person.name ?? "Unnamed person"} to a Checkstack user`}
                             value={
                               person.source === "manual"
-                                ? (person.userId ?? undefined)
-                                : undefined
+                                ? person.userId
+                                : null
                             }
                             knownNames={
                               person.userId

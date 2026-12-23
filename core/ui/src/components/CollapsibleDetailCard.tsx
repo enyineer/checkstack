@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from "react";
-import { ChevronDown, type LucideIcon } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { cn, focusRing, touchTargetHeight } from "../utils";
 import { DetailCard } from "./DetailCard";
 import { usePerformance } from "./PerformanceProvider";
+import type { IconComponent } from "./primitive-props";
 
 export interface CollapsibleDetailCardProps {
   /** Leading icon rendered before the title. */
-  icon?: LucideIcon;
+  icon?: IconComponent;
   /** Header title (e.g. "Logs", "Dependencies"). */
   title: ReactNode;
   /**

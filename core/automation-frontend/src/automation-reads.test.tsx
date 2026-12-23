@@ -91,7 +91,7 @@ describe("Automations list", () => {
 
 describe("Run as (service account) picker", () => {
   const picker = (
-    <RunAsServiceAccountPicker value="" onValueChange={() => {}} />
+    <RunAsServiceAccountPicker value={null} onValueChange={() => {}} />
   );
 
   it("shows a failed read as an error, not 'No service accounts available'", async () => {

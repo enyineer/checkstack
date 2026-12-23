@@ -33,7 +33,7 @@ export const Variants: Story = {
   ),
 };
 
-/** `size="sm"`, `mono` and `truncate`; `as="span"` inside a sentence. */
+/** `size="sm"`, `mono` and `truncate`; it fits into a sentence. */
 export const SmallMonoTruncate: Story = {
   render: () => (
     <div className="space-y-2">
@@ -46,7 +46,7 @@ export const SmallMonoTruncate: Story = {
         <Badge truncate variant="outline">a-very-long-environment-name</Badge>
       </div>
       <p className="text-sm">
-        Deployed to <Badge as="span" size="sm" variant="outline">production</Badge> today.
+        Deployed to <Badge size="sm" variant="outline">production</Badge> today.
       </p>
     </div>
   ),

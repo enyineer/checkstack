@@ -126,14 +126,14 @@ export function LogsSignalsTab({
 
   const buckets = client.getSeverityBucketsAcrossStreams.useGatedQuery(
     { ...scope, from: new Date(from), to: new Date(to) },
-    { placeholderData: (previous) => previous },
+    { keepPrevious: true },
   );
   const patterns = client.listPatternsAcrossStreams.useGatedQuery(
     { ...scope, limit: TOP_PATTERNS },
-    { placeholderData: (previous) => previous },
+    { keepPrevious: true },
   );
   const search = client.searchEventsAcrossStreams.useGatedQuery(searchInput, {
-    placeholderData: (previous) => previous,
+    keepPrevious: true,
   });
   const searchData = readyData(search);
   const patternsData = readyData(patterns);

@@ -108,6 +108,19 @@ describe("enrichUser", () => {
     expect(result.teamIds).toEqual(["team-1"]);
   });
 
+  it("puts only declared principal fields on the user, no stored auth columns", async () => {
+    const result = await enrich({});
+    expect(Object.keys(result).toSorted()).toEqual([
+      "accessRules",
+      "email",
+      "id",
+      "name",
+      "roles",
+      "teamIds",
+      "type",
+    ]);
+  });
+
   it("resolves a preset role live from the capability registry", async () => {
     const result = await enrich({ userRoles: [{ roleId: "viewer" }] });
 

@@ -3,16 +3,28 @@ import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { cn, type ControlSize, controlHeightFor, focusRing, touchTargetHeight } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
+import type {
+  PrimitiveBoxProps,
+  PrimitiveButtonProps,
+  SelectContentProps,
+  SelectItemProps,
+  SelectProps,
+  SelectValueProps,
+} from "./primitive-props";
 
-const Select = SelectPrimitive.Root;
+const Select: React.FC<SelectProps> = SelectPrimitive.Root;
 
-const SelectGroup = SelectPrimitive.Group;
+const SelectGroup: React.ForwardRefExoticComponent<
+  PrimitiveBoxProps & React.RefAttributes<HTMLDivElement>
+> = SelectPrimitive.Group;
 
-const SelectValue = SelectPrimitive.Value;
+const SelectValue: React.ForwardRefExoticComponent<
+  SelectValueProps & React.RefAttributes<HTMLSpanElement>
+> = SelectPrimitive.Value;
 
 const SelectTrigger = React.forwardRef<
-  React.ElementRef<typeof SelectPrimitive.Trigger>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & {
+  HTMLButtonElement,
+  PrimitiveButtonProps & {
     /** `sm`: the dense control height. Never set an `h-*` class on a trigger. */
     controlSize?: ControlSize;
   }
@@ -69,8 +81,8 @@ SelectScrollDownButton.displayName =
   SelectPrimitive.ScrollDownButton.displayName;
 
 const SelectContent = React.forwardRef<
-  React.ElementRef<typeof SelectPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
+  HTMLDivElement,
+  SelectContentProps
 >(({ className, children, position = "popper", ...props }, ref) => {
   const { isLowPower } = usePerformance();
   return (
@@ -105,8 +117,8 @@ const SelectContent = React.forwardRef<
 SelectContent.displayName = SelectPrimitive.Content.displayName;
 
 const SelectLabel = React.forwardRef<
-  React.ElementRef<typeof SelectPrimitive.Label>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Label>
+  HTMLDivElement,
+  PrimitiveBoxProps
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.Label
     ref={ref}
@@ -117,8 +129,8 @@ const SelectLabel = React.forwardRef<
 SelectLabel.displayName = SelectPrimitive.Label.displayName;
 
 const SelectItem = React.forwardRef<
-  React.ElementRef<typeof SelectPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>
+  HTMLDivElement,
+  SelectItemProps
 >(({ className, children, ...props }, ref) => (
   <SelectPrimitive.Item
     ref={ref}
@@ -141,8 +153,8 @@ const SelectItem = React.forwardRef<
 SelectItem.displayName = SelectPrimitive.Item.displayName;
 
 const SelectSeparator = React.forwardRef<
-  React.ElementRef<typeof SelectPrimitive.Separator>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Separator>
+  HTMLDivElement,
+  PrimitiveBoxProps
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.Separator
     ref={ref}

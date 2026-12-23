@@ -134,8 +134,8 @@ export function describeRunCount({
 }
 
 /** A `ResourcePicker` value as a plain id list (cleared = none). */
-export function pickedIds(next: string | readonly string[] | undefined): string[] {
-  if (next === undefined) return [];
+export function pickedIds(next: string | readonly string[] | null): string[] {
+  if (next === null) return [];
   return typeof next === "string" ? [next] : [...next];
 }
 

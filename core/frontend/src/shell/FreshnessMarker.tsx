@@ -1,9 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  useGlobalScope,
-  usePageContext,
-  useQueryClient,
-} from "@checkstack/frontend-api";
+import { useQueryClient } from "@tanstack/react-query";
+import { useGlobalScope, usePageContext } from "@checkstack/frontend-api";
 import { useSignalConnection } from "@checkstack/signal-frontend";
 import { FreshnessIndicator, usePerformance } from "@checkstack/ui";
 import {

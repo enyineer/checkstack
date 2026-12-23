@@ -1,10 +1,8 @@
 import { pluginError } from "@checkstack/common";
 import type { ApiRef } from "./api-ref";
 import type { ApiRegistry } from "./api-context";
-import type { FrontendPlugin } from "./plugin";
+import type { FrontendPlugin, PluginApi } from "./plugin";
 import { CORE_API_REF_NAMESPACE, HOST_OWNED_API_REF_IDS } from "./core-apis";
-
-type PluginApi = NonNullable<FrontendPlugin["apis"]>[number];
 
 /**
  * What a plugin may provide through `FrontendPlugin.apis`. PURE: throws a

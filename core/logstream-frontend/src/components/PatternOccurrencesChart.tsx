@@ -29,7 +29,7 @@ export interface PatternOccurrencesChartProps {
  *
  * `staleTime` keeps a remount within the window from refetching; live updates
  * still arrive via the plugin's activity-signal invalidation (which refetches
- * active queries regardless of `staleTime`). `placeholderData` keeps the last
+ * active queries regardless of `staleTime`). `keepPrevious` keeps the last
  * built chart on screen while any refetch (or a rolled live window) loads, so
  * the skeleton only ever shows before the FIRST build - updates never cause a
  * skeleton flash / layout shift.
@@ -53,7 +53,7 @@ export const PatternOccurrencesChart = memo(function PatternOccurrencesChart({
   // buckets and keep just this pattern's points in `toPatternSeries`.
   const read = client.getPatternBuckets.useGatedQuery(
     { streamId, from, to },
-    { staleTime: 15_000, placeholderData: (prev) => prev },
+    { staleTime: 15_000, keepPrevious: true },
   );
   const data = readyData(read);
 

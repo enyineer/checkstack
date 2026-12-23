@@ -7,13 +7,11 @@ import {
 let execution: Histogram | undefined;
 /** Health-check job wall-clock. Attribute: `status`. */
 export function healthcheckExecutionHistogram(): Histogram {
-  execution ??= getPlatformMeter().createHistogram(
-    "checkstack.healthcheck.execution.duration",
-    {
-      description: "Health-check job execution wall-clock time.",
+  execution ??= getPlatformMeter().createHistogram({
+    name: "checkstack.healthcheck.execution.duration",
+    description: "Health-check job execution wall-clock time.",
       unit: "ms",
-    },
-  );
+  });
   return execution;
 }
 
@@ -25,14 +23,12 @@ let phase: Histogram | undefined;
  * grow, e.g. a same-host connection stampede) from platform delay.
  */
 export function healthcheckPhaseHistogram(): Histogram {
-  phase ??= getPlatformMeter().createHistogram(
-    "checkstack.healthcheck.phase.duration",
-    {
-      description:
+  phase ??= getPlatformMeter().createHistogram({
+    name: "checkstack.healthcheck.phase.duration",
+    description:
         "Health-check probe network sub-phase duration (dns/connect/tls/wait/transfer).",
       unit: "ms",
-    },
-  );
+  });
   return phase;
 }
 
@@ -46,13 +42,11 @@ let deferred: Counter | undefined;
  * checks from slot starvation; it is expected, not an error.
  */
 export function healthcheckDeferredCounter(): Counter {
-  deferred ??= getPlatformMeter().createCounter(
-    "checkstack.healthcheck.deferred",
-    {
-      description:
+  deferred ??= getPlatformMeter().createCounter({
+    name: "checkstack.healthcheck.deferred",
+    description:
         "Suspect health-check env-runs deferred by the slow-check bulkhead (reason=lane_full|in_flight).",
       unit: "{run}",
-    },
-  );
+  });
   return deferred;
 }

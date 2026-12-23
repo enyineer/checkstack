@@ -28,18 +28,6 @@ import {
 
 type Props = SlotContext<typeof SystemOverviewCardsSlot>;
 
-type HealthCheckClient = ReturnType<typeof usePluginClient<typeof HealthCheckApi>>;
-type HeartbeatsData = Awaited<
-  ReturnType<HealthCheckClient["getSystemCheckHeartbeats"]["call"]>
->;
-type MaintenanceWindowsData = Awaited<
-  ReturnType<
-    ReturnType<
-      typeof usePluginClient<typeof MaintenanceApi>
-    >["getMaintenanceWindowsForRange"]["call"]
-  >
->;
-
 const MAX_ROWS = 6;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WINDOW_TICK_MS = 60_000;
@@ -98,13 +86,13 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
       environmentId: environmentId ?? undefined,
     },
     // Keep the strips on screen while the sliding window refetches.
-    { placeholderData: (previous: HeartbeatsData | undefined) => previous },
+    { keepPrevious: true },
   );
   // Gated on the call itself (a parent-record read: the global rule or a team
   // grant on a system), so a caller the backend would refuse never asks.
   const windows = maintenanceClient.getMaintenanceWindowsForRange.useGatedQuery(
     { systemIds: [system.id], from: windowStart, to: windowEnd },
-    { placeholderData: (previous: MaintenanceWindowsData | undefined) => previous },
+    { keepPrevious: true },
   );
 
   const isLoading = overview.state === "loading" || heartbeats.state === "loading";

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Settings, type LucideIcon } from "lucide-react";
+import { Settings } from "lucide-react";
 import { useMemo } from "react";
 import {
   sanitizeSvg,
@@ -7,6 +7,7 @@ import {
   type PluginIcon,
 } from "@checkstack/common";
 import { brandIcons } from "./BrandIcon";
+import type { IconComponent } from "./primitive-props";
 
 // Re-export the icon-name types for convenience.
 export type { IconName, LucideIconName, PluginIcon } from "@checkstack/common";
@@ -25,7 +26,7 @@ export interface DynamicIconProps {
   /** CSS class name to apply to the icon */
   className?: string;
   /** Fallback icon if name is not provided */
-  fallback?: LucideIcon;
+  fallback?: IconComponent;
 }
 
 // The lucide icon set is loaded lazily through `iconRegistry` (see that file):

@@ -471,7 +471,7 @@ function ScheduleEditorForm({
             <ResourcePicker
               id={scheduleFieldAnchors.timeZone}
               noun="time zone"
-              value={draft.timeZone === "" ? undefined : draft.timeZone}
+              value={draft.timeZone === "" ? null : draft.timeZone}
               onChange={(next) => update({ timeZone: typeof next === "string" ? next : "" })}
               search={zoneSource.search}
               resolveSelected={zoneSource.resolveSelected}

@@ -43,7 +43,7 @@ const TYPES: ConnectorTypeOption[] = [
 ];
 
 function PickerDemo() {
-  const [value, setValue] = React.useState<string | undefined>("email");
+  const [value, setValue] = React.useState<string | null>("email");
   return (
     <div className="max-w-3xl bg-background p-6">
       <ConnectorTypePicker options={TYPES} value={value} onSelect={setValue} ariaLabel="Channel type" />
@@ -172,7 +172,7 @@ function DemoSetup({ mode }: { mode: "create" | "edit" }) {
         setup={setup}
         type={{
           options: TYPES,
-          value: typeId,
+          value: typeId ?? null,
           onSelect: setTypeId,
           description: "Each type has its own settings below.",
         }}

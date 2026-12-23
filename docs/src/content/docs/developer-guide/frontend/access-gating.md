@@ -160,8 +160,7 @@ as `client.proc.procedure`):
 | `useGatedInfiniteQuery({ reads, gateInput?, queryKey, queryFn, initialPageParam, getNextPageParam })` | "Load more" paging, plus `fetchNextPage` / `hasNextPage`. |
 
 TanStack's own `useQuery` / `useQueries` / `useInfiniteQuery` are not
-imported in a frontend, and `useQuery` is no longer exported from
-`@checkstack/frontend-api`. `useAccessFactQuery` is reserved for the access
+imported in a frontend, and `@checkstack/frontend-api` exports none of them. `useAccessFactQuery` is reserved for the access
 machinery itself (the auth plugin reading the caller's own rules and team
 facts, which the gate is computed from). The
 [gated-query-usage guard](/checkstack/developer-guide/frontend/ui-guards/)

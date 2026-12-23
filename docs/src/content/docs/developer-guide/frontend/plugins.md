@@ -77,7 +77,7 @@ export * from "./api";
 | `settings` | Settings pages and sections (`pages`, `sections`). |
 | `redirects` | Function redirects for old URLs whose target depends on the query. |
 | `mentions` | The routing half of mention providers for record types you own. |
-| `apis` | API implementations offered to other plugins. Most plugins offer none; omit it. Factories are resolved lazily and memoized (`createApiResolver`), so `deps.get(otherRef)` works whichever plugin registered first and an unrelated plugin installing does not rebuild your API. The registry rejects a ref provided twice, a ref the host owns (`core.logger`, `core.fetch`, `core.rpc`) and, for a plugin installed at runtime, a ref not named `<pluginId>.<name>`. |
+| `apis` | API implementations offered to other plugins, each built with `defineApi({ ref, factory })`, which checks that the factory returns the type of the ref. Most plugins offer none; omit it. Factories are resolved lazily and memoized (`createApiResolver`), so `deps.get(otherRef)` works whichever plugin registered first and an unrelated plugin installing does not rebuild your API. The registry rejects a ref provided twice, a ref the host owns (`core.logger`, `core.fetch`, `core.rpc`) and, for a plugin installed at runtime, a ref not named `<pluginId>.<name>`. |
 
 ## Routes, placement and gates
 
@@ -270,7 +270,7 @@ See [Tour chapters](/checkstack/developer-guide/frontend/tour-chapters/), [Menti
 
 ## Talking to the backend
 
-`usePluginClient` turns your `Api` definition into typed TanStack Query hooks. Only the hooks that match the procedure's operation exist: `useGatedQuery` on a query, `useMutation` / `useGatedMutation` on a mutation. There is no plain `useQuery`: a read derives its access gate from the contract, never fires for a caller who may not call it, and returns a `GatedRead` whose `data` exists only in the `ready` state (see [Query error vs empty](/checkstack/developer-guide/frontend/list-states/#query-error-vs-empty)).
+`usePluginClient` turns your `Api` definition into typed hooks. Only the hooks that match the procedure's operation exist: `useGatedQuery` on a query, `useMutation` / `useGatedMutation` on a mutation. There is no plain `useQuery`: a read derives its access gate from the contract, never fires for a caller who may not call it, and returns a `GatedRead` whose `data` exists only in the `ready` state (see [Query error vs empty](/checkstack/developer-guide/frontend/list-states/#query-error-vs-empty)).
 
 ```tsx
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -317,7 +317,7 @@ export const MyfeatureListPage = () => {
 
 ### Query invalidation
 
-Every oRPC `useMutation()` already invalidates its own plugin's queries, so do not add `refetch()` or `invalidateQueries` for them. For a mutation that changes another plugin's data, call `queryClient.invalidateQueries({ queryKey: [["otherPluginId"]] })` in `onSuccess`. An editor page that seeds local state from a query once (for example with `useInitOnceForKey`) must set `gcTime: 0` on the loader query, or stale-while-revalidate races the one-shot init. See [Query invalidation](/checkstack/developer-guide/frontend/query-invalidation/).
+Every oRPC `useMutation()` already invalidates its own plugin's queries, so do not add `refetch()` for them. For a mutation that changes another plugin's data, call `refreshPlugin(OtherApi)` in `onSuccess`, with `const refreshPlugin = usePluginQueryInvalidation()`. An editor page that seeds local state from a query once (for example with `useInitOnceForKey`) must set `gcTime: 0` on the loader query, or stale-while-revalidate races the one-shot init. See [Query invalidation](/checkstack/developer-guide/frontend/query-invalidation/).
 
 ### Gated queries and mutations
 

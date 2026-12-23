@@ -64,6 +64,7 @@ export * from "./components/Toast";
 export * from "./components/ToastProvider";
 export { ShownOnceDialog, type ShownOnceDialogProps } from "./components/ShownOnceDialog";
 export * from "./components/Dialog";
+export type * from "./components/primitive-props";
 export { useAnyModalOpen } from "./components/scrimStack";
 export * from "./components/Badge";
 export * from "./components/Accordion";

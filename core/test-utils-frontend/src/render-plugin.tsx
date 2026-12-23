@@ -1,9 +1,9 @@
 import type { ComponentType, ReactNode } from "react";
 import { render, type RenderResult } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { AppQueryClient } from "@checkstack/frontend-api/host";
 import { MemoryRouter, Route, Routes } from "react-router";
 import {
-  AppQueryClient,
   ApiProvider,
   ApiRegistryBuilder,
   OrpcQueryProvider,
@@ -89,8 +89,8 @@ export interface RenderPluginOptions {
 }
 
 export interface RenderPluginResult extends RenderResult {
-  /** The query client the page uses; invalidate or inspect its cache. */
-  queryClient: AppQueryClient;
+  /** Every read on screen asks again, as after a signal or a write. */
+  refetchAll: () => Promise<void>;
   /** Every procedure the page called, in call order. */
   calls: RecordedRpcCall[];
   /** The persona the page was rendered for. */
@@ -276,6 +276,12 @@ export async function renderPlugin({
   );
 
   const result = render(tree);
-  return { ...result, queryClient, calls, persona: as, accessDenied };
+  return {
+    ...result,
+    refetchAll: () => queryClient.invalidateQueries(),
+    calls,
+    persona: as,
+    accessDenied,
+  };
 }
 

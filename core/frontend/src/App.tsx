@@ -23,7 +23,6 @@ import {
   NO_TEAM_GRANTS,
 } from "@checkstack/common";
 import {
-  AppQueryClient,
   ApiProvider,
   createApiResolver,
   type HostApi,
@@ -57,6 +56,7 @@ import {
   readBootstrap,
 } from "@checkstack/frontend-api";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { AppQueryClient } from "@checkstack/frontend-api/host";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { ConsoleLoggerApi } from "./apis/logger-api";
 import { CoreFetchApi } from "./apis/fetch-api";

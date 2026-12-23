@@ -120,7 +120,7 @@ const PageDetailPageContent: React.FC = () => {
   const client = usePluginClient(OncallApi);
   const read = client.getPage.useGatedQuery(
     { pageId: pageId ?? "" },
-    { refetchInterval: 15_000, placeholderData: (previous) => previous },
+    { refetchInterval: 15_000, keepPrevious: true },
   );
   const detail = readyData(read) ?? null;
   useBreadcrumbLabel({

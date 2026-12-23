@@ -297,9 +297,9 @@ type AuthClientFlow<T = string> =
   | { type: "custom"; slot: string; target?: string }; // rendered by a SignInMethodSlot filler
 ```
 
-#### Example: GitHub OAuth
+#### Example: an OIDC provider
 
-From [`plugins/auth-github-backend/src/index.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/auth-github-backend/src/index.ts) (the v1 to v2 migration is left out). An `oauth` strategy only describes its config and its provider; the auth plugin hands the config to the better-auth social provider with the same id (`protocol: "social"`), or builds the provider from the strategy's own description (`protocol: "generic"`, for any provider better-auth does not ship):
+An `oauth` strategy describes its config and its provider; the auth plugin runs the sign-in, the callback and Connect from that description:
 
 ```typescript
 import { z } from "zod";
@@ -309,23 +309,32 @@ import {
   authStrategyExtensionPoint,
   type AuthStrategy,
 } from "@checkstack/auth-backend-api";
-import { pluginMetadata } from "./plugin-metadata";
+import { pluginMetadata } from "./plugin-metadata"; // pluginId "auth-acme"
 
-const githubConfigV2 = z.object({
-  clientId: secret().max(512).describe("GitHub OAuth App Client ID").optional(),
-  clientSecret: secret().max(1024).describe("GitHub OAuth App Client Secret").optional(),
+const acmeConfigV1 = z.object({
+  issuer: z.url().max(2048).describe("Issuer URL"),
+  clientId: z.string().max(512).describe("Client ID"),
+  clientSecret: secret().max(1024).describe("Client secret"),
 });
 
-const githubStrategy: AuthStrategy<z.infer<typeof githubConfigV2>> = {
-  id: "github", // a built-in id that predates qualified ids; new strategies use "<pluginId>.<id>"
+const acmeStrategy: AuthStrategy<z.infer<typeof acmeConfigV1>> = {
+  id: "auth-acme.oidc",
   kind: "oauth",
-  label: "GitHub",
-  description: "Sign in with GitHub",
-  icon: "Github",
+  label: "Acme",
+  description: "Sign in with Acme",
+  icon: "KeyRound",
   category: "social",
-  order: 10,
-  config: new Versioned({ version: 2, schema: githubConfigV2 /* , migrations */ }),
-  oauth: { protocol: "social" },
+  order: 50,
+  config: new Versioned({ version: 1, schema: acmeConfigV1 }),
+  oauth: {
+    protocol: "generic",
+    describe: ({ config }) => ({
+      clientId: config.clientId,
+      clientSecret: config.clientSecret,
+      discoveryUrl: `${config.issuer}/.well-known/openid-configuration`,
+      scopes: ["openid", "email", "profile"],
+    }),
+  },
 };
 
 export default createBackendPlugin({
@@ -334,7 +343,7 @@ export default createBackendPlugin({
     env.registerInit({
       deps: {},
       init: async () => {
-        env.getExtensionPoint(authStrategyExtensionPoint).register(githubStrategy);
+        env.getExtensionPoint(authStrategyExtensionPoint).register(acmeStrategy);
       },
     });
   },

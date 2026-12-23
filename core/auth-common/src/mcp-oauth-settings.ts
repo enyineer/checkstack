@@ -128,13 +128,6 @@ export function writeToolsLevelsUpTo(
 }
 
 /**
- * The write level carried on a narrowed OAuth principal (a token's choice),
- * attached by the auth strategy and read by the MCP server. Absent on a token
- * issued before the per-connection choice existed, which reads as `all`.
- */
-export const MCP_WRITE_TOOLS_MARKER = "mcpWriteTools";
-
-/**
  * The MCP toolsets a client picks with `?toolset=` on the endpoint URL. `full`
  * lists every tool; `compact` lists only the core tools plus a call gateway,
  * for clients that load every listed tool into the model's context up front.

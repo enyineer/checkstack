@@ -22,7 +22,7 @@ describe("ConnectorTypePicker", () => {
   });
 
   it("shows the description and the badge", () => {
-    const { getByText } = render(<ConnectorTypePicker options={options} value={undefined} onSelect={() => {}} />);
+    const { getByText } = render(<ConnectorTypePicker options={options} value={null} onSelect={() => {}} />);
     expect(getByText("Post to a channel")).toBeTruthy();
     expect(getByText("Configured")).toBeTruthy();
   });
@@ -39,7 +39,7 @@ describe("ConnectorTypePicker", () => {
     expect(first.getByRole("radio", { name: /Email/ }).tabIndex).toBe(0);
     expect(first.getByRole("radio", { name: /Slack/ }).tabIndex).toBe(-1);
     cleanup();
-    const second = render(<ConnectorTypePicker options={options} value={undefined} onSelect={() => {}} />);
+    const second = render(<ConnectorTypePicker options={options} value={null} onSelect={() => {}} />);
     expect(second.getByRole("radio", { name: /Slack/ }).tabIndex).toBe(0);
   });
 

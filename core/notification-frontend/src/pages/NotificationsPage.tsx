@@ -25,9 +25,9 @@ import {
   Subheading,
   linkClass,
 } from "@checkstack/ui";
-import { readyData, usePluginClient, useQueryClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi, notificationRoutes } from "@checkstack/notification-common";
-import { countLabel, resolveRoute, type InferClient } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import { NotificationSubjects } from "../components/NotificationSubjects";
 import {
   isThreadCollapsed,
@@ -37,19 +37,8 @@ import {
 import { CollapsedGroupTimeline } from "../components/CollapsedGroupTimeline";
 import { presentImportance } from "../components/notificationDisplay.logic";
 
-/**
- * Cached output of the `notification.getNotificationThreads` query, derived
- * directly from the contract so a future change to the procedure's
- * output shape surfaces as a typecheck error in this file rather than
- * a runtime mismatch between the cache and the optimistic patch.
- */
-type NotificationsQueryData = Awaited<
-  ReturnType<InferClient<typeof NotificationApi>["getNotificationThreads"]>
->;
-
 export const NotificationsPage = () => {
   const notificationClient = usePluginClient(NotificationApi);
-  const queryClient = useQueryClient();
   const { isLowPower } = usePerformance();
 
   const isMobile = useIsMobile();
@@ -88,19 +77,12 @@ export const NotificationsPage = () => {
 
   // Mirrors oRPC's `generateOperationKey([path], { type, input })` shape;
   // see `docs/frontend/optimistic-updates.md` for the contract.
-  const notificationsQueryKey = useMemo(
-    () =>
-      [
-        ["notification", "getNotificationThreads"],
-        { input: notificationsQueryInput, type: "query" },
-      ] as const,
-    [notificationsQueryInput],
-  );
-
   // Query: Fetch one page of inbox THREADS. Pagination runs over threads on
   // the server, so a thread's "+N updates" count and timeline are always whole.
   const notificationsQuery =
     notificationClient.getNotificationThreads.useGatedQuery(notificationsQueryInput);
+  const cachedThreads =
+    notificationClient.getNotificationThreads.useCachedRead(notificationsQueryInput);
   const { refetch } = notificationsQuery;
 
   // The list renders inside the QueryBoundary below (denied / error / empty
@@ -131,36 +113,21 @@ export const NotificationsPage = () => {
   //
   // High-frequency click; the perceived latency win matters. Four-step
   // pattern per `docs/frontend/optimistic-updates.md`:
-  // 1. onMutate: cancel in-flight refetches, snapshot, patch.
-  // 2. onError: roll back from the snapshot, surface a toast.
+  // 1. onMutate: patch the cached threads.
+  // 2. onError: undo the patch; the toast says why.
   // 3. onSettled: invalidate the exact key so the cache reconciles
   //    with server truth on both branches.
   // 4. No success toast — the row fades; that IS the feedback.
   const markAsReadMutation = notificationClient.markAsRead.useMutation({
     toast: { fail: "Failed to mark as read" },
-    onMutate: async ({ threadKey }) => {
-      await queryClient.cancelQueries({ queryKey: notificationsQueryKey });
-      const previous =
-        queryClient.getQueryData<NotificationsQueryData>(notificationsQueryKey);
-      if (previous) {
-        queryClient.setQueryData<NotificationsQueryData>(
-          notificationsQueryKey,
-          {
-            ...previous,
-            items: markThreadsRead({ items: previous.items, threadKey }),
-          },
-        );
-      }
-      return { previous };
-    },
-    onError: (_error, _vars, ctx) => {
-      if (ctx?.previous) {
-        queryClient.setQueryData(notificationsQueryKey, ctx.previous);
-      }
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: notificationsQueryKey });
-    },
+    onMutate: async ({ threadKey }) => ({
+      undo: await cachedThreads.patch((threads) => ({
+        ...threads,
+        items: markThreadsRead({ items: threads.items, threadKey }),
+      })),
+    }),
+    onError: (_error, _vars, ctx) => ctx?.undo(),
+    onSettled: () => void cachedThreads.invalidate(),
   });
 
   // Mutation: Delete notification

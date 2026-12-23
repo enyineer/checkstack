@@ -255,8 +255,8 @@ const OverviewContent: React.FC = () => {
     {},
     {
       // Poll while a move runs so its progress and its end show live.
-      refetchInterval: (query) =>
-        anyMoveRunning({ overview: query.state.data }) ? POLL_MS : false,
+      refetchInterval: (overview) =>
+        anyMoveRunning({ overview }) ? POLL_MS : false,
     },
   );
   return (

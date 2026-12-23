@@ -12,7 +12,7 @@ import {
 
 describe("ResourcePicker logic", () => {
   it("normalizes single and multiple values to an id list", () => {
-    expect(selectedIds(undefined)).toEqual([]);
+    expect(selectedIds(null)).toEqual([]);
     expect(selectedIds("")).toEqual([]);
     expect(selectedIds("a")).toEqual(["a"]);
     expect(selectedIds(["a", "", "b"])).toEqual(["a", "b"]);
@@ -25,7 +25,7 @@ describe("ResourcePicker logic", () => {
   });
 
   it("removes a selected id", () => {
-    expect(removeValue({ value: "a", id: "a", multiple: false })).toBeUndefined();
+    expect(removeValue({ value: "a", id: "a", multiple: false })).toBeNull();
     expect(removeValue({ value: ["a", "b"], id: "a", multiple: true })).toEqual(["b"]);
   });
 

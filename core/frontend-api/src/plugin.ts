@@ -381,6 +381,37 @@ export type PluginMention = Pick<
   "type" | "displayName" | "toRoute"
 >;
 
+/** Reads another API while an API is built; the order of plugins does not matter. */
+export interface ApiFactoryDeps {
+  get: <T>(ref: ApiRef<T>) => T;
+}
+
+declare const pluginApiBrand: unique symbol;
+
+/**
+ * An API a plugin provides. BRANDED: {@link defineApi} is the only way to get
+ * one, because it checks that the factory builds what the ref promises.
+ */
+export interface PluginApi {
+  readonly [pluginApiBrand]: true;
+  ref: ApiRef<unknown>;
+  factory: (deps: ApiFactoryDeps) => unknown;
+}
+
+/**
+ * Provide the implementation of an API ref. The factory must return the type
+ * the ref was created with, so `useApi(ref)` never hands out something else.
+ *
+ * @example
+ * apis: [defineApi({ ref: weatherApiRef, factory: ({ get }) => new WeatherClient(get(fetchApiRef)) })]
+ */
+export function defineApi<T>(api: {
+  ref: ApiRef<T>;
+  factory: (deps: ApiFactoryDeps) => NoInfer<T>;
+}): PluginApi {
+  return api as unknown as PluginApi;
+}
+
 /**
  * Frontend plugin configuration.
  * Uses PluginMetadata from the common package for consistent plugin identification.
@@ -394,11 +425,11 @@ export interface FrontendPlugin {
    * `define*` helpers; raw object literals do not compile.
    */
   extensions?: Extension[];
-  /** API implementations the plugin provides (omit when it provides none). */
-  apis?: {
-    ref: ApiRef<unknown>;
-    factory: (deps: { get: <T>(ref: ApiRef<T>) => T }) => unknown;
-  }[];
+  /**
+   * API implementations the plugin provides (omit when it provides none). Build
+   * them with {@link defineApi}; raw object literals do not compile.
+   */
+  apis?: PluginApi[];
   routes?: PluginRoute[];
 
   /**

@@ -69,8 +69,8 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
   );
   // Published time of the update. Editable only when editing an existing update;
   // re-timing re-orders the timeline (and can re-derive the incident status).
-  const [publishedAt, setPublishedAt] = useState<Date | undefined>(
-    editing ? new Date(editing.createdAt) : undefined,
+  const [publishedAt, setPublishedAt] = useState<Date | null>(
+    editing ? new Date(editing.createdAt) : null,
   );
 
   const isEditing = Boolean(editing);
@@ -108,7 +108,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
         visibility,
         // Only send a new time when the picker holds a valid value; omitting it
         // leaves the published time unchanged.
-        createdAt: publishedAt,
+        createdAt: publishedAt ?? undefined,
       });
       return;
     }

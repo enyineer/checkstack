@@ -121,7 +121,7 @@ export const ResponderControl: React.FC<{
           <div className="w-full max-w-72">
             <ResourcePicker
               noun="person"
-              value={problem.responderUserId ?? undefined}
+              value={problem.responderUserId ?? null}
               onChange={(next) => {
                 if (typeof next !== "string" || next === "") return;
                 set.mutate(

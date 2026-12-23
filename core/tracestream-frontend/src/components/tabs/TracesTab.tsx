@@ -109,7 +109,7 @@ export function TracesTab({
   });
 
   const search = client.searchTraces.useGatedQuery(searchInput, {
-    placeholderData: (prev) => prev,
+    keepPrevious: true,
   });
   const firstPage = readyData(search);
   const isFetching = search.isFetching;

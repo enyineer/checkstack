@@ -20,9 +20,9 @@ describe("health-check metrics", () => {
 
   it("records without throwing when no provider is registered", () => {
     expect(() => {
-      healthcheckExecutionHistogram().record(123, { status: "healthy" });
-      healthcheckPhaseHistogram().record(45, { phase: "connect" });
-      healthcheckDeferredCounter().add(1, { reason: "lane_full" });
+      healthcheckExecutionHistogram().record({ value: 123, attributes: { status: "healthy" } });
+      healthcheckPhaseHistogram().record({ value: 45, attributes: { phase: "connect" } });
+      healthcheckDeferredCounter().add({ value: 1, attributes: { reason: "lane_full" } });
     }).not.toThrow();
   });
 });

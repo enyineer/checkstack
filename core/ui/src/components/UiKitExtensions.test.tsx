@@ -52,7 +52,7 @@ describe("FactList options", () => {
 
 describe("Badge options", () => {
   it("renders a span, small and mono", () => {
-    const { container } = render(<Badge as="span" size="sm" mono>v1.2</Badge>);
+    const { container } = render(<Badge size="sm" mono>v1.2</Badge>);
     const el = container.firstElementChild as HTMLElement;
     expect(el.tagName).toBe("SPAN");
     expect(el.className).toContain("font-mono");
@@ -66,9 +66,9 @@ describe("Badge options", () => {
     expect(el.title).toBe("a-very-long-label");
     expect(el.className).toContain("min-w-0");
   });
-  it("stays a div with the old look by default", () => {
+  it("is a span by default, valid inside a paragraph", () => {
     const { container } = render(<Badge>x</Badge>);
-    expect((container.firstElementChild as HTMLElement).tagName).toBe("DIV");
+    expect((container.firstElementChild as HTMLElement).tagName).toBe("SPAN");
     expect((container.firstElementChild as HTMLElement).className).toContain("px-1.5");
   });
 });

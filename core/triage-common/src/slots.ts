@@ -92,9 +92,9 @@ export const TriageGroupDetailSlot = createSlot<TriageGroupContext>(
 
 /** Props of the environment picker a Home wall link offers. */
 export interface WallLinkEnvironmentPickerProps {
-  /** The picked environment id; `undefined` = all environments. */
-  value: string | undefined;
-  onChange: (environmentId: string | undefined) => void;
+  /** The picked environment id; `null` = all environments. */
+  value: string | null;
+  onChange: (environmentId: string | null) => void;
   /** Id of the element labelling the control (accessibility). */
   labelledBy?: string;
 }
@@ -111,9 +111,9 @@ export const WallLinkEnvironmentPickerSlot =
 
 /** What a view contributes to the create dialog: its target picker. */
 export interface WallLinkTargetPickerProps {
-  /** The picked target id (a dashboard id); `undefined` = nothing picked. */
-  value: string | undefined;
-  onChange: (args: { id: string | undefined; name?: string }) => void;
+  /** The picked target id (a dashboard id); `null` = nothing picked. */
+  value: string | null;
+  onChange: (args: { id: string | null; name?: string }) => void;
   labelledBy?: string;
   /**
    * Reports whether the picker has anything to offer (`false` when the caller

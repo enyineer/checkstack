@@ -5,13 +5,11 @@ import { MemoryRouter } from "react-router";
 import {
   GlobalScopeContext,
   PageContextContext,
-  QueryClient,
-  QueryClientProvider,
   SHELL_QUERY_META,
   type GlobalScopeController,
   type PageContextController,
 } from "@checkstack/frontend-api";
-import { useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { SignalProvider } from "@checkstack/signal-frontend";
 import { ShellBreadcrumbs } from "./ShellBreadcrumbs";
 import { FreshnessMarker } from "./FreshnessMarker";

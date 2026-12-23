@@ -12,7 +12,7 @@ interface AuthGenericOAuthProvider { clientId: string; clientSecret?: string; di
 
 ### AuthOAuthDefinition
 ```ts
-type AuthOAuthDefinition<Config = unknown> = { protocol: "social"; options?(args: { config: Config; }): Record<string, unknown>; } | { protocol: "generic"; describe(args: { config: Config; }): AuthGenericOAuthProvider; };
+interface AuthOAuthDefinition<Config = unknown> { protocol: "generic"; describe(args: { config: Config; }): AuthGenericOAuthProvider; }
 ```
 
 ### AuthOAuthMappedProfile
@@ -163,5 +163,17 @@ function runStrategyTest({ strategy, draft, stored, now, }: { strategy: Pick<Aut
 ### trustedProxyHopsFromEnv
 ```ts
 function trustedProxyHopsFromEnv(): number | undefined
+```
+
+## entry ./host
+
+### builtInOAuthProvider
+```ts
+function builtInOAuthProvider(): AuthOAuthDefinition
+```
+
+### isBuiltInOAuthProvider
+```ts
+function isBuiltInOAuthProvider({ definition, }: { definition: AuthOAuthDefinition; }): boolean
 ```
 

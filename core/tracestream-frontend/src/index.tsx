@@ -43,7 +43,7 @@ const ext = extensionScope(pluginMetadata);
  * registers the stream-scoped signals so the auto-invalidator narrows
  * invalidation to the ingesting stream (via each signal's `resourceKey`). The
  * list page opts its resource-agnostic summaries back into whole-plugin refresh
- * with `meta: { signalScope: "plugin" }`.
+ * with `signalScope: "plugin"`.
  *
  * NOTE: the Settings tab now embeds the telemetry `StreamSourcesSection`
  * (signal "traces"), so telemetry sources can bind a trace stream. The

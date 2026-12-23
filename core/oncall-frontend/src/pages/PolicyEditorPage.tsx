@@ -659,7 +659,7 @@ const LevelCard: React.FC<{
         {kind === "user" ? (
           <UserPicker
             aria-label={`Add a person to level ${index + 1}`}
-            value={undefined}
+            value={null}
             excludeIds={
               new Set(
                 level.targets.filter((t) => t.kind === "user").map((t) => t.id),

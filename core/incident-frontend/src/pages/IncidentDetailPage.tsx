@@ -5,7 +5,7 @@ import {
   usePluginClient,
   accessApiRef,
   useApi,
-  useQueryClient,
+  usePluginQueryInvalidation,
   wrapInSuspense,
   ExtensionSlot,
   useMentionResolution,
@@ -86,7 +86,7 @@ const IncidentDetailPageContent: React.FC = () => {
   const incidentClient = usePluginClient(IncidentApi);
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
-  const queryClient = useQueryClient();
+  const refreshPlugin = usePluginQueryInvalidation();
 
   const incidentRead = incidentClient.getIncident.useGatedQuery(
     { id: incidentId ?? "" },
@@ -145,7 +145,7 @@ const IncidentDetailPageContent: React.FC = () => {
   // forced, which is healthcheck's derived data - a DIFFERENT plugin - so its
   // queries need explicit invalidation (Pillar 2 of the query-invalidation rule).
   const invalidateSystemHealth = () => {
-    void queryClient.invalidateQueries({ queryKey: [["healthcheck"]] });
+    void refreshPlugin({ pluginId: "healthcheck" });
   };
 
   const resolveMutation = incidentClient.resolveIncident.useMutation({

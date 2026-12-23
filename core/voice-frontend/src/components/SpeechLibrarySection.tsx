@@ -481,7 +481,7 @@ export function ConnectionForm({
           variant="field"
           label="API key"
           secretNames={secretNames}
-          value={secret === "" ? undefined : secret}
+          value={secret === "" ? null : secret}
           placeholder={cloud ? "Choose a stored secret" : "None (optional)"}
           onPick={setSecret}
           disabled={!canManage}
@@ -1059,7 +1059,6 @@ export function EntryCard({
           )}
           {failing && !installing && (
             <Badge
-              as="span"
               variant="destructive"
               className="gap-1 font-normal"
             >
@@ -1418,9 +1417,7 @@ export function SpeechLibrarySection(): React.ReactElement {
     {},
     {
       gcTime: 0,
-      refetchInterval: (query: {
-        state: { data: SpeechLibrary | undefined };
-      }) => (anyInstalling({ library: query.state.data }) ? 2000 : 15_000),
+      refetchInterval: (library) => (anyInstalling({ library }) ? 2000 : 15_000),
     },
   );
   const install = client.installSpeechEntry.useGatedMutation({

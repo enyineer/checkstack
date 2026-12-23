@@ -143,7 +143,7 @@ export function ExploreTab({
   });
 
   const search = client.searchEvents.useGatedQuery(searchInput, {
-    placeholderData: (prev) => prev,
+    keepPrevious: true,
   });
   const firstPage = readyData(search);
 

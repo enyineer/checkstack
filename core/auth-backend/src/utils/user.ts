@@ -99,9 +99,6 @@ export const readEnrichedUser = async ({
   const teamIds = userTeams.map((t) => t.teamId);
 
   return {
-    // Spread user first to preserve additional properties
-    ...user,
-    // Override with required RealUser fields
     type: "user",
     id: user.id,
     email: user.email,

@@ -63,7 +63,7 @@ function StreamMetricChart({
   );
   const bucketsRead = client.getMetricBuckets.useGatedQuery(
     { streamId, metricName, from: range.start, to: range.end },
-    { placeholderData: (previous) => previous },
+    { keepPrevious: true },
   );
   const data = readyData(bucketsRead);
   const series = useMemo(() => {
@@ -157,7 +157,7 @@ export function MetricsSignalsTab({
 
   const names = client.listMetricNamesAcrossStreams.useGatedQuery(
     { ...scope, ...(filters.q ? { query: filters.q } : {}) },
-    { placeholderData: (previous) => previous },
+    { keepPrevious: true },
   );
   // Filter options / grouping input; the list itself handles every state below.
   const namesData = readyData(names);

@@ -1,7 +1,8 @@
 import React from "react";
-import { Loader2, type LucideIcon } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { cn } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
+import type { IconComponent } from "./primitive-props";
 
 const sizeClasses = {
   sm: "h-4 w-4",
@@ -10,12 +11,12 @@ const sizeClasses = {
 } as const;
 
 export interface SpinnerProps
-  extends Omit<React.ComponentProps<typeof Loader2>, "ref"> {
+  extends Omit<React.ComponentPropsWithoutRef<IconComponent>, "size" | "className"> {
   /**
    * The icon that spins. Default `Loader2`; pass `RefreshCw` for a refresh
    * button, so the low-power gate lives here and not in each caller.
    */
-  icon?: LucideIcon;
+  icon?: IconComponent;
   /**
    * Visible text after the spinner ("Loading..."): renders a `role="status"`
    * row, replacing the bare "Loading..." paragraph.

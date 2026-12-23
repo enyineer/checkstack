@@ -169,9 +169,7 @@ export function useVoiceRequirement(): {
     {},
     {
       gcTime: 0,
-      refetchInterval: (query: {
-        state: { data: SpeechLibrary | undefined };
-      }) => (anyInstalling({ library: query.state.data }) ? 2000 : 10_000),
+      refetchInterval: (library) => (anyInstalling({ library }) ? 2000 : 10_000),
     },
   );
   const install = client.installSpeechEntry.useGatedMutation({

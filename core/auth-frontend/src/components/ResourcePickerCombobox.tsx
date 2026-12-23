@@ -73,7 +73,7 @@ export const ResourcePickerCombobox: React.FC<ResourcePickerComboboxProps> = ({
       <ResourcePicker
         // Remount per type so a search of the previous type never lingers.
         key={resourceType}
-        value={undefined}
+        value={null}
         onChange={(next) => {
           if (typeof next !== "string") return;
           onSelect({ id: next, name: names.current.get(next) ?? next });

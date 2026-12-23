@@ -1181,7 +1181,7 @@ async function executeHealthCheckJob(props: {
           heavy: strategy.capabilities?.heavy === true,
         });
         if (decision.kind === "defer") {
-          healthcheckDeferredCounter().add(1, { reason: decision.reason });
+          healthcheckDeferredCounter().add({ value: 1, attributes: { reason: decision.reason } });
           logger.debug(
             `Deferred suspect health check ${configId}/${systemId}` +
               (sliceEnvironmentId ? ` [${sliceEnvironmentId}]` : "") +
@@ -1470,13 +1470,13 @@ async function executeHealthCheckJob(props: {
         // network sub-phases. The `phase` breakdown tells "slow target" (`wait`
         // grows) apart from "slow connection" (`connect`/`tls` grow) apart from
         // platform delay.
-        healthcheckExecutionHistogram().record(totalLatencyMs, { status });
+        healthcheckExecutionHistogram().record({ value: totalLatencyMs, attributes: { status } });
         if (timings) {
           for (const [phase, value] of Object.entries(timings)) {
             if (typeof value === "number" && Number.isFinite(value)) {
-              healthcheckPhaseHistogram().record(value, {
+              healthcheckPhaseHistogram().record({ value, attributes: {
                 phase: phase.replace(/Ms$/, ""),
-              });
+              } });
             }
           }
         }

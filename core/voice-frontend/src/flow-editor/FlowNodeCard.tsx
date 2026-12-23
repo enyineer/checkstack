@@ -93,14 +93,13 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-sm font-medium">{title}</span>
             {isEntry && (
-              <Badge as="span" variant="secondary" className="gap-0.5 px-1">
+              <Badge variant="secondary" className="gap-0.5 px-1">
                 <Flag className="h-3 w-3" aria-hidden />
                 Start
               </Badge>
             )}
             {nodeIssues.length > 0 && (
               <Badge
-                as="span"
                 variant="destructive"
                 className="gap-0.5 border-destructive px-1"
                 data-testid={`flow-node-issues-${node.id}`}

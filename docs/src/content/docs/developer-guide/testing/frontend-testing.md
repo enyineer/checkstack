@@ -346,7 +346,7 @@ A persona is the set of facts the shell derives from the session. Every gate (`u
 | `teamPersona({ rules, roles, accessibleIds, manageableTypes, canCreate, manager })` | Team-scoped. `roles` is the role the team holds on some object of a type (`{ [widgetResource.type]: "viewer" }`), `accessibleIds` the objects, `manageableTypes` the types it may also create |
 | `guestPersona()` | Not signed in |
 
-The result adds `calls` (every procedure called, in order), `queryClient`, `persona` and `accessDenied` to the Testing Library result.
+The result adds `calls` (every procedure called, in order), `refetchAll()` (every read on screen asks again, as after a signal), `persona` and `accessDenied` to the Testing Library result.
 
 ### Test the read states
 

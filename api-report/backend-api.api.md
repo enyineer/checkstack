@@ -505,14 +505,24 @@ const MAX_VALUE_CHARS: 8192
 const MIN_RETRY_AFTER_MS: 1000
 ```
 
+### MetricAttributes
+```ts
+type MetricAttributes = Record<string, string | number | boolean | undefined>;
+```
+
 ### MetricCounter
 ```ts
-type MetricCounter = Counter;
+interface MetricCounter { add(args: { value: number; attributes?: MetricAttributes; }): void; }
 ```
 
 ### MetricHistogram
 ```ts
-type MetricHistogram = Histogram;
+interface MetricHistogram { record(args: { value: number; attributes?: MetricAttributes; }): void; }
+```
+
+### MetricOptions
+```ts
+interface MetricOptions { name: string; description?: string; unit?: string; }
 ```
 
 ### Migration
@@ -615,6 +625,11 @@ type PlainConfigMeta = Omit<ConfigMeta, "x-secret" | "x-secret-id">;
 interface PlatformInfo { readonly releaseVersion: string; listLoadedPlugins(): Promise<LoadedPluginInfo[]>; }
 ```
 
+### PlatformMeter
+```ts
+interface PlatformMeter { createCounter(options: MetricOptions): MetricCounter; createHistogram(options: MetricOptions): MetricHistogram; }
+```
+
 ### PluginContext
 ```ts
 type PluginContext = { pluginId: string; };
@@ -697,7 +712,7 @@ type ReadableObjectCaller = { type: "user" | "application"; id: string; accessRu
 
 ### RealUser
 ```ts
-interface RealUser { type: "user"; id: string; email?: string; name?: string; accessRules?: string[]; roles?: string[]; teamIds?: string[]; [key: string]: unknown; }
+interface RealUser { type: "user"; id: string; email?: string; name?: string; accessRules?: string[]; roles?: string[]; teamIds?: string[]; credential?: UserTokenCredential; }
 ```
 
 ### RegisterResourceOptions
@@ -915,6 +930,11 @@ class SsrfBlockedError { cause?: unknown; constructor(__0: { host: string; block
 type StaleAfter = number | "never";
 ```
 
+### TDigestSketch
+```ts
+interface TDigestSketch { push(value: number): void; percentile(q: number): number | undefined; toArray(): { mean: number; n: number; }[]; }
+```
+
 ### TDigestState
 ```ts
 type TDigestState = number[];
@@ -953,6 +973,11 @@ type UserDeletedContext = { userId: string; tx: ScopedTransaction<Record<string,
 ### UserRpcContext
 ```ts
 interface UserRpcContext extends RpcContext { user: RealUser; }
+```
+
+### UserTokenCredential
+```ts
+type UserTokenCredential = { kind: "personal-access-token"; tokenId: string; } | { kind: "oauth-token"; scopes: readonly string[]; };
 ```
 
 ### VerificationChallengeInfo
@@ -1167,7 +1192,7 @@ function createSingleOwnerExtensionPoint<T>(options: Omit<ExtensionPointOptions<
 
 ### createTDigest
 ```ts
-function createTDigest(): TDigest
+function createTDigest(): TDigestSketch
 ```
 
 ### createUserScopedRpcClient
@@ -1192,7 +1217,7 @@ function describeTransportFailure(error: unknown): TransportFailureRecord
 
 ### deserializeTDigest
 ```ts
-function deserializeTDigest(state: TDigestState): TDigest
+function deserializeTDigest(state: TDigestState): TDigestSketch
 ```
 
 ### emitProcedureSignals
@@ -1272,7 +1297,7 @@ function getConfigMeta(schema: z.ZodTypeAny): ConfigMeta | undefined
 
 ### getPlatformMeter
 ```ts
-function getPlatformMeter(): Meter
+function getPlatformMeter(): PlatformMeter
 ```
 
 ### getSecretId
@@ -1612,7 +1637,7 @@ function secret(meta?: SecretMeta): z.ZodString
 
 ### serializeTDigest
 ```ts
-function serializeTDigest(digest: TDigest): TDigestState
+function serializeTDigest(digest: TDigestSketch): TDigestState
 ```
 
 ### signOAuthState
@@ -2026,22 +2051,22 @@ function createVersionedRpcClient({ baseUrl, authHeaders, send, }: { baseUrl: st
 
 ### dbQueriesCounter
 ```ts
-function dbQueriesCounter(): Counter
+function dbQueriesCounter(): MetricCounter
 ```
 
 ### dbQueryDurationHistogram
 ```ts
-function dbQueryDurationHistogram(): Histogram
+function dbQueryDurationHistogram(): MetricHistogram
 ```
 
 ### dbTransactionDurationHistogram
 ```ts
-function dbTransactionDurationHistogram(): Histogram
+function dbTransactionDurationHistogram(): MetricHistogram
 ```
 
 ### dbTransactionsCounter
 ```ts
-function dbTransactionsCounter(): Counter
+function dbTransactionsCounter(): MetricCounter
 ```
 
 ### decrypt

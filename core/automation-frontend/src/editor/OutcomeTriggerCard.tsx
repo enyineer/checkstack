@@ -65,7 +65,7 @@ export const OutcomeTriggerCard: React.FC<OutcomeTriggerCardProps> = ({
         <TargetPicker
           label="Which systems"
           hint="Pick systems, groups or teams; environments narrow the choice."
-          value={value.target}
+          value={value.target ?? null}
           onChange={
             disabled
               ? undefined

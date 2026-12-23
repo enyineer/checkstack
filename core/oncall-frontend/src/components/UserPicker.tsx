@@ -11,8 +11,9 @@ const PAGE_SIZE = 20;
 
 export interface UserPickerProps {
   id?: string;
-  value: string | undefined;
-  onChange: (userId: string | undefined, name: string | undefined) => void;
+  /** `null` while nobody is picked. */
+  value: string | null;
+  onChange: (userId: string | null, name: string | null) => void;
   /** Users the picker never offers (already in the list). */
   excludeIds?: ReadonlySet<string>;
   /** Names the caller already knows, for showing a selected id. */
@@ -87,8 +88,8 @@ export const UserPicker: React.FC<UserPickerProps> = ({
       value={value}
       onChange={(next) => {
         const userId =
-          typeof next === "string" && next !== "" ? next : undefined;
-        onChange(userId, userId ? picked.current.get(userId) : undefined);
+          typeof next === "string" && next !== "" ? next : null;
+        onChange(userId, userId ? (picked.current.get(userId) ?? null) : null);
       }}
       search={search}
       resolveSelected={resolveSelected}

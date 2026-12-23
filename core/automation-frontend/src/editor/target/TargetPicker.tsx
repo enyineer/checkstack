@@ -55,9 +55,10 @@ export interface TargetPreviewState {
 export interface TargetPickerViewProps {
   /** Accessible name of the whole picker, e.g. "Which systems". */
   label: string;
-  value: Target | undefined;
+  /** `null` while no target is picked. */
+  value: Target | null;
   /** Absent, or `disabled`, renders read-only chips without edit controls. */
-  onChange?: (next: Target | undefined) => void;
+  onChange?: (next: Target | null) => void;
   disabled?: boolean;
   /** Dimensions offered (the outcome's own); others are not shown as tabs. */
   dimensions: readonly TargetDimension[];
@@ -99,7 +100,7 @@ const optionDomId = ({ listId, id }: { listId: string; id: string }) =>
  */
 export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
   label,
-  value,
+  value: picked,
   onChange,
   disabled,
   dimensions,
@@ -114,6 +115,7 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
   subject,
 }) => {
   const editable = Boolean(onChange) && !disabled;
+  const value = picked ?? undefined;
   const subjectOn = isSubjectTarget(value);
   const [mode, setMode] = React.useState<TargetMode>("include");
   const hasExclude = TARGET_DIMENSION_ORDER.some(
@@ -140,7 +142,7 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
     inMode: TargetMode;
   }) => {
     if (!editable || !onChange) return;
-    onChange(toggleTargetId({ target: value, dimension, id, mode: inMode }));
+    onChange(toggleTargetId({ target: value, dimension, id, mode: inMode }) ?? null);
   };
 
   const onSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -183,7 +185,7 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
           on={subjectOn}
           choice={subject}
           editable={editable}
-          onToggle={(on) => onChange?.(setSubjectTarget({ target: value, on }))}
+          onToggle={(on) => onChange?.(setSubjectTarget({ target: value, on }) ?? null)}
         />
       )}
       <TargetChips
@@ -446,7 +448,6 @@ const TargetPreviewChip: React.FC<{
   const invalid = (preview.result?.issues.length ?? 0) > 0;
   return (
     <Badge
-      as="span"
       variant={invalid ? "destructive" : "outline"}
       role="status"
       aria-live="polite"
@@ -463,8 +464,9 @@ const TargetPreviewChip: React.FC<{
 
 export interface TargetPickerProps {
   label: string;
-  value: Target | undefined;
-  onChange?: (next: Target | undefined) => void;
+  /** `null` while no target is picked. */
+  value: Target | null;
+  onChange?: (next: Target | null) => void;
   disabled?: boolean;
   /** Dimensions the outcome supports. */
   dimensions: readonly TargetDimension[];
@@ -525,7 +527,7 @@ export const TargetPicker: React.FC<TargetPickerProps> = ({
   const searchData = search.state === "ready" ? search.data : undefined;
   remember(dimension, searchData?.options);
   // Systems in the preview carry names too.
-  const debouncedTarget = useDebouncedValue(value, 400);
+  const debouncedTarget = useDebouncedValue(value, 400) ?? undefined;
   const previewEnabled = Boolean(showPreview) && hasInclude(debouncedTarget);
   const preview = client.previewTarget.useGatedQuery(
     {
@@ -583,7 +585,7 @@ export const TargetPicker: React.FC<TargetPickerProps> = ({
       preview={
         showPreview
           ? {
-              loading: preview.isFetching || value !== debouncedTarget,
+              loading: preview.isFetching || (value ?? undefined) !== debouncedTarget,
               result: previewData,
               error:
                 preview.state === "error"

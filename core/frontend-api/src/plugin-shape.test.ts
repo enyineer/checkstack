@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
   createFrontendPlugin,
   createSlotExtension,
+  defineApi,
   defineDashboardWidget,
   defineHeadless,
   defineMetadataExtension,
@@ -10,6 +11,7 @@ import {
 } from "./plugin";
 import { pluginRegistry } from "./plugin-registry";
 import { getMentionProvider } from "./mentions";
+import { createApiRef } from "./api-ref";
 import { createSlot, DashboardSlot, ShellHeadlessSlot } from "./slots";
 
 const Noop = () => null;
@@ -117,6 +119,37 @@ describe("extensionScope", () => {
     expect(foreign.fullId("system-tab.automations")).toBe(
       "automation.system-tab.automations",
     );
+  });
+});
+
+describe("defineApi", () => {
+  interface WeatherApi {
+    forecast: () => number;
+  }
+  const weatherApiRef = createApiRef<WeatherApi>("weather.api");
+  const metadata = testPluginMetadata({ pluginId: "weather" });
+
+  it("accepts a factory that builds what the ref promises", () => {
+    const otherRef = createApiRef<{ now: () => number }>("weather.clock");
+    const api = defineApi({
+      ref: weatherApiRef,
+      factory: ({ get }) => ({ forecast: () => get(otherRef).now() }),
+    });
+    expect(createFrontendPlugin({ metadata, apis: [api] }).apis).toEqual([api]);
+  });
+
+  it("rejects a factory of another type and a raw literal", () => {
+    defineApi({
+      ref: weatherApiRef,
+      // @ts-expect-error `forcast` is not the ref's `forecast`
+      factory: () => ({ forcast: 42 }),
+    });
+    const raw = createFrontendPlugin({
+      metadata,
+      // @ts-expect-error only defineApi connects a ref to its factory
+      apis: [{ ref: weatherApiRef, factory: () => ({ forcast: 42 }) }],
+    });
+    expect(raw.apis).toHaveLength(1);
   });
 });
 

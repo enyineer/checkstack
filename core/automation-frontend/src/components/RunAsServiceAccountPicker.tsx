@@ -33,8 +33,8 @@ const APPLICATIONS_ADMIN_ROUTE = resolveRoute(authRoutes.routes.accessSection, {
 });
 
 export interface RunAsServiceAccountPickerProps {
-  /** Selected application id, or empty string when nothing is chosen yet. */
-  value: string;
+  /** Selected application id; `null` while nothing is chosen. */
+  value: string | null;
   /** Called with the chosen application id. */
   onValueChange: (next: string) => void;
   /** When false, the picker is read-only (matches the page's `canManage`). */
@@ -77,7 +77,7 @@ export const RunAsServiceAccountPicker: React.FC<
       <div className="space-y-1">
         <HelpLabel helpId="automation.runAs" htmlFor="runAs" className="text-sm" subject="Run as">Run as (service account)</HelpLabel>
         <Select
-          value={value || undefined}
+          value={value ?? ""}
           onValueChange={onValueChange}
           onOpenChange={(open) => {
             if (!open) onTouched?.();

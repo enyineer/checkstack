@@ -16,7 +16,9 @@ import path from "node:path";
  * 2. Strategy plugins (and every other consumer) depend on
  *    `@checkstack/auth-backend-api`, never on the implementation package
  *    `@checkstack/auth-backend`.
- * 3. Cluster-internal hooks are not exported from the auth-backend entry.
+ * 3. `@checkstack/auth-backend-api/host` is shared only between the platform's
+ *    own sign-in packages.
+ * 4. Cluster-internal hooks are not exported from the auth-backend entry.
  */
 const ROOT = path.join(import.meta.dir, "..");
 
@@ -130,6 +132,22 @@ describe("sign-in strategy contract", () => {
         ];
         if (names.includes("@checkstack/auth-backend")) {
           offenders.push(`${group}/${dir}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("only the platform's own sign-in packages import auth-backend-api/host", () => {
+    const mayImport = new Set(["core/auth-backend-api", "core/auth-backend", "plugins/auth-github-backend"]);
+    const offenders: string[] = [];
+    for (const group of ["core", "plugins"]) {
+      for (const dir of fs.readdirSync(path.join(ROOT, group))) {
+        if (mayImport.has(`${group}/${dir}`)) continue;
+        for (const file of sourceFiles(path.join(ROOT, group, dir, "src"))) {
+          if (fs.readFileSync(file, "utf8").includes("@checkstack/auth-backend-api/host")) {
+            offenders.push(path.relative(ROOT, file));
+          }
         }
       }
     }

@@ -1,6 +1,5 @@
 import { pickGrain } from "@checkstack/common";
 import { useMemo } from "react";
-import { keepPreviousData } from "@tanstack/react-query";
 import {
   mapRead,
   staticRead,
@@ -43,7 +42,7 @@ export function useTracesQueryData({
 
   const buckets = client.getOpBuckets.useGatedQuery(
     { streamId, from, to, grain, ...selection },
-    { enabled: active && mode !== "traces", placeholderData: keepPreviousData },
+    { enabled: active && mode !== "traces", keepPrevious: true },
   );
 
   const traces = client.searchTraces.useGatedQuery(
@@ -55,7 +54,7 @@ export function useTracesQueryData({
       ...selection,
       ...(onlyErrors ? { status: "error" as const } : {}),
     },
-    { enabled: active && mode === "traces", placeholderData: keepPreviousData },
+    { enabled: active && mode === "traces", keepPrevious: true },
   );
 
   const bucketsData = buckets.state === "ready" ? buckets.data : undefined;

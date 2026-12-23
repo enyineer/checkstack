@@ -37,7 +37,6 @@ export const VisibilityBadge: React.FC<{ visibility: string }> = ({
   const Icon = isInternal ? Lock : Eye;
   return (
     <Badge
-      as="span"
       size="sm"
       variant="outline"
       className="gap-1 whitespace-nowrap"

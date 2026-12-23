@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { keepPreviousData } from "@tanstack/react-query";
 import {
   mapRead,
   readyData,
@@ -78,7 +77,7 @@ export function useHealthStatusData({
     },
     {
       enabled: enabled && systemId !== "" && includeSystemRow,
-      placeholderData: keepPreviousData,
+      keepPrevious: true,
     },
   );
   const issues = readyData(issuesRead);

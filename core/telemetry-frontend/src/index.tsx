@@ -39,7 +39,7 @@ const ext = extensionScope(pluginMetadata);
  *
  * `signals` registers the source-changed signal so its `resourceKey` scopes
  * cache invalidation to the changed instance; list queries opt back into
- * whole-plugin refresh with `meta: { signalScope: "plugin" }`.
+ * whole-plugin refresh with `signalScope: "plugin"`.
  */
 const loadSources = () =>
   import("./pages/SourcesPage").then((m) => ({

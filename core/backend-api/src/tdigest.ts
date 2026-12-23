@@ -18,13 +18,23 @@ import { TDigest } from "tdigest";
 /** Serialized t-digest: flat `[mean1, n1, mean2, n2, ...]` centroid pairs. */
 export type TDigestState = number[];
 
+/** A t-digest in memory. Store it with {@link serializeTDigest}. */
+export interface TDigestSketch {
+  /** Add one sample. */
+  push(value: number): void;
+  /** The estimate for `q` (0..1); `undefined` while the digest is empty. */
+  percentile(q: number): number | undefined;
+  /** Its centroids, in ascending order of `mean`. */
+  toArray(): { mean: number; n: number }[];
+}
+
 /** A fresh, empty t-digest. */
-export function createTDigest(): TDigest {
+export function createTDigest(): TDigestSketch {
   return new TDigest();
 }
 
 /** Serialize a t-digest to the flat centroid-pair storage format. */
-export function serializeTDigest(digest: TDigest): TDigestState {
+export function serializeTDigest(digest: TDigestSketch): TDigestState {
   const centroids = digest.toArray();
   const result: TDigestState = [];
   for (const c of centroids) {
@@ -34,7 +44,7 @@ export function serializeTDigest(digest: TDigest): TDigestState {
 }
 
 /** Reconstruct a t-digest from the flat centroid-pair storage format. */
-export function deserializeTDigest(state: TDigestState): TDigest {
+export function deserializeTDigest(state: TDigestState): TDigestSketch {
   const digest = new TDigest();
   if (state.length === 0) return digest;
 

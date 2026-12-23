@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { LinkBroken} from "lucide-react";
 import {
   usePluginClient,
-  useQueryClient,
+  usePluginQueryInvalidation,
 } from "@checkstack/frontend-api";
 import { incidentProblemLink } from "@checkstack/incident-common";
 import {
@@ -88,13 +88,13 @@ function LinkedProblemRow({
   problem: ProblemSummary;
 }) {
   const incidentClient = usePluginClient(IncidentApi);
-  const queryClient = useQueryClient();
+  const refreshPlugin = usePluginQueryInvalidation();
   const unlink = incidentClient.unlinkProblem.useGatedMutation({
     gateInput: { incidentId },
     toast: { ok: "Problem unlinked", fail: "Failed to unlink the problem" },
     onSuccess: () => {
       // The list comes from the problems plugin.
-      void queryClient.invalidateQueries({ queryKey: [["problems"]] });
+      void refreshPlugin(ProblemsApi);
     },
   });
 

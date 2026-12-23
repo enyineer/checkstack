@@ -1,6 +1,7 @@
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cn } from "../utils";
+import type { PrimitiveBoxProps } from "./primitive-props";
 import { usePerformance } from "./PerformanceProvider";
 import { OVERLAY_ENTER_ANIMATION } from "./overlayAnimation";
 import { scrimStack, type ScrimVeil } from "./scrimStack";
@@ -17,8 +18,8 @@ const VEIL_CLASS: Record<ScrimVeil, string> = {
  * veil over it; deeper stacks add no more (see `scrimStack.ts`).
  */
 export const ModalScrim = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Overlay>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
+  HTMLDivElement,
+  PrimitiveBoxProps & { forceMount?: true }
 >(({ className, ...props }, ref) => {
   const { isLowPower } = usePerformance();
   const id = React.useId();

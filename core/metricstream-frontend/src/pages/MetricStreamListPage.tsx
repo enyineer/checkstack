@@ -49,7 +49,7 @@ export function MetricStreamListPage() {
 
   // These two are resource-agnostic (they span all streams and show per-row
   // activity), so they opt into whole-plugin refresh on ANY stream's activity
-  // signal via `meta: signalScopeMeta`. Detail-page queries need no opt-in -
+  // signal via `signalScope: "plugin"`. Detail-page queries need no opt-in -
   // their input carries the streamId, so they auto-match only their own stream.
   const streamsRead = client.listStreams.useGatedQuery({});
   // Per-stream activity metrics in ONE batched, RLAC-filtered query (never a

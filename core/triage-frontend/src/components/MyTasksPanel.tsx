@@ -40,7 +40,7 @@ export const MyTasksPanel: React.FC<{
     { scope, environmentId },
     {
       staleTime: 60_000,
-      placeholderData: (previous) => previous,
+      keepPrevious: true,
     },
   );
   if (read.state === "error") {

@@ -5,7 +5,7 @@ import {
   usePluginClient,
   accessApiRef,
   useApi,
-  useQueryClient,
+  usePluginQueryInvalidation,
   wrapInSuspense,
   readyData,
 } from "@checkstack/frontend-api";
@@ -161,7 +161,7 @@ const IncidentsPageContent: React.FC = () => {
   const incidentClient = usePluginClient(IncidentApi);
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
-  const queryClient = useQueryClient();
+  const refreshPlugin = usePluginQueryInvalidation();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -169,7 +169,7 @@ const IncidentsPageContent: React.FC = () => {
   // which is healthcheck's derived data (a different plugin) - invalidate it
   // explicitly (Pillar 2 of the query-invalidation rule).
   const invalidateSystemHealth = () => {
-    void queryClient.invalidateQueries({ queryKey: [["healthcheck"]] });
+    void refreshPlugin({ pluginId: "healthcheck" });
   };
 
   // Create capability, derived from the create procedure's contract.

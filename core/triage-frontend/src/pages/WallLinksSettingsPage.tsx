@@ -70,7 +70,7 @@ import {
 type Option = { id: string; name: string };
 
 /** A multiple `ResourcePicker` value as an id list. */
-function toIdList(next: string | string[] | undefined): string[] {
+function toIdList(next: string | string[] | null): string[] {
   if (Array.isArray(next)) return next;
   return next ? [next] : [];
 }
@@ -107,8 +107,8 @@ function CreateWallLinkDialog({
   const [kind, setKind] = useState<HomeWallLinkScope["kind"]>("systems");
   const [systemIds, setSystemIds] = useState<string[]>([]);
   const [teamIds, setTeamIds] = useState<string[]>([]);
-  const [environmentId, setEnvironmentId] = useState<string | undefined>();
-  const [targetId, setTargetId] = useState<string | undefined>();
+  const [environmentId, setEnvironmentId] = useState<string | null>(null);
+  const [targetId, setTargetId] = useState<string | null>(null);
   const [days, setDays] = useState(0);
   const [nameTouched, setNameTouched] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -140,12 +140,12 @@ function CreateWallLinkDialog({
   const switchView = (next: string) => {
     // Shared fields (name, expiry) are kept; only the pick and its errors reset.
     setView(next);
-    setTargetId(undefined);
+    setTargetId(null);
     setTargetAvailable(true);
     setSubmitted(false);
   };
   const handleTarget = useCallback(
-    ({ id, name: targetName }: { id: string | undefined; name?: string }) => {
+    ({ id, name: targetName }: { id: string | null; name?: string }) => {
       setTargetId(id);
       if (id && targetName) onSystemNames(new Map([[id, targetName]]));
     },
@@ -179,8 +179,8 @@ function CreateWallLinkDialog({
       setKind("systems");
       setSystemIds([]);
       setTeamIds([]);
-      setEnvironmentId(undefined);
-      setTargetId(undefined);
+      setEnvironmentId(null);
+      setTargetId(null);
       setDays(0);
       setNameTouched(false);
       setSubmitted(false);

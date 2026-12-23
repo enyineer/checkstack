@@ -212,10 +212,10 @@ export function createScopedDb<TSchema extends Record<string, unknown>>(
   // `transactions - queries` approximates the batched (`withScopedTransaction`)
   // transactions. `schema` attributes both per plugin.
   const recordScopedTx = () =>
-    dbTransactionsCounter().add(1, { schema: schemaName });
+    dbTransactionsCounter().add({ value: 1, attributes: { schema: schemaName } });
   const recordScopedQuery = () => {
     recordScopedTx();
-    dbQueriesCounter().add(1, { schema: schemaName });
+    dbQueriesCounter().add({ value: 1, attributes: { schema: schemaName } });
   };
 
   // Duration profiling: time the underlying transaction promise and record it
@@ -229,18 +229,18 @@ export function createScopedDb<TSchema extends Record<string, unknown>>(
   ): Promise<T> => {
     const started = performance.now();
     return run().finally(() => {
-      dbQueryDurationHistogram().record(performance.now() - started, {
+      dbQueryDurationHistogram().record({ value: performance.now() - started, attributes: {
         schema: schemaName,
         operation,
-      });
+      } });
     });
   };
   const timeScopedTx = <T>(run: () => Promise<T>): Promise<T> => {
     const started = performance.now();
     return run().finally(() => {
-      dbTransactionDurationHistogram().record(performance.now() - started, {
+      dbTransactionDurationHistogram().record({ value: performance.now() - started, attributes: {
         schema: schemaName,
-      });
+      } });
     });
   };
 

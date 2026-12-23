@@ -146,7 +146,7 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
         <FormRow label="Rotation starts" htmlFor={`${prefix}-start`} required>
           <DateTimePicker
             dateOnly
-            value={parseLocalDate({ text: layer.startDate })}
+            value={parseLocalDate({ text: layer.startDate }) ?? null}
             onChange={(date) =>
               onChange({ startDate: date ? formatLocalDate({ date }) : "" })
             }
@@ -280,7 +280,7 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
         <UserPicker
           id={`${prefix}-add-person`}
           aria-label={`Add a person to ${layer.name || "the layer"}`}
-          value={undefined}
+          value={null}
           excludeIds={new Set(layer.participants)}
           knownNames={names}
           onChange={(userId, name) => {

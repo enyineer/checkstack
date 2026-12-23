@@ -75,7 +75,7 @@ describe("Settings > Announcements", () => {
     list = [announcement];
     // Refetch (the page's own path after a save) flips empty -> list.
     await act(async () => {
-      await view.queryClient.invalidateQueries();
+      await view.refetchAll();
     });
     expect((await view.findAllByText("Planned upgrade")).length).toBeGreaterThan(0);
     const hookOrder = errors.mock.calls.filter((call) =>

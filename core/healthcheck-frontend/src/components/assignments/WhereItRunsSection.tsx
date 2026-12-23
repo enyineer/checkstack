@@ -142,7 +142,7 @@ export function WhereItRunsSection({
                 noun="system"
                 placeholder="Add a system"
                 aria-label="Add a system to this check"
-                value={undefined}
+                value={null}
                 excludeIds={rows.map((view) => view.row.systemId)}
                 onChange={(id) => {
                   if (id) onAdd({ id, name: systemName(id) });

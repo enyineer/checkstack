@@ -112,8 +112,8 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
     }
   };
   const [selectedTargetId, setSelectedTargetId] = useState<
-    string | undefined
-  >();
+    string | null
+  >(null);
   const [createAttempted, setCreateAttempted] = useState(false);
   const [selectedImpactType, setSelectedImpactType] =
     useState<ImpactType>("degraded");
@@ -170,7 +170,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
   const createMutation = depClient.createDependency.useMutation({
     onSuccess: () => {
       setIsAdding(false);
-      setSelectedTargetId(undefined);
+      setSelectedTargetId(null);
       setSelectedHealthCheckRules([]);
       setCreateAttempted(false);
     },
@@ -181,7 +181,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
   const updateMutation = depClient.updateDependency.useMutation();
 
   const createErrors = newDependencyErrors({
-    targetSystemId: selectedTargetId,
+    targetSystemId: selectedTargetId ?? undefined,
     cells: selectedHealthCheckRules,
   });
 
@@ -246,7 +246,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
   const createError = createErrorForDraft({
     error: createMutation.error,
     submittedTargetId: createMutation.variables?.targetSystemId,
-    currentTargetId: selectedTargetId,
+    currentTargetId: selectedTargetId ?? undefined,
   });
 
   return (
@@ -738,7 +738,6 @@ function CycleErrorDisplay({ error }: { error: Error }) {
           return (
             <React.Fragment key={`${name}-${String(i)}`}>
               <Badge
-                as="span"
                 variant={isCycleNode ? "destructive" : "outline"}
               >
                 {isCycleNode && <RotateCcw className="h-3 w-3 mr-1 shrink-0" />}

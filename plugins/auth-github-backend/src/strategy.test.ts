@@ -1,11 +1,13 @@
 import { describe, expect, it } from "bun:test";
+import { isBuiltInOAuthProvider } from "@checkstack/auth-backend-api/host";
 import { githubStrategy } from "./index";
 
 describe("github strategy declaration", () => {
-  it("is a better-auth social provider under its persisted id", () => {
+  it("uses better-auth's built-in provider under its persisted id", () => {
     expect(githubStrategy.id).toBe("github");
     expect(githubStrategy.kind).toBe("oauth");
-    expect(githubStrategy.oauth).toEqual({ protocol: "social" });
+    const definition = githubStrategy.oauth;
+    expect(definition && isBuiltInOAuthProvider({ definition })).toBe(true);
     expect(githubStrategy.clientFlow).toBeUndefined();
   });
 

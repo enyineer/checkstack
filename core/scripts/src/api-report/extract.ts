@@ -20,7 +20,8 @@ export interface ApiReportPackage {
 /** Entry subpath -> export name -> normalized declaration text. */
 export type PackageApi = Record<string, Record<string, string>>;
 
-const COMPILER_OPTIONS: ts.CompilerOptions = {
+/** The options both API extractions compile the entry points with. */
+export const COMPILER_OPTIONS: ts.CompilerOptions = {
   target: ts.ScriptTarget.ESNext,
   module: ts.ModuleKind.ESNext,
   moduleResolution: ts.ModuleResolutionKind.Bundler,

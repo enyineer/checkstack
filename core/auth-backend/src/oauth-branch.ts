@@ -1,10 +1,6 @@
 import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { RealUser, ScopedQueryRunner } from "@checkstack/backend-api";
-import {
-  MCP_WRITE_TOOLS_MARKER,
-  writeToolsLevelFromScopes,
-} from "@checkstack/auth-common";
 import { narrowScopes } from "./scope-narrowing";
 import * as schema from "./schema";
 
@@ -22,9 +18,6 @@ export function hashOAuthToken(token: string): string {
  * `OAuthAccessToken` row this branch needs. Tokens are OPAQUE (decision §11):
  * this is the result of a DB introspection, not a decoded JWT.
  */
-/** Set (true) on a principal authenticated by an OAuth access token. */
-export const OAUTH_PRINCIPAL_MARKER = "viaOAuthToken";
-
 export interface IntrospectedOAuthSession {
   /** The bound principal's user id (`OAuthAccessToken.userId`). */
   userId: string;
@@ -110,11 +103,8 @@ export function narrowedPrincipalFromSession({
     ...principal.base,
     accessRules: narrowedRules,
     // Marks a delegated (OAuth / MCP) principal, e.g. so it cannot mint a
-    // personal access token.
-    [OAUTH_PRINCIPAL_MARKER]: true,
-    // The write level the user chose for this connection, read by the MCP
-    // server and capped at the admin ceiling there. A token with no level scope
-    // reads as `all` (its previous, ceiling-capped behaviour).
-    [MCP_WRITE_TOOLS_MARKER]: writeToolsLevelFromScopes(granted),
+    // personal access token. The MCP server reads the write level the user
+    // chose for this connection from the scopes.
+    credential: { kind: "oauth-token", scopes: granted },
   };
 }

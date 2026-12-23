@@ -4,8 +4,8 @@ import { ConnectionRecovery } from "./components/ConnectionRecovery";
 import { useMemo } from "react";
 import { MemoryRouter, Routes, Route, useParams } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { AppQueryClient } from "@checkstack/frontend-api/host";
 import {
-  AppQueryClient,
   ApiProvider,
   ApiRegistryBuilder,
   loggerApiRef,

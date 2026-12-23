@@ -1,5 +1,6 @@
 import { isUnreachableError } from "@checkstack/common";
-import { backoffMs, type AppQueryClient } from "@checkstack/frontend-api";
+import { backoffMs } from "@checkstack/frontend-api";
+import type { AppQueryClient } from "@checkstack/frontend-api/host";
 
 type CachedQuery = ReturnType<ReturnType<AppQueryClient["getQueryCache"]>["getAll"]>[number];
 

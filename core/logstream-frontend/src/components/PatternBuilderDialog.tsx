@@ -380,7 +380,7 @@ function LivePreview({
 
   const preview = client.testPattern.useGatedQuery(
     { streamId, template: debounced, sampleLimit: PREVIEW_SAMPLE_LIMIT },
-    { enabled: active, placeholderData: (prev) => prev },
+    { enabled: active, keepPrevious: true },
   );
   const data = readyData(preview);
   // A failed or denied preview says so; it never reads as "0 matches".

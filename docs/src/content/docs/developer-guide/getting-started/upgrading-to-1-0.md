@@ -325,6 +325,8 @@ An installed plugin now runs on the platform's own copy of `@checkstack/*`, `zod
 - **You emit only your own hooks**, and a hook payload schema may not transform to another type.
 - **A collector's `execute` may destructure only what it uses.** `register` infers the client and config types; `CollectorExecuteParams<TConfig, TClient>` types the parameter when you need a name for it.
 
+Own metrics take one object per call: `getPlatformMeter().createCounter({ name, description, unit })`, then `counter.add({ value: 1, attributes })` or `histogram.record({ value, attributes })`. See [Observability](/checkstack/developer-guide/backend/observability/).
+
 ### Secret backends, storage adapters and pinned artifacts
 
 - **Secret backends** are `RegistryDefinition`s from `@checkstack/secrets-backend-api` (the extension point and the types moved there from `@checkstack/secrets-backend`; `secrets-backend-local` and `secrets-backend-vault` moved to `plugins/`, same package names). `config` is the stored `Versioned`, the connection form is `connection`, writability is declared (`capabilities.write`, never inferred from `set` / `delete`), the default backend declares `capabilities.default`, `list({ cursor, limit })` is paginated and `get` returns `{ value, version?, expiresAt? }`. The id is `<pluginId>.<id>` (`secrets-backend-local.local`); the stored choice is migrated.
@@ -374,6 +376,16 @@ export function createWidgetRouter({
 
 Annotate the return type with `ContractRouter<typeof contract>`, as above, so the emitted declaration stays portable. Authorization a mode cannot express stays in the handler and needs a behavioral test per kind of caller (see [Testing](#testing)).
 
+### The signed-in user
+
+`RealUser` (`context.user` of a signed-in person) lists every field it has: `id`, `email`, `name`, `accessRules`, `roles`, `teamIds` and `credential`. It has no index signature any more, so a misspelled field no longer compiles, and other columns of the user record are not on it. `credential` is set when a personal access token or an OAuth token signed the request in; check it before you let a request create another credential:
+
+```ts
+if (user.credential) {
+  throw new ORPCError("FORBIDDEN", { message: "Do this in the app, not with a token." });
+}
+```
+
 ### Contract versions and snapshots
 
 Each plugin contract has its own version (default `1`), served at `/api/<pluginId>/v1/...` with the unversioned paths as a permanent alias of v1. Set `apiVersion` on the plugin metadata to change the current version, and register a second router with `rpc.registerRouter({ router, contract, version: 2 })` next to the old one. Never edit a released version: add a field only as optional, and ship a breaking change as a new version. Details and the `deprecated` marker are on [API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/).
@@ -385,7 +397,7 @@ Database migrations are managed with Drizzle and are append-only. `bun run gener
 An `AuthStrategy` is now a `RegistryDefinition` from the new package `@checkstack/auth-backend-api`, and `@checkstack/auth-backend` exports no extension point or helper any more. Move your imports (`authStrategyExtensionPoint`, `linkCodeChannelExtensionPoint`, `linkPendingResponse`, `redirectToAuthError`, `resolveClientIp`, `trustedProxyHopsFromEnv`) to `@checkstack/auth-backend-api` and replace the `@checkstack/auth-backend` dependency in your `package.json`. `AuthStrategy` and `AuthStrategySetupUrl` left `@checkstack/backend-api`.
 
 - `displayName` is `label` (a `Text`); `configVersion`, `configSchema` and `migrations` fold into `config: new Versioned({ version, schema, migrations })`.
-- Declare `kind: "local-credential" | "oauth" | "external"`. An `oauth` strategy declares `oauth: { protocol: "social" }` (a better-auth built-in provider) or `{ protocol: "generic", describe }` (any other OAuth or OIDC provider, no core edit). An `external` strategy keeps its `clientFlow`; the `credential` flow is gone, a password method is `kind: "local-credential"`. `defaultEnabled` replaces the platform's hard-coded "credential is on by default".
+- Declare `kind: "local-credential" | "oauth" | "external"`. An `oauth` strategy declares `oauth: { protocol: "generic", describe }` for any OAuth or OIDC provider, without a core edit. An `external` strategy keeps its `clientFlow`; the `credential` flow is gone, a password method is `kind: "local-credential"`. `defaultEnabled` replaces the platform's hard-coded "credential is on by default".
 - `adminInstructions` and field labels are `Text`; `setupUrls({ baseUrl })` is `setup({ baseUrl })` returning `{ urls, instructions? }` (it may be async). New optional `onConfigChanged` and `dispose`.
 - A new strategy id must be qualified (`<pluginId>.<id>`); the four built-in ids keep working and are reserved for their own plugins. `upsertExternalUser` refuses a `providerId` the calling plugin did not register.
 - `redirectToAuthError`, `buildAuthErrorUrl` and `encodeAuthError` take one object argument (`{ message, frontendUrl? }`).
@@ -427,7 +439,24 @@ export default createFrontendPlugin({
 - **`useInitOnceForKey` takes one object:** `useInitOnceForKey({ value, key, onInit })`.
 - **`<Tip>` and `<TipBanner>` require a `gate`.** Name the procedure of what the tip suggests, or `{ open: "<why everybody may see it>" }`.
 - **Times and durations** come from one formatter each: `formatRelativeTime(date)` for "5 min ago" (`{ style: "long" }` in a sentence) and `formatDuration` for a length of time. `formatCompactAgo` and `formatCompactSpan` are gone. `InstanceScopeBanner` takes `{ scope, subject }`. See [Theming and UI](/checkstack/developer-guide/frontend/theming/).
-- **Other fields** are optional and plain: `redirects` for query-aware old URLs, `mentions`, and `apis` (omit it when you provide none).
+- **Other fields** are optional and plain: `redirects` for query-aware old URLs, `mentions`, and `apis` (omit it when you provide none). An entry of `apis` is `defineApi({ ref, factory })` instead of a raw object, so a factory that returns another type than its ref promises no longer compiles.
+
+- **Reads and writes have Checkstack's own options and results.** The plugin client takes no option of TanStack Query any more, and `useQueryClient`, `QueryClient`, `QueryClientProvider` and `AppQueryClient` are gone from `@checkstack/frontend-api`:
+
+| Before | Now |
+|--------|-----|
+| `{ placeholderData: keepPreviousData }` | `{ keepPrevious: true }` |
+| `{ refetchInterval: (query) => query.state.data ... }` | `{ refetchInterval: (data) => data ... }` |
+| `{ meta: signalScopeMeta }` | `{ signalScope: "plugin" }` |
+| `{ retry: 3 }` | nothing: the app owns the retry policy. `retry: false` reports the first failure |
+| `queryClient.invalidateQueries({ queryKey: [["catalog"]] })` | `const refreshPlugin = usePluginQueryInvalidation()`, then `refreshPlugin(CatalogApi)` |
+| `queryClient.setQueryData(...)` for an optimistic update | `client.getX.useCachedRead(input)` with `patch` and `invalidate` |
+
+- **Every picker uses `null` for "nothing selected"**, both in `value` and in `onChange`: `ResourcePicker`, `ScopedResourcePicker`, `DateTimePicker`, `ConnectorTypePicker` and the wall-link picker slots used `undefined`. Keep the selection in `useState<string | null>(null)`, and send `value ?? undefined` for an optional field.
+- **`Badge` is always a `span`**, so it is valid inside a paragraph. Drop its `as` prop.
+- **UI kit props are Checkstack's own types** too: `Dialog`, `Sheet`, `Popover`, `Select` and `Accordion` take the same common props as before, and no longer those of the library behind them. Import a prop type such as `DialogProps` or `SelectProps` from `@checkstack/ui`.
+
+See [Query invalidation](/checkstack/developer-guide/frontend/query-invalidation/) and [Optimistic updates](/checkstack/developer-guide/frontend/optimistic-updates/).
 
 In components, `usePluginClient(WidgetApi)` gives a typed client. Queries and mutations invalidate your own plugin's queries on success, and a mutation can report its outcome with `useMutation({ toast: { ok, fail } })`. A delete confirmation is `const { confirmDelete } = useConfirm()` and `if (await confirmDelete({ type, name, loses })) ...`. See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/).
 

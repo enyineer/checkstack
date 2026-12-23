@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { RealUser } from "@checkstack/backend-api";
-import { MCP_WRITE_TOOLS_MARKER } from "@checkstack/auth-common";
+import { writeToolsLevelFromScopes } from "@checkstack/auth-common";
 import { hashOAuthToken, narrowedPrincipalFromSession } from "./oauth-branch";
 
 const CATALOG = [
@@ -79,26 +79,25 @@ describe("narrowedPrincipalFromSession (§6.3)", () => {
   });
 
   test("carries the connection's chosen write level for the MCP server", () => {
-    const withScopes = (scopes: string) =>
+    const credentialOf = (scopes: string) =>
       narrowedPrincipalFromSession({
         session: { userId: "u1", scopes },
         principal: { base: liveUser(["*"]), catalog: CATALOG },
-      });
-    expect(
-      withScopes("checkstack:read checkstack:write")?.[MCP_WRITE_TOOLS_MARKER],
-    ).toBe("all");
-    expect(
-      withScopes("checkstack:read checkstack:write:safe")?.[
-        MCP_WRITE_TOOLS_MARKER
-      ],
-    ).toBe("non-destructive");
-    expect(
-      withScopes("checkstack:read checkstack:write:none")?.[
-        MCP_WRITE_TOOLS_MARKER
-      ],
-    ).toBe("none");
+      })?.credential;
+    const levelOf = (scopes: string) => {
+      const credential = credentialOf(scopes);
+      if (credential?.kind !== "oauth-token") throw new Error("expected an OAuth credential");
+      return writeToolsLevelFromScopes(credential.scopes);
+    };
+    expect(credentialOf("checkstack:read checkstack:write")).toEqual({
+      kind: "oauth-token",
+      scopes: ["checkstack:read", "checkstack:write"],
+    });
+    expect(levelOf("checkstack:read checkstack:write")).toBe("all");
+    expect(levelOf("checkstack:read checkstack:write:safe")).toBe("non-destructive");
+    expect(levelOf("checkstack:read checkstack:write:none")).toBe("none");
     // A token issued before the choice existed reads as all (the ceiling).
-    expect(withScopes("checkstack:read")?.[MCP_WRITE_TOOLS_MARKER]).toBe("all");
+    expect(levelOf("checkstack:read")).toBe("all");
   });
 });
 

@@ -112,8 +112,9 @@ interface ScopedResourcePickerBaseProps extends PickResourcesSourceArgs {
 
 export interface ScopedSingleResourcePickerProps extends ScopedResourcePickerBaseProps {
   multiple?: false;
-  value: string | undefined;
-  onChange: (next: string | undefined) => void;
+  /** `null` while nothing is selected. */
+  value: string | null;
+  onChange: (next: string | null) => void;
 }
 
 export interface ScopedMultipleResourcePickerProps extends ScopedResourcePickerBaseProps {
@@ -163,8 +164,8 @@ export const ScopedResourcePicker: React.FC<ScopedResourcePickerProps> = (props)
   return (
     <ResourcePicker
       {...common}
-      value={props.value ?? ""}
-      onChange={(next) => onChange(typeof next === "string" && next !== "" ? next : undefined)}
+      value={props.value}
+      onChange={(next) => onChange(typeof next === "string" && next !== "" ? next : null)}
     />
   );
 };

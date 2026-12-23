@@ -84,8 +84,8 @@ export function ProblemsListPage() {
           noun="system"
           placeholder="Any system"
           aria-label="Filter by system"
-          value={systemId}
-          onChange={(next) => update({ systemId: next })}
+          value={systemId ?? null}
+          onChange={(next) => update({ systemId: next ?? undefined })}
         />
         <Select
           value={kindId ?? ALL_KINDS}

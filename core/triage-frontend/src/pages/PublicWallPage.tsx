@@ -58,14 +58,12 @@ const PublicWallBody: React.FC = () => {
     { token: token ?? "" },
     {
       enabled: token !== null,
-      refetchInterval: (state) => {
-        const data = state.state.data;
-        return data?.state === "rate_limited"
+      refetchInterval: (data) =>
+        data?.state === "rate_limited"
           ? Math.max(REFRESH_MS, data.retryAfterSeconds * 1000)
-          : REFRESH_MS;
-      },
+          : REFRESH_MS,
       refetchIntervalInBackground: true,
-      placeholderData: (previous) => previous,
+      keepPrevious: true,
     },
   );
 

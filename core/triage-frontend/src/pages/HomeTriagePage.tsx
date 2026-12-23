@@ -122,7 +122,7 @@ const HomeTriageQueue: React.FC = () => {
       enabled: !scopeLoading,
       refetchInterval: SAFETY_REFETCH_MS,
       // Keep the previous answer on screen while a scope switch loads.
-      placeholderData: (previous) => previous,
+      keepPrevious: true,
     },
   );
   // Header controls (scope switch, scope line) follow the last answer; the

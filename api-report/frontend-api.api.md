@@ -35,6 +35,11 @@ interface AccessVerdict { loading: boolean; allowed: boolean; failure?: AccessFa
 interface AllPagesData<TItem> { items: TItem[]; total: number; truncated: boolean; }
 ```
 
+### ApiFactoryDeps
+```ts
+interface ApiFactoryDeps { get: <T>(ref: ApiRef<T>) => T; }
+```
+
 ### ApiProvider
 ```ts
 const ApiProvider: ({ registry, children, }: { registry: ApiRegistry; children: ReactNode; }) => React.FunctionComponentElement<React.ProviderProps<ApiRegistry | undefined>>
@@ -60,11 +65,6 @@ class ApiRegistryBuilder { build(): ApiRegistry; constructor(); register<T>(ref:
 const AppBannerSlot: SlotDefinition<undefined, SlotOrdering>
 ```
 
-### AppQueryClient
-```ts
-class AppQueryClient { #invalidateAfterFirstLoad({ query, refetchType, }: { query: Query; refetchType: InvalidateQueryFilters["refetchType"]; }): Promise<void>; #private: any; cancelQueries<TTaggedQueryKey extends QueryKey = readonly unknown[]>(filters?: QueryFilters<TTaggedQueryKey>, cancelOptions?: CancelOptions): Promise<void>; clear(): void; constructor(config: QueryClientConfig); defaultMutat ...[len=6283 sha1=16038d4ddfee]
-```
-
 ### AppRoute
 ```ts
 interface AppRoute { id: string; path: string; fullPath: string; pluginId: string; load?: RouteLoader; element?: ReactNode; gate: Gate; chrome: "app" | "minimal" | "none"; ia?: IaPlacement; legacy?: readonly string[]; scope: { environment: boolean; time: boolean; }; kiosk: boolean; recent?: PluginRoute["recent"]; nav?: ResolvedNavEntry; }
@@ -88,6 +88,11 @@ const BOOTSTRAP_GLOBAL: "__CHECKSTACK_BOOTSTRAP__"
 ### CORE_API_REF_NAMESPACE
 ```ts
 const CORE_API_REF_NAMESPACE: "core."
+```
+
+### CachedRead
+```ts
+interface CachedRead<TOutput> { patch: (update: (current: TOutput) => TOutput) => Promise<() => void>; invalidate: () => Promise<void>; }
 ```
 
 ### CapabilityGap
@@ -277,7 +282,7 @@ interface FrontendBootstrap { config: RuntimeConfig; enabledPlugins: { name: str
 
 ### FrontendPlugin
 ```ts
-interface FrontendPlugin { metadata: PluginMetadata; extensions?: Extension[]; apis?: { ref: ApiRef<unknown>; factory: (deps: { get: <T>(ref: ApiRef<T>) => T; }) => unknown; }[]; routes?: PluginRoute[]; redirects?: LegacyRedirect[]; mentions?: PluginMention[]; displayNames?: DisplayNameNamespace[]; settings?: FrontendSettingsRegistrations; }
+interface FrontendPlugin { metadata: PluginMetadata; extensions?: Extension[]; apis?: PluginApi[]; routes?: PluginRoute[]; redirects?: LegacyRedirect[]; mentions?: PluginMention[]; displayNames?: DisplayNameNamespace[]; settings?: FrontendSettingsRegistrations; }
 ```
 
 ### FrontendSettingsRegistrations
@@ -307,7 +312,7 @@ type GatedRead<TData> = ReadControls & ReadState<TData>;
 
 ### GatedReadOptions
 ```ts
-type GatedReadOptions<TOutput> = Omit<UseQueryOptions<TOutput, Error>, "queryKey" | "queryFn" | "enabled"> & { enabled?: boolean; };
+interface GatedReadOptions<TOutput> { enabled?: boolean; staleTime?: number; gcTime?: number; refetchInterval?: number | false | ((data: TOutput | undefined) => number | false); refetchIntervalInBackground?: boolean; keepPrevious?: boolean; retry?: false; signalScope?: "plugin"; }
 ```
 
 ### GlobalScope
@@ -515,6 +520,16 @@ interface MentionSuggestion { id: string; label: string; description?: string; i
 type MetadataExtensionInput<TSlot extends SlotDefinition<unknown, unknown>> = { id: string; metadata: SlotMetadata<TSlot>; } & ExtensionReads;
 ```
 
+### MutateArguments
+```ts
+type MutateArguments<TInput, TOutput, TContext> = undefined extends TInput ? [ variables?: TInput, callbacks?: MutateCallbacks<TInput, TOutput, TContext> ] : [ variables: TInput, callbacks?: MutateCallbacks<TInput, TOutput, TContext> ];
+```
+
+### MutateCallbacks
+```ts
+interface MutateCallbacks<TInput, TOutput, TContext = unknown> { onSuccess?: (data: TOutput, variables: TInput, context: TContext | undefined) => void; onError?: (error: Error, variables: TInput, context: TContext | undefined) => void; onSettled?: (data: TOutput | undefined, error: Error | null, variables: TInput, context: TContext | undefined) => void; }
+```
+
 ### MutationFeedbackApi
 ```ts
 interface MutationFeedbackApi { success: (message: string) => void; error: (message: string) => void; }
@@ -527,7 +542,12 @@ const MutationFeedbackContext: Context<MutationFeedbackApi | undefined>
 
 ### MutationProcedureOptions
 ```ts
-type MutationProcedureOptions<TInput, TOutput, TContext> = Omit<UseMutationOptions<TOutput, Error, TInput, TContext>, "mutationFn" | "mutationKey"> & { toast?: MutationToast<TOutput, TInput>; invalidatesPluginQueries?: boolean; };
+interface MutationProcedureOptions<TInput, TOutput, TContext> { onMutate?: (variables: TInput) => TContext | Promise<TContext>; onSuccess?: (data: TOutput, variables: TInput, context: TContext) => unknown; onError?: (error: Error, variables: TInput, context: TContext | undefined) => unknown; onSettled?: (data: TOutput | undefined, error: Error | null, variables: TInput, context: TContext | undefined) => unknown; toast?: MutationToast<TOutput, TInput>; invalidatesPluginQueries?: boolean; }
+```
+
+### MutationResult
+```ts
+interface MutationResult<TInput, TOutput, TContext = unknown> { mutate: (...args: MutateArguments<TInput, TOutput, TContext>) => void; mutateAsync: (...args: MutateArguments<TInput, TOutput, TContext>) => Promise<TOutput>; reset: () => void; data: TOutput | undefined; error: Error | null; variables: TInput | undefined; status: "idle" | "pending" | "success" | "error"; isIdle: boolean; isPending: boolean; isSuccess: boolean; isError: boolean; }
 ```
 
 ### MutationToast
@@ -635,6 +655,11 @@ interface PageCrumb { label: string; to?: string; more?: Array<{ label: string; 
 interface PageSubject { resourceType: string; id: string; label?: string; summary?: string; }
 ```
 
+### PagedData
+```ts
+interface PagedData<TPage, TPageParam = unknown> { pages: TPage[]; pageParams: TPageParam[]; }
+```
+
 ### PaletteResultsContext
 ```ts
 interface PaletteResultsContext { query: string; onResults: (props: { sourceId: string; results: PaletteSlotResult[]; }) => void; }
@@ -653,6 +678,11 @@ interface PaletteSlotResult { id: string; type: "entity" | "command" | "setting"
 ### PlaceholderApiBoundary
 ```ts
 const PlaceholderApiBoundary: ({ children, }: { children: ReactNode; }) => React.FunctionComponentElement<React.FragmentProps>
+```
+
+### PluginApi
+```ts
+interface PluginApi { readonly [pluginApiBrand]: true; ref: ApiRef<unknown>; factory: (deps: ApiFactoryDeps) => unknown; }
 ```
 
 ### PluginClient
@@ -685,19 +715,9 @@ type PluginMention = Pick<MentionProvider, "type" | "displayName" | "toRoute">;
 type PluginRoute = PluginRouteBase & ({ load: () => Promise<{ default: React.ComponentType; }>; element?: never; } | { element: React.ReactNode; load?: never; });
 ```
 
-### QueryClient
-```ts
-class QueryClient { #private: any; cancelQueries<TTaggedQueryKey extends QueryKey = readonly unknown[]>(filters?: QueryFilters<TTaggedQueryKey>, cancelOptions?: CancelOptions): Promise<void>; clear(): void; constructor(config: QueryClientConfig | undefined); defaultMutationOptions<T extends MutationOptions<any, any, any, any>>(options?: T): T; defaultQueryOptions<TQueryFnData = unknown, TError = E ...[len=6057 sha1=072177117955]
-```
-
-### QueryClientProvider
-```ts
-const QueryClientProvider: ({ client, children }: QueryClientProviderProps) => React.JSX.Element
-```
-
 ### QueryProcedure
 ```ts
-interface QueryProcedure<TInput, TOutput> { useGatedQuery: (input?: TInput, options?: GatedReadOptions<TOutput>) => GatedRead<TOutput>; useAccessFactQuery: (input: TInput, options: GatedReadOptions<TOutput> & { enabled: boolean; }) => AccessFact<TOutput>; procedure: ProcedureWithMeta; call: (input: TInput) => Promise<TOutput>; }
+interface QueryProcedure<TInput, TOutput> { useGatedQuery: (input?: TInput, options?: GatedReadOptions<TOutput>) => GatedRead<TOutput>; useAccessFactQuery: (input: TInput, options: GatedReadOptions<TOutput> & { enabled: boolean; }) => AccessFact<TOutput>; useCachedRead: (input?: TInput) => CachedRead<TOutput>; procedure: ProcedureWithMeta; call: (input: TInput) => Promise<TOutput>; }
 ```
 
 ### QueryProcedureInput
@@ -1145,6 +1165,11 @@ function createSlot<TContext = undefined, TMetadata = SlotOrdering>(id: string, 
 function createSlotExtension<TSlot extends SlotDefinition<unknown, unknown>>(slot: TSlot, extension: SlotExtensionInput<TSlot>): Extension<TSlot>
 ```
 
+### defineApi
+```ts
+function defineApi<T>(api: { ref: ApiRef<T>; factory: (deps: ApiFactoryDeps) => NoInfer<T>; }): PluginApi
+```
+
 ### defineDashboardWidget
 ```ts
 function defineDashboardWidget({ id, order, title, description, icon, defaultSize, ...impl }: DashboardWidgetInput): Extension<typeof DashboardSlot>
@@ -1510,16 +1535,6 @@ function resolveViewableMentions({ refs, }: { refs: MentionRef[]; }): Promise<Se
 function resolveViewableRoute({ ref, viewable, toRoute, }: { ref: MentionRef; viewable: Set<string> | undefined; toRoute: (ref: MentionRef) => string | undefined; }): string | undefined
 ```
 
-### retryRead
-```ts
-function retryRead(failureCount: number, error: unknown): boolean
-```
-
-### retryReadOnMount
-```ts
-function retryReadOnMount({ state }: FailedRead, now?: number): boolean
-```
-
 ### revealTarget
 ```ts
 function revealTarget({ anchor, }: { anchor: string; }): { kind: "route" | "node" | "settings"; id: string; } | undefined
@@ -1652,7 +1667,7 @@ function useGatedCustomQuery<TOutput>({ reads, gateInput, queryKey, queryFn, ena
 
 ### useGatedInfiniteQuery
 ```ts
-function useGatedInfiniteQuery<TPage, TPageParam>({ reads, gateInput, queryKey, queryFn, initialPageParam, getNextPageParam, enabled, }: { reads: ProcedureWithMeta; gateInput?: unknown; queryKey: readonly unknown[]; queryFn: (props: { pageParam: TPageParam; }) => Promise<TPage>; initialPageParam: TPageParam; getNextPageParam: (lastPage: TPage) => TPageParam | undefined; enabled?: boolean; }): GatedRead<InfiniteData<TPage, TPageParam>> & InfiniteReadControls
+function useGatedInfiniteQuery<TPage, TPageParam>({ reads, gateInput, queryKey, queryFn, initialPageParam, getNextPageParam, enabled, }: { reads: ProcedureWithMeta; gateInput?: unknown; queryKey: readonly unknown[]; queryFn: (props: { pageParam: TPageParam; }) => Promise<TPage>; initialPageParam: TPageParam; getNextPageParam: (lastPage: TPage) => TPageParam | undefined; enabled?: boolean; }): GatedRead<PagedData<TPage, TPageParam>> & InfiniteReadControls
 ```
 
 ### useGatedQueries
@@ -1730,9 +1745,9 @@ function usePluginClient<T extends ClientDefinition>(definition: T): WrappedClie
 function usePluginClientFactory(): PluginClientFactory
 ```
 
-### useQueryClient
+### usePluginQueryInvalidation
 ```ts
-const useQueryClient: (queryClient?: QueryClient) => QueryClient
+function usePluginQueryInvalidation(): (definition: Pick<ClientDefinition, "pluginId">) => Promise<void>
 ```
 
 ### useQueryScopeMeta
@@ -1912,5 +1927,22 @@ const FEDERATION_SHARED: Readonly<Record<string, FederationShare>>
 ### FederationShare
 ```ts
 interface FederationShare { singleton?: boolean; eager?: boolean; requiredVersion?: string | false; import?: false; }
+```
+
+## entry ./host
+
+### AppQueryClient
+```ts
+class AppQueryClient { #invalidateAfterFirstLoad({ query, refetchType, }: { query: Query; refetchType: InvalidateQueryFilters["refetchType"]; }): Promise<void>; #private: any; cancelQueries<TTaggedQueryKey extends QueryKey = readonly unknown[]>(filters?: QueryFilters<TTaggedQueryKey>, cancelOptions?: CancelOptions): Promise<void>; clear(): void; constructor(config: QueryClientConfig); defaultMutat ...[len=6283 sha1=16038d4ddfee]
+```
+
+### retryRead
+```ts
+function retryRead(failureCount: number, error: unknown): boolean
+```
+
+### retryReadOnMount
+```ts
+function retryReadOnMount({ state }: FailedRead, now?: number): boolean
 ```
 

@@ -85,7 +85,6 @@
       "MCP_TOOLSET_PARAM": "const",
       "MCP_WRITE_TOOLS_LABELS": "const",
       "MCP_WRITE_TOOLS_LEVEL_SCOPES": "const",
-      "MCP_WRITE_TOOLS_MARKER": "const",
       "MCP_WRITE_TOOLS_POLICIES": "const",
       "MCP_WRITE_TOOLS_SCOPES": "const",
       "McpOAuthSettings": "type",

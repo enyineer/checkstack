@@ -30,7 +30,7 @@ export function keptPreviousRead<T>({
 
 /**
  * Keep the last READY result of a read on screen while a new key loads (the
- * `keepPreviousData` behaviour for a gated read). See {@link keptPreviousRead}.
+ * `keepPrevious` behavior for a gated read). See {@link keptPreviousRead}.
  */
 export function useKeptPreviousRead<T>(read: GatedRead<T>): GatedRead<T> {
   const previous = useRef<ReadyRead<T> | undefined>(undefined);

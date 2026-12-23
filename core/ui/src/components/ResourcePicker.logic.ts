@@ -20,8 +20,8 @@ export interface ResourcePage {
 }
 
 /** The selected ids of a single or multiple value. */
-export function selectedIds(value: string | readonly string[] | undefined): string[] {
-  if (value === undefined) return [];
+export function selectedIds(value: string | readonly string[] | null): string[] {
+  if (value === null) return [];
   if (typeof value === "string") return value === "" ? [] : [value];
   return value.filter((id) => id !== "");
 }
@@ -50,10 +50,10 @@ export function nextValue({
   id,
   multiple,
 }: {
-  value: string | readonly string[] | undefined;
+  value: string | readonly string[] | null;
   id: string;
   multiple: boolean;
-}): string | string[] | undefined {
+}): string | string[] | null {
   if (!multiple) return id;
   const ids = selectedIds(value);
   return ids.includes(id) ? ids.filter((existing) => existing !== id) : [...ids, id];
@@ -65,11 +65,11 @@ export function removeValue({
   id,
   multiple,
 }: {
-  value: string | readonly string[] | undefined;
+  value: string | readonly string[] | null;
   id: string;
   multiple: boolean;
-}): string | string[] | undefined {
-  if (!multiple) return undefined;
+}): string | string[] | null {
+  if (!multiple) return null;
   return selectedIds(value).filter((existing) => existing !== id);
 }
 

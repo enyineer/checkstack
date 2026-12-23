@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
 import { X, CheckCircle, AlertCircle, Info, AlertTriangle } from "lucide-react";
 import { cn } from "../utils";
 import { IconButton } from "./IconButton";
@@ -41,7 +41,8 @@ const iconColorMap = {
   info: "text-muted-foreground",
 };
 
-export interface ToastProps extends VariantProps<typeof toastVariants> {
+export interface ToastProps {
+  variant?: "default" | "success" | "error" | "warning" | "info";
   id: string;
   message: string;
   duration?: number;
@@ -56,8 +57,8 @@ export const Toast: React.FC<ToastProps> = ({
   onDismiss,
 }) => {
   const { isLowPower } = usePerformance();
-  const Icon = iconMap[variant || "default"];
-  const iconColor = iconColorMap[variant || "default"];
+  const Icon = iconMap[variant];
+  const iconColor = iconColorMap[variant];
   const [isHovered, setIsHovered] = React.useState(false);
   const [remainingTime, setRemainingTime] = React.useState(duration);
   const startTimeRef = React.useRef<number>(Date.now());

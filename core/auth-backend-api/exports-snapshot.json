@@ -4,7 +4,7 @@
   "entryPoints": {
     ".": {
       "AuthGenericOAuthProvider": "interface",
-      "AuthOAuthDefinition": "type",
+      "AuthOAuthDefinition": "interface",
       "AuthOAuthMappedProfile": "interface",
       "AuthStrategy": "interface",
       "AuthStrategyExtensionPoint": "interface",
@@ -35,6 +35,10 @@
       "resolveClientIp": "function",
       "runStrategyTest": "function",
       "trustedProxyHopsFromEnv": "function"
+    },
+    "./host": {
+      "builtInOAuthProvider": "function",
+      "isBuiltInOAuthProvider": "function"
     }
   },
   "patterns": []

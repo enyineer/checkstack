@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 import { useState, type ReactNode } from "react";
-import { AppQueryClient } from "@checkstack/frontend-api";
+import { AppQueryClient } from "@checkstack/frontend-api/host";
 import { QueryClientProvider } from "@tanstack/react-query";
 
 /**
