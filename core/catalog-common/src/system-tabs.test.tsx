@@ -226,7 +226,7 @@ describe("defineSystemTab / defineSystemTabSection", () => {
     });
   });
 
-  it("resolveSystemTabState honours explicit visible and loading", () => {
+  it("resolveSystemTabState honors explicit visible and loading", () => {
     expect(
       resolveSystemTabState({
         report: { count: 0, visible: true, loading: false },

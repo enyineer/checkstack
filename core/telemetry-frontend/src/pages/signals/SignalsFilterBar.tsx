@@ -91,7 +91,7 @@ function AddFilterForm({
 
 /**
  * The explorer's filter chip row: one removable chip per active filter the
- * current tab honours, plus "Add filter" (a key, then a value from the tab's
+ * current tab honors, plus "Add filter" (a key, then a value from the tab's
  * reported options or typed).
  */
 export function SignalsFilterBar({

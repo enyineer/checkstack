@@ -70,6 +70,7 @@ import {
   type IncidentDraft,
   type IncidentEditorSectionId,
   type IncidentHealthChoice,
+  systemPickAction,
 } from "./incidentEditor.logic";
 
 /**
@@ -189,13 +190,10 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
   const [ownerTeamError, setOwnerTeamError] = useState<string | null>(null);
   const update = (patch: Partial<IncidentDraft>) => setDraft((current) => ({ ...current, ...patch }));
 
-  // Creating needs Respond (operate); editing needs Manage. Either GLOBAL rule
-  // lets the picker offer every system; otherwise only systems the caller
-  // manages (the backend requires manage on each referenced system).
+  // Creating needs Respond (operate) and editing Manage (see `systemPickAction`).
   const { allowed: allowGlobal } = accessApi.useAccess(
     mode === "edit" ? incidentAccess.incident.manage : incidentAccess.incident.operate,
   );
-  const systemPickAction = allowGlobal ? "read" : "manage";
 
   const dirty = isIncidentDraftDirty({ baseline, draft });
   const guard = useUnsavedChangesGuard({
@@ -409,7 +407,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
             <ScopedResourcePicker
               id={INCIDENT_EDITOR_ANCHORS.systems}
               resourceType={catalogResourceTypes.system}
-              action={systemPickAction}
+              action={systemPickAction({ mode, allowGlobal })}
               noun="system"
               mode="multiple"
               value={draft.systemIds}

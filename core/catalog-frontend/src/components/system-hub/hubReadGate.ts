@@ -44,7 +44,7 @@ export function hubReadVerdict({
  * a TEAM (a grant on its resource type, or on this system) must see the tab
  * just like a holder of the global rule. The gate is evaluated with
  * `useGateAccess` (the ONE evaluator, team-aware); a bare `useAccess(rule)`
- * only honoured the global rule and hid those tabs. Pass `systemId` for reads
+ * only honored the global rule and hid those tabs. Pass `systemId` for reads
  * scoped to the system; the per-procedure gate of each query still decides
  * exactly.
  */

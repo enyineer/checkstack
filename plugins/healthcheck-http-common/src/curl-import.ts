@@ -11,7 +11,7 @@ export type CurlParseResult =
   | { ok: true; step: RequestStep; warnings: string[] }
   | { ok: false; error: string };
 
-/** Split a command line into words, honouring quotes and escapes (no expansion). */
+/** Split a command line into words, honoring quotes and escapes (no expansion). */
 export function tokenizeShell({
   command,
 }: {

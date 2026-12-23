@@ -18,6 +18,7 @@
       "LinkCodeDeliveryResult": "type",
       "LinkCodeFailureCode": "type",
       "LinkCodeMessage": "interface",
+      "SignInRefusedError": "class",
       "TRUSTED_PROXY_HOPS_ENV": "const",
       "authStrategyExtensionPoint": "const",
       "buildAuthErrorUrl": "function",
@@ -34,6 +35,7 @@
       "redirectToAuthError": "function",
       "resolveClientIp": "function",
       "runStrategyTest": "function",
+      "signInErrorMessage": "function",
       "trustedProxyHopsFromEnv": "function"
     },
     "./host": {

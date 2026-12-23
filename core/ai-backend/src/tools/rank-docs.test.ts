@@ -114,7 +114,7 @@ describe("rankDocs", () => {
     );
   });
 
-  test("honours the limit cap", () => {
+  test("honors the limit cap", () => {
     const hits = rankDocs({ index, query: "health check", limit: 2 });
     expect(hits.length).toBe(2);
   });

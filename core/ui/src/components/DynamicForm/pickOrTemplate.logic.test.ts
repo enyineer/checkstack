@@ -24,7 +24,7 @@ describe("pickOrTemplateMode", () => {
     expect(pickOrTemplateMode({ value: "", options: [], loadError: "403", userChoice: false })).toBe("template");
   });
 
-  it("honours the operator's toggle", () => {
+  it("honors the operator's toggle", () => {
     expect(pickOrTemplateMode({ value: "sys-1", options, loadError: undefined, userChoice: true })).toBe("template");
     expect(pickOrTemplateMode({ value: "{{ x }}", options, loadError: undefined, userChoice: false })).toBe("pick");
   });

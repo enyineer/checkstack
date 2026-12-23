@@ -28,7 +28,7 @@ export type StoreCall =
 export const RECORDED_TX: OutboxExecutor = { execute: async () => {} };
 
 /**
- * An in-memory store honouring every field the write path sets. A write runs
+ * An in-memory store honoring every field the write path sets. A write runs
  * its `onWritten` / `onRemoved` hook with {@link RECORDED_TX}; when the hook
  * throws, the write is rolled back (as the real store's transaction would).
  */

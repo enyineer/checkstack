@@ -232,7 +232,7 @@ describe("defaultPickSentence", () => {
     );
   });
 
-  it("drops the value for value-less operators and honours the suggested operator", () => {
+  it("drops the value for value-less operators and honors the suggested operator", () => {
     expect(defaultPickSentence({ path: "$.ok", value: true })).toBe("Field ok is true");
     expect(defaultPickSentence({ path: "$.items", value: [1] })).toBe("Field items is not empty");
     expect(defaultPickSentence({ path: "$.n", value: 3, suggestedOperator: "greaterThan" })).toBe("Field n is greater than 3");

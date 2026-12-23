@@ -18,7 +18,7 @@ import { e2eDatabaseUrl } from "./support/e2e-database";
  * This spec publishes ONE page with real data and opens it twice:
  *  - the same-origin `/statuspage/view/<slug>` path, and
  *  - the CUSTOM-DOMAIN path: a verified custom domain reached through the
- *    `X-Forwarded-Host` the platform's host routing honours (what an edge proxy
+ *    `X-Forwarded-Host` the platform's host routing honors (what an edge proxy
  *    sends), as an anonymous visitor with no admin session,
  * and asserts the five widgets (plus the banner) and a detail page render on
  * both. Real data: a healthy and a failing TCP check produce real runs, an
@@ -90,7 +90,7 @@ async function shot({ page, name }: { page: Page; name: string }): Promise<void>
  * An anonymous visitor on the CUSTOM DOMAIN: the browser opens
  * `https://<custom domain>/...`, and a route plays the edge proxy in front of
  * the app. It forwards every request to the e2e backend with the
- * `X-Forwarded-Host` the platform's host routing honours, so the backend serves
+ * `X-Forwarded-Host` the platform's host routing honors, so the backend serves
  * the lean public bundle for that host and the page's own requests (config,
  * the allow-listed public read, the owners' remote assets) all go through the
  * same host, exactly as on a real custom domain.

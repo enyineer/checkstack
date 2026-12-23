@@ -261,7 +261,7 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
         // NOTE: we deliberately do NOT pass `uid`/`gid` to Bun.spawn. It is a
         // silent no-op on the shipped Bun versions (the drop is carried by the
         // namespace wrapper's `--uid`, or by inheritance from a non-root
-        // supervisor) AND a forward-compat hazard: a future Bun honouring it
+        // supervisor) AND a forward-compat hazard: a future Bun honoring it
         // would spawn the WRAPPER itself as the dropped id and break userns
         // creation. `hardening.uid` is observability-only. See wrapper.ts.
         stdout: "pipe",

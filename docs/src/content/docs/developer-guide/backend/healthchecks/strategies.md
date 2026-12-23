@@ -116,7 +116,7 @@ export abstract class HealthCheckStrategyBase<
   declare description?: Text;
   declare icon?: PluginIcon;
   /** Category for UI grouping in the picker (REQUIRED, see below) */
-  abstract category: StrategyCategory;
+  abstract category: StrategyCategoryId;
   /** Optional Markdown operator setup guide shown above the config fields. */
   declare setupInstructions?: Text;
   declare templates?: ReadonlyArray<StrategyTemplate>;

@@ -61,7 +61,7 @@ describe("dashboards capabilities", () => {
   });
 });
 
-describe("dashboards contract honours team grants", () => {
+describe("dashboards contract honors team grants", () => {
   test("list and get reads are type-scoped, not global-only", () => {
     for (const name of ["listDashboards", "getDashboard"] as const) {
       const ia = metaOf(name).instanceAccess;

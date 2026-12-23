@@ -113,7 +113,7 @@ describe("findDependencyDirectionViolations", () => {
     ).toEqual([]);
   });
 
-  it("honours custom platform / domain lists", () => {
+  it("honors custom platform / domain lists", () => {
     expect(
       findDependencyDirectionViolations({
         packages: [{ name: "@checkstack/foo-backend", dependencies: ["@checkstack/bar-common"] }],
@@ -255,7 +255,7 @@ describe("findDomainFrontendViolations", () => {
     ]);
   });
 
-  it("honours a custom domain list", () => {
+  it("honors a custom domain list", () => {
     expect(
       findDomainFrontendViolations({
         packages: [{ name: "@checkstack/a-frontend", dependencies: ["@checkstack/b-frontend"] }],

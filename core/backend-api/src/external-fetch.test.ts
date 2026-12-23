@@ -60,7 +60,7 @@ describe("createExternalFetch", () => {
     expect(calls[0]?.proxy).toBe("http://env-proxy:8080");
   });
 
-  it("honours NO_PROXY in the environment fallback", async () => {
+  it("honors NO_PROXY in the environment fallback", async () => {
     const calls = capture();
     const external = createExternalFetch({
       env: {

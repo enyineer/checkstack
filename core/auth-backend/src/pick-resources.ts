@@ -3,14 +3,14 @@
  * contract's `accessNote`). The behavioural tests in `pick-resources.test.ts`
  * pin every outcome below per principal kind.
  *
- * Scope at an action (`read` or `manage`):
+ * Scope at an action (`read`, `operate` or `manage`):
  * - a service sees every resource;
  * - a user or application sees what its global rule covers (except private
  *   resources it holds no team role on) plus what its teams hold a role on;
  * - anyone else (anonymous) sees nothing.
  */
 
-export type PickAction = "read" | "manage";
+export type PickAction = "read" | "operate" | "manage";
 
 /** The caller as the picker sees it. */
 export type PickPrincipal =
@@ -38,7 +38,7 @@ export function pickRuleId({
   action: PickAction;
   readAccessRuleId: string | undefined;
 }): string {
-  return action === "read" ? (readAccessRuleId ?? `${resourceType}.read`) : `${resourceType}.manage`;
+  return action === "read" ? (readAccessRuleId ?? `${resourceType}.read`) : `${resourceType}.${action}`;
 }
 
 /**

@@ -175,7 +175,7 @@ describe("decideDelivery: page urgency matrix (guard)", () => {
                 if (mode !== "instant" && !(importance === "critical" && criticalBypass)) {
                   expect(normal.kind).toBe("hold");
                 }
-                // Inside an honoured quiet window a non-bypassing message is held.
+                // Inside an honored quiet window a non-bypassing message is held.
                 if (
                   mode === "instant" &&
                   at === NIGHT_AT &&

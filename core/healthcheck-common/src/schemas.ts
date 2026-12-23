@@ -59,7 +59,7 @@ export type StrategyTemplateDto = z.infer<typeof StrategyTemplateDtoSchema>;
 /**
  * The shared registry metadata a strategy or collector can declare beyond its
  * label: documentation link, ordering, deprecation, stability, search terms and
- * capability flags. Every field is optional; a picker honours what is present
+ * capability flags. Every field is optional; a picker honors what is present
  * (a deprecated entry is no longer offered for NEW checks, stored checks keep
  * working).
  */

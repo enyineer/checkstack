@@ -262,7 +262,7 @@ describe("gateSources", () => {
     expect(out.every((r) => !r.accessible)).toBe(true);
   });
 
-  it("honours an explicit resourceType override", async () => {
+  it("honors an explicit resourceType override", async () => {
     const resolver = resolverWithGrants();
     await gateSources({
       principal: teamUser,

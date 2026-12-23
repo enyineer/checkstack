@@ -471,7 +471,7 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         },
         nftRulesetPath,
         rootlessLauncherPath,
-        // The ESM runner execs a Bun/Node interpreter that honours
+        // The ESM runner execs a Bun/Node interpreter that honors
         // NODE_OPTIONS=--max-old-space-size, so the per-run JS-heap memory cap
         // IS applied here (unlike the shell runner).
         appliesNodeMemoryCap: true,
@@ -607,7 +607,7 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         // shipped Bun versions it is a silent no-op (the privilege drop is
         // carried by the namespace wrapper's `--uid`, or by inheritance from a
         // non-root supervisor), AND passing it is a forward-compat hazard: a
-        // future Bun that honours it would spawn the WRAPPER itself as the
+        // future Bun that honors it would spawn the WRAPPER itself as the
         // dropped id, breaking unprivileged-userns creation. `hardening.uid` is
         // observability-only. See wrapper.ts.
         stdout: "pipe",

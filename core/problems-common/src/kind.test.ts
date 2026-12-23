@@ -75,7 +75,7 @@ describe("problem windows", () => {
     });
   });
 
-  it("honours a fixed flap lookback", () => {
+  it("honors a fixed flap lookback", () => {
     expect(deriveProblemWindows({ recoveryMs: 60_000, flapLookbackMs: 600_000 }).flapLookbackMs).toBe(600_000);
   });
 

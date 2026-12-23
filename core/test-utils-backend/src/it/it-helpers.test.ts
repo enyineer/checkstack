@@ -63,7 +63,7 @@ describe("gating", () => {
     );
   });
 
-  it("honours CHECKSTACK_IT_SKIP_SERVICES and rejects unknown names", () => {
+  it("honors CHECKSTACK_IT_SKIP_SERVICES and rejects unknown names", () => {
     const env = {
       CHECKSTACK_IT: "1",
       CHECKSTACK_IT_PROTOCOLS: "1",

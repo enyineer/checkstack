@@ -15,7 +15,7 @@ import {
  * the multi-stream read inputs, and the current view into an ad-hoc query.
  */
 
-/** Filter keys the Logs tab honours. */
+/** Filter keys the Logs tab honors. */
 export const LOGS_SIGNALS_FILTERS = [
   "system",
   "stream",
