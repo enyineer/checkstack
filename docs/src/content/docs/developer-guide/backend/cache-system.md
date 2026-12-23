@@ -178,8 +178,8 @@ import type {
 import { pluginMetadata } from "./plugin-metadata";
 
 const configSchema = z.object({
-  url: z.string().url().describe("Redis connection URL"),
-  keyPrefix: z.string().default("checkstack:"),
+  url: z.string().url().max(2048).describe("Redis connection URL"),
+  keyPrefix: z.string().max(64).default("checkstack:"),
 });
 
 class RedisCachePlugin implements CachePlugin<z.infer<typeof configSchema>> {
