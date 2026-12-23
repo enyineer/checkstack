@@ -1,4 +1,5 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { listOf, listRow } from "./support/lists";
 
 /**
  * Authenticated E2E coverage for the Automations area.
@@ -60,7 +61,7 @@ async function createServiceAccount({
   // The application now shows in the table - proof it's persisted and bindable.
   // Scope to the desktop table: the ResponsiveTable's display:none
   // MobileCardList duplicates the name, which would trip strict mode.
-  await expect(page.getByRole("table").getByText(name)).toBeVisible();
+  await expect(listOf(page).getByText(name)).toBeVisible();
 }
 
 test.describe("automations", () => {
@@ -181,11 +182,11 @@ test.describe("automations", () => {
     // Scope to the desktop table: the ResponsiveTable's display:none
     // MobileCardList duplicates the name, which would trip strict mode.
     await expect(
-      page.getByRole("table").getByText(AUTOMATION_NAME),
+      listOf(page).getByText(AUTOMATION_NAME),
     ).toBeVisible();
     // The trigger badge shows the trigger's display name and never the
     // plugin-defined event id (not even as a tooltip), scoped to our row.
-    const row = page.getByRole("row").filter({ hasText: AUTOMATION_NAME });
+    const row = listRow({ page, text: AUTOMATION_NAME });
     const badge = row.getByText("Interval", { exact: true });
     await expect(badge).toBeVisible();
     await expect(badge).not.toHaveAttribute("title", /automation\.interval/);
@@ -193,9 +194,7 @@ test.describe("automations", () => {
 
   test("toggle enable/disable from the list", async ({ page }) => {
     await page.goto("/automations");
-    const row = page
-      .getByRole("row")
-      .filter({ hasText: AUTOMATION_NAME });
+    const row = listRow({ page, text: AUTOMATION_NAME });
     await expect(row).toBeVisible({ timeout: 20_000 });
 
     // Created enabled, so the toggle offers to disable it.
@@ -222,9 +221,7 @@ test.describe("automations", () => {
 
   test("Visual ↔ YAML round-trips without data loss", async ({ page }) => {
     await page.goto("/automations");
-    await page
-      .getByRole("row")
-      .filter({ hasText: AUTOMATION_NAME })
+    await listRow({ page, text: AUTOMATION_NAME })
       .getByText(AUTOMATION_NAME)
       .click();
 
@@ -262,9 +259,7 @@ test.describe("automations", () => {
 
   test("invalid YAML blocks switching back to Visual", async ({ page }) => {
     await page.goto("/automations");
-    await page
-      .getByRole("row")
-      .filter({ hasText: AUTOMATION_NAME })
+    await listRow({ page, text: AUTOMATION_NAME })
       .getByText(AUTOMATION_NAME)
       .click();
 
@@ -300,9 +295,7 @@ test.describe("automations", () => {
 
   test("the runs page renders an empty state", async ({ page }) => {
     await page.goto("/automations");
-    await page
-      .getByRole("row")
-      .filter({ hasText: AUTOMATION_NAME })
+    await listRow({ page, text: AUTOMATION_NAME })
       .getByRole("button", { name: "View runs" })
       .click();
 
@@ -311,10 +304,10 @@ test.describe("automations", () => {
     ).toBeVisible({ timeout: 20_000 });
     // No runs have happened, so an empty state renders. Which one depends on
     // whether a filter is active: the unfiltered "No runs yet" or, when a facet
-    // is applied, "No runs match this filter". Accept either (the test asserts
+    // is applied, "No runs match". Accept either (the test asserts
     // an empty state renders, not which), and allow the runs query to load.
     await expect(
-      page.getByText(/No runs yet|No runs match this filter/),
+      page.getByText(/No runs yet|No runs match/),
     ).toBeVisible({ timeout: 20_000 });
     // The back-to-automation affordance is present.
     await expect(
@@ -324,9 +317,7 @@ test.describe("automations", () => {
 
   test("delete an automation with confirmation", async ({ page }) => {
     await page.goto("/automations");
-    const row = page
-      .getByRole("row")
-      .filter({ hasText: AUTOMATION_NAME });
+    const row = listRow({ page, text: AUTOMATION_NAME });
     await expect(row).toBeVisible({ timeout: 20_000 });
 
     await row.getByRole("button", { name: "Delete automation" }).click();

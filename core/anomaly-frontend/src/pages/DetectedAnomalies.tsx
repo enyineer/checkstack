@@ -216,7 +216,7 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
     {
       id: "started",
       header: "Started",
-      desktopOnly: true,
+      priority: "low",
       cell: (anomaly) => (
         <DateTimeText
           value={anomaly.startedAt}
@@ -311,6 +311,7 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
       >
         {({ items }) => (
           <DataTable
+            noun={{ singular: "anomaly", plural: "anomalies" }}
             data={items}
             columns={columns}
             getRowId={(anomaly) => anomaly.id}

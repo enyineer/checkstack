@@ -43,7 +43,6 @@ import {
   LoadingSpinner,
   StatusBadge,
   EmptyState,
-  ListEmptyState,
   QueryBoundary,
   QueryErrorState,
   Skeleton,
@@ -215,8 +214,8 @@ const SloDetailPageContent: React.FC = () => {
   if (objectiveQuery.state !== "ready" || !objectiveQuery.data) {
     return (
       <PageLayout title="SLO Detail">
-        <ListEmptyState
-          resource="SLO"
+        <EmptyState
+          title="SLO not found"
           description="This SLO does not exist or has been deleted. It may have been removed by another user or via GitOps."
           icon={<Target className="h-10 w-10" />}
         />

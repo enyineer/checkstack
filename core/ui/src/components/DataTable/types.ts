@@ -1,5 +1,8 @@
 import type * as React from "react";
 import type { SortValue } from "./helpers";
+import type { ListView } from "./DataTableFilterBar";
+import type { ListColumns, ListNoun } from "./list-columns";
+import type { ColumnPriority } from "./table-layout.logic";
 import type {
   DataTableColumnFilter,
   DataTableFacet,
@@ -8,8 +11,8 @@ import type {
 } from "./facets.logic";
 
 /**
- * A single column of a {@link DataTable}. Rendering stays fully caller-owned
- * via {@link DataTableColumn.cell}; the table only adds sort + search on top.
+ * A column of a list that still draws its own card (`renderMobileCard`). New
+ * lists describe their columns by what they are, see {@link ListColumns}.
  */
 export interface DataTableColumn<TData>
   extends DataTableColumnFilter<TData> {
@@ -43,25 +46,29 @@ export interface DataTableColumn<TData>
   truncate?: boolean;
   /**
    * The column's width as a CSS length (`"14rem"`). Use this, not a `w-*`
-   * class in `headClassName`: the table derives its minimum width from it, so
-   * it scrolls sideways on a narrow screen instead of squeezing the other
-   * columns to nothing. A column without one is flexible and takes the spare
-   * width (never less than `FLEX_COLUMN_MIN`).
+   * class in `headClassName`: the table reads it to know which columns fit. A
+   * column without one is flexible and takes the spare width.
    */
   width?: string;
   /** Extra class names for the `<th>` (e.g. text alignment). */
   headClassName?: string;
   /** Extra class names for the `<td>`. */
   cellClassName?: string;
-  /** Hide this (lower-priority) column below the `md` breakpoint. */
-  desktopOnly?: boolean;
+  /**
+   * When the table gets narrow, `low` columns disappear first, then `medium`
+   * ones. Default `high`: the column stays.
+   */
+  priority?: ColumnPriority;
 }
 
-export interface DataTableProps<TData> {
+interface DataTableBaseProps<TData, TView extends string> {
   /** The full row set (unfiltered, unsorted). */
   data: TData[];
-  /** Column definitions, in display order. */
-  columns: DataTableColumn<TData>[];
+  /**
+   * What the list holds. It words "No systems match", the search box and the
+   * accessible name of the table.
+   */
+  noun: ListNoun;
   /** Stable id for a row (used as the React key and for sort stability). */
   getRowId: (row: TData) => string;
   /**
@@ -69,7 +76,18 @@ export interface DataTableProps<TData> {
    * `searchValue`, `false` otherwise.
    */
   searchable?: boolean;
-  /** Placeholder for the search box. */
+  /**
+   * Which part of the list is shown, always the first control above the table.
+   * The page header has no place for it.
+   */
+  view?: ListView<TView>;
+  /**
+   * Something outside the table narrows the rows (a system in the URL, filters
+   * the page draws itself), so an empty `data` means "nothing matches", not
+   * "nothing exists". Pass `onClearFilters` to offer the way back.
+   */
+  narrowed?: boolean;
+  /** Placeholder for the search box. Default "Search {plural}". */
   searchPlaceholder?: string;
   /**
    * "Narrow by one dimension" selects for a dimension NO SINGLE COLUMN owns -
@@ -104,6 +122,11 @@ export interface DataTableProps<TData> {
    * state; supply it when the state is controlled.
    */
   onClearFilters?: () => void;
+  /**
+   * Offer sorting. Default `true`. Turn it off when `data` is one page of a
+   * longer list, where sorting would only order that page.
+   */
+  sortable?: boolean;
   /** Initial sort. */
   defaultSort?: { columnId: string; direction: "asc" | "desc" };
   /** Called when a row is clicked (e.g. to open a detail drawer). */
@@ -120,13 +143,6 @@ export interface DataTableProps<TData> {
     row: TData,
   ) => { selected?: boolean } & React.HTMLAttributes<HTMLTableRowElement>;
   /**
-   * Render a row as a stacked card on narrow (`< sm`) viewports. When provided,
-   * the desktop table hides below `sm` and these cards show instead, driven by
-   * the same filtered + sorted rows. Omit to keep the table (with horizontal
-   * scroll) at every width.
-   */
-  renderMobileCard?: (row: TData) => React.ReactNode;
-  /**
    * Extra content shown in the toolbar, RIGHT-ALIGNED away from the filters.
    * For actions - an "Add" button, an export - not for filtering: a filter
    * pushed over here reads as unrelated to the controls it belongs with.
@@ -138,10 +154,17 @@ export interface DataTableProps<TData> {
    * resolved") and so cannot be a facet.
    */
   filterExtras?: React.ReactNode;
-  /** Shown when `data` is empty (before any search). */
+  /**
+   * Shown when there is no row at all: what the thing is and how to get the
+   * first one. When a filter hides the rows, the table shows its own "No
+   * {plural} match" with "Clear filters".
+   */
   emptyState?: React.ReactNode;
-  /** Shown when a search/filter leaves no rows. */
-  noResultsState?: React.ReactNode;
+  /**
+   * One sentence under "No {plural} match", when something besides the filters
+   * hides rows: "Resolved incidents are hidden."
+   */
+  noResultsHint?: string;
   /**
    * Wrap the table in an opaque, bordered `bg-card` surface. Defaults to
    * `true` - this is the readable, non-transparent panel look.
@@ -156,3 +179,35 @@ export interface DataTableProps<TData> {
   /** Extra class names for the outer wrapper. */
   className?: string;
 }
+
+/** Rows the reader can tick, for an action on several at once. */
+export interface ListSelection<TData> {
+  selected: ReadonlySet<string>;
+  onChange: (selected: Set<string>) => void;
+  /** Rows the reader may not change have no checkbox. Default: every row. */
+  canSelect?: (row: TData) => boolean;
+}
+
+export type DataTableProps<
+  TData,
+  TView extends string = string,
+> = DataTableBaseProps<TData, TView> &
+  (
+    | {
+        /** The columns by what they are; see {@link ListColumns}. */
+        columns: ListColumns<TData>;
+        /** Checkboxes, with "select all" in both layouts. */
+        selection?: ListSelection<TData>;
+        renderMobileCard?: never;
+      }
+    | {
+        /** Columns in display order, for a list that draws its own card. */
+        columns: readonly DataTableColumn<TData>[];
+        selection?: never;
+        /**
+         * The row as a card, shown when the table does not fit. Without it the
+         * table scrolls sideways.
+         */
+        renderMobileCard?: (row: TData) => React.ReactNode;
+      }
+  );

@@ -33,7 +33,6 @@ import {
   useConfirm,
   DataTable,
   EmptyState,
-  ListEmptyState,
   LoadingSpinner,
   PageLayout,
   Panel,
@@ -374,10 +373,10 @@ const SlosPageContent: React.FC = () => {
       >
         {() => (
         <DataTable
+          noun={{ singular: "SLO", plural: "SLOs" }}
           data={rows}
           columns={columns}
           getRowId={(row) => row.objective.id}
-          searchable={rows.length > 0}
           searchPlaceholder="Search SLOs..."
           emptyState={
             <EmptyState
@@ -393,12 +392,6 @@ const SlosPageContent: React.FC = () => {
                   </Button>
                 ) : undefined
               }
-            />
-          }
-          noResultsState={
-            <ListEmptyState
-              resource="SLOs"
-              description="No SLOs match your search."
             />
           }
           renderMobileCard={(row) => (

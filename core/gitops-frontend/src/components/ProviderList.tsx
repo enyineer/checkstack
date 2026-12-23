@@ -293,6 +293,7 @@ export const ProviderList = () => {
             />
           ) : (
             <DataTable
+              noun={{ singular: "GitOps source", plural: "GitOps sources" }}
               data={providerRows}
               columns={columns}
               getRowId={({ provider }) => provider.id}

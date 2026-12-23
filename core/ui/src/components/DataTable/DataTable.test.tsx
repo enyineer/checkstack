@@ -15,12 +15,13 @@ const columns: DataTableColumn<Row>[] = [
   { id: "status", header: "Status", width: "5rem", cell: () => "ok" },
   { id: "name", header: "Name", cell: (row) => row.name },
 ];
+const noun = { singular: "row", plural: "rows" };
 const data: Row[] = [{ id: "1", name: "First" }];
 
 describe("DataTable fixedLayout", () => {
   it("sizes columns from their declared width when set", () => {
     const { container } = render(
-      <DataTable data={data} columns={columns} getRowId={(row) => row.id} fixedLayout />,
+      <DataTable data={data} columns={columns} getRowId={(row) => row.id} noun={noun} fixedLayout />,
     );
     expect(container.querySelector("table")?.className).toContain("table-fixed");
     expect(container.querySelector("th")?.style.width).toBe("5rem");
@@ -28,16 +29,15 @@ describe("DataTable fixedLayout", () => {
 
   it("never gets narrower than its columns, so a narrow screen scrolls instead of squeezing", () => {
     const { container } = render(
-      <DataTable data={data} columns={columns} getRowId={(row) => row.id} fixedLayout />,
+      <DataTable data={data} columns={columns} getRowId={(row) => row.id} noun={noun} fixedLayout />,
     );
     const table = container.querySelector("table");
-    expect(table?.className).toContain("min-w-[var(--dt-min)]");
-    expect(table?.style.getPropertyValue("--dt-min")).toBe("calc(5rem + 12rem)");
+    expect(table?.style.minWidth).toBe("calc(5rem + 12rem)");
   });
 
   it("keeps the content-sized layout by default", () => {
     const { container } = render(
-      <DataTable data={data} columns={columns} getRowId={(row) => row.id} />,
+      <DataTable data={data} columns={columns} getRowId={(row) => row.id} noun={noun} />,
     );
     expect(container.querySelector("table")?.className).not.toContain("table-fixed");
   });
@@ -65,7 +65,7 @@ describe("DataTable onRowClick", () => {
       <DataTable
         data={data}
         columns={withControls}
-        getRowId={(row) => row.id}
+        getRowId={(row) => row.id} noun={noun}
         onRowClick={onRowClick}
       />,
     );

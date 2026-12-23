@@ -197,7 +197,7 @@ const updatesContract: { getUpdatesSettings: ContractProcedureBuilderWithOutput<
 
 ### updatesRoutes
 ```ts
-const updatesRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "updates"; readonly group: "platform"; readonly label: "Updates"; readonly description: "Check for Checkstack updates. The outbound proxy for calls to the public internet lives on its own page."; readonly icon: "CircleArrowUp"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly [" ...[len=2947 sha1=20c35aea5573]
+const updatesRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "updates"; readonly group: "platform"; readonly label: "Updates"; readonly description: "Check for Checkstack updates. The outbound proxy for calls to the public internet lives on its own page."; readonly icon: "CircleArrowUp"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly [" ...[len=2942 sha1=cefa2a94b64e]
 ```
 
 ### updatesSettings
@@ -207,7 +207,7 @@ const updatesSettings: SettingsDefinition<z.ZodObject<{ enabled: z.ZodDefault<z.
 
 ### updatesSettingsPage
 ```ts
-const updatesSettingsPage: { readonly pluginId: string; readonly id: "updates"; readonly group: "platform"; readonly label: "Updates"; readonly description: "Check for Checkstack updates. The outbound proxy for calls to the public internet lives on its own page."; readonly icon: "CircleArrowUp"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly ["update", "upgrade", "rel ...[len=2921 sha1=88239262adcd]
+const updatesSettingsPage: { readonly pluginId: string; readonly id: "updates"; readonly group: "platform"; readonly label: "Updates"; readonly description: "Check for Checkstack updates. The outbound proxy for calls to the public internet lives on its own page."; readonly icon: "CircleArrowUp"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly ["update", "upgrade", "rel ...[len=2916 sha1=ff3a01e583d5]
 ```
 
 ### updatesTarget

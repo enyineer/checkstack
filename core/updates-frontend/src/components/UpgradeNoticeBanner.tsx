@@ -4,7 +4,7 @@ import { Sparkles, TriangleAlert, X } from "lucide-react";
 import { resolveRoute } from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { useTipState } from "@checkstack/tips-frontend";
-import { IconButton } from "@checkstack/ui";
+import { IconButton, linkClass } from "@checkstack/ui";
 import {
   pluginMetadata,
   UpdatesApi,
@@ -51,7 +51,7 @@ function UpgradeNoticeStrip({
           {upgradeBannerText({ entries })}{" "}
           <Link
             to={`${resolveRoute(updatesRoutes.routes.settings)}#last-upgrade`}
-            className="text-link hover:underline"
+            className={linkClass}
           >
             See what changed
           </Link>

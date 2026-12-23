@@ -7,7 +7,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./Select";
+import { countLabel } from "@checkstack/common";
 import { cn } from "../utils";
+import type { ListNoun } from "./DataTable/list-columns";
+
+/** The sizes on offer, smallest first, with the current one among them. */
+export function pageSizeOptions({
+  pageSizes,
+  limit,
+}: {
+  pageSizes: readonly number[];
+  limit: number;
+}): number[] {
+  return [...new Set([...pageSizes, limit])].toSorted((a, b) => a - b);
+}
 
 export interface PaginationProps {
   /** Current page (1-indexed) */
@@ -20,7 +33,10 @@ export interface PaginationProps {
   total?: number;
   /** Items per page (for page size selector) */
   limit?: number;
-  /** Available page sizes */
+  /**
+   * Page sizes to choose from. The current `limit` is always one of them, so
+   * the box is never blank.
+   */
   pageSizes?: number[];
   /** Callback when page size changes */
   onPageSizeChange?: (limit: number) => void;
@@ -28,6 +44,8 @@ export interface PaginationProps {
   showPageSize?: boolean;
   /** Show total items count */
   showTotal?: boolean;
+  /** What is counted, for the total: "3 incidents". Default "items". */
+  noun?: ListNoun;
   /** Additional class name */
   className?: string;
 }
@@ -62,6 +80,7 @@ export function Pagination({
   onPageSizeChange,
   showPageSize = false,
   showTotal = false,
+  noun = { singular: "item", plural: "items" },
   className,
 }: PaginationProps) {
   const hasPrev = page > 1;
@@ -126,7 +145,7 @@ export function Pagination({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {pageSizes.map((size) => (
+                {pageSizeOptions({ pageSizes, limit }).map((size) => (
                   <SelectItem key={size} value={String(size)}>
                     {size}
                   </SelectItem>
@@ -138,7 +157,7 @@ export function Pagination({
 
         {showTotal && total !== undefined && (
           <span className="text-sm text-muted-foreground">
-            {total} {total === 1 ? "item" : "items"}
+            {countLabel({ count: total, ...noun })}
           </span>
         )}
       </div>

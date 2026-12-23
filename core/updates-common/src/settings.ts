@@ -24,7 +24,7 @@ export const updatesSettingsPage = defineSettingsPage({
       id: "update-check",
       label: "Update check",
       description:
-        "Whether this instance checks GitHub for a newer Checkstack release, and which releases count.",
+        "Whether Checkstack checks GitHub for a newer Checkstack release, and which releases count.",
       keywords: ["version", "release", "upgrade", "notify"],
       gate: { procedure: updatesContract.updateUpdatesSettings },
       fields: settingsFieldsFromSchema({ schema: updatesSettings.schema }),
@@ -39,7 +39,7 @@ export const updatesSettingsPage = defineSettingsPage({
     {
       id: "last-upgrade",
       label: "What changed",
-      description: "What the last upgrade changed for this instance.",
+      description: "What works differently since the last upgrade.",
       keywords: ["upgrade", "migration", "new", "changes", "1.0"],
       gate: { procedure: updatesContract.getUpgradeSummary },
       fields: [],

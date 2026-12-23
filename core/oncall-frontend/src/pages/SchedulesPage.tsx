@@ -20,7 +20,6 @@ import {
   Button,
   DataTable,
   EmptyState,
-  ListEmptyState,
   LoadingSpinner,
   PageLayout,
   QueryBoundary,
@@ -147,8 +146,8 @@ const SchedulesPageContent: React.FC = () => {
       >
         {() => (
           <DataTable
+            noun={{ singular: "on-call schedule", plural: "on-call schedules" }}
             data={schedules}
-            searchable={schedules.length > 0}
             columns={columns}
             getRowId={(s) => s.id}
             searchPlaceholder="Search schedules..."
@@ -167,12 +166,6 @@ const SchedulesPageContent: React.FC = () => {
                     </Button>
                   ) : undefined
                 }
-              />
-            }
-            noResultsState={
-              <ListEmptyState
-                resource="schedules"
-                description="No schedules match your search."
               />
             }
             renderMobileCard={(s) => (

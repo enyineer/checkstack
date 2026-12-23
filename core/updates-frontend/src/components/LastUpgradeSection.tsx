@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
-import { Badge, SettingsSection, Subheading, formatDateTime } from "@checkstack/ui";
+import { Badge, SettingsSection, Subheading, formatDateTime, linkClass } from "@checkstack/ui";
 import { UpdatesApi } from "@checkstack/updates-common";
 
 /** What the last upgrade changed for this instance. Absent when it was never upgraded. */
@@ -21,7 +21,7 @@ export function LastUpgradeSection(): React.ReactElement | null {
       }
     >
       {entries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nothing works differently on this instance.</p>
+        <p className="text-sm text-muted-foreground">Nothing works differently for you.</p>
       ) : (
         <ul className="divide-y divide-border">
           {entries.map((entry) => (
@@ -33,7 +33,7 @@ export function LastUpgradeSection(): React.ReactElement | null {
               <p className="text-sm text-muted-foreground">
                 {entry.body}{" "}
                 {entry.link && (
-                  <Link to={entry.link.href} className="text-link hover:underline">
+                  <Link to={entry.link.href} className={linkClass}>
                     {entry.link.label}
                   </Link>
                 )}

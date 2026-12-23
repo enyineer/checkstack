@@ -459,6 +459,7 @@ const AnnouncementManageContent: React.FC = () => {
           isEmpty={() => announcements.length === 0}
         >
           {() => (<DataTable
+            noun={{ singular: "announcement", plural: "announcements" }}
             data={listedAnnouncements}
             columns={columns}
             getRowId={(a) => a.id}
@@ -476,18 +477,6 @@ const AnnouncementManageContent: React.FC = () => {
             // at all" case is handled above, before the table renders, so this
             // table deliberately declares NO `emptyState` - declaring one
             // would win over this branch once filters empty the row set.
-            noResultsState={
-              <EmptyState
-                icon={<Megaphone className="size-10" />}
-                title="No announcements match your filters"
-                description="Nothing in this list matches the current search and filter combination."
-                actions={
-                  <Button variant="secondary" onClick={filters.clear}>
-                    Clear filters
-                  </Button>
-                }
-              />
-            }
             getRowProps={() => ({
               className: "transition-colors hover:bg-surface-inset",
             })}

@@ -18,7 +18,8 @@ export interface CatalogBrowseToolbarProps {
   /** Live filter state (drives the controls; typing must feel instant). */
   filters: DataTableFilterState;
   onFiltersChange: (next: DataTableFilterState) => void;
-  onClear: () => void;
+  /** Leave it out while the list says "No systems match", which has the button. */
+  onClear?: () => void;
   /** Groups offered by the group control. */
   groups: Group[];
   /** `key=value` tokens offered by the tag control (empty hides it). */

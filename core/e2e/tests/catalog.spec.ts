@@ -1,5 +1,6 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
+import { listOf, listRow } from "./support/lists";
 
 /**
  * Systems & Catalog E2E. Drives the real authenticated app (admin session via
@@ -115,7 +116,7 @@ test.describe("Systems & Catalog", () => {
     // desktop `<table>`: the ResponsiveTable also renders a display:none
     // MobileCardList with the same name/description, so an unscoped getByText
     // would match both DOM nodes and trip Playwright strict mode.
-    const managementTable = page.getByRole("table");
+    const managementTable = listOf(page);
     await expect(managementTable.getByText(SYSTEM_NAME)).toBeVisible();
     await expect(managementTable.getByText(SYSTEM_DESCRIPTION)).toBeVisible();
 
@@ -140,7 +141,7 @@ test.describe("Systems & Catalog", () => {
     // The first system must already be present from the previous test. Scope to
     // the desktop `<table>`: the ResponsiveTable's display:none MobileCardList
     // holds a duplicate of the name, which would otherwise trip strict mode.
-    const managementTable = page.getByRole("table");
+    const managementTable = listOf(page);
     await expect(managementTable.getByText(SYSTEM_NAME)).toBeVisible();
 
     await page.getByRole("link", { name: "Add system", exact: true }).click();
@@ -234,7 +235,7 @@ test.describe("Systems & Catalog", () => {
     // Longer timeout: under parallel load the list refetch after Save can take
     // a beat longer than the default expect timeout.
     await expect(
-      page.getByRole("table").getByText(SYSTEM_NAME_UPDATED),
+      listOf(page).getByText(SYSTEM_NAME_UPDATED),
     ).toBeVisible({ timeout: 15_000 });
   });
 
@@ -264,7 +265,7 @@ test.describe("Systems & Catalog", () => {
     // Our new group is listed. Scope the name to the desktop table (the
     // MobileCardList duplicates it in the DOM) and to our namespaced name only -
     // the shared DB may hold other groups, so we never assert global state.
-    await expect(page.getByRole("table").getByText(GROUP_NAME)).toBeVisible();
+    await expect(listOf(page).getByText(GROUP_NAME)).toBeVisible();
   });
 
   test("assigns a system to a group via the Groups-tab picker", async ({
@@ -308,7 +309,7 @@ test.describe("Systems & Catalog", () => {
     await editor.getByRole("button", { name: "Add environment" }).click();
     await expect(page).toHaveURL(/\/systems\/environments$/, { timeout: NAV_TIMEOUT });
     // Scope to the desktop table (the MobileCardList duplicates the name).
-    await expect(page.getByRole("table").getByText(ENV_NAME)).toBeVisible();
+    await expect(listOf(page).getByText(ENV_NAME)).toBeVisible();
 
     // Attach the system to it from the configure-mode systems table's
     // Environment picker.
@@ -332,10 +333,7 @@ test.describe("Systems & Catalog", () => {
     // in a popover, so open the env row's pill to reveal the member name. Scope
     // to the desktop table (the MobileCardList duplicates the row).
     await page.goto("/systems/environments");
-    const envRow = page
-      .getByRole("table")
-      .getByRole("row")
-      .filter({ hasText: ENV_NAME });
+    const envRow = listRow({ page, text: ENV_NAME });
     await envRow
       .getByRole("button", { name: /systems?, show list$/ })
       .click();
@@ -367,7 +365,7 @@ test.describe("Systems & Catalog", () => {
 
     // The filtered-empty state appears with a clear-filters affordance.
     await expect(
-      page.getByText("No systems match the current search and filters."),
+      page.getByText("No systems match", { exact: true }),
     ).toBeVisible();
     const clear = page.getByRole("button", { name: "Clear filters" });
     await expect(clear).toBeVisible();
@@ -377,7 +375,7 @@ test.describe("Systems & Catalog", () => {
     // re-expand before asserting the row link is browsable again.
     await clear.click();
     await expect(
-      page.getByText("No systems match the current search and filters."),
+      page.getByText("No systems match", { exact: true }),
     ).toHaveCount(0);
     await expandBrowseSections(page);
     // `.last()`: the sidebar's Recent list may repeat the name before the row.
@@ -391,7 +389,7 @@ test.describe("Systems & Catalog", () => {
 
     // Scope to the desktop table (the MobileCardList duplicates the name).
     await expect(
-      page.getByRole("table").getByText(SYSTEM_NAME_UPDATED),
+      listOf(page).getByText(SYSTEM_NAME_UPDATED),
     ).toBeVisible();
 
     await page
@@ -411,7 +409,7 @@ test.describe("Systems & Catalog", () => {
     // DB may still hold rows created by other parallel specs, so we never assert
     // a global empty state.
     await expect(
-      page.getByRole("table").getByText(SYSTEM_NAME_UPDATED),
+      listOf(page).getByText(SYSTEM_NAME_UPDATED),
     ).toHaveCount(0);
   });
 });

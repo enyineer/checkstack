@@ -22,10 +22,12 @@ const Demo = () => {
       total={234}
       limit={limit}
       onPageSizeChange={setLimit}
+      noun={{ singular: "incident", plural: "incidents" }}
       showPageSize
       showTotal
     />
   );
 };
 
+/** 20 is not one of the offered sizes and still shows. */
 export const Default: Story = { render: () => <Demo /> };

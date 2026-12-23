@@ -306,6 +306,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
           </Alert>
           {canReadUsers ? (
             <DataTable
+              noun={{ singular: "user", plural: "users" }}
               data={users}
               columns={columns}
               getRowId={(user) => user.id}
@@ -316,11 +317,6 @@ export const UsersTab: React.FC<UsersTabProps> = ({
               })}
               emptyState={
                 <p className="text-muted-foreground">No users found.</p>
-              }
-              noResultsState={
-                <p className="text-muted-foreground">
-                  No users match your search.
-                </p>
               }
               renderMobileCard={(user) => (
                 <div className="group">

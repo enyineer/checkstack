@@ -1,0 +1,189 @@
+import * as React from "react";
+import type { StatusOrNeutral } from "@checkstack/common";
+import type { DateInput } from "../../formatting";
+import { DateTimeText, type DateTimeTextMode } from "../DateTimeText";
+import type { RowActionSet } from "../RowActions";
+import type { DataTableColumnFilter } from "./facets.logic";
+import type { SortValue } from "./helpers";
+import type { ColumnPriority } from "./table-layout.logic";
+
+/**
+ * A width as data, so the table can tell what fits before it draws anything. It
+ * is the least the column gets; a longer word or badge still makes it wider.
+ */
+export type ColumnWidth = `${number}rem`;
+
+/** What a list is about, in the plural as people say it ("system", "systems"). */
+export interface ListNoun {
+  singular: string;
+  /** Written out, never built by adding an "s". */
+  plural: string;
+}
+
+/** The name of a row: the first column people read and the title of its card. */
+export interface ListNameColumn<TData> {
+  /** Column id, for a saved sort. Default `name`. */
+  id?: string;
+  /** Default "Name". */
+  header?: string;
+  /**
+   * The name as plain text. It is the title (two lines at most), what the
+   * search and the sort use, and what a screen reader hears after "Edit".
+   */
+  text: (row: TData) => string;
+  /** Where the name leads. Omit it when the row opens in place (`onRowClick`). */
+  to?: (row: TData) => string | undefined;
+  /** One muted line under the name. */
+  description?: (row: TData) => React.ReactNode;
+  /** A small mark behind the name: "Managed in Git", a severity. */
+  badge?: (row: TData) => React.ReactNode;
+  /** The least width of the column. Default 16rem. */
+  width?: ColumnWidth;
+}
+
+/** The status of a row: the first column, and the line under the name on a card. */
+export type ListStatusColumn<TData> = DataTableColumnFilter<TData> & {
+  /** Column id, for a saved sort or filter. Default `status`. */
+  id?: string;
+  /** Default "Status". */
+  header?: string;
+  /** Sort by how bad it is, not by the word. */
+  sortValue?: (row: TData) => SortValue;
+  /** Default 8rem. */
+  width?: ColumnWidth;
+} & (
+    | {
+        /** The status glyph and its word. */
+        value: (row: TData) => { status: StatusOrNeutral; word: string };
+        cell?: never;
+      }
+    | {
+        /** Something of your own, such as badges from other plugins. */
+        cell: (row: TData) => React.ReactNode;
+        value?: never;
+      }
+  );
+
+/** Any other column. */
+export interface ListFactColumn<TData> extends DataTableColumnFilter<TData> {
+  /** Stable, unique id. Also the URL parameter of its filter. */
+  id: string;
+  /** Plain text: it is the column heading and the label on the card. */
+  header: string;
+  cell: (row: TData) => React.ReactNode;
+  /**
+   * What happens when the table gets narrow: `low` columns disappear first,
+   * then `medium` ones. A `high` column stays; when it no longer fits, the
+   * list becomes cards.
+   */
+  priority: ColumnPriority;
+  /** Show it on the card as "label: value". A card holds the first three. */
+  card: boolean;
+  /** Default 8rem. */
+  width?: ColumnWidth;
+  /** Right-aligned, equal-width digits. */
+  numeric?: boolean;
+  sortValue?: (row: TData) => SortValue;
+  searchValue?: (row: TData) => string;
+}
+
+/**
+ * The columns of a list, by what they are. The table puts them in order
+ * (status, name, facts, actions) and builds the card from the same slots, so a
+ * list cannot be written without a name or with a card that differs from it.
+ */
+export interface ListColumns<TData> {
+  name: ListNameColumn<TData>;
+  status?: ListStatusColumn<TData>;
+  /** In reading order: what it belongs to, the owning team, the time. */
+  facts?: readonly ListFactColumn<TData>[];
+  /**
+   * What can be done with a row: `primary` is an icon in the table and a
+   * labeled button on the card, `more` is the "..." menu. Return nothing for a
+   * row the reader may not change; the column disappears when no row has any.
+   */
+  actions?: (row: TData) => RowActionSet | undefined;
+}
+
+/** How many facts a card shows. */
+export const CARD_FACT_LIMIT = 3;
+
+/** The facts on the card, in column order. */
+export function cardFacts<TData>({
+  facts,
+}: {
+  facts: readonly ListFactColumn<TData>[];
+}): ListFactColumn<TData>[] {
+  return facts.filter((fact) => fact.card).slice(0, CARD_FACT_LIMIT);
+}
+
+/** What a ready-made column lets you change. */
+type FactOverrides<TData> = Partial<
+  Pick<ListFactColumn<TData>, "id" | "priority" | "card" | "width">
+>;
+
+/**
+ * The owning teams of a row, called "Owning team" everywhere. It is one of the
+ * first columns to go when space gets short.
+ */
+export function teamColumn<TData>({
+  teams,
+  ...overrides
+}: {
+  /** Team names. */
+  teams: (row: TData) => readonly string[];
+} & FactOverrides<TData>): ListFactColumn<TData> {
+  const names = (row: TData) => teams(row).join(", ");
+  return {
+    id: "team",
+    header: "Owning team",
+    priority: "low",
+    card: true,
+    width: "10rem",
+    sortValue: (row) => names(row) || undefined,
+    searchValue: names,
+    cell: (row) =>
+      names(row) ? (
+        <span className="line-clamp-2" title={names(row)}>
+          {names(row)}
+        </span>
+      ) : (
+        <span className="text-muted-foreground">No owning team</span>
+      ),
+    ...overrides,
+  };
+}
+
+/** A point in time. The header says what happened: "Started", "Last run". */
+export function timeColumn<TData>({
+  value,
+  empty = "Never",
+  mode = "relative",
+  ...column
+}: {
+  id: string;
+  header: string;
+  value: (row: TData) => DateInput | null | undefined;
+  /** Shown without a time. Default "Never". */
+  empty?: string;
+  mode?: DateTimeTextMode;
+} & FactOverrides<TData>): ListFactColumn<TData> {
+  return {
+    priority: "medium",
+    card: true,
+    width: "8rem",
+    sortValue: (row) => {
+      const at = value(row);
+      return at === null || at === undefined ? undefined : new Date(at).getTime();
+    },
+    cell: (row) => {
+      const at = value(row);
+      return at === null || at === undefined ? (
+        <span className="text-muted-foreground">{empty}</span>
+      ) : (
+        <DateTimeText value={at} mode={mode} className="text-muted-foreground" />
+      );
+    },
+    ...column,
+  };
+}

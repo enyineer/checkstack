@@ -6,7 +6,6 @@ import {
   Checkbox,
   DataTable,
   type DataTableColumn,
-  ListEmptyState,
   RowAction,
   RowActions,
   Skeleton,
@@ -361,23 +360,16 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
         groupIds={NO_GROUP_IDS}
       >
         <DataTable
+          noun={{ singular: "system", plural: "systems" }}
           data={systems}
           columns={columns}
           getRowId={(system) => system.id}
           searchable={false}
+          // The search sits above the tabs. "None yet" is handled above.
+          narrowed
+          onClearFilters={props.onClearFilters}
           defaultSort={{ columnId: "name", direction: "asc" }}
           getRowProps={(system) => ({ selected: selected.has(system.id) })}
-          noResultsState={
-            <ListEmptyState
-              resource="systems"
-              description="No systems match the current search and filters."
-              actions={
-                <Button variant="secondary" onClick={props.onClearFilters}>
-                  Clear filters
-                </Button>
-              }
-            />
-          }
           renderMobileCard={(system) => (
             <SystemMobileCard
               system={system}

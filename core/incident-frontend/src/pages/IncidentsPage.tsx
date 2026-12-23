@@ -202,6 +202,8 @@ const IncidentsPageContent: React.FC = () => {
     );
   const isMobile = useIsMobile();
   const systemFilter = readSystemFilter({ searchParams });
+  const showAllSystems = () =>
+    setSearchParams(withoutSystemFilter({ searchParams }), { replace: true });
 
   const confirm = useConfirm();
 
@@ -677,11 +679,7 @@ const IncidentsPageContent: React.FC = () => {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
-              setSearchParams(withoutSystemFilter({ searchParams }), {
-                replace: true,
-              });
-            }}
+            onClick={showAllSystems}
           >
             Show all systems
           </Button>
@@ -749,12 +747,13 @@ const IncidentsPageContent: React.FC = () => {
 
           <FollowStatesProvider items={followItems}>
             <DataTable
+              noun={{ singular: "incident", plural: "incidents" }}
               data={incidents}
               columns={columns}
               getRowId={(incident) => incident.id}
               filters={filters.state}
               onFiltersChange={filters.setState}
-              onClearFilters={filters.clear}
+              onClearFilters={filters.active ? filters.clear : showAllSystems}
               // "Show resolved" WIDENS the list (rows the endpoint excludes by
               // default), so it is not a facet; it sits beside the filters.
               filterExtras={
@@ -771,50 +770,36 @@ const IncidentsPageContent: React.FC = () => {
                 selected: selectedIds.has(incident.id),
                 className: "hover:bg-surface-inset",
               })}
-              // The list arrives already narrowed by the server, so an empty
-              // `data` means either "none exist" or "none match". Suppressing
-              // `emptyState` while a filter is active is what tells them apart.
+              // The system filter sits above the table, which cannot see it.
+              narrowed={systemFilter !== undefined}
+              noResultsHint={showResolved ? undefined : "Resolved incidents are hidden."}
               emptyState={
-                filters.active || systemFilter ? undefined : (
-                  <EmptyState
-                    icon={<AlertTriangle className="size-10" />}
-                    title={
-                      listScope === "visible"
-                        ? showResolved
-                          ? "No incidents you can see"
-                          : "No open incidents you can see"
-                        : showResolved
-                          ? "No incidents"
-                          : "No open incidents"
-                    }
-                    description={
-                      canCreate
-                        ? "Incidents record real outages that users notice. Failed health checks never open one, so report it yourself when something is actually broken."
-                        : listScope === "visible"
-                          ? "Nothing you can see is being reported right now."
-                          : "Nothing is being reported right now."
-                    }
-                    ownsCreateAction
-                    actions={
-                      canCreate ? (
-                        <Button onClick={handleCreate}>
-                          <Plus className="mr-2 h-4 w-4" />
-                          Report incident
-                        </Button>
-                      ) : undefined
-                    }
-                  />
-                )
-              }
-              noResultsState={
                 <EmptyState
                   icon={<AlertTriangle className="size-10" />}
-                  title="No incidents match your filters"
-                  description="Resolved incidents are hidden unless you ask for them."
+                  title={
+                    listScope === "visible"
+                      ? showResolved
+                        ? "No incidents you can see"
+                        : "No open incidents you can see"
+                      : showResolved
+                        ? "No incidents"
+                        : "No open incidents"
+                  }
+                  description={
+                    canCreate
+                      ? "Incidents record real outages that users notice. Failed health checks never open one, so report it yourself when something is actually broken."
+                      : listScope === "visible"
+                        ? "Nothing you can see is being reported right now."
+                        : "Nothing is being reported right now."
+                  }
+                  ownsCreateAction
                   actions={
-                    <Button variant="secondary" onClick={filters.clear}>
-                      Clear filters
-                    </Button>
+                    canCreate ? (
+                      <Button onClick={handleCreate}>
+                        <Plus className="mr-2 h-4 w-4" />
+                        Report incident
+                      </Button>
+                    ) : undefined
                   }
                 />
               }

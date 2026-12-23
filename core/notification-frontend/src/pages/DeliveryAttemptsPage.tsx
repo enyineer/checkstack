@@ -304,6 +304,7 @@ export const DeliveryAttemptsSection = () => {
           </div>
 
           <DataTable
+            noun={{ singular: "delivery", plural: "deliveries" }}
             data={attempts}
             columns={columns}
             getRowId={(attempt) => attempt.id}

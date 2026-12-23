@@ -36,6 +36,7 @@ import {
   RowActions,
   RowAction,
   LoadingSpinner,
+  NoResultsState,
   useConfirm,
   Accordion,
   AccordionItem,
@@ -334,7 +335,7 @@ const AutomationListContent: React.FC = () => {
     {
       id: "triggers",
       width: "14rem",
-      desktopOnly: true,
+      priority: "low",
       header: "Triggers",
       cell: (automation) => (
         <div className="flex flex-wrap gap-1">
@@ -369,7 +370,7 @@ const AutomationListContent: React.FC = () => {
     {
       id: "updated",
       width: "9rem",
-      desktopOnly: true,
+      priority: "low",
       header: "Updated",
       sortValue: (automation) => new Date(automation.updatedAt).getTime(),
       cell: (automation) => (
@@ -575,7 +576,9 @@ const AutomationListContent: React.FC = () => {
             )}
             isEmpty={(data) => data.items.length === 0}
           >
-            {() => (<Accordion
+            {() => groups.length === 0 ? (
+              <NoResultsState resource="automations" embedded onClear={filters.clear} />
+            ) : (<Accordion
               type="multiple"
               value={openGroups}
               onValueChange={onOpenGroupsChange}
@@ -605,6 +608,7 @@ const AutomationListContent: React.FC = () => {
                   </AccordionTrigger>
                   <AccordionContent className="px-0 pb-0">
                     <DataTable
+                      noun={{ singular: "automation", plural: "automations" }}
                       data={group.items}
                       columns={columns}
                       getRowId={(automation) => automation.id}

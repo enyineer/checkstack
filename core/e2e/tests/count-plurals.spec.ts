@@ -3,6 +3,7 @@ import path from "node:path";
 import { Client } from "pg";
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
+import { listOf } from "./support/lists";
 
 /**
  * Browser verification for the count-plural fix, with screenshots.
@@ -163,7 +164,7 @@ test.describe("count plurals", () => {
     });
 
     await page.goto("/systems?configure=1", { timeout: NAV });
-    await expect(page.getByRole("table").getByText(SYSTEM_NAME)).toBeVisible({
+    await expect(listOf(page).getByText(SYSTEM_NAME)).toBeVisible({
       timeout: NAV,
     });
 

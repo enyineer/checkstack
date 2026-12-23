@@ -19,7 +19,6 @@ import {
   Button,
   DataTable,
   EmptyState,
-  ListEmptyState,
   LoadingSpinner,
   PageLayout,
   QueryBoundary,
@@ -136,8 +135,8 @@ const PoliciesPageContent: React.FC = () => {
       >
         {() => (
           <DataTable
+            noun={{ singular: "escalation policy", plural: "escalation policies" }}
             data={policies}
-            searchable={policies.length > 0}
             columns={columns}
             getRowId={(p) => p.id}
             searchPlaceholder="Search policies..."
@@ -156,12 +155,6 @@ const PoliciesPageContent: React.FC = () => {
                     </Button>
                   ) : undefined
                 }
-              />
-            }
-            noResultsState={
-              <ListEmptyState
-                resource="policies"
-                description="No policies match your search."
               />
             }
             renderMobileCard={(p) => (

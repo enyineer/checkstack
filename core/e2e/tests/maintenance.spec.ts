@@ -1,6 +1,7 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import { fillDateTime, pickResource } from "./support/pickers";
 import { createSystemViaEditor } from "./support/catalog";
+import { listRow } from "./support/lists";
 
 /**
  * Data-isolated, boot-once variant of the "Maintenance windows" E2E coverage.
@@ -207,7 +208,7 @@ test.describe("maintenance windows", () => {
 
     // The new window shows in the list with its title and system.
     await page.goto("/maintenance", { timeout: 30_000 });
-    const row = page.getByRole("row", { name: new RegExp(WINDOW_TITLE) });
+    const row = listRow({ page, text: WINDOW_TITLE });
     await expect(row).toBeVisible();
     await expect(row).toContainText(SYSTEM_NAME);
     await expect(row.getByText("Scheduled")).toBeVisible();
@@ -226,7 +227,7 @@ test.describe("maintenance windows", () => {
       timeout: 30_000,
     });
 
-    const row = page.getByRole("row", { name: new RegExp(WINDOW_TITLE) });
+    const row = listRow({ page, text: WINDOW_TITLE });
     await expect(row).toBeVisible();
     await row.click();
 
@@ -253,7 +254,7 @@ test.describe("maintenance windows", () => {
       page.getByRole("heading", { name: "Maintenance", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    const row = page.getByRole("row", { name: new RegExp(WINDOW_TITLE) });
+    const row = listRow({ page, text: WINDOW_TITLE });
     await expect(row).toBeVisible();
     // Click the edit action by name: the row also has select and Follow buttons.
     await row.getByRole("button", { name: `Edit ${WINDOW_TITLE}` }).click();
@@ -282,7 +283,7 @@ test.describe("maintenance windows", () => {
 
     await page.goto("/maintenance", { waitUntil: "commit" });
     await expect(
-      page.getByRole("row", { name: WINDOW_TITLE_EDITED }),
+      listRow({ page, text: WINDOW_TITLE_EDITED }),
     ).toBeVisible({ timeout: 30_000 });
   });
 
@@ -293,7 +294,7 @@ test.describe("maintenance windows", () => {
       page.getByRole("heading", { name: "Maintenance", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    const row = page.getByRole("row", { name: WINDOW_TITLE_EDITED });
+    const row = listRow({ page, text: WINDOW_TITLE_EDITED });
     await expect(row).toBeVisible();
     // The delete action is the last ghost button in the row's Actions cell.
     await row.getByRole("button").last().click();
@@ -305,7 +306,7 @@ test.describe("maintenance windows", () => {
     // Scoped assertion: only OUR namespaced window is gone. The shared DB stays
     // non-empty (sibling specs), so we do NOT assert a global empty state.
     await expect(
-      page.getByRole("row", { name: WINDOW_TITLE_EDITED }),
+      listRow({ page, text: WINDOW_TITLE_EDITED }),
     ).toBeHidden({ timeout: 30_000 });
   });
 });

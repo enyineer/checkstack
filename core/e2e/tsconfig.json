@@ -5,6 +5,7 @@
     "manual",
     "upgrade",
     "playwright.config.ts",
+    "e2e-part.logic.ts",
     "satellite-telemetry.e2e.it.test.ts"
   ],
   "references": [

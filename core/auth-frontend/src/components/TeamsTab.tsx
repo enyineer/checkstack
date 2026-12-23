@@ -304,6 +304,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
               />
             ) : teamsRead.state === "ready" ? (
               <DataTable
+                noun={{ singular: "team", plural: "teams" }}
                 data={teamList}
                 columns={columns}
                 getRowId={(team) => team.id}
@@ -326,11 +327,6 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
                     }
                     ownsCreateAction
                   />
-                }
-                noResultsState={
-                  <p className="text-muted-foreground">
-                    No teams match your search.
-                  </p>
                 }
                 renderMobileCard={(team) => (
                   <div className="group">

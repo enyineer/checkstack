@@ -24,7 +24,6 @@ import {
   Button,
   LoadingSpinner,
   EmptyState,
-  ListEmptyState,
   DataTable,
   type DataTableColumn,
   RowActions,
@@ -173,7 +172,7 @@ const SatelliteListPageContent: React.FC = () => {
     {
       id: "capabilities",
       header: "Capabilities",
-      desktopOnly: true,
+      priority: "low",
       searchValue: (sat) => sat.capabilities.join(" "),
       cell: (sat) => (
         <div className="space-y-2">
@@ -301,6 +300,7 @@ const SatelliteListPageContent: React.FC = () => {
             isEmpty={(data) => data.satellites.length === 0}
           >
             {() => (<FollowStatesProvider items={followItems}><DataTable
+              noun={{ singular: "satellite", plural: "satellites" }}
               data={satelliteList}
               columns={columns}
               getRowId={(sat) => sat.id}
@@ -308,12 +308,6 @@ const SatelliteListPageContent: React.FC = () => {
               searchPlaceholder="Search satellites..."
               // Inside the opaque SettingsSection: no second panel surface.
               surface={false}
-              noResultsState={
-                <ListEmptyState
-                  resource="satellites"
-                  description="No satellites match the current search."
-                />
-              }
               renderMobileCard={(sat) => (
                 <SatelliteMobileCard
                   satellite={sat}

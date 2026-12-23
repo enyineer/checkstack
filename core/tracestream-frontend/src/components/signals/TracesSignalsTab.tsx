@@ -252,13 +252,13 @@ export function TracesSignalsTab({
     {
       id: "spans",
       header: "Spans",
-      desktopOnly: true,
+      priority: "low",
       cell: (row) => <span className="numeric">{row.spanCount}</span>,
     },
     {
       id: "stream",
       header: "Stream",
-      desktopOnly: true,
+      priority: "low",
       cellClassName: "whitespace-nowrap",
       cell: (row) => (
         <span className="text-sm text-muted-foreground">
@@ -323,6 +323,7 @@ export function TracesSignalsTab({
       ) : (
         <>
           <DataTable
+            noun={{ singular: "trace", plural: "traces" }}
             data={traces}
             columns={columns}
             getRowId={(row) => `${row.streamId}:${row.traceId}`}

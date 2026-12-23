@@ -1,6 +1,7 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
 import { addMemberToOpenTeam, createTeamAndOpen } from "./support/teams";
+import { listOf } from "./support/lists";
 
 /**
  * RLAC / team-scoped GROUPS & ENVIRONMENTS, end to end through the UI.
@@ -73,7 +74,7 @@ async function createGroup(page: Page, name: string): Promise<void> {
   await dialog.getByLabel("Name").fill(name);
   await dialog.getByRole("button", { name: "Add group" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: NAV });
-  await expect(page.getByRole("table").getByText(name)).toBeVisible({
+  await expect(listOf(page).getByText(name)).toBeVisible({
     timeout: NAV,
   });
 }
@@ -134,7 +135,7 @@ test("a system-creator team may also create & manage its own groups and environm
     // Manage-scope: the member owns MEMBER_GROUP (delete offered) but NOT
     // ADMIN_GROUP - which is still VISIBLE (reads are public) yet offers no
     // delete action (per-row gating; the backend would reject the delete too).
-    const groupsTable = memberPage.getByRole("table");
+    const groupsTable = listOf(memberPage);
     await expect(groupsTable.getByText(ADMIN_GROUP)).toBeVisible();
     await expect(
       memberPage
@@ -165,7 +166,7 @@ test("a system-creator team may also create & manage its own groups and environm
     });
     // The member's environment lands and is theirs to manage (delete offered).
     await expect(
-      memberPage.getByRole("table").getByText(MEMBER_ENV),
+      listOf(memberPage).getByText(MEMBER_ENV),
     ).toBeVisible({ timeout: NAV });
     await expect(
       memberPage

@@ -1,5 +1,6 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
+import { listOf, listRow } from "./support/lists";
 
 /**
  * Authenticated E2E coverage for the auth ADMIN surface that
@@ -158,7 +159,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     // the ResponsiveTable also renders a display:none MobileCardList with the
     // same name, so an unscoped getByText would trip strict mode.
     await expect(
-      page.getByRole("table").getByText(APP_NAME),
+      listOf(page).getByText(APP_NAME),
     ).toBeVisible();
   });
 
@@ -167,10 +168,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
 
     // The application from the previous test is present (scoped to the desktop
     // table to avoid the MobileCardList duplicate).
-    const appRow = page
-      .getByRole("table")
-      .getByRole("row")
-      .filter({ hasText: APP_NAME });
+    const appRow = listRow({ page, text: APP_NAME });
     await expect(appRow).toBeVisible();
 
     // The delete action is the trailing ghost button in the row's Actions cell
@@ -188,7 +186,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     // Only OUR namespaced application is gone. The shared DB may still hold
     // applications created by other parallel specs, so we never assert a global
     // empty state - just that our own row disappeared.
-    await expect(page.getByRole("table").getByText(APP_NAME)).toHaveCount(0, {
+    await expect(listOf(page).getByText(APP_NAME)).toHaveCount(0, {
       timeout: NAV_TIMEOUT,
     });
   });
@@ -217,10 +215,10 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     // The team appears in the list. Scope to the desktop table: the
     // MobileCardList duplicates the name in the DOM.
     await expect(
-      page.getByRole("table").getByText(TEAM_NAME),
+      listOf(page).getByText(TEAM_NAME),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("table").getByText(TEAM_DESCRIPTION),
+      listOf(page).getByText(TEAM_DESCRIPTION),
     ).toBeVisible();
   });
 
@@ -243,7 +241,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     await dialog.getByRole("button", { name: "Create" }).click();
     await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
     created.resolve();
-    await expect(page.getByRole("table").getByText(name, { exact: true })).toBeVisible({
+    await expect(listOf(page).getByText(name, { exact: true })).toBeVisible({
       timeout: NAV_TIMEOUT,
     });
   });
@@ -254,10 +252,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
       page.getByRole("heading", { name: "Team management" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    const teamRow = page
-      .getByRole("table")
-      .getByRole("row")
-      .filter({ hasText: TEAM_NAME });
+    const teamRow = listRow({ page, text: TEAM_NAME });
     await expect(teamRow).toBeVisible();
 
     await teamRow
@@ -278,7 +273,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
       timeout: NAV_TIMEOUT,
     });
     await expect(
-      page.getByRole("table").getByText(TEAM_NAME_EDITED),
+      listOf(page).getByText(TEAM_NAME_EDITED),
     ).toBeVisible();
   });
 
@@ -288,10 +283,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
       page.getByRole("heading", { name: "Team management" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    const teamRow = page
-      .getByRole("table")
-      .getByRole("row")
-      .filter({ hasText: TEAM_NAME_EDITED });
+    const teamRow = listRow({ page, text: TEAM_NAME_EDITED });
     await expect(teamRow).toBeVisible();
 
     await teamRow
@@ -307,7 +299,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     // created by other parallel specs, so we never assert a global empty state
     // - just that our own (edited) row disappeared.
     await expect(
-      page.getByRole("table").getByText(TEAM_NAME_EDITED),
+      listOf(page).getByText(TEAM_NAME_EDITED),
     ).toHaveCount(0, { timeout: NAV_TIMEOUT });
   });
 });

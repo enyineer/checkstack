@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import { pickResource } from "./support/pickers";
 import { createSystemViaEditor } from "./support/catalog";
+import { listRow } from "./support/lists";
 
 /**
  * Authenticated E2E for the markdown authoring surface: the Write/Preview
@@ -633,7 +634,7 @@ async function openIncidentDetail(page: Page): Promise<void> {
     page.getByTestId("system-incidents-tab"),
   ).toBeVisible({ timeout: NAV });
 
-  const row = page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) });
+  const row = listRow({ page, text: INCIDENT_TITLE });
   await expect(row).toBeVisible({ timeout: NAV });
   await row.click();
 
@@ -652,8 +653,7 @@ async function openMaintenanceDetail(page: Page): Promise<void> {
   await page.goto(`/systems/${systemId}/incidents?kind=maintenance`, {
     waitUntil: "commit",
   });
-  await page
-    .getByRole("row", { name: new RegExp(escapeRegex(MAINTENANCE_TITLE)) })
+  await listRow({ page, text: new RegExp(escapeRegex(MAINTENANCE_TITLE)) })
     .click();
   await expect(
     page.getByRole("heading", { name: MAINTENANCE_TITLE }),

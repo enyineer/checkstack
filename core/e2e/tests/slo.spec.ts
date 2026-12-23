@@ -1,6 +1,7 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import { pickResource } from "./support/pickers";
 import { createSystemViaEditor } from "./support/catalog";
+import { listRow } from "./support/lists";
 
 /**
  * Authenticated E2E coverage for the SLO app area.
@@ -131,7 +132,7 @@ test.describe("SLOs", () => {
     // objectives, so we never assert on global table contents. The target and
     // window values are not unique per run, so we assert them within our row.
     await page.goto("/slos", { waitUntil: "domcontentloaded" });
-    const objectiveRow = page.getByRole("row", { name: new RegExp(SYSTEM_NAME) });
+    const objectiveRow = listRow({ page, text: SYSTEM_NAME });
     await expect(objectiveRow).toBeVisible({ timeout: 30_000 });
     await expect(objectiveRow).toContainText("99.9%");
     await expect(objectiveRow).toContainText("over 30 days");
@@ -149,7 +150,7 @@ test.describe("SLOs", () => {
     // The row's objective cell links to the detail page (its name is
     // "<target>% over <window> days"). Scoped to our own row - we never assert a
     // global empty state or count on the shared DB.
-    const row = page.getByRole("row", { name: new RegExp(SYSTEM_NAME) });
+    const row = listRow({ page, text: SYSTEM_NAME });
     await expect(row).toBeVisible();
     await row.getByRole("link", { name: "99.9% over 30 days" }).click();
 
@@ -170,7 +171,7 @@ test.describe("SLOs", () => {
 
   test("edits the SLO from its detail page", async ({ page }) => {
     await page.goto("/slos", { waitUntil: "domcontentloaded" });
-    const row = page.getByRole("row", { name: new RegExp(SYSTEM_NAME) });
+    const row = listRow({ page, text: SYSTEM_NAME });
     await expect(row).toBeVisible({ timeout: 30_000 });
     await row.getByRole("link", { name: "99.9% over 30 days" }).click();
 

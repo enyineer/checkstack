@@ -259,6 +259,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
             />
           ) : applicationsRead.state === "ready" ? (
             <DataTable
+              noun={{ singular: "application", plural: "applications" }}
               data={appList}
               columns={columns}
               getRowId={(app) => app.id}
@@ -269,11 +270,6 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                   title="No applications yet"
                   description="Applications let scripts and other tools use the Checkstack API with their own secret."
                 />
-              }
-              noResultsState={
-                <p className="text-muted-foreground">
-                  No applications match your search.
-                </p>
               }
               renderMobileCard={(app) => (
                 <Card className="p-3">

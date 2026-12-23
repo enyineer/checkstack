@@ -272,6 +272,7 @@ export const LinkRequestsTab: React.FC = () => {
             </div>
           ) : requestsRead.state === "ready" ? (
           <DataTable
+            noun={{ singular: "link request", plural: "link requests" }}
             data={requests}
             columns={columns}
             getRowId={(r) => r.id}
@@ -283,11 +284,6 @@ export const LinkRequestsTab: React.FC = () => {
                 title={`No ${status} link requests`}
                 description="Requests appear here when someone asks to link a sign-in method to an existing account."
               />
-            }
-            noResultsState={
-              <p className="text-muted-foreground">
-                No requests match your search.
-              </p>
             }
           />
           ) : undefined}

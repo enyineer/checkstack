@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   cn,
+  EmptyState,
   ListEmptyState,
   Skeleton,
   formatRelativeTime,
@@ -289,24 +290,27 @@ export const NotificationsPage = () => {
           }
           isEmpty={(data) => data.items.length === 0}
           empty={
+          filter === "unread" ? (
+            // Read ones may exist, so this never says "yet".
+            <EmptyState
+              title="No unread notifications"
+              description="Switch the filter to All to see earlier ones."
+              icon={<Bell className="h-10 w-10" />}
+            />
+          ) : (
           <ListEmptyState
             resource="notifications"
-            description={
-              filter === "unread"
-                ? "No unread notifications. Switch the filter to All to see earlier ones."
-                : "No notifications yet. Follow a system, group or incident and what happens to it shows up here."
-            }
+            description="No notifications yet. Follow a system, group or incident and what happens to it shows up here."
             icon={<Bell className="h-10 w-10" />}
             actions={
-              filter === "unread" ? undefined : (
-                <Button variant="secondary" asChild>
-                  <Link to={resolveRoute(notificationRoutes.routes.subscriptions)}>
-                    See what you follow
-                  </Link>
-                </Button>
-              )
+              <Button variant="secondary" asChild>
+                <Link to={resolveRoute(notificationRoutes.routes.subscriptions)}>
+                  See what you follow
+                </Link>
+              </Button>
             }
           />
+          )
           }
         >
           {() => (

@@ -1,112 +1,150 @@
 ---
 title: "Data tables"
-description: "The shared DataTable component in @checkstack/ui: column-driven sorting, global search, an opaque surface, and a mobile card branch for every list."
+description: "The shared DataTable component in @checkstack/ui: columns by meaning, a layout that follows the width of the list, cards, search, filters and sorting."
 ---
 
-Every list surface in Checkstack renders through one component: `DataTable` from `@checkstack/ui`. It gives each table click-to-sort headers, a global search box, and a readable opaque surface, while leaving cell rendering, per-row access gating, selection, and actions fully in your hands. Sort and filter state are powered by `@tanstack/react-table`; you never touch that API directly.
+Every list in Checkstack renders through one component: `DataTable` from `@checkstack/ui`. You say what a row is - its name, its status, its facts, its actions - and the table draws it as columns or as cards, whichever fits. Sorting, search, filters and the empty states come with it.
 
 ## When to use it
 
 Use `DataTable` for any homogeneous list of records shown as aligned columns - systems, health checks, users, runs, providers, and so on. It replaces the older pattern of hand-composing the `Table` primitives with a separate mobile card list. For card galleries, pickers, editors, and stat strips (heterogeneous or form-like surfaces), keep the purpose-built layout - a grid adds no value there.
 
-## Column contract
+## Columns by meaning
 
-A column owns its own rendering and, optionally, how it sorts and how it is searched. Sorting is enabled by providing `sortValue`; searching by providing `searchValue` - there are no separate boolean flags.
+Columns are slots, not a list in display order. The table always shows status, name, facts, actions, in that order, and builds the card from the same slots.
 
 ```ts
-export interface DataTableColumn<TData> {
+export interface ListColumns<TData> {
+  name: ListNameColumn<TData>;
+  status?: ListStatusColumn<TData>;
+  facts?: readonly ListFactColumn<TData>[];
+  actions?: (row: TData) => RowActionSet | undefined;
+}
+
+export interface ListFactColumn<TData> {
   id: string;
-  header: React.ReactNode;
+  /** Plain text: the column heading, and the label on the card. */
+  header: string;
   cell: (row: TData) => React.ReactNode;
-  /** Provide to make the header click-to-sort (asc -> desc -> unsorted). */
+  /** When space runs out, "low" goes first, then "medium". "high" stays. */
+  priority: "high" | "medium" | "low";
+  /** Show it on the card. A card has room for three. */
+  card: boolean;
+  /** In rem. Default "8rem". */
+  width?: `${number}rem`;
+  numeric?: boolean;
   sortValue?: (row: TData) => string | number | null | undefined;
-  /** Provide to include this column's text in the global search box. */
   searchValue?: (row: TData) => string;
-  headClassName?: string;
-  cellClassName?: string;
-  /** Hide this lower-priority column below the `md` breakpoint. */
-  desktopOnly?: boolean;
 }
 ```
 
-Strings sort locale-aware and case-insensitively (so `item 2` precedes `item 10`); numbers sort numerically; `null`/`undefined` always sort last. Leave `sortValue`/`searchValue` off purely-visual columns such as chip clusters or action buttons.
-
-## Basic usage
+A list without a name, or a fact without `priority` or `card`, does not compile, because such a list could not become a card.
 
 ```tsx
-import { DataTable, StatusBadge, type DataTableColumn } from "@checkstack/ui";
-import { healthStatusToKind } from "@checkstack/healthcheck-common";
+import { DataTable, ListEmptyState, teamColumn, timeColumn, type ListColumns } from "@checkstack/ui";
+import { Pencil, Trash2 } from "lucide-react";
 
-const columns: DataTableColumn<System>[] = [
-  {
-    id: "name",
-    header: "Name",
-    cell: (s) => <span className="font-medium">{s.name}</span>,
-    sortValue: (s) => s.name,
-    searchValue: (s) => s.name,
-  },
-  {
-    id: "status",
-    header: "Status",
-    cell: (s) => <StatusBadge status={healthStatusToKind({ status: s.status })} />,
-    sortValue: (s) => s.status,
-  },
-];
+const columns: ListColumns<Service> = {
+  status: { value: (s) => ({ status: s.status, word: STATUS_WORD[s.status] }) },
+  name: { text: (s) => s.name, to: (s) => serviceHref(s.id) },
+  facts: [
+    { id: "region", header: "Region", priority: "high", card: true, cell: (s) => s.region },
+    teamColumn({ teams: (s) => s.teamNames }),
+    timeColumn({ id: "lastRun", header: "Last run", value: (s) => s.lastRunAt }),
+  ],
+  actions: (s) =>
+    canManage(s.id)
+      ? {
+          primary: { label: "Edit", icon: Pencil, to: editHref(s.id) },
+          more: [{ label: "Delete", icon: Trash2, tone: "destructive", onClick: () => remove(s) }],
+        }
+      : undefined,
+};
 
 <DataTable
-  data={systems}
+  data={services}
   columns={columns}
+  noun={{ singular: "service", plural: "services" }}
   getRowId={(s) => s.id}
-  searchPlaceholder="Search systems..."
-  defaultSort={{ columnId: "name", direction: "asc" }}
-  emptyState={<ListEmptyState resource="systems" />}
-  noResultsState={<ListEmptyState resource="systems" description="No matches." />}
+  emptyState={<ListEmptyState resource="services" />}
 />;
 ```
 
+- `name` searches and sorts by its text. It takes the spare width and wraps to two lines. `to` makes it a link, `description` adds one muted line, `badge` sits next to it.
+- `status` takes a status and a word. Use `cell` instead of `value` for a status that needs its own component.
+- `teamColumn` and `timeColumn` are the facts most lists share. Pass any field of a fact to override its default.
+- `actions` returns one `primary` action (an icon in the table, a labeled button on the card) and the rest in `more` (the "..." menu). Return `undefined` for a row without rights; the column disappears when no row has an action. `disabledReason` turns an action off and says why.
+
+`noun` names what the list holds. The table uses it for the search box ("Search services"), for "No services match" and for the accessible name of the list.
+
+Strings sort locale-aware and case-insensitively (so `item 2` precedes `item 10`); numbers sort numerically; `null`/`undefined` always sort last. A header sorts from two rows up. Pass `sortable={false}` when `data` is one page of a longer list, where sorting would only order that page.
+
+> [!NOTE]
+> Some lists still pass an array of `DataTableColumn` with a hand-written `renderMobileCard`. `scripts/data-table-lists.test.ts` names each of them and fails on a new one. Such a table hides its `priority: "low"` columns first and then shows its cards; without `renderMobileCard` it scrolls sideways.
+
+## How the layout is chosen
+
+The table measures its own width, never the width of the screen. A list beside an open menu, in a settings page or in a drawer therefore gets the layout that fits there:
+
+1. Every column.
+2. Without the `priority: "low"` facts.
+3. Without the `priority: "medium"` facts.
+4. Cards, side by side when there is room. Below 900 px a list is always cards.
+
+It takes the first step whose declared widths fit, and goes one further when the drawn table still overflows, for example because of a long unbroken word. The actions stay at the right edge in every step, and a list never scrolls sideways. The Storybook check (`bun run storybook:test` in `core/ui`) fails on one that does.
+
+A card shows the name on up to two lines, the status, up to three facts with their labels, the primary action as a labeled button and the "..." menu. Above the cards you find what the table header offers: the sort order and "Select all".
+
 ## Selection
 
-Selection is not a special prop - model it as an ordinary leading column. Put your "select all" checkbox in the column `header` and the per-row checkbox in `cell`, wired to your own state. Because sort and search are keyed by `getRowId`, "select all visible" stays correct after sorting or filtering. Use `getRowProps` to reflect the selected highlight:
-
-```tsx
-{
-  id: "select",
-  headClassName: "w-10",
-  header: <Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label="Select all" />,
-  cell: (s) => (
-    <Checkbox
-      checked={selected.has(s.id)}
-      disabled={!canManage(s.id)}
-      onCheckedChange={() => toggle(s.id)}
-      aria-label={`Select ${s.name}`}
-    />
-  ),
-}
-// ...
-<DataTable /* ... */ getRowProps={(s) => ({ selected: selected.has(s.id) })} />
-```
-
-## Mobile
-
-Pass `renderMobileCard` to swap to a stacked card layout below the `sm` breakpoint. The cards render from the same filtered + sorted rows, so search and sort apply on mobile too. Omit it to keep the table (with horizontal scroll) at every width.
+Pass `selection`. The table draws the checkboxes, on cards too:
 
 ```tsx
 <DataTable
-  data={systems}
-  columns={columns}
-  getRowId={(s) => s.id}
-  renderMobileCard={(s) => (
-    <Card className="p-3">
-      <p className="font-medium">{s.name}</p>
-      <StatusBadge status={healthStatusToKind({ status: s.status })} />
-    </Card>
-  )}
+  /* ... */
+  selection={{ selected, onChange: setSelected, canSelect: (s) => canManage(s.id) }}
 />
+```
+
+`selected` is a set of row ids. "Select all" adds or removes the rows on screen and leaves rows a filter hides as they are.
+
+## The row above the table
+
+It always has the same order: the view switch, search, filters, "Clear filters".
+
+`view` switches between sets of rows ("Open", "Closed", "All"). Use it instead of a `SegmentedControl` in the page header, which is far from the rows it changes; `scripts/data-table-lists.test.ts` fails on that.
+
+```tsx
+<DataTable
+  /* ... */
+  view={{
+    label: "Which alerts to show",
+    options: [
+      { value: "open", label: "Open", count: open },
+      { value: "all", label: "All" },
+    ],
+    value: view,
+    onChange: setView,
+  }}
+/>
+```
+
+## Empty and filtered
+
+The table tells the two apart, so you write only the first:
+
+- **No rows, no filter**: `emptyState`. The search box and the filters are gone, because there is nothing to search. The view switch, `filterExtras` and `toolbar` stay, because they may bring rows back.
+- **A filter matches nothing**: "No services match" with a "Clear filters" button. Never write this yourself. `noResultsHint` adds one line about what else hides rows, for example "Resolved incidents are hidden."
+
+When something outside the table narrows `data` (a system filter in the page, a search above some tabs), pass `narrowed`, and `onClearFilters` to undo it. Otherwise the table takes an empty `data` for "none yet". A list that is not a table shows the same state with `NoResultsState`:
+
+```tsx
+<NoResultsState resource="systems" onClear={filters.clear} />
 ```
 
 ## Sideways scrolling
 
-Every table (`Table`, so `DataTable` too) scrolls sideways inside a `TableScroller` when it is wider than its column. You do not wire anything up. It keeps one page scroll and makes the sideways scroll reachable on a long table:
+A list becomes cards instead of scrolling (see above). A raw `Table`, and a table with an array of columns and no cards, scrolls sideways inside a `TableScroller` when it is wider than its column. You do not wire anything up. It keeps one page scroll and makes the sideways scroll reachable on a long table:
 
 - The horizontal scrollbar sticks to the bottom of the screen while the table's own bottom is off-screen, so a mouse user does not have to scroll to the end of the table first. Once the table ends, the scrollbar sits right under it.
 - The scroll area is a named, focusable region while it overflows, so keyboard users scroll it with the arrow keys.
@@ -131,55 +169,42 @@ import { TableScroller } from "@checkstack/ui";
 
 ## Row actions
 
-Row action buttons (edit, delete, and friends) must look identical in every
-table. Use the shared `RowActions` container with `RowAction` items rather than
-hand-rolling buttons - `RowAction` is the one canonical style: a subtle,
-compact ghost icon button. `tone="destructive"` only tints it red; it is never
-a loud filled button, so a delete carries the same visual weight as an edit
-everywhere.
+In a `DataTable`, describe actions as data in the `actions` slot (see above). Everywhere else, render the same set with `RowActionCluster`, so a row looks the same in every list:
 
 ```tsx
-import { RowActions, RowAction } from "@checkstack/ui";
-import { Pencil, Trash2 } from "lucide-react";
-
-{
-  id: "actions",
-  header: "Actions",
-  headClassName: "text-right",
-  cellClassName: "text-right",
-  cell: (row) => (
-    <RowActions>
-      <RowAction icon={Pencil} label={`Edit ${row.name}`} onClick={() => onEdit(row)} />
-      <RowAction
-        icon={Trash2}
-        tone="destructive"
-        label={`Delete ${row.name}`}
-        disabled={row.locked}
-        title={row.locked ? "Managed by GitOps" : undefined}
-        onClick={() => onDelete(row.id)}
-      />
-    </RowActions>
-  ),
-}
+<RowActionCluster
+  name={row.name}
+  set={{
+    primary: { label: "Edit", icon: Pencil, onClick: () => onEdit(row) },
+    more: [
+      {
+        label: "Delete",
+        icon: Trash2,
+        tone: "destructive",
+        disabledReason: row.locked ? "Managed in Git" : undefined,
+        onClick: () => onDelete(row.id),
+      },
+    ],
+  }}
+/>
 ```
 
-Pass the lucide icon component (`icon={Trash2}`), not an element. `label` is the
-accessible name and default tooltip; `title` overrides the tooltip (e.g. a lock
-reason). Never drop a `variant="destructive"` filled button into an actions
-column - that is exactly the inconsistency `RowAction` exists to prevent.
+Pass the lucide icon component (`icon={Trash2}`), not an element. The label is one verb ("Edit", "Pause"); the row's name is added for screen readers. `tone="destructive"` tints an action red and never makes it a filled button. Pass `labeled` for a card, where a pointer cannot hover for a tooltip: the button then shows its label and an action that is off says why in words.
 
 ## Filtering
 
-A facet is a "narrow by one dimension" control - status, severity, type, team. The table renders them beside the search box, applies them, and offers a Clear affordance once anything is constrained.
+A facet is a "narrow by one dimension" control - status, severity, type, team. The table renders them beside the search box, applies them, and offers "Clear filters" once anything is constrained.
 
 ### Filterable columns (the default)
 
-Filtering joins sorting and searching on the column contract: providing `filterValue` is what makes a column filterable, with no separate boolean flag.
+Filtering joins sorting and searching on the column contract: providing `filterValue` on the status or a fact is what makes it filterable, with no separate boolean flag.
 
 ```tsx
 {
   id: "severity",
   header: "Severity",
+  priority: "high",
+  card: true,
   cell: (a) => <SeverityBadge severity={a.severity} />,
   sortValue: (a) => severityRank[a.severity],
   filterValue: (a) => a.severity,          // <- the column is now filterable
@@ -200,21 +225,21 @@ This colocates the DECLARATION, not the rendering. Every filter - column-derived
 
 Options are always derived from the **full** `data`, never from what is currently visible. Reading them off the filtered rows would let selecting one option delete every other option, stranding you with no way back.
 
-Use `filterLabel` when the column's `header` is an icon or an element rather than a string, since the header is otherwise the control's label.
+Use `filterLabel` when the control needs another label than the column's `header`.
 
 ### Facets no column owns
 
 The standalone `facets` prop stays for a dimension no single column can express - one matching several values per row, or shared across two row types:
 
 ```tsx
-<DataTable data={systems} columns={columns} getRowId={(s) => s.id} facets={[groupFacet]} />
+<DataTable data={systems} columns={columns} noun={noun} getRowId={(s) => s.id} facets={[groupFacet]} />
 ```
 
 Column-derived facets render first, in column order, followed by these. Everything is ANDed with the free-text search.
 
 An `id` doubles as the URL parameter name, so keep it short and URL-safe. A row whose value matches no offered option is simply never shown while that facet is constrained, and a facet the table does not declare is ignored - so a stale link degrades to "less filtered" rather than to an empty table nobody can explain.
 
-Do NOT pre-filter `data` yourself and hand the table the survivors. `emptyState` fires when `data` is empty and `noResultsState` when the filters empty it, and upstream filtering collapses that distinction: "nothing here yet" starts rendering as "nothing matches".
+Do NOT pre-filter `data` yourself and hand the table the survivors: an empty `data` means "none yet" to the table. If the server or the page has to filter, pass `narrowed`.
 
 ### Pills, and when to tone them
 
@@ -281,6 +306,7 @@ const filters = useDataTableFilters({ facetIds: ["status", "severity"] });
 <DataTable
   data={rows}
   columns={columns}
+  noun={noun}
   getRowId={(r) => r.id}
   facets={facets}
   filters={filters.state}
@@ -304,4 +330,4 @@ Use `toolbar` for ACTIONS beside the filters - an "Add" button, an export. It is
 Use `filterExtras` for a CONTROL that belongs with the filters but is not a facet: a date range, a density toggle, or a boolean that WIDENS the list ("Show resolved") and so cannot be a facet, since a facet narrows. It renders inside the filter row, next to the facets. Putting such a control in `toolbar` strands it at the far edge of the page, reading as unrelated to the filters it belongs with.
 
 > [!NOTE]
-> Reach for `facets` before `toolbar` for any "narrow the rows" control. Hand-rolled filter bars are what this API replaced: they had drifted into six different renderings of the same select and three different "show everything" sentinels. For empty and no-results states, reuse `ListEmptyState` / `EmptyState` - see [List states](/checkstack/developer-guide/frontend/list-states/).
+> Reach for `facets` before `toolbar` for any "narrow the rows" control. Hand-rolled filter bars are what this API replaced: they had drifted into six different renderings of the same select and three different "show everything" sentinels. For the state of a list without rows, use `ListEmptyState` / `EmptyState` - see [List states](/checkstack/developer-guide/frontend/list-states/).

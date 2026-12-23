@@ -1,8 +1,9 @@
 import * as React from "react";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
 import { cn } from "../../utils";
 import { Button } from "../Button";
-import { Input } from "../Input";
+import { SearchInput } from "../SearchInput";
+import { SegmentedControl, type SegmentedControlOption } from "../SegmentedControl";
 import {
   Select,
   SelectContent,
@@ -22,7 +23,21 @@ import {
 } from "./facets.logic";
 
 /**
- * The search box + facet selects + Clear affordance shown above a
+ * Which part of a list is shown ("Open", "Closed", "All"). Unlike a filter it
+ * always has a value, may load other rows, and is not cleared by "Clear
+ * filters".
+ */
+export interface ListView<TView extends string> {
+  /** Accessible name of the switch: "Which problems to show". */
+  label: string;
+  /** Each option may carry a `count`. */
+  options: readonly SegmentedControlOption<TView>[];
+  value: TView;
+  onChange: (view: TView) => void;
+}
+
+/**
+ * The view switch + search box + facet selects + Clear affordance shown above a
  * {@link DataTable}.
  *
  * This is the extraction of `CatalogBrowseToolbar` and `HealthCheckListToolbar`,
@@ -39,7 +54,8 @@ import {
  * cannot express (multi-valued, or across two row types - see the catalog) is
  * not shut out of the shared bar. A `DataTable`'s facets satisfy this too.
  */
-export function DataTableFilterBar({
+export function DataTableFilterBar<TView extends string = string>({
+  view,
   filters,
   onFiltersChange,
   facets,
@@ -49,6 +65,8 @@ export function DataTableFilterBar({
   className,
   children,
 }: {
+  /** The view switch; always the first control of the row. */
+  view?: ListView<TView>;
   filters: DataTableFilterState;
   onFiltersChange: (next: DataTableFilterState) => void;
   facets: ReadonlyArray<DataTableFacetControl>;
@@ -74,23 +92,24 @@ export function DataTableFilterBar({
         className,
       )}
     >
+      {view && (
+        <SegmentedControl
+          size="sm"
+          ariaLabel={view.label}
+          options={view.options}
+          value={view.value}
+          onValueChange={view.onChange}
+        />
+      )}
+
       {searchable && (
-        <div className="relative w-full md:w-56">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <Input
-            type="search"
-            value={filters.query}
-            onChange={(event) =>
-              onFiltersChange(withQuery(filters, event.target.value))
-            }
-            placeholder={searchPlaceholder ?? "Search..."}
-            aria-label={searchPlaceholder ?? "Search"}
-            className="pl-8"
-          />
-        </div>
+        <SearchInput
+          value={filters.query}
+          onValueChange={(query) => onFiltersChange(withQuery(filters, query))}
+          placeholder={searchPlaceholder ?? "Search"}
+          ariaLabel={searchPlaceholder ?? "Search"}
+          className="w-full md:w-56"
+        />
       )}
 
       {facets.map((facet) =>
@@ -139,8 +158,8 @@ export function DataTableFilterBar({
 
       {onClear && active && (
         <Button variant="ghost" size="sm" onClick={onClear}>
-          <X className="mr-1 h-4 w-4" />
-          Clear
+          <X className="size-4" />
+          Clear filters
         </Button>
       )}
     </div>

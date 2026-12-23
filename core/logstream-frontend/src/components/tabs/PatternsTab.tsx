@@ -224,7 +224,7 @@ export function PatternsTab({
     {
       id: "lastSeen",
       header: "Last seen",
-      desktopOnly: true,
+      priority: "low",
       sortValue: (p) => new Date(p.lastSeenAt).getTime(),
       cell: (p) => (
         <span className="text-sm text-muted-foreground tabular-nums">
@@ -408,6 +408,7 @@ export function PatternsTab({
         />
       ) : (
         <DataTable
+          noun={{ singular: "pattern", plural: "patterns" }}
           data={patterns}
           columns={columns}
           getRowId={(p) => p.id}

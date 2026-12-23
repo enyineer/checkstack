@@ -1,20 +1,24 @@
 import { useState, type ReactElement } from "react";
 import type { Meta, StoryObj } from "@storybook/react";
+import { BellOff, Pencil, Plus, Trash2 } from "lucide-react";
+import type { StatusKind } from "@checkstack/common";
 import {
   DataTable,
   DataTableFilterBar,
   EMPTY_TABLE_FILTERS,
   isFacetConstrained,
   selectedFacetValue,
-  type DataTableColumn,
-  type DataTableFacet,
+  teamColumn,
+  timeColumn,
   type DataTableFacetControl,
   type DataTableFilterState,
+  type ListColumns,
 } from "../src/components/DataTable";
 import { Badge } from "../src/components/Badge";
 import { Button } from "../src/components/Button";
 import { Card } from "../src/components/Card";
 import { Checkbox } from "../src/components/Checkbox";
+import { Label } from "../src/components/Label";
 import { ListEmptyState } from "../src/components/ListEmptyState";
 import { Tabs } from "../src/components/Tabs";
 
@@ -30,258 +34,309 @@ interface Service {
   id: string;
   name: string;
   team: string;
-  status: "healthy" | "degraded" | "down";
+  region: string;
+  owner: string;
+  status: StatusKind;
   latencyMs: number;
+  checks: number;
+  lastRun: string | null;
 }
 
 const services: Service[] = [
-  { id: "1", name: "api-gateway", team: "Platform", status: "healthy", latencyMs: 42 },
-  { id: "2", name: "billing-worker", team: "Payments", status: "degraded", latencyMs: 340 },
-  { id: "3", name: "cache", team: "Platform", status: "down", latencyMs: 0 },
-  { id: "4", name: "search-index", team: "Discovery", status: "healthy", latencyMs: 88 },
-  { id: "5", name: "notifications", team: "Growth", status: "healthy", latencyMs: 120 },
+  { id: "1", name: "api-gateway", team: "Platform", region: "Frankfurt", owner: "Alex Kim", status: "up", latencyMs: 42, checks: 6, lastRun: "2026-01-12T09:30:00Z" },
+  { id: "2", name: "billing-worker", team: "Payments", region: "Dublin", owner: "Sam Ortiz", status: "degraded", latencyMs: 340, checks: 3, lastRun: "2026-01-12T09:29:00Z" },
+  { id: "3", name: "cache", team: "Platform", region: "Frankfurt", owner: "Alex Kim", status: "down", latencyMs: 0, checks: 2, lastRun: "2026-01-12T09:28:00Z" },
+  { id: "4", name: "search-index", team: "Discovery", region: "Oregon", owner: "Priya Nair", status: "up", latencyMs: 88, checks: 4, lastRun: null },
+  { id: "5", name: "notifications", team: "Growth", region: "Oregon", owner: "Jo Weber", status: "up", latencyMs: 120, checks: 1, lastRun: "2026-01-12T09:12:00Z" },
 ];
 
-const statusVariant = {
-  healthy: "secondary",
-  degraded: "outline",
-  down: "destructive",
-} as const;
+const longNames: Service[] = services.map((service, index) => ({
+  ...service,
+  name:
+    index % 2 === 0
+      ? `${service.name}: customer-facing checkout and payment confirmation service for every region in Europe and North America`
+      : `${service.name}_internal_worker_with_a_name_that_has_no_space_at_all_and_never_ends_production`,
+  team: "Customer-facing platform services and shared edge components",
+}));
 
-const baseColumns: DataTableColumn<Service>[] = [
-  {
-    id: "name",
-    header: "Name",
-    cell: (s) => <span className="font-medium">{s.name}</span>,
-    sortValue: (s) => s.name,
-    searchValue: (s) => s.name,
+const WORD = { up: "Up", degraded: "Degraded", down: "Down" } as const;
+const word = (service: Service) =>
+  service.status in WORD ? WORD[service.status as keyof typeof WORD] : "No data";
+
+const noun = { singular: "service", plural: "services" };
+
+/** The columns by what they are; order and card follow from that. */
+const columns: ListColumns<Service> = {
+  status: {
+    value: (service) => ({ status: service.status, word: word(service) }),
+    sortValue: (service) => ["down", "degraded", "up"].indexOf(service.status),
+    filterValue: (service) => service.status,
+    filterOptions: [
+      { value: "up", label: "Up" },
+      { value: "degraded", label: "Degraded" },
+      { value: "down", label: "Down" },
+    ],
   },
-  {
-    id: "team",
-    header: "Team",
-    cell: (s) => s.team,
-    sortValue: (s) => s.team,
-    searchValue: (s) => s.team,
-  },
-  {
-    id: "status",
-    header: "Status",
-    cell: (s) => <Badge variant={statusVariant[s.status]}>{s.status}</Badge>,
-    sortValue: (s) => s.status,
-  },
-  {
-    id: "latency",
-    header: "Latency",
-    headClassName: "text-right",
-    cellClassName: "text-right tabular-nums",
-    cell: (s) => (s.status === "down" ? "-" : `${s.latencyMs} ms`),
-    sortValue: (s) => s.latencyMs,
-  },
-];
+  name: { text: (service) => service.name, to: (service) => `/services/${service.id}` },
+  facts: [
+    {
+      id: "latency",
+      header: "Latency",
+      priority: "high",
+      card: true,
+      numeric: true,
+      sortValue: (service) => service.latencyMs,
+      cell: (service) => (service.status === "down" ? "-" : `${service.latencyMs} ms`),
+    },
+    teamColumn({ teams: (service) => [service.team] }),
+    timeColumn({ id: "lastRun", header: "Last run", value: (service) => service.lastRun }),
+  ],
+  actions: (service) => ({
+    primary: { label: "Edit", icon: Pencil, to: `/services/${service.id}/edit` },
+    more: [
+      { label: "Mute", icon: BellOff, onClick: () => {} },
+      { label: "Delete", icon: Trash2, tone: "destructive", onClick: () => {} },
+    ],
+  }),
+};
+
+/** Status, name, six facts and actions: more than most screens can hold. */
+const nineColumns: ListColumns<Service> = {
+  ...columns,
+  facts: [
+    ...(columns.facts ?? []),
+    { id: "checks", header: "Health checks", priority: "medium", card: false, numeric: true, cell: (service) => service.checks },
+    { id: "region", header: "Region", priority: "low", card: false, cell: (service) => service.region },
+    { id: "owner", header: "Contact", priority: "low", card: false, width: "10rem", cell: (service) => service.owner },
+  ],
+};
 
 export const Default: Story = {
   render: () => (
-    <div className="max-w-3xl">
-      <DataTable
-        data={services}
-        columns={baseColumns}
-        getRowId={(s) => s.id}
-        searchPlaceholder="Search services..."
-        defaultSort={{ columnId: "name", direction: "asc" }}
-      />
-    </div>
+    <DataTable data={services} columns={columns} noun={noun} getRowId={(service) => service.id} />
   ),
 };
 
-export const WithToolbar: Story = {
+/**
+ * The same nine columns in a list of a given width, whatever the screen is. The
+ * Storybook check fails when any of them scrolls sideways.
+ */
+const atWidth = ({ width, data = longNames }: { width: number; data?: Service[] }): Story => ({
   render: () => (
-    <div className="max-w-3xl">
-      <DataTable
-        data={services}
-        columns={baseColumns}
-        getRowId={(s) => s.id}
-        toolbar={<Button size="sm">Add service</Button>}
-      />
+    <div style={{ width, maxWidth: "none" }}>
+      <DataTable data={data} columns={nineColumns} noun={noun} getRowId={(service) => service.id} />
     </div>
   ),
-};
+});
 
-function SelectionExample(): ReactElement {
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const allSelected = selected.size === services.length;
-  const columns: DataTableColumn<Service>[] = [
-    {
-      id: "select",
-      width: "2.5rem",
-      header: (
-        <Checkbox
-          checked={allSelected}
-          onCheckedChange={() =>
-            setSelected(
-              allSelected ? new Set() : new Set(services.map((s) => s.id)),
-            )
-          }
-          aria-label="Select all"
-        />
-      ),
-      cell: (s) => (
-        <Checkbox
-          checked={selected.has(s.id)}
-          onCheckedChange={() =>
-            setSelected((prev) => {
-              const next = new Set(prev);
-              if (next.has(s.id)) next.delete(s.id);
-              else next.add(s.id);
-              return next;
-            })
-          }
-          aria-label={`Select ${s.name}`}
-        />
-      ),
-    },
-    ...baseColumns,
-  ];
-  return (
-    <div className="max-w-3xl">
-      <DataTable
-        data={services}
-        columns={columns}
-        getRowId={(s) => s.id}
-        getRowProps={(s) => ({ selected: selected.has(s.id) })}
-      />
-    </div>
-  );
-}
+/** Every column: the content of a 1440px screen. */
+export const NineColumnsAt1376: Story = atWidth({ width: 1376 });
+/** The low-priority columns are gone, the actions are not. */
+export const NineColumnsAt960: Story = atWidth({ width: 960 });
+/** Cards side by side: a tablet, also with the menu open. */
+export const NineColumnsAt704: Story = atWidth({ width: 704 });
+export const NineColumnsAt480: Story = atWidth({ width: 480 });
+export const NineColumnsAt256: Story = atWidth({ width: 256 });
 
-export const WithSelection: Story = {
-  render: () => <SelectionExample />,
-};
-
-export const WithMobileCards: Story = {
-  parameters: { viewport: { defaultViewport: "mobile1" } },
+/** One row: nothing to sort. */
+export const OneRow: Story = {
   render: () => (
     <DataTable
-      data={services}
-      columns={baseColumns}
-      getRowId={(s) => s.id}
-      renderMobileCard={(s) => (
-        <Card className="space-y-1 p-3">
-          <div className="flex items-center justify-between">
-            <span className="font-medium">{s.name}</span>
-            <Badge variant={statusVariant[s.status]}>{s.status}</Badge>
-          </div>
-          <p className="text-sm text-muted-foreground">{s.team}</p>
-        </Card>
-      )}
+      data={services.slice(0, 1)}
+      columns={columns}
+      noun={noun}
+      getRowId={(service) => service.id}
     />
   ),
 };
 
+export const ManyRows: Story = {
+  render: () => (
+    <DataTable
+      data={Array.from({ length: 60 }, (_, index) => ({
+        ...(services[index % services.length] ?? services[0]),
+        id: String(index),
+        name: `service-${index + 1}`,
+      }))}
+      columns={columns}
+      noun={noun}
+      getRowId={(service) => service.id}
+    />
+  ),
+};
+
+/** Without a row there is nothing to search or filter, so the row above is gone. */
 export const Empty: Story = {
   render: () => (
-    <div className="max-w-3xl">
-      <DataTable
-        data={[]}
-        columns={baseColumns}
-        getRowId={(s) => s.id}
-        emptyState={<ListEmptyState resource="services" />}
-      />
-    </div>
-  ),
-};
-
-export const NoResults: Story = {
-  render: () => (
-    <div className="max-w-3xl">
-      <DataTable
-        data={services}
-        columns={baseColumns}
-        getRowId={(s) => s.id}
-        searchPlaceholder="Try typing something unmatched"
-        noResultsState={
-          <ListEmptyState
-            resource="services"
-            description="No services match your search."
-          />
-        }
-      />
-    </div>
-  ),
-};
-
-/**
- * Facets are declarative: give each one an id, a label, its options and the
- * accessor that reads a row's value. The table renders the selects beside the
- * search box, applies them, and offers Clear once anything is constrained.
- *
- * This state is table-owned. Pair with `useDataTableFilters` (URL-backed) when a
- * filtered view should be shareable, or when the page needs to know what is
- * hidden - to gate a reorder control, say.
- */
-const serviceFacets: DataTableFacet<Service>[] = [
-  {
-    id: "status",
-    label: "Status",
-    options: [
-      { value: "healthy", label: "Healthy" },
-      { value: "degraded", label: "Degraded" },
-      { value: "down", label: "Down" },
-    ],
-    value: (s) => s.status,
-  },
-  {
-    id: "team",
-    label: "Team",
-    options: [
-      { value: "Platform", label: "Platform" },
-      { value: "Payments", label: "Payments" },
-      { value: "Discovery", label: "Discovery" },
-      { value: "Growth", label: "Growth" },
-    ],
-    value: (s) => s.team,
-  },
-];
-
-export const WithFacets: Story = {
-  render: () => (
-    <div className="max-w-4xl">
-      <DataTable
-        data={services}
-        columns={baseColumns}
-        getRowId={(s) => s.id}
-        facets={serviceFacets}
-        searchPlaceholder="Search services..."
-        noResultsState={
-          <ListEmptyState
-            resource="services"
-            description="No services match your filters."
-          />
-        }
-      />
-    </div>
-  ),
-};
-
-/**
- * Nested inside a page's own opaque Card. `surface={false}` drops the table's
- * panel (no panel-in-panel) AND insets the filter bar with a separating rule, so
- * a full-bleed table's controls are not flush against the card's edges.
- */
-export const FacetsInsideACard: Story = {
-  render: () => (
-    <div className="max-w-4xl">
-      <Card className="p-0">
-        <div className="border-b border-border p-4 font-semibold">Services</div>
-        <DataTable
-          data={services}
-          columns={baseColumns}
-          getRowId={(s) => s.id}
-          facets={serviceFacets}
-          surface={false}
-          searchPlaceholder="Search services..."
+    <DataTable
+      data={[]}
+      columns={columns}
+      noun={noun}
+      getRowId={(service: Service) => service.id}
+      emptyState={
+        <ListEmptyState
+          resource="services"
+          description="Services are what your health checks watch."
+          actions={<Button>New service</Button>}
         />
-      </Card>
-    </div>
+      }
+    />
+  ),
+};
+
+/** What could bring rows back stays: the view switch and "Show resolved". */
+export const EmptyWithAWayToMore: Story = {
+  render: () => (
+    <DataTable
+      data={[]}
+      columns={columns}
+      noun={noun}
+      getRowId={(service: Service) => service.id}
+      view={{
+        label: "Which services to show",
+        options: [
+          { value: "mine", label: "My teams", count: 0 },
+          { value: "all", label: "All", count: 12 },
+        ],
+        value: "mine",
+        onChange: () => {},
+      }}
+      filterExtras={
+        <Label className="flex items-center gap-2 text-sm font-normal">
+          <Checkbox checked={false} onCheckedChange={() => {}} />
+          Show retired
+        </Label>
+      }
+      emptyState={<ListEmptyState resource="services in your teams" />}
+    />
+  ),
+};
+
+/** A filter that matches nothing: never "yet", always a way back. */
+export const NoResults: Story = {
+  render: function NoResultsStory(): ReactElement {
+    const [filters, setFilters] = useState<DataTableFilterState>({
+      query: "warehouse",
+      facets: {},
+    });
+    return (
+      <DataTable
+        data={services}
+        columns={columns}
+        noun={noun}
+        getRowId={(service) => service.id}
+        filters={filters}
+        onFiltersChange={setFilters}
+        noResultsHint="Retired services are hidden."
+      />
+    );
+  },
+};
+
+type View = "open" | "closed" | "all";
+
+/** The view switch is the first control above the table, never in the page header. */
+export const WithViewSwitch: Story = {
+  render: function ViewStory(): ReactElement {
+    const [view, setView] = useState<View>("open");
+    return (
+      <DataTable
+        data={view === "all" ? services : services.filter((s) => (s.status === "up") === (view === "closed"))}
+        columns={columns}
+        noun={noun}
+        getRowId={(service) => service.id}
+        view={{
+          label: "Which services to show",
+          options: [
+            { value: "open", label: "Need attention", count: 2 },
+            { value: "closed", label: "Up", count: 3 },
+            { value: "all", label: "All", count: 5 },
+          ],
+          value: view,
+          onChange: setView,
+        }}
+      />
+    );
+  },
+};
+
+/** "Select all" is in the header of the table and above the cards. */
+export const WithSelection: Story = {
+  render: function SelectionStory(): ReactElement {
+    const [selected, setSelected] = useState<ReadonlySet<string>>(new Set(["2"]));
+    return (
+      <DataTable
+        data={services}
+        columns={columns}
+        noun={noun}
+        getRowId={(service) => service.id}
+        selection={{ selected, onChange: setSelected, canSelect: (service) => service.id !== "3" }}
+      />
+    );
+  },
+};
+
+/** Badge, description, a row without rights and one that is locked. */
+export const RowDetails: Story = {
+  render: () => (
+    <DataTable
+      data={services.slice(0, 3)}
+      columns={{
+        ...columns,
+        name: {
+          text: (service) => service.name,
+          description: (service) => `Runs in ${service.region}`,
+          badge: (service) => (service.id === "2" ? <Badge size="sm">Managed in Git</Badge> : null),
+        },
+        actions: (service) =>
+          service.id === "1"
+            ? undefined
+            : {
+                primary: {
+                  label: "Edit",
+                  icon: Pencil,
+                  onClick: () => {},
+                  disabledReason: service.id === "2" ? "Managed in Git" : undefined,
+                },
+                more: [
+                  {
+                    label: "Delete",
+                    icon: Trash2,
+                    tone: "destructive",
+                    onClick: () => {},
+                    disabledReason: service.id === "2" ? "Managed in Git" : undefined,
+                  },
+                ],
+              },
+      }}
+      noun={noun}
+      getRowId={(service) => service.id}
+      onRowClick={() => {}}
+    />
+  ),
+};
+
+/** Inside a card of the page: no second panel, and the controls keep their distance. */
+export const InsideACard: Story = {
+  render: () => (
+    <Card className="p-0">
+      <div className="flex items-center justify-between border-b border-border p-4 font-semibold">
+        Services
+      </div>
+      <DataTable
+        data={services}
+        columns={columns}
+        noun={noun}
+        getRowId={(service) => service.id}
+        surface={false}
+        toolbar={
+          <Button size="sm">
+            <Plus className="size-4" />
+            Add service
+          </Button>
+        }
+      />
+    </Card>
   ),
 };
 
@@ -361,47 +416,4 @@ export const StandaloneFilterBar: Story = {
       </div>
     );
   },
-};
-
-/**
- * The preferred shape: the column that RENDERS a value also declares how to
- * filter it, so the cell, the sort and the filter cannot drift. `status` omits
- * `filterOptions` and has them derived from the data; `team` declares its own to
- * control the labels.
- */
-const filterableColumns: DataTableColumn<Service>[] = [
-  ...baseColumns.slice(0, 2),
-  {
-    id: "status",
-    header: "Status",
-    cell: (s) => <Badge variant={statusVariant[s.status]}>{s.status}</Badge>,
-    sortValue: (s) => s.status,
-    filterValue: (s) => s.status,
-    filterKind: "pills",
-  },
-  {
-    id: "latency",
-    header: "Latency",
-    cell: (s) => `${s.latencyMs} ms`,
-    sortValue: (s) => s.latencyMs,
-  },
-];
-
-export const FilterableColumns: Story = {
-  render: () => (
-    <div className="max-w-4xl">
-      <DataTable
-        data={services}
-        columns={filterableColumns}
-        getRowId={(s) => s.id}
-        searchPlaceholder="Search services..."
-        noResultsState={
-          <ListEmptyState
-            resource="services"
-            description="No services match your filters."
-          />
-        }
-      />
-    </div>
-  ),
 };

@@ -6,7 +6,6 @@ import {
   SettingsSection,
   Button,
   EmptyState,
-  ListEmptyState,
   DataTable,
   type DataTableColumn,
   RowActions,
@@ -249,6 +248,7 @@ const InstalledPluginsPageContent: React.FC = () => {
         >
           {() => (
           <DataTable
+            noun={{ singular: "plugin", plural: "plugins" }}
             data={features}
             columns={columns}
             getRowId={(f) => f.pluginId}
@@ -256,12 +256,6 @@ const InstalledPluginsPageContent: React.FC = () => {
             searchPlaceholder="Search plugins..."
             // Inside the opaque SettingsSection: no second panel surface.
             surface={false}
-            noResultsState={
-              <ListEmptyState
-                resource="plugins"
-                description="No plugins match the current search."
-              />
-            }
             renderMobileCard={(f) => {
               const removable = removablePackage(f);
               return (

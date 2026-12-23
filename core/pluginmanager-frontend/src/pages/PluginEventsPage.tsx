@@ -6,7 +6,6 @@ import {
   DataTable,
   type DataTableColumn,
   EmptyState,
-  ListEmptyState,
   LoadingSpinner,
   QueryBoundary,
   StatusBadge,
@@ -153,6 +152,7 @@ const PluginEventsPageContent: React.FC = () => {
       >
         {(data) => (
         <DataTable
+          noun={{ singular: "plugin event", plural: "plugin events" }}
           data={data.events}
           columns={columns}
           getRowId={(e) => e.id}
@@ -160,12 +160,6 @@ const PluginEventsPageContent: React.FC = () => {
           searchPlaceholder="Search events..."
           // Inside the opaque SettingsSection: no second panel surface.
           surface={false}
-          noResultsState={
-            <ListEmptyState
-              resource="plugin events"
-              description="No plugin events match the current search."
-            />
-          }
           renderMobileCard={(e) => (
             <div className="flex flex-col rounded-lg border border-border bg-card p-[var(--d-pad)]">
               <div className="flex items-start justify-between gap-2">

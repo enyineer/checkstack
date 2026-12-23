@@ -32,7 +32,7 @@ export function useStreamEnvironmentColumn<TStream>({
     return {
       id: "environment",
       header: "Environment",
-      desktopOnly: true,
+      priority: "low",
       sortValue: (stream) =>
         environmentCellLabel({
           environmentId: getEnvironmentId(stream),

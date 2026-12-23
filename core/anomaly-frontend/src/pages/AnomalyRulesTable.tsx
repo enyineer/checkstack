@@ -132,6 +132,7 @@ export const AnomalyRulesTable: React.FC<AnomalyRulesTableProps> = ({
   ];
   return (
     <DataTable
+      noun={{ singular: "rule", plural: "rules" }}
       data={rules}
       columns={columns}
       getRowId={(rule) => rule.configurationId}

@@ -392,6 +392,7 @@ export function LogsSignalsTab({
         <section aria-label="Top patterns" className="space-y-2">
           <h2 className="text-sm font-bold text-foreground">Top patterns</h2>
           <DataTable
+            noun={{ singular: "pattern", plural: "patterns" }}
             data={patternRows}
             columns={patternColumns}
             getRowId={(row) => row.pattern.id}

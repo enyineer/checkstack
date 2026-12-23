@@ -1,5 +1,6 @@
 import { expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
+import { listOf } from "./lists";
 
 const NAV = 30_000;
 
@@ -32,7 +33,7 @@ export async function createSystemViaEditor({
   // Generous: the create round-trip plus the list refetch, under parallel
   // workers against the one shared backend.
   await expect(page).toHaveURL(/\/systems\?configure=1&created=/, { timeout: NAV });
-  await expect(page.getByRole("table").getByText(name, { exact: true })).toBeVisible({
+  await expect(listOf(page).getByText(name, { exact: true })).toBeVisible({
     timeout: NAV,
   });
 }

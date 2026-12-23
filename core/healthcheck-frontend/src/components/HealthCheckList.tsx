@@ -66,8 +66,6 @@ interface HealthCheckListProps {
    * server-side by swapping the data source, so it has no row accessor.
    */
   facets?: ReadonlyArray<DataTableFacetControl>;
-  /** Shown when the filters leave no rows. */
-  noResultsState?: React.ReactNode;
   /**
    * Per-check status rollup (worst over the systems it runs on, in the
    * selected environment). Missing entries render as No data.
@@ -86,7 +84,6 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
   onFiltersChange,
   onClearFilters,
   facets,
-  noResultsState,
   rollups,
 }) => {
   const accessApi = useApi(accessApiRef);
@@ -220,6 +217,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
   return (
     <FollowStatesProvider items={followItems}>
     <DataTable
+      noun={{ singular: "health check", plural: "health checks" }}
       data={configurations}
       columns={columns}
       getRowId={(config) => config.id}
@@ -234,7 +232,6 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
       // Alphabetical by name: the list used to be sorted before it reached the
       // table, and a stable reading order beats insertion order here.
       defaultSort={{ columnId: "name", direction: "asc" }}
-      noResultsState={noResultsState}
       renderMobileCard={(config) => (
         <HealthCheckMobileCard
           config={config}

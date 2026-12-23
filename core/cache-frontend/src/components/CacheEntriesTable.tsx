@@ -154,6 +154,7 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
     <div className="space-y-3">
       {/* No own surface: the enclosing CacheRuntimePanel Card provides it. */}
       <DataTable
+        noun={{ singular: "entry", plural: "entries" }}
         data={data.items}
         columns={columns}
         getRowId={(entry) => entry.key}

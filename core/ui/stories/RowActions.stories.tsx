@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Bell, Pause, Pencil, RotateCcw, Trash } from "lucide-react";
-import { RowAction, RowActionMenu, RowActions } from "../src/components/RowActions";
+import { RowAction, RowActionCluster, RowActionMenu, RowActions, type RowActionSet } from "../src/components/RowActions";
 
 const meta: Meta = {
   title: "Components/Data/RowActions",
@@ -46,10 +46,37 @@ export const WithOverflowMenu: Story = {
       <RowActionMenu
         items={[
           { label: "Follow", icon: Bell, onClick: () => {} },
-          { label: "Pause checks", icon: Pause, onClick: () => {} },
+          { label: "Pause", icon: Pause, onClick: () => {} },
           { label: "Delete", icon: Trash, tone: "destructive", onClick: () => {} },
         ]}
       />
     </RowActions>
+  ),
+};
+
+const actions: RowActionSet = {
+  primary: { label: "Edit", icon: Pencil, onClick: () => {} },
+  more: [
+    { label: "Pause", icon: Pause, onClick: () => {} },
+    { label: "Delete", icon: Trash, tone: "destructive", onClick: () => {} },
+  ],
+};
+const locked: RowActionSet = {
+  primary: { label: "Edit", icon: Pencil, disabledReason: "Managed in Git", onClick: () => {} },
+  more: [{ label: "Delete", icon: Trash, disabledReason: "Managed in Git", onClick: () => {} }],
+};
+
+/** Actions as data, as a list draws them in its table. */
+export const Cluster: Story = {
+  render: () => <RowActionCluster set={actions} name="checkout" />,
+};
+
+/** The same on a card: a labeled button, and the reason in words when it is off. */
+export const ClusterOnACard: Story = {
+  render: () => (
+    <div className="max-w-xs space-y-3 rounded-lg border border-border bg-card p-3">
+      <RowActionCluster set={actions} name="checkout" labeled />
+      <RowActionCluster set={locked} name="billing" labeled />
+    </div>
   ),
 };
