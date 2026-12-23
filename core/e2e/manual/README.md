@@ -11,7 +11,7 @@ A real browser click-through of the personal **Sign in with Backstage** flow
 against a live Backstage 1.57 app with the New Frontend System:
 
 ```
-Settings > Personal > Notifications > Your channels > Backstage
+Settings > Personal > Notification settings > Your channels > Backstage
   > Sign in with Backstage
   > Backstage sign-in (guest)
   > Backstage OAuth consent page

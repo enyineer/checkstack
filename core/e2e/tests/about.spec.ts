@@ -4,8 +4,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * About area (platform info, license & versions).
  *
  * The About plugin (`core/about-frontend`) registers a single SPA route at
- * `/settings/about` (pluginId "about" + page path "/") that renders `AboutPage` inside
- * `PageLayout`, and contributes an "About Checkstack" entry into the account
+ * `/settings/about` (with Updates and Usage reports as its other tabs), and contributes an "About this installation" entry into the account
  * (user) menu's bottom slot. The page is structured into cards:
  *  - a hero card titled "Checkstack" with a GitHub repository link + contact
  *    mailto link;
@@ -14,8 +13,8 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  *    "Checkstack core" version as a `v<version>` badge plus a loaded-plugins
  *    table.
  *
- * `PageLayout`/`PageHeader` renders the page title as an `<h2>` and `CardTitle`
- * as an `<h3>`, so these assertions are role + level based. The core version is
+ * The settings shell renders the page title as the `<h1>` and `CardTitle` as an
+ * `<h3>`, so these assertions are role + level based. The core version is
  * matched by SHAPE (a `v`-prefixed dotted version), never by an exact literal
  * that would churn on every release.
  *
@@ -36,9 +35,9 @@ test.describe("about area", () => {
   }) => {
     await page.goto("/settings/about");
 
-    // Page title (PageHeader renders the title as an <h2>).
+    // The page title.
     await expect(
-      page.getByRole("heading", { name: "About Checkstack", level: 1 }),
+      page.getByRole("heading", { name: "About this installation", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Never the SPA catch-all.
@@ -101,14 +100,14 @@ test.describe("about area", () => {
     // The desktop UserMenu is a Radix Popover (role="dialog"), not a menu.
     const menu = page.getByRole("dialog");
     await expect(menu).toBeVisible({ timeout: NAV_TIMEOUT });
-    const aboutItem = menu.getByRole("menuitem", { name: "About Checkstack" });
+    const aboutItem = menu.getByRole("menuitem", { name: "About this installation" });
     await expect(aboutItem).toBeVisible();
 
     await aboutItem.click();
 
     await expect(page).toHaveURL(/\/settings\/about$/, { timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("heading", { name: "About Checkstack", level: 1 }),
+      page.getByRole("heading", { name: "About this installation", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
   });
 });

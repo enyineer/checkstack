@@ -36,7 +36,7 @@ const EDITOR_ROUTES = [
   `/settings/gitops/provider/${MISSING_ID}`,
   "/settings/announcements/new",
   `/settings/announcements/${MISSING_ID}/edit`,
-  "/settings/integrations/webhook/new",
+  "/settings/integrations/provider/webhook/new",
   "/settings/secrets/backend/setup",
   "/settings/sign-in/strategy/credential",
   "/settings/notification-routing/channel/email",

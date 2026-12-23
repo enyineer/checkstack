@@ -33,7 +33,7 @@ const LIST_ROUTES: ReadonlyArray<{ route: string; heading: string }> = [
   { route: "/settings/satellites", heading: "Satellites" },
   { route: "/settings/telemetry", heading: "Telemetry" },
   {
-    route: "/settings/integrations/integration-jira.jira",
+    route: "/settings/integrations/provider/integration-jira.jira",
     heading: "Jira connections",
   },
 ];

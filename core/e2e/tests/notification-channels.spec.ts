@@ -10,7 +10,7 @@ import { openTeam } from "./support/teams";
  *     (a real, unverified team channel seeded through the API) and the
  *     "Following" card (a system followed for the team through the real
  *     "Follow for a team" control in a Follow menu).
- *  2. Settings > Personal > Notifications: the "Your channels" identity panel
+ *  2. Settings > Personal > Notification settings: the "Your channels" identity panel
  *     for a personal channel (Backstage), which nothing is sent to until the
  *     person connects.
  *  3. Settings > Organization > Notification routing: the channel list, and
@@ -311,9 +311,9 @@ test("personal notifications: the Your channels identity panel renders for Backs
 
   // The personal channel card with its identity panel (nothing sent until the
   // person connects).
-  await expect(page.getByText("Backstage", { exact: true })).toBeVisible({
-    timeout: NAV,
-  });
+  await expect(
+    page.getByRole("main").getByText("Backstage", { exact: true }),
+  ).toBeVisible({ timeout: NAV });
   const identityLabel = page.getByText("Enter your Backstage user");
   await expect(identityLabel).toBeVisible({ timeout: NAV });
 

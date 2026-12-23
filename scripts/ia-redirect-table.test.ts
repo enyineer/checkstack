@@ -55,6 +55,15 @@ import {
   statusPublicRoutes,
 } from "../core/status-page-common/src/routes.ts";
 import { telemetryRoutes } from "../core/telemetry-common/src/routes.ts";
+import {
+  usageReportingLegacyRedirects,
+  usageReportingRoutes,
+} from "../core/usage-reporting-common/src/routes.ts";
+import { updatesRoutes } from "../core/updates-common/src/routes.ts";
+import {
+  backstageLegacyRedirects,
+  backstageRoutes,
+} from "../plugins/backstage-common/src/routes.ts";
 import { tracestreamRoutes } from "../core/tracestream-common/src/routes.ts";
 
 const ALL: PluginRoutes[] = [
@@ -85,6 +94,9 @@ const ALL: PluginRoutes[] = [
   statusPublicRoutes,
   telemetryRoutes,
   tracestreamRoutes,
+  updatesRoutes,
+  usageReportingRoutes,
+  backstageRoutes,
 ];
 
 const routes: RouteDefinition[] = ALL.flatMap((group) =>
@@ -109,13 +121,25 @@ const rules = buildRedirectRules({
       pluginId: "catalog",
       redirect,
     })),
+    ...usageReportingLegacyRedirects.map((redirect) => ({
+      pluginId: "usage-reporting",
+      redirect,
+    })),
+    ...backstageLegacyRedirects.map((redirect) => ({
+      pluginId: "backstage",
+      redirect,
+    })),
     ...healthcheckLegacyRedirects.map((redirect) => ({
       pluginId: "healthcheck",
       redirect,
     })),
   ],
 });
-const canonicalPaths = routes.map((route) => route.fullPath);
+// `/settings/<page>/:section` catches every name; the settings shell passes one
+// that is no section on to these rules, so it does not make a path canonical.
+const canonicalPaths = routes
+  .map((route) => route.fullPath)
+  .filter((path) => !path.endsWith("/:section"));
 const matchable = routes.map((route) => ({ id: route.id, path: route.fullPath }));
 
 /** Resolve an old URL (path + optional query) the way the shell does. */
@@ -226,7 +250,10 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   // An unknown extension tab opens the page itself; other params are kept.
   ["/infrastructure/config?tab=bogus&x=1", "/settings/queue-and-cache?x=1"],
   ["/integration/", "/settings/integrations"],
-  ["/integration/connections/jira", "/settings/integrations/jira"],
+  ["/integration/connections/jira", "/settings/integrations/provider/jira"],
+  ["/settings/integrations/jira", "/settings/integrations/provider/jira"],
+  ["/settings/integrations/jira/new", "/settings/integrations/provider/jira/new"],
+  ["/settings/integrations/jira/c1?x=1", "/settings/integrations/provider/jira/c1?x=1"],
   // D13: stream lists are Settings > Telemetry sections.
   ["/logstream/", "/settings/telemetry/log-streams"],
   ["/signals/logs/streams", "/settings/telemetry/log-streams"],
@@ -251,6 +278,16 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/script-packages/", "/settings/script-packages"],
   ["/script-packages/sandbox", "/settings/script-packages/sandbox"],
   ["/secrets/", "/settings/secrets"],
+  ["/settings/secrets/JIRA_TOKEN?tab=usage", "/settings/secrets/secret/JIRA_TOKEN?tab=usage"],
+  // Sent in "update available" and usage-report notifications.
+  ["/settings/updates", "/settings/about/updates"],
+  ["/settings/updates/check", "/settings/about/updates"],
+  ["/settings/usage-reporting", "/settings/about/usage-reports"],
+  ["/settings/usage-reporting/level?x=1", "/settings/about/usage-reports?x=1#section-level"],
+  ["/settings/backstage-links", "/settings/backstage/links"],
+  ["/settings/backstage-links/review", "/settings/backstage/links"],
+  ["/settings/backstage-setup", "/settings/backstage/setup"],
+  ["/settings/backstage-setup/import", "/settings/backstage/setup#section-import"],
   ["/slo/", "/slos"],
   ["/slo/config?action=create", "/slos?action=create"],
   ["/slos/config?action=create", "/slos?action=create"],
@@ -292,7 +329,7 @@ describe("old URL redirect table", () => {
     expect(follow(oldUrl)).toBe(newUrl);
     // The target is a live canonical page.
     expect(
-      matchRouteId({ pathname: newUrl.split("?")[0], routes: matchable }),
+      matchRouteId({ pathname: newUrl.split(/[?#]/)[0], routes: matchable }),
     ).toBeDefined();
   });
 

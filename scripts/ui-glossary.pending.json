@@ -716,10 +716,7 @@
     "plugins/backstage-common/src/rpc-contract.ts": {
       "entity": 2
     },
-    "plugins/backstage-common/src/settings.ts": {
-      "orphan": 1
-    },
-    "plugins/backstage-frontend/src/pages/BackstageSetupPage.tsx": {
+    "plugins/backstage-frontend/src/pages/BackstageSetupSection.tsx": {
       "orphan": 2,
       "entity": 4
     }
@@ -888,9 +885,6 @@
     "core/auth-frontend/src/components/sign-in-method-setup.logic.ts": {
       "green for On": 1
     },
-    "core/auth-frontend/src/components/SignInMethodSetupPage.tsx": {
-      "instance": 1
-    },
     "core/auth-frontend/src/components/TeamCreateGrantsEditor.tsx": {
       "resource": 3,
       "object": 1
@@ -1045,9 +1039,6 @@
     "core/storage-common/src/rpc-contract.ts": {
       "storage adapter": 1
     },
-    "core/storage-frontend/src/pages/AdapterSetupPage.tsx": {
-      "storage adapter": 1
-    },
     "core/storage-frontend/src/pages/StorageOverviewPage.tsx": {
       "size class": 1,
       "instance": 3
@@ -1114,9 +1105,6 @@
     "core/pluginmanager-frontend/src/pages/PluginEventsPage.tsx": {
       "instance": 2
     },
-    "core/updates-common/src/settings.ts": {
-      "instance": 1
-    },
     "core/updates-frontend/src/pages/UpdatesSettingsPage.tsx": {
       "instance": 2
     },
@@ -1137,16 +1125,8 @@
     "core/usage-reporting-common/src/rpc-contract.ts": {
       "usage reporting": 1
     },
-    "core/usage-reporting-common/src/settings.ts": {
-      "usage reporting": 1,
-      "instance": 2
-    },
     "core/usage-reporting-frontend/src/components/AboutUsageReporting.tsx": {
       "usage reporting": 1
-    },
-    "core/usage-reporting-frontend/src/pages/UsageReportingPage.tsx": {
-      "usage reporting": 1,
-      "instance": 1
     }
   },
   "W2-T": {
