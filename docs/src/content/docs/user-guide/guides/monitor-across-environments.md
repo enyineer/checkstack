@@ -20,19 +20,19 @@ Open **Systems > Environments** in the sidebar (`/systems/environments`).
 
 ### Create a staging environment
 
-1. Click **Add environment**. The **New environment** page opens.
+1. Click **New environment**. The **New environment** page opens.
 2. Under **Basics**, set **Name** to `staging`.
 3. Under **Custom fields**, add:
    - Key: `baseUrl`, Value: `https://staging.example.com`
-4. Click **Add environment** in the save bar. You return to the Environments list.
+4. Click **Create environment** in the save bar. You return to the Environments list.
 
 ### Create a production environment
 
-1. Click **Add environment** again.
+1. Click **New environment** again.
 2. Set **Name** to `production`.
 3. Under **Custom fields**, add:
    - Key: `baseUrl`, Value: `https://api.example.com`
-4. Click **Add environment**.
+4. Click **Create environment**.
 
 ---
 

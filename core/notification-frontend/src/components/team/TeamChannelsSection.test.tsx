@@ -95,7 +95,7 @@ describe("TeamChannelsSection", () => {
     expect(await view.findByText(/stops receiving the team's alerts/)).toBeTruthy();
   });
 
-  it("shows a member both cards read-only (no Add channel, Edit or Remove)", async () => {
+  it("shows a member both cards read-only (no New channel, Edit or Remove)", async () => {
     const view = await renderPlugin({
       ui: <TeamChannelsSection teamId={TEAM} teamName="QA" canManageThisTeam={false} />,
       apis: [api({ canManage: false })],

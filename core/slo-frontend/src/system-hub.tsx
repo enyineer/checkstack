@@ -25,7 +25,7 @@ import { addSloHref, slosTabState } from "./system-hub.logic";
 const ext = extensionScope({ plugin: pluginMetadata });
 
 
-/** Header menu: "Add SLO" for who may create one. */
+/** Header menu: "New SLO" for who may create one. */
 function useAddSloAction({
   system,
 }: {
@@ -38,7 +38,7 @@ function useAddSloAction({
   );
   return {
     visible: allowed,
-    label: "Add SLO",
+    label: "New SLO",
     href: addSloHref({ systemId: system.id }),
   };
 }

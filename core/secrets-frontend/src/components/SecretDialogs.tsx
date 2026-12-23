@@ -369,11 +369,11 @@ export function DeleteSecretDialog({
     >
       <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle>Delete {name ?? ""}</DialogTitle>
+          <DialogTitle>{`Delete ${name ?? "this secret"}?`}</DialogTitle>
           <DialogDescription>
             {inUse
-              ? "This secret is still in use. Everything below fails to resolve it after the delete."
-              : "Nothing references this secret. The value is removed permanently."}
+              ? "It is still in use, and everything below fails without it. This cannot be undone."
+              : "Nothing uses it. This cannot be undone."}
           </DialogDescription>
         </DialogHeader>
         {references.length > 0 && (
@@ -405,7 +405,7 @@ export function DeleteSecretDialog({
             disabled={deleting}
             onClick={() => onDelete(inUse)}
           >
-            {inUse ? "Delete anyway" : "Delete"}
+            {inUse ? "Delete anyway" : "Delete secret"}
           </Button>
         </DialogFooter>
       </DialogContent>

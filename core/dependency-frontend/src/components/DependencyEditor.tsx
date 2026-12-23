@@ -295,7 +295,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
         />
       )}
 
-      {/* Add dependency form */}
+      {/* The form for a new dependency */}
       {isAdding && !sourceLocked && (
         <Panel surface="inset" className="space-y-3">
           <div className="space-y-2">

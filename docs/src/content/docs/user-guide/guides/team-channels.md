@@ -15,7 +15,7 @@ A team channel sends a team's alerts to one shared place, such as the team's Sla
 Adding a channel is a short setup on its own page. Each step opens when the one before it is done, and the button at the bottom always names what happens next.
 
 1. Open **Settings > Teams and access > Teams** and select the team.
-2. Under **Channels**, click **Add channel**.
+2. Under **Channels**, click **New channel**.
 3. **Type**: choose where the alerts go, for example Slack or a webhook. Only the types an admin turned on for teams are offered.
 4. **Destination**: give the channel a name (for example `#payments-alerts`) and fill in the address, or pick it from the list when the type can search for destinations. The instructions above the form say where to find the address, for example the incoming webhook URL of a Slack channel. Click **Send code**. Checkstack adds the channel and posts a 6-digit code to it.
 5. **Verify**: type the code and click **Confirm channel**. If the code did not arrive or expired, click **Send again** (it waits a few seconds between sends).

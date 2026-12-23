@@ -137,7 +137,7 @@ export function sourceEditorIssues({
     issues.push({
       section: "schedule",
       anchor: SOURCE_FIELD_IDS.interval,
-      message: `Poll every ${descriptor.pull?.minIntervalSeconds ?? 1} seconds or less often`,
+      message: `Poll every ${descriptor.pull?.minIntervalSeconds ?? 1} seconds or less often.`,
     });
   }
   if (ownerRequired && !ownerTeamId) {

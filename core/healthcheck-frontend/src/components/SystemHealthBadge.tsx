@@ -80,7 +80,7 @@ export const SystemHealthBadge: React.FC<Props> = ({
             className="font-medium text-foreground underline underline-offset-2 hover:no-underline"
             to={`${resolveRoute(healthcheckRoutes.routes.create, {})}?systemId=${encodeURIComponent(system.id)}`}
             onClick={(event) => event.stopPropagation()}
-            aria-label={`Add a health check to ${system.name}`}
+            aria-label={`New health check for ${system.name}`}
           >
             Add check
           </Link>

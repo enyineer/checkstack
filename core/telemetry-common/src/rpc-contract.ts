@@ -40,7 +40,7 @@ export const telemetryContract = {
   // ==========================================================================
 
   /**
-   * List the contributed source types (the "Add source" catalog), optionally
+   * List the contributed source types (the "New source" catalog), optionally
    * filtered to types that can emit a signal. `type-scoped` so a team-scoped
    * source manager (a grant on ANY source, or create-capability) can open the
    * catalog without the global rule - the rlac.md fix over `global: true` for

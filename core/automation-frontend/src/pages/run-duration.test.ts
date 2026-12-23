@@ -1,10 +1,11 @@
+import { NO_VALUE } from "@checkstack/ui";
 import { describe, expect, it } from "bun:test";
 import { runElapsed } from "./run-duration";
 
 describe("runElapsed", () => {
   it("returns the placeholder when the run has not finished", () => {
-    expect(runElapsed({ startedAt: "2026-01-01T00:00:00Z", finishedAt: null })).toBe("\u2014");
-    expect(runElapsed({ startedAt: "2026-01-01T00:00:00Z", finishedAt: undefined })).toBe("\u2014");
+    expect(runElapsed({ startedAt: "2026-01-01T00:00:00Z", finishedAt: null })).toBe(NO_VALUE);
+    expect(runElapsed({ startedAt: "2026-01-01T00:00:00Z", finishedAt: undefined })).toBe(NO_VALUE);
   });
 
   it("uses the shared compact style with sub-second precision", () => {

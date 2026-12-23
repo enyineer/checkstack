@@ -155,13 +155,13 @@ test.describe("health checks", () => {
 
     // ConfirmationModal copy: names the check and what stops.
     await expect(
-      page.getByRole("heading", { name: `Delete "${checkName}"?` }),
+      page.getByRole("heading", { name: `Delete ${checkName}?` }),
     ).toBeVisible();
     await expect(
       page.getByText(/Its past runs are deleted too\. This cannot be undone\./),
     ).toBeVisible();
 
-    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("button", { name: "Delete health check", exact: true }).click();
 
     // The specific namespaced row is gone. Scoped to our own check only — the
     // shared DB may still hold rows created by other parallel specs, so we never

@@ -106,7 +106,7 @@ export function announcementIssues({
     issues.push({
       section: "message",
       anchor: ANNOUNCEMENT_FIELD_IDS.title,
-      message: `Shorten the title to ${ANNOUNCEMENT_TITLE_MAX} characters`,
+      message: `Shorten the title to ${ANNOUNCEMENT_TITLE_MAX} characters.`,
     });
   }
   if (draft.message.trim() === "") {
@@ -115,7 +115,7 @@ export function announcementIssues({
     issues.push({
       section: "message",
       anchor: ANNOUNCEMENT_FIELD_IDS.message,
-      message: `Shorten the message to ${ANNOUNCEMENT_MESSAGE_MAX} characters`,
+      message: `Shorten the message to ${ANNOUNCEMENT_MESSAGE_MAX} characters.`,
     });
   }
   const startsAt = parseLocalTime(draft.startsAt);

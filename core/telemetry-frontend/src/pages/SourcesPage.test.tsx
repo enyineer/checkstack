@@ -51,7 +51,7 @@ describe("Settings > Telemetry sources: no false all-clear", () => {
     expect(await view.findByText("Send logs, metrics and traces to Checkstack")).toBeTruthy();
   });
 
-  it("offers Add source once while the list is empty", async () => {
+  it("offers New source once while the list is empty", async () => {
     const view = await renderPlugin({
       ui: <SourcesPage />,
       as: adminPersona(),
@@ -76,7 +76,7 @@ describe("Settings > Telemetry sources: no false all-clear", () => {
       ],
     });
     await view.findByText("Send logs, metrics and traces to Checkstack");
-    expect(view.getAllByRole("button", { name: /Add source/ })).toHaveLength(1);
+    expect(view.getAllByRole("button", { name: /New source/ })).toHaveLength(1);
     expectNoDuplicateActions(view.container);
   });
 
@@ -159,9 +159,9 @@ describe("Settings > Telemetry sources: the editor is a page", () => {
     }),
   ];
 
-  it("opens the create page from Add source", async () => {
+  it("opens the create page from New source", async () => {
     const view = await renderPlugin({ ui: page, apis });
-    fireEvent.click(await view.findByRole("button", { name: /Add source/ }));
+    fireEvent.click(await view.findByRole("button", { name: /New source/ }));
     await waitFor(() =>
       expect(view.getByTestId("location").textContent).toBe("/settings/telemetry/source/new"),
     );

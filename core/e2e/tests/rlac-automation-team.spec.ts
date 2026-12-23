@@ -220,7 +220,7 @@ test("a team with automation-create rights gets the full create flow incl. servi
     const saveEdit = memberPage.getByRole("button", { name: "Save" });
     await expect(saveEdit).toBeEnabled({ timeout: NAV });
     await saveEdit.click();
-    await expect(memberPage.getByText(`Saved ${renamed}`)).toBeVisible({
+    await expect(memberPage.getByText("Changes saved.")).toBeVisible({
       timeout: NAV,
     });
   } finally {

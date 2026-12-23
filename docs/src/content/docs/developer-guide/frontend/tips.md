@@ -62,7 +62,7 @@ import { catalogContract, pluginMetadata } from "@checkstack/catalog-common";
 <Tip
   plugin={pluginMetadata}
   id="systems.create"
-  title="Add your first system"
+  title="Create your first system"
   description="Systems are the things you monitor — services, hosts, jobs."
   side="bottom"
   align="end"
@@ -135,7 +135,7 @@ import { catalogContract } from "@checkstack/catalog-common";
   gate={{ procedure: catalogContract.createSystem }}
   readOnly={{ description: "Systems are what you monitor." }}
   title="Welcome to Checkstack"
-  description="Add a system, then attach a health check to it."
+  description="Create a system, then attach a health check to it."
   action={{ label: "Open systems", onClick: openSystems }}
 />
 ```

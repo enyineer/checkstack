@@ -3,7 +3,7 @@
  * of its source, and decide whether the product still contains it.
  */
 
-import { loadErrorText, resourceThing } from "../core/common/src/glossary";
+import { CHANGES_SAVED, doneText, loadErrorText, requiredMessage, resourceThing, type DoneVerb } from "../core/common/src/glossary";
 
 export interface ExpectedCopy {
   /** The literal text the spec looks for, with escapes resolved. */
@@ -14,7 +14,7 @@ export interface ExpectedCopy {
 
 /**
  * Locator calls whose first string argument is user-visible copy. Regex
- * literals (`/Add secret/i`) are deliberately NOT matched: they are tolerant
+ * literals (`/New secret/i`) are deliberately NOT matched: they are tolerant
  * by design and cannot be checked as a plain substring.
  */
 const COPY_CALLS = [
@@ -204,7 +204,8 @@ export function containsCopy({
 /**
  * The headlines `ListEmptyState` / `QueryErrorState` derive from a
  * `resource="checks"` prop ("No checks yet", "Could not load the checks."). Nothing
- * writes them out in full, so they are generated from the prop for the check.
+ * writes them out in full, so they are generated from the prop for the check. The
+ * same goes for what `doneText`, `requiredMessage` and `CHANGES_SAVED` say.
  */
 export function derivedResourceCopy({ source }: { source: string }): string[] {
   const lines: string[] = [];
@@ -216,5 +217,10 @@ export function derivedResourceCopy({ source }: { source: string }): string[] {
       loadErrorText({ thing: resourceThing({ resource }) }),
     );
   }
+  if (source.includes("CHANGES_SAVED")) lines.push(CHANGES_SAVED);
+  for (const [, thing = "", done = ""] of source.matchAll(/\bdoneText\(\{ thing: "([^"]+)", done: "(\w+)" \}\)/g))
+    lines.push(doneText({ thing, done: done as DoneVerb }));
+  for (const [, field = "", verb] of source.matchAll(/\brequiredMessage\(\{\s*field: "([^"]+)"(?:,\s*verb: "(enter|choose)")?/g))
+    lines.push(requiredMessage({ field, ...(verb === "choose" ? { verb } : {}) }));
   return lines;
 }

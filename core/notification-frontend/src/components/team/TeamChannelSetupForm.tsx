@@ -214,7 +214,7 @@ export function TeamChannelSetupForm({
   // Name the team the channel belongs to (the page never says which one otherwise).
   const teamRead = usePluginClient(AuthApi).getTeam.useGatedQuery({ teamId });
   const teamName = readyData(teamRead)?.name;
-  const createTitle = teamName ? `Add channel for ${teamName}` : "Add team channel";
+  const createTitle = teamName ? `New channel for ${teamName}` : "New team channel";
   useBreadcrumbLabel({ routeId: "notification.teamChannelNew", label: createTitle });
 
   // --- Leaving -------------------------------------------------------------
@@ -245,7 +245,7 @@ export function TeamChannelSetupForm({
 
   // --- Mutations ------------------------------------------------------------
   const create = client.createTeamChannel.useGatedMutation({
-    toast: { fail: "Could not add the channel" },
+    toast: { fail: "Could not create the channel" },
   });
   const update = client.updateTeamChannel.useGatedMutation({
     ...(channelId ? { gateInput: { id: channelId } } : {}),

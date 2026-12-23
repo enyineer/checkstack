@@ -24,7 +24,7 @@ Every frontend slot, grouped by plugin. Each plugin heading links to the page wi
 - `catalog.browse-health` (`@checkstack/catalog-common`): Report the health of all systems on the catalog browse page at once, for its status chips, group counts and health filter.
 - `catalog.group-row` (`@checkstack/catalog-common`): A per-row cell of the groups table.
 - `catalog.system-actions` (`@checkstack/catalog-common`): Slot for adding actions to the catalog system configuration page.
-- `catalog.system-actions-menu` (`@checkstack/catalog-common`): Header overflow actions and banner primary candidates ("Declare incident", "Open INC-208", "Add health check", ...).
+- `catalog.system-actions-menu` (`@checkstack/catalog-common`): Header overflow actions and banner primary candidates ("Declare incident", "Open INC-208", "New health check", ...).
 - `catalog.system-bulk-actions` (`@checkstack/catalog-common`): Slot for adding BULK actions to the catalog systems management list, rendered in the multi-select action bar.
 - `catalog.system-overview-cards` (`@checkstack/catalog-common`): Overview summary cards (heartbeat strips, SLO rulers, compact open-incident lists).
 - `catalog.system-rail-sections` (`@checkstack/catalog-common`): Extra right-rail sections (e.g. a future on-call integration).

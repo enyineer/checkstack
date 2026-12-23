@@ -108,13 +108,13 @@ describe("extractExpectedCopy", () => {
   test("reads text locators and role names, skipping regexes and fragments", () => {
     const source = [
       'await expect(page.getByText("No teams found.")).toBeVisible();',
-      "page.getByRole('button', { name: 'Add secret', exact: true });",
+      "page.getByRole('button', { name: 'New secret', exact: true });",
       "page.getByText(/regex/i); page.getByText(`row ${id}`);",
       'page.getByLabel("A" + suffix); page.getByPlaceholder("Filter by name");',
     ].join("\n");
     expect(extractExpectedCopy({ source }).map((c) => c.text)).toEqual([
       "No teams found.",
-      "Add secret",
+      "New secret",
       "Filter by name",
     ]);
   });

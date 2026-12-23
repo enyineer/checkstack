@@ -103,7 +103,7 @@ const addPage = ({ apis }: { apis: ReturnType<typeof api>[] }) =>
     apis: [...apis, teamApi()],
   });
 
-describe("Add team channel", () => {
+describe("New team channel", () => {
   it("shows the steps in order, locked until the one before is done", async () => {
     const view = await addPage({ apis: [api()] });
     expect(await view.findByRole("radio", { name: /Slack/ })).toBeTruthy();

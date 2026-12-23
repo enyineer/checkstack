@@ -135,7 +135,7 @@ ext.slot(CatalogSystemActionsSlot, {
 
 ### `catalog.system-actions-menu`
 
-Header overflow actions and banner primary candidates ("Declare incident", "Open INC-208", "Add health check", ...). Headless: the page renders the menu from the metadata, the component is not mounted.
+Header overflow actions and banner primary candidates ("Declare incident", "Open INC-208", "New health check", ...). Headless: the page renders the menu from the metadata, the component is not mounted.
 
 - Export: `SystemActionsSlot` from `@checkstack/catalog-common`
 - Defined in: `core/catalog-common/src/system-tabs.ts`

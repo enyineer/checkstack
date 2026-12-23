@@ -62,7 +62,7 @@ test.describe("markdown editor", () => {
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV });
 
-    // The page header's "Add system" opens the full-page "New system" editor.
+    // The page header's "New system" opens the full-page "New system" editor.
     await createSystemViaEditor({ page, name: SYSTEM_NAME });
 
     // Resolve the system's id from the browse view.

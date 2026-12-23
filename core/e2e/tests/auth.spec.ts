@@ -177,16 +177,15 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     await expect(appRow).toBeVisible();
 
     // The delete action is the trailing ghost button in the row's Actions cell
-    // (the leading one regenerates the secret).
+    // (the leading one replaces the secret).
     await appRow.getByRole("button").last().click();
 
     // The confirmation modal names the action; confirm the delete.
     const confirm = page.getByRole("dialog");
     await expect(
-      confirm.getByText("Delete application"),
+      confirm.getByRole("heading", { name: `Delete ${APP_NAME}?` }),
     ).toBeVisible();
-    // The ConfirmationModal uses its default confirm label ("Confirm").
-    await confirm.getByRole("button", { name: "Confirm" }).click();
+    await confirm.getByRole("button", { name: "Delete application" }).click();
 
     // Only OUR namespaced application is gone. The shared DB may still hold
     // applications created by other parallel specs, so we never assert a global
@@ -296,9 +295,8 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
       .click();
 
     const confirm = page.getByRole("dialog");
-    await expect(confirm.getByText("Delete team")).toBeVisible();
-    // The ConfirmationModal uses its default confirm label ("Confirm").
-    await confirm.getByRole("button", { name: "Confirm" }).click();
+    await expect(confirm.getByRole("heading", { name: `Delete ${TEAM_NAME_EDITED}?` })).toBeVisible();
+    await confirm.getByRole("button", { name: "Delete team" }).click();
 
     // Only OUR namespaced team is gone. The shared DB may still hold teams
     // created by other parallel specs, so we never assert a global empty state

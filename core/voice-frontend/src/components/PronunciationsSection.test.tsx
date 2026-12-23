@@ -63,7 +63,7 @@ describe("PronunciationsView", () => {
     const { calls, getByLabelText, getByRole } = view();
     type(getByLabelText("Word"), "Grafana");
     type(getByLabelText("How it sounds"), "gra fah na");
-    fireEvent.click(getByRole("button", { name: "Add pronunciation" }));
+    fireEvent.click(getByRole("button", { name: "Create pronunciation" }));
     await waitFor(() =>
       expect(calls).toEqual([
         { add: { word: "Grafana", kind: "respelling", value: "gra fah na" } },
@@ -83,12 +83,12 @@ describe("PronunciationsView", () => {
     });
     type(getByLabelText("Word"), "two words");
     type(getByLabelText("How it sounds"), "x");
-    fireEvent.click(getByRole("button", { name: "Add pronunciation" }));
+    fireEvent.click(getByRole("button", { name: "Create pronunciation" }));
     expect((await findByTestId("pronunciation-error")).textContent).toMatch(
       /single word/,
     );
     type(getByLabelText("Word"), "Grafana");
-    fireEvent.click(getByRole("button", { name: "Add pronunciation" }));
+    fireEvent.click(getByRole("button", { name: "Create pronunciation" }));
     await waitFor(() =>
       expect(getByRole("alert").textContent).toContain(
         "already has a pronunciation",
@@ -126,7 +126,7 @@ describe("PronunciationsView", () => {
       custom: [grafana],
       canManage: false,
     });
-    expect(queryByRole("button", { name: "Add pronunciation" })).toBeNull();
+    expect(queryByRole("button", { name: "Create pronunciation" })).toBeNull();
     expect(queryByRole("button", { name: "Edit Grafana" })).toBeNull();
     expect(queryByRole("button", { name: "Delete Grafana" })).toBeNull();
     expect(getByTestId("pronunciation-grafana")).toBeTruthy();

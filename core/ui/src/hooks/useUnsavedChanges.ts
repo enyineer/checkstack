@@ -1,10 +1,6 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { UNSAFE_LocationContext, UNSAFE_NavigationContext, parsePath, useInRouterContext, type To } from "react-router";
 
-/** Default copy shown in the discard confirmation prompt. */
-export const DEFAULT_DISCARD_MESSAGE =
-  "You have unsaved changes. Are you sure you want to leave?";
-
 /**
  * Pure decision for an in-app navigation guard: block a transition only when the
  * form is dirty AND we're actually moving to a different location. Kept as a
@@ -23,8 +19,6 @@ export const shouldBlockNavigation = ({
 export interface UseUnsavedChangesOptions {
   /** Whether the guarded form currently has unsaved changes. */
   isDirty: boolean;
-  /** Message used for the `beforeunload` prompt. */
-  message?: string;
   /**
    * Also hold in-app navigations (links, `navigate()`) to another page while
    * dirty, until `confirmDiscard` / `cancelDiscard`. Only for a caller that
@@ -71,7 +65,6 @@ function pathnameOf(to: To): string | undefined {
  */
 export function useUnsavedChanges({
   isDirty,
-  message = DEFAULT_DISCARD_MESSAGE,
   blockNavigation = false,
 }: UseUnsavedChangesOptions): UseUnsavedChangesResult {
   // Set by `markSaved`, cleared once the form is clean again (the next edit
@@ -86,15 +79,16 @@ export function useUnsavedChanges({
     const handler = (event: BeforeUnloadEvent) => {
       if (savedRef.current) return;
       event.preventDefault();
-      // Legacy browsers require setting returnValue to trigger the prompt.
-      event.returnValue = message;
-      return message;
+      // Older browsers ask only when returnValue is set. The words are the
+      // browser's own: no page can choose them.
+      event.returnValue = "unsaved";
+      return event.returnValue;
     };
     globalThis.addEventListener("beforeunload", handler);
     return () => {
       globalThis.removeEventListener("beforeunload", handler);
     };
-  }, [isDirty, message]);
+  }, [isDirty]);
 
   const inRouter = useInRouterContext();
   const navigation = useContext(UNSAFE_NavigationContext);

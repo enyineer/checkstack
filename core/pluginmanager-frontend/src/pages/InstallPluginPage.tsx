@@ -55,7 +55,7 @@ const InstallPluginPageContent: React.FC = () => {
   >();
 
   const installMutation = client.install.useMutation({
-    toast: { fail: "The plugin was not installed" },
+    toast: { fail: "Could not install the plugin" },
     onSuccess: (result) => {
       // An install that did not reach every instance is not a success.
       const { complete, text } = installOutcome(result);
@@ -65,7 +65,7 @@ const InstallPluginPageContent: React.FC = () => {
     },
     onError: (error) => {
       setFailure({
-        headline: "The plugin was not installed",
+        headline: "Could not install the plugin",
         message: extractErrorMessage(error, "The server gave no reason."),
       });
     },

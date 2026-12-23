@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Trash } from "lucide-react";
 import { Button } from "../Button";
 import { ConfirmationModal } from "../ConfirmationModal";
+import { actionWording } from "../confirmActions.logic";
 import { isArrayItemNonTrivial } from "./utils";
 
 /**
@@ -20,6 +21,13 @@ export const ArrayItemRow: React.FC<{
   children: React.ReactNode;
 }> = ({ item, label, isObject, onRemove, children }) => {
   const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const wording = actionWording({
+    action: "remove",
+    type: "item",
+    name: label,
+    effect: "What you entered for it is removed too.",
+  });
 
   const handleRemoveClick = () => {
     if (isArrayItemNonTrivial(item)) {
@@ -67,9 +75,9 @@ export const ArrayItemRow: React.FC<{
           setConfirmOpen(false);
           onRemove();
         }}
-        title="Remove item?"
-        description={`This will remove "${label}" and its values. This cannot be undone.`}
-        confirmLabel="Remove"
+        title={wording.title}
+        description={wording.sentence}
+        confirmLabel={wording.button}
         tone="danger"
       />
     </div>

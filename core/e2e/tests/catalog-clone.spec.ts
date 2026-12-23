@@ -38,7 +38,7 @@ test.describe("catalog cloning", () => {
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV });
 
-    await page.getByRole("link", { name: "Add system", exact: true }).click();
+    await page.getByRole("link", { name: "New system", exact: true }).click();
 
     const editor = page.getByRole("main");
     await expect(
@@ -62,7 +62,7 @@ test.describe("catalog cloning", () => {
       editor.getByText(`{{ system.metadata.${FIELD_KEY} }}`),
     ).toBeVisible();
 
-    await editor.getByRole("button", { name: "Add system" }).click();
+    await editor.getByRole("button", { name: "Create system" }).click();
     await expect(page).toHaveURL(/\/systems\?configure=1&created=/, { timeout: NAV });
     await expect(page.getByText(SYSTEM_NAME).first()).toBeVisible({
       timeout: NAV,
@@ -106,7 +106,7 @@ test.describe("catalog cloning", () => {
       editor.getByText(/health checks are not copied/i),
     ).toBeVisible();
 
-    await editor.getByRole("button", { name: "Add system" }).click();
+    await editor.getByRole("button", { name: "Create system" }).click();
     await expect(page).toHaveURL(/\/systems\?configure=1&created=/, { timeout: NAV });
 
     // Both the original and the copy now exist, independently.
@@ -132,7 +132,7 @@ test.describe("catalog cloning", () => {
       editor.getByRole("heading", { name: "New environment" }),
     ).toBeVisible({ timeout: NAV });
     await editor.locator("#environment-name").fill(ENV_NAME);
-    await editor.getByRole("button", { name: "Add environment" }).click();
+    await editor.getByRole("button", { name: "Create environment" }).click();
     await expect(page).toHaveURL(/\/systems\/environments$/, { timeout: NAV });
 
     await page.getByRole("button", { name: `Clone ${ENV_NAME}` }).click();
@@ -141,7 +141,7 @@ test.describe("catalog cloning", () => {
     ).toBeVisible({ timeout: NAV });
     await expect(editor.locator("#environment-name")).toHaveValue(`${ENV_NAME} (copy)`);
 
-    await editor.getByRole("button", { name: "Add environment" }).click();
+    await editor.getByRole("button", { name: "Create environment" }).click();
     await expect(page).toHaveURL(/\/systems\/environments$/, { timeout: NAV });
     await expect(
       page.getByText(`${ENV_NAME} (copy)`, { exact: true }).first(),

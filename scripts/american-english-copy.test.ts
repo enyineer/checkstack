@@ -86,7 +86,7 @@ describe("American English in product copy", () => {
 
 describe("American English in comments and identifiers", () => {
   /** Names somebody else gave: not ours to spell. */
-  const FOREIGN = /LDAP_ORGANISATION|borganisation/;
+  const FOREIGN = /LDAP_ORGANISATION|borganisation|embedded-postgres|databaseDir: staging \}\)\.initialise/;
 
   test("no -ise, -isation or -our spelling anywhere in the source", async () => {
     const offenders: string[] = [];

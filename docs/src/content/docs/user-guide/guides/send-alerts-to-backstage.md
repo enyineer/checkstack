@@ -118,7 +118,7 @@ If Backstage stops listing your user, or lists it for someone else, the card sho
 
 ## Send a team's alerts to its Backstage group
 
-A team manager can also point a team's alerts at a Backstage group, so everyone in the group gets them in their Backstage inbox. Under **Settings > Teams and access > Teams**, open the team, click **Add channel**, choose **Backstage** and pick the group (the picker searches the catalog with the channel's token) or type its ref, for example `group:default/payments`. A member of the group reads the 6-digit code in their Backstage inbox and you type it to verify the channel. See [Send a team's alerts to a shared channel](/checkstack/user-guide/guides/team-channels/).
+A team manager can also point a team's alerts at a Backstage group, so everyone in the group gets them in their Backstage inbox. Under **Settings > Teams and access > Teams**, open the team, click **New channel**, choose **Backstage** and pick the group (the picker searches the catalog with the channel's token) or type its ref, for example `group:default/payments`. A member of the group reads the 6-digit code in their Backstage inbox and you type it to verify the channel. See [Send a team's alerts to a shared channel](/checkstack/user-guide/guides/team-channels/).
 
 ## Upgrading from an earlier release
 

@@ -58,14 +58,14 @@ test.describe("announcements (boot-once)", () => {
     // Save is never disabled: pressing it with an empty draft lists what to
     // fix in the save bar (each a jump link) and creates nothing.
     await page.getByRole("button", { name: "Create announcement" }).click();
-    await expect(page.getByRole("button", { name: "Enter a title" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Write a message" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Enter a title", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Enter a message" })).toBeVisible();
     await expect(page).toHaveURL(/\/settings\/announcements\/new$/);
 
     // With a message, only the title is left to fix.
     await page.getByRole("textbox", { name: "Message" }).fill("Some message");
-    await expect(page.getByRole("button", { name: "Write a message" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Enter a title" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Enter a message" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Enter a title", exact: true })).toBeVisible();
 
     // Cancel goes back to the list after confirming the discard.
     await page.getByRole("button", { name: "Cancel" }).click();
@@ -137,7 +137,7 @@ test.describe("announcements (boot-once)", () => {
 
     await expect(page).toHaveURL(/\/settings\/announcements\/[^/]+\/edit$/);
     await expect(
-      page.getByRole("heading", { name: "Edit announcement", level: 1 }),
+      page.getByRole("heading", { name: TITLE, level: 1 }),
     ).toBeVisible();
 
     // Existing values are pre-filled; nothing to save yet.
@@ -171,11 +171,11 @@ test.describe("announcements (boot-once)", () => {
 
     const confirm = page.getByRole("dialog");
     await expect(
-      confirm.getByRole("heading", { name: "Delete announcement" }),
+      confirm.getByRole("heading", { name: `Delete ${EDITED_TITLE}?` }),
     ).toBeVisible();
     await expect(
       confirm.getByText(
-        "Are you sure you want to delete this announcement? This action cannot be undone.",
+        "Nobody sees it anymore. This cannot be undone.",
       ),
     ).toBeVisible();
 
@@ -188,7 +188,7 @@ test.describe("announcements (boot-once)", () => {
     await row.getByRole("button", { name: "Delete announcement" }).click();
     await expect(
       page.getByRole("dialog").getByRole("heading", {
-        name: "Delete announcement",
+        name: `Delete ${EDITED_TITLE}?`,
       }),
     ).toBeVisible();
     await page

@@ -37,7 +37,7 @@ test.describe("SLOs", () => {
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    // "Add system" is always offered once (the empty state's CTA on an empty
+    // "New system" is always offered once (the empty state's CTA on an empty
     // catalog, the header link otherwise).
     await createSystemViaEditor({ page, name: SYSTEM_NAME });
 
@@ -178,7 +178,7 @@ test.describe("SLOs", () => {
     await page.getByRole("button", { name: "Edit SLO" }).click();
     await expect(page).toHaveURL(/\/slos\/[^/]+\/edit$/);
     await expect(
-      page.getByRole("heading", { name: "Edit SLO", level: 1 }),
+      page.getByRole("heading", { name: new RegExp(SYSTEM_NAME), level: 1 }),
     ).toBeVisible();
     // The scope is fixed: shown, not editable.
     await expect(

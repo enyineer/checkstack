@@ -120,7 +120,7 @@ export const ProviderConnectionsPage = () => {
   });
 
   const testMutation = client.testConnection.useGatedMutation({
-    toast: { fail: "Connection test failed" },
+    toast: { fail: "Could not test the connection" },
     onSuccess: (result, variables) => {
       setTestResults((prev) => ({
         ...prev,

@@ -68,7 +68,7 @@ services:
       - checkstack-internal # reach the read-only proxy
 ```
 
-The `CHECKSTACK_SATELLITE_CLIENT_ID` / `CHECKSTACK_SATELLITE_TOKEN` come from **Settings > Platform > Satellites** (**Add satellite**) in the core UI; see [Connect a satellite](/checkstack/user-guide/guides/connect-a-satellite/).
+The `CHECKSTACK_SATELLITE_CLIENT_ID` / `CHECKSTACK_SATELLITE_TOKEN` come from **Settings > Platform > Satellites** (**New satellite**) in the core UI; see [Connect a satellite](/checkstack/user-guide/guides/connect-a-satellite/).
 
 > [!NOTE]
 > `include:` requires Docker Compose v2.20 or newer. On older Compose, copy the `socket-proxy` service and the `checkstack-internal` network out of the canonical file into your compose directly.

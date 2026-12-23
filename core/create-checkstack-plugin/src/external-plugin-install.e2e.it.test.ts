@@ -536,9 +536,9 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
 
       // --- Install the bundle via the Plugin Manager UI ---
       await uploadInUi("0.0.1");
-      await expect(page.getByText(`Install ${PRIMARY} 0.0.1`)).toBeVisible({ timeout: 30_000 });
-      await confirmInUi("Install");
-      await expect(page.getByText("Installed 0.0.1")).toBeVisible({ timeout: 180_000 });
+      await expect(page.getByRole("heading", { name: `Install ${PRIMARY}?` })).toBeVisible({ timeout: 30_000 });
+      await confirmInUi("Install plugin");
+      await expect(page.getByText("Installed 0.0.1.")).toBeVisible({ timeout: 180_000 });
       // On success the page navigates to the installed list, the Plugins
       // settings page (`/settings/plugins`).
       await page.waitForURL(/\/settings\/plugins\/?$/, { timeout: 30_000 });
@@ -643,7 +643,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       await expect(page.getByText(`Upgrade ${PRIMARY} from 0.0.1 to 0.0.2`)).toBeVisible({
         timeout: 30_000,
       });
-      await confirmInUi("Upgrade");
+      await confirmInUi("Upgrade plugin");
       await expect(page.getByText(/^Upgraded to/)).toBeVisible({ timeout: 180_000 });
       const migrated = [expect.objectContaining({ name: "kept" })];
       expect((await listItems()).data).toEqual(migrated);
@@ -656,7 +656,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
 
     it("keeps the old version running when the new one does not start", async () => {
       await uploadInUi("0.0.3");
-      await confirmInUi("Upgrade");
+      await confirmInUi("Upgrade plugin");
       await expect(page.getByText(/this version is broken/).first()).toBeVisible({
         timeout: 180_000,
       });
@@ -674,9 +674,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       ] as const) {
         await uploadInUi(key);
         await expect(page.getByText(new RegExp(owner))).toBeVisible({ timeout: 30_000 });
-        await expect(
-          page.getByRole("button", { name: "Compatibility issues - fix first" }),
-        ).toBeVisible();
+        await expect(page.getByText("Compatibility issues - install will fail:")).toBeVisible();
       }
       expect((await call("healthcheck/getStrategies")).status).toBe(200);
       expect((await listItems()).status).toBe(200);
@@ -690,7 +688,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
         await page.getByRole("checkbox", { name: /Delete the plugin.s database tables/ }).click();
       }
       await confirmInUi("Uninstall");
-      await expect(page.getByText(/^Uninstalled \d+ packages?$/)).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText(/^Uninstalled \d+ packages?\.?$/)).toBeVisible({ timeout: 60_000 });
       expect((await listItems()).status).toBe(404);
     }
 

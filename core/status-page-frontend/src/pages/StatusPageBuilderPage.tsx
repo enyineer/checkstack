@@ -128,7 +128,7 @@ const CustomDomainSection: React.FC<{
     },
   });
   const verifyMutation = client.verifyCustomDomain.useMutation({
-    toast: { ok: "Domain verified.", fail: "Verification failed" },
+    toast: { ok: "Domain verified.", fail: "Could not verify the domain" },
   });
   const removeMutation = client.removeCustomDomain.useMutation({
     toast: { ok: doneText({ thing: "Custom domain", done: "removed" }), fail: "Could not remove the domain" },

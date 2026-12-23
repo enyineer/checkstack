@@ -41,7 +41,6 @@
       "entity": 1
     },
     "core/incident-frontend/src/pages/IncidentEditorPage.tsx": {
-      "hotlink": 1,
       "suppress": 1
     },
     "core/maintenance-backend/src/embed-widget.ts": {
@@ -582,9 +581,6 @@
     "core/notification-backend/src/automations.ts": {
       "strategies": 2
     },
-    "core/notification-backend/src/direct-acknowledge.ts": {
-      "acknowledgement": 1
-    },
     "core/notification-common/src/capabilities.ts": {
       "strategies": 1
     },
@@ -622,9 +618,6 @@
     },
     "plugins/integration-teams-backend/src/automations.ts": {
       "login": 1
-    },
-    "plugins/integration-teams-backend/src/provider.ts": {
-      "successfully": 1
     },
     "plugins/integration-webex-backend/src/automations.ts": {
       "login": 1
@@ -688,8 +681,8 @@
       "object": 1
     },
     "core/gitops-frontend/src/components/ProvenanceStatus.tsx": {
-      "orphan": 2,
-      "entity": 2,
+      "orphan": 1,
+      "entity": 1,
       "orphaned": 2,
       "entities": 5,
       "resource": 1
@@ -732,19 +725,12 @@
       "on-call page": 1,
       "paging sync": 1
     },
-    "core/oncall-frontend/src/components/OnCallCard.tsx": {
-      "acknowledgement": 1
-    },
-    "core/oncall-frontend/src/pages.logic.ts": {
-      "acknowledgement": 1
-    },
     "core/oncall-frontend/src/pages/PagesPage.tsx": {
       "on-call page": 1
     },
     "core/oncall-frontend/src/pages/PagingSyncPage.tsx": {
       "paging sync": 1,
-      "on-call page": 1,
-      "acknowledgement": 1
+      "on-call page": 1
     }
   },
   "W2-N": {
@@ -844,7 +830,7 @@
       "access rule": 1
     },
     "core/auth-frontend/src/components/access/UserAccessSheet.tsx": {
-      "capabilities": 5,
+      "capabilities": 4,
       "capability": 3,
       "resource": 1
     },
@@ -900,7 +886,7 @@
       "resource": 3
     },
     "core/auth-frontend/src/components/TeamsTab.tsx": {
-      "resource": 2
+      "resource": 1
     },
     "core/auth-frontend/src/lib/team-page.logic.ts": {
       "resource": 2
@@ -1053,7 +1039,7 @@
       "findability": 2
     },
     "core/navigation-frontend/src/pages/FindabilitySettingsPage.tsx": {
-      "findability": 2,
+      "findability": 1,
       "instance": 1
     },
     "core/outbound-proxy-common/src/capabilities.ts": {

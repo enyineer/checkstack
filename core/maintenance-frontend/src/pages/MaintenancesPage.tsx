@@ -268,7 +268,7 @@ const MaintenancesPageContent: React.FC = () => {
             results: data.results,
             successStatus: "deleted",
             successLabel: "deleted",
-          }), fail: "Mass delete failed" },
+          }), fail: "Could not delete the maintenances" },
       onSuccess: () => {
         setSelectedIds(new Set());
       },
@@ -280,7 +280,7 @@ const MaintenancesPageContent: React.FC = () => {
             results: data.results,
             successStatus: "completed",
             successLabel: "completed",
-          }), fail: "Mass complete failed" },
+          }), fail: "Could not complete the maintenances" },
       onSuccess: () => {
         setSelectedIds(new Set());
       },

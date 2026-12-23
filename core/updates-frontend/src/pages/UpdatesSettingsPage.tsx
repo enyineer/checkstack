@@ -79,7 +79,7 @@ function UpdateCheckSection({
     },
   });
   const checkNow = client.checkNow.useMutation({
-    toast: { ok: "Update check finished.", fail: "The update check failed" },
+    toast: { ok: "Update check finished.", fail: "Could not check for updates" },
   });
   const value = readyData(settings);
   const view = describeUpdateStatus({

@@ -330,7 +330,7 @@ const IncidentsPageContent: React.FC = () => {
           results: data.results,
           successStatus: "deleted",
           successLabel: "deleted",
-        }), fail: "Mass delete failed" },
+        }), fail: "Could not delete the incidents" },
     onSuccess: () => {
       invalidateSystemHealth();
       setSelectedIds(new Set());
@@ -342,7 +342,7 @@ const IncidentsPageContent: React.FC = () => {
           results: data.results,
           successStatus: "resolved",
           successLabel: "resolved",
-        }), fail: "Mass resolve failed" },
+        }), fail: "Could not resolve the incidents" },
     onSuccess: () => {
       invalidateSystemHealth();
       setSelectedIds(new Set());

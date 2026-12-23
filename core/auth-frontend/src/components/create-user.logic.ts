@@ -10,7 +10,7 @@ export interface CreateUserErrors {
 }
 
 /**
- * The inline errors of the "Add user" dialog: a name, a well-formed email and a
+ * The inline errors of the "New user" dialog: a name, a well-formed email and a
  * password that satisfies the same `passwordSchema` the server enforces.
  */
 export function deriveCreateUserErrors({

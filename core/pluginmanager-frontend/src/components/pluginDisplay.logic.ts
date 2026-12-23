@@ -174,6 +174,6 @@ export function installOutcome({
   ];
   const done = `${DONE[change]} ${version}`;
   return parts.length === 0
-    ? { complete: true, text: done }
+    ? { complete: true, text: `${done}.` }
     : { complete: false, text: `${done}, but ${parts.join(" and ")}. See the plugin list.` };
 }

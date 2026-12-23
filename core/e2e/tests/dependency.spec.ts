@@ -22,7 +22,7 @@ import { createSystemViaEditor } from "./support/catalog";
  *
  * Source of selectors:
  *   - DependencyMapPage.tsx  → heading "Dependency map", graph toolbar buttons
- *   - SystemsPage.tsx / SystemCreatePage.tsx → "Add system" (support/catalog.ts)
+ *   - SystemsPage.tsx / SystemCreatePage.tsx → "New system" (support/catalog.ts)
  *   - SystemDetailPage.tsx   → the "Manage dependencies" pencil + dialog
  *   - DependencyEditor.tsx   → "Add", "Create", "Depends On (1)" inside it
  */
@@ -61,7 +61,7 @@ async function createSystem({
     page.getByRole("heading", { name: "Systems", exact: true }),
   ).toBeVisible({ timeout: 30_000 });
 
-  // The "Add system" header link is always present once the page renders;
+  // The "New system" header link is always present once the page renders;
   // it opens the full-page "New system" editor, which returns to the list.
   await createSystemViaEditor({ page, name });
 }
@@ -120,10 +120,10 @@ test.describe("dependency map", () => {
     const dialog = page.getByRole("main");
 
     // A system without edges shows the hub's empty state (the tab's
-    // `emptyState`), whose "Add dependency" call to action deep-links to the
+    // `emptyState`), whose "New dependency" call to action deep-links to the
     // tab with `?action=add`; that opens the editor's add form directly. (The
     // editor's own "Add" button only exists once the tab has edges.)
-    await dialog.getByRole("link", { name: "Add dependency" }).click();
+    await dialog.getByRole("link", { name: "New dependency" }).click();
 
     // Pick the target system as the upstream dependency in the searchable
     // "Depends on (upstream)" picker.

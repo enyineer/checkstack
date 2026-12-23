@@ -192,12 +192,12 @@ export const catalogTourContribution = defineTourContribution({
       order: 10, // lower first
       step: {
         id: "add-system",
-        title: "Add a system",
+        title: "Create a system",
         text: "Register the first service you want to monitor.",
         anchor: navAnchor(IaNodes.systems),
         gate: catalogContract.createSystem, // required: this step's own access
         action: {
-          label: "Add a system",
+          label: "New system",
           gate: catalogContract.createSystem,
           href: catalogCreateSystemHref(),
         },

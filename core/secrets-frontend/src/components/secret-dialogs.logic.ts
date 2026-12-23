@@ -9,7 +9,7 @@ export interface AddSecretErrors {
 }
 
 /**
- * The inline errors of the "Add secret" dialog. The name follows the same
+ * The inline errors of the "New secret" dialog. The name follows the same
  * `SECRET_NAME_REGEX` that `${{ secrets.NAME }}` references resolve with, so a
  * name the dialog accepts is always referenceable.
  */

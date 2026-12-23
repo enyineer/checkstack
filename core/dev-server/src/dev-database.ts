@@ -285,7 +285,7 @@ export async function startEmbeddedPostgres({
       // first run stopped half-way must not leave a directory that looks ready.
       const staging = `${dataDir}.init`;
       fs.rmSync(staging, { recursive: true, force: true });
-      await create({ databaseDir: staging }).initialize();
+      await create({ databaseDir: staging }).initialise();
       fs.rmSync(dataDir, { recursive: true, force: true });
       fs.renameSync(staging, dataDir);
     }

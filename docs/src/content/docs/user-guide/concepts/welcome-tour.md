@@ -20,7 +20,7 @@ On a phone or tablet there is no room beside the page, so the panel sits at the 
 1. Each **step** explains one thing in plain words.
 2. **Show me where** puts a ring around the real button or menu entry. On a phone it folds the tour down and opens the navigation menu for you when the entry lives there; on a tablet or desktop it unfolds the menu group that holds it. Closing the menu, or tapping the ringed entry, clears the ring. If the thing is not on this page or in the menu, the step says "This is on another page." and **Open it** takes you there. The ring is a still outline if your device or system setting prefers reduced motion.
 3. **Open it** takes you to the page. The panel stays open on arrival. It is left out when the step's own button already goes to the same page.
-4. When you are allowed to do the step, a button lets you try it right away, such as **Add a system**. If you are not allowed, the button is not shown.
+4. When you are allowed to do the step, a button lets you try it right away, such as **New system**. If you are not allowed, the button is not shown.
 5. Some steps know when you have done them (for example, the catalog has its first system), so progress is real. The counter always counts every step in the chapter and ticks only the ones it can detect.
 6. A chapter grows with your access: you always get the basics of an area, and more access adds steps on top. A **You can view** badge shows only when you can read a chapter but not change anything in it.
 
@@ -28,7 +28,7 @@ Press `Esc` to close the panel; focus returns to where you were. **All chapters*
 
 ## First steps
 
-The first chapter is **First steps**: the first things to do in Checkstack. Each step comes from the area it belongs to and appears only if you can do it. If you can add systems, you see **Add a system**; if you can create health checks, **Attach a health check**; everyone can **Connect a notification channel**. If no delivery channel is turned on yet, an admin also sees **Turn on a delivery channel**, which points at Notification routing, so connecting a channel is never a dead end. It replaces the old Getting started list on Home. Checkstack detects whether you already have a system, an assigned health check and a connected channel; once every step you can do is done, First steps leaves the Home card and stays in the full list marked done.
+The first chapter is **First steps**: the first things to do in Checkstack. Each step comes from the area it belongs to and appears only if you can do it. If you can create systems, you see **Create a system**; if you can create health checks, **Attach a health check**; everyone can **Connect a notification channel**. If no delivery channel is turned on yet, an admin also sees **Turn on a delivery channel**, which points at Notification routing, so connecting a channel is never a dead end. It replaces the old Getting started list on Home. Checkstack detects whether you already have a system, an assigned health check and a connected channel; once every step you can do is done, First steps leaves the Home card and stays in the full list marked done.
 
 ## When something new is available
 

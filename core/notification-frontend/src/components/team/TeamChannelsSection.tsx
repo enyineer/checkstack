@@ -88,7 +88,7 @@ function TeamChannelsCard({
             }
           >
             <Plus className="mr-1.5 h-4 w-4" aria-hidden />
-            Add channel
+            New channel
           </Button>
         )}
       </CardHeader>
@@ -113,7 +113,7 @@ function TeamChannelsCard({
           <p className="text-sm text-muted-foreground">
             {readOnly
               ? "This team has no channels yet."
-              : "This team has no channels yet. Add one to send the team's alerts to a shared place."}
+              : "This team has no channels yet. Create one to send the team's alerts to a shared place."}
           </p>
         ) : (
           <ul className="divide-y divide-border rounded-md border border-border bg-card">

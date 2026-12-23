@@ -268,7 +268,7 @@ export interface SystemActionMetadata extends SlotOrdering {
 
 /**
  * Header overflow actions and banner primary candidates ("Declare incident",
- * "Open INC-208", "Add health check", ...). Headless: the page renders the
+ * "Open INC-208", "New health check", ...). Headless: the page renders the
  * menu from the metadata, the component is not mounted.
  */
 export const SystemActionsSlot = createSlot<

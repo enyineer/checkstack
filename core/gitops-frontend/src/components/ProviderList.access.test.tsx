@@ -38,7 +38,7 @@ const provider = {
 };
 
 /**
- * The "Add provider" tip reads the session through the auth api (`auth.api`);
+ * The "New provider" tip reads the session through the auth api (`auth.api`);
  * signed out here, so it never reads the dismissed tips.
  */
 const sessionRef = createApiRef<{
@@ -161,9 +161,9 @@ describe("ProviderList: the editor is a page", () => {
       apis: [mockApi(GitOpsApi, { listProviders: async () => [provider] })],
     });
 
-  it("opens the create page from Add provider", async () => {
+  it("opens the create page from New provider", async () => {
     const view = await render();
-    fireEvent.click(await view.findByRole("button", { name: /Add provider/ }));
+    fireEvent.click(await view.findByRole("button", { name: /New provider/ }));
     expect(await view.findByText("New provider page")).toBeTruthy();
   });
 

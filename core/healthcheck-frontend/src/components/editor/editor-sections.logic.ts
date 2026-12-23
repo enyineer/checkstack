@@ -116,7 +116,7 @@ export function editorIssues({
     issues.push({
       section: "what",
       anchor: what,
-      message: `The "${draft.strategyId}" check type is not installed; this check cannot be changed until it is`,
+      message: `The "${draft.strategyId}" check type is not installed; this check cannot be changed until it is.`,
     });
   }
   if (!draft.name.trim()) {
@@ -130,7 +130,7 @@ export function editorIssues({
       issues.push({
         section: "what",
         anchor: `hc-item-${entry.id}`,
-        message: `The "${entry.collectorId}" check item is not installed; remove it or install its plugin`,
+        message: `The "${entry.collectorId}" check item is not installed; remove it or install its plugin.`,
       });
       continue;
     }

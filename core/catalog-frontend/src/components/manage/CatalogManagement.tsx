@@ -93,7 +93,7 @@ export const CatalogManagement = ({
   const accessApi = useApi(accessApiRef);
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  // Create capability (loading only): the "Add system" page itself is gated by
+  // Create capability (loading only): the "New system" page itself is gated by
   // its route. A team-scoped user needs a `creator` grant to create systems.
   const { loading: accessLoading } = accessApi.useProcedureAccess(
     CatalogApi.contract.createSystem,
@@ -531,12 +531,12 @@ export const CatalogManagement = ({
           <AlertContent>
             <AlertTitle>{justCreated.name} created</AlertTitle>
             <AlertDescription>
-              Next, add a health check so its status reflects reality.{" "}
+              Next, create a health check so its status reflects reality.{" "}
               <Link
                 to={newSystemNextStepHref({ systemId: justCreated.id })}
                 className={cn(linkClass, "font-medium")}
               >
-                Add a health check
+                New health check
               </Link>
             </AlertDescription>
           </AlertContent>
