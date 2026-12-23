@@ -29,7 +29,7 @@ import { healthCheckCollectorExtensionPoint } from "@checkstack/healthcheck-back
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(healthCheckCollectorExtensionPoint).register(/* collector: CollectorStrategy<TClient, TConfig, TResult, TAggregatedFields> */);
+env.getExtensionPoint(healthCheckCollectorExtensionPoint).register(collector); // collector: CollectorStrategy<TClient, TConfig, TResult, TAggregatedFields>
 ```
 
 ### `healthcheck.strategy`
@@ -54,7 +54,7 @@ import { healthCheckStrategyExtensionPoint } from "@checkstack/healthcheck-backe
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(healthCheckStrategyExtensionPoint).register(/* strategy: HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields> */);
+env.getExtensionPoint(healthCheckStrategyExtensionPoint).register(strategy); // strategy: HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields>
 ```
 
 ### `healthcheck.template`
@@ -79,5 +79,5 @@ import { healthCheckTemplateExtensionPoint } from "@checkstack/healthcheck-backe
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(healthCheckTemplateExtensionPoint).register(/* args: { strategyId: string; templates: ReadonlyArray<StrategyTemplate>; } */);
+env.getExtensionPoint(healthCheckTemplateExtensionPoint).register(args); // args: { strategyId: string; templates: ReadonlyArray<StrategyTemplate>; }
 ```

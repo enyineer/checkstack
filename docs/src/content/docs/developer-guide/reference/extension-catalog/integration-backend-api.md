@@ -28,5 +28,5 @@ import { integrationProviderExtensionPoint } from "@checkstack/integration-backe
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(integrationProviderExtensionPoint).register(/* provider: IntegrationProvider<TConnection> */);
+env.getExtensionPoint(integrationProviderExtensionPoint).register(provider); // provider: IntegrationProvider<TConnection>
 ```

@@ -29,7 +29,7 @@ from the ONE noun you pass, so the frontend constant and the backend grant key
 cannot differ. `resourceResolverRegistry` only accepts that branded type.
 
 > [!CAUTION]
-> `defineResource(meta, "healthcheck", ...)` keys grants on
+> `defineResource({ plugin: meta, id: "healthcheck", ... })` keys grants on
 > `healthcheck.healthcheck`, NOT `healthcheck.configuration`. Health-check
 > team-scoping was invisible for exactly this reason when the rule noun and the
 > type constant were two separate strings. Name the noun the clean thing the
@@ -37,8 +37,11 @@ cannot differ. `resourceResolverRegistry` only accepts that branded type.
 
 ```ts
 // *-common/access.ts
-export const fooResource = defineResource(pluginMetadata, "widget", {
+export const fooResource = defineResource({
+  plugin: pluginMetadata,
+  id: "widget",
   label: "Widget",
+  labelPlural: "Widgets",
   levels: {
     read: { description: "View widgets" },
     // operate: { description: "Run widgets" },   // optional middle level
@@ -49,7 +52,8 @@ export const fooAccess = { widget: fooResource.rules };        // for proc({ acc
 export const fooResourceTypes = { widget: fooResource.type };  // for capability gates
 // A rule that guards no team-scopable object (a settings page, an admin
 // surface) is a standalone rule:
-export const fooSettingsRule = defineAccessRule(pluginMetadata, {
+export const fooSettingsRule = defineAccessRule({
+  plugin: pluginMetadata,
   resource: "settings",
   level: "manage",
   description: "Change foo settings",
@@ -59,8 +63,9 @@ export const fooSettingsRule = defineAccessRule(pluginMetadata, {
 ```ts
 // *-backend/index.ts: rules, resolver and inheritance registered together.
 register(env) {
-  const registration = env.registerResource(fooResource, {
-    inherits: { parent: catalogSystemResource.type, kind: "operational" },
+  const registration = env.registerResource({
+    resource: fooResource,
+    inherits: { parent: catalogSystemResource, kind: "operational" },
   });
   // Rules a procedure uses register with its router (`rpc.registerRouter`);
   // `registerAccessRules` is only for rules no procedure carries.
@@ -68,7 +73,7 @@ register(env) {
     deps: { /* ... */ },
     init: async ({ database }) => {
       registration.provide({
-        resolver: { resolveNames, search },        // read rule id is derived
+        resolver: { resolve, search },             // read rule id is derived
         links: { parentsOf, childrenOf },          // required when `inherits` is set
       });
       // after a link write: registration.linksChanged()
@@ -138,7 +143,7 @@ cannot import the owning `*-common` uses `foreignResourceType({ qualified })`.
   strategy/collector types, an editor helper, a sandboxed script test) that has
   nothing to scope on but IS reached by a team-scoped manager. Authorizes when
   the caller holds the global rule OR ANY team grant of the rule's resource type
-  - a `viewer`/`editor`/`owner` grant on any instance, OR a `creator`
+  - a `viewer`/`responder`/`editor`/`owner` grant on any instance, OR a `creator`
   (create-capability) grant so a team member who may CREATE the type can open its
   authoring UI before owning an instance. This is the correct fix whenever you
   are tempted to reach for `global` on an endpoint a team manager needs.
@@ -157,11 +162,12 @@ cannot import the owning `*-common` uses `foreignResourceType({ qualified })`.
 `docs` and `ai` are required by TYPE on every `user` / `public` / `authenticated`
 procedure (service procedures may not carry `ai`). Rules used by a contract are
 registered when the router is (`rpc.registerRouter`); call
-`env.registerAccessRules` only for rules no procedure uses. Use
-`rule.qualifiedId` (`plugin.resource.level`) instead of `qualifyAccessRuleId`.
+`env.registerAccessRules` only for rules no procedure uses. A
+rule's id is `rule.qualifiedId` (`plugin.resource.level`).
 
 A parent-gated create (`create.parent`) MUST resolve an owning team, or a
-team-scoped creator makes an object they cannot later edit. `authorizeCreate`
+team-scoped creator makes an object they cannot later edit (a type registered
+with `inherits` needs none: the role on the system reaches it). `authorizeCreate`
 handles this; the frontend `TeamOwnershipPicker` marks the team required when the
 caller lacks the global rule.
 
@@ -192,8 +198,7 @@ Docs: `docs/src/content/docs/developer-guide/frontend/list-states.md`
 
 A route, a sidebar entry, a settings section and a palette entry are all gated by
 ONE serializable `Gate` (`@checkstack/common`), evaluated by ONE evaluator
-(`evaluateGate`) against the caller's facts (`useGatePrincipal()`). There is no
-separate `accessRule`, `manageCapability`, `nav.*` or `isVisible`, so the route
+(`evaluateGate`) against the caller's facts (`useGatePrincipal()`), so the route
 guard and the menu entry cannot disagree.
 
 ```ts
@@ -227,9 +232,10 @@ type Gate =
   there is deliberately no gate-component sugar.
 - Per-row actions and remove chips: `useResourceAccess(...).canAccess(id)`.
 - Resource pickers (Affected Systems, SLO target, dependency source, ...): use
-  `useManageableResources` from `@checkstack/auth-frontend`:
-  `useManageableResources({ items, getId, accessRule, objectType, keepIds?,
-  allowAllOverride? })` returns `{ manageable, ... }`, the exact list to offer.
+  `ScopedResourcePicker` from `@checkstack/auth-frontend` (`resourceType`,
+  `action`), which searches and filters on the server. A surface that already
+  holds the items filters them with `useManageableResources({ items, getId,
+  accessRule, objectType, keepIds?, allowAllOverride? })`; it returns `{ manageable, ... }`, the exact list to offer.
   `keepIds` keeps an existing selection visible; `allowAllOverride` is for a
   HIGHER rule that authorizes any instance.
 - Settings: a section's `gate` follows the same rules; the page gate is the union
@@ -280,16 +286,16 @@ authorization - it needs neither a mode nor an `accessNote`.
 
 ## Adding a new team-scoped resource - checklist
 
-1. `*-common/access.ts`: `defineResource(pluginMetadata, "<noun>", { label,
-   levels })`; export its `.rules` (for contracts) and `.type` (for gates).
+1. `*-common/access.ts`: `defineResource({ plugin, id: "<noun>", label,
+   labelPlural, levels })`; export its `.rules` (for contracts) and `.type` (for gates).
 2. `*-common/rpc-contract.ts`: give each write proc the right instanceAccess mode.
 3. `*-frontend`: a `{ procedure }` gate on the route and settings sections;
    capability hooks on buttons/rows; filter every picker.
-4. `env.registerResource(resource, { inherits? })` in the backend, then
+4. `env.registerResource({ resource, inherits? })` in the backend, then
    `registration.provide({ resolver, links? })` in `init`, so Teams can render
    grant names.
 5. Run `bun run check:manage-capabilities` and the backend conformance test.
 
-If a management surface is intentionally GLOBAL-only (no team grants), simply
-declare no instanceAccess (backend) and gate with `{ anyRule }` (frontend) - the
+If a management surface is intentionally GLOBAL-only (no team grants), declare
+`{ by: "global" }` (backend) and gate with `{ anyRule }` (frontend) - the
 guards only fire for types the backend actually team-scopes.

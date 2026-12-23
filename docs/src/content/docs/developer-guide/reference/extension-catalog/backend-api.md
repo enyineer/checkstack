@@ -28,7 +28,7 @@ import { configRegistryValidatorExtensionPoint } from "@checkstack/backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(configRegistryValidatorExtensionPoint).register(/* validator: ConfigRegistryValidator */);
+env.getExtensionPoint(configRegistryValidatorExtensionPoint).register(validator); // validator: ConfigRegistryValidator
 ```
 
 ### `cache.backend`
@@ -52,7 +52,7 @@ import { cacheBackendExtensionPoint } from "@checkstack/backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(cacheBackendExtensionPoint).register(/* plugin: CachePlugin<unknown> */);
+env.getExtensionPoint(cacheBackendExtensionPoint).register(plugin); // plugin: CachePlugin<unknown>
 ```
 
 ### `core.publicHost`
@@ -77,7 +77,7 @@ import { publicHostResolverExtensionPoint } from "@checkstack/backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(publicHostResolverExtensionPoint).register(/* resolver: PublicHostResolver */);
+env.getExtensionPoint(publicHostResolverExtensionPoint).register(resolver); // resolver: PublicHostResolver
 ```
 
 ### `core.publicPath`
@@ -102,7 +102,7 @@ import { publicPathExtensionPoint } from "@checkstack/backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(publicPathExtensionPoint).register(/* def: { pathPrefix: string } */);
+env.getExtensionPoint(publicPathExtensionPoint).register(def); // def: { pathPrefix: string }
 ```
 
 ### `pluginmanager.installer`
@@ -126,7 +126,7 @@ import { pluginInstallerExtensionPoint } from "@checkstack/backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(pluginInstallerExtensionPoint).register(/* installer: PluginInstaller */);
+env.getExtensionPoint(pluginInstallerExtensionPoint).register(installer); // installer: PluginInstaller
 ```
 
 ### `queue.backend`
@@ -150,5 +150,5 @@ import { queueBackendExtensionPoint } from "@checkstack/backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(queueBackendExtensionPoint).register(/* plugin: QueuePlugin<unknown> */);
+env.getExtensionPoint(queueBackendExtensionPoint).register(plugin); // plugin: QueuePlugin<unknown>
 ```

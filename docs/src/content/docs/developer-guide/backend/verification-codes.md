@@ -64,7 +64,7 @@ interface VerificationService {
     ttlMs?: number; // default 10 min, 1 min to 1 h
     maxAttempts?: number; // default 5, max 10
   }): Promise<
-    | { ok: true; challengeId: string; code: string; expiresAt: Date; message: string }
+    | { ok: true; challengeId: string; code: string; expiresAt: Date; message: Text }
     | { ok: false; reason: "rate-limited"; retryAfterMs: number }
   >;
 

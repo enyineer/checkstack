@@ -270,7 +270,9 @@ env.getExtensionPoint(notificationAudienceExtensionPoint).register({
     return { delivered: 1 }; // optional: for the delivery log
   },
 });
-``` With an `idempotencyKey` the fan-out happens at most once per (sink, key):
+```
+
+With an `idempotencyKey` the fan-out happens at most once per (sink, key):
 each sink claims its own (sink id, key) in
 `notification_audience_dispatches` before it runs, so a retried call on any pod
 emails nobody twice. A send that fails releases its claim, and `notifyFollowers`
@@ -294,10 +296,14 @@ import { FollowButton, FollowStatesProvider } from "@checkstack/notification-fro
   label={incident.title}
   parents={incident.systemIds.map((id) => followRef(catalogSystemTarget, id))}
 />
+```
 
+```tsx
 // A list page: follow one alert type everywhere
 <FollowButton everything alertType={incidentAlertType} />
+```
 
+```tsx
 // Table rows: icon only, one request for the whole table
 const items = useMemo(() => systems.map((s) => followRef(catalogSystemTarget, s.id)), [systems]);
 <FollowStatesProvider items={items}>
@@ -339,9 +345,11 @@ Before 1.0 users subscribed to notification groups per plugin and resource
 
 ```ts
 defineAlertType({
+  plugin: pluginMetadata,
   id: "incidents",
   about: [incidentTarget],
-  display: { title: "Incidents" },
+  label: "Incidents",
+  description: "Incidents that affect what you follow.",
   replacesSpecLocalIds: ["system", "group"],
 });
 ```

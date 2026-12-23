@@ -48,7 +48,7 @@ import {
   MyfeatureApi,
   myfeatureRoutes,
   pluginMetadata,
-} from "@checkstack/myfeature-common";
+} from "@acme/myfeature-common";
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -77,6 +77,7 @@ export * from "./api";
 | `settings` | Settings pages and sections (`pages`, `sections`). |
 | `redirects` | Function redirects for old URLs whose target depends on the query. |
 | `mentions` | The routing half of mention providers for record types you own. |
+| `displayNames` | Names for the ids of definitions you own, so pages never show a raw id. See [Display names](/checkstack/developer-guide/frontend/display-names/). |
 | `apis` | API implementations offered to other plugins, each built with `defineApi({ ref, factory })`, which checks that the factory returns the type of the ref. Most plugins offer none; omit it. Factories are resolved lazily and memoized (`createApiResolver`), so `deps.get(otherRef)` works whichever plugin registered first and an unrelated plugin installing does not rebuild your API. The registry rejects a ref provided twice, a ref the host owns (`core.logger`, `core.fetch`, `core.rpc`) and, for a plugin installed at runtime, a ref not named `<pluginId>.<name>`. |
 
 ## Routes, placement and gates
@@ -108,7 +109,7 @@ export const myfeatureRoutes = createRoutes({
 });
 ```
 
-`ia` is one of `{ parent, label, icon, order?, keywords?, listed? }` for a page users navigate to, `{ parentRoute, label }` for a detail, create or edit page, or `{ exempt, reason }` for anonymous pages and sign-in flows. A new plugin mounts at `/<pluginId>`. The flat nouns in `RESERVED_MOUNT_NOUNS` (`/systems`, `/settings`, ...) belong to the platform: only plugins bundled with Checkstack may mount there, and the plugin registry rejects a plugin installed at runtime whose routes sit under one. Labels are sentence case. Never hard-code a path: use `resolveRoute(myfeatureRoutes.routes.detail, { itemId })`. See [Information architecture](/checkstack/developer-guide/frontend/information-architecture/), [Routing](/checkstack/developer-guide/frontend/routing/) and [IA migration](/checkstack/developer-guide/frontend/ia-migration/) for the rules, `legacy` paths and the checks (`bun run check:ia`).
+`ia` is one of `{ parent, label, icon, order?, keywords?, listed? }` for a page users navigate to, `{ parentRoute, label }` for a detail, create or edit page, or `{ exempt, reason }` for anonymous pages and sign-in flows. A new plugin mounts at `/<pluginId>`. The flat nouns in `RESERVED_MOUNT_NOUNS` (`/systems`, `/settings`, ...) belong to the platform: only plugins bundled with Checkstack may mount there, and the plugin registry rejects a plugin installed at runtime whose routes sit under one. Labels are sentence case. Never hard-code a path: use `resolveRoute(myfeatureRoutes.routes.detail, { itemId })`. See [Information architecture](/checkstack/developer-guide/frontend/information-architecture/) and [Routing](/checkstack/developer-guide/frontend/routing/) for the rules, `legacy` paths and the checks (`bun run check:ia`).
 
 ### Gate every route
 
@@ -156,8 +157,11 @@ export const myfeatureSettingsPage = defineSettingsPage({
   ],
 });
 
-// routes.ts
-export const myfeatureRoutes = settingsRouteMap(myfeatureSettingsPage);
+// routes.ts: the pages of the plugin plus those of its settings page
+export const myfeatureRoutes = mergeRoutes(
+  createRoutes({ plugin: pluginMetadata, routes: { home, detail } }),
+  settingsRouteMap(myfeatureSettingsPage),
+);
 ```
 
 ```tsx
@@ -188,7 +192,7 @@ A page can also take `sectionLoads` and `subRouteLoads` keyed by section or sub-
 ```tsx
 import { extensionScope, UserMenuItemsSlot } from "@checkstack/frontend-api";
 import { SystemSettingsSectionsSlot } from "@checkstack/catalog-common";
-import { pluginMetadata } from "@checkstack/myfeature-common";
+import { pluginMetadata } from "@acme/myfeature-common";
 
 const ext = extensionScope({ plugin: pluginMetadata });
 
@@ -278,7 +282,7 @@ See [Tour chapters](/checkstack/developer-guide/frontend/tour-chapters/), [Menti
 ```tsx
 import { usePluginClient } from "@checkstack/frontend-api";
 import { PageLayout, QueryBoundary, useConfirm } from "@checkstack/ui";
-import { MyfeatureApi } from "@checkstack/myfeature-common";
+import { MyfeatureApi } from "@acme/myfeature-common";
 
 export const MyfeatureListPage = () => {
   const client = usePluginClient(MyfeatureApi);
@@ -347,7 +351,27 @@ Other verdicts come from the access API of `@checkstack/frontend-api`:
 | `useCanAccessType({ accessRule, objectType })` | The same decision from a rule and a resource type |
 | `useResourceAccess({ accessRule, objectType, resourceIds })` | Per-row controls through `canAccess(id)` |
 
-Filter every resource picker with `useManageableResources` from `@checkstack/auth-frontend`, so a team-scoped user is never offered a resource every submit would reject. `PageLayout` takes an `allowed` prop for the page-level verdict. See [Frontend access gating](/checkstack/developer-guide/frontend/access-gating/).
+Offer only resources the backend will accept: use `ScopedResourcePicker` from `@checkstack/auth-frontend`, which searches and filters on the server. `PageLayout` takes an `allowed` prop for the page-level verdict. See [Frontend access gating](/checkstack/developer-guide/frontend/access-gating/).
+
+### Smaller helpers
+
+`@checkstack/frontend-api` also exports these:
+
+| Helper | Use it for |
+| --- | --- |
+| `useOptionalApi(ref)` | An API a shared component uses when the app provides it. Returns `undefined` instead of throwing, for example in a story. |
+| `createBatchLoader({ batch })` | Many components that each ask for one id. Calls to `load(id)` in the same tick become one `batch(ids)` call. |
+| `createRegisteredContext(key, default?)` | A React context that a host package and a separately built plugin must share. The same key always returns the same context, even when the module is loaded twice. |
+| `useDefinitionNameLookup({ namespace, requests })` | The [display names](/checkstack/developer-guide/frontend/display-names/) of many ids at once, for a sort or a chart legend. To show one name, render `DefinitionName` instead. |
+
+```ts
+import { createBatchLoader } from "@checkstack/frontend-api";
+
+const names = createBatchLoader<string>({
+  batch: async (ids) => new Map(Object.entries(await fetchNames(ids))),
+});
+const name = await names.load("item-1");
+```
 
 ## UI components and translatable labels
 
@@ -400,7 +424,7 @@ import {
   mockApi,
   renderPlugin,
 } from "@checkstack/test-utils-frontend";
-import { MyfeatureApi, myfeatureRoutes } from "@checkstack/myfeature-common";
+import { MyfeatureApi, myfeatureRoutes } from "@acme/myfeature-common";
 import myfeaturePlugin from "../index";
 
 describe("MyfeatureListPage", () => {

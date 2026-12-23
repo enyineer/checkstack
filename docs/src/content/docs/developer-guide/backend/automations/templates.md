@@ -28,7 +28,7 @@ A template may name ids of its own plugin, of the automation platform, and of an
 
 ## Defining and registering a template
 
-Define each template with `defineAutomationTemplate` in its own file (by convention `src/automation-templates.ts`) and register the list in `register()`. The helper parses the template when the module loads, so a structural mistake (an unknown icon, a `{{ }}`-wrapped condition, a missing field) fails your tests with the template id in the message.
+Define each template with `defineAutomationTemplate` in its own file (by convention `src/automation-templates.ts`) and register the list in `init`. The helper parses the template when the module loads, so a structural mistake (an unknown icon, a `{{ }}`-wrapped condition, a missing field) fails your tests with the template id in the message.
 
 ```ts
 // src/automation-templates.ts

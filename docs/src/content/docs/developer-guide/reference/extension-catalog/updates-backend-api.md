@@ -28,5 +28,5 @@ import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(upgradeNoticeExtensionPoint).register(/* notice: UpgradeNotice */);
+env.getExtensionPoint(upgradeNoticeExtensionPoint).register(notice); // notice: UpgradeNotice
 ```

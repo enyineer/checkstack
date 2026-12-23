@@ -11,8 +11,8 @@ Both procedures take a `systemId`, require `catalog.system` read on that system 
 
 ```ts
 // catalog.getSystemSituation
-input:  { systemId: string; environmentId?: string | null }
-output: {
+interface SituationInput { systemId: string; environmentId?: string | null }
+interface SituationOutput {
   systemId: string;
   evaluatedAt: Date;
   status: StatusKind;            // up | degraded | down | maintenance | nodata | paused
@@ -30,8 +30,8 @@ output: {
 }
 
 // catalog.getSystemActivity
-input:  { systemId: string; limit?: number /* 1..100, default 20 */; before?: Date }
-output: { items: SystemActivityItem[]; coverage: SystemHubCoverage }
+interface ActivityInput { systemId: string; limit?: number /* 1..100, default 20 */; before?: Date }
+interface ActivityOutput { items: SystemActivityItem[]; coverage: SystemHubCoverage }
 ```
 
 The schemas live in `@checkstack/catalog-common` (`system-situation.ts`). Activity is paged with `before`: pass the `at` of the last item to get the next page.
@@ -121,9 +121,9 @@ await emitHook({
 | `healthcheck` | system | status, since, environments, failing checks (locations, newest failing result) | status transitions, configuration change log |
 | `incident` | system | open incidents (`INC-<n>`), status forced by a health override | opened, status changes |
 | `maintenance` | system | scheduled and running windows, `maintenance` status while running | scheduled, started, completed |
-| `dependency` | `dependency.read` | downstream reach (3 hops), unreadable systems counted as hidden | - |
+| `dependency` | `dependency.dependency.read` | downstream reach (3 hops), unreadable systems counted as hidden | - |
 | `slo` | system | breaching (down) and at-risk (degraded) objectives | - |
-| `anomaly` | `anomaly.feed.read` | confirmed, unsuppressed anomalies | - |
+| `anomaly` | `anomaly.anomaly_feed.read` | confirmed, unsuppressed anomalies | - |
 | `status-page`, `automation`, `gitops` | caller's own rights (platform reads) | status page components | automation runs, GitOps syncs of the System entity |
 
 ## The health-check change log

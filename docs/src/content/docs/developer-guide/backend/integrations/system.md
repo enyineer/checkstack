@@ -68,7 +68,7 @@ Register a provider and the action that uses it from the same plugin's `init`:
 import { createBackendPlugin } from "@checkstack/backend-api";
 import { integrationProviderExtensionPoint } from "@checkstack/integration-backend-api";
 import { automationActionExtensionPoint } from "@checkstack/automation-backend-api";
-import { pluginMetadata } from "@checkstack/integration-myservice-common";
+import { pluginMetadata } from "@acme/integration-myservice-common";
 import { myServiceProvider } from "./provider";
 import { createMyServiceActions } from "./automations";
 

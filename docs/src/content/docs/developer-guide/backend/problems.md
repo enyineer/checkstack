@@ -67,7 +67,11 @@ export const queueStuckProblem = defineProblemKind({
   // What the source knew; frozen at open and at close, kept as latest.
   evidence: new Versioned({
     version: 1,
-    schema: z.object({ depth: z.number(), oldestJobAgeSec: z.number() }),
+    schema: z.object({
+      systemName: z.string(),
+      depth: z.number(),
+      oldestJobAgeSec: z.number(),
+    }),
   }),
   // Who may read it: anyone who can read the system.
   gate: {
@@ -126,7 +130,7 @@ Register the kind in your backend's `init()` through `problemKindExtensionPoint`
 import { createBackendPlugin } from "@checkstack/backend-api";
 import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import { NotificationApi } from "@checkstack/notification-common";
-import { queueStuckProblem } from "@checkstack/queue-watch-common";
+import { queueStuckProblem } from "@acme/queue-watch-common";
 import { pluginMetadata } from "./plugin-metadata";
 
 export default createBackendPlugin({
@@ -145,6 +149,12 @@ export default createBackendPlugin({
               alertTypeId: "queue-watch.queue",
               about: [{ targetTypeId: "catalog.system", resourceKey: problem.key.systemId }],
               ...(problem.environmentId ? { originEnvironmentId: problem.environmentId } : {}),
+              subjects: [
+                createSystemSubject({
+                  id: problem.key.systemId,
+                  name: problem.evidenceLatest.systemName,
+                }),
+              ],
               title: message === "recovered" ? `Recovered: ${problem.title}` : problem.title,
               body: [problem.summary, flapSummary].filter(Boolean).join("\n\n"),
               importance: problem.severity === "critical" ? "critical" : "warning",
@@ -162,7 +172,13 @@ export default createBackendPlugin({
               condition: queue.oldestJobAgeSec > queue.limitSec ? "bad" : "clear",
               severity: queue.oldestJobAgeSec > 4 * queue.limitSec ? "critical" : "warning",
               title: `Queue ${queue.name} is stuck`,
-              evidence: { depth: queue.depth, oldestJobAgeSec: queue.oldestJobAgeSec },
+              evidence: {
+                systemName: queue.systemName,
+                depth: queue.depth,
+                oldestJobAgeSec: queue.oldestJobAgeSec,
+              },
+              // What people read on the problem page, see "Tell the story" below.
+              story: buildQueueStory({ queue }),
               observedAt: new Date(),
               sourceEventId: `${queue.id}:${queue.sampledAt.toISOString()}`,
             });
@@ -221,7 +237,7 @@ await checks.report({
 The health-check source does exactly this. The rest of the handle:
 
 ```ts
-interface ProblemKindHandle<TKey, TEvidence> {
+interface ProblemKindHandle<TKey extends ProblemKey, TEvidence extends ProblemEvidence> {
   report(input: ProblemReportInput<TKey, TEvidence>): Promise<ProblemReportResult>;
   /** Delete every problem of this kind whose key contains `match`; returns the count. */
   deleteForSubject(match: Partial<TKey>): Promise<number>;
@@ -267,6 +283,8 @@ const messages = defineMessages({
     headline: "{stalled} of {total} metrics stopped reporting",
     stalled: "Stopped receiving samples",
     age: "Last sample age",
+    metricLabel: "{name}",
+    openStream: "Open stream",
   },
 });
 
@@ -381,14 +399,16 @@ Anywhere a page would show a plugin-defined id (a collector, a strategy, a probl
 
 ```ts
 export default createFrontendPlugin({
-  metadata: { pluginId: "healthcheck" },
+  metadata: pluginMetadata,
   displayNames: [
     {
       namespace: "collector",
       noun: "collector", // required: used for "Unknown collector #2"
       resolve: async ({ ids, client }) => {
-        const collectors = await client(HealthCheckApi).getCollectors.call({});
-        return Object.fromEntries(collectors.map((collector) => [collector.id, collector.displayName]));
+        const names = await client(HealthCheckApi).getDefinitionNames.call({ collectorIds: ids });
+        return Object.fromEntries(
+          Object.entries(names.collectors).map(([id, { displayName }]) => [id, displayName]),
+        );
       },
     },
   ],
@@ -405,7 +425,7 @@ The permalink page shows the evidence at open next to the latest (or the close).
 // plugins/queue-watch-frontend/src/index.tsx
 import { createFrontendPlugin, extensionScope } from "@checkstack/frontend-api";
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
-import { pluginMetadata, queueStuckProblem } from "@checkstack/queue-watch-common";
+import { pluginMetadata, queueStuckProblem } from "@acme/queue-watch-common";
 
 // The extension id is minted by the scope: "queue-watch.problem-evidence.<kind id>".
 const queueStuckEvidence = defineProblemEvidenceRenderer({
@@ -465,7 +485,9 @@ it("renders the stored evidence", () => {
 it("renders nothing for evidence that no longer matches the kind", () => {
   expect(renderProblemEvidence({ renderer: queueStuckEvidence, evidence: {} }).empty).toBe(true);
 });
-``` Header actions (for example "Open incident") go into `ProblemActionsSlot`, whose context is `{ problem: ProblemDetail }`; a filler gates itself on its own contract.
+```
+
+Header actions (for example "Open incident") go into `ProblemActionsSlot`, whose context is `{ problem: ProblemDetail }`; a filler gates itself on its own contract.
 
 ## Show problems in your pages
 
@@ -542,14 +564,14 @@ const mute = env.getExtensionPoint(problemMuteSourceExtensionPoint).register({
     noun: "maintenance window", // how the timeline names one mute (a `Text`)
     mutedFor: async ({ systemId }) => {
       if (!systemId) return null;
-      const window = await service.findSuppressingMaintenance(systemId);
-      return window ? { id: window.id, label: window.title } : null;
+      const maintenance = await service.findSuppressingMaintenance(systemId);
+      return maintenance ? { id: maintenance.id, label: maintenance.title } : null;
     },
   });
 
 // AFTER the write that may have ended the mute committed (completed, closed,
 // suppression switched off, a system removed, deleted):
-await mute.ended({ muteId: window.id });
+await mute.ended({ muteId: maintenanceId });
 ```
 
 The timeline names the mute from `noun` and the `label` that `mutedFor` returns, for example `Opened while silenced by the maintenance window "DB upgrade"`. Without either it reads `Opened while silenced`; the internal mute kind is never shown.
@@ -601,7 +623,7 @@ const checks = env.extensionPointsFor({ pluginId: "fakehealth" }).kinds.register
   notify: async ({ message }) => sent.push(message),
 });
 
-await checks.report({ key, condition: "bad", severity: "error", title, evidence, observedAt: now.value });
+await checks.report({ key, condition: "bad", severity: "error", title, evidence, story, observedAt: now.value });
 await env.advance(3 * 60_000); // fires due close timers, then drains the outbox
 await mute.ended({ muteId });
 await env.drain();
@@ -693,7 +715,7 @@ const result = await problemsClient.setProblemResponder({
 - Access: the `problems.responder.operate` rule (capability "Assign problem responders", level operate) is enforced by the procedure; the handler also applies the problem's kind read gate (`canAssignResponder`, the same decision as `getProblem`), so a caller who cannot read the problem gets `NOT_FOUND`. Trusted services pass the gate. The new responder must be an existing user, otherwise `BAD_REQUEST`.
 - Every change adds a `responder` timeline event ("Responder: Ada", "Responder cleared"); a no-op writes nothing.
 - Reads: `ProblemSummary` carries `responderUserId` and `responderName` (resolved from auth when read).
-- A deleted user is cleared from every problem (`auth.userDeleted`, work-queue delivery).
+- A deleted user is cleared from every problem (`core.user.deleted`, work-queue delivery).
 - Home: problems contributes a `triageResponderExtensionPoint` provider that names the responder of each system's longest-open active problem, so Home shows "Responder: <name>" without triage knowing problems.
 
 ## Storage and retention

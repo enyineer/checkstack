@@ -67,6 +67,7 @@ createFrontendPlugin({
     {
       route: myRoutes.routes.overview,
       load: () => import("./pages/Overview").then((m) => ({ default: m.Overview })),
+      gate: { procedure: MyApi.contract.getStats },
       scope: { environment: true, time: true },
     },
   ],

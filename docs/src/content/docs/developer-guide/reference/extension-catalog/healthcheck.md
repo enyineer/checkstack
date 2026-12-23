@@ -182,7 +182,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(ResultViewerSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: ResultViewerSlotContext
-  metadata: { /* ResultViewerSlotMetadata: fill in viewerKind: ... */ },
+  metadata: { viewerKind }, // required fields of ResultViewerSlotMetadata
 });
 ```
 

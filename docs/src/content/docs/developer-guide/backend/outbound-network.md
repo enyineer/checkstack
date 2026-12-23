@@ -75,6 +75,7 @@ import { pinnedArtifactExtensionPoint } from "@checkstack/outbound-proxy-backend
 
 env.getExtensionPoint(pinnedArtifactExtensionPoint).register({
   id: "speech-models",
+  label: "Speech models", // shown in the offline bundle export
   list: () => [
     {
       id: "whisper-small",

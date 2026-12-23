@@ -52,6 +52,6 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(FlowNodeEditorSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: FlowNodeEditorProps
-  metadata: { /* FlowNodeEditorMetadata: fill in nodeTypeId: ... */ },
+  metadata: { nodeTypeId }, // required fields of FlowNodeEditorMetadata
 });
 ```

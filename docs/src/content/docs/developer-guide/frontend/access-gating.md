@@ -272,6 +272,7 @@ export const catalogSystemResource = defineResource({
   plugin: pluginMetadata,
   id: "system",
   label: "System",
+  labelPlural: "Systems",
   levels: { read: { description: "View systems" }, manage: { description: "Manage systems" } },
 });
 
@@ -332,7 +333,7 @@ not necessarily allowed to edit every existing one.
 ```tsx
 const { canAccess } = accessApi.useResourceAccess({
   accessRule: incidentAccess.incident.manage,
-  objectType: "incident.incident",
+  objectType: incidentResourceTypes.incident,
   resourceIds: incidents.map((i) => i.id),
 });
 
@@ -347,7 +348,7 @@ On a detail page, pass the single id:
 ```tsx
 const { canAccess } = accessApi.useResourceAccess({
   accessRule: incidentAccess.incident.manage,
-  objectType: "incident.incident",
+  objectType: incidentResourceTypes.incident,
   resourceIds: incident ? [incident.id] : [],
 });
 

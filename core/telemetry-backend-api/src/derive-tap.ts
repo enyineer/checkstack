@@ -35,7 +35,7 @@ export type TelemetryDeriveDispatch = (input: {
 /**
  * Extension point a SINK-OWNING plugin uses to connect its post-flush record
  * tap to the platform's derive dispatcher. Registration is buffered, so the
- * owner calls `register` in `register()`/`init()` regardless of load order;
+ * owner calls `register` in its `init` regardless of load order;
  * the platform invokes `onReady` with the dispatch function once the derive
  * dispatcher exists. A plugin that never connects a tap simply has no derive
  * sources over its signal - the seam is opt-in per signal.

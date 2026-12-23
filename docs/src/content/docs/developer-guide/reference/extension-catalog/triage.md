@@ -210,6 +210,6 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(WallLinkViewSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: WallLinkViewProps
-  metadata: { /* WallLinkViewMetadata: fill in viewId: ..., label: ..., scopeOf: ..., targetIdOf: ..., TargetPicker: ... */ },
+  metadata: { viewId, label, scopeOf, targetIdOf, TargetPicker }, // required fields of WallLinkViewMetadata
 });
 ```

@@ -69,7 +69,7 @@ The plugin resolves `coreServices.instanceRuntime` at init and composes the effe
 
 ## Cache providers
 
-The default cache is the in-process memory provider, which is per-process and therefore already isolated between instances - no namespacing needed. A SHARED cache provider (e.g. a future redis-backed cache) MUST namespace its keys exactly as BullMQ does: fold `instanceRuntime.namespace` into the key prefix its provider builds. See [cache-system](/checkstack/developer-guide/backend/cache-system/).
+The default cache is the in-process memory provider, which is per-process and therefore already isolated between instances - no namespacing needed. The Redis cache provider is shared, so it namespaces its keys as BullMQ does. A shared provider you write MUST do the same: fold `instanceRuntime.namespace` into the key prefix its provider builds. See [cache-system](/checkstack/developer-guide/backend/cache-system/).
 
 ## Dev state outside the checkout
 

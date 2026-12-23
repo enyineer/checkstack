@@ -177,12 +177,18 @@ Add the query to the service:
 // src/backend/service.ts
 import { count, desc, eq } from "drizzle-orm";
 
+export class WidgetService {
+  constructor(private readonly database: SafeDatabase<typeof schema>) {}
+
+  // ... the other methods stay as they are
+
   async countItems() {
     const [row] = await this.database
       .select({ total: count() })
       .from(widgetItems);
     return { total: row?.total ?? 0 };
   }
+}
 ```
 
 Then the handler in `src/backend/router.ts`. The router is typed as `ContractRouter<typeof widgetContract>`, so a missing or mistyped handler is a compile error, and `implementContract` applies authentication and the access rules from the contract for you:
@@ -244,6 +250,8 @@ The route in `src/frontend/index.tsx` carries one `gate`. The same gate guards t
 The page title is now "Widgets", so update the heading the persona e2e test looks for in `e2e/personas.e2e.ts`. The scaffold's page tests mock `listItems` only: add `countItems: async () => ({ total: 0 })` to their `mockApi(WidgetApi, { ... })` blocks, because a procedure you do not mock fails the test and names itself.
 
 ```ts
+import type { Page } from "@playwright/test";
+
 const heading = (page: Page) =>
   page.getByRole("heading", { name: "Widgets" });
 ```
@@ -320,6 +328,16 @@ bun run test:e2e
 ```
 
 See [Frontend testing](/checkstack/developer-guide/testing/frontend-testing/) for the persona fixtures.
+
+## Common mistakes
+
+Each of these passes the type checker and shows up later. `bun run doctor` and the boot rules catch the first two for you.
+
+- **Contributing from `register()`.** `env.getExtensionPoint(...)` throws there. Call it in `init` ([CSP201](/checkstack/developer-guide/reference/boot-rules/#csp201)).
+- **Unbounded input.** Every string and array of an input or a config schema needs `.max()` ([CSP404](/checkstack/developer-guide/reference/boot-rules/#csp404)).
+- **`instanceAccess: { by: "global" }` on something a team works with.** It checks global rules only, so a user whose access comes from a team is refused. Pick a mode from [Teams and resource-level access control](/checkstack/developer-guide/backend/teams/).
+- **Editing a migration that has run.** The database remembers it. Change `schema.ts` and generate a new one ([Drizzle schema](/checkstack/developer-guide/backend/drizzle-schema/)).
+- **Gating a team-scoped page on a rule.** Use `gate: { procedure }` with the procedure the page calls, or team users never see it ([Frontend access gating](/checkstack/developer-guide/frontend/access-gating/)).
 
 ## Check it
 

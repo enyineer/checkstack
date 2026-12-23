@@ -160,7 +160,7 @@ The queue name and payload shape are re-declared in `src/health/constants.ts` on
 
 ### Maintenance jobs
 
-`registerMaintenanceJobs` schedules three recurring passes on the plugin's own `logstream-maintenance` queue, idempotently (a stable job id per pass means every pod converges to one schedule):
+The plugin registers three recurring jobs with `env.registerJob`. The platform runs each pass once per cluster:
 
 - **Silence** (every 60 s) records `silence` and `silence_recovered` important events only. Health for absence is already handled by assertions on `secondsSinceLastLog`; this pass only maintains the viewer timeline, deduped via the activity row's `silenceEventAt` marker (silent after 15 minutes with no lines).
 - **Rollup** (hourly) folds minute buckets past `minuteRetentionHours` into hourly buckets.

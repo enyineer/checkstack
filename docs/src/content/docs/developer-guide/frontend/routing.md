@@ -3,7 +3,7 @@ title: "Frontend routing"
 description: "Define plugin routes with createRoutes, place them in the information architecture, resolve links and keep old URLs working."
 ---
 
-A frontend plugin's routes are data: a `*-common` package declares every path once with `createRoutes`, together with where the page sits in the information architecture (IA) and which old URLs it replaces. The frontend plugin attaches pages to those definitions, and the shell derives the sidebar, breadcrumbs, redirects and the `check:ia` audit from the same data. See [Information architecture](/checkstack/developer-guide/frontend/information-architecture/) for the tree itself and [Migrating a plugin to IA routes](/checkstack/developer-guide/frontend/ia-migration/) if you maintain a plugin written against the old API.
+A frontend plugin's routes are data: a `*-common` package declares every path once with `createRoutes`, together with where the page sits in the information architecture (IA) and which old URLs it replaces. The frontend plugin attaches pages to those definitions, and the shell derives the sidebar, breadcrumbs, redirects and the `check:ia` audit from the same data. See [Information architecture](/checkstack/developer-guide/frontend/information-architecture/) for the tree itself.
 
 ## Define routes in the common package
 
@@ -43,21 +43,23 @@ Every definition carries `id` (`"your-plugin.home"`), `pluginId`, `path` (relati
 ### IA placement
 
 ```ts
-// A page under an IA node, shown in the sidebar (or settings nav).
-// `icon` is any Lucide icon name and is required for a listed page.
-{ parent: IaNodes.monitors, label: "Health checks", icon: "HeartPulse", order: 0 }
+const placements: IaPlacementSpec[] = [
+  // A page under an IA node, shown in the sidebar (or settings nav).
+  // `icon` is any Lucide icon name and is required for a listed page.
+  { parent: IaNodes.monitors, label: "Health checks", icon: "HeartPulse", order: 0 },
 
-// Same, but not listed as a child entry (reachable by link only). No icon.
-{ parent: IaNodes.settingsPersonal, label: "Notifications inbox", listed: false }
+  // Same, but not listed as a child entry (reachable by link only). No icon.
+  { parent: IaNodes.settingsPersonal, label: "Notifications inbox", listed: false },
 
-// A child page (detail, create, edit) whose breadcrumb runs through another
-// route. Name a key of the same createRoutes call...
-{ parentRoute: "config", label: "Health check" }
-// ...or, for a route of another plugin or call, the route itself.
-{ parentRoute: catalogRoutes.routes.systemDetail, label: "Health check" }
+  // A child page (detail, create, edit) whose breadcrumb runs through another
+  // route. Name a key of the same createRoutes call...
+  { parentRoute: "config", label: "Health check" },
+  // ...or, for a route of another plugin or call, the route itself.
+  { parentRoute: catalogRoutes.routes.systemDetail, label: "Health check" },
 
-// Outside the app IA: public pages and sign-in flows.
-{ exempt: "public", reason: "Anonymous status page" }
+  // Outside the app IA: public pages and sign-in flows.
+  { exempt: "public", reason: "Anonymous status page" },
+];
 ```
 
 Labels are glossary names in sentence case ("Health checks", not "Health Checks"); `check:ia` enforces this, with an allowlist for proper nouns and acronyms such as SLO, API, GitOps.
@@ -96,7 +98,7 @@ import {
   yourPluginRoutes,
   pluginMetadata,
   yourPluginAccess,
-} from "@checkstack/your-plugin-common";
+} from "@acme/your-plugin-common";
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,

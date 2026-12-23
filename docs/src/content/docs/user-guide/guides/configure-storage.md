@@ -8,7 +8,7 @@ Some Checkstack features keep files: the npm package archives your scripts impor
 - **Small files** (package archives, cached documents). They live in Postgres by default, so a fresh install works with no setup.
 - **Large files** (speech models, engine binaries, offline bundles). They never go into Postgres. Until you choose an adapter, features that need large files show **No large-file storage is configured**.
 
-You need the `storage.manage` permission to change anything. The Storage page is for administrators; a feature page such as **Script packages** only shows where its files are and links here.
+You need the `storage.storage.manage` permission to change anything. The Storage page is for administrators; a feature page such as **Script packages** only shows where its files are and links here.
 
 ## Pick an adapter
 

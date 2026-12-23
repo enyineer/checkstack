@@ -195,6 +195,32 @@ describe.skipIf(!process.env.CHECKSTACK_SCAFFOLD_MATRIX)(
           }
         }, 600_000);
 
+        if (entry.id === "single" || entry.id === "packages") {
+          it("bun run test:e2e passes for every persona", () => {
+            if (!session) throw new Error("the dev server did not start");
+            const directory =
+              entry.id === "single"
+                ? packageDir()
+                : path.join(workspace(), "packages", `${entry.baseName}-frontend`);
+            // The scaffold's config names the default port; this run has its own.
+            const config = path.join(directory, "playwright.config.ts");
+            const original = fs.readFileSync(config, "utf8");
+            const own = original.replace(
+              "createPlaywrightConfig()",
+              `createPlaywrightConfig({ baseURL: "${session.appUrl}" })`,
+            );
+            expect(own).not.toBe(original);
+            fs.writeFileSync(config, own);
+            try {
+              const run = (command: [string, ...string[]]) => runOrThrow({ command, cwd: directory, env });
+              run(["bunx", "playwright", "install", "chromium"]);
+              expect(run(["bun", "run", "test:e2e"])).toMatch(/\d+ passed/);
+            } finally {
+              fs.writeFileSync(config, original);
+            }
+          }, 600_000);
+        }
+
         it("shows a syntax error on save and recovers on the next one", async () => {
           if (!session) throw new Error("the dev server did not start");
           const file = path.join(

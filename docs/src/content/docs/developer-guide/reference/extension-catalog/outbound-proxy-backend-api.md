@@ -29,5 +29,5 @@ import { pinnedArtifactExtensionPoint } from "@checkstack/outbound-proxy-backend
 
 // in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
 // (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(pinnedArtifactExtensionPoint).register(/* provider: PinnedArtifactProvider */);
+env.getExtensionPoint(pinnedArtifactExtensionPoint).register(provider); // provider: PinnedArtifactProvider
 ```

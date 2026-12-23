@@ -96,8 +96,12 @@ Wrap the editor in `StepPanelProvider` and `StepPanelLayout`. Each row calls `us
 
 ```tsx
 const panel = useStepPanelItem({ itemId: `step:${stepKey}`, rowId: stepKey });
-<ActionCard id={stepKey} title={title} onOpenSheet={panel.open} selected={panel.selected} />
-<StepPanelPortal item={panel} title={title}>{/* the step form */}</StepPanelPortal>
+return (
+  <>
+    <ActionCard id={stepKey} title={title} onOpenSheet={panel.open} selected={panel.selected} />
+    <StepPanelPortal item={panel} title={title}>{/* ... the step form */}</StepPanelPortal>
+  </>
+);
 ```
 
 ## Test results, badges and variables
@@ -169,10 +173,10 @@ The host is `undefined` outside the editor (a story, another form), so an editor
 
 ```tsx
 // Block Save while the flow has a problem the schema cannot express.
-React.useEffect(() => {
+useEffect(() => {
   reportIssues?.(validateFlowSteps({ steps }));
 }, [reportIssues, steps]);
-React.useEffect(() => () => reportIssues?.([]), [reportIssues]);
+useEffect(() => () => reportIssues?.([]), [reportIssues]);
 ```
 
 ```tsx

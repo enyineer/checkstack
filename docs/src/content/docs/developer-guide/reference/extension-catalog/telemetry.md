@@ -71,7 +71,7 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(SignalsExplorerTabSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: SignalsExplorerTabContext
-  metadata: { /* SignalsExplorerTabMetadata: fill in kind: ..., label: ..., supportedFilters: ..., gate: ... */ },
+  metadata: { kind, label, supportedFilters, gate }, // required fields of SignalsExplorerTabMetadata
 });
 ```
 

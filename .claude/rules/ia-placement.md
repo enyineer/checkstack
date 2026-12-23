@@ -58,8 +58,7 @@ group, a second nav entry, or a hard-coded path.
    `Gate` from `@checkstack/common`: `{ procedure }`, `{ anyRule }`,
    `{ signedIn }`, `{ managesAnyTeam }`, `{ inAnyTeam }`, `{ public }`,
    `{ all }`, `{ any }`). The SAME gate guards the route and shows its sidebar
-   entry, the settings landing and the command palette; there is no separate
-   `accessRule`, `manageCapability`, `nav` or `isVisible`. See `rlac.md`.
+   entry, the settings landing and the command palette. See `rlac.md`.
 6. **One listed entry per feature.** Management is a mode of the landing page,
    not a second "Manage X" entry. A `/config` page is rejected by `check:ia`;
    fold configuration into the landing page instead.
@@ -92,5 +91,5 @@ group, a second nav entry, or a hard-coded path.
 - `bun run test scripts/ia-redirect-table.test.ts` - every legacy path
   redirects to the expected new path.
 
-Docs: `docs/src/content/docs/developer-guide/frontend/information-architecture.md`,
-`routing.md` and `ia-migration.md` in the same folder.
+Docs: `docs/src/content/docs/developer-guide/frontend/information-architecture.md`
+and `routing.md` in the same folder.

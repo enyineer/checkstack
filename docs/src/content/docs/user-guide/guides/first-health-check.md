@@ -7,7 +7,7 @@ This walkthrough takes you from a fresh Checkstack install to a running HTTP hea
 
 ## 1. Sign in
 
-Sign in to Checkstack as a user with the `catalog.systems.manage` and `healthcheck.configuration.manage` access rules. Both rules are included in the built-in administrator role.
+Sign in to Checkstack as a user with the `catalog.system.manage` and `healthcheck.healthcheck.manage` access rules. Both rules are included in the built-in administrator role.
 
 You land on [Home](/checkstack/user-guide/concepts/home/), which lists what needs attention right now. On a fresh install it is empty. The sidebar on the left has six areas (**Home**, **Systems**, **Monitors**, **Incidents**, **Explore**, **Automations**) and **Settings** at the bottom; this guide uses **Systems** and **Monitors**. See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/) for a tour.
 

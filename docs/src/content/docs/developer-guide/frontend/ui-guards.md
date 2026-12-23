@@ -361,10 +361,13 @@ A record's id (a UUID) is never what a user should read. Two guards keep ids out
 
 ```tsx
 const label = person.name ?? person.id;        // flagged
-const label = names.get(userId) ?? userId;     // flagged
-<span>{team.id}</span>                         // flagged
-<Badge label={`Team ${teamId}`} />             // flagged
-<Row key={team.id} value={team.id} />          // fine: key and value are not text
+const userName = names.get(userId) ?? userId;     // flagged
+
+<>
+  <span>{team.id}</span>                {/* flagged */}
+  <Row title={`Team ${teamId}`} />      {/* flagged */}
+  <Row key={team.id} value={team.id} /> {/* fine: key and value are not text */}
+</>
 ```
 
 `key`, `value`, `id`, `htmlFor`, `href`/`to`, `data-*`, query keys, function arguments and comparisons are never flagged.

@@ -238,6 +238,9 @@ export const test = baseTest.extend<{
   // Playwright's fixture callback is named `provide` (not `use`) so the
   // react-hooks lint rule does not mistake it for a React hook.
   context: async ({ context, persona, baseURL }, provide) => {
+    // Remembered without a persona too: `asPersona` and `expectRoutePersonas`
+    // may run before the page opened anything.
+    if (baseURL) contextBaseUrls.set(context, baseURL);
     if (persona) await setPersonaCookie({ context, persona, baseURL });
     await provide(context);
   },

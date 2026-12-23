@@ -46,6 +46,8 @@ export interface CatalogTypeInfo {
   /** `extends` clause text of an interface, if any. */
   extendsText?: string;
   members: CatalogMember[];
+  /** Names a value of this type has to set, inherited ones included. */
+  required: string[];
 }
 
 export interface CatalogEntry {
@@ -442,6 +444,65 @@ function membersOfTypeElements({
     .filter((member): member is CatalogMember => member !== undefined);
 }
 
+/**
+ * The fields a value of the type has to set: own, inherited and intersected
+ * ones. Of a union, those of its first alternative.
+ */
+function requiredFields({
+  typeNode,
+  file,
+  index,
+}: {
+  typeNode: ts.TypeNode;
+  file: CatalogSourceFile;
+  index: TypeIndex;
+}): string[] {
+  const requiredOf = (elements: ts.NodeArray<ts.TypeElement>): string[] =>
+    elements.flatMap((member) =>
+      member.name !== undefined &&
+      member.questionToken === undefined &&
+      ts.isIdentifier(member.name)
+        ? [member.name.text]
+        : [],
+    );
+  const named = (name: string): string[] => {
+    const found = index.find({ name, fromPath: file.path, fromPackage: file.packageName });
+    if (found === undefined) return [];
+    const { node } = found;
+    if (ts.isTypeAliasDeclaration(node)) {
+      return requiredFields({ typeNode: node.type, file: found.file, index });
+    }
+    const inherited = (node.heritageClauses ?? []).flatMap((clause) =>
+      clause.types.flatMap((type) =>
+        requiredFields({ typeNode: type, file: found.file, index }),
+      ),
+    );
+    return [...requiredOf(node.members), ...inherited];
+  };
+  if (ts.isParenthesizedTypeNode(typeNode)) {
+    return requiredFields({ typeNode: typeNode.type, file, index });
+  }
+  if (ts.isTypeLiteralNode(typeNode)) return requiredOf(typeNode.members);
+  if (ts.isIntersectionTypeNode(typeNode)) {
+    return [
+      ...new Set(
+        typeNode.types.flatMap((type) => requiredFields({ typeNode: type, file, index })),
+      ),
+    ];
+  }
+  if (ts.isUnionTypeNode(typeNode)) {
+    const [first] = typeNode.types;
+    return first === undefined ? [] : requiredFields({ typeNode: first, file, index });
+  }
+  if (ts.isTypeReferenceNode(typeNode) && ts.isIdentifier(typeNode.typeName)) {
+    return named(typeNode.typeName.text);
+  }
+  if (ts.isExpressionWithTypeArguments(typeNode) && ts.isIdentifier(typeNode.expression)) {
+    return named(typeNode.expression.text);
+  }
+  return [];
+}
+
 function describeType({
   typeNode,
   sourceFile,
@@ -454,9 +515,11 @@ function describeType({
   index: TypeIndex;
 }): CatalogTypeInfo {
   const text = collapse(typeNode.getText(sourceFile));
+  const required = requiredFields({ typeNode, file, index });
   if (ts.isTypeLiteralNode(typeNode)) {
     return {
       text,
+      required,
       members: membersOfTypeElements({
         elements: typeNode.members,
         sourceFile,
@@ -476,6 +539,7 @@ function describeType({
       const { node, sourceFile: declarationFile } = found;
       const base = {
         text,
+        required,
         declaredAs: node.name.text,
         declaredIn: found.file.packageName,
       };
@@ -506,7 +570,7 @@ function describeType({
       return { ...base, members: [] };
     }
   }
-  return { text, members: [] };
+  return { text, required, members: [] };
 }
 
 /**
@@ -758,18 +822,9 @@ function contextHint({ entry }: { entry: CatalogEntry }): string {
  */
 function metadataHint({ type }: { type: CatalogTypeInfo }): string {
   const name = type.text.length <= 60 ? type.text : "the metadata type above";
-  const required = type.members
-    .filter(
-      (member) =>
-        !new RegExp(String.raw`^(?:readonly )?${member.name}\?`).test(member.signature),
-    )
-    .map((member) => `${member.name}: ...`);
-  if (required.length > 0) {
-    return `  metadata: { /* ${name}: fill in ${required.join(", ")} */ },`;
-  }
-  return type.members.length > 0
-    ? `  // metadata: { ... } is optional (${name})`
-    : `  metadata: { /* ${name} */ },`;
+  return type.required.length > 0
+    ? `  metadata: { ${type.required.join(", ")} }, // required fields of ${name}`
+    : `  // metadata: { ... } is optional (${name})`;
 }
 
 export function renderUsageExample({ entry }: { entry: CatalogEntry }): string {
@@ -817,32 +872,41 @@ export function renderUsageExample({ entry }: { entry: CatalogEntry }): string {
       "// read the interface above for what to call on it",
     );
   } else {
+    const { names, text } = parametersOf({ method });
     lines.push(
-      `env.getExtensionPoint(${entry.name}).${method.name}(/* ${paramsHint({ method })} */);`,
+      `env.getExtensionPoint(${entry.name}).${method.name}(${names.join(", ")});${text === "" ? "" : ` // ${text}`}`,
     );
   }
   lines.push("```");
   return lines.join("\n");
 }
 
-function paramsHint({ method }: { method: CatalogMember }): string {
-  const open = method.signature.indexOf("(");
-  if (open === -1) return "see the interface above";
-  let depth = 0;
-  for (let i = open; i < method.signature.length; i += 1) {
-    const char = method.signature[i];
-    if (char === "(") depth += 1;
-    if (char === ")") {
-      depth -= 1;
-      if (depth === 0) {
-        const params = method.signature.slice(open + 1, i).trim();
-        return params === "" || params.length > 90
-          ? "see the signature above"
-          : params;
-      }
-    }
-  }
-  return "see the signature above";
+/** The parameters of a method: their names, and their text when it is short. */
+function parametersOf({ method }: { method: CatalogMember }): { names: string[]; text: string } {
+  const source = ts.createSourceFile(
+    "member.ts",
+    `interface Point { ${method.signature} }`,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const [statement] = source.statements;
+  const member =
+    statement !== undefined && ts.isInterfaceDeclaration(statement)
+      ? statement.members[0]
+      : undefined;
+  const signature =
+    member !== undefined && ts.isPropertySignature(member) ? member.type : member;
+  const parameters =
+    signature !== undefined &&
+    (ts.isMethodSignature(signature) || ts.isFunctionTypeNode(signature))
+      ? [...signature.parameters]
+      : [];
+  const names = parameters.map((parameter) =>
+    // A destructured object has no name of its own.
+    ts.isIdentifier(parameter.name) ? parameter.name.text : "input",
+  );
+  const text = parameters.map((parameter) => collapse(parameter.getText(source))).join(", ");
+  return { names, text: text.length > 90 ? "see the signature above" : text };
 }
 
 function renderEntry({ entry }: { entry: CatalogEntry }): string {
@@ -1116,7 +1180,7 @@ export function renderCatalogPages({
       description:
         "Every frontend slot and backend extension point in Checkstack: id, owning package, context or interface, and where to find a usage example.",
     }),
-    "Every place a plugin can plug into Checkstack. Frontend **slots** are filled with React components (`createSlotExtension`); backend **extension points** are filled in a plugin's `register(env)` (`env.getExtensionPoint(...)`). This catalog is generated from the source by `bun run generate:extension-catalog`, so it always matches the code. Each plugin has its own page with the full context or interface, the owning file and a usage example.",
+    "Every place a plugin can plug into Checkstack. Frontend **slots** are filled with React components (`createSlotExtension`); backend **extension points** are filled from a plugin's `init` (`env.getExtensionPoint(...)`). This catalog is generated from the source by `bun run generate:extension-catalog`, so it always matches the code. Each plugin has its own page with the full context or interface, the owning file and a usage example.",
     "",
     "See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backend plugins](/checkstack/developer-guide/backend/plugins/) for how plugins are structured.",
     "",
