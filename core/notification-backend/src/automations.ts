@@ -174,7 +174,7 @@ export const notificationSendArtifactType = defineArtifactType({
   id: "send_result",
   label: "Notification send result",
   description:
-    "Per-strategy outcome from a `notification.send` automation action",
+    "On which channels the notification arrived",
   schema: notificationSendArtifactSchema,
 });
 
@@ -214,7 +214,7 @@ export const notificationSendAction = defineAction({
   id: "send",
   label: "Send notification",
   description:
-    "Send a transactional notification to a specific user via all enabled strategies",
+    "Sends a notification to one person, on every channel they have turned on",
   category: "Notifications",
   icon: "BellRing",
   config: new Versioned({
@@ -228,16 +228,16 @@ export const notificationSendAction = defineAction({
   dryRun: async ({ config }) => {
     const problems: string[] = [];
     if (config.userId.trim().length === 0) {
-      problems.push("No recipient: userId is empty.");
+      problems.push("No recipient: choose a person.");
     }
     if ((config.actionLabel && !config.actionUrl) || (!config.actionLabel && config.actionUrl)) {
       problems.push(
-        "actionLabel and actionUrl must be set together; otherwise the action button is dropped.",
+        "Set the button text and the button link together, or the button is left out.",
       );
     }
     if (problems.length > 0) return dryRunProblems({ problems });
     return dryRunPlan({
-      summary: `Would send "${config.title}" (${config.importance ?? "info"}) to user ${config.userId} through their enabled delivery strategies.`,
+      summary: `Would send "${config.title}" (${config.importance ?? "info"}) to user ${config.userId} on the channels they have turned on.`,
       payload: planNotificationSend({ config }),
       externalId: config.userId,
       artifact: { userId: config.userId, deliveredCount: 0, results: [] },

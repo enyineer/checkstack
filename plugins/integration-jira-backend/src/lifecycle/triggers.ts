@@ -371,7 +371,7 @@ export function createJiraIssueTriggers(): DefinedTrigger[] {
     id: JIRA_ISSUE_TRIGGER_IDS.lifecycle,
     label: "Jira issue lifecycle",
     description:
-      "One trigger for an issue's whole lifecycle in this filter: fires when it starts matching (opened), changes while matching (updated) and stops matching (closed - incl. closed in Jira with 'exclude Done', moved or deleted). Branch on trigger.payload.lifecycle.",
+      "One trigger for the whole life of an issue: starts when it first matches your filter (opened), when it changes (updated) and when it no longer matches (closed, moved or deleted).",
     icon: "RefreshCw",
     payloadSchema: issueLifecyclePayloadSchema,
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),

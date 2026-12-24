@@ -137,7 +137,7 @@ export const notifyUserArtifactType = defineArtifactType({
   id: "notify_user_result",
   label: "Notify user result",
   description:
-    "Per-strategy outcome from a built-in `notify_user` automation action",
+    "On which channels the notification arrived",
   schema: notifyUserArtifactSchema,
 });
 
@@ -164,7 +164,7 @@ export function planNotifyUser({ config }: { config: NotifyUserConfig }) {
 export const notifyUserAction = defineAction({
   id: "notify_user",
   label: "Notify user",
-  description: "Send a transactional notification to a specific user",
+  description: "Sends a notification to one person",
   category: "Built-in",
   icon: "BellRing",
   config: new Versioned({ version: 1, schema: notifyUserConfigSchema }),
@@ -174,7 +174,7 @@ export const notifyUserAction = defineAction({
   // readable by a service account, so a bad id only surfaces on a real send.
   dryRun: async ({ config }) => {
     if (config.userId.trim().length === 0) {
-      return dryRunProblems({ problems: ["No recipient: userId is empty."] });
+      return dryRunProblems({ problems: ["No recipient: choose a person."] });
     }
     return dryRunPlan({
       summary: `Would notify user ${config.userId} ("${config.title}", ${config.importance ?? "info"}).`,

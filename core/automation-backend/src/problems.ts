@@ -30,6 +30,8 @@ import {
   createAutomationSubject,
   deriveAutomationProblemKey,
   type automationRunFailingProblem,
+  RUN_SUBJECT_KINDS,
+  entityRef,
 } from "@checkstack/automation-common";
 import {
   countLabel,
@@ -475,8 +477,8 @@ export const problemArtifactSchema = z.object({
   kindId: z.string(),
   /** The problem key the step used (explicit or derived). */
   key: z.string(),
-  systemId: z.string().nullable(),
-  environmentId: z.string().nullable(),
+  systemId: entityRef(RUN_SUBJECT_KINDS.system).nullable(),
+  environmentId: entityRef(RUN_SUBJECT_KINDS.environment).nullable(),
   title: z.string().nullable(),
 });
 export type ProblemArtifact = z.infer<typeof problemArtifactSchema>;
@@ -485,7 +487,7 @@ export const problemArtifactType = defineArtifactType({
   id: "problem",
   label: "Problem",
   description:
-    "A problem opened or closed by an automation: id, permalink (href), state and key. Read it as {{ artifacts.<step id>.problem.href }} to link to it.",
+    "The problem that the step opened or closed, with a link to its page.",
   schema: problemArtifactSchema,
 });
 
