@@ -7,6 +7,7 @@ import {
 } from "@checkstack/frontend-api";
 import {
   Input,
+  SearchInput,
   Button,
   Select,
   SelectTrigger,
@@ -240,14 +241,10 @@ export function ExploreTab({
       <Panel className="flex flex-col gap-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-center">
           <div className="relative min-w-0 flex-1">
-            <Input
-              leadingIcon={<Search />}
+            <SearchInput
+              what="log bodies"
               value={filters.text}
-              onChange={(e) =>
-                setFilters((f) => ({ ...f, text: e.target.value }))
-              }
-              placeholder="Search log bodies..."
-              aria-label="Search log bodies"
+              onValueChange={(text) => setFilters((f) => ({ ...f, text }))}
             />
           </div>
           <DateRangeFilter
@@ -279,10 +276,10 @@ export function ExploreTab({
               className="w-full max-w-full truncate sm:w-64"
               aria-label="Filter by pattern"
             >
-              <SelectValue placeholder="All patterns" />
+              <SelectValue placeholder="Any pattern" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All patterns</SelectItem>
+              <SelectItem value="all">Any pattern</SelectItem>
               {(patterns ?? []).map((p) => (
                 <SelectItem key={p.id} value={p.id}>
                   <span className="font-mono text-xs">{p.template}</span>

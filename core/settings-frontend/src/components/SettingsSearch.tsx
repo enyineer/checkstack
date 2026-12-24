@@ -144,7 +144,8 @@ export function SettingsSearch({
         aria-expanded={showResults}
         aria-controls={resultsId}
         aria-label="Search settings"
-        placeholder="Find a settings page"
+        // ui-kit-allow: search-words a combobox over a results list; SearchInput fixes the role to searchbox
+        placeholder="Search settings"
         value={query}
         onFocus={() => setBrowsing(true)}
         onBlur={(event) => {

@@ -93,3 +93,44 @@ describe("IncidentsPage on a phone", () => {
     expect(items).toEqual(["Edit", "Delete"]);
   });
 });
+
+describe("IncidentsPage selection", () => {
+  it("shows the bulk bar once a row is ticked, with the table's own checkboxes", async () => {
+    const now = new Date();
+    const view = await renderPlugin({
+      ui: <IncidentsPage />,
+      as: adminPersona(),
+      apis: [
+        mockApi(IncidentApi, {
+          listIncidents: async () => ({
+            items: [
+              {
+                id: "i1",
+                number: 7,
+                title: "Checkout is slow",
+                suppressNotifications: false,
+                createdAt: now,
+                updatedAt: now,
+                systemIds: ["s1"],
+                reference: "INC-7",
+                status: "investigating",
+                severity: "major",
+                healthOverride: null,
+              },
+            ],
+            total: 1,
+            limit: 100,
+            offset: 0,
+          }),
+        }),
+        mockApi(CatalogApi, { listSystems: async () => ({ systems: [] }) }),
+      ],
+    });
+    const row = await view.findByLabelText("Select Checkout is slow");
+    expect(view.queryByText("1 selected")).toBeNull();
+    fireEvent.click(row);
+    expect(await view.findByText("1 selected")).toBeTruthy();
+    expect(view.getByRole("button", { name: "Resolve" })).toBeTruthy();
+    expect(view.getByRole("button", { name: "Delete" })).toBeTruthy();
+  });
+});

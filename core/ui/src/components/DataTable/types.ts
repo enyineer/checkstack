@@ -1,72 +1,20 @@
 import type * as React from "react";
-import type { SortValue } from "./helpers";
 import type { ListView } from "./DataTableFilterBar";
 import type { ListColumns, ListNoun } from "./list-columns";
-import type { ColumnPriority } from "./table-layout.logic";
 import type {
-  DataTableColumnFilter,
   DataTableFacet,
   DataTableFacetControl,
   DataTableFilterState,
 } from "./facets.logic";
 
-/**
- * A column of a list that still draws its own card (`renderMobileCard`). New
- * lists describe their columns by what they are, see {@link ListColumns}.
- */
-export interface DataTableColumn<TData>
-  extends DataTableColumnFilter<TData> {
-  /** Stable, unique column id. Doubles as the facet's URL parameter name. */
-  id: string;
-  /** Header content. Rendered inside the clickable sort button when sortable. */
-  header: React.ReactNode;
-  /** Renders the cell for a row. */
-  cell: (row: TData) => React.ReactNode;
-  /**
-   * Provide to make the header click-to-sort (ascending -> descending ->
-   * unsorted). Strings sort locale-aware/case-insensitive, numbers sort
-   * numerically, `null`/`undefined` sort last. Omit for non-sortable columns
-   * (chips, action clusters, ...).
-   */
-  sortValue?: (row: TData) => SortValue;
-  /**
-   * Provide to include this column's text in the global search box. Omit for
-   * columns with no meaningful text to match.
-   */
-  searchValue?: (row: TData) => string;
-  /**
-   * Let this column absorb the table's spare width and ELLIPSIZE overflowing
-   * content instead of letting one long value force the whole table to scroll
-   * horizontally. The `<td>`/`<th>` get `max-width: 0`, so with the table at
-   * `w-full` the column shrinks to the space the other columns leave, and its
-   * content clips. The cell's own text must still carry `truncate` (single
-   * line) inside a `min-w-0` box for the ellipsis to show. Use for a free-text
-   * column (a name / description) that can be arbitrarily long.
-   */
-  truncate?: boolean;
-  /**
-   * The column's width as a CSS length (`"14rem"`). Use this, not a `w-*`
-   * class in `headClassName`: the table reads it to know which columns fit. A
-   * column without one is flexible and takes the spare width.
-   */
-  width?: string;
-  /** Extra class names for the `<th>` (e.g. text alignment). */
-  headClassName?: string;
-  /** Extra class names for the `<td>`. */
-  cellClassName?: string;
-  /**
-   * When the table gets narrow, `low` columns disappear first, then `medium`
-   * ones. Default `high`: the column stays.
-   */
-  priority?: ColumnPriority;
-}
-
-interface DataTableBaseProps<TData, TView extends string> {
+export interface DataTableProps<TData, TView extends string = string> {
   /** The full row set (unfiltered, unsorted). */
   data: TData[];
+  /** The columns by what they are; see {@link ListColumns}. */
+  columns: ListColumns<TData>;
   /**
-   * What the list holds. It words "No systems match", the search box and the
-   * accessible name of the table.
+   * What the list holds. It words the search box ("Search systems"), the count
+   * ("12 systems"), "No systems match" and the accessible name of the table.
    */
   noun: ListNoun;
   /** Stable id for a row (used as the React key and for sort stability). */
@@ -87,8 +35,6 @@ interface DataTableBaseProps<TData, TView extends string> {
    * "nothing exists". Pass `onClearFilters` to offer the way back.
    */
   narrowed?: boolean;
-  /** Placeholder for the search box. Default "Search {plural}". */
-  searchPlaceholder?: string;
   /**
    * "Narrow by one dimension" selects for a dimension NO SINGLE COLUMN owns -
    * one matching several values per row, or a SERVER-APPLIED one that narrows
@@ -127,6 +73,8 @@ interface DataTableBaseProps<TData, TView extends string> {
    * longer list, where sorting would only order that page.
    */
   sortable?: boolean;
+  /** Checkboxes, with "select all" in both layouts. */
+  selection?: ListSelection<TData>;
   /** Initial sort. */
   defaultSort?: { columnId: string; direction: "asc" | "desc" };
   /** Called when a row is clicked (e.g. to open a detail drawer). */
@@ -187,27 +135,3 @@ export interface ListSelection<TData> {
   /** Rows the reader may not change have no checkbox. Default: every row. */
   canSelect?: (row: TData) => boolean;
 }
-
-export type DataTableProps<
-  TData,
-  TView extends string = string,
-> = DataTableBaseProps<TData, TView> &
-  (
-    | {
-        /** The columns by what they are; see {@link ListColumns}. */
-        columns: ListColumns<TData>;
-        /** Checkboxes, with "select all" in both layouts. */
-        selection?: ListSelection<TData>;
-        renderMobileCard?: never;
-      }
-    | {
-        /** Columns in display order, for a list that draws its own card. */
-        columns: readonly DataTableColumn<TData>[];
-        selection?: never;
-        /**
-         * The row as a card, shown when the table does not fit. Without it the
-         * table scrolls sideways.
-         */
-        renderMobileCard?: (row: TData) => React.ReactNode;
-      }
-  );

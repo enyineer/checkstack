@@ -38,7 +38,7 @@ import {
 } from "../browse/filterEntities.logic";
 import { healthStatusesEqual } from "../browse/healthStatuses.logic";
 import { hasCatalogFilters } from "../browse/browseState.logic";
-import { CatalogManagement } from "../manage/CatalogManagement";
+import { SystemsManagement } from "../manage/SystemsManagement";
 import { CoverageFilterBar } from "./CoverageFilterBar";
 import {
   filterSystemsByIds,
@@ -310,6 +310,7 @@ const SystemsBrowse: React.FC<{
           healthEnabled={healthEnabled}
           density={view === "grouped" ? browse.view.density : undefined}
           onDensityChange={view === "grouped" ? browse.setDensity : undefined}
+          count={view === "table" ? { shown: rows.length, total: systems.length } : undefined}
         />
         <div className="flex justify-end">
           <SegmentedControl
@@ -382,7 +383,7 @@ const SystemsBrowse: React.FC<{
 /**
  * Systems (`/systems`): every system in one table (or grouped), with a
  * preview drawer. Managers switch to Configure mode (`?configure=1`), which
- * replaced the separate management page: bulk actions, edit, clone, delete
+ * replaced the separate management page: bulk actions, edit, duplicate, delete
  * and "New system" (the `/systems/new` page).
  */
 const SystemsPageContent: React.FC = () => {
@@ -423,14 +424,14 @@ const SystemsPageContent: React.FC = () => {
       title="Systems"
       subtitle={
         configure
-          ? "Configure systems: edit, clone, delete, and assign groups and environments."
+          ? "Configure systems: edit, duplicate, delete, and assign groups and environments."
           : "Every system, worst first."
       }
       actions={actions}
       createAction={createAction}
     >
       {configure ? (
-        <CatalogManagement section="systems" />
+        <SystemsManagement />
       ) : (
         <SystemsBrowse showCreate={showCreate} />
       )}

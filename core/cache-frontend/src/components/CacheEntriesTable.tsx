@@ -3,12 +3,10 @@ import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { CacheApi, type CacheEntrySummaryDto } from "@checkstack/cache-common";
 import {
-  cn,
   Pagination,
   DataTable,
-  type DataTableColumn,
+  type ListColumns,
   formatBytes,
-  Panel,
   QueryErrorState,
   Spinner,
   NO_VALUE,
@@ -28,11 +26,6 @@ type SortBy = "biggest" | "newest";
 const formatSize = (n: number | null | undefined) =>
   n === null || n === undefined ? NO_VALUE : formatBytes(n);
 
-const truncateMiddle = (s: string, head = 18, tail = 10) => {
-  if (s.length <= head + tail + 1) return s;
-  return `${s.slice(0, head)}…${s.slice(-tail)}`;
-};
-
 const formatTtl = (expiresAt: Date | null | undefined) => {
   if (!expiresAt) return NO_VALUE;
   const ms = expiresAt.getTime() - Date.now();
@@ -46,9 +39,6 @@ const ttlToneClass: Record<TtlTone, string> = {
   warn: "text-status-degraded-text",
   neutral: "text-muted-foreground",
 };
-
-const KEY_CHIP =
-  "rounded bg-surface-inset px-1.5 py-0.5 font-mono text-xs";
 
 export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
   const cacheClient = usePluginClient(CacheApi);
@@ -96,60 +86,59 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
   const showSizeBar = sortBy === "biggest";
   const pageMaxBytes = maxByteSize({ entries: data.items });
 
-  const columns: DataTableColumn<CacheEntrySummaryDto>[] = [
-    {
+  const columns: ListColumns<CacheEntrySummaryDto> = {
+    name: {
       id: "key",
-      header: "Key",
-      cellClassName: "whitespace-nowrap",
-      sortValue: (entry) => entry.key,
-      cell: (entry) => (
-        <span className={KEY_CHIP} title={entry.key} data-id-display="">
-          {truncateMiddle(entry.key)}
-        </span>
-      ),
+      text: (entry) => entry.key,
     },
-    {
-      id: "size",
-      header: "Size",
-      headClassName: "text-right",
-      cellClassName: "relative text-right tabular-nums",
-      sortValue: (entry) => entry.byteSize,
-      cell: (entry) => {
-        const barWidth = showSizeBar
-          ? sizeBarWidthPercent({
-              byteSize: entry.byteSize,
-              maxByteSize: pageMaxBytes,
-            })
-          : null;
-        return (
-          <>
-            {barWidth !== null && (
-              <span
-                className="absolute inset-y-1 right-0 rounded-sm bg-border/60"
-                style={{ width: `${barWidth}%` }}
-                aria-hidden
-              />
-            )}
-            <span className="relative">{formatSize(entry.byteSize)}</span>
-          </>
-        );
+    facts: [
+      {
+        id: "size",
+        header: "Size",
+        priority: "high",
+        card: true,
+        width: "8rem",
+        numeric: true,
+        sortValue: (entry) => entry.byteSize,
+        cell: (entry) => {
+          const barWidth = showSizeBar
+            ? sizeBarWidthPercent({
+                byteSize: entry.byteSize,
+                maxByteSize: pageMaxBytes,
+              })
+            : null;
+          return (
+            <span className="relative block">
+              {barWidth !== null && (
+                <span
+                  className="absolute inset-y-0 right-0 rounded-sm bg-border/60"
+                  style={{ width: `${barWidth}%` }}
+                  aria-hidden
+                />
+              )}
+              <span className="relative">{formatSize(entry.byteSize)}</span>
+            </span>
+          );
+        },
       },
-    },
-    {
-      id: "ttl",
-      header: "TTL",
-      headClassName: "text-right",
-      cellClassName: "text-right tabular-nums",
-      sortValue: (entry) => (entry.expiresAt ? entry.expiresAt.getTime() : null),
-      cell: (entry) => (
-        <span
-          className={ttlToneClass[classifyTtlUrgency({ expiresAt: entry.expiresAt })]}
-        >
-          {formatTtl(entry.expiresAt)}
-        </span>
-      ),
-    },
-  ];
+      {
+        id: "ttl",
+        header: "TTL",
+        priority: "high",
+        card: true,
+        width: "8rem",
+        numeric: true,
+        sortValue: (entry) => (entry.expiresAt ? entry.expiresAt.getTime() : undefined),
+        cell: (entry) => (
+          <span
+            className={ttlToneClass[classifyTtlUrgency({ expiresAt: entry.expiresAt })]}
+          >
+            {formatTtl(entry.expiresAt)}
+          </span>
+        ),
+      },
+    ],
+  };
 
   return (
     <div className="space-y-3">
@@ -160,39 +149,7 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
         columns={columns}
         getRowId={(entry) => entry.key}
         surface={false}
-        renderMobileCard={(entry) => {
-          const ttlTone = classifyTtlUrgency({ expiresAt: entry.expiresAt });
-          return (
-            <Panel>
-              <div className="[overflow-wrap:anywhere]" title={entry.key} data-id-display="">
-                <span className={KEY_CHIP}>{truncateMiddle(entry.key)}</span>
-              </div>
-              <div className="mt-3 flex items-center gap-6">
-                <div>
-                  <div className="text-sm font-semibold tabular-nums">
-                    {formatSize(entry.byteSize)}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    Size
-                  </div>
-                </div>
-                <div>
-                  <div
-                    className={cn(
-                      "text-sm font-semibold tabular-nums",
-                      ttlToneClass[ttlTone],
-                    )}
-                  >
-                    {formatTtl(entry.expiresAt)}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    TTL
-                  </div>
-                </div>
-              </div>
-            </Panel>
-          );
-        }}
+        sortable={false}
       />
       <Pagination
         page={page}

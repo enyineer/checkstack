@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { AlertTriangle, Plus, Trash2, X } from "lucide-react";
+import { AlertTriangle, Plus, X } from "lucide-react";
 import {
   isObjectMissing,
   accessApiRef,
@@ -32,7 +32,7 @@ import {
   EditorSaveBar,
   EditorSection,
   FormError,
-  IconButton,
+  DeleteIconButton,
   Input,
   Label,
   NumberInput,
@@ -445,7 +445,6 @@ function PolicyEditorForm({
         <EditorSaveBar
           mode={mode}
           createLabel="Create policy"
-          saveLabel="Save changes"
           summary={[describeChain({ draft })]}
           issues={issues}
           dirty={dirty}
@@ -514,11 +513,9 @@ const LevelCard: React.FC<{
     >
       <Subheading
         actions={
-          <IconButton
+          <DeleteIconButton
             type="button"
             label={`Remove level ${index + 1}`}
-            icon={<Trash2 />}
-            size="md"
             onClick={onRemove}
           />
         }

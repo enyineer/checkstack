@@ -217,7 +217,7 @@ describe("Edit team channel", () => {
   it("saves only what changed", async () => {
     const view = await editPage({ list: [{ ...stored, verified: true }] });
     typeInto(await view.findByDisplayValue("#ops"), "#ops-new");
-    fireEvent.click(await view.findByRole("button", { name: "Save" }));
+    fireEvent.click(await view.findByRole("button", { name: "Save changes" }));
     await waitFor(() =>
       expect(view.calls.find((call) => call.procedure === "updateTeamChannel")?.input).toEqual({
         id: "c9",

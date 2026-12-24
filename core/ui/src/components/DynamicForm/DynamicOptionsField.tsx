@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  Input,
+  SearchInput,
   Select,
   SelectContent,
   SelectItem,
@@ -378,11 +378,9 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
           {open && (
             <div className="absolute z-[100] mt-1 w-full rounded-md border border-border bg-popover shadow-float">
               <div className="p-2 border-b border-border">
-                <Input
-                  type="text"
-                  placeholder="Search..."
+                <SearchInput
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onValueChange={setSearchQuery}
                   onKeyDown={(e) => {
                     if (e.key === "Escape") {
                       e.preventDefault();
@@ -390,8 +388,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
                       setSearchQuery("");
                     }
                   }}
-                  role="searchbox"
-                  aria-label={`Search ${label}`}
+                  what={label}
                   autoFocus
                 />
               </div>

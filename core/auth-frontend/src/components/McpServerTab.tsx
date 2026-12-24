@@ -145,7 +145,6 @@ export const McpServerTab: React.FC<McpServerTabProps> = ({ canManage }) => {
               value={saved}
               onSave={(value) => saveMutation.mutateAsync(value)}
               pending={saveMutation.isPending}
-              saveLabel="Save MCP server settings"
             />
           ) : undefined}
         </CardContent>

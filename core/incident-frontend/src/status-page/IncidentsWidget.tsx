@@ -2,6 +2,7 @@ import React from "react";
 import { CheckCircle2 } from "lucide-react";
 import {
   StatusBadge,
+  linkClass,
   EmptyHint,
   Subheading,
 } from "@checkstack/ui";
@@ -55,7 +56,7 @@ export const IncidentsRenderer: React.FC<RendererProps<IncidentsDto>> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <MaybeLink
                   href={hrefFor(inc.id)}
-                  className="font-semibold hover:text-link hover:underline"
+                  className={`font-semibold ${linkClass}`}
                 >
                   <Subheading headingLevel={4}>{inc.title}</Subheading>
                 </MaybeLink>

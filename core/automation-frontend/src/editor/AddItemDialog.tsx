@@ -129,7 +129,7 @@ export const AddItemDialogView: React.FC<
       specs.map((spec) => ({
         id: spec.id,
         label: spec.label,
-        searchPlaceholder: spec.searchPlaceholder,
+        searchFor: spec.searchFor,
         emptyText: spec.emptyText,
         options: ADD_ITEM_SOURCES[spec.id](context),
       })),

@@ -295,12 +295,11 @@ test.describe("Satellites (empty state)", () => {
       page.getByText("Choose which health checks run there."),
     ).toBeVisible();
 
-    // The empty state offers the "New satellite" CTA (inside the
-    // "Registered satellites" region) since the admin has manage access, and it is the ONLY one on the
+    // The empty state offers the "New satellite" CTA since the admin has manage access, and it is the ONLY one on the
     // page: the header action is hidden while the list is empty.
     await expect(
       page
-        .getByLabel("Registered satellites", { exact: true })
+        .getByRole("main")
         .getByRole("button", { name: "New satellite", exact: true }),
     ).toBeVisible();
     await expect(
@@ -321,9 +320,6 @@ test.describe("Auth admin (empty state)", () => {
     await expect(tab).toBeVisible();
     await tab.click();
 
-    await expect(
-      page.getByRole("heading", { name: "External applications" }),
-    ).toBeVisible();
     // Brand-new DB: no external applications yet.
     await expect(
       page.getByText("No applications yet", { exact: true }),
@@ -345,10 +341,6 @@ test.describe("Auth admin (empty state)", () => {
       "aria-selected",
       "true",
     );
-    await expect(
-      page.getByRole("heading", { name: "Team management" }),
-    ).toBeVisible();
-
     // Fresh DB: no teams exist yet.
     await expect(page.getByText("No teams yet", { exact: true })).toBeVisible();
     // ONE "New team": the empty state's (the header hides its own while no team exists).

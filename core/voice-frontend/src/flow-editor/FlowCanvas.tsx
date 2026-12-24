@@ -14,7 +14,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import type { FlowGraph } from "@checkstack/voice-common";
 import { connect, disconnect, removeNode } from "@checkstack/voice-common";
-import { Button, cn, usePerformance } from "@checkstack/ui";
+import { Button, CancelButton, cn, usePerformance } from "@checkstack/ui";
 import { EdgeFocusContext, type FocusedEdge } from "./EdgeFocusContext";
 import { FlowNodeCard, type FlowCanvasNodeType } from "./FlowNodeCard";
 import { RoutedEdge, type RoutedEdgeType } from "./RoutedEdge";
@@ -237,9 +237,7 @@ export function FlowCanvas({
           <Button size="sm" variant="secondary" onClick={onAddHangup}>
             Add hang up node
           </Button>
-          <Button size="sm" variant="ghost" onClick={onCancelPending}>
-            Cancel
-          </Button>
+          <CancelButton size="sm" onClick={onCancelPending} />
         </div>
       )}
       <div className="min-h-0 flex-1">

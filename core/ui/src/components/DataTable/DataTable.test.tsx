@@ -1,79 +1,110 @@
 import "@checkstack/test-dom-setup";
 import { afterEach, describe, expect, it, mock } from "bun:test";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { DataTable } from "./DataTable";
-import type { DataTableColumn } from "./types";
+import type { ListColumns } from "./list-columns";
 
 afterEach(() => cleanup());
 
 interface Row {
   id: string;
   name: string;
+  severity: string;
 }
 
-const columns: DataTableColumn<Row>[] = [
-  { id: "status", header: "Status", width: "5rem", cell: () => "ok" },
-  { id: "name", header: "Name", cell: (row) => row.name },
+const columns: ListColumns<Row> = {
+  status: { value: () => ({ status: "up", word: "Healthy" }) },
+  name: { text: (row) => row.name },
+  facts: [
+    {
+      id: "note",
+      header: "Note",
+      priority: "medium",
+      card: true,
+      cell: () => <span data-testid="plain">plain</span>,
+    },
+  ],
+};
+const noun = { singular: "SLO", plural: "SLOs" };
+const data: Row[] = [
+  { id: "1", name: "First", severity: "high" },
+  { id: "2", name: "Second", severity: "low" },
 ];
-const noun = { singular: "row", plural: "rows" };
-const data: Row[] = [{ id: "1", name: "First" }];
+const facets = [
+  {
+    id: "severity",
+    label: "SLO severity",
+    value: (row: Row) => row.severity,
+    options: [
+      { value: "high", label: "High" },
+      { value: "low", label: "Low" },
+    ],
+  },
+];
+const table = (props: Partial<React.ComponentProps<typeof DataTable<Row>>> = {}) => (
+  <MemoryRouter>
+    <DataTable data={data} columns={columns} getRowId={(row) => row.id} noun={noun} {...props} />
+  </MemoryRouter>
+);
 
-describe("DataTable fixedLayout", () => {
-  it("sizes columns from their declared width when set", () => {
-    const { container } = render(
-      <DataTable data={data} columns={columns} getRowId={(row) => row.id} noun={noun} fixedLayout />,
-    );
-    expect(container.querySelector("table")?.className).toContain("table-fixed");
-    expect(container.querySelector("th")?.style.width).toBe("5rem");
+describe("DataTable layout", () => {
+  it("gives every column its width and the rest to the name", () => {
+    const { container } = render(table());
+    const heads = [...container.querySelectorAll("th")];
+    expect(heads.map((head) => head.textContent)).toEqual(["Status", "Name", "Note"]);
+    expect(heads[0]?.style.minWidth).toBe("8rem");
+    expect(heads[1]?.style.width).toBe("");
   });
 
-  it("never gets narrower than its columns, so a narrow screen scrolls instead of squeezing", () => {
-    const { container } = render(
-      <DataTable data={data} columns={columns} getRowId={(row) => row.id} noun={noun} fixedLayout />,
+  it("the name column is headed with whose name it is, when the row has none", () => {
+    const { getByRole } = render(
+      table({ columns: { name: { nameOf: "Automation", text: (row) => row.name } } }),
     );
-    const table = container.querySelector("table");
-    expect(table?.style.minWidth).toBe("calc(5rem + 12rem)");
+    expect(getByRole("columnheader", { name: /Automation/ })).toBeTruthy();
   });
+});
 
-  it("keeps the content-sized layout by default", () => {
-    const { container } = render(
-      <DataTable data={data} columns={columns} getRowId={(row) => row.id} noun={noun} />,
-    );
-    expect(container.querySelector("table")?.className).not.toContain("table-fixed");
+describe("DataTable words", () => {
+  it("builds the search field, the filters and the count from the noun", () => {
+    const { getByRole, getByText } = render(table({ searchable: true, facets }));
+    const search = getByRole("searchbox", { name: "Search SLOs" });
+    expect(search.getAttribute("placeholder")).toBe("Search SLOs");
+    // Lower case mid-sentence, but an abbreviation keeps its capitals.
+    expect(getByRole("combobox", { name: "Filter by SLO severity" })).toBeTruthy();
+    expect(getByText("Any SLO severity")).toBeTruthy();
+    expect(getByText("2 SLOs")).toBeTruthy();
+
+    act(() => {
+      search.focus();
+      fireEvent.focusIn(search);
+    });
+    fireEvent.change(search, { target: { value: "sec" } });
+    fireEvent.keyUp(search);
+    expect(getByText("1 of 2 SLOs")).toBeTruthy();
   });
 });
 
 describe("DataTable onRowClick", () => {
-  const withControls: DataTableColumn<Row>[] = [
-    ...columns,
-    {
-      id: "actions",
-      header: "Actions",
-      cell: () => (
-        <>
-          <button type="button">Delete</button>
-          <a href="/row/1">Open</a>
-          <span data-testid="plain">plain</span>
-        </>
-      ),
-    },
-  ];
-
   it("fires from empty cell space but not from a nested button or link", () => {
     const onRowClick = mock(() => {});
+    const onEdit = mock(() => {});
     const view = render(
-      <DataTable
-        data={data}
-        columns={withControls}
-        getRowId={(row) => row.id} noun={noun}
-        onRowClick={onRowClick}
-      />,
+      table({
+        data: data.slice(0, 1),
+        onRowClick,
+        columns: {
+          ...columns,
+          name: { text: (row) => row.name, to: () => "/row/1" },
+          actions: () => ({ primary: { kind: "edit", onClick: onEdit } }),
+        },
+      }),
     );
-    fireEvent.click(view.getByRole("button", { name: "Delete" }));
-    fireEvent.click(view.getByRole("link", { name: "Open" }));
+    fireEvent.click(view.getByRole("button", { name: "Edit First" }));
+    fireEvent.click(view.getByRole("link", { name: "First" }));
     expect(onRowClick).not.toHaveBeenCalled();
+    expect(onEdit).toHaveBeenCalledTimes(1);
     fireEvent.click(view.getByTestId("plain"));
-    fireEvent.click(view.getByText("First"));
-    expect(onRowClick).toHaveBeenCalledTimes(2);
+    expect(onRowClick).toHaveBeenCalledTimes(1);
   });
 });

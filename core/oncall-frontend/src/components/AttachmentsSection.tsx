@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from "react";
-import { Trash2 } from "lucide-react";
 import { extractErrorMessage, doneText, loadErrorText } from "@checkstack/common";
 import {
   Button,
+  DeleteIconButton,
   FormError,
   Input,
   Label,
@@ -237,15 +237,12 @@ export const AttachmentsSection: React.FC<{
                       </span>
                     )}
                     {canDetach(attachment) && (
-                      <Button
+                      <DeleteIconButton
                         type="button"
-                        variant="ghost"
                         size="sm"
-                        aria-label={`Remove ${name}`}
+                        label={`Remove ${name}`}
                         onClick={() => detach(attachment)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      />
                     )}
                   </li>
                 );

@@ -53,7 +53,7 @@ function renderDialog({ addPoint }: { addPoint: AddPoint }) {
 
 const tabLabels = () =>
   [...document.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim());
-const search = () => document.querySelector('input[aria-label="Search"]') as HTMLInputElement;
+const search = () => document.querySelector('input[role="searchbox"]') as HTMLInputElement;
 const selectedOption = () =>
   document.querySelector('[role="option"][aria-selected="true"]')?.textContent ?? "";
 

@@ -136,7 +136,7 @@ function TopBarContent({
     // (`bg-surface`): content scrolls under it.
     <header
       data-shell-topbar=""
-      className="relative z-40 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface px-3 max-lg:sticky max-lg:top-[env(safe-area-inset-top)] md:px-4"
+      className="relative z-40 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-surface px-3 max-lg:sticky max-lg:top-[env(safe-area-inset-top)] md:gap-3 md:px-4"
     >
       <IconButton
         onClick={onOpenMobileNav}

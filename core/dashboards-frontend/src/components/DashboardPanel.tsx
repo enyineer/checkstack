@@ -9,10 +9,9 @@ import {
   Maximize2,
   MoreVertical,
   MousePointerClick,
-  Pencil,
-  Trash,
 } from "lucide-react";
 import {
+  ActionIcon,
   DropdownMenuItem,
   DropdownMenuSeparator,
   IconButton,
@@ -95,7 +94,7 @@ export const PanelMenu: React.FC<PanelActions> = ({
           )}
           {onEdit && (
             <DropdownMenuItem
-              icon={<Pencil className="h-4 w-4" />}
+              icon={<ActionIcon kind="edit" />}
               onClick={onEdit}
             >
               Edit
@@ -113,7 +112,7 @@ export const PanelMenu: React.FC<PanelActions> = ({
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                icon={<Trash className="h-4 w-4" />}
+                icon={<ActionIcon kind="remove" />}
                 tone="danger"
                 onClick={onRemove}
               >

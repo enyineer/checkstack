@@ -238,14 +238,95 @@ function stringLiterals({ source }: { source: string }): Array<{ index: number; 
 
 /**
  * A class string that makes a link nobody can see: ink ("text-primary" is the
- * text color), or blue that is underlined only under a mouse pointer.
+ * text color), or one that turns blue and underlined only under a mouse pointer.
  */
 function isUnmarkedLink(classes: string): boolean {
   const tokens = classes.split(/\s+/);
   const has = (token: string) => tokens.includes(token);
   if (has("text-primary")) return has("underline") || has("hover:underline");
-  return has("text-link") && has("hover:underline") && !has("underline");
+  return (has("text-link") || has("hover:text-link")) && has("hover:underline") && !has("underline");
 }
+
+/** Icons of an action the kit draws itself (`ActionIcon`, `RowActions` with a `kind`). */
+const ACTION_ICONS = new Set([
+  "Trash", "Trash2", "TrashIcon", "Trash2Icon",
+  "Edit", "Edit2", "Edit3", "Pencil", "PencilLine", "SquarePen", "PenSquare", "FilePen",
+]);
+
+/** Local names of every `lucide-react` import, with the original and its offset. */
+export function lucideImports({
+  source,
+}: {
+  source: string;
+}): Array<{ original: string; local: string; index: number }> {
+  const names: Array<{ original: string; local: string; index: number }> = [];
+  for (const match of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']lucide-react["']/g)) {
+    const start = match.index + match[0].indexOf("{") + 1;
+    for (const part of (match[1] ?? "").matchAll(/(?:type\s+)?(\w+)(?:\s+as\s+(\w+))?/g)) {
+      const original = part[1] ?? "";
+      names.push({ original, local: part[2] ?? original, index: start + part.index });
+    }
+  }
+  return names;
+}
+
+/** The first child of every element `name`: its tag name, when it is an element. */
+function firstChildren({
+  source,
+  name,
+}: {
+  source: string;
+  name: string;
+}): Array<{ index: number; child: string }> {
+  return findOpeningTags({ source, names: [name] })
+    .filter((tag) => !tag.text.endsWith("/>"))
+    .flatMap((tag) => {
+      const start = tag.index + tag.text.length;
+      const child = /^(?:\{[^{}<]*&&[\s(]*)?<(\w+)/.exec(source.slice(start, start + 400).trimStart());
+      return child?.[1] ? [{ index: tag.index, child: child[1] }] : [];
+    });
+}
+
+/** The words of every `<Button>` that has only an icon and plain text in it. */
+function buttonWords({ source }: { source: string }): Array<{ index: number; words: string }> {
+  return findOpeningTags({ source, names: ["Button"] })
+    .filter((tag) => !tag.text.endsWith("/>"))
+    .flatMap((tag) => {
+      const start = tag.index + tag.text.length;
+      const end = source.indexOf("</Button>", start);
+      if (end === -1) return [];
+      const words = source
+        .slice(start, end)
+        .replaceAll(/<\w[^<>]*\/>/g, " ")
+        // Every wording a condition can give: `{pending ? "Saving..." : "Save limit"}`.
+        .replaceAll(/\{[^{}]*\}/g, (expression) =>
+          [...expression.matchAll(/["'`]([^"'`]*)["'`]/g)].map((text) => text[1]).join("\n"),
+        );
+      return words
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line !== "")
+        .map((line) => ({ index: tag.index, words: line }));
+    });
+}
+
+/** Every size below 12px, as a class, an SVG attribute or a style. */
+const SMALL_TEXT = [
+  /\btext-\[(?:\d|1[01])(?:\.\d+)?px\]/,
+  /\btext-\[0?\.[0-6]\d*r?em\]/,
+  /\bfont-?[sS]ize\s*[=:]\s*[{"'`]*(?:\d|1[01])(?:\.\d+)?(?:px)?["'`}\s,;]/,
+];
+
+/** A figure in display size: 20px and up with digits of equal width or the code face. */
+function isBigNumber(tag: string): boolean {
+  return (
+    /\btext-(?:xl|[2-9]xl|kpi|wall)\b/.test(tag) &&
+    /\b(?:tabular-nums|numeric|font-mono)\b/.test(tag)
+  );
+}
+
+/** Column headings with one fixed word: "Status", "Name", "Owning team". */
+const FREE_HEADERS = "State|Health|Title|Owner|Owners|Team|Teams|Owning teams|Actions";
 
 export const UI_KIT_RULES: readonly UiKitRule[] = [
   {
@@ -426,6 +507,131 @@ export const UI_KIT_RULES: readonly UiKitRule[] = [
       ...regexIndices({ source, pattern: /<Link\b[^>]*>\s*<ArrowLeft\b/ }),
     ],
   },
+  {
+    id: "raw-action-icon",
+    summary: "a bin or a pencil imported from lucide-react",
+    useInstead:
+      '`kind: "edit" | "delete" | ...` in a row action, DeleteIconButton for a bin on its own, ActionIcon in a labeled button',
+    find: ({ source }) =>
+      lucideImports({ source })
+        .filter(({ original }) => ACTION_ICONS.has(original))
+        .map(({ index }) => index),
+  },
+  {
+    id: "small-text",
+    summary: "text below 12px",
+    useInstead: "text-xs, or CHART_FONT_PX inside an SVG",
+    find: ({ source }) => SMALL_TEXT.flatMap((pattern) => regexIndices({ source, pattern })),
+  },
+  {
+    id: "raw-cancel",
+    summary: "a hand-written Cancel button",
+    useInstead: "CancelButton, or DialogCancel in a dialog footer",
+    find: ({ source }) =>
+      buttonWords({ source })
+        .filter(({ words }) => words === "Cancel")
+        .map(({ index }) => index),
+  },
+  {
+    id: "save-words",
+    summary: 'a save button with words of its own ("Save limit")',
+    useInstead: 'SettingsForm or SettingsSaveBar on a page, "Save changes" in a dialog',
+    find: ({ source }) => [
+      ...buttonWords({ source })
+        .filter(({ words }) => /^Save\b/.test(words) && words !== "Save changes")
+        .map(({ index }) => index),
+      ...regexIndices({ source, pattern: /\bsaveLabel\b/ }),
+    ],
+  },
+  {
+    id: "raw-link-class",
+    summary: "a link styled by hand",
+    useInstead: "linkClass",
+    find: ({ source }) => [
+      ...stringLiterals({ source })
+        .filter(({ text }) => {
+          const tokens = text.split(/\s+/);
+          return tokens.includes("text-link") && tokens.some((token) => token.endsWith("underline"));
+        })
+        .map(({ index }) => index),
+      ...findOpeningTags({ source, names: ["a", "Link", "NavLink"] })
+        .filter(({ text }) => /["'`\s](?:hover:)?underline["'`\s]/.test(text) && !text.includes("text-link"))
+        .map(({ index }) => index),
+    ],
+  },
+  {
+    id: "raw-alert-icon",
+    summary: "an icon placed directly in an Alert, which leaves it without a color",
+    useInstead: "<AlertIcon><Icon /></AlertIcon>",
+    find: ({ source }) => {
+      const icons = new Set([
+        "DynamicIcon",
+        "StatusGlyph",
+        ...lucideImports({ source }).map(({ local }) => local),
+      ]);
+      return firstChildren({ source, name: "Alert" })
+        .filter(({ child }) => icons.has(child))
+        .map(({ index }) => index);
+    },
+  },
+  {
+    id: "big-number",
+    summary: "a figure in display size styled by hand",
+    useInstead: 'StatTile (variant="plain" inside a card), or KpiValue without a label',
+    find: ({ source }) => [
+      ...tagRule({ names: ["p", "span", "div", "dd", "strong"], test: isBigNumber })({ source }),
+      ...tagRule({ names: ["KpiValue"], test: (tag) => tag.includes("font-mono") })({ source }),
+    ],
+  },
+  {
+    id: "view-all",
+    summary: 'a "View all" link outside the header of its section',
+    useInstead: "SectionCardAction in the `action` of SectionCard",
+    find: ({ source }) =>
+      regexIndices({ source, pattern: /\bView all\b/ }).filter((index) => {
+        const open = source.slice(0, index).match(/<[A-Z]\w*(?=[\s>])/g)?.at(-1);
+        return open !== "<SectionCardAction";
+      }),
+  },
+  {
+    id: "search-words",
+    summary: "a search field or an all-option with words of its own",
+    useInstead:
+      'SearchInput what="systems"; in a table `noun` and the `label` of a filter say it all',
+    find: ({ source }) => [
+      ...regexIndices({
+        source,
+        pattern: /\bplaceholder=\{?\s*["'`](?:Search|Filter|Find)\b/,
+      }),
+      ...regexIndices({ source, pattern: /\b(?:searchPlaceholder|anyLabel|filterAnyLabel)\b/ }),
+    ],
+  },
+  {
+    id: "header-words",
+    summary: `a column headed ${FREE_HEADERS.replaceAll("|", ", ")}`,
+    useInstead:
+      'the slots `status`, `name` and `actions`, teamColumn; "Status", "Name", "Owning team" and an sr-only "Actions" in a raw table',
+    find: ({ source }) => [
+      ...regexIndices({
+        source,
+        pattern: new RegExp(String.raw`\b(?:header|nameOf)\s*:\s*["'\x60](?:${FREE_HEADERS})?["'\x60]`),
+      }),
+      ...regexIndices({
+        source,
+        pattern: new RegExp(String.raw`<TableHead\b[^>]*>\s*(?:(?:${FREE_HEADERS})\s*)?</TableHead>`),
+      }),
+    ],
+  },
+  {
+    id: "hidden-focus",
+    summary: "a button or link that turns its focus outline off and shows nothing instead",
+    useInstead: "focusRing, or leave the outline alone",
+    find: tagRule({
+      names: ["button", "a", "Link", "NavLink", "Button"],
+      test: (tag) =>
+        /\boutline-none\b/.test(tag) && !/\bfocusRing\b|\bring-|focus(?:-visible)?:(?:bg|border)-/.test(tag),
+    }),
+  },
 ];
 
 export const RULE_IDS: readonly string[] = UI_KIT_RULES.map((rule) => rule.id);
@@ -528,7 +734,15 @@ export function scanSource({
  * formatting is decided in logic modules too, so a `format(date, ...)` there
  * ignores the display time zone just like one in a component.
  */
-export const TS_FILE_RULES: readonly string[] = ["date-fns-relative", "date-fns-format", "hardcoded-locale"];
+export const TS_FILE_RULES: readonly string[] = [
+  "date-fns-relative",
+  "date-fns-format",
+  "hardcoded-locale",
+  "raw-action-icon",
+  "small-text",
+  "search-words",
+  "header-words",
+];
 
 /**
  * The rules that apply to `core/ui` itself. The kit may write a raw `<button>`
@@ -540,6 +754,16 @@ export const KIT_RULES: readonly string[] = [
   "raw-enum-text",
   "break-all",
   "disclosure-without-chevron",
+  "raw-action-icon",
+  "small-text",
+  "raw-cancel",
+  "save-words",
+  "raw-link-class",
+  "raw-alert-icon",
+  "big-number",
+  "search-words",
+  "header-words",
+  "hidden-focus",
 ];
 
 /** rule -> file (relative to the package) -> allowed count. */

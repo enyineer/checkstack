@@ -33,14 +33,10 @@ const glyphSize: Record<NonNullable<KpiValueProps["size"]>, 10 | 12 | 16> = {
 };
 
 /**
- * A number reads in mono (tabular, slashed-free); a WORD value ("Healthy",
- * "Never", "No data") reads in the sans face, like every other label, so a
- * text tile does not look like code.
+ * THE big number: the normal typeface with equal-width digits, and an optional
+ * muted unit. Never in the code typeface (guard: `big-number-mono`). For a
+ * number with its label use `StatTile`.
  */
-const looksNumeric = (value: string | number): boolean =>
-  typeof value === "number" || /^[+\-\u2212~<>]?\s?\d/.test(value);
-
-/** A big tabular number in mono with an optional muted unit. */
 export const KpiValue: React.FC<KpiValueProps> = ({
   value,
   unit,
@@ -50,8 +46,7 @@ export const KpiValue: React.FC<KpiValueProps> = ({
 }) => (
   <span
     className={cn(
-      "inline-flex max-w-full items-center gap-2 font-bold",
-      looksNumeric(value) ? "font-mono numeric" : "font-sans",
+      "numeric inline-flex max-w-full items-center gap-2 font-bold",
       sizeClass[size],
       status ? statusKindStyles[status].text : "text-foreground",
       className,

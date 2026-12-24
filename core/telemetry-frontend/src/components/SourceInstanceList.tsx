@@ -2,8 +2,11 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
 import {
+  ActionIcon,
   Badge,
   Button,
+  DeleteIconButton,
+  IconButton,
   FormError,
   Panel,
   Toggle,
@@ -13,11 +16,7 @@ import {
   formatRelativeTime,
 } from "@checkstack/ui";
 import { type LucideIconName, doneText } from "@checkstack/common";
-import {
-  Pencil,
-  Trash,
-  KeyRound,
-} from "lucide-react";
+import { KeyRound } from "lucide-react";
 import {
   TelemetryApi,
   type SourceTypeDescriptor,
@@ -199,10 +198,10 @@ export function SourceInstanceList({
                 )}
 
                 {manageable && descriptor && (
-                  <Button
-                    variant="ghost"
+                  <IconButton
                     size="sm"
-                    aria-label="Edit source"
+                    label={`Edit ${source.name}`}
+                    icon={<ActionIcon kind="edit" className="" />}
                     onClick={() =>
                       void navigate(
                         sourceEditHref({
@@ -211,9 +210,7 @@ export function SourceInstanceList({
                         }),
                       )
                     }
-                  >
-                    <Pencil className="size-4" />
-                  </Button>
+                  />
                 )}
                 {descriptor &&
                   ((isPushType(descriptor) && canRotatePush) ||
@@ -232,14 +229,11 @@ export function SourceInstanceList({
                     </Button>
                   )}
                 {manageable && (
-                  <Button
-                    variant="ghost"
+                  <DeleteIconButton
                     size="sm"
-                    aria-label="Delete source"
+                    label={`Delete ${source.name}`}
                     onClick={() => void requestDelete(source)}
-                  >
-                    <Trash className="size-4" />
-                  </Button>
+                  />
                 )}
               </div>
             </div>

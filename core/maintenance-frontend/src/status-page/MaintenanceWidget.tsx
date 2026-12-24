@@ -2,6 +2,7 @@ import React from "react";
 import { CalendarCheck, Wrench } from "lucide-react";
 import {
   StatusBadge,
+  linkClass,
   statusKindStyles,
   Subheading,
 } from "@checkstack/ui";
@@ -60,7 +61,7 @@ export const MaintenanceRenderer: React.FC<RendererProps<MaintenanceDto>> = ({
                 />
                 <MaybeLink
                   href={hrefFor(m.id)}
-                  className="font-semibold hover:text-link hover:underline"
+                  className={`font-semibold ${linkClass}`}
                 >
                   <Subheading headingLevel={4}>{m.title}</Subheading>
                 </MaybeLink>

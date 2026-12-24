@@ -229,6 +229,13 @@
     font-feature-settings: "rlig" 1, "calt" 1;
   }
 
+  /* Whatever has no ring of its own still gets the same one, never the
+     browser's. `focusRing` replaces it (it turns the outline off). */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
   ::selection {
     background: hsl(var(--link) / 0.22);
   }
@@ -269,12 +276,6 @@
       hsl(var(--status-maintenance)) 0 1.5px,
       transparent 1.5px 3.5px
     );
-  }
-
-  /* The one focus treatment: a 2px cobalt ring offset from the surface. */
-  .focus-ring:focus-visible {
-    outline: 2px solid hsl(var(--link));
-    outline-offset: 2px;
   }
 }
 

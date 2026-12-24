@@ -1,4 +1,3 @@
-import { type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { formatDuration, resolveRoute, doneText } from "@checkstack/common";
 import {
@@ -18,49 +17,20 @@ import { Tip } from "@checkstack/tips-frontend";
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardHeaderRow,
-  CardTitle,
   DataTable,
-  type DataTableColumn,
   EmptyState,
-  formatDateTime,
   QueryErrorState,
-  RowAction,
-  RowActions,
-  StatusBadge,
   useConfirm,
   Spinner,
-  NoValue,
+  timeColumn,
+  type ListColumns,
 } from "@checkstack/ui";
-import { GitBranch, Plus, RefreshCw, Trash, Pencil } from "lucide-react";
+import { GitBranch, Plus, RefreshCw } from "lucide-react";
 import { ProviderTypeIcon } from "./ProviderTypeIcon";
 import { deletionPolicyLabel } from "./gitopsDisplay.logic";
 import { classifySyncHealth } from "./providerSyncHealth.logic";
 
 
-
-/** The provider's name, with where it syncs from as the secondary line. */
-const ProviderName = ({
-  provider,
-}: {
-  provider: { config: Record<string, unknown>; target: string };
-}) => {
-  const { name, secondary } = providerDisplayName(provider);
-  return (
-    <div className="min-w-0">
-      <div className="font-semibold text-foreground truncate">{name}</div>
-      {secondary !== undefined && (
-        <div className="text-xs text-muted-foreground truncate">{secondary}</div>
-      )}
-    </div>
-  );
-};
-
-const formatLastSync = (date: Date | null) =>
-  date ? formatDateTime(date) : <NoValue word="Never" />;
 
 export const ProviderList = () => {
   const client = usePluginClient(GitOpsApi);
@@ -112,238 +82,167 @@ export const ProviderList = () => {
 
   const canSync = syncMutation.allowed;
 
-  // Sync (operate) and edit/delete (manage) cluster, each action on its own
-  // gate, shared by the desktop row and the mobile card so the two stay in
-  // lock-step.
-  const renderActions = ({ provider }: ProviderRow): ReactNode =>
-    canSync || canManage ? (
-      <RowActions>
-        {canSync && (
-          <RowAction
-            icon={RefreshCw}
-            label="Trigger sync"
-            onClick={() => syncMutation.mutate({ providerId: provider.id })}
-          />
-        )}
-        {canManage && (
-          <RowAction
-            icon={Pencil}
-            label="Edit provider"
-            onClick={() => openEdit(provider.id)}
-          />
-        )}
-        {canManage && (
-          <RowAction
-            icon={Trash}
-            label="Delete provider"
-            tone="danger"
-            onClick={() =>
+  // Sync (operate) and edit/delete (manage) each stay on their own gate: a
+  // responder can sync a provider they cannot edit.
+  const columns: ListColumns<ProviderRow> = {
+    status: {
+      id: "syncHealth",
+      value: ({ health }) => ({ status: health.status, word: health.label }),
+      sortValue: ({ health }) => health.label,
+      width: "9rem",
+    },
+    name: {
+      id: "provider",
+      text: ({ provider }) => providerDisplayName(provider).name,
+      badge: ({ provider }) => <ProviderTypeIcon icon={provider.typeIcon} />,
+      description: ({ provider }) => {
+        const { secondary } = providerDisplayName(provider);
+        return (
+          <>
+            {secondary}
+            {provider.lastSyncError && (
+              <span className="block truncate text-status-down-text">
+                {provider.lastSyncError}
+              </span>
+            )}
+          </>
+        );
+      },
+    },
+    facts: [
+      {
+        id: "path",
+        header: "Path pattern",
+        priority: "low",
+        card: true,
+        width: "12rem",
+        searchValue: ({ provider }) => `${provider.target} ${provider.pathPattern}`,
+        cell: ({ provider }) => (
+          <span className="truncate text-muted-foreground">{provider.pathPattern}</span>
+        ),
+      },
+      {
+        id: "interval",
+        header: "Interval",
+        priority: "low",
+        card: false,
+        width: "8rem",
+        sortValue: ({ provider }) => provider.syncInterval,
+        cell: ({ provider }) => (
+          <span className="tabular-nums text-muted-foreground">
+            every {formatDuration({ ms: provider.syncInterval * 1000 })}
+          </span>
+        ),
+      },
+      {
+        id: "deletionPolicy",
+        header: "Deletion policy",
+        priority: "medium",
+        card: true,
+        width: "9rem",
+        cell: ({ provider }) => (
+          <Badge variant={provider.deletionPolicy === "auto" ? "destructive" : "outline"}>
+            {deletionPolicyLabel({ policy: provider.deletionPolicy })}
+          </Badge>
+        ),
+      },
+      timeColumn<ProviderRow>({
+        id: "lastSync",
+        header: "Last sync",
+        value: ({ provider }) => provider.lastSyncAt,
+      }),
+    ],
+    actions: ({ provider }) => {
+      if (!canSync && !canManage) return;
+      const sync = {
+        label: "Sync now",
+        icon: RefreshCw,
+        onClick: () => syncMutation.mutate({ providerId: provider.id }),
+      } as const;
+      if (!canManage) return { primary: sync };
+      return {
+        primary: { kind: "edit", onClick: () => openEdit(provider.id) },
+        more: [
+          ...(canSync ? [sync] : []),
+          {
+            kind: "delete",
+            onClick: () =>
               void requestDelete({
                 id: provider.id,
                 name: providerDisplayName(provider).name,
-              })
-            }
-          />
-        )}
-      </RowActions>
-    ) : null;
+              }),
+          },
+        ],
+      };
+    },
+  };
 
-  // Sync-health badge, shared by the desktop cell and the mobile card.
-  const renderSyncHealth = ({ health }: ProviderRow): ReactNode => (
-    <StatusBadge status={health.status} label={health.label} />
-  );
-
-  const columns: DataTableColumn<ProviderRow>[] = [
-    {
-      id: "provider",
-      header: "Provider",
-      sortValue: ({ provider }) => providerDisplayName(provider).name,
-      searchValue: ({ provider }) =>
-        `${providerDisplayName(provider).name} ${provider.target}`,
-      cell: ({ provider }) => (
-        <div className="flex min-w-0 items-center gap-2">
-          <ProviderTypeIcon icon={provider.typeIcon} />
-          <ProviderName provider={provider} />
-        </div>
-      ),
-    },
-    {
-      id: "path",
-      header: "Path pattern",
-      searchValue: ({ provider }) => provider.pathPattern,
-      cell: ({ provider }) => (
-        <span className="text-muted-foreground truncate">
-          {provider.pathPattern}
-        </span>
-      ),
-    },
-    {
-      id: "interval",
-      header: "Interval",
-      cell: ({ provider }) => (
-        <span className="tabular-nums text-muted-foreground">
-          every {formatDuration({ ms: provider.syncInterval * 1000 })}
-        </span>
-      ),
-    },
-    {
-      id: "deletionPolicy",
-      header: "Deletion policy",
-      cell: ({ provider }) => (
-        <Badge
-          variant={
-            provider.deletionPolicy === "auto" ? "destructive" : "outline"
-          }
-        >
-          {deletionPolicyLabel({ policy: provider.deletionPolicy })}
-        </Badge>
-      ),
-    },
-    {
-      id: "syncHealth",
-      header: "Sync health",
-      sortValue: ({ health }) => health.label,
-      cell: (row) => renderSyncHealth(row),
-    },
-    {
-      id: "lastSync",
-      header: "Last sync",
-      sortValue: ({ provider }) =>
-        provider.lastSyncAt ? new Date(provider.lastSyncAt).getTime() : null,
-      cell: ({ provider }) => (
-        <div className="text-xs text-muted-foreground">
-          <div className="tabular-nums whitespace-nowrap">
-            {formatLastSync(provider.lastSyncAt)}
-          </div>
-          {provider.lastSyncError && (
-            <div className="text-status-down-text truncate max-w-48">
-              {provider.lastSyncError}
-            </div>
-          )}
-        </div>
-      ),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      width: "1px",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      cell: (row) => renderActions(row),
-    },
-  ];
-
+  if (providersRead.state === "error") {
+    return (
+      <QueryErrorState
+        error={providersRead.error}
+        resource="providers"
+        onRetry={() => void providersRead.refetch()}
+      />
+    );
+  }
+  if (providersRead.state === "denied") return null;
+  if (providers === undefined) {
+    return (
+      <div className="flex justify-center py-8">
+        <Spinner label="Loading..." />
+      </div>
+    );
+  }
+  if (providers.length === 0) {
+    return (
+      <EmptyState
+        embedded
+        icon={<GitBranch className="size-10" />}
+        title="Manage Checkstack from a Git repository"
+        description="Keep your systems, groups and health checks in files in Git. Checkstack applies every change you push, and you review changes like any other code."
+        steps={[
+          "Connect GitHub or GitLab with a read-only token.",
+          "Pick the folder that holds your Checkstack files.",
+          "Push a change. Checkstack applies it and shows where each item came from.",
+        ]}
+        actions={
+          canManage ? (
+            <Button onClick={openCreate}>
+              <Plus className="w-4 h-4 mr-2" />
+              New provider
+            </Button>
+          ) : undefined
+        }
+        ownsCreateAction
+      />
+    );
+  }
   return (
-      <Card>
-        <CardHeader>
-          <CardHeaderRow>
-            <CardTitle>Git providers</CardTitle>
-            {canManage && providers !== undefined && providers.length > 0 && (
-              <Tip
-                plugin={gitopsPluginMetadata}
-                id="providers.create"
-                gate={{ procedure: gitopsContract.createProvider }}
-                title="Manage Checkstack from Git"
-                description="Connect a GitHub or GitLab repository and Checkstack keeps your systems, groups and health checks in sync with the files in it. Changes are reviewed as pull requests, and the history lives in Git."
-                side="bottom"
-                align="end"
-              >
-                <Button size="sm" onClick={openCreate}>
-                  <Plus className="w-4 h-4 mr-2" />
-                  New provider
-                </Button>
-              </Tip>
-            )}
-          </CardHeaderRow>
-        </CardHeader>
-        <CardContent>
-          {providersRead.state === "error" ? (
-            <QueryErrorState
-              error={providersRead.error}
-              resource="providers"
-              onRetry={() => void providersRead.refetch()}
-            />
-          ) : providersRead.state === "denied" ? null : providers === undefined ? (
-            <div className="flex justify-center py-8">
-              <Spinner label="Loading..." />
-            </div>
-          ) : providers.length === 0 ? (
-            <EmptyState
-              embedded
-              icon={<GitBranch className="size-10" />}
-              title="Manage Checkstack from a Git repository"
-              description="Keep your systems, groups and health checks in files in Git. Checkstack applies every change you push, and you review changes like any other code."
-              steps={[
-                "Connect GitHub or GitLab with a read-only token.",
-                "Pick the folder that holds your Checkstack files.",
-                "Push a change. Checkstack applies it and shows where each item came from.",
-              ]}
-              actions={
-                canManage ? (
-                  <Button onClick={openCreate}>
-                    <Plus className="w-4 h-4 mr-2" />
-                    New provider
-                  </Button>
-                ) : undefined
-              }
-              ownsCreateAction
-            />
-          ) : (
-            <DataTable
-              noun={{ singular: "GitOps source", plural: "GitOps sources" }}
-              data={providerRows}
-              columns={columns}
-              getRowId={({ provider }) => provider.id}
-              searchPlaceholder="Search providers..."
-              defaultSort={{ columnId: "provider", direction: "asc" }}
-              renderMobileCard={(row) => {
-                const { provider } = row;
-                return (
-                  <Card className="p-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <ProviderTypeIcon icon={provider.typeIcon} />
-                        <ProviderName provider={provider} />
-                      </div>
-                      {renderSyncHealth(row)}
-                    </div>
-                    <div className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground">
-                      <div className="truncate">{provider.pathPattern}</div>
-                      <div className="flex items-center gap-2">
-                        <span className="tabular-nums">
-                          every {formatDuration({ ms: provider.syncInterval * 1000 })}
-                        </span>
-                        <span>·</span>
-                        <Badge
-                          variant={
-                            provider.deletionPolicy === "auto"
-                              ? "destructive"
-                              : "outline"
-                          }
-                        >
-                          {deletionPolicyLabel({ policy: provider.deletionPolicy })}
-                        </Badge>
-                      </div>
-                      <div className="tabular-nums">
-                        Last sync: {formatLastSync(provider.lastSyncAt)}
-                      </div>
-                      {provider.lastSyncError && (
-                        <div className="text-status-down-text truncate">
-                          {provider.lastSyncError}
-                        </div>
-                      )}
-                    </div>
-                    {(canSync || canManage) && (
-                      <div className="mt-2 flex justify-end">
-                        {renderActions(row)}
-                      </div>
-                    )}
-                  </Card>
-                );
-              }}
-            />
-          )}
-        </CardContent>
-      </Card>
+    <DataTable
+      noun={{ singular: "provider", plural: "providers" }}
+      data={providerRows}
+      columns={columns}
+      getRowId={({ provider }) => provider.id}
+      defaultSort={{ columnId: "provider", direction: "asc" }}
+      toolbar={
+        canManage ? (
+          <Tip
+            plugin={gitopsPluginMetadata}
+            id="providers.create"
+            gate={{ procedure: gitopsContract.createProvider }}
+            title="Manage Checkstack from Git"
+            description="Connect a GitHub or GitLab repository and Checkstack keeps your systems, groups and health checks in sync with the files in it. Changes are reviewed as pull requests, and the history lives in Git."
+            side="bottom"
+            align="end"
+          >
+            <Button size="sm" onClick={openCreate}>
+              <Plus className="w-4 h-4 mr-2" />
+              New provider
+            </Button>
+          </Tip>
+        ) : undefined
+      }
+    />
   );
 };

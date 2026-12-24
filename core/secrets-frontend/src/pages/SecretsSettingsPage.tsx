@@ -21,12 +21,9 @@ import {
   AlertTitle,
   Button,
   EmptyState,
-  Input,
   LoadingSpinner,
   QueryErrorState,
   SettingsPageLayout,
-  SettingsSection,
-  SegmentedControl,
 } from "@checkstack/ui";
 import { extractErrorMessage, doneText, loadErrorText } from "@checkstack/common";
 import {
@@ -101,7 +98,6 @@ const SettingsContent: React.FC = () => {
   const [filter, setFilter] = React.useState<SecretFilter>(() =>
     filterFromSearch({ search: searchParams }),
   );
-  const [query, setQuery] = React.useState("");
   const [addOpen, setAddOpen] = React.useState(false);
   const [addError, setAddError] = React.useState<string | null>(null);
   const [ownerError, setOwnerError] = React.useState<string | null>(null);
@@ -168,7 +164,6 @@ const SettingsContent: React.FC = () => {
     grouped,
     inaccessibleSources,
     filter,
-    query,
   });
   const deleteUsage = usageFor({ grouped, name: deleteName ?? "" });
 
@@ -200,13 +195,9 @@ const SettingsContent: React.FC = () => {
         )}
 
         {showList && (
-          <SettingsSection
-            id="list"
-            title="All secrets"
-            description="Every secret with where it is used, its owning team and its rotation state."
-          >
+          <div id="section-list" className="scroll-mt-4 space-y-4">
             {!writable && (
-              <Alert className="mb-4">
+              <Alert>
                 <AlertTitle>Values are managed outside Checkstack</AlertTitle>
                 <AlertDescription>
                   Manage secret values in the external store. Record a
@@ -215,30 +206,8 @@ const SettingsContent: React.FC = () => {
                 </AlertDescription>
               </Alert>
             )}
-            {secrets.length > 0 && (
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <Input
-                aria-label="Filter secrets by name"
-                placeholder="Filter by name"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="w-48"
-              />
-              <SegmentedControl
-                ariaLabel="Filter secrets"
-                size="sm"
-                value={filter}
-                onValueChange={setFilter}
-                options={options.map((option) => ({
-                  value: option.id,
-                  label: option.label,
-                  count: option.count,
-                }))}
-              />
-            </div>
-            )}
             {usageQuery.state === "error" && (
-              <p className="mb-3 text-sm text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {loadErrorText({ thing: "the usage" })} Used by is incomplete.{" "}
                 <Button
                   type="button"
@@ -249,6 +218,12 @@ const SettingsContent: React.FC = () => {
                 >
                   Retry
                 </Button>
+              </p>
+            )}
+            {secrets.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                Values are never shown. Setting a new value updates every place
+                that uses the secret.
               </p>
             )}
             {secretsQuery.state === "error" ? (
@@ -264,26 +239,32 @@ const SettingsContent: React.FC = () => {
             ) : secretsQuery.state === "loading" ||
               secretsQuery.state === "idle" ? (
               <LoadingSpinner />
-            ) : visible.length === 0 ? (
-              secrets.length === 0 ? (
-                <EmptyState
-                  title={writable ? "No secrets yet" : "No secrets indexed yet"}
-                  description={
-                    writable
-                      ? "Store passwords and API keys once, then pick them in health checks, automations and integrations. Values are never shown again."
-                      : "Secrets kept in the external store show up here once something uses them."
-                  }
-                  actions={addButton}
-                  ownsCreateAction
-                />
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  No secrets match this filter.
-                </p>
-              )
             ) : (
               <SecretsTable
                 secrets={visible}
+                view={{
+                  ariaLabel: "Which secrets to show",
+                  options: options.map((option) => ({
+                    value: option.id,
+                    label: option.label,
+                    count: option.count,
+                  })),
+                  value: filter,
+                  onValueChange: setFilter,
+                }}
+                narrowed={filter !== "all"}
+                emptyState={
+                  <EmptyState
+                    title={writable ? "No secrets yet" : "No secrets indexed yet"}
+                    description={
+                      writable
+                        ? "Store passwords and API keys once, then pick them in health checks, automations and integrations. Values are never shown again."
+                        : "Secrets kept in the external store show up here once something uses them."
+                    }
+                    actions={addButton}
+                    ownsCreateAction
+                  />
+                }
                 grouped={grouped}
                 inaccessibleSources={inaccessibleSources}
                 usageLoading={usageQuery.state === "loading"}
@@ -302,13 +283,7 @@ const SettingsContent: React.FC = () => {
                 }}
               />
             )}
-            {secrets.length > 0 && (
-              <p className="mt-3 text-sm text-muted-foreground">
-                Values are never shown. Setting a new value updates every place
-                that uses the secret.
-              </p>
-            )}
-          </SettingsSection>
+          </div>
         )}
       </div>
 

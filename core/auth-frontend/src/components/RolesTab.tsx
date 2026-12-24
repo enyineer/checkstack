@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useNavigate } from "react-router";
-import { Copy, Edit, Lock, Plus, Trash} from "lucide-react";
+import { Lock, Plus } from "lucide-react";
 import {
   Badge,
   Button,
@@ -11,9 +11,8 @@ import {
   CardTitle,
   useConfirm,
   DataTable,
-  RowAction,
-  RowActions,
-  type DataTableColumn,
+  ActionIcon,
+  type ListColumns,
   QueryErrorState,
 } from "@checkstack/ui";
 import {
@@ -86,92 +85,98 @@ export const RolesTab: React.FC<RolesTabProps> = ({
   const openCreate = () => void navigate(resolveRoute(authRoutes.routes.roleCreate));
   const openDuplicate = (role: RoleDto) =>
     void navigate(duplicateRolePath({ roleId: role.id }));
-  const openEdit = (role: RoleDto) =>
-    void navigate(resolveRoute(authRoutes.routes.roleEdit, { roleId: role.id }));
 
-  const columns: DataTableColumn<RoleDto>[] = [
-    {
+  /** Why a write is off: the caller may not, or the role editor cannot open yet. */
+  const writeBlocker = ({
+    allowed,
+    denied,
+  }: {
+    allowed: boolean;
+    denied: string;
+  }): string | undefined => {
+    if (!allowed) return denied;
+    if (catalog === undefined) return "The capability catalog is still loading";
+    return undefined;
+  };
+  const deleteBlocker = (role: RoleDto): string | undefined => {
+    if (!deleteRole.allowed) return "You are not allowed to delete roles";
+    if (role.isSystem === true) return "Built-in roles cannot be deleted";
+    if (userRoleIds.includes(role.id)) return "You cannot delete your own role";
+    return undefined;
+  };
+  const editHref = (role: RoleDto) =>
+    resolveRoute(authRoutes.routes.roleEdit, { roleId: role.id });
+  const columns: ListColumns<RoleDto> = {
+    name: {
       id: "role",
-      header: "Role",
-      sortValue: (role) => role.name,
-      searchValue: (role) => `${role.name} ${role.description ?? ""}`,
-      cell: (role) => (
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
-            {role.name}
-            {userRoleIds.includes(role.id) && (
-              <Badge variant="outline">Your role</Badge>
+      text: (role) => role.name,
+      description: (role) => role.description,
+      searchValue: (role) => role.description,
+      badge: (role) =>
+        userRoleIds.includes(role.id) ? (
+          <Badge variant="outline">Your role</Badge>
+        ) : undefined,
+    },
+    facts: [
+      {
+        id: "base",
+        header: "Based on",
+        priority: "medium",
+        card: true,
+        width: "8rem",
+        sortValue: (role) => role.basePreset,
+        cell: (role) => (
+          <span className="capitalize">
+            {role.basePreset === "none" ? "None" : role.basePreset}
+          </span>
+        ),
+      },
+      {
+        id: "capabilities",
+        header: "Capabilities",
+        priority: "high",
+        card: true,
+        width: "11rem",
+        numeric: true,
+        sortValue: (role) => role.capabilities.effective.length,
+        cell: (role) => (
+          <span className="tabular-nums text-foreground">
+            {role.capabilities.effective.length}
+            {role.extraRules.length > 0 && (
+              <span className="ml-1 text-xs text-muted-foreground">
+                + {plural({ count: role.extraRules.length, word: "extra rule" })}
+              </span>
             )}
-          </div>
-          {role.description && (
-            <span className="text-xs text-muted-foreground">
-              {role.description}
-            </span>
-          )}
-        </div>
-      ),
-    },
-    {
-      id: "base",
-      header: "Based on",
-      sortValue: (role) => role.basePreset,
-      cell: (role) => (
-        <span className="text-sm capitalize text-foreground">
-          {role.basePreset === "none" ? "None" : role.basePreset}
-        </span>
-      ),
-    },
-    {
-      id: "capabilities",
-      header: "Capabilities",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      sortValue: (role) => role.capabilities.effective.length,
-      cell: (role) => (
-        <span className="text-sm tabular-nums text-foreground">
-          {role.capabilities.effective.length}
-          {role.extraRules.length > 0 && (
-            <span className="ml-1 text-xs text-muted-foreground">
-              + {plural({ count: role.extraRules.length, word: "extra rule" })}
-            </span>
-          )}
-        </span>
-      ),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      cell: (role) => (
-        <RowActions>
-          <RowAction
-            icon={Edit}
-            label={`Edit ${role.name}`}
-            disabled={!canUpdate.allowed || catalog === undefined}
-            onClick={() => openEdit(role)}
-          />
-          <RowAction
-            icon={Copy}
-            label={`Duplicate ${role.name}`}
-            disabled={!canCreate.allowed || catalog === undefined}
-            onClick={() => openDuplicate(role)}
-          />
-          <RowAction
-            icon={Trash}
-            label={`Delete ${role.name}`}
-            tone="danger"
-            disabled={
-              !deleteRole.allowed ||
-              role.isSystem === true ||
-              userRoleIds.includes(role.id)
-            }
-            onClick={() => void requestDeleteRole(role.id)}
-          />
-        </RowActions>
-      ),
-    },
-  ];
+          </span>
+        ),
+      },
+    ],
+    actions: (role) => ({
+      primary: {
+        kind: "edit",
+        to: editHref(role),
+        disabledReason: writeBlocker({
+          allowed: canUpdate.allowed,
+          denied: "You are not allowed to edit roles",
+        }),
+      },
+      more: [
+        {
+          kind: "duplicate",
+          onClick: () => openDuplicate(role),
+          disabledReason: writeBlocker({
+            allowed: canCreate.allowed,
+            denied: "You are not allowed to create roles",
+          }),
+        },
+        {
+          kind: "delete",
+          onClick: () => void requestDeleteRole(role.id),
+          disabledReason: deleteBlocker(role),
+        },
+      ],
+    }),
+  };
 
   if (!canReadRoles) {
     return (
@@ -235,7 +240,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
                     disabled={!canCreate.allowed || catalog === undefined}
                     onClick={() => openDuplicate(role)}
                   >
-                    <Copy className="mr-2 h-3.5 w-3.5" />
+                    <ActionIcon kind="duplicate" className="mr-2 h-3.5 w-3.5" />
                     Duplicate as custom
                     <span className="sr-only"> {role.name}</span>
                   </Button>
@@ -268,52 +273,13 @@ export const RolesTab: React.FC<RolesTabProps> = ({
             data={customRoles}
             columns={columns}
             getRowId={(role) => role.id}
-            searchPlaceholder="Search roles..."
             defaultSort={{ columnId: "role", direction: "asc" }}
-            getRowProps={() => ({
-              className: "hover:bg-surface-inset transition-colors",
-            })}
             emptyState={
               <p className="text-muted-foreground">
                 No custom roles yet. Create one that starts from a preset, for
                 example an on-call responder.
               </p>
             }
-            renderMobileCard={(role) => (
-              <div className="rounded-lg border border-border bg-card p-[var(--d-pad)]">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-foreground">
-                      {role.name}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {plural({
-                        count: role.capabilities.effective.length,
-                        word: "capability",
-                        pluralWord: "capabilities",
-                      })}
-                    </p>
-                  </div>
-                  <RowActions>
-                    <RowAction
-                      icon={Edit}
-                      label={`Edit ${role.name}`}
-                      disabled={!canUpdate.allowed || catalog === undefined}
-                      onClick={() => openEdit(role)}
-                    />
-                    <RowAction
-                      icon={Trash}
-                      label={`Delete ${role.name}`}
-                      tone="danger"
-                      disabled={
-                        !deleteRole.allowed || userRoleIds.includes(role.id)
-                      }
-                      onClick={() => void requestDeleteRole(role.id)}
-                    />
-                  </RowActions>
-                </div>
-              </div>
-            )}
           />
         </CardContent>
       </Card>

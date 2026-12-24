@@ -314,7 +314,7 @@ const BackendSetupForm: React.FC<{
         dirty,
         requireChanges: true,
         pending: setMutation.isPending,
-        createLabel: plan.switching ? `Switch to ${plan.toLabel}` : "Save settings",
+        createLabel: plan.switching ? `Switch to ${plan.toLabel}` : "Save changes",
         summary: bar.summary,
         ...(bar.warning ? { warning: bar.warning } : {}),
         onSave: save,

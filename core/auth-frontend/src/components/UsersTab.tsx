@@ -1,35 +1,24 @@
 import { countLabel, doneText } from "@checkstack/common";
 import React, { useState } from "react";
 import {
-  Card,
-  CardHeader,
-  CardHeaderRow,
-  CardTitle,
-  CardContent,
   DataTable,
-  type DataTableColumn,
+  type ListColumns,
+  ActionIcon,
   Badge,
   Button,
   Checkbox,
   Popover,
   PopoverContent,
   PopoverTrigger,
-  RowActions,
-  RowAction,
-  Alert,
-  AlertDescription,
   useConfirm,
   useToast,
   Label,
-  NoValue,
 } from "@checkstack/ui";
 import {
   BadgeCheck,
   MonitorSmartphone,
-  Pencil,
   Plus,
   ShieldCheck,
-  Trash,
 } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -42,7 +31,6 @@ import { verifiableUserIds } from "./sign-in-methods.logic";
 import type { AuthUser, AuthStrategy } from "../api";
 import { CreateUserDialog } from "./CreateUserDialog";
 import { UserSessionsDialog } from "./sessions/UserSessionsDialog";
-import { deriveInitial } from "./identity.logic";
 import { UserAccessSheet } from "./access/UserAccessSheet";
 import {
   newUserNeedsRoleUpdate,
@@ -106,14 +94,6 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   const canMarkVerified = markVerifiedMutation.allowed;
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const selectedVerifiable = verifiableUserIds({ users, selectedIds });
-
-  const toggleSelected = (id: string) =>
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
 
   const handleMarkVerified = async (userIds: string[]) => {
     const confirmed = await confirm.confirmAction({
@@ -200,191 +180,128 @@ export const UsersTab: React.FC<UsersTabProps> = ({
 
   };
 
-  const selectColumn: DataTableColumn<UserRow>[] = canMarkVerified
-    ? [
-        {
-          id: "select",
-          header: "",
-          cell: (user) => (
-            <Checkbox
-              aria-label={`Select ${user.name || user.email}`}
-              checked={selectedIds.has(user.id)}
-              onCheckedChange={() => toggleSelected(user.id)}
-            />
-          ),
-        },
-      ]
-    : [];
-
-  const columns: DataTableColumn<UserRow>[] = [
-    ...selectColumn,
-    {
+  const columns: ListColumns<UserRow> = {
+    name: {
       id: "user",
-      header: "User",
-      sortValue: (user) => user.name || user.email,
-      searchValue: (user) => `${user.name ?? ""} ${user.email}`,
-      cell: (user) => (
-        <div className="flex items-center gap-3">
-          <span
-            data-avatar
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-inset text-xs font-semibold text-muted-foreground"
-            aria-hidden
-          >
-            {deriveInitial(user)}
-          </span>
-          <div className="flex min-w-0 flex-col">
-            <span className="text-sm font-medium">{user.name || <NoValue ariaLabel="No name" />}</span>
-            <span className="flex items-center gap-2 text-xs text-muted-foreground">
-              {user.email}
-              <EmailVerifiedPill
-                emailVerified={user.emailVerified ?? false}
-                emailIsPlaceholder={isPlaceholderEmail({ email: user.email })}
-              />
-            </span>
-          </div>
-        </div>
+      text: (user) => user.name || user.email,
+      description: (user) => (
+        <span className="flex flex-wrap items-center gap-x-2">
+          {user.email}
+          <EmailVerifiedPill
+            emailVerified={user.emailVerified ?? false}
+            emailIsPlaceholder={isPlaceholderEmail({ email: user.email })}
+          />
+        </span>
       ),
+      searchValue: (user) => user.email,
     },
-    {
-      id: "roles",
-      header: "Roles",
-      cell: (user) => (
-        <RoleCheckboxes
-          user={user}
-          roles={roles}
-          canManageRoles={canManageRoles}
-          isSelf={currentUserId === user.id}
-          onToggleRole={handleToggleRole}
-        />
-      ),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      cell: (user) => (
-        <UserRowActions
-          user={user}
-          canManageUsers={canManageUsers}
-          canMarkVerified={canMarkVerified}
-          onAccess={setAccessUser}
-          onSessions={setSessionsUser}
-          onDelete={(id) => void handleDeleteUser(id)}
-          onMarkVerified={(id) => void handleMarkVerified([id])}
-        />
-      ),
-    },
-  ];
+    facts: [
+      {
+        id: "roles",
+        header: "Roles",
+        priority: "high",
+        card: true,
+        width: "20rem",
+        cell: (user) => (
+          <RoleCheckboxes
+            user={user}
+            roles={roles}
+            canManageRoles={canManageRoles}
+            isSelf={currentUserId === user.id}
+            onToggleRole={handleToggleRole}
+          />
+        ),
+      },
+    ],
+    // Anyone who can list users may see what a person can do; sessions and
+    // deletion are account actions that need `auth.users.manage`. The built-in
+    // admin account cannot be deleted, but its sessions can still be reviewed
+    // and revoked.
+    actions: (user) => ({
+      primary: {
+        label: "View access",
+        icon: ShieldCheck,
+        onClick: () => setAccessUser(user),
+      },
+      more: [
+        ...(canMarkVerified &&
+        !user.emailVerified &&
+        !isPlaceholderEmail({ email: user.email })
+          ? [
+              {
+                label: "Mark email verified",
+                icon: BadgeCheck,
+                onClick: () => void handleMarkVerified([user.id]),
+              },
+            ]
+          : []),
+        ...(canManageUsers
+          ? [
+              {
+                label: "View sessions",
+                icon: MonitorSmartphone,
+                onClick: () => setSessionsUser(user),
+              },
+            ]
+          : []),
+        ...(canManageUsers && user.email !== "admin@checkstack.com"
+          ? [
+              {
+                kind: "delete" as const,
+                onClick: () => void handleDeleteUser(user.id),
+              },
+            ]
+          : []),
+      ],
+    }),
+  };
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardHeaderRow>
-            <CardTitle>User management</CardTitle>
-            {canMarkVerified && selectedIds.size > 0 && (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={selectedVerifiable.length === 0}
-                onClick={() => void handleMarkVerified(selectedVerifiable)}
-              >
-                <BadgeCheck className="h-4 w-4 mr-2" />
-                Mark {selectedVerifiable.length} email
-                {selectedVerifiable.length === 1 ? "" : "s"} verified
-              </Button>
-            )}
-            {canCreateUsers && hasCredentialStrategy && (
-              <Button onClick={() => setCreateUserDialogOpen(true)} size="sm">
-                <Plus className="h-4 w-4 mr-2" />
-                New user
-              </Button>
-            )}
-          </CardHeaderRow>
-        </CardHeader>
-        <CardContent>
-          <Alert tone="info" className="mb-4">
-            <AlertDescription>
-              You cannot modify roles for your own account. This security
-              measure prevents accidental self-lockout from the system and
-              access elevation.
-            </AlertDescription>
-          </Alert>
-          {canReadUsers ? (
-            <DataTable
-              noun={{ singular: "user", plural: "users" }}
-              data={users}
-              columns={columns}
-              getRowId={(user) => user.id}
-              searchPlaceholder="Search users..."
-              defaultSort={{ columnId: "user", direction: "asc" }}
-              getRowProps={() => ({
-                className: "hover:bg-surface-inset transition-colors",
-              })}
-              emptyState={
-                <p className="text-muted-foreground">No users found.</p>
-              }
-              renderMobileCard={(user) => (
-                <div className="group">
-                  <div className="relative overflow-hidden rounded-lg border border-border bg-card p-[var(--d-pad)] transition-colors group-hover:border-border-strong">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span
-                          data-avatar
-                          className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-inset text-xs font-semibold text-muted-foreground"
-                          aria-hidden
-                        >
-                          {deriveInitial(user)}
-                        </span>
-                        <div className="flex min-w-0 flex-col">
-                          <span className="truncate text-sm font-medium">
-                            {user.name || <NoValue ariaLabel="No name" />}
-                          </span>
-                          <span className="truncate text-xs text-muted-foreground">
-                            {user.email}
-                          </span>
-                          <EmailVerifiedPill
-                            emailVerified={user.emailVerified ?? false}
-                            emailIsPlaceholder={isPlaceholderEmail({
-                              email: user.email,
-                            })}
-                          />
-                        </div>
-                      </div>
-                      <UserRowActions
-                        user={user}
-                        canManageUsers={canManageUsers}
-                        canMarkVerified={canMarkVerified}
-                        onAccess={setAccessUser}
-                        onSessions={setSessionsUser}
-                        onDelete={(id) => void handleDeleteUser(id)}
-                        onMarkVerified={(id) => void handleMarkVerified([id])}
-                      />
-                    </div>
-                    <div className="mt-3 border-t border-border/60 pt-3">
-                      <p className="mb-2 text-xs font-medium text-muted-foreground">
-                        Roles
-                      </p>
-                      <RoleCheckboxes
-                        user={user}
-                        roles={roles}
-                        canManageRoles={canManageRoles}
-                        isSelf={currentUserId === user.id}
-                        onToggleRole={handleToggleRole}
-                      />
-                    </div>
-                  </div>
-                </div>
+      <p className="mb-3 text-sm text-muted-foreground">
+        You cannot modify roles for your own account. This security measure
+        prevents accidental self-lockout from the system and access elevation.
+      </p>
+      {canReadUsers ? (
+        <DataTable
+          noun={{ singular: "user", plural: "users" }}
+          data={users}
+          columns={columns}
+          getRowId={(user) => user.id}
+          defaultSort={{ columnId: "user", direction: "asc" }}
+          selection={
+            canMarkVerified
+              ? { selected: selectedIds, onSelectedChange: setSelectedIds }
+              : undefined
+          }
+          toolbar={
+            <>
+              {canMarkVerified && selectedIds.size > 0 && (
+                <Button
+                  variant="secondary"
+                  disabled={selectedVerifiable.length === 0}
+                  onClick={() => void handleMarkVerified(selectedVerifiable)}
+                >
+                  <BadgeCheck className="h-4 w-4 mr-2" />
+                  Mark {selectedVerifiable.length} email
+                  {selectedVerifiable.length === 1 ? "" : "s"} verified
+                </Button>
               )}
-            />
-          ) : (
-            <p className="text-muted-foreground">
-              You don't have access to list users.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+              {canCreateUsers && hasCredentialStrategy && (
+                <Button onClick={() => setCreateUserDialogOpen(true)}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  New user
+                </Button>
+              )}
+            </>
+          }
+          emptyState={<p className="text-muted-foreground">No users found.</p>}
+        />
+      ) : (
+        <p className="text-muted-foreground">
+          You don't have access to list users.
+        </p>
+      )}
 
       <UserAccessSheet
         user={accessUser}
@@ -406,67 +323,6 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         onSubmit={handleCreateUser}
       />
     </>
-  );
-};
-
-/**
- * Per-user actions, shared by the table cell and the mobile card. Both are
- * gated on `auth.users.manage` - the rule the session procedures and
- * `deleteUser` require. The built-in admin account cannot be deleted, but its
- * sessions can still be reviewed and revoked.
- */
-const UserRowActions: React.FC<{
-  user: UserRow;
-  canManageUsers: boolean;
-  canMarkVerified: boolean;
-  onAccess: (user: UserRow) => void;
-  onSessions: (user: UserRow) => void;
-  onDelete: (userId: string) => void;
-  onMarkVerified: (userId: string) => void;
-}> = ({
-  user,
-  canManageUsers,
-  canMarkVerified,
-  onAccess,
-  onSessions,
-  onDelete,
-  onMarkVerified,
-}) => {
-  const name = user.name || user.email;
-  // Anyone who can list users may see what a person can do; sessions and
-  // deletion are account actions that need `auth.users.manage`.
-  return (
-    <RowActions>
-      <RowAction
-        icon={ShieldCheck}
-        label={`What can ${name} do?`}
-        onClick={() => onAccess(user)}
-      />
-      {canMarkVerified &&
-        !user.emailVerified &&
-        !isPlaceholderEmail({ email: user.email }) && (
-          <RowAction
-            icon={BadgeCheck}
-            label={`Mark email of ${name} verified`}
-            onClick={() => onMarkVerified(user.id)}
-          />
-        )}
-      {canManageUsers && (
-        <RowAction
-          icon={MonitorSmartphone}
-          label={`Sessions of ${name}`}
-          onClick={() => onSessions(user)}
-        />
-      )}
-      {canManageUsers && user.email !== "admin@checkstack.com" && (
-        <RowAction
-          icon={Trash}
-          label={`Delete ${name}`}
-          tone="danger"
-          onClick={() => onDelete(user.id)}
-        />
-      )}
-    </RowActions>
   );
 };
 
@@ -517,7 +373,7 @@ const RoleCheckboxes: React.FC<RoleCheckboxesProps> = ({
               size="sm"
               aria-label={`Edit roles of ${user.name || user.email}`}
             >
-              <Pencil className="h-3.5 w-3.5" />
+              <ActionIcon kind="edit" className="h-3.5 w-3.5" />
               Edit roles
             </Button>
           </PopoverTrigger>

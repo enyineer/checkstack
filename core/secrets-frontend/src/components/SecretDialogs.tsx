@@ -326,7 +326,7 @@ export function RotationPolicyDialog({
           <DialogFooter>
             <DialogCancel onClick={onClose} disabled={saving}>Cancel</DialogCancel>
             <Button type="submit" disabled={saving}>
-              {saving ? "Saving..." : "Save policy"}
+              {saving ? "Saving..." : "Save changes"}
             </Button>
           </DialogFooter>
         </form>

@@ -393,8 +393,9 @@ test.describe("Systems & Catalog", () => {
     ).toBeVisible();
 
     await page
-      .getByRole("button", { name: `Delete ${SYSTEM_NAME_UPDATED}` })
+      .getByRole("button", { name: `More actions for ${SYSTEM_NAME_UPDATED}` })
       .click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
 
     // The confirmation modal names the system being deleted.
     const confirm = page.getByRole("dialog");

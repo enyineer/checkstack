@@ -1,6 +1,6 @@
 import { useAllIncidents } from "../use-all-incidents";
 import React, { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import {
   usePluginClient,
   accessApiRef,
@@ -45,30 +45,21 @@ import {
   DataTable,
   useDataTableFilters,
   parsedFacetValue,
-  type DataTableColumn,
+  type ListColumns,
   type DataTableFacetOption,
-  RowActions,
-  RowActionMenu,
-  RowAction,
+  ActionIcon,
   Checkbox,
+  linkClass,
+  timeColumn,
   useConfirm,
   PageLayout,
   StatusGlyph,
   resolveSystemLabel,
   QueryBoundary,
   Label,
-  useIsMobile,
-  DateTimeText,
   Panel,
 } from "@checkstack/ui";
-import {
-  Plus,
-  AlertTriangle,
-  Trash,
-  Edit2,
-  CheckCircle2,
-  ExternalLink,
-} from "lucide-react";
+import { Plus, AlertTriangle, ExternalLink } from "lucide-react";
 import { incidentCreateHref } from "./incidentEditor.logic";
 import {
   incidentSeverityRank,
@@ -102,7 +93,7 @@ const IncidentLearnMore = () => (
     href={DOCS_INCIDENTS}
     target="_blank"
     rel="noreferrer"
-    className="inline-flex items-center gap-0.5 underline underline-offset-2 hover:no-underline"
+    className={`inline-flex items-center gap-0.5 ${linkClass}`}
   >
     Learn more
     <ExternalLink className="h-3 w-3" />
@@ -202,7 +193,6 @@ const IncidentsPageContent: React.FC = () => {
       },
       { replace: true },
     );
-  const isMobile = useIsMobile();
   const systemFilter = readSystemFilter({ searchParams });
   const showAllSystems = () =>
     setSearchParams(withoutSystemFilter({ searchParams }), { replace: true });
@@ -270,8 +260,6 @@ const IncidentsPageContent: React.FC = () => {
   const deletableSelected = [...selectedIds].filter((id) =>
     canManageIncident(id),
   );
-  const allSelected =
-    selectableIds.length > 0 && selectableIds.every((id) => selectedIds.has(id));
 
   // Prune the selection whenever the selectable set changes (refetch, grant
   // revoked, row deleted) so a stale id can never be submitted. Returning the
@@ -282,22 +270,6 @@ const IncidentsPageContent: React.FC = () => {
       return pruned.length === prev.size ? prev : new Set(pruned);
     });
   }, [selectableIds]);
-
-  const toggleOne = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  };
-
-  const toggleSelectAll = () => {
-    setSelectedIds(allSelected ? new Set() : new Set(selectableIds));
-  };
 
   // Legacy `?action=create` links (old bookmarks, `/incidents/config`),
   // optionally carrying ?system= (or ?systemId=): forward to the full-page
@@ -445,178 +417,82 @@ const IncidentsPageContent: React.FC = () => {
     />
   );
 
-  const rowActions = (incident: IncidentWithSystems) =>
-    canAccess(incident.id) ? (
-      <RowActions>
-        {canManageIncident(incident.id) && (
-          <RowAction
-            icon={Edit2}
-            label={`Edit ${incident.title}`}
-            onClick={() => handleEdit(incident)}
-          />
-        )}
-        {canResolveIncident({ status: incident.status }) && (
-          <RowAction
-            icon={CheckCircle2}
-            label={`Resolve ${incident.title}`}
-            tone="success"
-            onClick={() => void handleResolve(incident.id)}
-          />
-        )}
-        {canManageIncident(incident.id) && (
-          <RowAction
-            icon={Trash}
-            label={`Delete ${incident.title}`}
-            tone="danger"
-            onClick={() => void handleDelete(incident.id)}
-          />
-        )}
-      </RowActions>
-    ) : null;
-
-  // A phone card spells its one main action out and keeps the rest in the
-  // menu, Delete last: as a row of icons, Delete sat right beside Resolve.
-  const cardActions = (incident: IncidentWithSystems) => {
-    if (!canAccess(incident.id)) return null;
-    const canManage = canManageIncident(incident.id);
-    return (
-      <div className="ml-auto flex items-center gap-1">
-        {canResolveIncident({ status: incident.status }) && (
-          <Button
-            size="sm"
-            variant="secondary"
-            aria-label={`Resolve ${incident.title}`}
-            onClick={() => void handleResolve(incident.id)}
-          >
-            Resolve
-          </Button>
-        )}
-        {canManage && (
-          <RowActionMenu
-            label={`More actions for ${incident.title}`}
-            items={[
-              { label: "Edit", icon: Edit2, onClick: () => handleEdit(incident) },
-              {
-                label: "Delete",
-                icon: Trash,
-                tone: "danger",
-                onClick: () => void handleDelete(incident.id),
-              },
-            ]}
-          />
-        )}
-      </div>
-    );
-  };
-
-  const columns: DataTableColumn<IncidentWithSystems>[] = [
-    ...(canManageAny
-      ? [
-          {
-            id: "select",
-            width: "2rem",
-            // Select all lives in the table header, with the row checkboxes.
-            header: (
-              <Checkbox
-                checked={allSelected}
-                onCheckedChange={toggleSelectAll}
-                aria-label="Select all incidents"
-              />
-            ),
-            cellClassName: "pr-0",
-            cell: (incident: IncidentWithSystems) =>
-              canAccess(incident.id) ? (
-                <Checkbox
-                  checked={selectedIds.has(incident.id)}
-                  onCheckedChange={() => toggleOne(incident.id)}
-                  aria-label={`Select incident ${incident.title}`}
-                />
-              ) : null,
-          },
-        ]
-      : []),
-    {
-      id: "severity",
-      header: "Severity",
-      sortValue: (incident) => incidentSeverityRank[incident.severity],
-      filterValue: (incident) => incident.severity,
-      filterOptions: INCIDENT_SEVERITY_OPTIONS,
-      filterAnyLabel: "All severities",
-      cell: (incident) => <SeverityCell severity={incident.severity} />,
-    },
-    {
-      id: "title",
-      header: "Incident",
-      sortValue: (incident) => incident.title,
-      searchValue: (incident) =>
-        `${incidentDisplayId({ incident }) ?? ""} ${incident.title} ${
-          incident.description ?? ""
-        }`,
-      cell: (incident) => {
-        const incidentRef = incidentDisplayId({ incident });
-        return (
-          <div className="min-w-0">
-            <Link
-              to={detailHref(incident)}
-              title={incident.title}
-              className="font-medium text-foreground hover:underline"
-            >
-              {incidentRef && (
-                <span className="mr-2 font-mono text-muted-foreground">
-                  {incidentRef}
-                </span>
-              )}
-              {incident.title}
-            </Link>
-            {incident.description && (
-              <p className="max-w-md truncate text-xs text-muted-foreground">
-                {incident.description}
-              </p>
-            )}
-          </div>
-        );
-      },
-    },
-    {
+  const columns: ListColumns<IncidentWithSystems> = {
+    status: {
       id: "status",
-      header: "Status",
-      sortValue: (incident) => incidentStatusRank[incident.status],
+      value: (incident) => ({
+        status: "neutral",
+        word: presentIncidentStatus(incident.status).label,
+      }),
+      // Lifecycle first, then how bad it is.
+      sortValue: (incident) =>
+        incidentStatusRank[incident.status] * 10 +
+        incidentSeverityRank[incident.severity],
       filterValue: (incident) => incident.status,
       filterOptions: INCIDENT_STATUS_OPTIONS,
-      filterAnyLabel: "All statuses",
-      cellClassName: "whitespace-nowrap text-sm",
-      cell: (incident) => presentIncidentStatus(incident.status).label,
+      width: "9rem",
     },
-    {
-      id: "systems",
-      header: "Systems",
-      cellClassName: "text-sm text-muted-foreground",
-      searchValue: (incident) => getSystemNames(incident.systemIds),
-      cell: (incident) => (
-        <span title={getSystemNames(incident.systemIds)}>
-          {getSystemNames(incident.systemIds)}
-        </span>
-      ),
+    name: {
+      id: "title",
+      text: (incident) => incident.title,
+      searchValue: (incident) =>
+        `${incidentDisplayId({ incident }) ?? ""} ${incident.description ?? ""}`,
+      to: detailHref,
+      badge: (incident) => <SeverityCell severity={incident.severity} />,
+      description: (incident) => {
+        const incidentRef = incidentDisplayId({ incident });
+        return incidentRef || incident.description ? (
+          <>
+            {incidentRef && <span className="font-mono">{incidentRef}</span>}
+            {incidentRef && incident.description && " "}
+            {incident.description}
+          </>
+        ) : undefined;
+      },
     },
-    {
-      id: "started",
-      header: "Started",
-      sortValue: (incident) => new Date(incident.createdAt).getTime(),
-      cellClassName: "numeric whitespace-nowrap text-sm text-muted-foreground",
-      cell: (incident) => <DateTimeText value={incident.createdAt} />,
+    facts: [
+      {
+        id: "systems",
+        header: "Systems",
+        priority: "medium",
+        card: true,
+        width: "14rem",
+        // The reference and the description are searchable too.
+        searchValue: (incident) => getSystemNames(incident.systemIds),
+        cell: (incident) => (
+          <span className="text-muted-foreground" title={getSystemNames(incident.systemIds)}>
+            {getSystemNames(incident.systemIds)}
+          </span>
+        ),
+      },
+      timeColumn<IncidentWithSystems>({
+        id: "started",
+        header: "Started",
+        value: (incident) => incident.createdAt,
+      }),
+    ],
+    actions: (incident) => {
+      const controls = followButton(incident);
+      if (!canAccess(incident.id)) return { controls };
+      const edit = canManageIncident(incident.id)
+        ? ({ kind: "edit", onClick: () => handleEdit(incident) } as const)
+        : undefined;
+      const resolve = canResolveIncident({ status: incident.status })
+        ? ({ kind: "resolve", onClick: () => void handleResolve(incident.id) } as const)
+        : undefined;
+      const remove = canManageIncident(incident.id)
+        ? ({ kind: "delete", onClick: () => void handleDelete(incident.id) } as const)
+        : undefined;
+      const primary = resolve ?? edit;
+      return {
+        controls,
+        primary,
+        more: [resolve ? edit : undefined, remove].filter(
+          (action) => action !== undefined,
+        ),
+      };
     },
-    {
-      id: "actions",
-      header: "",
-      width: canManageAny ? "10rem" : "3rem",
-      cell: (incident: IncidentWithSystems) => (
-        <div className="flex items-center justify-end gap-1">
-          {followButton(incident)}
-          {rowActions(incident)}
-        </div>
-      ),
-    },
-  ];
+  };
 
   return (
     <PageLayout
@@ -695,51 +571,40 @@ const IncidentsPageContent: React.FC = () => {
       >
         {() => (
         <>
-          {/* The bulk bar only exists while something is selected; a phone
-              has no table header, so it also carries "Select all". */}
-          {canManageAny && (selectedIds.size > 0 || isMobile) && (
+          {/* The bulk bar only exists while something is selected; the table
+              brings the checkboxes and "Select all". */}
+          {canManageAny && selectedIds.size > 0 && (
             <Panel padding="sm" className="mb-3 flex flex-wrap items-center justify-between gap-3 px-4">
-              <Label className="font-normal leading-normal flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={allSelected}
-                  onCheckedChange={toggleSelectAll}
-                  aria-label="Select all incidents"
-                />
-                <span className="text-muted-foreground">
-                  {selectedIds.size > 0
-                    ? `${selectedIds.size} selected`
-                    : "Select all"}
-                </span>
-              </Label>
-              {selectedIds.size > 0 && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => void handleBulkResolve()}
-                    disabled={resolvableSelected.length === 0}
-                  >
-                    <CheckCircle2 className="mr-2 h-4 w-4" />
-                    Resolve
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => void handleBulkDelete()}
-                    disabled={deletableSelected.length === 0}
-                  >
-                    <Trash className="mr-2 h-4 w-4" />
-                    Delete
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSelectedIds(new Set())}
-                  >
-                    Clear
-                  </Button>
-                </div>
-              )}
+              <span className="text-sm text-muted-foreground">
+                {selectedIds.size} selected
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleBulkResolve()}
+                  disabled={resolvableSelected.length === 0}
+                >
+                  <ActionIcon kind="resolve" className="mr-2 h-4 w-4" />
+                  Resolve
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => void handleBulkDelete()}
+                  disabled={deletableSelected.length === 0}
+                >
+                  <ActionIcon kind="delete" className="mr-2 h-4 w-4" />
+                  Delete
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedIds(new Set())}
+                >
+                  Clear
+                </Button>
+              </div>
             </Panel>
           )}
 
@@ -763,11 +628,23 @@ const IncidentsPageContent: React.FC = () => {
                   Show resolved
                 </Label>
               }
-              searchPlaceholder="Search incidents..."
-              getRowProps={(incident) => ({
-                selected: selectedIds.has(incident.id),
-                className: "hover:bg-surface-inset",
-              })}
+              facets={[
+                {
+                  id: INCIDENT_SEVERITY_FACET_ID,
+                  label: "Severity",
+                  options: INCIDENT_SEVERITY_OPTIONS,
+                  value: (incident) => incident.severity,
+                },
+              ]}
+              selection={
+                canManageAny
+                  ? {
+                      selected: selectedIds,
+                      onSelectedChange: setSelectedIds,
+                      canSelect: (incident) => canAccess(incident.id),
+                    }
+                  : undefined
+              }
               // The system filter sits above the table, which cannot see it.
               narrowed={systemFilter !== undefined}
               noResultsHint={showResolved ? undefined : "Resolved incidents are hidden."}
@@ -801,58 +678,6 @@ const IncidentsPageContent: React.FC = () => {
                   }
                 />
               }
-              renderMobileCard={(incident) => {
-                const incidentRef = incidentDisplayId({ incident });
-                return (
-                  <Panel
-                    data-state={
-                      selectedIds.has(incident.id) ? "selected" : undefined
-                    }
-                    className="data-[state=selected]:border-primary"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        {canAccess(incident.id) && (
-                          <Checkbox
-                            checked={selectedIds.has(incident.id)}
-                            onCheckedChange={() => toggleOne(incident.id)}
-                            aria-label={`Select incident ${incident.title}`}
-                          />
-                        )}
-                        <Link
-                          to={detailHref(incident)}
-                          className="min-w-0 truncate font-medium text-foreground hover:underline"
-                        >
-                          {incidentRef && (
-                            <span className="mr-2 font-mono text-muted-foreground">
-                              {incidentRef}
-                            </span>
-                          )}
-                          {incident.title}
-                        </Link>
-                      </div>
-                      <span className="shrink-0 text-sm">
-                        {presentIncidentStatus(incident.status).label}
-                      </span>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
-                      <SeverityCell severity={incident.severity} />
-                      <span className="numeric text-xs text-muted-foreground">
-                        <DateTimeText value={incident.createdAt} />
-                      </span>
-                    </div>
-                    {incident.systemIds.length > 0 && (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {getSystemNames(incident.systemIds)}
-                      </p>
-                    )}
-                    <div className="mt-3 flex items-center gap-1">
-                      {followButton(incident)}
-                      {cardActions(incident)}
-                    </div>
-                  </Panel>
-                );
-              }}
             />
           </FollowStatesProvider>
         </>

@@ -10,6 +10,7 @@ import {
 import {
   Badge,
   Button,
+  DeleteIconButton,
   Disclosure,
   FormError,
   Panel,
@@ -19,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@checkstack/ui";
-import { Plus, Trash, Filter } from "lucide-react";
+import { Plus, Filter } from "lucide-react";
 import {
   ANY_SCOPE,
   scopeAxisId,
@@ -202,7 +203,7 @@ function ScopeCellRow({
       <div className="flex flex-wrap items-center gap-2">
         <AxisSelect
           ariaLabel="Health check"
-          anyLabel="Any check"
+          anyOption="Any check"
           value={scopeAxisValue({ id: cell.healthCheckId })}
           options={checks}
           onChange={(value) =>
@@ -211,7 +212,7 @@ function ScopeCellRow({
         />
         <AxisSelect
           ariaLabel="Environment"
-          anyLabel="Any environment"
+          anyOption="Any environment"
           value={scopeAxisValue({ id: cell.environmentId })}
           options={environments}
           onChange={(value) =>
@@ -236,16 +237,11 @@ function ScopeCellRow({
             ))}
           </SelectContent>
         </Select>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="h-6 w-6"
-          aria-label="Remove scope row"
+        <DeleteIconButton
+          size="sm"
+          label="Remove scope row"
           onClick={onRemove}
-        >
-          <Trash className="h-3 w-3 text-destructive" />
-        </Button>
+        />
       </div>
       <FormError id={errorId} className="text-xs">
         {error}
@@ -256,13 +252,13 @@ function ScopeCellRow({
 
 function AxisSelect({
   ariaLabel,
-  anyLabel,
+  anyOption,
   value,
   options,
   onChange,
 }: {
   ariaLabel: string;
-  anyLabel: string;
+  anyOption: string;
   value: string;
   options: ScopeOption[];
   onChange: (value: string) => void;
@@ -277,7 +273,7 @@ function AxisSelect({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={ANY_SCOPE}>{anyLabel}</SelectItem>
+        <SelectItem value={ANY_SCOPE}>{anyOption}</SelectItem>
         {unknown && (
           <SelectItem value={value}>{`No longer on this system (${value.slice(0, 8)})`}</SelectItem>
         )}

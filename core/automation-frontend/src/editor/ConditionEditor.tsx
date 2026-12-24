@@ -1,6 +1,6 @@
 import React from "react";
 import { HelpButton, HelpLabel } from "./HelpLabel";
-import { Plus, Trash} from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   Button,
   Card,
@@ -21,8 +21,8 @@ import {
   VariablePicker,
   type TemplateCompletionProvider,
   type VariableNode,
-  IconButton,
   SegmentedControl,
+  DeleteIconButton,
 } from "@checkstack/ui";
 import type {
   ConditionInput,
@@ -522,11 +522,9 @@ const CombinatorList: React.FC<{
             depth={depth}
           />
         </div>
-        <IconButton
+        <DeleteIconButton
           label="Remove condition"
-          icon={<Trash />}
           size="sm"
-          className="text-destructive hover:text-destructive"
           onClick={() => onChange(items.filter((_, i) => i !== index))}
         />
       </div>

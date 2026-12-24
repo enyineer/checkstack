@@ -46,7 +46,7 @@ export function TimeRangeControl(): React.ReactElement {
             className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
             aria-hidden
           />
-          <span className="numeric min-w-0 max-w-[6rem] truncate sm:max-w-[10rem]">
+          <span className="numeric hidden min-w-0 max-w-[6rem] truncate min-[360px]:block sm:max-w-[10rem]">
             <span className="sm:hidden">{preset?.short ?? label}</span>
             <span className="hidden sm:inline">{label}</span>
           </span>

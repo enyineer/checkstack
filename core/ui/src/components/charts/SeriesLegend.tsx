@@ -114,7 +114,7 @@ const LegendTable: React.FC<
       <table className="w-full border-separate border-spacing-0">
         {hasValues && (
           <thead>
-            <tr className="text-[10px] text-muted-foreground">
+            <tr className="text-xs text-muted-foreground">
               <th scope="col" className="text-left font-medium">
                 <span className="sr-only">Series</span>
               </th>

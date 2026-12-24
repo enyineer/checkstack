@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
-import { StatusBadge, cn, usePerformance } from "@checkstack/ui";
+import { StatTile, StatusBadge, cn, usePerformance } from "@checkstack/ui";
 import { combineStatus, nodeStatusKind } from "../dependencyDisplay.logic";
 
 export interface SystemNodeData extends Record<string, unknown> {
@@ -104,22 +104,21 @@ export const SystemNodeComponent = memo(function SystemNodeComponent({
           <div className="flex border-t border-border/60">
             {/* Left zone: incoming — systems that depend on this node */}
             <div className="flex flex-1 flex-col items-start px-3 py-2 border-r border-border/40">
-              <span className="text-xl font-bold tabular-nums text-foreground leading-none">
-                {data.downstreamCount}
-              </span>
-              <span className="mt-0.5 text-xs text-muted-foreground">
-                used by
-              </span>
+              <StatTile
+                variant="plain"
+                label="Used by"
+                value={data.downstreamCount}
+              />
             </div>
 
             {/* Right zone: outgoing — systems this node depends on */}
             <div className="flex flex-1 flex-col items-end px-3 py-2">
-              <span className="text-xl font-bold tabular-nums text-foreground leading-none">
-                {data.upstreamCount}
-              </span>
-              <span className="mt-0.5 text-xs text-muted-foreground">
-                depends
-              </span>
+              <StatTile
+                variant="plain"
+                label="Depends on"
+                value={data.upstreamCount}
+                className="text-right"
+              />
             </div>
           </div>
         )}

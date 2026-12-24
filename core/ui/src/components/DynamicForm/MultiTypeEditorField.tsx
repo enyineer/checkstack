@@ -713,7 +713,7 @@ const RawEditor: React.FC<{
       {templateProperties && templateProperties.length > 0 && !showPopup && (
         <p className="text-xs text-muted-foreground mt-1.5">
           Type{" "}
-          <code className="px-1 py-0.5 bg-muted rounded text-[10px]">
+          <code className="px-1 py-0.5 bg-muted rounded text-xs">
             {"{{"}
           </code>{" "}
           for template suggestions

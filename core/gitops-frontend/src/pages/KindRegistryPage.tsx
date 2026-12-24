@@ -4,7 +4,7 @@ import { BookOpen, ShieldCheck } from "lucide-react";
 import {
   cn,
   EmptyState,
-  Input,
+  SearchInput,
   QueryErrorState,
   Select,
   SelectContent,
@@ -137,12 +137,7 @@ export function KindRegistryPage() {
             </Select>
           </div>
           <nav aria-label="Kinds" data-nav-column="kind-registry-index" className="hidden space-y-4 @[56rem]:block">
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search kinds"
-              aria-label="Search kinds"
-            />
+            <SearchInput what="kinds" value={query} onValueChange={setQuery} />
             <ul className="space-y-0.5">
               <li>
                 <Link

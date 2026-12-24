@@ -1,7 +1,8 @@
 import React from "react";
-import { Plus, Trash } from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   Button,
+  DeleteIconButton,
   SuggestInput,
   FormError,
 } from "@checkstack/ui";
@@ -63,17 +64,13 @@ export const HeadersEditor: React.FC<{
                   onValueChange={(name) => update(index, { name })}
                   className="col-span-1"
                 />
-                <Button
+                <DeleteIconButton
                   type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="shrink-0 text-destructive hover:text-destructive sm:order-3"
-                  aria-label={`Remove header ${header.name || index + 1}`}
+                  className="sm:order-3"
+                  label={`Remove header ${header.name || index + 1}`}
                   disabled={disabled}
                   onClick={() => onChange(headers.filter((_, i) => i !== index))}
-                >
-                  <Trash className="h-4 w-4" aria-hidden />
-                </Button>
+                />
                 <TemplateField
                   id={`${idPrefix}-header-${index}-value`}
                   stepIndex={stepIndex}

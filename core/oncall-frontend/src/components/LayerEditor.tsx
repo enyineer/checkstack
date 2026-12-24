@@ -1,7 +1,8 @@
 import React from "react";
-import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import {
   Button,
+  DeleteIconButton,
   DateTimePicker,
   FormError,
   Input,
@@ -122,15 +123,12 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
           >
             <ArrowDown className="h-4 w-4" />
           </Button>
-          <Button
+          <DeleteIconButton
             type="button"
-            variant="ghost"
             size="sm"
-            aria-label={`Remove ${layer.name || "layer"}`}
+            label={`Remove ${layer.name || "layer"}`}
             onClick={onRemove}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+          />
         </div>
       </div>
 

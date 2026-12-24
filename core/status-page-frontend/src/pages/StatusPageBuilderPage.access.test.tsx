@@ -70,7 +70,7 @@ describe("StatusPageBuilderPage: publish controls need the publication rule", ()
   it("lets a page editor save a draft but not publish", async () => {
     const view = await renderBuilder({ rules: [MANAGE_PAGE] });
     expect(
-      (await view.findAllByRole("button", { name: /save draft/i })).length,
+      (await view.findAllByRole("button", { name: /save changes/i })).length,
     ).toBeGreaterThan(0);
     expect(view.queryAllByRole("button", { name: /^publish/i })).toHaveLength(0);
   });

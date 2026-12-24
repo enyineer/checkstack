@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   DynamicForm,
   Input,
+  SearchInput,
   Label,
   MarkdownBlock,
   ListboxOption,
@@ -78,12 +79,11 @@ export function TeamDestinationFields({
       {strategy.supportsSearch && (
         <div className="max-w-md space-y-2">
           <Label htmlFor="tc-destination-search">Find a destination</Label>
-          <Input
+          <SearchInput
             id="tc-destination-search"
+            what="destinations"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search destinations"
-            aria-label="Search destinations"
+            onValueChange={setQuery}
           />
           <div
             role="listbox"

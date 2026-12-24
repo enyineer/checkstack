@@ -7,7 +7,6 @@ import {
 } from "@checkstack/frontend-api";
 import {
   DataTable,
-  StatusBadge,
   Badge,
   Button,
   Skeleton,
@@ -15,12 +14,13 @@ import {
   EmptyState,
   useConfirm,
   formatNumber,
-  formatRelativeTime,
+  timeColumn,
   formatDateTime,
   Tooltip,
   useToast,
   cn,
-  type DataTableColumn,
+  type ListColumns,
+  StatusBadge,
 } from "@checkstack/ui";
 import { extractErrorMessage, doneText } from "@checkstack/common";
 import {
@@ -31,7 +31,6 @@ import {
 import {
   ScrollText,
   Search,
-  Trash,
   Plus,
   Eye,
   EyeOff,
@@ -42,7 +41,7 @@ import {
 import { CreatePatternAlertDialog } from "../signals/CreatePatternAlertDialog";
 import { useCanCreatePatternAlert } from "../../hooks/usePatternAlertAccess";
 import { severityBandLabel } from "../../lib/severity-tone";
-import { PatternTemplate } from "../PatternTemplate";
+import { patternText } from "../../lib/pattern-text";
 import { PatternBuilderDialog } from "../PatternBuilderDialog";
 import { MutePatternDialog } from "../MutePatternDialog";
 import { describeMuteOutcome, describePatternMute } from "../../lib/pattern-mute";
@@ -160,175 +159,126 @@ export function PatternsTab({
     [data, showHidden],
   );
 
-  const columns: DataTableColumn<LogPattern>[] = [
-    {
+  const columns: ListColumns<LogPattern> = {
+    name: {
       id: "template",
-      header: "Template",
-      searchValue: (p) => p.template,
-      cell: (p) => <PatternTemplate template={p.template} />,
+      text: (p) => patternText({ template: p.template }),
     },
-    {
-      id: "origin",
-      header: "Origin",
-      sortValue: (p) => (p.origin === "user" ? 0 : 1),
-      cell: (p) => (
-        <span className="flex items-center gap-1">
-          {p.origin === "user" ? (
-            <Badge variant="secondary">User</Badge>
-          ) : (
-            <Badge variant="outline">Mined</Badge>
-          )}
-          {p.hidden && <Badge variant="secondary">Hidden</Badge>}
-          {p.mute && (
-            <Tooltip
-              content={describePatternMute({
-                mute: p.mute,
-                formatDate: formatDateTime,
-              })}
-            >
-              <Badge variant="outline" className="gap-1">
-                <BellOff className="h-3 w-3" />
-                Muted
-              </Badge>
-            </Tooltip>
-          )}
-        </span>
-      ),
-    },
-    {
-      id: "severity",
-      header: "Severity",
-      sortValue: (p) => p.severityMax,
-      cell: (p) => (
-        <StatusBadge
-          status={logSeverityToKind({ band: p.band })}
-          label={severityBandLabel(p.band)}
-        />
-      ),
-    },
-    {
-      id: "count",
-      header: "Count",
-      sortValue: (p) => p.totalCount,
-      cell: (p) => (
-        <span className="tabular-nums text-sm">{formatNumber(p.totalCount)}</span>
-      ),
-    },
-    {
-      id: "lastSeen",
-      header: "Last seen",
-      priority: "low",
-      sortValue: (p) => new Date(p.lastSeenAt).getTime(),
-      cell: (p) => (
-        <span className="text-sm text-muted-foreground tabular-nums">
-          {formatRelativeTime(p.lastSeenAt)}
-        </span>
-      ),
-    },
-    {
-      id: "actions",
-      header: "",
-      cell: (p) => (
-        <div className="flex items-center justify-end gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              onExplorePattern(p.id);
-            }}
-          >
-            <Search className="h-4 w-4" />
-            Explore
-          </Button>
-          {canCreateAlert && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Alert when this pattern appears"
-              title="Alert when this pattern appears"
-              onClick={(e) => {
-                e.stopPropagation();
-                setAlertTarget(p);
-              }}
-            >
-              <BellPlus className="h-4 w-4" />
-            </Button>
-          )}
-          {mutedMutation.allowed && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={p.mute ? "Unmute pattern" : "Mute pattern"}
-              title={
-                p.mute
-                  ? "Unmute: count its lines toward alerting again"
-                  : "Mute: keep storing and counting, but stop alerting on its lines"
-              }
-              disabled={mutedMutation.isPending}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (p.mute) {
-                  mutedMutation.mutate({
+    facts: [
+      {
+        id: "severity",
+        header: "Severity",
+        priority: "high",
+        card: true,
+        sortValue: (p) => p.severityMax,
+        cell: (p) => <StatusBadge status={logSeverityToKind({ band: p.band })} size="sm" label={severityBandLabel(p.band)} />,
+      },
+      {
+        id: "origin",
+        header: "Origin",
+        priority: "medium",
+        card: true,
+        width: "10rem",
+        sortValue: (p) => (p.origin === "user" ? 0 : 1),
+        cell: (p) => (
+          <span className="flex flex-wrap items-center gap-1">
+            {p.origin === "user" ? (
+              <Badge variant="secondary">User</Badge>
+            ) : (
+              <Badge variant="outline">Mined</Badge>
+            )}
+            {p.hidden && <Badge variant="secondary">Hidden</Badge>}
+            {p.mute && (
+              <Tooltip
+                content={describePatternMute({
+                  mute: p.mute,
+                  formatDate: formatDateTime,
+                })}
+              >
+                <Badge variant="outline" className="gap-1">
+                  <BellOff className="h-3 w-3" />
+                  Muted
+                </Badge>
+              </Tooltip>
+            )}
+          </span>
+        ),
+      },
+      {
+        id: "count",
+        header: "Count",
+        priority: "high",
+        card: true,
+        width: "6rem",
+        numeric: true,
+        sortValue: (p) => p.totalCount,
+        cell: (p) => (
+          <span className="tabular-nums text-sm">{formatNumber(p.totalCount)}</span>
+        ),
+      },
+      timeColumn<LogPattern>({
+        id: "lastSeen",
+        header: "Last seen",
+        priority: "low",
+        value: (p) => p.lastSeenAt,
+      }),
+    ],
+    actions: (p) => ({
+      primary: {
+        label: "Explore",
+        icon: Search,
+        onClick: () => onExplorePattern(p.id),
+      },
+      more: [
+        ...(canCreateAlert
+          ? [
+              {
+                label: "Alert when it appears",
+                icon: BellPlus,
+                onClick: () => setAlertTarget(p),
+              },
+            ]
+          : []),
+        ...(mutedMutation.allowed
+          ? [
+              {
+                label: p.mute ? "Unmute" : "Mute",
+                icon: p.mute ? Bell : BellOff,
+                disabledReason: mutedMutation.isPending ? "Saving..." : undefined,
+                onClick: () => {
+                  if (p.mute) {
+                    mutedMutation.mutate({
+                      streamId,
+                      patternId: p.id,
+                      muted: false,
+                    });
+                  } else {
+                    setMuteTarget(p);
+                  }
+                },
+              },
+            ]
+          : []),
+        ...(hiddenMutation.allowed
+          ? [
+              {
+                label: p.hidden ? "Unhide" : "Hide",
+                icon: p.hidden ? Eye : EyeOff,
+                onClick: () =>
+                  hiddenMutation.mutate({
                     streamId,
                     patternId: p.id,
-                    muted: false,
-                  });
-                } else {
-                  setMuteTarget(p);
-                }
-              }}
-            >
-              {p.mute ? (
-                <Bell className="h-4 w-4" />
-              ) : (
-                <BellOff className="h-4 w-4 text-muted-foreground" />
-              )}
-            </Button>
-          )}
-          {hiddenMutation.allowed && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={p.hidden ? "Unhide pattern" : "Hide pattern"}
-              title={
-                p.hidden
-                  ? "Unhide: store raw lines again and show it in listings"
-                  : "Hide: keep counting, but stop storing raw lines and drop it from listings"
-              }
-              onClick={(e) => {
-                e.stopPropagation();
-                hiddenMutation.mutate({
-                  streamId,
-                  patternId: p.id,
-                  hidden: !p.hidden,
-                });
-              }}
-            >
-              {p.hidden ? (
-                <Eye className="h-4 w-4" />
-              ) : (
-                <EyeOff className="h-4 w-4 text-muted-foreground" />
-              )}
-            </Button>
-          )}
-          {p.origin === "user" && deleteMutation.allowed && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Delete pattern"
-              onClick={(e) => {
-                e.stopPropagation();
-                void requestDelete(p);
-              }}
-            >
-              <Trash className="h-4 w-4 text-destructive" />
-            </Button>
-          )}
-        </div>
-      ),
-    },
-  ];
+                    hidden: !p.hidden,
+                  }),
+              },
+            ]
+          : []),
+        ...(p.origin === "user" && deleteMutation.allowed
+          ? [{ kind: "delete" as const, onClick: () => void requestDelete(p) }]
+          : []),
+      ],
+    }),
+  };
 
   const newPatternButton = canCreate ? (
     <Button size="sm" onClick={() => setBuilderOpen(true)}>
@@ -406,7 +356,6 @@ export function PatternsTab({
           columns={columns}
           getRowId={(p) => p.id}
           searchable
-          searchPlaceholder="Search templates..."
           defaultSort={{ columnId: "count", direction: "desc" }}
           onRowClick={(p) => onExplorePattern(p.id)}
           toolbar={toolbar}

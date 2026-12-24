@@ -22,6 +22,7 @@ import {
   QueryErrorState,
   Spinner,
   linkClass,
+  SectionCardAction,
 } from "@checkstack/ui";
 import { useApi, usePluginClient } from "@checkstack/frontend-api";
 import { countLabel, resolveRoute } from "@checkstack/common";
@@ -210,7 +211,7 @@ export const NotificationBell = () => {
             <Button
               variant="secondary"
               size="sm"
-              className="h-5 shrink-0 gap-0.5 px-1.5 text-[10px]"
+              className="h-5 shrink-0 gap-0.5 px-1.5 text-xs"
               onClick={(e: React.MouseEvent) => {
                 e.stopPropagation();
                 toggleExpanded(group.key);
@@ -270,13 +271,14 @@ export const NotificationBell = () => {
     );
 
   const footer = (
-    <Link
-      to={resolveRoute(notificationRoutes.routes.home)}
-      className="block w-full text-center text-sm text-primary hover:bg-hover transition-colors px-3 py-2"
-      onClick={handleClose}
-    >
-      View all notifications
-    </Link>
+    <div className="flex justify-center px-3 py-2">
+      <SectionCardAction
+        to={resolveRoute(notificationRoutes.routes.home)}
+        onClick={handleClose}
+      >
+        View all notifications
+      </SectionCardAction>
+    </div>
   );
 
   if (isMobile) {

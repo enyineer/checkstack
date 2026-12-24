@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { formatTimeZone } from "../time-zone-label";
 import { Link, useNavigate } from "react-router";
-import { Edit2, PhoneCall, Plus, Trash } from "lucide-react";
+import { PhoneCall, Plus } from "lucide-react";
 import {
   accessApiRef,
   readyData,
@@ -9,7 +9,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { resolveRoute, doneText } from "@checkstack/common";
+import { countLabel, resolveRoute, doneText } from "@checkstack/common";
 import {
   oncallAccess,
   oncallResourceTypes,
@@ -21,13 +21,11 @@ import {
   DataTable,
   EmptyState,
   LoadingSpinner,
+  linkClass,
   PageLayout,
   QueryBoundary,
-  RowAction,
-  RowActions,
   useConfirm,
-  type DataTableColumn,
-  Panel,
+  type ListColumns,
 } from "@checkstack/ui";
 import { OncallApi } from "../api";
 import { NATIVE_PROVIDER, providerLabel } from "../external-source.logic";
@@ -68,57 +66,38 @@ const SchedulesPageContent: React.FC = () => {
   const editHref = (id: string) =>
     resolveRoute(oncallRoutes.routes.scheduleEdit, { scheduleId: id });
 
-  const rowActions = (schedule: ScheduleSummary) =>
-    canAccess(schedule.id) ? (
-      <RowActions>
-        <RowAction
-          icon={Edit2}
-          label={`Edit ${schedule.name}`}
-          onClick={() => void navigate(editHref(schedule.id))}
-        />
-        <RowAction
-          icon={Trash}
-          label={`Delete ${schedule.name}`}
-          tone="danger"
-          onClick={() => void requestDelete(schedule)}
-        />
-      </RowActions>
-    ) : null;
-
-  const columns: DataTableColumn<ScheduleSummary>[] = [
-    {
-      id: "name",
-      header: "Schedule",
-      sortValue: (s) => s.name,
-      searchValue: (s) => s.name,
-      cell: (s) => (
-        <Link to={editHref(s.id)} className="font-medium hover:underline">
-          {s.name}
-        </Link>
-      ),
-    },
-    {
-      id: "zone",
-      header: "Time zone",
-      sortValue: (s) => s.timeZone,
-      cell: (s) => <span className="text-sm">{formatTimeZone({ timeZone: s.timeZone })}</span>,
-    },
-    {
-      id: "source",
-      header: "Rotation",
-      cell: (s) =>
-        s.providerId === NATIVE_PROVIDER ? (
-          <span className="text-sm">
-            {s.layerCount} {s.layerCount === 1 ? "layer" : "layers"}
-          </span>
-        ) : (
-          <span className="text-sm text-muted-foreground">
-            Mirrors {providerLabel({ providerId: s.providerId, providers })}
-          </span>
-        ),
-    },
-    { id: "actions", header: "", width: "6rem", cell: rowActions },
-  ];
+  const columns: ListColumns<ScheduleSummary> = {
+    name: { text: (s) => s.name, to: (s) => editHref(s.id) },
+    facts: [
+      {
+        id: "source",
+        header: "Rotation",
+        priority: "high",
+        card: true,
+        width: "12rem",
+        cell: (s) =>
+          s.providerId === NATIVE_PROVIDER
+            ? countLabel({ count: s.layerCount, singular: "layer" })
+            : `Mirrors ${providerLabel({ providerId: s.providerId, providers })}`,
+      },
+      {
+        id: "zone",
+        header: "Time zone",
+        priority: "medium",
+        card: true,
+        width: "14rem",
+        sortValue: (s) => s.timeZone,
+        cell: (s) => formatTimeZone({ timeZone: s.timeZone }),
+      },
+    ],
+    actions: (s) =>
+      canAccess(s.id)
+        ? {
+            primary: { kind: "edit", to: editHref(s.id) },
+            more: [{ kind: "delete", onClick: () => void requestDelete(s) }],
+          }
+        : undefined,
+  };
 
   const listEmpty = read.state === "ready" && schedules.length === 0;
 
@@ -150,7 +129,6 @@ const SchedulesPageContent: React.FC = () => {
             data={schedules}
             columns={columns}
             getRowId={(s) => s.id}
-            searchPlaceholder="Search schedules..."
             emptyState={
               <EmptyState
                 icon={<PhoneCall className="size-10" />}
@@ -168,24 +146,6 @@ const SchedulesPageContent: React.FC = () => {
                 }
               />
             }
-            renderMobileCard={(s) => (
-              <Panel>
-                <Link
-                  to={editHref(s.id)}
-                  className="font-medium hover:underline"
-                >
-                  {s.name}
-                </Link>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {formatTimeZone({ timeZone: s.timeZone })}
-                  {" - "}
-                  {s.providerId === NATIVE_PROVIDER
-                    ? `${s.layerCount} ${s.layerCount === 1 ? "layer" : "layers"}`
-                    : `Mirrors ${providerLabel({ providerId: s.providerId, providers })}`}
-                </div>
-                <div className="mt-2">{rowActions(s)}</div>
-              </Panel>
-            )}
           />
         )}
       </QueryBoundary>
@@ -193,7 +153,7 @@ const SchedulesPageContent: React.FC = () => {
         Escalation policies decide who is reached next when nobody answers:{" "}
         <Link
           to={resolveRoute(oncallRoutes.routes.policies)}
-          className="underline underline-offset-2"
+          className={linkClass}
         >
           manage escalation policies
         </Link>

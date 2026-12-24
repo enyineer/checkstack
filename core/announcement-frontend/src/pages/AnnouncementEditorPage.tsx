@@ -360,7 +360,6 @@ const AnnouncementEditorPageContent: React.FC = () => {
         <EditorSaveBar
           mode={mode}
           createLabel="Create announcement"
-          saveLabel="Save changes"
           summary={[
             `${messageSummary({ draft })}.`,
             `${placementSummary({ draft })}.`,

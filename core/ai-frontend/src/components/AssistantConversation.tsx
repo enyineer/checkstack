@@ -30,6 +30,7 @@ import {
   Spinner,
   CopyButton,
   IconButton,
+  DeleteIconButton,
   OptionCard,
   OptionCardGroup,
   Panel,
@@ -55,7 +56,6 @@ import {
   Sparkles,
   Send,
   Plus,
-  Trash,
   AlertCircle,
   RefreshCw,
   X,
@@ -998,12 +998,8 @@ export function AssistantConversation({
         <Plus className="h-4 w-4" />
       </Button>
       {conversationId ? (
-        <Button
-          size="icon"
-          variant="ghost"
-          className="h-8 w-8"
-          title="Delete chat"
-          aria-label="Delete chat"
+        <DeleteIconButton
+          label="Delete this chat"
           onClick={() => {
             const current = conversations.find((c) => c.id === conversationId);
             void requestDelete({
@@ -1011,9 +1007,7 @@ export function AssistantConversation({
               title: current?.title ?? null,
             });
           }}
-        >
-          <Trash className="h-4 w-4" />
-        </Button>
+        />
       ) : null}
     </div>
   ) : null;
@@ -1067,14 +1061,13 @@ export function AssistantConversation({
                     >
                       <span className="truncate">{c.title ?? "Untitled chat"}</span>
                     </Button>
-                    <IconButton
-                      label="Delete chat"
-                      icon={<Trash />}
+                    <DeleteIconButton
+                      label={`Delete chat ${c.title ?? "Untitled chat"}`}
                       size="sm"
                       onClick={() =>
                         void requestDelete({ id: c.id, title: c.title })
                       }
-                      className="opacity-0 hover:text-destructive focus:opacity-100 group-hover:opacity-100"
+                      className="opacity-0 focus:opacity-100 group-hover:opacity-100"
                     />
                   </div>
                 );

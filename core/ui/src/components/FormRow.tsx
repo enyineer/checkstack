@@ -113,7 +113,7 @@ export const FormRow: React.FC<FormRowProps> = ({
     </Label>
   );
   const hintNode = (hint !== undefined || more !== undefined) && (
-    <p className={cn("mt-0.5 text-muted-foreground", size === "sm" ? "text-[11px]" : "text-xs")}>
+    <p className="mt-0.5 text-xs text-muted-foreground">
       {hint}
       {more !== undefined && (
         <>
@@ -259,9 +259,9 @@ export const FieldGroup: React.FC<FieldGroupProps> = ({
 }) => (
   <section className={cn("space-y-3 border-b border-border pb-4 last:border-b-0", className)}>
     <div>
-      <h4 className="text-[11px] font-semibold text-muted-foreground">{title}</h4>
+      <h4 className="text-xs font-semibold text-muted-foreground">{title}</h4>
       {description !== undefined && (
-        <p className="text-[11px] text-muted-foreground">{description}</p>
+        <p className="text-xs text-muted-foreground">{description}</p>
       )}
     </div>
     {children}

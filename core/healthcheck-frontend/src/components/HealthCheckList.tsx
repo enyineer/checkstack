@@ -1,5 +1,4 @@
 import React from "react";
-import { Link } from "react-router";
 import {
   HealthCheckConfiguration,
   HealthCheckStrategyDto,
@@ -25,22 +24,17 @@ import {
   TableHeader,
   TableRow,
   Skeleton,
+  Badge,
   DataTable,
-  type DataTableColumn,
+  type ListColumns,
   type DataTableFacetControl,
   type DataTableFilterState,
-  RowActions,
-  RowAction,
-  RowActionMenu,
-  type RowActionMenuItem,
+  type RowActionSet,
   Card,
-  Panel,
-  StatusGlyph,
 } from "@checkstack/ui";
-import { Trash, Edit, Pause, Play } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import { useProvenanceLocks } from "@checkstack/gitops-frontend";
 import {
-  HEALTHCHECK_SEARCH_PLACEHOLDER,
   HEALTHCHECK_STATUS_OPTIONS,
   strategyFilterOptions,
 } from "./healthCheckFacets";
@@ -124,95 +118,100 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
   const rowKind = (config: HealthCheckConfiguration) =>
     checkRowKind({ paused: config.paused, rollup: rollups?.get(config.id) });
 
-  const columns: DataTableColumn<HealthCheckConfiguration>[] = [
-    {
+  const columns: ListColumns<HealthCheckConfiguration> = {
+    status: {
       id: "health",
-      header: "Status",
-      sortValue: (config) => STATUS_RANK[rowKind(config)],
-      cell: (config) => {
+      value: (config) => {
         const kind = rowKind(config);
-        return (
-          <span className="inline-flex items-center gap-2 whitespace-nowrap">
-            <StatusGlyph status={kind} />
-            {STATUS_WORD[kind]}
-          </span>
-        );
+        return { status: kind, word: STATUS_WORD[kind] };
       },
+      sortValue: (config) => STATUS_RANK[rowKind(config)],
     },
-    {
-      id: "name",
-      header: "Name",
-      cellClassName: "font-medium",
-      sortValue: (config) => config.name,
-      searchValue: (config) => config.name,
-      cell: (config) =>
-        canAccess(config.id) ? (
-          <Link
-            to={resolveRoute(healthcheckRoutes.routes.edit, {
-              configId: config.id,
-            })}
-            className="text-foreground hover:underline"
-          >
-            {config.name}
-          </Link>
-        ) : (
-          config.name
+    name: {
+      text: (config) => config.name,
+      // Only someone who may open the editor gets the link.
+      to: (config) =>
+        canAccess(config.id)
+          ? resolveRoute(healthcheckRoutes.routes.edit, { configId: config.id })
+          : undefined,
+      badge: (config) =>
+        getLock({ kind: "Healthcheck", entityId: config.id }).isLocked ? (
+          <Badge variant="outline">Managed in Git</Badge>
+        ) : undefined,
+    },
+    facts: [
+      {
+        id: "systems",
+        header: "Systems",
+        priority: "medium",
+        card: true,
+        numeric: true,
+        width: "6rem",
+        sortValue: (config) => rollups?.get(config.id)?.systemCount ?? 0,
+        cell: (config) => (
+          <span className="text-muted-foreground">
+            {rollups?.get(config.id)?.systemCount ?? 0}
+          </span>
         ),
-    },
-    {
-      id: "strategy",
-      header: "Type",
-      sortValue: (config) => getStrategyName(config),
-      // Options come from the strategy registry, so a newly installed strategy
-      // appears without a second list to maintain.
-      filterValue: (config) => config.strategyId,
-      filterOptions: strategyFilterOptions({ strategies }),
-      filterAnyLabel: "All types",
-      cellClassName: "text-muted-foreground",
-      cell: (config) => getStrategyName(config),
-    },
-    {
-      // Keeps the `status` facet id (URL `?status=active|paused`): the
-      // schedule column is where running vs paused is stated.
-      id: "status",
-      header: "Schedule",
-      sortValue: (config) => (config.paused ? -1 : config.intervalSeconds),
-      filterValue: (config) => (config.paused ? "paused" : "active"),
-      filterOptions: HEALTHCHECK_STATUS_OPTIONS,
-      filterAnyLabel: "Active and paused",
-      cellClassName: "whitespace-nowrap tabular-nums text-muted-foreground",
-      cell: (config) =>
-        scheduleLabel({ intervalSeconds: config.intervalSeconds, paused: config.paused }),
-    },
-    {
-      id: "systems",
-      header: "Systems",
-      headClassName: "numeric",
-      sortValue: (config) => rollups?.get(config.id)?.systemCount ?? 0,
-      cellClassName: "numeric text-muted-foreground",
-      cell: (config) => rollups?.get(config.id)?.systemCount ?? 0,
-    },
-    {
-      id: "actions",
-      header: "",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      cell: (config) => (
-        <HealthCheckActionButtons
-          config={config}
-          isLocked={
-            getLock({ kind: "Healthcheck", entityId: config.id }).isLocked
-          }
-          onEdit={onEdit}
-          onDelete={onDelete}
-          onPause={onPause}
-          onResume={onResume}
-          canManage={canAccess(config.id)}
-          canOperate={canOperate(config.id)}
+      },
+      {
+        id: "strategy",
+        header: "Type",
+        priority: "medium",
+        card: true,
+        width: "10rem",
+        sortValue: (config) => getStrategyName(config),
+        // Options come from the strategy registry, so a newly installed
+        // strategy appears without a second list to maintain.
+        filterValue: (config) => config.strategyId,
+        filterOptions: strategyFilterOptions({ strategies }),
+        cell: (config) => (
+          <span className="text-muted-foreground">{getStrategyName(config)}</span>
+        ),
+      },
+      {
+        // Keeps the `status` facet id (URL `?status=active|paused`): the
+        // schedule column is where running vs paused is stated.
+        id: "status",
+        header: "Schedule",
+        priority: "high",
+        card: true,
+        width: "9rem",
+        sortValue: (config) => (config.paused ? -1 : config.intervalSeconds),
+        filterValue: (config) => (config.paused ? "paused" : "active"),
+        filterOptions: HEALTHCHECK_STATUS_OPTIONS,
+        cell: (config) => (
+          <span className="whitespace-nowrap tabular-nums text-muted-foreground">
+            {scheduleLabel({
+              intervalSeconds: config.intervalSeconds,
+              paused: config.paused,
+            })}
+          </span>
+        ),
+      },
+    ],
+    actions: (config) => {
+      const controls = (
+        <FollowButton
+          target={healthCheckTarget}
+          resourceKey={config.id}
+          label={config.name}
+          compact
         />
-      ),
+      );
+      const actions = healthCheckActions({
+        config,
+        isLocked: getLock({ kind: "Healthcheck", entityId: config.id }).isLocked,
+        onEdit,
+        onDelete,
+        onPause,
+        onResume,
+        canManage: canAccess(config.id),
+        canOperate: canOperate(config.id),
+      });
+      return { ...actions, controls };
     },
-  ];
+  };
 
   return (
     <FollowStatesProvider items={followItems}>
@@ -221,33 +220,16 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
       data={configurations}
       columns={columns}
       getRowId={(config) => config.id}
-      // The Name/Strategy/Status columns declare their own search and filters;
-      // the assigned-system control comes in via `facets` because it has no row
+      // The Type and Schedule columns declare their own filters; the
+      // assigned-system control comes in via `facets` because it has no row
       // to read (it is applied server-side).
       facets={facets}
       filters={filters}
       onFiltersChange={onFiltersChange}
       onClearFilters={onClearFilters}
-      searchPlaceholder={HEALTHCHECK_SEARCH_PLACEHOLDER}
       // Alphabetical by name: the list used to be sorted before it reached the
       // table, and a stable reading order beats insertion order here.
       defaultSort={{ columnId: "name", direction: "asc" }}
-      renderMobileCard={(config) => (
-        <HealthCheckMobileCard
-          config={config}
-          kind={rowKind(config)}
-          strategyName={getStrategyName(config)}
-          isLocked={
-            getLock({ kind: "Healthcheck", entityId: config.id }).isLocked
-          }
-          onEdit={onEdit}
-          onDelete={onDelete}
-          onPause={onPause}
-          onResume={onResume}
-          canManage={canAccess(config.id)}
-          canOperate={canOperate(config.id)}
-        />
-      )}
     />
     </FollowStatesProvider>
   );
@@ -280,7 +262,9 @@ export const HealthCheckListSkeleton: React.FC<
               <TableHead>Name</TableHead>
               <TableHead>Type</TableHead>
               <TableHead>Schedule</TableHead>
-              <TableHead className="text-right" />
+              <TableHead className="text-right">
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -334,61 +318,7 @@ export const HealthCheckListSkeleton: React.FC<
   );
 };
 
-interface HealthCheckMobileCardProps {
-  config: HealthCheckConfiguration;
-  kind: ReturnType<typeof checkRowKind>;
-  strategyName: string;
-  isLocked: boolean;
-  onEdit: (config: HealthCheckConfiguration) => void;
-  onDelete: (id: string) => void;
-  onPause?: (id: string) => void;
-  onResume?: (id: string) => void;
-  canManage: boolean;
-  canOperate: boolean;
-}
-
-const HealthCheckMobileCard: React.FC<HealthCheckMobileCardProps> = ({
-  config,
-  kind,
-  strategyName,
-  isLocked,
-  onEdit,
-  onDelete,
-  onPause,
-  onResume,
-  canManage,
-  canOperate,
-}) => (
-  <Panel>
-    <div className="flex items-start justify-between gap-2">
-      <span className="truncate font-medium text-foreground">
-        {config.name}
-      </span>
-      <span className="inline-flex shrink-0 items-center gap-2 text-sm">
-        <StatusGlyph status={kind} />
-        {STATUS_WORD[kind]}
-      </span>
-    </div>
-    <div className="mt-1 text-xs text-muted-foreground">
-      {strategyName} &middot;{" "}
-      {scheduleLabel({ intervalSeconds: config.intervalSeconds, paused: config.paused }).toLowerCase()}
-    </div>
-    <div className="mt-3 flex justify-end gap-2">
-      <HealthCheckActionButtons
-        config={config}
-        isLocked={isLocked}
-        onEdit={onEdit}
-        onDelete={onDelete}
-        onPause={onPause}
-        onResume={onResume}
-        canManage={canManage}
-        canOperate={canOperate}
-      />
-    </div>
-  </Panel>
-);
-
-interface HealthCheckActionButtonsProps {
+interface HealthCheckActionsInput {
   config: HealthCheckConfiguration;
   isLocked: boolean;
   onEdit: (config: HealthCheckConfiguration) => void;
@@ -399,7 +329,8 @@ interface HealthCheckActionButtonsProps {
   canOperate: boolean;
 }
 
-const HealthCheckActionButtons: React.FC<HealthCheckActionButtonsProps> = ({
+/** What the caller may do with one check; each action on its own gate. */
+const healthCheckActions = ({
   config,
   isLocked,
   onEdit,
@@ -408,55 +339,38 @@ const HealthCheckActionButtons: React.FC<HealthCheckActionButtonsProps> = ({
   onResume,
   canManage,
   canOperate,
-}) => {
-  const menuItems: RowActionMenuItem[] = [];
-  if (canOperate && onPause && onResume) {
-    menuItems.push(
-      config.paused
-        ? {
-            label: "Resume checks",
+}: HealthCheckActionsInput): RowActionSet => {
+  const lockedReason = isLocked ? "Managed in Git" : undefined;
+  const edit = canManage
+    ? ({ kind: "edit", onClick: () => onEdit(config) } as const)
+    : undefined;
+  const pauseOrResume =
+    canOperate && onPause && onResume
+      ? config.paused
+        ? ({
+            label: "Resume",
             icon: Play,
-            disabled: isLocked,
+            disabledReason: lockedReason,
             onClick: () => onResume(config.id),
-          }
-        : {
-            label: "Pause checks",
+          } as const)
+        : ({
+            label: "Pause",
             icon: Pause,
-            disabled: isLocked,
+            disabledReason: lockedReason,
             onClick: () => onPause(config.id),
-          },
-    );
-  }
-  if (canManage) {
-    menuItems.push({
-      label: "Delete",
-      icon: Trash,
-      tone: "danger",
-      disabled: isLocked,
-      onClick: () => onDelete(config.id),
-    });
-  }
-  return (
-    <RowActions>
-      <FollowButton
-        target={healthCheckTarget}
-        resourceKey={config.id}
-        label={config.name}
-        compact
-      />
-      {canManage && (
-        <RowAction
-          icon={Edit}
-          label="Edit configuration"
-          onClick={() => onEdit(config)}
-          title={
-            isLocked
-              ? "View configuration (Managed by GitOps)"
-              : "Edit configuration"
-          }
-        />
-      )}
-      {menuItems.length > 0 && <RowActionMenu items={menuItems} />}
-    </RowActions>
-  );
+          } as const)
+      : undefined;
+  const remove = canManage
+    ? ({
+        kind: "delete",
+        disabledReason: lockedReason,
+        onClick: () => onDelete(config.id),
+      } as const)
+    : undefined;
+  return {
+    primary: edit ?? pauseOrResume,
+    more: [edit ? pauseOrResume : undefined, remove].filter(
+      (action) => action !== undefined,
+    ),
+  };
 };

@@ -27,6 +27,7 @@ import {
   Badge,
   Button,
   EmptyState,
+  linkClass,
   QueryBoundary,
   Select,
   SelectContent,
@@ -313,7 +314,7 @@ function ImportPlanRow({ entry }: { entry: BackstageImportPlanEntry }): React.Re
             href={entry.sourceUrl}
             target="_blank"
             rel="noreferrer"
-            className="underline underline-offset-2"
+            className={linkClass}
           >
             {entityDisplayName({ entityRef: entry.entityRef })}
           </a>
@@ -422,7 +423,7 @@ function TeamSyncPlanView({ plan }: { plan: TeamSyncPlan }): React.ReactElement 
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Team</TableHead>
+              <TableHead>Name</TableHead>
               <TableHead>Action</TableHead>
               <TableHead>Target</TableHead>
               <TableHead>Add</TableHead>

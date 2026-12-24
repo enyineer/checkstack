@@ -36,6 +36,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  linkClass,
 } from "@checkstack/ui";
 import { StateFilterGroup } from "../components/StateFilterGroup";
 import { ArtifactsTable } from "../components/ArtifactsTable";
@@ -275,7 +276,7 @@ const ArtifactsPageContent: React.FC = () => {
                         href={ARTIFACTS_DOCS_HREF}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-link underline underline-offset-2 hover:no-underline"
+                        className={linkClass}
                       >
                         Learn more about artifacts
                       </a>

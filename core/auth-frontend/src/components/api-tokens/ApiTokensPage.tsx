@@ -175,9 +175,9 @@ function TokenTable({
     <Table>
       <TableHeader>
         <TableRow>
+          <TableHead>Status</TableHead>
           <TableHead>Name</TableHead>
           <TableHead>Token</TableHead>
-          <TableHead>Status</TableHead>
           <TableHead>Last used</TableHead>
           <TableHead>Expires</TableHead>
           <TableHead className="w-0">
@@ -190,12 +190,12 @@ function TokenTable({
           const status = tokenStatusDisplay({ token, now });
           return (
             <TableRow key={token.id}>
+              <TableCell>
+                <StatusBadge status={status.status} size="sm" label={status.label} />
+              </TableCell>
               <TableCell className="font-bold">{token.name}</TableCell>
               <TableCell className="font-mono text-xs text-muted-foreground">
                 {token.prefix}...
-              </TableCell>
-              <TableCell>
-                <StatusBadge status={status.status} size="sm" label={status.label} />
               </TableCell>
               <TableCell className="text-muted-foreground">
                 {token.lastUsedAt

@@ -51,6 +51,8 @@ import {
   Panel,
   Subheading,
   linkClass,
+  CancelButton,
+  DeleteIconButton,
 } from "@checkstack/ui";
 import { ImpactBadge } from "./ImpactBadge";
 import { useNeighborStatuses } from "./useNeighborStatuses";
@@ -58,7 +60,6 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   Plus,
-  Trash,
   Settings2,
   Check,
   X,
@@ -330,14 +331,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId }) => {
           />
           {createError && <CycleErrorDisplay error={createError} />}
           <div className="flex gap-2 justify-end">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setIsAdding(false)}
-            >
-              Cancel
-            </Button>
+            <CancelButton size="sm" onClick={() => setIsAdding(false)} />
             <Button
               type="button"
               size="sm"
@@ -574,15 +568,10 @@ function DependencyRow({
         </FormError>
         {updateError && <CycleErrorDisplay error={updateError} />}
         <div className="flex gap-2 justify-end">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={handleCancel}
-          >
+          <CancelButton size="sm" onClick={handleCancel}>
             <X className="h-3.5 w-3.5 mr-1" />
             Cancel
-          </Button>
+          </CancelButton>
           <Button
             type="button"
             size="sm"
@@ -590,7 +579,7 @@ function DependencyRow({
             disabled={isUpdating}
           >
             <Check className="h-3.5 w-3.5 mr-1" />
-            {isUpdating ? "Saving..." : "Save"}
+            {isUpdating ? "Saving..." : "Save changes"}
           </Button>
         </div>
       </Panel>
@@ -660,11 +649,8 @@ function DependencyRow({
               {dependency.healthCheckRules.length === 1 ? "" : "s"}
             </Badge>
           )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7"
+        <DeleteIconButton
+          label={`Delete dependency with ${systemName}`}
           disabled={isLocked || isReadOnly}
           title={
             isLocked
@@ -677,9 +663,7 @@ function DependencyRow({
             e.stopPropagation();
             onDelete();
           }}
-        >
-          <Trash className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
-        </Button>
+        />
       </div>
     </div>
   );

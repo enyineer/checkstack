@@ -7,6 +7,7 @@ import {
 } from "@checkstack/automation-common";
 import {
   Button,
+  CancelButton,
   Label,
   ResultViewer,
   StepTestDrawer,
@@ -148,9 +149,7 @@ export const StepTestPanel: React.FC<{
               >
                 Yes, run it for real
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
-                Cancel
-              </Button>
+              <CancelButton size="sm" onClick={() => setConfirming(false)} />
             </div>
             )}
           </>

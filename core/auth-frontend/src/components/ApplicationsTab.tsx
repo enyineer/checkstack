@@ -1,14 +1,8 @@
 import React, { useState } from "react";
 import {
-  Card,
-  CardHeader,
-  CardHeaderRow,
-  CardTitle,
-  CardContent,
   DataTable,
-  type DataTableColumn,
-  RowActions,
-  RowAction,
+  type ListColumns,
+  timeColumn,
   Button,
   Checkbox,
   Input,
@@ -24,16 +18,14 @@ import {
   DialogFooter,
   FormError,
   FormRow,
-  formatDate,
   QueryErrorState,
   Label,
   EmptyState,
   DialogCancel,
   CopyableValue,
-  NoValue,
 } from "@checkstack/ui";
 import { extractErrorMessage, doneText, requiredMessage } from "@checkstack/common";
-import { Plus, Trash, RotateCcw } from "lucide-react";
+import { Plus, RotateCcw } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import type { Role } from "../api";
@@ -185,128 +177,93 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
 
   const appList = applications as Application[];
 
-  const columns: DataTableColumn<Application>[] = [
-    {
+  const columns: ListColumns<Application> = {
+    name: {
       id: "application",
-      header: "Application",
-      sortValue: (app) => app.name,
-      searchValue: (app) => `${app.name} ${app.description ?? ""}`,
-      cell: (app) => <ApplicationIdentity app={app} />,
+      text: (app) => app.name,
+      description: (app) => app.description,
+      searchValue: (app) => app.description,
     },
-    {
-      id: "roles",
-      header: "Roles",
-      cell: (app) => (
-        <ApplicationRoles
-          app={app}
-          roles={roles}
-          canManageApplications={canManageApplications}
-          onToggleRole={handleToggleApplicationRole}
-        />
-      ),
-    },
-    {
-      id: "lastUsed",
-      header: "Last used",
-      sortValue: (app) =>
-        app.lastUsedAt ? new Date(app.lastUsedAt).getTime() : null,
-      cell: (app) => <ApplicationLastUsed lastUsedAt={app.lastUsedAt} />,
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      cell: (app) => (
-        <ApplicationActions
-          app={app}
-          onRegenerate={(app) => void handleRegenerateSecret(app)}
-          onDelete={(id) => void handleDeleteApplication(id)}
-        />
-      ),
-    },
-  ];
+    facts: [
+      {
+        id: "roles",
+        header: "Roles",
+        priority: "high",
+        card: true,
+        width: "14rem",
+        cell: (app) => (
+          <ApplicationRoles
+            app={app}
+            roles={roles}
+            canManageApplications={canManageApplications}
+            onToggleRole={handleToggleApplicationRole}
+          />
+        ),
+      },
+      timeColumn({
+        id: "lastUsed",
+        header: "Last used",
+        value: (app) => app.lastUsedAt,
+        empty: "Never",
+      }),
+    ],
+    actions: (app) => ({
+      primary: {
+        label: "Replace secret",
+        icon: RotateCcw,
+        onClick: () => void handleRegenerateSecret({ id: app.id, name: app.name }),
+      },
+      more: [{ kind: "delete", onClick: () => void handleDeleteApplication(app.id) }],
+    }),
+  };
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardHeaderRow>
-            <CardTitle>External applications</CardTitle>
-            {canManageApplications && (
-              <Button onClick={() => setCreateAppDialogOpen(true)} size="sm">
+      <p className="mb-3 text-sm text-muted-foreground">
+        External applications use API keys to authenticate with the Checkstack
+        API. The secret is shown only once, when you create it. Store it
+        securely.
+      </p>
+
+      {applicationsRead.state === "loading" ? (
+        <div className="flex justify-center py-4">
+          <LoadingSpinner />
+        </div>
+      ) : applicationsRead.state === "error" ? (
+        <QueryErrorState
+          error={applicationsRead.error}
+          onRetry={() => void applicationsRead.refetch()}
+          resource="applications"
+        />
+      ) : applicationsRead.state === "ready" ? (
+        <DataTable
+          noun={{ singular: "application", plural: "applications" }}
+          data={appList}
+          columns={columns}
+          getRowId={(app) => app.id}
+          defaultSort={{ columnId: "application", direction: "asc" }}
+          toolbar={
+            canManageApplications ? (
+              <Button onClick={() => setCreateAppDialogOpen(true)}>
                 <Plus className="h-4 w-4 mr-2" />
                 New application
               </Button>
-            )}
-          </CardHeaderRow>
-        </CardHeader>
-        <CardContent>
-          <Alert tone="info" className="mb-4">
-            <AlertDescription>
-              External applications use API keys to authenticate with the
-              Checkstack API. The secret is shown only once, when you
-              create it. Store it securely.
-            </AlertDescription>
-          </Alert>
-
-          {applicationsRead.state === "loading" ? (
-            <div className="flex justify-center py-4">
-              <LoadingSpinner />
-            </div>
-          ) : applicationsRead.state === "error" ? (
-            <QueryErrorState
-              error={applicationsRead.error}
-              onRetry={() => void applicationsRead.refetch()}
-              resource="applications"
+            ) : undefined
+          }
+          emptyState={
+            <EmptyState
+              title="No applications yet"
+              description="Applications let scripts and other tools use the Checkstack API with their own secret."
             />
-          ) : applicationsRead.state === "ready" ? (
-            <DataTable
-              noun={{ singular: "application", plural: "applications" }}
-              data={appList}
-              columns={columns}
-              getRowId={(app) => app.id}
-              searchPlaceholder="Search applications..."
-              defaultSort={{ columnId: "application", direction: "asc" }}
-              emptyState={
-                <EmptyState
-                  title="No applications yet"
-                  description="Applications let scripts and other tools use the Checkstack API with their own secret."
-                />
-              }
-              renderMobileCard={(app) => (
-                <Card className="p-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <ApplicationIdentity app={app} />
-                    <ApplicationLastUsed lastUsedAt={app.lastUsedAt} />
-                  </div>
-                  <div className="mt-3">
-                    <ApplicationRoles
-                      app={app}
-                      roles={roles}
-                      canManageApplications={canManageApplications}
-                      onToggleRole={handleToggleApplicationRole}
-                    />
-                  </div>
-                  <div className="mt-3">
-                    <ApplicationActions
-                      app={app}
-                      onRegenerate={(app) => void handleRegenerateSecret(app)}
-                      onDelete={(id) => void handleDeleteApplication(id)}
-                    />
-                  </div>
-                </Card>
-              )}
-            />
-          ) : undefined}
+          }
+        />
+      ) : undefined}
 
-          {!canManageApplications && (
-            <p className="text-xs text-muted-foreground mt-4">
-              You don't have access to manage applications.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+      {!canManageApplications && (
+        <p className="text-xs text-muted-foreground mt-4">
+          You don't have access to manage applications.
+        </p>
+      )}
 
       {/* New Secret Display Dialog */}
       <Dialog
@@ -429,28 +386,6 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   );
 };
 
-const ApplicationIdentity: React.FC<{ app: Application }> = ({ app }) => (
-  <div className="flex flex-col min-w-0">
-    <span className="font-medium truncate">{app.name}</span>
-    {app.description && (
-      <span className="text-xs text-muted-foreground truncate">
-        {app.description}
-      </span>
-    )}
-  </div>
-);
-
-const ApplicationLastUsed: React.FC<{
-  lastUsedAt?: Date | null;
-}> = ({ lastUsedAt }) =>
-  lastUsedAt ? (
-    <span className="text-sm whitespace-nowrap">
-      {formatDate(lastUsedAt)}
-    </span>
-  ) : (
-    <NoValue word="Never" className="text-xs" />
-  );
-
 const ApplicationRoles: React.FC<{
   app: Application;
   roles: Role[];
@@ -477,25 +412,4 @@ const ApplicationRoles: React.FC<{
         </div>
       ))}
   </div>
-);
-
-const ApplicationActions: React.FC<{
-  app: Application;
-  onRegenerate: (target: { id: string; name: string }) => void;
-  onDelete: (id: string) => void;
-}> = ({ app, onRegenerate, onDelete }) => (
-  <RowActions>
-    <RowAction
-      icon={RotateCcw}
-      label={`Replace the secret of ${app.name}`}
-      title="Replace secret"
-      onClick={() => onRegenerate({ id: app.id, name: app.name })}
-    />
-    <RowAction
-      icon={Trash}
-      label={`Delete ${app.name}`}
-      tone="danger"
-      onClick={() => onDelete(app.id)}
-    />
-  </RowActions>
 );

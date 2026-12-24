@@ -165,7 +165,7 @@ export const HealthCheckOverviewRow: React.FC<{
             rows (nothing to explain) and for orphaned slices (no longer live). */}
         {!item.paused && !item.isOrphaned && item.state !== "healthy" && (
           <span
-            className="text-[11px] leading-none text-muted-foreground"
+            className="text-xs leading-none text-muted-foreground"
             title={
               item.lastSuccessfulRunAt
                 ? `Last healthy run: ${formatDateTime(item.lastSuccessfulRunAt)}`
@@ -183,7 +183,7 @@ export const HealthCheckOverviewRow: React.FC<{
           <span className="text-lg font-semibold leading-none tabular-nums text-foreground">
             {healthyCount}/{historyLength}
           </span>
-          <span className="mt-0.5 block text-[10px] text-muted-foreground">
+          <span className="mt-0.5 block text-xs text-muted-foreground">
             healthy
           </span>
         </div>
@@ -212,7 +212,7 @@ export const HealthCheckOverviewRow: React.FC<{
         <span className="block text-xs text-foreground">
           {item.lastRunAt ? formatRelativeTime(item.lastRunAt) : "No run"}
         </span>
-        <span className="mt-0.5 block text-[10px] text-muted-foreground">last run</span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">last run</span>
       </span>
     </RowButton>
   );

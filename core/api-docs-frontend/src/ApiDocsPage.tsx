@@ -8,7 +8,7 @@ import {
   CardHeader,
   CardTitle,
   CopyableValue,
-  Input,
+  SearchInput,
   QueryErrorState,
   MarkdownBlock,
   SegmentedControl,
@@ -22,7 +22,7 @@ import {
   Toggle,
   cn,
   IdText,
-  Label,
+  linkClass,
   CopyButton,
   Disclosure,
   EmptyState,
@@ -205,7 +205,7 @@ function OverviewView({
             {overview.totals.external} accept an application key
             {overview.totals.deprecated > 0 ? `; ${overview.totals.deprecated} deprecated` : ""}. The
             machine-readable{" "}
-            <a className="text-link underline" href="/api/openapi.json" target="_blank" rel="noreferrer">
+            <a className={linkClass} href="/api/openapi.json" target="_blank" rel="noreferrer">
               OpenAPI document
             </a>{" "}
             is served at <code className="font-mono">/api/openapi.json</code> (it needs your session or key).
@@ -410,15 +410,10 @@ export function ApiDocsPage() {
             <>
               <Panel className="flex flex-wrap items-end gap-3">
                 <div className="min-w-56 flex-1">
-                  <Label htmlFor="api-search" className="font-normal leading-normal mb-1 block text-xs text-muted-foreground">
-                    Search endpoints
-                  </Label>
-                  <Input
-                    id="api-search"
-                    type="search"
+                  <SearchInput
+                    what="endpoints"
                     value={filters.query}
-                    onChange={(event) => update({ query: event.target.value })}
-                    placeholder="Name or description, e.g. create incident"
+                    onValueChange={(query) => update({ query })}
                   />
                 </div>
                 <div className="w-48">
@@ -433,7 +428,7 @@ export function ApiDocsPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={ALL_PLUGINS}>All plugins</SelectItem>
+                      <SelectItem value={ALL_PLUGINS}>Any plugin</SelectItem>
                       {(overview?.plugins ?? []).map((plugin) => (
                         <SelectItem key={plugin.id} value={plugin.id}>
                           {plugin.title}

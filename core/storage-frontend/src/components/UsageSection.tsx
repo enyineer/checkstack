@@ -1,7 +1,7 @@
 import React from "react";
-import { Trash2 } from "lucide-react";
 import type { AdapterInfo, NamespaceInfo } from "@checkstack/storage-common";
 import {
+  ActionIcon,
   Badge,
   Button,
   formatBytes,
@@ -106,7 +106,7 @@ export const UsageSection: React.FC<UsageSectionProps> = ({
               disabled={!namespace.gcAvailable || busy}
               onClick={() => onCleanUp({ namespace })}
             >
-              <Trash2 className="size-4" aria-hidden />
+              <ActionIcon kind="delete" />
               Clean up unused files
             </Button>
             {!namespace.gcAvailable && (

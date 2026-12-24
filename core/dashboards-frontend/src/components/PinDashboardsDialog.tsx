@@ -122,7 +122,6 @@ export const PinDashboardsDialog: React.FC<{
             mode="multiple"
             noun="dashboard"
             ariaLabel="Dashboards to pin"
-            placeholder="Search dashboards…"
             value={picked}
             onValueChange={(next) => setPicked(capPicked({ next, room }))}
             disabled={room === 0}

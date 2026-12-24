@@ -78,7 +78,7 @@ export const SystemCreatePage: React.FC = () => {
     { systemId: cloneFrom ?? "" },
     { enabled: !!cloneFrom, gcTime: 0 },
   );
-  const title = cloneFrom ? "Clone system" : "New system";
+  const title = cloneFrom ? "Duplicate system" : "New system";
 
   if (cloneFrom) {
     if (isObjectMissing(sourceRead)) {
@@ -94,7 +94,7 @@ export const SystemCreatePage: React.FC = () => {
         <PageLayout title={title}>
           <QueryErrorState
             error={sourceRead.error}
-            resource="the system to clone"
+            resource="the system to duplicate"
             onRetry={() => void sourceRead.refetch()}
           />
         </PageLayout>
@@ -197,7 +197,7 @@ const SystemCreateForm: React.FC<{
 
   return (
     <PageLayout
-      title={cloning ? "Clone system" : "New system"}
+      title={cloning ? "Duplicate system" : "New system"}
       subtitle="A system is one thing you monitor: a service, an API or a site."
       maxWidth="full"
       loading={createSystem.accessLoading}
@@ -216,7 +216,7 @@ const SystemCreateForm: React.FC<{
                 <Copy className="h-4 w-4" />
               </AlertIcon>
               <AlertContent>
-                <AlertTitle>Cloned from {source.name}</AlertTitle>
+                <AlertTitle>Copied from {source.name}</AlertTitle>
                 <AlertDescription>{CLONE_SCOPE_NOTE}</AlertDescription>
               </AlertContent>
             </Alert>

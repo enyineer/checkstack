@@ -137,10 +137,10 @@ test.describe("Cache admin", () => {
       page.getByText("Per-instance cache: single instance only", { exact: true }),
     ).toBeVisible();
 
-    // The always-present save control. Admin has manage access, so it is
-    // enabled (label is "Save configuration" when idle).
-    const save = page.getByRole("button", { name: "Save configuration" });
+    // The always-present save control. Nothing is edited yet, so it is off and
+    // says so.
+    const save = page.getByRole("button", { name: "No changes" });
     await expect(save).toBeVisible();
-    await expect(save).toBeEnabled();
+    await expect(save).toBeDisabled();
   });
 });

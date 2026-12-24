@@ -53,7 +53,7 @@ export const ClauseList: React.FC<{
         <li
           key={clauseIndex}
           className={cn(
-            "space-y-0.5 font-mono text-[11px]",
+            "space-y-0.5 font-mono text-xs",
             depth > 0 && "border-l border-border pl-2",
             INDENT_CLASS[Math.min(depth, INDENT_CLASS.length - 1)],
           )}

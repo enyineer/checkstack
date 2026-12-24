@@ -638,7 +638,7 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
           {items[selectedIndex]?.description && (
             <p
               data-testid="template-completion-description"
-              className="sticky bottom-0 border-t border-border bg-popover px-3 py-1.5 text-[11px] leading-snug text-muted-foreground whitespace-normal"
+              className="sticky bottom-0 border-t border-border bg-popover px-3 py-1.5 text-xs leading-snug text-muted-foreground whitespace-normal"
             >
               {items[selectedIndex]?.description}
             </p>

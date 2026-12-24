@@ -15,6 +15,7 @@ import {
   Label,
   SegmentedControl,
   DialogCancel,
+  linkClass,
   Alert,
   CodeBlock,
   CopyableValue,
@@ -158,7 +159,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
                     href={docsPath({ slug: APP_DOC_SLUGS.satelliteImages })}
                     target="_blank"
                     rel="noreferrer"
-                    className="underline"
+                    className={linkClass}
                   >
                     Which image do I need?
                   </a>
@@ -181,7 +182,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
                     href={docsPath({ slug: APP_DOC_SLUGS.scriptSandbox })}
                     target="_blank"
                     rel="noreferrer"
-                    className="underline"
+                    className={linkClass}
                   >
                     Learn more
                   </a>

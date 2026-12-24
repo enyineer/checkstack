@@ -1,6 +1,7 @@
 import React from "react";
-import { Plus, Trash, KeyRound, Search, AlertTriangle } from "lucide-react";
+import { Plus, KeyRound, Search, AlertTriangle } from "lucide-react";
 import { Button } from "../Button";
+import { DeleteIconButton } from "../IconButton";
 import { Input } from "../Input";
 import { Popover, PopoverAnchor, PopoverContent } from "../Popover";
 import { usePerformance } from "../PerformanceProvider";
@@ -121,20 +122,15 @@ export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
                   />
                 </div>
               </div>
-              <Button
+              <DeleteIconButton
                 type="button"
-                variant="ghost"
-                size="icon"
                 onClick={() => {
                   const next = [...rows];
                   next.splice(index, 1);
                   notify(next);
                 }}
-                aria-label={`Remove secret mapping ${index + 1}`}
-                className="shrink-0 text-destructive"
-              >
-                <Trash className="h-4 w-4" />
-              </Button>
+                label={`Remove secret mapping ${index + 1}`}
+              />
             </div>
             {isUnknown && (
               <p className="flex items-center gap-1 pl-1 text-xs text-destructive">

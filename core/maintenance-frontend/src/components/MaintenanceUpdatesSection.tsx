@@ -17,14 +17,17 @@ import {
   maintenanceResourceTypes,
 } from "@checkstack/maintenance-common";
 import {
+  ActionIcon,
   Button,
+  DeleteIconButton,
+  IconButton,
   StatusUpdateTimeline,
   TimelineDot,
   statusKindStyles,
   useConfirm,
   VisibilityBadge,
 } from "@checkstack/ui";
-import { Plus, MessageSquare, Pencil, Trash} from "lucide-react";
+import { Plus, MessageSquare } from "lucide-react";
 import { MaintenanceUpdateForm } from "./MaintenanceUpdateForm";
 import {
   getMaintenanceStatusBadge,
@@ -201,26 +204,21 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
             ? (u) =>
                 canEditUpdate(u) ? (
                   <div className="flex items-center gap-0.5">
-                    <Button
-                      variant="ghost"
+                    <IconButton
                       size="sm"
-                      aria-label="Edit update"
+                      icon={<ActionIcon kind="edit" className="" />}
+                      label="Edit update"
                       onClick={() => {
                         setEditingUpdate(u);
                         setShowUpdateForm(false);
                       }}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
+                    />
                     {canManage && (
-                      <Button
-                        variant="ghost"
+                      <DeleteIconButton
                         size="sm"
-                        aria-label="Delete update"
+                        label="Delete update"
                         onClick={() => void requestDeleteUpdate(u)}
-                      >
-                        <Trash className="h-3.5 w-3.5" />
-                      </Button>
+                      />
                     )}
                   </div>
                 ) : undefined

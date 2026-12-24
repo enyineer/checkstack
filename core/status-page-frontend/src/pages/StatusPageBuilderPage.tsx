@@ -37,6 +37,7 @@ import {
   CopyableValue,
   Disclosure,
   EmptyHint,
+  DeleteIconButton,
   IconButton,
   Panel,
   StatusBadge,
@@ -51,7 +52,6 @@ import {
 import {
   ArrowUp,
   ArrowDown,
-  Trash,
   Plus,
   Save,
   Send,
@@ -205,7 +205,7 @@ const CustomDomainSection: React.FC<{
           onClick={onSet}
           disabled={busy || trimmed.length === 0 || unchanged}
         >
-          Save
+          Set domain
         </Button>
       </div>
 
@@ -253,7 +253,7 @@ const CustomDomainSection: React.FC<{
                   href={`https://${customDomain.domain}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium text-foreground hover:text-link hover:underline"
+                  className={cn(linkClass, "font-medium")}
                 >
                   https://{customDomain.domain}
                 </a>
@@ -430,7 +430,6 @@ const SubscribersSection: React.FC<{
             value={quotaEditor.form}
             onValueChange={(value) => quotaEditor.setForm(value)}
             onSubmit={onSaveQuota}
-            submitLabel="Save limit"
             saveBar="static"
             idPrefix="subscriber-rate-limit"
           />
@@ -480,7 +479,7 @@ const SubscribersSection: React.FC<{
                   <span className="min-w-0 truncate">{s.email}</span>
                   <Badge
                     variant={s.verified ? "secondary" : "outline"}
-                    className="text-[10px]"
+                    className="text-xs"
                   >
                     {s.verified ? "Verified" : "Pending"}
                   </Badge>
@@ -489,12 +488,10 @@ const SubscribersSection: React.FC<{
                   {describeSubscriberScope({ subscriber: s, categoryLabels })}
                 </span>
               </div>
-              <IconButton
+              <DeleteIconButton
                 onClick={() => onRemove(s.id)}
                 disabled={removeMutation.isPending}
                 label={`Remove ${s.email}`}
-                icon={<Trash />}
-                className="hover:text-destructive"
               />
             </li>
           ))}
@@ -902,7 +899,7 @@ export const StatusPageBuilderPage: React.FC = () => {
               onClick={save}
               disabled={busy || !dirty}
             >
-              <Save className="mr-1.5 h-4 w-4" /> Save draft
+              <Save className="mr-1.5 h-4 w-4" /> Save changes
             </Button>
             {canPublish && (
               <Button size="sm" onClick={publish} disabled={busy}>
@@ -950,7 +947,7 @@ export const StatusPageBuilderPage: React.FC = () => {
             )}
           >
             <p className="text-xs text-muted-foreground">
-              <strong>Save draft</strong> stores your changes privately. The
+              <strong>Save changes</strong> stores your edits privately as a draft. The
               custom domain and email subscriber settings below are not part of
               the draft: they apply as soon as you change them.
               {canPublish ? (
@@ -1103,13 +1100,11 @@ export const StatusPageBuilderPage: React.FC = () => {
                           label="Move down"
                           icon={<ArrowDown />}
                         />
-                        <IconButton
+                        <DeleteIconButton
                           onClick={() =>
                             setBlocks(blocks.filter((b) => b.id !== block.id))
                           }
-                          label="Remove"
-                          icon={<Trash />}
-                          className="hover:text-destructive"
+                          label="Remove block"
                         />
                       </>
                     }
@@ -1289,7 +1284,7 @@ const PreviewBlock: React.FC<{
 };
 
 /**
- * Marks a section that saves on its own, outside Save draft / Publish (UX
+ * Marks a section that saves on its own, outside Save changes / Publish (UX
  * critic M8: four save models with no hint which one Publish includes).
  */
 const AppliesImmediately: React.FC = () => (

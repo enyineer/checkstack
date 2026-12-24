@@ -36,7 +36,7 @@ describe("ArtifactsTable", () => {
     const headers = within(table)
       .getAllByRole("columnheader")
       .map((header) => header.textContent);
-    expect(headers).toEqual(["Details", "Type", "Key", "State", "Created", "Run"]);
+    expect(headers).toEqual(["Details", "Status", "Type", "Key", "Created", "Actions"]);
     expect(
       within(table).getByRole("link", { name: "checkout-api" }).getAttribute("href"),
     ).toBe("/systems/sys-1");

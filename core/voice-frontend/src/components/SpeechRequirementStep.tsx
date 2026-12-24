@@ -15,6 +15,7 @@ import {
   AlertTitle,
   Badge,
   LoadingSpinner,
+  linkClass,
   QueryErrorState,
   SectionCard,
 } from "@checkstack/ui";
@@ -146,7 +147,7 @@ export function SpeechRequirementStepView({
       )}
 
       <p className="text-xs text-muted-foreground">
-        <a href="#speech" className="underline underline-offset-2">
+        <a href="#speech" className={linkClass}>
           Browse the full speech library
         </a>{" "}
         for other engines, your own speech server or a cloud option.

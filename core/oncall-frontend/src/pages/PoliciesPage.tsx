@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
-import { Link, useNavigate } from "react-router";
-import { Edit2, ListOrdered, Plus, Trash } from "lucide-react";
+import { useNavigate } from "react-router";
+import { ListOrdered, Plus } from "lucide-react";
 import {
   accessApiRef,
   readyData,
@@ -22,11 +22,8 @@ import {
   LoadingSpinner,
   PageLayout,
   QueryBoundary,
-  RowAction,
-  RowActions,
   useConfirm,
-  type DataTableColumn,
-  Panel,
+  type ListColumns,
 } from "@checkstack/ui";
 import { OncallApi } from "../api";
 
@@ -64,50 +61,32 @@ const PoliciesPageContent: React.FC = () => {
   const editHref = (id: string) =>
     resolveRoute(oncallRoutes.routes.policyEdit, { policyId: id });
 
-  const rowActions = (policy: EscalationPolicy) =>
-    canAccess(policy.id) ? (
-      <RowActions>
-        <RowAction
-          icon={Edit2}
-          label={`Edit ${policy.name}`}
-          onClick={() => void navigate(editHref(policy.id))}
-        />
-        <RowAction
-          icon={Trash}
-          label={`Delete ${policy.name}`}
-          tone="danger"
-          onClick={() => void requestDelete(policy)}
-        />
-      </RowActions>
-    ) : null;
-
-  const columns: DataTableColumn<EscalationPolicy>[] = [
-    {
-      id: "name",
-      header: "Policy",
-      sortValue: (p) => p.name,
-      searchValue: (p) => p.name,
-      cell: (p) => (
-        <Link to={editHref(p.id)} className="font-medium hover:underline">
-          {p.name}
-        </Link>
-      ),
-    },
-    {
-      id: "levels",
-      header: "Levels",
-      sortValue: (p) => p.levels.length,
-      cell: (p) => (
-        <span className="text-sm">
-          {p.levels.length} {p.levels.length === 1 ? "level" : "levels"}
-          {p.repeatCount > 0
-            ? `, repeated ${p.repeatCount === 1 ? "once" : countLabel({ count: p.repeatCount, singular: "time" })}`
-            : ""}
-        </span>
-      ),
-    },
-    { id: "actions", header: "", width: "6rem", cell: rowActions },
-  ];
+  const columns: ListColumns<EscalationPolicy> = {
+    name: { text: (p) => p.name, to: (p) => editHref(p.id) },
+    facts: [
+      {
+        id: "levels",
+        header: "Levels",
+        priority: "high",
+        card: true,
+        width: "14rem",
+        sortValue: (p) => p.levels.length,
+        cell: (p) =>
+          `${countLabel({ count: p.levels.length, singular: "level" })}${
+            p.repeatCount > 0
+              ? `, repeated ${p.repeatCount === 1 ? "once" : countLabel({ count: p.repeatCount, singular: "time" })}`
+              : ""
+          }`,
+      },
+    ],
+    actions: (p) =>
+      canAccess(p.id)
+        ? {
+            primary: { kind: "edit", to: editHref(p.id) },
+            more: [{ kind: "delete", onClick: () => void requestDelete(p) }],
+          }
+        : undefined,
+  };
 
   const listEmpty = read.state === "ready" && policies.length === 0;
 
@@ -139,7 +118,6 @@ const PoliciesPageContent: React.FC = () => {
             data={policies}
             columns={columns}
             getRowId={(p) => p.id}
-            searchPlaceholder="Search policies..."
             emptyState={
               <EmptyState
                 icon={<ListOrdered className="size-10" />}
@@ -157,17 +135,6 @@ const PoliciesPageContent: React.FC = () => {
                 }
               />
             }
-            renderMobileCard={(p) => (
-              <Panel>
-                <Link
-                  to={editHref(p.id)}
-                  className="font-medium hover:underline"
-                >
-                  {p.name}
-                </Link>
-                <div className="mt-2">{rowActions(p)}</div>
-              </Panel>
-            )}
           />
         )}
       </QueryBoundary>

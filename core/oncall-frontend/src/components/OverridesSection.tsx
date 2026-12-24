@@ -1,8 +1,8 @@
 import React, { useState } from "react";
-import { Trash2 } from "lucide-react";
 import { extractErrorMessage, doneText } from "@checkstack/common";
 import {
   Button,
+  DeleteIconButton,
   DateTimePicker,
   FormError,
   Label,
@@ -119,11 +119,10 @@ export const OverridesSection: React.FC<{
                 })}
               </span>
               {remove.allowed && (
-                <Button
+                <DeleteIconButton
                   type="button"
-                  variant="ghost"
                   size="sm"
-                  aria-label={`Delete the override for ${nameOf(override.userId)}`}
+                  label={`Delete the override for ${nameOf(override.userId)}`}
                   disabled={remove.isPending}
                   onClick={async () => {
                     const ok = await confirm.confirmDelete({
@@ -134,9 +133,7 @@ export const OverridesSection: React.FC<{
                     if (ok)
                       remove.mutate({ scheduleId, overrideId: override.id });
                   }}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+                />
               )}
             </li>
           ))}

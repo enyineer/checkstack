@@ -12,7 +12,8 @@ import {
   HeartbeatAxis,
   HeartbeatStrip,
   Panel,
-  Subheading,
+  SectionCard,
+  SectionCardAction,
   QueryErrorState,
   StatusGlyph,
   useNow,
@@ -168,22 +169,13 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
   if (!checks || checks.length === 0) return null;
 
   return (
-    <Panel
-      as="section"
-      padding="none"
-      className="@container px-4 py-3"
+    <SectionCard
+      title="Health checks · last 24 hours"
+      action={<SectionCardAction to={tabHref}>View all</SectionCardAction>}
+      className="@container"
       data-testid="system-checks-card"
     >
-      <Subheading
-        className="mb-2"
-        actions={
-          <Link to={tabHref} className={cn(linkClass, "text-sm font-normal")}>
-            View all
-          </Link>
-        }
-      >
-        Health checks · last 24 hours
-      </Subheading>
+      <div className="px-4 pb-3">
       <ul>
         {rows.map((row) => {
           const strip = strips.get(row.id);
@@ -198,7 +190,7 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
                   configId: row.id,
                 })}
                 title={row.name}
-                className="truncate text-sm text-foreground no-underline hover:underline"
+                className={cn(linkClass, "truncate text-sm")}
               >
                 {row.name}
               </Link>
@@ -225,6 +217,7 @@ export const SystemChecksOverviewCard: React.FC<Props> = ({
       {hidden > 0 && (
         <p className="mt-1 text-xs text-muted-foreground">{hidden} more</p>
       )}
-    </Panel>
+      </div>
+    </SectionCard>
   );
 };

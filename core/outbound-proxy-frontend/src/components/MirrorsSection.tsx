@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import {
   Badge,
   Button,
+  DeleteIconButton,
   FormRow,
   Input,
   SegmentedControl,
@@ -11,10 +12,10 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SettingsSaveBar,
   SettingsSection,
   Toggle,
   useConfirm,
-  useShellBottomBar,
   FormGrid,
   Panel,
 } from "@checkstack/ui";
@@ -56,7 +57,6 @@ export function MirrorsSection({
   }) => Promise<TestDownloadResult>;
 }): React.ReactElement {
   const confirm = useConfirm();
-  const barRef = useShellBottomBar();
   const [rules, setRules] = useState<MirrorRule[]>(() => [...saved]);
   const [baseline, setBaseline] = useState<readonly MirrorRule[]>(saved);
   const [results, setResults] = useState<
@@ -187,14 +187,10 @@ export function MirrorsSection({
                   >
                     <ArrowDown className="h-4 w-4" aria-hidden />
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Remove rule ${index + 1}`}
+                  <DeleteIconButton
+                    label={`Remove rule ${index + 1}`}
                     onClick={() => void remove(rule)}
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden />
-                  </Button>
+                  />
                 </div>
               </div>
 
@@ -371,24 +367,15 @@ export function MirrorsSection({
             ))}
           </div>
         </div>
-        <div ref={barRef} className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-border bg-card py-3">
-          <Button
-            disabled={!dirty || anyInvalid || saving}
-            onClick={() => void save()}
-          >
-            Save mirror rules
-          </Button>
-          {dirty && (
-            <>
-              <span className="text-sm text-muted-foreground">
-                Unsaved changes
-              </span>
-              <Button variant="ghost" onClick={() => setRules([...baseline])}>
-                Discard changes
-              </Button>
-            </>
-          )}
-        </div>
+        <SettingsSaveBar
+          sticky
+          dirty={dirty}
+          pending={saving}
+          onSave={() => void save()}
+          onDiscard={() => setRules([...baseline])}
+          blockedReason={anyInvalid ? "Fix the rules marked above" : undefined}
+          className="bg-card"
+        />
       </div>
     </SettingsSection>
   );

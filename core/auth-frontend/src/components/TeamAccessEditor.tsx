@@ -18,10 +18,12 @@ import {
   Toggle,
   useConfirm,
   Panel,
+  DeleteIconButton,
+  linkClass,
+  cn,
 } from "@checkstack/ui";
 import {
   Plus,
-  Trash,
   Users2,
   Shield,
   Lock,
@@ -515,7 +517,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
             is the "take me to the team" affordance. */}
         <Link
           to={`${resolveRoute(authRoutes.routes.teams)}?team=${access.teamId}`}
-          className="font-medium text-sm truncate hover:underline inline-flex items-center gap-1"
+          className={cn(linkClass, "font-medium text-sm truncate inline-flex items-center gap-1")}
           title={`Open ${access.teamName} to manage its members`}
         >
           <span className="truncate">{access.teamName}</span>
@@ -531,15 +533,10 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
               canShare
               ariaLabel={`Role of ${access.teamName}`}
             />
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
+            <DeleteIconButton
+              label={`Remove ${access.teamName} access`}
               onClick={() => handleRemoveAccess(access.teamId)}
-              aria-label={`Remove ${access.teamName} access`}
-            >
-              <Trash className="h-4 w-4 text-destructive" />
-            </Button>
+            />
           </>
         ) : (
           <Badge variant="secondary">{teamRoleLabel({ role: access.role })}</Badge>

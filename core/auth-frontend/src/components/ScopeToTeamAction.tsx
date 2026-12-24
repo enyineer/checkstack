@@ -10,7 +10,7 @@ export interface ScopeToTeamActionProps {
   resourceType: string;
   resourceId: string;
   resourceName: string;
-  /** Accessible label / tooltip override. */
+  /** The bare verb, if "Scope to team" does not fit. The row's name is added for screen readers. */
   label?: string;
 }
 
@@ -43,7 +43,8 @@ export const ScopeToTeamAction: React.FC<ScopeToTeamActionProps> = ({
     <>
       <RowAction
         icon={Users2}
-        label={label ?? `Scope ${resourceName} to a team`}
+        label={label ?? "Scope to team"}
+        name={resourceName}
         onClick={() => {
           setMounted(true);
           setOpen(true);

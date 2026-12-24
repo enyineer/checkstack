@@ -45,6 +45,8 @@ import {
   Badge,
   LoadingSpinner,
   PageLayout,
+  ActionIcon,
+  linkClass,
   BackLink,
   Button,
   MarkdownBlock,
@@ -68,7 +70,6 @@ import {
   Server,
   CheckCircle2,
   ExternalLink,
-  Pencil,
 } from "lucide-react";
 import { MaintenanceUpdatesSection } from "../components/MaintenanceUpdatesSection";
 import { MaintenanceWindowHero } from "../components/MaintenanceWindowHero";
@@ -256,7 +257,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
                 )
               }
             >
-              <Pencil className="mr-2 h-4 w-4" />
+              <ActionIcon kind="edit" className="mr-2 h-4 w-4" />
               Edit
             </Button>
           )}
@@ -404,7 +405,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
                       href={safeLinkHref(link.url)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs text-primary hover:bg-hover"
+                      className={`inline-flex items-center gap-1 text-sm ${linkClass}`}
                     >
                       <ExternalLink className="h-3 w-3" />
                       <span>{link.label ?? link.url}</span>

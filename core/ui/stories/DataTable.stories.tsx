@@ -356,7 +356,6 @@ const browseControls: DataTableFacetControl[] = [
   {
     id: "team",
     label: "Team",
-    anyLabel: "All teams",
     options: [
       { value: "Platform", label: "Platform" },
       { value: "Payments", label: "Payments" },
@@ -365,7 +364,6 @@ const browseControls: DataTableFacetControl[] = [
   {
     id: "health",
     label: "Health",
-    anyLabel: "All health",
     disabled: true,
     disabledReason:
       "Health filtering becomes available once a health source is installed",
@@ -393,7 +391,7 @@ export const StandaloneFilterBar: Story = {
           filters={filters}
           onFiltersChange={setFilters}
           facets={browseControls}
-          searchPlaceholder="Search services"
+          noun={{ singular: "service", plural: "services" }}
           onClear={() => setFilters(EMPTY_TABLE_FILTERS)}
         >
           <Tabs

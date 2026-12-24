@@ -42,6 +42,20 @@ export const Disabled: Story = {
   ),
 };
 
+/**
+ * One that cannot be moved is only an outline, so it never looks like one that
+ * is off. Its thumb still says whether it is on.
+ */
+export const DisabledOnAndOff: Story = {
+  render: () => (
+    <div className="flex items-center gap-3">
+      <Toggle checked disabled onCheckedChange={() => {}} ariaLabel="On, locked" />
+      <Toggle checked={false} disabled onCheckedChange={() => {}} ariaLabel="Off, locked" />
+      <Toggle checked={false} onCheckedChange={() => {}} ariaLabel="Off" />
+    </div>
+  ),
+};
+
 /** On is cobalt and off is gray, in both themes. Green is kept for health. */
 export const OnAndOff: Story = {
   render: () => (

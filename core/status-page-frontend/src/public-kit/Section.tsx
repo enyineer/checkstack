@@ -1,5 +1,5 @@
 import React from "react";
-import { SectionCard, StatusGlyph } from "@checkstack/ui";
+import { linkClass, SectionCard, StatusGlyph } from "@checkstack/ui";
 import { shortDate } from "./format-at";
 
 /**
@@ -71,13 +71,13 @@ export const PastRow: React.FC<{
       <StatusGlyph status="up" size={16} />
       <MaybeLink
         href={href}
-        className="truncate text-muted-foreground hover:text-link hover:underline"
+        className={`truncate ${linkClass}`}
       >
-        <span className="truncate text-muted-foreground">{title}</span>
+        {href ? title : <span className="truncate text-muted-foreground">{title}</span>}
       </MaybeLink>
     </span>
     {at && (
-      <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
         {shortDate(at)}
       </span>
     )}

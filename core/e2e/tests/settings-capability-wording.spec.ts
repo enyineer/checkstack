@@ -74,7 +74,7 @@ test.describe("triage capability wording", () => {
     // The capability section is opaque before anything is read or captured.
     await expectOpaqueSection(page, "role-section-capabilities");
 
-    const search = page.getByPlaceholder("Search by task, e.g. acknowledge");
+    const search = page.getByRole("searchbox", { name: "Search capabilities" });
     await expect(search).toBeVisible({ timeout: NAV_TIMEOUT });
     await search.fill("problem");
 

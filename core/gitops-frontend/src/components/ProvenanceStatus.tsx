@@ -4,7 +4,6 @@ import {
   useApi,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import type { StatusOrNeutral } from "@checkstack/common";
 import {
   GitOpsApi,
   gitopsAccess,
@@ -20,9 +19,10 @@ import {
   CardHeaderRow,
   CardTitle,
   cn,
+  DeleteIconButton,
   EmptyState,
-  KpiValue,
   QueryErrorState,
+  StatTile,
   StatusBadge,
   useConfirm,
   usePerformance,
@@ -37,13 +37,17 @@ import {
   provenanceStatusLabel,
 } from "./gitopsDisplay.logic";
 import { computePagerState, offsetAfterEmptyPage } from "./listPager.logic";
-import { CheckCircle, AlertTriangle, XCircle, Trash, X } from "lucide-react";
+import { CheckCircle, AlertTriangle, XCircle, X } from "lucide-react";
+
+const SUMMARY_TONE = {
+  up: "success",
+  down: "danger",
+  degraded: "warning",
+} as const;
 
 /**
- * A single number-led summary tile for the Sync Status grid: a hero count with
- * a status-colored label. A zero count reads as neutral so non-zero
- * error/orphan counts stand out. Status is carried by the glyph + label, never
- * color alone.
+ * A number-led summary tile for the Sync Status grid. A zero count reads as
+ * neutral so non-zero error/orphan counts stand out.
  */
 const SummaryStat = ({
   count,
@@ -53,24 +57,16 @@ const SummaryStat = ({
 }: {
   count: number;
   label: string;
-  status: StatusOrNeutral;
+  status: keyof typeof SUMMARY_TONE;
   animate: boolean;
-}) => {
-  const isZero = count === 0;
-  return (
-    <div
-      className={cn(
-        "rounded-lg border border-border bg-card p-[var(--d-pad)]",
-        animate && "animate-in fade-in duration-300",
-      )}
-    >
-      <KpiValue value={count} size="card" />
-      <div className="mt-2">
-        <StatusBadge status={isZero ? "neutral" : status} label={label} size="sm" />
-      </div>
-    </div>
-  );
-};
+}) => (
+  <StatTile
+    label={label}
+    value={count}
+    tone={count === 0 ? "neutral" : SUMMARY_TONE[status]}
+    className={cn(animate && "animate-in fade-in duration-300")}
+  />
+);
 
 const SYNCED_PAGE_SIZE = 50;
 
@@ -283,24 +279,21 @@ export const ProvenanceStatus = () => {
             {statusBadge(entry.status)}
             {showOrphanActions && canManage && (
               <>
-                <Button
-                  variant="ghost"
-                  size="icon"
+                <DeleteIconButton
+                  label={`Confirm deletion of ${entityDisplayName(entry)}`}
                   onClick={() =>
                     void requestOrphanDeletion({
                       id: entry.id,
                       entityName: `${kindLabel({ kind: entry.kind })} ${entityDisplayName(entry)}`,
                     })
                   }
-                  title="Confirm deletion"
-                >
-                  <Trash className="w-4 h-4" />
-                </Button>
+                />
                 <Button
                   variant="ghost"
                   size="icon"
                   onClick={() => dismissMutation.mutate({ provenanceId: entry.id })}
-                  title="Dismiss orphan"
+                  title={`Dismiss ${entityDisplayName(entry)}`}
+                  aria-label={`Dismiss ${entityDisplayName(entry)}`}
                 >
                   <X className="w-4 h-4" />
                 </Button>

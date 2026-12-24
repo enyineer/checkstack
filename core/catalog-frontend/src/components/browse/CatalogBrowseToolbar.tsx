@@ -3,6 +3,7 @@ import {
   DataTableFilterBar,
   Tabs,
   type DataTableFilterState,
+  type ListNoun,
 } from "@checkstack/ui";
 import { Rows3, Rows2 } from "lucide-react";
 import type { Group } from "@checkstack/catalog-common";
@@ -13,6 +14,22 @@ const DENSITY_TABS = [
   { id: "comfortable", label: "Comfortable", icon: <Rows3 className="h-4 w-4" /> },
   { id: "compact", label: "Compact", icon: <Rows2 className="h-4 w-4" /> },
 ];
+
+/** What the search field of each subject looks through. */
+const SUBJECT_NOUN: Record<
+  NonNullable<CatalogBrowseToolbarProps["subject"]>,
+  ListNoun
+> = {
+  systems: { singular: "system", plural: "systems and groups" },
+  groups: { singular: "group", plural: "groups" },
+  environments: { singular: "environment", plural: "environments" },
+};
+
+/** The search also finds groups, the count is of the rows alone. */
+const COUNT_NOUN = {
+  ...SUBJECT_NOUN,
+  systems: { singular: "system", plural: "systems" },
+};
 
 export interface CatalogBrowseToolbarProps {
   /** Live filter state (drives the controls; typing must feel instant). */
@@ -39,6 +56,8 @@ export interface CatalogBrowseToolbarProps {
    * would be meaningless (or empty) there.
    */
   subject?: "systems" | "groups" | "environments";
+  /** How many entries of `subject` the filters leave, of how many. */
+  count?: { shown: number; total: number };
 }
 
 /**
@@ -66,6 +85,7 @@ export const CatalogBrowseToolbar: React.FC<CatalogBrowseToolbarProps> = ({
   density,
   onDensityChange,
   subject = "systems",
+  count,
 }) => {
   const facets = useMemo(
     () => buildCatalogFacets({ groups, tagOptions, healthEnabled }),
@@ -78,11 +98,8 @@ export const CatalogBrowseToolbar: React.FC<CatalogBrowseToolbarProps> = ({
       onFiltersChange={onFiltersChange}
       onClear={onClear}
       facets={subject === "systems" ? facets : []}
-      searchPlaceholder={
-        subject === "systems"
-          ? "Search systems and groups"
-          : `Search ${subject}`
-      }
+      noun={SUBJECT_NOUN[subject]}
+      count={count && { ...count, noun: COUNT_NOUN[subject] }}
     >
       {density !== undefined && onDensityChange && (
         <Tabs

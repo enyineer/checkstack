@@ -39,7 +39,7 @@ export default createFrontendPlugin({
     },
     {
       // Ad-hoc query ("Open as query" from Explore > Signals). Read-gated like
-      // the list; "Save to dashboard" is gated on the create procedure.
+      // the list; "Create dashboard" is gated on the create procedure.
       route: dashboardsRoutes.routes.explore,
       load: () =>
         import("./pages/ExploreQueryPage").then((m) => ({

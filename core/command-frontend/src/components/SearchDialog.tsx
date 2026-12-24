@@ -266,6 +266,7 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
             onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
               setQuery(e.target.value)
             }
+            // ui-kit-allow: search-words the palette's bare field cannot be a SearchInput (it brings its own frame, icon and role)
             placeholder="Search commands and systems..."
             appearance="bare"
             className="text-base placeholder:text-muted-foreground/60"

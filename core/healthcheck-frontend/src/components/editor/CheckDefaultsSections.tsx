@@ -8,7 +8,7 @@ import {
   type AssignmentDefaults,
   type NotificationPolicy,
 } from "@checkstack/healthcheck-common";
-import { Button, SegmentedControl, Subheading } from "@checkstack/ui";
+import { Button, SegmentedControl, Subheading, linkClass } from "@checkstack/ui";
 import {
   NotificationPolicyEditor,
   RecoveryEditor,
@@ -115,7 +115,7 @@ export function AlertingSection({
             {describePolicy(platformPolicy)}{" "}
             <Link
               to={resolveRoute(healthcheckRoutes.routes.healthChecksSection, { section: "notification-defaults" })}
-              className="underline underline-offset-2 hover:no-underline"
+              className={linkClass}
             >
               Change the platform defaults
             </Link>

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { STATUS_WORD, type StatusKind } from "@checkstack/common";
-import { cn, focusRing, touchTarget } from "../../utils";
+import { cn, focusRing, linkClass, touchTarget } from "../../utils";
 import { StatusGlyph } from "./StatusGlyph";
 
 export interface SystemChipProps {
@@ -75,7 +75,8 @@ export const SystemChip: React.FC<SystemChipProps> = ({
         classes,
         focusRing,
         touchTarget,
-        "rounded-sm hover:underline",
+        linkClass,
+        "rounded-sm",
       )}
     >
       {content}

@@ -3,7 +3,7 @@ import { usePluginClient } from "@checkstack/frontend-api";
 import {
   Card,
   CardContent,
-  Input,
+  SearchInput,
   Badge,
   Accordion,
   AccordionItem,
@@ -44,11 +44,7 @@ export function MetricsBrowser({ streamId }: MetricsBrowserProps) {
 
   return (
     <div className="space-y-4">
-      <Input
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search metrics..."
-      />
+      <SearchInput what="metrics" value={search} onValueChange={setSearch} />
 
       <Card>
         <CardContent className="pt-4">

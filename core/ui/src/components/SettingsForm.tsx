@@ -29,8 +29,6 @@ export interface SettingsFormProps<S extends z.ZodObject = z.ZodObject> {
   onSave: (value: z.output<S>) => void | Promise<unknown>;
   /** The save mutation is in flight. */
   pending?: boolean;
-  /** Label of the save button (default "Save changes"). Unused with `autoSave`. */
-  saveLabel?: string;
   /**
    * Save every valid change at once, with no save bar. For a set of a few
    * switches, where a separate Save step is only friction (final UX critique
@@ -91,7 +89,6 @@ export function SettingsForm<S extends z.ZodObject>({
   value,
   onSave,
   pending = false,
-  saveLabel,
   id,
   idPrefix,
   saveBar = "static",
@@ -143,7 +140,6 @@ export function SettingsForm<S extends z.ZodObject>({
           await onSave(parsed);
         }}
         pending={pending}
-        submitLabel={saveLabel}
         requireChanges
         keepExistingSecretFields={secrets.length > 0 ? secrets : undefined}
         saveBar={autoSave ? "none" : saveBar}

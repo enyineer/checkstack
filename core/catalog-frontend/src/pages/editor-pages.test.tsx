@@ -157,11 +157,11 @@ describe("New system page", () => {
       as: adminPersona(),
       apis: [mockApi(CatalogApi, { getSystem: async () => system })],
     });
-    expect(await view.findByRole("heading", { name: "Clone system" })).toBeTruthy();
+    expect(await view.findByRole("heading", { name: "Duplicate system" })).toBeTruthy();
     expect((view.getByLabelText(/^Name/) as HTMLInputElement).value).toBe(
       "Checkout (copy)",
     );
-    expect(view.getByText("Cloned from Checkout")).toBeTruthy();
+    expect(view.getByText("Copied from Checkout")).toBeTruthy();
     expect(view.getByText("{{ system.metadata.baseUrl }}")).toBeTruthy();
   });
 

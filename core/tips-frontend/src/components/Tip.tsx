@@ -4,6 +4,7 @@ import {
   PopoverContent,
   PopoverTrigger,
   Button,
+  CancelButton,
   cn,
   IconButton,
 } from "@checkstack/ui";
@@ -171,9 +172,9 @@ const TipBody: React.FC<Omit<TipProps, "gate" | "readOnly">> = ({
                 {action.label}
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={handleDismiss}>
+            <CancelButton size="sm" onClick={handleDismiss}>
               Got it
-            </Button>
+            </CancelButton>
           </div>
         </PopoverContent>
       </Popover>

@@ -117,6 +117,7 @@ export const catalogPlugin = createFrontendPlugin({
         })),
       // Visible to anyone who can list systems: the global read rule, or a
       // team grant on a system (the list is filtered to what they can read).
+      scope: { environment: true },
       gate: { procedure: catalogContract.listSystems },
     },
     {
@@ -164,6 +165,7 @@ export const catalogPlugin = createFrontendPlugin({
       load: loadSystemHub,
       // Open to everyone (as before): the hub's own procedures gate the data
       // per system (`system.read`, anonymous holds it by default).
+      scope: { environment: true },
       gate: { public: true },
       // Starrable; visits land in Recent (label follows renames).
       recent: { resourceType: catalogResourceTypes.system, idParam: "systemId" },
@@ -171,6 +173,7 @@ export const catalogPlugin = createFrontendPlugin({
     {
       route: catalogRoutes.routes.systemTab,
       load: loadSystemHub,
+      scope: { environment: true },
       gate: { public: true },
       recent: { resourceType: catalogResourceTypes.system, idParam: "systemId" },
     },

@@ -1,7 +1,8 @@
 import React from "react";
-import { Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 import {
   Alert,
+  ActionIcon,
   AlertDescription,
   Button,
   CopyableValue,
@@ -216,7 +217,7 @@ function EndpointCard({
                   Replace URL
                 </Button>
                 <Button size="sm" variant="secondary" disabled={busy} onClick={onRevoke}>
-                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  <ActionIcon kind="revoke" className="mr-1.5 h-3.5 w-3.5" />
                   Revoke URL
                 </Button>
               </>

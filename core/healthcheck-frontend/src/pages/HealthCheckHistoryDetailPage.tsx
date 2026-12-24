@@ -450,6 +450,7 @@ const HealthCheckHistoryDetailPageContent = () => {
         <DataTableFilterBar
           filters={filters.state}
           onFiltersChange={applyFilters}
+          noun={{ singular: "run", plural: "runs" }}
           facets={[
             runVerdictControl,
             runSourceControl({ satellites }),

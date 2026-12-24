@@ -6,7 +6,7 @@ import {
   CardDescription,
   CardContent,
   CardFooter,
-  Button,
+  SettingsSaveBar,
   useEditorForm,
 } from "@checkstack/ui";
 import {
@@ -138,14 +138,13 @@ export function StreamSystemLinksSettingsCard({
         )}
       </CardContent>
       {canManage && (
-        <CardFooter className="justify-end">
-          <Button
-            type="button"
-            disabled={disabled || !dirty}
-            onClick={() => onSave(draft)}
-          >
-            {saving ? "Saving…" : "Save linked systems"}
-          </Button>
+        <CardFooter className="block">
+          <SettingsSaveBar
+            dirty={dirty}
+            pending={saving}
+            onSave={() => onSave(draft)}
+            onDiscard={() => setDraft(savedSystemIds ?? [])}
+          />
         </CardFooter>
       )}
     </Card>

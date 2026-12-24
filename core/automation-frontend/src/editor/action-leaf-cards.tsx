@@ -29,6 +29,7 @@ import {
   Spinner,
   Textarea,
   EmptyHint,
+  linkClass,
 } from "@checkstack/ui";
 import { useFillStepDefaults } from "./AutomationDefinitionContext";
 import {
@@ -188,7 +189,7 @@ export const ProviderActionBody: React.FC<{
             Connections are managed under{" "}
             <Link
               to={resolveRoute(integrationRoutes.routes.list)}
-              className="underline underline-offset-2 hover:text-foreground"
+              className={linkClass}
             >
               Integrations
             </Link>
@@ -718,6 +719,7 @@ export const WaitForTriggerActionBody: React.FC<{
             })
           }
           placeholder="Pick a trigger event"
+          searchFor="events"
           disabled={disabled}
         />
       </div>

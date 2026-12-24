@@ -68,7 +68,7 @@ describe("AutomationEditPage: Run now (operate) vs Save (manage)", () => {
     harness.hold([OPERATE]);
     const { queryByText } = renderPage();
     expect(queryByText("Run now")).not.toBeNull();
-    expect(queryByText("Save")).toBeNull();
+    expect(queryByText("Save changes")).toBeNull();
   });
 
   it("shows Run now to a manager", async () => {

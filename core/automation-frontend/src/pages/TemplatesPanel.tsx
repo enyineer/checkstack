@@ -154,7 +154,7 @@ const TemplateCard: React.FC<{
         )}
         <div className="mt-3 flex items-center justify-between">
           <span aria-hidden />
-          <span className="flex items-center text-sm font-medium text-link group-hover:underline">
+          <span className="flex items-center text-sm font-medium text-foreground">
             Use template
             <ArrowRight className="ml-1 h-4 w-4" />
           </span>

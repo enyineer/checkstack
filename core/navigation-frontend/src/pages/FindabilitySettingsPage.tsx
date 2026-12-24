@@ -16,6 +16,7 @@ import {
   SettingsForm,
   SettingsPageLayout,
   SettingsSection,
+  linkClass,
   StatTile,
   Subheading,
   Table,
@@ -79,7 +80,7 @@ function CollectionSection(): React.ReactElement {
           Aggregate counters only: no user, no session, no raw URL. Everything
           stays on this instance.{" "}
           <a
-            className="underline"
+            className={linkClass}
             href={docsPath({ slug: APP_DOC_SLUGS.findabilityTelemetry })}
           >
             What is collected
@@ -109,7 +110,6 @@ function CollectionSection(): React.ReactElement {
             value={current}
             onSave={(value) => update.mutateAsync(value)}
             pending={update.isPending}
-            saveLabel="Save collection settings"
           />
         )}
       </QueryBoundary>

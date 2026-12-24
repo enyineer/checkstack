@@ -13,6 +13,7 @@ import {
   LoadingSpinner,
   QueryBoundary,
   SettingsSection,
+  linkClass,
 } from "@checkstack/ui";
 import {
   buildYourTeams,
@@ -63,7 +64,7 @@ export const YourTeamsList: React.FC<{
         <p className="text-sm text-muted-foreground">
           You manage at least one of these teams.{" "}
           <Link
-            className="text-link underline underline-offset-2"
+            className={linkClass}
             to={resolveRoute(authRoutes.routes.settings)}
           >
             Open Teams and access

@@ -420,7 +420,6 @@ function CallBuilderForm({
         <EditorSaveBar
           mode={mode}
           createLabel="Create call flow"
-          saveLabel="Save changes"
           summary={[
             `${draft.graph.nodes.length} step${draft.graph.nodes.length === 1 ? "" : "s"}${draft.isDefault ? ", the default flow" : ""}`,
           ]}

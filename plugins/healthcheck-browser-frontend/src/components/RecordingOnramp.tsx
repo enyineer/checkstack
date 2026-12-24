@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  ActionIcon,
   Button,
   Dialog,
   DialogContent,
@@ -14,7 +15,7 @@ import {
   Subheading,
   FormError,
 } from "@checkstack/ui";
-import { ClipboardPaste, FileUp, PencilLine } from "lucide-react";
+import { ClipboardPaste, FileUp } from "lucide-react";
 import { MAX_RECORDING_BYTES } from "../logic/import-review.logic";
 
 /**
@@ -164,7 +165,7 @@ export const RecordingOnramp: React.FC<{
         </Button>
         {onStartFromScratch && (
           <Button variant="ghost" disabled={disabled} onClick={onStartFromScratch}>
-            <PencilLine className="mr-2 h-4 w-4" aria-hidden />
+            <ActionIcon kind="edit" className="mr-2 h-4 w-4" />
             Start from scratch
           </Button>
         )}

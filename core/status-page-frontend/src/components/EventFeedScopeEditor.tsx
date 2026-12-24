@@ -134,7 +134,7 @@ export const EventFeedScopeEditor: React.FC<
                   </span>
                 </Label>
                 {on && excludedCount > 0 && (
-                  <Badge variant="secondary" className="text-[10px]">
+                  <Badge variant="secondary" className="text-xs">
                     {excludedCount} excluded
                   </Badge>
                 )}
@@ -173,7 +173,7 @@ export const EventFeedScopeEditor: React.FC<
           <p className="text-xs font-medium text-muted-foreground">
             Public labels
           </p>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Shown publicly instead of the system name, also on the detail
             page. Leave empty to use the system&apos;s own name.
           </p>

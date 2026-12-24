@@ -8,9 +8,8 @@ import type { z } from "zod";
 import type { FormDefinition } from "@checkstack/common";
 import { countLabel, secretsOptionalSchema } from "@checkstack/common";
 
-import { Button } from "../Button";
+import { SettingsSaveBar } from "../SettingsSaveBar";
 import { cn, focusRing, linkClass } from "../../utils";
-import { useShellBottomBar } from "../../shell-scroll";
 import { fieldIdForPath, findFieldElement, focusField } from "../field-element";
 import { problemSentence } from "./fieldMessages.logic";
 import type { JsonSchema } from "./types";
@@ -46,7 +45,6 @@ export interface SchemaFormProps<
   initialValue?: Record<string, unknown>;
   /** Reset to `initialValue`. Shown as "Discard changes" while there are changes. */
   onDiscard?: () => void;
-  submitLabel?: string;
   /** Field problems the server reported, by path. Always shown. */
   serverErrors?: FieldErrorMap;
   /** Secret fields stored on the server: blank keeps the stored secret. */
@@ -107,7 +105,6 @@ export function SchemaForm<S extends z.ZodObject>({
   onSubmit,
   initialValue,
   onDiscard,
-  submitLabel = "Save changes",
   serverErrors,
   keepExistingSecretFields,
   saveBar = "sticky",
@@ -130,7 +127,6 @@ export function SchemaForm<S extends z.ZodObject>({
     () => ({ ...extractDefaults(jsonSchema), ...givenValue }),
     [jsonSchema, givenValue],
   );
-  const pinnedBarRef = useShellBottomBar();
   const resolvers = useFormOptionsResolvers(optionsResolvers);
   const [submitted, setSubmitted] = React.useState(false);
   const [submittingOwn, setSubmitting] = React.useState(false);
@@ -203,7 +199,6 @@ export function SchemaForm<S extends z.ZodObject>({
       })
     : [];
   const dirty = isDirty({ value, initialValue: startValue });
-  const nothingToSave = requireChanges && !dirty;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -308,41 +303,25 @@ export function SchemaForm<S extends z.ZodObject>({
       />
       </div>
       {saveBar !== "none" && (
-        <div
-          ref={saveBar === "sticky" ? pinnedBarRef : undefined}
+        <SettingsSaveBar
+          dirty={dirty}
+          pending={submitting}
+          allowUnchanged={!requireChanges}
+          onDiscard={onDiscard}
+          sticky={saveBar === "sticky"}
           className={cn(
-            "flex flex-wrap items-center justify-end gap-3 border-t border-border py-3",
             // Without a card of its own the row has the surface it stands on; only
             // a sticky row needs a fill, for the fields that scroll under it.
             card && "bg-card px-4",
             !card && saveBar === "sticky" && "-mx-1 bg-background px-1",
-            saveBar === "sticky" && "sticky bottom-0 z-10",
           )}
         >
           {formSummary && (
-            <p className="mr-auto line-clamp-2 min-w-0 text-sm text-muted-foreground">
+            <p className="line-clamp-2 min-w-0 text-sm text-muted-foreground sm:order-first sm:mr-auto">
               {formSummary}
             </p>
           )}
-          {dirty && (
-            <span className="text-sm text-muted-foreground">
-              Unsaved changes
-            </span>
-          )}
-          {dirty && onDiscard && (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={onDiscard}
-              disabled={submitting}
-            >
-              Discard changes
-            </Button>
-          )}
-          <Button type="submit" disabled={submitting || nothingToSave}>
-            {submitting ? "Saving..." : nothingToSave ? "No changes" : submitLabel}
-          </Button>
-        </div>
+        </SettingsSaveBar>
       )}
     </form>
   );

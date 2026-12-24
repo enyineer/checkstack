@@ -281,8 +281,7 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
               setHighlight(undefined);
             }}
             onKeyDown={onSearchKeyDown}
-            placeholder={meta.searchPlaceholder}
-            ariaLabel={meta.searchPlaceholder}
+            what={meta.searchFor}
             aria-controls={listId}
             aria-activedescendant={
               activeId ? optionDomId({ listId, id: activeId }) : undefined

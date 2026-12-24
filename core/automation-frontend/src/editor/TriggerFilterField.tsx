@@ -1,6 +1,6 @@
 import React from "react";
 import { HelpButton, HelpLabel } from "./HelpLabel";
-import { Check, Plus, Trash } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import {
   Button,
   Input,
@@ -19,6 +19,7 @@ import {
   FormError,
   SegmentedControl,
   cn,
+  DeleteIconButton,
 } from "@checkstack/ui";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import { useAutomationRegistry, useVariableScope } from "./registry-context";
@@ -625,16 +626,11 @@ const FilterConditionRow: React.FC<{
         </div>
       )}
       {!disabled && (
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="h-10 w-10 shrink-0 justify-self-end @xl:col-start-4"
-          aria-label="Remove condition"
+        <DeleteIconButton
+          label="Remove condition"
+          className="h-10 w-10 justify-self-end @xl:col-start-4"
           onClick={onRemove}
-        >
-          <Trash className="h-4 w-4" />
-        </Button>
+        />
       )}
     </div>
   );

@@ -26,23 +26,18 @@ import {
   LoadingSpinner,
   EmptyState,
   DataTable,
-  type DataTableColumn,
-  RowActions,
-  RowAction,
-  RowActionMenu,
+  type ListColumns,
   useConfirm,
   SettingsPageLayout,
-  SettingsSection,
   formatRelativeTime,
   QueryBoundary,
   NoValue,
 } from "@checkstack/ui";
-import { Plus, Satellite, Trash, MapPin, KeyRound, Pencil } from "lucide-react";
+import { Plus, Satellite, MapPin, KeyRound } from "lucide-react";
 import { SatelliteStatusBadge } from "../components/SatelliteStatusBadge";
 import { CapabilityBadges } from "../components/CapabilityBadges";
 import { StrategyReadinessList } from "../components/StrategyReadinessList";
 import { FleetSummaryStrip } from "../components/FleetSummaryStrip";
-import { SatelliteMobileCard } from "../components/SatelliteMobileCard";
 import { CreateSatelliteDialog } from "../components/CreateSatelliteDialog";
 import { EditSatelliteDialog } from "../components/EditSatelliteDialog";
 import { RotateSatelliteTokenDialog } from "../components/RotateSatelliteTokenDialog";
@@ -50,6 +45,11 @@ import {
   useProvenanceLocks,
   GitOpsSourceBadge,
 } from "@checkstack/gitops-frontend";
+
+const STATUS_OPTIONS = [
+  { value: "online", label: "Online" },
+  { value: "offline", label: "Offline" },
+] as const;
 
 const SatelliteListPageContent: React.FC = () => {
   const satelliteClient = usePluginClient(SatelliteApi);
@@ -105,46 +105,21 @@ const SatelliteListPageContent: React.FC = () => {
     [satelliteList],
   );
 
-  const baseColumns: DataTableColumn<SatelliteWithStatus>[] = [
-    {
-      id: "name",
-      header: "Name",
-      sortValue: (sat) => sat.name,
-      searchValue: (sat) => sat.name,
-      cell: (sat) => {
+  const columns: ListColumns<SatelliteWithStatus> = {
+    name: {
+      text: (sat) => sat.name,
+      badge: (sat) => {
         const lock = getLock({ kind: "Satellite", entityId: sat.id });
-        return (
-          <div className="flex items-center gap-3">
-            {lock.isLocked && lock.provenance && (
-              <GitOpsSourceBadge provenance={lock.provenance} />
-            )}
-            <div>
-              <p className="font-medium text-foreground">{sat.name}</p>
-            </div>
-          </div>
-        );
+        return lock.isLocked && lock.provenance ? (
+          <GitOpsSourceBadge provenance={lock.provenance} />
+        ) : undefined;
       },
     },
-    {
-      id: "region",
-      header: "Region",
-      sortValue: (sat) => sat.region,
-      searchValue: (sat) => sat.region,
-      cell: (sat) => (
-        <div
-          className="flex max-w-[16rem] items-center gap-1.5 whitespace-nowrap text-sm text-muted-foreground"
-          title={sat.region}
-        >
-          <MapPin className="h-3.5 w-3.5 shrink-0" />
-          <span className="truncate">{sat.region}</span>
-        </div>
-      ),
-    },
-    {
-      id: "status",
-      header: "Status",
+    status: {
       sortValue: (sat) => sat.status,
-      searchValue: (sat) => sat.status,
+      filterValue: (sat) => sat.status,
+      filterOptions: STATUS_OPTIONS,
+      width: "9rem",
       cell: (sat) => {
         const lastSeen = formatRelativeTime(sat.lastHeartbeatAt);
         return (
@@ -159,82 +134,86 @@ const SatelliteListPageContent: React.FC = () => {
         );
       },
     },
-    {
-      id: "version",
-      header: "Version",
-      sortValue: (sat) => sat.version ?? "",
-      searchValue: (sat) => sat.version ?? "",
-      cell: (sat) => (
-        <span className="text-sm text-muted-foreground font-mono tabular-nums">
-          {sat.version ?? <NoValue />}
-        </span>
-      ),
-    },
-    {
-      id: "capabilities",
-      header: "Capabilities",
-      priority: "low",
-      searchValue: (sat) => sat.capabilities.join(" "),
-      cell: (sat) => (
-        <div className="space-y-2">
-          <CapabilityBadges capabilities={sat.capabilities} />
-          <StrategyReadinessList strategyReadiness={sat.strategyReadiness} />
-        </div>
-      ),
-    },
-    {
-      // Following is personal, so every reader gets it (not only managers).
-      id: "follow",
-      header: <span className="sr-only">Follow</span>,
-      width: "3rem",
-      cell: (sat) => (
+    facts: [
+      {
+        id: "region",
+        header: "Region",
+        priority: "high",
+        card: true,
+        width: "10rem",
+        sortValue: (sat) => sat.region,
+        searchValue: (sat) => sat.region,
+        cell: (sat) => (
+          <span className="flex items-center gap-1.5 text-muted-foreground" title={sat.region}>
+            <MapPin className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">{sat.region}</span>
+          </span>
+        ),
+      },
+      {
+        id: "version",
+        header: "Version",
+        priority: "medium",
+        card: true,
+        width: "8rem",
+        sortValue: (sat) => sat.version ?? "",
+        searchValue: (sat) => sat.version ?? "",
+        cell: (sat) => (
+          <span className="font-mono tabular-nums text-muted-foreground">
+            {sat.version ?? <NoValue />}
+          </span>
+        ),
+      },
+      {
+        id: "capabilities",
+        header: "Capabilities",
+        priority: "low",
+        card: true,
+        width: "16rem",
+        searchValue: (sat) => sat.capabilities.join(" "),
+        cell: (sat) => (
+          <div className="space-y-2">
+            <CapabilityBadges capabilities={sat.capabilities} />
+            <StrategyReadinessList strategyReadiness={sat.strategyReadiness} />
+          </div>
+        ),
+      },
+    ],
+    // Following is personal, so every reader gets it (not only managers).
+    actions: (sat) => {
+      const follow = (
         <FollowButton
           target={satelliteTarget}
           resourceKey={sat.id}
           label={sat.name}
           compact
         />
-      ),
+      );
+      if (!canManage) return { controls: follow };
+      const locked = getLock({ kind: "Satellite", entityId: sat.id }).isLocked;
+      const managedByGitOps = locked ? "Managed by GitOps" : undefined;
+      return {
+        controls: follow,
+        primary: {
+          kind: "edit",
+          disabledReason: managedByGitOps,
+          onClick: () => setEditTarget(sat),
+        },
+        more: [
+          {
+            label: "Rotate token",
+            icon: KeyRound,
+            onClick: () => setRotateTarget(sat),
+          },
+          {
+            kind: "delete",
+            disabledReason: managedByGitOps,
+            onClick: () => void handleDelete(sat),
+          },
+        ],
+      };
     },
-  ];
-  const actionsColumn: DataTableColumn<SatelliteWithStatus> = {
-      id: "actions",
-      header: "Actions",
-      width: "5rem",
-      cell: (sat) => {
-        const lock = getLock({ kind: "Satellite", entityId: sat.id });
-        return (
-          <RowActions>
-            <RowAction
-              icon={Pencil}
-              label={`Edit ${sat.name}`}
-              disabled={lock.isLocked}
-              title={lock.isLocked ? "Managed by GitOps" : "Edit satellite"}
-              onClick={() => setEditTarget(sat)}
-            />
-            <RowActionMenu
-              label={`More actions for ${sat.name}`}
-              items={[
-                {
-                  label: "Rotate token",
-                  icon: KeyRound,
-                  onClick: () => setRotateTarget(sat),
-                },
-                {
-                  label: "Delete satellite",
-                  icon: Trash,
-                  tone: "danger",
-                  disabled: lock.isLocked,
-                  onClick: () => void handleDelete(sat),
-                },
-              ]}
-            />
-          </RowActions>
-        );
-      },
   };
-  // Read-only viewers get the list and status without the action column.
-  const columns = canManage ? [...baseColumns, actionsColumn] : baseColumns;
 
   // The create action lives in the header as the structural `createAction`;
   // while the list is empty the empty state (`ownsCreateAction`) carries it
@@ -269,15 +248,9 @@ const SatelliteListPageContent: React.FC = () => {
       }
       createAction={canManage ? createAction : undefined}
     >
-      <SettingsSection
-        id="satellites"
-        title="Registered satellites"
-        description="Each satellite with its status, region and version, and which checks it can run."
-      >
+      <div id="section-satellites" className="scroll-mt-4 space-y-4">
         {satelliteList.length > 0 && (
-          <div className="mb-4">
-            <FleetSummaryStrip satellites={satelliteList} />
-          </div>
+          <FleetSummaryStrip satellites={satelliteList} />
         )}
 
         <div>
@@ -307,22 +280,10 @@ const SatelliteListPageContent: React.FC = () => {
               columns={columns}
               getRowId={(sat) => sat.id}
               defaultSort={{ columnId: "name", direction: "asc" }}
-              searchPlaceholder="Search satellites..."
-              // Inside the opaque SettingsSection: no second panel surface.
-              surface={false}
-              renderMobileCard={(sat) => (
-                <SatelliteMobileCard
-                  satellite={sat}
-                  lock={getLock({ kind: "Satellite", entityId: sat.id })}
-                  onEdit={canManage ? setEditTarget : undefined}
-                  onRotate={canManage ? setRotateTarget : undefined}
-                  onDelete={canManage ? (sat) => void handleDelete(sat) : undefined}
-                />
-              )}
             /></FollowStatesProvider>)}
           </QueryBoundary>
         </div>
-      </SettingsSection>
+      </div>
 
       <CreateSatelliteDialog
         open={createOpen}

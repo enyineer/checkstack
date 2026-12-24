@@ -18,8 +18,7 @@ const Demo = ({ dense }: { dense?: boolean }) => {
       <SearchInput
         value={value}
         onValueChange={setValue}
-        ariaLabel="Search systems"
-        placeholder="Search systems"
+        what="systems"
         controlSize={dense ? "sm" : undefined}
       />
     </div>

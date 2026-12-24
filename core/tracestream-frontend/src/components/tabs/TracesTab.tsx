@@ -223,10 +223,10 @@ export function TracesTab({
             }
           >
             <SelectTrigger className="w-full sm:w-52" aria-label="Filter by service">
-              <SelectValue placeholder="All services" />
+              <SelectValue placeholder="Any service" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All services</SelectItem>
+              <SelectItem value="all">Any service</SelectItem>
               {services.map((s) => (
                 <SelectItem key={s.serviceName} value={s.serviceName}>
                   {s.serviceName}
@@ -246,10 +246,10 @@ export function TracesTab({
               className="w-full sm:w-52"
               aria-label="Filter by operation"
             >
-              <SelectValue placeholder="All operations" />
+              <SelectValue placeholder="Any operation" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All operations</SelectItem>
+              <SelectItem value="all">Any operation</SelectItem>
               {operations.map((o) => (
                 <SelectItem key={o.spanName} value={o.spanName}>
                   <span className="font-mono text-xs">{o.spanName}</span>

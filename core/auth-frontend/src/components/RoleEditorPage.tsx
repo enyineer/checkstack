@@ -12,6 +12,7 @@ import {
   EditorSection,
   FormError,
   Input,
+  SearchInput,
   Label,
   LoadingSpinner,
   QueryErrorState,
@@ -451,17 +452,12 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
               {counts.held} held
               {counts.adminLevel > 0 ? `, ${counts.adminLevel} of them admin-level` : ""}
             </p>
-            <div className="grid w-full gap-1 sm:w-72">
-              <Label htmlFor="role-capability-search" className="sr-only">
-                Search capabilities
-              </Label>
-              <Input
-                id="role-capability-search"
-                placeholder="Search by task, e.g. acknowledge"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </div>
+            <SearchInput
+              className="w-full sm:w-72"
+              what="capabilities"
+              value={search}
+              onValueChange={setSearch}
+            />
           </div>
           <CapabilityMatrix
             idPrefix="role-cap"
@@ -545,7 +541,7 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
         <EditorSaveBar
           mode={mode === "edit" ? "edit" : "create"}
           createLabel="Review and create"
-          saveLabel="Review changes"
+          nextStepLabel="Review changes"
           summary={roleEditorSummary({ mode, state, catalog })}
           issues={issues}
           dirty={dirty}

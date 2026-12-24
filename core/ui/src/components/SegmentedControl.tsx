@@ -147,7 +147,8 @@ function segmentClasses({
     // any wrapping header around it) would change with the choice.
     // Guarded by selection-stable-size.test.tsx.
     focusRing,
-    "whitespace-nowrap font-medium transition-colors focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50",
+    // Never narrower than its words: that is how the control notices that it does not fit.
+    "shrink-0 whitespace-nowrap font-medium transition-colors focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50",
     touchTarget,
     size === "sm" ? cn(controlHeightSm, "px-2.5 text-xs") : cn(controlHeight, "px-3 text-sm"),
     wrap

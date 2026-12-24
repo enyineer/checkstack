@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Trash } from "lucide-react";
+import { ActionIcon } from "../ActionIcon";
 import { Button } from "../Button";
 import { ConfirmationModal } from "../ConfirmationModal";
 import { actionWording } from "../confirmActions.logic";
@@ -46,7 +46,7 @@ export const ArrayItemRow: React.FC<{
       aria-label={`Remove ${label}`}
       className="gap-1 text-destructive"
     >
-      <Trash className="h-3.5 w-3.5" />
+      <ActionIcon kind="remove" className="size-3.5" />
       Remove
     </Button>
   );

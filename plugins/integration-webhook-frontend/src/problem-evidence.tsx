@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { automationRoutes } from "@checkstack/automation-common";
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
-import { FactList } from "@checkstack/ui";
+import { FactList, linkClass } from "@checkstack/ui";
 import { webhookDeliveryProblem } from "@checkstack/integration-webhook-common";
 
 const scope = extensionScope({ plugin: pluginMetadata });
@@ -37,7 +37,7 @@ export const webhookDeliveryEvidence = defineProblemEvidenceRenderer({
             label: "Last failed run",
             value: (
               <Link
-                className="underline"
+                className={linkClass}
                 to={resolveRoute(automationRoutes.routes.runDetail, {
                   automationId: evidence.automationId,
                   runId: evidence.runId,

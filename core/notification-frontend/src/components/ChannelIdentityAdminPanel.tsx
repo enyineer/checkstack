@@ -10,6 +10,7 @@ import {
   Label,
   LoadingSpinner,
   QueryErrorState,
+  SettingsSaveBar,
   Select,
   SelectContent,
   SelectItem,
@@ -131,6 +132,9 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
   const channel = admin.displayName;
   const status = loginStatusText({ login: admin.login, channel });
   const lastSync = admin.coverage.lastSync;
+  const storedDraft = draftFromDiscovery({ discovery: admin.discovery, admin });
+  const draftDirty =
+    draft !== undefined && JSON.stringify(draft) !== JSON.stringify(storedDraft);
 
   return (
     <Card className="space-y-5 bg-card p-4">
@@ -254,9 +258,11 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
             </p>
           )}
           <FormError>{draftError}</FormError>
-          <Button type="submit" size="sm" disabled={save.isPending}>
-            Save matching
-          </Button>
+          <SettingsSaveBar
+            dirty={draftDirty}
+            pending={save.isPending}
+            onDiscard={() => setDraft(storedDraft)}
+          />
         </form>
       )}
 

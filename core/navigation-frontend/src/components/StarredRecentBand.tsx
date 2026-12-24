@@ -336,7 +336,7 @@ export function StarredRecentBand({
             className="h-auto min-h-[52px] w-[76px] flex-col gap-1 px-0 font-normal"
           >
             <Star className="h-4 w-4" aria-hidden />
-            <span className="text-[11px] leading-[14px]">Starred</span>
+            <span className="text-xs leading-[14px]">Starred</span>
           </Button>
         }
       >

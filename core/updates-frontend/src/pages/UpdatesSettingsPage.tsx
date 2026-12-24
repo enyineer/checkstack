@@ -152,7 +152,6 @@ function UpdateCheckSection({
           value={value}
           onSave={(next) => save.mutateAsync(next)}
           pending={save.isPending}
-          saveLabel="Save update settings"
         />
       </div>
     </SettingsSection>

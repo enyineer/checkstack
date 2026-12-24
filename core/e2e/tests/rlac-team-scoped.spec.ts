@@ -118,7 +118,7 @@ test("a team member manages only the systems their team is granted", async ({
     // looks after" section. A new system defaults to the Editor role (manage).
     // Type char-by-char so the debounced search-as-you-type fires, and wait for
     // the result to render before clicking it.
-    const resourceSearch = page.getByPlaceholder("Search systems");
+    const resourceSearch = page.getByPlaceholder("Search for a system");
     await resourceSearch.click();
     await resourceSearch.pressSequentially(SYS_MANAGED, { delay: 30 });
     const grantResult = page.getByRole("option", {

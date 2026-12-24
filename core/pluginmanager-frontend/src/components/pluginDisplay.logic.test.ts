@@ -5,7 +5,6 @@ import type {
   PluginInstanceState,
 } from "@checkstack/pluginmanager-common";
 import {
-  anyAction,
   installOutcome,
   installEffect,
   isInstalledByYou,
@@ -46,11 +45,6 @@ describe("plugin feature display", () => {
     const sibling = pkg({ name: "@acme/s", isUninstallable: true, isPrimary: false });
     expect(removablePackage(feature([sibling, primary]))).toBe(primary);
     expect(removablePackage(feature([pkg({})]))).toBeUndefined();
-  });
-
-  it("hides the Actions column when no row has an action", () => {
-    expect(anyAction([feature([pkg({})])])).toBe(false);
-    expect(anyAction([feature([pkg({ isUninstallable: true })])])).toBe(true);
   });
 });
 

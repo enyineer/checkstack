@@ -50,7 +50,7 @@ export const DashboardCard: React.FC<{
           updated <DateTimeText value={dashboard.updatedAt} mode="relative" />
         </span>
         {dashboard.tags.map((tag) => (
-          <Badge key={tag} variant="secondary" className="px-1.5 py-0 text-[10px]">
+          <Badge key={tag} variant="secondary" className="px-1.5 py-0 text-xs">
             {tag}
           </Badge>
         ))}

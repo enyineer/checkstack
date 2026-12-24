@@ -5,7 +5,7 @@ import {
   systemBadgeOrderClass,
 } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "../api";
-import { StatusBadge } from "@checkstack/ui";
+import { StatusBadge, cn, linkClass } from "@checkstack/ui";
 import { useSystemHealthBadgeDataOptional } from "./SystemHealthBadgeData";
 import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
@@ -77,7 +77,7 @@ export const SystemHealthBadge: React.FC<Props> = ({
         No health checks
         {canAdd && (
           <Link
-            className="font-medium text-foreground underline underline-offset-2 hover:no-underline"
+            className={cn(linkClass, "font-medium")}
             to={`${resolveRoute(healthcheckRoutes.routes.create, {})}?systemId=${encodeURIComponent(system.id)}`}
             onClick={(event) => event.stopPropagation()}
             aria-label={`New health check for ${system.name}`}

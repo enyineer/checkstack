@@ -7,6 +7,7 @@ import {
   AlertIcon,
   AlertTitle,
   Button,
+  CancelButton,
   Input,
   Label,
   Spinner,
@@ -201,9 +202,7 @@ export function ChannelIdentityPanel({ identity }: ChannelIdentityPanelProps) {
             <Button type="submit" size="sm" disabled={busy || code.trim().length === 0}>
               Confirm
             </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setPending(undefined)}>
-              Cancel
-            </Button>
+            <CancelButton size="sm" onClick={() => setPending(undefined)} />
           </div>
         </form>
       )}

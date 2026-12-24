@@ -101,7 +101,7 @@ export const UpdatesTimeline: React.FC<{
           >
             {u.message}
           </MarkdownBlock>
-          <p className="mt-1.5 text-[11px] tabular-nums text-muted-foreground">
+          <p className="mt-1.5 text-xs tabular-nums text-muted-foreground">
             {formatAt(u.at)}
           </p>
         </li>

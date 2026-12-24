@@ -116,6 +116,7 @@ export const Breadcrumb = React.forwardRef<HTMLElement, BreadcrumbProps>(
                   <Link
                     to={item.to}
                     className={cn(
+                      // ui-kit-allow: unmarked-link the trail is navigation, its separators mark the links
                       "truncate rounded-sm hover:text-link hover:underline",
                       focusRing,
                       touchTarget,

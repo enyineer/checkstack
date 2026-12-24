@@ -23,6 +23,7 @@ import {
   DetailCard,
   LoadingSpinner,
   QueryErrorState,
+  linkClass,
   StatusGlyph,
   Tooltip,
 } from "@checkstack/ui";
@@ -89,7 +90,7 @@ function ImpactChip({
       <span
         tabIndex={0}
         className={cn(
-          "inline-flex shrink-0 items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "inline-flex shrink-0 items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
           impactToneClass[tone],
         )}
       >
@@ -132,7 +133,7 @@ function DependencyRow({
           to={resolveRoute(catalogRoutes.routes.systemDetail, {
             systemId: row.systemId,
           })}
-          className="truncate text-sm font-medium text-foreground hover:underline"
+          className={cn("truncate text-sm font-medium", linkClass)}
         >
           {name}
         </Link>

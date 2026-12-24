@@ -1,6 +1,6 @@
 import React from "react";
 import type { StatusKind } from "@checkstack/common";
-import { Disclosure, Panel, StatusBadge, cn } from "@checkstack/ui";
+import { Disclosure, Panel, StatTile, StatusBadge, cn } from "@checkstack/ui";
 import { FolderTree, Layers } from "lucide-react";
 import { FollowButton } from "@checkstack/notification-frontend";
 import { catalogGroupTarget } from "@checkstack/catalog-common";
@@ -123,14 +123,12 @@ export const CatalogGroupSection: React.FC<CatalogGroupSectionProps> = ({
             <HealthRollupBadge rollup={section.rollup} />
           </span>
           {/* Number-led hero: the member count is the group's headline figure. */}
-          <span className="flex shrink-0 flex-col items-end leading-none">
-            <span className="font-mono text-2xl font-bold leading-none numeric text-foreground">
-              {section.totalCount}
-            </span>
-            <span className="mt-0.5 text-xs text-muted-foreground">
-              {section.totalCount === 1 ? "system" : "systems"}
-            </span>
-          </span>
+          <StatTile
+            variant="plain"
+            className="shrink-0"
+            label={section.totalCount === 1 ? "system" : "systems"}
+            value={section.totalCount}
+          />
           </span>
         }
       >

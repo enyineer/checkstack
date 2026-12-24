@@ -112,6 +112,10 @@ describe("Settings > Secrets", () => {
       const [button] = await view.findAllByLabelText(label);
       act(() => button.click());
     };
+    const chooseFromMenu = async (item: string) => {
+      await clickFirst("More actions for jira_token");
+      act(() => view.getByRole("menuitem", { name: item }).click());
+    };
     const typeInto = (id: string, value: string) => {
       const el = document.querySelector<HTMLInputElement>(`#${id}`);
       if (!el) throw new Error(`missing #${id}`);
@@ -138,9 +142,9 @@ describe("Settings > Secrets", () => {
     expect(view.queryByText("The secrets backend is read-only")).toBeNull();
     act(() => view.getByRole("button", { name: "Cancel" }).click());
 
-    await clickFirst("Rotation policy for jira_token");
+    await chooseFromMenu("Rotation policy");
     typeInto("policy-days", "90");
-    act(() => view.getByRole("button", { name: "Save policy" }).click());
+    act(() => view.getByRole("button", { name: "Save changes" }).click());
     expect(await view.findByText("Secret jira_token not found")).toBeTruthy();
     expect(view.getAllByText("Secret jira_token not found")).toHaveLength(1);
     expect(view.queryByText(/Failed to save policy/)).toBeNull();

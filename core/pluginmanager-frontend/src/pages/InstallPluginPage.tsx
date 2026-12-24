@@ -12,6 +12,7 @@ import {
   formatBytes,
   CodeBlock,
   Disclosure,
+  linkClass,
 } from "@checkstack/ui";
 import {
   usePluginClient,
@@ -188,7 +189,7 @@ const InstallDescription: React.FC<{ preview: InstallPreview }> = ({
               href={preview.primary.homepage}
               target="_blank"
               rel="noreferrer"
-              className="underline"
+              className={linkClass}
             >
               {preview.primary.homepage}
             </a>
@@ -238,7 +239,7 @@ const InstallDescription: React.FC<{ preview: InstallPreview }> = ({
                 <li key={i}>
                   {iss.message}{" "}
                   <a
-                    className="underline"
+                    className={linkClass}
                     href={`${PLUGIN_ERRORS_DOC_PATH}#${iss.code.toLowerCase()}`}
                     target="_blank"
                     rel="noreferrer"

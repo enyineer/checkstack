@@ -88,7 +88,7 @@ export interface AddTabSpec {
   label: string;
   /** Add points this tab is offered at. */
   addPoints: readonly AddPoint[];
-  searchPlaceholder: string;
+  searchFor: string;
   emptyText: string;
 }
 
@@ -102,35 +102,35 @@ export const ADD_TABS: readonly AddTabSpec[] = [
     id: "outcomes",
     label: "Outcomes",
     addPoints: ["triggers", "conditions", "actions"],
-    searchPlaceholder: "Search outcomes",
+    searchFor: "outcomes",
     emptyText: "No matching outcomes. Clear the target or look in the other tabs.",
   },
   {
     id: "triggers",
     label: "Advanced: events",
     addPoints: ["triggers"],
-    searchPlaceholder: "Search events",
+    searchFor: "events",
     emptyText: "No matching events.",
   },
   {
     id: "conditions",
     label: "Conditions",
     addPoints: ["conditions", "actions"],
-    searchPlaceholder: "Search conditions",
+    searchFor: "conditions",
     emptyText: "No matching conditions.",
   },
   {
     id: "actions",
     label: "Actions",
     addPoints: ["actions"],
-    searchPlaceholder: "Search actions",
+    searchFor: "actions",
     emptyText: "No matching actions. Looking for choose, repeat or delay? Check Building blocks.",
   },
   {
     id: "building-blocks",
     label: "Building blocks",
     addPoints: ["actions"],
-    searchPlaceholder: "Search building blocks",
+    searchFor: "building blocks",
     emptyText: "No matching building blocks.",
   },
 ];

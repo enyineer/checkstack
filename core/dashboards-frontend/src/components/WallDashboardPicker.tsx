@@ -6,6 +6,7 @@ import { DashboardsApi, dashboardsRoutes } from "@checkstack/dashboards-common";
 import type { WallLinkTargetPickerProps } from "@checkstack/triage-common";
 import {
   QueryErrorState,
+  linkClass,
   Select,
   SelectContent,
   SelectItem,
@@ -63,7 +64,7 @@ export const WallDashboardPicker: React.FC<WallLinkTargetPickerProps> = ({
         You can see no dashboards yet.{" "}
         <Link
           to={resolveRoute(dashboardsRoutes.routes.list)}
-          className="font-medium text-foreground underline"
+          className={linkClass}
         >
           New dashboard
         </Link>{" "}

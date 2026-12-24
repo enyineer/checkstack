@@ -1,5 +1,5 @@
 import { Sparkles, X } from "lucide-react";
-import { Button, IconButton, Panel, cn } from "@checkstack/ui";
+import { Button, CancelButton, IconButton, Panel, cn } from "@checkstack/ui";
 import { REASON_LABEL, type PromptItemData } from "./view-types";
 
 /**
@@ -66,22 +66,20 @@ export function TourPromptView({
               >
                 Show me
               </Button>
-              <Button
+              <CancelButton
                 size="sm"
-                variant="ghost"
                 onClick={() => onLater({ chapterId: item.chapterId })}
                 aria-label={`Later: ${item.title}`}
               >
                 Later
-              </Button>
-              <Button
+              </CancelButton>
+              <CancelButton
                 size="sm"
-                variant="ghost"
                 onClick={() => onNeverAgain({ chapterId: item.chapterId })}
                 aria-label={`Don't ask again: ${item.title}`}
               >
                 Don't ask again
-              </Button>
+              </CancelButton>
             </div>
           </li>
         ))}

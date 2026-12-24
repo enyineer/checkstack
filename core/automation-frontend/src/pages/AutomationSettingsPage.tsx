@@ -57,7 +57,6 @@ function RunRetentionSection() {
               value={value}
               onSave={(next) => save.mutate(next)}
               pending={save.isPending}
-              saveLabel="Save run retention"
             />
           )}
         </QueryBoundary>

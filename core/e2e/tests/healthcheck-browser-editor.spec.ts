@@ -89,7 +89,7 @@ test.describe("browser check editor", () => {
     await page.goto("/health-checks", { timeout: NAV_TIMEOUT });
     const row = listRow({ page, text: CHECK_NAME });
     await expect(row).toBeVisible({ timeout: NAV_TIMEOUT });
-    await row.getByRole("button", { name: "Edit configuration" }).click();
+    await row.getByRole("button", { name: `Edit ${CHECK_NAME}` }).click();
 
     const editor = page.getByTestId("browser-steps-editor");
     await expect(editor).toBeVisible({ timeout: NAV_TIMEOUT });

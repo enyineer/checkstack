@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { LayoutDashboard, Plus, Search } from "lucide-react";
+import { LayoutDashboard, Plus } from "lucide-react";
 import {
   accessApiRef,
   readyData,
@@ -11,9 +11,9 @@ import { DashboardsApi } from "@checkstack/dashboards-common";
 import {
   Button,
   EmptyState,
-  Input,
   PageLayout,
   QueryBoundary,
+  SearchInput,
   Skeleton,
   toastSuccess,
   useToast,
@@ -128,14 +128,12 @@ export const DashboardsListPage: React.FC = () => {
             />
           ) : (
             <div className="space-y-6">
-              <div className="relative max-w-sm">
-                <Input
-                  leadingIcon={<Search />}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search dashboards, systems, tags…"
-                />
-              </div>
+              <SearchInput
+                what="dashboards"
+                value={search}
+                onValueChange={setSearch}
+                className="max-w-sm"
+              />
               {groups.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   No dashboards match “{search}”.

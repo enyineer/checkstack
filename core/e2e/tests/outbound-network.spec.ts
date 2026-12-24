@@ -178,7 +178,7 @@ test("a mirror rule saves, tests against the mirror, and shows in the download U
   await page
     .getByLabel("Use this mirror prefix instead")
     .fill(`${mirrorBase}/m`);
-  await page.getByRole("button", { name: "Save mirror rules" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Changes saved.")).toBeVisible({
     timeout: NAV,
   });
@@ -211,7 +211,7 @@ test("a mirror rule saves, tests against the mirror, and shows in the download U
   // Restore: remove the rule.
   await page.getByRole("button", { name: "Remove rule 1" }).click();
   await page.getByRole("button", { name: "Remove rule" }).click();
-  await page.getByRole("button", { name: "Save mirror rules" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("No mirror rules.")).toBeVisible({
     timeout: NAV,
   });

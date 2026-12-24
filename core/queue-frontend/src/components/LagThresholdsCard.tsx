@@ -42,7 +42,6 @@ export function LagThresholdsCard(): React.ReactElement {
             save.mutateAsync(value)
           }
           pending={save.isPending}
-          saveLabel="Save thresholds"
         />
       </CardContent>
     </Card>

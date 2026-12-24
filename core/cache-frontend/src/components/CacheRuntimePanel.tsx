@@ -9,19 +9,13 @@ import {
   CardTitle,
   InstanceScopeBanner,
   SegmentedControl,
+  StatTile,
   formatBytes,
   formatNumber,
   QueryErrorState,
   NO_VALUE,
 } from "@checkstack/ui";
-import {
-  Activity,
-  CheckCircle2,
-  Database,
-  HardDrive,
-  Target,
-} from "lucide-react";
-import { HitRateHero, SupportingTile } from "./CacheRuntimeStats";
+import { Activity } from "lucide-react";
 import { CacheEntriesTable } from "./CacheEntriesTable";
 import { cacheBackendName } from "./cacheDisplay.logic";
 
@@ -103,26 +97,21 @@ export const CacheRuntimePanel = () => {
             />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <HitRateHero
-                value={
-                  isLoading ? "…" : formatHitRate(data?.hits, data?.misses)
-                }
-                icon={Target}
+              <StatTile
+                label="Hit rate"
+                value={isLoading ? "…" : formatHitRate(data?.hits, data?.misses)}
               />
-              <SupportingTile
+              <StatTile
                 label="Keys"
                 value={isLoading ? "…" : formatCount(data?.keyCount)}
-                icon={Database}
               />
-              <SupportingTile
+              <StatTile
                 label="Memory"
                 value={isLoading ? "…" : formatSize(data?.sizeBytes)}
-                icon={HardDrive}
               />
-              <SupportingTile
+              <StatTile
                 label="Hits"
                 value={isLoading ? "…" : formatCount(data?.hits)}
-                icon={CheckCircle2}
               />
             </div>
           )}

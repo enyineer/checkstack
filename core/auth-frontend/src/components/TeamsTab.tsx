@@ -1,17 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { useSearchParams } from "react-router";
 import {
-  Card,
-  CardHeader,
-  CardHeaderRow,
-  CardTitle,
-  CardContent,
   DataTable,
-  type DataTableColumn,
+  type ListColumns,
   Button,
   EmptyState,
-  RowActions,
-  RowAction,
   useConfirm,
   FormError,
   Dialog,
@@ -29,7 +22,7 @@ import {
   CreateActionOwnerContext,
   useCreateActionScope,
 } from "@checkstack/ui";
-import { Plus, Edit, Trash, Users2, Crown } from "lucide-react";
+import { Plus, Crown } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { extractErrorMessage, doneText, CHANGES_SAVED, requiredMessage } from "@checkstack/common";
@@ -166,12 +159,6 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
     if (confirmed) deleteTeamMutation.mutate({ id });
   };
 
-  const openTeam = (teamId: string) => {
-    const next = new URLSearchParams(searchParams);
-    next.set("team", teamId);
-    setSearchParams(next);
-  };
-
   const closeTeam = () => {
     const next = new URLSearchParams(searchParams);
     next.delete("team");
@@ -193,81 +180,58 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   const formSaving =
     createTeamMutation.isPending || updateTeamMutation.isPending;
 
-  const columns: DataTableColumn<Team>[] = [
-    {
+  const columns: ListColumns<Team> = {
+    name: {
       id: "team",
-      header: "Team",
-      sortValue: (team) => team.name,
-      searchValue: (team) => `${team.name} ${team.description ?? ""}`,
-      cell: (team) => (
-        <div className="flex flex-col gap-1">
-          <Button
-            variant="link"
-            size="inline"
-            onClick={() => openTeam(team.id)}
-            className="w-fit text-left text-sm font-semibold text-foreground"
-          >
-            {team.name}
-          </Button>
-          {team.description && (
-            <span className="text-xs text-muted-foreground">
-              {team.description}
-            </span>
-          )}
-          {team.isManager && <ManagerPill />}
-        </div>
-      ),
+      text: (team) => team.name,
+      description: (team) => team.description,
+      searchValue: (team) => team.description,
+      // The team opens in place, its id in the URL (`?team=<id>`).
+      to: (team) => `?team=${encodeURIComponent(team.id)}`,
+      badge: (team) => (team.isManager ? <ManagerPill /> : undefined),
     },
-    {
-      id: "members",
-      header: "Members",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      sortValue: (team) => team.memberCount,
-      cell: (team) => (
-        <>
-          <span className="text-sm font-semibold tabular-nums text-foreground">
-            {team.memberCount}
-          </span>{" "}
-          <span className="text-xs text-muted-foreground">
-            member{team.memberCount === 1 ? "" : "s"}
-          </span>
-        </>
-      ),
-    },
-    {
-      id: "systems",
-      header: "Systems",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      sortValue: (team) => team.systemCount,
-      cell: (team) => (
-        <>
-          <span className="text-sm font-semibold tabular-nums text-foreground">
-            {team.systemCount}
-          </span>{" "}
-          <span className="text-xs text-muted-foreground">
-            system{team.systemCount === 1 ? "" : "s"}
-          </span>
-        </>
-      ),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      cell: (team) => (
-        <TeamActions
-          team={team}
-          canManageTeams={canManageTeams}
-          onManage={openTeam}
-          onEdit={handleEditTeam}
-          onDelete={(id) => void handleDeleteTeam(id)}
-        />
-      ),
-    },
-  ];
+    facts: [
+      {
+        id: "members",
+        header: "Members",
+        priority: "high",
+        card: true,
+        width: "9rem",
+        numeric: true,
+        sortValue: (team) => team.memberCount,
+        cell: (team) => countCell({ count: team.memberCount, noun: "member" }),
+      },
+      {
+        id: "systems",
+        header: "Systems",
+        priority: "medium",
+        card: true,
+        width: "9rem",
+        numeric: true,
+        sortValue: (team) => team.systemCount,
+        cell: (team) => countCell({ count: team.systemCount, noun: "system" }),
+      },
+    ],
+    actions: (team) => ({
+      primary: {
+        kind: "edit",
+        onClick: () => handleEditTeam(team),
+        disabledReason:
+          !team.isManager && !canManageTeams
+            ? "You can only edit teams you manage"
+            : undefined,
+      },
+      more: [
+        {
+          kind: "delete",
+          onClick: () => void handleDeleteTeam(team.id),
+          disabledReason: canManageTeams
+            ? undefined
+            : "Only a platform admin can delete teams",
+        },
+      ],
+    }),
+  };
 
   return (
     <>
@@ -281,99 +245,54 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
         />
       ) : (
       <CreateActionOwnerContext.Provider value={createScope.value}>
-      <Card>
-        <CardHeader>
-          <CardHeaderRow>
-            <CardTitle>Team management</CardTitle>
-            {canManageTeams && createScope.visible && (
-              <Button onClick={handleCreateTeam} size="sm">
-                <Plus className="h-4 w-4 mr-2" />
-                New team
-              </Button>
-            )}
-          </CardHeaderRow>
-        </CardHeader>
-        <CardContent>
-          {canReadTeams && teamsRead.state !== "denied" ? (
-            teamsRead.state === "error" ? (
-              <QueryErrorState
-                error={teamsRead.error}
-                onRetry={() => void teamsRead.refetch()}
-                resource="teams"
-              />
-            ) : teamsRead.state === "ready" ? (
-              <DataTable
-                noun={{ singular: "team", plural: "teams" }}
-                data={teamList}
-                columns={columns}
-                getRowId={(team) => team.id}
-                searchPlaceholder="Search teams..."
-                defaultSort={{ columnId: "team", direction: "asc" }}
-                getRowProps={() => ({
-                  className: "hover:bg-surface-inset transition-colors",
-                })}
-                emptyState={
-                  <EmptyState
-                    title="No teams yet"
-                    description="Teams own systems and decide who can change them. Create a team to give people access."
-                    actions={
-                      canManageTeams ? (
-                        <Button onClick={handleCreateTeam}>
-                          <Plus className="h-4 w-4 mr-2" />
-                          New team
-                        </Button>
-                      ) : undefined
-                    }
-                    ownsCreateAction
-                  />
-                }
-                renderMobileCard={(team) => (
-                  <div className="group">
-                    <div className="relative overflow-hidden rounded-lg border border-border bg-card p-[var(--d-pad)] transition-colors group-hover:border-border-strong">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="truncate text-base font-semibold text-foreground">
-                            {team.name}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {team.memberCount} member
-                            {team.memberCount === 1 ? "" : "s"} &middot;{" "}
-                            {team.systemCount} system
-                            {team.systemCount === 1 ? "" : "s"}
-                          </p>
-                          {team.description && (
-                            <p className="truncate text-xs text-muted-foreground">
-                              {team.description}
-                            </p>
-                          )}
-                        </div>
-                        {team.isManager && <ManagerPill />}
-                      </div>
-                      <div className="mt-3 pl-2">
-                        <TeamActions
-                          team={team}
-                          canManageTeams={canManageTeams}
-                          onManage={openTeam}
-                          onEdit={handleEditTeam}
-                          onDelete={(id) => void handleDeleteTeam(id)}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                )}
-              />
-            ) : (
-              <div className="flex justify-center py-8">
-                <LoadingSpinner />
-              </div>
-            )
+        {canReadTeams && teamsRead.state !== "denied" ? (
+          teamsRead.state === "error" ? (
+            <QueryErrorState
+              error={teamsRead.error}
+              onRetry={() => void teamsRead.refetch()}
+              resource="teams"
+            />
+          ) : teamsRead.state === "ready" ? (
+            <DataTable
+              noun={{ singular: "team", plural: "teams" }}
+              data={teamList}
+              columns={columns}
+              getRowId={(team) => team.id}
+              defaultSort={{ columnId: "team", direction: "asc" }}
+              toolbar={
+                canManageTeams && createScope.visible ? (
+                  <Button onClick={handleCreateTeam}>
+                    <Plus className="h-4 w-4 mr-2" />
+                    New team
+                  </Button>
+                ) : undefined
+              }
+              emptyState={
+                <EmptyState
+                  title="No teams yet"
+                  description="Teams own systems and decide who can change them. Create a team to give people access."
+                  actions={
+                    canManageTeams ? (
+                      <Button onClick={handleCreateTeam}>
+                        <Plus className="h-4 w-4 mr-2" />
+                        New team
+                      </Button>
+                    ) : undefined
+                  }
+                  ownsCreateAction
+                />
+              }
+            />
           ) : (
-            <p className="text-muted-foreground">
-              You don't have access to view teams.
-            </p>
-          )}
-        </CardContent>
-      </Card>
+            <div className="flex justify-center py-8">
+              <LoadingSpinner />
+            </div>
+          )
+        ) : (
+          <p className="text-muted-foreground">
+            You don't have access to view teams.
+          </p>
+        )}
       </CreateActionOwnerContext.Provider>
       )}
 
@@ -444,54 +363,17 @@ const ManagerPill: React.FC = () => (
   </span>
 );
 
-interface TeamActionsProps {
-  team: Team;
-  canManageTeams: boolean;
-  onManage: (teamId: string) => void;
-  onEdit: (team: Team) => void;
-  onDelete: (teamId: string) => void;
+/** A count with its noun, the number in tabular digits ("3 systems"). */
+function countCell({ count, noun }: { count: number; noun: string }) {
+  return (
+    <>
+      <span className="text-sm font-semibold tabular-nums text-foreground">
+        {count}
+      </span>{" "}
+      <span className="text-xs text-muted-foreground">
+        {noun}
+        {count === 1 ? "" : "s"}
+      </span>
+    </>
+  );
 }
-
-/**
- * Shared per-team action buttons, rendered both in the desktop table cell
- * and the mobile card so action availability stays consistent.
- */
-const TeamActions: React.FC<TeamActionsProps> = ({
-  team,
-  canManageTeams,
-  onManage,
-  onEdit,
-  onDelete,
-}) => (
-  <RowActions>
-    <RowAction
-      icon={Users2}
-      label={`Open ${team.name} (systems, members and access)`}
-      title="Open team: systems, members and access"
-      onClick={() => onManage(team.id)}
-    />
-    <RowAction
-      icon={Edit}
-      label={`Edit ${team.name}`}
-      onClick={() => onEdit(team)}
-      disabled={!team.isManager && !canManageTeams}
-      title={
-        !team.isManager && !canManageTeams
-          ? "You can only edit teams you manage"
-          : "Edit team name and description"
-      }
-    />
-    <RowAction
-      icon={Trash}
-      label={`Delete ${team.name}`}
-      tone="danger"
-      onClick={() => onDelete(team.id)}
-      disabled={!canManageTeams}
-      title={
-        canManageTeams
-          ? "Delete team"
-          : "Only a platform admin can delete teams"
-      }
-    />
-  </RowActions>
-);

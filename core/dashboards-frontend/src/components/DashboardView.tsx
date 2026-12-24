@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from "react-router";
 import { useIsFetching } from "@tanstack/react-query";
 import {
   LayoutDashboard,
-  Pencil,
   Plus,
   Save,
   Settings2,
@@ -24,8 +23,10 @@ import {
   type Panel,
 } from "@checkstack/dashboards-common";
 import {
+  ActionIcon,
   Badge,
   Button,
+  CancelButton,
   useConfirm,
   Dialog,
   DialogContent,
@@ -343,15 +344,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <span className="hidden sm:inline">Settings</span>
         </Button>
       </Tooltip>
-      <Button
-        variant="ghost"
+      <CancelButton
         size="sm"
         className="gap-1.5"
         onClick={() => (dirty ? void requestDiscard() : exitEditing())}
       >
         <X className="h-4 w-4" />
         {dirty ? "Discard" : "Done"}
-      </Button>
+      </CancelButton>
       <Button
         size="sm"
         className="gap-1.5"
@@ -359,7 +359,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         disabled={!dirty || saving}
       >
         <Save className="h-4 w-4" />
-        {saving ? "Saving…" : "Save"}
+        {saving ? "Saving…" : "Save changes"}
       </Button>
     </div>
   ) : (
@@ -372,7 +372,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           className="gap-1.5"
           onClick={startEditing}
         >
-          <Pencil className="h-4 w-4" />
+          <ActionIcon kind="edit" />
           Edit
         </Button>
       )}

@@ -48,7 +48,6 @@ export function EmbedsSettingsPage(): React.ReactElement {
               value={current}
               onSave={(value) => update.mutateAsync(value)}
               pending={update.isPending}
-              saveLabel="Save changes"
             />
           )}
         </QueryBoundary>

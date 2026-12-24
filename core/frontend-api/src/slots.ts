@@ -349,7 +349,7 @@ export interface TopBarScopeMetadata extends SlotOrdering {
 /**
  * Global scope controls the shell cannot own because a domain plugin owns the
  * data (the environment picker is contributed by the catalog plugin). Shown on
- * every app page whose route keeps `scope.environment` on (the default).
+ * every app page whose route declares `scope: { environment: true }`.
  */
 export const TopBarScopeSlot = createSlot<undefined, TopBarScopeMetadata>({ plugin: corePlugin, id: "shell.topbar.scope" });
 

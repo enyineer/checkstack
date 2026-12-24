@@ -22,6 +22,5 @@ export const ScopeSystemToTeamAction: React.FC<
     resourceType={catalogResourceTypes.system}
     resourceId={systemId}
     resourceName={systemName}
-    label="Scope this system to a team"
   />
 );

@@ -60,7 +60,6 @@ export function buildCatalogFacets({
     {
       id: BROWSE_PARAM.group,
       label: "Group",
-      anyLabel: "All groups",
       options: [
         ...groups.map((group) => ({ value: group.id, label: group.name })),
         { value: UNGROUPED_ID, label: "Ungrouped" },
@@ -70,7 +69,6 @@ export function buildCatalogFacets({
     {
       id: BROWSE_PARAM.health,
       label: "Health",
-      anyLabel: "All health",
       options: HealthFilterSchema.options.map((value) => ({
         value,
         label: HEALTH_LABELS[value],
@@ -85,7 +83,6 @@ export function buildCatalogFacets({
     facets.push({
       id: BROWSE_PARAM.tag,
       label: "Tag",
-      anyLabel: "All tags",
       options: tagOptions.map((tag) => ({ value: tag, label: tag })),
       triggerClassName: "md:w-44",
     });

@@ -2,18 +2,14 @@ import React from "react";
 import { History } from "lucide-react";
 import {
   SettingsPageLayout,
-  SettingsSection,
   DataTable,
-  type DataTableColumn,
+  type ListColumns,
   EmptyState,
   LoadingSpinner,
   QueryBoundary,
-  StatusBadge,
-  DateTimeText,
-  formatDateTime,
+  timeColumn,
   IdText,
   FormError,
-  Panel,
   NoValue,
 } from "@checkstack/ui";
 import {
@@ -27,23 +23,7 @@ import {
   installEventStatusToKind,
   pluginManagerAccess,
   type InstallEvent,
-  type InstallEventStatus,
 } from "@checkstack/pluginmanager-common";
-
-/**
- * A lifecycle event's status as a Porcelain glyph + word via the common
- * `installEventStatusToKind` mapper: succeeded up, failed down, started a
- * neutral word (no spinner - it is a recorded event, not live progress).
- */
-const PluginEventStatus: React.FC<{ status: InstallEventStatus }> = ({
-  status,
-}) => (
-  <StatusBadge
-    size="sm"
-    status={installEventStatusToKind({ status })}
-    label={status}
-  />
-);
 
 const PluginEventsPageContent: React.FC = () => {
   const client = usePluginClient(PluginManagerApi);
@@ -61,81 +41,70 @@ const PluginEventsPageContent: React.FC = () => {
     );
   }
 
-  const columns: DataTableColumn<InstallEvent>[] = [
-    {
-      id: "when",
-      header: "When",
-      cellClassName: "font-mono text-xs text-muted-foreground tabular-nums",
-      sortValue: (e) => new Date(e.createdAt).getTime(),
-      searchValue: (e) => formatDateTime(e.createdAt),
-      cell: (e) => <DateTimeText value={e.createdAt} mode="datetime" />,
-    },
-    {
+  const columns: ListColumns<InstallEvent> = {
+    name: {
       id: "plugin",
-      header: "Plugin",
-      cellClassName: "font-medium text-foreground",
-      sortValue: (e) => e.pluginName ?? "",
-      searchValue: (e) => e.pluginName ?? "",
-      cell: (e) => e.pluginName ?? <NoValue />,
+      text: (e) => e.pluginName ?? "No plugin",
+      description: (e) => (
+        <>
+          {e.action} - <code className="text-xs">{e.phase}</code>
+        </>
+      ),
     },
-    {
-      id: "action",
-      header: "Action",
-      sortValue: (e) => e.action,
-      searchValue: (e) => e.action,
-      cell: (e) => e.action,
-    },
-    {
-      id: "phase",
-      header: "Phase",
-      sortValue: (e) => e.phase,
-      searchValue: (e) => e.phase,
-      cell: (e) => <code className="text-xs">{e.phase}</code>,
-    },
-    {
-      id: "status",
-      header: "Status",
+    status: {
       sortValue: (e) => e.status,
-      searchValue: (e) => e.status,
-      cell: (e) => <PluginEventStatus status={e.status} />,
+      filterValue: (e) => e.status,
+      value: (e) => ({
+        status: installEventStatusToKind({ status: e.status }),
+        word: e.status,
+      }),
     },
-    {
-      id: "instance",
-      header: "Instance",
-      cellClassName: "text-xs text-muted-foreground",
-      sortValue: (e) => e.instanceId,
-      searchValue: (e) => e.instanceId,
-      cell: (e) => e.instanceId,
-    },
-    {
-      id: "error",
-      header: "Error",
-      cellClassName: "max-w-xs",
-      searchValue: (e) => e.error ?? "",
-      cell: (e) =>
-        e.error ? (
-          <FormError live={false} className="truncate text-xs">
-            {e.error}
-          </FormError>
-        ) : (
-          ""
-        ),
-    },
-  ];
+    facts: [
+      {
+        id: "instance",
+        header: "Instance",
+        priority: "low",
+        card: true,
+        width: "10rem",
+        sortValue: (e) => e.instanceId,
+        searchValue: (e) => `${e.instanceId} ${e.action} ${e.phase}`,
+        cell: (e) => <IdText value={e.instanceId} />,
+      },
+      {
+        id: "error",
+        header: "Error",
+        priority: "medium",
+        card: true,
+        width: "16rem",
+        searchValue: (e) => e.error ?? "",
+        cell: (e) =>
+          e.error ? (
+            <FormError live={false} className="line-clamp-3 text-xs">
+              {e.error}
+            </FormError>
+          ) : (
+            <NoValue word="None" />
+          ),
+      },
+      timeColumn<InstallEvent>({
+        id: "when",
+        header: "Occurred",
+        value: (e) => e.createdAt,
+        mode: "datetime",
+        priority: "high",
+      }),
+    ],
+  };
 
   return (
     <SettingsPageLayout
       width="table"
       title="Plugin events"
-      description="Install, uninstall and load events of every plugin, newest first."
+      description="Installs, removals and load errors, newest first."
       allowed={allowed}
       loading={false}
     >
-      <SettingsSection
-        id="events"
-        title="Lifecycle events"
-        description="Installs, removals and load errors, newest first."
-      >
+      <div id="section-events" className="scroll-mt-4">
       <QueryBoundary
         query={eventsRead}
         resource="plugin events"
@@ -160,41 +129,10 @@ const PluginEventsPageContent: React.FC = () => {
           columns={columns}
           getRowId={(e) => e.id}
           defaultSort={{ columnId: "when", direction: "desc" }}
-          searchPlaceholder="Search events..."
-          // Inside the opaque SettingsSection: no second panel surface.
-          surface={false}
-          renderMobileCard={(e) => (
-            <div className="flex flex-col rounded-lg border border-border bg-card p-[var(--d-pad)]">
-              <div className="flex items-start justify-between gap-2">
-                <span className="font-medium text-foreground truncate">
-                  {e.pluginName ?? <NoValue />}
-                </span>
-                <PluginEventStatus status={e.status} />
-              </div>
-              <div className="mt-1 text-xs text-muted-foreground">
-                {e.action} - <code className="text-xs">{e.phase}</code>
-              </div>
-              <div className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
-                {formatDateTime(e.createdAt)}
-              </div>
-              <div className="mt-1 text-xs text-muted-foreground">
-                Instance: <IdText value={e.instanceId} />
-              </div>
-              {e.error && (
-                <Panel
-                  surface="inset"
-                  padding="sm"
-                  className="mt-2 break-words text-xs text-status-down-text"
-                >
-                  {e.error}
-                </Panel>
-              )}
-            </div>
-          )}
         />
         )}
       </QueryBoundary>
-      </SettingsSection>
+      </div>
     </SettingsPageLayout>
   );
 };

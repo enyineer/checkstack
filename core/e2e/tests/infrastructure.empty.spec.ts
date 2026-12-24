@@ -88,7 +88,7 @@ test.describe("infrastructure settings", () => {
       page.getByRole("heading", { name: "Queue runtime" }),
     ).toBeVisible();
 
-    // Aggregated count tiles (labels rendered by CountTile). The processor /
+    // Aggregated count tiles (labels rendered by StatTile). The processor /
     // lag status surfaces here; assert it renders rather than erroring.
     // "Processing", "Completed" and "Failed" are unique to the tiles; "Pending"
     // also appears as a job sub-tab, so it is covered by the sub-tab test below.
@@ -106,7 +106,7 @@ test.describe("infrastructure settings", () => {
       page.getByRole("heading", { name: "Queue configuration" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Save configuration" }),
+      page.getByRole("button", { name: "No changes" }).first(),
     ).toBeVisible();
   });
 
@@ -132,7 +132,7 @@ test.describe("infrastructure settings", () => {
       page.getByRole("columnheader", { name: "Next run" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("columnheader", { name: "Job", exact: true }),
+      page.getByRole("columnheader", { name: "Name", exact: true }),
     ).toBeVisible();
 
     // Active / Recent-failed / Recent-completed are all TIMING-DEPENDENT on a

@@ -10,6 +10,7 @@ import type {
 import { IncidentVisibilityEnum } from "@checkstack/incident-common";
 import {
   Button,
+  CancelButton,
   MarkdownEditor,
   Label,
   Select,
@@ -203,9 +204,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
       )}
       <div className="flex gap-2 justify-end">
         {onCancel && (
-          <Button variant="secondary" size="sm" onClick={onCancel}>
-            Cancel
-          </Button>
+          <CancelButton size="sm" onClick={onCancel} />
         )}
         <Button
           size="sm"

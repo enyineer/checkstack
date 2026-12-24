@@ -49,7 +49,6 @@ export function RegistrationSection(): React.ReactElement {
             value={settings}
             onSave={(value) => saveMutation.mutate(value)}
             pending={saveMutation.isPending}
-            saveLabel="Save registration"
           />
         )}
       </QueryBoundary>

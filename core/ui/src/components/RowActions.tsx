@@ -2,6 +2,7 @@ import * as React from "react";
 import { Link } from "react-router";
 import { cn } from "../utils";
 import { MoreVertical } from "lucide-react";
+import { ACTION_LOOK, type ActionKind } from "./ActionIcon";
 import { Button } from "./Button";
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
 import type { Tone } from "./tone";
@@ -26,32 +27,46 @@ export function RowActions({
   );
 }
 
-export interface RowActionProps {
-  /**
-   * The action's icon component (e.g. a lucide `Trash`). Rendered at a fixed
-   * size so actions never differ in size between tables.
-   */
-  icon: React.ComponentType<{ className?: string }>;
-  /** Accessible name for the button; also the default tooltip. */
-  label: string;
+/**
+ * How an action looks. For an action many lists have, name its `kind`: the kit
+ * brings the icon, the word and the color, so "Edit" is the same pencil
+ * everywhere. Only an action of your own brings its `label` and `icon`.
+ */
+export type RowActionLook =
+  | { kind: ActionKind; label?: never; icon?: never; tone?: never }
+  | {
+      kind?: never;
+      /**
+       * The bare verb ("Pause", "Copy address"). The row's name is added for
+       * screen readers, so do not write it here.
+       */
+      label: string;
+      icon: React.ComponentType<{ className?: string }>;
+      /**
+       * Tints the icon, never fills the button: `danger` is red (deny),
+       * `success` is green (approve).
+       */
+      tone?: Extract<Tone, "neutral" | "danger" | "success">;
+    };
+
+function lookOf(look: RowActionLook) {
+  if (look.kind !== undefined) return ACTION_LOOK[look.kind];
+  return { label: look.label, icon: look.icon, tone: look.tone ?? "neutral" };
+}
+
+export type RowActionProps = RowActionLook & {
+  /** What the action is about ("Checkout API", "rule"), for its accessible name. */
+  name: string;
   onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
-  /** Tooltip override (e.g. a "Managed by GitOps" lock reason). Defaults to `label`. */
+  /** Tooltip instead of the label, such as the reason it is off. */
   title?: string;
   /**
-   * Tints the icon while keeping the same quiet ghost-button shape - `RowAction`
-   * is deliberately never a solid filled button, so a delete or a confirm reads
-   * the same weight as an edit across every table. `danger` is red (delete,
-   * remove); `success` is green (resolve, complete, approve).
-   */
-  tone?: Extract<Tone, "neutral" | "danger" | "success">;
-  /**
-   * Optional small count/indicator shown next to the icon (e.g. a "3 assigned"
-   * badge). When set the button grows from the fixed square to fit the badge;
-   * omit for the normal icon-only action.
+   * Optional small count next to the icon ("3 assigned"). The button then grows
+   * from the fixed square to fit it.
    */
   badge?: React.ReactNode;
-}
+};
 
 /**
  * RowAction - the single, canonical style for a table row action: a subtle,
@@ -59,48 +74,45 @@ export interface RowActionProps {
  * loud filled button. Use inside {@link RowActions}.
  */
 export const RowAction = React.forwardRef<HTMLButtonElement, RowActionProps>(
-  ({ icon: Icon, label, onClick, disabled, title, tone = "neutral", badge }, ref) => (
-    <Button
-      ref={ref}
-      type="button"
-      variant="ghost"
-      size="sm"
-      className={cn(
-        // 40px touch target on a phone, the compact 28px square from sm up.
-        "h-10 p-0 sm:h-7",
-        badge == null ? "w-10 sm:w-7" : "w-auto min-w-10 gap-0.5 px-1.5 sm:min-w-7",
-        tone === "danger" &&
-          "text-destructive hover:bg-destructive/10 hover:text-destructive/90",
-        tone === "success" &&
-          "text-success hover:bg-success/10 hover:text-success/90",
-      )}
-      disabled={disabled}
-      aria-label={label}
-      title={title ?? label}
-      onClick={onClick}
-    >
-      <Icon className="h-3.5 w-3.5" />
-      {badge != null && (
-        <span className="flex h-4 min-w-4 items-center justify-center rounded bg-muted px-1 text-[10px] font-semibold text-muted-foreground">
-          {badge}
-        </span>
-      )}
-    </Button>
-  ),
+  ({ name, onClick, disabled, title, badge, ...look }, ref) => {
+    const { icon: Icon, label, tone } = lookOf(look);
+    return (
+      <Button
+        ref={ref}
+        type="button"
+        variant="ghost"
+        size="sm"
+        className={cn(
+          // 40px touch target on a phone, the compact 28px square from sm up.
+          "h-10 p-0 sm:h-7",
+          badge == null ? "w-10 sm:w-7" : "w-auto min-w-10 gap-0.5 px-1.5 sm:min-w-7",
+          tone === "danger" &&
+            "text-destructive hover:bg-destructive/10 hover:text-destructive/90",
+          tone === "success" &&
+            "text-success hover:bg-success/10 hover:text-success/90",
+        )}
+        disabled={disabled}
+        aria-label={`${label} ${name}`}
+        title={title ?? label}
+        onClick={onClick}
+      >
+        <Icon className="h-3.5 w-3.5" />
+        {badge != null && (
+          <span className="flex h-4 min-w-4 items-center justify-center rounded bg-muted px-1 text-xs font-semibold text-muted-foreground">
+            {badge}
+          </span>
+        )}
+      </Button>
+    );
+  },
 );
 RowAction.displayName = "RowAction";
 
-export interface RowActionMenuItem {
-  /** The visible, spelled-out label ("Pause"). */
-  label: string;
-  icon?: React.ComponentType<{ className?: string }>;
+export type RowActionMenuItem = RowActionLook & {
   onClick: () => void;
-  /** `danger` tints the item red (Delete). */
-  tone?: Extract<Tone, "neutral" | "danger">;
-  disabled?: boolean;
-  /** Why it is disabled, shown under the label ("Managed in Git"). */
+  /** Set it to turn the action off; the reader sees this reason under it. */
   disabledReason?: string;
-}
+};
 
 /**
  * RowActionMenu - the "..." overflow menu for a row's secondary actions. Keep
@@ -133,47 +145,37 @@ export function RowActionMenu({
       </PopoverTrigger>
       <PopoverContent align="end" className="w-52 p-1">
         <MenuList ariaLabel={label} onClose={() => setOpen(false)}>
-          {items.map((item) => (
-            <DropdownMenuItem
-              key={item.label}
-              onClick={item.onClick}
-              icon={item.icon ? <item.icon className="h-4 w-4" /> : undefined}
-              tone={item.tone}
-              disabled={item.disabled}
-              description={item.disabled ? item.disabledReason : undefined}
-            >
-              {item.label}
-            </DropdownMenuItem>
-          ))}
+          {items.map(({ onClick, disabledReason, ...look }) => {
+            const { label: verb, icon: Icon, tone } = lookOf(look);
+            return (
+              <DropdownMenuItem
+                key={verb}
+                onClick={onClick}
+                icon={<Icon className="h-4 w-4" />}
+                tone={tone === "danger" ? "danger" : "neutral"}
+                disabled={disabledReason !== undefined}
+                description={disabledReason}
+              >
+                {verb}
+              </DropdownMenuItem>
+            );
+          })}
         </MenuList>
       </PopoverContent>
     </Popover>
   );
 }
 
-interface RowActionBase {
-  /**
-   * The bare verb ("Edit", "Resolve"). The row's name is added for screen
-   * readers, so do not write it here.
-   */
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  tone?: Extract<Tone, "neutral" | "danger" | "success">;
-  /** Set it to turn the action off; the reader sees this reason. */
-  disabledReason?: string;
-}
-
 /** An action that does something here. */
-export interface RowActionCommand extends RowActionBase {
-  onClick: () => void;
-  to?: never;
-}
+export type RowActionCommand = RowActionMenuItem & { to?: never };
 
 /** An action that opens another page. */
-export interface RowActionLink extends RowActionBase {
+export type RowActionLink = RowActionLook & {
   to: string;
   onClick?: never;
-}
+  /** Set it to turn the action off; the reader sees this reason. */
+  disabledReason?: string;
+};
 
 /** Everything one row offers, as data: the table draws it in both layouts. */
 export interface RowActionSet {
@@ -211,14 +213,16 @@ function PrimaryRowAction({
   name: string;
   labeled: boolean;
 }): React.ReactElement {
-  const { icon: Icon, label, tone = "neutral", disabledReason } = action;
+  const { disabledReason } = action;
+  const { icon: Icon, label, tone } = lookOf(action);
   const accessibleName = `${label} ${name}`;
   const disabled = disabledReason !== undefined;
   if (!labeled && action.to === undefined) {
     return (
       <RowAction
         icon={Icon}
-        label={accessibleName}
+        label={label}
+        name={name}
         title={disabledReason ?? label}
         tone={tone}
         disabled={disabled}
@@ -291,14 +295,7 @@ export function RowActionCluster({
         <span className={labeled ? "ml-auto" : undefined}>
           <RowActionMenu
             label={`More actions for ${name}`}
-            items={more.map(({ label, icon, tone, onClick, disabledReason }) => ({
-              label,
-              icon,
-              onClick,
-              tone: tone === "danger" ? tone : "neutral",
-              disabled: disabledReason !== undefined,
-              disabledReason,
-            }))}
+            items={more}
           />
         </span>
       )}

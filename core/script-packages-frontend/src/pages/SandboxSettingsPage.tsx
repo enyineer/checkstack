@@ -122,7 +122,6 @@ const SettingsContent: React.FC = () => {
           onDiscard={() => setForm(stored)}
           idPrefix="sandbox"
           card
-          submitLabel="Save policy"
           onSubmit={async (parsed) => {
             setError(null);
             setSaved(false);

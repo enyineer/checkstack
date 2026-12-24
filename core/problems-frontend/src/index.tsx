@@ -57,6 +57,7 @@ export default createFrontendPlugin({
       route: problemsRoutes.routes.list,
       load: () =>
         import("./pages/ProblemsListPage").then((m) => ({ default: m.ProblemsListPage })),
+      scope: { environment: true },
       gate: { signedIn: true },
     },
     {

@@ -74,7 +74,7 @@ export function MetricCombobox({
           aria-controls={listId}
           aria-autocomplete="list"
           autoComplete="off"
-          placeholder="Search metrics..."
+          placeholder="Type a metric name"
           className={className}
           value={comboboxInputValue({ open, query, chosen: value ?? undefined })}
           onFocus={() => setOpen(true)}

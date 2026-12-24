@@ -32,6 +32,8 @@ import {
   safeLinkHref,
 } from "@checkstack/catalog-common";
 import {
+  ActionIcon,
+  linkClass,
   NotFound,
   Card,
   CardContent,
@@ -49,6 +51,7 @@ import {
   QueryErrorState,
   formatDateTime,
   Panel,
+  StatTile,
   Subheading,
 } from "@checkstack/ui";
 import {
@@ -63,7 +66,6 @@ import {
   Calendar,
   CheckCircle2,
   Server,
-  Edit2,
   ExternalLink,
   HeartPulse,
 } from "lucide-react";
@@ -276,7 +278,7 @@ const IncidentDetailPageContent: React.FC = () => {
                   incidentId: incident.id,
                 })}
               >
-                <Edit2 className="mr-2 h-4 w-4" aria-hidden />
+                <ActionIcon kind="edit" className="mr-2 h-4 w-4" />
                 Edit
               </Link>
             </Button>
@@ -328,12 +330,12 @@ const IncidentDetailPageContent: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-2">
                   {getIncidentSeverityBadge(incident.severity)}
                 </div>
-                <p className="mt-3 text-3xl font-bold leading-none tabular-nums text-foreground">
-                  {duration.text}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {duration.ended ? "Resolved after" : "Duration so far"}
-                </p>
+                <StatTile
+                  variant="plain"
+                  className="mt-3"
+                  label={duration.ended ? "Resolved after" : "Duration so far"}
+                  value={duration.text}
+                />
               </div>
             </div>
 
@@ -435,7 +437,7 @@ const IncidentDetailPageContent: React.FC = () => {
                         href={safeLinkHref(link.url)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs text-primary hover:bg-hover"
+                        className={`inline-flex items-center gap-1 text-sm ${linkClass}`}
                       >
                         <ExternalLink className="h-3 w-3" />
                         <span>{link.label ?? link.url}</span>

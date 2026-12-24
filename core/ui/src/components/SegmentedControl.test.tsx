@@ -28,6 +28,13 @@ describe("SegmentedControl", () => {
     ).toBe("false");
   });
 
+  it("never squeezes a segment below its words, so it can tell that it does not fit", () => {
+    const { getAllByRole } = render(
+      <SegmentedControl ariaLabel="Scope" options={options} value="all" onValueChange={() => {}} />,
+    );
+    for (const segment of getAllByRole("radio")) expect(segment.className).toContain("shrink-0");
+  });
+
   it("is one tab stop and arrow keys move and select", () => {
     const onValueChange = mock(() => {});
     const { getByRole } = render(

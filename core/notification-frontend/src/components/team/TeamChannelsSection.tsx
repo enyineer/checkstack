@@ -1,9 +1,12 @@
 import { Link, useNavigate } from "react-router";
-import { BellOff, Hash, Pencil, Plus, Trash} from "lucide-react";
+import { BellOff, Hash, Plus } from "lucide-react";
 import { lucideIconSchema, resolveRoute, doneText } from "@checkstack/common";
 import {
+  ActionIcon,
   Badge,
   Button,
+  DeleteIconButton,
+  IconButton,
   Card,
   CardContent,
   CardHeader,
@@ -189,10 +192,10 @@ function TeamChannelRow({
         </Badge>
         {!readOnly && remove.allowed && (
           <>
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label={`Edit ${channel.name}`}
+            <IconButton
+              size="sm"
+              label={`Edit ${channel.name}`}
+              icon={<ActionIcon kind="edit" className="" />}
               disabled={!channel.strategyAvailable}
               onClick={() =>
                 void navigate(
@@ -202,17 +205,12 @@ function TeamChannelRow({
                   }),
                 )
               }
-            >
-              <Pencil className="h-4 w-4" aria-hidden />
-            </Button>
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label={`Delete ${channel.name}`}
+            />
+            <DeleteIconButton
+              size="sm"
+              label={`Delete ${channel.name}`}
               onClick={() => void requestDelete()}
-            >
-              <Trash className="h-4 w-4" aria-hidden />
-            </Button>
+            />
           </>
         )}
       </div>

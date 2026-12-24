@@ -39,7 +39,7 @@ const CASES: Array<{ name: string; element: ReactElement; expected?: string }> =
   { name: "Button with a caller's height", element: <Button className="h-6 min-h-0">Save</Button> },
   { name: "IconButton xs", element: <IconButton label="Close" icon={<X />} size="xs" /> },
   { name: "DeleteIconButton", element: <DeleteIconButton label="Delete" size="sm" /> },
-  { name: "RowAction", element: <RowAction icon={X} label="Edit" /> },
+  { name: "RowAction", element: <RowAction kind="edit" name="api" /> },
   { name: "Chip (button)", element: <Chip onClick={noop}>errors</Chip> },
   { name: "Chip (remove)", element: <Chip onRemove={noop}>Platform</Chip> },
   { name: "Tabs", element: <Tabs items={[{ id: "a", label: "A" }]} value="a" onValueChange={noop} /> },

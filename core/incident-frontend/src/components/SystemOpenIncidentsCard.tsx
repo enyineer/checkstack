@@ -10,7 +10,8 @@ import { incidentRoutes } from "@checkstack/incident-common";
 import { IncidentApi } from "../api";
 import {
   QueryErrorState,
-  Subheading,
+  SectionCard,
+  SectionCardAction,
 } from "@checkstack/ui";
 import { getIncidentSeverityBadge, getIncidentStatusBadge } from "../utils/badges";
 
@@ -35,19 +36,13 @@ export const SystemOpenIncidentsCard: React.FC<Props> = ({
 
   if (read.state === "error") {
     return (
-      <section
-        className="rounded-lg border border-border bg-card"
-        data-testid="system-open-incidents-card"
-      >
-        <header className="border-b border-border px-4 py-2.5">
-          <Subheading>Open incidents</Subheading>
-        </header>
+      <SectionCard title="Open incidents" data-testid="system-open-incidents-card">
         <QueryErrorState
           error={read.error}
           resource="incidents"
           onRetry={() => void read.refetch()}
         />
-      </section>
+      </SectionCard>
     );
   }
   // Nothing while loading, for a caller who may not read incidents, or when
@@ -56,16 +51,11 @@ export const SystemOpenIncidentsCard: React.FC<Props> = ({
   const incidents = read.data;
 
   return (
-    <section
-      className="rounded-lg border border-border bg-card"
+    <SectionCard
+      title="Open incidents"
+      action={<SectionCardAction to={tabHref}>View all</SectionCardAction>}
       data-testid="system-open-incidents-card"
     >
-      <header className="flex items-center justify-between border-b border-border px-4 py-2.5">
-        <Subheading>Open incidents</Subheading>
-        <Link to={tabHref} className="text-xs text-muted-foreground hover:text-foreground">
-          View all
-        </Link>
-      </header>
       <ul className="divide-y divide-border">
         {incidents.slice(0, 3).map((incident) => (
           <li key={incident.id}>
@@ -84,6 +74,6 @@ export const SystemOpenIncidentsCard: React.FC<Props> = ({
           </li>
         ))}
       </ul>
-    </section>
+    </SectionCard>
   );
 };

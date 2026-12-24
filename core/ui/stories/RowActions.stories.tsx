@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { Bell, Pause, Pencil, RotateCcw, Trash } from "lucide-react";
+import { Bell, Pause, RotateCcw } from "lucide-react";
 import { RowAction, RowActionCluster, RowActionMenu, RowActions, type RowActionSet } from "../src/components/RowActions";
 import { pressToOpen } from "./support/play";
 
@@ -14,8 +14,8 @@ type Story = StoryObj;
 export const Default: Story = {
   render: () => (
     <RowActions>
-      <RowAction icon={Pencil} label="Edit" onClick={() => {}} />
-      <RowAction icon={Trash} label="Delete" tone="danger" onClick={() => {}} />
+      <RowAction kind="edit" name="Checkout API" onClick={() => {}} />
+      <RowAction kind="delete" name="Checkout API" onClick={() => {}} />
     </RowActions>
   ),
 };
@@ -23,15 +23,15 @@ export const Default: Story = {
 export const WithDisabledAndTooltip: Story = {
   render: () => (
     <RowActions>
-      <RowAction icon={RotateCcw} label="Regenerate secret" onClick={() => {}} />
+      <RowAction icon={RotateCcw} label="Regenerate secret" name="Checkout API" onClick={() => {}} />
       <RowAction
-        icon={Pencil}
-        label="Edit"
+        kind="edit"
+        name="Checkout API"
         disabled
         title="Managed by GitOps"
         onClick={() => {}}
       />
-      <RowAction icon={Trash} label="Delete" tone="danger" onClick={() => {}} />
+      <RowAction kind="delete" name="Checkout API" onClick={() => {}} />
     </RowActions>
   ),
 };
@@ -43,12 +43,12 @@ export const WithDisabledAndTooltip: Story = {
 export const WithOverflowMenu: Story = {
   render: () => (
     <RowActions>
-      <RowAction icon={Pencil} label="Edit" onClick={() => {}} />
+      <RowAction kind="edit" name="Checkout API" onClick={() => {}} />
       <RowActionMenu
         items={[
           { label: "Follow", icon: Bell, onClick: () => {} },
           { label: "Pause", icon: Pause, onClick: () => {} },
-          { label: "Delete", icon: Trash, tone: "danger", onClick: () => {} },
+          { kind: "delete", onClick: () => {} },
         ]}
       />
     </RowActions>
@@ -57,15 +57,15 @@ export const WithOverflowMenu: Story = {
 };
 
 const actions: RowActionSet = {
-  primary: { label: "Edit", icon: Pencil, onClick: () => {} },
+  primary: { kind: "edit", onClick: () => {} },
   more: [
     { label: "Pause", icon: Pause, onClick: () => {} },
-    { label: "Delete", icon: Trash, tone: "danger", onClick: () => {} },
+    { kind: "delete", onClick: () => {} },
   ],
 };
 const locked: RowActionSet = {
-  primary: { label: "Edit", icon: Pencil, disabledReason: "Managed in Git", onClick: () => {} },
-  more: [{ label: "Delete", icon: Trash, disabledReason: "Managed in Git", onClick: () => {} }],
+  primary: { kind: "edit", disabledReason: "Managed in Git", onClick: () => {} },
+  more: [{ kind: "delete", disabledReason: "Managed in Git", onClick: () => {} }],
 };
 
 /** Actions as data, as a list draws them in its table. */

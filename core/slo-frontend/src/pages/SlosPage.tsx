@@ -35,23 +35,18 @@ import {
   DataTable,
   EmptyState,
   PageLayout,
-  Panel,
-  RowAction,
-  RowActions,
   SloScale,
-  StatusGlyph,
-  type DataTableColumn,
+  type ListColumns,
   HIDDEN_SYSTEM_LABEL,
   resolveSystemLabel,
   QueryBoundary,
   linkClass,
   NoValue,
 } from "@checkstack/ui";
-import { Edit2, Plus, Target, Trash} from "lucide-react";
+import { Plus, Target } from "lucide-react";
 import { MilestoneFeed } from "../components/MilestoneFeed";
 import {
   describeMeasures,
-  describeObjective,
   sloIdentity,
 } from "../components/sloDisplay.logic";
 import { useCheckNames } from "../useCheckNames";
@@ -180,121 +175,101 @@ const SlosPageContent: React.FC = () => {
 
   const openCreate = () => void navigate(createHref);
 
-  const rowActions = (row: SloRow) =>
-    canAccess(row.objective.id) ? (
-      <RowActions>
-        <RowAction
-          icon={Edit2}
-          label={`Edit SLO for ${row.identity}`}
-          onClick={() =>
-            void navigate(
-              resolveRoute(sloRoutes.routes.edit, { sloId: row.objective.id }),
-            )
-          }
-        />
-        <RowAction
-          icon={Trash}
-          label={`Delete SLO for ${row.identity}`}
-          tone="danger"
-          onClick={() =>
-            void requestDelete({ id: row.objective.id, identity: row.identity })
-          }
-        />
-      </RowActions>
-    ) : null;
-
-  const columns: DataTableColumn<SloRow>[] = [
-    {
-      id: "status",
-      header: "Status",
-      sortValue: (row) => row.view.word,
-      cell: (row) => (
-        <span className="inline-flex items-center gap-2 whitespace-nowrap">
-          <StatusGlyph status={row.view.kind} />
-          {row.view.word}
-        </span>
-      ),
-    },
-    {
-      id: "system",
-      header: "System",
-      sortValue: (row) => row.systemName,
-      searchValue: (row) => row.systemName,
-      cell: (row) => (
-        <Link
-          to={resolveRoute(catalogRoutes.routes.systemDetail, {
-            systemId: row.objective.systemId,
-          })}
-          className={linkClass}
-        >
-          {row.systemName}
-        </Link>
-      ),
-    },
-    {
-      id: "measures",
-      header: "Measures",
-      sortValue: (row) => row.measures,
-      searchValue: (row) => row.measures,
-      cell: (row) => <span className="text-foreground">{row.measures}</span>,
-    },
-    {
+  const columns: ListColumns<SloRow> = {
+    name: {
       id: "objective",
-      header: "Objective",
-      sortValue: (row) => row.objective.target,
-      cell: (row) => (
-        <Link
-          to={resolveRoute(sloRoutes.routes.detail, {
-            sloId: row.objective.id,
-          })}
-          className="numeric text-foreground hover:underline"
-        >
-          {describeObjective({
-            target: row.objective.target,
-            windowDays: row.objective.windowDays,
-          })}
-        </Link>
-      ),
+      text: (row) => row.identity,
+      to: (row) =>
+        resolveRoute(sloRoutes.routes.detail, { sloId: row.objective.id }),
     },
-    {
-      id: "budget",
-      header: "Error budget left",
-      sortValue: (row) => row.view.remainingPercent ?? -1,
-      cell: (row) => (
-        <div className="flex min-w-40 items-center gap-3">
-          <SloScale
-            remainingPercent={row.view.remainingPercent}
-            status={row.view.kind}
-            className="flex-1"
-          />
-          <span className="w-10 text-right font-mono text-xs numeric">
-            {row.view.remainingPercent === null
-              ? <NoValue />
-              : `${Math.round(row.view.remainingPercent)}%`}
+    status: {
+      sortValue: (row) => row.view.word,
+      value: (row) => ({ status: row.view.kind, word: row.view.word }),
+    },
+    facts: [
+      {
+        id: "system",
+        header: "System",
+        priority: "low",
+        card: false,
+        width: "10rem",
+        sortValue: (row) => row.systemName,
+        searchValue: (row) => row.systemName,
+        cell: (row) => (
+          <Link
+            to={resolveRoute(catalogRoutes.routes.systemDetail, {
+              systemId: row.objective.systemId,
+            })}
+            className={linkClass}
+          >
+            {row.systemName}
+          </Link>
+        ),
+      },
+      {
+        id: "budget",
+        header: "Error budget left",
+        priority: "high",
+        card: true,
+        width: "14rem",
+        sortValue: (row) => row.view.remainingPercent ?? -1,
+        cell: (row) => (
+          <div className="flex min-w-40 items-center gap-3">
+            <SloScale
+              remainingPercent={row.view.remainingPercent}
+              status={row.view.kind}
+              className="flex-1"
+            />
+            <span className="w-10 text-right text-xs numeric">
+              {row.view.remainingPercent === null ? (
+                <NoValue />
+              ) : (
+                `${Math.round(row.view.remainingPercent)}%`
+              )}
+            </span>
+          </div>
+        ),
+      },
+      {
+        id: "burn",
+        header: "Burn rate",
+        priority: "medium",
+        card: true,
+        width: "6rem",
+        numeric: true,
+        sortValue: (row) => row.view.burnRateText,
+        cell: (row) => (
+          <span
+            className="text-sm numeric"
+            title="How fast the error budget is being used. 1x uses it up exactly at the end of the window."
+          >
+            {row.view.burnRateText}
           </span>
-        </div>
-      ),
-    },
-    {
-      id: "burn",
-      header: (
-        <span title="How fast the error budget is being used. 1x uses it up exactly at the end of the window.">
-          Burn rate
-        </span>
-      ),
-      cell: (row) => (
-        <span className="font-mono text-sm numeric">
-          {row.view.burnRateText}
-        </span>
-      ),
-    },
-    {
-      id: "actions",
-      header: "",
-      width: "6rem",
-      cell: rowActions,
-    },
-  ];
+        ),
+      },
+    ],
+    actions: (row) =>
+      canAccess(row.objective.id)
+        ? {
+            primary: {
+              kind: "edit",
+              to: resolveRoute(sloRoutes.routes.edit, {
+                sloId: row.objective.id,
+              }),
+            },
+            more: [
+              {
+                kind: "delete",
+                onClick: () =>
+                  void requestDelete({
+                    id: row.objective.id,
+                    identity: row.identity,
+                  }),
+              },
+            ],
+          }
+        : undefined,
+  };
 
   return (
     <PageLayout
@@ -373,7 +348,6 @@ const SlosPageContent: React.FC = () => {
           data={rows}
           columns={columns}
           getRowId={(row) => row.objective.id}
-          searchPlaceholder="Search SLOs..."
           emptyState={
             <EmptyState
               ownsCreateAction
@@ -390,32 +364,6 @@ const SlosPageContent: React.FC = () => {
               }
             />
           }
-          renderMobileCard={(row) => (
-            <Panel>
-              <div className="flex items-center justify-between gap-2">
-                <span className="truncate font-medium">{row.systemName}</span>
-                <span className="inline-flex items-center gap-2 text-sm">
-                  <StatusGlyph status={row.view.kind} />
-                  {row.view.word}
-                </span>
-              </div>
-              <div className="mt-2">
-                <SloScale
-                  remainingPercent={row.view.remainingPercent}
-                  status={row.view.kind}
-                />
-              </div>
-              <div className="mt-2 text-xs text-muted-foreground">
-                {row.measures} ·{" "}
-                {describeObjective({
-                  target: row.objective.target,
-                  windowDays: row.objective.windowDays,
-                })}{" "}
-                · burn rate {row.view.burnRateText}
-              </div>
-              <div className="mt-2">{rowActions(row)}</div>
-            </Panel>
-          )}
         />
         )}
       </QueryBoundary>

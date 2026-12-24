@@ -47,16 +47,13 @@ export function columnWidthPx({ width }: { width?: string }): number {
 }
 
 /**
- * Every layout of a list, widest first. Steps that would hide nothing are left
- * out. Without `cards` (a table that has no card form) the last step is the
- * smallest table.
+ * Every layout of a list, widest first; the last is always the cards. Steps
+ * that would hide nothing are left out.
  */
 export function listLayouts({
   columns,
-  cards,
 }: {
   columns: readonly LayoutColumn[];
-  cards: boolean;
 }): ListLayout[] {
   const layouts: ListLayout[] = [];
   const steps: ReadonlySet<ColumnPriority>[] = [
@@ -69,13 +66,9 @@ export function listLayouts({
     const hidden = columns.filter((column) => !kept.includes(column)).map((column) => column.id);
     if (kept.length === 0 || layouts.at(-1)?.hidden.length === hidden.length) continue;
     const width = kept.reduce((sum, column) => sum + columnWidthPx(column), 0);
-    layouts.push({
-      kind: "table",
-      hidden,
-      needs: cards ? Math.max(width, CARDS_BELOW_PX) : width,
-    });
+    layouts.push({ kind: "table", hidden, needs: Math.max(width, CARDS_BELOW_PX) });
   }
-  if (cards) layouts.push({ kind: "cards", hidden: [], needs: 0 });
+  layouts.push({ kind: "cards", hidden: [], needs: 0 });
   return layouts;
 }
 

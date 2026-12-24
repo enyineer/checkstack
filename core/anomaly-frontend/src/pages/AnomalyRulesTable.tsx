@@ -10,8 +10,7 @@ import { resolveRoute } from "@checkstack/common";
 import {
   DataTable,
   EmptyState,
-  Panel,
-  type DataTableColumn,
+  type ListColumns,
   linkClass,
   cn,
   NoValue,
@@ -47,7 +46,7 @@ function exceptionText({
 
 /**
  * The Settings tab: one row per health check with anomaly settings, per-system
- * exceptions or open anomalies. "Edit settings" opens the health check
+ * exceptions or open anomalies. "Edit" opens the health check
  * editor on its "Anomaly defaults" node, where the settings form lives.
  */
 export const AnomalyRulesTable: React.FC<AnomalyRulesTableProps> = ({
@@ -77,88 +76,64 @@ export const AnomalyRulesTable: React.FC<AnomalyRulesTableProps> = ({
     `${resolveRoute(healthcheckRoutes.routes.edit, {
       configId: rule.configurationId,
     })}#${healthCheckEditorSectionAnchor({ section: "more" })}`;
-  const columns: DataTableColumn<AnomalyRule>[] = [
-    {
-      id: "check",
-      header: "Health check",
-      cellClassName: "font-medium text-foreground",
-      cell: (rule) => checkNames.get(rule.configurationId) ?? "Health check",
-    },
-    {
-      id: "settings",
-      header: "Detection settings",
-      cell: (rule) => (
-        <span className="text-sm">
-          {rule.hasTemplate ? rule.settingsSummary : "Default settings"}
-        </span>
-      ),
-    },
-    {
-      id: "exceptions",
-      header: "Exceptions",
-      cell: (rule) => (
-        <span className="text-sm text-muted-foreground">
-          {exceptionText({ rule, systemNames })}
-        </span>
-      ),
-    },
-    {
-      id: "open",
-      header: "Open anomalies",
-      cell: (rule) =>
-        rule.activeAnomalyCount === 0 ? (
-          <NoValue className="text-sm" />
-        ) : (
-          <Link
-            to={`${resolveRoute(anomalyRoutes.routes.index)}?view=open`}
-            className={cn(linkClass, "text-sm")}
-          >
-            {rule.activeAnomalyCount} open
-          </Link>
+  const checkName = (rule: AnomalyRule) =>
+    checkNames.get(rule.configurationId) ?? "Health check";
+  const settingsText = (rule: AnomalyRule) =>
+    rule.hasTemplate ? rule.settingsSummary : "Default settings";
+  const columns: ListColumns<AnomalyRule> = {
+    name: { id: "check", text: checkName, to: editHref },
+    facts: [
+      {
+        id: "settings",
+        header: "Detection settings",
+        priority: "high",
+        card: true,
+        width: "14rem",
+        searchValue: settingsText,
+        cell: (rule) => <span className="text-sm">{settingsText(rule)}</span>,
+      },
+      {
+        id: "exceptions",
+        header: "Exceptions",
+        priority: "medium",
+        card: true,
+        width: "14rem",
+        searchValue: (rule) => exceptionText({ rule, systemNames }),
+        cell: (rule) => (
+          <span className="text-sm text-muted-foreground">
+            {exceptionText({ rule, systemNames })}
+          </span>
         ),
-    },
-    {
-      id: "actions",
-      header: <span className="sr-only">Actions</span>,
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      cell: (rule) => (
-        <Link
-          to={editHref(rule)}
-          className={cn(linkClass, "whitespace-nowrap text-sm")}
-        >
-          Edit settings
-        </Link>
-      ),
-    },
-  ];
+      },
+      {
+        id: "open",
+        header: "Open anomalies",
+        priority: "high",
+        card: true,
+        width: "9rem",
+        numeric: true,
+        sortValue: (rule) => rule.activeAnomalyCount,
+        cell: (rule) =>
+          rule.activeAnomalyCount === 0 ? (
+            <NoValue className="text-sm" />
+          ) : (
+            <Link
+              to={`${resolveRoute(anomalyRoutes.routes.index)}?view=open`}
+              className={cn(linkClass, "text-sm")}
+            >
+              {rule.activeAnomalyCount} open
+            </Link>
+          ),
+      },
+    ],
+    actions: (rule) => ({ primary: { kind: "edit", to: editHref(rule) } }),
+  };
   return (
     <DataTable
       noun={{ singular: "rule", plural: "rules" }}
       data={rules}
       columns={columns}
       getRowId={(rule) => rule.configurationId}
-      renderMobileCard={(rule) => (
-        <Panel>
-          <div className="font-medium text-foreground">
-            {checkNames.get(rule.configurationId) ?? "Health check"}
-          </div>
-          <div className="mt-1 text-sm">
-            {rule.hasTemplate ? rule.settingsSummary : "Default settings"}
-          </div>
-          <div className="mt-1 text-xs text-muted-foreground">
-            Exceptions: {exceptionText({ rule, systemNames })}
-            {rule.activeAnomalyCount > 0 &&
-              ` · ${rule.activeAnomalyCount} open`}
-          </div>
-          <Link
-            to={editHref(rule)}
-            className={cn(linkClass, "mt-2 inline-block text-sm")}
-          >
-            Edit settings
-          </Link>
-        </Panel>
-      )}
     />
   );
 };

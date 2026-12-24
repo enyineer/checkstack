@@ -123,7 +123,7 @@ export const GlobalPinsDialog: React.FC<{
                 );
               }}
             >
-              Save
+              Save changes
             </Button>
           </DialogFooter>
         </DialogContent>

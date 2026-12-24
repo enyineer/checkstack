@@ -5,21 +5,22 @@ import {
   QueueApi,
 } from "@checkstack/queue-common";
 import {
-  Button,
   Alert,
-  AlertTitle,
+  AlertContent,
   AlertDescription,
+  AlertIcon,
+  AlertTitle,
   Card,
   CardContent,
-  CardFooter,
   CardHeader,
   CardTitle,
   ConnectionTestPanel,
+  SettingsSaveBar,
   PluginConfigForm,
   useEditorForm,
   Subheading,
 } from "@checkstack/ui";
-import { AlertTriangle, Save, Info, Gauge, Activity } from "lucide-react";
+import { AlertTriangle, Info, Gauge, Activity } from "lucide-react";
 import { queueBackendWarning } from "./queueBackendWarning.logic";
 import { QueueLagAlert } from "./QueueLagAlert";
 import { LagThresholdsCard } from "./LagThresholdsCard";
@@ -77,6 +78,11 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
         "The active queue backend is not installed.")
       : undefined;
   const isSaving = updateConfigMutation.isPending;
+  const saveBlockedReason = canUpdate
+    ? selectedPluginId
+      ? undefined
+      : "Select a queue type"
+    : "You may view the queue configuration but not change it";
   const handoverWarnings = updateConfigMutation.data?.warnings ?? [];
 
   return (
@@ -92,21 +98,25 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
         <CardContent className="space-y-6">
           {unavailableReason !== undefined && (
             <Alert tone="danger">
-              <AlertTriangle className="h-5 w-5" />
-              <div>
+              <AlertIcon>
+                <AlertTriangle className="h-5 w-5" />
+              </AlertIcon>
+              <AlertContent>
                 <AlertTitle>Queue backend unavailable</AlertTitle>
                 <AlertDescription>
                   {unavailableReason} Jobs cannot be enqueued until you install
                   the backend again or save another one below.
                 </AlertDescription>
-              </div>
+              </AlertContent>
             </Alert>
           )}
 
           {handoverWarnings.length > 0 && (
             <Alert tone="warning">
-              <AlertTriangle className="h-5 w-5" />
-              <div>
+              <AlertIcon>
+                <AlertTriangle className="h-5 w-5" />
+              </AlertIcon>
+              <AlertContent>
                 <AlertTitle>The new queue is active, with a problem</AlertTitle>
                 <AlertDescription>
                   Not everything could be moved from the previous one:
@@ -116,17 +126,19 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
                     ))}
                   </ul>
                 </AlertDescription>
-              </div>
+              </AlertContent>
             </Alert>
           )}
 
           {warning && (
             <Alert tone="warning">
-              <AlertTriangle className="h-5 w-5" />
-              <div>
+              <AlertIcon>
+                <AlertTriangle className="h-5 w-5" />
+              </AlertIcon>
+              <AlertContent>
                 <AlertTitle>{warning.title}</AlertTitle>
                 <AlertDescription>{warning.description}</AlertDescription>
-              </div>
+              </AlertContent>
             </Alert>
           )}
 
@@ -160,13 +172,14 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
               idleHint="Check that Checkstack can reach the queue backend with these settings before you save."
             />
           )}
+          <SettingsSaveBar
+            dirty={editor.dirty}
+            pending={isSaving}
+            onSave={handleSave}
+            onDiscard={editor.reset}
+            blockedReason={saveBlockedReason}
+          />
         </CardContent>
-        <CardFooter className="flex justify-end gap-2">
-          <Button onClick={handleSave} disabled={!canUpdate || isSaving}>
-            <Save className="mr-2 h-4 w-4" />
-            {isSaving ? "Saving..." : "Save configuration"}
-          </Button>
-        </CardFooter>
       </Card>
 
       {canUpdate && <LagThresholdsCard />}

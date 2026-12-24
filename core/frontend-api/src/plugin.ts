@@ -340,8 +340,9 @@ interface PluginRouteBase {
   chrome?: "app" | "minimal" | "none";
   /**
    * Which global scope controls the top bar shows for this page (see
-   * `useGlobalScope`). Default `{ environment: true, time: false }`: a page
-   * that reads data over time opts in with `time: true`.
+   * `useGlobalScope`). None by default: a page that reads the environment
+   * opts in with `environment: true`, one that reads data over time with
+   * `time: true`.
    */
   scope?: RouteScope;
   /** The page supports wall mode (`?kiosk`): no chrome, forced dark theme. */

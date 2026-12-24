@@ -281,7 +281,6 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
                     <ResourcePickerCombobox
                       resourceType={form.objectType}
                       excludeIds={[]}
-                      placeholder="Search by name"
                       onSelect={(resource) => set({ objectId: resource.id })}
                     />
                   ) : (

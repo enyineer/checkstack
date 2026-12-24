@@ -198,8 +198,10 @@ function trim(value: number): string {
   return String(Number(value.toFixed(1)));
 }
 
-/** Px per character of a 10px axis label, and the room around it. */
-const LABEL_CHAR_PX = 6;
+/** Text inside a chart: 12px, like the smallest text everywhere else. */
+export const CHART_FONT_PX = 12;
+/** Px per character of an axis label, and the room around it. */
+const LABEL_CHAR_PX = 7;
 const LABEL_PAD_PX = 12;
 const MIN_GUTTER_PX = 36;
 const MAX_GUTTER_PX = 96;

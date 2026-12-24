@@ -7,7 +7,7 @@ import {
 } from "@checkstack/frontend-api";
 import {
   Button,
-  Input,
+  SearchInput,
   Label,
   Select,
   SelectContent,
@@ -177,10 +177,10 @@ export function MetricQueryEditor({
       <div className="space-y-1.5">
         <Label>Metric</Label>
         <div className="flex flex-wrap gap-2">
-          <Input
+          <SearchInput
+            what="metrics"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search metrics..."
+            onValueChange={setSearch}
             className="w-40"
             disabled={!query.streamId}
           />

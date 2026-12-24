@@ -1,6 +1,7 @@
 import React from "react";
-import { Plus, Trash} from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "../Button";
+import { DeleteIconButton } from "../IconButton";
 import { Input } from "../Input";
 import type { TemplateProperty } from "../CodeEditor";
 import { TemplateValueInput } from "../TemplateValueInput";
@@ -146,16 +147,11 @@ export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
             templateProperties={templateProperties}
           />
           </div>
-          <Button
+          <DeleteIconButton
             type="button"
-            variant="ghost"
-            size="icon"
             onClick={() => handleRemove(index)}
-            aria-label={`Remove item ${index + 1}`}
-            className="shrink-0 text-destructive"
-          >
-            <Trash className="h-4 w-4" />
-          </Button>
+            label={`Remove item ${index + 1}`}
+          />
         </div>
           <FormError id={`${id}-key-${index}-error`} className="text-xs">
             {duplicates.has(index) ? duplicateKeyMessage({ keyLabel }) : undefined}

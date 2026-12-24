@@ -8,7 +8,7 @@ import type { Page } from "@playwright/test";
 /** One entry per list on the page that is wider than its room. */
 export async function listsScrollingSideways({ page }: { page: Page }): Promise<string[]> {
   return page.evaluate(() =>
-    [...document.querySelectorAll('[data-list="fits"]')].flatMap((list) =>
+    [...document.querySelectorAll('[data-list]')].flatMap((list) =>
       [list, ...list.querySelectorAll("*")]
         .filter((element) => {
           const { overflowX } = getComputedStyle(element);

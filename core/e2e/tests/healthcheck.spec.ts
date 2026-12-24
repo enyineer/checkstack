@@ -108,8 +108,7 @@ test.describe("health checks", () => {
     const row = listRow({ page, text: checkName });
     await expect(row).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    // Edit button carries the title "Edit configuration".
-    await row.getByRole("button", { name: "Edit configuration" }).click();
+    await row.getByRole("button", { name: `Edit ${checkName}` }).click();
 
     // The editor's title is the check's name; the type is the subtitle.
     await expect(

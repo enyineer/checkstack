@@ -13,7 +13,7 @@ const tabs: StepTypePickerTab[] = [
   {
     id: "http",
     label: "HTTP",
-    searchPlaceholder: "Search HTTP steps",
+    searchFor: "HTTP steps",
     emptyText: "No HTTP step matches.",
     options: [
       { id: "request", label: "Request", category: "Basics", description: "Send a request", keywords: ["curl"] },
@@ -24,7 +24,7 @@ const tabs: StepTypePickerTab[] = [
   {
     id: "browser",
     label: "Browser",
-    searchPlaceholder: "Search browser steps",
+    searchFor: "browser steps",
     emptyText: "No browser step matches.",
     options: [{ id: "click", label: "Click", category: "Actions" }],
   },
@@ -56,7 +56,7 @@ function typeQuery(text: string): void {
     fireEvent.keyDown(document.querySelector('[role="listbox"]')!, { key });
   }
 }
-const search = () => document.querySelector('input[aria-label="Search"]') as HTMLInputElement;
+const search = () => document.querySelector('input[role="searchbox"]') as HTMLInputElement;
 const options = () =>
   [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent);
 const selected = () =>

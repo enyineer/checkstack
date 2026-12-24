@@ -1,7 +1,8 @@
 import React from "react";
-import { Plus, Trash} from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   Button,
+  DeleteIconButton,
   FormRow,
   Input,
   NumberInput,
@@ -245,16 +246,12 @@ export const ThresholdsField: React.FC<{
                     });
                   }}
                 />
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label="Remove threshold"
+                <DeleteIconButton
+                  label="Remove threshold"
                   onClick={() =>
                     onChange({ ...value, steps: value.steps.filter((_, i) => i !== index) })
                   }
-                >
-                  <Trash className="h-3.5 w-3.5" />
-                </Button>
+                />
               </div>
             );
           })}

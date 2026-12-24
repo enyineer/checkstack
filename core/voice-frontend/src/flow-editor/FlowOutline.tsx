@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, Flag, Pencil } from "lucide-react";
+import { AlertTriangle, Flag } from "lucide-react";
 import {
   nodeTitle,
   outlineOrder,
@@ -9,6 +9,7 @@ import {
   type FlowIssue,
 } from "@checkstack/voice-common";
 import {
+  ActionIcon,
   Button,
   DynamicIcon,
   Select,
@@ -108,7 +109,7 @@ export function FlowOutline({
                   aria-label={`Edit ${nodeLabelOf({ graph, id, locale, nodeTypes })}`}
                   onClick={() => onEdit({ nodeId: id })}
                 >
-                  <Pencil className="mr-1 h-3.5 w-3.5" aria-hidden />
+                  <ActionIcon kind="edit" className="mr-1 h-3.5 w-3.5" />
                   Edit
                 </Button>
               </div>

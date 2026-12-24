@@ -15,7 +15,8 @@ import {
   formatRelativeTime,
   statusKindStyles,
   cn,
-  type DataTableColumn,
+  type ListColumns,
+  type ListFactColumn,
   QueryBoundary,
   NoValue,
 } from "@checkstack/ui";
@@ -26,7 +27,6 @@ import {
   type LogStreamSummary,
   logstreamRoutes,
 } from "@checkstack/logstream-common";
-import { useNavigate } from "react-router";
 import { useStreamEnvironmentColumn } from "@checkstack/telemetry-frontend";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { CreateStreamDialog } from "../components/CreateStreamDialog";
@@ -42,7 +42,6 @@ const getStreamEnvironmentId = (stream: LogStream) => stream.environmentId;
 export function LogStreamListPage() {
   const client = usePluginClient(LogstreamApi);
   const accessApi = useApi(accessApiRef);
-  const navigate = useNavigate();
   const [createOpen, setCreateOpen] = useState(false);
 
   // These two are resource-agnostic (they span all streams and show per-row
@@ -100,27 +99,13 @@ export function LogStreamListPage() {
     </Button>
   ) : undefined;
 
-  const baseColumns: DataTableColumn<LogStream>[] = [
-    {
-      id: "name",
-      header: "Name",
-      sortValue: (s) => s.name.toLowerCase(),
-      searchValue: (s) => s.name,
-      cell: (s) => (
-        <div className="min-w-0">
-          <span className="block font-medium text-foreground">{s.name}</span>
-          {s.description && (
-            <span className="block text-xs text-muted-foreground line-clamp-1">
-              {s.description}
-            </span>
-          )}
-        </div>
-      ),
-    },
+  const baseFacts: ListFactColumn<LogStream>[] = [
     {
       id: "lastReceived",
       header: "Last received",
-      priority: "low",
+      priority: "medium",
+      card: true,
+      width: "8rem",
       sortValue: (s) => {
         const at = summaryById.get(s.id)?.lastReceivedAt;
         return at ? new Date(at).getTime() : 0;
@@ -137,6 +122,10 @@ export function LogStreamListPage() {
     {
       id: "errors24h",
       header: "Errors (24h)",
+      priority: "high",
+      card: true,
+      width: "8rem",
+      numeric: true,
       sortValue: (s) => summaryById.get(s.id)?.last24hErrorCount ?? 0,
       cell: (s) =>
         metricCell(s.id, (summary) => (
@@ -155,6 +144,10 @@ export function LogStreamListPage() {
     {
       id: "warnings24h",
       header: "Warnings (24h)",
+      priority: "medium",
+      card: false,
+      width: "8rem",
+      numeric: true,
       sortValue: (s) => summaryById.get(s.id)?.last24hWarnCount ?? 0,
       cell: (s) =>
         metricCell(s.id, (summary) => (
@@ -174,6 +167,9 @@ export function LogStreamListPage() {
       id: "patterns",
       header: "Patterns",
       priority: "low",
+      card: false,
+      width: "6rem",
+      numeric: true,
       sortValue: (s) => summaryById.get(s.id)?.patternCount ?? 0,
       cell: (s) =>
         metricCell(s.id, (summary) => (
@@ -184,9 +180,17 @@ export function LogStreamListPage() {
     },
   ];
 
-  // Environment sits right after the name; its filter defaults to ALL (not the
+  // Environment comes first among the facts; its filter defaults to ALL (not the
   // top-bar environment) because managers must see every stream here.
-  const columns = baseColumns.toSpliced(1, 0, environmentColumn);
+  const columns: ListColumns<LogStream> = {
+    name: {
+      text: (s) => s.name,
+      description: (s) => s.description,
+      to: (s) =>
+        resolveRoute(logstreamRoutes.routes.detail, { streamId: s.id }),
+    },
+    facts: [environmentColumn, ...baseFacts],
+  };
 
   return (
     <SettingsPageLayout
@@ -226,13 +230,7 @@ export function LogStreamListPage() {
           columns={columns}
           getRowId={(s) => s.id}
           searchable
-          searchPlaceholder="Search streams..."
           defaultSort={{ columnId: "name", direction: "asc" }}
-          onRowClick={(s) =>
-            navigate(
-              resolveRoute(logstreamRoutes.routes.detail, { streamId: s.id }),
-            )
-          }
         />)}
       </QueryBoundary>
 

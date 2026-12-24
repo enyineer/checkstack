@@ -1,7 +1,8 @@
 import React from "react";
-import { Copy, Plus, Trash } from "lucide-react";
+import { Copy, Plus } from "lucide-react";
 import {
   Button,
+  DeleteIconButton,
   Input,
   Select,
   SelectContent,
@@ -147,17 +148,12 @@ export const ExtractTab: React.FC<{
                   >
                     <Copy className="h-4 w-4" aria-hidden />
                   </Button>
-                  <Button
+                  <DeleteIconButton
                     type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="text-destructive hover:text-destructive"
-                    aria-label={`Remove extract ${index + 1}`}
+                    label={`Remove extract ${index + 1}`}
                     disabled={disabled}
                     onClick={() => set(extracts.filter((_, i) => i !== index))}
-                  >
-                    <Trash className="h-4 w-4" aria-hidden />
-                  </Button>
+                  />
                 </div>
               </div>
               {own.map((issue) => (

@@ -1,4 +1,5 @@
 import "@checkstack/test-utils-frontend/setup";
+import { fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "bun:test";
 import { Navigate, Route, Routes } from "react-router";
 import {
@@ -102,9 +103,10 @@ describe("ProviderConnectionsPage: test (operate) vs edit and create (manage)", 
       as: userPersona({ rules: [READ, OPERATE, MANAGE] }),
       apis: [withConnections()],
     });
-    expect((await view.findAllByLabelText("Test Prod Jira")).length).toBeGreaterThan(0);
-    expect(view.queryAllByLabelText("Edit Prod Jira").length).toBeGreaterThan(0);
-    expect(view.queryAllByLabelText("Delete Prod Jira").length).toBeGreaterThan(0);
+    expect((await view.findAllByLabelText("Edit Prod Jira")).length).toBeGreaterThan(0);
+    fireEvent.click(view.getAllByLabelText("More actions for Prod Jira")[0]!);
+    expect(await view.findByRole("menuitem", { name: "Test" })).toBeTruthy();
+    expect(view.getByRole("menuitem", { name: "Delete" })).toBeTruthy();
     expect(view.queryAllByText("New connection").length).toBeGreaterThan(0);
   });
 });

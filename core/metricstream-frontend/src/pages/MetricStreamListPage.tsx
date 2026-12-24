@@ -17,7 +17,8 @@ import {
   formatRelativeTime,
   statusKindStyles,
   cn,
-  type DataTableColumn,
+  type ListColumns,
+  type ListFactColumn,
   QueryBoundary,
   NoValue,
 } from "@checkstack/ui";
@@ -28,7 +29,6 @@ import {
   type MetricStreamSummary,
   metricstreamRoutes,
 } from "@checkstack/metricstream-common";
-import { useNavigate } from "react-router";
 import { useStreamEnvironmentColumn } from "@checkstack/telemetry-frontend";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { CreateStreamDialog } from "../components/CreateStreamDialog";
@@ -45,7 +45,6 @@ const getStreamEnvironmentId = (stream: MetricStream) => stream.environmentId;
 export function MetricStreamListPage() {
   const client = usePluginClient(MetricstreamApi);
   const accessApi = useApi(accessApiRef);
-  const navigate = useNavigate();
   const [createOpen, setCreateOpen] = useState(false);
 
   // These two are resource-agnostic (they span all streams and show per-row
@@ -109,27 +108,13 @@ export function MetricStreamListPage() {
     </Button>
   ) : undefined;
 
-  const baseColumns: DataTableColumn<MetricStream>[] = [
-    {
-      id: "name",
-      header: "Name",
-      sortValue: (s) => s.name.toLowerCase(),
-      searchValue: (s) => s.name,
-      cell: (s) => (
-        <div className="min-w-0">
-          <span className="block font-medium text-foreground">{s.name}</span>
-          {s.description && (
-            <span className="block text-xs text-muted-foreground line-clamp-1">
-              {s.description}
-            </span>
-          )}
-        </div>
-      ),
-    },
+  const baseFacts: ListFactColumn<MetricStream>[] = [
     {
       id: "lastReceived",
       header: "Last received",
-      priority: "low",
+      priority: "medium",
+      card: true,
+      width: "8rem",
       sortValue: (s) => {
         const at = summaryById.get(s.id)?.lastReceivedAt;
         return at ? new Date(at).getTime() : 0;
@@ -147,6 +132,9 @@ export function MetricStreamListPage() {
       id: "rate",
       header: "Datapoints / min",
       priority: "low",
+      card: false,
+      width: "9rem",
+      numeric: true,
       sortValue: (s) => summaryById.get(s.id)?.approxDatapointsPerMinute ?? 0,
       cell: (s) =>
         metricCell(s.id, (summary) => (
@@ -158,6 +146,10 @@ export function MetricStreamListPage() {
     {
       id: "series",
       header: "Series used",
+      priority: "high",
+      card: true,
+      width: "10rem",
+      numeric: true,
       sortValue: (s) => {
         const summary = summaryById.get(s.id);
         return summary
@@ -195,6 +187,8 @@ export function MetricStreamListPage() {
       id: "dropped",
       header: "Not stored",
       priority: "low",
+      card: false,
+      width: "8rem",
       sortValue: (s) => summaryById.get(s.id)?.droppedSeriesCount ?? 0,
       cell: (s) =>
         metricCell(s.id, (summary) =>
@@ -210,9 +204,17 @@ export function MetricStreamListPage() {
     },
   ];
 
-  // Environment sits right after the name; its filter defaults to ALL (not the
+  // Environment comes first among the facts; its filter defaults to ALL (not the
   // top-bar environment) because managers must see every stream here.
-  const columns = baseColumns.toSpliced(1, 0, environmentColumn);
+  const columns: ListColumns<MetricStream> = {
+    name: {
+      text: (s) => s.name,
+      description: (s) => s.description,
+      to: (s) =>
+        resolveRoute(metricstreamRoutes.routes.detail, { streamId: s.id }),
+    },
+    facts: [environmentColumn, ...baseFacts],
+  };
 
   return (
     <SettingsPageLayout
@@ -256,15 +258,7 @@ export function MetricStreamListPage() {
           columns={columns}
           getRowId={(s) => s.id}
           searchable
-          searchPlaceholder="Search streams..."
           defaultSort={{ columnId: "name", direction: "asc" }}
-          onRowClick={(s) =>
-            navigate(
-              resolveRoute(metricstreamRoutes.routes.detail, {
-                streamId: s.id,
-              }),
-            )
-          }
         />)}
       </QueryBoundary>
 

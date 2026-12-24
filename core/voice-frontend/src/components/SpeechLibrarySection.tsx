@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   CircleX,
   Download,
-  Trash2,
   Upload,
 } from "lucide-react";
 import { Link } from "react-router";
@@ -36,11 +35,13 @@ import {
   type SpeechLibraryVariant,
 } from "@checkstack/voice-common";
 import {
+  ActionIcon,
   Alert,
   AlertDescription,
   AlertTitle,
   Badge,
   Button,
+  CancelButton,
   Card,
   Checkbox,
   Disclosure,
@@ -50,6 +51,8 @@ import {
   LoadingSpinner,
   Panel,
   QueryErrorState,
+  SettingsSaveBar,
+  linkClass,
   RadioGroup,
   RadioGroupItem,
   Subheading,
@@ -363,15 +366,12 @@ export function InstallControl({
         >
           {label} {entry.meta.name}
         </Button>
-        <Button
-          variant="ghost"
+        <CancelButton
           onClick={() => {
             setConfirming(false);
             setAccepted(false);
           }}
-        >
-          Cancel
-        </Button>
+        />
       </div>
     </Panel>
   );
@@ -434,6 +434,23 @@ export function ConnectionForm({
     apiKeySecretId: secret.trim() === "" ? null : secret.trim(),
   };
   const valid = cloud || /^https?:\/\/\S+$/.test(values.baseUrl);
+  const stored = {
+    baseUrl: cloud ? (entry.connection?.fixedBaseUrl ?? "") : (entry.settings?.baseUrl ?? "").trim(),
+    model: (entry.settings?.model ?? "").trim(),
+    voice: (entry.settings?.voice ?? "").trim(),
+    apiKeySecretId: (entry.settings?.apiKeySecretId ?? "").trim() || null,
+  };
+  const dirty =
+    values.baseUrl !== stored.baseUrl ||
+    values.model !== stored.model ||
+    values.voice !== stored.voice ||
+    values.apiKeySecretId !== stored.apiKeySecretId;
+  const discard = () => {
+    setBaseUrl(entry.settings?.baseUrl ?? "");
+    setModel(entry.settings?.model ?? "");
+    setVoice(entry.settings?.voice ?? "");
+    setSecret(entry.settings?.apiKeySecretId ?? "");
+  };
   return (
     <div className="w-full space-y-3">
       {!cloud && (
@@ -491,13 +508,20 @@ export function ConnectionForm({
           here. The key itself is never saved with the voice settings.
         </p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          disabled={!canManage || saving || !valid}
-          onClick={() => onSave(values)}
-        >
-          Save connection
-        </Button>
+      <SettingsSaveBar
+        dirty={dirty}
+        pending={saving}
+        allowUnchanged={entry.settings === undefined}
+        blockedReason={
+          canManage
+            ? valid
+              ? undefined
+              : "Enter a base URL that starts with http:// or https://."
+            : "You may not change the speech settings."
+        }
+        onSave={() => onSave(values)}
+        onDiscard={discard}
+      >
         <Button
           variant="secondary"
           disabled={!canManage || testing || !valid}
@@ -505,7 +529,7 @@ export function ConnectionForm({
         >
           {testing ? "Testing..." : "Test"}
         </Button>
-      </div>
+      </SettingsSaveBar>
       {testResult && (
         <Alert tone={testResult.ok ? "success" : "danger"} aria-live="polite">
           <AlertTitle>
@@ -767,7 +791,7 @@ export function UploadFiles({
             <AlertDescription>
               Configure an S3-compatible bucket or a shared folder in{" "}
               <Link
-                className="underline"
+                className={linkClass}
                 to={resolveRoute(storageRoutes.routes.home)}
               >
                 Settings, then Storage
@@ -1053,7 +1077,7 @@ export function EntryCard({
               disabled={!handlers.canManage || handlers.busy}
               onClick={() => handlers.onUninstall({ entryId: meta.id })}
             >
-              <Trash2 className="mr-1.5 h-4 w-4" aria-hidden />
+              <ActionIcon kind="uninstall" />
               Uninstall
             </Button>
           )}

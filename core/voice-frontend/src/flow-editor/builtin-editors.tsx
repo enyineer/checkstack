@@ -1,6 +1,6 @@
 import { extensionScope } from "@checkstack/frontend-api";
 import React from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   DEFAULT_ASSISTANT_BUDGET_SECONDS,
   DEFAULT_COMPOSE_BUDGET_SECONDS,
@@ -25,6 +25,7 @@ import {
   type SayConfig,
 } from "@checkstack/voice-common";
 import {
+  ActionIcon,
   Button,
   Input,
   Label,
@@ -184,7 +185,7 @@ function IntentsEditor({
                 aria-label={`Remove spoken answer ${intent.label || index + 1}`}
                 onClick={() => onChange(intents.filter((_, i) => i !== index))}
               >
-                <Trash2 className="mr-1 h-4 w-4" aria-hidden />
+                <ActionIcon kind="remove" className="mr-1 h-4 w-4" />
                 Remove
               </Button>
             </div>

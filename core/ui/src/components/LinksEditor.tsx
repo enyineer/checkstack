@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { requiredMessage } from "@checkstack/common";
 import type { ReactNode } from "react";
-import { ExternalLink, Plus, Trash, Pencil } from "lucide-react";
+import { ExternalLink, Plus } from "lucide-react";
+import { ActionIcon } from "./ActionIcon";
 import { Button } from "./Button";
+import { CancelButton } from "./CancelButton";
+import { DeleteIconButton, IconButton } from "./IconButton";
 import { Input } from "./Input";
 import { Label } from "./Label";
 import {
@@ -263,14 +266,7 @@ export function LinksEditor<T extends HotLink>({
                     </FormRow>
                   )}
                   <div className="flex gap-2 justify-end">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={cancelEdit}
-                      disabled={pending}
-                    >
-                      Cancel
-                    </Button>
+                    <CancelButton size="sm" onClick={cancelEdit} disabled={pending} />
                     <Button
                       size="sm"
                       onClick={() => void handleSaveEdit()}
@@ -320,26 +316,19 @@ export function LinksEditor<T extends HotLink>({
                   </div>
                 )}
                 {canManage && onEdit && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                  <IconButton
+                    icon={<ActionIcon kind="edit" className="" />}
+                    label={`Edit ${link.label ?? link.url}`}
                     onClick={() => beginEdit(link)}
                     disabled={pending}
-                    aria-label="Edit link"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
+                  />
                 )}
                 {canManage && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                  <DeleteIconButton
+                    label={`Remove ${link.label ?? link.url}`}
                     onClick={() => void onRemove(link)}
                     disabled={pending}
-                    aria-label="Remove link"
-                  >
-                    <Trash className="h-4 w-4" />
-                  </Button>
+                  />
                 )}
               </div>
             );
@@ -406,17 +395,14 @@ export function LinksEditor<T extends HotLink>({
               <Plus className="h-4 w-4" />
               Add link
             </Button>
-            <Button
-              variant="ghost"
+            <CancelButton
               size="sm"
               onClick={() => {
                 setAdding(false);
                 setError(undefined);
               }}
               disabled={pending}
-            >
-              Cancel
-            </Button>
+            />
           </div>
         </div>
       )}

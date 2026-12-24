@@ -5,7 +5,7 @@ import {
   Alert,
   AlertDescription,
   Badge,
-  Button,
+  SettingsSaveBar,
   LoadingSpinner,
   SettingsPageLayout,
   SettingsSection,
@@ -138,15 +138,12 @@ function LevelSection({
             <PayloadDisclosure
               level={selected === "off" ? undefined : selected}
             />
-            <div className="flex justify-end">
-              <Button
-                variant="primary"
-                disabled={!changed || setLevel.isPending}
-                onClick={() => void save()}
-              >
-                Save level
-              </Button>
-            </div>
+            <SettingsSaveBar
+              dirty={changed}
+              pending={setLevel.isPending}
+              onSave={() => void save()}
+              onDiscard={() => setPicked(undefined)}
+            />
           </>
         )}
       </div>

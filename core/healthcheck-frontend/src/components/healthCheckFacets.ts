@@ -61,9 +61,6 @@ export interface HealthCheckSystemOption {
   name: string;
 }
 
-/** Placeholder + accessible name of the search box. */
-export const HEALTHCHECK_SEARCH_PLACEHOLDER = "Search health checks";
-
 /**
  * Strategy options, from the strategy registry - so a newly installed strategy
  * shows up without a second list to maintain. Declared rather than derived
@@ -98,7 +95,6 @@ export function healthCheckSystemControl({
   return {
     id: HEALTHCHECK_FACET_ID.system,
     label: "Assigned system",
-    anyLabel: "All systems",
     options: systems.map((system) => ({
       value: system.id,
       label: system.name,

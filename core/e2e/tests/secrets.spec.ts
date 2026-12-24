@@ -28,7 +28,7 @@ const ROTATED_VALUE = `rotated-value-${NS}`;
 
 /**
  * The secrets table row for a name. The name renders in a <code> cell; the
- * row actions (Rotate / Rotation policy / Delete) live in the same row.
+ * row actions (Rotate, and Rotation policy and Delete behind "...") live in the same row.
  */
 function secretRow(page: Page, name: string) {
   return page
@@ -221,12 +221,15 @@ test.describe("admin secrets", () => {
 
     const row = secretRow(page, SECRET_NAME);
     await expect(row).toBeVisible();
-    const deleteButton = row.getByRole("button", {
-      name: `Delete ${SECRET_NAME}`,
-      exact: true,
-    });
+    // Delete sits behind the row's "..." menu.
+    const openDelete = async () => {
+      await row
+        .getByRole("button", { name: `More actions for ${SECRET_NAME}` })
+        .click();
+      await page.getByRole("menuitem", { name: "Delete" }).click();
+    };
 
-    await deleteButton.click();
+    await openDelete();
 
     // Confirmation dialog appears, naming the secret.
     const confirm = page.getByRole("dialog");
@@ -240,7 +243,7 @@ test.describe("admin secrets", () => {
     await expect(row).toBeVisible();
 
     // Now actually delete it. Nothing references it, so no "Delete anyway".
-    await deleteButton.click();
+    await openDelete();
     await expect(
       page
         .getByRole("dialog")
@@ -310,7 +313,7 @@ test.describe("admin secrets", () => {
       page.getByText(/Saves the settings of Local encrypted store\. Not tested yet\./),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "No changes" })).toBeDisabled();
-    await expect(page.getByRole("button", { name: "Save settings" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
 
     // Cancel returns to the secrets page, which still shows the backend.
     await page.getByRole("button", { name: "Cancel" }).click();

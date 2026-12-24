@@ -437,7 +437,9 @@ export function TeamChannelSetupForm({
         dirty: mode === "edit" ? draftDirty || action.kind !== "save" : true,
         pending: saving,
         createLabel: action.label,
-        saveLabel: action.label,
+        // A plain save says "Save changes"; only a save that leads on to a code
+        // by mail, or to the confirmation, names its next step.
+        ...(action.label === "Save" ? {} : { nextStepLabel: action.label }),
         summary: [saveSummary({ action, typeLabel, name })],
         ...(mode === "create" ? { detail: stepPosition({ progress }) } : {}),
         onSave: () => void perform(),

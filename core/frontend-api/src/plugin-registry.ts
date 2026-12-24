@@ -118,7 +118,7 @@ export function resolveAppRoute(route: PluginRoute): AppRoute {
     ia,
     legacy: route.route.legacy,
     scope: {
-      environment: route.scope?.environment ?? true,
+      environment: route.scope?.environment ?? false,
       time: route.scope?.time ?? false,
     },
     kiosk: route.kiosk === true,

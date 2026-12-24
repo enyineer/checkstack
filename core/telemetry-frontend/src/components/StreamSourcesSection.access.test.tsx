@@ -127,7 +127,7 @@ describe("StreamSourcesSection: test and rotate controls", () => {
     });
     expect(queryByText("Test connection")).toBeNull();
     expect(queryByLabelText("Rotate webhook secret")).toBeNull();
-    expect(queryByLabelText("Edit source")).toBeNull();
+    expect(queryByLabelText(/^Edit /)).toBeNull();
   });
 
   it("lets an operator test the connection without editing or rotating", async () => {
@@ -135,7 +135,7 @@ describe("StreamSourcesSection: test and rotate controls", () => {
       rules: [OPERATE],
     });
     expect(queryByText("Test connection")).not.toBeNull();
-    expect(queryByLabelText("Edit source")).toBeNull();
+    expect(queryByLabelText(/^Edit /)).toBeNull();
     expect(queryByLabelText("Rotate webhook secret")).toBeNull();
   });
 
@@ -143,7 +143,7 @@ describe("StreamSourcesSection: test and rotate controls", () => {
     const { queryByText, queryByLabelText } = await renderSection({
       rules: [MANAGE],
     });
-    expect(queryByLabelText("Edit source")).not.toBeNull();
+    expect(queryByLabelText(/^Edit /)).not.toBeNull();
     expect(queryByText("Test connection")).not.toBeNull();
     expect(queryByLabelText("Rotate webhook secret")).toBeNull();
   });
@@ -189,7 +189,7 @@ describe("StreamSourcesSection: add and edit open the source editor page", () =>
 
   it("opens a row's edit page and returns here", async () => {
     const view = await renderPlugin({ ui: section, as: userPersona({ rules: [MANAGE] }), apis });
-    fireEvent.click(await view.findByLabelText("Edit source"));
+    fireEvent.click(await view.findByLabelText("Edit Prod poller"));
     await waitFor(() =>
       expect(view.getByTestId("location").textContent).toBe(
         "/settings/telemetry/source/src-1?returnTo=%2F",

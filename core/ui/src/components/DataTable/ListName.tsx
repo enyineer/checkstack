@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Link } from "react-router";
-import { cn, focusRing, touchHitArea } from "../../utils";
+import { cn, focusRing, linkClass, touchHitArea } from "../../utils";
 import type { ListNameColumn } from "./list-columns";
 
 /** A row's name with its description and badge, the same in table and card. */
@@ -28,7 +28,8 @@ export function ListName<TData>({
             to={to}
             title={text}
             className={cn(
-              "min-w-0 rounded-sm text-link underline underline-offset-2 hover:decoration-2",
+              linkClass,
+              "min-w-0 rounded-sm",
               focusRing,
               touchHitArea,
             )}
@@ -37,7 +38,10 @@ export function ListName<TData>({
             <span className={nameClass}>{text}</span>
           </Link>
         )}
-        {column.badge && <span className="shrink-0">{column.badge(row)}</span>}
+        {column.badge && (
+          // As tall as one line of the name, so a touch-sized button beside it does not push the row apart.
+          <span className="flex h-5 shrink-0 items-center">{column.badge(row)}</span>
+        )}
       </div>
       {description !== undefined && description !== null && description !== "" && (
         <div className="truncate text-xs text-muted-foreground">{description}</div>

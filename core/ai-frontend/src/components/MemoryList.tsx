@@ -2,7 +2,7 @@ import { usePluginClient } from "@checkstack/frontend-api";
 import { AiApi } from "@checkstack/ai-common";
 import {
   Badge,
-  Button,
+  DeleteIconButton,
   Toggle,
   EmptyState,
   LoadingSpinner,
@@ -10,7 +10,7 @@ import {
   useConfirm,
   formatDate,
 } from "@checkstack/ui";
-import { Brain, Trash} from "lucide-react";
+import { Brain } from "lucide-react";
 
 /**
  * Lists the saved AI memories the user can see and lets them delete one.
@@ -90,18 +90,12 @@ export function MemoryList({
               <span className="min-w-0 flex-1 truncate text-sm font-medium">
                 {m.recallHint}
               </span>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label="Delete memory"
-                title="Delete memory"
-                className="shrink-0 text-muted-foreground hover:text-destructive"
+              <DeleteIconButton
+                label={`Delete memory ${m.recallHint}`}
                 onClick={() =>
                   void requestDelete({ id: m.id, recallHint: m.recallHint })
                 }
-              >
-                <Trash className="h-4 w-4" />
-              </Button>
+              />
             </div>
             <p className="whitespace-pre-wrap text-sm text-muted-foreground">
               {m.content}

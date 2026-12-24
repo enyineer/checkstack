@@ -6,7 +6,8 @@ import type { Tone } from "./tone";
 /**
  * The single, shared alert/callout for the platform. One component, one look:
  * Porcelain: a flat opaque surface with a 1px border in the status color and
- * a colored icon, driven by `tone`. No gradient, no left stripe, no tinted
+ * a colored icon, driven by `tone`. The icon goes into `AlertIcon`, which colors
+ * it; an icon placed directly in `Alert` has no color (guard: `raw-alert-icon`). No gradient, no left stripe, no tinted
  * fill. Body text stays in the foreground so the color lands on the signal
  * (border + icon), not the whole block. Compose with `AlertIcon` / `AlertContent` / `AlertTitle` /
  * `AlertDescription`.
@@ -69,11 +70,9 @@ function layoutAlertChildren(children: React.ReactNode): React.ReactNode {
   const isText = (node: React.ReactNode) =>
     (typeof node === "string" && node.trim() !== "") || typeof node === "number";
   if (!items.some((node) => isText(node))) return children;
-  // Leading icons stay outside the body so they keep their own column.
+  // A leading `AlertIcon` stays outside the body so it keeps its own column.
   const isIcon = (node: React.ReactNode) =>
-    React.isValidElement(node) &&
-    typeof node.type !== "string" &&
-    node.type !== React.Fragment;
+    React.isValidElement(node) && node.type === AlertIcon;
   const firstText = items.findIndex((node) => isText(node));
   const firstBody = items
     .slice(0, firstText)
@@ -103,13 +102,7 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
           )}
           {...props}
         >
-          {/* `[&>svg]:shrink-0` guards the raw-icon usage (an icon passed as a
-              direct child instead of via `AlertIcon`): without it, flex shrinks
-              the icon horizontally when the body text is long, squishing it.
-              Icons wrapped in `AlertIcon` are already `shrink-0` and unaffected. */}
-          <div className="flex items-start gap-3 [&>svg]:shrink-0">
-            {layoutAlertChildren(children)}
-          </div>
+          <div className="flex items-start gap-3">{layoutAlertChildren(children)}</div>
         </div>
       </AlertToneContext.Provider>
     );

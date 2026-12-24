@@ -647,7 +647,6 @@ function ScheduleEditorForm({
         <EditorSaveBar
           mode={mode}
           createLabel="Create schedule"
-          saveLabel="Save changes"
           summary={[
             mode === "create"
               ? isExternalSource({ source })

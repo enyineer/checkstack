@@ -27,7 +27,7 @@ describe("columnWidthPx", () => {
 
 describe("listLayouts", () => {
   it("gives up low, then medium columns, then becomes cards", () => {
-    expect(listLayouts({ columns, cards: true })).toEqual([
+    expect(listLayouts({ columns })).toEqual([
       { kind: "table", hidden: [], needs: 1040 },
       { kind: "table", hidden: ["groups"], needs: CARDS_BELOW_PX },
       { kind: "table", hidden: ["groups", "team"], needs: CARDS_BELOW_PX },
@@ -37,21 +37,15 @@ describe("listLayouts", () => {
 
   it("skips a step that hides nothing", () => {
     const high = columns.filter((column) => column.priority === undefined);
-    expect(listLayouts({ columns: high, cards: true }).map((l) => l.kind)).toEqual([
+    expect(listLayouts({ columns: high }).map((l) => l.kind)).toEqual([
       "table",
       "cards",
     ]);
   });
-
-  it("a table without a card form never asks for the card width", () => {
-    const layouts = listLayouts({ columns, cards: false });
-    expect(layouts.map((layout) => layout.kind)).toEqual(["table", "table", "table"]);
-    expect(layouts.at(-1)?.needs).toBe(480);
-  });
 });
 
 describe("pickLayout", () => {
-  const layouts = listLayouts({ columns, cards: true });
+  const layouts = listLayouts({ columns });
   const pick = (width: number, current = 0, measured = NONE) =>
     pickLayout({ layouts, width, measured, current });
 
@@ -73,10 +67,5 @@ describe("pickLayout", () => {
   it("returns to a wider layout only with room to spare", () => {
     expect(pick(1050, 1)).toBe(1);
     expect(pick(1064, 1)).toBe(0);
-  });
-
-  it("falls back to the last layout when nothing fits", () => {
-    const tables = listLayouts({ columns, cards: false });
-    expect(pickLayout({ layouts: tables, width: 100, measured: NONE, current: 0 })).toBe(2);
   });
 });

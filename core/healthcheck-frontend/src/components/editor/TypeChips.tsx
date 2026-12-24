@@ -8,12 +8,12 @@ import {
   DialogHeader,
   DialogTitle,
   DynamicIcon,
-  Input,
+  SearchInput,
   OptionCard,
   OptionCardGroup,
   Subheading,
 } from "@checkstack/ui";
-import { Activity, LayoutGrid, Search } from "lucide-react";
+import { Activity, LayoutGrid } from "lucide-react";
 import { featuredChoices, groupedChoices, type TypeChoice } from "./type-choices.logic";
 
 function ChoiceIcon({ icon }: { icon: PluginIcon | undefined }): React.ReactElement {
@@ -110,12 +110,10 @@ function MoreTypesDialog({
           <DialogTitle>Choose what to check</DialogTitle>
           <DialogDescription>Every check type installed on this instance.</DialogDescription>
         </DialogHeader>
-        <Input
-          leadingIcon={<Search />}
-          aria-label="Search check types"
-          placeholder="Search check types"
+        <SearchInput
+          what="check types"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onValueChange={setQuery}
           autoFocus
         />
         <div className="max-h-[60dvh] space-y-5 overflow-y-auto pr-1">

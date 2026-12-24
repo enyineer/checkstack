@@ -70,7 +70,7 @@ interface CreateDashboardDialogProps {
   fixedSystemId?: string;
   /**
    * Create the dashboard WITH these panels instead of a template / import
-   * (e.g. "Save to dashboard" on the ad-hoc query page). Hides "Start from".
+   * (e.g. "New dashboard" on the ad-hoc query page). Hides "Start from".
    */
   seedPanels?: Panel[];
   /** Pre-select (not lock) the system. */

@@ -1,6 +1,7 @@
 import React from "react";
 import {
   Button,
+  CancelButton,
   Checkbox,
   Label,
   SegmentedControl,
@@ -208,9 +209,7 @@ export const ImportReviewSheet: React.FC<{
             {bound ? "Ready to add." : "Bind every secret to continue."}
           </p>
           <div className="flex gap-2">
-            <Button variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
+            <CancelButton onClick={() => onOpenChange(false)} />
             <Button onClick={apply} disabled={!bound} aria-disabled={!bound} data-testid="import-apply">
               Add {countLabel({ count: result.steps.length + chosen.size, singular: "step" })}
             </Button>
