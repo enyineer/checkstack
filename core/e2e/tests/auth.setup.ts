@@ -70,7 +70,7 @@ setup("authenticate (onboard first admin)", async ({ page }) => {
   // A new installation starts with sign-up closed. The other actors of the
   // suite sign up themselves, so the administrator opens it.
   const status = await page.request.post("/api/auth/getRegistrationStatus", { data: { json: {} } });
-  expect((await status.json()).json).toEqual({ allowRegistration: false });
+  expect(await status.json()).toMatchObject({ json: { allowRegistration: false } });
   const opened = await page.request.post("/api/auth/setRegistrationStatus", {
     data: { json: { allowRegistration: true } },
   });

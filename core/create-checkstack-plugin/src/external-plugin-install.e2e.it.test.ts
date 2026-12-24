@@ -547,7 +547,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       // The list names a plugin by its readable title (a plugin that declares
       // none gets a sentence-case name from its id: "widget" -> "Widget"); the
       // package name sits behind the row's collapsed "Packages" disclosure.
-      const pluginRow = page.getByRole("row", { name: /^Widget/ });
+      const pluginRow = page.getByRole("row", { name: /\bWidget v/ });
       await expect(pluginRow).toBeVisible({ timeout: 15_000 });
       await pluginRow.getByRole("button", { name: /Packages/ }).click();
       await expect(page.getByText(PRIMARY).first()).toBeVisible({ timeout: 15_000 });
@@ -669,7 +669,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       await expect(page.getByText(/this version is broken/).first()).toBeVisible();
       expect((await listItems()).status).toBe(200);
       await page.goto("/settings/plugins");
-      await expect(page.getByRole("row", { name: /^Widget/ })).toContainText(/v0\.0\.2/);
+      await expect(page.getByRole("row", { name: /\bWidget v/ })).toContainText(/v0\.0\.2/);
       await restart();
       expect((await listItems()).status).toBe(200);
     }, 900_000);

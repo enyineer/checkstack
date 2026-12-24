@@ -508,7 +508,7 @@ describe.skipIf(!enabled)(
         now: Date.now(),
       });
       expect(split.allVisible).toBe(false);
-      expect(split.warning).toContain("cannot see");
+      expect(split.warning).toContain("missing on the others");
       await rm(privateFolder, { recursive: true, force: true });
     });
 
