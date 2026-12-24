@@ -379,12 +379,14 @@ export function useEditorSections<Id extends string>({
   prefix: string;
   sections: ReadonlyArray<EditorSectionDef<Id>>;
   issues?: ReadonlyArray<EditorIssue<Id>>;
-  /** Sections that start expanded; default: all. */
+  /** Sections that start expanded; default: all, also those that appear later. */
   initialExpanded?: ReadonlyArray<Id>;
 }) {
-  const [expanded, setExpandedList] = React.useState<Id[]>(() => [
-    ...(initialExpanded ?? sections.map((section) => section.id)),
-  ]);
+  // Only what differs from the start is kept, so that a section that appears
+  // later (a type was chosen) starts like the others: open, unless the page
+  // names the sections that do.
+  const [startOpen] = React.useState(initialExpanded);
+  const [toggled, setToggled] = React.useState<ReadonlyMap<Id, boolean>>(() => new Map());
   const [pendingJump, setPendingJump] = React.useState<{ anchor: string; seq: number }>();
   const anchored = React.useMemo(
     () =>
@@ -422,12 +424,13 @@ export function useEditorSections<Id extends string>({
     (id: Id) => editorSectionAnchor({ prefix, section: id }),
     [prefix],
   );
-  const isExpanded = React.useCallback((id: Id) => expanded.includes(id), [expanded]);
+  const isExpanded = React.useCallback(
+    (id: Id) => toggled.get(id) ?? startOpen?.includes(id) ?? true,
+    [toggled, startOpen],
+  );
   const setExpanded = React.useCallback(
     (id: Id, open: boolean) =>
-      setExpandedList((current) =>
-        open ? (current.includes(id) ? current : [...current, id]) : current.filter((entry) => entry !== id),
-      ),
+      setToggled((current) => (current.get(id) === open ? current : new Map(current).set(id, open))),
     [],
   );
   const jumpTo = React.useCallback(

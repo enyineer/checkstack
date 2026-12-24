@@ -76,6 +76,7 @@ export function SourceConnectionFields({
           <PushSnippetsPanel
             endpoints={descriptor.push.endpoints}
             signals={descriptor.signals}
+            isNew={sourceId === undefined}
           />
         ) : (
           <p className="text-sm text-muted-foreground">

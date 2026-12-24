@@ -20,6 +20,8 @@ export interface PushSnippetsPanelProps {
    * snippets carry a visible placeholder instead.
    */
   token?: string;
+  /** The source does not exist yet, so nobody has its token. */
+  isNew?: boolean;
   /** Runs when a snippet was copied. With `token` that copies the token as well. */
   onCopied?: () => void;
 }
@@ -37,6 +39,7 @@ export function PushSnippetsPanel({
   endpoints,
   signals,
   token,
+  isNew = false,
   onCopied,
 }: PushSnippetsPanelProps) {
   const origin =
@@ -86,8 +89,9 @@ export function PushSnippetsPanel({
         </ul>
         {token === undefined && (
           <p className="text-xs text-muted-foreground">
-            Your tool needs the token of this source. If you lost it, replace it
-            from the &quot;...&quot; menu of the source in the list.
+            {isNew
+              ? "Your tool needs the token of this source. You get it once the source is created."
+              : 'Your tool needs the token of this source. If you lost it, replace it from the "..." menu of the source in the list.'}
           </p>
         )}
       </div>

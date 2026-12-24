@@ -26,6 +26,34 @@ describe("useEditorSections titles", () => {
   });
 });
 
+describe("useEditorSections open sections", () => {
+  const setup = (initialExpanded?: string[]) =>
+    renderHook(
+      ({ ids }: { ids: string[] }) =>
+        useEditorSections<string>({
+          prefix: "t",
+          sections: ids.map((id) => ({ id, title: id })),
+          ...(initialExpanded ? { initialExpanded } : {}),
+        }),
+      { initialProps: { ids: ["type"] } },
+    );
+
+  it("opens a section that appears later, such as the settings of the chosen type", () => {
+    const { result, rerender } = setup();
+    rerender({ ids: ["type", "connection"] });
+    expect(result.current.isExpanded("connection")).toBe(true);
+    act(() => result.current.setExpanded("connection", false));
+    expect(result.current.isExpanded("connection")).toBe(false);
+  });
+
+  it("keeps it closed on a page that names the open ones", () => {
+    const { result, rerender } = setup(["type"]);
+    rerender({ ids: ["type", "connection"] });
+    expect(result.current.isExpanded("type")).toBe(true);
+    expect(result.current.isExpanded("connection")).toBe(false);
+  });
+});
+
 describe("useEditorSections jumps", () => {
   const frames = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 60)));
   const addInput = (id: string) => {
