@@ -35,5 +35,7 @@ describe("Automations page with no automations", () => {
       view.getAllByRole("link", { name: /Start from a template/ }),
     ).toHaveLength(1);
     expectNoDuplicateActions(view.container);
+    // Nothing to narrow yet, so no search and no filters either.
+    expect(view.container.querySelector("input")).toBeNull();
   });
 });

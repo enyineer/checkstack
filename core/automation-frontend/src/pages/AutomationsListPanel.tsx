@@ -173,6 +173,9 @@ const AutomationListContent: React.FC = () => {
   // the QueryBoundary below, which handles denied / error / empty.
   const items = readyData(query)?.items;
   const automations = React.useMemo(() => items ?? [], [items]);
+  // Nothing exists yet: a search and filters would have nothing to narrow.
+  const nothingYet =
+    items?.length === 0 && !filters.active && systemFilter === undefined;
 
   // Per-resource manage gate: grants ALL rows to global-manage holders, and
   // per-object grants to team-scoped users. Gate each row's toggle/delete on
@@ -323,12 +326,14 @@ const AutomationListContent: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      <DataTableFilterBar
-        filters={filters.state}
-        onFiltersChange={filters.setState}
-        facets={[AUTOMATION_STATUS_FACET]}
-        noun={{ singular: "automation", plural: "automations" }}
-      />
+      {nothingYet ? null : (
+        <DataTableFilterBar
+          filters={filters.state}
+          onFiltersChange={filters.setState}
+          facets={[AUTOMATION_STATUS_FACET]}
+          noun={{ singular: "automation", plural: "automations" }}
+        />
+      )}
       {systemFilter && (
         <div className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">
