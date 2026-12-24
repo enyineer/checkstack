@@ -113,7 +113,7 @@ describe("the teams of Backstage groups", () => {
     };
     const reporter = (issues: readonly FieldIssue[]) => void reports.push([...issues]);
     const view = await render(<Host />);
-    fireEvent.click(await view.findByRole("button", { name: "Add group" }));
+    fireEvent.click(await view.findByRole("button", { name: "Add Backstage group" }));
     await waitFor(() => expect(reports.at(-1)?.[0]?.message).toBe("Enter a Backstage group."));
     typeInto(view.getByLabelText("Backstage group, line 1"), "payments");
     await waitFor(() => expect(reports.at(-1)?.[0]?.message).toBe("Choose a team."));
