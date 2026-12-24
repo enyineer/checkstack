@@ -144,11 +144,13 @@ describe("QueueSection", () => {
   });
 
   it("says so when jobs did not move, with the technical text on request", async () => {
-    const view = await renderSection({ warnings: ["Queue 'x': could not move all waiting jobs"] });
+    const view = await renderSection({ warnings: ['Not every waiting job of "Send exports" could be moved: timeout'] });
     const field = await view.findByLabelText(/Jobs at the same time/);
     typeInto(field, "20");
     fireEvent.click(view.getAllByRole("button", { name: "Save changes" })[0]!);
     expect(await view.findByText("The new queue is on, but not everything moved")).toBeTruthy();
-    expect(view.queryByText(/Queue 'x'/)).toBeNull();
+    expect(view.queryByText(/Send exports/)).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "Show details" }));
+    expect(await view.findByText(/Not every waiting job of "Send exports"/)).toBeTruthy();
   });
 });

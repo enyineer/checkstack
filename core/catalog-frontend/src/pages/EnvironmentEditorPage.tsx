@@ -26,7 +26,7 @@ import {
   useBreadcrumbLabel,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED, editorTitle, owningTeamSummary } from "@checkstack/common";
 import {
   TeamAccessEditor,
   TeamOwnershipPicker,
@@ -326,7 +326,7 @@ const EnvironmentForm: React.FC<{
         {!editing && (
           <EditorSection
             {...editor.sectionProps("ownership")}
-            summary={ownerTeamId ? "Owned by the selected team" : "No owning team"}
+            summary={owningTeamSummary({ teamId: ownerTeamId, required: !allowGlobal })}
             description="The owning team can edit and delete the environment. Everyone can see it and attach their systems."
           >
             <div id={OWNER_ANCHOR}>

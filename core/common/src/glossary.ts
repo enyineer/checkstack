@@ -213,6 +213,22 @@ export function loadErrorText({ thing }: { thing: string }): string {
   return `Could not load ${thing}.`;
 }
 
+/** What every page says about a thing that no team owns. Never write your own words for it. */
+export const NO_TEAM_LABEL = "No owning team";
+
+/** The one line under "Owning team" while the section of an editor is closed. */
+export function owningTeamSummary({
+  teamId,
+  required = false,
+}: {
+  teamId: string | null | undefined;
+  /** This person has to choose a team before they can save. */
+  required?: boolean;
+}): string {
+  if (teamId) return "Owned by the selected team";
+  return required ? "Not chosen yet" : NO_TEAM_LABEL;
+}
+
 /** What a saved change to something that exists says. */
 export const CHANGES_SAVED = "Changes saved.";
 

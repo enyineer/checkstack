@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import { NO_TEAM_LABEL } from "@checkstack/common";
 import {
   Label,
   Select,
@@ -13,9 +14,6 @@ import {
 import { Users2, AlertCircle } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
-
-/** The no-team option, named by what it means rather than "global". */
-const NO_TEAM_LABEL = "No owning team";
 
 /**
  * Who can see and edit an object that belongs to no team: exactly the people

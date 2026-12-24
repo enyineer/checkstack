@@ -422,6 +422,8 @@ export {
   editorTitle,
   issueText,
   loadErrorText,
+  NO_TEAM_LABEL,
+  owningTeamSummary,
   requiredMessage,
   type DoneVerb,
 } from "./glossary";

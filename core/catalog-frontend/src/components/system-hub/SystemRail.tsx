@@ -7,7 +7,7 @@ import {
   useSlotExtensions,
   type GatedRead,
 } from "@checkstack/frontend-api";
-import { resolveRoute, resolveText, loadErrorText } from "@checkstack/common";
+import { resolveRoute, resolveText, loadErrorText, NO_TEAM_LABEL } from "@checkstack/common";
 import {
   CatalogApi,
   catalogResourceTypes,
@@ -88,7 +88,7 @@ const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
       {ownerState === "owned" && phrase && (
         <p className="text-sm text-foreground">{phrase.text}</p>
       )}
-      {ownerState === "unowned" && <Muted>No team looks after this system</Muted>}
+      {ownerState === "unowned" && <Muted>{NO_TEAM_LABEL}</Muted>}
       {people.length > 0 && (
         <ul className="space-y-1">
           {people.map((person) => (

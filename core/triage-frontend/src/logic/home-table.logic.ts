@@ -5,7 +5,7 @@ import {
   type TriageGroup,
   type TriageTone,
 } from "@checkstack/triage-common";
-import { countLabel, type StatusOrNeutral } from "@checkstack/common";
+import { countLabel, type StatusOrNeutral, NO_TEAM_LABEL } from "@checkstack/common";
 import { ageText } from "./group.logic";
 
 /** How many issue chips a row shows before folding the rest into "+N". */
@@ -146,7 +146,7 @@ export function ownerModel({
 
 /** The visible owner text: "Payments", "Payments (editor)" or "No owning team". */
 export function ownerText({ model }: { model: OwnerModel }): string {
-  if (model.kind === "none") return "No owning team";
+  if (model.kind === "none") return NO_TEAM_LABEL;
   return model.kind === "editor" ? `${model.team} (editor)` : model.team;
 }
 

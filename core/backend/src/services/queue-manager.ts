@@ -210,6 +210,7 @@ export class QueueManagerImpl implements QueueManager {
     const proxy = new QueueProxy<T>({
       name,
       whenBackendReady: () => this.loadingBackend,
+      labelOf: ({ scheduleId }) => this.jobLabels.labelOf({ queue: name, scheduleId }),
     });
     this.queueProxies.set(name, proxy as QueueProxy<unknown>);
     const plugin = this.registry.getPlugin(this.resolveActiveId());
@@ -492,11 +493,12 @@ export class QueueManagerImpl implements QueueManager {
       } catch (error) {
         this.logger.error(`Failed to switch queue '${name}'`, error);
         total.warnings.push(
-          `Failed to switch queue '${name}': ${extractErrorMessage(error)}`,
+          `"${this.jobLabels.labelOf({ queue: name })}" could not be moved to the new queue: ${extractErrorMessage(error)}`,
         );
       }
     }
-    return total;
+    // Many schedules can share one name (one per health check): say it once.
+    return { ...total, warnings: [...new Set(total.warnings)] };
   }
 
   async getAggregatedStats(): Promise<QueueStats> {

@@ -10,7 +10,7 @@ import {
   usePluginQueryInvalidation,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { userFacingErrorText, resolveRoute, CHANGES_SAVED, editorTitle } from "@checkstack/common";
+import { userFacingErrorText, resolveRoute, CHANGES_SAVED, editorTitle, owningTeamSummary } from "@checkstack/common";
 import {
   IncidentSeverityEnum,
   incidentAccess,
@@ -460,7 +460,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
           <EditorSection
             {...editor.sectionProps("ownership")}
             description="The team that owns the incident can edit and resolve it."
-            summary={draft.ownerTeamId ? "Owned by the selected team" : "No owning team"}
+            summary={owningTeamSummary({ teamId: draft.ownerTeamId, required: !allowGlobal })}
           >
             <TeamOwnershipPicker
               value={draft.ownerTeamId}

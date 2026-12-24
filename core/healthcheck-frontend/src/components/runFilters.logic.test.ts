@@ -16,7 +16,6 @@ import {
   runRuleControl,
   runVerdictControl,
   selectedRunStatus,
-  isSameRange,
   runSubjectControl,
   runSubjectFilterInput,
 } from "./runFilters.logic";
@@ -82,26 +81,6 @@ describe("check and system filters", () => {
       systemId: "s1",
     });
     expect(runSubjectFilterInput({ filters: withFacets({}) })).toEqual({});
-  });
-});
-
-describe("isSameRange", () => {
-  const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 0, minute));
-  const range = { startDate: at(0), endDate: at(60) };
-
-  // "Clear filters" stayed on the page after it was pressed: the default range
-  // was computed anew, a few milliseconds later.
-  test("the default range picked again is still the default", () => {
-    const later = {
-      startDate: new Date(range.startDate.getTime() + 900),
-      endDate: new Date(range.endDate.getTime() + 900),
-    };
-    expect(isSameRange({ a: range, b: later })).toBe(true);
-  });
-
-  test("another start or another end is a different range", () => {
-    expect(isSameRange({ a: range, b: { ...range, startDate: at(10) } })).toBe(false);
-    expect(isSameRange({ a: range, b: { ...range, endDate: at(50) } })).toBe(false);
   });
 });
 

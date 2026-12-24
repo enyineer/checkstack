@@ -78,6 +78,8 @@ class FakeQueue implements Queue<unknown> {
   imported: PendingJob[] = [];
   /** Set to make every read of this queue fail (its server is gone). */
   unreachable = false;
+  /** Set to make this queue take no schedule. */
+  refusesSchedules = false;
 
   async enqueue({ data }: { data: unknown }) {
     this.enqueued.push(data);
@@ -98,6 +100,7 @@ class FakeQueue implements Queue<unknown> {
     data: unknown;
     options: ScheduleRecurringOptions;
   }) {
+    if (this.refusesSchedules) throw new Error("no room");
     const { jobId } = options;
     this.schedules.set(
       jobId,
@@ -435,6 +438,11 @@ describe("QueueManagerImpl — handing over to another backend", () => {
     return { manager, config, memory, old: memory.created[0]!, target, queue };
   }
 
+  const refusing = () =>
+    fakePlugin("bullmq", {
+      queueFactory: () => Object.assign(new FakeQueue(), { refusesSchedules: true }),
+    });
+
   test("schedules, waiting jobs and consumers move", async () => {
     const { manager, old, target } = await onMemory();
     const result = await manager.setActiveBackend({ pluginId: "bullmq", config: {} });
@@ -463,7 +471,29 @@ describe("QueueManagerImpl — handing over to another backend", () => {
     expect(result.success).toBe(true);
     // The schedules this process made are known without asking.
     expect([...target.created.at(-1)!.schedules.keys()]).toEqual(["hourly", "nightly"]);
-    expect(result.warnings.join()).toContain("could not move all waiting jobs");
+    expect(result.warnings.join()).toContain('Not every waiting job of "Exports" could be moved');
+  });
+
+  test("a schedule that cannot move is named in the words of the job list, never by its id", async () => {
+    const { manager, old } = await onMemory(refusing());
+    manager.labelJobs([
+      { queue: "exports", scheduleId: "hourly", label: "Send the hourly export" },
+      { queue: "exports", scheduleId: "nightly", label: "Send the nightly export" },
+    ]);
+    const { warnings } = await manager.setActiveBackend({ pluginId: "bullmq", config: {} });
+    expect(warnings).toEqual([
+      'The schedule of "Send the hourly export" could not be moved: no room',
+      'The schedule of "Send the nightly export" could not be moved: no room',
+    ]);
+    // Switching back finds them: a schedule leaves the old queue only once it moved.
+    expect([...old.schedules.keys()]).toEqual(["hourly", "nightly"]);
+  });
+
+  test("schedules that share one name are reported once", async () => {
+    const { manager } = await onMemory(refusing());
+    manager.labelJobs([{ queue: "exports", label: "Send exports" }]);
+    const { warnings } = await manager.setActiveBackend({ pluginId: "bullmq", config: {} });
+    expect(warnings).toEqual(['The schedule of "Send exports" could not be moved: no room']);
   });
 
   test("a new configuration of the same storage leaves everything in place", async () => {

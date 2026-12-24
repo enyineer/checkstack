@@ -17,6 +17,7 @@ import {
   requiredMessage,
   resolveSettingsPath,
   userFacingErrorText,
+  owningTeamSummary,
 } from "@checkstack/common";
 import {
   FALLBACK_LOCALE,
@@ -399,7 +400,7 @@ function CallBuilderForm({
           <EditorSection
             {...editor.sectionProps("ownership")}
             description="The owning team can change this flow, and calls to that team use its default flow first. With no owning team, the flow is for everyone."
-            summary={draft.ownerTeamId ? "For one team" : "For everyone"}
+            summary={owningTeamSummary({ teamId: draft.ownerTeamId, required: !allowGlobal })}
           >
             <TeamOwnershipPicker
               value={draft.ownerTeamId}

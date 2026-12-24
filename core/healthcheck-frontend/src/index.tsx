@@ -147,6 +147,7 @@ export default createFrontendPlugin({
         import("./pages/CheckRunsPage").then((m) => ({
           default: m.CheckRunsPage,
         })),
+      scope: { time: true },
       // Same manager gate as the run history: the backend scopes the runs to
       // the checks and systems the caller manages.
       gate: managerGate,
@@ -161,12 +162,13 @@ export default createFrontendPlugin({
       // grant on a configuration, or manage on a SYSTEM (a system's owning
       // team sees its runs) - matches the page gate and the backend's
       // handler-side authorization of getDetailedHistory.
-      scope: { environment: true },
+      scope: { environment: true, time: true },
       gate: managerGate,
     },
     {
       route: healthcheckRoutes.routes.historyDetail,
       load: loadHistoryDetailPage,
+      scope: { time: true },
       // Same manager gate as the history list; the per-configuration data
       // procs authorize the (configuration, system) pair server-side.
       gate: managerGate,
@@ -174,6 +176,7 @@ export default createFrontendPlugin({
     {
       route: healthcheckRoutes.routes.historyRun,
       load: loadHistoryDetailPage,
+      scope: { time: true },
       // Same manager gate as the detail route - a team manager can open a run.
       gate: managerGate,
     },

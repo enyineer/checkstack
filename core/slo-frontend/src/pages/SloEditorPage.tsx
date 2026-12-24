@@ -17,6 +17,7 @@ import {
   doneText,
   CHANGES_SAVED,
   editorTitle,
+  owningTeamSummary,
 } from "@checkstack/common";
 import { sloObjectiveFormSchema, sloRoutes } from "@checkstack/slo-common";
 import { CatalogApi } from "@checkstack/catalog-common";
@@ -306,7 +307,7 @@ const SloEditorPageContent: React.FC = () => {
         {mode === "create" && (
           <EditorSection
             {...editorSections.sectionProps("ownership")}
-            summary={ownerTeamId ? "Owned by a team" : "Follows its system"}
+            summary={ownerTeamId ? owningTeamSummary({ teamId: ownerTeamId }) : "Follows its system"}
             description="An SLO follows its system: the teams that manage the system manage the SLO. Pick a team only to give it an owner of its own."
           >
             <TeamOwnershipPicker

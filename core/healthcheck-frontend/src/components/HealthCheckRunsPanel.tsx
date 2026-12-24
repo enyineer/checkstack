@@ -1,23 +1,19 @@
 import React from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
-import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, useGlobalScope, usePluginClient } from "@checkstack/frontend-api";
 import { SatelliteApi } from "@checkstack/satellite-common";
 import {
   Button,
   DataTableFilterBar,
-  DateRangeFilter,
   QueryErrorState,
-  getDefaultDateRange,
   useDataTableFilters,
   usePagination,
   usePaginationSync,
-  type DateRange,
 } from "@checkstack/ui";
 import {
   runFacetIds,
   RUN_FACET_ID,
-  isSameRange,
   runServerFilterInput,
   runSourceControl,
   runSourceFilterInput,
@@ -37,6 +33,7 @@ import {
   type HealthCheckRunDetailed,
 } from "./HealthCheckRunsTable";
 import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
+import { useAwaitsAnswer, useRunsRange } from "../hooks/useRunsRange";
 
 /**
  * A run list across checks or of ONE check (`configurationId`), newest first,
@@ -93,25 +90,24 @@ export const HealthCheckRunsPanel: React.FC<{
     [systems],
   );
 
-  // The same filters as a check's run history page: time range, verdict and
-  // location, all applied by the server so the total and every page agree.
+  // The time range of the top bar, and the same filters as a check's run
+  // history page, all applied by the server so the total and every page agree.
   // URL-backed, so a link to "the failing runs" reopens filtered.
   const satelliteClient = usePluginClient(SatelliteApi);
   const satellites = readyData(satelliteClient.listSatellites.useGatedQuery({}))?.satellites ?? [];
   const filters = useDataTableFilters({ facetIds: runFacetIds });
-  const [defaultRange] = React.useState(getDefaultDateRange);
-  const [dateRange, setDateRange] = React.useState<DateRange>(defaultRange);
+  const range = useRunsRange({ onChange: () => pagination.setPage(1) });
   const sourceFilter = runSourceFilterInput({ filters: filters.state });
   const statusFilter = runStatusFilterInput({ filters: filters.state });
   const { verdictFilter } = runServerFilterInput({ filters: filters.state });
-  const filtersActive =
-    filters.active || !isSameRange({ a: dateRange, b: defaultRange });
   const clearFilters = () => {
-    setDateRange(defaultRange);
     filters.clear();
     pagination.setPage(1);
   };
   const acrossChecks = configurationId === undefined;
+  // The page across all checks has the environment switch; a check's own does not.
+  const { environmentId } = useGlobalScope();
+  const environmentFilter = acrossChecks ? environmentId : undefined;
   // `readyData`: the check filter's options only (no filter for a caller who
   // cannot list checks).
   const configurations = readyData(
@@ -126,19 +122,26 @@ export const HealthCheckRunsPanel: React.FC<{
     runSourceControl({ satellites }),
   ];
 
-  const runsQuery = healthCheckClient.getDetailedHistory.useGatedQuery({
+  const asked = {
     ...runSubjectFilterInput({ filters: filters.state }),
     ...(configurationId ? { configurationId } : {}),
-    startDate: dateRange.startDate,
-    endDate: dateRange.endDate,
+    ...(environmentFilter ? { environmentId: environmentFilter } : {}),
     sourceFilter,
     statusFilter,
     verdictFilter,
     limit: pagination.limit,
     offset: pagination.offset,
-    sortOrder: "desc",
+    sortOrder: "desc" as const,
+  };
+  const runsQuery = healthCheckClient.getDetailedHistory.useGatedQuery(
+    { ...asked, startDate: range.startDate, endDate: range.endDate },
+    { keepPrevious: true },
+  );
+  const waiting = useAwaitsAnswer({
+    read: runsQuery,
+    asked: JSON.stringify({ ...asked, range: range.key }),
   });
-  const data = readyData(runsQuery);
+  const data = waiting ? undefined : readyData(runsQuery);
   usePaginationSync(pagination, data?.total);
 
   const runs: HealthCheckRunDetailed[] = data?.runs ?? [];
@@ -169,13 +172,6 @@ export const HealthCheckRunsPanel: React.FC<{
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <DateRangeFilter
-          value={dateRange}
-          onValueChange={(next) => {
-            setDateRange(next);
-            pagination.setPage(1);
-          }}
-        />
         <DataTableFilterBar
           filters={filters.state}
           onFiltersChange={(next) => {
@@ -186,7 +182,7 @@ export const HealthCheckRunsPanel: React.FC<{
           noun={{ singular: "run", plural: "runs" }}
           searchable={false}
         />
-        {filtersActive && (
+        {filters.active && (
           <Button
             variant="ghost"
             size="sm"
@@ -201,14 +197,15 @@ export const HealthCheckRunsPanel: React.FC<{
       // Hold the rows until the names resolve: a run whose environment or
       // system is merely still loading must never flash a wrong label.
       loading={
-        runsQuery.state !== "ready" ||
+        waiting ||
         environmentLabelsLoading ||
         systemsQuery.state === "loading"
       }
       environmentLabels={environmentLabels}
       subjects={{ systemNames, showCheck: acrossChecks }}
       pagination={pagination}
-      filtered={filtersActive}
+      filtered={filters.active}
+      ranged
       onClearFilters={clearFilters}
       onRowSelect={(run) =>
         navigate(

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { NO_TEAM_LABEL } from "@checkstack/common";
 import type { StatusOrNeutral } from "@checkstack/common";
 import { NoValue } from "../NoValue";
 import type { DateInput } from "../../formatting";
@@ -161,7 +162,7 @@ export function teamColumn<TData>({
           {names(row)}
         </span>
       ) : (
-        <span className="text-muted-foreground">No owning team</span>
+        <span className="text-muted-foreground">{NO_TEAM_LABEL}</span>
       ),
     ...overrides,
   };

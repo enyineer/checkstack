@@ -58,7 +58,7 @@ function itemField({ item }: { item: RichDigestItem }): DiscordDigestField {
   }
   if (item.snippet) parts.push(escapeDiscordText({ text: item.snippet }));
   const value = truncateText({
-    text: parts.join(" · ") || "​",
+    text: parts.join(" · ") || "\u200B",
     max: DISCORD_DIGEST_LIMITS.fieldValue,
   });
   return { name, value, inline: false };

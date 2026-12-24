@@ -420,7 +420,7 @@ export async function rollupMinuteToHourly({
     const hourStart = new Date(
       Math.floor(r.bucketStart.getTime() / 3_600_000) * 3_600_000,
     );
-    const key = `${r.seriesId} ${hourStart.getTime()}`;
+    const key = `${r.seriesId}\u0000${hourStart.getTime()}`;
     const existing = byBucket.get(key);
     if (!existing) {
       byBucket.set(key, {

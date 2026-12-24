@@ -15,6 +15,7 @@ import {
   type ScheduleRecurringOptions,
 } from "@checkstack/queue-api";
 import { extractErrorMessage, type ConnectionTestOutcome } from "@checkstack/common";
+import { humanizeQueueName } from "@checkstack/queue-api/host";
 import { rootLogger } from "../logger";
 
 /** A consumer, kept so it can be applied to the next backend too. */
@@ -29,6 +30,10 @@ interface StoredSubscription<T> {
 export interface ReplacedDelegate {
   migratedRecurringJobs: number;
   movedJobs: number;
+  /**
+   * What did not move, for the person who switched: each names the job in the
+   * words of the job list. The ids are in the log.
+   */
   warnings: string[];
 }
 
@@ -55,12 +60,16 @@ export class QueueProxy<T = unknown> implements Queue<T> {
   private detachedReason: string | undefined;
   private readonly name: string;
   private readonly whenBackendReady: () => Promise<void> | void;
+  private readonly labelOf: (args: { scheduleId?: string }) => string;
 
   constructor({
     name,
     whenBackendReady = () => {},
+    labelOf = () => humanizeQueueName({ queue: name }),
   }: {
     name: string;
+    /** The name people know a job of this queue by, or the one schedule's. */
+    labelOf?: (args: { scheduleId?: string }) => string;
     /**
      * The backend being loaded right now, if any. A plugin that uses a queue
      * in `init` waits for it.
@@ -69,6 +78,7 @@ export class QueueProxy<T = unknown> implements Queue<T> {
   }) {
     this.name = name;
     this.whenBackendReady = whenBackendReady;
+    this.labelOf = labelOf;
   }
 
   /** Use `queue` from now on, and start every stored consumer on it. */
@@ -118,17 +128,25 @@ export class QueueProxy<T = unknown> implements Queue<T> {
     };
     const attempt = async ({
       what,
+      id,
       run,
     }: {
+      /** What did not work, in the names people know. */
       what: string;
+      /** The schedule it is about, for the log only. */
+      id?: string;
       run: () => Promise<void>;
-    }) => {
+    }): Promise<boolean> => {
       try {
         await run();
+        return true;
       } catch (error) {
-        const warning = `Queue '${this.name}': ${what}: ${extractErrorMessage(error)}`;
-        rootLogger.error(warning);
+        const warning = `${what}: ${extractErrorMessage(error)}`;
+        rootLogger.error(
+          `Queue '${this.name}'${id === undefined ? "" : `, schedule '${id}'`}: ${warning}`,
+        );
         result.warnings.push(warning);
+        return false;
       }
     };
 
@@ -142,7 +160,7 @@ export class QueueProxy<T = unknown> implements Queue<T> {
       // Stop first: the old queue would take this process's broadcast groups
       // with it when it stops.
       await attempt({
-        what: "could not stop it on the old backend",
+        what: `"${this.labelOf({})}" could not be stopped on the old queue`,
         run: () => old.stop(),
       });
       await this.attach({ queue: create() });
@@ -153,8 +171,10 @@ export class QueueProxy<T = unknown> implements Queue<T> {
     await this.attach({ queue: next });
     for (const schedule of await this.schedulesOf({ queue: old })) {
       const { jobId } = schedule;
-      await attempt({
-        what: `could not move the schedule '${jobId}'`,
+      const label = this.labelOf({ scheduleId: jobId });
+      const moved = await attempt({
+        what: `The schedule of "${label}" could not be moved`,
+        id: jobId,
         run: async () => {
           await next.scheduleRecurring({
             data: schedule.data,
@@ -163,13 +183,16 @@ export class QueueProxy<T = unknown> implements Queue<T> {
           result.migratedRecurringJobs++;
         },
       });
+      // It stays on the old queue: switching back finds it there.
+      if (!moved) continue;
       await attempt({
-        what: `could not remove the schedule '${jobId}' from the old backend`,
+        what: `The schedule of "${label}" could not be removed from the old queue`,
+        id: jobId,
         run: () => old.cancelRecurring({ jobId }),
       });
     }
     await attempt({
-      what: "could not move all waiting jobs",
+      what: `Not every waiting job of "${this.labelOf({})}" could be moved`,
       run: async () => {
         await old.movePending({
           receive: async (job) => {

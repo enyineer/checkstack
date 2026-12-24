@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import { Link } from "react-router";
 import { ExtensionSlot } from "@checkstack/frontend-api";
 import { FollowButton } from "@checkstack/notification-frontend";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, NO_TEAM_LABEL } from "@checkstack/common";
 import {
   catalogResourceTypes,
   catalogRoutes,
@@ -175,7 +175,9 @@ export const SystemsTable: React.FC<{
               </TableCell>
               {ownership.canReadTeams && (
                 <TableCell className="text-sm text-muted-foreground">
-                  {teamsOf(system.id) || <NoValue />}
+                  {teamsOf(system.id) || (
+                    <NoValue word={ownership.getOwnership(system.id) ? NO_TEAM_LABEL : undefined} />
+                  )}
                 </TableCell>
               )}
               <TableCell>

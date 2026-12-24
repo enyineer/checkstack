@@ -1,4 +1,4 @@
-import { resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
+import { resolveRoute, doneText, CHANGES_SAVED, editorTitle, owningTeamSummary } from "@checkstack/common";
 import { useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
@@ -592,7 +592,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
           <EditorSection
             {...editor.sectionProps("ownership")}
             description="The owning team can edit, share and delete this source."
-            summary={ownerTeamId ? "A team owns it" : allowGlobal ? "No team owns it" : "Not chosen"}
+            summary={owningTeamSummary({ teamId: ownerTeamId, required: !allowGlobal })}
           >
             <TeamOwnershipPicker
               value={ownerTeamId}

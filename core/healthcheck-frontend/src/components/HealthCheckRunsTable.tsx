@@ -133,6 +133,8 @@ export interface HealthCheckRunsTableProps {
   loading: boolean;
   /** A filter is set: an empty list then says so, with `onClearFilters`. */
   filtered?: boolean;
+  /** The runs follow the time range of the top bar (an empty list says so). */
+  ranged?: boolean;
   /**
    * id -> name map for the Environment column, covering EVERY environment in
    * the instance (see `useEnvironmentLabels`) - not just those currently
@@ -189,6 +191,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
   runs,
   loading,
   filtered = false,
+  ranged = false,
   environmentLabels,
   subjects,
   onRowSelect,
@@ -372,6 +375,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
           loading ? undefined : (
             <RunsEmptyState
               filtered={filtered}
+              ranged={ranged}
               {...(onClearFilters ? { onClear: onClearFilters } : {})}
             />
           )
