@@ -173,7 +173,7 @@ export const SnapshotPicker: React.FC<SnapshotPickerProps> = ({
                     >
                       <span className="min-w-0 truncate">{elementTitle({ element })}</span>
                       {element.matches > 1 && (
-                        <span className="shrink-0 text-xs text-status-degraded-text">{element.matches} match</span>
+                        <span className="shrink-0 text-xs text-status-degraded-text">{element.matches} matches</span>
                       )}
                     </Button>
                   </li>
