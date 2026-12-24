@@ -180,7 +180,7 @@ const SHOTS: readonly OncallShot[] = [
         policyId: refs.policyId(POLICY),
       }),
     ready: async (page) => {
-      await waitVisible(text(page, "Level 4"));
+      await waitVisible(text(page, "Step 4"));
     },
     variants: ["light", "dark"],
     tallHeight: 2350,
@@ -190,7 +190,7 @@ const SHOTS: readonly OncallShot[] = [
     route: () => resolveRoute(oncallRoutes.routes.pages),
     ready: async (page) => {
       await waitVisible(text(page, ESCALATED_PAGE.title));
-      await waitVisible(text(page, "Not acknowledged yet"));
+      await waitVisible(text(page, /Step \d of \d/));
     },
     variants: ["light", "dark", "mobile"],
   },
@@ -202,7 +202,7 @@ const SHOTS: readonly OncallShot[] = [
       }),
     ready: async (page) => {
       await waitVisible(page.getByTestId("page-timeline"));
-      await waitVisible(text(page, "Notified level 2"));
+      await waitVisible(text(page, "Alerted step 2"));
     },
     variants: ["light", "dark", "mobile"],
     fullPage: true,
@@ -271,12 +271,8 @@ const SHOTS: readonly OncallShot[] = [
   },
   {
     name: "11b-speech-library",
-    route: () => "/settings/voice",
+    route: () => "/settings/voice/speech",
     ready: async (page) => {
-      await page
-        .getByRole("link", { name: "Browse the full speech library" })
-        .or(page.getByRole("button", { name: "Browse the full speech library" }))
-        .click();
       await waitVisible(page.getByTestId("entry-kokoro").first());
     },
     variants: ["light"],

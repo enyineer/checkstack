@@ -230,7 +230,7 @@ async function writeVerified({
     );
   if (digest !== sha256) {
     throw new ChecksumError(
-      `Checksum mismatch: the downloaded file is not the pinned artifact (got ${digest.slice(0, 12)}..., expected ${sha256.slice(0, 12)}...).`,
+      `The downloaded file is not the expected one (checksum ${digest.slice(0, 12)}..., expected ${sha256.slice(0, 12)}...).`,
     );
   }
 }

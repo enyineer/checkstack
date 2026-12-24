@@ -23,7 +23,7 @@ const meta: Meta<typeof ScrollHint> = {
   parameters: { layout: "padded" },
   decorators: [
     (Story) => (
-      <div className="flex h-56 w-[min(20rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-md border border-border bg-popover">
+      <div className="flex h-56 w-full max-w-80 flex-col overflow-hidden rounded-md border border-border bg-popover">
         <Story />
       </div>
     ),

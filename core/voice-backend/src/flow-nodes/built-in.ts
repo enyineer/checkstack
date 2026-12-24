@@ -105,9 +105,9 @@ const pauseNodeType = defineFlowNodeType({
 
 /** What an outcome step does, in words (never the raw outcome value). */
 const ACTION_DESCRIPTION: Record<string, string> = {
-  acknowledge: "Acknowledges the page",
-  decline: "Declines the page",
-  escalate: "Escalates to the next level",
+  acknowledge: "Acknowledges the on-call alert",
+  decline: "Declines the on-call alert",
+  escalate: "Escalates to the next step of the escalation policy",
 };
 
 const actionNodeType = defineFlowNodeType({

@@ -45,20 +45,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
   "W2-L": [
     "core/gitops-frontend/src/pages/KindRegistryPage.tsx",
   ],
-  "W2-M": [
-    "core/oncall-frontend/src/components/AttachmentsSection.tsx",
-    "core/oncall-frontend/src/components/ExternalPeopleSection.tsx",
-    "core/oncall-frontend/src/components/ExternalSourceSection.tsx",
-    "core/oncall-frontend/src/components/OverridesSection.tsx",
-    "core/oncall-frontend/src/pages/PagingSyncPage.tsx",
-    "core/oncall-frontend/src/pages/PolicyEditorPage.tsx",
-    "core/oncall-frontend/src/pages/ScheduleEditorPage.tsx",
-  ],
-  "W2-N": [
-    "core/voice-frontend/src/components/PronunciationsSection.tsx",
-    "core/voice-frontend/src/components/SpeechLibrarySection.tsx",
-    "core/voice-frontend/src/pages/CallBuilderPage.tsx",
-  ],
   "W2-O": [
     "core/api-docs-frontend/src/EndpointDetailPanel.tsx",
     "core/auth-frontend/src/components/ApplicationsTab.tsx",
@@ -103,14 +89,6 @@ const REMAINING_PAGE_SPINNERS: FilesByBatch = {
   ],
   "W2-L": [
     "core/gitops-frontend/src/pages/ProviderEditorPage.tsx",
-  ],
-  "W2-M": [
-    "core/oncall-frontend/src/pages/PageDetailPage.tsx",
-    "core/oncall-frontend/src/pages/PagesPage.tsx",
-    "core/oncall-frontend/src/pages/PagingSyncPage.tsx",
-    "core/oncall-frontend/src/pages/PoliciesPage.tsx",
-    "core/oncall-frontend/src/pages/ScheduleEditorPage.tsx",
-    "core/oncall-frontend/src/pages/SchedulesPage.tsx",
   ],
   "W2-Q": [
     "core/satellite-frontend/src/pages/SatelliteListPage.tsx",

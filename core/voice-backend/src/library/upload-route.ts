@@ -25,7 +25,7 @@ const STATUS_OF_CODE: Record<string, number> = {
  * `PUT /api/voice/speech-upload/<entryId>/<sha256>`: the raw bytes of one pinned
  * file of a speech library entry, for an install without internet access.
  *
- * - Gated on the voice provider manage rule (the same one the install uses).
+ * - Gated on the phone provider manage rule (the same one the install uses).
  * - STREAMED: the body goes into the shared storage, which hashes while writing.
  *   Nothing is buffered here; a wrong checksum or size stores nothing.
  * - Raw route (not oRPC) because oRPC procedures here are JSON only. The host
@@ -58,7 +58,7 @@ export function createSpeechUploadHandler({
       user.type === "service" ||
       isAccessRuleSatisfied(user.accessRules ?? [], voiceAccess.provider);
     if (!allowed)
-      return json({ error: "You may not manage the speech providers." }, 403);
+      return json({ error: "You may not manage the voices of calls." }, 403);
 
     const match = PATH_PATTERN.exec(new URL(req.url).pathname);
     if (!match) return json({ error: "Not found" }, 404);

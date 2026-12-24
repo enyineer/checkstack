@@ -30,8 +30,8 @@ Any reachable Postgres 14+ instance works. The reference `docker-compose.yml` sh
 Work that was due while Checkstack was not running is caught up when it starts:
 
 - Checks run again at once, and cleanups, imports and syncs are done late.
-- Messages, on-call pages and automations about something more than an hour old are left out. A phone call is not placed after 15 minutes, and "it recovered" is still sent for a day.
-- A problem that is **still there** is not forgotten. When a check reports it again, its message and its page go out as usual.
+- Messages, on-call alerts and automations about something more than an hour old are left out. A phone call is not placed after 15 minutes, and "it recovered" is still sent for a day.
+- A problem that is **still there** is not forgotten. When a check reports it again, its message and its on-call alert go out as usual.
 - An automation run that was waiting for a delay or an event ends as failed when its next step is more than an hour late. The run says so.
 - A maintenance window that began or ended meanwhile changes its status, without a message.
 

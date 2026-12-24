@@ -15,8 +15,6 @@ import {
   ActionIcon,
   Button,
   DynamicForm,
-  Input,
-  Label,
   type JsonSchema,
   FormError,
   Subheading,
@@ -57,10 +55,12 @@ function GenericNodeForm({
 }
 
 /**
- * The settings of one node: name, the settings of its node type (its
- * contributed editor, or the generic form), and where each output goes. The
- * same panel is the desktop inspector and the phone's bottom sheet. It knows no
- * node type by name.
+ * The settings of one node: its problems, the settings of its node type (its
+ * contributed editor, or the generic form), what happens after each output, and
+ * last what can be done with the step itself. The same panel is the desktop
+ * inspector and the phone's bottom sheet, which starts at the first field, so
+ * "Delete step" stands at the end. It knows no node type by name. Nothing here
+ * edits the node's id: ids are bookkeeping, and looking changes nothing.
  */
 export function NodeInspector({
   node,
@@ -69,7 +69,6 @@ export function NodeInspector({
   issues,
   isEntry,
   onChange,
-  onRename,
   onSetEntry,
   onDelete,
   onChoose,
@@ -80,7 +79,6 @@ export function NodeInspector({
   issues: readonly FlowIssue[];
   isEntry: boolean;
   onChange: (next: FlowNode) => void;
-  onRename: (to: string) => void;
   onSetEntry: () => void;
   onDelete: () => void;
   onChoose: (args: { port: string; choice: DestinationChoice }) => void;
@@ -91,33 +89,20 @@ export function NodeInspector({
   const ports: FlowPort[] = outputPortsOf({ node, catalog: nodeTypes.catalog });
   const idPrefix = `vc-${node.id}`;
   const nodeLabel = nodeLabelOf({ graph, id: node.id, locale, nodeTypes });
-  const [draftId, setDraftId] = React.useState(node.id);
-  React.useEffect(() => setDraftId(node.id), [node.id]);
   const ownIssues = issues.filter((issue) => issue.port === undefined);
 
   return (
     <div className="space-y-5" data-testid="node-inspector">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <Subheading className="text-base">
-            {nodeTitle({ node, catalog: nodeTypes.catalog })}
-          </Subheading>
-          {isEntry && (
-            <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <Flag className="h-3 w-3" aria-hidden />
-              The call starts here
-            </p>
-          )}
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={`Delete ${nodeLabel}`}
-          onClick={onDelete}
-        >
-          <ActionIcon kind="delete" className="mr-1 h-4 w-4" />
-          Delete
-        </Button>
+      <div>
+        <Subheading className="text-base">
+          {nodeTitle({ node, catalog: nodeTypes.catalog })}
+        </Subheading>
+        {isEntry && (
+          <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground">
+            <Flag className="h-3 w-3" aria-hidden />
+            The call starts here
+          </p>
+        )}
       </div>
 
       {ownIssues.length > 0 && (
@@ -130,41 +115,13 @@ export function NodeInspector({
         </ul>
       )}
 
-      <div className="grid gap-1">
-        <Label htmlFor={`${idPrefix}-id`}>Step name</Label>
-        <Input
-          id={`${idPrefix}-id`}
-          value={draftId}
-          onChange={(event) => setDraftId(event.target.value)}
-          onBlur={() => {
-            const next = draftId.trim().replaceAll(/\s+/g, "-");
-            if (
-              next === "" ||
-              next === node.id ||
-              graph.nodes.some((other) => other.id === next)
-            ) {
-              setDraftId(node.id);
-            } else {
-              onRename(next);
-            }
-          }}
-        />
-        <p className="text-xs text-muted-foreground">
-          Only used to tell steps apart in this editor.
-        </p>
-      </div>
-      {!isEntry && (
-        <Button variant="secondary" size="sm" onClick={onSetEntry}>
-          <Flag className="mr-1 h-4 w-4" aria-hidden />
-          Make this the first node
-        </Button>
-      )}
-
       {info === undefined ? (
-        <FormError>
-          The node type {node.type} is not installed. Delete the node, or
-          install the plugin that provides it.
-        </FormError>
+        ownIssues.length === 0 && (
+          <FormError>
+            The plugin of this step is not installed. Install it, or delete the
+            step.
+          </FormError>
+        )
       ) : Editor ? (
         <Editor
           node={node}
@@ -179,7 +136,7 @@ export function NodeInspector({
 
       {ports.length > 0 && (
         <div className="space-y-2">
-          <Subheading>Where each output goes</Subheading>
+          <Subheading>What happens next</Subheading>
           <OutputRows
             graph={graph}
             node={node}
@@ -189,6 +146,24 @@ export function NodeInspector({
           />
         </div>
       )}
+
+      <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+        {!isEntry && (
+          <Button variant="secondary" size="sm" onClick={onSetEntry}>
+            <Flag className="mr-1 h-4 w-4" aria-hidden />
+            Make this the first step
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={`Delete ${nodeLabel}`}
+          onClick={onDelete}
+        >
+          <ActionIcon kind="delete" className="mr-1 h-4 w-4" />
+          Delete step
+        </Button>
+      </div>
     </div>
   );
 }

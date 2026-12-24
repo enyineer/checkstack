@@ -86,7 +86,7 @@ describe("alert hand-off", () => {
       escalationTarget: "team-a",
       links: [
         {
-          label: "Open the page in Checkstack",
+          label: "Open the on-call alert in Checkstack",
           url: "https://checkstack.test/oncall/pages/pg1",
         },
       ],

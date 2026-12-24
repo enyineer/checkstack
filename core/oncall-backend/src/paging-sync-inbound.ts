@@ -155,7 +155,7 @@ export function createPagingSyncInbound({
             events: [
               {
                 type: "note",
-                detail: `The external system acknowledged this page${actor?.name ? ` (${actor.name})` : ""}, but nobody could be credited with it`,
+                detail: `The external tool acknowledged this on-call alert${actor?.name ? ` (${actor.name})` : ""}, but nobody could be credited with it`,
               },
             ],
           });

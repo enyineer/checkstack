@@ -1,6 +1,6 @@
 import React from "react";
 import { X } from "lucide-react";
-import { extractErrorMessage, CHANGES_SAVED } from "@checkstack/common";
+import { userFacingErrorText, CHANGES_SAVED } from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -13,7 +13,6 @@ import {
   Button,
   FormError,
   QueryBoundary,
-  LoadingSpinner,
 } from "@checkstack/ui";
 import { OncallApi } from "../api";
 import { useScheduleProviders } from "../hooks";
@@ -23,8 +22,8 @@ import { UserPicker } from "./UserPicker";
 /**
  * The people an external schedule puts on call in the next 30 days and who each
  * one resolves to. A person matches a Checkstack user by verified email; the
- * ones that do not match are listed first so an admin can map them by hand.
- * Unmapped people show on the timeline but cannot be paged.
+ * ones that do not match are listed first so an admin can choose their user by
+ * hand. People without a user show on the timeline but cannot be alerted.
  */
 export const ExternalPeopleSection: React.FC<{
   scheduleId: string;
@@ -43,7 +42,7 @@ export const ExternalPeopleSection: React.FC<{
   const unmapped = people.filter((p) => p.userId === null).length;
 
   const mapMutation = client.setExternalUserMapping.useGatedMutation({
-    toast: { ok: CHANGES_SAVED, fail: "Could not save the mapping" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the Checkstack user" },
   });
   const map = ({
     person,
@@ -64,11 +63,7 @@ export const ExternalPeopleSection: React.FC<{
       <QueryBoundary
         query={read}
         resource={`the people on the ${label} schedule`}
-        loading={
-          <div className="flex justify-center p-4">
-            <LoadingSpinner />
-          </div>
-        }
+        kind="table"
       >
         {() =>
           people.length === 0 ? (
@@ -80,7 +75,7 @@ export const ExternalPeopleSection: React.FC<{
               <p className="text-sm text-muted-foreground">
                 {unmapped === 0
                   ? `Everyone on the ${label} schedule matches a Checkstack user.`
-                  : `${unmapped} of ${people.length} ${people.length === 1 ? "person has" : "people have"} no Checkstack user yet and cannot be paged.`}
+                  : `${unmapped} of ${people.length} ${people.length === 1 ? "person has" : "people have"} no Checkstack user yet and cannot be alerted.`}
               </p>
               <ul className="divide-y divide-border rounded-md border border-border bg-card">
                 {people.map((person) => (
@@ -103,10 +98,10 @@ export const ExternalPeopleSection: React.FC<{
                       })}
                     </Badge>
                     {canMap && (
-                      <div className="flex items-center gap-1">
-                        <div className="w-56">
+                      <div className="flex w-full items-center gap-1 sm:w-auto">
+                        <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
                           <UserPicker
-                            aria-label={`Map ${person.name ?? "Unnamed person"} to a Checkstack user`}
+                            aria-label={`Checkstack user of ${person.name ?? "Unnamed person"}`}
                             value={
                               person.source === "manual"
                                 ? person.userId
@@ -127,7 +122,7 @@ export const ExternalPeopleSection: React.FC<{
                             type="button"
                             variant="ghost"
                             size="sm"
-                            aria-label={`Clear the mapping of ${person.name ?? "Unnamed person"}`}
+                            aria-label={`Remove the Checkstack user of ${person.name ?? "Unnamed person"}`}
                             onClick={() => map({ person, userId: null })}
                           >
                             <X className="h-4 w-4" />
@@ -140,9 +135,8 @@ export const ExternalPeopleSection: React.FC<{
               </ul>
               {!canMap && unmapped > 0 && (
                 <p className="text-xs text-muted-foreground">
-                  Ask an administrator to map them: a mapping applies to every
-                  schedule on the same connection, so it needs the global
-                  on-call manage right.
+                  Ask an administrator to choose their Checkstack users. The
+                  choice counts for every schedule on the same connection.
                 </p>
               )}
             </>
@@ -151,10 +145,10 @@ export const ExternalPeopleSection: React.FC<{
       </QueryBoundary>
       <FormError>
         {mapMutation.error
-          ? extractErrorMessage(
-              mapMutation.error,
-              "Could not save the mapping.",
-            )
+          ? userFacingErrorText({
+              error: mapMutation.error,
+              fallback: "Could not save the Checkstack user.",
+            })
           : undefined}
       </FormError>
     </div>

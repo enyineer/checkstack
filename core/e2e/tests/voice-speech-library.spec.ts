@@ -16,7 +16,7 @@ import { setDarkAndSettle, setLight } from "./support/theme";
 import { ADMIN_STORAGE_STATE } from "./support/auth";
 
 /**
- * The speech provider library page on the real app: install a local engine,
+ * The Voices settings page on the real app: install a local engine,
  * the GPL license acknowledgement, per-server status, the default pickers and
  * uninstall.
  *
@@ -168,6 +168,10 @@ async function shootElement({
   await page.setViewportSize({ width: 1440, height: 1000 });
 }
 
+async function openDetails(card: Locator): Promise<void> {
+  await card.getByRole("button", { name: "Details", exact: true }).click();
+}
+
 async function openLibrary(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/settings/voice/speech", { waitUntil: "domcontentloaded" });
@@ -182,7 +186,15 @@ test("the library lists the engines with requirements, privacy and licenses, and
   await openLibrary(page);
   const card = page.getByTestId(`entry-${FIXTURE_PERMISSIVE_ID}`);
   await expect(
-    card.getByText("Audio never leaves your instance."),
+    card.getByText("Audio stays on your servers."),
+  ).toBeHidden();
+  // What decides comes first; the rest waits under one "Details".
+  await expect(card.getByTestId(`lead-${FIXTURE_PERMISSIVE_ID}`)).toContainText(
+    "Test voice",
+  );
+  await openDetails(card);
+  await expect(
+    card.getByText("Audio stays on your servers."),
   ).toBeVisible();
   await expect(card.getByText("1 CPU core, 16 MB RAM")).toBeVisible();
   await expect(card).toContainText("fixture: MIT (free to use)");
@@ -570,7 +582,7 @@ test("the Kokoro card and the Install a voice step recommend the natural voice (
     for (const entry of body.json.entries) entry.installed = false;
     await route.fulfill({ response, json: body });
   });
-  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.goto("/settings/voice/provider", { waitUntil: "domcontentloaded" });
   await page.getByRole("radio", { name: /SIP trunk/ }).click();
   const step = page.getByTestId("install-voice-step");
   await expect(step).toContainText("Kokoro", { timeout: NAV });
@@ -604,7 +616,7 @@ test("the installed engines can be chosen as the default, then uninstalled", asy
   for (const id of [FIXTURE_PERMISSIVE_ID, FIXTURE_GPL_ID]) {
     const card = page.getByTestId(`entry-${id}`);
     await card.getByRole("button", { name: "Uninstall" }).click();
-    await page.getByRole("button", { name: "Uninstall speech provider", exact: true }).click();
+    await page.getByRole("button", { name: "Uninstall speech engine", exact: true }).click();
     await expect(
       card.getByRole("button", { name: "Install", exact: true }),
     ).toBeVisible({ timeout: NAV });
@@ -640,11 +652,12 @@ async function rpc({
 test.describe("install without internet access (upload the pinned files)", () => {
   const archive = Buffer.from(FIXTURE_AIRGAP_BASE64, "base64");
 
-  test("without large-file storage the upload is disabled and points to Settings > Storage", async ({
+  test("without large-file storage the upload is disabled and links to the storage settings", async ({
     page,
   }) => {
     await openLibrary(page);
     const card = page.getByTestId(`entry-${FIXTURE_AIRGAP_ID}`);
+    await openDetails(card);
     await card
       .getByRole("button", { name: /Install without internet access/ })
       .click();
@@ -680,6 +693,7 @@ test.describe("install without internet access (upload the pinned files)", () =>
     await page.reload({ waitUntil: "domcontentloaded" });
     const card = page.getByTestId(`entry-${FIXTURE_AIRGAP_ID}`);
     await expect(card).toBeVisible({ timeout: NAV });
+    await openDetails(card);
     await card
       .getByRole("button", { name: /Install without internet access/ })
       .click();
@@ -698,7 +712,7 @@ test.describe("install without internet access (upload the pinned files)", () =>
       buffer: wrong,
     });
     await expect(row).toContainText(
-      "does not match the pinned checksum or size",
+      "its checksum or size is different",
       { timeout: NAV },
     );
     await expect(row).toHaveAttribute("data-uploaded", "false");
@@ -708,7 +722,7 @@ test.describe("install without internet access (upload the pinned files)", () =>
       mimeType: "application/gzip",
       buffer: archive.subarray(0, 50),
     });
-    await expect(row).toContainText("This is not the pinned file");
+    await expect(row).toContainText("This is not the right file");
     await shoot({ page, name: "speech-library-upload-rejected" });
 
     // The right file.
@@ -733,7 +747,7 @@ test.describe("install without internet access (upload the pinned files)", () =>
     // Uninstall again. Large-file storage stays configured for the next test; afterAll turns it off (the
     // uploaded file is unreferenced by then, so the platform cleans it up as part of turning the class off).
     await card.getByRole("button", { name: "Uninstall" }).click();
-    await page.getByRole("button", { name: "Uninstall speech provider", exact: true }).click();
+    await page.getByRole("button", { name: "Uninstall speech engine", exact: true }).click();
     await expect(
       card.getByRole("button", { name: "Install", exact: true }),
     ).toBeVisible({ timeout: NAV });
@@ -750,6 +764,7 @@ test.describe("install without internet access (upload the pinned files)", () =>
     await card
       .getByRole("radio", { name: /Whisper base, English only/ })
       .check({ force: true });
+    await openDetails(card);
     await card
       .getByRole("button", { name: /Install without internet access/ })
       .click();

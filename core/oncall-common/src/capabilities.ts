@@ -27,9 +27,9 @@ export const oncallCapabilities = defineCapabilities({
       requires: [catalogCapabilities.viewSystems.ref],
     },
     respond: {
-      title: "Respond to pages",
+      title: "Respond to on-call alerts",
       description:
-        "Page the people on call for a system, and acknowledge or resolve pages.",
+        "Alert the people on call for a system, and acknowledge or resolve on-call alerts.",
       level: "operate",
       rules: [oncallAccess.page.operate],
       requires: ["view"],

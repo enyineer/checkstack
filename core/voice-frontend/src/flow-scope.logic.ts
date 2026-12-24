@@ -10,7 +10,7 @@ export const flowScopeLabel = ({
 }): string =>
   flow.scope.kind === "global"
     ? "Everyone"
-    : `Team: ${teamNames.get(flow.scope.teamId) ?? "A team"}`;
+    : (teamNames.get(flow.scope.teamId) ?? "A team");
 
 /** The default badge: which audience the flow is the default of. */
 export const flowDefaultLabel = ({

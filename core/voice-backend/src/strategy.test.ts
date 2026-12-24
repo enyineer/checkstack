@@ -98,11 +98,11 @@ describe("voice notification strategy", () => {
         )
       ).ok,
     ).toBe(false);
-    const broken = setup({ fail: "No voice provider is active" });
+    const broken = setup({ fail: "No phone provider is active" });
     const result = await broken.strategy.send(broken.context() as never);
     expect(result).toEqual({
       ok: false,
-      error: "Failed to place the call: No voice provider is active",
+      error: "Failed to place the call: No phone provider is active",
     });
   });
 

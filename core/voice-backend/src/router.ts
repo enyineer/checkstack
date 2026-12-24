@@ -311,7 +311,7 @@ export function createVoiceRouter(
         const provider = providers.get(input.providerId);
         if (!provider)
           throw new ORPCError("NOT_FOUND", {
-            message: `Voice provider "${input.providerId}" is not installed.`,
+            message: "This phone provider is not installed.",
           });
         const { testConnection: test } = provider;
         if (!test)

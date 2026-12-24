@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { extractErrorMessage, doneText } from "@checkstack/common";
+import { userFacingErrorText, doneText } from "@checkstack/common";
 import {
   Button,
   DeleteIconButton,
@@ -23,18 +23,9 @@ import {
 } from "../schedule.logic";
 import { UserPicker } from "./UserPicker";
 
-const formatRange = ({
-  start,
-  end,
-  timeZone,
-}: {
-  start: Date;
-  end: Date;
-  timeZone: string;
-}): string => {
-  const fmt = (value: Date) => formatWeekdayDateTime({ value, timeZone });
-  return `${fmt(start)} to ${fmt(end)}`;
-};
+/** In the viewer's own zone, like the date fields below. */
+const formatRange = ({ start, end }: { start: Date; end: Date }): string =>
+  `${formatWeekdayDateTime({ value: start })} to ${formatWeekdayDateTime({ value: end })}`;
 
 /**
  * Overrides: one person on call for a period instead of the rotation. Quick
@@ -43,11 +34,10 @@ const formatRange = ({
  */
 export const OverridesSection: React.FC<{
   scheduleId: string;
-  timeZone: string;
   overrides: readonly ScheduleOverride[];
   names: ReadonlyMap<string, string | null>;
   onNamePicked: (userId: string, name: string) => void;
-}> = ({ scheduleId, timeZone, overrides, names, onNamePicked }) => {
+}> = ({ scheduleId, overrides, names, onNamePicked }) => {
   const client = usePluginClient(OncallApi);
   const confirm = useConfirm();
   const [userId, setUserId] = useState<string | null>(null);
@@ -108,16 +98,17 @@ export const OverridesSection: React.FC<{
           {overrides.map((override) => (
             <li
               key={override.id}
-              className="flex items-center gap-3 px-3 py-2 text-sm"
+              className="flex min-w-0 items-center gap-3 px-3 py-2 text-sm"
             >
-              <span className="font-medium">{nameOf(override.userId)}</span>
-              <span className="flex-1 text-muted-foreground">
+              <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
+              <span className="block truncate font-medium">{nameOf(override.userId)}</span>
+              <span className="text-muted-foreground">
                 {formatRange({
                   start: override.start,
                   end: override.end,
-                  timeZone,
                 })}
               </span>
+              </div>
               {remove.allowed && (
                 <DeleteIconButton
                   type="button"
@@ -142,7 +133,7 @@ export const OverridesSection: React.FC<{
 
       {add.allowed && (
         <Panel padding="lg" className="space-y-3">
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <Label htmlFor="oc-override-user" required>
               Who covers
             </Label>
@@ -157,7 +148,7 @@ export const OverridesSection: React.FC<{
               invalid={Boolean(issue) && !userId}
             />
           </div>
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <Label>Starting now, for</Label>
             <div className="flex flex-wrap gap-2">
               {OVERRIDE_PRESETS.map((preset) => (
@@ -193,7 +184,10 @@ export const OverridesSection: React.FC<{
           <FormError>
             {issue ??
               (add.error
-                ? extractErrorMessage(add.error, "Could not create the override.")
+                ? userFacingErrorText({
+                    error: add.error,
+                    fallback: "Could not create the override.",
+                  })
                 : undefined)}
           </FormError>
           <Button

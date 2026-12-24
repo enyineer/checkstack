@@ -111,22 +111,31 @@ export async function compileCallFlow({
         type: node.type,
         routes: routesOf({ graph: flow.graph, nodeId: node.id }),
       };
-      const fail = (message: string): CompiledFlowNode => {
+      // `message` names ids for the log of a call that cannot start; `shown` is what the preview prints.
+      const fail = ({
+        message,
+        shown,
+      }: {
+        message: string;
+        shown: string;
+      }): CompiledFlowNode => {
         if (onInvalid === "throw")
           throw new FlowCompileError({ message, nodeId: node.id });
-        return { ...envelope, invalid: message };
+        return { ...envelope, invalid: shown };
       };
       const definition = nodes.get(node.type);
       if (!definition) {
-        return fail(
-          `Node "${node.id}" has the type "${node.type}", which is not installed`,
-        );
+        return fail({
+          message: `Node "${node.id}" has the type "${node.type}", which is not installed`,
+          shown: "The plugin of this step is not installed",
+        });
       }
       const parsed = await parseNodeConfig({ definition, node });
       if (!parsed.ok) {
-        return fail(
-          `Node "${node.id}" is not valid: ${parsed.problems.map((problem) => `${problem.path.join(".")} ${problem.message}`.trim()).join("; ")}`,
-        );
+        return fail({
+          message: `Node "${node.id}" is not valid: ${parsed.problems.map((problem) => `${problem.path.join(".")} ${problem.message}`.trim()).join("; ")}`,
+          shown: parsed.problems.map((problem) => problem.message).join(" "),
+        });
       }
       return {
         ...definition.compile({ config: parsed.config, ctx }),

@@ -50,8 +50,8 @@ export const onCallTriggers: DefinedTrigger[] = [
   }),
   defineTrigger({
     id: "page_opened",
-    label: "Page opened",
-    description: "Fires when an on-call page is raised for a system.",
+    label: "On-call alert opened",
+    description: "Fires when an on-call alert opens for a system.",
     category: "On-call",
     icon: "BellRing",
     payloadSchema: pageOpenedPayloadSchema.extend({
@@ -59,13 +59,13 @@ export const onCallTriggers: DefinedTrigger[] = [
     }),
     hook: pageOpenedHook,
     contextKey: ({ payload: p }) => p.pageId,
-    contextKeyLabel: "page",
+    contextKeyLabel: "on-call alert",
   }),
   defineTrigger({
     id: "page_acknowledged",
-    label: "Page acknowledged",
+    label: "On-call alert acknowledged",
     description:
-      "Fires when somebody acknowledges an on-call page (in Checkstack, from a chat button, in a phone call or from Home).",
+      "Fires when somebody acknowledges an on-call alert (in Checkstack, from a chat button, in a phone call or from Home).",
     category: "On-call",
     icon: "BellRing",
     payloadSchema: pageAcknowledgedPayloadSchema.extend({
@@ -73,13 +73,13 @@ export const onCallTriggers: DefinedTrigger[] = [
     }),
     hook: pageAcknowledgedHook,
     contextKey: ({ payload: p }) => p.pageId,
-    contextKeyLabel: "page",
+    contextKeyLabel: "on-call alert",
   }),
   defineTrigger({
     id: "page_declined",
-    label: "Page declined",
+    label: "On-call alert declined",
     description:
-      "Fires when somebody declines an on-call page on a phone call. The page may move on at once; see Page escalated.",
+      "Fires when somebody declines an on-call alert on a phone call. The alert may move on at once; see On-call alert escalated.",
     category: "On-call",
     icon: "BellOff",
     payloadSchema: pageDeclinedPayloadSchema.extend({
@@ -87,13 +87,13 @@ export const onCallTriggers: DefinedTrigger[] = [
     }),
     hook: pageDeclinedHook,
     contextKey: ({ payload: p }) => p.pageId,
-    contextKeyLabel: "page",
+    contextKeyLabel: "on-call alert",
   }),
   defineTrigger({
     id: "page_escalated",
-    label: "Page escalated",
+    label: "On-call alert escalated",
     description:
-      "Fires when an on-call page moved on to the next level, or started the chain again, because nobody answered in time or everyone reached declined (see the reason).",
+      "Fires when an on-call alert moved on to the next step, or started again from the first, because nobody answered in time or everyone reached declined (see the reason).",
     category: "On-call",
     icon: "BellRing",
     payloadSchema: pageEscalatedPayloadSchema.extend({
@@ -101,13 +101,13 @@ export const onCallTriggers: DefinedTrigger[] = [
     }),
     hook: pageEscalatedHook,
     contextKey: ({ payload: p }) => p.pageId,
-    contextKeyLabel: "page",
+    contextKeyLabel: "on-call alert",
   }),
   defineTrigger({
     id: "page_expired",
-    label: "Page expired",
+    label: "On-call alert expired",
     description:
-      "Fires when nobody acknowledged an on-call page after the last level of the last pass.",
+      "Fires when nobody acknowledged an on-call alert after the last step of the last pass.",
     category: "On-call",
     icon: "BellOff",
     payloadSchema: pageExpiredPayloadSchema.extend({
@@ -115,7 +115,7 @@ export const onCallTriggers: DefinedTrigger[] = [
     }),
     hook: pageExpiredHook,
     contextKey: ({ payload: p }) => p.pageId,
-    contextKeyLabel: "page",
+    contextKeyLabel: "on-call alert",
   }),
 ];
 
@@ -125,7 +125,7 @@ const pageSystemConfigSchema = z.object({
   systemId: configString({
     "x-resource": { type: catalogResourceTypes.system, action: "read" },
     "x-help": {
-      summary: "The system whose on-call people to page.",
+      summary: "The system whose people on call to alert.",
       details:
         "Pick a system or use a template such as {{ trigger.payload.systemId }}. The system must have a schedule attached (directly, through its group or through its team).",
       example: "{{ trigger.payload.systemId }}",
@@ -133,29 +133,29 @@ const pageSystemConfigSchema = z.object({
   })
     .min(1)
     .max(200)
-    .describe("The system to page the on-call people of")
+    .describe("The system to alert the people on call for")
     .meta({ title: "System" }),
   message: configString({
     "x-help": {
-      summary: "What the page says.",
-      details: 'Leave empty for "On-call page for <system>".',
+      summary: "What the alert says.",
+      details: 'Leave empty for "On-call alert for <system>".',
     },
   })
     .max(300)
     .optional()
-    .describe("Text of the page")
+    .describe("Text of the alert")
     .meta({ title: "Message" }),
   problemId: configString({
     "x-help": {
-      summary: "The problem the page is about, to link it.",
+      summary: "The problem the alert is about, to link it.",
       details:
-        "A page linked to a problem resolves when the problem closes and makes the person who answers its responder.",
+        "An alert linked to a problem resolves when the problem closes and makes the person who answers its responder.",
       example: "{{ trigger.payload.problemId }}",
     },
   })
     .max(200)
     .optional()
-    .describe("Problem to link the page to")
+    .describe("Problem to link the alert to")
     .meta({ title: "Problem" }),
 });
 export type PageSystemConfig = z.infer<typeof pageSystemConfigSchema>;
@@ -195,9 +195,9 @@ export function firstOnCallUser({
 export function createOncallActions(): DefinedAction[] {
   const pageSystem = defineAction({
     id: "page_system",
-    label: "Page on-call for system",
+    label: "Alert the people on call for a system",
     description:
-      "Page the people on call for a system now. They are notified as a page (bypassing quiet hours and digests) and it escalates until somebody acknowledges.",
+      "Alert the people on call for a system now, even during quiet hours. The alert escalates until somebody acknowledges.",
     category: "On-call",
     icon: "BellRing",
     config: new Versioned({ version: 1, schema: pageSystemConfigSchema }),
@@ -226,7 +226,7 @@ export function createOncallActions(): DefinedAction[] {
         (s) => s.user.name ?? s.user.userId ?? "someone",
       );
       return dryRunPlan({
-        summary: `Would page ${names.length > 0 ? names.join(", ") : "nobody right now (a schedule gap: later levels are tried)"} for ${config.systemId}.`,
+        summary: `Would alert ${names.length > 0 ? names.join(", ") : "nobody right now (nobody is on call, so the later steps are tried)"} for ${config.systemId}.`,
         payload: config,
       });
     },
@@ -238,7 +238,7 @@ export function createOncallActions(): DefinedAction[] {
           problemId: config.problemId || undefined,
         });
         logger.info(
-          `Automation paged on-call: page ${out.pageId} (${out.created ? "new" : "existing"})`,
+          `Automation alerted the people on call: alert ${out.pageId} (${out.created ? "new" : "existing"})`,
         );
         return { ok: true, externalId: out.pageId };
       } catch (error) {
@@ -249,9 +249,9 @@ export function createOncallActions(): DefinedAction[] {
 
   const assignProblem = defineAction({
     id: "assign_problem",
-    label: "Assign problem to on-call",
+    label: "Assign the problem to whoever is on call",
     description:
-      "Make the person who is on call for the problem's system its responder. Does not page them.",
+      "Make the person who is on call for the problem's system its responder. Does not alert them.",
     category: "On-call",
     icon: "UserCheck",
     config: new Versioned({ version: 1, schema: assignProblemConfigSchema }),

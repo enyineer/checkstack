@@ -42,7 +42,7 @@ export function createGoAlertScheduleProvider({
     id: GOALERT_PROVIDER_ID,
     label: "GoAlert",
     description:
-      "Mirror on-call schedules from GoAlert and hand pages off to a GoAlert service.",
+      "Read on-call schedules from GoAlert and send on-call alerts to a GoAlert service.",
     icon: "PhoneCall",
     kind: "external",
     capabilities: { shifts: true, alerts: true },

@@ -2475,14 +2475,14 @@ export interface CheckstackClient {
      */
     vouchChannelIdentity: InferClient<typeof NotificationApi>["vouchChannelIdentity"];
   };
-  oncall: Omit<InferClient<typeof OncallApi>, "acknowledgeNotifiedPage" | "acknowledgePage" | "addOverride" | "createPagingSyncTarget" | "createPolicy" | "createSchedule" | "deletePagingSyncTarget" | "deletePolicy" | "deleteSchedule" | "getPage" | "getPolicy" | "getSchedule" | "listAttachmentsForSchedule" | "listExternalPeople" | "listPages" | "listPagingSyncConnections" | "listPagingSyncProviders" | "listPagingSyncServices" | "listPagingSyncTargets" | "listPolicies" | "listProviderConnections" | "listProviderSchedules" | "listScheduleProviders" | "listSchedules" | "listShifts" | "listUsableServiceSecrets" | "myShifts" | "pageSystem" | "previewPolicyWarnings" | "removeGroupAttachment" | "removeOverride" | "removeSystemAttachment" | "removeTeamAttachment" | "resolvePage" | "setExternalUserMapping" | "setGroupAttachment" | "setSystemAttachment" | "setTeamAttachment" | "testPagingSyncConnection" | "testScheduleProvider" | "updatePagingSyncTarget" | "updatePolicy" | "updateSchedule" | "whoIsOnCallForGroup" | "whoIsOnCallForGroups" | "whoIsOnCallForSystem" | "whoIsOnCallForTeam"> & {
+  oncall: Omit<InferClient<typeof OncallApi>, "acknowledgeNotifiedPage" | "acknowledgePage" | "addOverride" | "createPagingSyncTarget" | "createPolicy" | "createSchedule" | "deletePagingSyncTarget" | "deletePolicy" | "deleteSchedule" | "getPage" | "getPolicy" | "getSchedule" | "listAttachmentsForSchedule" | "listExternalPeople" | "listPages" | "listPagingSyncConnections" | "listPagingSyncProviders" | "listPagingSyncServices" | "listPagingSyncTargets" | "listPolicies" | "listProviderConnections" | "listProviderSchedules" | "listScheduleProviders" | "listSchedules" | "listShifts" | "listUsableServiceSecrets" | "myShifts" | "pageSystem" | "previewPolicyWarnings" | "removeGroupAttachment" | "removeOverride" | "removeSystemAttachment" | "removeTeamAttachment" | "resolvePage" | "setExternalUserMapping" | "setGroupAttachment" | "setSystemAttachment" | "setTeamAttachment" | "testPagingSyncConnection" | "testScheduleProvider" | "updatePagingSyncTarget" | "updatePolicy" | "updateSchedule" | "whoIsOnCallForGroup" | "whoIsOnCallForGroups" | "whoIsOnCallForSchedules" | "whoIsOnCallForSystem" | "whoIsOnCallForTeam"> & {
     /**
-     * Acknowledge a page you were paged on, without the operate permission..
+     * Acknowledge an on-call alert that was sent to you, without the operate permission..
      * Side effects: Stops the pending escalation, makes the caller the problem's responder and acknowledges the system on Home.
      */
     acknowledgeNotifiedPage: InferClient<typeof OncallApi>["acknowledgeNotifiedPage"];
     /**
-     * Acknowledge a page: stop escalating and take it..
+     * Acknowledge an on-call alert: stop escalating and take it..
      * Side effects: Stops the pending escalation, makes the caller the problem's responder and acknowledges the system on Home.
      */
     acknowledgePage: InferClient<typeof OncallApi>["acknowledgePage"];
@@ -2492,8 +2492,8 @@ export interface CheckstackClient {
      */
     addOverride: InferClient<typeof OncallApi>["addOverride"];
     /**
-     * Mirror every page to an external incident system..
-     * Side effects: Every page opened from now on (and the lifecycle of pages already open) is sent to the external system.
+     * Send every on-call alert to an external incident tool..
+     * Side effects: Every on-call alert opened from now on (and what happens to alerts already open) is sent to the external tool.
      */
     createPagingSyncTarget: InferClient<typeof OncallApi>["createPagingSyncTarget"];
     /**
@@ -2507,7 +2507,7 @@ export interface CheckstackClient {
      */
     createSchedule: InferClient<typeof OncallApi>["createSchedule"];
     /**
-     * Stop mirroring pages to a target..
+     * Stop sending on-call alerts to a tool..
      * Side effects: Deliveries still waiting for this target are dropped.
      */
     deletePagingSyncTarget: InferClient<typeof OncallApi>["deletePagingSyncTarget"];
@@ -2522,7 +2522,7 @@ export interface CheckstackClient {
      */
     deleteSchedule: InferClient<typeof OncallApi>["deleteSchedule"];
     /**
-     * One page with its timeline: who was notified, how, and who answered..
+     * One on-call alert with its timeline: who was notified, how, and who answered..
      */
     getPage: InferClient<typeof OncallApi>["getPage"];
     /**
@@ -2542,15 +2542,15 @@ export interface CheckstackClient {
      */
     listExternalPeople: InferClient<typeof OncallApi>["listExternalPeople"];
     /**
-     * List pages: the open and acknowledged ones, or the resolved and expired history..
+     * List on-call alerts: the open and acknowledged ones, or the resolved and expired history..
      */
     listPages: InferClient<typeof OncallApi>["listPages"];
     /**
-     * The connections (credentials) of a paging-sync provider..
+     * The connections (credentials) of a tool on-call alerts sync with..
      */
     listPagingSyncConnections: InferClient<typeof OncallApi>["listPagingSyncConnections"];
     /**
-     * The installed providers that can mirror pages to an external incident system..
+     * The installed providers that can send on-call alerts to an external incident tool..
      */
     listPagingSyncProviders: InferClient<typeof OncallApi>["listPagingSyncProviders"];
     /**
@@ -2558,7 +2558,7 @@ export interface CheckstackClient {
      */
     listPagingSyncServices: InferClient<typeof OncallApi>["listPagingSyncServices"];
     /**
-     * The targets pages are mirrored to..
+     * The external tools on-call alerts are sent to..
      */
     listPagingSyncTargets: InferClient<typeof OncallApi>["listPagingSyncTargets"];
     /**
@@ -2594,12 +2594,12 @@ export interface CheckstackClient {
      */
     myShifts: InferClient<typeof OncallApi>["myShifts"];
     /**
-     * Page the on-call people of a system now..
-     * Side effects: Notifies the people on call at once on every channel they use, including phone calls, and escalates until somebody acknowledges. Returns the existing page when one is already open for the same system and problem.
+     * Alert the people on call for a system now..
+     * Side effects: Notifies the people on call at once on every channel they use, including phone calls, and escalates until somebody acknowledges. Returns the existing on-call alert when one is already open for the same system and problem.
      */
     pageSystem: InferClient<typeof OncallApi>["pageSystem"];
     /**
-     * Who a policy would reach that cannot acknowledge pages beyond the ones they are paged on..
+     * Who a policy would reach that can only acknowledge the on-call alerts sent to them..
      */
     previewPolicyWarnings: InferClient<typeof OncallApi>["previewPolicyWarnings"];
     /**
@@ -2623,7 +2623,7 @@ export interface CheckstackClient {
      */
     removeTeamAttachment: InferClient<typeof OncallApi>["removeTeamAttachment"];
     /**
-     * Close a page without waiting for the problem to recover..
+     * Close an on-call alert without waiting for the problem to recover..
      * Side effects: Writes data.
      */
     resolvePage: InferClient<typeof OncallApi>["resolvePage"];
@@ -2648,7 +2648,7 @@ export interface CheckstackClient {
      */
     setTeamAttachment: InferClient<typeof OncallApi>["setTeamAttachment"];
     /**
-     * Check that a paging-sync connection can be reached and signed in to..
+     * Check that the connection to a synced tool can be reached and signed in to..
      */
     testPagingSyncConnection: InferClient<typeof OncallApi>["testPagingSyncConnection"];
     /**
@@ -2656,7 +2656,7 @@ export interface CheckstackClient {
      */
     testScheduleProvider: InferClient<typeof OncallApi>["testScheduleProvider"];
     /**
-     * Rename, re-point, enable or disable a paging-sync target..
+     * Rename, re-point, switch on or switch off a sync target..
      * Side effects: Writes data.
      */
     updatePagingSyncTarget: InferClient<typeof OncallApi>["updatePagingSyncTarget"];
@@ -2678,6 +2678,10 @@ export interface CheckstackClient {
      * Who is on call for many system groups at once (for the groups table)..
      */
     whoIsOnCallForGroups: InferClient<typeof OncallApi>["whoIsOnCallForGroups"];
+    /**
+     * Who is on call on many schedules at once (for the list of schedules)..
+     */
+    whoIsOnCallForSchedules: InferClient<typeof OncallApi>["whoIsOnCallForSchedules"];
     /**
      * Who is on call for a system: its own attachment, else its group's, else its owning team's..
      */
@@ -3612,7 +3616,7 @@ export interface CheckstackClient {
      */
     getProviderConfig: InferClient<typeof VoiceApi>["getProviderConfig"];
     /**
-     * The speech provider library: every engine calls can speak and listen with, its requirements, licenses and per-server install state..
+     * The speech library: every engine calls can speak and listen with, its requirements, licenses and per-server install state..
      */
     getSpeechLibrary: InferClient<typeof VoiceApi>["getSpeechLibrary"];
     /**
@@ -3637,7 +3641,7 @@ export interface CheckstackClient {
      */
     listPronunciations: InferClient<typeof VoiceApi>["listPronunciations"];
     /**
-     * List the voice providers..
+     * List the phone providers..
      */
     listProviders: InferClient<typeof VoiceApi>["listProviders"];
     /**
@@ -3683,7 +3687,7 @@ export interface CheckstackClient {
      */
     testCall: InferClient<typeof VoiceApi>["testCall"];
     /**
-     * Check a voice provider's saved settings..
+     * Check a phone provider's saved settings..
      */
     testProviderConnection: InferClient<typeof VoiceApi>["testProviderConnection"];
     /**

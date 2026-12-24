@@ -128,13 +128,13 @@ export function createCallService(deps: CallServiceDeps) {
     if (!id) {
       throw new ORPCError("PRECONDITION_FAILED", {
         message:
-          "No voice provider is active. An administrator has to choose one in the voice settings.",
+          "No phone provider is active. An administrator has to choose one under Phone provider in the voice call settings.",
       });
     }
     const provider = deps.providers.get(id);
     if (!provider) {
       throw new ORPCError("PRECONDITION_FAILED", {
-        message: `Voice provider "${id}" is not installed.`,
+        message: "This phone provider is not installed.",
       });
     }
     return provider;
@@ -374,7 +374,7 @@ export function createCallService(deps: CallServiceDeps) {
         });
       const provider = deps.providers.get(claimed.providerId);
       if (!provider) {
-        await fail(`Voice provider "${claimed.providerId}" is not installed.`);
+        await fail("The phone provider of this call is no longer installed.");
         return;
       }
       try {

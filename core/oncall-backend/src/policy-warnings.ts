@@ -77,7 +77,7 @@ export async function computePolicyWarnings({
       kind: "cannot-operate-pages" as const,
       userId,
       name,
-      message: `${name ?? "This person"} lacks the page operate permission (neither a role nor a team Responder grant on a system this policy is attached to). They are paged and can acknowledge the pages they are paged on, but not from Home triage, and cannot resolve pages.`,
+      message: `${name ?? "This person"} may not respond to on-call alerts (no role and no team Responder grant on a system this policy is attached to). They are still alerted and can acknowledge the alerts sent to them, but not from Home, and they cannot resolve them.`,
     };
   });
 }

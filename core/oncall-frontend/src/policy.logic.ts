@@ -4,6 +4,7 @@ import type {
   EscalationTarget,
 } from "@checkstack/oncall-common";
 import { countLabel, requiredMessage } from "@checkstack/common";
+import { minutesText } from "./onCallView.logic";
 
 export type PolicySectionId = "general" | "levels";
 
@@ -97,24 +98,27 @@ export function derivePolicyErrors({
 }): PolicyErrors {
   const errors: PolicyErrors = { level: {} };
   if (draft.name.trim() === "") errors.name = requiredMessage({ field: "name" });
-  if (draft.levels.length === 0) errors.levels = "Add at least one level.";
+  if (draft.levels.length === 0) errors.levels = "Add at least one step.";
   for (const [index, level] of draft.levels.entries()) {
+    const duplicate = level.targets.find((target, at) =>
+      level.targets.some(
+        (other, before) =>
+          before < at && other.kind === target.kind && other.id === target.id,
+      ),
+    );
     if (level.targets.length === 0) {
       errors.level[level.key] =
-        `Level ${index + 1} needs someone to reach: a schedule, a person or a team.`;
+        `Step ${index + 1} needs somebody to alert: a schedule, a person or a team.`;
     } else if (
       !Number.isInteger(level.timeoutMinutes) ||
       level.timeoutMinutes < 1 ||
       level.timeoutMinutes > 1440
     ) {
       errors.level[level.key] =
-        `Level ${index + 1} needs a wait of 1 to 1440 minutes.`;
-    } else if (
-      new Set(level.targets.map((t) => `${t.kind}:${t.id}`)).size !==
-      level.targets.length
-    ) {
+        `Step ${index + 1} needs a wait of 1 to 1440 minutes.`;
+    } else if (duplicate) {
       errors.level[level.key] =
-        `Level ${index + 1} lists the same target twice.`;
+        `Step ${index + 1} lists the same ${TARGET_KIND_LABELS[duplicate.kind].toLowerCase()} twice.`;
     }
   }
   return errors;
@@ -181,15 +185,33 @@ export function chainDurationMinutes({
   return once * (draft.repeatCount + 1);
 }
 
-/** "Alice, then Platform rotation after 15 minutes ..." for the summary line. */
+/** "3 steps, repeated once, ends after 40 min without an answer" for the summary line. */
 export function describeChain({ draft }: { draft: PolicyDraft }): string {
-  const levels = draft.levels.length;
+  const steps = countLabel({ count: draft.levels.length, singular: "step" });
   const minutes = chainDurationMinutes({ draft });
   const repeat =
     draft.repeatCount === 0
       ? ""
       : `, repeated ${draft.repeatCount === 1 ? "once" : countLabel({ count: draft.repeatCount, singular: "time" })}`;
-  return `${levels} ${levels === 1 ? "level" : "levels"}${repeat}, up to ${minutes} minutes`;
+  return `${steps}${repeat}, ends after ${minutesText({ minutes })} without an answer`;
+}
+
+/**
+ * When a step alerts its people, counted from the start: "At once" or "15 min
+ * later". The editor asks for the wait of each step, so it also says what the
+ * waits add up to.
+ */
+export function stepStart({
+  draft,
+  index,
+}: {
+  draft: Pick<PolicyDraft, "levels">;
+  index: number;
+}): string {
+  const minutes = draft.levels
+    .slice(0, index)
+    .reduce((sum, level) => sum + level.timeoutMinutes, 0);
+  return index === 0 ? "At once" : `${minutesText({ minutes })} later`;
 }
 
 export const TARGET_KIND_LABELS = {

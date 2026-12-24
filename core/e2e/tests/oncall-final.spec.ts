@@ -6,7 +6,7 @@ import type { APIRequestContext, Page } from "@playwright/test";
 
 /**
  * The on-call leftovers end to end, with screenshots at 1440x900 and 375x812:
- * the "Page on-call" dialog, an escalated page, a failed delivery in the
+ * the "Alert the people on call" dialog, an escalated page, a failed delivery in the
  * timeline, an expired page, the responder control on a problem and the alert
  * service key picker on an attachment.
  *
@@ -93,7 +93,7 @@ let pageId = "";
 let problemId = "";
 let userId = "";
 
-test("a failing check opens a problem and a page; the responder control and the Page on-call dialog", async ({
+test("a failing check opens a problem and a page; the responder control and the question before people are alerted", async ({
   page,
   request,
 }) => {
@@ -206,11 +206,11 @@ test("a failing check opens a problem and a page; the responder control and the 
   ).toBeVisible({ timeout: NAV });
   await shoot(page, "responder-control");
 
-  // The Page on-call dialog: the contributed actions sit behind "More".
+  // Alert the people on call: the contributed actions sit behind "More".
   await page.getByRole("button", { name: "More actions" }).click();
-  await page.getByRole("button", { name: "Page on-call" }).first().click();
+  await page.getByRole("button", { name: "Alert the people on call" }).first().click();
   await expect(
-    page.getByRole("heading", { name: "Page the people on call?" }),
+    page.getByRole("heading", { name: /^Alert .+ for .+\?$/ }),
   ).toBeVisible({ timeout: NAV });
   await shoot(page, "page-on-call-dialog");
   await page.keyboard.press("Escape");
@@ -286,7 +286,7 @@ test("an expired page", async ({ page, request }) => {
     )
     .toBe("expired");
   await page.goto(`/oncall/pages/${pageId}`, { waitUntil: "domcontentloaded" });
-  await expect(page.getByText(/Expired/).first()).toBeVisible({ timeout: NAV });
+  await expect(page.getByText(/Nobody answered/).first()).toBeVisible({ timeout: NAV });
   await shoot(page, "expired-page");
 });
 

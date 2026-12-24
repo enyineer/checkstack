@@ -230,7 +230,7 @@ describe("prefetch command", () => {
       runtime,
     });
     expect(code).toBe(1);
-    expect(logs.join("\n")).toMatch(/Checksum mismatch/);
+    expect(logs.join("\n")).toMatch(/not the expected one/);
   });
 
   it("names the entries it was asked for, and skips ones this version does not load", async () => {

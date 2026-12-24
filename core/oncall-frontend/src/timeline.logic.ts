@@ -70,11 +70,30 @@ export interface DayMark {
   leftPercent: number;
   /** "Mon 5" in the schedule's zone. */
   label: string;
+  /** False for a day too short to hold its name before the edge. */
+  showLabel: boolean;
   /** Monday: drawn heavier. */
   weekStart: boolean;
 }
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/** The share of the width a day name needs ("Wed 31" in the narrowest timeline). */
+const LABEL_PERCENT = 6;
+
+/** Where `now` is in `[from, to)`, in percent; null outside of it. */
+export function nowPercent({
+  now,
+  from,
+  to,
+}: {
+  now: Date;
+  from: Date;
+  to: Date;
+}): number | null {
+  if (now < from || now >= to) return null;
+  return ((now.getTime() - from.getTime()) / (to.getTime() - from.getTime())) * 100;
+}
 
 /** One mark per local midnight inside `[from, to)`. */
 export function dayMarks({
@@ -101,8 +120,10 @@ export function dayMarks({
     const at = zonedTimeToUtc({ timeZone, ...date, hour: 0, minute: 0 });
     if (at < from || at >= to) continue;
     const weekday = isoWeekday(date);
+    const leftPercent = ((at.getTime() - from.getTime()) / span) * 100;
     marks.push({
-      leftPercent: ((at.getTime() - from.getTime()) / span) * 100,
+      leftPercent,
+      showLabel: leftPercent <= 100 - LABEL_PERCENT,
       label: `${WEEKDAYS[weekday - 1]} ${date.day}`,
       weekStart: weekday === 1,
     });

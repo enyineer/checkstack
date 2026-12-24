@@ -1,11 +1,11 @@
 ---
 title: On-call
-description: Schedules, rotations, overrides, escalation policies and pages, so you know who answers for a system right now, who is paged and who is next.
+description: Schedules, rotations, overrides, escalation policies and on-call alerts, so you know who answers for a system now, who is alerted and who is next.
 ---
 
-On-call answers one question: who do I reach about this system right now? A schedule says who is on call and when, an escalation policy says who is reached next when nobody answers, and an attachment ties both to a system, a system group or a team. The answer shows on the system's page, on the groups table, on a team's page and in your own My tasks on Home.
+On-call answers one question: who do I reach about this system right now? A schedule says who is on call and when, an escalation policy says who is alerted next when nobody answers, and an attachment ties both to a system, a system group or a team. The answer shows on the system's page, on the groups table, on a team's page and in your own My tasks on Home.
 
-On-call lives under **Incidents > On-call** in the sidebar (`/oncall`). Escalation policies are next to it under **Incidents > Escalation policies**.
+On-call lives under **Incidents > On-call schedules** in the sidebar (`/oncall`). Escalation policies are next to it under **Incidents > Escalation policies**.
 
 ## Schedules
 
@@ -26,17 +26,19 @@ An override puts one person on call for a period instead of the rotation: a swap
 
 ### The 14-day timeline
 
-The schedule editor shows the next 14 days: one row per layer and a final row with the result. It updates as you edit, before you save, so you can check a rotation before it matters.
+The list of schedules shows who is on call on each one right now, and so does the line under the title of a schedule.
 
-### Mirroring a schedule from another tool
+The schedule editor shows 14 days, starting today: one row per layer and a final row with the result. A line marks now, and the days are in the schedule's time zone. It updates as you edit, before you save, so you can check a rotation before it matters.
 
-A schedule can also **mirror** a rotation that lives in another tool, such as GoAlert, instead of defining layers here. Checkstack reads who is on call from that tool and matches each person to a Checkstack user by verified email (or a mapping an administrator sets by hand). See [Connect GoAlert schedules to on-call](/checkstack/user-guide/guides/connect-goalert/). To open a matching incident in another tool for every page, see [Mirror on-call pages to an incident system](/checkstack/user-guide/guides/mirror-pages-to-an-incident-system/).
+### Reading a schedule from another tool
+
+A schedule can also **read** a rotation that lives in another tool, such as GoAlert, instead of defining layers here. Checkstack reads who is on call from that tool and matches each person to a Checkstack user by verified email (or the user an administrator chooses by hand). See [Connect GoAlert schedules to on-call](/checkstack/user-guide/guides/connect-goalert/). To open a matching incident in another tool for every on-call alert, see [Send on-call alerts to another tool](/checkstack/user-guide/guides/mirror-pages-to-an-incident-system/).
 
 ## Attaching on-call
 
-A schedule only answers for what it is attached to. Open the schedule and use **Attached to** to attach it to:
+A schedule only answers for what it is attached to. Open the schedule and use **Attached to** to add:
 
-| Target | Who may attach it |
+| Target | Who may add it |
 | --- | --- |
 | A system | Someone who may manage that system |
 | A system group | Someone who may manage that group |
@@ -52,11 +54,13 @@ A system page therefore says "Inherited from the group Payments" when its answer
 
 ## Escalation policies
 
-A policy is an ordered list of **levels**. Each level names who it reaches (a schedule, a person or a team) and how long to wait for an acknowledgement before the next level. The whole chain can repeat a number of times when nobody answers.
+A policy is an ordered list of **steps**. Each step names who it alerts (a schedule, a person or a team) and how long to wait for an answer before the next step. All steps can repeat a number of times when nobody answers.
 
-When you attach a schedule you may also attach a policy. Without a policy the chain is one level: the schedule itself.
+The editor and the system page add the waits up for you, so with waits of 5 and 10 minutes the times read "At once", "5 min later" and "15 min later". A step that has nobody on call is skipped without waiting.
 
-| Target in a level | Reaches |
+When you attach a schedule you may also attach a policy. Without a policy there is one step: the schedule itself.
+
+| Target in a step | Alerts |
 | --- | --- |
 | Schedule | Whoever is on call on it right now |
 | Person | That person |
@@ -73,57 +77,57 @@ If a read fails, the card says it could not be loaded; it never shows an empty "
 
 ## Who may do what
 
-On-call has two resource types, **schedules** and **escalation policies**, each with read and manage levels. Both are team-scopable: a team that owns a schedule manages it without a global role. The **View on-call** capability lets someone see who is on call and the schedules; **Manage on-call** lets them build schedules and policies. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/).
+On-call has two resource types, **schedules** and **escalation policies**, each with a right to read and a right to manage. Both are team-scopable: a team that owns a schedule manages it without a global role. The **View on-call** capability lets someone see who is on call and the schedules; **Manage on-call** lets them build schedules and policies. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/).
 
 ## Moving from "On-Call" contact labels
 
-Earlier versions treated a system contact labeled "On-Call" as the person on call. When you upgrade, every system with such user contacts gets a schedule named "<system> on-call" with one always-on layer holding those people (all on call together), a one-level policy, and an attachment to the system. Nothing is lost: the contacts and their labels stay as they were. The migrated schedules have no owning team yet; add one in the schedule's access settings.
+Earlier versions treated a system contact labeled "On-Call" as the person on call. When you upgrade, every system with such user contacts gets a schedule named "<system> on-call" with one always-on layer holding those people (all on call together), a policy with one step, and an attachment to the system. Nothing is lost: the contacts and their labels stay as they were. The migrated schedules have no owning team yet; add one in the schedule's access settings.
 
 Contacts no longer decide who is on call. Edit the schedule instead.
 
-## Paging and escalation
+## On-call alerts and escalation
 
-A **page** is an alert sent to the people on call that must be acknowledged. It is more than a notification:
+An **on-call alert** goes to the people on call and must be acknowledged. It is more than a notification:
 
 - It is **critical** and bypasses quiet hours and digests, even when you turned the critical bypass off. It goes to every channel you use, including phone calls.
 - It carries an **Acknowledge** button (Slack, Discord, Telegram) and, in a phone call, a key press.
-- It **escalates**: when nobody acknowledges within the level's time, the next level of the policy is paged. After the last level the chain starts again as many times as the policy says, then the page **expires** and the team that owns the system is told.
-- It can **escalate early from a phone call**. A call flow can offer an Escalate key: pressing it sends the page to the next level at once, and **Decline** only records that you declined. See [What the outcome cards do](/checkstack/user-guide/concepts/call-flows/#what-the-outcome-cards-do).
+- It **escalates**: when nobody acknowledges within the time of the step, the next step of the policy is alerted. After the last step the policy starts again as many times as it says. Then the alert ends as **Nobody answered**, and the team that owns the system is told.
+- It can **escalate early from a phone call**. A call flow can offer an Escalate key: pressing it alerts the next step at once, and **Decline** only records that you declined. See [What the outcome cards do](/checkstack/user-guide/concepts/call-flows/#what-the-outcome-cards-do).
 
-### When a page opens
+### When an on-call alert opens
 
-- **A problem opens** on a system whose effective attachment has an escalation policy (the system's, else its group's, else its team's). A problem that is muted or silenced by maintenance pages nobody. With a schedule but no policy nobody is paged, but the person on call becomes the problem's responder.
-- **Someone presses Page on-call** on a system page, a problem or an incident. This needs the **Respond to pages** capability (or the Responder role of a team on the system) and works with a schedule alone.
-- **An automation** runs the action *Page on-call for system*.
+- **A problem opens** on a system whose effective attachment has an escalation policy (the system's, else its group's, else its team's). A problem that is muted or silenced by maintenance alerts nobody. With a schedule but no policy nobody is alerted, but the person on call becomes the problem's responder.
+- **Someone presses Alert the people on call** on a system page, a problem or an incident. Checkstack asks first and names who is alerted, for which system, and who is next. This needs the **Respond to on-call alerts** capability (or the Responder role of a team on the system) and works with a schedule alone.
+- **An automation** runs the action *Alert the people on call for a system*.
 
-There is one open page per system and problem: a second problem on the same system opens its own page, the same problem never pages twice.
+There is one open alert per system and problem: a second problem on the same system opens its own alert, the same problem never opens two.
 
 ### Answering
 
-Acknowledge from the page itself (**Incidents > On-call pages**), from the chat button or phone key, or with **Acknowledge** on Home. All of them are the same acknowledgement: escalation stops, you become the problem's **responder**, and the system shows as acknowledged on Home. If the problem recovers, its pages resolve by themselves.
+Acknowledge the alert itself (**Incidents > On-call alerts**), press the chat button or the phone key, or use **Acknowledge** on Home. All of them do the same: escalation stops, the alert says that you are handling it, you become the problem's **responder**, and the system shows as acknowledged on Home. If the problem recovers, its alerts resolve by themselves.
 
-Being paged is enough to acknowledge **that page**: the Acknowledge button on the page, the chat button and the phone key work for the person the page was sent to, even without the **Respond to pages** capability. It grants nothing else. Acknowledging from Home, answering other pages and resolving still need the capability (or the Responder role of the team).
+Being alerted is enough to acknowledge **that alert**: the Acknowledge button, the chat button and the phone key work for everyone the alert was sent to, even without the **Respond to on-call alerts** capability. It grants nothing else. Acknowledging from Home, answering other alerts and resolving still need the capability (or the Responder role of the team).
 
 > [!IMPORTANT]
-> When you save a policy, and while you edit it, the editor lists the people it reaches who lack the **Respond to pages** capability. They are still paged and can acknowledge their own pages. Give them the capability or the team Responder role if they should also acknowledge from Home or resolve pages.
+> When you save a policy, and while you edit it, the editor lists the people it alerts who lack the **Respond to on-call alerts** capability. They are still alerted and can acknowledge the alerts sent to them. Give them the capability or the team Responder role if they should also acknowledge from Home or resolve alerts.
 
-### The page timeline
+### The timeline
 
-Open a page to see what happened: which level was paged, which people, on which channel and whether the delivery worked, who declined or asked to escalate on a phone call, escalations (and whether the timer or a person caused them), levels skipped because nobody was on call, the acknowledgement and how it came in.
+Open an on-call alert to see which step it is on, and what happened: which step was alerted, which people, on which channel and whether the delivery worked, who declined or asked to escalate on a phone call, escalations (and whether the timer or a person caused them), steps skipped because nobody was on call, the acknowledgement and how it came in.
 
 ### Responders
 
-A problem can have one **responder**: the person who handles it, shown next to the owning team on Home and on the problem. On-call sets it for you: the first person on call when the problem opens, then whoever acknowledges the page. It never replaces a responder somebody chose.
+A problem can have one **responder**: the person who handles it, shown next to the owning team on Home and on the problem. On-call sets it for you: the first person on call when the problem opens, then whoever acknowledges the alert. It never replaces a responder somebody chose.
 
-### Handing pages to GoAlert
+### Sending alerts to GoAlert
 
-If a level's schedule mirrors a GoAlert schedule you can also have the page raised in GoAlert and closed with it. When you attach the schedule, pick the **Alert service key**: a secret (Settings > Secrets) that holds the GoAlert service key. The picker lists only secrets you may use, which needs the global **Manage on-call** capability or the secret use permission (`secrets.secret-reference.operate`); a team manager without either sees an empty list and cannot send a secret to GoAlert. Two optional fields, **Alert priority** and **Escalation target**, are passed to the provider with the alert when it has a place for them (GoAlert has none, so they are added to the alert text). The key itself is never stored with the attachment or shown in the timeline. The GoAlert alert is closed when the page is acknowledged, resolved (also when its problem or incident resolves) or expires.
+If the schedule of a step comes from GoAlert you can also have the alert opened in GoAlert and closed with it. When you add the schedule to a system, choose the **Alert service key**: a secret (Settings > Secrets) that holds the GoAlert service key. The picker lists only secrets you may use, which needs the global **Manage on-call** capability or the secret use permission (`secrets.secret-reference.operate`); a team manager without either sees an empty list and cannot send a secret to GoAlert. Two optional fields, **Alert priority** and **Escalate to**, are sent with the alert when the other tool has a place for them (GoAlert has none, so they are added to the alert text). The key itself is never stored with the attachment or shown in the timeline. The GoAlert alert is closed when the on-call alert is acknowledged, resolved (also when its problem or incident resolves) or ends without an answer.
 
-To point a mirrored schedule at another GoAlert connection, another schedule or another provider, edit it and change its **Source**. A mirrored schedule cannot become a built-in one.
+To read a schedule from another connection, another GoAlert schedule or another tool, edit it and change its **Source**. It cannot become a schedule built in Checkstack.
 
 ### Automations
 
-Triggers: *On-call changed* (once per handoff, override or edit), *Page opened*, *Page acknowledged*, *Page declined* (somebody declined in a phone call), *Page escalated* (with the reason: the timer or a request in a phone call), *Page expired*. Actions: *Page on-call for system* and *Assign problem to on-call*.
+Triggers: *On-call changed* (once per handoff, override or edit), *On-call alert opened*, *On-call alert acknowledged*, *On-call alert declined* (somebody declined in a phone call), *On-call alert escalated* (with the reason: the timer or a request in a phone call), *On-call alert expired* (nobody answered). Actions: *Alert the people on call for a system* and *Assign the problem to whoever is on call*.
 
 ## Who may attach and refer
 

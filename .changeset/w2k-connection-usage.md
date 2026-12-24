@@ -18,4 +18,6 @@ Deleting a connection says what uses it.
 - A provider can say what uses its connections with `usedBy` (default "Automations"). GoAlert says "On-call schedules" instead of promising automations.
 - A connection says **Not tested yet**, **Working** or **Not working** with the reason.
 
-BREAKING CHANGES: `IntegrationProviderInfo` has the new required field `usedBy`.
+BREAKING CHANGES:
+
+- `IntegrationProviderInfo` has the new required field `usedBy`. Add it where you build such entries yourself, for example in test data. A provider definition may leave `usedBy` out and then says "Automations".

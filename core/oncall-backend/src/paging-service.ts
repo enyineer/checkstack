@@ -572,7 +572,7 @@ export class PagingService {
             level,
             cycle,
             detail:
-              "Checkstack was not running when this page should have moved on, and it is too late to page somebody now",
+              "Checkstack was not running when the next step was due, and it is too late to alert somebody now",
             at: now,
           },
         ],
@@ -949,7 +949,7 @@ export class PagingService {
     await this.safelySurfaced({
       pageId: page.id,
       what: "hand the page off",
-      surface: "Raising the page in the external alert provider failed",
+      surface: "Raising the alert in the other tool failed",
       run: async () => {
         const opened = await handoff.open({ page, summary: page.title });
         if (!opened) return;
@@ -1155,7 +1155,7 @@ export function pageBody({
 }): string {
   const lines = [
     `System: ${systemName ?? "unknown system"}.`,
-    "Acknowledge the page to stop the escalation.",
+    "Acknowledge the alert to stop the escalation.",
   ];
   return lines.join("\n\n");
 }

@@ -1,9 +1,9 @@
 import React from "react";
 import type { PluginIcon } from "@checkstack/common";
 import {
-  FALLBACK_LOCALE,
-  configOf,
   createFlowNodeCatalog,
+  flowNodeText,
+  readableTemplate,
   variantOf,
   type FlowNode,
   type FlowNodeCatalog,
@@ -69,9 +69,18 @@ export function nodeIconName({
 /**
  * How a node reads in the outline and on its card: what its node type's
  * editor says, else its first filled-in text field in the locale, else the
- * node type's label.
+ * node type's label. Variables read as their names ("[problem title]"),
+ * whoever wrote the summary: template syntax belongs in the text field only.
  */
-export function nodeSummary({
+export function nodeSummary(args: {
+  node: FlowNode;
+  locale: string;
+  nodeTypes: FlowNodeTypes;
+}): string {
+  return readableTemplate({ template: rawSummary(args) });
+}
+
+function rawSummary({
   node,
   locale,
   nodeTypes,
@@ -85,15 +94,8 @@ export function nodeSummary({
     ?.summary?.({ node, locale });
   if (fromEditor !== undefined) return fromEditor;
   const info = nodeTypes.catalog.get({ type: node.type });
-  if (!info) return `Unknown step type ${node.type}`;
-  const config = configOf({ node });
-  for (const { field } of info.textFields) {
-    const texts = config[field];
-    if (typeof texts !== "object" || texts === null) continue;
-    const text =
-      (texts as Record<string, unknown>)[locale] ??
-      (texts as Record<string, unknown>)[FALLBACK_LOCALE];
-    if (typeof text === "string" && text.trim() !== "") return text.trim();
-  }
+  if (!info) return "The plugin of this step is not installed.";
+  const text = flowNodeText({ node, locale, catalog: nodeTypes.catalog });
+  if (text !== "") return text;
   return info.description ?? info.label;
 }
