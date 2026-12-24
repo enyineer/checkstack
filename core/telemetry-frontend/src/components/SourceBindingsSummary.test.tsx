@@ -33,6 +33,8 @@ describe("SourceBindingsSummary", () => {
     const text = container.textContent ?? "";
     expect(text).toContain("Logs");
     expect(text).toContain("Payments logs");
+    // A long name must not squeeze the word next to it into a column of letters.
+    expect([...container.querySelectorAll(".shrink-0")].map((el) => el.textContent)).toEqual(["Logs"]);
     expect(
       container.querySelector('[title="Logs go to Payments logs"]'),
     ).not.toBeNull();

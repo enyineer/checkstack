@@ -60,3 +60,13 @@ describe("a share in percent is not called a fraction (DEF-59)", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe("the stored error of a source is a message", () => {
+  it("is never the text of an Error object, which starts with a second \"Error:\"", () => {
+    const files = new Glob("core/{telemetry-backend,satellite}/src/**/*.ts").scanSync({ cwd: ROOT });
+    const offenders = [...files]
+      .filter((file) => !file.endsWith(".test.ts") && (file.startsWith("core/telemetry-backend") || file.includes("/telemetry/")))
+      .filter((file) => /(?:recordFailure|truncateError|new (?:Scrape)?Error)\([^;]*?String\(error\)|\n\s+: String\(error\);/.test(read({ file })));
+    expect(offenders).toEqual([]);
+  });
+});

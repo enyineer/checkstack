@@ -35,9 +35,10 @@ export function SourceBindingsSummary({
         });
         return (
           <Badge key={binding.signal} variant="secondary" title={title}>
-            {primary}
+            {/* A long stream name wraps, the kind of data stays in one piece. */}
+            <span className="shrink-0">{primary}</span>
             {secondary && (
-              <span className="ml-1 text-muted-foreground">{secondary}</span>
+              <span className="ml-1 min-w-0 text-muted-foreground">{secondary}</span>
             )}
           </Badge>
         );

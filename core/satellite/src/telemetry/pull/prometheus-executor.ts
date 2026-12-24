@@ -160,7 +160,7 @@ export async function executePrometheusPull({
       ...(lookupFn === undefined ? {} : { lookupFn }),
     });
   } catch (error) {
-    throw new ScrapeError(`scrape target rejected: ${String(error)}`);
+    throw new ScrapeError(`scrape target rejected: ${extractErrorMessage(error)}`);
   }
 
   // Bearer is a secret field: fetched JIT (never rides the pushed config).
