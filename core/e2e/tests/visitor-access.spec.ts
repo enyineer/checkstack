@@ -83,7 +83,7 @@ test("Nothing closes a published status page for visitors", async ({
     request,
     title: TITLE,
     slug: SLUG,
-    blocks: [{ id: "note", type: "text", config: { body: "Hello visitors" } }],
+    blocks: [{ id: "note", type: "statuspage.text", config: { markdown: "Hello visitors" } }],
   });
   const before = await openAsVisitor({ browser, baseURL });
   await expect(before.getByRole("heading", { name: TITLE })).toBeVisible({ timeout: NAV });
