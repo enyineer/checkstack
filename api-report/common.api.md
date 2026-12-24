@@ -2751,11 +2751,6 @@ function requiredMessage({ field, verb, }: { field: string; verb?: "enter" | "ch
 function resolveAiToolPlaceholders({ text, resolve, }: { text: string; resolve: (name: string) => string | undefined; }): { text: string; unresolved: string[]; }
 ```
 
-### resolveApiVersion
-```ts
-function resolveApiVersion({ metadata, }: { metadata: Pick<PluginMetadata, "apiVersion">; }): number
-```
-
 ### resolveCapabilityClosure
 ```ts
 function resolveCapabilityClosure({ ids, registry, }: { ids: readonly string[]; registry: CapabilityRegistry; }): { capabilities: CapabilityDefinition[]; unknown: string[]; }

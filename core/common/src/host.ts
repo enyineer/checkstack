@@ -12,6 +12,7 @@ export {
   formatApiVersionSegment,
   getDeclaredClientApiVersion,
   parseApiRouterKey,
+  resolveApiVersion,
   splitVersionedApiPath,
   stripApiVersionFromPath,
   versionApiUrl,

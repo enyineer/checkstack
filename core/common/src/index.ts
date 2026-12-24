@@ -99,9 +99,6 @@ export {
 } from "./plugin-metadata";
 export * from "./stable-hash";
 export {
-  resolveApiVersion,
-} from "./api-version";
-export {
   type PluginSource,
   pluginSourceSchema,
   pluginSourceTypeSchema,
