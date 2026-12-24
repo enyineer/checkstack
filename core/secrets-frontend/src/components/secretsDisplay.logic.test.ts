@@ -65,8 +65,8 @@ describe("classifyBackendPosture", () => {
 describe("backendLabel", () => {
   it("uses the label the backend registered, never falling back to its id", () => {
     expect(backendLabel({ config: externalConfig(), backendId: "external" })).toBe("External store");
-    expect(backendLabel({ config: externalConfig(), backendId: "gone" })).toBe("Unknown storage backend");
-    expect(backendLabel({ config: undefined, backendId: "local" })).toBe("Unknown storage backend");
+    expect(backendLabel({ config: externalConfig(), backendId: "gone" })).toBe("Unknown store");
+    expect(backendLabel({ config: undefined, backendId: "local" })).toBe("Unknown store");
   });
 });
 
@@ -88,7 +88,16 @@ describe("storageStatusLine", () => {
     });
   });
 
-  it("reports a passing check as connected with its age", () => {
+  it("never shows a test for a store that cannot be tested", () => {
+    // Older versions tested the local store too and saved the result.
+    for (const ok of [true, false]) {
+      expect(
+        storageStatusLine({ config: baseConfig({ lastCheck: { ok, checkedAt } }), formatAgo }),
+      ).toEqual({ status: "up", backendLabel: "Local encrypted store", state: "ready" });
+    }
+  });
+
+  it("reports a passing test as working, with its age", () => {
     expect(
       storageStatusLine({
         config: externalConfig({ lastCheck: { ok: true, checkedAt } }),
@@ -97,8 +106,8 @@ describe("storageStatusLine", () => {
     ).toEqual({
       status: "up",
       backendLabel: "External store",
-      state: "connected",
-      checked: "checked 2 minutes ago",
+      state: "working",
+      checked: "tested 2 minutes ago",
     });
   });
 
@@ -108,7 +117,7 @@ describe("storageStatusLine", () => {
       formatAgo,
     });
     expect(line.status).toBe("down");
-    expect(line.state).toBe("last check failed");
+    expect(line.state).toBe("not working");
   });
 
   it("flags an unconfigured backend and an untested one", () => {
@@ -119,7 +128,7 @@ describe("storageStatusLine", () => {
       }).status,
     ).toBe("degraded");
     expect(storageStatusLine({ config: externalConfig(), formatAgo }).state).toBe(
-      "not checked yet",
+      "not tested yet",
     );
   });
 });

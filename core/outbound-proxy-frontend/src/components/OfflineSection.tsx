@@ -1,22 +1,70 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Download } from "lucide-react";
 import {
   Button,
   EmptyState,
   SettingsSection,
   Disclosure,
+  FactList,
   Panel,
 } from "@checkstack/ui";
 import type {
   OfflineArtifact,
   OfflineBundleExport,
 } from "@checkstack/outbound-proxy-common";
-import { downloadTextFile, formatFileSize } from "../outbound-network.logic";
+import {
+  downloadTextFile,
+  offlineFileText,
+  offlineGroups,
+  offlineGroupSummary,
+} from "../outbound-network.logic";
+
+/** One file: its name in words, with where it comes from behind "Details". */
+function OfflineFile({
+  artifact,
+}: {
+  artifact: OfflineArtifact;
+}): React.ReactElement {
+  return (
+    <li className="py-2 text-sm">
+      <p className="break-words">
+        {artifact.title}{" "}
+        <span className="text-muted-foreground">
+          ({offlineFileText({ artifact })})
+        </span>
+      </p>
+      <Disclosure label="Details" className="text-xs text-muted-foreground">
+        <FactList
+          className="mt-1"
+          labelWidth="7rem"
+          facts={[
+            { label: "Address", value: <Code text={artifact.url} /> },
+            ...(artifact.effectiveUrl === artifact.url
+              ? []
+              : [
+                  {
+                    label: "On your mirror",
+                    value: <Code text={artifact.effectiveUrl} />,
+                  },
+                ]),
+            { label: "SHA-256", value: <Code text={artifact.sha256} /> },
+          ]}
+        />
+      </Disclosure>
+    </li>
+  );
+}
+
+function Code({ text }: { text: string }): React.ReactElement {
+  return (
+    <span className="[overflow-wrap:anywhere] font-mono text-xs">{text}</span>
+  );
+}
 
 /**
- * The offline bundle: the pinned files the platform's features download, as a
- * manifest and a script an admin runs on an internet-connected machine to
- * fetch and verify them before putting them on the mirror.
+ * The offline bundle: the files features download, grouped by what they belong
+ * to ("Kokoro"), as a list and a script an admin runs on an internet-connected
+ * machine to fetch and verify them before putting them on the mirror.
  */
 export function OfflineSection({
   artifacts,
@@ -25,6 +73,7 @@ export function OfflineSection({
   artifacts: readonly OfflineArtifact[];
   exportBundle: () => Promise<OfflineBundleExport>;
 }): React.ReactElement {
+  const groups = useMemo(() => offlineGroups({ artifacts }), [artifacts]);
   const run = async (kind: "manifest" | "script") => {
     const bundle = await exportBundle();
     if (kind === "manifest") {
@@ -45,7 +94,7 @@ export function OfflineSection({
     <SettingsSection
       id="offline"
       title="Offline bundle"
-      description="For installs that cannot reach the internet: export the files features download, fetch and verify them elsewhere, and put them on your mirror."
+      description="For servers without internet access: export the list of files Checkstack downloads, fetch and check them elsewhere, and put them on your mirror."
       actions={
         <>
           <Button
@@ -54,7 +103,7 @@ export function OfflineSection({
             onClick={() => void run("manifest")}
           >
             <Download className="mr-1 h-4 w-4" aria-hidden />
-            Manifest (JSON)
+            File list (JSON)
           </Button>
           <Button
             variant="secondary"
@@ -67,46 +116,36 @@ export function OfflineSection({
         </>
       }
     >
-      {artifacts.length === 0 ? (
+      {groups.length === 0 ? (
         <EmptyState
-          title="No pinned downloads yet"
-          description="Features that download files (for example speech engines and models) list them here with their SHA-256 and license."
+          title="No downloads yet"
+          description="Features that download files, such as speech for voice calls, list them here."
         />
       ) : (
         <ul className="space-y-2">
-          {artifacts.map((artifact) => (
-            <Panel
-              as="li"
-              key={`${artifact.owner}/${artifact.id}`}
-              className="text-sm"
-            >
-              <p className="font-medium">
-                {artifact.title ?? artifact.filename}{" "}
-                <span className="font-normal text-muted-foreground">
-                  ({artifact.ownerLabel ?? "Built-in feature"}, {artifact.license},{" "}
-                  {formatFileSize({ bytes: artifact.size })})
-                </span>
-              </p>
+          {groups.map((group) => (
+            <Panel as="li" key={group.key} className="text-sm">
               <Disclosure
-                label="Source and checksum"
-                className="text-xs text-muted-foreground"
+                label={<span className="font-medium">{group.title}</span>}
+                summary={offlineGroupSummary({ files: group.files })}
               >
-                <p className="mt-1 [overflow-wrap:anywhere] font-mono">{artifact.url}</p>
-                {artifact.effectiveUrl !== artifact.url && (
-                  <p className="[overflow-wrap:anywhere] font-mono">
-                    Mirror path: {artifact.effectiveUrl}
-                  </p>
-                )}
-                <p className="[overflow-wrap:anywhere] font-mono">sha256 {artifact.sha256}</p>
+                <ul className="mt-2 divide-y divide-border">
+                  {group.files.map((artifact) => (
+                    <OfflineFile
+                      key={`${artifact.owner}/${artifact.id}`}
+                      artifact={artifact}
+                    />
+                  ))}
+                </ul>
               </Disclosure>
             </Panel>
           ))}
         </ul>
       )}
       <p className="mt-3 text-sm text-muted-foreground">
-        The script needs curl and sha256sum (or shasum) and verifies every file.
-        The Script packages registry (npm) is configured in its own settings;
-        set it to your internal registry there.
+        The script needs curl and sha256sum (or shasum) and checks every file.
+        Packages for scripts come from the npm registry set in the Script
+        packages settings.
       </p>
     </SettingsSection>
   );

@@ -18,11 +18,11 @@ export const tracestreamResource = defineResource({
   labelPlural: "Trace streams",
   levels: {
     read: {
-      description: "Read trace streams, traces, spans, service stats and events",
+      description: "See trace streams with their traces, services and events",
     },
     manage: {
       description:
-        "Manage trace streams, their system links and sampling/retention/caps settings",
+        "Create, change and delete trace streams, with their linked systems and limits",
     },
   },
 });

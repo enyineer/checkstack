@@ -42,9 +42,9 @@ export const LogToTraceConfigSchema = z.object({
     .resource({
       type: DERIVE_INPUT_LOG_STREAM_TYPE,
       action: "manage",
-      label: "Input log stream",
+      label: "Log stream to read",
       description:
-        "The log stream to derive spans from. Only records that already carry a W3C trace id and span id become spans; you must be able to manage the stream to read it.",
+        "The log stream to make traces from. Only lines that carry a W3C trace id and span id count. You must be able to change this stream.",
     })
     .max(100),
   /** Dot-path to a numeric duration in MILLISECONDS; span start = ts - duration. */
@@ -52,7 +52,7 @@ export const LogToTraceConfigSchema = z.object({
     .text({
       label: "Duration attribute",
       description:
-        "Dot-path to a numeric duration in milliseconds; the span starts this long before the log timestamp (else it is zero-width).",
+        "Path of the attribute that holds the duration in milliseconds. Without it the step has no length.",
       placeholder: "duration_ms",
       minLength: 1,
       maxLength: 500,
@@ -62,7 +62,7 @@ export const LogToTraceConfigSchema = z.object({
   nameAttribute: field
     .text({
       label: "Name attribute",
-      description: "Dot-path whose value names the span; falls back to the fixed name.",
+      description: "Path of the attribute that names the step. Without it the fixed name is used.",
       placeholder: "http.route",
       minLength: 1,
       maxLength: 500,
@@ -72,7 +72,7 @@ export const LogToTraceConfigSchema = z.object({
   fixedName: field
     .text({
       label: "Fixed name",
-      description: "Constant span name when no name attribute resolves.",
+      description: "The name of a step whose line has no name attribute.",
       placeholder: "log span",
       minLength: 1,
       maxLength: 200,
@@ -86,8 +86,8 @@ export const LogToTraceConfigSchema = z.object({
     .text({
       label: "Service name source",
       description:
-        "Where the service name comes from: resource (the record's service, the default) or an attribute path.",
-      placeholder: "resource",
+        "Leave empty to use the service the log line came from, or enter the path of an attribute.",
+      placeholder: "service.name",
       minLength: 1,
       maxLength: 500,
     })

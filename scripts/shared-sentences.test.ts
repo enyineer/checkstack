@@ -23,12 +23,8 @@ const ALLOWED: ReadonlyArray<{ file: string; rule: SentenceRule; text: string; w
   { file: "core/ui/src/components/EditorPage/EditorPage.tsx", rule: "confirm-question", text: "Discard changes", why: "the button of the save bar, which confirmDiscard answers" },
   { file: "core/ui/src/components/SettingsSaveBar.tsx", rule: "confirm-question", text: "Discard changes", why: "the button of the save bar, which confirmDiscard answers" },
   { file: "core/ui/src/components/NoValue.tsx", rule: "missing-value", text: "-", why: "NoValue itself" },
-  { file: "core/secrets-frontend/src/components/SecretDialogs.tsx", rule: "confirm-question", text: "Delete …?", why: "a dialog that changes while it is open: when the server finds a use, it lists it and offers Delete anyway" },
-  { file: "core/satellite-frontend/src/components/CreateSatelliteDialog.tsx", rule: "required-field", text: "flags are required", why: "flags of a docker command, not a field" },
   { file: "core/healthcheck-frontend/src/components/RunHistoryList.tsx", rule: "missing-value", text: "-", why: "between the two ends of a time range" },
   { file: "core/healthcheck-frontend/src/pages/HealthCheckEditorPage.tsx", rule: "missing-value", text: "-", why: "between a name and its description" },
-  { file: "core/pluginmanager-frontend/src/pages/PluginEventsPage.tsx", rule: "missing-value", text: "-", why: "between an action and its phase" },
-  { file: "plugins/backstage-frontend/src/pages/BackstageSetupSection.tsx", rule: "missing-value", text: "-", why: "a minus sign before a number" },
 ];
 
 /** A dash that is a sign: a minus next to a plus, or before a number. */
@@ -41,7 +37,7 @@ const SIGN_FILES = new Set([
 ]);
 
 /** The only page that draws its own confirm dialog: it asks for options too, in the words of actionWording. */
-const OWN_DIALOG = new Set(["core/pluginmanager-frontend/src/pages/InstalledPluginsPage.tsx"]);
+const OWN_DIALOG = new Set(["core/pluginmanager-frontend/src/components/UninstallDialog.tsx"]);
 
 const files = GLOBS.flatMap((pattern) => [...new Glob(pattern).scanSync(ROOT)])
   .filter((file) => !/\.(?:test|stories)\.tsx?$|\/generated\//.test(file))

@@ -387,9 +387,13 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "releaseVersion": {
+            "type": "string"
           }
         },
         "required": [
+          "releaseVersion",
           "plugins"
         ],
         "type": "object"
@@ -1186,6 +1190,15 @@
             ],
             "type": "object"
           },
+          "titles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
           "totalSizeBytes": {
             "maximum": 9007199254740991,
             "minimum": 0,
@@ -1193,6 +1206,7 @@
           }
         },
         "required": [
+          "titles",
           "change",
           "primary",
           "packages",
@@ -1264,10 +1278,20 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "titles": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
           }
         },
         "required": [
           "pluginName",
+          "titles",
           "siblings",
           "dependents",
           "schemasToDrop",

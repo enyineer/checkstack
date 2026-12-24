@@ -1,8 +1,7 @@
-import { pluginMetadata } from "@checkstack/backstage-common";
-import { qualifyId } from "@checkstack/common";
 import { type GitOpsProviderPreviewArgs, type GitOpsProviderType } from "@checkstack/gitops-backend-api";
 import {
   BACKSTAGE_ANNOTATION_SYSTEM_ID,
+  BACKSTAGE_IMPORT_PROVIDER_LOCAL_ID,
   backstageCatalogEntitySchema,
   backstageCatalogUrlFromRef,
   backstageEntityCatalogUrl,
@@ -243,7 +242,7 @@ export function createBackstageImportScraper(): GitOpsProviderType["scraper"] {
 }
 
 /**
- * The import's dry run (plan v2): read the catalog and report what a sync would
+ * The import's preview (plan v2): read the catalog and report what a sync would
  * create, update and orphan, with a readable summary and a deep link per entry.
  * Reads only; writes nothing.
  */
@@ -261,31 +260,19 @@ export async function previewBackstageImport(
     entities,
     namespaces: extras.namespaces,
     kinds: extras.kinds,
-    managedEntityNames: options.managedEntityNames,
+    managed: options.managedEntities,
     baseUrl: base,
   });
 }
 
-/** The local id of the import provider type (stored qualified, see below). */
-const IMPORT_PROVIDER_LOCAL_ID = "import";
-
-/**
- * The id provider rows store for this type: the GitOps registry qualifies the
- * local id with this plugin's id, so it is `backstage.import`.
- */
-export const BACKSTAGE_IMPORT_PROVIDER_TYPE_ID = qualifyId({
-  pluginId: pluginMetadata.pluginId,
-  localId: IMPORT_PROVIDER_LOCAL_ID,
-});
-
 /** The Backstage import provider type, registered with GitOps by this plugin. */
 export function createBackstageImportProviderType(): GitOpsProviderType {
   return {
-    id: IMPORT_PROVIDER_LOCAL_ID,
+    id: BACKSTAGE_IMPORT_PROVIDER_LOCAL_ID,
     label: "Backstage",
     icon: "Blocks",
     description:
-      "Read a Backstage catalog and create systems for entities annotated checkstack.dev/import.",
+      "Create a system for every Backstage component marked for import, and keep it up to date.",
     configForm: backstageImportProviderForm,
     scraper: createBackstageImportScraper(),
     preview: (options) => previewBackstageImport(options),

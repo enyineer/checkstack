@@ -1,10 +1,11 @@
-import { and, eq, exists, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, lt, ne, sql } from "drizzle-orm";
+import { ORPCError } from "@orpc/server";
 import type {
   SafeDatabase,
   ScopedQueryRunner,
 } from "@checkstack/backend-api";
 import * as schema from "./schema";
-import { ANONYMOUS_ROLE_ID, LEGACY_USERS_ROLE_ID, VIEWER_ROLE_ID } from "./role-ids";
+import { ADMIN_ROLE_ID, ANONYMOUS_ROLE_ID, LEGACY_USERS_ROLE_ID, VIEWER_ROLE_ID } from "./role-ids";
 import type { AuthCache } from "./auth-cache";
 import type { RoleBasePreset } from "@checkstack/auth-common";
 import type { RoleConversionPlan } from "./role-conversion";
@@ -67,6 +68,9 @@ function capabilityRows({
  * `coreHooks.anonymousAccessRulesInvalidated` hooks were removed). The cache TTL
  * is only a natural-refresh safety net.
  */
+/** Serializes every write that can take the Admin role away from somebody. */
+const ADMINISTRATORS_LOCK_KEY = 4_242_043;
+
 /** Long after the last pod of the old release stopped. */
 const OLD_POD_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
@@ -201,6 +205,46 @@ export class RoleMembershipStore {
     await this.authCache.invalidateUserRoles();
   }
 
+  /**
+   * Whether an administrator is left once `userId` loses the Admin role; also
+   * true when `userId` does not hold it. Call it inside the
+   * transaction that takes the role from `userId`: the advisory lock is held
+   * until that transaction ends, so two administrators who remove each other
+   * at the same moment are handled one after the other and the second one sees
+   * what the first one did, on every pod.
+   */
+  private async lockAndCheckAdministrators({
+    runner,
+    userId,
+  }: {
+    runner: ScopedQueryRunner<typeof schema>;
+    userId: string;
+  }): Promise<{ anotherRemains: boolean }> {
+    await runner.execute(sql`SELECT pg_advisory_xact_lock(${ADMINISTRATORS_LOCK_KEY})`);
+    const own = await runner
+      .select({ userId: schema.userRole.userId })
+      .from(schema.userRole)
+      .where(
+        and(
+          eq(schema.userRole.roleId, ADMIN_ROLE_ID),
+          eq(schema.userRole.userId, userId),
+        ),
+      )
+      .limit(1);
+    if (own.length === 0) return { anotherRemains: true };
+    const others = await runner
+      .select({ userId: schema.userRole.userId })
+      .from(schema.userRole)
+      .where(
+        and(
+          eq(schema.userRole.roleId, ADMIN_ROLE_ID),
+          ne(schema.userRole.userId, userId),
+        ),
+      )
+      .limit(1);
+    return { anotherRemains: others.length > 0 };
+  }
+
   /** Replace a user's entire role set in one transaction, then invalidate. */
   async setUserRoles({
     userId,
@@ -210,6 +254,18 @@ export class RoleMembershipStore {
     roleIds: string[];
   }): Promise<void> {
     await this.db.transaction(async (tx) => {
+      if (!roleIds.includes(ADMIN_ROLE_ID)) {
+        const { anotherRemains } = await this.lockAndCheckAdministrators({
+          runner: tx,
+          userId,
+        });
+        if (!anotherRemains) {
+          throw new ORPCError("FORBIDDEN", {
+            message:
+              "This is the last administrator. Make another person an administrator first.",
+          });
+        }
+      }
       await tx.delete(schema.userRole).where(eq(schema.userRole.userId, userId));
       if (roleIds.length > 0) {
         await tx.insert(schema.userRole).values(
@@ -226,6 +282,10 @@ export class RoleMembershipStore {
    * the given roles they lack, remove the given managed roles they should no
    * longer have. Invalidates only when something actually changed (this runs on
    * every external login). Returns whether a change occurred.
+   *
+   * The last administrator keeps the Admin role even when the directory no
+   * longer lists them: refusing the sign-in or taking the role would leave
+   * nobody who can repair the mapping.
    */
   async syncUserRoles({
     userId,
@@ -237,23 +297,35 @@ export class RoleMembershipStore {
     removeRoleIds: string[];
   }): Promise<boolean> {
     if (addRoleIds.length === 0 && removeRoleIds.length === 0) return false;
-    await this.db.transaction(async (tx) => {
+    const changed = await this.db.transaction(async (tx) => {
+      let removals = removeRoleIds;
+      if (removeRoleIds.includes(ADMIN_ROLE_ID)) {
+        const { anotherRemains } = await this.lockAndCheckAdministrators({
+          runner: tx,
+          userId,
+        });
+        if (!anotherRemains) {
+          removals = removeRoleIds.filter((id) => id !== ADMIN_ROLE_ID);
+        }
+      }
       if (addRoleIds.length > 0) {
         await tx.insert(schema.userRole).values(
           addRoleIds.map((roleId) => ({ userId, roleId })),
         );
       }
-      if (removeRoleIds.length > 0) {
+      if (removals.length > 0) {
         await tx
           .delete(schema.userRole)
           .where(
             and(
               eq(schema.userRole.userId, userId),
-              inArray(schema.userRole.roleId, removeRoleIds),
+              inArray(schema.userRole.roleId, removals),
             ),
           );
       }
+      return addRoleIds.length > 0 || removals.length > 0;
     });
+    if (!changed) return false;
 
     await this.authCache.invalidateUserRoles(userId);
     return true;
@@ -285,6 +357,9 @@ export class RoleMembershipStore {
    * transaction/runner so it joins the user-deletion transaction. No cache
    * invalidation: a deleted user can never authenticate, so a stale
    * `user -> roles` entry is never read and expires via the TTL.
+   *
+   * Throws for the last administrator, whose account therefore cannot be
+   * deleted: the caller's transaction rolls back.
    */
   async deleteUserMemberships({
     runner,
@@ -293,6 +368,16 @@ export class RoleMembershipStore {
     runner: ScopedQueryRunner<typeof schema>;
     userId: string;
   }): Promise<void> {
+    const { anotherRemains } = await this.lockAndCheckAdministrators({
+      runner,
+      userId,
+    });
+    if (!anotherRemains) {
+      throw new ORPCError("FORBIDDEN", {
+        message:
+          "The last administrator cannot be deleted. Make another person an administrator first.",
+      });
+    }
     await runner
       .delete(schema.userRole)
       .where(eq(schema.userRole.userId, userId));

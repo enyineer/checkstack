@@ -154,7 +154,7 @@ export function createQueueLagChecker({
       key,
       condition: severity === "none" ? "clear" : "bad",
       severity: severity === "critical" ? "critical" : "warning",
-      title: `Queue lag: ${pending} jobs waiting`,
+      title: `Too many waiting jobs: ${pending}`,
       summary:
         `**${pending}** jobs are waiting in the job queue ` +
         `(warning at ${thresholds.warningThreshold}, critical at ${thresholds.criticalThreshold}). ` +
@@ -186,11 +186,11 @@ export function buildQueueLagProblemDispatch({
   const title = recovered
     ? "Queue caught up"
     : message === "flapping"
-      ? "Queue lag keeps coming back"
+      ? "Too many jobs wait again and again"
       : message === "still-open"
-        ? `Queue still lagging: ${problem.evidenceLatest.pending} jobs waiting`
+        ? `Still too many waiting jobs: ${problem.evidenceLatest.pending}`
         : message === "escalated"
-          ? `Queue lag critical: ${problem.evidenceLatest.pending} jobs waiting`
+          ? `Critical number of waiting jobs: ${problem.evidenceLatest.pending}`
           : problem.title;
   const body = recovered
     ? "The job queue is below its warning threshold again." +

@@ -97,7 +97,7 @@ const TeamMemberList: React.FC<{ teamId: string; teamName: string }> = ({
  * to ask. Renders NOTHING when the resource is not team-scoped (the common
  * case, avoids noise), for an anonymous viewer, or on load (a passive viewer
  * takes no action). Reuses `deriveTeamAccessSummary` so its semantics match the
- * edit-mode "Who can change this" editor exactly.
+ * edit-mode "Who can manage this" editor exactly.
  *
  * The grants it can show are the ones the backend lets the viewer see: those of
  * teams they belong to, or all of them with `auth.teams.read`.

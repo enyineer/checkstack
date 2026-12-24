@@ -168,7 +168,7 @@ export function assertMayRemoveRoles({
   ) {
     throw new ORPCError("FORBIDDEN", {
       message:
-        "Only a full administrator can remove the admin role from a user.",
+        "Only an administrator can take the Admin role away from somebody.",
     });
   }
 }

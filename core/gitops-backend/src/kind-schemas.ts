@@ -101,7 +101,7 @@ export function buildDocumentSchema({
         const: apiVersion,
         description: "Versioned API identifier of the manifest.",
       },
-      kind: { const: kind, description: "The kind of object the manifest describes." },
+      kind: { const: kind, description: "What the manifest describes, for example a System." },
       metadata,
       spec,
     },
@@ -129,14 +129,14 @@ export function buildAnyKindSchema({
     $schema: JSON_SCHEMA_DIALECT,
     title: "Checkstack manifest",
     description:
-      "A Checkstack GitOps manifest document of any registered kind. The kind field selects the schema.",
+      "A Checkstack GitOps manifest document of any registered kind. The kind field decides which fields it has.",
     type: "object",
     required: ["apiVersion", "kind", "metadata"],
     properties: {
       apiVersion: { type: "string", description: "Versioned API identifier." },
       kind: {
         enum: sorted.map((k) => k.kind),
-        description: "The kind of object the manifest describes.",
+        description: "What the manifest describes, for example a System.",
       },
     },
     allOf: sorted.map((k) => ({

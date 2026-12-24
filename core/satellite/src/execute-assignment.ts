@@ -65,6 +65,7 @@ export async function executeAssignment(
   const { healthCheckRegistry, collectorRegistry, logger } = runtime;
   const strategy = healthCheckRegistry.getStrategy(assignment.strategyId);
   if (!strategy) {
+    const message = `This satellite does not know the check type "${assignment.strategyId}". Update the satellite to the version of Checkstack.`;
     return {
       type: "result",
       configId: assignment.configId,
@@ -76,10 +77,10 @@ export async function executeAssignment(
       result: {
         status: "unhealthy",
         latencyMs: 0,
-        message: `Strategy ${assignment.strategyId} not found in satellite`,
+        message,
         metadata: {
           connected: false,
-          error: `Strategy ${assignment.strategyId} not found in satellite`,
+          error: message,
         },
       },
     };
@@ -133,12 +134,12 @@ export async function executeAssignment(
     // run rather than probe the target with the opaque marker as a credential.
     assertConfigSecretsResolved({
       config: strategyConfig,
-      label: `Health check ${assignment.configId} strategy`,
+      label: `Health check ${assignment.configId}`,
     });
     for (const entry of assignment.collectors ?? []) {
       assertConfigSecretsResolved({
         config: collectorConfigOverrides.get(entry.id) ?? entry.config,
-        label: `Health check ${assignment.configId} collector ${entry.id}`,
+        label: `Health check ${assignment.configId}, check item ${entry.id}`,
       });
     }
 

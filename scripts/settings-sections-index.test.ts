@@ -31,10 +31,10 @@ describe("settings page sections are indexed", () => {
   it("lists a page's own sections", async () => {
     const byPath = await sectionLabelsByPath();
     expect(byPath.get("/settings/access")).toEqual(
-      expect.arrayContaining(["Users", "Roles", "Guest access", "Access checker"]),
+      expect.arrayContaining(["Users", "Roles", "Visitors", "Access checker"]),
     );
     expect(byPath.get("/settings/sign-in")).toEqual(
-      expect.arrayContaining(["Sign-in strategies", "MCP server"]),
+      expect.arrayContaining(["Sign-in methods", "Registration"]),
     );
   });
 
@@ -44,7 +44,7 @@ describe("settings page sections are indexed", () => {
       expect.arrayContaining(["Log streams", "Metric streams"]),
     );
     expect(byPath.get("/settings/developer")).toEqual(
-      expect.arrayContaining(["Kind registry"]),
+      expect.arrayContaining(["GitOps file reference"]),
     );
   });
 });

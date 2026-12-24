@@ -213,7 +213,7 @@ export function createExplainAccess({
       case "guest": {
         return {
           type: "guest",
-          label: "Guests",
+          label: "Visitors",
           roles: await rolesWithRules({ roleIds: [ANONYMOUS_ROLE_ID] }),
           teams: [],
         };

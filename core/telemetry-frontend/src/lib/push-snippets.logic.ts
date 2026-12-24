@@ -99,7 +99,7 @@ export function buildPushSnippets({
       label: "OpenTelemetry Collector",
       language: "yaml",
       description:
-        "Add an otlphttp exporter and wire it into your pipeline(s).",
+        "Add this to the settings file of your OpenTelemetry Collector.",
       code: [
         "exporters:",
         "  otlphttp/checkstack:",
@@ -121,7 +121,7 @@ export function buildPushSnippets({
       id: "curl",
       label: "curl",
       language: "bash",
-      description: "Post directly to the native endpoint for a quick test.",
+      description: "Send one example from a terminal to try it out.",
       code: [
         `curl -X POST "${nativeUrl}" \\`,
         `  -H "Authorization: Bearer ${secret}" \\`,

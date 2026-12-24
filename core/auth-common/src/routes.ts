@@ -7,6 +7,7 @@ import {
 } from "@checkstack/common";
 import {
   accessSettingsPage,
+  aiToolsSettingsPage,
   apiTokensSettingsPage,
   profileSettingsPage,
   signInSettingsPage,
@@ -52,17 +53,20 @@ const authFlowRoutes = createRoutes({
 
 // The settings pages' routes come from their descriptors (see `settings.ts`):
 // /settings/profile, /settings/api-tokens, /settings/access (+ /teams),
-// /settings/sign-in. The old `/auth/settings?tab=` URLs are function redirects
+// /settings/sign-in, /settings/ai-tools. The old `/auth/settings?tab=` URLs are function redirects
 // (see `authSettingsRedirect`).
 export const authRoutes = mergeRoutes(
   mergeRoutes(
     mergeRoutes(
-      mergeRoutes(authFlowRoutes, settingsRouteMap(profileSettingsPage)),
-      settingsRouteMap(apiTokensSettingsPage),
+      mergeRoutes(
+        mergeRoutes(authFlowRoutes, settingsRouteMap(profileSettingsPage)),
+        settingsRouteMap(apiTokensSettingsPage),
+      ),
+      settingsRouteMap(accessSettingsPage),
     ),
-    settingsRouteMap(accessSettingsPage),
+    settingsRouteMap(signInSettingsPage),
   ),
-  settingsRouteMap(signInSettingsPage),
+  settingsRouteMap(aiToolsSettingsPage),
 );
 
 /**
@@ -98,12 +102,13 @@ export function authSettingsRedirect({
   const query = rest.toString();
   const signInTabs: Record<string, string> = {
     strategies: "strategies",
-    mcp: "mcp",
     registration: "registration",
   };
   const accessTabs = new Set(["users", "roles", "applications", "teams"]);
   let path: string;
-  if (tab in signInTabs) {
+  if (tab === "mcp") {
+    path = resolveRoute(authRoutes.routes.aiTools);
+  } else if (tab in signInTabs) {
     path = resolveRoute(authRoutes.routes.signInSection, {
       section: signInTabs[tab],
     });

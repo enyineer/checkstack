@@ -11,8 +11,12 @@ export interface TabItem<TId extends string = string> {
   id: TId;
   label: string;
   icon?: React.ReactNode;
-  /** Count shown after the label via `CountPill` ("1/4" in red when there are problems). */
-  count?: { problems?: number; total?: number };
+  /**
+   * Count shown after the label via `CountPill` ("1/4" in red when there are
+   * problems). With `problemWord` it says only the problems: "54 errors".
+   * `totalNoun` explains a plain total ("lines").
+   */
+  count?: { problems?: number; total?: number; problemWord?: string; totalNoun?: string };
   /** `"end"` pins the tab (and every tab after it) to the right, e.g. Settings. */
   align?: "end";
   /**
@@ -381,6 +385,8 @@ export function Tabs<TId extends string = string>({
                 <CountPill
                   problems={item.count.problems}
                   total={item.count.total}
+                  problemWord={item.count.problemWord}
+                  totalNoun={item.count.totalNoun}
                 />
               )}
             </Tag>

@@ -9,7 +9,7 @@ Most messages end with a code such as `[CSP709]`. The code is explained, with th
 
 ## A plugin is listed but does not run
 
-A plugin you installed never keeps Checkstack from starting. When one fails, it is left out together with the plugins that need it, and everything else runs. **Settings > Platform > Plugins** shows "Not running" with the reason under its name. Its data is untouched. Install a version that works, or fix what the reason names; plugins that only waited for another one start by themselves.
+A plugin you installed never keeps Checkstack from starting. When one fails, it is left out together with the plugins that need it, and everything else runs. **Settings > Platform > Plugins** shows "Not running" with the reason, and what the server reported behind **Details**. Its data is untouched. Install a version that works, or fix what the reason names; plugins that only waited for another one start by themselves.
 
 ## Install fails
 
@@ -54,7 +54,7 @@ The GitHub installer fetches a release asset by URL. Failures here are almost al
 
 The plugin's `package.json` sets `checkstack.allowInstallScripts: true`. The platform refuses to silently run lifecycle scripts (`preinstall`, `postinstall`, ...) - it shows a warning and asks for explicit confirmation.
 
-**Fix** - read the plugin's docs/source to confirm what the script does. If you trust it, click **Install** to proceed. If you don't, don't install. This warning is loud on purpose; install scripts run with the same permissions as the Checkstack process.
+**Fix** - read the plugin's docs/source to confirm what the script does. If you trust it, confirm the install. If you don't, don't install. This warning is loud on purpose; install scripts run with the same permissions as the Checkstack process.
 
 ### Symptom: "Plugin signature could not be verified"
 
@@ -66,7 +66,7 @@ Checkstack follows semantic versioning from 1.0. A breaking change to a package 
 
 | Situation | What to do |
 |-----------|------------|
-| Install is refused with "supports Checkstack ^X but this platform is Y" | The plugin declares (`checkstack.engines`) the Checkstack releases it works with and yours is outside them. Install a version of the plugin built for your release, or upgrade Checkstack. Nothing of the plugin was installed or migrated. |
+| Install is refused with "It needs Checkstack ..., and this is ..." | The plugin declares (`checkstack.engines`) the Checkstack releases it works with and yours is outside them. Install a version of the plugin built for your release, or upgrade Checkstack. Nothing of the plugin was installed or migrated. |
 | An installed plugin is missing after an upgrade, with a failed load event on the plugin manager's Events page | The upgrade moved the platform outside the plugin's `checkstack.engines` range. The platform skipped the plugin (and any plugin that needs it) before running its migrations and kept booting. Update the plugin to a version that supports the new release. |
 | Plugin built against a newer core API | Update the core first; plugins generally tolerate newer cores within the same major version. |
 | Plugin built against a much older core | Update the plugin. Plugins built for pre-v1.0 cores have no compatibility guarantee. |
@@ -95,7 +95,7 @@ Core plugins ship inside the Checkstack image. Pulling a newer image upgrades th
 
 ## Uninstall behavior
 
-When you uninstall a runtime plugin from **Settings > Platform > Plugins**, three pieces of state can be touched. The UI exposes each as an explicit checkbox in the uninstall dialog:
+When you uninstall a runtime plugin from **Settings > Platform > Plugins**, three pieces of state can be touched. The uninstall dialog asks about the ones that hold your data:
 
 | State | What it is | What you choose |
 |-------|------------|-----------------|
@@ -110,18 +110,18 @@ The defaults are conservative on purpose: an uninstall is reversible (re-install
 
 ### Cascading uninstalls
 
-If other installed plugins declare a `@checkstack/<id>` dependency on the plugin you're removing, the uninstall dialog lists them as dependents. You then choose (the **Cascade - also uninstall dependents** checkbox):
+If other installed plugins declare a `@checkstack/<id>` dependency on the plugin you're removing, the uninstall dialog names them. You then choose (the **Also uninstall ...** checkbox, which names them):
 
 - Uninstall without cascade -> the platform refuses (would leave dangling deps).
 - Uninstall with cascade -> the platform walks the dependents transitively and uninstalls them too, in dependency order. Each dependent honors the same schema and configuration checkboxes you picked.
 
 ### Core plugins cannot be uninstalled
 
-The Uninstall action is hidden for any plugin where `isUninstallable=false`. Those are the built-in core plugins; removing them would brick the platform. Use the official Docker image to swap the core itself.
+The plugins under **Built-in plugins** have no Uninstall action: they are part of Checkstack and carry its release version. Use the official Docker image to swap the core itself.
 
 ## "Plugin loaded on one server but not another"
 
-Every replica compares what it runs with the database every 30 seconds, so one that missed an install or was restarting catches up by itself. If one cannot run the plugin, the Plugins page says "Not running (1 of 3 instances)" with the reason. For the history, check **Settings > Platform > Plugins > Plugin events** (`/settings/plugins/events`) - each lifecycle event is recorded per replica, so you can see exactly which one failed and why.
+Every replica compares what it runs with the database every 30 seconds, so one that missed an install or was restarting catches up by itself. If one cannot run the plugin, the Plugins page says "Not running (1 of 3 servers)" with the reason. For the history, check **Settings > Platform > Plugins > Plugin events** (`/settings/plugins/events`) - each lifecycle event is recorded per replica, so you can see exactly which one failed and why.
 
 Most common causes:
 

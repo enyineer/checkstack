@@ -211,19 +211,29 @@ describe("buildSignalsStreamScope", () => {
 });
 
 describe("toSignalsTabCount", () => {
+  const nouns = { total: { singular: "line" }, problems: { singular: "error" } };
+
   it("is undefined while the count loads", () => {
-    expect(toSignalsTabCount({ result: undefined })).toBeUndefined();
+    expect(toSignalsTabCount({ result: undefined, ...nouns })).toBeUndefined();
   });
 
-  it("keeps problems when the kind reports them", () => {
-    expect(toSignalsTabCount({ result: { total: 5, problems: 2 } })).toEqual({
-      total: 5,
-      problems: 2,
+  it("shows only the problems, with their word, when there are any", () => {
+    expect(toSignalsTabCount({ result: { total: 1037, problems: 54 }, ...nouns })).toEqual({
+      count: 54,
+      label: "errors",
+      problem: true,
     });
+    expect(toSignalsTabCount({ result: { total: 5, problems: 1 }, ...nouns })?.label).toBe("error");
   });
 
-  it("omits problems for a kind without them, and keeps a zero total", () => {
-    expect(toSignalsTabCount({ result: { total: 0 } })).toEqual({ total: 0 });
+  it("shows how much there is without problems, and keeps a zero", () => {
+    expect(toSignalsTabCount({ result: { total: 7, problems: 0 }, ...nouns })).toEqual({
+      count: 7,
+      label: "lines",
+    });
+    expect(
+      toSignalsTabCount({ result: { total: 0 }, total: { singular: "metric" } }),
+    ).toEqual({ count: 0, label: "metrics" });
   });
 });
 

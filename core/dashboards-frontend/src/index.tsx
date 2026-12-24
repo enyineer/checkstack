@@ -113,6 +113,8 @@ export default createFrontendPlugin({
         AuthApi.contract.getMyTeams,
         AuthApi.contract.getTeams,
         AuthApi.contract.listObjectRelations,
+        AuthApi.contract.listObjectRelationsBulk,
+        AuthApi.contract.resolveResourceNames,
       ],
       load: () =>
         import("./components/PinnedDashboardsSection").then((m) => ({

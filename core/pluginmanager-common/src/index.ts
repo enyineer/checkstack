@@ -40,6 +40,7 @@ export {
   groupPackagesByFeature,
   packageKindLabel,
   pluginIdFromPackageName,
-  pluginOriginLabel,
+  pluginTitle,
+  versionText,
   type PluginFeature,
 } from "./plugin-features";

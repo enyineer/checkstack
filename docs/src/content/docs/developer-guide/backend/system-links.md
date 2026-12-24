@@ -45,17 +45,29 @@ and `system_health_checks`).
 The editor is `StreamSystemLinksEditor` in `@checkstack/catalog-frontend`: a
 controlled system picker plus a "Suggested from observed service names"
 affordance. Stream plugins never import it: telemetry owns
-`StreamSystemLinksSlot` (`@checkstack/telemetry-common`), each stream plugin
-renders that slot in its Settings tab with its own data and gated save, and the
-catalog fills it. Each plugin supplies its own suggestion source through the
-slot context:
+`StreamSystemLinksSlot` (`@checkstack/telemetry-common`) and renders it through
+`StreamLinkedSystems` (`@checkstack/telemetry-frontend`), and the catalog fills
+it. Telemetry keeps the draft, so the links are saved by the one save bar of the
+Settings tab together with everything else; the filler only draws the picker and
+reports changes. Each plugin supplies its own suggestions:
 
 ```tsx
-// logstream-frontend, Settings tab
 import { ExtensionSlot } from "@checkstack/frontend-api";
 import { StreamSystemLinksSlot } from "@checkstack/telemetry-common";
 
-<ExtensionSlot slot={StreamSystemLinksSlot} context={context} />;
+<ExtensionSlot
+  slot={StreamSystemLinksSlot}
+  context={{
+    streamId,
+    savedSystemIds, // what is stored, undefined while loading
+    systemIds, // what is on screen, not saved yet
+    onSystemIdsChange,
+    disabled,
+    canManage,
+    description: "Systems whose pages show this stream.",
+    suggestions,
+  }}
+/>;
 ```
 
 - tracestream: `listServices({ streamId })` (the service catalog).

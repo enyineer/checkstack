@@ -10,7 +10,7 @@ import {
 } from "@checkstack/ui";
 import type { CapabilityCatalog } from "@checkstack/auth-common";
 
-/** A grouped dropdown of every capability of the catalog. */
+/** A grouped dropdown of everything a role can allow. */
 export const CapabilityPicker: React.FC<{
   catalog: CapabilityCatalog | undefined;
   /** `null` while no capability is picked. */
@@ -19,12 +19,12 @@ export const CapabilityPicker: React.FC<{
   id?: string;
 }> = ({ catalog, value, onChange, id = "capability-picker" }) => (
   <Select value={value ?? null} onValueChange={onChange}>
-    <SelectTrigger id={id} aria-label="Capability">
-      <SelectValue placeholder="Pick a capability" />
+    <SelectTrigger id={id} aria-label="Permission">
+      <SelectValue placeholder="Choose a permission" />
     </SelectTrigger>
     <SelectContent>
       {(catalog?.groups ?? []).map((group) => (
-        <SelectGroup key={group.pluginId}>
+        <SelectGroup key={group.title}>
           <SelectLabel>{group.title}</SelectLabel>
           {group.capabilities.map((capability) => (
             <SelectItem key={capability.id} value={capability.id}>

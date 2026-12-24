@@ -17,7 +17,6 @@ import {
   Checkbox,
   ConnectorSetupLayout,
   EditorSection,
-  LoadingSpinner,
   PageLayout,
   QueryErrorState,
   applySchemaDefaults,
@@ -45,6 +44,7 @@ import {
   switchPlan,
 } from "../components/backendSetup.logic";
 
+const TITLE = "Where secrets are kept";
 const secretsHome = () => resolveRoute(secretsRoutes.routes.home);
 
 const SWITCH_SECTIONS: ReadonlyArray<EditorSectionDef> = [
@@ -54,10 +54,10 @@ const SWITCH_SECTIONS: ReadonlyArray<EditorSectionDef> = [
 /**
  * Choose and set up where secret values are kept
  * (`/settings/secrets/backend/setup`): the local encrypted store or an
- * external secret store. Type (the backends, the active one badged), the
- * chosen backend's settings, a connection test of the draft, and, when you
- * pick another backend, a Switch section that says what happens to existing
- * secrets and needs your confirmation before it saves.
+ * external secret store. The stores (the one in use badged), the chosen one's
+ * settings with a connection test when it has any, and, when you pick another
+ * one, a Switch section that says what happens to existing secrets and needs
+ * your confirmation before it saves.
  */
 export const BackendSetupPage: React.FC = () => {
   const client = usePluginClient(SecretsApi);
@@ -70,13 +70,12 @@ export const BackendSetupPage: React.FC = () => {
   const config = readyData(configRead);
   const secretCount = readyData(secretsRead)?.length;
 
-  const title = "Storage backend";
   if (configRead.state === "error") {
     return (
-      <PageLayout title={title} allowed={gate.allowed} loading={gate.loading}>
+      <PageLayout title={TITLE} allowed={gate.allowed} loading={gate.loading}>
         <QueryErrorState
           error={configRead.error}
-          resource="the storage backend"
+          resource="settings"
           onRetry={() => void configRead.refetch()}
         />
       </PageLayout>
@@ -84,8 +83,8 @@ export const BackendSetupPage: React.FC = () => {
   }
   if (gate.loading || config === undefined) {
     return (
-      <PageLayout title={title} loading allowed={gate.allowed}>
-        <LoadingSpinner />
+      <PageLayout title={TITLE} loading loadingKind="form" allowed={gate.allowed}>
+        {null}
       </PageLayout>
     );
   }
@@ -130,6 +129,8 @@ const BackendSetupForm: React.FC<{
 
   const seed = seedFor(typeId);
   const schema = seed.schema ?? EMPTY_BACKEND_SCHEMA;
+  // The local store has no connection, so there is nothing to test.
+  const testable = seed.schema !== undefined;
   const plan = switchPlan({
     config,
     targetId: typeId,
@@ -152,7 +153,8 @@ const BackendSetupForm: React.FC<{
     typeId,
     ...(plan.switching ? { extraSections: SWITCH_SECTIONS } : {}),
     extraIssues: switchIssues({ plan, confirmed }),
-    hasTest: true,
+    typeTitle: "Where to keep secrets",
+    hasTest: testable,
   });
 
   const guard = useUnsavedChangesGuard({ dirty });
@@ -223,12 +225,14 @@ const BackendSetupForm: React.FC<{
     toast: { ok: CHANGES_SAVED },
     onSuccess: async () => {
       guard.markSaved();
-      // Record a check of the new active backend so the status strip shows
-      // how it is doing; a failed check is shown there, it does not undo the save.
-      try {
-        await testMutation.mutateAsync({});
-      } catch {
-        // The strip falls back to "Not checked yet".
+      // Test the new store once, so the list page says how it is doing; a
+      // failed test is shown there, it does not undo the save.
+      if (testable) {
+        try {
+          await testMutation.mutateAsync({});
+        } catch {
+          // The list page falls back to "not tested yet".
+        }
       }
       void navigate(secretsHome());
     },
@@ -236,7 +240,7 @@ const BackendSetupForm: React.FC<{
       const { fieldErrors: mapped, message } = configSaveErrors({
         schema,
         error,
-        fallback: "Saving the storage backend failed.",
+        fallback: "Could not save the settings.",
       });
       setFieldErrors(mapped);
       setFormError(message);
@@ -262,13 +266,12 @@ const BackendSetupForm: React.FC<{
     setMutation.mutate({ activeBackend: typeId, ...(draft ? { config: draft } : {}) });
   };
 
-  const bar = backendSaveBar({ plan, activeLabel: seed.backend?.label ?? "Unknown backend", tested: lastTest });
-  const noSettings = seed.schema === undefined;
+  const bar = backendSaveBar({ plan, activeLabel: seed.backend?.label ?? "this store", dirty, testable, tested: lastTest });
 
   return (
     <ConnectorSetupLayout
-      title="Storage backend"
-      subtitle="Where secret values are kept: the local encrypted store or an external secret store."
+      title={TITLE}
+      subtitle="Keep secret values in Checkstack or in an external store."
       allowed={allowed}
       loading={false}
       setup={setup}
@@ -276,9 +279,9 @@ const BackendSetupForm: React.FC<{
         options: backendTypeOptions({ config }),
         value: typeId,
         onValueChange: pickType,
-        ariaLabel: "Storage backend",
+        ariaLabel: TITLE,
         description:
-          "Pick the active backend to edit its settings, or pick another one to switch to it.",
+          "Choose the one in use to change its settings, or another one to switch to it.",
       }}
       form={{
         schema,
@@ -299,16 +302,19 @@ const BackendSetupForm: React.FC<{
         keptSecrets: seed.keptSecrets,
         resetKey: `${typeId}:${formKey}`,
       }}
-      test={{
-        onTest,
-        resetKey,
-        disabled: setup.issues.some((issue) => issue.section !== BACKEND_SWITCH_SECTION),
-        disabledReason: "Fix the settings above before testing.",
-        description: noSettings
-          ? "Checks that this backend is ready to store secrets."
-          : "Connect with the settings above, without saving them. Credentials you leave blank use the stored ones.",
-        idleHint: "Not tested yet. You can save without testing.",
-      }}
+      {...(testable
+        ? {
+            test: {
+              onTest,
+              resetKey,
+              disabled: setup.issues.some((issue) => issue.section !== BACKEND_SWITCH_SECTION),
+              disabledReason: "Fix the settings above before testing.",
+              description:
+                "Connects with the settings above, without saving them. A password or token you leave empty stays as it is.",
+              idleHint: "Not tested yet. You can save without testing.",
+            },
+          }
+        : {})}
       formError={formError}
       saveBar={{
         dirty,

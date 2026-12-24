@@ -23,13 +23,13 @@ export const authAccess = {
    */
   roles: {
     read: defineAccessRule({ plugin: pluginMetadata, resource: "roles", label: "Role", labelPlural: "Roles", level: "read", description: "Read and list roles" }),
-    manage: defineAccessRule({ plugin: pluginMetadata, resource: "roles", label: "Role", labelPlural: "Roles", level: "manage", description: "Create, update and delete roles and their access rules" }),
+    manage: defineAccessRule({ plugin: pluginMetadata, resource: "roles", label: "Role", labelPlural: "Roles", level: "manage", description: "Create, change and delete roles and choose what they allow" }),
   },
 
   /**
    * Authentication strategy management.
    */
-  strategies: defineAccessRule({ plugin: pluginMetadata, resource: "strategies", label: "Sign-in method", labelPlural: "Sign-in methods", level: "manage", description: "Manage authentication strategies and settings" }),
+  strategies: defineAccessRule({ plugin: pluginMetadata, resource: "strategies", label: "Sign-in method", labelPlural: "Sign-in methods", level: "manage", description: "Manage sign-in methods and AI tool settings" }),
 
   /**
    * Registration settings management.
@@ -55,7 +55,7 @@ export const authAccess = {
       plugin: pluginMetadata,
       resource: "teams", label: "Team", labelPlural: "Teams",
       level: "manage",
-      description: "Create, delete, and manage all teams and resource access",
+      description: "Create, change and delete all teams and choose what each team can access",
     }),
   },
 };

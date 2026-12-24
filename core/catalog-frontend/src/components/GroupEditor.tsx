@@ -128,8 +128,7 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
                 }}
                 allowGlobal={allowGlobal}
                 // Same name as the editor an existing group shows
-                // ("Who can change this"); more teams can be added after saving.
-                label="Who can change this"
+                // ("Who can manage this"); more teams can be added after saving.
                 error={ownerTeamError}
               />
             )}
@@ -145,6 +144,7 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
                 resourceId={initialData.id}
                 compact
                 expanded
+                subject="this group"
               />
             )}
 

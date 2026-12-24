@@ -123,7 +123,7 @@ describe("moving objects between adapters", () => {
     await runMove({ deps: t.deps, sizeClass: "large" });
     const none = await startMove({ deps: t.deps, sizeClass: "large" });
     expect(none.started).toBe(false);
-    expect(none.reason).toContain("already on the chosen adapter");
+    expect(none.reason).toContain("already in the chosen place");
   });
 
   it("fails the move and keeps the old copy when the target stores damaged bytes", async () => {

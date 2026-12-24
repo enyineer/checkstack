@@ -32,43 +32,43 @@ Four presets and the Anonymous role are built in. The presets are computed from 
 | Editor (`editor`) | Everything Responder can do, plus creating and changing configuration: systems, health checks, SLOs, dashboards, automations, streams and status pages. Cannot publish status pages, manage users, roles or secrets, or change platform settings. |
 | Responder (`responder`) | Everything Viewer can do, plus acting on existing things: acknowledge problems, respond to incidents and maintenances, pause and resume health checks, run automations, mute anomalies and log patterns. |
 | Viewer (`viewer`) | Can see systems and what runs on them: health, incidents, maintenance, SLOs, dashboards, status pages, logs, metrics and traces. Cannot change anything, and cannot see users, roles, teams or platform settings. This is the default for new users, users created by an admin and first-time external logins (SAML, LDAP, GitHub). |
-| Anonymous (`anonymous`) | Logged-out visitors. See [Guest access](#guest-access). |
+| Anonymous (`anonymous`) | Logged-out visitors. See [Visitors who are not signed in](#visitors-who-are-not-signed-in). |
 
 > [!NOTE]
 > Older versions had a role named `users`. It was replaced by Viewer when you upgraded to 1.0. If you had customized it, it is kept as a custom role named "Users" with exactly the access it had. See [Upgrading to 1.0](/checkstack/user-guide/installation/upgrading-to-1-0/).
 
-### Custom roles
+### Your own roles
 
-Create more roles under **Settings > Organization > Teams and access > Roles** (`/settings/access/roles`). The Roles page lists the built-in presets (read-only, with a **Duplicate as custom** action), your custom roles, and a pointer to guest access, which is managed separately.
+Create more roles under **Settings > Organization > Teams and access > Roles** (`/settings/access/roles`). The Roles page lists the built-in roles (they cannot be changed; **Duplicate** makes a copy you can edit), your own roles, and a link to what visitors who are not signed in can see.
 
-The role editor is a full page: **New role** opens `/settings/access/role/new`, **Duplicate** opens the same page with a copy (`/settings/access/role/new?from=<role id>`), and **Edit** opens `/settings/access/role/<role id>`. Built-in presets are never edited there: opening one offers to duplicate it, and the Anonymous role points you to Guest access. The page has four sections, in the order you decide them (the index beside them jumps between sections on a wide screen):
+The role editor is a full page: **New role** opens `/settings/access/role/new`, **Duplicate** opens the same page with a copy (`/settings/access/role/new?from=<role id>`), and **Edit** opens `/settings/access/role/<role id>`. Built-in presets are never edited there: opening one offers to duplicate it, and the Anonymous role points you to **Visitors**. The page has four sections, in the order you decide them (the index beside them jumps between sections on a wide screen):
 
 1. **Basics**: the role's name and description.
-2. **Starting point**: a base preset, none, Viewer, Responder or Editor. The section shows what the chosen preset is for and how many capabilities it includes. Presets you cannot hand out yourself are disabled.
-3. **Capabilities**: tick capabilities in the capability matrix, grouped by feature and searchable by task. Each row shows a title, a one-line description and a level badge (view, operate, edit or admin). A capability another ticked capability needs is ticked and locked, with the reason ("Included because Respond to incidents needs it"). Admin-level capabilities carry a warning so you grant them deliberately.
-4. **Extra access rules**: rarely needed raw access rules for access no capability covers. The section starts collapsed unless the role already has some.
+2. **Starting point**: **From scratch**, Viewer, Responder or Editor. Roles you cannot give out yourself are disabled.
+3. **What this role allows**: tick permissions, grouped by feature. Closed groups say how many are ticked ("2 of 3"), a group with something ticked is open, and **Search permissions** and **Selected only** narrow the list. The levels (See, Edit, Manage, Administer) are explained once above the list. A permission another ticked one needs is ticked and locked, with the reason.
+4. **Detailed permissions**: rarely needed technical permissions that none of the entries above covers. The section starts collapsed unless the role already has some.
 
-The sticky save bar says what the save does (for example "Creates On-call with 12 capabilities") and lists anything that blocks it, such as a missing name, with a link that jumps to the field. Choose **Review and create** (or **Review changes** on an existing role, also Ctrl or Cmd + S) to see a diff before anything is saved: the capabilities the role gains and loses, how many users and applications are affected, warnings, and every validation problem with its fix. You can only save a role the preview accepts; after saving you return to the roles list. Leaving the page with unsaved changes asks first. The assistant can draft the same role for you: ask it to design a role and confirm the proposal on the card.
+The save bar sums up the selection (for example "6 selected, 1 with administrator rights") and lists anything that blocks it, such as a missing name, with a link that jumps to the field. Choose **Review and create** (or **Review changes** on an existing role, also Ctrl or Cmd + S) to see a diff before anything is saved: the capabilities the role gains and loses, how many users and applications are affected, warnings, and every validation problem with its fix. You can only save a role the preview accepts; after saving you return to the roles list. Leaving the page with unsaved changes asks first. The assistant can draft the same role for you: ask it to design a role and confirm the proposal on the card.
 
-You can only give out access you hold yourself. A capability you do not hold is disabled in the matrix with the reason. A role manager who cannot manage incidents cannot create a role that can. Custom roles are deletable and assignable. The built-in Anonymous role is filtered out of the role-assignment UI so admins do not hand it to a person. You cannot change the access of a role you hold yourself, and the last admin cannot be removed.
+You can only give out access you hold yourself. A permission you do not have is disabled with the reason. A role manager who cannot manage incidents cannot create a role that can. Custom roles are deletable and assignable. The built-in Anonymous role is filtered out of the role-assignment UI so admins do not hand it to a person. You cannot change the access of a role you hold yourself. The last administrator cannot be deleted or lose the role: the server refuses it, also when two people try at the same moment.
 
 > [!TIP]
 > Pick role granularity at the team-coordinator level. "On-call responder" or "Status page editor" works well. Avoid one role per individual capability; that path leads to dozens of nearly-identical roles.
 
-### Guest access
+### Visitors who are not signed in
 
-Guest access is opt-in. A visitor who is not signed in sees no systems, health, incidents, maintenances, SLOs or anomalies until an admin grants capabilities to the Anonymous role. Only capabilities marked guest-safe can be granted to it, and private systems stay hidden from guests whatever the role holds. Published status pages, public dashboards and wall links open for guests only while the Anonymous role holds the matching capability (View published status pages, View public dashboards, View wall screens); the **No guest access** goal switches them off too.
+What visitors see is opt-in. A visitor who is not signed in sees no systems, health, incidents, maintenances, SLOs or anomalies until an admin grants capabilities to the Anonymous role. Only capabilities marked guest-safe can be granted to it, and private systems stay hidden from guests whatever the role holds. Published status pages, public dashboards and wall links open for guests only while the Anonymous role holds the matching capability (View published status pages, View public dashboards, View wall screens); the choice **Nothing** switches them off too.
 
-Manage it under **Settings > Organization > Teams and access > Guest access** (`/settings/access/guests`). Instead of choosing capabilities one by one, apply a guest preset on the Anonymous role. Applying a preset goes through the same diff review as a custom role, so you see what guests gain and lose before it takes effect.
+Manage it under **Settings > Organization > Teams and access > Visitors** (`/settings/access/guests`). Pick one of the cards, or **Choose yourself** to tick single permissions, then click **Save changes**. A review shows what visitors gain and lose before anything takes effect.
 
-| Guest preset | What guests see |
-|--------------|-----------------|
-| No guest access | Nothing. Published status pages and wall links stop opening for people who are not signed in. |
+| Choice | What visitors see |
+|--------|-------------------|
+| Nothing | Nothing. Published status pages and wall links stop opening for people who are not signed in. |
 | Published pages only | Published status pages and wall screens shared by link. Nothing else. |
-| Degraded systems | Which systems are degraded and why: systems, health status, dependencies, anomalies and current issues. |
+| Systems and their health | All systems, how they are doing and what is wrong with them: systems, health status, dependencies, anomalies and current issues. |
 | Status overview | The full status picture: the above plus incidents, maintenances and SLOs, published status pages, public dashboards and wall screens. |
 
-The page marks the current preset and lists what a guest sees today, by area. If none of the presets fits, choose capabilities yourself: the matrix then offers only guest-safe capabilities. To **preview as guest**, open the home address in a private window (or sign out): you see exactly what a visitor sees. The page shows the address with a copy button.
+**What this means** lists what a visitor sees with your choice, by area. **Choose yourself** offers only permissions visitors may have. To **see it as a visitor**, open the home address in a private window (or sign out): you see exactly what a visitor sees. The page shows the address with a copy button.
 
 A guest whose Anonymous role holds **View problems** sees Home's "Needs attention" list with current issues of public systems (no detail text, owners or acknowledgements), and one that holds **View dependencies** sees the dependency map; a guest without them keeps the sign-in card on Home. The sidebar hides every page the visitor's role cannot open, and live updates reach a guest only for data the Anonymous role may read.
 
@@ -153,7 +153,7 @@ Every team-related action maps to an access rule (granted via a role) and, for s
 | Rename / edit a team's details | be a manager of that team (or `auth.teams.manage`) |
 | Add / remove team members | be a manager of that team (or `auth.teams.manage`) |
 | Promote / demote team managers | be a manager of that team (or `auth.teams.manage`) |
-| Grant or revoke a team's access to a resource (the **Team access** editor, **Scope to team**) | **share** on that resource: `auth.teams.manage` (admin), the resource's own `<plugin>.<resource>.manage` rule, or membership of a team that is **Owner** of that resource. A team that is only Viewer, Responder or Editor of it, or has no role, cannot share it or elevate itself. The first grant on an otherwise-unscoped resource still needs one of the global rules. |
+| Grant or revoke a team's access to a resource (the **Who can manage this** editor, **Give a team access**) | **share** on that resource: `auth.teams.manage` (admin), the resource's own `<plugin>.<resource>.manage` rule, or membership of a team that is **Owner** of that resource. A team that is only Viewer, Responder or Editor of it, or has no role, cannot share it or elevate itself. The first grant on an otherwise-unscoped resource still needs one of the global rules. |
 | Make a resource **team-only** (private) | Same **share-on-the-resource** rule as granting access |
 | Allow a team to **create** a resource type (create-capability) | `auth.teams.manage` |
 | Create a resource **owned by a team** | one of: the global `<plugin>.<resource>.manage` rule; membership of a team that has a create-capability grant for that type; a create-capability grant on a **sibling** type (e.g. a team that may create Systems may also create catalog Groups and Environments); or (incidents) a Responder-or-higher role on the target system, with no owning team needed |
@@ -190,9 +190,9 @@ Every plugin that respects team access uses the same engine. If you make a team 
 
 ## Why can or can't someone do this?
 
-Open **Settings > Organization > Teams and access > Access checker** (`/settings/access/checker`), ask the assistant, or call `auth.explainAccess`. Pick who (a user, application, team, role or guest) and what they want to do (a capability, or an action on an object). The answer says allowed or denied, which role or team role grants it (and through which system), what blocks it (a private marker, a missing permission, a missing role on every system), and the cheapest fix, worded for who you asked about: for guests it says to turn the capability on under Guest access (or that it cannot be given to guests), for a role to add it to the role, for a person to give a role that includes it. Technical rule ids appear only under **Advanced**. The checker offers only the kinds of principal you may ask about, and links can prefill the question.
+Open **Settings > Organization > Teams and access > Access checker** (`/settings/access/checker`), ask the assistant, or call `auth.explainAccess`. Pick who (a user, application, team, role or guest) and what they want to do (a capability, or an action on an object). The answer says allowed or denied, which role or team role grants it (and through which system), what blocks it (a private marker, a missing permission, a missing role on every system), and the cheapest fix, worded for who you asked about: for guests it says to turn the permission on under **Visitors** (or that only people who are signed in may have it), for a role to add it to the role, for a person to give a role that includes it. Technical rule ids appear only under **Advanced**. The checker offers only the kinds of principal you may ask about, and links can prefill the question.
 
-You can always explain your own access: where a page says you are missing access, a **Why can't I?** link opens the same answer for you. Explaining someone else needs permission to read roles and users or teams. On the Users tab, **What can this person do?** opens a summary of one user's roles, teams with their roles on systems, and effective capabilities by feature, with an Explain box for a specific capability.
+You can always explain your own access: where a page says you are missing access, a **Why can't I?** link opens the same answer for you. Explaining someone else needs permission to read roles and users or teams. On the Users page, **View access** opens a summary of one user's roles, teams with their roles on systems, and effective capabilities by feature, with a **Why?** box for a specific permission.
 
 ## Common configurations
 
@@ -208,13 +208,13 @@ A few patterns that show up often:
 | Where to go | What you do there |
 |-------------|-------------------|
 | **Settings > Organization > Teams and access > Users** (`/settings/access/users`) | Add users (credential auth, Viewer preselected), assign roles, deactivate, and open a person's access summary. (Admin.) |
-| **Settings > Organization > Teams and access > Roles** (`/settings/access/roles`) | Duplicate presets, create and edit custom roles on the full-page role editor (`/settings/access/role/new`, `/settings/access/role/<role id>`) with the capability matrix and a diff review. (Admin.) |
-| **Settings > Organization > Teams and access > Guest access** (`/settings/access/guests`) | Apply a guest preset or choose guest-safe capabilities, with a diff review. (Admin.) |
+| **Settings > Organization > Teams and access > Roles** (`/settings/access/roles`) | Duplicate built-in roles, create and edit your own on the full-page role editor (`/settings/access/role/new`, `/settings/access/role/<role id>`) with a review before it applies. (Admin.) |
+| **Settings > Organization > Teams and access > Visitors** (`/settings/access/guests`) | Choose what visitors who are not signed in can see, with a review before it applies. (Admin.) |
 | **Settings > Organization > Teams and access > Access checker** (`/settings/access/checker`) | Ask why a user, application, team, role or guest can or cannot do something. |
 | **Settings > Organization > Teams and access > Teams** (`/settings/access/teams`) | The first tab of Teams and access, shown to people who can change teams: `auth.teams.manage` holders and managers of at least one team. A plain team member does not see the page; **Settings > Personal > Profile** lists their teams and their role in each instead. The tab lists the teams you can see - every team with `auth.teams.read`, otherwise just the ones you manage - with the number of members and of systems each one looks after (sortable). Create teams (admin) and open one to see its page (see [The team page](#the-team-page)). |
 | **Settings > Organization > Teams and access > Applications** (`/settings/access/applications`) | Issue API keys, assign them roles and team memberships. (Admin.) |
 | **A system's page > Settings tab > Access** | See which teams look after the system and their roles, add or remove teams, change a role and mark the system private. Owners of the system and admins can edit; everyone else sees the grants and who to ask. |
-| **A resource's page -> Who can change this** | See who can change a resource (and the people by name), and (with the Owner role or admin) grant a team access to it. The same editor appears on health-check configurations, incidents and maintenances. |
+| **A resource's page -> Who can manage this** | See who can change a resource (and the people by name), and (with the Owner role or admin) grant a team access to it. The same editor appears on health-check configurations, incidents and maintenances. |
 
 ## The team page
 
@@ -242,7 +242,7 @@ An incident, maintenance, health check, SLO, stream, dashboard or status page sh
 
 There are two complementary places to wire teams to resources, and they share one engine:
 
-- **From the resource** ("Who can change this" editor on a system / health-check / incident / maintenance): scope *this* resource to one or more teams. Best when you are already looking at the resource.
+- **From the resource** ("Who can manage this" editor on a system / health-check / incident / maintenance): scope *this* resource to one or more teams. Best when you are already looking at the resource.
 - **From the team** (team page): review everything a team can touch **by name**, change a role, revoke it, or add a system by searching for it. Best for review, offboarding, or setting a team up across many resources at once.
 
 Create forms also expose an optional **Owning team** picker to give a team a role on a new resource at creation time. For incidents and maintenances you can leave it empty: the team's role on the system already applies.

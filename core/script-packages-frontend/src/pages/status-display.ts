@@ -1,9 +1,10 @@
-import type { StatusOrNeutral } from "@checkstack/common";
+import { countLabel, type StatusOrNeutral } from "@checkstack/common";
 import {
   HostSyncStatusSchema,
   InstallStatusSchema,
   hostSyncStatusToKind,
   installStatusToKind,
+  type AuditSeverity,
 } from "@checkstack/script-packages-common";
 
 /**
@@ -58,6 +59,28 @@ export function auditPostureKind(params: {
   return "down";
 }
 
+/** How bad a known security problem is. */
+export const AUDIT_SEVERITY_WORD: Record<AuditSeverity, string> = {
+  critical: "Critical",
+  high: "High",
+  moderate: "Medium",
+  low: "Low",
+};
+
+/** The state of the security check in words. */
+export function securityCheckWord({
+  checked,
+  total,
+}: {
+  checked: boolean;
+  total: number;
+}): string {
+  if (!checked) return "Not checked yet";
+  return total === 0
+    ? "No known security problems"
+    : countLabel({ count: total, singular: "known security problem" });
+}
+
 /** Plain words for the install state; an unknown value reads "Not known yet". */
 export const INSTALL_STATUS_WORD: Record<string, string> = {
   idle: "Not installed yet",
@@ -68,8 +91,8 @@ export const INSTALL_STATUS_WORD: Record<string, string> = {
 
 /** Plain words for a satellite's sync state. */
 export const HOST_SYNC_STATUS_WORD: Record<string, string> = {
-  pending: "Waiting to sync",
-  syncing: "Syncing",
+  pending: "Waiting",
+  syncing: "Installing",
   ready: "Up to date",
   error: "Failed",
 };

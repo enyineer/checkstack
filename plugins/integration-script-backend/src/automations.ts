@@ -520,7 +520,7 @@ export function createScriptRunAction(
     // runs the code against a fake context and shows its output.
     label: "Run script (TypeScript)",
     description:
-      "Execute a TypeScript/JavaScript module in a sandboxed Bun subprocess",
+      "Run a TypeScript or JavaScript module, protected by the script safety settings",
     category: "Script",
     icon: "Code",
     config: new Versioned({

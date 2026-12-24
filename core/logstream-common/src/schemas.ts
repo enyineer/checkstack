@@ -183,8 +183,8 @@ export const LogStreamConfigSchema = z.object({
   /** Days to keep raw `log_events` rows. */
   rawRetentionDays: field
     .duration({
-      label: "Raw lines",
-      description: "How long raw lines are kept.",
+      label: "Keep lines for",
+      description: "How long the log lines are kept.",
       storedAs: "d",
       presets: ["1d", "3d", "7d", "30d"],
       min: "1d",
@@ -196,8 +196,8 @@ export const LogStreamConfigSchema = z.object({
   /** Hours to keep minute-grain buckets before rolling them up to hourly. */
   minuteRetentionHours: field
     .duration({
-      label: "Minute buckets",
-      description: "How long minute buckets are kept before they roll up to hourly buckets.",
+      label: "Keep numbers per minute for",
+      description: "How long the line counts are kept per minute. After that they are kept per hour.",
       storedAs: "h",
       presets: ["24h", "48h", "7d"],
       min: "1h",
@@ -209,8 +209,8 @@ export const LogStreamConfigSchema = z.object({
   /** Days to keep hourly buckets, patterns and important events. */
   hourlyRetentionDays: field
     .duration({
-      label: "Hourly buckets, patterns and events",
-      description: "How long hourly buckets, message patterns and important events are kept.",
+      label: "Keep numbers per hour for",
+      description: "How long the line counts per hour, the patterns and the important events are kept.",
       storedAs: "d",
       presets: ["30d", "90d", "365d"],
       min: "1d",
@@ -222,17 +222,17 @@ export const LogStreamConfigSchema = z.object({
   /** Fraction (0..1) of INFO/DEBUG lines to keep as raw rows (WARN+ always kept). */
   infoSampleRate: field
     .custom(telemetrySampleRateKind, {
-      label: "Info and debug sample rate",
+      label: "Info and debug lines to keep",
       description:
-        "Share of info and debug lines kept as raw rows, as a fraction from 0 to 1. Warn and above are always kept.",
+        "Share of info and debug lines to keep. Warnings and errors are always kept.",
       section: "sampling",
     })
     .default(0.05),
   /** Hard cap on raw rows kept per stream per minute (overflow dropped). */
   maxRawPerMinute: field
     .number({
-      label: "Max raw lines per minute",
-      description: "Hard cap on raw lines kept per minute; lines above it are dropped.",
+      label: "Lines to keep per minute",
+      description: "At most this many lines are kept each minute. Lines above it are only counted.",
       unit: "lines/min",
       integer: true,
       min: 0,
@@ -243,8 +243,8 @@ export const LogStreamConfigSchema = z.object({
   /** Truncate a single line's body to this many bytes. */
   maxLineBytes: field
     .number({
-      label: "Max line size",
-      description: "A single line's body is truncated to this many bytes.",
+      label: "Longest line",
+      description: "A longer line is cut off after this many bytes.",
       unit: "bytes",
       integer: true,
       min: 256,
@@ -256,8 +256,8 @@ export const LogStreamConfigSchema = z.object({
   /** Soft ingest rate limit per stream per minute (429 + Retry-After above it). */
   softRateLimitPerMinute: field
     .number({
-      label: "Soft rate limit",
-      description: "Ingest above this many lines per minute is answered with 429 (retry later).",
+      label: "Lines to accept per minute",
+      description: "Senders are asked to try again later when more lines arrive.",
       unit: "lines/min",
       integer: true,
       min: 0,
@@ -275,14 +275,14 @@ export const LogStreamConfigSchema = z.object({
    */
   patternMiningScope: field
     .enum(["firstLine", "fullBody"], {
-      label: "Mine patterns from",
+      label: "Find patterns in",
       labels: {
         firstLine: {
           label: "First line only",
           description:
-            "Keeps stack traces and multi-line dumps from splitting into one pattern per variation. Bodies whose first line is only an opening bracket are mined in full.",
+            "Best for errors with a stack trace: they stay one pattern.",
         },
-        fullBody: { label: "Full body", description: "Every line of the body is mined." },
+        fullBody: { label: "The whole message", description: "Every line of the message counts." },
       },
       style: "segmented",
       section: "pattern-mining",
@@ -760,6 +760,18 @@ export const ImportantEventSchema = z.object({
   createdAt: z.date(),
 });
 export type ImportantEvent = z.infer<typeof ImportantEventSchema>;
+
+const PatternEventDetailSchema = z.object({ template: z.string().min(1) });
+
+/** The text of the pattern an event is about, when the event carries one. */
+export function patternTextOf({
+  event,
+}: {
+  event: Pick<ImportantEvent, "detail">;
+}): string | undefined {
+  const parsed = PatternEventDetailSchema.safeParse(event.detail);
+  return parsed.success ? parsed.data.template : undefined;
+}
 
 /** Input shape the backend recorder accepts (id/createdAt assigned at write). */
 export const RecordImportantEventSchema = z.object({

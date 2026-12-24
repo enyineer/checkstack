@@ -75,7 +75,6 @@ describe("createFlushExecutor", () => {
       lines: [line],
       config: DEFAULT_LOG_STREAM_CONFIG,
       now: new Date(60_000),
-      flushIntervalMs: 500,
     });
     // Classified in-process on the main-thread drain (no worker spawned).
     expect(plan.linesClassified).toBe(1);

@@ -37,7 +37,9 @@ function renderEditor({ canShare }: { canShare: boolean }) {
       isPublic: true,
     },
     "auth.getTeams": [{ id: "t2", name: "Platform" }],
-    "auth.canManageObjectAccess": { allowed: canShare },
+    "auth.listObjectRelationsBulk": { objects: [] },
+      "auth.resolveResourceNames": { names: {}, missing: [] },
+      "auth.canManageObjectAccess": { allowed: canShare },
     "auth.getMyTeams": { teams: [] },
   });
   return render(
@@ -64,16 +66,16 @@ describe("TeamAccessEditor: sharing controls follow the share verdict", () => {
 
   it("gives an Owner the add row, a role picker per team and the remove button", () => {
     renderEditor({ canShare: true });
-    expectPresent(screen().queryByLabelText("Add a team that can change this"));
+    expectPresent(screen().queryByLabelText("Add a team"));
     expectPresent(screen().queryByLabelText("Role for the team you add"));
     expectPresent(screen().queryByLabelText("Role of Payments"));
-    expectPresent(screen().queryByLabelText("Remove Payments access"));
+    expectPresent(screen().queryByLabelText("Remove Payments"));
     expect(screen().queryByTestId("team-access-readonly-note")).toBeNull();
   });
 
   it("shows a non-owner the role as a badge and says who to ask", () => {
     renderEditor({ canShare: false });
-    expect(screen().queryByLabelText("Add a team that can change this")).toBeNull();
+    expect(screen().queryByLabelText("Add a team")).toBeNull();
     expect(screen().queryByLabelText("Role of Payments")).toBeNull();
     expect(screen().getAllByText("Responder").length).toBeGreaterThan(0);
     const note = screen().getByTestId("team-access-readonly-note");
@@ -81,5 +83,52 @@ describe("TeamAccessEditor: sharing controls follow the share verdict", () => {
     // Responder one.
     expect(note.textContent).toContain("Core");
     expect(note.textContent).not.toContain("Payments");
+  });
+
+  it("lists the teams of its systems first and never says there is no team", () => {
+    harness.setApi("auth.api", {
+      useSession: () => ({ data: { user: { id: "me" } }, isPending: false }),
+    });
+    harness.setQueryData({
+      "auth.listObjectRelations": { teams: [], isPublic: true },
+      "auth.listObjectRelationsBulk": {
+        objects: [
+          {
+            objectId: "s1",
+            isPublic: true,
+            teams: [{ teamId: "t1", teamName: "Platform", relation: "owner" }],
+          },
+        ],
+      },
+      "auth.resolveResourceNames": { names: { s1: "postgres-primary" }, missing: [] },
+      "auth.getTeams": [{ id: "t1", name: "Platform" }, { id: "t2", name: "Payments" }],
+      "auth.canManageObjectAccess": { allowed: true },
+      "auth.getMyTeams": { teams: [] },
+    });
+    render(
+      <ToastProvider>
+        <ConfirmProvider>
+          <MemoryRouter>
+            <TeamAccessEditor
+              resourceType="incident.incident"
+              resourceId="i1"
+              expanded
+              compact
+              subject="this incident"
+              inheritedFrom={{
+                parentType: "catalog.system",
+                parentIds: ["s1"],
+                kind: "operational",
+              }}
+            />
+          </MemoryRouter>
+        </ConfirmProvider>
+      </ToastProvider>,
+    );
+    expectPresent(screen().getByText("Who can manage this"));
+    expectPresent(screen().getByText("Through postgres-primary: Platform (Owner)"));
+    expectPresent(screen().getByText("Add another team"));
+    expect(screen().queryByText(/No team/)).toBeNull();
+    expect(document.body.textContent).not.toMatch(/resource|global/i);
   });
 });

@@ -32,7 +32,7 @@ describe("pod visibility of a shared folder", () => {
       reports: [report("a", ["a"]), report("b", ["b"])],
     });
     expect(result.allVisible).toBe(false);
-    expect(result.warning).toContain("2 of 2");
+    expect(result.warning).toContain("missing on the others");
     expect(result.pods.find((p) => p.podId === "a")?.missingPodIds).toEqual([
       "b",
     ]);

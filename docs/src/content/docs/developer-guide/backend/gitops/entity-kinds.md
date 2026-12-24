@@ -157,7 +157,7 @@ Everything a contributing plugin imports lives in `@checkstack/gitops-backend-ap
 
 ## Who owns a kind name
 
-Kind names (`System`) and extension namespaces (`healthchecks`) are the vocabulary authors write in their git repositories, so they are NOT plugin-qualified: renaming them would rewrite users' manifests. Ownership is attributed instead. Every kind and extension records the plugin that registered it (shown on the Kind registry page), a second registration of the same `apiVersion` and `kind` (or the same extension namespace on one kind) throws at boot naming both plugins, and an extension namespace that equals a field of the base kind's own `spec` throws too (it would silently replace that field).
+Kind names (`System`) and extension namespaces (`healthchecks`) are the vocabulary authors write in their git repositories, so they are NOT plugin-qualified: renaming them would rewrite users' manifests. Ownership is attributed instead. Every kind and extension records the plugin that registered it (shown on the GitOps file reference page), a second registration of the same `apiVersion` and `kind` (or the same extension namespace on one kind) throws at boot naming both plugins, and an extension namespace that equals a field of the base kind's own `spec` throws too (it would silently replace that field).
 
 ### Reserved first-party namespace
 
@@ -231,7 +231,7 @@ updateSystem: proc({
 })
 ```
 
-`kind` is the GitOps kind, `idParam` the input field holding the managed entity's id. The pipeline asks `coreServices.gitopsLock` (provided by gitops-backend) and throws FORBIDDEN `"<kind> is managed by GitOps and cannot be modified manually."` for a locked object, after authorization and before the handler. Never hand-write the check in a handler. Test each declared procedure both ways, locked (FORBIDDEN, handler untouched) and unlocked (handler reached); `core/catalog-backend/src/gitops-lock.test.ts` shows the table form with a coverage assertion that the cases equal exactly the procedures declaring `meta.gitops`.
+`kind` is the GitOps kind, `idParam` the input field holding the managed entity's id. The pipeline asks `coreServices.gitopsLock` (provided by gitops-backend) and throws FORBIDDEN `"<kind> is managed in Git. Change it in the repository."` for a locked object, after authorization and before the handler. Never hand-write the check in a handler. Test each declared procedure both ways, locked (FORBIDDEN, handler untouched) and unlocked (handler reached); `core/catalog-backend/src/gitops-lock.test.ts` shows the table form with a coverage assertion that the cases equal exactly the procedures declaring `meta.gitops`.
 
 ### `EntityKindDefinition<TSpec>`
 
@@ -240,12 +240,12 @@ updateSystem: proc({
 | `apiVersion` | `string` | API version (e.g., `"checkstack.io/v1"`) |
 | `kind` | `string` | Unique kind name (e.g., `"System"`, `"Healthcheck"`) |
 | `label` | `Text` | Name people read for the kind. Required |
-| `description`, `icon` | `Text`, `PluginIcon` | Optional sentence (default `docs.summary`) and icon for the Kind registry |
+| `description`, `icon` | `Text`, `PluginIcon` | Optional sentence (default `docs.summary`) and icon for the GitOps file reference |
 | `deleteProcedure` | `ProcedureWithMeta` | Required together with `delete`: the API procedure that deletes the same object |
 | `specSchema` | `z.ZodType<unknown, TSpec>` | Zod schema for the `spec` section; `TSpec` is its INPUT type (`z.input<typeof schema>`) |
 | `reconcile` | `(params) => Promise<{ entityId }>` | Create/update handler |
 | `delete` | `(params) => Promise<void>` | Optional cleanup handler |
-| `docs` | `KindDocsInput` | Self-documentation shown in the Kind registry, the docs and to AI agents (see [Documenting a kind](#documenting-a-kind)) |
+| `docs` | `KindDocsInput` | Self-documentation shown in the GitOps file reference, the docs and to AI agents (see [Documenting a kind](#documenting-a-kind)) |
 | `readAccess` | `AccessRule` | The read rule of the object the kind manages (for example `catalogAccess.system.read`). Provenance of the kind is shown only to callers who can read the object; without it only `gitops.provider.read` holders see it. Every shipped kind declares it |
 | `validate` | `(params) => KindSpecIssue[]` | Optional semantic checks that need live data; shared by sync and the validator |
 
@@ -408,7 +408,7 @@ The provenance procedures (`getProvenance`, `listProvenance`, `listSyncedProvena
 
 This enables:
 - **Locking**: Resources managed by GitOps are locked from manual editing in the UI.
-- **Orphan detection**: When a YAML file is removed, the orphaned provenance record enables cleanup (automatic or manual, based on the provider's deletion policy).
+- **Removed files**: When a YAML file is removed, its provenance record gets the status `orphaned` (**No longer in Git** on the Sync status tab), which enables cleanup (automatic or manual, based on the provider's deletion policy).
 
 ### Sync history
 
@@ -419,7 +419,7 @@ Next to the current provenance row, GitOps keeps a per-entity **sync history** i
 | `created` | The first successful reconcile of an entity (also when a previously failing first create finally applies). |
 | `updated` | The content hash changed, or the same content finally applied after a failed reconcile. |
 | `failed` | A reconcile failed. A broken file retried every sync interval is recorded once, until its content or error message changes. |
-| `deleted` | The entity was deleted because its source file disappeared (auto deletion policy, or a confirmed orphan deletion). |
+| `deleted` | The entity was deleted because its source file disappeared (auto deletion policy, or a person who deleted it on the Sync status tab). |
 
 A resync of an unchanged, synced entity is never an event. History is bounded: each entity keeps its newest 50 events, older ones are pruned when a new event is appended. Writing history never fails a sync; an error is logged and the provenance row stays the source of truth.
 
@@ -525,7 +525,7 @@ reconcile: async ({ entity, existingEntityId, context }) => {
 
 ## Documenting a kind
 
-A kind explains itself. Put the documentation on the definition, in the same module as the schema, so the Kind registry, the generated JSON Schemas, the docs and the AI tools all read one source. Add `.describe()` to every field of the spec schema: those descriptions become the field reference.
+A kind explains itself. Put the documentation on the definition, in the same module as the schema, so the GitOps file reference, the generated JSON Schemas, the docs and the AI tools all read one source. Add `.describe()` to every field of the spec schema: those descriptions become the field reference.
 
 ```typescript
 import type { KindDocsInput } from "@checkstack/gitops-backend-api";
@@ -597,17 +597,17 @@ GitOps publishes the JSON Schema of every kind over plain HTTP (not RPC, so neve
 | `/api/gitops/v1/schemas/checkstack.json` | A document of any kind (use it for multi-document files) |
 | `/api/gitops/v1/schemas/<Kind>.json` | One kind, including the extension namespaces installed on the instance |
 
-Add a modeline at the top of a file (the Kind registry shows the exact line per kind) and VS Code with the YAML extension validates and completes while you type:
+Add a modeline at the top of a file (the GitOps file reference shows the exact line per kind) and VS Code with the YAML extension validates and completes while you type:
 
 ```yaml
 # yaml-language-server: $schema=https://checkstack.example.com/api/gitops/v1/schemas/checkstack.json
 ```
 
-The schemas are closed (`additionalProperties: false`), so a typo is flagged in the editor. Polymorphic config variants (a strategy or action config) are not part of the editor schema; they are listed in the Kind registry.
+The schemas are closed (`additionalProperties: false`), so a typo is flagged in the editor. Polymorphic config variants (a strategy or action config) are not part of the editor schema; they are listed in the GitOps file reference.
 
-## Kind registry page
+## GitOps file reference
 
-The **Kind registry** page (**Settings > Personal > Developer tools > Kind registry**, `/settings/developer/kind-registry`) is the live reference for every kind registered on the instance. It has an overview (repository layout, multi-document files, apply order, secrets, drift and orphans), a searchable list of kinds grouped by plugin, a page per kind (about, fields, examples, extensions, variants, editor setup) with deep links such as `?kind=System&tab=fields`, and a **Validate YAML** panel that calls `gitops.validateManifest`.
+The **GitOps file reference** page (**Settings > Personal > Developer tools > GitOps file reference**, `/settings/developer/kind-registry`) is the live reference for every kind registered on the instance. It has an overview (repository layout, multi-document files, apply order, secrets, drift and removed files), a searchable list of kinds grouped by plugin, a page per kind (about, fields, examples, extensions, variants, editor setup) with deep links such as `?kind=System&tab=fields`, and a **Validate YAML** panel that calls `gitops.validateManifest`.
 
 Access is controlled by the `gitops.kinds.read` access rule (granted to all authenticated users by default).
 
@@ -648,7 +648,7 @@ For a complete kind and its registration, read [`catalog-gitops-kinds.ts`](https
 
 When a kind's `spec` has a field whose shape depends on a sibling
 discriminator value (a strategy id, an event id, an action id), register
-per-variant documentation so the Kind Registry Browser and GitOps editor
+per-variant documentation so the GitOps file reference and GitOps editor
 can show the correct schema for the chosen variant. Each entry targets a
 `fieldPath` and may be `conditions`-gated on the selected variant of
 another field.

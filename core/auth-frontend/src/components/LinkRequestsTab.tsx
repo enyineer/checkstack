@@ -1,4 +1,3 @@
-import { countLabel } from "@checkstack/common";
 import React, { useState } from "react";
 import { Check, X } from "lucide-react";
 import {
@@ -23,10 +22,11 @@ import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   AuthApi,
   type AccountLinkRequest,
-  type IdentityAuditAction,
   type LinkRequestStatus,
 } from "@checkstack/auth-common";
 import {
+  accountHistorySentence,
+  linkAccountsQuestion,
   decisionToastText,
   decidableRequestIds,
 } from "./link-requests.logic";
@@ -36,23 +36,6 @@ const STATUS_PILL = {
   approved: { status: "up", label: "Approved" },
   denied: { status: "neutral", label: "Denied" },
 } as const;
-
-const AUDIT_LABEL: Record<IdentityAuditAction, string> = {
-  "email-marked-verified": "Marked email verified",
-  "link-request-approved": "Approved link request",
-  "link-request-denied": "Denied link request",
-  "link-request-approved-by-owner": "Account owner approved a link request with a code",
-  "link-request-reported-not-me": "Account owner reported a link request as not theirs",
-  "sign-in-method-connected": "Connected a sign-in method",
-  "linked-invited-user": "Invited user signed in for the first time",
-  "password-login-re-enabled": "Re-enabled password login (break-glass)",
-  "admin-set-password-removed":
-    "Took over an account from its administrator-set password (password, sessions and tokens revoked)",
-  "email-deduplicated": "Renamed a duplicate email address (case variant)",
-  "channel-identity-vouched": "Vouched a channel identity for a user",
-  "channel-identity-disconnected": "Disconnected a channel identity",
-  "team-sync-applied": "Applied a directory team sync",
-};
 
 /**
  * Settings > Teams and access > Link requests: external sign-ins whose email
@@ -75,7 +58,7 @@ export const LinkRequestsTab: React.FC = () => {
     {
       toast: {
         ok: ({ results }) => decisionToastText({ results }),
-        fail: "Could not decide the link requests",
+        fail: "Could not save your decision",
       },
     },
   );
@@ -93,13 +76,7 @@ export const LinkRequestsTab: React.FC = () => {
   }) => {
     if (ids.length === 0) return;
     if (decision === "approve") {
-      const confirmed = await confirm.confirmAction({
-        action: "approve",
-        type: ids.length === 1 ? "link request" : "link requests",
-        name: ids.length === 1 ? "this link request" : countLabel({ count: ids.length, singular: "link request" }),
-        effect:
-          "The external account can then sign in as this person. Only approve when you know it belongs to them: a matching email is not proof.",
-      });
+      const confirmed = await confirm.confirmAction(linkAccountsQuestion({ count: ids.length }));
       if (!confirmed) return;
     }
     decideMutation.mutate(
@@ -119,7 +96,7 @@ export const LinkRequestsTab: React.FC = () => {
     },
     name: {
       id: "external",
-      nameOf: "External sign-in",
+      nameOf: "Outside account",
       text: (r) => r.assertedEmail,
       description: (r) => r.assertedName ?? undefined,
     },
@@ -189,9 +166,8 @@ export const LinkRequestsTab: React.FC = () => {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Checkstack never connects a sign-in to an existing account because the
-        email matches. Approve a request only when you know the external account
-        belongs to that person.
+        Somebody signed in from outside with an email that already belongs to an
+        account here. Approve only when you know it is the same person.
       </p>
       {requestsRead.state === "error" ? (
         <QueryErrorState
@@ -257,7 +233,7 @@ export const LinkRequestsTab: React.FC = () => {
             <EmptyState
               footprint="inline"
               title={`No ${status} link requests`}
-              description="Requests appear here when someone asks to link a sign-in method to an existing account."
+              description="Requests appear here when somebody signs in from outside with an email that already belongs to an account here."
             />
           }
         />
@@ -265,12 +241,12 @@ export const LinkRequestsTab: React.FC = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle>Identity audit log</CardTitle>
+          <CardTitle>Account history</CardTitle>
         </CardHeader>
         <CardContent>
           <QueryBoundary
             query={auditRead}
-            resource="the identity audit log"
+            resource="the account history"
             loading={
               <div className="flex justify-center py-4">
                 <LoadingSpinner />
@@ -280,8 +256,8 @@ export const LinkRequestsTab: React.FC = () => {
             empty={
               <EmptyState
                 footprint="inline"
-                title="No identity changes yet"
-                description="Sign-in links, role changes and similar events are listed here."
+                title="Nothing happened yet"
+                description="Linked accounts and confirmed emails are listed here."
               />
             }
           >
@@ -293,11 +269,11 @@ export const LinkRequestsTab: React.FC = () => {
                   className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2 text-sm"
                 >
                   <span>
-                    <span className="font-medium">
-                      {event.actorName ?? "Unknown user"}
-                    </span>{" "}
-                    {AUDIT_LABEL[event.action].toLowerCase()}
-                    {event.targetUserName ? ` for ${event.targetUserName}` : ""}
+                    {accountHistorySentence({
+                      action: event.action,
+                      actorName: event.actorName ?? undefined,
+                      targetName: event.targetUserName ?? undefined,
+                    })}
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {formatDateTime(event.createdAt)}

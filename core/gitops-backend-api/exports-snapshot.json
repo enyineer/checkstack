@@ -9,6 +9,7 @@
       "EntityKindExtensionDefinition": "interface",
       "FetchFn": "type",
       "GitOpsKindExtensionPoint": "interface",
+      "GitOpsManagedEntity": "interface",
       "GitOpsProviderPreviewArgs": "interface",
       "GitOpsProviderPreviewPlan": "type",
       "GitOpsProviderType": "interface",

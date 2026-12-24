@@ -83,7 +83,7 @@ test.describe("satellites", () => {
     ).toBeVisible();
     await expect(
       dialog.getByText(
-        /Register a satellite to run health checks from a remote location\./,
+        /A satellite runs health checks from another network\./,
       ),
     ).toBeVisible();
 
@@ -123,15 +123,21 @@ test.describe("satellites", () => {
       .click();
 
     // On success the dialog switches to the credentials view (it does not
-    // auto-close); the one-time token must be acknowledged via "Done".
+    // auto-close); the token that is shown once must be acknowledged.
     await expect(
-      dialog.getByRole("heading", { name: "Satellite created" }),
+      dialog.getByRole("heading", { name: "Copy your satellite token now" }),
     ).toBeVisible({ timeout: 30_000 });
 
     // The deploy command defaults to the standard image; picking "With browser"
     // switches both the seccomp extraction line and the run line to the
     // -browser image, and "Standard" switches back.
     const command = dialog.locator("pre");
+    // Everything is filled in: the address of this instance and the token.
+    const filledIn = (await command.textContent()) ?? "";
+    expect(filledIn).toMatch(/CHECKSTACK_CORE_URL='https?:\/\/[^'<>]+'/);
+    expect(filledIn).toMatch(/CHECKSTACK_SATELLITE_TOKEN='csat_[^']+'/);
+    // A new satellite has no container to remove.
+    await expect(command).not.toContainText("docker rm");
     await expect(command).toContainText("checkstack-satellite:latest");
     await expect(command).not.toContainText("checkstack-satellite-browser");
     await dialog.getByRole("radio", { name: "With browser" }).click();
@@ -149,7 +155,7 @@ test.describe("satellites", () => {
     expect((await dialog.boundingBox())!.width).toBe(browserWidth);
     if (process.env.SHOT_DIR) await dialog.screenshot({ path: `${process.env.SHOT_DIR}/sat-standard.png` });
 
-    await dialog.getByRole("button", { name: "Done" }).click();
+    await dialog.getByRole("button", { name: "I have saved it" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
     // Our namespaced satellite now appears in the list. Scoped to our own
@@ -157,6 +163,26 @@ test.describe("satellites", () => {
     await expect(satelliteName(page, SATELLITE_NAME)).toBeVisible({
       timeout: 30_000,
     });
+  });
+
+  test("replacing a token gives a full command with the new one", async ({ page }) => {
+    await page.goto("/settings/satellites", { waitUntil: "load", timeout: 30_000 });
+    const row = listRow({ page, text: SATELLITE_NAME });
+    await row.getByRole("button", { name: `More actions for ${SATELLITE_NAME}` }).click();
+    await page.getByRole("menuitem", { name: "Replace token" }).click();
+    const question = page.getByRole("dialog", { name: `Replace the token of ${SATELLITE_NAME}?` });
+    await question.getByRole("button", { name: "Replace token" }).click();
+
+    const dialog = page.getByRole("dialog", { name: "Copy your satellite token now" });
+    const command = dialog.locator("pre");
+    await expect(command).toContainText("docker rm -fv checkstack-satellite");
+    const filledIn = (await command.textContent()) ?? "";
+    expect(filledIn).toMatch(/CHECKSTACK_CORE_URL='https?:\/\/[^'<>]+'/);
+    const token = /CHECKSTACK_SATELLITE_TOKEN='(csat_[^']+)'/.exec(filledIn)?.[1];
+    expect(token).toBeTruthy();
+    await expect(dialog.getByText(token!, { exact: true })).toBeVisible();
+    await dialog.getByRole("button", { name: "I have saved it" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
   test("a satellite row shows its name and region, never its id, and the region stays on one line", async ({

@@ -83,9 +83,9 @@ export const ExplainResultView: React.FC<{ model: CheckerResultModel }> = ({
       )}
 
       {model.cheapestFix && (
-        <section aria-label="Cheapest fix">
+        <section aria-label="How to allow it">
           <Subheading headingLevel={4} className="mb-1">
-            Cheapest fix
+            How to allow it
           </Subheading>
           <p className="rounded-md border border-border-strong bg-card px-3 py-2 text-sm text-foreground">
             {model.cheapestFix}

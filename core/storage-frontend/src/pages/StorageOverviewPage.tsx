@@ -1,6 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router";
-import { extractErrorMessage, resolveRoute, countLabel, CHANGES_SAVED } from "@checkstack/common";
+import { resolveRoute, countLabel } from "@checkstack/common";
 import { usePluginClient, wrapInSuspense } from "@checkstack/frontend-api";
 import {
   StorageApi,
@@ -14,7 +14,6 @@ import {
   AlertContent,
   AlertDescription,
   AlertTitle,
-  LoadingSpinner,
   QueryBoundary,
   SettingsPageLayout,
   SettingsSection,
@@ -27,10 +26,16 @@ import { UsageSection } from "../components/UsageSection";
 import { VisibilitySection } from "../components/VisibilitySection";
 import {
   anyMoveRunning,
+  cleanUpResult,
   movePending,
+  NEW_FILES_ONLY,
+  sharedFolders,
   sizeClassLabel,
+  storageOptionName,
   storedObjects,
 } from "../storage.logic";
+import { useChooseStorage, type FailedChoice } from "../useChooseStorage";
+import { FailedChoiceAlert } from "../components/FailedChoiceAlert";
 
 const POLL_MS = 2000;
 
@@ -42,10 +47,10 @@ const OverviewBody: React.FC<{ overview: StorageOverview }> = ({
   const confirm = useConfirm();
   const [notice, setNotice] = React.useState<string>();
 
-  const select = client.selectAdapter.useGatedMutation({
-    toast: { ok: CHANGES_SAVED },
-  });
+  const choice = useChooseStorage();
+  const [failedChoice, setFailedChoice] = React.useState<FailedChoice>();
   const move = client.startMove.useGatedMutation({
+    toast: { fail: "Could not start the move" },
     onSuccess: (result) => {
       setNotice(
         result.started
@@ -55,21 +60,9 @@ const OverviewBody: React.FC<{ overview: StorageOverview }> = ({
     },
   });
   const cleanUp = client.runGc.useGatedMutation({
-    onSuccess: ({ results }) => {
-      const deleted = results.reduce((sum, entry) => sum + entry.deleted, 0);
-      const reclaimed = results.reduce(
-        (sum, entry) => sum + entry.bytesReclaimed,
-        0,
-      );
-      const skipped = results.find((entry) => !entry.ran);
-      setNotice(
-        skipped && deleted === 0
-          ? (skipped.reason ?? "Nothing was cleaned up.")
-          : `Clean-up deleted ${deleted} ${deleted === 1 ? "file" : "files"} (${formatBytes(reclaimed)}).`,
-      );
-    },
+    onSuccess: ({ results }) => setNotice(cleanUpResult({ results })),
   });
-  const canChange = select.allowed;
+  const canChange = choice.allowed;
 
   const goSetup = ({ adapterId }: { adapterId: string }) =>
     void navigate(resolveRoute(storageRoutes.routes.adapter, { adapterId }));
@@ -82,16 +75,13 @@ const OverviewBody: React.FC<{ overview: StorageOverview }> = ({
     adapterId: string | null;
   }) => {
     setNotice(undefined);
+    setFailedChoice(undefined);
     const adapter = overview.adapters.find((entry) => entry.id === adapterId);
     if (adapter && !adapter.configured) {
       goSetup({ adapterId: adapter.id });
       return;
     }
-    try {
-      await select.mutateAsync({ sizeClass, adapterId });
-    } catch (error) {
-      setNotice(extractErrorMessage(error, "The choice could not be saved."));
-    }
+    setFailedChoice(await choice.choose({ sizeClass, adapter: adapter ?? null }));
   };
 
   const onMove = async ({ sizeClass }: { sizeClass: StorageSizeClass }) => {
@@ -100,35 +90,26 @@ const OverviewBody: React.FC<{ overview: StorageOverview }> = ({
     const target = overview.classes.find(
       (entry) => entry.sizeClass === sizeClass,
     )?.adapterId;
+    if (!target) return;
     const confirmed = await confirm.confirmAction({
       action: "move",
       type: "files",
       name: sizeClassLabel({ sizeClass }).toLowerCase(),
-      effect: `${countLabel({ count: pending.objects, singular: "file" })} (${formatBytes(pending.bytes)}) ${pending.objects === 1 ? "is" : "are"} copied to ${target}. Each file is checked before the old copy is deleted, and files stay readable while they move.`,
+      effect: `${countLabel({ count: pending.objects, singular: "file" })} (${formatBytes(pending.bytes)}) ${pending.objects === 1 ? "is" : "are"} copied to ${storageOptionName({ adapters: overview.adapters, id: target })}. Each file is checked before the old copy is deleted, and files stay readable while they move.`,
     });
     if (!confirmed) return;
-    try {
-      await move.mutateAsync({ sizeClass });
-    } catch (error) {
-      setNotice(extractErrorMessage(error, "The move could not start."));
-    }
+    move.mutate({ sizeClass });
   };
 
   const onCleanUp = async ({ namespace }: { namespace: NamespaceInfo }) => {
     setNotice(undefined);
-    const confirmed = await confirm.confirmAction({
+    await confirm.confirmAction({
       action: "cleanUp",
       type: "files",
       name: "unused files",
-      effect:
-        "Files that this feature no longer uses and that are older than the grace period (24 hours by default) are deleted. This cannot be undone.",
+      effect: `Files that ${namespace.title} stored more than 24 hours ago and no longer uses are deleted. This cannot be undone.`,
+      run: () => cleanUp.mutateAsync({ namespace: namespace.id }),
     });
-    if (!confirmed) return;
-    try {
-      await cleanUp.mutateAsync({ namespace: namespace.id });
-    } catch (error) {
-      setNotice(extractErrorMessage(error, "The clean-up failed."));
-    }
   };
 
   const inUse = new Map<string, string[]>();
@@ -140,6 +121,8 @@ const OverviewBody: React.FC<{ overview: StorageOverview }> = ({
     ]);
   }
 
+  const shared = sharedFolders({ visibility: overview.visibility });
+
   return (
     <div className="space-y-6">
       {notice && (
@@ -150,12 +133,19 @@ const OverviewBody: React.FC<{ overview: StorageOverview }> = ({
         </Alert>
       )}
 
+      {failedChoice && (
+        <FailedChoiceAlert
+          failed={failedChoice}
+          onSetup={() => goSetup({ adapterId: failedChoice.adapter.id })}
+        />
+      )}
+
       <SettingsSection
         id="classes"
         title="Where files are stored"
-        description="Each size class stores new files on one adapter. Existing files stay readable where they are until you move them."
+        description={NEW_FILES_ONLY}
       >
-        <div className="grid gap-3 p-4 lg:grid-cols-2">
+        <div className="grid gap-3 lg:grid-cols-2">
           {overview.classes.map((selection) => (
             <ClassCard
               key={selection.sizeClass}
@@ -185,7 +175,8 @@ const OverviewBody: React.FC<{ overview: StorageOverview }> = ({
                 sizeClass: selection.sizeClass,
               })}
               canChange={canChange}
-              busy={select.isPending || move.isPending}
+              busy={choice.pending || move.isPending}
+              testing={choice.testing}
               onSelect={(args) => void onSelect(args)}
               onMove={(args) => void onMove(args)}
               onSetup={goSetup}
@@ -194,27 +185,21 @@ const OverviewBody: React.FC<{ overview: StorageOverview }> = ({
         </div>
       </SettingsSection>
 
-      {overview.visibility.length > 0 && (
+      {shared.length > 0 && (
         <SettingsSection
           id="visibility"
-          title="Instances and shared folders"
-          description="A local folder only works for several instances when all of them mount the same volume. Every instance reports what it can see."
+          title="Shared folder"
+          description="With several servers, a local folder only works when all of them use the same one. Every server reports which others it can see."
         >
-          <div className="p-4">
-            <VisibilitySection
-              visibility={overview.visibility}
-              adapters={overview.adapters}
-            />
-          </div>
+          <VisibilitySection visibility={shared} adapters={overview.adapters} />
         </SettingsSection>
       )}
 
       <SettingsSection
         id="usage"
-        title="Usage by feature"
-        description="What each feature keeps, on which adapter, and the clean-up of files nothing uses anymore."
+        title="What is stored"
+        description="How much each feature stores and where."
       >
-        <div className="p-4">
           {overview.namespaces.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               No feature has stored a file yet.
@@ -228,22 +213,19 @@ const OverviewBody: React.FC<{ overview: StorageOverview }> = ({
               onCleanUp={(args) => void onCleanUp(args)}
             />
           )}
-        </div>
       </SettingsSection>
 
       <SettingsSection
         id="adapters"
-        title="Adapter library"
-        description="Every adapter installed on this instance, with what it needs and what it costs."
+        title="Storage options"
+        description="Every place that can store files, with what it needs."
       >
-        <div className="p-4">
           <AdapterLibrary
             adapters={overview.adapters}
             inUse={inUse}
             canChange={canChange}
             onSetup={goSetup}
           />
-        </div>
       </SettingsSection>
     </div>
   );
@@ -264,7 +246,7 @@ const OverviewContent: React.FC = () => {
       <QueryBoundary
         query={overviewQuery}
         resource="storage"
-        loading={<LoadingSpinner />}
+        kind="cards"
         denied={
           <Alert tone="warning">
             <AlertContent>

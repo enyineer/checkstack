@@ -208,7 +208,7 @@ export function TracesSignalsTab({
     name: {
       id: "trace",
       text: (row) =>
-        `${row.rootServiceName ?? "unknown service"} ${row.rootSpanName ?? "unnamed span"}`,
+        `${row.rootServiceName ?? "unknown service"} ${row.rootSpanName ?? "without a name"}`,
     },
     status: {
       value: (row) => ({
@@ -248,7 +248,7 @@ export function TracesSignalsTab({
       },
       {
         id: "spans",
-        header: "Spans",
+        header: "Steps",
         priority: "low",
         card: false,
         width: "6rem",
@@ -288,7 +288,7 @@ export function TracesSignalsTab({
   }
 
   if (searchData && searchData.streams.length === 0) {
-    return <NoStreamsState kind="trace" />;
+    return <NoStreamsState signal="traces" />;
   }
 
   return (

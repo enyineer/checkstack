@@ -9,7 +9,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 ## Listings
 
-- [Frontend slots](/checkstack/developer-guide/reference/extension-catalog/all-slots/): 73 definitions, one line each.
+- [Frontend slots](/checkstack/developer-guide/reference/extension-catalog/all-slots/): 74 definitions, one line each.
 - [Backend extension points](/checkstack/developer-guide/reference/extension-catalog/all-extension-points/): 69 definitions, one line each.
 
 ## Plugins
@@ -46,7 +46,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 - [status-page](/checkstack/developer-guide/reference/extension-catalog/status-page/): 4 slots, 0 extension points
 - [status-page-backend-api](/checkstack/developer-guide/reference/extension-catalog/status-page-backend-api/): 0 slots, 1 extension point
 - [storage-backend-api](/checkstack/developer-guide/reference/extension-catalog/storage-backend-api/): 0 slots, 1 extension point
-- [telemetry](/checkstack/developer-guide/reference/extension-catalog/telemetry/): 2 slots, 0 extension points
+- [telemetry](/checkstack/developer-guide/reference/extension-catalog/telemetry/): 3 slots, 0 extension points
 - [telemetry-backend-api](/checkstack/developer-guide/reference/extension-catalog/telemetry-backend-api/): 0 slots, 3 extension points
 - [tips](/checkstack/developer-guide/reference/extension-catalog/tips/): 1 slot, 0 extension points
 - [tips-backend-api](/checkstack/developer-guide/reference/extension-catalog/tips-backend-api/): 0 slots, 1 extension point

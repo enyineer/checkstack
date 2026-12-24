@@ -10,8 +10,8 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  *    mailto link;
  *  - a "License" card naming the Elastic License 2.0 (ELv2);
  *  - a "Version information" card that fetches `/api/about` and renders the
- *    "Checkstack core" version as a `v<version>` badge plus a loaded-plugins
- *    table.
+ *    release as a `v<version>` badge, the number of plugins and the plugins
+ *    somebody installed.
  *
  * The settings shell renders the page title as the `<h1>` and `CardTitle` as an
  * `<h3>`, so these assertions are role + level based. The core version is

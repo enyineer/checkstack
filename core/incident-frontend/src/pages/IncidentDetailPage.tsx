@@ -393,6 +393,12 @@ const IncidentDetailPageContent: React.FC = () => {
             resourceId={incident.id}
             compact
             expanded
+            subject="this incident"
+            inheritedFrom={{
+              parentType: catalogResourceTypes.system,
+              parentIds: incident.systemIds,
+              kind: "operational",
+            }}
           />
         )}
       </div>

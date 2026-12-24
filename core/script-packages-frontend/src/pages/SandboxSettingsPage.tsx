@@ -1,147 +1,91 @@
 import React from "react";
+import { CHANGES_SAVED } from "@checkstack/common";
 import {
-  usePluginClient,
-  accessApiRef,
   readyData,
-  useApi,
+  usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
 import {
   ScriptPackagesApi,
-  scriptSandboxAccess,
   sandboxFormValueToPolicyInput,
   sandboxPolicyForm,
   sandboxPolicyToFormValue,
 } from "@checkstack/script-packages-common";
 import {
-  SettingsPageLayout,
-  Alert,
-  AlertTitle,
-  AlertDescription,
-  LoadingSpinner,
   QueryErrorState,
   SchemaForm,
+  SettingsPageLayout,
   useEditorForm,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
 import { DEFAULT_SANDBOX_FORM } from "./sandbox-settings.logic";
+
+const TITLE = "Script safety";
 
 const SettingsContent: React.FC = () => {
   const client = usePluginClient(ScriptPackagesApi);
-  const accessApi = useApi(accessApiRef);
-  const { allowed, loading: accessLoading } = accessApi.useAccess(
-    scriptSandboxAccess.manage,
-  );
+  const saveMutation = client.setSandboxPolicy.useGatedMutation({
+    toast: {
+      ok: `${CHANGES_SAVED} Every server and every connected satellite uses them now.`,
+      fail: "Could not save script safety",
+    },
+  });
 
-  const setMutation = client.setSandboxPolicy.useMutation();
-
-  // Seeded once per persisted version. The mutation invalidates the query on
-  // success, so a fresh `dataUpdatedAt` re-seeds the form. Until the query
-  // resolves the editor holds the fail-closed seed default.
-  // gcTime 0: the form seeds once from this read (see query-invalidation).
+  // gcTime 0: the form seeds once from this read (see query-invalidation). A
+  // save invalidates it, so a fresh `dataUpdatedAt` seeds the form again.
   const policyRead = client.getSandboxPolicy.useGatedQuery(undefined, {
     gcTime: 0,
   });
   const policyUpdatedAt =
     policyRead.state === "ready" ? policyRead.dataUpdatedAt : 0;
-  const {
-    form,
-    setForm,
-    data: policy,
-  } = useEditorForm({
+  const { form, setForm, data: policy } = useEditorForm({
     data: readyData(policyRead),
     key: () => policyUpdatedAt,
     toForm: sandboxPolicyToFormValue,
     initial: DEFAULT_SANDBOX_FORM,
   });
-  const [error, setError] = React.useState<string | null>(null);
-  const [saved, setSaved] = React.useState(false);
 
-  if (accessLoading) return <LoadingSpinner />;
-  if (!allowed) {
-    return (
-      <SettingsPageLayout title="Script sandbox" allowed={false} loading={false}>
-        {null}
-      </SettingsPageLayout>
-    );
-  }
-
-  if (policyRead.state === "denied") {
-    return (
-      <SettingsPageLayout title="Script sandbox" allowed={false} loading={false}>
-        {null}
-      </SettingsPageLayout>
-    );
-  }
-  // A failed read must never open the editor on the fail-closed seed: saving
-  // it would overwrite the stored policy with the default.
+  // A failed read must never open the form on its safe defaults: saving them
+  // would replace what is stored.
   if (policyRead.state === "error") {
     return (
-      <SettingsPageLayout title="Script sandbox">
+      <SettingsPageLayout title={TITLE}>
         <QueryErrorState
           error={policyRead.error}
           onRetry={() => void policyRead.refetch()}
-          resource="the sandbox policy"
+          resource="script safety settings"
         />
       </SettingsPageLayout>
     );
   }
-  // Wait for the durable policy before showing the editor so a stored custom
-  // policy never flashes the fail-closed seed.
-  if (policyRead.state !== "ready") return <LoadingSpinner />;
-
-  const stored = policy ? sandboxPolicyToFormValue(policy) : DEFAULT_SANDBOX_FORM;
+  const stored = policy ? sandboxPolicyToFormValue(policy) : undefined;
 
   return (
-    <SettingsPageLayout title="Script sandbox">
-      <div className="space-y-6">
-        {error && (
-          <Alert tone="danger">
-            <AlertTitle>Something went wrong</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        )}
-        {saved && (
-          <Alert tone="success">
-            <AlertTitle>Saved</AlertTitle>
-            <AlertDescription>
-              The script sandbox policy was updated. It applies to every script
-              Checkstack runs, and connected satellites receive it right away.
-            </AlertDescription>
-          </Alert>
-        )}
-
+    <SettingsPageLayout
+      title={TITLE}
+      allowed={policyRead.state !== "denied"}
+      loading={stored === undefined && policyRead.state !== "denied"}
+    >
+      {stored && (
         <SchemaForm
           form={sandboxPolicyForm}
           value={form}
-          onValueChange={(next) => {
-            setSaved(false);
-            setForm(next);
-          }}
+          onValueChange={setForm}
           initialValue={stored}
           onDiscard={() => setForm(stored)}
           idPrefix="sandbox"
           card
+          requireChanges
           onSubmit={async (parsed) => {
-            setError(null);
-            setSaved(false);
-            try {
-              await setMutation.mutateAsync(sandboxFormValueToPolicyInput(parsed));
-              setSaved(true);
-            } catch (error_) {
-              setError(extractErrorMessage(error_));
-              throw error_;
-            }
+            await saveMutation.mutateAsync(sandboxFormValueToPolicyInput(parsed));
           }}
         />
-      </div>
+      )}
     </SettingsPageLayout>
   );
 };
 
 /**
- * Admin Settings -> Script Sandbox page. Edits the single, cluster-wide global
- * script-sandbox policy. Gated by the dedicated `script-sandbox.manage`
- * permission (distinct from `script-packages.manage`).
+ * Settings > Script packages > Script safety: the one policy that says what
+ * every script may do. Gated by its own `script-sandbox.manage` permission.
  */
 export const SandboxSettingsPage = wrapInSuspense(SettingsContent);

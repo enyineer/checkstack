@@ -37,8 +37,9 @@
       "pluginManagerRoutes": "const",
       "pluginManagerSettingsPage": "const",
       "pluginMetadata": "const",
-      "pluginOriginLabel": "function",
-      "uninstallPreviewSchema": "const"
+      "pluginTitle": "function",
+      "uninstallPreviewSchema": "const",
+      "versionText": "function"
     },
     "./host": {
       "pluginmanagerCapabilities": "const"

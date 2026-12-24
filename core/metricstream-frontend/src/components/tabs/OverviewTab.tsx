@@ -1,4 +1,5 @@
-import { currentRatePerMinute } from "@checkstack/telemetry-common";
+import { STREAM_FACT_LABELS } from "@checkstack/telemetry-common";
+import { AddSourceHint } from "@checkstack/telemetry-frontend";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { countLabel } from "@checkstack/common";
 import {
@@ -21,6 +22,7 @@ import {
   seriesUsageTone,
   seriesUsagePercent,
 } from "../../lib/usage-tone";
+import { currentValuesPerMinute } from "../../lib/current-rate";
 import { MetricQuickChart } from "../MetricQuickChart";
 import { ImportantEventsTimeline } from "../ImportantEventsTimeline";
 
@@ -42,6 +44,7 @@ export function OverviewTab({ streamId }: OverviewTabProps) {
 
   return (
     <div className="space-y-6">
+      <AddSourceHint signal="metrics" streamId={streamId} />
       {/* A failed overview read shows the error, never zeroed tiles. */}
       <QueryBoundary
         query={overviewRead}
@@ -91,16 +94,15 @@ function OverviewTiles({ overview }: { overview: StreamOverview }) {
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       <>
         <StatTile
-          label="Data points per minute"
+          // Five tiles in two columns: the first takes a row, so none is left alone.
+          className="col-span-2 lg:col-span-1"
+          label={STREAM_FACT_LABELS.valuesPerMinute}
           value={formatNumber(
-            currentRatePerMinute({
-              rate: activity?.approxDatapointsPerMinute,
-              lastReceivedAt: activity?.lastReceivedAt,
-            }),
+            currentValuesPerMinute({ activity }),
           )}
         />
         <StatTile
-          label="Last received"
+          label={STREAM_FACT_LABELS.lastReceived}
           value={
             activity?.lastReceivedAt
               ? formatRelativeTime(activity.lastReceivedAt)
@@ -108,8 +110,8 @@ function OverviewTiles({ overview }: { overview: StreamOverview }) {
           }
         />
         <StatTile
-          label="Metric series in use"
-          hoverTitle="How many different metric series this stream stores, out of the number it allows."
+          label="Series used"
+          hoverTitle="How many different series (a metric with its labels) this stream stores, out of the number it allows."
           value={`${formatNumber(seriesCount)} of ${formatNumber(seriesCap)}`}
           tone={seriesUsageTone(usageRatio)}
           footer={
@@ -125,14 +127,14 @@ function OverviewTiles({ overview }: { overview: StreamOverview }) {
           footer={
             droppedDatapoints > 0 ? (
               <span className="text-xs text-muted-foreground tabular-nums">
-                {countLabel({ count: droppedDatapoints, singular: "data point" })} not stored
+                {countLabel({ count: droppedDatapoints, singular: "value" })} not stored
               </span>
             ) : undefined
           }
         />
         <StatTile
-          label="Lost on the way"
-          hoverTitle="Data points lost while a satellite was disconnected from Checkstack."
+          label={STREAM_FACT_LABELS.notReceived}
+          hoverTitle="Values that were sent but never arrived, for example while a satellite had no connection."
           value={formatNumber(droppedInTransit)}
           tone={droppedInTransit > 0 ? "warning" : "neutral"}
         />

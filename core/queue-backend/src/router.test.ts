@@ -354,7 +354,7 @@ describe("Queue Router", () => {
           { context }
         )
       ).rejects.toThrow(
-        "Warning threshold must be less than critical threshold"
+        "The warning number must be lower than the critical number."
       );
     });
   });

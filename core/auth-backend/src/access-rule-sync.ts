@@ -39,7 +39,7 @@ export async function seedSystemRoles({
     {
       id: ANONYMOUS_ROLE_ID,
       name: "Anonymous Users",
-      description: "Access rules for unauthenticated (anonymous) users",
+      description: "What visitors who are not signed in can see",
     },
     {
       id: APPLICATIONS_ROLE_ID,

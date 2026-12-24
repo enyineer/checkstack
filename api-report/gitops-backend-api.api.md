@@ -35,9 +35,14 @@ type FetchFn = (input: RequestInfo | URL, init?: RequestInit) => Promise<Respons
 interface GitOpsKindExtensionPoint { register<TSpec>(definition: EntityKindDefinition<TSpec>): void; registerKindExtension<TExtensionSpec>(definition: EntityKindExtensionDefinition<TExtensionSpec>): void; registerSpecSchemaDocumentation(params: { apiVersion: string; kind: string; } & SpecSchemaDocumentation): void; registerSpecSchemaDocumentationProvider(provider: SpecSchemaDocumentationProvider): void; }
 ```
 
+### GitOpsManagedEntity
+```ts
+interface GitOpsManagedEntity { name: string; title?: string; isUnchanged: (args: { content: string; }) => boolean; }
+```
+
 ### GitOpsProviderPreviewArgs
 ```ts
-interface GitOpsProviderPreviewArgs extends ScraperOptions { managedEntityNames: readonly string[]; }
+interface GitOpsProviderPreviewArgs extends ScraperOptions { managedEntities: readonly GitOpsManagedEntity[]; }
 ```
 
 ### GitOpsProviderPreviewPlan

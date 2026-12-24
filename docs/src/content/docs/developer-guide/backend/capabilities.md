@@ -57,7 +57,7 @@ export function defineCapabilities<LocalKey extends string>(options: {
 
 ### Display names come from plugin metadata
 
-The group heading of a capability in the role editor, the Guest access page, the Access checker and every AI answer is the plugin's display name. Declare it once, in sentence case, as `title` on `definePluginMetadata` (for example `title: "Health checks"`, never a title-cased plugin id like "Healthcheck"). `defineCapabilities` copies it onto each capability as `pluginTitle` and `auth.getCapabilities` serves it, so the frontend keeps no label map. `bun run doctor` in your plugin (`bun run check:capabilities` in this repository) reports a plugin whose capabilities have no title.
+The group heading of a capability in the role editor, the Visitors page, the Access checker and every AI answer is the plugin's display name, unless the capability names its own `group`. Capabilities with the same heading share one group, whichever plugin they come from. Declare it once, in sentence case, as `title` on `definePluginMetadata` (for example `title: "Health checks"`, never a title-cased plugin id like "Healthcheck"). `defineCapabilities` copies it onto each capability as `pluginTitle` and `auth.getCapabilities` serves it, so the frontend keeps no label map. `bun run doctor` in your plugin (`bun run check:capabilities` in this repository) reports a plugin whose capabilities have no title.
 
 Resource types follow the same rule: give the resource a `label` and a `labelPlural` (both are required) and `auth.getResourceKinds` returns both, so a team page reads "Health checks" instead of a raw `healthcheck` id.
 
@@ -216,7 +216,7 @@ Escalation protection: a caller may only grant capabilities (and raw rules) they
 
 ### Guest presets
 
-`GUEST_ACCESS_PRESETS` in `@checkstack/auth-common` are named sets of guest-safe capabilities an admin applies to the Anonymous role in one step (Published pages only, Degraded systems, Status overview). They name capabilities by id. `auth-common` is a platform package and cannot import the domain `*-common` packages, so the ids are checked against the real registry by `bun run check:capabilities` in this repository:
+`GUEST_ACCESS_PRESETS` in `@checkstack/auth-common` are named sets of guest-safe capabilities an admin applies to the Anonymous role in one step (Published pages only, Systems and their health, Status overview). They name capabilities by id. `auth-common` is a platform package and cannot import the domain `*-common` packages, so the ids are checked against the real registry by `bun run check:capabilities` in this repository:
 
 ```ts
 import { GUEST_ACCESS_PRESETS, validateGuestPresets } from "@checkstack/auth-common";

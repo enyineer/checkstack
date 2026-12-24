@@ -563,7 +563,7 @@ describe("secrets router: deleteSecret is blocked while in use", () => {
     } catch (error) {
       message = (error as Error).message;
     }
-    expect(message).toContain("1 item(s) you cannot see");
+    expect(message).toContain("1 item you cannot see");
     expect(message).not.toContain("Orders DB");
     expect(names.has("OWNED")).toBe(true);
   });

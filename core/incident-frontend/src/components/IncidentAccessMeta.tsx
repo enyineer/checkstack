@@ -1,13 +1,15 @@
 import React from "react";
 import { ResourceManagedBy } from "@checkstack/auth-frontend";
+import { accessApiRef, useApi } from "@checkstack/frontend-api";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
+  incidentAccess,
   incidentResourceTypes,
   type IncidentWithSystems,
 } from "@checkstack/incident-common";
 
 /**
- * Incident's own filler for `IncidentDetailsSlot`: a read-only "who can change
+ * Incident's own filler for `IncidentDetailsSlot`: a read-only "who can manage
  * this" indicator for an incident. Built from auth's reusable
  * `ResourceManagedBy` and wired here (not in auth-frontend) so the platform
  * never imports the incident domain. Renders nothing when the incident is not
@@ -16,6 +18,13 @@ import {
 export const IncidentAccessMeta: React.FC<{ incident: IncidentWithSystems }> = ({
   incident,
 }) => {
+  const { canAccess } = useApi(accessApiRef).useResourceAccess({
+    accessRule: incidentAccess.incident.manage,
+    objectType: incidentResourceTypes.incident,
+    resourceIds: [incident.id],
+  });
+  // The page then shows the editor, which lists the same teams.
+  if (canAccess(incident.id)) return null;
   return (
     <ResourceManagedBy
       resourceType={incidentResourceTypes.incident}

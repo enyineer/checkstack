@@ -15,7 +15,7 @@ import {
   useSeedFormOnOpen,
   DialogCancel,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
+import { userFacingErrorText } from "@checkstack/common";
 import type { RoleDto } from "@checkstack/auth-common";
 import { sortRolesForAssignment } from "./access/role-order.logic";
 import { initialNewUserRoleIds } from "./access/new-user-roles.logic";
@@ -96,7 +96,7 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
       });
       onOpenChange(false);
     } catch (error) {
-      setSaveError(extractErrorMessage(error, "Could not create the user."));
+      setSaveError(userFacingErrorText({ error: error, fallback: "Could not create the user." }));
     } finally {
       setLoading(false);
     }
@@ -214,8 +214,7 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
                 <p className="text-xs text-muted-foreground">
                   New users get Viewer: they can see everything but change
                   nothing. Choose more or other roles to give them more. With
-                  no role ticked they only see what guests see, plus what their
-                  teams give them.
+                  no role ticked they only get what their teams give them.
                 </p>
               </fieldset>
             )}

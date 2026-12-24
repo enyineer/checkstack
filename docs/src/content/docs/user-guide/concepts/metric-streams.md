@@ -3,9 +3,9 @@ title: Metric streams
 description: Ingest metrics via OTLP, Prometheus scraping, or JSON, and assert on gauges, counter rates, and label-filtered series as health checks.
 ---
 
-A metric stream receives numeric metrics from your applications and infrastructure and turns them into something you can monitor. Checkstack aggregates every datapoint into per-minute series buckets and exposes the stream as a health-check type, so you can assert on a gauge's current value, a counter's rate, or the average across a set of labeled series with the same assertions, incidents, and status pages you already use. If you are shipping logs instead, see [Log streams](/checkstack/user-guide/concepts/log-streams/) - the two share the same design.
+A metric stream receives numeric metrics from your applications and infrastructure and turns them into something you can monitor. Checkstack adds up every value per minute and per series and exposes the stream as a health-check type, so you can assert on a gauge's current value, a counter's rate, or the average across a set of labeled series with the same assertions, incidents, and status pages you already use. If you are shipping logs instead, see [Log streams](/checkstack/user-guide/concepts/log-streams/) - the two share the same design.
 
-To browse and chart metrics across several streams, use the [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/) under **Explore > Signals**. A stream can belong to one environment (the **Environment** field in its settings); the explorer then shows it under that environment and under no environment filter, see [Log streams](/checkstack/user-guide/concepts/log-streams/#environment).
+To browse and chart metrics across several streams, use [Logs, metrics and traces](/checkstack/user-guide/concepts/signals-explorer/) under **Explore > Logs and metrics**. A stream can belong to one environment (the **Environment** field in its settings); that page then shows it under that environment and under no environment filter, see [Log streams](/checkstack/user-guide/concepts/log-streams/#environment).
 
 ## Where metrics come from
 
@@ -15,11 +15,11 @@ A stream accepts metrics from several source types at once, and more can be adde
 - **Prometheus scraping**: add a Prometheus scrape source (URL, interval, optional bearer token) and Checkstack pulls the exporter on the interval and routes the series into the stream. A scrape that keeps failing is surfaced on the source. This is one of the platform's pluggable telemetry sources, managed on the stream's Sources tab and on the global Sources page.
 - **JSON push**: a minimal endpoint for scripts and custom apps without an SDK.
 
-Push sources authenticate with a **source token** (`ckms_` prefix) minted when you add a **Send metrics (OpenTelemetry or JSON)** source on the stream's Sources tab. The token is shown once on create; rotate it from the source's rotate action and revoke it by disabling or deleting the source - the same model as log streams.
+Push sources authenticate with a **source token** (`ckms_` prefix) minted when you add a **Send metrics (OpenTelemetry or JSON)** source on the stream's Sources tab. The token is shown once, when you create the source. Choose **Replace token** in the source's "..." menu for a new one, and turn the source off or delete it to stop it - the same model as log streams.
 
 ## Series, gauges, and counters
 
-Every datapoint belongs to a **series**: a metric name plus its labels (for example `http_requests_total{method="GET", status="500"}`). Checkstack keeps a registry of the names and series it has seen - that registry is what powers autocomplete when you build a check.
+Every value belongs to a **series**: a metric name plus its labels (for example `http_requests_total{method="GET", status="500"}`). Checkstack keeps a registry of the names and series it has seen - that registry is what powers autocomplete when you build a check.
 
 Metric types matter for what you assert:
 
@@ -52,4 +52,4 @@ A staleness field reports the seconds since the selection last received a sample
 
 Metric names your checks reference, including a ratio's denominator metric, are protected: they never vanish from the registry while a check points at them, even if the metric goes quiet.
 
-The count on the **Metrics** tab is the number of metric streams you can read, in red with the number that dropped series at their cardinality cap.
+The number on the **Metrics** tab of **Explore > Logs and metrics** counts the metrics that reported in the selected time range, see [Tabs](/checkstack/user-guide/concepts/signals-explorer/#tabs). A stream's **Overview** shows its **Values per minute** and says when it left out series over its cap.

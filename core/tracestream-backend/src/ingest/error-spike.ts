@@ -82,7 +82,7 @@ export function evaluateErrorSpike({
     streamId,
     ts: minuteStart,
     type: ERROR_SPIKE_TYPE,
-    title: `Error spike: ${currentMinuteErrorSpans} error spans in one minute`,
+    title: `Error spike: ${currentMinuteErrorSpans} failed steps in one minute`,
     detail: {
       errorSpanCount: currentMinuteErrorSpans,
       threshold: Math.round(threshold),

@@ -42,8 +42,8 @@ export const LongLines: Story = {
       "  -e CHECKSTACK_CORE_URL=https://checkstack.example.com -e CHECKSTACK_SATELLITE_CLIENT_ID=3f0c \\",
       "  ghcr.io/enyineer/checkstack-satellite:latest",
     ].join("\n"),
-    ariaLabel: "Deploy command",
-    copyNoun: "Deploy command",
+    ariaLabel: "Command",
+    copyNoun: "Command",
   },
 };
 

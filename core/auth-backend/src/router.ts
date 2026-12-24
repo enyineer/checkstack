@@ -610,22 +610,31 @@ export const createAuthRouter = (
   });
 
   const deleteUser = os.deleteUser.handler(async ({ input: { id }, context }) => {
-    // Check if user has admin role - prevent deletion to avoid lockout
-    const userRoles = await internalDb
-      .select({ roleId: schema.userRole.roleId })
-      .from(schema.userRole)
-      .where(eq(schema.userRole.userId, id));
-
-    if (userRoles.some((ur) => ur.roleId === ADMIN_ROLE_ID)) {
+    if (isRealUser(context.user) && context.user.id === id) {
       throw new ORPCError("FORBIDDEN", {
-        message: "Cannot delete users with the admin role",
+        message: "You cannot delete your own account. Ask another administrator.",
+      });
+    }
+
+    // Deleting an administrator takes the Admin role away from them, which only
+    // an administrator may do (see `updateUserRoles`).
+    if (!isWildcardOrService(context.user)) {
+      const currentRows = await internalDb
+        .select({ roleId: schema.userRole.roleId })
+        .from(schema.userRole)
+        .where(eq(schema.userRole.userId, id));
+      assertMayRemoveRoles({
+        caller: context.user,
+        currentRoleIds: currentRows.map((row) => row.roleId),
+        nextRoleIds: [],
       });
     }
 
     // Delete user and all related records in a transaction
     // Foreign keys are set to "ON DELETE no action", so we must manually delete related records
     await internalDb.transaction(async (tx) => {
-      // Delete user roles (via the store, which owns writes to `user_role`). No
+      // Delete user roles (via the store, which owns writes to `user_role`, and
+      // which refuses the last administrator under a lock). No
       // cache broadcast: a deleted user can never authenticate, so a stale
       // user -> roles entry is never read and expires via the TTL.
       await roleMembershipStore.deleteUserMemberships({
@@ -927,7 +936,7 @@ export const createAuthRouter = (
         : undefined;
       if (userId === currentUserId) {
         throw new ORPCError("FORBIDDEN", {
-          message: "Cannot update your own roles",
+          message: "You cannot change your own roles. Ask another administrator.",
         });
       }
 
@@ -960,22 +969,8 @@ export const createAuthRouter = (
         });
       }
 
-      // Lockout protection: demoting the LAST administrator would leave the
-      // platform without anyone who can manage it.
-      if (!roles.includes(ADMIN_ROLE_ID)) {
-        const adminRows = await internalDb
-          .select({ userId: schema.userRole.userId })
-          .from(schema.userRole)
-          .where(eq(schema.userRole.roleId, ADMIN_ROLE_ID));
-        const adminIds = adminRows.map((row) => row.userId);
-        if (adminIds.includes(userId) && adminIds.length === 1) {
-          throw new ORPCError("FORBIDDEN", {
-            message:
-              "Cannot remove the admin role from the last administrator. Make another user an administrator first.",
-          });
-        }
-      }
-
+      // The store refuses to demote the last administrator, under a lock held
+      // for the whole replacement.
       // The store replaces the user's roles and busts the cached user -> roles
       // entry.
       await roleMembershipStore.setUserRoles({ userId, roleIds: roles });

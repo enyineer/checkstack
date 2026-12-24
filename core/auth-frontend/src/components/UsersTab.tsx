@@ -1,18 +1,12 @@
-import { countLabel, doneText } from "@checkstack/common";
+import { CHANGES_SAVED, countLabel, doneText } from "@checkstack/common";
 import React, { useState } from "react";
 import {
   DataTable,
   type ListColumns,
-  ActionIcon,
-  Badge,
   Button,
-  Checkbox,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
   useConfirm,
+  usePageCreateAction,
   useToast,
-  Label,
 } from "@checkstack/ui";
 import {
   BadgeCheck,
@@ -31,11 +25,12 @@ import { verifiableUserIds } from "./sign-in-methods.logic";
 import type { AuthUser, AuthStrategy } from "../api";
 import { CreateUserDialog } from "./CreateUserDialog";
 import { UserSessionsDialog } from "./sessions/UserSessionsDialog";
+import { RolesCell } from "./RolesCell";
 import { UserAccessSheet } from "./access/UserAccessSheet";
 import {
   newUserNeedsRoleUpdate,
 } from "./access/new-user-roles.logic";
-import { rolesForPeople, sortRolesForAssignment } from "./access/role-order.logic";
+import { rolesForPeople } from "./access/role-order.logic";
 
 type UserRow = AuthUser & { roles: string[] };
 
@@ -78,8 +73,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   });
 
   const updateRolesMutation = authClient.updateUserRoles.useGatedMutation({
-    toast: { fail: "Could not update the roles" },
-    onSuccess: () => {},
+    // A failure shows in the dialog that is still open.
   });
 
   const markVerifiedMutation = authClient.markEmailVerified.useGatedMutation({
@@ -133,23 +127,6 @@ export const UsersTab: React.FC<UsersTabProps> = ({
     if (confirmed) deleteUserMutation.mutate({ id });
   };
 
-  const handleToggleRole = (
-    userId: string,
-    roleId: string,
-    currentRoles: string[],
-  ) => {
-    if (currentUserId === userId) {
-      toast.error("You cannot update your own roles");
-      return;
-    }
-
-    const newRoles = currentRoles.includes(roleId)
-      ? currentRoles.filter((r) => r !== roleId)
-      : [...currentRoles, roleId];
-
-    updateRolesMutation.mutate({ userId, roles: newRoles });
-  };
-
   const handleCreateUser = async (data: {
     name: string;
     email: string;
@@ -164,14 +141,13 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         await updateRolesMutation.mutateAsync({ userId, roles: roleIds });
         toast.success(
           roleIds.length > 0
-            ? "User created with roles assigned."
+            ? "User created with the roles you chose."
             : "User created without roles.",
         );
       } catch {
-        // updateRolesMutation.onError already surfaced a toast; the user
-        // record itself still exists, so flag the partial success.
+        // The account exists either way; say what is left to do.
         toast.warning(
-          "User created, but role assignment failed. Edit the user to retry.",
+          "User created, but the roles were not saved. Use Edit roles to try again.",
         );
       }
     } else {
@@ -179,6 +155,15 @@ export const UsersTab: React.FC<UsersTabProps> = ({
     }
 
   };
+
+  usePageCreateAction(
+    canCreateUsers && hasCredentialStrategy && (
+      <Button onClick={() => setCreateUserDialogOpen(true)}>
+        <Plus className="h-4 w-4" />
+        New user
+      </Button>
+    ),
+  );
 
   const columns: ListColumns<UserRow> = {
     name: {
@@ -203,20 +188,23 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         card: true,
         width: "20rem",
         cell: (user) => (
-          <RoleCheckboxes
-            user={user}
-            roles={roles}
-            canManageRoles={canManageRoles}
-            isSelf={currentUserId === user.id}
-            onToggleRole={handleToggleRole}
+          <RolesCell
+            name={user.name || user.email}
+            roleIds={user.roles}
+            roles={rolesForPeople({ roles })}
+            emptyText="No roles. Only what their teams allow."
+            editable={canManageRoles && currentUserId !== user.id}
+            onSave={async (roleIds) => {
+              await updateRolesMutation.mutateAsync({ userId: user.id, roles: roleIds });
+              toast.success(CHANGES_SAVED);
+            }}
           />
         ),
       },
     ],
     // Anyone who can list users may see what a person can do; sessions and
-    // deletion are account actions that need `auth.users.manage`. The built-in
-    // admin account cannot be deleted, but its sessions can still be reviewed
-    // and revoked.
+    // deletion are account actions that need `auth.users.manage`. Nobody deletes
+    // themselves; the server also refuses to delete the last administrator.
     actions: (user) => ({
       primary: {
         label: "View access",
@@ -244,7 +232,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
               },
             ]
           : []),
-        ...(canManageUsers && user.email !== "admin@checkstack.com"
+        ...(canManageUsers && user.id !== currentUserId
           ? [
               {
                 kind: "delete" as const,
@@ -259,8 +247,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   return (
     <>
       <p className="mb-3 text-sm text-muted-foreground">
-        You cannot modify roles for your own account. This security measure
-        prevents accidental self-lockout from the system and access elevation.
+        You cannot change your own roles. Ask another administrator.
       </p>
       {canReadUsers ? (
         <DataTable
@@ -275,8 +262,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
               : undefined
           }
           toolbar={
-            <>
-              {canMarkVerified && selectedIds.size > 0 && (
+              canMarkVerified && selectedIds.size > 0 ? (
                 <Button
                   variant="secondary"
                   disabled={selectedVerifiable.length === 0}
@@ -286,20 +272,13 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                   Mark {selectedVerifiable.length} email
                   {selectedVerifiable.length === 1 ? "" : "s"} verified
                 </Button>
-              )}
-              {canCreateUsers && hasCredentialStrategy && (
-                <Button onClick={() => setCreateUserDialogOpen(true)}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  New user
-                </Button>
-              )}
-            </>
+              ) : undefined
           }
-          emptyState={<p className="text-muted-foreground">No users found.</p>}
+          emptyState={<p className="text-muted-foreground">No users yet.</p>}
         />
       ) : (
         <p className="text-muted-foreground">
-          You don't have access to list users.
+          Your role does not let you see the users.
         </p>
       )}
 
@@ -326,78 +305,3 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   );
 };
 
-interface RoleCheckboxesProps {
-  user: UserRow;
-  roles: RoleDto[];
-  canManageRoles: boolean;
-  isSelf: boolean;
-  onToggleRole: (
-    userId: string,
-    roleId: string,
-    currentRoles: string[],
-  ) => void;
-}
-
-/**
- * Shared per-user role assignment checkbox list, rendered both inside the
- * desktop table cell and the mobile card so the two layouts stay in sync.
- */
-const RoleCheckboxes: React.FC<RoleCheckboxesProps> = ({
-  user,
-  roles,
-  canManageRoles,
-  isSelf,
-  onToggleRole,
-}) => {
-  const assignable = sortRolesForAssignment({ roles: rolesForPeople({ roles }) });
-  const assigned = assignable.filter((role) => user.roles.includes(role.id));
-  const editable = canManageRoles && !isSelf;
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      {assigned.length === 0 && (
-        <span className="text-xs text-muted-foreground">
-          No roles: guest access plus team roles only.
-        </span>
-      )}
-      {assigned.map((role) => (
-        <Badge key={role.id} variant="secondary">
-          {role.name}
-        </Badge>
-      ))}
-      {editable && (
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label={`Edit roles of ${user.name || user.email}`}
-            >
-              <ActionIcon kind="edit" className="h-3.5 w-3.5" />
-              Edit roles
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-60 space-y-2 p-3">
-            {assignable.map((role) => (
-              <div key={role.id} className="flex items-center space-x-2">
-                <Checkbox
-                  id={`role-${user.id}-${role.id}`}
-                  checked={user.roles.includes(role.id)}
-                  onCheckedChange={() =>
-                    onToggleRole(user.id, role.id, user.roles)
-                  }
-                />
-                <Label
-                  htmlFor={`role-${user.id}-${role.id}`}
-                  className="text-sm font-medium leading-none"
-                >
-                  {role.name}
-                </Label>
-              </div>
-            ))}
-          </PopoverContent>
-        </Popover>
-      )}
-    </div>
-  );
-};

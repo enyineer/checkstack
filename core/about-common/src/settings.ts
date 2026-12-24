@@ -21,7 +21,7 @@ export const aboutSettingsPage = defineSettingsPage({
     {
       id: "version",
       label: "About",
-      description: "The release you run and every loaded plugin.",
+      description: "The release you run, the plugins you installed and the license.",
       keywords: ["version", "plugins", "license"],
       gate: { public: true },
     },

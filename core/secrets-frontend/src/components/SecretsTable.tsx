@@ -24,6 +24,7 @@ import {
   hiddenUsageLabel,
   isUnused,
   rotationDisplay,
+  rotationPolicyLine,
   usageFor,
   usedByNames,
   type SecretFilter,
@@ -31,15 +32,15 @@ import {
 } from "./secrets.logic";
 
 export interface SecretRowActions {
-  onRotate: (name: string) => void;
-  onMarkRotated: (name: string) => void;
-  onEditPolicy: (secret: SecretListItem) => void;
+  onReplace: (name: string) => void;
+  onMarkReplaced: (name: string) => void;
+  onEditSchedule: (secret: SecretListItem) => void;
   onDelete: (name: string) => void;
 }
 
 /**
- * The secrets list: name (with its rotation policy), rotation state, used by,
- * owning team, last rotated. Per-row actions show only for secrets the caller
+ * The secrets list: name (with its replacement schedule), whether a new value
+ * is due, used by, owning team, last replaced. Per-row actions show only for secrets the caller
  * may manage (`canManage`).
  */
 export function SecretsTable({
@@ -89,7 +90,7 @@ export function SecretsTable({
           secret.description,
           secret.rotateEveryDays === null
             ? undefined
-            : `Rotates every ${countLabel({ count: secret.rotateEveryDays, singular: "day" })}`,
+            : rotationPolicyLine({ rotateEveryDays: secret.rotateEveryDays }),
         ]
           .filter((part) => part !== null && part !== undefined && part !== "")
           .join(" - "),
@@ -133,7 +134,7 @@ export function SecretsTable({
         : []),
       timeColumn<SecretListItem>({
         id: "rotatedAt",
-        header: "Last rotated",
+        header: "Last replaced",
         value: (secret) => secret.rotatedAt,
         priority: "high",
       }),
@@ -143,20 +144,20 @@ export function SecretsTable({
         ? {
             primary: writable
               ? {
-                  label: "Rotate",
+                  label: "Replace value",
                   icon: RefreshCw,
-                  onClick: () => actions.onRotate(secret.name),
+                  onClick: () => actions.onReplace(secret.name),
                 }
               : {
-                  label: "Mark rotated",
+                  label: "Mark as replaced",
                   icon: CheckCheck,
-                  onClick: () => actions.onMarkRotated(secret.name),
+                  onClick: () => actions.onMarkReplaced(secret.name),
                 },
             more: [
               {
-                label: "Rotation policy",
+                label: "Replacement schedule",
                 icon: CalendarClock,
-                onClick: () => actions.onEditPolicy(secret),
+                onClick: () => actions.onEditSchedule(secret),
               },
               ...(writable
                 ? [{ kind: "delete" as const, onClick: () => actions.onDelete(secret.name) }]

@@ -387,7 +387,7 @@ const MAX_PERSONAL_ACCESS_TOKEN_DAYS: 365
 
 ### MCP_OAUTH_SETTING_DESCRIPTIONS
 ```ts
-const MCP_OAUTH_SETTING_DESCRIPTIONS: { readonly enabled: "Lets AI tools such as Claude connect to Checkstack. Each person still signs in and approves every connection."; readonly allowDynamicClientRegistration: "Lets AI tools add themselves as apps, so you do not set each one up first. Each person still has to sign in and approve."; readonly dcrRateLimitMax: "How many apps one network address may add in each counting window."; readonly dcrRateLimitWindowSeconds: "How long the count runs before it starts again."; readonly writeTools: "The most an AI tool may change, whatever it asks for. When people approve a connection they pick a level, and it can never go above this limit. None: read-only. Non-destructive: create and update, never delete or revoke. All: everything that person is allowed to do. The AI tool still asks for approval of each change."; readonly accessTokenTtlSeconds: "How long a connection works before the AI tool has to renew it. Renewal happens silently."; readonly refreshTokenTtlSeconds: "How long a connection stays alive without being used. Every renewal starts the time again."; }
+const MCP_OAUTH_SETTING_DESCRIPTIONS: { readonly enabled: "Lets AI tools such as Claude connect to Checkstack. Every person still signs in and approves each connection."; readonly allowDynamicClientRegistration: "Then nobody has to set up each tool here first. A person still has to sign in and approve it, and tools that were added keep working after you turn this off."; readonly dcrRateLimitMax: "How many apps one network address may add in each counting window."; readonly dcrRateLimitWindowSeconds: "How long the count runs before it starts again."; readonly writeTools: "The most an AI tool may change, whatever it asks for. People choose a level when they approve a connection, and it is never higher than this one."; readonly accessTokenTtlSeconds: "How long a connection works before the AI tool has to renew it, which it does by itself. A change applies to new connections."; readonly refreshTokenTtlSeconds: "How long a connection that nobody uses keeps working. A change applies to new connections."; }
 ```
 
 ### MCP_TOOLSETS
@@ -402,7 +402,7 @@ const MCP_TOOLSET_PARAM: "toolset"
 
 ### MCP_WRITE_TOOLS_LABELS
 ```ts
-const MCP_WRITE_TOOLS_LABELS: { readonly none: { readonly label: "None (read-only)"; readonly description: "MCP clients can only read."; }; readonly "non-destructive": { readonly label: "Non-destructive (create and update)"; readonly description: "Clients may create and update, but never delete or revoke."; }; readonly all: { readonly label: "All (including delete and revoke)"; readonly description: "Everything the signed-in user and the token scope allow."; }; }
+const MCP_WRITE_TOOLS_LABELS: { readonly none: { readonly label: "Nothing"; readonly description: "AI tools can only look."; }; readonly "non-destructive": { readonly label: "Create and change"; readonly description: "AI tools can create and change things, but never delete or revoke them."; }; readonly all: { readonly label: "Everything, also delete"; readonly description: "AI tools can do everything the person who connected them can do."; }; }
 ```
 
 ### MCP_WRITE_TOOLS_LEVEL_SCOPES
@@ -662,7 +662,7 @@ const VIEWER_ROLE_ID: "viewer"
 
 ### accessSettingsPage
 ```ts
-const accessSettingsPage: { readonly pluginId: string; readonly id: "access"; readonly group: "organization"; readonly label: "Teams and access"; readonly description: "Teams and what they own, users and their roles, and applications (service accounts) that call the API."; readonly icon: "Users"; readonly routes: { readonly page: "settings"; readonly section: "accessSection"; }; readonly subRoutes ...[len=9469 sha1=7010703eb0c6]
+const accessSettingsPage: { readonly pluginId: string; readonly id: "access"; readonly group: "organization"; readonly label: "Teams and access"; readonly description: "Teams and what they own, users and their roles, and accounts for other programs."; readonly icon: "Users"; readonly routes: { readonly page: "settings"; readonly section: "accessSection"; }; readonly subRoutes: readonly [{ readonly ...[len=9276 sha1=9da848044174]
 ```
 
 ### accessTokenTtlSecondsSchema
@@ -685,9 +685,14 @@ const accountSessionListSchema: z.ZodObject<{ sessions: z.ZodArray<z.ZodObject<{
 const accountSessionSchema: z.ZodObject<{ kind: z.ZodEnum<{ browser: "browser"; "oauth-client": "oauth-client"; }>; id: z.ZodString; label: z.ZodString; userAgent: z.ZodNullable<z.ZodString>; ipAddress: z.ZodNullable<z.ZodString>; createdAt: z.ZodCoercedDate<unknown>; lastActiveAt: z.ZodCoercedDate<unknown>; expiresAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; scopes: z.ZodArray<z.ZodString>; offlineAccess: z.ZodBoolean; current: z.ZodBoolean; }, z.core.$strip>
 ```
 
+### aiToolsSettingsPage
+```ts
+const aiToolsSettingsPage: { readonly pluginId: string; readonly id: "ai-tools"; readonly group: "organization"; readonly label: "AI tools"; readonly description: "Let Claude and other AI tools connect to Checkstack, and limit what they may change."; readonly icon: "Bot"; readonly routes: { readonly page: "aiTools"; readonly legacy: readonly ["/settings/sign-in/mcp"]; }; readonly keywords: readonl ...[len=3386 sha1=419415d31553]
+```
+
 ### apiTokensSettingsPage
 ```ts
-const apiTokensSettingsPage: { readonly pluginId: string; readonly id: "api-tokens"; readonly group: "personal"; readonly label: "API tokens"; readonly description: "Personal access tokens for scripts, CI and MCP clients. Each token acts as you, with your permissions."; readonly icon: "KeyRound"; readonly routes: { readonly page: "apiTokens"; }; readonly keywords: readonly ["personal access token", "pat", "api key", "bearer", "mcp", "cli", "revoke"]; readonly order: 3; readonly sections: readonly [{ readonly id: "tokens"; readonly label: "Personal access tokens"; readonly description: "Create a token (shown once), see when each was last used, and revoke tokens you no longer need."; readonly keywords: readonly ["expiry", "expires", "last used"]; readonly gate: { readonly signedIn: true; }; readonly fields: readonly [{ readonly id: "name"; readonly label: "Token name"; }, { readonly id: "expires-in-days"; readonly label: "Expires in (days)"; }]; readonly aiTools: readonly ["auth.listPersonalAccessTokens", "auth.revokePersonalAccessToken"]; }]; }
+const apiTokensSettingsPage: { readonly pluginId: string; readonly id: "api-tokens"; readonly group: "personal"; readonly label: "API tokens"; readonly description: "A token lets a script or another program work as you, with your permissions."; readonly icon: "KeyRound"; readonly routes: { readonly page: "apiTokens"; }; readonly keywords: readonly ["personal access token", "pat", "api key", "bearer", "mcp", "cli", "revoke"]; readonly order: 3; readonly sections: readonly [{ readonly id: "tokens"; readonly label: "Your API tokens"; readonly description: "See when each token was last used, and revoke tokens you no longer need."; readonly keywords: readonly ["expiry", "expires", "last used"]; readonly gate: { readonly signedIn: true; }; readonly fields: readonly [{ readonly id: "name"; readonly label: "Name"; }, { readonly id: "expires-in-days"; readonly label: "Expires after"; }]; readonly aiTools: readonly ["auth.listPersonalAccessTokens", "auth.revokePersonalAccessToken"]; }]; }
 ```
 
 ### authAccess
@@ -727,7 +732,7 @@ const authLegacyRedirects: readonly { from: string; to: (context: { search: URLS
 
 ### authRoutes
 ```ts
-const authRoutes: PluginRoutes<{ readonly login: RouteDefinition<never>; readonly register: RouteDefinition<never>; readonly error: RouteDefinition<never>; readonly forgotPassword: RouteDefinition<never>; readonly resetPassword: RouteDefinition<never>; readonly onboarding: RouteDefinition<never>; readonly oauthConsent: RouteDefinition<never>; readonly linkRequestNotMe: RouteDefinition<"requestId">; } & { profile: RouteDefinition<never>; } & { profileSection: RouteDefinition<"section">; } & { changePassword: RouteDefinition<never>; } & Record<never, never> & { apiTokens: RouteDefinition<never>; } & { apiTokensSection: RouteDefinition<"section">; } & {} & { settings: RouteDefinition<never>; } & { accessSection: RouteDefinition<"section">; } & { teams: RouteDefinition<never>; } & { roleCreate: RouteDefinition<never>; roleEdit: RouteDefinition<"roleId">; } & { signIn: RouteDefinition<never>; } & { signInSection: RouteDefinition<"section">; } & {} & { strategyEdit: RouteDefinition<"strategyId">; }>
+const authRoutes: PluginRoutes<{ readonly login: RouteDefinition<never>; readonly register: RouteDefinition<never>; readonly error: RouteDefinition<never>; readonly forgotPassword: RouteDefinition<never>; readonly resetPassword: RouteDefinition<never>; readonly onboarding: RouteDefinition<never>; readonly oauthConsent: RouteDefinition<never>; readonly linkRequestNotMe: RouteDefinition<"requestId">; } & { profile: RouteDefinition<never>; } & { profileSection: RouteDefinition<"section">; } & { changePassword: RouteDefinition<never>; } & Record<never, never> & { apiTokens: RouteDefinition<never>; } & { apiTokensSection: RouteDefinition<"section">; } & {} & { settings: RouteDefinition<never>; } & { accessSection: RouteDefinition<"section">; } & { teams: RouteDefinition<never>; } & { roleCreate: RouteDefinition<never>; roleEdit: RouteDefinition<"roleId">; } & { signIn: RouteDefinition<never>; } & { signInSection: RouteDefinition<"section">; } & {} & { strategyEdit: RouteDefinition<"strategyId">; } & { aiTools: RouteDefinition<never>; } & { aiToolsSection: RouteDefinition<"section">; } & {}>
 ```
 
 ### authSettingsRedirect
@@ -867,7 +872,7 @@ const privateObjectIdsCacheKey: (objectType: string) => string
 
 ### profileSettingsPage
 ```ts
-const profileSettingsPage: { readonly pluginId: string; readonly id: "profile"; readonly group: "personal"; readonly label: "Profile"; readonly description: "Your name and email, your password, the sign-in methods connected to your account, where you are signed in, how to connect an AI agent and the teams you belong to."; readonly icon: "UserRound"; readonly routes: { readonly page: "profile"; rea ...[len=2822 sha1=be653d41d89b]
+const profileSettingsPage: { readonly pluginId: string; readonly id: "profile"; readonly group: "personal"; readonly label: "Profile"; readonly description: "Your name and email, your password, the sign-in methods connected to your account, where you are signed in, how to connect an AI tool and the teams you belong to."; readonly icon: "UserRound"; readonly routes: { readonly page: "profile"; read ...[len=2785 sha1=a31d800d42c1]
 ```
 
 ### projectCreatedApplicationForModel
@@ -942,7 +947,7 @@ function signInPathReturningTo({ returnPath, }: { returnPath: string; }): string
 
 ### signInSettingsPage
 ```ts
-const signInSettingsPage: { readonly pluginId: string; readonly id: "sign-in"; readonly group: "organization"; readonly label: "Sign-in"; readonly description: "How people sign in (password, single sign-on, directory or social accounts), whether they may register, and the MCP server for AI clients."; readonly icon: "LogIn"; readonly routes: { readonly page: "signIn"; readonly section: "signInSecti ...[len=5354 sha1=b201b1a91561]
+const signInSettingsPage: { readonly pluginId: string; readonly id: "sign-in"; readonly group: "organization"; readonly label: "Sign-in"; readonly description: "How people sign in and whether they may create an account themselves."; readonly icon: "LogIn"; readonly routes: { readonly page: "signIn"; readonly section: "signInSection"; }; readonly subRoutes: readonly [{ readonly path: "/strategy/:st ...[len=2440 sha1=9571d57c9652]
 ```
 
 ### validateGuestPresets

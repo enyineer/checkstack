@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from "react-router";
 import { AlertCircle, Home, Info, LogIn } from "lucide-react";
-import { AuthApi, authRoutes } from "@checkstack/auth-common";
+import { AuthApi, authRoutes, profileSettingsPage } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -13,9 +13,9 @@ import {
   AlertContent,
   AlertTitle,
   AlertDescription,
+  SettingsLink,
 } from "@checkstack/ui";
 import {
-  CONNECT_HINT_TEXT,
   authErrorChrome,
   describeAuthError,
 } from "./sign-in-methods.logic";
@@ -76,7 +76,8 @@ export const AuthErrorPage = () => {
           )}
           {view.suggestConnect && (
             <p className="mt-4 text-sm text-muted-foreground">
-              {CONNECT_HINT_TEXT}
+              Sign in with the method you already use, then connect this one in{" "}
+              <SettingsLink page={profileSettingsPage} section="sign-in-methods" />.
             </p>
           )}
         </CardContent>

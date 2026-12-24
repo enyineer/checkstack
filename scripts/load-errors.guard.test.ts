@@ -31,71 +31,9 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
     "core/navigation-frontend/src/components/StarToggle.tsx",
     "core/navigation-frontend/src/components/StarredRecentBand.tsx",
   ],
-  "W2-G": [
-    "core/logstream-frontend/src/components/CreateStreamDialog.tsx",
-    "core/logstream-frontend/src/components/PatternBuilderDialog.tsx",
-    "core/logstream-frontend/src/components/tabs/PatternsTab.tsx",
-    "core/metricstream-frontend/src/components/CreateStreamDialog.tsx",
-    "core/telemetry-frontend/src/components/TestConnectionButton.tsx",
-    "core/tracestream-frontend/src/components/CreateStreamDialog.tsx",
-  ],
-  "W2-L": [
-    "core/gitops-frontend/src/pages/KindRegistryPage.tsx",
-  ],
-  "W2-O": [
-    "core/api-docs-frontend/src/EndpointDetailPanel.tsx",
-    "core/auth-frontend/src/components/ApplicationsTab.tsx",
-    "core/auth-frontend/src/components/CreateUserDialog.tsx",
-    "core/auth-frontend/src/components/ExplainAccessLink.tsx",
-    "core/auth-frontend/src/components/TeamAccessEditor.tsx",
-    "core/auth-frontend/src/components/TeamResourceGrantsEditor.tsx",
-    "core/auth-frontend/src/components/TeamsTab.tsx",
-    "core/auth-frontend/src/components/access/AccessCheckerPanel.tsx",
-  ],
-  "W2-Q": [
-    "core/satellite-frontend/src/components/CreateSatelliteDialog.tsx",
-    "core/satellite-frontend/src/components/EditSatelliteDialog.tsx",
-    "core/satellite-frontend/src/components/RotateSatelliteTokenDialog.tsx",
-    "core/secrets-frontend/src/components/SecretCreate.tsx",
-    "core/secrets-frontend/src/pages/SecretDetailPage.tsx",
-    "core/secrets-frontend/src/pages/SecretsSettingsPage.tsx",
-  ],
-  "W2-R": [
-    "core/script-packages-frontend/src/pages/SandboxSettingsPage.tsx",
-    "core/script-packages-frontend/src/pages/ScriptPackagesSettingsPage.tsx",
-    "core/storage-frontend/src/pages/StorageOverviewPage.tsx",
-  ],
-  "W2-S": [
-    "core/about-frontend/src/AboutPage.tsx",
-    "core/pluginmanager-frontend/src/components/SourceForm.tsx",
-    "core/pluginmanager-frontend/src/pages/InstallPluginPage.tsx",
-  ],
 };
 
 const REMAINING_PAGE_SPINNERS: FilesByBatch = {
-  "W1-F": [
-    "core/navigation-frontend/src/pages/FindabilitySettingsPage.tsx",
-  ],
-  "W2-L": [
-    "core/gitops-frontend/src/pages/ProviderEditorPage.tsx",
-  ],
-  "W2-Q": [
-    "core/satellite-frontend/src/pages/SatelliteListPage.tsx",
-    "core/secrets-frontend/src/pages/BackendSetupPage.tsx",
-    "core/secrets-frontend/src/pages/SecretsSettingsPage.tsx",
-  ],
-  "W2-R": [
-    "core/script-packages-frontend/src/pages/SandboxSettingsPage.tsx",
-    "core/script-packages-frontend/src/pages/ScriptPackagesSettingsPage.tsx",
-    "core/storage-frontend/src/pages/AdapterSetupPage.tsx",
-    "core/storage-frontend/src/pages/StorageOverviewPage.tsx",
-  ],
-  "W2-S": [
-    "core/outbound-proxy-frontend/src/pages/OutboundProxySettingsPage.tsx",
-    "core/pluginmanager-frontend/src/pages/InstalledPluginsPage.tsx",
-    "core/pluginmanager-frontend/src/pages/PluginEventsPage.tsx",
-    "core/usage-reporting-frontend/src/pages/UsageReportingPage.tsx",
-  ],
 };
 
 /**

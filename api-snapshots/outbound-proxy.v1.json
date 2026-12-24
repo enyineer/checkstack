@@ -368,6 +368,11 @@
             "filename": {
               "type": "string"
             },
+            "group": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
             "id": {
               "maxLength": 200,
               "minLength": 1,
@@ -405,6 +410,7 @@
             },
             "title": {
               "maxLength": 200,
+              "minLength": 1,
               "type": "string"
             },
             "url": {
@@ -419,7 +425,9 @@
             "sha256",
             "size",
             "license",
+            "title",
             "owner",
+            "ownerLabel",
             "filename",
             "effectiveUrl"
           ],

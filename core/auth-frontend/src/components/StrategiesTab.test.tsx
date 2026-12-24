@@ -43,19 +43,19 @@ describe("StrategiesTab", () => {
       ],
     });
     const credential = screen().getByTestId("sign-in-method-credential");
-    expectPresent(within(credential).getByText("Enabled"));
+    expectPresent(within(credential).getByText("On"));
     expectPresent(within(credential).getByText("12 users"));
     expect(within(credential).getByRole("link", { name: "Edit Email & password" }).getAttribute("href")).toBe(
       "/settings/sign-in/strategy/credential",
     );
 
     const ldap = screen().getByTestId("sign-in-method-ldap");
-    expectPresent(within(ldap).getByText("Not configured"));
+    expectPresent(within(ldap).getByText("Not set up"));
     expectPresent(within(ldap).getByText("No users yet"));
     expectPresent(within(ldap).getByRole("link", { name: "Set up LDAP" }));
 
     const github = screen().getByTestId("sign-in-method-github");
-    expectPresent(within(github).getByText("Disabled"));
+    expectPresent(within(github).getByText("Off"));
     expectPresent(within(github).getByRole("link", { name: "Edit GitHub" }));
   });
 
@@ -66,12 +66,12 @@ describe("StrategiesTab", () => {
 
   it("warns that nobody can sign in when no method is on", () => {
     renderTab({ strategies: [strategy({ id: "ldap", label: "LDAP" })] });
-    expectPresent(screen().getByText("No sign-in method is enabled"));
+    expectPresent(screen().getByText("No sign-in method is on"));
   });
 
   it("offers no links to someone who cannot manage sign-in", () => {
     renderTab({ strategies: [strategy({ id: "ldap", label: "LDAP", enabled: true })], canManageStrategies: false });
     expect(screen().queryByRole("link")).toBeNull();
-    expectPresent(screen().getByText("You don't have access to manage sign-in methods."));
+    expectPresent(screen().getByText("You cannot change the sign-in methods."));
   });
 });

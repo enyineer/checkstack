@@ -148,7 +148,7 @@ const answer = await client.explainAccess({
 The verdict inside is the same `evaluateAccess`; the explanation only adds the
 trace. The text is written for people: it names capabilities, never raw rule
 ids, and the advice depends on who is asked about. A guest cannot hold roles, so
-the fix is "turn the capability on under Guest access" (and which guest goal
+the fix is "turn the permission on under Visitors" (and which choice
 includes it) or "not available to guests" when the capability is not
 guest-safe; a role is told to add the capability to itself; a user or
 application is told to give a role that includes it. The rule ids sit in an
@@ -527,7 +527,7 @@ The middleware then, for each create call:
    resource is **team-managed but globally readable by default** - the owning team can change it, while
    anyone with the global read rule (e.g. anonymous on a public status page) can still see it. Privacy is
    an explicit opt-in (write the private marker via `setObjectPublic({ isPublic: false })`) set later via
-   the "Who can change this" editor.
+   the "Who can manage this" editor.
 
 The create handler needs no ownership code - just accept (and ignore) the optional `teamId` so it is
 not persisted to the resource row. The owner write re-throws on failure, so a create never silently

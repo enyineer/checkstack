@@ -42,7 +42,7 @@ type GithubReleaseAsset = z.infer<typeof githubReleaseAssetSchema>;
 export class GithubPluginInstaller implements PluginInstaller {
   readonly id = "github";
   readonly label = "GitHub release";
-  readonly description = "Install the tarball asset of a GitHub release.";
+  readonly description = "Install the plugin file attached to a GitHub release.";
   readonly input = "form" as const;
   readonly fields = githubPluginSourceSchema.omit({ type: true });
   constructor(private readonly runtimeDir: string) {}

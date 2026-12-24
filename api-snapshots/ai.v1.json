@@ -33,34 +33,6 @@
         "type": "object"
       }
     },
-    "archiveConversation": {
-      "input": {
-        "properties": {
-          "id": {
-            "maxLength": 255,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
-      "operationType": "mutation",
-      "output": {
-        "additionalProperties": false,
-        "properties": {
-          "archived": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "archived"
-        ],
-        "type": "object"
-      }
-    },
     "createConversation": {
       "input": {
         "properties": {
@@ -352,6 +324,34 @@
         "type": "object"
       }
     },
+    "deleteConversation": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "type": "object"
+      }
+    },
     "deleteMemory": {
       "input": {
         "properties": {
@@ -633,6 +633,9 @@
     "listConversations": {
       "input": {
         "properties": {
+          "archived": {
+            "type": "boolean"
+          },
           "limit": {
             "maximum": 200,
             "minimum": 1,
@@ -1113,6 +1116,34 @@
           "payload",
           "toolCallId",
           "expiresAt"
+        ],
+        "type": "object"
+      }
+    },
+    "restoreConversation": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "restored": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "restored"
         ],
         "type": "object"
       }

@@ -8,14 +8,16 @@ import { ScopeToTeamDialog } from "./ScopeToTeamDialog";
 export interface ScopeToTeamActionProps {
   /** Qualified resource type, e.g. "catalog.group". */
   resourceType: string;
+  /** What one of them is called: "system", "group". */
+  noun: string;
   resourceId: string;
   resourceName: string;
-  /** The bare verb, if "Scope to team" does not fit. The row's name is added for screen readers. */
+  /** The bare verb, if "Give a team access" does not fit. The row's name is added for screen readers. */
   label?: string;
 }
 
 /**
- * A reusable per-row "Scope to team" action: a `RowAction` (people icon) that
+ * A reusable per-row "Give a team access" action: a `RowAction` (people icon) that
  * opens the shared additive {@link ScopeToTeamDialog} for ONE resource, so an
  * owner of any team-scoped type (system, group, environment, ...) can grant a
  * team Manage/Read on it from the management table. Hidden unless the caller can
@@ -26,6 +28,7 @@ export interface ScopeToTeamActionProps {
  */
 export const ScopeToTeamAction: React.FC<ScopeToTeamActionProps> = ({
   resourceType,
+  noun,
   resourceId,
   resourceName,
   label,
@@ -43,7 +46,7 @@ export const ScopeToTeamAction: React.FC<ScopeToTeamActionProps> = ({
     <>
       <RowAction
         icon={Users2}
-        label={label ?? "Scope to team"}
+        label={label ?? "Give a team access"}
         name={resourceName}
         onClick={() => {
           setMounted(true);
@@ -55,6 +58,7 @@ export const ScopeToTeamAction: React.FC<ScopeToTeamActionProps> = ({
           open={open}
           onOpenChange={setOpen}
           resourceType={resourceType}
+          noun={noun}
           resources={[{ id: resourceId, name: resourceName }]}
         />
       )}

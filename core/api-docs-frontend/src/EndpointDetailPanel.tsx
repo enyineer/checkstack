@@ -28,7 +28,7 @@ import {
   Label,
 } from "@checkstack/ui";
 import { useRuntimeConfig } from "@checkstack/frontend-api";
-import { extractErrorMessage, type JsonValue, type ResultEnvelope } from "@checkstack/common";
+import { userFacingErrorText, type JsonValue, type ResultEnvelope } from "@checkstack/common";
 import {
   buildRequestExamples,
   type Availability,
@@ -61,9 +61,9 @@ function BulletList({ items }: { items: string[] }) {
 }
 
 const VIA_LABEL: Record<NonNullable<Availability["via"]>, string> = {
-  "global-rule": "Global rule",
-  "team-grant": "Team grant",
-  "creator-grant": "Creator grant",
+  "global-rule": "Your role",
+  "team-grant": "Your team",
+  "creator-grant": "Your team may create it",
   open: "Open",
   unrestricted: "Any signed-in caller",
 };
@@ -83,7 +83,7 @@ function AccessSection({
       </div>
       {authorization.globalRules.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">Global rules:</span>
+          <span className="text-xs text-muted-foreground">Permissions:</span>
           {authorization.globalRules.map((rule) => (
             <Badge key={rule} variant="secondary" className="font-mono">
               {rule}
@@ -94,14 +94,14 @@ function AccessSection({
       {authorization.instance.length > 0 && (
         <div>
           <p className="mb-1 text-xs text-muted-foreground">
-            Or, scoped to objects (team grants):
+            Or through a team that looks after it:
           </p>
           <BulletList items={authorization.instance} />
         </div>
       )}
       {authorization.handlerNote && (
         <p className="text-sm text-muted-foreground">
-          Also enforced in the handler: {authorization.handlerNote}
+          Also checked: {authorization.handlerNote}
         </p>
       )}
       {detail.userType === "user" && (
@@ -185,7 +185,7 @@ function TryIt({
         }),
       );
     } catch (error) {
-      setResult(tryItErrorEnvelope({ message: extractErrorMessage(error, "Request failed") }));
+      setResult(tryItErrorEnvelope({ message: userFacingErrorText({ error: error, fallback: "Request failed" }) }));
     } finally {
       setSending(false);
     }
@@ -198,6 +198,8 @@ function TryIt({
         type: "request",
         name: "this request",
         effect: plan.confirmation.effect,
+        // Side effects are Markdown: names of calls and events are code.
+        details: <Markdown size="sm">{plan.confirmation.details}</Markdown>,
       });
       if (!confirmed) return;
     }

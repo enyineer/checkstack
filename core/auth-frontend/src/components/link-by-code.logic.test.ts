@@ -13,9 +13,9 @@ import { authErrorChrome, describeAuthError } from "./sign-in-methods.logic";
 
 describe("notMeOutcomeText", () => {
   it("words each outcome", () => {
-    expect(notMeOutcomeText({ outcome: "denied" })).toContain("Blocked");
-    expect(notMeOutcomeText({ outcome: "already-denied" })).toContain("already denied");
-    expect(notMeOutcomeText({ outcome: "not-pending" })).toContain("already approved");
+    expect(notMeOutcomeText({ outcome: "denied" }).text).toContain("Blocked");
+    expect(notMeOutcomeText({ outcome: "already-denied" }).text).toContain("already denied");
+    expect(notMeOutcomeText({ outcome: "not-pending" }).text).toContain("already approved");
   });
 });
 

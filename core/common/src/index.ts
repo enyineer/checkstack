@@ -433,6 +433,7 @@ export * from "./registry-definition";
 export {
   type RegistryMetaDto,
   compareRegistryEntries,
+  registryEntryName,
   registryMetaDtoSchema,
   toRegistryMetaDto,
 } from "./registry-meta";

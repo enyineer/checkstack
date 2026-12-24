@@ -1,9 +1,6 @@
 import React from "react";
 import { cn } from "@checkstack/ui";
 
-/** Tooltip of an edit or delete button that is disabled because Git owns the row. */
-export const MANAGED_IN_GIT_TITLE = "Managed in Git. Change it in the repository.";
-
 /**
  * A cell of a least width for the optional icon buttons that other plugins add to a
  * row, so a row without one still leaves its space and the built-in buttons

@@ -158,6 +158,28 @@
       }
     },
     {
+      "id": "auth.aiTools",
+      "path": "/settings/ai-tools",
+      "legacy": [
+        "/settings/sign-in/mcp"
+      ],
+      "chrome": "app",
+      "listed": true,
+      "placement": {
+        "parent": "settings.organization"
+      }
+    },
+    {
+      "id": "auth.aiToolsSection",
+      "path": "/settings/ai-tools/:section",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parent": "settings.organization"
+      }
+    },
+    {
       "id": "auth.apiTokens",
       "path": "/settings/api-tokens",
       "legacy": [],

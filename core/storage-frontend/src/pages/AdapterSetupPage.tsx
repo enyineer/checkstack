@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { CheckCircle2, CircleExclamationPoint } from "lucide-react";
-import { resolveRoute, CHANGES_SAVED } from "@checkstack/common";
+import { resolveRoute, CHANGES_SAVED, countLabel } from "@checkstack/common";
 import { readyData, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
 import {
   StorageApi,
@@ -24,7 +24,6 @@ import {
   EditorSection,
   type FieldErrorMap,
   FormError,
-  LoadingSpinner,
   PageLayout,
   QueryErrorState,
   applySchemaDefaults,
@@ -35,6 +34,7 @@ import {
   schemaSectionIssues,
   schemaSectionSummary,
   splitSchemaSections,
+  useConfirm,
   useEditorSections,
   useSaveShortcut,
   useUnsavedChangesGuard,
@@ -48,7 +48,12 @@ import {
   settingsDirty,
   sizeClassLabel,
   usableClasses,
+  filesStoredOn,
+  movesStoredFiles,
+  NEW_FILES_ONLY,
 } from "../storage.logic";
+import { useChooseStorage, type FailedChoice } from "../useChooseStorage";
+import { FailedChoiceAlert } from "../components/FailedChoiceAlert";
 
 const PREFIX = "sa";
 const FIELD_PREFIX = "sa-field";
@@ -89,7 +94,7 @@ const ProbeSteps: React.FC<{ probe: ProbeResult }> = ({ probe }) => (
 );
 
 /**
- * Set up one storage adapter (`/settings/storage/adapter/:adapterId`): its
+ * Set up one storage option (`/settings/storage/adapter/:adapterId`): its
  * settings, a connection test of the unsaved draft, and shortcuts to use it
  * for small or large files once it is saved.
  */
@@ -102,7 +107,7 @@ export const AdapterSetup: React.FC<{ adapterId: string | undefined }> = ({
   const overviewRead = client.getOverview.useGatedQuery({}, { gcTime: 0 });
   const overview = readyData(overviewRead);
   const adapter = overview?.adapters.find((entry) => entry.id === adapterId);
-  const title = adapter ? adapter.displayName : "Adapter setup";
+  const title = adapter ? adapter.displayName : "Storage option";
   useBreadcrumbLabel({
     routeId: storageRoutes.routes.adapter.id,
     label: adapter?.displayName,
@@ -114,7 +119,7 @@ export const AdapterSetup: React.FC<{ adapterId: string | undefined }> = ({
       <PageLayout title={title} allowed={mayManage.allowed} loading={mayManage.accessLoading}>
         <QueryErrorState
           error={overviewRead.error}
-          resource="storage adapters"
+          resource="storage option"
           onRetry={() => void overviewRead.refetch()}
         />
       </PageLayout>
@@ -122,8 +127,8 @@ export const AdapterSetup: React.FC<{ adapterId: string | undefined }> = ({
   }
   if (overview === undefined) {
     return (
-      <PageLayout title={title} loading allowed={mayManage.allowed}>
-        <LoadingSpinner />
+      <PageLayout title={title} loading loadingKind="form" allowed={mayManage.allowed}>
+        {null}
       </PageLayout>
     );
   }
@@ -141,6 +146,7 @@ export const AdapterSetup: React.FC<{ adapterId: string | undefined }> = ({
       inUseFor={overview.classes
         .filter(({ adapterId: used }) => used === adapter.id)
         .map(({ sizeClass }) => sizeClass)}
+      storedFiles={filesStoredOn({ overview, adapterId: adapter.id })}
       allowed={mayManage.allowed}
     />
   );
@@ -148,10 +154,12 @@ export const AdapterSetup: React.FC<{ adapterId: string | undefined }> = ({
 
 const AdapterSetupForm: React.FC<{
   adapter: AdapterInfo;
-  /** The sizes of files this adapter stores now. */
+  /** The sizes of files this option stores now. */
   inUseFor: readonly StorageSizeClass[];
+  /** How many files are stored with the saved settings. */
+  storedFiles: number;
   allowed: boolean;
-}> = ({ adapter, inUseFor, allowed }) => {
+}> = ({ adapter, inUseFor, storedFiles, allowed }) => {
   const navigate = useNavigate();
   const client = usePluginClient(StorageApi);
   const schema = adapter.configSchema as JsonSchema;
@@ -185,7 +193,7 @@ const AdapterSetupForm: React.FC<{
         title: section.title,
       })),
       { id: TEST_SECTION, title: "Connection test" },
-      { id: USE_SECTION, title: "Use this adapter" },
+      { id: USE_SECTION, title: "Use it" },
     ],
     [formSections],
   );
@@ -205,6 +213,7 @@ const AdapterSetupForm: React.FC<{
 
   const dirty = withForm && settingsDirty({ initial, value });
   const guard = useUnsavedChangesGuard({ dirty });
+  const confirm = useConfirm();
 
   const saveMutation = client.saveAdapterConfig.useGatedMutation({
     toast: { ok: CHANGES_SAVED },
@@ -217,23 +226,22 @@ const AdapterSetupForm: React.FC<{
       const { fieldErrors: mapped, message } = configSaveErrors({
         schema,
         error,
-        fallback: "Saving the settings failed.",
+        fallback: "Your changes were not saved. Try again.",
       });
       setFieldErrors(mapped);
       setFormError(message);
     },
   });
   const testMutation = client.testAdapter.useGatedMutation();
-  const selectMutation = client.selectAdapter.useGatedMutation({
-    toast: { ok: CHANGES_SAVED },
-  });
+  const choice = useChooseStorage();
+  const [failedChoice, setFailedChoice] = useState<FailedChoice>();
 
   const prepare = () =>
     withForm
       ? prepareConfigSubmit({ schema, value, keepExistingSecretFields: kept })
       : ({ ok: true, config: {} } as const);
 
-  const save = () => {
+  const save = async () => {
     setFormError(undefined);
     if (issues.length > 0) {
       editor.jumpTo(issues[0]!.anchor);
@@ -245,9 +253,18 @@ const AdapterSetupForm: React.FC<{
       return;
     }
     setFieldErrors({});
+    if (movesStoredFiles({ schema: adapter.configSchema, initial, value, storedFiles })) {
+      const confirmed = await confirm.confirmAction({
+        action: "update",
+        type: "settings",
+        name: adapter.displayName,
+        effect: `${countLabel({ count: storedFiles, singular: "file" })} ${storedFiles === 1 ? "is" : "are"} stored with the current settings, and Checkstack only finds ${storedFiles === 1 ? "it" : "them"} again if the new settings lead to the same files. If you change the place, copy the files there first.`,
+      });
+      if (!confirmed) return;
+    }
     saveMutation.mutate({ adapterId: adapter.id, config: prepared.config });
   };
-  useSaveShortcut({ onSave: save, enabled: allowed && withForm });
+  useSaveShortcut({ onSave: () => void save(), enabled: allowed && withForm });
 
   const resetKey = JSON.stringify(value);
   const onTest = async () => {
@@ -278,7 +295,8 @@ const AdapterSetupForm: React.FC<{
   };
 
   const chooseFor = async ({ sizeClass }: { sizeClass: StorageSizeClass }) => {
-    await selectMutation.mutateAsync({ sizeClass, adapterId: adapter.id });
+    setFailedChoice(undefined);
+    setFailedChoice(await choice.choose({ sizeClass, adapter }));
   };
   const classes = usableClasses({ adapter });
   const shownProbe = probe?.key === resetKey ? probe.result : undefined;
@@ -330,9 +348,8 @@ const AdapterSetupForm: React.FC<{
             <AlertContent>
               <AlertTitle>Nothing to set up</AlertTitle>
               <AlertDescription>
-                {adapter.displayName} needs no settings. It holds small files
-                only, with a hard cap per file, in the database Checkstack
-                already uses.
+                {adapter.displayName} needs no settings: it uses the database
+                that Checkstack already runs on.
               </AlertDescription>
             </AlertContent>
           </Alert>
@@ -340,8 +357,8 @@ const AdapterSetupForm: React.FC<{
 
         <EditorSection
           {...editor.sectionProps(TEST_SECTION)}
-          description="Writes a small probe file, reads it back, compares the bytes and deletes it, using the settings above even before you save them."
-          summary={shownProbe ? shownProbe.message : "Not run yet"}
+          description="Writes a small file, reads it back, compares it and deletes it. It uses the settings above, even before you save them."
+          summary={shownProbe ? shownProbe.message : "Not tested yet"}
         >
           <ConnectionTestPanel
             onTest={onTest}
@@ -354,7 +371,7 @@ const AdapterSetupForm: React.FC<{
 
         <EditorSection
           {...editor.sectionProps(USE_SECTION)}
-          description="Choose which files this adapter stores. Files already stored elsewhere stay readable; move them from the Storage page."
+          description={NEW_FILES_ONLY}
           summary={
             inUseFor.length > 0
               ? `In use for ${inUseFor.join(" and ")} files`
@@ -377,7 +394,7 @@ const AdapterSetupForm: React.FC<{
                 key={sizeClass}
                 variant="secondary"
                 disabled={
-                  !allowed || !saved || dirty || selectMutation.isPending
+                  !allowed || !saved || dirty || choice.pending
                 }
                 onClick={() => void chooseFor({ sizeClass })}
               >
@@ -385,20 +402,25 @@ const AdapterSetupForm: React.FC<{
               </Button>
             ))}
           </div>
+          {choice.testing && (
+            <p className="text-sm text-muted-foreground" role="status">
+              Testing it first...
+            </p>
+          )}
+          {failedChoice && <FailedChoiceAlert failed={failedChoice} />}
           {!saved && (
             <p className="text-sm text-muted-foreground">
-              Save the settings before you use this adapter.
+              Save the settings before you use it.
             </p>
           )}
           {saved && dirty && (
             <p className="text-sm text-muted-foreground">
-              Save your changes before you use this adapter.
+              Save your changes before you use it.
             </p>
           )}
           {adapter.sizeClasses.length === 1 && (
             <p className="text-sm text-muted-foreground">
-              {adapter.displayName} holds small files only. Large files need
-              S3-compatible storage or a local folder.
+              {adapter.displayName} stores small files only.
             </p>
           )}
         </EditorSection>
@@ -409,13 +431,13 @@ const AdapterSetupForm: React.FC<{
           mode="edit"
           summary={[
             withForm
-              ? `Saves the settings of ${adapter.displayName}. Every instance uses them at once.`
+              ? `Saves the settings of ${adapter.displayName}. Every server uses them at once.`
               : `${adapter.displayName} has no settings to save.`,
           ]}
           issues={issues}
           dirty={dirty}
           pending={saveMutation.isPending}
-          onSave={save}
+          onSave={() => void save()}
           onDiscard={discard}
           onCancel={() => void leave()}
           onJump={editor.jumpTo}

@@ -1,7 +1,6 @@
 import React from "react";
 import type { AdapterInfo, NamespaceInfo } from "@checkstack/storage-common";
 import {
-  ActionIcon,
   Badge,
   Button,
   formatBytes,
@@ -11,6 +10,7 @@ import {
   Subheading,
   NoValue,
 } from "@checkstack/ui";
+import { sizeClassLabel, storageOptionName } from "../storage.logic";
 
 export interface UsageSectionProps {
   namespaces: readonly NamespaceInfo[];
@@ -20,15 +20,7 @@ export interface UsageSectionProps {
   onCleanUp(args: { namespace: NamespaceInfo }): void;
 }
 
-const adapterName = ({
-  adapters,
-  id,
-}: {
-  adapters: readonly AdapterInfo[];
-  id: string;
-}) => adapters.find((adapter) => adapter.id === id)?.displayName ?? "Unknown adapter";
-
-/** What each feature keeps, split by adapter, with its clean-up. */
+/** What each feature keeps, split by where it is stored, with its clean-up. */
 export const UsageSection: React.FC<UsageSectionProps> = ({
   namespaces,
   adapters,
@@ -52,7 +44,7 @@ export const UsageSection: React.FC<UsageSectionProps> = ({
             </p>
           </div>
           <Badge variant="outline">
-            {namespace.sizeClass === "small" ? "Small files" : "Large files"}
+            {sizeClassLabel({ sizeClass: namespace.sizeClass })}
           </Badge>
         </div>
         <FactList
@@ -67,7 +59,7 @@ export const UsageSection: React.FC<UsageSectionProps> = ({
               value: (
                 <span className="font-medium">
                   {namespace.activeAdapterId
-                    ? adapterName({ adapters, id: namespace.activeAdapterId })
+                    ? storageOptionName({ adapters, id: namespace.activeAdapterId })
                     : "Nowhere yet"}
                 </span>
               ),
@@ -84,35 +76,35 @@ export const UsageSection: React.FC<UsageSectionProps> = ({
             },
           ]}
         />
-        {namespace.byAdapter.length > 0 && (
+        {namespace.byAdapter.some((usage) => usage.adapterId !== namespace.activeAdapterId) && (
           <ul className="mt-3 flex flex-wrap gap-2 text-sm">
             {namespace.byAdapter.map((usage) => (
               <li
                 key={usage.adapterId}
                 className="rounded border border-border bg-surface-inset px-2 py-1"
               >
-                {adapterName({ adapters, id: usage.adapterId })}:{" "}
+                {storageOptionName({ adapters, id: usage.adapterId })}:{" "}
                 {usage.objects} {usage.objects === 1 ? "file" : "files"},{" "}
                 {formatBytes(usage.bytes)}
               </li>
             ))}
           </ul>
         )}
-        {canChange && (
+        {canChange && namespace.objects > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
-              variant="destructive"
-              disabled={!namespace.gcAvailable || busy}
-              onClick={() => onCleanUp({ namespace })}
-            >
-              <ActionIcon kind="delete" />
-              Clean up unused files
-            </Button>
-            {!namespace.gcAvailable && (
+            {namespace.gcAvailable ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => onCleanUp({ namespace })}
+              >
+                Clean up unused files
+              </Button>
+            ) : (
               <span className="text-xs text-muted-foreground">
-                This feature does not say which files it still uses, so nothing
-                is ever deleted from it.
+                This feature does not say which files it still uses, so its
+                files are never cleaned up.
               </span>
             )}
           </div>

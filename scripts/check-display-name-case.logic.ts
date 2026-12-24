@@ -159,7 +159,10 @@ export function toSentenceCase({
   keep?: ReadonlySet<string>;
 }): string {
   const [first = "", ...rest] = label.split(" ");
-  const words = rest.map((word) => {
+  const words = rest.map((word, position) => {
+    // The first word of a next sentence ("Off by default. Who searched ...").
+    const before = position === 0 ? first : (rest[position - 1] ?? "");
+    if (/[.!?]$/.test(before)) return word;
     const core = trimNonAlphanumeric({ word });
     if (core === "" || PROPER_NOUNS.has(core) || keep?.has(core)) return word;
     if (/[A-Z]/.test(core.slice(1))) return word;

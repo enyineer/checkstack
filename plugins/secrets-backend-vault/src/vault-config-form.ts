@@ -57,7 +57,7 @@ export const vaultConfigForm = defineForm(
       .text({
         label: "Namespace",
         description:
-          "Vault Enterprise namespace. Leave empty for open-source Vault.",
+          "Only for Vault Enterprise, for example admin/team-a. Leave it empty for open-source Vault.",
         section: "connection",
         advanced: true,
       })
@@ -73,7 +73,7 @@ export const vaultConfigForm = defineForm(
       .text({
         label: "Role",
         description:
-          "The AppRole role_id, or the Vault role of the JWT/OIDC login.",
+          "The AppRole role_id, or the Vault role that the JWT is for.",
         section: "auth",
         hiddenWhen: { authMethod: ["token"] },
       })

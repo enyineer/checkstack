@@ -20,6 +20,7 @@ export const ScopeSystemToTeamAction: React.FC<
 > = ({ systemId, systemName }) => (
   <ScopeToTeamAction
     resourceType={catalogResourceTypes.system}
+    noun="system"
     resourceId={systemId}
     resourceName={systemName}
   />

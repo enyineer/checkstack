@@ -8,7 +8,7 @@ import { backstageEntityRefSchema } from "./entity-ref";
  * The "Connect Checkstack" OAuth login is the proof: it records a PROVEN link
  * (the same personal identity store a notification channel uses). A same-IdP
  * subject match or a directory-key match is NOT proven: it creates an
- * admin-confirmed `vouched` link, labeled "linked by admin mapping", and an
+ * admin-confirmed `vouched` link, labeled "Linked by an admin", and an
  * ambiguous key never links. Every decision is written to an identity audit
  * log. The pure matcher below is the dry run an admin confirms in bulk.
  */
@@ -214,7 +214,28 @@ export function planDirectoryMatches({
   };
 }
 
-/** The directory-key dry run's counts, as the admin reads them. */
+/** The person behind a Checkstack account, so nobody confirms an id. */
+export const checkstackAccountSchema = z.object({
+  userId: z.string().min(1).max(128),
+  name: z.string(),
+  /** Absent when the account only has a made-up address. */
+  email: z.string().optional(),
+});
+export type CheckstackAccount = z.infer<typeof checkstackAccountSchema>;
+
+/** A match of the preview, with the account it would link. */
+export const identityMatchPreviewSchema = directoryMatchSchema.extend({
+  account: checkstackAccountSchema,
+});
+export type IdentityMatchPreview = z.infer<typeof identityMatchPreviewSchema>;
+
+/** A key of more than one person, with the accounts that share it. */
+export const ambiguousIdentityPreviewSchema = ambiguousDirectoryKeySchema
+  .omit({ userIds: true })
+  .extend({ accounts: z.array(checkstackAccountSchema) });
+export type AmbiguousIdentityPreview = z.infer<typeof ambiguousIdentityPreviewSchema>;
+
+/** The counts of the preview, as the admin reads them. */
 export const identityMappingCountsSchema = z.object({
   /** Keys present exactly once on each side: these link. */
   matched: z.number().int(),
@@ -225,15 +246,15 @@ export const identityMappingCountsSchema = z.object({
 });
 export type IdentityMappingCounts = z.infer<typeof identityMappingCountsSchema>;
 
-/** The admin's directory-key mapping dry run. */
+/** The preview of the bulk identity mapping. */
 export const identityMappingPreviewSchema = z.object({
   /** Which method produced the matches ("directory" or "same-idp"). */
   method: backstageIdentityMatchMethodSchema,
   counts: identityMappingCountsSchema,
-  matched: z.array(directoryMatchSchema),
-  ambiguous: z.array(ambiguousDirectoryKeySchema),
+  matched: z.array(identityMatchPreviewSchema),
+  ambiguous: z.array(ambiguousIdentityPreviewSchema),
   unmatchedBackstage: z.array(backstageEntityRefSchema),
-  /** A line people read, e.g. "412 matched, 37 with no account, 2 ambiguous". */
+  /** A line people read, e.g. "412 matched, 37 without an account, 2 keys shared by several people". */
   summary: z.string().min(1).max(500),
 });
 export type IdentityMappingPreview = z.infer<typeof identityMappingPreviewSchema>;
@@ -242,7 +263,10 @@ export type IdentityMappingPreview = z.infer<typeof identityMappingPreviewSchema
 export const identityMappingConfirmResultSchema = z.object({
   /** Links stored (a vouched personal identity + an audit entry). */
   confirmed: z.number().int(),
-  /** Matches skipped because the address already belonged to someone else. */
+  /**
+   * Matches that were not linked: the Backstage user already belongs to someone
+   * else, or the match no longer exists.
+   */
   skipped: z.number().int(),
 });
 export type IdentityMappingConfirmResult = z.infer<typeof identityMappingConfirmResultSchema>;

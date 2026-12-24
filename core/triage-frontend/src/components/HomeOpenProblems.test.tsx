@@ -31,7 +31,7 @@ const page: ProblemPage = {
     {
       id: "p-1",
       kindId: "queue.lag",
-      kindLabel: "Queue lag",
+      kindLabel: "Jobs start late",
       icon: "Gauge",
       title: "Background jobs are falling behind",
       summary: null,

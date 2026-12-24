@@ -20,7 +20,7 @@ export const satelliteCapabilities = defineCapabilities({
     manage: {
       title: "Manage satellites",
       description:
-        "Register, change, delete and re-key satellites, the remote agents that run checks from other networks.",
+        "Create, change and delete satellites, which run checks from other networks, and replace their tokens.",
       level: "admin",
       rules: [satelliteAccess.satellite.manage],
       requires: ["view"],

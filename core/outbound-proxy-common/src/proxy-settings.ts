@@ -113,7 +113,7 @@ export const OutboundProxySettingsSchema = z.object({
       .boolean()
       .default(true)
       .describe(
-        "When a mirror fails, also try the original upstream URL. Turn off where the upstream must never be contacted directly.",
+        "When a mirror fails, use the original address. Turn it off where that address must never be contacted.",
       ),
     meta: { "x-hidden": true },
   }),

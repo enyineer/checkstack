@@ -1,4 +1,4 @@
-import { doneText } from "@checkstack/common";
+import { countLabel, doneText } from "@checkstack/common";
 import React from "react";
 import {
   Badge,
@@ -13,15 +13,15 @@ import {
   timeColumn,
   QueryBoundary,
   IdText,
+  SettingsLink,
 } from "@checkstack/ui";
 import { Plug } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { AuthApi, type OAuthClientSummary } from "@checkstack/auth-common";
+import { AuthApi, profileSettingsPage, type OAuthClientSummary } from "@checkstack/auth-common";
 
 /**
- * Every OAuth / MCP client registered with the Authorization Server, with
- * usage stats and a delete action. Mounted inside the MCP Server tab, which is
- * only shown to holders of `auth.strategies.manage` (the rule both procedures
+ * Every AI tool or app that was added (an OAuth client), with who uses it and
+ * a delete action. Part of the AI tools settings page, which is only shown to holders of `auth.strategies.manage` (the rule both procedures
  * are gated on).
  */
 export const OAuthClientsCard: React.FC = () => {
@@ -31,13 +31,16 @@ export const OAuthClientsCard: React.FC = () => {
   const clientsRead = authClient.listOAuthClients.useGatedQuery({});
 
   const deleteMutation = authClient.deleteOAuthClient.useMutation({
-    toast: { ok: doneText({ thing: "App", done: "deleted" }), fail: "Could not delete the app" },
+    toast: { ok: doneText({ thing: "AI tool", done: "deleted" }), fail: "Could not delete the AI tool" },
   });
   const requestDelete = async (client: OAuthClientSummary) => {
     const confirmed = await confirm.confirmDelete({
-      type: "app",
-      name: client.name ?? "this app without a name",
-      loses: `Every user connected through it (${client.connectedUsers}) loses access at once.`,
+      type: "AI tool",
+      name: client.name ?? "this AI tool without a name",
+      loses:
+        client.connectedUsers === 0
+          ? "Nobody uses it. It has to be added again to connect."
+          : `${countLabel({ count: client.connectedUsers, singular: "person", plural: "people" })} using it ${client.connectedUsers === 1 ? "is" : "are"} disconnected at once. It has to be added again to connect.`,
     });
     if (confirmed) deleteMutation.mutate({ clientId: client.clientId });
   };
@@ -45,13 +48,13 @@ export const OAuthClientsCard: React.FC = () => {
   const columns: ListColumns<OAuthClientSummary> = {
     name: {
       id: "client",
-      text: (c) => c.name ?? "Unnamed client",
+      text: (c) => c.name ?? "App without a name",
       badge: (c) => (
         <>
           {c.dynamicallyRegistered && (
-            <Badge variant="secondary">Self-registered</Badge>
+            <Badge variant="secondary">Added itself</Badge>
           )}
-          {c.disabled && <Badge variant="secondary">Disabled</Badge>}
+          {c.disabled && <Badge variant="secondary">Off</Badge>}
         </>
       ),
     },
@@ -67,7 +70,7 @@ export const OAuthClientsCard: React.FC = () => {
       },
       {
         id: "users",
-        header: "Users",
+        header: "People",
         priority: "high",
         card: true,
         width: "6rem",
@@ -92,19 +95,18 @@ export const OAuthClientsCard: React.FC = () => {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Plug className="h-5 w-5" />
-          Connected clients
+          Connected AI tools
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="text-sm text-muted-foreground">
-          OAuth / MCP clients registered with this instance. Deleting a client
-          signs it out for every user and removes its registration; it has to
-          register again to reconnect. Users can revoke a single client for
-          themselves under Profile, Sessions and connected apps.
+          Everybody can disconnect a tool for themselves in{" "}
+          <SettingsLink page={profileSettingsPage} section="sessions" />.
+          Deleting it here disconnects it for everybody.
         </p>
         <QueryBoundary
           query={clientsRead}
-          resource="connected clients"
+          resource="the connected AI tools"
           loading={
             <div className="flex justify-center py-6">
               <LoadingSpinner />
@@ -113,13 +115,13 @@ export const OAuthClientsCard: React.FC = () => {
         >
           {(data) => (
         <DataTable
-          noun={{ singular: "connected app", plural: "connected apps" }}
+          noun={{ singular: "AI tool", plural: "AI tools" }}
           data={data.clients}
           columns={columns}
           getRowId={(c) => c.clientId}
           defaultSort={{ columnId: "lastActive", direction: "desc" }}
           emptyState={
-            <p className="text-muted-foreground">No clients registered yet.</p>
+            <p className="text-muted-foreground">No AI tool has connected yet.</p>
           }
         />
           )}

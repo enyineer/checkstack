@@ -171,7 +171,7 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   add({ area: A.checks, name: "settings-health-checks", route: "/settings/health-checks", state: "Health check platform defaults" });
   add({ area: A.checks, name: "settings-satellites", route: "/settings/satellites", state: "Satellites (one online, one offline)" });
   add({ area: A.checks, name: "settings-script-packages", route: "/settings/script-packages", state: "Script packages", variants: D });
-  add({ area: A.checks, name: "settings-script-packages-sandbox", route: "/settings/script-packages/sandbox", state: "Script sandbox policy" });
+  add({ area: A.checks, name: "settings-script-packages-sandbox", route: "/settings/script-packages/sandbox", state: "Script safety" });
 
   // ---- 04 signals / anomaly / slo / telemetry ------------------------------------
   add({ area: A.signals, name: "explore", route: "/explore", state: "Explore landing" });
@@ -288,8 +288,8 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   for (const s of ["import-preview", "team-sync", "identity-matching"]) add({ area: A.admin, name: `backstage-setup-${s}`, route: `/settings/backstage/setup#section-${s}`, state: `Backstage setup: ${s}` });
   add({ area: A.admin, name: "backstage-links", route: "/settings/backstage/links", state: "Backstage links" });
   add({ area: A.admin, name: "embeds", route: "/settings/embeds", state: "Embeds" });
-  add({ area: A.admin, name: "findability", route: "/settings/findability", state: "Findability" });
-  add({ area: A.admin, name: "findability-report", route: "/settings/findability/report", state: "Findability report" });
+  add({ area: A.admin, name: "findability", route: "/settings/findability", state: "Search and navigation statistics" });
+  add({ area: A.admin, name: "findability-report", route: "/settings/findability/report", state: "Search and navigation statistics, the numbers" });
   add({ area: A.admin, name: "gitops", route: "/settings/gitops", state: "GitOps providers" });
   add({ area: A.admin, name: "gitops-status", route: "/settings/gitops/status", state: "GitOps status" });
   add({ area: A.admin, name: "gitops-provider-new", route: "/settings/gitops/provider/new", state: "New GitOps provider" });
@@ -308,7 +308,7 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   add({ area: A.admin, name: "storage", route: "/settings/storage", state: "Storage" });
   add({ area: A.admin, name: "storage-adapter", route: "/settings/storage/adapter/local", state: "Storage adapter setup" });
   add({ area: A.admin, name: "updates", route: "/settings/about/updates", state: "Updates" });
-  add({ area: A.admin, name: "usage-reporting", route: "/settings/about/usage-reports", state: "Usage reporting" });
+  add({ area: A.admin, name: "usage-reporting", route: "/settings/about/usage-reports", state: "Usage reports" });
   for (const [page, section] of [["api-tokens", "tokens"], ["automations", "retention"], ["backstage-links", "links"], ["embeds", "surfaces"], ["health-checks", "notification-defaults"], ["problems", "retention"], ["queue-and-cache", "queue"], ["satellites", "satellites"], ["storage", "adapters"], ["appearance", "theme"], ["wall-links", "links"], ["updates", "update-check"], ["usage-reporting", "level"]] as const) {
     add({ area: A.admin, name: `section-${page}-${section}`, route: `/settings/${page}/${section}`, state: `Settings ${page}, explicit section ${section}`, variants: ["desktop"] });
   }
@@ -346,7 +346,7 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
     [A.admin, "applications-new-dialog", "/settings/access/applications", /^(New|Add|Create)/i],
     [A.admin, "users-invite-dialog", "/settings/access/users", /^(New|Add|Create|Invite)/i],
     [A.admin, "secrets-new-dialog", "/settings/secrets", /^(New|Add|Create)/i],
-    [A.admin, "secrets-rotation-dialog", "/settings/secrets", /^Rotation policy/],
+    [A.admin, "secrets-rotation-dialog", "/settings/secrets", /^Replacement schedule/],
     [A.admin, "api-tokens-new-dialog", "/settings/api-tokens", /^(New|Add|Create|Generate)/i],
     [A.incidents, "dashboards-new-dialog", "/dashboards", /^(New|Add|Create)/i],
     [A.incidents, "incident-resolve-dialog", "/incidents", /^Resolve Checkout/],

@@ -63,17 +63,17 @@ export const logStreamSettingsForm = defineForm(
       STREAM_DETAILS_SECTION,
       {
         id: "sampling",
-        title: "Sampling and caps",
+        title: "What to keep",
         description:
-          "Aggregates always carry full volume. These settings govern how many raw lines are stored.",
+          "Every line is counted. Choose how many of them are also stored.",
       },
       {
         id: "pattern-mining",
-        title: "Pattern mining",
+        title: "Patterns",
         description:
-          "Which part of each log body is grouped into message patterns. The full body is always stored.",
+          "Checkstack groups similar lines into patterns. The whole message is always stored.",
       },
-      { id: "retention", title: "Retention" },
+      { id: "retention", title: "How long to keep it" },
     ],
   },
 );

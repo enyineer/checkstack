@@ -2,7 +2,7 @@ import { CHANGES_SAVED } from "@checkstack/common";
 import React from "react";
 import {
   SettingsPageLayout,
-  LoadingSpinner,
+  LoadingSkeleton,
   QueryErrorState,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
@@ -16,7 +16,7 @@ import { ProxySection } from "../components/ProxySection";
 import { TestSection } from "../components/TestSection";
 
 /**
- * Settings > Platform > Outbound network: how this instance reaches the
+ * Settings > Platform > Outbound network: how Checkstack reaches the
  * internet. The proxy, the trusted certificates, the mirror rules and the
  * upstream-fallback switch apply to every outbound download and call; a
  * section tests a URL and a host's TLS; and the offline bundle exports what
@@ -48,7 +48,7 @@ export function OutboundProxySettingsPage(): React.ReactElement {
     toast: { fail: "The test could not run" },
   });
   const testTls = client.testTlsHost.useMutation({
-    toast: { fail: "The TLS test could not run" },
+    toast: { fail: "The test could not run" },
   });
   const exportBundle = client.exportOfflineBundle.useMutation({
     toast: { fail: "Could not export the offline bundle" },
@@ -58,18 +58,16 @@ export function OutboundProxySettingsPage(): React.ReactElement {
   return (
     <SettingsPageLayout
       title="Outbound network"
-      description="How this instance reaches the internet: proxy, trusted certificates, download mirrors and upstream fallback."
+      description="How Checkstack reaches the internet: proxy, trusted certificates and download mirrors."
     >
       {settingsRead.state === "error" ? (
         <QueryErrorState
           error={settingsRead.error}
-          resource="outbound network settings"
+          resource="the outbound network settings"
           onRetry={() => void settingsRead.refetch()}
         />
       ) : value === undefined ? (
-        <div className="flex justify-center py-8">
-          <LoadingSpinner />
-        </div>
+        <LoadingSkeleton kind="form" />
       ) : (
         <div className="space-y-4">
           <ProxySection

@@ -732,7 +732,7 @@ export interface CheckstackClient {
     setMcpOAuthSettings: InferClient<typeof AuthApi>["setMcpOAuthSettings"];
     /**
      * Mark a resource public or private.
-     * Side effects: Sets the public marker, so the resource is visible by global permissions or only to teams with a grant. Clears the cached private-object list that the anonymous privacy filter uses.
+     * Side effects: Sets the public marker, so everyone whose role allows it sees the resource, or only the teams that were given access. Clears the cached private-object list that the anonymous privacy filter uses.
      */
     setObjectPublic: InferClient<typeof AuthApi>["setObjectPublic"];
     /**
@@ -1781,7 +1781,7 @@ export interface CheckstackClient {
   };
   logstream: Omit<InferClient<typeof LogstreamApi>, "countLogsAcrossStreams" | "createPattern" | "createStream" | "deletePattern" | "deleteStream" | "findEventsByTraceId" | "getPatternBuckets" | "getSeverityBuckets" | "getSeverityBucketsAcrossStreams" | "getStream" | "getStreamOverview" | "listImportantEvents" | "listLinkedStreamStatuses" | "listPatternAlerts" | "listPatternVariables" | "listPatterns" | "listPatternsAcrossStreams" | "listServiceNames" | "listStreamSummaries" | "listStreams" | "listStreamsForPicker" | "listStreamsForSystem" | "listSystemLinks" | "maskLine" | "searchEvents" | "searchEventsAcrossStreams" | "setPatternHidden" | "setPatternMuted" | "setSystemLinks" | "testPattern" | "updateStream"> & {
     /**
-     * Count the log lines received over a from/to window across several log streams in one call (the number on the Signals Logs tab): the streams linked to systemIds, explicit streamIds, or every stream….
+     * Count the log lines received over a from/to window across several log streams in one call: the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of….
      */
     countLogsAcrossStreams: InferClient<typeof LogstreamApi>["countLogsAcrossStreams"];
     /**
@@ -2011,9 +2011,13 @@ export interface CheckstackClient {
      */
     updateMaintenance: InferClient<typeof MaintenanceApi>["updateMaintenance"];
   };
-  metricstream: Omit<InferClient<typeof MetricstreamApi>, "countSeriesAcrossStreams" | "createStream" | "deleteStream" | "getMetricBuckets" | "getMetricBucketsByLabel" | "getStream" | "getStreamOverview" | "listImportantEvents" | "listLabelKeys" | "listLabelValues" | "listLinkedStreamStatuses" | "listMetricNames" | "listMetricNamesAcrossStreams" | "listMetricSeries" | "listStreamSummaries" | "listStreams" | "listStreamsForPicker" | "listStreamsForSystem" | "listSystemLinks" | "setSystemLinks" | "updateStream"> & {
+  metricstream: Omit<InferClient<typeof MetricstreamApi>, "countMetricsAcrossStreams" | "countSeriesAcrossStreams" | "createStream" | "deleteStream" | "getMetricBuckets" | "getMetricBucketsByLabel" | "getStream" | "getStreamOverview" | "listImportantEvents" | "listLabelKeys" | "listLabelValues" | "listLinkedStreamStatuses" | "listMetricNames" | "listMetricNamesAcrossStreams" | "listMetricSeries" | "listStreamSummaries" | "listStreams" | "listStreamsForPicker" | "listStreamsForSystem" | "listSystemLinks" | "setSystemLinks" | "updateStream"> & {
     /**
-     * Count the metric series that reported over a from/to window across several metric streams in one call (the number on the Signals Metrics tab; a series is one metric name with one label set): the….
+     * Count the metrics that reported over a from/to window across several metric streams in one call (a metric is one name in one stream, however many label sets it has): the streams linked to systemIds,….
+     */
+    countMetricsAcrossStreams: InferClient<typeof MetricstreamApi>["countMetricsAcrossStreams"];
+    /**
+     * Count the metric series that reported over a from/to window across several metric streams in one call (a series is one metric name with one label set): the streams linked to systemIds, explicit….
      */
     countSeriesAcrossStreams: InferClient<typeof MetricstreamApi>["countSeriesAcrossStreams"];
     /**
@@ -2103,20 +2107,20 @@ export interface CheckstackClient {
   };
   navigation: Omit<InferClient<typeof NavigationApi>, "clearFindabilityData" | "getFindabilityReport" | "getFindabilitySettings" | "getFindabilityStatus" | "getPreferences" | "listRecent" | "listStarred" | "recordFindability" | "recordVisit" | "reorderStarred" | "setFindabilitySettings" | "setPreferences" | "star" | "unstar"> & {
     /**
-     * Delete every stored findability telemetry counter.
+     * Delete every stored count of the search and navigation statistics.
      * Side effects: Removes or irreversibly changes stored data.
      */
     clearFindabilityData: InferClient<typeof NavigationApi>["clearFindabilityData"];
     /**
-     * Read the findability telemetry report: which pages are dead ends (not found, quick back-outs, empty states), which pages are slowest to reach from app start or Home, where palette searches led and….
+     * Read the search and navigation statistics: which pages are dead ends (not found, quick back-outs, empty states), which pages are slowest to reach from app start or Home, where palette searches led….
      */
     getFindabilityReport: InferClient<typeof NavigationApi>["getFindabilityReport"];
     /**
-     * Get the findability telemetry settings: whether the app collects aggregate navigation counters (off by default), whether normalized search terms are kept, and the retention in days.
+     * Get the settings of the search and navigation statistics: whether the app collects aggregate navigation counters (off by default), whether normalized search terms are kept, and the retention in days.
      */
     getFindabilitySettings: InferClient<typeof NavigationApi>["getFindabilitySettings"];
     /**
-     * Tell the app shell whether to collect findability counters.
+     * Tell the app shell whether to count searches and page visits.
      */
     getFindabilityStatus: InferClient<typeof NavigationApi>["getFindabilityStatus"];
     /**
@@ -2132,8 +2136,8 @@ export interface CheckstackClient {
      */
     listStarred: InferClient<typeof NavigationApi>["listStarred"];
     /**
-     * Record a batch of findability counters from the app shell.
-     * Side effects: Adds the batched counters while findability telemetry is on.
+     * Record a batch of search and navigation counts from the app shell.
+     * Side effects: Adds the counts while the search and navigation statistics are on.
      */
     recordFindability: InferClient<typeof NavigationApi>["recordFindability"];
     /**
@@ -2147,7 +2151,7 @@ export interface CheckstackClient {
      */
     reorderStarred: InferClient<typeof NavigationApi>["reorderStarred"];
     /**
-     * Turn findability telemetry (aggregate, on-instance usage counters for search, dead ends and time to reach pages) on or off, choose whether normalized search terms are kept, and set the retention in….
+     * Turn the search and navigation statistics (counts of searches, dead ends and time to reach pages, kept in this Checkstack only) on or off, choose whether normalized search terms are kept, and set….
      * Side effects: Writes data.
      */
     setFindabilitySettings: InferClient<typeof NavigationApi>["setFindabilitySettings"];
@@ -2714,7 +2718,7 @@ export interface CheckstackClient {
      */
     inspectCertificates: InferClient<typeof OutboundProxyApi>["inspectCertificates"];
     /**
-     * List the pinned artifacts features download (URL, SHA-256, size, license) and the URL the platform requests for each with the current mirror rules.
+     * List the files features download (title, group, URL, SHA-256, size, license) and the URL the platform requests for each with the current mirror rules.
      */
     listOfflineArtifacts: InferClient<typeof OutboundProxyApi>["listOfflineArtifacts"];
     /**
@@ -2888,7 +2892,7 @@ export interface CheckstackClient {
      */
     getSatelliteStrategyReadiness: InferClient<typeof SatelliteApi>["getSatelliteStrategyReadiness"];
     /**
-     * List the satellite agent capabilities that plugins describe (id, label, explainer).
+     * List the extra features a satellite can have, as plugins describe them (id, label, explainer).
      */
     listCapabilityDescriptions: InferClient<typeof SatelliteApi>["listCapabilityDescriptions"];
     /**
@@ -2908,7 +2912,7 @@ export interface CheckstackClient {
   };
   "script-packages": Omit<InferClient<typeof ScriptPackagesApi>, "addPackage" | "auditNow" | "downloadBlob" | "getAuditState" | "getInstallState" | "getManifest" | "getPackageVersions" | "getRegistryConfig" | "getSandboxPolicy" | "getSizeCapConfig" | "installNow" | "listPackages" | "listSatelliteSyncState" | "removePackage" | "reportSatelliteSyncState" | "searchPackages" | "setPackageEnabled" | "setRegistryConfig" | "setSandboxPolicy" | "setSizeCapConfig"> & {
     /**
-     * Add an npm package at a pinned version to the script allowlist.
+     * Allow an npm package in one exact version for scripts.
      * Side effects: Writes data.
      */
     addPackage: InferClient<typeof ScriptPackagesApi>["addPackage"];
@@ -2950,7 +2954,7 @@ export interface CheckstackClient {
      */
     getSizeCapConfig: InferClient<typeof ScriptPackagesApi>["getSizeCapConfig"];
     /**
-     * Install the pinned allowlist now and publish the result to all hosts.
+     * Install the allowed packages now, on every server and satellite.
      * Side effects: Writes data.
      */
     installNow: InferClient<typeof ScriptPackagesApi>["installNow"];
@@ -2963,7 +2967,7 @@ export interface CheckstackClient {
      */
     listSatelliteSyncState: InferClient<typeof ScriptPackagesApi>["listSatelliteSyncState"];
     /**
-     * Remove a package from the script allowlist.
+     * Remove a package from the allowed packages.
      * Side effects: Removes or irreversibly changes stored data.
      */
     removePackage: InferClient<typeof ScriptPackagesApi>["removePackage"];
@@ -2973,11 +2977,11 @@ export interface CheckstackClient {
      */
     reportSatelliteSyncState: InferClient<typeof ScriptPackagesApi>["reportSatelliteSyncState"];
     /**
-     * Search the configured npm registry for package names to add to the allowlist.
+     * Search the configured npm registry for package names to allow.
      */
     searchPackages: InferClient<typeof ScriptPackagesApi>["searchPackages"];
     /**
-     * Enable or disable an allowlisted package without removing it.
+     * Turn an allowed package on or off without removing it.
      * Side effects: Writes data.
      */
     setPackageEnabled: InferClient<typeof ScriptPackagesApi>["setPackageEnabled"];
@@ -3021,7 +3025,7 @@ export interface CheckstackClient {
      */
     listSecretNames: InferClient<typeof SecretsApi>["listSecretNames"];
     /**
-     * List secrets as metadata only: name, description, backend, whether a value is stored, and the rotation policy and status (none, ok, due, overdue, unknown).
+     * List secrets as metadata only: name, description, backend, whether a value is stored, and how often its value should be replaced, with the status (none, ok, due, overdue, unknown).
      */
     listSecrets: InferClient<typeof SecretsApi>["listSecrets"];
     /**
@@ -3206,31 +3210,31 @@ export interface CheckstackClient {
   };
   storage: Omit<InferClient<typeof StorageApi>, "getOverview" | "runGc" | "saveAdapterConfig" | "selectAdapter" | "startMove" | "testAdapter"> & {
     /**
-     * Get where files are stored: the adapter of each size class, every available adapter with its requirements, usage per feature, running moves and whether every instance sees a shared folder.
+     * Get where files are stored: the storage option (adapter) for small and for large files, every available option with what it needs, how much each feature stores, running moves and whether every….
      */
     getOverview: InferClient<typeof StorageApi>["getOverview"];
     /**
-     * Delete stored files that no feature references anymore and that are older than the grace period.
+     * Delete stored files that no feature uses anymore and that are older than 24 hours.
      * Side effects: Removes or irreversibly changes stored data.
      */
     runGc: InferClient<typeof StorageApi>["runGc"];
     /**
-     * Save an adapter's settings. A blank secret keeps the stored one. Does not change which adapter stores new files..
+     * Save the settings of a storage option. A blank secret keeps the stored one. Does not change where new files go..
      * Side effects: Writes data.
      */
     saveAdapterConfig: InferClient<typeof StorageApi>["saveAdapterConfig"];
     /**
-     * Choose the adapter that stores NEW files of a size class (small or large).
+     * Choose the storage option (adapterId) for NEW small or large files.
      * Side effects: Writes data.
      */
     selectAdapter: InferClient<typeof StorageApi>["selectAdapter"];
     /**
-     * Move every file of a size class that is not on its chosen adapter onto it, verifying each by SHA-256 before the old copy is removed.
+     * Move every small or every large file to the storage option chosen for it.
      * Side effects: Writes data.
      */
     startMove: InferClient<typeof StorageApi>["startMove"];
     /**
-     * Test an adapter: write, read back, verify and delete a probe object. With a config in the body the unsaved settings are tested (a blank secret uses the stored one); without it the saved settings are..
+     * Test a storage option: write, read back, compare and delete a small file. With a config in the body the unsaved settings are tested (a blank secret uses the stored one); without it the saved settings are..
      * Side effects: Writes data.
      */
     testAdapter: InferClient<typeof StorageApi>["testAdapter"];
@@ -3347,7 +3351,7 @@ export interface CheckstackClient {
   };
   tracestream: Omit<InferClient<typeof TracestreamApi>, "countTracesAcrossStreams" | "createStream" | "deleteStream" | "findTraceById" | "getOpBuckets" | "getStream" | "getStreamOverview" | "getTrace" | "listImportantEvents" | "listLinkedStreamStatuses" | "listOperations" | "listServices" | "listServicesAcrossStreams" | "listStreamSummaries" | "listStreams" | "listStreamsForPicker" | "listStreamsForSystem" | "listSystemLinks" | "searchTraces" | "searchTracesAcrossStreams" | "setSystemLinks" | "updateStream"> & {
     /**
-     * Count the traces that started over a from/to window across several trace streams in one call (the number on the Signals Traces tab): the streams linked to systemIds, explicit streamIds, or every….
+     * Count the traces that started over a from/to window across several trace streams in one call: the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those….
      */
     countTracesAcrossStreams: InferClient<typeof TracestreamApi>["countTracesAcrossStreams"];
     /**

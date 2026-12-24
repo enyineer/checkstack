@@ -1,6 +1,7 @@
 import {
   resolveCapabilityClosure,
   type CapabilityDefinition,
+  type CapabilityLevel,
 } from "@checkstack/common";
 import {
   holdsCapability,
@@ -38,10 +39,12 @@ export interface MatrixRow {
 }
 
 export interface MatrixSection {
-  pluginId: string;
+  /** The heading, unique in the catalog. */
   title: string;
   rows: MatrixRow[];
   checkedCount: number;
+  /** Every row of the group, also those a search hides. */
+  total: number;
 }
 
 export interface MatrixInput {
@@ -60,8 +63,6 @@ export interface MatrixInput {
   guestOnly?: boolean;
   /** A built-in preset is viewed, nothing can change. */
   readOnly?: boolean;
-  /** Case-insensitive filter on title, description and feature name. */
-  search?: string;
 }
 
 /** Closure of one capability (itself included) as a set of ids. */
@@ -127,7 +128,6 @@ export function buildCapabilityMatrix({
   held,
   guestOnly = false,
   readOnly = false,
-  search = "",
 }: MatrixInput): MatrixSection[] {
   const registry = catalogToRegistry({ catalog });
   const closures = new Map<string, Set<string>>(
@@ -149,20 +149,11 @@ export function buildCapabilityMatrix({
     return result;
   };
 
-  const needle = search.trim().toLowerCase();
   const sections: MatrixSection[] = [];
   for (const group of catalog.groups) {
     const rows: MatrixRow[] = [];
     for (const capability of group.capabilities) {
       if (guestOnly && !capability.publicSafe) continue;
-      if (
-        needle !== "" &&
-        !`${capability.title} ${capability.description} ${group.title}`
-          .toLowerCase()
-          .includes(needle)
-      ) {
-        continue;
-      }
       const checked = effective.has(capability.id);
       const needers = requiredBySelected({
         id: capability.id,
@@ -198,14 +189,69 @@ export function buildCapabilityMatrix({
     }
     if (rows.length === 0) continue;
     sections.push({
-      pluginId: group.pluginId,
       title: group.title,
       rows,
       checkedCount: rows.filter((row) => row.checked).length,
+      total: rows.length,
     });
   }
   // Ordered by the title people read, not by the owning plugin's id.
   return sections.toSorted((a, b) => a.title.localeCompare(b.title));
+}
+
+/** The levels in words, weakest first. The matrix explains them once. */
+export const CAPABILITY_LEVELS: ReadonlyArray<{
+  level: CapabilityLevel;
+  label: string;
+  meaning: string;
+}> = [
+  { level: "view", label: "See", meaning: "Look at things, change nothing." },
+  { level: "operate", label: "Edit", meaning: "Work with what is there: acknowledge, pause, run." },
+  { level: "edit", label: "Manage", meaning: "Create, change and delete things." },
+  { level: "admin", label: "Administer", meaning: "Change settings for everyone." },
+];
+
+export function capabilityLevelLabel({ level }: { level: CapabilityLevel }): string {
+  return CAPABILITY_LEVELS.find((entry) => entry.level === level)?.label ?? level;
+}
+
+/** The sections and rows a search and "Selected only" leave. */
+export function visibleSections({
+  sections,
+  search,
+  selectedOnly,
+}: {
+  sections: readonly MatrixSection[];
+  search: string;
+  selectedOnly: boolean;
+}): MatrixSection[] {
+  const needle = search.trim().toLowerCase();
+  return sections
+    .map((section) => ({
+      ...section,
+      rows: section.rows.filter(
+        (row) =>
+          (!selectedOnly || row.checked) &&
+          `${row.capability.title} ${row.capability.description} ${section.title}`
+            .toLowerCase()
+            .includes(needle),
+      ),
+    }))
+    .filter((section) => section.rows.length > 0);
+}
+
+/** "6 selected, 1 with administrator rights". */
+export function selectionText({ held, adminLevel }: { held: number; adminLevel: number }): string {
+  return `${held} selected${adminLevel > 0 ? `, ${adminLevel} with administrator rights` : ""}`;
+}
+
+/** {@link selectionText} of a whole matrix. */
+export function matrixTotals({ sections }: { sections: readonly MatrixSection[] }): string {
+  const checked = sections.flatMap((section) => section.rows).filter((row) => row.checked);
+  return selectionText({
+    held: checked.length,
+    adminLevel: checked.filter((row) => row.adminLevel).length,
+  });
 }
 
 /**
@@ -272,13 +318,13 @@ export function describeLock({ lock }: { lock: RowLock }): string {
       return `Included because ${joinTitles({ titles: lock.requiredBy.map((r) => r.title) })} ${lock.requiredBy.length === 1 ? "needs" : "need"} it.`;
     }
     case "escalation": {
-      return `You cannot grant this: you do not hold ${joinTitles({ titles: lock.missing.map((m) => m.title) })} yourself.`;
+      return `You cannot give this to others, because you do not have ${joinTitles({ titles: lock.missing.map((m) => m.title) })} yourself.`;
     }
     case "not-public-safe": {
-      return "Guests cannot hold this: it shows data to signed-in people only.";
+      return "Only people who are signed in may have this.";
     }
     case "read-only": {
-      return "Built-in roles cannot be changed. Duplicate it as a custom role to edit.";
+      return "Built-in roles cannot be changed.";
     }
   }
 }

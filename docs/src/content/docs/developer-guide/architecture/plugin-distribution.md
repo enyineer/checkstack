@@ -270,7 +270,7 @@ cd packages/widget-backend && bun publish --access public
 cd packages/widget-frontend && bun publish --access public
 ```
 
-### Distributing bundles via GitHub release or tarball upload
+### Distributing bundles via GitHub release or file upload
 
 For GitHub or direct upload, use **bundle mode** to produce a single outer
 tarball that contains every sibling and a manifest:
@@ -655,7 +655,7 @@ env.getExtensionPoint(pluginInstallerExtensionPoint).register({
 | npm (private)        | Org-internal plugins behind an npm registry  | per-package    |
 | GitHub release       | Plugins not published to npm; signed artifacts | `--bundle`   |
 | GitHub Enterprise    | Air-gapped / private GHE deployments         | `--bundle`     |
-| Tarball upload (UI)  | Local dev; one-off testing                   | per-package or `--bundle` |
+| File upload (UI)     | Local dev; one-off testing                   | per-package or `--bundle` |
 
 ### npm
 
@@ -689,7 +689,7 @@ Multiple GitHub instances in the same deployment? Set different
 `tokenEnvVar` values per source - e.g. `GITHUB_TOKEN_PUBLIC`,
 `GITHUB_TOKEN_GHE`.
 
-### Tarball upload (Plugin Manager UI)
+### File upload (Plugins page)
 
 Operators can drag and drop a `.tgz` directly. The platform:
 
@@ -795,7 +795,7 @@ the install (or refuses to load the plugin), it never silently proceeds.
   (`sha256:<hex>`), the downloaded bytes are verified against it (fail-closed on
   mismatch). GitHub does not yet expose asset digests universally, so when it is
   absent the platform records the computed SHA-256 without failing.
-- **Tarball upload** - the operator-provided bytes are stored and pinned as-is;
+- **File upload** - the operator-provided bytes are stored and pinned as-is;
   there is no external digest to compare against, so the pin established here is
   what protects subsequent reloads.
 

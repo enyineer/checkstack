@@ -8,7 +8,7 @@ import { listOf } from "./support/lists";
  *
  * Proves the "system creators can also create groups & environments" self-service
  * feature: a plain member (NO global manage rule) whose team is granted the
- * SYSTEM create-capability (the "Allow System creation" toggle) can then, via the
+ * SYSTEM create-capability (the "Members may create Systems" toggle) can then, via the
  * `create.alsoAcceptCreatorOf` sibling gate:
  *
  *  - reach `/systems?configure=1` (create capability unlocks the surface);
@@ -110,15 +110,18 @@ test("a system-creator team may also create & manage its own groups and environm
     await createTeamAndOpen({ page, teamName: TEAM_NAME });
     await addMemberToOpenTeam({ page, member: MEMBER });
 
-    // Grant ONLY the System create-capability (the "Resource creation" toggle).
+    // Grant ONLY the System create-capability (a toggle under "What members may create").
     // The member gets NO group/environment grant of its own - the sibling gate
     // (`create.alsoAcceptCreatorOf: ["catalog.system"]`) is what must authorize
     // creating groups/environments.
     const systemToggle = page.getByRole("switch", {
-      name: "Allow System creation",
+      name: "Members may create Systems",
     });
     await expect(systemToggle).toBeVisible({ timeout: NAV });
     await systemToggle.click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    // Nothing left to save: the change is stored.
+    await expect(page.getByRole("button", { name: "Save changes" })).toBeHidden({ timeout: NAV });
     await expect(systemToggle).toBeChecked({ timeout: NAV });
 
     // --- MEMBER: the system-create grant unlocks group/env self-service ----

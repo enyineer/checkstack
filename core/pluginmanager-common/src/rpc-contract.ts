@@ -107,7 +107,13 @@ export const pluginManagerContract = {
     access: [pluginManagerAccess.view],
   })
     .input(z.void())
-    .output(z.object({ plugins: z.array(installedPluginSchema) })),
+    .output(
+      z.object({
+        /** The running Checkstack release, which is the version of every built-in plugin. */
+        releaseVersion: z.string(),
+        plugins: z.array(installedPluginSchema),
+      }),
+    ),
 
   /**
    * Resolve a `PluginSource` to its full bundle metadata + compatibility
@@ -254,7 +260,7 @@ export const pluginManagerContract = {
       label: "Choose a renamed plugin's data",
       effect: "mutate",
       description:
-        "Choose which data a renamed plugin uses when both its old and its new id hold some. It takes effect at once on every pod. The data that is not chosen stays in the database. Get the ids from {{tool:pluginmanager.listDataConflicts}}, and ask the user which data they want.",
+        "Choose which data a renamed plugin uses when both its old and its new id hold some. It takes effect at once on every server. The data that is not chosen stays in the database. Get the ids from {{tool:pluginmanager.listDataConflicts}}, and ask the user which data they want.",
     },
     userType: "user",
     access: [pluginManagerAccess.manage],

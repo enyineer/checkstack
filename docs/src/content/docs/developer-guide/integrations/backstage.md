@@ -68,7 +68,7 @@ export default createApp({ features: [catalogPlugin, checkstackPlugin] });
 
 The Backstage backend signs people in with Checkstack's OAuth server (authorization code with PKCE and a per-person consent), so turn on the MCP OAuth server and dynamic client registration once:
 
-1. Open **Settings > Organization > Sign-in** and select the **MCP server** tab.
+1. Open **Settings > Organization > AI tools**.
 2. Turn on the MCP server and **Allow dynamic client registration**.
 
 The Backstage backend registers itself once as a confidential client named "Backstage" on its first start, stores the client encrypted in Backstage's database and reuses it on every restart. If you would rather not allow dynamic registration, register a client by hand and give Backstage its `clientId` and `clientSecret` (see the config below).
@@ -159,9 +159,9 @@ backend:
 
 Then create the provider under **Settings > GitOps** with the Backstage backend URL, the token, and the namespaces and kinds that may create systems. Checkstack must reach the Backstage backend over the network; loopback, link-local and cloud-metadata addresses are refused, private addresses (`10.x`, `192.168.x`) work.
 
-Once the provider exists, **Settings > Organization > Backstage** (the **Setup** tab) gives you the dry runs and the apply buttons for the three admin features. They are described on [Backstage import, teams and identity](/checkstack/developer-guide/integrations/backstage-import/):
+Once the provider exists, **Settings > Organization > Backstage** (the **Setup** tab) gives you a preview and an apply button for the three admin features. They are described on [Backstage import, teams and identity](/checkstack/developer-guide/integrations/backstage-import/):
 
-- Import preview: what a sync would create, update and orphan.
+- Import preview: what a sync would create and update, and what is no longer in Backstage.
 - Team sync: one Checkstack team per Backstage owner group, with membership taken from the group's members (both `spec.members` and the members the catalog derives from each user's `spec.memberOf`). A member added by hand is never removed.
 - Identity mapping: match Backstage users to Checkstack accounts by the same sign-in provider or by a directory key. An ambiguous key never links.
 

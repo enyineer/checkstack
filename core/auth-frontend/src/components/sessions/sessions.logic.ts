@@ -1,4 +1,4 @@
-import type { AccountSession } from "@checkstack/auth-common";
+import { writeToolsLevelFromScopes, type AccountSession } from "@checkstack/auth-common";
 import { formatDate, formatRelativeTime, type ConfirmActionOptions } from "@checkstack/ui";
 
 /** Split an account's sign-ins into the two groups the UI shows. */
@@ -50,13 +50,13 @@ export function describeSessionExpiry({
 }): string {
   if (!session.expiresAt) {
     return session.kind === "oauth-client"
-      ? "Authorized, no active tokens"
-      : "No expiry";
+      ? "Not signed in at the moment"
+      : "Stays signed in";
   }
   if (session.kind === "oauth-client") {
     const day = formatDate(session.expiresAt);
     return session.offlineAccess
-      ? `Offline access, renews until ${day}`
+      ? `Stays connected until ${day}`
       : `Signed in until ${day}`;
   }
   return `Expires ${formatRelativeTime(session.expiresAt, { style: "long", now })}`;
@@ -73,14 +73,36 @@ export function endSessionQuestion({
       action: "disconnect",
       type: "app",
       name: session.label,
-      effect: "It loses access at once and must ask for permission again to connect.",
+      effect: "It loses access at once. Somebody has to approve it again to connect.",
     };
   }
   return {
     action: "signOut",
     name: session.current ? "of this browser" : session.label,
     effect: session.current
-      ? "You have to sign in again to use Checkstack here."
-      : "This browser is signed out at once.",
+      ? "You need to sign in again."
+      : "This browser is signed out at once and needs to sign in again.",
   };
+}
+
+/** What the toast says after one sign-in was ended. */
+export function endedText({
+  revoked,
+  kind,
+}: {
+  revoked: boolean;
+  kind: AccountSession["kind"];
+}): string {
+  if (!revoked) return "It had already ended.";
+  return kind === "oauth-client" ? "Disconnected." : "Signed out.";
+}
+
+/** What a connected app may do, in words. */
+export function describeScopes({ scopes }: { scopes: readonly string[] }): string {
+  if (!scopes.some((scope) => scope.startsWith("checkstack:write"))) return "Can only look";
+  return {
+    none: "Can only look",
+    "non-destructive": "Can create and change things, but not delete them",
+    all: "Can do everything you can do",
+  }[writeToolsLevelFromScopes(scopes)];
 }

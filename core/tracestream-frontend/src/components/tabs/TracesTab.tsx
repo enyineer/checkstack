@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, useGlobalScope, usePluginClient } from "@checkstack/frontend-api";
 import { countLabel } from "@checkstack/common";
 import {
   DurationInput,
@@ -11,7 +11,6 @@ import {
   SelectValue,
   SelectContent,
   SelectItem,
-  DateRangeFilter,
   VirtualList,
   ClickableCard,
   Panel,
@@ -22,7 +21,6 @@ import {
   cn,
   formatSpanDuration,
   formatRelativeTime,
-  type DateRange,
   QueryBoundary,
 } from "@checkstack/ui";
 import { Search, X } from "lucide-react";
@@ -33,7 +31,6 @@ import {
 } from "@checkstack/tracestream-common";
 import {
   EMPTY_TRACE_FILTERS,
-  effectiveTraceRange,
   hasActiveTraceFilters,
   maxTraceDuration,
   mergeOlderTraces,
@@ -90,21 +87,14 @@ export function TracesTab({
 
   const openTrace = (traceId: string | null) => onOpenTraceChange(traceId);
 
-  // Quantized fallback window (stable identity across unrelated re-renders).
-  const fallbackNow = Math.ceil(Date.now() / 60_000) * 60_000;
-  const range: DateRange = useMemo(() => {
-    const r = effectiveTraceRange({
-      from: filters.from,
-      to: filters.to,
-      now: fallbackNow,
-    });
-    return { startDate: r.startDate, endDate: r.endDate };
-  }, [filters.from, filters.to, fallbackNow]);
+  // The range of the top bar.
+  const { timeRange, resolved } = useGlobalScope();
+  const range = { startDate: resolved.start, endDate: resolved.end };
 
   const searchInput = toTraceSearchInput({
     streamId,
     filters,
-    range: { startDate: range.startDate, endDate: range.endDate },
+    range,
     limit: PAGE_LIMIT,
   });
 
@@ -127,8 +117,9 @@ export function TracesTab({
     minDurationMs: filters.minDurationMs,
     maxDurationMs: filters.maxDurationMs,
     traceId: filters.traceId?.trim() ?? null,
-    from: filters.from?.toISOString() ?? null,
-    to: filters.to?.toISOString() ?? null,
+    // The range that was picked, not its dates: those move on with every refresh.
+    from: timeRange.from,
+    to: timeRange.to,
   });
   useEffect(() => {
     setOlderPages([]);
@@ -158,7 +149,7 @@ export function TracesTab({
         toTraceSearchInput({
           streamId,
           filters,
-          range: { startDate: range.startDate, endDate: range.endDate },
+          range,
           cursor: effectiveCursor,
           limit: PAGE_LIMIT,
         }),
@@ -182,32 +173,20 @@ export function TracesTab({
     );
   }
 
-  const timeFiltered = filters.from !== null || filters.to !== null;
-
   return (
     <div className="flex flex-col gap-3">
       <Panel className="flex flex-col gap-3">
-        {/* Row 1: trace id lookup + time range. */}
-        <div className="flex flex-col gap-3 md:flex-row md:items-center">
-          <div className="relative min-w-0 flex-1">
-            <Input
-              leadingIcon={<Search />}
-              value={filters.traceId ?? ""}
-              onChange={(e) =>
-                setFilters((f) => ({ ...f, traceId: e.target.value || null }))
-              }
-              placeholder="Paste a trace ID..."
-              className="font-mono"
-              aria-label="Look up a trace by ID"
-            />
-          </div>
-          <DateRangeFilter
-            value={range}
-            onValueChange={(r) =>
-              setFilters((f) => ({ ...f, from: r.startDate, to: r.endDate }))
-            }
-          />
-        </div>
+        {/* Row 1: trace id lookup. */}
+        <Input
+          leadingIcon={<Search />}
+          value={filters.traceId ?? ""}
+          onChange={(e) =>
+            setFilters((f) => ({ ...f, traceId: e.target.value || null }))
+          }
+          placeholder="Paste a trace ID"
+          className="font-mono"
+          aria-label="Find a trace by its ID"
+        />
 
         {/* Row 2: service + operation + status + duration bounds. */}
         <div className="flex flex-wrap items-center gap-2">
@@ -296,7 +275,7 @@ export function TracesTab({
             />
           </div>
 
-          {(hasActiveTraceFilters(filters) || timeFiltered) && (
+          {hasActiveTraceFilters(filters) && (
             <Button
               variant="ghost"
               size="sm"
@@ -320,7 +299,7 @@ export function TracesTab({
         empty={<EmptyState
           icon={<Search className="h-8 w-8" />}
           title="No matching traces"
-          description="No traces match these filters in the selected range. Loosen a filter or widen the time range."
+          description="Remove a filter, or choose a longer time range at the top."
         />}
         isEmpty={() => traces.length === 0}
       >
@@ -402,13 +381,13 @@ function TraceSummaryRow({
   return (
     <ClickableCard
       onActivate={onOpen}
-      ariaLabel={`Open trace ${trace.rootSpanName ?? "unknown"}`}
+      ariaLabel={`Open trace ${trace.rootSpanName ?? "without a name"}`}
       className="flex w-full items-center gap-3 border-b border-border/40 bg-card px-3 py-2 text-left hover:bg-surface-inset"
     >
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <span className="min-w-0 truncate text-sm font-medium text-foreground">
-            {trace.rootSpanName ?? "unknown"}
+            {trace.rootSpanName ?? "without a name"}
           </span>
           {trace.hasError && (
             <StatusBadge status="down" label="Error" />
@@ -419,7 +398,7 @@ function TraceSummaryRow({
             {trace.rootServiceName ?? "unknown service"}
           </span>
           <span className="tabular-nums">
-            {countLabel({ count: trace.spanCount, singular: "span" })}
+            {countLabel({ count: trace.spanCount, singular: "step" })}
           </span>
           <span className="tabular-nums">
             {formatRelativeTime(trace.startTs)}

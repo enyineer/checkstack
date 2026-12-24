@@ -73,7 +73,7 @@ export const backstageEntityRefSchema = z
   .min(1)
   .max(BACKSTAGE_ENTITY_REF_MAX_LENGTH)
   .refine((ref) => parseBackstageEntityRef({ ref }) !== undefined, {
-    message: "Expected a Backstage entity ref `kind:namespace/name`.",
+    message: "Expected a Backstage reference `kind:namespace/name`.",
   });
 
 /** A Checkstack system id (a platform resource id). */

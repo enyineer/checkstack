@@ -129,7 +129,7 @@ describe("RoleEditorPage: routes", () => {
   it("opens a blank role on the create route, in sections", async () => {
     renderPage({ path: "/settings/access/role/new" });
     expectPresent(await screen().findByRole("heading", { name: "New role", level: 1 }));
-    for (const section of ["Basics", "Starting point", "Capabilities", "Extra access rules"]) {
+    for (const section of ["Basics", "Starting point", "What this role allows", "Detailed permissions"]) {
       expectPresent(screen().getByRole("heading", { name: section, level: 2 }));
     }
     expect((screen().getByLabelText(/^Name/) as HTMLInputElement).value).toBe("");
@@ -153,9 +153,9 @@ describe("RoleEditorPage: routes", () => {
 
   it("keeps a built-in preset read-only and offers to duplicate it", async () => {
     renderPage({ path: "/settings/access/role/viewer" });
-    expectPresent(await screen().findByText(/is a built-in role and cannot be changed/));
+    expectPresent(await screen().findByText(/Built-in roles cannot be changed/));
     expect(
-      screen().getByRole("link", { name: "Duplicate as custom role" }).getAttribute("href"),
+      screen().getByRole("link", { name: "Duplicate Viewer" }).getAttribute("href"),
     ).toBe("/settings/access/role/new?from=viewer");
     expect(screen().queryByLabelText(/^Name/)).toBeNull();
   });
@@ -163,7 +163,7 @@ describe("RoleEditorPage: routes", () => {
   it("sends the guest role to Guest access", async () => {
     renderPage({ path: "/settings/access/role/anonymous" });
     expect(
-      (await screen().findByRole("link", { name: "Open guest access" })).getAttribute("href"),
+      (await screen().findByRole("link", { name: "Choose what visitors can see" })).getAttribute("href"),
     ).toBe("/settings/access/guests");
   });
 
@@ -204,7 +204,12 @@ describe("RoleEditorPage: capability matrix", () => {
     expect(
       screen().getAllByText(/Included because "Respond to incidents" needs it/).length,
     ).toBeGreaterThan(0);
-    expectPresent(screen().getByText(/Admin-level: grant deliberately/));
+    // Closed lines say how much of a feature is ticked; the level is explained
+    // once and no row carries a warning.
+    expectPresent(screen().getByText("2 of 3"));
+    expectPresent(screen().getByText("Look at things, change nothing."));
+    expect(screen().queryByText(/grant deliberately/)).toBeNull();
+    expectPresent(screen().getAllByText("4 selected")[0]);
   });
 
   it("disables what the admin cannot hand out, with the reason", async () => {
@@ -220,7 +225,7 @@ describe("RoleEditorPage: capability matrix", () => {
     const manage = await screen().findByLabelText("Manage incidents");
     expectDisabled(manage);
     expectUnchecked(manage);
-    expectPresent(screen().getByText(/you do not hold "Manage incidents" yourself/));
+    expectPresent(screen().getByText(/you do not have "Manage incidents" yourself/));
   });
 
   it("locks a role the admin holds themselves", async () => {
@@ -230,18 +235,27 @@ describe("RoleEditorPage: capability matrix", () => {
       held: ["incident.view.rule"],
       myRoles: ["oncall"],
     });
-    expectPresent(await screen().findByText(/You hold this role yourself/));
+    expectPresent(await screen().findByText(/You have this role yourself, so you cannot change it/));
     expectDisabled(screen().getByLabelText("Respond to incidents"));
     expectDisabled(screen().getByLabelText(/^Name/));
   });
 
-  it("previews the chosen starting point", async () => {
+  it("starts from scratch or from a built-in role", async () => {
     renderPage({ path: "/settings/access/role/new" });
-    expectPresent(
-      await screen().findByText("No starting point: the role starts empty and you tick each capability below."),
-    );
-    fireEvent.click(screen().getByRole("radio", { name: "Responder" }));
-    expectPresent(await screen().findByText(/Responder: Act on things\. Includes 4 capabilities\./));
+    expectPresent(await screen().findByRole("radio", { name: /From scratch/ }));
+    expect(screen().getAllByText("This role does not allow anything yet.").length).toBeGreaterThan(0);
+    expect(screen().queryByLabelText("Respond to incidents")).toBeNull();
+    fireEvent.click(screen().getByRole("radio", { name: /Responder/ }));
+    // The features it ticks something in open by themselves.
+    expectChecked(await screen().findByLabelText("Respond to incidents"));
+  });
+
+  it("shows only what is selected on request", async () => {
+    renderPage({ path: "/settings/access/role/oncall" });
+    expectPresent(await screen().findByLabelText("Manage incidents"));
+    fireEvent.click(screen().getByLabelText("Selected only"));
+    expect(screen().queryByLabelText("Manage incidents")).toBeNull();
+    expectPresent(screen().getByLabelText("Respond to incidents"));
   });
 });
 
@@ -266,8 +280,8 @@ describe("RoleEditorPage: saving", () => {
     fireEvent.click(screen().getByRole("button", { name: "Review changes" }));
 
     expectPresent(await screen().findByText("Affects 4 users and 1 application."));
-    expectText(screen().getByRole("region", { name: "Gains" }), "Manage incidents");
-    expectText(screen().getByRole("region", { name: "Loses" }), "Respond to incidents");
+    expectText(screen().getByRole("region", { name: "Added" }), "Manage incidents");
+    expectText(screen().getByRole("region", { name: "Taken away" }), "Respond to incidents");
     expect(harness.calls).toHaveLength(0);
 
     fireEvent.click(screen().getByRole("button", { name: "Save changes" }));

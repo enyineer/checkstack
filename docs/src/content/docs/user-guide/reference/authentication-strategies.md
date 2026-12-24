@@ -83,7 +83,7 @@ curl -i -X POST https://checkstack.example.com/api/auth/sign-in/email \
 
 ### Turning sign-in methods on and off
 
-The **Status** switch on a sign-in method's setup page (open it from **Settings > Organization > Sign-in > Sign-in strategies**, `/settings/sign-in/strategy/<id>`) is enforced
+The **Status** switch on a sign-in method's setup page (open it from **Settings > Organization > Sign-in > Sign-in methods**, `/settings/sign-in/strategy/<id>`) is enforced
 by every strategy: a disabled LDAP or SAML strategy refuses to log anyone in,
 including IdP-initiated SAML responses. Changes to strategies, the registration
 toggle, and the MCP / OAuth settings take effect as soon as you save them
@@ -98,7 +98,7 @@ login with the [break-glass CLI](/checkstack/user-guide/guides/connect-sign-in-m
 
 ### Setting up a sign-in method
 
-**Settings > Organization > Sign-in > Sign-in strategies** lists every method as a row: its status (**Enabled**, **Disabled** or **Not configured**), how many accounts signed in with it, and a **Set up** or **Edit** link. Each method has its own setup page with these sections, top to bottom:
+**Settings > Organization > Sign-in > Sign-in methods** lists every method as a row: its status (**On**, **Off** or **Not set up**), how many accounts signed in with it, and a **Set up** or **Edit** link. Each method has its own setup page with these sections, top to bottom:
 
 | Section | What it holds |
 |---------|---------------|
@@ -135,7 +135,7 @@ Checkstack supports SAML 2.0 Service Provider (SP) initiated SSO, enabling integ
 
 #### Configuration
 
-Navigate to **Settings > Organization > Sign-in > Sign-in strategies** (`/settings/sign-in/strategies`), open the SAML SSO row and configure it on its setup page:
+Navigate to **Settings > Organization > Sign-in > Sign-in methods** (`/settings/sign-in/strategies`), open the SAML SSO row and configure it on its setup page:
 
 | Field | Description |
 |-------|-------------|

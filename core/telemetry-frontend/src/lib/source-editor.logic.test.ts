@@ -10,7 +10,10 @@ import {
   sourceEditorSections,
   sourceSaveSummary,
   sourceSectionAnchor,
-  streamsSummary,
+  streamSentence,
+  ingestModeLabels,
+  ingestModeText,
+  NO_STREAM_TEXT,
 } from "./source-editor.logic";
 import type { SourceEditorValues } from "./source-form.logic";
 
@@ -110,28 +113,142 @@ describe("sourceEditorIssues", () => {
 });
 
 describe("summaries", () => {
-  it("names each routed signal's stream", () => {
-    expect(
-      streamsSummary({
-        descriptor: poller,
-        selection: { metrics: "s1", logs: null },
-        streamNames: { metrics: "Prod metrics" },
-      }),
-    ).toBe("Metrics to Prod metrics, Logs not routed");
-    expect(streamsSummary({ descriptor: poller, selection: {} })).toBe("No signal routed yet");
+  it("tells where each kind of data goes, in full sentences", () => {
+    expect(streamSentence({ signal: "metrics", streamId: "s1", streamName: "Prod metrics" })).toBe(
+      "Metrics go to Prod metrics.",
+    );
+    expect(streamSentence({ signal: "logs", streamId: "s1" })).toBe("Logs go to a stream.");
+    expect(streamSentence({ signal: "logs", streamId: null })).toBe("Logs are not kept.");
+    expect(NO_STREAM_TEXT).toBe("This source is not sent to any stream yet. Pick one below.");
   });
 
   it("marks the type default interval", () => {
-    expect(scheduleSummary({ descriptor: poller, intervalSeconds: null })).toContain("(type default)");
+    expect(scheduleSummary({ descriptor: poller, intervalSeconds: null })).toContain("(default)");
     expect(scheduleSummary({ descriptor: poller, intervalSeconds: 300 })).not.toContain("default");
   });
 
-  it("warns that a push token is shown once on create only", () => {
-    const create = sourceSaveSummary({ mode: "create", descriptor: pusher, values: values({ bindings: { logs: "s" } }) });
-    expect(create).toHaveLength(2);
-    expect(create[1]).toContain("shown once");
-    const edit = sourceSaveSummary({ mode: "edit", descriptor: pusher, values: values({ bindings: { logs: "s" } }) });
-    expect(edit).toEqual(["Saves prod and routes it into 1 stream."]);
+  // Every text of a new source, for each way data arrives and 0, 1 and 2 streams.
+  const cases = {
+    pull: poller,
+    push: { ...pusher, signals: ["metrics", "logs"] },
+    webhook: { ...poller, modes: ["webhook"], pull: undefined },
+    listener: { ...poller, modes: ["listener"], pull: undefined },
+    derive: { ...poller, modes: ["derive"], pull: undefined },
+  } satisfies Record<string, SourceTypeDescriptor>;
+  const streamCases: SourceEditorValues["bindings"][] = [
+    {},
+    { metrics: "a" },
+    { metrics: "a", logs: "b" },
+  ];
+
+  it("reads as sentences for every type and number of streams", () => {
+    const texts = Object.fromEntries(
+      Object.entries(cases).map(([mode, descriptor]) => [
+        mode,
+        {
+          labels: ingestModeLabels(descriptor),
+          subtitle: ingestModeText(descriptor),
+          create: streamCases.map((bindings) =>
+            sourceSaveSummary({ mode: "create", descriptor, values: values({ bindings }) }).join(" "),
+          ),
+          edit: streamCases.map((bindings) =>
+            sourceSaveSummary({ mode: "edit", descriptor, values: values({ bindings }) }).join(" "),
+          ),
+        },
+      ]),
+    );
+    expect(texts).toMatchInlineSnapshot(`
+      {
+        "derive": {
+          "create": [
+            "Creates prod. Pick a stream for its data first.",
+            "Creates prod. Its data goes to 1 stream.",
+            "Creates prod. Its data goes to 2 streams.",
+          ],
+          "edit": [
+            "Saves prod. Pick a stream for its data first.",
+            "Saves prod. Its data goes to 1 stream.",
+            "Saves prod. Its data goes to 2 streams.",
+          ],
+          "labels": [
+            "Made from data you have",
+          ],
+          "subtitle": "Checkstack makes this data from data it already has.",
+        },
+        "listener": {
+          "create": [
+            "Creates prod. Pick a stream for its data first.",
+            "Creates prod. Its data goes to 1 stream.",
+            "Creates prod. Its data goes to 2 streams.",
+          ],
+          "edit": [
+            "Saves prod. Pick a stream for its data first.",
+            "Saves prod. Its data goes to 1 stream.",
+            "Saves prod. Its data goes to 2 streams.",
+          ],
+          "labels": [
+            "You send it",
+          ],
+          "subtitle": "Your systems send data to Checkstack.",
+        },
+        "pull": {
+          "create": [
+            "Creates prod. Pick a stream for its data first.",
+            "Creates prod. Its data goes to 1 stream.",
+            "Creates prod. Its data goes to 2 streams.",
+          ],
+          "edit": [
+            "Saves prod. Pick a stream for its data first.",
+            "Saves prod. Its data goes to 1 stream.",
+            "Saves prod. Its data goes to 2 streams.",
+          ],
+          "labels": [
+            "Checkstack fetches it",
+          ],
+          "subtitle": "Checkstack fetches the data on a schedule.",
+        },
+        "push": {
+          "create": [
+            "Creates prod. Pick a stream for its data first. You then copy its token into your tool.",
+            "Creates prod. Its data goes to 1 stream. You then copy its token into your tool.",
+            "Creates prod. Its data goes to 2 streams. You then copy its token into your tool.",
+          ],
+          "edit": [
+            "Saves prod. Pick a stream for its data first.",
+            "Saves prod. Its data goes to 1 stream.",
+            "Saves prod. Its data goes to 2 streams.",
+          ],
+          "labels": [
+            "You send it",
+          ],
+          "subtitle": "Your tools send data to Checkstack.",
+        },
+        "webhook": {
+          "create": [
+            "Creates prod. Pick a stream for its data first. You then copy its secret into the service.",
+            "Creates prod. Its data goes to 1 stream. You then copy its secret into the service.",
+            "Creates prod. Its data goes to 2 streams. You then copy its secret into the service.",
+          ],
+          "edit": [
+            "Saves prod. Pick a stream for its data first.",
+            "Saves prod. Its data goes to 1 stream.",
+            "Saves prod. Its data goes to 2 streams.",
+          ],
+          "labels": [
+            "You send it",
+          ],
+          "subtitle": "A service sends data to an address of Checkstack.",
+        },
+      }
+    `);
+    for (const { subtitle, create, edit } of Object.values(texts)) {
+      for (const text of [subtitle, ...create, ...edit]) {
+        expect(text).toMatch(/^[A-Z].*\.$/);
+        // The name once, and no word of the plugin API.
+        expect(text.match(/prod/g)?.length ?? 0).toBeLessThanOrEqual(1);
+        expect(text).not.toMatch(/rout|signal|ingest|telemetry|Poller|Push/);
+      }
+    }
   });
 });
 

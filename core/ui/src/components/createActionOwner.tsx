@@ -14,18 +14,8 @@ export const CreateActionOwnerContext = createRegisteredContext<{ claim: () => (
 /**
  * The state behind a create-action scope: `visible` is false while an
  * {@link EmptyState} with `ownsCreateAction` is mounted under `value`'s
- * provider. `PageLayout` uses it for its header `createAction`; a section
- * with its own header (a tab of a manage page) calls it directly:
- *
- * ```tsx
- * const scope = useCreateActionScope();
- * return (
- *   <CreateActionOwnerContext.Provider value={scope.value}>
- *     <Header>{scope.visible && <Button>New group</Button>}</Header>
- *     {empty ? <EmptyState ownsCreateAction actions={<Button>New group</Button>} /> : list}
- *   </CreateActionOwnerContext.Provider>
- * );
- * ```
+ * provider. `PageLayout` uses it for its header `createAction`. Tabs hand their
+ * button to it with `usePageCreateAction`.
  */
 export function useCreateActionScope(): {
   visible: boolean;

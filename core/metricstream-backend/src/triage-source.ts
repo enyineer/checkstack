@@ -40,7 +40,7 @@ export const METRICSTREAM_TRIAGE_SOURCE_ID = "metricstream.issues";
  */
 export const METRICSTREAM_TRIAGE_EVENTS = {
   scrape_failing: { severity: "error", title: "Metric scrape failing" },
-  series_cap: { severity: "warn", title: "Metric cardinality cap hit" },
+  series_cap: { severity: "warn", title: "Metric series limit reached" },
 } satisfies Record<MetricstreamSignalEventType, LinkedStreamEventMapping>;
 
 /** The reads a linked-stream triage source needs (the DB wiring supplies them). */

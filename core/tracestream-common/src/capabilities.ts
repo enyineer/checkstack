@@ -20,7 +20,7 @@ export const tracestreamCapabilities = defineCapabilities({
       scopedBy: { type: "catalog.system", via: "systemIds" },
     },
     edit: {
-      title: "Build trace streams",
+      title: "Manage trace streams",
       description:
         "Create, change and delete trace streams and their limits, and link streams to systems.",
       level: "edit",

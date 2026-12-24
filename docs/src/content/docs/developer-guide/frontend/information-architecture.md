@@ -16,7 +16,7 @@ Level-1 nodes are the places a user goes to do something. Each has a landing URL
 | `monitors` | Monitors | `/monitors` | Health checks, SLOs, anomalies |
 | `problems` | Problems | `/problems` | Every problem the caller can read, and the page of one problem |
 | `incidents` | Incidents | `/incidents` | Incidents, maintenance, status pages |
-| `explore` | Explore | `/explore` | Dashboards, the Signals explorer and stream detail pages |
+| `explore` | Explore | `/explore` | Dashboards, Logs and metrics, and stream detail pages |
 | `automations` | Automations | `/automations` | Automations, the assistant, its memory and skills |
 | `settings` | Settings | `/settings` | Everything configured rather than operated |
 
@@ -26,7 +26,7 @@ Settings has four sections, chosen by audience:
 |------|---------|----------|
 | `settings.personal` | Personal | You (profile, API tokens, notifications, appearance, developer tools) |
 | `settings.organization` | Organization | Managers (teams and access, sign-in, announcements, notification routing, secrets, integrations, GitOps, telemetry, wall links) |
-| `settings.platform` | Platform | Admins (queue and cache, plugins, satellites, script packages, findability) |
+| `settings.platform` | Platform | Admins (queue and cache, plugins, satellites, script packages, search and navigation statistics) |
 | `settings` | Installation | Everyone (about this installation, with the updates and usage reports tabs for admins) |
 
 Each settings page is also described by a settings descriptor that drives the settings navigation, search and agent tools; see [Settings descriptors](/checkstack/developer-guide/frontend/settings/).
@@ -38,7 +38,7 @@ Each settings page is also described by a settings descriptor that drives the se
 - **Flat nouns.** Top-level URLs are plural nouns a user would say: `/systems`, `/health-checks`, `/slos`, `/incidents`, `/status-pages`, `/automations`. Detail pages append an id (`/incidents/:incidentId`). A page belongs to the area of the thing it shows: a check's run history on one system is a health check page (`/health-checks/:configId/systems/:systemId`), so every run view stays under Monitors.
 - **Settings under `/settings`.** Configuration pages live at `/settings/...` regardless of which plugin owns them (`/settings/secrets`, `/settings/integrations`, `/settings/plugins`).
 - **The assistant** lives at `/assistant`.
-- **Stream detail pages** live under the Signals explorer (`/signals/logs/streams/:streamId`, `ia.parentRoute` is `telemetryRoutes.routes.signals`), while the stream lists that configure them are settings pages (`/settings/telemetry/log-streams`). A reader opens a stream, so its detail page is never placed under the settings list: that would show Settings > Organization > Telemetry to someone who cannot change it.
+- **Stream detail pages** live under Logs and metrics (`/signals/logs/streams/:streamId`, `ia.parentRoute` is `telemetryRoutes.routes.signals`), while the stream lists that configure them are settings pages (`/settings/telemetry/log-streams`). A reader opens a stream, so its detail page is never placed under the settings list: that would show Settings > Organization > Telemetry to someone who cannot change it.
 - **Public and sign-in pages** keep their own URLs (`/statuspage/view/...`, `/auth/login`) and are exempt from the IA.
 
 ## Reserved mounts

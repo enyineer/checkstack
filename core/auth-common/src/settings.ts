@@ -16,7 +16,7 @@ export const profileSettingsPage = defineSettingsPage({
   group: "personal",
   label: "Profile",
   description:
-    "Your name and email, your password, the sign-in methods connected to your account, where you are signed in, how to connect an AI agent and the teams you belong to.",
+    "Your name and email, your password, the sign-in methods connected to your account, where you are signed in, how to connect an AI tool and the teams you belong to.",
   icon: "UserRound",
   routes: { page: "profile", section: "profileSection", legacy: ["/auth/profile"] },
   keywords: ["account", "me", "user"],
@@ -64,17 +64,17 @@ export const profileSettingsPage = defineSettingsPage({
       id: "sessions",
       label: "Sessions and connected apps",
       description:
-        "Devices signed in to your account and apps (such as MCP clients) you authorized.",
+        "Browsers and apps signed in as you.",
       keywords: ["devices", "sign out", "revoke", "oauth"],
       gate: { signedIn: true },
       order: 3,
     },
     {
       id: "ai-agents",
-      label: "Connect an AI agent",
+      label: "Connect an AI tool",
       description:
-        "Connect Claude, Cursor or another MCP client to Checkstack as you.",
-      keywords: ["mcp", "claude", "cursor", "agent"],
+        "Let Claude, Cursor or another AI tool work in Checkstack as you.",
+      keywords: ["mcp", "claude", "cursor", "agent", "ai agent"],
       gate: { signedIn: true },
       order: 4,
       aiTools: ["auth.getMcpConnectionInfo"],
@@ -104,7 +104,7 @@ export const apiTokensSettingsPage = defineSettingsPage({
   group: "personal",
   label: "API tokens",
   description:
-    "Personal access tokens for scripts, CI and MCP clients. Each token acts as you, with your permissions.",
+    "A token lets a script or another program work as you, with your permissions.",
   icon: "KeyRound",
   routes: { page: "apiTokens" },
   keywords: [
@@ -120,14 +120,14 @@ export const apiTokensSettingsPage = defineSettingsPage({
   sections: [
     {
       id: "tokens",
-      label: "Personal access tokens",
+      label: "Your API tokens",
       description:
-        "Create a token (shown once), see when each was last used, and revoke tokens you no longer need.",
+        "See when each token was last used, and revoke tokens you no longer need.",
       keywords: ["expiry", "expires", "last used"],
       gate: { signedIn: true },
       fields: [
-        { id: "name", label: "Token name" },
-        { id: "expires-in-days", label: "Expires in (days)" },
+        { id: "name", label: "Name" },
+        { id: "expires-in-days", label: "Expires after" },
       ],
       aiTools: [
         "auth.listPersonalAccessTokens",
@@ -144,7 +144,7 @@ export const accessSettingsPage = defineSettingsPage({
   group: "organization",
   label: "Teams and access",
   description:
-    "Teams and what they own, users and their roles, and applications (service accounts) that call the API.",
+    "Teams and what they own, users and their roles, and accounts for other programs.",
   icon: "Users",
   routes: { page: "settings", section: "accessSection" },
   // The full-page role editor, reached from the Roles section. `/role/new`
@@ -172,7 +172,7 @@ export const accessSettingsPage = defineSettingsPage({
       id: "teams",
       label: "Teams",
       description:
-        "Team members, managers, the resources each team owns and the team's notification channels. Team managers see their own teams.",
+        "Who is in a team, what the team can change and where its notifications go. Team managers see their own teams.",
       keywords: [
         "members",
         "managers",
@@ -249,7 +249,7 @@ export const accessSettingsPage = defineSettingsPage({
       id: "roles",
       label: "Roles",
       description:
-        "Built-in presets (Viewer, Responder, Editor, Admin) and custom roles built from capabilities.",
+        "What people with a role can see and change. Use a built-in role or make your own.",
       keywords: [
         "capabilities",
         "permissions",
@@ -270,13 +270,14 @@ export const accessSettingsPage = defineSettingsPage({
     },
     {
       id: "guests",
-      label: "Guest access",
+      label: "Visitors",
       description:
-        "What people can see without signing in: pick a goal such as the status overview and review the change before it applies.",
+        "What visitors who are not signed in can see.",
       keywords: [
         "anonymous",
         "public",
         "guest",
+        "guest access",
         "status overview",
         "not signed in",
         "preview as guest",
@@ -294,7 +295,7 @@ export const accessSettingsPage = defineSettingsPage({
       id: "applications",
       label: "Applications",
       description:
-        "Service accounts with API keys for machine-to-machine access and automations.",
+        "Accounts for scripts, other programs and automations.",
       keywords: ["service account", "api key", "machine", "run as"],
       gate: { procedure: authContract.updateApplication },
       order: 5,
@@ -309,7 +310,7 @@ export const accessSettingsPage = defineSettingsPage({
       id: "checker",
       label: "Access checker",
       description:
-        "Why can or can't a user, application, team, role or guest do something? Shows what allows or blocks it and the cheapest fix.",
+        "Find out why somebody can or cannot do something, and what to change.",
       keywords: [
         "explain",
         "why can't",
@@ -338,10 +339,10 @@ export const signInSettingsPage = defineSettingsPage({
   group: "organization",
   label: "Sign-in",
   description:
-    "How people sign in (password, single sign-on, directory or social accounts), whether they may register, and the MCP server for AI clients.",
+    "How people sign in and whether they may create an account themselves.",
   icon: "LogIn",
   routes: { page: "signIn", section: "signInSection" },
-  // One setup page per sign-in method, reached from the Sign-in strategies
+  // One setup page per sign-in method, reached from the Sign-in methods
   // list (`/strategy/:strategyId`, not `/:strategyId`: sections and sub-routes
   // share one URL namespace). Gated by the procedure its save calls.
   subRoutes: [
@@ -357,8 +358,8 @@ export const signInSettingsPage = defineSettingsPage({
   sections: [
     {
       id: "strategies",
-      label: "Sign-in strategies",
-      description: "Enable and configure each way to sign in.",
+      label: "Sign-in methods",
+      description: "Turn on the ways people can sign in and set them up.",
       keywords: ["credential", "password", "oauth", "oidc", "social login", "single sign-on", "directory"],
       gate: { procedure: authContract.updateStrategy },
       aiTools: ["auth.getStrategies", "auth.updateStrategy", "auth.testStrategy"],
@@ -373,18 +374,47 @@ export const signInSettingsPage = defineSettingsPage({
       order: 1,
       aiTools: ["auth.getRegistrationSettings", "auth.setRegistrationStatus"],
     },
+  ],
+});
+
+/**
+ * Settings > Organization > AI tools (`/settings/ai-tools`): which AI tools may
+ * connect and what they may change. It used to be the "MCP server" section of
+ * the Sign-in page, so that address keeps working.
+ */
+export const aiToolsSettingsPage = defineSettingsPage({
+  pluginId: pluginMetadata.pluginId,
+  id: "ai-tools",
+  group: "organization",
+  label: "AI tools",
+  description:
+    "Let Claude and other AI tools connect to Checkstack, and limit what they may change.",
+  icon: "Bot",
+  routes: { page: "aiTools", legacy: ["/settings/sign-in/mcp"] },
+  keywords: [
+    "mcp",
+    "mcp server",
+    "claude",
+    "cursor",
+    "agent",
+    "ai agent",
+    "oauth",
+    "dynamic client registration",
+    "dcr",
+  ],
+  order: 2,
+  sections: [
     {
-      id: "mcp",
-      label: "MCP server",
+      id: "connections",
+      label: "AI tools",
       description:
-        "Let AI tools such as Claude connect to Checkstack, and set what they may change.",
-      keywords: ["oauth", "mcp", "dynamic client registration", "dcr", "ai"],
+        "Let Claude and other AI tools connect to Checkstack, and limit what they may change.",
       gate: { procedure: authContract.setMcpOAuthSettings },
       fields: [
-        { id: "allowDynamicClientRegistration", label: "Let AI tools register themselves" },
+        { id: "enabled", label: "Let AI tools connect" },
         { id: "writeTools", label: "Most an AI tool may change" },
+        { id: "allowDynamicClientRegistration", label: "Let AI tools register themselves" },
       ],
-      order: 2,
       aiTools: ["auth.getMcpOAuthSettings", "auth.setMcpOAuthSettings"],
     },
   ],

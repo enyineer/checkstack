@@ -272,7 +272,7 @@ const secretUsageSchema: z.ZodObject<{ references: z.ZodArray<z.ZodObject<{ secr
 
 ### secretsAccess
 ```ts
-const secretsAccess: { secret: ResourceRules<{ readonly read: { readonly description: "View secret names and metadata (never values)"; }; readonly manage: { readonly description: "Create, rotate, delete secrets and configure backends"; }; }>; reference: AccessRule; }
+const secretsAccess: { secret: ResourceRules<{ readonly read: { readonly description: "See the names of secrets and where they are used, never the values"; }; readonly manage: { readonly description: "Create, replace and delete secrets, and choose where they are kept"; }; }>; reference: AccessRule; }
 ```
 
 ### secretsBackendConfigValuesSchema
@@ -317,7 +317,7 @@ const secretsReferenceRule: AccessRule
 
 ### secretsResource
 ```ts
-const secretsResource: ResourceDefinition<{ readonly read: { readonly description: "View secret names and metadata (never values)"; }; readonly manage: { readonly description: "Create, rotate, delete secrets and configure backends"; }; }>
+const secretsResource: ResourceDefinition<{ readonly read: { readonly description: "See the names of secrets and where they are used, never the values"; }; readonly manage: { readonly description: "Create, replace and delete secrets, and choose where they are kept"; }; }>
 ```
 
 ### secretsResourceTypes
@@ -327,12 +327,12 @@ const secretsResourceTypes: { secret: ResourceType; }
 
 ### secretsRoutes
 ```ts
-const secretsRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "secrets"; readonly group: "organization"; readonly label: "Secrets"; readonly description: "One list for health checks, automations, integrations and GitOps providers."; readonly icon: "KeyRound"; readonly routes: { readonly page: "home"; readonly legacy: readonly ["/secrets"]; }; readonly subRoutes: read ...[len=4370 sha1=e5b22cbc01d4]
+const secretsRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "secrets"; readonly group: "organization"; readonly label: "Secrets"; readonly description: "One list for health checks, automations, integrations and GitOps providers."; readonly icon: "KeyRound"; readonly routes: { readonly page: "home"; readonly legacy: readonly ["/secrets"]; }; readonly subRoutes: read ...[len=4410 sha1=e2bc356abaa8]
 ```
 
 ### secretsSettingsPage
 ```ts
-const secretsSettingsPage: { readonly pluginId: string; readonly id: "secrets"; readonly group: "organization"; readonly label: "Secrets"; readonly description: "One list for health checks, automations, integrations and GitOps providers."; readonly icon: "KeyRound"; readonly routes: { readonly page: "home"; readonly legacy: readonly ["/secrets"]; }; readonly subRoutes: readonly [{ readonly path: " ...[len=4344 sha1=25606fcca346]
+const secretsSettingsPage: { readonly pluginId: string; readonly id: "secrets"; readonly group: "organization"; readonly label: "Secrets"; readonly description: "One list for health checks, automations, integrations and GitOps providers."; readonly icon: "KeyRound"; readonly routes: { readonly page: "home"; readonly legacy: readonly ["/secrets"]; }; readonly subRoutes: readonly [{ readonly path: " ...[len=4384 sha1=7dccae3050ec]
 ```
 
 ### setBackendConfigInputSchema

@@ -66,9 +66,9 @@ curl -fsSLo checkstack-userns.json \
 The satellite image also bundles it (`docker run --rm ghcr.io/enyineer/checkstack-satellite:latest print-seccomp > checkstack-userns.json`), which works offline.
 
 > [!NOTE]
-> If you allow scripts to reach specific hosts (a non-empty network allow list in **Settings > Platform > Script packages > Sandbox**), the sandbox plumbs that egress with `slirp4netns`, which needs the TUN device: add `--device /dev/net/tun`. The default policy denies all script egress and does not need it.
+> If you allow scripts to reach specific hosts (a non-empty network allow list in **Settings > Platform > Script packages > Script safety**), the sandbox plumbs that egress with `slirp4netns`, which needs the TUN device: add `--device /dev/net/tun`. The default policy denies all script egress and does not need it.
 
-If you cannot mount the profile file, `--security-opt seccomp=unconfined` works too (scripts stay non-root and namespaced, with a looser syscall filter). If your platform allows neither relaxation, set the sandbox policy to `degrade` in **Settings > Platform > Script packages > Sandbox**; scripts then run with only a timeout and output limits, which is not a security boundary. See [Script sandbox](/checkstack/developer-guide/security/script-sandbox/) for the full model.
+If you cannot mount the profile file, `--security-opt seccomp=unconfined` works too (scripts stay non-root and namespaced, with a looser syscall filter). If your platform allows neither relaxation, choose **Run the script anyway** (`degrade`) for **If a protection is not available** in **Settings > Platform > Script packages > Script safety**; scripts then run with only a timeout and output limits, which is not a security boundary. See [Script sandbox](/checkstack/developer-guide/security/script-sandbox/) for the full model.
 
 ## Quick start
 

@@ -132,7 +132,7 @@ The platform itself does not phone home. The only outbound calls are made by:
 - **Integration connections** - when an automation action calls out (Jira, Teams, Webex, webhooks, ...).
 - **Notification plugins** - when a notification fires.
 
-Everything else is purely internal. You can run a fully offline install by pre-loading plugin tarballs via the **Tarball upload** tab of **Settings > Platform > Plugins > Install plugin**.
+Everything else is purely internal. You can run a fully offline install by pre-loading plugin tarballs via the **File upload** tab of **Settings > Platform > Plugins > Install plugin**.
 
 ## Do I need TLS in front of Checkstack?
 

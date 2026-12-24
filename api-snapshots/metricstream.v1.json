@@ -1,6 +1,109 @@
 {
   "pluginId": "metricstream",
   "procedures": {
+    "countMetricsAcrossStreams": {
+      "input": {
+        "properties": {
+          "environmentId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "from": {},
+          "streamIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "systemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "to": {}
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "byStream": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "type": "number"
+                },
+                "streamId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "streamId",
+                "count"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "deniedStreamIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "problems": {
+            "type": "number"
+          },
+          "streams": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "number"
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "streams",
+          "deniedStreamIds",
+          "truncated",
+          "total",
+          "byStream"
+        ],
+        "type": "object"
+      }
+    },
     "countSeriesAcrossStreams": {
       "input": {
         "properties": {

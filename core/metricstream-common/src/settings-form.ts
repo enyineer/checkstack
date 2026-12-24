@@ -44,10 +44,10 @@ export const metricStreamSettingsForm = defineForm(
       STREAM_DETAILS_SECTION,
       {
         id: "caps",
-        title: "Cardinality and rate",
-        description: "Limits that protect storage from a runaway sender.",
+        title: "Limits",
+        description: "They protect the storage when a sender suddenly sends far too much.",
       },
-      { id: "retention", title: "Retention" },
+      { id: "retention", title: "How long to keep it" },
     ],
   },
 );

@@ -1,4 +1,4 @@
-import { countLabel, type StatusOrNeutral } from "@checkstack/common";
+import { countLabel } from "@checkstack/common";
 import type { AuthStrategy } from "../api";
 
 /**
@@ -37,17 +37,14 @@ export function strategyConfigured({
   return !strategyHasSettings({ strategy }) || strategy.config !== undefined;
 }
 
-/** The badge of a method: Enabled, Disabled or Not configured. */
+/** Whether a method is switched on. It says nothing about whether it works. */
 export function presentStrategyStatus({
   strategy,
 }: {
   strategy: Pick<AuthStrategy, "configSchema" | "config" | "enabled">;
-}): { status: StatusOrNeutral; label: string } {
-  if (strategy.enabled) return { status: "up", label: "Enabled" };
-  if (!strategyConfigured({ strategy })) {
-    return { status: "nodata", label: "Not configured" };
-  }
-  return { status: "neutral", label: "Disabled" };
+}): "on" | "off" | "not-set-up" {
+  if (strategy.enabled) return "on";
+  return strategyConfigured({ strategy }) ? "off" : "not-set-up";
 }
 
 /** "No one has signed in yet" / "1 user" / "12 users" (accounts connected to it). */

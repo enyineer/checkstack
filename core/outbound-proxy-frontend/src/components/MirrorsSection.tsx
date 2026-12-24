@@ -118,7 +118,7 @@ export function MirrorsSection({
       action: "remove",
       type: "rule",
       name: rule.name || rule.match || "the rule without a name",
-      effect: "Downloads it covered go to their original URL (if direct fallback is allowed).",
+      effect: "Downloads it covered come from their original address again.",
     });
     if (ok)
       setRules((current) => current.filter((entry) => entry.id !== rule.id));
@@ -128,7 +128,7 @@ export function MirrorsSection({
     <SettingsSection
       id="mirrors"
       title="Mirrors"
-      description="Send downloads for a URL prefix to your own mirror, such as Artifactory or Nexus. Rules are checked in order; the first enabled match wins."
+      description="Get downloads from your own mirror, such as Artifactory or Nexus. Rules are checked in order, and the first one that matches is used."
       actions={
         <Button
           variant="secondary"
@@ -142,9 +142,7 @@ export function MirrorsSection({
       <div className="space-y-4">
         {rules.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            No mirror rules. Downloads go to their original URL. Add a rule to
-            send, for example, github.com or huggingface.co downloads to your
-            Artifactory or Nexus.
+            No mirror rules. Downloads come from their original address.
           </p>
         )}
         {rules.map((rule, index) => {
@@ -214,7 +212,7 @@ export function MirrorsSection({
                   />
                 </FormRow>
                 <FormRow
-                  label="When the URL starts with"
+                  label="When the address starts with"
                   htmlFor={`rule-match-${rule.id}`}
                   error={
                     rule.match === "" && !ruleDirty ? undefined : issues.match
@@ -231,7 +229,7 @@ export function MirrorsSection({
                   />
                 </FormRow>
                 <FormRow
-                  label="Use this mirror prefix instead"
+                  label="Use this address instead"
                   htmlFor={`rule-replace-${rule.id}`}
                   error={issues.replaceWith}
                 >
@@ -246,7 +244,7 @@ export function MirrorsSection({
                   />
                 </FormRow>
                 <FormRow
-                  label="Credentials (a secret)"
+                  label="Sign in with (a secret)"
                   htmlFor={`rule-secret-${rule.id}`}
                   hint={
                     rule.credentialsScheme === "basic"
@@ -304,10 +302,10 @@ export function MirrorsSection({
 
               <div className="space-y-2 border-t border-border pt-3">
                 <FormRow
-                  label="Sample URL to test"
+                  label="Address to test"
                   htmlFor={`rule-sample-${rule.id}`}
                   optional
-                  hint="A URL under the match prefix; the test sends a HEAD request to its mirror URL."
+                  hint="A file this rule covers. The test asks your mirror for it without downloading it."
                 >
                   <Input
                     id={`rule-sample-${rule.id}`}

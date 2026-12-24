@@ -119,7 +119,7 @@ export function createTestFolderAdapter() {
   return defineStorageAdapter({
     id: TEST_FOLDER_ADAPTER_ID,
     label: "Folder (tests)",
-    description: "Objects as files in a folder, on the real storage contract.",
+    description: "Stores files in a folder, on the real storage contract.",
     sizeClasses: ["small", "large"],
     capabilities: {
       maxObjectBytes: null,

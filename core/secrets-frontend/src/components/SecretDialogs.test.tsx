@@ -8,8 +8,8 @@ import {
 } from "@checkstack/test-utils-frontend";
 import {
   AddSecretDialog,
-  RotateSecretDialog,
-  RotationPolicyDialog,
+  ReplaceValueDialog,
+  ReplacementScheduleDialog,
 } from "./SecretDialogs";
 
 afterEach(() => cleanup());
@@ -84,7 +84,7 @@ describe("AddSecretDialog", () => {
     expect(submitted).toEqual([]);
   });
 
-  it("submits on Enter with the trimmed name and rotation period", async () => {
+  it("submits on Enter with the trimmed name and the number of days", async () => {
     const submitted: AddInput[] = [];
     await renderAdd({ onSubmit: (input) => submitted.push(input) });
     typeInto(field("secret-name"), " jira_token ");
@@ -106,12 +106,12 @@ describe("AddSecretDialog", () => {
   });
 });
 
-describe("RotateSecretDialog", () => {
-  it("asks for the new value instead of rotating an empty one", async () => {
+describe("ReplaceValueDialog", () => {
+  it("asks for the new value instead of saving an empty one", async () => {
     const rotated: string[] = [];
     const view = await renderPlugin({
       ui: (
-        <RotateSecretDialog
+        <ReplaceValueDialog
           name="jira_token"
           usedByCount={0}
           saving={false}
@@ -121,37 +121,37 @@ describe("RotateSecretDialog", () => {
         />
       ),
     });
-    click(view.getByRole("button", { name: "Rotate" }));
+    click(view.getByRole("button", { name: "Replace value" }));
     await waitFor(() => expect(view.getByText("Enter the new value.")).toBeTruthy());
     expect(rotated).toEqual([]);
     typeInto(field("rotate-value"), "next-value");
-    click(view.getByRole("button", { name: "Rotate" }));
+    click(view.getByRole("button", { name: "Replace value" }));
     await waitFor(() => expect(rotated).toEqual(["next-value"]));
   });
 
   it("shows the server error inside the dialog", async () => {
     const view = await renderPlugin({
       ui: (
-        <RotateSecretDialog
+        <ReplaceValueDialog
           name="jira_token"
           usedByCount={0}
           saving={false}
-          error="The secrets backend is read-only"
+          error="You manage values in the external store."
           onClose={() => {}}
           onSubmit={() => {}}
         />
       ),
     });
-    expect(view.getByText("The secrets backend is read-only")).toBeTruthy();
+    expect(view.getByText("You manage values in the external store.")).toBeTruthy();
   });
 });
 
-describe("RotationPolicyDialog", () => {
+describe("ReplacementScheduleDialog", () => {
   it("saves the parsed period", async () => {
     const saved: Array<number | null> = [];
     const view = await renderPlugin({
       ui: (
-        <RotationPolicyDialog
+        <ReplacementScheduleDialog
           name="jira_token"
           current={30}
           saving={false}
@@ -169,7 +169,7 @@ describe("RotationPolicyDialog", () => {
   it("shows the server error inside the dialog", async () => {
     const view = await renderPlugin({
       ui: (
-        <RotationPolicyDialog
+        <ReplacementScheduleDialog
           name="jira_token"
           current={null}
           saving={false}

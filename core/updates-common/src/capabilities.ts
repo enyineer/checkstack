@@ -13,7 +13,7 @@ export const updatesCapabilities = defineCapabilities({
     manage: {
       title: "Manage updates",
       description:
-        "Check for Checkstack updates and configure the outbound proxy for update checks and usage reports.",
+        "Check for Checkstack updates and choose which releases count.",
       level: "admin",
       rules: [updatesAccess.settings],
     },

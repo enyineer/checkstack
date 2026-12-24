@@ -8,7 +8,7 @@ import {
   linkClass,
   cn,
 } from "@checkstack/ui";
-import type { Provenance } from "@checkstack/gitops-common";
+import { GIT_MANAGED_LABEL, type Provenance } from "@checkstack/gitops-common";
 
 interface GitOpsSourceBadgeProps {
   provenance: Provenance;
@@ -17,8 +17,7 @@ interface GitOpsSourceBadgeProps {
 
 /**
  * Badge that signals an entity is GitOps-managed and, on click, surfaces the
- * source repository, file path, and (when derivable) a "View in <provider>"
- * deep link. Used on catalog cards alongside disabled controls so users can
+ * source repository, file path, and (when derivable) an "Open the file" link. Used on catalog cards alongside disabled controls so users can
  * jump straight to the file that owns the entity.
  */
 export const GitOpsSourceBadge: React.FC<GitOpsSourceBadgeProps> = ({
@@ -31,7 +30,7 @@ export const GitOpsSourceBadge: React.FC<GitOpsSourceBadgeProps> = ({
       <PopoverTrigger asChild>
         <IconButton
           size="xs"
-          label="View GitOps source"
+          label={`${GIT_MANAGED_LABEL}. Show the file`}
           className="shrink-0"
           icon={<GitBranch className={iconClassName ?? "w-4 h-4 text-primary"} />}
         />
@@ -39,7 +38,7 @@ export const GitOpsSourceBadge: React.FC<GitOpsSourceBadgeProps> = ({
       <PopoverContent className="w-80 p-3 space-y-2 text-sm">
         <div className="flex items-center gap-2 font-medium text-foreground">
           <GitBranch className="w-4 h-4 text-primary shrink-0" />
-          Managed by GitOps
+          {GIT_MANAGED_LABEL}
         </div>
         <div className="space-y-1 text-xs">
           <div>
@@ -63,11 +62,11 @@ export const GitOpsSourceBadge: React.FC<GitOpsSourceBadgeProps> = ({
             className={cn(linkClass, "inline-flex items-center gap-1.5 text-xs font-medium")}
           >
             <ExternalLink className="w-3.5 h-3.5" />
-            View in source provider
+            Open the file
           </a>
         ) : (
           <p className="text-xs text-muted-foreground">
-            Open this file in your Git provider to make changes.
+            Change this file in your repository to change it here.
           </p>
         )}
       </PopoverContent>

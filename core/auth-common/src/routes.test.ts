@@ -19,9 +19,9 @@ describe("authSettingsRedirect", () => {
     expect(to("tab=applications")).toBe("/settings/access/applications");
   });
 
-  it("maps strategies and MCP to the Sign-in page", () => {
+  it("maps strategies to Sign-in and MCP to AI tools", () => {
     expect(to("tab=strategies")).toBe("/settings/sign-in/strategies");
-    expect(to("tab=mcp")).toBe("/settings/sign-in/mcp");
+    expect(to("tab=mcp")).toBe("/settings/ai-tools");
   });
 
   it("opens Teams and access without (or with an unknown) tab", () => {

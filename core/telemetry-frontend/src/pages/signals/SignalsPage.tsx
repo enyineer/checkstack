@@ -16,6 +16,7 @@ import {
   Button,
   EmptyState,
   PageLayout,
+  SettingsLink,
   Skeleton,
   Tabs,
 } from "@checkstack/ui";
@@ -25,6 +26,7 @@ import {
   readSignalsFilters,
   resolveSignalsTab,
   SignalsExplorerTabSlot,
+  telemetrySettingsPage,
   writeSignalsFilters,
   type SignalsExplorerTabContext,
   type SignalsFilterKey,
@@ -82,22 +84,34 @@ function TabCountProbe({
 }): null {
   const useTabCount = entry.metadata.useTabCount ?? useNoTabCount;
   const count = useTabCount(args);
-  const total = count?.total;
-  const problems = count?.problems;
+  const value = count?.count;
+  const label = count?.label;
+  const problem = count?.problem;
   useEffect(() => {
     onResult({
       id: entry.id,
-      count: total === undefined ? undefined : { total, problems },
+      count:
+        value === undefined || label === undefined
+          ? undefined
+          : { count: value, label, problem },
     });
-  }, [entry.id, total, problems, onResult]);
+  }, [entry.id, value, label, problem, onResult]);
   return null;
+}
+
+/** The number on a tab: "54 errors" in red, or a plain total. */
+function toTabItemCount(count: SignalsTabCount | undefined) {
+  if (!count) return;
+  return count.problem
+    ? { problems: count.count, problemWord: resolveText(count.label) }
+    : { total: count.count, totalNoun: resolveText(count.label) };
 }
 
 const EMPTY_OPTIONS: SignalsFilterOptions = {};
 
 /**
- * Explore > Signals: logs, metrics and traces across streams in one place. The
- * page owns the tabs, the filter chips and the URL state; every tab is a
+ * Explore > Logs and metrics: logs, metrics and traces across streams in one
+ * place. The page owns the tabs, the filter chips and the URL state; every tab is a
  * `SignalsExplorerTabSlot` filler contributed by a stream plugin.
  */
 export function SignalsPage(): React.ReactElement {
@@ -126,8 +140,9 @@ export function SignalsPage(): React.ReactElement {
   const onCount = useCallback(
     ({ id, count }: { id: string; count: SignalsTabCount | undefined }) =>
       setCounts((previous) =>
-        previous[id]?.total === count?.total &&
-        previous[id]?.problems === count?.problems
+        previous[id]?.count === count?.count &&
+        previous[id]?.label === count?.label &&
+        previous[id]?.problem === count?.problem
           ? previous
           : { ...previous, [id]: count },
       ),
@@ -239,8 +254,8 @@ export function SignalsPage(): React.ReactElement {
 
   return (
     <PageLayout
-      title="Signals"
-      subtitle="Logs, metrics and traces across every stream you can read."
+      title="Logs, metrics and traces"
+      subtitle="What your systems send, across every stream you can see."
       actions={
         openAsQueryLink ? (
           <Button variant="secondary" asChild>
@@ -249,14 +264,7 @@ export function SignalsPage(): React.ReactElement {
               Open as query
             </Link>
           </Button>
-        ) : (
-          <span title="Narrow the view first, for example pick a metric or a trace">
-            <Button variant="secondary" disabled>
-              <ChevronRight className="mr-1.5 h-4 w-4" />
-              Open as query
-            </Button>
-          </span>
-        )
+        ) : undefined
       }
     >
       {entries.map((entry) => (
@@ -286,8 +294,13 @@ export function SignalsPage(): React.ReactElement {
         ) : (
           <EmptyState
             icon={<Radio className="h-8 w-8" />}
-            title="No signals to explore"
-            description="You cannot read any log, metric or trace stream yet. Ask an admin for access to a stream, or create one under Settings > Organization."
+            title="No logs, metrics or traces you can see"
+            description={
+              <>
+                Ask an administrator for access to a stream, or create one in{" "}
+                <SettingsLink page={telemetrySettingsPage} />.
+              </>
+            }
           />
         )
       ) : (
@@ -298,7 +311,7 @@ export function SignalsPage(): React.ReactElement {
               .map((tab) => ({
                 id: tab.kind,
                 label: resolveText(tab.label),
-                count: counts[tab.entry.id],
+                count: toTabItemCount(counts[tab.entry.id]),
               }))}
             value={active.kind}
             onValueChange={(kind) => {

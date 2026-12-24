@@ -4,7 +4,7 @@ description: "Reference for every entity kind and extension Checkstack ships out
 ---
 
 > [!TIP]
-> The live reference is the **Kind registry** in **Settings > Personal > Developer tools**. It lists the kinds installed on your instance with every field, a complete example, and a **Validate YAML** panel that checks your files with the rules of a real sync. This page is a static summary of the built-in kinds.
+> The live reference is the **GitOps file reference** in **Settings > Personal > Developer tools**. It lists the kinds installed on your instance with every field, a complete example, and a **Validate YAML** panel that checks your files with the rules of a real sync. This page is a static summary of the built-in kinds.
 
 This page is the operator reference for the entity kinds Checkstack ships out of the box. Each kind has its own YAML schema and is registered by a built-in plugin. For the plugin-author side - registering your own kinds or extending an existing one - see [GitOps entity kinds](/checkstack/developer-guide/backend/gitops/entity-kinds/).
 
@@ -135,7 +135,7 @@ spec:
 
 ### `kind: Satellite` (satellite)
 
-Metadata-only declaration of remote execution nodes. The bcrypt token is **never** expressed in YAML - the reconciler discards the random token issued at creation. Operators retrieve a working token via the **Rotate token** action on the satellite's row in **Settings > Platform > Satellites**. Runtime tags use the envelope's `metadata.labels` (`Record<string, string>`), so there is no duplicate `tags` field on the spec.
+Metadata-only declaration of remote execution nodes. The bcrypt token is **never** expressed in YAML - the reconciler discards the random token issued at creation. Operators retrieve a working token with **Replace token** in the satellite's **...** menu in **Settings > Platform > Satellites**. Runtime tags use the envelope's `metadata.labels` (`Record<string, string>`), so there is no duplicate `tags` field on the spec.
 
 ```yaml
 apiVersion: checkstack.io/v1
@@ -220,7 +220,7 @@ conditions:
 
 For full per-variant semantics - including overnight window wrapping, scope path resolution, and dwell behavior - see the [Automation primitives reference](/checkstack/developer-guide/backend/automations/primitives/) (Conditions section).
 
-The polymorphic config blocks document themselves in the editor: each `triggers[].config` shows the schema for the chosen `triggers[].event`, and each `actions[].config` shows the schema for the chosen `actions[].action`. The same per-variant docs appear in the Kind Registry Browser, so you can discover the exact fields a trigger or provider action expects without leaving the UI.
+The polymorphic config blocks document themselves in the editor: each `triggers[].config` shows the schema for the chosen `triggers[].event`, and each `actions[].config` shows the schema for the chosen `actions[].action`. The same per-variant docs appear in the GitOps file reference, so you can discover the exact fields a trigger or provider action expects without leaving the UI.
 
 The optional `metadata.labels.group` label sets the automation's grouping label (the same field as the UI group picker), which organizes the automations list into collapsible sections. It is a row-level field, not part of the `spec` definition. Omit it (or leave it blank) to keep the automation in the implicit "Ungrouped" bucket.
 
@@ -257,7 +257,7 @@ metadata:
 spec: {}
 ```
 
-`spec` is required but has no fields, so write `spec: {}`. `metadata.description` is not used by groups. On reconcile the group is created with its title as the name, or renamed in place when `metadata.title` changes (it keeps its id and its members). Removing the manifest orphans the group, or deletes it with deletion policy `auto`; its systems stay but leave the group.
+`spec` is required but has no fields, so write `spec: {}`. `metadata.description` is not used by groups. On reconcile the group is created with its title as the name, or renamed in place when `metadata.title` changes (it keeps its id and its members). Removing the manifest leaves the group listed as no longer in Git, or deletes it with deletion policy `auto`; its systems stay but leave the group.
 
 ## Built-in extensions
 
@@ -435,13 +435,13 @@ A ref that does not resolve to an existing group fails the reconcile. Omitting t
 
 Three tools help you write files that sync on the first try:
 
-- **Validate YAML** in the Kind registry (**Settings > Personal > Developer tools**). Paste one or more documents and get every problem at once, with a path, a line, a fix, what a sync would create or update, and the apply order. Nothing is written. Anyone who can read the registry can use it, including team-scoped managers.
+- **Validate YAML** in the GitOps file reference (**Settings > Personal > Developer tools**). Paste one or more documents and get every problem at once, with a path, a line, a fix, what a sync would create or update, and the apply order. Nothing is written. Anyone who can read the reference can use it, including team-scoped managers.
 - **Editor schemas.** Add `# yaml-language-server: $schema=<your-checkstack-url>/api/gitops/v1/schemas/checkstack.json` as the first line of a file and VS Code (YAML extension) validates and completes it. Per-kind schemas are at `/api/gitops/v1/schemas/<Kind>.json` and an index is at `/api/gitops/v1/schemas/index.json`.
 - **AI assistants.** The built-in assistant and external MCP clients can list kinds, read one in full and validate a draft with the same rules.
 
 ## GitOps file reference
 
-The **Kind registry** (`/settings/developer/kind-registry`) shows every kind registered on your instance with an overview, a page per kind (about, fields with types and constraints, examples you can copy or download, extensions, variants, editor setup) and deep links per kind, including kinds from third-party plugins.
+The **GitOps file reference** (`/settings/developer/kind-registry`) shows every kind registered on your instance with an overview, a page per kind (about, fields with types and constraints, examples you can copy or download, extensions, variants, editor setup) and deep links per kind, including kinds from third-party plugins.
 
 ## See also
 

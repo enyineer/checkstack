@@ -6,6 +6,8 @@ import {
   sectionToggleState,
   setSectionSelection,
   toggleCapability,
+  matrixTotals,
+  visibleSections,
   type MatrixRow,
   type MatrixSection,
 } from "./capability-matrix.logic";
@@ -94,7 +96,7 @@ describe("buildCapabilityMatrix", () => {
       kind: "escalation",
       missing: [{ id: "incident.respond", title: "Respond to incidents" }],
     });
-    expect(describeLock({ lock: respond.lock! })).toContain("you do not hold");
+    expect(describeLock({ lock: respond.lock! })).toContain("you do not have");
     // manage needs respond, which is missing too.
     expect(rowOf(sections, "incident.manage").lock?.kind).toBe("escalation");
   });
@@ -156,14 +158,56 @@ describe("buildCapabilityMatrix", () => {
     expect(sections.flatMap((s) => s.rows).every((r) => r.lock?.kind === "read-only")).toBe(true);
   });
 
-  it("filters by search over title, description and feature name", () => {
+  it("filters by search and by selected, and keeps the count over the whole group", () => {
     const sections = buildCapabilityMatrix({
       catalog: TEST_CATALOG,
-      selected: NONE,
+      selected: new Set(["incident.view"]),
       initialEffective: NONE,
-      search: "health",
     });
-    expect(sections.map((s) => s.title)).toEqual(["Health checks"]);
+    expect(
+      visibleSections({ sections, search: "health", selectedOnly: false }).map((s) => s.title),
+    ).toEqual(["Health checks"]);
+    const [incidents] = visibleSections({ sections, search: "incident", selectedOnly: true });
+    expect(incidents?.rows.map((r) => r.capability.id)).toEqual(["incident.view"]);
+    expect([incidents?.checkedCount, incidents?.total]).toEqual([1, 3]);
+  });
+});
+
+describe("matrixTotals", () => {
+  // A hundred permissions stay one short line, and administrator rights are
+  // named once however many there are.
+  const hundred = {
+    ...TEST_CATALOG,
+    groups: [
+      {
+        pluginId: "x",
+        title: "Everything",
+        capabilities: Array.from({ length: 100 }, (_, index) => ({
+          ...TEST_CATALOG.groups[0]!.capabilities[0]!,
+          id: `x.${index}`,
+          title: `Thing ${index}`,
+          level: index < 40 ? ("admin" as const) : ("view" as const),
+          requires: [],
+        })),
+      },
+    ],
+  };
+  const text = (count: number) =>
+    matrixTotals({
+      sections: buildCapabilityMatrix({
+        catalog: hundred,
+        selected: new Set(Array.from({ length: count }, (_, i) => `x.${99 - i}`)),
+        initialEffective: NONE,
+      }),
+    });
+
+  it.each([
+    [0, "0 selected"],
+    [6, "6 selected"],
+    [61, "61 selected, 1 with administrator rights"],
+    [100, "100 selected, 40 with administrator rights"],
+  ])("sums up %d ticked permissions in one line", (count, expected) => {
+    expect(text(count)).toBe(expected);
   });
 });
 
@@ -208,7 +252,7 @@ describe("section selection", () => {
     selected: new Set(["healthcheck.viewStatus"]),
     initialEffective: NONE,
   });
-  const health = sections.find((s) => s.pluginId === "healthcheck")!;
+  const health = sections.find((s) => s.title === "Health checks")!;
 
   it("reports the toggle state of the unlocked rows", () => {
     // viewStatus ticked and edit unticked -> some.
@@ -228,7 +272,7 @@ describe("section selection", () => {
       selected: new Set(["incident.respond", "incident.view"]),
       initialEffective: NONE,
     });
-    const incidents = withRespond.find((s) => s.pluginId === "incident")!;
+    const incidents = withRespond.find((s) => s.title === "Incidents")!;
     const cleared = setSectionSelection({
       selected: new Set(["incident.respond", "incident.view"]),
       section: incidents,

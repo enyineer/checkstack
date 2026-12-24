@@ -139,6 +139,7 @@
       "accountSessionKindSchema": "const",
       "accountSessionListSchema": "const",
       "accountSessionSchema": "const",
+      "aiToolsSettingsPage": "const",
       "apiTokensSettingsPage": "const",
       "authAccess": "const",
       "authAuditHooks": "const",

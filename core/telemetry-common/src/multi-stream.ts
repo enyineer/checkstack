@@ -130,7 +130,7 @@ export const StreamCountEntrySchema = z.object({
 
 /**
  * Input of every `count*AcrossStreams` read: the shared scope plus the time
- * range the Signals tab shows.
+ * range the tab shows.
  */
 export const CountAcrossStreamsSchema = StreamScopeInputSchema.extend({
   from: z.coerce.date(),
@@ -138,8 +138,8 @@ export const CountAcrossStreamsSchema = StreamScopeInputSchema.extend({
 });
 
 /**
- * Result of a count read. `total` is what the tab shows (log lines, metric
- * series or traces, see each plugin); `problems` is the subset worth a red
+ * Result of a count read. `total` is what the tab shows (log lines, metrics
+ * or traces, see each plugin); `problems` is the subset worth a red
  * badge (error lines, error traces) and absent for kinds with no such notion.
  */
 export const CountAcrossStreamsResultSchema = StreamScopeResultSchema.extend({

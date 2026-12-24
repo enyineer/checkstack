@@ -8,6 +8,7 @@ import {
   renderPlugin,
   waitFor,
 } from "@checkstack/test-utils-frontend";
+import { PageLayout } from "@checkstack/ui";
 import { UsersTab } from "./UsersTab";
 import { makeRole } from "./access/catalog.fixture";
 import type { AuthStrategy } from "../api";
@@ -45,15 +46,17 @@ const strategies: AuthStrategy[] = [
 async function createUserThatFails() {
   await renderPlugin({
     ui: (
-      <UsersTab
-        users={[]}
-        roles={roles}
-        strategies={strategies}
-        currentUserId="me"
-        canReadUsers
-        canReadRoles
-        canReadTeams
-      />
+      <PageLayout title="Users">
+        <UsersTab
+          users={[]}
+          roles={roles}
+          strategies={strategies}
+          currentUserId="me"
+          canReadUsers
+          canReadRoles
+          canReadTeams
+        />
+      </PageLayout>
     ),
     apis: [
       mockApi(AuthApi, {

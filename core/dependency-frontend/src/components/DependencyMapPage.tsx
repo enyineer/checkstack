@@ -60,7 +60,7 @@ import { Maximize2, RefreshCw, Network, Crosshair } from "lucide-react";
 import type { ImpactType } from "@checkstack/dependency-common";
 import { DependencyEdgeForm } from "./DependencyEdgeForm";
 import type { ScopeCell } from "./HealthCheckRulesEditor";
-import { useProvenanceLocks } from "@checkstack/gitops-frontend";
+import { GIT_MANAGED_REASON, useProvenanceLocks } from "@checkstack/gitops-frontend";
 
 import {
   SystemNodeComponent,
@@ -887,7 +887,7 @@ function DependencyMapContent() {
                       </p>
                       {edgeSourceLocked && (
                         <p className="text-xs text-warning">
-                          Managed in Git. Change it in the repository.
+                          {GIT_MANAGED_REASON}
                         </p>
                       )}
                     </div>
@@ -918,7 +918,7 @@ function DependencyMapContent() {
                         onClick={() => void handleDeleteEdge(selectedEdge)}
                         disabled={deleteMutation.isPending || edgeSourceLocked}
                         title={
-                          edgeSourceLocked ? "Managed in Git. Change it in the repository." : undefined
+                          edgeSourceLocked ? GIT_MANAGED_REASON : undefined
                         }
                       >
                         <ActionIcon kind="delete" className="h-3.5 w-3.5 mr-1" />
@@ -950,7 +950,7 @@ function DependencyMapContent() {
                             updateMutation.isPending || edgeSourceLocked
                           }
                           title={
-                            edgeSourceLocked ? "Managed in Git. Change it in the repository." : undefined
+                            edgeSourceLocked ? GIT_MANAGED_REASON : undefined
                           }
                         >
                           {updateMutation.isPending ? "Saving..." : "Save changes"}

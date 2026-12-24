@@ -83,6 +83,12 @@ export interface CapabilityInput<LocalKey extends string = string> {
   publicSafe?: boolean;
   /** Optional: access to this capability's objects can come from a parent object. */
   scopedBy?: CapabilityScope;
+  /**
+   * The heading it is shown under, when that is not the plugin's own title:
+   * "Platform" for a plugin nobody looks for by name, or the title of the
+   * feature it belongs to. Capabilities with the same heading share one group.
+   */
+  group?: Text;
 }
 
 /** A defined capability with qualified ids, as registered and served. */
@@ -92,10 +98,12 @@ export interface CapabilityDefinition {
   readonly pluginId: string;
   /**
    * The owning plugin's display name (`pluginMetadata.title`), the heading its
-   * capabilities are grouped under. Undefined only when the plugin forgot to
+   * capabilities are grouped under unless they name a `group`. Undefined only when the plugin forgot to
    * declare one (`validateCapabilityRegistry` reports it).
    */
   readonly pluginTitle?: string;
+  /** The heading it is shown under instead of `pluginTitle`. */
+  readonly group?: string;
   readonly key: string;
   readonly title: string;
   readonly description: string;
@@ -169,6 +177,7 @@ export function defineCapabilities<LocalKey extends string>({
       id,
       pluginId,
       pluginTitle: plugin.title,
+      ...(input.group === undefined ? {} : { group: resolveText(input.group) }),
       key,
       title: resolveText(input.title),
       description: resolveText(input.description),

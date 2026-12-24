@@ -164,6 +164,7 @@ export const SharingSection: React.FC<{
           resourceType={dashboardsResourceTypes.dashboard}
           resourceId={dashboardId}
           compact
+          subject="this dashboard"
         />
       )}
     </Panel>

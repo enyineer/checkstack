@@ -13,7 +13,7 @@ import { LogOut } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, type AccountSession } from "@checkstack/auth-common";
 import { SessionList } from "./SessionList";
-import { endSessionQuestion } from "./sessions.logic";
+import { endedText, endSessionQuestion } from "./sessions.logic";
 
 export interface UserSessionsDialogProps {
   /** The user whose sessions are shown; `undefined` closes the dialog. */
@@ -39,7 +39,7 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
   );
 
   const revokeMutation = authClient.revokeUserSession.useMutation({
-    toast: { ok: "Signed out.", fail: "Could not sign out" },
+    toast: { ok: ({ revoked }, { kind }) => endedText({ revoked, kind }), fail: "Could not sign out" },
   });
 
   const revokeAllMutation = authClient.revokeAllUserSessions.useMutation({
@@ -67,7 +67,7 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
       type: "everywhere",
       name: `${displayName} everywhere`,
       effect:
-        "Every browser and every connected app of this user is signed out at once. They can sign in again unless their account is deleted.",
+        "Every browser and every connected app is signed out at once. They need to sign in again.",
     });
     if (confirmed) {
       revokeAllMutation.mutate({ userId: user.id, includeOAuthClients: true });
@@ -79,9 +79,9 @@ export const UserSessionsDialog: React.FC<UserSessionsDialogProps> = ({
       <Dialog open={!!user} onOpenChange={(open) => !open && onClose()}>
         <DialogContent size="lg">
           <DialogHeader>
-            <DialogTitle>Sessions of {displayName}</DialogTitle>
+            <DialogTitle>Where {displayName} is signed in</DialogTitle>
             <DialogDescription>
-              Browser sessions and OAuth / MCP apps signed in as this user.
+              Browsers and apps signed in as this person.
             </DialogDescription>
           </DialogHeader>
           <div className="flex justify-end">

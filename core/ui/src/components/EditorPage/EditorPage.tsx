@@ -6,6 +6,7 @@ import { Badge } from "../Badge";
 import { Button } from "../Button";
 import { CancelButton } from "../CancelButton";
 import { findFieldElement, focusField } from "../field-element";
+import { useAfterValidatorLoad } from "../DynamicForm/ajv-loader";
 import { DropdownMenuItem, MenuList } from "../Menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../Popover";
 import { IssueRevealContext } from "./issue-reveal";
@@ -474,19 +475,18 @@ export function useSaveShortcut({
   onSave: () => void;
   enabled?: boolean;
 }): void {
-  const saveRef = React.useRef(onSave);
-  saveRef.current = onSave;
+  const save = useAfterValidatorLoad(onSave);
   React.useEffect(() => {
     if (!enabled) return;
     const onKey = (event: KeyboardEvent) => {
       if (!isSaveShortcut(event)) return;
       event.preventDefault();
       event.stopPropagation();
-      saveRef.current();
+      save();
     };
     globalThis.addEventListener("keydown", onKey, { capture: true });
     return () => globalThis.removeEventListener("keydown", onKey, { capture: true });
-  }, [enabled]);
+  }, [enabled, save]);
 }
 
 export interface EditorSaveBarProps {
@@ -577,11 +577,16 @@ export function EditorSaveBar({
   firstIssue.current = issues[0]?.anchor;
   const jump = React.useRef(onJump);
   jump.current = onJump;
-  const attempt = React.useCallback(() => {
+  const showProblems = () => {
     // A save that nothing blocks starts the next step of a wizard quietly.
     setAttempted(firstIssue.current !== undefined);
     if (firstIssue.current !== undefined) jump.current(firstIssue.current);
-  }, []);
+  };
+  const attempt = useAfterValidatorLoad(showProblems);
+  const save = useAfterValidatorLoad(() => {
+    onSave();
+    showProblems();
+  });
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (isSaveShortcut(event)) attempt();
@@ -736,10 +741,7 @@ export function EditorSaveBar({
           </Button>
         )}
         <Button
-          onClick={() => {
-            onSave();
-            attempt();
-          }}
+          onClick={save}
           disabled={pending || readOnlyReason !== undefined || !button.enabled}
           title={button.enabled ? "Ctrl or Cmd + S" : "Nothing changed since the last save"}
         >

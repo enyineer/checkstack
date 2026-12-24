@@ -8,5 +8,5 @@ import { defineConfigRegistry } from "@checkstack/common";
 export const authStrategyRegistry = defineConfigRegistry({
   plugin: pluginMetadata,
   id: "strategies",
-  label: "Sign-in strategy",
+  label: "Sign-in method",
 });

@@ -39,7 +39,7 @@ import {
 import { Pause, Play } from "lucide-react";
 import { Link } from "react-router";
 import { catalogRoutes } from "@checkstack/catalog-common";
-import { useProvenanceLocks } from "@checkstack/gitops-frontend";
+import { GIT_MANAGED_LABEL, GIT_MANAGED_REASON, useProvenanceLocks } from "@checkstack/gitops-frontend";
 import {
   HEALTHCHECK_STATUS_OPTIONS,
   HEALTHCHECK_FACET_ID,
@@ -170,7 +170,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
           : undefined,
       badge: (config) =>
         getLock({ kind: "Healthcheck", entityId: config.id }).isLocked ? (
-          <Badge variant="outline">Managed in Git</Badge>
+          <Badge variant="outline">{GIT_MANAGED_LABEL}</Badge>
         ) : undefined,
     },
     facts: [
@@ -392,7 +392,7 @@ export const healthCheckActions = ({
   canManage,
   canOperate,
 }: HealthCheckActionsInput): RowActionSet => {
-  const lockedReason = isLocked ? "Managed in Git" : undefined;
+  const lockedReason = isLocked ? GIT_MANAGED_REASON : undefined;
   const edit = canManage
     ? ({ kind: "edit", onClick: () => onEdit(config) } as const)
     : undefined;

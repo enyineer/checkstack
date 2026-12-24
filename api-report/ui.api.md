@@ -192,7 +192,7 @@ const COMBOBOX_ANCHOR_ATTR: "data-combobox-anchor"
 
 ### CONFIRM_ACTIONS
 ```ts
-const CONFIRM_ACTIONS: { readonly revoke: ActionWording; readonly remove: ActionWording; readonly replace: ActionWording; readonly disconnect: ActionWording; readonly uninstall: ActionWording; readonly cleanUp: ActionWording; readonly stopStoring: ActionWording; readonly signOut: ActionWording; readonly takeOffline: { readonly title: ({ name }: { name: string; }) => string; readonly button: () =>  ...[len=2168 sha1=097430285886]
+const CONFIRM_ACTIONS: { readonly revoke: ActionWording; readonly remove: ActionWording; readonly replace: ActionWording; readonly disconnect: ActionWording; readonly uninstall: ActionWording; readonly cleanUp: ActionWording; readonly stopStoring: ActionWording; readonly signOut: ActionWording; readonly takeOffline: { readonly title: ({ name }: { name: string; }) => string; readonly button: () =>  ...[len=2858 sha1=de97b931f93c]
 ```
 
 ### CancelButton
@@ -522,12 +522,7 @@ const CountPill: React.FC<CountPillProps>
 
 ### CountPillProps
 ```ts
-interface CountPillProps { problems?: number; total?: number; variant?: "problem" | "total"; ariaLabel?: string; problemNoun?: string; totalNoun?: string; className?: string; }
-```
-
-### CreateActionOwnerContext
-```ts
-const CreateActionOwnerContext: React.Context<{ claim: () => () => void; } | undefined>
+interface CountPillProps { problems?: number; total?: number; variant?: "problem" | "total"; problemWord?: string; ariaLabel?: string; problemNoun?: string; totalNoun?: string; className?: string; }
 ```
 
 ### CreateCompletionProviderArgs
@@ -792,7 +787,7 @@ const Disclosure: React.FC<DisclosureProps>
 
 ### DisclosureProps
 ```ts
-interface DisclosureProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> { label: React.ReactNode; summary?: React.ReactNode; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; disabled?: boolean; keepMounted?: boolean; variant?: "inline" | "row"; trailing?: React.ReactNode; }
+interface DisclosureProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> { label: React.ReactNode; summary?: React.ReactNode; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; disabled?: boolean; keepMounted?: boolean; variant?: "inline" | "row"; trailing?: React.ReactNode; stackTrailing?: boolean; }
 ```
 
 ### DistributionBar
@@ -1295,16 +1290,6 @@ const Input: React.ForwardRefExoticComponent<InputProps & React.RefAttributes<HT
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> { invalid?: boolean; appearance?: "field" | "bare"; controlSize?: ControlSize; leadingIcon?: React.ReactNode; }
 ```
 
-### InstanceScopeBanner
-```ts
-const InstanceScopeBanner: ({ scope, subject, }: InstanceScopeBannerProps) => JSX.Element | null
-```
-
-### InstanceScopeBannerProps
-```ts
-interface InstanceScopeBannerProps { scope: "instance" | "cluster" | undefined; subject: string; }
-```
-
 ### JsonSchema
 ```ts
 type JsonSchema = JsonSchemaBase<JsonSchemaProperty> & { "x-sections"?: FormSection[]; };
@@ -1672,7 +1657,7 @@ type OutsidePointerEvent = CustomEvent<{ originalEvent: PointerEvent; }>;
 
 ### PRESETS
 ```ts
-const PRESETS: { id: DateRangePreset; label: string; shortLabel: string; }[]
+const PRESETS: readonly { id: string; label: string; shortLabel: string; }[]
 ```
 
 ### Page
@@ -2542,7 +2527,7 @@ function ShownOnceDialog({ open, onOpenChange, noun, value, hint, details, comma
 
 ### ShownOnceDialogProps
 ```ts
-interface ShownOnceDialogProps { open: boolean; onOpenChange: (open: boolean) => void; noun: string; value: string; hint?: React.ReactNode; details?: ReadonlyArray<{ label: string; value: string; }>; command?: { label: string; code: string; }; children?: React.ReactNode | ((props: { markCopied: () => void; }) => React.ReactNode); }
+interface ShownOnceDialogProps { open: boolean; onOpenChange: (open: boolean) => void; noun: string; value: string; hint?: React.ReactNode; details?: ReadonlyArray<{ label: string; value: string; }>; command?: { label: string; code: string; note?: React.ReactNode; }; children?: React.ReactNode | ((props: { markCopied: () => void; }) => React.ReactNode); }
 ```
 
 ### Skeleton
@@ -2887,7 +2872,7 @@ const TABLE_QUERY_PARAM: "q"
 
 ### TabItem
 ```ts
-interface TabItem<TId extends string = string> { id: TId; label: string; icon?: React.ReactNode; count?: { problems?: number; total?: number; }; align?: "end"; href?: string; }
+interface TabItem<TId extends string = string> { id: TId; label: string; icon?: React.ReactNode; count?: { problems?: number; total?: number; problemWord?: string; totalNoun?: string; }; align?: "end"; href?: string; }
 ```
 
 ### TabPanel
@@ -3417,7 +3402,7 @@ function describeFormPart({ schema, values, part, keepExistingSecretFields, }: {
 
 ### detectPreset
 ```ts
-function detectPreset(range: DateRange): DateRangePreset
+function detectPreset(range: DateRange): string
 ```
 
 ### diffResultEnvelopes
@@ -3547,7 +3532,7 @@ function getDisplayIntlZone(): string | undefined
 
 ### getPresetRange
 ```ts
-function getPresetRange(preset: DateRangePreset): DateRange
+function getPresetRange(preset: string): DateRange
 ```
 
 ### getShellScrollElement
@@ -3947,17 +3932,12 @@ const useConfirm: () => ConfirmHelpers
 
 ### useConnectorSetup
 ```ts
-function useConnectorSetup({ prefix, mode, schema, value, stored, keptSecrets, idPrefix, typeId, leadSections, extraSections, extraIssues, hasTest, hasStatus, }: { prefix: string; mode: "create" | "edit"; schema: JsonSchema | undefined; value: Record<string, unknown>; stored?: Record<string, unknown>; keptSecrets?: readonly string[]; idPrefix: string; typeId: string | undefined; leadSections?: Rea ...[len=1287 sha1=29f748f9541f]
+function useConnectorSetup({ prefix, mode, schema, value, stored, keptSecrets, idPrefix, typeId, typeTitle, leadSections, extraSections, extraIssues, hasTest, hasStatus, }: { prefix: string; mode: "create" | "edit"; schema: JsonSchema | undefined; value: Record<string, unknown>; stored?: Record<string, unknown>; keptSecrets?: readonly string[]; idPrefix: string; typeId: string | undefined; typeTit ...[len=1318 sha1=d28b353b0246]
 ```
 
 ### useCopyToClipboard
 ```ts
 function useCopyToClipboard({ noun, resetMs, }?: UseCopyToClipboardOptions): UseCopyToClipboardResult
-```
-
-### useCreateActionScope
-```ts
-function useCreateActionScope(): { visible: boolean; value: { claim: () => () => void; }; }
 ```
 
 ### useDataTableFilters

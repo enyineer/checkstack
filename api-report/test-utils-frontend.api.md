@@ -95,6 +95,11 @@ interface RenderPluginResult extends RenderResult { refetchAll: () => Promise<vo
 type TestDisplayNames = Record<string, { noun: string; names: Record<string, string>; }>;
 ```
 
+### TestGlobalScope
+```ts
+function TestGlobalScope({ scope, children, }: { scope?: Partial<GlobalScope>; children: React.ReactNode; }): React.ReactElement
+```
+
 ### TestQueryProvider
 ```ts
 function TestQueryProvider({ children }: { children: ReactNode; }): JSX.Element

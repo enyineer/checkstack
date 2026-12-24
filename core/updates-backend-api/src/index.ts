@@ -43,8 +43,8 @@ export interface UpgradeNoticeExtensionPoint {
  *   since: "1.0.0",
  *   kind: "changed",
  *   label: "Visitors who are not signed in see nothing by default",
- *   body: "Give guests access again under Guest access if you want that.",
- *   link: { label: "Guest access", href: "/settings/access/guests" },
+ *   body: "Choose what visitors may see if you want that.",
+ *   link: { label: "Visitors", href: "/settings/access/guests" },
  * });
  */
 export const upgradeNoticeExtensionPoint = createExtensionPoint<UpgradeNoticeExtensionPoint>({

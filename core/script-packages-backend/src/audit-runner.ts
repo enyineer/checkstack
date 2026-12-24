@@ -68,7 +68,7 @@ export function createAuditRunner(
     const lock = await deps.installerLock.tryInstallerLock();
     if (!lock) {
       const reason =
-        "An install, storage migration, or blob GC holds the installer lock; skipping audit.";
+        "Packages are being installed or cleaned up right now. Try again in a minute.";
       deps.logger?.debug(reason);
       return { ran: false, reason, lockfileHash: null, total: 0, notified: 0 };
     }

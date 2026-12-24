@@ -25,8 +25,11 @@ export interface ShownOnceDialogProps {
   hint?: React.ReactNode;
   /** Values that belong to it and are not secret: a client id, a name. */
   details?: ReadonlyArray<{ label: string; value: string }>;
-  /** A ready-made command or config that holds the value. Copying it counts as copying the value. */
-  command?: { label: string; code: string };
+  /**
+   * A ready-made command or config that holds the value. Copying it counts as
+   * copying the value. `note` stands under it: why it looks the way it does.
+   */
+  command?: { label: string; code: string; note?: React.ReactNode };
   /**
    * Anything else, between the values and the command: a choice that changes the
    * command, or tabs of snippets. Pass a function to get `markCopied`, for a
@@ -77,8 +80,8 @@ export function ShownOnceDialog({
         if (!next) void requestClose();
       }}
     >
-      {/* Wide with a command: it is long and must stay readable. */}
-      <DialogContent size={command ? "lg" : "md"}>
+      {/* Wide with a command or snippets: they are long and must stay readable. */}
+      <DialogContent size={command || typeof children === "function" ? "lg" : "md"}>
         <DialogHeader>
           <DialogTitle>{`Copy your ${noun} now`}</DialogTitle>
           <DialogDescription>
@@ -86,7 +89,8 @@ export function ShownOnceDialog({
             {hint ? <> {hint}</> : undefined}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid min-w-0 gap-4">
+        {/* The column may not grow with a long line of a snippet: the snippet scrolls. */}
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
           <CopyableValue value={value} noun={noun} selectOnMount onCopied={markCopied} />
           {details.map((detail) => (
             <div key={detail.label} className="grid min-w-0 gap-1.5">
@@ -103,8 +107,11 @@ export function ShownOnceDialog({
                 ariaLabel={command.label}
                 copyNoun={command.label}
                 maxHeight="none"
+                // A long token would run under the copy button; a soft wrap copies as one line.
+                wrap
                 onCopied={markCopied}
               />
+              {command.note}
             </div>
           ) : undefined}
         </div>

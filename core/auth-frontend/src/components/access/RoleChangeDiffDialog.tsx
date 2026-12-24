@@ -15,10 +15,12 @@ import {
   DialogTitle,
   FormError,
   DialogCancel,
+  DefinitionName,
   Panel,
   Spinner,
   Subheading,
 } from "@checkstack/ui";
+import { CapabilityLevelBadge } from "./CapabilityMatrix";
 import type { DiffGroup, RoleDiffModel } from "./role-preview.logic";
 
 export interface RoleChangeDiffDialogProps {
@@ -55,7 +57,7 @@ export const RoleChangeDiffDialog: React.FC<RoleChangeDiffDialogProps> = ({
       <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>
-          Review what this change does before it is saved.
+          Check what changes. Nothing is saved yet.
         </DialogDescription>
       </DialogHeader>
 
@@ -105,20 +107,20 @@ export const RoleChangeDiffDialog: React.FC<RoleChangeDiffDialogProps> = ({
             </Alert>
           ))}
 
-          {model.noAccessChange ? (
+          {model.noChangeText ? (
             <p className="text-sm text-muted-foreground">
-              Access stays the same. Only the name or description changes.
+              {model.noChangeText}
             </p>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
               <DiffColumn
-                heading="Gains"
+                heading="Added"
                 tone="gain"
                 groups={model.gained}
                 rules={model.gainedRules}
               />
               <DiffColumn
-                heading="Loses"
+                heading="Taken away"
                 tone="loss"
                 groups={model.lost}
                 rules={model.lostRules}
@@ -171,7 +173,7 @@ const DiffColumn: React.FC<{
       ) : (
         <div className="flex flex-col gap-3">
           {groups.map((group) => (
-            <div key={group.pluginId}>
+            <div key={group.title}>
               <p className="text-xs font-medium text-muted-foreground">
                 {group.title}
               </p>
@@ -179,10 +181,11 @@ const DiffColumn: React.FC<{
                 {group.capabilities.map((capability) => (
                   <li key={capability.id} className="text-sm text-foreground">
                     {capability.title}
-                    {capability.adminLevel && (
-                      <span className="ml-1.5 text-xs font-medium text-status-degraded-text">
-                        admin-level
-                      </span>
+                    {capability.level === "admin" && (
+                      <>
+                        {" "}
+                        <CapabilityLevelBadge level="admin" />
+                      </>
                     )}
                   </li>
                 ))}
@@ -192,12 +195,12 @@ const DiffColumn: React.FC<{
           {rules.length > 0 && (
             <div>
               <p className="text-xs font-medium text-muted-foreground">
-                Access rules
+                Detailed permissions
               </p>
               <ul className="mt-0.5 flex flex-col gap-0.5">
                 {rules.map((rule) => (
-                  <li key={rule} className="font-mono text-xs text-foreground">
-                    {rule}
+                  <li key={rule} className="text-sm text-foreground">
+                    <DefinitionName namespace="accessRule" id={rule} />
                   </li>
                 ))}
               </ul>

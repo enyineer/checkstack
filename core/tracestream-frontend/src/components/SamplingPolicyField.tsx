@@ -71,9 +71,9 @@ export function SamplingPolicyField({
       </div>
 
       <FormRow
-        label="Baseline sample rate"
+        label="Other traces to keep"
         htmlFor={`${id}-baseline`}
-        hint="Share of the remaining traces kept as a baseline."
+        hint="Share of the traces without an error and not slow."
         size="sm"
       >
         <SampleRateInput
@@ -93,13 +93,13 @@ export function SamplingPolicyField({
               set({ maxRetainedTracesPerHour: checked ? 1000 : null })
             }
           />
-          Cap retained traces per hour
+          Limit the full traces per hour
         </Label>
         {capOn && (
           <FormRow
-            label="Max retained traces"
+            label="Full traces to keep"
             htmlFor={`${id}-cap`}
-            hint="Overflow keeps a summary only."
+            hint="Of any trace above it, only the summary is kept."
             size="sm"
           >
             <NumberInput
@@ -109,7 +109,7 @@ export function SamplingPolicyField({
               min={1}
               max={10_000_000}
               integer
-              unit="traces/h"
+              unit="traces/hour"
               disabled={disabled}
             />
           </FormRow>

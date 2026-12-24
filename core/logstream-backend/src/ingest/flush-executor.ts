@@ -54,7 +54,6 @@ export interface FlushExecutor {
     lines: IngestedLine[];
     config: LogStreamConfig;
     now: Date;
-    flushIntervalMs: number;
   }): Promise<FlushPlan>;
 
   /** Install a user-authored protected cluster in the owning tree. Idempotent. */
@@ -127,7 +126,7 @@ export function createInProcessFlushExecutor({
   const sampler = new RawSampler(rng);
 
   return {
-    async prepare({ streamId, lines, config, now, flushIntervalMs }) {
+    async prepare({ streamId, lines, config, now }) {
       try {
         await drain.hydrateStream({ streamId });
       } catch (error) {
@@ -142,7 +141,6 @@ export function createInProcessFlushExecutor({
         sampler,
         config,
         now,
-        flushIntervalMs,
       });
     },
 

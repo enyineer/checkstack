@@ -7,7 +7,7 @@ import { z } from "zod";
  * redaction marker; the satellite record itself is not secret. Defensive: an
  * unexpected shape is returned unchanged.
  */
-const REDACTED = "[redacted: rotate the token and copy it in the UI]";
+const REDACTED = "[redacted: replace the token and copy it in the UI]";
 
 const CreatedSatelliteShape = z.object({ token: z.string() }).passthrough();
 

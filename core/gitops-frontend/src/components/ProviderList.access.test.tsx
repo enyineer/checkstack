@@ -12,6 +12,7 @@ import {
   userPersona,
 } from "@checkstack/test-utils-frontend";
 import { GitOpsApi, gitopsAccess } from "@checkstack/gitops-common";
+import { SettingsPageLayout } from "@checkstack/ui";
 import { ProviderList } from "./ProviderList";
 
 afterEach(() => cleanup());
@@ -106,6 +107,7 @@ describe("ProviderList: deleting asks for confirmation first", () => {
     const view = await renderList({ rules: [MANAGE] });
     await openDelete(view);
     expect(deleteCalls(view)).toHaveLength(0);
+    expect(view.getByText(/Its items stay, but are no longer updated from Git\./)).toBeTruthy();
     fireEvent.click(await view.findByRole("button", { name: "Delete provider" }));
     await waitFor(() =>
       expect(deleteCalls(view)).toEqual([
@@ -157,18 +159,34 @@ describe("ProviderList: no false all-clear", () => {
 describe("ProviderList: the editor is a page", () => {
   const routed = (
     <Routes>
-      <Route path="/" element={<ProviderList />} />
+      <Route
+        path="/"
+        element={
+          // The create button lives in the frame of the page.
+          <SettingsPageLayout title="GitOps">
+            <ProviderList />
+          </SettingsPageLayout>
+        }
+      />
       <Route path="/settings/gitops/provider/new" element={<p>New provider page</p>} />
       <Route path="/settings/gitops/provider/:providerId" element={<p>Edit provider page</p>} />
     </Routes>
   );
-  const render = () =>
+  const render = ({ providers = [provider] }: { providers?: (typeof provider)[] } = {}) =>
     renderPlugin({
       ui: routed,
       as: userPersona({ rules: [READ, MANAGE] }),
       overrides: [signedOutSession],
-      apis: [mockApi(GitOpsApi, { listProviders: async () => [provider] })],
+      apis: [mockApi(GitOpsApi, { listProviders: async () => providers })],
     });
+
+  it("has one create button, with and without providers", async () => {
+    for (const providers of [[provider], []]) {
+      const view = await render({ providers });
+      expect(await view.findAllByRole("button", { name: /New provider/ })).toHaveLength(1);
+      cleanup();
+    }
+  });
 
   it("opens the create page from New provider", async () => {
     const view = await render();
@@ -180,6 +198,13 @@ describe("ProviderList: the editor is a page", () => {
     const view = await render();
     fireEvent.click((await view.findAllByLabelText(/^Edit /))[0]!);
     expect(await view.findByText("Edit provider page")).toBeTruthy();
+  });
+});
+
+describe("ProviderList: how often it syncs", () => {
+  it("starts with a capital letter", async () => {
+    const view = await renderList({ rules: [READ] });
+    expect((await view.findAllByText("Every 5 minutes")).length).toBeGreaterThan(0);
   });
 });
 

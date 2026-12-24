@@ -5,23 +5,30 @@ import type {
   CreateProviderArgs,
 } from "@checkstack/cache-api";
 import { z } from "zod";
-import { secret, Versioned } from "@checkstack/common";
+import { field, secret, Versioned } from "@checkstack/common";
 import { RedisCache } from "./redis-cache";
 
 const configSchema = z.object({
-  host: z.string().min(1).max(253).default("localhost").describe("Redis host"),
-  port: z.number().int().min(1).max(65_535).default(6379).describe("Redis port"),
+  host: field
+    .ui(z.string().min(1).max(253), {
+      label: "Host",
+      description: "The name or address of the Redis server.",
+    })
+    .default("localhost"),
+  port: field
+    .ui(z.number().int().min(1).max(65_535), { label: "Port", description: "Usually 6379." })
+    .default(6379),
   password: secret()
     .max(4096)
     .optional()
-    .describe("Redis password (omit for an unauthenticated instance)"),
-  db: z
-    .number()
-    .int()
-    .min(0)
-    .max(255)
-    .default(0)
-    .describe("Redis logical database index"),
+    .describe("Leave empty when Redis needs no password."),
+  db: field
+    .ui(z.number().int().min(0).max(255), {
+      label: "Database number",
+      description: "Usually 0.",
+      advanced: true,
+    })
+    .default(0),
 });
 
 export type RedisCacheConfigInput = z.infer<typeof configSchema>;
@@ -38,7 +45,7 @@ export class RedisCachePlugin implements CachePlugin<RedisCacheConfigInput> {
   id = "redis";
   label = "Redis cache";
   description =
-    "Distributed Redis-backed cache for horizontally-scaled (multi-pod) deployments";
+    "Entries live in Redis, and all servers share them. Choose this when you run several servers.";
   icon = "Database" as const;
   capabilities: CacheCapabilities = {
     distributed: true,

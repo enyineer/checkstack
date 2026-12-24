@@ -342,6 +342,12 @@ const MaintenanceDetailPageContent: React.FC = () => {
             resourceId={maintenanceId}
             compact
             expanded
+            subject="this maintenance"
+            inheritedFrom={{
+              parentType: catalogResourceTypes.system,
+              parentIds: maintenance.systemIds,
+              kind: "operational",
+            }}
           />
         )}
       </div>

@@ -26,7 +26,7 @@ export const telemetryCapabilities = defineCapabilities({
       requires: ["view"],
     },
     edit: {
-      title: "Build telemetry sources",
+      title: "Manage telemetry sources",
       description:
         "Create, change and delete telemetry sources and choose which streams they feed.",
       level: "edit",

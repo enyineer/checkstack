@@ -137,7 +137,7 @@ type OfflineArtifact = z.infer<typeof OfflineArtifactSchema>;
 
 ### OfflineArtifactSchema
 ```ts
-const OfflineArtifactSchema: z.ZodObject<{ id: z.ZodString; url: z.ZodString; sha256: z.ZodString; size: z.ZodNumber; license: z.ZodString; title: z.ZodOptional<z.ZodString>; platform: z.ZodOptional<z.ZodString>; archive: z.ZodOptional<z.ZodObject<{ format: z.ZodEnum<{ tar: "tar"; "tar.gz": "tar.gz"; zip: "zip"; }>; extractPath: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; signatureUrl: z.ZodOptional<z.ZodString>; owner: z.ZodString; ownerLabel: z.ZodOptional<z.ZodString>; filename: z.ZodString; effectiveUrl: z.ZodString; }, z.core.$strip>
+const OfflineArtifactSchema: z.ZodObject<{ id: z.ZodString; url: z.ZodString; sha256: z.ZodString; size: z.ZodNumber; license: z.ZodString; title: z.ZodString; group: z.ZodOptional<z.ZodString>; platform: z.ZodOptional<z.ZodString>; archive: z.ZodOptional<z.ZodObject<{ format: z.ZodEnum<{ tar: "tar"; "tar.gz": "tar.gz"; zip: "zip"; }>; extractPath: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; signatureUrl: z.ZodOptional<z.ZodString>; owner: z.ZodString; ownerLabel: z.ZodString; filename: z.ZodString; effectiveUrl: z.ZodString; }, z.core.$strip>
 ```
 
 ### OfflineBundleExport
@@ -157,12 +157,12 @@ type OfflineManifest = z.infer<typeof OfflineManifestSchema>;
 
 ### OfflineManifestSchema
 ```ts
-const OfflineManifestSchema: z.ZodObject<{ format: z.ZodLiteral<"checkstack-offline-bundle">; version: z.ZodLiteral<1>; generatedAt: z.ZodString; artifacts: z.ZodArray<z.ZodObject<{ id: z.ZodString; url: z.ZodString; sha256: z.ZodString; size: z.ZodNumber; license: z.ZodString; title: z.ZodOptional<z.ZodString>; platform: z.ZodOptional<z.ZodString>; archive: z.ZodOptional<z.ZodObject<{ format: z.ZodEnum<{ tar: "tar"; "tar.gz": "tar.gz"; zip: "zip"; }>; extractPath: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; signatureUrl: z.ZodOptional<z.ZodString>; owner: z.ZodString; ownerLabel: z.ZodOptional<z.ZodString>; filename: z.ZodString; effectiveUrl: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
+const OfflineManifestSchema: z.ZodObject<{ format: z.ZodLiteral<"checkstack-offline-bundle">; version: z.ZodLiteral<1>; generatedAt: z.ZodString; artifacts: z.ZodArray<z.ZodObject<{ id: z.ZodString; url: z.ZodString; sha256: z.ZodString; size: z.ZodNumber; license: z.ZodString; title: z.ZodString; group: z.ZodOptional<z.ZodString>; platform: z.ZodOptional<z.ZodString>; archive: z.ZodOptional<z.ZodObject<{ format: z.ZodEnum<{ tar: "tar"; "tar.gz": "tar.gz"; zip: "zip"; }>; extractPath: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; signatureUrl: z.ZodOptional<z.ZodString>; owner: z.ZodString; ownerLabel: z.ZodString; filename: z.ZodString; effectiveUrl: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### OutboundProxyApi
 ```ts
-const OutboundProxyApi: ClientDefinition<{ planDownload: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ url: z.ZodString; }, z.core.$strip>, z.ZodObject<{ original: z.ZodString; candidates: z.ZodArray<z.ZodObject<{ url: z.ZodString; mirrorRuleId: z.ZodOptional<z.ZodString>; mirrorRuleName: z.ZodOptional<z.ZodString>; direct: z.ZodBoolean; sendsCredentials: z.ZodBoolean; }, z.core.$strip>>;  ...[len=12797 sha1=0c29d0ad9ef0]
+const OutboundProxyApi: ClientDefinition<{ planDownload: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ url: z.ZodString; }, z.core.$strip>, z.ZodObject<{ original: z.ZodString; candidates: z.ZodArray<z.ZodObject<{ url: z.ZodString; mirrorRuleId: z.ZodOptional<z.ZodString>; mirrorRuleName: z.ZodOptional<z.ZodString>; direct: z.ZodBoolean; sendsCredentials: z.ZodBoolean; }, z.core.$strip>>;  ...[len=12802 sha1=4b3297a1b908]
 ```
 
 ### OutboundProxySettings
@@ -202,12 +202,12 @@ type PinnedArtifact = z.infer<typeof PinnedArtifactSchema>;
 
 ### PinnedArtifactInput
 ```ts
-type PinnedArtifactInput = Omit<PinnedArtifact, "title"> & { title?: Text; };
+type PinnedArtifactInput = Omit<PinnedArtifact, "title" | "group"> & { title: Text; group?: Text; };
 ```
 
 ### PinnedArtifactSchema
 ```ts
-const PinnedArtifactSchema: z.ZodObject<{ id: z.ZodString; url: z.ZodString; sha256: z.ZodString; size: z.ZodNumber; license: z.ZodString; title: z.ZodOptional<z.ZodString>; platform: z.ZodOptional<z.ZodString>; archive: z.ZodOptional<z.ZodObject<{ format: z.ZodEnum<{ tar: "tar"; "tar.gz": "tar.gz"; zip: "zip"; }>; extractPath: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; signatureUrl: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const PinnedArtifactSchema: z.ZodObject<{ id: z.ZodString; url: z.ZodString; sha256: z.ZodString; size: z.ZodNumber; license: z.ZodString; title: z.ZodString; group: z.ZodOptional<z.ZodString>; platform: z.ZodOptional<z.ZodString>; archive: z.ZodOptional<z.ZodObject<{ format: z.ZodEnum<{ tar: "tar"; "tar.gz": "tar.gz"; zip: "zip"; }>; extractPath: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; signatureUrl: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### PlannedCandidate
@@ -297,12 +297,12 @@ const outboundProxyCapabilities: Record<"manage", CapabilityDefinition>
 
 ### outboundProxyContract
 ```ts
-const outboundProxyContract: { planDownload: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ url: z.ZodString; }, z.core.$strip>, z.ZodObject<{ original: z.ZodString; candidates: z.ZodArray<z.ZodObject<{ url: z.ZodString; mirrorRuleId: z.ZodOptional<z.ZodString>; mirrorRuleName: z.ZodOptional<z.ZodString>; direct: z.ZodBoolean; sendsCredentials: z.ZodBoolean; }, z.core.$strip>>; proxy: z.Zod ...[len=12784 sha1=ac81e3c6a4e9]
+const outboundProxyContract: { planDownload: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ url: z.ZodString; }, z.core.$strip>, z.ZodObject<{ original: z.ZodString; candidates: z.ZodArray<z.ZodObject<{ url: z.ZodString; mirrorRuleId: z.ZodOptional<z.ZodString>; mirrorRuleName: z.ZodOptional<z.ZodString>; direct: z.ZodBoolean; sendsCredentials: z.ZodBoolean; }, z.core.$strip>>; proxy: z.Zod ...[len=12789 sha1=a244e2b1150c]
 ```
 
 ### outboundProxyRoutes
 ```ts
-const outboundProxyRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "outbound-proxy"; readonly group: "platform"; readonly label: "Outbound network"; readonly description: "How this instance reaches the internet: proxy, trusted certificates, download mirrors and upstream fallback."; readonly icon: "Network"; readonly routes: { readonly page: "settings"; }; readonly k ...[len=21916 sha1=05a32b60b72f]
+const outboundProxyRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "outbound-proxy"; readonly group: "platform"; readonly label: "Outbound network"; readonly description: "How Checkstack reaches the internet: proxy, trusted certificates and download mirrors."; readonly icon: "Network"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly ["pr ...[len=21854 sha1=43ed782f8613]
 ```
 
 ### outboundProxySettings
@@ -312,7 +312,7 @@ const outboundProxySettings: SettingsDefinition<z.ZodObject<{ proxyUrl: z.ZodOpt
 
 ### outboundProxySettingsPage
 ```ts
-const outboundProxySettingsPage: { readonly pluginId: string; readonly id: "outbound-proxy"; readonly group: "platform"; readonly label: "Outbound network"; readonly description: "How this instance reaches the internet: proxy, trusted certificates, download mirrors and upstream fallback."; readonly icon: "Network"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly ["prox ...[len=21998 sha1=defe070e0b77]
+const outboundProxySettingsPage: { readonly pluginId: string; readonly id: "outbound-proxy"; readonly group: "platform"; readonly label: "Outbound network"; readonly description: "How Checkstack reaches the internet: proxy, trusted certificates and download mirrors."; readonly icon: "Network"; readonly routes: { readonly page: "settings"; }; readonly keywords: readonly ["proxy", "egress", "HTTPS_P ...[len=21936 sha1=30544a03ff49]
 ```
 
 ### pemProblemMessage

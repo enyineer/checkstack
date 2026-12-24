@@ -25,11 +25,10 @@ const STRIP_CLASS =
   "flex scroll-mt-4 flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-border bg-card px-3.5 py-2.5 text-sm";
 
 /**
- * The one-line storage status under the page header ("Storage: Local
- * encrypted store, ready, checked 2 minutes ago") with a link to the storage
- * backend setup page ("Change backend", or "Edit settings" while the active
- * backend has settings). The link shows only to a caller who may change the
- * backend.
+ * The one-line storage status under the page header ("Kept in: Local encrypted store,
+ * working, tested 2 minutes ago") with a link to the page that changes it
+ * ("Edit settings" while the store has settings). The link shows only to a
+ * caller who may change it.
  *
  * A failed config read says so (with a retry) instead of loading forever; a
  * caller who may not read it gets no strip.
@@ -42,10 +41,10 @@ export const StorageStatusStrip: React.FC<{
   if (read.state === "denied") return null;
   if (read.state === "error") {
     return (
-      <section id="section-storage" aria-label="Storage" className={STRIP_CLASS}>
+      <section id="section-storage" aria-label="Where secrets are kept" className={STRIP_CLASS}>
         <StatusGlyph status="nodata" size={10} />
         <span>
-          <strong>Storage:</strong> {loadErrorText({ thing: "the storage status" })}
+          <strong>Kept in:</strong> {loadErrorText({ thing: "the storage status" })}
         </span>
         <div className="flex-1" />
         <Button
@@ -54,7 +53,7 @@ export const StorageStatusStrip: React.FC<{
           size="sm"
           onClick={() => void read.refetch()}
         >
-          Retry
+          Try again
         </Button>
       </section>
     );
@@ -65,19 +64,21 @@ export const StorageStatusStrip: React.FC<{
     formatAgo: (date) => formatRelativeTime(date),
   });
   return (
-    <section id="section-storage" aria-label="Storage" className={STRIP_CLASS}>
-      <StatusGlyph status={line.status} size={10} />
-      <DynamicIcon
-        name={backendIcon({ backend: activeBackendInfo(config) })}
-        className="h-4 w-4 text-muted-foreground"
-      />
-      <span>
-        <strong>Storage:</strong> {line.backendLabel} · {line.state}
-        {line.checked ? ` · ${line.checked}` : ""}
-      </span>
+    <section id="section-storage" aria-label="Where secrets are kept" className={STRIP_CLASS}>
+      <div className="flex min-w-0 items-center gap-3">
+        <StatusGlyph status={line.status} size={10} />
+        <DynamicIcon
+          name={backendIcon({ backend: activeBackendInfo(config) })}
+          className="h-4 w-4 shrink-0 text-muted-foreground"
+        />
+        <span className="min-w-0">
+          <strong>Kept in:</strong> {line.backendLabel} · {line.state}
+          {line.checked ? ` · ${line.checked}` : ""}
+        </span>
+      </div>
       <div className="flex-1" />
       {config && change.allowed && (
-        <Button asChild variant="link" size="sm">
+        <Button asChild variant="link" size="sm" className="px-0">
           <Link to={resolveRoute(secretsRoutes.routes.backendSetup)}>
             {storageStripAction({ config })}
           </Link>

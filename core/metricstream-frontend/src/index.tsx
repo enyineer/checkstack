@@ -1,3 +1,4 @@
+import { AuthApi } from "@checkstack/auth-common";
 import { metricScrapeFailingEvidence } from "./problem-evidence";
 import { defineStoryLinkResolver } from "@checkstack/problems-common";
 import { METRICSTREAM_STORY_NAMESPACE } from "@checkstack/metricstream-common";
@@ -19,7 +20,7 @@ import {
   metricstreamSettingsSection,
 } from "@checkstack/metricstream-common";
 import { metricstreamOptionsResolverExtensions } from "./health-options-resolvers";
-import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
+import { CreateStreamSlot, SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
 import { useMetricsTabCount } from "./lib/use-signals-tab-count";
 import { METRICS_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { metricDashboardDataSource } from "./dashboards/metric-data-source";
@@ -55,6 +56,17 @@ export default createFrontendPlugin({
           default: m.MetricStreamsLandingStat,
         })),
     }),
+    // "New metric stream", opened by the source editor and the empty pages.
+    ext.slot(CreateStreamSlot, {
+      id: "create-stream",
+      metadata: { signal: "metrics", gate: { procedure: metricstreamContract.createStream } },
+      // The team picker of the dialog. It copes without them.
+      optionalReads: [AuthApi.contract.getMyTeams, AuthApi.contract.getMyManagingTeams],
+      load: () =>
+        import("./components/CreateStreamDialog").then((m) => ({
+          default: m.CreateStreamDialog,
+        })),
+    }),
     ext.slot(SignalsExplorerTabSlot, {
       id: "signals-tab",
       reads: [metricstreamContract.listMetricNamesAcrossStreams],
@@ -63,7 +75,7 @@ export default createFrontendPlugin({
       // choices).
       optionalReads: [
         metricstreamContract.getMetricBuckets,
-        metricstreamContract.countSeriesAcrossStreams,
+        metricstreamContract.countMetricsAcrossStreams,
         metricstreamContract.listStreams,
         CatalogApi.contract.listSystems,
       ],
@@ -115,6 +127,8 @@ export default createFrontendPlugin({
   routes: [
     {
       route: metricstreamRoutes.routes.detail,
+      // Its charts and lists follow the time range of the top bar.
+      scope: { time: true },
       load: () =>
         import("./pages/MetricStreamDetailPage").then((m) => ({
           default: m.MetricStreamDetailPage,

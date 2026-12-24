@@ -9,18 +9,17 @@ import { field, Versioned } from "@checkstack/common";
 import { InMemoryCache } from "./memory-cache";
 
 const configSchema = z.object({
-  maxEntries: z
-    .number()
-    .int()
-    .min(1)
-    .max(10_000_000)
-    .default(10_000)
-    .describe("Maximum number of cache entries before eviction"),
+  maxEntries: field
+    .ui(z.number().int().min(1).max(10_000_000), {
+      label: "Most entries",
+      description: "When the cache is full, the oldest entries make room for new ones.",
+    })
+    .default(10_000),
   sweepIntervalMs: field
     .duration({
-      label: "Sweep interval",
+      label: "Remove expired entries every",
       description:
-        "How often expired entries are removed in the background. Set to 0 to turn this off.",
+        "Frees memory in the background. 0 turns it off.",
       storedAs: "ms",
       presets: ["10s", "30s", "1m", "5m"],
       max: "1h",
@@ -35,7 +34,7 @@ export class InMemoryCachePlugin implements CachePlugin<InMemoryCacheConfig> {
   id = "memory";
   label = "In-memory cache";
   description =
-    "Simple in-memory cache for development and single-instance deployments";
+    "Entries live in the memory of the server. Needs no setup. Each server has its own.";
   icon = "MemoryStick" as const;
   /** The backend the platform starts with before anything is configured. */
   isDefault = true;

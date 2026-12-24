@@ -95,7 +95,7 @@ describe("assertMayRemoveRoles", () => {
         currentRoleIds: ["admin", "users"],
         nextRoleIds: ["users"],
       }),
-    ).toThrow("admin role");
+    ).toThrow("Admin role");
   });
 
   it("allows a * caller to remove admin", () => {

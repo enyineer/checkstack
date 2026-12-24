@@ -5,7 +5,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * Layout guard for a whole bug class: a group of options (a SegmentedControl,
  * a tab list) wider than its container used to run past its card and the
  * screen edge on a phone, leaving the last options unreachable (the profile
- * page's "Connect an AI agent" card showed "Claude Code / opencode / Codex /
+ * page's "Connect an AI tool" card showed "Claude Code / opencode / Codex /
  * VS Code / Claude app ..." running off-screen).
  *
  * At a phone (375x812) and a tablet (768x1024) viewport this visits pages that
@@ -198,14 +198,14 @@ const heading = (page: Page) =>
 
 const PAGES: readonly GuardedPage[] = [
   {
-    name: "profile (Connect an AI agent)",
+    name: "profile (Connect an AI tool)",
     path: "/settings/profile",
     ready: async (page) => {
-      await expect(page.getByText("Connect an AI agent").first()).toBeVisible({
+      await expect(page.getByText("Connect an AI tool").first()).toBeVisible({
         timeout: NAV_TIMEOUT,
       });
     },
-    expectGroup: "Client",
+    expectGroup: "AI tool",
   },
   { name: "home", path: "/", ready: heading },
   { name: "settings", path: "/settings", ready: heading },
@@ -262,7 +262,7 @@ const PAGES: readonly GuardedPage[] = [
         .getByRole("button", { name: "Create satellite", exact: true })
         .click();
       await expect(
-        dialog.getByRole("heading", { name: "Satellite created" }),
+        dialog.getByRole("heading", { name: "Copy your satellite token now" }),
       ).toBeVisible({ timeout: NAV_TIMEOUT });
     },
     expectGroup: "Satellite image",
@@ -331,7 +331,7 @@ function findOverflowViolations(): string[] {
 }
 /* eslint-enable unicorn/consistent-function-scoping */
 
-// The profile's "Connect an AI agent" card only renders while the MCP server
+// The profile's "Connect an AI tool" card only renders while the MCP server
 // is on (off by default). Turn it on for the run and put the setting back.
 // The satellite dialog's deploy command legitimately contains the satellite's
 // client id (a copy-paste `docker run` line), which the raw-id scan would flag.

@@ -34,7 +34,7 @@ import { emailVerificationState } from "./sign-in-methods.logic";
 
 /**
  * Settings > Personal > Profile: one column of section cards (account,
- * password, sessions and connected apps, connect an AI agent). Title and
+ * password, sessions and connected apps, connect an AI tool). Title and
  * description come from `profileSettingsPage` (auth-common).
  */
 
@@ -252,7 +252,7 @@ export const ProfilePage = () => {
                 {profile &&
                   emailVerificationState(profile) === "unverified" && (
                     <p className="text-xs text-muted-foreground">
-                      Sign in once with your company login to verify it, or
+                      Sign in once with your company account to verify it, or
                       ask an administrator. Changing your email clears the
                       verification.
                     </p>

@@ -12,16 +12,16 @@ export const gitopsCapabilities = defineCapabilities({
   plugin: pluginMetadata,
   capabilities: {
     viewProvenance: {
-      title: "See what is managed from Git",
+      title: "See what is managed in Git",
       description:
-        "See which objects are managed from Git (shown as a lock on their editors) and the kinds of object GitOps understands.",
+        "See what is managed in Git (its editor is locked and names the file), and read the GitOps file reference.",
       level: "view",
       rules: [gitopsAccess.provenance.read, gitopsAccess.kinds.read],
     },
     view: {
       title: "View GitOps providers",
       description:
-        "See the Git providers Checkstack syncs from, their sync status and orphaned objects.",
+        "See the Git providers Checkstack syncs from, their sync status, and what is no longer in Git.",
       level: "view",
       rules: [gitopsAccess.provider.read],
       requires: ["viewProvenance"],
@@ -37,7 +37,7 @@ export const gitopsCapabilities = defineCapabilities({
     manage: {
       title: "Manage GitOps providers",
       description:
-        "Add, change and remove Git providers, and confirm or dismiss the deletion of orphaned objects.",
+        "Add, change and remove Git providers, and decide whether an item whose file is gone is kept or deleted.",
       level: "admin",
       rules: [gitopsAccess.provider.manage],
       requires: ["sync"],

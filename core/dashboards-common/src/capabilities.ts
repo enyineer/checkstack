@@ -43,7 +43,7 @@ export const dashboardsCapabilities = defineCapabilities({
       scopedBy: { type: "catalog.system", via: "systemId" },
     },
     build: {
-      title: "Build dashboards",
+      title: "Manage dashboards",
       description:
         "Create, edit and delete dashboards and choose who can see them.",
       level: "edit",

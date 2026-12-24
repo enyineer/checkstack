@@ -20,7 +20,7 @@ function setup() {
           value="cst_example"
           hint="Set it on the satellite."
           details={[{ label: "Client ID", value: "client-1" }]}
-          command={{ label: "Command", code: "run --token cst_example" }}
+          command={{ label: "Command", code: "run --token cst_example", note: <p>Needs Docker.</p> }}
         />
       </ConfirmProvider>
     </ToastProvider>,
@@ -36,6 +36,13 @@ describe("ShownOnceDialog", () => {
     expect(view.getByText("cst_example")).toBeTruthy();
     expect(view.getByText("client-1")).toBeTruthy();
     expect(dialog.querySelectorAll("[data-dialog-footer] button")).toHaveLength(1);
+  });
+
+  it("explains the command right under it", () => {
+    const { view } = setup();
+    const command = view.getByText("run --token cst_example");
+    const note = view.getByText("Needs Docker.");
+    expect(command.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("closes at once with the button", () => {

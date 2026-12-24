@@ -175,7 +175,7 @@ export const createQueueRouter = ({
         });
         if (next.warningThreshold >= next.criticalThreshold) {
           throw new ORPCError("BAD_REQUEST", {
-            message: "Warning threshold must be less than critical threshold",
+            message: "The warning number must be lower than the critical number.",
           });
         }
 

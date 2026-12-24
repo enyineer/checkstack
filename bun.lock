@@ -737,7 +737,9 @@
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@storybook/react": "^10.5.9",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
       },
@@ -2080,6 +2082,7 @@
       "name": "@checkstack/logstream-frontend",
       "version": "0.7.0",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2282,6 +2285,7 @@
       "name": "@checkstack/metricstream-frontend",
       "version": "0.5.0",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2697,6 +2701,7 @@
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
+        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
@@ -3121,6 +3126,7 @@
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@storybook/react": "^10.5.9",
         "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.7.2",
@@ -3652,6 +3658,7 @@
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@storybook/react": "^10.5.9",
         "@testing-library/react": "^16.3.2",
         "@types/bun": "^1.4.4",
         "@types/react": "^19.0.0",
@@ -3712,6 +3719,7 @@
         "@checkstack/ingest-utils": "workspace:*",
         "@checkstack/telemetry-common": "workspace:*",
         "@orpc/server": "1.15.0",
+        "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -4067,6 +4075,7 @@
       "name": "@checkstack/tracestream-frontend",
       "version": "0.3.1",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -4687,6 +4696,7 @@
         "@checkstack/gitops-backend-api": "workspace:*",
         "@checkstack/gitops-common": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
+        "@orpc/server": "1.15.0",
         "drizzle-orm": "^0.45.0",
         "zod": "^4.2.1",
       },
@@ -4731,13 +4741,17 @@
         "lucide-react": "^1.91.0",
       },
       "devDependencies": {
+        "@checkstack/catalog-common": "workspace:*",
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@testing-library/react": "^16.3.2",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
       },
       "peerDependencies": {
         "react": "^19.2.0",
+        "react-router": "^8.5.1",
       },
     },
     "plugins/cache-memory-backend": {

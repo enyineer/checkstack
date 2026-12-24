@@ -785,7 +785,7 @@ export function UploadFiles({
         </p>
         {!ready && (
           <Alert tone="warning" data-testid="upload-needs-storage">
-            <AlertTitle>Uploading needs large-file storage</AlertTitle>
+            <AlertTitle>Uploading needs a place for large files</AlertTitle>
             <AlertDescription>
               Set up an S3-compatible bucket or a shared folder under{" "}
               <SettingsLink page={storageSettingsPage} /> first.{" "}
