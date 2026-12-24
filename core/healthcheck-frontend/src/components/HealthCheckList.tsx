@@ -153,7 +153,8 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
     },
     name: {
       text: (config) => config.name,
-      width: "14rem",
+      // Together the columns fit a 1280 px screen, so the type stays visible there.
+      width: "13rem",
       description: (config) => {
         const reason = config.paused ? undefined : reasons?.get(config.id);
         return reason ? (
@@ -201,6 +202,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
       timeColumn<HealthCheckConfiguration>({
         id: "lastRun",
         header: "Last run",
+        width: "7rem",
         value: (config) => rollups?.get(config.id)?.lastRunAt,
       }),
       {

@@ -57,6 +57,7 @@ const USER_DATA: ReadonlyArray<{
   { file: "core/e2e/tests/backstage-setup.spec.ts", text: "1 team, 0 members to add, 0 to remove", kind: "runtime", why: "plan summary built from counts in backstage-common team-sync" },
   { file: "core/e2e/tests/backstage-setup.spec.ts", text: "0 ambiguous keys", kind: "runtime", why: "countLabel pluralizes 'ambiguous key' from the count" },
   { file: "core/e2e/tests/navigation.spec.ts", text: "Expand Monitors", kind: "runtime", why: "Sidebar aria-label picks Expand or Collapse with a ternary, then the group label" },
+  { file: "core/e2e/tests/healthcheck-old-pattern-run.spec.ts", text: "Player <*> was kicked from the game", kind: "data", why: "pattern of the log check the spec seeds" },
   { file: "core/e2e/tests/profile.spec.ts", text: "Edit Email and password", kind: "runtime", why: "aria-label is 'Edit' plus the sign-in method's display name" },
   { file: "core/e2e/tests/healthcheck-run-history-state.spec.ts", text: "Page 2", kind: "runtime", why: "Pagination aria-label is `Page ${n}`" },
   { file: "core/e2e/tests/status-page-owner-renderers.spec.ts", text: "Customers see errors.", kind: "data", why: "incident description the spec creates" },

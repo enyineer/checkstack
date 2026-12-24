@@ -720,11 +720,6 @@ const PLATFORM_ASSIGNMENT_VALUES: AssignmentValues
 interface ProvidedAssignmentSettings { stateThresholds?: unknown; recoverySeconds?: unknown; satelliteIds?: unknown; environmentIds?: unknown; notificationPolicy?: unknown; retentionConfig?: unknown; }
 ```
 
-### REASON_NOT_SAVED
-```ts
-const REASON_NOT_SAVED: "This run failed, but the reason was not saved. Run it again to see why."
-```
-
 ### RecoverySecondsSchema
 ```ts
 const RecoverySecondsSchema: z.ZodNullable<z.ZodNumber>
@@ -944,16 +939,6 @@ interface TlsChainEntry { subject: string; issuer: string; validFrom: string; va
 ### TlsSessionPeer
 ```ts
 interface TlsSessionPeer { protocol: string | undefined; authorized: boolean; subject: string; issuer: string; daysRemaining: number; selfSigned: boolean; }
-```
-
-### TransportRecord
-```ts
-type TransportRecord = z.infer<typeof TransportRecordSchema>;
-```
-
-### TransportRecordSchema
-```ts
-const TransportRecordSchema: z.ZodObject<{ stage: z.ZodEnum<{ connect: "connect"; dns: "dns"; tls: "tls"; request: "request"; response: "response"; }>; timedOut: z.ZodOptional<z.ZodBoolean>; message: z.ZodOptional<z.ZodString>; code: z.ZodOptional<z.ZodString>; target: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### TypedAggregatedBucket

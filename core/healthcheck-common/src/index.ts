@@ -140,7 +140,6 @@ export {
   visibleCollectorFields,
 } from "./run-envelope";
 export {
-  REASON_NOT_SAVED,
   type ResultFieldWords,
   ResultFieldWordsSchema,
   type RunExplanation,
@@ -155,7 +154,6 @@ export {
   resultFieldName,
   storedCollectorEntries,
 } from "./run-explanation";
-export { type TransportRecord, TransportRecordSchema } from "./transport-words";
 export {
   SQL_RESULT_GRID_MAX_ROWS,
   type TlsChainEntry,

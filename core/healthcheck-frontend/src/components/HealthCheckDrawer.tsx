@@ -350,9 +350,12 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
     environmentId: item.environmentId,
     sortOrder: "desc" as const,
   };
+  // Both reads go through `historyRead` below, which shows its error.
+  // false-all-clear-safe: historyRead renders QueryErrorState
   const publicHistory = healthCheckClient.getHistory.useGatedQuery(historyInput, {
     enabled: !canViewDetails,
   });
+  // false-all-clear-safe: historyRead renders QueryErrorState
   const detailedHistory = healthCheckClient.getDetailedHistory.useGatedQuery(historyInput, {
     enabled: canViewDetails,
   });

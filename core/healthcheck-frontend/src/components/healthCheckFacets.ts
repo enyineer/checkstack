@@ -61,6 +61,11 @@ export interface HealthCheckSystemOption {
   name: string;
 }
 
+/** What a strategy calls itself, whatever its templates are named. */
+function ownName(strategy: FilterStrategy): string {
+  return checkTypeLabel({ strategy: { ...strategy, templates: [] }, collectorIds: [] }) ?? "Unknown check type";
+}
+
 /** Every type name the rows of one strategy can show. */
 function typeLabelsOf({
   strategy,
@@ -75,7 +80,7 @@ function typeLabelsOf({
   return [
     ...new Set(
       (all.length > 0 ? all : [[]]).map(
-        (collectorIds) => checkTypeLabel({ strategy, collectorIds }) ?? strategy.displayName,
+        (collectorIds) => checkTypeLabel({ strategy, collectorIds }) ?? ownName(strategy),
       ),
     ),
   ];
@@ -128,8 +133,8 @@ export function strategyFilter({
   const valueByName = new Map<string, string>();
   const optionByType = new Map<string, string>();
   for (const { strategy, label, value } of types) {
-    const name =
-      (uses.get(label) ?? 0) > 1 && strategy.displayName !== label ? `${label} (${strategy.displayName})` : label;
+    const own = ownName(strategy);
+    const name = (uses.get(label) ?? 0) > 1 && own !== label ? `${label} (${own})` : label;
     const option = valueByName.get(name) ?? value;
     valueByName.set(name, option);
     optionByType.set(value, option);
@@ -142,17 +147,16 @@ export function strategyFilter({
   const selectedOption = selected ? (optionByType.get(selected) ?? selected) : undefined;
   const wholeStrategy =
     selected && !optionByType.has(selected) ? byId.get(selected) : undefined;
-  if (wholeStrategy) options.unshift({ value: wholeStrategy.id, label: `${wholeStrategy.displayName} (all)` });
+  if (wholeStrategy) options.unshift({ value: wholeStrategy.id, label: `${ownName(wholeStrategy)} (all)` });
 
   return {
     options,
     selectedOption,
     optionOf: (config) => {
-      if (config.strategyId === wholeStrategy?.id) return wholeStrategy.id;
-      const label = checkTypeLabel({ strategy: byId.get(config.strategyId), collectorIds: collectorIdsOf(config) });
-      return (
-        optionByType.get(`${config.strategyId}:${label}`) ?? optionByType.get(config.strategyId) ?? config.strategyId
-      );
+      const { strategyId } = config;
+      if (strategyId === wholeStrategy?.id) return strategyId;
+      const label = checkTypeLabel({ strategy: byId.get(strategyId), collectorIds: collectorIdsOf(config) });
+      return optionByType.get(`${strategyId}:${label}`) ?? optionByType.get(strategyId) ?? strategyId;
     },
   };
 }

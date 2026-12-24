@@ -1,15 +1,18 @@
+import { sharedState } from "@checkstack/common";
 import { useSyncExternalStore } from "react";
 
 /**
  * How many tip banners the page shows right now. One tip at a time: while a
  * banner explains the page, the light bulbs next to its buttons stay away.
  */
-let shown = 0;
-const listeners = new Set<() => void>();
+const banners = sharedState({
+  key: "tips-frontend.shownBanners",
+  create: (): { shown: number; listeners: Set<() => void> } => ({ shown: 0, listeners: new Set() }),
+});
 
 function change(by: 1 | -1): void {
-  shown += by;
-  for (const listener of listeners) listener();
+  banners.shown += by;
+  for (const listener of banners.listeners) listener();
 }
 
 /** Register a visible banner; the returned function takes it back. */
@@ -19,11 +22,11 @@ export function announceBanner(): () => void {
 }
 
 function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  banners.listeners.add(listener);
+  return () => banners.listeners.delete(listener);
 }
 
 /** Whether any tip banner is visible. */
 export function useBannerShown(): boolean {
-  return useSyncExternalStore(subscribe, () => shown > 0, () => false);
+  return useSyncExternalStore(subscribe, () => banners.shown > 0, () => false);
 }

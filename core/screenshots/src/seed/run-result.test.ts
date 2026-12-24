@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { explainRun, REASON_NOT_SAVED } from "@checkstack/healthcheck-common";
+import { explainRun } from "@checkstack/healthcheck-common";
 import { SYSTEMS } from "../scenario.ts";
 import { buildRunResult, possibleStatus, type RunShape } from "./run-result.ts";
 
@@ -30,7 +30,7 @@ describe("demo runs", () => {
         });
         const { headline } = explainRun({ run });
         expect(headline).toBeDefined();
-        expect(headline).not.toBe(REASON_NOT_SAVED);
+        expect(headline).not.toContain("reason was not saved");
       }
     });
   }
